@@ -395,6 +395,22 @@ impl Tail {
         self.beat().map(|b| b.0)
     }
 
+    /// **How fast its root is ploughing the ground**, metres a second, while
+    /// it is running along it: on the run, going under as it runs, and pulling
+    /// up out of one. `None` otherwise. For what is heard of it.
+    pub fn ploughing(&self) -> Option<Fx> {
+        let f = self.now.frame;
+        let left = |over: i32| Fx::ONE.sub(Fx::ratio(f.clamp(0, over), over.max(1)));
+        match self.now.doing {
+            Doing::Run => Some(self.speed()),
+            Doing::Sinks if f < SINKS => Some(self.speed().mul(left(SINKS))),
+            Doing::Loom if self.was.doing == Doing::Run && f < t::quarry_stops() => {
+                Some(self.speed().mul(left(t::quarry_stops())))
+            }
+            _ => None,
+        }
+    }
+
     /// Ready to be ridden: standing, its end toward `aim`, turns. For
     /// [`crate::World::quarry_ride`].
     pub(crate) fn stand_toward(&mut self, aim: Fx) {

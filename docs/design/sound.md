@@ -126,6 +126,19 @@ left-right axis; the one-shot cues are not, and are panned backwards. The Lip's 
 where it is about 8% -- faint, not silent. Rows of the sheet: the roar, near
 and far, for the great fall and the small one.
 
+**The quarry's tail has a voice of its own** (2026-12-26), since it is heard
+more than seen from behind. Each warning of its -- the roll's gathering, the
+reared slam, the cocked sweep, a beat on the run -- is a `Strain`: plates
+creaking faster and higher over a swelling grind, exactly as long as the
+warning. The crossing of a roll and every landing are a `Tumble`, the earth
+and then the plates, heaviest for the roll. Running through the ground it lays
+`Plough` pieces end to end, as a wall slide lays its scrape, louder and
+brighter with its speed; it bursts out after a rumble as long as the ground
+works, and a plate cracking or coming off is heard at that plate. All of it is
+read in `cue::quarry_tail` from the move and the frame of it.
+`docs/world/creatures/quarry/` has the sheet's two rows and a WAV of a roll and
+of a run as the cues mix them (made by the sheet).
+
 ## 4 · Under rollback
 
 The simulation is re-run — up to eight frames inside one picture — whenever a

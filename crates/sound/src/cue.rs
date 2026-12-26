@@ -18,9 +18,10 @@
 //! frame.
 
 use crate::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Rumble, Scrape, Splash, SplashKind, Step,
-    Strike, Wet, Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Material, PLOUGH_OVER, Patch, Plough, Ring, Rumble, Scrape,
+    Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
 };
+use sim::breed::quarry::{self, Doing as Tailing, PLATES, Plate, Tail};
 use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
 use sim::monster::Doing;
@@ -141,6 +142,13 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     // First, so a busy frame never drops them: a shot with no splash looks
     // like one that failed.
     water(before, after, out);
+    // The quarry's warnings likewise: a roll nobody heard is a hit from
+    // nowhere.
+    for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
+        if was.alive() && now.kind == was.kind && quarry::is(now) {
+            quarry_tail(was, now, floor(now.pos()), out);
+        }
+    }
 
     // The round itself.
     if matches!(before.phase, Phase::Fighting) && matches!(after.phase, Phase::RoundOver { .. }) {
@@ -782,6 +790,162 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             }),
         };
         out.push(patch, e.pos);
+    }
+}
+
+/// How often a piece of the tail's ploughing is laid, in its own frames. Each
+/// lasts [`PLOUGH_OVER`] longer.
+pub const PLOUGH_EVERY: u16 = 12;
+
+/// **The quarry's tail** (`sim::breed::quarry`): the whole of what it is heard
+/// to do, read off its move and the frame of it, at the piece of it that
+/// moves. Each warning is a [`Strain`] exactly as long as the warning is.
+fn quarry_tail(
+    was: &sim::breed::world::Live,
+    now: &sim::breed::world::Live,
+    ground: Material,
+    out: &mut Cues,
+) {
+    let (old, new) = (Tail::of(was), Tail::of(now));
+    let doing = new.doing();
+    let entered = doing != old.doing();
+    // Has this frame reached `at` of the move it was already in?
+    let reached = |at: i32| !entered && old.frame() < at && new.frame() >= at;
+    // Where piece `n` of it is. Worked out only when something sounds.
+    let piece = |n: usize| quarry::pieces(now)[n].at;
+    let warn = |frames: i32| {
+        Patch::Strain(Strain {
+            frames: frames.clamp(1, u16::MAX as i32) as u16,
+        })
+    };
+    let tumble = |frames: i32, weight: f32| {
+        Patch::Tumble(Tumble {
+            frames: frames as u16,
+            weight,
+        })
+    };
+    match doing {
+        Tailing::RollBack | Tailing::RollOn => {
+            let warns = sim::tuning::quarry_roll_warns();
+            if entered {
+                out.push(warn(warns), piece(9));
+            }
+            if reached(warns) {
+                out.push(tumble(quarry::ROLLS, 1.0), piece(9));
+            }
+        }
+        Tailing::Slam => {
+            let lands = quarry::lands_at();
+            if entered {
+                out.push(warn(lands), piece(10));
+            }
+            if reached(lands) {
+                out.push(tumble(10, 0.7), piece(10));
+            }
+        }
+        Tailing::Sweep => {
+            let cocks = sim::tuning::quarry_cocks();
+            if entered {
+                out.push(warn(cocks), piece(9));
+            }
+            if reached(cocks) {
+                out.push(
+                    Patch::Whoosh(Whoosh {
+                        frames: quarry::SWINGS as u16,
+                        size: 9.0,
+                        rising: false,
+                        weight: 1.0,
+                    }),
+                    piece(9),
+                );
+            }
+        }
+        Tailing::Burst => {
+            let warns = sim::tuning::quarry_warns();
+            if entered {
+                out.push(
+                    Patch::Rumble(Rumble {
+                        frames: warns as u16,
+                        size: 5.0,
+                    }),
+                    now.pos(),
+                );
+            }
+            if reached(warns) {
+                out.push(tumble(20, 0.75), now.pos());
+            }
+        }
+        // Tearing loose.
+        Tailing::Run if entered => out.push(tumble(20, 0.6), now.pos()),
+        // Pulling up, and going under.
+        Tailing::Loom if entered && old.doing() == Tailing::Run => {
+            out.push(tumble(12, 0.35), now.pos());
+        }
+        Tailing::Sinks if entered => out.push(
+            Patch::Rumble(Rumble {
+                frames: 60,
+                size: 6.0,
+            }),
+            now.pos(),
+        ),
+        _ => {}
+    }
+    // Its beats on the run: a slam that warns and lands.
+    if let Some(into) = new.beating() {
+        let lands = quarry::lands_at();
+        if into == 0 && old.beating() != Some(0) {
+            out.push(warn(lands), piece(11));
+        }
+        if old.beating().is_some_and(|b| b < lands) && into >= lands {
+            out.push(tumble(10, 0.7), piece(11));
+        }
+    }
+    // The ground it ploughs, a piece at a time for as long as it does.
+    if let Some(speed) = new.ploughing()
+        && (entered || new.frame() % PLOUGH_EVERY as i32 == 0)
+    {
+        out.push(
+            Patch::Plough(Plough {
+                speed: speed.to_f32_for_render(),
+                frames: PLOUGH_EVERY + PLOUGH_OVER,
+                seed: (new.frame() / PLOUGH_EVERY as i32) as u8,
+            }),
+            now.pos(),
+        );
+        // A clod of the floor itself now and then, so ploughing snow is not
+        // ploughing rock.
+        if new.frame() % (3 * PLOUGH_EVERY as i32) == 0 {
+            out.push(
+                Patch::Step(Step {
+                    weight: 0.6,
+                    material: ground,
+                    size: 6.0,
+                    seed: (new.frame() / PLOUGH_EVERY as i32) as u8,
+                }),
+                now.pos(),
+            );
+        }
+    }
+    // A plate cracking, and a plate coming off.
+    for n in 0..PLATES {
+        let plate = new.plate(n);
+        if plate == old.plate(n) || plate == Plate::Whole {
+            continue;
+        }
+        let off = plate == Plate::Off;
+        out.push(
+            Patch::Strike(Strike {
+                weight: if off { 0.95 } else { 0.6 },
+                sharp: if off { 0.5 } else { 0.85 },
+                material: if off {
+                    Material::Plate
+                } else {
+                    Material::Stone
+                },
+                size: if off { 3.5 } else { 2.0 },
+            }),
+            piece(n),
+        );
     }
 }
 
@@ -1471,6 +1635,132 @@ mod tests {
         }
         let c = step(&mut w, [Input::default(); 2]);
         assert!(c.is_empty(), "{c:?}");
+    }
+
+    /// A roll of the quarry's: the world just before it begins, stepped to
+    /// by lying a crew against it where it falls.
+    fn about_to_roll() -> World {
+        let mut w = World::quarry_hunt([Class::Champion; 3], 20, 1);
+        for _ in 0..8000 {
+            let l = w.bred.live[0];
+            let tail = Tail::of(&l);
+            let lying = tail.doing() == Tailing::Slam && tail.frame() > quarry::lands_at() + 8;
+            let at = quarry::pieces(&l)[PLATES - 4].at;
+            for p in w.players.iter_mut().take(3) {
+                p.health = 1000;
+                if lying {
+                    p.pos = V3::new(at.x, l.pos().y, at.z);
+                    p.vel = V3::ZERO;
+                }
+            }
+            let mut next = w.clone();
+            next.advance([Input::default(); 3]);
+            if Tail::of(&next.bred.live[0]).doing().rolls().is_some() {
+                return w;
+            }
+            w = next;
+        }
+        panic!("it never rolled");
+    }
+
+    #[test]
+    fn a_roll_is_warned_once_for_as_long_as_the_warning_and_crosses_once() {
+        let mut w = about_to_roll();
+        let warns = sim::tuning::quarry_roll_warns();
+        let (mut warned, mut crossed) = (Vec::new(), Vec::new());
+        for k in 0..warns + quarry::ROLLS + 30 {
+            let before = w.clone();
+            for p in w.players.iter_mut() {
+                p.health = 1000;
+            }
+            w.advance([Input::default(); 3]);
+            let mut c = Cues::default();
+            cues(&before, &w, &mut c);
+            for cue in c.iter() {
+                match cue.patch {
+                    Patch::Strain(s) => warned.push((k, s.frames as i32)),
+                    Patch::Tumble(t) => crossed.push((k, t.frames as i32, t.weight)),
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(warned, [(0, warns)]);
+        assert_eq!(crossed, [(warns, quarry::ROLLS, 1.0)]);
+        // And the patch is that long, to its short release.
+        let v = Patch::Strain(Strain {
+            frames: warns as u16,
+        })
+        .render();
+        let asked = crate::synth::samples(crate::synth::frames(warns as u16));
+        assert!(v.len() >= asked && v.len() <= asked + crate::synth::samples(0.05) + 1);
+    }
+
+    #[test]
+    fn a_run_is_heard_from_its_start_to_its_end_and_not_after() {
+        let mut w = World::quarry_ride(sim::class::MOVERS, 1);
+        // The frame up to which something ploughs, and the pieces heard.
+        let (mut covered, mut ran, mut pieces, mut since) = (0, 0, 0, 0);
+        for _ in 0..6000 {
+            let before = w.clone();
+            for p in w.players.iter_mut() {
+                p.health = 1000;
+            }
+            w.advance([Input::default(); 5]);
+            let mut c = Cues::default();
+            cues(&before, &w, &mut c);
+            let ploughing = Tail::of(&w.bred.live[0]).ploughing().is_some();
+            for cue in c.iter() {
+                if let Patch::Plough(p) = cue.patch {
+                    assert!(ploughing, "heard ploughing while it was not");
+                    covered = w.frame + p.frames as u32;
+                    pieces += 1;
+                }
+            }
+            if ploughing {
+                ran += 1;
+                since = 0;
+                assert!(covered > w.frame, "a gap at frame {}", w.frame);
+            } else if ran > 0 {
+                since += 1;
+                if since > 120 {
+                    break;
+                }
+            }
+        }
+        assert!(ran > 120, "it ran {ran} frames");
+        assert!(since > 120, "it never stopped");
+        assert!(covered < w.frame);
+        // A piece every dozen frames or so, not one a frame.
+        assert!(
+            pieces <= ran / PLOUGH_EVERY as u32 * 2 + 4,
+            "{pieces} in {ran}"
+        );
+    }
+
+    #[test]
+    fn an_animal_that_is_not_a_quarry_has_none_of_its_sounds() {
+        let mut w = underfall();
+        let at = w.players[0].pos;
+        let l = &mut w.bred.live[0];
+        (l.kind, l.health) = (0, 100);
+        (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+        assert!(!quarry::is(l));
+        // Its record read as a tail's would be winding up, running and
+        // cracking: none of it is heard.
+        let mut next = w.clone();
+        let l = &mut next.bred.live[0];
+        l.brain.last = Tailing::RollOn as u8;
+        l.act_a = 0;
+        l.brain.seen[0].x = 0;
+        let mut c = Cues::default();
+        cues(&w, &next, &mut c);
+        assert!(
+            !c.iter().any(|c| matches!(
+                c.patch,
+                Patch::Strain(_) | Patch::Tumble(_) | Patch::Plough(_) | Patch::Strike(_)
+            )),
+            "{c:?}"
+        );
     }
 
     /// Player one put in the air against a wall that faces `-z`, and the

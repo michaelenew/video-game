@@ -12051,3 +12051,17 @@ line left than it needs to pull up in from a full run (13 m). Held by
 `an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
 Not done: what an iron is worth to a crew once it has pulled up there; its wind
 does not tire while it stands.
+
+## 2026-12-26 — The quarry's tail: its sound
+
+**Changed** The tail was heard only when struck or dying. Its warnings now
+grind and creak for exactly as long as they last, a roll's crossing and the
+landings tumble, the run ploughs for as long as it runs, and a plate cracking
+and coming off are heard (`sound.md`, `cue::quarry_tail`).
+**Why** A roll gathering behind a player was silent, so it was a hit from
+nowhere.
+**Verdict** open: not heard by anybody. Judged by spectrograms and levels
+only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
+loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
+three fighters the file passes full scale, mostly from the three blows landing
+on one frame, which did so before.
