@@ -476,9 +476,8 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let centre = (w[0] + w[1] + w[2]) / 3.0;
             let mid = point(centre);
             let (x, z) = (x0 + mid.x, z0 + mid.z);
-            // Over a hole there is no ground.
-            // Nor a tile's skirt, which would hang green down the drop.
-            if crate::bowl_holes::edge_off(x, z) < if skirt { 3.0 } else { 0.0 } {
+            // No tile's skirt by a hole, which would hang green down the drop.
+            if skirt && crate::bowl_holes::edge_off(x, z) < 3.0 {
                 return;
             }
             let own =
@@ -517,11 +516,33 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 out_c.push([c[0], c[1], c[2], 1.0]);
             }
         };
+        // Over a hole there is no ground: a face by one is cut to the edge of
+        // what holds a body (`bowl_holes::on_ground`).
+        let mut ground = |w: [Vec3; 3]| {
+            let at = |v: Vec3| {
+                let p = point(v);
+                Vec2::new(x0 + p.x, z0 + p.z)
+            };
+            let flat = w.map(at);
+            let across = (flat[1] - flat[0]).perp_dot(flat[2] - flat[0]);
+            match crate::bowl_holes::on_ground(flat).filter(|_| !skirt && across.abs() > 1e-6) {
+                None => face(w),
+                Some(left) => {
+                    for t in left {
+                        face(t.map(|p| {
+                            let u = (p - flat[0]).perp_dot(flat[2] - flat[0]) / across;
+                            let v = (flat[1] - flat[0]).perp_dot(p - flat[0]) / across;
+                            w[0] * (1.0 - u - v) + w[1] * u + w[2] * v
+                        }));
+                    }
+                }
+            }
+        };
         for i in 0..n_cut {
             for j in 0..n_cut - i {
-                face([weight(i, j), weight(i + 1, j), weight(i, j + 1)]);
+                ground([weight(i, j), weight(i + 1, j), weight(i, j + 1)]);
                 if j + 1 < n_cut - i {
-                    face([weight(i + 1, j), weight(i + 1, j + 1), weight(i, j + 1)]);
+                    ground([weight(i + 1, j), weight(i + 1, j + 1), weight(i, j + 1)]);
                 }
             }
         }

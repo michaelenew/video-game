@@ -39,27 +39,229 @@ fn outside(line: &[Vec2], p: Vec2) -> f32 {
     if within { -best } else { best }
 }
 
-/// What tears the edge: metres either way, at a few and at under one. Small,
-/// since a body stands on the ground to the roof's own edge.
-fn torn(x: f32, z: f32) -> f32 {
-    (patches(x, z, 5.0, 211) - 0.5) * 1.2 + (patches(x, z, 1.3, 213) - 0.5) * 0.6
+/// How deep a bite out of the drawn edge may go into what holds, metres:
+/// under the 30 cm a body may stand on and not see drawn.
+const BITE: f32 = 0.27;
+
+/// **Where nothing holds a body** round the holes, as the simulation has it:
+/// the upper land's holes (`sim::underfall::bowl::holes`) less the boxes that
+/// carry the grass back over them. The drawn ground is cut to exactly this.
+struct Open {
+    /// Where the cells below begin and end, sorted.
+    xs: Vec<f32>,
+    zs: Vec<f32>,
+    /// The open ground, as rectangles `[x0, x1, z0, z1]`.
+    rects: Vec<[f32; 4]>,
+    /// The edge between what is open and what is not.
+    edges: Vec<[Vec2; 2]>,
 }
 
-/// **How far a map point is outside the nearer hole's torn edge**, metres,
+impl Open {
+    fn new() -> Open {
+        let atlas = sim::atlas::of(sim::arena::ArenaId::UNDERFALL);
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let holes: Vec<[f32; 4]> = sim::underfall::bowl::holes()
+            .into_iter()
+            .map(|(x0, z0, x1, z1)| [x0 as f32, x1 as f32, z0 as f32, z1 as f32])
+            .collect();
+        let grass = crate::storey::FLOOR;
+        let cover: Vec<[f32; 4]> = atlas
+            .solids
+            .iter()
+            .filter(|s| (f(s.max.y) - grass).abs() < 0.01 && crate::storey::upper_box(s))
+            .map(|s| [f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)])
+            .filter(|c| {
+                holes
+                    .iter()
+                    .any(|h| c[0] < h[1] && c[1] > h[0] && c[2] < h[3] && c[3] > h[2])
+            })
+            .collect();
+        let lines = |k: usize| {
+            let mut v: Vec<f32> = holes
+                .iter()
+                .chain(&cover)
+                .flat_map(|r| [r[k], r[k + 1]])
+                .collect();
+            v.sort_by(f32::total_cmp);
+            v.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
+            v
+        };
+        let (xs, zs) = (lines(0), lines(2));
+        let (nx, nz) = (xs.len() - 1, zs.len() - 1);
+        let has = |list: &[[f32; 4]], x: f32, z: f32| {
+            list.iter()
+                .any(|r| x > r[0] && x < r[1] && z > r[2] && z < r[3])
+        };
+        let mut open = vec![false; nx * nz];
+        for j in 0..nz {
+            for i in 0..nx {
+                let (x, z) = ((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5);
+                open[j * nx + i] = has(&holes, x, z) && !has(&cover, x, z);
+            }
+        }
+        let at = |i: isize, j: isize| {
+            i >= 0
+                && j >= 0
+                && (i as usize) < nx
+                && (j as usize) < nz
+                && open[j as usize * nx + i as usize]
+        };
+        let mut rects = Vec::new();
+        let mut edges = Vec::new();
+        for j in 0..nz {
+            let mut i = 0;
+            while i < nx {
+                if !open[j * nx + i] {
+                    i += 1;
+                    continue;
+                }
+                let from = i;
+                while i < nx && open[j * nx + i] {
+                    i += 1;
+                }
+                rects.push([xs[from], xs[i], zs[j], zs[j + 1]]);
+            }
+        }
+        for j in 0..=nz as isize {
+            for i in 0..=nx as isize {
+                let (x, z) = (i as usize, j as usize);
+                if x < nx && at(i, j - 1) != at(i, j) {
+                    edges.push([Vec2::new(xs[x], zs[z]), Vec2::new(xs[x + 1], zs[z])]);
+                }
+                if z < nz && at(i - 1, j) != at(i, j) {
+                    edges.push([Vec2::new(xs[x], zs[z]), Vec2::new(xs[x], zs[z + 1])]);
+                }
+            }
+        }
+        // **Torn**: bites out of the edge, into what holds, never deeper
+        // than a stride can tell (`BITE`).
+        let open_at = |p: Vec2| {
+            rects
+                .iter()
+                .any(|r: &[f32; 4]| p.x > r[0] && p.x < r[1] && p.y > r[2] && p.y < r[3])
+        };
+        let mut bites = Vec::new();
+        for &[a, b] in &edges {
+            let n = (a.distance(b) / 0.7).ceil().max(1.0) as u32;
+            for k in 0..n {
+                let (c, d) = (
+                    a.lerp(b, k as f32 / n as f32),
+                    a.lerp(b, (k + 1) as f32 / n as f32),
+                );
+                let h = hash01((c.x * 7.0) as i32 as u32, (c.y * 7.0) as i32 as u32, 241);
+                let deep = BITE * h * h.sqrt();
+                let mid = c.midpoint(d);
+                let across = (d - c).perp().normalize_or_zero();
+                let into = if open_at(mid + across * 0.05) {
+                    -across
+                } else {
+                    across
+                };
+                let (lo, hi) = (c.min(d + into * deep), d.max(c + into * deep));
+                let (lo, hi) = (
+                    lo.min(d).min(c + into * deep),
+                    hi.max(c).max(d + into * deep),
+                );
+                bites.push([lo.x, hi.x, lo.y, hi.y]);
+            }
+        }
+        rects.extend(bites);
+        Open {
+            xs,
+            zs,
+            rects,
+            edges,
+        }
+    }
+
+    fn get() -> &'static Open {
+        static OPEN: std::sync::OnceLock<Open> = std::sync::OnceLock::new();
+        OPEN.get_or_init(Open::new)
+    }
+}
+
+/// **How far a map point is outside the nearer hole's edge**, metres,
 /// negative over the drop. Anywhere far from both it is just a great number.
 pub fn edge_off(x: f32, z: f32) -> f32 {
-    static LINES: std::sync::OnceLock<[Vec<Vec2>; 2]> = std::sync::OnceLock::new();
-    let near = (-100.0..60.0).contains(&x) && (-40.0..610.0).contains(&z);
+    let near = (-110.0..70.0).contains(&x) && (-50.0..610.0).contains(&z);
     if !near || (110.0..470.0).contains(&z) {
         return 1000.0;
     }
+    let open = Open::get();
     let p = Vec2::new(x, z);
-    let d = LINES
-        .get_or_init(outlines)
+    let d = open
+        .edges
         .iter()
-        .map(|l| outside(l, p))
+        .map(|&[a, b]| p.distance(p.clamp(a.min(b), a.max(b))))
         .fold(f32::MAX, f32::min);
-    d + torn(x, z)
+    let inside = open
+        .rects
+        .iter()
+        .any(|r| x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
+    if inside { -d } else { d }
+}
+
+/// The part of a polygon on the side of a line where `keep` is not negative.
+fn half(poly: &[Vec2], keep: impl Fn(Vec2) -> f32) -> Vec<Vec2> {
+    let mut out = Vec::new();
+    for (i, &a) in poly.iter().enumerate() {
+        let b = poly[(i + 1) % poly.len()];
+        let (da, db) = (keep(a), keep(b));
+        if da >= 0.0 {
+            out.push(a);
+        }
+        if (da >= 0.0) != (db >= 0.0) {
+            out.push(a.lerp(b, da / (da - db)));
+        }
+    }
+    out
+}
+
+/// **What of a triangle of the ground lies on something**, in map `x` and `z`:
+/// nothing to say for one clear of the holes, else the triangles left when
+/// what is open is taken out of it.
+pub fn on_ground(tri: [Vec2; 3]) -> Option<Vec<[Vec2; 3]>> {
+    let lo = tri[0].min(tri[1]).min(tri[2]);
+    let hi = tri[0].max(tri[1]).max(tri[2]);
+    let open = Open::get();
+    let (first, last) = (open.xs.first()?, open.xs.last()?);
+    if hi.x < *first || lo.x > *last || hi.y < open.zs[0] || lo.y > *open.zs.last()? {
+        return None;
+    }
+    let cuts: Vec<&[f32; 4]> = open
+        .rects
+        .iter()
+        .filter(|r| lo.x < r[1] && hi.x > r[0] && lo.y < r[3] && hi.y > r[2])
+        .collect();
+    if cuts.is_empty() {
+        return None;
+    }
+    let mut left = vec![tri.to_vec()];
+    for r in cuts {
+        let mut next = Vec::new();
+        for poly in left {
+            // West of it, east of it, and between them south and north.
+            next.push(half(&poly, |p| r[0] - p.x));
+            next.push(half(&poly, |p| p.x - r[1]));
+            let mid = half(&half(&poly, |p| p.x - r[0]), |p| r[1] - p.x);
+            next.push(half(&mid, |p| r[2] - p.y));
+            next.push(half(&mid, |p| p.y - r[3]));
+        }
+        next.retain(|p| p.len() > 2 && area(p) > 1e-4);
+        left = next;
+    }
+    Some(
+        left.iter()
+            .flat_map(|p| (1..p.len() - 1).map(|i| [p[0], p[i], p[i + 1]]))
+            .collect(),
+    )
+}
+
+fn area(p: &[Vec2]) -> f32 {
+    let twice: f32 = (1..p.len() - 1)
+        .map(|i| (p[i] - p[0]).perp_dot(p[i + 1] - p[0]))
+        .sum();
+    (twice * 0.5).abs()
 }
 
 /// The rings of a hole's wall, from the turf down to the pit's ceiling: how
@@ -297,6 +499,19 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32, over: bool) -> Mesh {
         let (a, b) = (point(i, 0), point(i + 1, 0));
         tris.tri([a, out(p), out(q)], [soil; 3]);
         tris.tri([a, out(q), b], [soil; 3]);
+        // Turf torn off and hanging from the edge, steeply, so that it is
+        // never taken for footing: the edge under it is the solid's own,
+        // which runs straight for long stretches.
+        for k in 0..2u32 {
+            let h = |salt| hash01(i as u32, k * 8 + salt, seed + 19);
+            let inward = -Vec3::new(p.1.x, 0.0, p.1.y);
+            let (from, to) = (k as f32 * 0.5, k as f32 * 0.5 + 0.5);
+            let (c, d) = (a.lerp(b, from), a.lerp(b, to));
+            let out = 0.15 + 0.85 * h(0) * h(0);
+            let tip = c.lerp(d, h(1)) + inward * out - Vec3::Y * (0.25 + out * (0.7 + h(2)));
+            let soil = shaded(CUT[1], 0.9 + 0.7 * h(3));
+            tris.tri([c, d, tip], [soil, soil, shaded(soil, 0.55)]);
+        }
         // Clods and slabs hanging at the lip.
         if hash01(i as u32, 3, seed) < 0.3 {
             let h = |salt| hash01(i as u32, salt, seed + 3);
@@ -485,5 +700,103 @@ pub fn spawn(
             bevy::pbr::NotShadowCaster,
             scenery.clone(),
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn inside(p: Vec2, t: &[Vec2; 3]) -> bool {
+        let side = |a: Vec2, b: Vec2| (b - a).perp_dot(p - a);
+        let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+        s.iter().all(|v| *v >= -1e-3) || s.iter().all(|v| *v <= 1e-3)
+    }
+
+    /// **The drawn edge is the solid edge**: round both holes, no drawn
+    /// ground is over air, and no solid ground more than 30 cm in from an
+    /// edge is left undrawn -- the bowl's ground as meshed near, against the
+    /// upper land's holes and the boxes the simulation stands on in them.
+    #[test]
+    fn the_drawn_ground_ends_where_the_solid_does() {
+        let atlas = sim::atlas::of(sim::arena::ArenaId::UNDERFALL);
+        let upper = atlas.upper.as_ref().expect("the bowl");
+        let f = |v: sim::Fx| v.to_f32_for_render();
+        let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+        let boxes: Vec<[f32; 4]> = atlas
+            .solids
+            .iter()
+            .filter(|s| (f(s.max.y) - crate::storey::FLOOR).abs() < 0.01)
+            .filter(|s| crate::storey::upper_box(s))
+            .map(|s| [f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)])
+            .collect();
+        let solid = |x: f32, z: f32| {
+            !upper.holes.holds(fx(x), fx(z))
+                || boxes
+                    .iter()
+                    .any(|b| x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3])
+        };
+        let size = sim::atlas::TILE_M as f32;
+        let mut air = 0;
+        let mut ground_seen = 0;
+        // The great fall's hole, and the new one.
+        for (xs, zs) in [
+            ([-60.0f32, 50.0f32], [480.0f32, 600.0f32]),
+            ([-95.0, 25.0], [-30.0, 95.0]),
+        ] {
+            let mut drawn = Vec::new();
+            let tile = |v: f32| (v / size).floor() as i32;
+            let mut cache = HashMap::new();
+            for tx in tile(xs[0])..=tile(xs[1]) {
+                for tz in tile(zs[0])..=tile(zs[1]) {
+                    let (mesh, _) =
+                        crate::land::tile_mesh(atlas, tx, tz, size as usize, &mut cache, true);
+                    let Some(at) = mesh
+                        .attribute(Mesh::ATTRIBUTE_POSITION)
+                        .and_then(|a| a.as_float3())
+                    else {
+                        continue;
+                    };
+                    let corner = Vec2::new(tx as f32, tz as f32) * size;
+                    for t in at.chunks_exact(3) {
+                        let t = [0, 1, 2].map(|k| Vec2::new(t[k][0], t[k][2]) + corner);
+                        // What stands on end is a skirt, not ground; and a
+                        // sliver a few centimetres across is nobody's footing.
+                        if (t[1] - t[0]).perp_dot(t[2] - t[0]).abs() > 2e-2 {
+                            drawn.push(t);
+                        }
+                    }
+                }
+            }
+            let mut z = zs[0] + 0.13;
+            while z < zs[1] {
+                let mut x = xs[0] + 0.17;
+                while x < xs[1] {
+                    let is = drawn.iter().any(|t| inside(Vec2::new(x, z), t));
+                    if is {
+                        ground_seen += 1;
+                        assert!(solid(x, z), "drawn over air at ({x}, {z})");
+                    } else if solid(x, z) {
+                        let r = 0.3;
+                        assert!(
+                            !(solid(x - r, z)
+                                && solid(x + r, z)
+                                && solid(x, z - r)
+                                && solid(x, z + r)),
+                            "solid and not drawn at ({x}, {z})"
+                        );
+                    } else {
+                        air += 1;
+                    }
+                    x += 0.71;
+                }
+                z += 0.67;
+            }
+        }
+        assert!(
+            air > 1000 && ground_seen > 10_000,
+            "{air} air, {ground_seen} ground"
+        );
     }
 }
