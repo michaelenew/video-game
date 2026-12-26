@@ -882,7 +882,7 @@ impl TreePose {
         (self.down >= 1.0).then(|| {
             let (a, b) = (self.trunk[i], self.trunk[i + 1]);
             // From a little inside each.
-            (mix3(a.1, a.0, 0.15), mix3(b.0, b.1, 0.15), 0.55 * b.2)
+            (mix3(a.1, a.0, 0.2), mix3(b.0, b.1, 0.2), 0.9 * b.2)
         })
     }
 }
