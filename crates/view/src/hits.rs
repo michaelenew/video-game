@@ -140,7 +140,9 @@ const RISING_SIZE: [f32; 2] = [21.0, 42.0];
 pub const HEAVY: f32 = 0.6;
 /// The running total: shown from the second hit, stands this long after the
 /// last one and fades over the end of it. Its height, pixels at 760 tall.
-pub const TOTAL_STAND: u32 = 48;
+/// Longer than the slowest wait inside a string: the Champion's third hammer
+/// after his second, on the beat, is about 75 frames.
+pub const TOTAL_STAND: u32 = 90;
 pub const TOTAL_FADE: u32 = 12;
 pub const TOTAL_SIZE: f32 = 44.0;
 /// How long the crosshair is warm after a hit. A miss changes nothing.
