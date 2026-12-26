@@ -2961,3 +2961,25 @@ My plan, to be told to the leads at the reset (26 Dec about 01:00Z):
 - **Look offer 38 (4a9ff457) merged**: the forward run, its start and stop, measured from people. My gate on the line: PASS, 804 s, 3,668 passed. Nothing in sim, play or net. `view/tests/lean.rs` now holds a start's lean to 20-28 degrees (was 10-20) on the owner's word that the run match people. Not done: sideways, backward and the walk; seen on the Champion only; no person has played it; no page load of the merged line by me.
 - **The intro film** (`crates/game/src/introfilm.rs`, `--introfilm`, on claude/world-picture, not offered): first pass seen by the owner ("the right vein, but boy does it read goofy ... It looks turn based"); round two is flow only. Owner's notes folded into `docs/world/intro/script.md`: the hunters attack a tail they can take, the cart opens at go time, a mast everybody ropes on to, the body rises from the tail's root in one line, the place is a bowl the size of the pit with a river down the hole that is the waterfall.
 - **The owner lifted the stop at 98%** of the week ("free to use all remaining budget, just save work frequently"). Every step is pushed as it works.
+
+## 2026-12-25 22:20 UTC — The run and walk from a recorded person merged
+
+- **Look offer 39 (c7529535) merged** on the lead's gate (PASS 624 s, 1,005 passed, 274 unchanged programs left out; the line had not moved under it) and the lead's page load (starts clean, replay reproduced). The forward run and walk are each one stride of CMU motion capture fitted to our skeleton (`crates/anim/src/clips/recorded.rs`, written by `docs/world/look22/running/retarget.py`); the recordings are not in the repository. Nothing in sim, play or net. Not done: sideways and backward; seen on the Champion only; no person has played it; no gate or page load of my own.
+
+## 2026-12-26 01:10 UTC — The week reset; the intro becomes a real fight
+
+The week ran out at 23:35Z (100%) and reset at 01:00Z; the meter reads 0% of the week, 1% of the five-hour window. Next weekly reset 2027-01-02 01:00Z. The stops are back at 90% of a window and 98% of the week.
+
+**The owner, on the staged film (flow3):** "I like the current video. The goal is that the video is just camera work over an actual in-game scene. The ability work doesn't yet exist, but I think it's worth writing those abilities for the sake of the cinematic and leaving the mechanics for later. The quarry as a generated monster is also worth investing in, as is the dig-through-earth mechanics (plates of earth getting pushed up, trees upended, etc). I want this fight to be one that could legitimately play out later. That means collision on thrown earth, a real algorithm to calculate the breakage, and so on." And: the cinematic needs "a similar level of visual polish to the underfall, but I think important is working out the mechanics now that we know the bones".
+
+**My reading and the plan (mechanics first, polish after):**
+
+| Piece | Lead | First step |
+| --- | --- | --- |
+| Ground that breaks: plates pushed up, thrown earth that collides, trees upended, a rule that computes it, inside the simulation's limits | Engine | a design, measured, before code |
+| The quarry as a bred creature: a burrower with a tail that is its small end | Creature | a design on the generator, before code |
+| The place above: a bowl the size of the pit, ridges, a river down the hole that is the waterfall | Underfall | a plan and a first block-out |
+| The scene run by the simulation (hunters, cart, irons, lines, mast) and the five abilities written for it | Systems | a plan: what is world, what is film |
+| Cameras over that scene; polish to the Underfall's level | Look | holds the film; polish after the mechanics |
+
+The script is `docs/world/intro/script.md`. The staged film's code (`introfilm.rs`, on claude/world-picture) is the reference for staging and is replaced piece by piece as the real parts land.

@@ -118,3 +118,33 @@ knee.
    judges that sheet before anything is filmed.
 2. The whole at 640 by 360, 24 to 30 pictures a second.
 3. The two moves, put in as they land.
+
+## On the real scene (26 December)
+
+What the real parts change for the cameras, as each lead has told us:
+
+- **The body closes its ring in about 13 seconds**, one unbroken line 24 m thick,
+  its front running away from the tail at 90 m/s and each place taking 2 s to come
+  up (Creature, settled with Engine and Underfall; `quarry/design.md`), where the
+  film took 7.5. It is cut, and `t` never runs fast for it:
+
+  | s | Shot |
+  | --- | --- |
+  | 0 to 1.0 | 26 a face at the mast stops smiling and turns |
+  | 1.0 to 5.5 | 27 the recruit's own view, following the front from the tail's root round the left |
+  | 5.5 to 6.8 | From the grass in the front's way: it comes at us and goes over, trees falling, the cart small beyond |
+  | 6.8 to 8.0 | 29 Maren's face; then her arm: cut us loose |
+  | 8.0 to 9.5 | 30 axes at the line, the front running behind them |
+  | 9.5 to 13.0 | 28 high over the bowl: the gap that is left, and the front closing it round the cart |
+  | 13.0 to 15.0 | 27 again, the recruit's own view of the far side shut; the tail lifts out of the picture, up |
+
+  The gap is whatever the front has not reached, and it shuts where the line ends:
+  the high shot looks from there. The order is given while there is still a way
+  out, which is better than the film's.
+- **The river goes over its own hole, 414 m from the break.** No water beside the
+  fall; the glow from the pit lights it. The high shot shows both holes.
+- **The run is one long left turn**, 324 m, from (-111, 297) to the wreck at
+  (-34, 30), the ground at y 190; the left side is clear out to the body's line,
+  about 150 m off.
+- **The stone must not hide the wound**: it grips lower or leaves the crew's side
+  open.
