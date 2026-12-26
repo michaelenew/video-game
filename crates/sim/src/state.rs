@@ -23424,6 +23424,7 @@ impl World {
         self.strike_the_objectives(slot, &beast);
 
         // What the fighters have out.
+        let mut cashed_on_it = [None; MAX_PLAYERS];
         for i in 0..MAX_PLAYERS {
             let attacker = self.players[i];
             let Some(box_out) = hitbox(&attacker) else {
@@ -23492,12 +23493,15 @@ impl World {
                     kind,
                 },
             );
-            if marks > 0
-                && !guarded.turned()
-                && let Some(pop) =
+            // Set popping once this animal is back in the world, below: with
+            // no place free an older cash-in is paid out, maybe on this one.
+            let pop = (marks > 0 && !guarded.turned())
+                .then(|| {
                     pops::Pop::new(i, MAX_PLAYERS + slot, dealt, whole, marks, kept, pays)
-            {
-                self.set_popping(pop);
+                })
+                .flatten();
+            if let Some(pop) = pop {
+                cashed_on_it[i] = Some(pop);
             }
             if dealt > 0 && on_the_beat(&attacker) {
                 self.special |= special::creature(slot);
@@ -23592,6 +23596,9 @@ impl World {
             }
         }
         self.monsters[slot] = Some(beast);
+        for pop in cashed_on_it.into_iter().flatten() {
+            self.set_popping(pop);
+        }
         // What its moves do besides hurt, with the whole world to do it in.
         if let Some(hook) = beast.sp().fight.landed {
             for (i, hit) in struck.into_iter().enumerate() {
