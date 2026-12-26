@@ -81,7 +81,7 @@ fn metres(v: Fx) -> f64 {
 
 fn stand_at(w: &mut World, x: i32, z: i32) {
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(130), z));
     w.players[0].pos = V3::new(x, y, z);
 }
 
@@ -157,7 +157,7 @@ fn it_stands_on_the_underfall_out_on_the_shore_already_stalking() {
     assert!((metres(m.pos.z) - want.1).abs() < 0.5, "{:?}", m.pos);
     let floor = w
         .terrain()
-        .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
+        .floor_below(V3::new(m.pos.x, Fx::from_int(130), m.pos.z));
     assert!(
         (metres(m.pos.y) - metres(floor)).abs() < 0.2,
         "on the ground"
@@ -197,7 +197,7 @@ fn it_works_its_loop_and_keeps_to_the_shore_with_nobody_near() {
             assert!(off < 80.0, "frame {f}: {off:.1} m from the herd's home");
             let floor = w
                 .terrain()
-                .floor_below(V3::new(m.pos.x, Fx::from_int(1000), m.pos.z));
+                .floor_below(V3::new(m.pos.x, Fx::from_int(130), m.pos.z));
             // Its loop is dry ground. Its first take wades out
             // to the herd, which stands in the shallows, and it wades home
             // from its feed: once it is back up the bank, it keeps to it.
