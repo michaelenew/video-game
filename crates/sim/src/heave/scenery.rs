@@ -865,7 +865,7 @@ impl World {
                 push: t::heave_clod_push(),
                 way: V3::new(l.vel.x, Fx::ZERO, l.vel.z).normalized(),
             };
-            self.strike(shape(l), self.heave.clod(k, was).map(shape), blow);
+            self.strike_with_scenery(shape(l), self.heave.clod(k, was).map(shape), blow);
         }
         for k in 0..self.heave.trees() {
             if !self.heave.falling(k, now) {
@@ -885,11 +885,11 @@ impl World {
                 push: t::heave_tree_push(),
                 way: tr.way,
             };
-            self.strike(shape(tr), self.heave.tree(k, was).map(shape), blow);
+            self.strike_with_scenery(shape(tr), self.heave.tree(k, was).map(shape), blow);
         }
     }
 
-    fn strike(&mut self, now: Met, was: Option<Met>, b: Blow) {
+    fn strike_with_scenery(&mut self, now: Met, was: Option<Met>, b: Blow) {
         let o = self.map_origin();
         let here = self.terrain_without_scenery();
         // Into the place's coordinates, heights and all.

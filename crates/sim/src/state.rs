@@ -2309,10 +2309,14 @@ impl World {
         self.bred.on = true;
         self.bred.slain = u64::MAX;
         let (origin, ground) = (self.map_origin(), self.terrain());
-        self.bred.live[0] =
-            crate::breed::quarry::born_on(crate::heave::RANGE_LINE, Fx::ZERO, 1, origin, |p| {
-                ground.still_at(ground.over_the_lower(p.x, p.z))
-            });
+        self.bred.live[0] = crate::breed::quarry::born_on(
+            crate::heave::RANGE_LINE,
+            Fx::ZERO,
+            1,
+            self.seats as usize,
+            origin,
+            |p| ground.still_at(ground.over_the_lower(p.x, p.z)),
+        );
     }
 
     /// The fighters beside the trial line on its near half, and the head
@@ -7912,7 +7916,7 @@ impl World {
                 let worth = Fx::from_int(t::shoulder_damage())
                     .mul(preying(p.class, false))
                     .to_int();
-                self.bred.hurt_by(i as u8, slot, worth, at);
+                self.bred.hurt_at(slot, worth, at);
                 freeze(&mut self.players[i], t::shoulder_freeze());
                 struck = true;
             }
@@ -15707,7 +15711,7 @@ impl World {
                 (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
             {
                 let met = self.bred_met(slot, &box_out);
-                self.bred.hurt_by(owner as u8, slot, raw, met);
+                self.bred.hurt_at(slot, raw, met);
                 return true;
             }
         }
@@ -15780,7 +15784,7 @@ impl World {
                 let raw = Fx::from_int(m.damage)
                     .mul(preying(Class::ShadowReaver, false))
                     .to_int();
-                self.bred.hurt_by(owner as u8, slot, raw, ghost.pos);
+                self.bred.hurt_at(slot, raw, ghost.pos);
                 shadow::mark_cut(&mut self.players[owner], victim);
             }
         }
@@ -21246,7 +21250,7 @@ impl World {
             if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
                 return 0;
             }
-            let dealt = self.bred.hurt_by(th.owner, slot, x, th.pos);
+            let dealt = self.bred.hurt_at(slot, x, th.pos);
             if dealt > 0 {
                 let at = self.bred.live[slot].pos();
                 self.spill(
@@ -22717,7 +22721,7 @@ impl World {
                     met.creatures.set(Met::BRED_AT + slot);
                     hit = true;
                     let met = self.bred_met(slot, &volume);
-                    self.bred.hurt_by(owner as u8, slot, damage, met);
+                    self.bred.hurt_at(slot, damage, met);
                 }
             }
 

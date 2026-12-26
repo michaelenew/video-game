@@ -630,6 +630,10 @@ pub const SECTIONS: &[Section] = &[
                 "Start a hunt of the quarry's tail, alone on flat ground, that far from where it lies under it (24 if no number is given). With DEMO=1 the script hunts it.",
             ),
             e(
+                "--ride, ?ride",
+                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),

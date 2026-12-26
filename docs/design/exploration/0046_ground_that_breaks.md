@@ -2,7 +2,7 @@
 
 2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The pictures and timings here are from a throwaway prototype, since removed. **Step 1 of the order below is built** (`sim::heave`, held by `crates/sim/tests/heave.rs` and `heave_carry.rs`; try it with `World::heave_range`). Three things differ from the prototype: the tilt is measured outward from the line on both sides (it was mirrored on one); the ground breaks one 6 m step behind the head, replaying that step's pace; and the crown's doors are gentler, because the prototype's numbers left steps of 7 m at the crown that no mover could jump (now 3.0 m at most).
 
-**The plates of step 4 are drawn** (`view::heave`, `game::heave`; try it with `--heave` or `?heave`): tops at the simulation's own heights, earth down the sides, the land cut under them. **Clods and trees (step 3) are built and drawn** (`sim::heave::scenery`, `game::earth`, held by `heave_clods.rs` and `heave_trees.rs`): three clods to a step, the great ones stood on; 25 trees by the trial line, which ride their plates or go over and lie as logs in three lengths. Not yet: dust, and hiding ground cover on moved plates (the High Plane has none). Nobody can hurt anybody on the trial range, the High Plane being peaceful.
+**The plates of step 4 are drawn** (`view::heave`, `game::heave`; try it with `--heave` or `?heave`): tops at the simulation's own heights, earth down the sides, the land cut under them. **Clods and trees (step 3) are built and drawn** (`sim::heave::scenery`, `game::earth`, held by `heave_clods.rs` and `heave_trees.rs`): three clods to a step, the great ones stood on; 25 trees by the trial line, which ride their plates or go over and lie as logs in three lengths. **Dust is drawn** (`view::dust`, `game::heavedust`): a low bank behind the head, thicker at the crown, a burst where the tail breaks out, puffs where great clods and trunks land; a function of the record and the frame, never over the fighter. **The quarry's tail gives way to the eye** (`view::through`): a piece on the line to the fighter or about the eye is drawn see-through. Not yet: hiding ground cover on moved plates (the High Plane has none). Nobody can hurt anybody on the trial range, the High Plane being peaceful.
 
 ## The idea
 
@@ -123,6 +123,81 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - 28 bytes in the snapshot. 3 to 5 us a frame with two fighters on it, 4 to 10 with all that rides.
 - Every mover crosses the ridge anywhere in 6 to 7 s by jumping, none stuck in 126 tries each; at a crossing the highest step is under 0.2 m, elsewhere 3 m.
 - Edges can be grabbed. A plate that stops throws its rider 0.7 to 1.1 m at most, unhurt.
-- Not yet: thrown earth, trees, dust.
+- Thrown earth, trees and dust came next, below.
 
 **The camera and a slab** (2026-12-26): the shared eye rises over a plate between it and the fighter and, where that is not enough, comes in ([`aiming.md`](../aiming.md), "The eye behind broken ground"). Over the settled line the fighter is hidden in 1.9% of views (it was 3.2%), and with the slabs rising or being walked over in 2.7% of frames (it was 5.0%).
+
+## Step 3, and the tail that does it (2026-12-26)
+
+`0046_img/tail.mp4`, 18 seconds from the fighter's own camera, played by a bot: the quarry's tail comes along the line, throws earth and topples pines, lifts the ground under him, breaks out beside him and fights. `--heave --quarry`.
+
+- **The tail leads.** The ground's head is the tail's root; it stops when that stops. It passes under somebody and comes up 13 m on, so the fight is on the ground it broke (Creature's rule).
+- **A hole where it comes up**, 12 m across, 3.5 m deep, bare earth, a low rim; every mover walks out of it in 2.5 s. At most five on a line. Twelve bytes.
+- **Thrown earth**: 72 clods on 200 m, 40 of them solid, none on a crossing. A flying one does 25 of 1000, once, with nothing kept in the snapshot to say so.
+- **Trees**: 25 by the trial line; 14 go over in three quarters of a second and lie as logs, 2 ride up on their plates, 8 never move. A falling trunk does 80.
+- **Cost**, two fighters, earth and trees and plates: 41 to 60 us a frame of the 347, against 12 to 24 with no line.
+- **As a fight, a first measure that does not count.** Creature's bots found the broken ground a little easier than the flat, and found why: everybody's feet were within 0.3 m of the tail's level by its first slam. The trial's fighters stood by a crossing, which settles flat on purpose, and the tail came up on it. They stand at 82 m now, clear of any; measured again below.
+- **Dust**: a low bank behind the head, thicker at the crown, a burst where the tail breaks out, puffs where great clods and trunks land. It is worked out from the record and the frame, so nothing is kept for it, and it never stands over the fighter. 40 to 50 us a picture to work out, 110 to 190 to put in the mesh (worst 450); nothing with no line.
+- **The tail gives way to the eye**: a piece of it between the camera and the fighter, or about the camera, is drawn see-through in its own colours, its cracks a step plainer. The camera is not moved, because aiming starts from it. Where it filled the screen with black it can now be fought through.
+- **The tail lies over a ridge** rather than through it, and its slam shakes whoever stands on raised ground (Creature).
+- **Not yet**: a slot instead of a hole where the tail is dragged fast; the collapse into the pit; pines that give way to the eye as the tail does; a replay of the scene.
+
+## The fight on it, measured (2026-12-26, Creature)
+
+`quarryfight`, scripted players. The simulation is 85f20dcf's; the player on the broken side knows ridges (below). Flat: the High Plane. Broken: `World::quarry_on_the_line`, clear of the crossings. Won, mean seconds of all fights, mean down in a win.
+
+| crew | player | flat | broken |
+|---|---|---|---|
+| 5 | beginner | 0 of 60, 42 s, 0.0 | 0 of 60, 51 s, 0.0 |
+| 5 | regular | 42 of 60, 61 s, 2.2 | 29 of 60, 72 s, 2.4 |
+| 5 | as well as it can | 60 of 60, 43 s, 0.2 | 60 of 60, 58 s, 0.3 |
+| 5 | never dodges | 0 of 60, 33 s, 0.0 | 0 of 60, 45 s, 0.0 |
+| 3 | beginner | 0 of 60, 44 s, 0.0 | 0 of 60, 54 s, 0.0 |
+| 3 | regular | 35 of 60, 69 s, 0.9 | 26 of 60, 78 s, 1.0 |
+| 3 | as well as it can | 60 of 60, 55 s, 0.0 | 60 of 60, 68 s, 0.1 |
+| 3 | never dodges | 1 of 60, 32 s, 2.0 | 1 of 60, 44 s, 1.0 |
+| 2 | beginner | 0 of 60, 47 s, 0.0 | 0 of 60, 55 s, 0.0 |
+| 2 | regular | 43 of 60, 70 s, 0.4 | 29 of 60, 77 s, 0.1 |
+| 2 | as well as it can | 58 of 60, 67 s, 0.0 | 59 of 60, 70 s, 0.0 |
+| 2 | never dodges | 2 of 60, 34 s, 1.0 | 2 of 60, 44 s, 0.5 |
+
+Alone: won of 40, mean seconds, health taken.
+
+| class | player | flat | broken |
+|---|---|---|---|
+| Champion | beginner | 0, 39 s, 1000 | 0, 46 s, 1000 |
+| Champion | regular | 7, 71 s, 957 | 5, 84 s, 980 |
+| Champion | as well as it can | 40, 60 s, 0 | 40, 69 s, 25 |
+| Champion | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+| Shadow Reaver | beginner | 0, 28 s, 750 | 0, 36 s, 750 |
+| Shadow Reaver | regular | 10, 61 s, 704 | 5, 68 s, 736 |
+| Shadow Reaver | as well as it can | 40, 97 s, 0 | 40, 106 s, 25 |
+| Shadow Reaver | never dodges | 0, 22 s, 750 | 0, 30 s, 750 |
+| Elementalist | beginner | 0, 40 s, 1000 | 0, 48 s, 1000 |
+| Elementalist | regular | 29, 57 s, 743 | 29, 60 s, 772 |
+| Elementalist | as well as it can | 40, 61 s, 0 | 40, 66 s, 25 |
+| Elementalist | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+| Blood mage | beginner | 0, 41 s, 1000 | 0, 45 s, 1000 |
+| Blood mage | regular | 0, 66 s, 1000 | 0, 70 s, 1000 |
+| Blood mage | as well as it can | 7, 161 s, 606 | 24, 134 s, 643 |
+| Blood mage | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+| Dual mage | beginner | 0, 43 s, 1000 | 0, 47 s, 1000 |
+| Dual mage | regular | 0, 88 s, 1000 | 0, 83 s, 1000 |
+| Dual mage | as well as it can | 0, 180 s, 0 | 0, 180 s, 290 |
+| Dual mage | never dodges | 0, 30 s, 1000 | 0, 37 s, 1000 |
+
+**What it says.** Broken ground is harder for a regular player: five win 29 of 60 there and 42 on the flat, three 26 and 35, two 29 and 43; it takes some ten seconds longer. One who plays as well as the plan can wins as before; the Blood mage's plan wins more. A crew that never dodges wins none at five here (4 of 60 begun in one row), one and two at three and two. Beginners win none anywhere.
+
+**The scripted player had to be taught it.** At first it won 15, 21 and 27. On the flat it was held up in 2 per cent of the frames it walked, on the ridge in 23. Now it holds a jump at a step it cannot walk up, and goes round if that fails, but not with a blow on its way (that alone had its best play struck by slams it had been clear of); and it judges a blow by where it would come down on the ground he stands on as well as by where the tail is over now. Without that last it wins 15 and 18 at five and three. On the flat nothing of its play moved at five.
+
+**What the roll adds for a big crew** (`QuarryRollMore`, for each hunter after the third; 30 is what is in the game). It touches only crews of four and five. Five, won of 60, regular / never dodging:
+
+| it adds | a roll deals five | flat, in a row | flat, spread | ridge, spread | ridge, in a row |
+|---|---|---|---|---|---|
+| 0 | 140 | 54 / 1 | 50 / 12 | 43 / 8 | 42 / 16 |
+| 15 | 170 | 49 / 1 | 46 / 4 | 35 / 0 | 33 / 12 |
+| 30 | 200 | 42 / 0 | 40 / 0 | 29 / 0 | 22 / 4 |
+
+**Thrown earth and trees** are 1 to 2 per cent of what hurts a crew of five, about 9 per cent for the Shadow Reaver alone. (An earlier count of 2 to 4 per cent took the slam's shake, which is 50, for two clods.)
+
+**Where they start** matters: see the feel log, "a crew that never dodges, started spread out".
