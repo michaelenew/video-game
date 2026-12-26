@@ -122,7 +122,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run -p game --release -- --introfilm",
-                "A developer's flag: draws the intro cutscene's first pass (docs/world/intro/script.md, Scene 2) as numbered pictures at 15 a second, then exits. INTRO_FROM and INTRO_TO film a stretch in seconds, INTRO_STILLS takes a list of moments instead, INTRO_OUT names the files. SHOT_BARE=1 hides the screen furniture.",
+                "A developer's flag: draws the intro cutscene's first pass (docs/world/intro/script.md, Scene 2) as numbered pictures at 15 a second, then exits. INTRO_FROM and INTRO_TO film a stretch in seconds, INTRO_STILLS takes a list of moments instead, INTRO_OUT names the files. INTRO_CUT=0 gives the single take in place of the cut film, INTRO_SHEET=1 takes one still from the middle of every shot, INTRO_BIG=1 draws at 960 by 540 instead of 640 by 360, INTRO_CHECK=1 runs the action without drawing it, INTRO_PROOF=1 lines the cast and the cart up to be looked at, INTRO_BODY=<u> draws the quarry's reveal that far along and INTRO_CAVE=<u> the cave under the ground that far open. SHOT_BARE=1 hides the screen furniture.",
             ),
             e(
                 "cargo run -p game --release -- --painted-cast",
