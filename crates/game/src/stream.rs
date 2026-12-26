@@ -1061,9 +1061,10 @@ pub fn stream(
     }
     // The camp's grass comes after its first picture, near ones first, on the
     // stream's own time, so that the opening does not wait for it.
+    let after = st.opened && !hold.held();
     let grass = match storey.bowl() && atlas.upper.is_some() {
         true => Some(crate::country::Country::Bowl),
-        false => Some(crate::country::Country::Camp).filter(|_| camp && st.opened),
+        false => Some(crate::country::Country::Camp).filter(|_| camp && after),
     };
     if let Some(country) = grass {
         behind |= crate::bowl_grass::tiles(
@@ -1108,6 +1109,11 @@ pub fn stream(
         );
     }
 
+    // The camp has its grass still to come once the cover lifts.
+    if camp && st.opened && !after {
+        behind = true;
+    }
+
     // More to build: work the set out again next frame rather than waiting
     // for the camera to move.
     if behind {
@@ -1117,11 +1123,6 @@ pub fn stream(
         cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
-            // The camp has its grass still to come.
-            if camp {
-                st.at = None;
-                st.settled = false;
-            }
             commands.entity(root).insert(Visibility::Inherited);
             let ms = st
                 .opening_began

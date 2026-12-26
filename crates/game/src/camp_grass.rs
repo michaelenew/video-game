@@ -112,7 +112,10 @@ pub(crate) fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Ve
                 if !turf && r(3) > 0.4 {
                     continue;
                 }
-                (Kind::Grass, 0.35 + 0.35 * r(4))
+                // Short in the camp.
+                let camp = x > -60.0 && x < -34.0 && z.abs() < 25.0;
+                let tall = if camp { 0.08 } else { 0.3 };
+                (Kind::Grass, tall + 0.25 * r(4))
             } else if kind == Ground::Worn {
                 // Trodden short, and thin.
                 if r(3) > 0.3 {
