@@ -1873,6 +1873,9 @@ scalars! {
     WaterOutSlow,     "Water", "Climbing out, frames for the highest bank she can climb", Int, 1, 90;
     WaterOutJump,     "Water", "Climbing out, a jump leaves it from this far through (%)", Int, 1, 100;
     WaterStroke,      "Water", "Swimming: one stroke of both arms carries her this far (m)", Fixed, fx(1,1), fx(12,1);
+    // **Steep water is seen and not swum** (`water::too_steep`): the default
+    // is the tangent of 30 degrees.
+    WaterSwimSlope,   "Water", "Water is not swum where its surface is steeper than (rise over run)", Fixed, 0, fx(3,1);
     // **A pod's glide** (`crate::glide`).
     GlideSpeed,       "Glide", "Holding a pod, forward (m/s)", Fixed, fx(1,1), fx(30,1);
     GlideSink,        "Glide", "Holding a pod, down (m/s)", Fixed, fx(1,2), fx(20,1);
@@ -1954,6 +1957,8 @@ scalars! {
     // Appended at the end, as every new knob is (`tuned::SCALARS` is read by
     // place), and shown with the rest of the tail's.
     QuarryShake,      "The quarry's tail", "The shake of the ground where it lands deals", Int, 0, 1000;
+    QuarryPlateTakes,      "The quarry's tail", "A plate coming off takes of its health", Int, 0, 30000;
+    QuarryBlowOpens,       "The quarry's tail", "A blow on a cracked plate opens it this far (x)", Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

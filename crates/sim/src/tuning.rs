@@ -7036,6 +7036,11 @@ pub fn glide_regrow() -> u16 {
     oven::scalar(Scalar::GlideRegrow).clamp(1, 3600) as u16
 }
 
+/// The steepest a water's surface may be and still be swum, rise over run.
+pub fn water_swim_slope() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::WaterSwimSlope))
+}
+
 /// A creature on foot refuses a step into water deeper than this.
 pub fn water_roam_deep() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::WaterRoamDeep))
@@ -7488,4 +7493,14 @@ pub fn quarry_cocks() -> i32 {
 /// A sweep deals.
 pub fn quarry_sweep() -> i32 {
     oven::scalar(Scalar::QuarrySweep)
+}
+
+/// A plate coming off takes of its health.
+pub fn quarry_plate_takes() -> i32 {
+    oven::scalar(Scalar::QuarryPlateTakes)
+}
+
+/// A blow on a cracked plate opens it this far.
+pub fn quarry_blow_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
 }

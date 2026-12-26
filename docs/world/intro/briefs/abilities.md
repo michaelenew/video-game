@@ -18,11 +18,12 @@ Stand-ins to beat: `crates/game/src/introcast.rs` there. Each colour belongs to 
 
 1. `sim/src/moves.rs`: a slot at the **end** of the class's table, `COUNT` up by one, its name in `NAMES`, `shape`, `puts_out`, `binding` ("ability (word)"), an arm in `moves::ability(class)`. Check every range test the new index falls into.
 2. `sim/src/tuned.rs`: the `Class.Name.Field` lines and a line per new scalar by hand, or it will not compile; then `oven.rs`, `tuning.rs`, `bake_tuning`.
-3. `sim/src/effects.rs`, the new kind: the enum, `name`, `grounded`, `once_a_pass`, `from_code`, `life`, `damage`, `water`, `own_radius`, and its volume as a function of its age. Never `Effect::banked` for a Champion's (`cut` reads it as momentum spent).
+3. `sim/src/effects.rs`, the new kind: the enum (**at the end**: a kind is hashed by its place, and the Bear put in the middle broke two other classes' pinned hunts), `name`, `grounded`, `once_a_pass`, `from_code`, `life`, `damage`, `water`, `own_radius`, and its volume as a function of its age. Never `Effect::banked` for a Champion's (`cut` reads it as momentum spent).
 4. `sim/src/state.rs`: cast where the class's moves come out (`champion_comes_out`), its arm in `apply_effect` (`swipe_with_the_bear`), `EffectReach` for small bodies. `asked_ability` presses it, but only through `begin_champion` so far.
 5. Whatever decides where it goes is in `aim.rs`.
 6. Tests: `tests/abilities.rs`; `tests/feel.rs` (the class's move count, `best_case`).
 7. Matches elsewhere: `eye/src/spells.rs`, `game/src/debug.rs`, `sound/src/cue.rs`, and `view/src/play.rs` `move_clip`, **whose wildcard arm silently gives a new slot the wrong clip**. `look/src/hit.rs` `KINDS`: one letter at the end of the class's string.
+   Then `cargo check --workspace --tests`, and `./scripts/test-all.py -p hunt`: a pin that moves is a fault, never re-pinned.
 8. Drawing: a module of its own like `game/src/bear.rs` and its shader, the plugin in `main.rs`, a new material on `warm.rs`'s list.
 9. The kit document: a section saying what it is, and that balance, cost and unlocking are for later.
 

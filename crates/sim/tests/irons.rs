@@ -301,7 +301,10 @@ fn one_line_tows_it_at_a_slower_pace() {
         let at_six = wide_flat_len(w.cart.vel);
         println!("one line, tail at {run}: {at_three:?} at 3 s, {at_six:?} at 6 s");
         for v in [at_three, at_six] {
-            assert!(v.raw() > metres(6).raw() && v.raw() < metres(9).raw(), "{v:?}");
+            assert!(
+                v.raw() > metres(6).raw() && v.raw() < metres(9).raw(),
+                "{v:?}"
+            );
         }
     }
 }

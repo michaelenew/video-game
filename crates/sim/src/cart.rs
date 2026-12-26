@@ -545,8 +545,8 @@ impl World {
         // The sledge.
         let (fwd, side) = cart.axes();
         let open = cart.openness();
-        let drag = crate::math::lerp(t::cart_skid_drag(), t::cart_open_drag(), open)
-            .add(cart.lone_drag());
+        let drag =
+            crate::math::lerp(t::cart_skid_drag(), t::cart_open_drag(), open).add(cart.lone_drag());
         let along = pull.dot(fwd);
         let across = pull.dot(side);
         let mut vf = cart.vel.dot(fwd).add(along.mul(dt));
