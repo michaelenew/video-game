@@ -175,6 +175,27 @@ pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
     }
 }
 
+/// 0 to 1: how far inside a stretch of the map, fading over `EASE` metres.
+fn within(x: f32, z: f32, xs: [f32; 2], zs: [f32; 2]) -> f32 {
+    const EASE: f32 = 50.0;
+    let side = |v: f32, r: [f32; 2]| ((v - r[0]).min(r[1] - v) / EASE + 0.5).clamp(0.0, 1.0);
+    side(x, xs) * side(z, zs)
+}
+
+/// **The plain's barest stretches**, 0 to 1: the north from the new hole and
+/// the flat west half, given more colour, taller grass and more flowers than
+/// the rest.
+pub(crate) fn bare(x: f32, z: f32) -> f32 {
+    within(x, z, [-130.0, 80.0], [110.0, 330.0]).max(within(x, z, [-330.0, -60.0], [100.0, 480.0]))
+}
+
+/// **The walls cut further**, 0 to 1: ravines and spurs round the whole ring,
+/// and most on the west, which was the evenest of it.
+fn ravine(x: f32, z: f32) -> f32 {
+    let most = 0.55 + 0.45 * within(x, z, [-600.0, -190.0], [60.0, 560.0]);
+    ((noise(x, z, 27.0, 143) - 0.56) * 6.0).clamp(0.0, 1.0) * most
+}
+
 /// The kind of ground at a map point, `slope` of the face there.
 pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     let two = |salt: u32| {
@@ -190,7 +211,7 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
         z + 2.0 * other[0] + other[1],
     );
     let trail = outside(Vec2::new(x, z), bowl::TRAIL.iter().map(|&(x, z)| (x, z, 0)));
-    look::bowl::kind(&look::bowl::Point {
+    let kind = look::bowl::kind(&look::bowl::Point {
         slope,
         hole: crate::bowl_holes::edge_off(x, z),
         trail,
@@ -204,7 +225,20 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
         fine: noise(wx, wz, 5.0, 69),
         tuft: noise(x, z, 0.7, 107),
         stone: if trail < 4.0 { stone(x, z) } else { 0.0 },
-    })
+    });
+    // Drifts of other greens and of straw through the bare stretches.
+    if kind != look::bowl::Kind::Meadow || bare(x, z) < 0.3 + 0.4 * noise(x, z, 6.0, 137) {
+        return kind;
+    }
+    if noise(wx, wz, 17.0, 131) > 0.60 {
+        look::bowl::Kind::Clover
+    } else if noise(wx, wz, 26.0, 133) > 0.63 {
+        look::bowl::Kind::Straw
+    } else if noise(wx, wz, 12.0, 135) > 0.66 {
+        look::bowl::Kind::Lush
+    } else {
+        kind
+    }
 }
 
 /// How deep in a gully of the walls a map point is.
@@ -299,8 +333,8 @@ pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
         * look::bowl::proud(
             up,
             look::bowl::great(level).0,
-            buttress(x, up, z),
-            gully(x, z),
+            buttress(x, up, z) + (noise(x, z, 46.0, 141) - 0.5) * 1.2,
+            gully(x, z).max(ravine(x, z)),
             if near { crag(x, up, z).0 } else { 0.0 },
             near && crack(x, z),
         );
@@ -495,7 +529,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                     lies: n[0][1],
                     away: (0.45 - Vec3::from(n[0]).dot(sun)).clamp(0.0, 1.0),
                     level,
-                    gully: gully(x, z),
+                    gully: gully(x, z).max(ravine(x, z)),
                     buttress: buttress(x, up, z),
                     cracked: close(grain) && crack(x, z),
                     facet: close(grain).then(|| crag(x, up, z).1),

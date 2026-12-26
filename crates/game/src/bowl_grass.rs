@@ -163,21 +163,27 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
                 }
                 continue;
             }
+            let bare = crate::bowl_ground::bare(x, z);
+            // Stands of long grass through the bare stretches.
+            if bare > 0.4 && crate::land::patches(x, z, 9.0, 177) > 0.67 && h(11) < 0.45 {
+                add(x, z, Kind::Grass, 1.1 + 0.4 * h(12), seed, ground);
+                continue;
+            }
             // Thick in patches, thin between them.
             let thick = crate::land::patches(x, z, 4.5, 167);
             let beside = crate::bowl_ground::trail_off(x, z) < look::bowl::TRAIL_HALF + 1.3;
-            if h(3) > 0.25 + 1.3 * (thick - 0.25) && !beside {
+            if h(3) > 0.25 + 1.3 * (thick - 0.25) + 0.25 * bare && !beside {
                 continue;
             }
-            let drift = crate::land::patches(x, z, 11.0, 169) > 0.56
+            let drift = crate::land::patches(x, z, 11.0, 169) > 0.56 - 0.1 * bare
                 && crate::land::patches(x, z, 3.0, 171) > 0.42;
             if drift {
                 // Short in a drift, so the heads stand clear of it.
-                let flower = h(5) < 0.34;
+                let flower = h(5) < 0.34 + 0.2 * bare;
                 let grows = if flower { Kind::Flower } else { Kind::Grass };
                 let tall = if flower { 1.0 } else { 0.0 };
                 add(x, z, grows, tall, seed, ground);
-            } else if h(10) < 0.008 {
+            } else if h(10) < 0.008 + 0.05 * bare {
                 add(x, z, Kind::Flower, h(4), seed, ground);
             } else if beside {
                 add(x, z, Kind::Grass, 0.6 + 0.4 * h(4), seed, ground);
