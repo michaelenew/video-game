@@ -44,6 +44,7 @@ use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
 use crate::water;
+use strikes::{EffectReach, FighterReach};
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -122,6 +123,7 @@ pub use crate::tuning::max_health;
 mod bleeds;
 mod bred;
 mod fields;
+mod strikes;
 mod thorns;
 mod water_shots;
 
@@ -7326,32 +7328,13 @@ impl World {
             effect.source().hitstop
         };
         let from = self.players[owner].pos;
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(part, i)
-                || !self.on_the_line(i, blade, blade, radius)
-            {
-                continue;
-            }
-            effect.take_hit(part, i);
-            let q = self.players[i];
-            let (guarding, parried) = guard_against(&q, from, effect.source().unblockable);
-            let dealt = self.cut(i, effect, from, effect.damage());
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
-        }
+        let within = self.fighters_in(effect.owner, FighterReach::Line(blade, blade, radius));
+        let struck = self.strike_hard(effect, part, within, from, hold);
+        let mut landed = struck.iter().any(Option::is_some);
         for slot in 0..MAX_MONSTERS {
             if self.gore_for_a_share(slot, effect, part, blade, radius, Fx::ONE) > 0 {
                 effect.take_hit(part, quarry_victim(slot));
-                if let Some(beast) = self.monsters[slot].as_mut() {
-                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
-                }
+                self.hold_the_creature(slot, hold);
                 landed = true;
             }
         }
@@ -7566,30 +7549,17 @@ impl World {
         let (at, radius) = (effect.home, effect.source().radius);
         let hold = effect.source().hitstop;
         let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            let q = self.players[i];
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(vise::JAWS, i)
-                || q.untouchable()
-                || !effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
-            {
-                continue;
-            }
-            effect.take_hit(vise::JAWS, i);
-            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
-            let dealt = self.cut(i, effect, effect.pos, effect.damage());
-            if dealt > 0 {
-                effect.take_hit(vise::HELD, i);
-            }
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
+        let within = std::array::from_fn(|i| {
+            let q = &self.players[i];
+            self.effects_reach(i, effect.owner)
+                && !q.untouchable()
+                && effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
+        });
+        let struck = self.strike_hard(effect, vise::JAWS, within, effect.pos, hold);
+        for i in (0..MAX_PLAYERS).filter(|i| struck[*i] > Some(0)) {
+            effect.take_hit(vise::HELD, i);
         }
+        let mut landed = struck.iter().any(Option::is_some);
         // A creature: the blow, and whatever hold its own rules let it feel
         // (`Effect::control`).
         for slot in 0..MAX_MONSTERS {
@@ -7703,26 +7673,9 @@ impl World {
         };
         let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
         let hold = effect.source().hitstop;
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(0, i)
-                || !self.on_the_line(i, from, to, radius)
-            {
-                continue;
-            }
-            effect.take_hit(0, i);
-            let q = self.players[i];
-            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
-            let dealt = self.cut(i, effect, effect.pos, effect.damage());
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
-        }
+        let within = self.fighters_in(effect.owner, FighterReach::Line(from, to, radius));
+        let struck = self.strike_hard(effect, 0, within, effect.pos, hold);
+        let mut landed = struck.iter().any(Option::is_some);
         // A creature where the line first meets it, part by part: once.
         let line = aim::Path { from, to };
         let (met, n) = {
@@ -7754,9 +7707,7 @@ impl World {
             let at = line.at(dist);
             let dealt = self.gore_the_part(slot, effect, 0, part, at, Fx::ONE);
             if dealt > 0 {
-                if let Some(beast) = self.monsters[slot].as_mut() {
-                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
-                }
+                self.hold_the_creature(slot, hold);
                 landed = true;
             }
         }
@@ -7799,27 +7750,9 @@ impl World {
         radius: Fx,
         hold: u16,
     ) -> bool {
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(0, i)
-                || !self.on_the_line(i, elbow, paw, radius)
-            {
-                continue;
-            }
-            effect.take_hit(0, i);
-            let q = self.players[i];
-            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
-            let dealt = self.cut(i, effect, effect.pos, effect.damage());
-            self.feed_the_thrower(effect, dealt);
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
-        }
+        let within = self.fighters_in(effect.owner, FighterReach::Line(elbow, paw, radius));
+        let struck = self.strike_hard(effect, 0, within, effect.pos, hold);
+        let mut landed = struck.iter().any(Option::is_some);
         // A creature's parts are asked with an upright column, so the capsule
         // is asked as columns down it: two on each of three points.
         let low = V3::new(Fx::ZERO, radius.neg(), Fx::ZERO);
@@ -7836,9 +7769,7 @@ impl World {
                     let dealt = self.gore_for_a_share(slot, effect, 0, at, radius, Fx::ONE);
                     if dealt > 0 {
                         self.feed_the_thrower(effect, dealt);
-                        if let Some(beast) = self.monsters[slot].as_mut() {
-                            beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
-                        }
+                        self.hold_the_creature(slot, hold);
                         landed = true;
                     }
                 }
@@ -16692,13 +16623,9 @@ impl World {
                 let at = effect.head(&self.terrain());
                 let radius = effect.field_radius();
                 for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, at, radius)
-                    {
+                    if !self.takes(i, effect, 0, FighterReach::Ball(at, radius)) {
                         continue;
                     }
-                    effect.take_hit(0, i);
                     let dealt = self.cut(i, effect, at, effect.damage());
                     self.feed_the_thrower(effect, dealt);
                 }
@@ -16748,13 +16675,9 @@ impl World {
                     let damage = effect.cut_damage(n);
                     let last = Effect::last_cut(n);
                     for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(n, i)
-                            || !self.on_the_line(i, from, to, radius)
-                        {
+                        if !self.takes(i, effect, n, FighterReach::Line(from, to, radius)) {
                             continue;
                         }
-                        effect.take_hit(n, i);
                         let dealt = self.cut(i, effect, from, damage);
                         self.feed_the_thrower(effect, dealt);
                         if last && dealt > 0 {
@@ -16781,13 +16704,9 @@ impl World {
                 let radius = effect.field_radius();
                 if !effect.at_rest(&ground) {
                     for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(0, i)
-                            || !self.inside(i, at, radius)
-                        {
+                        if !self.takes(i, effect, 0, FighterReach::Ball(at, radius)) {
                             continue;
                         }
-                        effect.take_hit(0, i);
                         let dealt = self.cut(i, effect, at, effect.damage());
                         self.feed_the_thrower(effect, dealt);
                         if dealt > 0 {
@@ -17043,13 +16962,9 @@ impl World {
                 let radius = effect.field_radius();
                 let pass = effect.pass();
                 for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(pass, i)
-                        || !self.inside(i, at, radius)
-                    {
+                    if !self.takes(i, effect, pass, FighterReach::Ball(at, radius)) {
                         continue;
                     }
-                    effect.take_hit(pass, i);
                     effect.banked += self.cut(i, effect, at, effect.source().damage);
                 }
                 effect.banked += self.gore_the_creature(effect, pass, at, radius);
@@ -17164,13 +17079,9 @@ impl World {
             EffectKind::LanceBurst => {
                 let radius = effect.field_radius();
                 for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, effect.pos, radius)
-                    {
+                    if !self.takes(i, effect, 0, FighterReach::Ball(effect.pos, radius)) {
                         continue;
                     }
-                    effect.take_hit(0, i);
                     let dealt =
                         self.cut(i, effect, effect.pos, effect.kind.damage(&effect.source()));
                     let owed = effect.leeched(dealt);
@@ -17535,13 +17446,9 @@ impl World {
                     Fx::ZERO,
                 ));
                 for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, mid, radius)
-                    {
+                    if !self.takes(i, effect, 0, FighterReach::Ball(mid, radius)) {
                         continue;
                     }
-                    effect.take_hit(0, i);
                     let dealt = self.cut(i, effect, mid, effect.damage());
                     if dealt > 0 && marks_once(effect, i) {
                         shadow::mark(&mut self.players[i]);
@@ -17608,13 +17515,9 @@ impl World {
                 for blade in 0..moves::reaver::blades(effect.slot) {
                     let at = effect.fan_blade_at(blade, &ground);
                     for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(blade, i)
-                            || !self.inside(i, at, radius)
-                        {
+                        if !self.takes(i, effect, blade, FighterReach::Ball(at, radius)) {
                             continue;
                         }
-                        effect.take_hit(blade, i);
                         let dealt = self.cut(i, effect, at, effect.damage());
                         if dealt > 0 && marks_once(effect, i) {
                             shadow::mark(&mut self.players[i]);
@@ -17778,13 +17681,9 @@ impl World {
                 let radius = effect.field_radius();
                 let mut spent = false;
                 for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, at, radius)
-                    {
+                    if !self.takes(i, effect, 0, FighterReach::Ball(at, radius)) {
                         continue;
                     }
-                    effect.take_hit(0, i);
                     let dealt = self.cut(i, effect, at, effect.source().damage);
                     if dealt > 0 {
                         self.players[i].bleed(effect.owner, t::bleed_lasts());
@@ -17837,13 +17736,9 @@ impl World {
                 for star in 0..2 {
                     let at = effect.star_at(star);
                     for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(star, i)
-                            || !self.inside(i, at, radius)
-                        {
+                        if !self.takes(i, effect, star, FighterReach::Ball(at, radius)) {
                             continue;
                         }
-                        effect.take_hit(star, i);
                         let dealt = self.cut(i, effect, at, effect.damage());
                         if dealt > 0 {
                             dual::landed_a_hit(&mut self.players[owner]);
@@ -18091,13 +17986,9 @@ impl World {
                 let radius = effect.field_radius();
                 let mut spent = false;
                 for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, at, radius)
-                    {
+                    if !self.takes(i, effect, 0, FighterReach::Ball(at, radius)) {
                         continue;
                     }
-                    effect.take_hit(0, i);
                     let aloft = !self.players[i].grounded;
                     let dealt = self.cut(i, effect, at, effect.source().damage);
                     if dealt > 0 && aloft && t::nail_pin() > 0 {
@@ -18121,13 +18012,9 @@ impl World {
                 for arm in 0..GRASP_ARMS {
                     let at = effect.arm_at(arm);
                     for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(arm, i)
-                            || !self.inside(i, at, radius)
-                        {
+                        if !self.takes(i, effect, arm, FighterReach::Ball(at, radius)) {
                             continue;
                         }
-                        effect.take_hit(arm, i);
                         let dealt = self.cut(i, effect, at, effect.source().damage);
                         let owed = effect.leeched(dealt);
                         self.players[effect.owner as usize].heal(owed);
@@ -18621,16 +18508,6 @@ impl World {
         }
         dealt
     }
-}
-
-/// The shape an effect reaches a small body with: an upright column on the
-/// floor (a field, a burst, a blade's bubble), a line (a tether looking for
-/// something), or a level blade's slab (the Guillotine).
-#[derive(Clone, Copy)]
-enum EffectReach {
-    Column(V3, Fx),
-    Line(V3, V3, Fx),
-    Slab(V3, V3, Fx, Fx),
 }
 
 /// Bind a grabbed fighter, then haul them to their captor's arm's length.
