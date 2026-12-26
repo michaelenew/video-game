@@ -2087,6 +2087,7 @@ fn lantern(film: Res<Film>, mut light: Query<(&mut PointLight, &mut Transform), 
     }
 }
 
+#[allow(clippy::type_complexity)]
 fn own_words(mut mine: Query<&mut Visibility, Or<(With<Black>, With<Caption>)>>) {
     for mut seen in &mut mine {
         *seen = Visibility::Visible;
@@ -3612,9 +3613,9 @@ fn limbs(
         );
         let free = 1 - hook;
         let hauling = HAULERS.contains(&i) && t < LASH[i];
-        for n in 0..2 {
-            let shoulder = at(&bones, arms[n][0]);
-            let hand = at(&bones, arms[n][2]);
+        for (n, arm) in arms.iter().enumerate() {
+            let shoulder = at(&bones, arm[0]);
+            let hand = at(&bones, arm[2]);
             let out = across * if n == 0 { -1.0 } else { 1.0 };
             let goal = if hauling {
                 // Hand over hand, the whole back in it.
@@ -3645,8 +3646,8 @@ fn limbs(
                 }
             };
             // Never to the arm's full length: the elbow stays bent.
-            let long = (at(&bones, arms[n][1]) - shoulder).length()
-                + (hand - at(&bones, arms[n][1])).length();
+            let long =
+                (at(&bones, arm[1]) - shoulder).length() + (hand - at(&bones, arm[1])).length();
             let goal = if hauling {
                 goal
             } else {
@@ -3654,7 +3655,7 @@ fn limbs(
             };
             reach(
                 &mut bones,
-                arms[n].map(bone),
+                arm.map(bone),
                 hand.lerp(goal, tied),
                 out * 1.0 - ahead * 0.4 - Vec3::Y * 0.8,
             );
@@ -3664,10 +3665,10 @@ fn limbs(
                 let tail = tail_point(t, 0.85);
                 let to = local(tail) - shoulder;
                 let goal = shoulder + to.normalize_or(ahead) * 0.9;
-                let from = at(&bones, arms[n][2]);
+                let from = at(&bones, arm[2]);
                 reach(
                     &mut bones,
-                    arms[n].map(bone),
+                    arm.map(bone),
                     from.lerp(goal, order),
                     Vec3::NEG_Y,
                 );
@@ -3857,7 +3858,6 @@ fn irons(s: &mut Scene, now: f32, t: f32, _people: &[Vec3; MAX_PLAYERS]) {
         let from = fall.transform_point(muzzle);
         let drum = fall.transform_point(Vec3::new(1.6, DECK + 1.25, side * 1.08));
         s.bar(Form::Rod, Tone::Line, drum, from, 0.22);
-        if n == 0 {}
         // The first of the two parts under the axes, and whips back over the
         // deck; the other holds, and bends its engine.
         if n == 0 && t >= SNAP {

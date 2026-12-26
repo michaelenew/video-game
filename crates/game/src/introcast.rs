@@ -122,36 +122,6 @@ fn sod(seed: u32) -> Mesh {
     t.mesh()
 }
 
-/// A tube along `path`, `thick(k)` its radius at `k` of the way, closed to a
-/// point at the far end; its texture runs along it.
-fn tube(t: &mut Tris, path: &[Vec3], sides: usize, thick: impl Fn(f32) -> f32) {
-    if path.len() < 2 {
-        return;
-    }
-    let last = path.len() - 1;
-    let mut prev: Vec<Vec3> = Vec::new();
-    let mut up = Vec3::Y;
-    for (n, &p) in path.iter().enumerate() {
-        let d = (path[(n + 1).min(last)] - path[n.saturating_sub(1)]).normalize_or(Vec3::Y);
-        let side = d.cross(up).normalize_or(d.any_orthonormal_vector());
-        up = side.cross(d);
-        let r = thick(n as f32 / last as f32);
-        let ring: Vec<Vec3> = (0..sides)
-            .map(|i| {
-                let w = TAU * i as f32 / sides as f32;
-                p + (side * w.cos() + up * w.sin()) * r
-            })
-            .collect();
-        if n > 0 {
-            for i in 0..sides {
-                let j = (i + 1) % sides;
-                t.quad(prev[i], prev[j], ring[j], ring[i], WHITE);
-            }
-        }
-        prev = ring;
-    }
-}
-
 /// A strand of blood along `path`: flattened to `flat`, twisting as it goes,
 /// `thick(n)` its half width at the n'th point. Dark, black where it is thick,
 /// with the wet light along one edge and a glint here and there.
@@ -488,8 +458,7 @@ impl Casts {
         p: &mut Picture,
         t: f32,
         caster: Vec3,
-        hand: Vec3,
-        elbow: Vec3,
+        (hand, elbow): (Vec3, Vec3),
         plate: Vec3,
         along: Vec3,
     ) {
@@ -741,7 +710,7 @@ pub fn show(casts: Vec<Cast>, origin: Vec3, stood: Vec3, seat: usize) -> impl Co
                         joint(world, seat, "forearm.r"),
                         guess - to * 0.3 - Vec3::Y * 0.2,
                     );
-                    kept.blood(&mut p, t, caster, hand, elbow, plate, along);
+                    kept.blood(&mut p, t, caster, (hand, elbow), plate, along);
                 }
             }
         }

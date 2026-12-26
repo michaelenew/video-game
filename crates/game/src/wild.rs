@@ -871,7 +871,7 @@ pub fn place(
             n
         });
         if let Some(l) = live
-            && let Some(dim) = crate::flash::body_dim(w, &l)
+            && let Some(dim) = crate::flash::body_dim(w, l)
             && let Some(slot) = w.bred.slot_of(l.kind as usize)
         {
             // The body darkens a little round its gathering light.

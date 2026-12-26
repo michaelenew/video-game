@@ -431,7 +431,8 @@ fn bedded(
     let mut line_part = Vec::new();
     // One dark line, and no pale one beside it: every side cut costs corners
     // on the pieces next to it.
-    for (lo, hi, tone) in [(0.0, PARTING, 0.56)] {
+    {
+        let (lo, hi, tone) = (0.0, PARTING, 0.56);
         clip(&rest, (gx, gz, from + lo), &mut part);
         clip(&part, (-gx, -gz, -(from + hi)), &mut line_part);
         let mut shaded = plate;
