@@ -25,10 +25,17 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
-**HELD until the week's meter turns (26 Dec 01:00Z), the coordinator, 2026-12-24 21:04Z.** The line has this branch to f72a684d.
-The one pair allowed is walked: docs/world/playtests/2026-12-24_climb6 (nobody up; both lost the way toward the fall).
-Then, in order: (1) `docs/world/parked/rig-kills.patch` (a kill told as dead, the mites over it; not compiled), before the teacher's
-walks; (2) `help` to say that a short hold makes a short hop; (3) two walks of the giant tree, Underfall's 60c4ce09 or later, begun from the fall's
+**HELD (2026-12-26 12:32Z, the coordinator): start nothing, no workers, no cargo, until woken by message; the walks come after the
+intro's fight, and the intro's hook walks with them.** This branch holds the line b8cf5697 and, NOT YET SOUND, on top of it:
+- `obs` tells a kill as lying dead and the mites as crowded over it. It compiles; its test `mites_on_a_kill.rs` FAILS in its set-up
+  (line 21, "its neighbour is awake": the set-up copied from `sim/tests/bred_world.rs` no longer wakes kind 1; see how that test does it
+  now). So the words have not been seen to work.
+- `water.rs` and `attack_look.rs` no longer take a creature gone to rest for one struck; `help` says a short hold is a short hop. The run
+  over play and eye was stopped before its end: whether they pass is not known.
+The climb's last walks: docs/world/playtests/2026-12-24_climb6 (nobody up; both lost the way toward the fall; the start is laid anew since).
+When woken, in order: (1) mend that test, run play and eye; (2) for the tree, a start on the fall's side, (-24.9, 551.2) heading 160, where the
+pods are in view, under a name that does not give the tree away, and one in the water at (-120, 675);
+(3) two walks of the giant tree, Underfall's 60c4ce09 or later, begun from the fall's
 foot if they turn to it by themselves, else in the water at (-120, 675); a pod is in view from (-138, 558.5) y 45.9 heading 322;
 (3b) two walks of the climb on the line's head once Underfall's 0af43a2a is on it (never 2f7b82fb); one new question: at the
 first lift's top, facing the fall, do they see the next rest at the right, or jump at the fall again?

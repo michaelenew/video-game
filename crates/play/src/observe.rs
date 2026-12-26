@@ -625,6 +625,7 @@ impl Session {
         if w.bred.on {
             let (origin, ground) = (w.map_origin(), w.terrain());
             let high = sim::breed::world::on_the_lid(w);
+            let dead = self.bred_dead();
             for kind in sim::breed::world::drawn_in(w.arena) {
                 let Some(l) = w.bred.body_of(kind, w.frame as i32, origin, &ground, high) else {
                     continue;
@@ -651,7 +652,13 @@ impl Session {
                 {
                     ("parting round you".to_string(), None)
                 } else {
+                    let over = sim::breed::world::genome_of(kind).mind.flocks_to_the_dead()
+                        && dead
+                            .iter()
+                            .any(|(_, p)| flat_gap(*p, at) <= m(sim::tuning::breed_eat()));
                     let words = match l.act {
+                        // The kinds that come to the dead, drawn in over one.
+                        _ if over => "crowded over a dead body",
                         // `share` is half the raw bits of its share of its top
                         // speed: over half of it is no walk.
                         1 if l.share > 1 << 14 => "running",
@@ -948,6 +955,21 @@ impl Session {
             fallen.push_str(&format!(
                 "\nc{i} {} d{:.1} {} LYING DEAD",
                 if c.kind == 0 { "adult" } else { "young" },
+                m(V3::new(to.x, Fx::ZERO, to.z).flat_len()),
+                bearing_text(self.off_look(to)),
+            ));
+        }
+        // ... and for the place's own creatures: two walkers could not tell a kill from a thing
+        // that had left the picture (2026-12-24).
+        for (kind, at) in self.bred_dead() {
+            let point = at.add(V3::new(Fx::ZERO, Fx::ratio(3, 10), Fx::ZERO));
+            if !self.visible(point) {
+                continue;
+            }
+            let to = at.sub(self.w.players[0].pos);
+            fallen.push_str(&format!(
+                "\n{} d{:.1} {} LYING DEAD",
+                bred_name(kind, false),
                 m(V3::new(to.x, Fx::ZERO, to.z).flat_len()),
                 bearing_text(self.off_look(to)),
             ));
@@ -1582,6 +1604,21 @@ impl Session {
         if !self.hostile_kinds.contains(&name) {
             self.hostile_kinds.push(name);
         }
+    }
+
+    /// The place's creatures that lie dead: which kind, and where (the world's frame).
+    fn bred_dead(&self) -> Vec<(usize, V3)> {
+        let w = &self.w;
+        if !w.bred.on {
+            return Vec::new();
+        }
+        let fresh = w.bred.live.iter().filter(|l| l.here() && !l.alive());
+        let old = w.bred.lying(w.map_origin());
+        fresh
+            .copied()
+            .chain(old.into_iter().flatten())
+            .map(|l| (l.kind as usize, l.pos()))
+            .collect()
     }
 
     /// Has this body died (not merely gone out of sight)?

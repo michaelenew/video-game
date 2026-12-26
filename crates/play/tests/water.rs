@@ -103,7 +103,12 @@ fn a_swimmer_hits_what_the_crosshair_is_on() {
                 s.run(&format!("look at b{kind}; step 2"));
                 let health = |s: &play::Session| {
                     let b = &s.world().bred;
-                    b.slot_of(kind).map_or(0, |i| i32::from(b.live[i].health))
+                    // Gone from the pool is a kill or a sleep, and a sleep is no blow landed.
+                    match b.slot_of(kind) {
+                        Some(i) => i32::from(b.live[i].health),
+                        None if b.slain >> kind & 1 != 0 => 0,
+                        None => panic!("b{kind} went to rest, not down"),
+                    }
                 };
                 let was = health(&s);
                 s.run(&format!("raw {button} 4; step 60"));

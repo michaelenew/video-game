@@ -98,8 +98,8 @@ INTENTS auto (scripted hunter plan for the creature) | approach | attack |
         are listed in the reply.
 HOP     hop [at <x> <z>] [run 3m|0.5s] [hold 0.6s] [left|right|back] [air <dir> [after 0.3s]] [dodge [0.3s]]
         you make one jump yourself, toward the look (`at`: the look goes to a place on your screen first).
-        A run-up that comes to an edge jumps there. Left out: no run-up, the jump held all the way, the same key held in the air, no dodge. `air`
-        takes forward back left right none. The look stays yours. It ends when you land, hang by your
+        A run-up that comes to an edge jumps there. Left out: no run-up, the jump held all the way, the same key held in the air, no dodge.
+        `hold 0.1s` is a tap: lower and shorter than one held all the way. `air` takes forward back left right none. The look stays yours. It ends when you land, hang by your
         hands or are afloat, and says how it went against what the crosshair was on at take-off.
         hops: the jumps you have made and how each went.
 BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [10s] | fight <id|near> [8s]
