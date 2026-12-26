@@ -60,9 +60,11 @@ fn mid(w: &World, kind: usize) -> V3 {
 }
 
 fn hp(w: &World, kind: usize) -> i32 {
-    w.bred
+    let s = w
+        .bred
         .slot_of(kind)
-        .map_or(0, |s| w.bred.live[s].health as i32)
+        .expect("it has gone to rest: nothing is being measured");
+    w.bred.live[s].health as i32
 }
 
 /// Hold the creature where it is.
