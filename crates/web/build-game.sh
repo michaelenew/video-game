@@ -2,6 +2,11 @@
 # Build the whole game as a web page.
 #
 #   ./crates/web/build-game.sh   ->  target/web/
+#   ./crates/web/build-game.sh --quick
+#
+# `--quick` is for a check on this machine (`scripts/web-smoke.sh`): the same
+# source without the pass over the whole program, a third larger and a little
+# slower, in a fraction of the time. Never publish one.
 #
 # Three files, a marker and a folder: the page, the wasm-bindgen glue, the
 # module, and `assets/` with the characters' models, fetched as they are wanted.
@@ -31,8 +36,12 @@ if [ "${1:-}" = --from ]; then
   exit 0
 fi
 
+PROFILE=wasm-release
+if [ "${1:-}" = --quick ]; then
+  PROFILE=wasm-quick
+fi
 OUT=target/web
-WASM=target/wasm32-unknown-unknown/wasm-release/game.wasm
+WASM=target/wasm32-unknown-unknown/$PROFILE/game.wasm
 
 # ---------------------------------------------------------------------------
 # The glue generator has to match the crate it is generating glue for.
@@ -69,7 +78,7 @@ FROM=$(source_now)
 rm -f target/web-from.txt
 # The messages say where the game's build script put what it baked.
 MESSAGES=target/web-build.json
-./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile wasm-release \
+./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile "$PROFILE" \
   --message-format=json-render-diagnostics >"$MESSAGES"
 
 rm -rf "$OUT"
@@ -147,6 +156,7 @@ PY
 # GitHub Pages runs Jekyll over anything without this, which is slower and has
 # opinions about files beginning with an underscore.
 touch "$OUT/.nojekyll"
+[ "$PROFILE" = wasm-release ] || FROM="$FROM quick"
 echo "$FROM" > target/web-from.txt
 
 echo
