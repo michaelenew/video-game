@@ -508,7 +508,7 @@ pub(crate) fn ride(lore: &mut Lore, mut ride: impl FnMut(&mut V3, Fx)) {
             lore::from_cm(h.at[2]),
         );
         let was = at.y;
-        ride(&mut at, Fx::ratio(1, 32));
+        ride(&mut at, crate::arena::SKIN);
         if at.y != was {
             h.at[1] = lore::to_cm(at.y);
             set(lore, i, h);

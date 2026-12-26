@@ -298,6 +298,9 @@ pub const LAIN: u16 = 600;
 /// How many carcasses outlast their records: what the pool's bytes leave.
 pub const CARCASSES: usize = 2;
 
+/// How far off the floor a carcass kept to a decimetre may read.
+const DECIMETRE_SLACK: Fx = Fx::ratio(1, 8);
+
 /// **A carcass with no record**: its row, which way it lies, and where, in
 /// decimetres of the map, so a change of frame does not move it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -712,7 +715,7 @@ impl Pool {
                 place(c.z, map_origin.z),
             );
             let was = at.y;
-            ride(&mut at, Fx::ratio(1, 8));
+            ride(&mut at, DECIMETRE_SLACK);
             if at.y != was {
                 let y = at.y.add(map_origin.y).raw() as i64;
                 c.y = ((y * 10 + 32768) >> 16).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
