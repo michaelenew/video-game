@@ -1895,7 +1895,7 @@ mod tests {
                         }
                     }
                 }
-                sim::arena::Shape::Box => panic!("no box in the trunk"),
+                sim::arena::Shape::Box | sim::arena::Shape::Deck { .. } => panic!("no box in the trunk"),
             }
         }
         out
