@@ -683,6 +683,15 @@ fn the_dash_is_only_offered_where_it_can_arrive() {
 // The tally
 // ---------------------------------------------------------------------------
 
+/// What the marks her blow spent are still to pop for (`sim::pops`).
+fn popping(w: &World) -> i32 {
+    w.pops
+        .iter()
+        .filter(|p| p.pending())
+        .map(|p| i32::from(p.total))
+        .sum()
+}
+
 #[test]
 fn only_the_finishers_cash_the_tally() {
     // A Shuriken on a marked body adds to the tally; it does not spend it.
@@ -702,7 +711,8 @@ fn only_the_finishers_cash_the_tally() {
     for _ in 0..20 {
         step(&mut w, 0);
         if hurt(&w) > 0 {
-            first = hurt(&w);
+            // The blow, and what is to pop after it.
+            first = hurt(&w) + popping(&w);
             break;
         }
     }
@@ -865,7 +875,7 @@ fn the_reave_cashes_from_any_distance_up_to_its_sweet_spot() {
         for f in 0..30 {
             step(&mut w, 0);
             if spent_at.is_none() && w.players[1].marks == 0 {
-                spent_at = Some((f, before - w.players[1].health));
+                spent_at = Some((f, before - w.players[1].health + popping(&w)));
             }
         }
         let (_, took) = spent_at.unwrap_or_else(|| {

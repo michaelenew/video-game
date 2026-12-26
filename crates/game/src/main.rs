@@ -1703,6 +1703,11 @@ fn shot_reap(w: &mut World) {
 /// their hold, `broke` a full tally that has just gone, `sentence` the death
 /// mark with half its time left and `echo` the Sentence just gone off.
 /// `DEMO=0`; read once at start (2026-12-15).
+///
+/// **In a hunt** the marks are on the creature, which is stood with its head
+/// `apart` metres in front of player one (three if not said), facing her and
+/// holding still: what a blow on an animal is filmed with, `SHOT_TALLY=0` for
+/// one with no marks on it (2026-12-26).
 fn shot_tally(w: &mut World) {
     let Some(spec) = platform::env("SHOT_TALLY") else {
         return;
@@ -1712,10 +1717,33 @@ fn shot_tally(w: &mut World) {
     // fixed at six metres, and the Anvil's box stood behind the body).
     let mut parts = spec.split('@');
     let how = parts.next().unwrap_or("").to_string();
-    let apart: f32 = parts.next().and_then(|v| v.parse().ok()).unwrap_or(6.0);
+    let apart: Option<f32> = parts.next().and_then(|v| v.parse().ok());
     let round: f32 = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let p = w.players[0];
     let metres = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let marks = match how.as_str() {
+        "full" => sim::tuning::mark_cap(),
+        n => n.parse().unwrap_or(0).min(sim::tuning::mark_cap()),
+    };
+    if let Some(beast) = w.monster_mut() {
+        let sp = beast.sp();
+        let Some(head) = sp.parts.iter().position(|q| q.name.contains("head")) else {
+            return;
+        };
+        let sh = sp.shape(head);
+        let mid = sh.min.x.add(sh.max.x).div(sim::Fx::from_int(2));
+        beast.pos = sim::V3::new(
+            p.pos.x.add(mid).add(metres(apart.unwrap_or(3.0))),
+            p.pos.y,
+            p.pos.z,
+        );
+        beast.yaw = sim::Fx::from_raw(1 << 15);
+        beast.brain.think_left = u16::MAX;
+        beast.marks = marks;
+        beast.mark_clock = 40_000;
+        return;
+    }
+    let apart = apart.unwrap_or(6.0);
     let (s, c) = round.to_radians().sin_cos();
     let along = sim::V3::new(
         p.facing.x.mul(metres(c)).sub(p.facing.z.mul(metres(s))),

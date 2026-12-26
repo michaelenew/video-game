@@ -11,8 +11,12 @@ use sim::class::ALL_CLASSES;
 use sim::moves;
 use sim::tuning as t;
 
+/// The blow the pops are worked out against to print them as multiples.
+const SHOWN_AS: i32 = 1000;
+
 /// The safe charge distance, for a move that charges: how much of the gap a
 /// walk closes over the longest hold, with a note on what the hold buys.
+
 fn charge_note(class: sim::class::Class, slot: u8, m: &moves::Move) -> Option<String> {
     let charge = moves::charge(class, slot)?;
     if m.channel == 0 {
@@ -152,11 +156,11 @@ fn main() {
             );
             // Spent marks pop after the blow (`sim::pops`): what each pop is,
             // as a multiple of the finisher.
-            let whole = Fx::from_int(1000).mul(full).to_int();
-            let pops = sim::pops::Pop::new(0, 1, 1000, whole, t::mark_cap(), 0, Fx::ONE);
+            let whole = Fx::from_int(SHOWN_AS).mul(full).to_int();
+            let pops = sim::pops::Pop::new(0, 1, SHOWN_AS, whole, t::mark_cap(), 0, Fx::ONE);
             if let Some(pop) = pops {
                 let each: Vec<String> = (1..=t::mark_cap())
-                    .map(|k| format!("x{}", hundredths(Fx::ratio(pop.worth(k), 1000))))
+                    .map(|k| format!("x{}", hundredths(Fx::ratio(pop.worth(k), SHOWN_AS))))
                     .collect();
                 println!(
                     "  pops: the blow x1, then a mark every {}f: {}  (a full tally's last x{} of its share)",

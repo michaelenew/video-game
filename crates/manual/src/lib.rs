@@ -1478,7 +1478,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_TALLY=n",
-                "Start with player two six metres in front of player one carrying n of the Shadow Reaver's marks, held a long time so a capture can look at them. SHOT_TALLY=full is all five (the bright ring and crown), flicker five in the last of their hold, broke a full tally that has just gone all at once, sentence the Sentence's death mark with half its time left, echo the Sentence just gone off. A distance and an angle may follow -- SHOT_TALLY=4@15@25 is four marks, fifteen metres off, twenty-five degrees round from her facing toward +z -- so a capture can compare four with five at any range. Pair it with SHOT_FRAME (a small one) and DEMO=0.",
+                "Start with player two six metres in front of player one carrying n of the Shadow Reaver's marks, held a long time so a capture can look at them. SHOT_TALLY=full is all five (the bright ring and crown), flicker five in the last of their hold, broke a full tally that has just gone all at once, sentence the Sentence's death mark with half its time left, echo the Sentence just gone off. In a hunt the marks are on the creature instead, stood with its head in front of player one and holding still (SHOT_TALLY=0 for none). A distance and an angle may follow -- SHOT_TALLY=4@15@25 is four marks, fifteen metres off, twenty-five degrees round from her facing toward +z -- so a capture can compare four with five at any range. Pair it with SHOT_FRAME (a small one) and DEMO=0.",
             ),
             e(
                 "SHOT_PORTRAIT=seat,angle,distance,height",
