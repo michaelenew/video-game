@@ -3098,3 +3098,25 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 19:30 UTC — The trench and the towed cart merged
 
 - **Engine 09be2afc0 merged**: while the tail is out and moving its hole is dragged into a trench (8 m wide, 2.25 m deep, a ramp at its end, every mover out in 2.5 s); the cart lies on broken ground and whoever is lashed stays aboard. My gate of it joined to the line bda80d3c: PASS, 1,079 s, 3,892 passed. The lead's page: every step passed on its build, not in one run (the two-tab menu step ran into its own 18-minute limit, now 30). World 26,064 B when last measured. Not ridden by hand. This is finished intro work brought home; the intro's scene stays paused and Engine is parked.
+
+## 2026-12-26 22:15Z: the courses' first taste, and a course builds no creature
+
+Merged Engine bfb192f6b, which is Systems 3c0f4659 (the first taste: "Courses"
+on the front screen, four Champion courses in the stand-in yard, a clock, a
+best time, a hunter's time) plus one file, load.rs. It held the line's head
+b6e7c048, so no gate of mine. Systems on 3c0f4659: gate PASS 756 s, 3,706
+passed (42 unchanged programs left out); web-smoke exit 0; versus-check PASS.
+Engine on bfb192f6b: gate PASS 1,128 s, 3,906 passed; the course and the menu
+opened on the page, the full web-smoke NOT run there.
+
+Not right: nobody has played it by hand; no opening time on a graphics card
+(without one: 47 s by link, the menu up after 84 s, then 24 s to a course);
+the hammer course is to be re-laid (the owner: last cluster in a ring, more
+targets); the yard is the stand-in in the valley, not the camp under the wall.
+
+The owner, same evening: small changes had taken hours ("every prompt is
+interpreted with maximal freedom"). From now: the smallest change that does
+the ask, pictures before full checks, every offer lists its files and why.
+Rig owns how long builds and checks take; Engine cleans the core (audit:
+snapshot lists, shapes touching bodies, a blow landing, lingering things) and
+cuts the Underfall's load time.
