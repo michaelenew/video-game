@@ -1030,3 +1030,19 @@ fn two_are_kept_light() {
     assert_eq!(health(1), t::quarry_health());
     assert!(health(2) - health(1) < health(3) - health(2));
 }
+
+/// **Nobody stands safe under the arch**: the length of it lifts before it
+/// rolls, and it still comes down on whoever is beneath, from the root out,
+/// and on everyone it crosses after.
+#[test]
+fn a_roll_leaves_no_shelter_under_its_arch() {
+    let w = rolled();
+    for far in (4..=22).step_by(3) {
+        for off in (0..=9).step_by(3) {
+            assert!(
+                rolled_on(&w, far, off, None).0 > 0,
+                "{far} m out and {off} m over: it passed over them"
+            );
+        }
+    }
+}
