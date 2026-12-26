@@ -15,6 +15,7 @@
 
 #![allow(dead_code, unused_imports)]
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sim::arena::{ArenaId, Terrain};
 use sim::class::MOVERS;
@@ -388,23 +389,41 @@ impl Graph {
 }
 
 /// Map `f` over `items` on every core there is: a probe is a pure function
-/// of the ground, so the order they finish in changes nothing.
+/// of the ground, so the order they finish in changes nothing, and the
+/// answers come back in the items' own order. **Each core takes the next few
+/// as it comes free**, never a fixed share: the flood lists its nodes
+/// nearest first, so the costly ones (the edges up on the ridges) sit
+/// together at the far end, and one share a core left three cores idle.
 fn par<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    const AT_A_TIME: usize = 4;
     let n = std::thread::available_parallelism()
         .map_or(1, |n| n.get())
         .min(8);
-    let size = items.len().div_ceil(n).max(1);
-    std::thread::scope(|s| {
-        let f = &f;
-        let hands: Vec<_> = items
-            .chunks(size)
-            .map(|chunk| s.spawn(move || chunk.iter().map(f).collect::<Vec<R>>()))
+    let next = AtomicUsize::new(0);
+    let mut done: Vec<(usize, Vec<R>)> = std::thread::scope(|s| {
+        let (f, next) = (&f, &next);
+        let hands: Vec<_> = (0..n.min(items.len().div_ceil(AT_A_TIME)))
+            .map(|_| {
+                s.spawn(move || {
+                    let mut mine = Vec::new();
+                    loop {
+                        let from = next.fetch_add(AT_A_TIME, Ordering::Relaxed);
+                        if from >= items.len() {
+                            return mine;
+                        }
+                        let to = items.len().min(from + AT_A_TIME);
+                        mine.push((from, items[from..to].iter().map(f).collect()));
+                    }
+                })
+            })
             .collect();
         hands
             .into_iter()
             .flat_map(|h| h.join().expect("a probe panicked"))
             .collect()
-    })
+    });
+    done.sort_unstable_by_key(|d| d.0);
+    done.into_iter().flat_map(|d| d.1).collect()
 }
 
 /// Nodes that can reach `goal` along the graph's edges: a search backward
@@ -510,19 +529,35 @@ fn the_walk(terr: &Terrain, spawn: V3, speed: Fx) -> &'static Graph {
 /// pointing at where they want to be. A sheer lip, jumped from anywhere along
 /// it, is a way out; so is a gap between trunks that the jumps either side
 /// of the gap's own bearing also clear.
-fn steady(lands: &[Option<V3>]) -> Vec<V3> {
-    let n = lands.len();
+///
+/// **A bearing is flown only while it can still count**: one that lands
+/// nowhere rules out itself and both its neighbours, so a neighbour of a
+/// ruled-out bearing that nothing else asks about is never flown. The answer
+/// is the one flying all of them gives.
+fn steady(n: usize, mut fly: impl FnMut(usize) -> Option<V3>) -> Vec<V3> {
+    let mut flown: Vec<Option<Option<V3>>> = vec![None; n];
     let near = |a: V3, b: V3| {
         let (ca, cb) = (cell_of(a), cell_of(b));
         (ca.0 - cb.0).abs() <= 1 && (ca.1 - cb.1).abs() <= 1
     };
-    (0..n)
-        .filter_map(|i| {
-            let here = lands[i]?;
-            let (a, b) = (lands[(i + n - 1) % n]?, lands[(i + 1) % n]?);
-            (near(here, a) && near(here, b)).then_some(here)
-        })
-        .collect()
+    let mut out = Vec::new();
+    for i in 0..n {
+        let three = [i, (i + n - 1) % n, (i + 1) % n];
+        if three.iter().any(|&k| flown[k] == Some(None)) {
+            continue;
+        }
+        let here = *flown[i].get_or_insert_with(|| fly(i));
+        let Some(here) = here else {
+            continue;
+        };
+        if three[1..].iter().all(|&k| {
+            let side = *flown[k].get_or_insert_with(|| fly(k));
+            side.is_some_and(|p| near(here, p))
+        }) {
+            out.push(here);
+        }
+    }
+    out
 }
 
 /// Add a mover's jumps, from every node that cannot get home without them
@@ -553,11 +588,9 @@ fn add_jumps_from(terr: &Terrain, g: &mut Graph, mover: &Mover, mut frontier: Ve
             // only from where the footing runs out.
             if failed > 0 {
                 for j in &mover.jumps {
-                    let lands: Vec<Option<V3>> = dirs
-                        .iter()
-                        .map(|&d| jump(terr, from, d, j, mover.speed))
-                        .collect();
-                    out.extend(steady(&lands));
+                    out.extend(steady(dirs.len(), |k| {
+                        jump(terr, from, dirs[k], j, mover.speed)
+                    }));
                 }
             }
             out
