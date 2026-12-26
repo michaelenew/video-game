@@ -333,24 +333,26 @@ pub fn spawn(
                 &mut commands,
                 Held::Pack,
                 &[
-                    (&ball, &leather, Vec3::Y * 0.22, Vec3::new(0.62, 0.46, 0.44)),
-                    (&rod, &linen, Vec3::Y * 0.47, Vec3::new(0.16, 0.56, 0.16)),
+                    // Her pack, a bedroll laid across it, and its strap.
+                    (&cube, &leather, Vec3::Y * 0.21, Vec3::new(0.46, 0.42, 0.28)),
+                    (&ball, &linen, Vec3::Y * 0.50, Vec3::new(0.66, 0.20, 0.22)),
+                    (&cube, &grip, Vec3::Y * 0.22, Vec3::new(0.07, 0.45, 0.30)),
                 ],
             ),
             3 => {
-                prop(&mut commands, Held::Orbit(0), &[(&rough, &stone, Vec3::ZERO, Vec3::splat(0.22))]);
+                prop(&mut commands, Held::Orbit(0), &[(&rough, &stone, Vec3::ZERO, Vec3::splat(0.30))]);
                 prop(
                     &mut commands,
                     Held::Orbit(1),
                     &[
-                        (&ball, &flame, Vec3::ZERO, Vec3::splat(0.14)),
-                        (&ball, &flame, Vec3::Y * 0.08, Vec3::new(0.08, 0.16, 0.08)),
+                        (&ball, &flame, Vec3::ZERO, Vec3::splat(0.20)),
+                        (&ball, &flame, Vec3::Y * 0.12, Vec3::new(0.11, 0.24, 0.11)),
                     ],
                 );
-                prop(&mut commands, Held::Orbit(2), &[(&ring, &air, Vec3::ZERO, Vec3::splat(0.20))]);
+                prop(&mut commands, Held::Orbit(2), &[(&ring, &air, Vec3::ZERO, Vec3::splat(0.30))]);
             }
             4 => {
-                prop(&mut commands, Held::Blood, &[(&ball, &blood, Vec3::ZERO, Vec3::splat(0.14))]);
+                prop(&mut commands, Held::Blood, &[(&ball, &blood, Vec3::ZERO, Vec3::splat(0.22))]);
                 for k in 0..3 {
                     prop(
                         &mut commands,
