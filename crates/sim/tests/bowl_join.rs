@@ -144,7 +144,9 @@ fn a_body_put_down_anywhere_in_the_bowl_stands_on_it() {
                     && z >= f64::from(h.1)
                     && z < f64::from(h.3)
             });
-            if over_hole || !inside(x, z) {
+            // Past the edge a body is set back inside (`tests/bowl_edge.rs`).
+            let past = bowl::past_the_edge(V3::new(q(x), Fx::ZERO, q(z))).is_some();
+            if over_hole || past || !inside(x, z) {
                 continue;
             }
             let grass = DATUM + f(land.height(q(x), q(z)));
