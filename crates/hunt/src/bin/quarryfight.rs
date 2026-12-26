@@ -11,7 +11,8 @@
 //! `--crew` sends all five that move at it at once, friendly fire off, and
 //! says how it went and who fell; `--crew 2` sends two, the classes taken in
 //! turn. Whose blow did what is not said: the simulation keeps no such count,
-//! and it cannot be read off from outside. `--times 3` gives the tail three times its
+//! and it cannot be read off from outside. `--more 40` and `--hastes 20` try
+//! what each hunter after the first adds, in hundredths. `--times 3` gives the tail three times its
 //! health and each plate three times its worth, to ask what a crew's animal
 //! would need; it changes nothing that is committed.
 
@@ -36,6 +37,15 @@ fn main() {
         for knob in [Scalar::QuarryHealth, Scalar::QuarryPlateTakes] {
             let raw = sim::oven::scalar(knob);
             sim::oven::set_scalar(knob, raw * times);
+        }
+    }
+    // Shares, in hundredths, tried without being committed.
+    for (flag, knob) in [
+        ("--more", Scalar::QuarryMore),
+        ("--hastes", Scalar::QuarryHastes),
+    ] {
+        if let Some(n) = arg(flag).and_then(|n| n.parse::<i64>().ok()) {
+            sim::oven::set_scalar(knob, (n * 65536 / 100) as i32);
         }
     }
     let fights: u32 = arg("--fights").and_then(|n| n.parse().ok()).unwrap_or(20);

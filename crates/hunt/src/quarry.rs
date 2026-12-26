@@ -471,7 +471,7 @@ pub struct How {
 
 /// **Play one hunt**, for up to `limit` frames.
 pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fight {
-    let mut w = World::quarry_hunt([class; 2], standoff, seed);
+    let mut w = World::quarry_hunt([class], standoff, seed);
     w.players[1].health = 0;
     let mut plan = QuarryPlan::new(0, class, seed);
     plan.heedless = how.heedless;

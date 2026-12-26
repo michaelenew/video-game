@@ -9,7 +9,7 @@ fn f(v: Fx) -> f32 {
 }
 
 fn alone(standoff: i32, seed: u32) -> World {
-    let mut w = World::quarry_hunt([Class::Champion; 2], standoff, seed);
+    let mut w = World::quarry_hunt([Class::Champion], standoff, seed);
     w.players[1].health = 0;
     w
 }
@@ -761,4 +761,14 @@ fn what_it_takes_inside_a_socket_rouses_it() {
     assert_eq!(blows, (t::quarry_roused() + 299) / 300);
     w.advance([Input::default(); 2]);
     assert!(Tail::of(&w.bred.live[0]).roused());
+}
+
+/// **A crew wakes a bigger one**: more health, and plates worth more of it.
+#[test]
+fn it_is_bigger_for_a_crew() {
+    let health = |n: usize| quarry::health_for(n);
+    assert_eq!(health(1), t::quarry_health());
+    assert!(health(5) > health(3) && health(3) > health(1));
+    let w = World::quarry_hunt(sim::class::MOVERS, 20, 1);
+    assert_eq!(w.bred.live[0].health as i32, health(5));
 }
