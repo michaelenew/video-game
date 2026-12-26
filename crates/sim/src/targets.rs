@@ -413,7 +413,9 @@ impl Course {
 
     /// The line to show while wave `wave` stands.
     pub fn says(&self, wave: u8) -> &'static str {
-        self.sections.get(wave as usize).map_or(self.line, |s| s.line)
+        self.sections
+            .get(wave as usize)
+            .map_or(self.line, |s| s.line)
     }
 
     pub fn start_at(&self) -> V3 {
@@ -567,7 +569,9 @@ pub(crate) fn struck(pack: &mut Pack, critters: &mut Critters, i: usize, by: By)
     }
     c.health -= 1;
     c.slot = t::target_blow_gap();
-    c.timer = target.mend;
+    // One that mends counts down to being whole; one that does not counts
+    // up, the frames since this blow (`World::target_since_blow`).
+    c.timer = if target.mend > 0 { target.mend } else { 1 };
     c.perch[2] = 0;
     if c.health <= 0 {
         c.health = 0;
@@ -732,6 +736,16 @@ impl World {
         if let Mechanic::Shadow(_) = p.mechanic {
             p.mechanic = Mechanic::Shadow(crate::class::Shadow::attending(p.pos, p.facing));
         }
+    }
+
+    /// **Frames since target `k` last took a blow that counted**, for one
+    /// that does not mend; `None` if it has taken none, mends, or is no
+    /// target. Kept in the critter's `timer`, which such a one leaves unused.
+    pub fn target_since_blow(&self, k: usize) -> Option<u16> {
+        let now = self.standing_course()?;
+        let c = self.critters.get(k)?;
+        let target = now.course.targets.get(c.role as usize)?;
+        (c.has(flag::TARGET) && target.mend == 0 && c.timer > 0).then(|| c.timer.saturating_sub(2))
     }
 
     /// **The section's time**: frames left and frames in all, while the
@@ -977,7 +991,11 @@ impl World {
             c.clock = c.clock.saturating_add(1);
             c.slot = c.slot.saturating_sub(1);
             c.perch[2] = (c.perch[2] - 1).max(0);
-            if c.alive() && c.timer > 0 && c.health < target.blows as i16 {
+            if target.mend == 0 {
+                if c.timer > 0 {
+                    c.timer = c.timer.saturating_add(1);
+                }
+            } else if c.alive() && c.timer > 0 && c.health < target.blows as i16 {
                 c.timer -= 1;
                 if c.timer == 0 {
                     c.health = target.blows as i16;

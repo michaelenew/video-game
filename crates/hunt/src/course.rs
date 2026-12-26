@@ -291,7 +291,12 @@ impl Runner {
 
     /// Is target `i` partly broken and closing up again?
     fn mending(&self, w: &World, i: usize) -> bool {
-        w.critters[i].alive() && w.critters[i].timer > 0
+        let c = &w.critters[i];
+        let mends = w
+            .standing_course()
+            .and_then(|s| s.course.targets.get(c.role as usize))
+            .is_some_and(|t| t.mend > 0);
+        c.alive() && mends && c.timer > 0
     }
 
     fn mark_of(&self, w: &World, i: usize) -> Mark {

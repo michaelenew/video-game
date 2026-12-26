@@ -200,7 +200,10 @@ fn update(
             !watching
                 && s.time.is_none()
                 && untouched
-                && sim::V3::new(d.x, sim::Fx::ZERO, d.z).flat_len().to_f32_for_render() < 1.5
+                && sim::V3::new(d.x, sim::Fx::ZERO, d.z)
+                    .flat_len()
+                    .to_f32_for_render()
+                    < 1.5
                 && p.vel.flat_len().to_f32_for_render() < 0.5
         })
         .map_or("", |section| section.why);

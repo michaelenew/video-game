@@ -196,9 +196,12 @@ fn heavy_and_in_order() {
     let near = Fx::ratio(15, 10);
     // Heavy: the hammer course's first.
     let mut w = before(1, 0, near);
+    assert_eq!(w.target_since_blow(0), None);
     once(&mut w, HAMMER, 0);
     assert_eq!(w.critters[0].health, 2);
+    let since = w.target_since_blow(0).expect("a blow counted");
     idle(&mut w, 300);
+    assert_eq!(w.target_since_blow(0), Some(since + 300));
     assert_eq!(w.critters[0].health, 2, "a heavy one does not mend");
     // In order: sword, sword, hammer.
     let mut w = before(3, 0, near);
