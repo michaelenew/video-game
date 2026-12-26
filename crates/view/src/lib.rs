@@ -16,6 +16,7 @@ pub mod camcheck;
 pub mod camera;
 pub mod clips;
 pub mod dodge;
+pub mod dust;
 pub mod heave;
 pub mod hits;
 pub mod hud;
