@@ -8,8 +8,11 @@
 //! two irons are in the tail and it runs.
 //!
 //! Each hunter has a list of [`Cue`]s. A cue does one thing until something
-//! has **really happened** in the world, with a time limit, so that a change of
-//! tuning shifts the scene rather than stopping it. Over the cues is one
+//! has **really happened** in the world. What touches the tail waits on what
+//! the tail is doing -- down, held, a plate cracked, open or off, running --
+//! and never on a count of frames; a time is only ever the latest limit, after
+//! which the hunter tries again at the next chance. So a change of the tail's
+//! timing shifts the scene rather than stopping it. Over the cues is one
 //! reflex: get out from under the tail.
 //!
 //! The places and times here are level data, as an arena's table of boxes is.
@@ -207,6 +210,8 @@ pub enum Until {
     Burst,
     /// The tail is lying where it can be got at.
     Down,
+    /// A blow of it is on its way down, or lying: it can be seen where.
+    Blow,
     Held,
     Cracked(usize),
     /// Cracked and prised some way open, or off.
@@ -268,6 +273,12 @@ static RECRUITS: [Cue; 5] = [
     STAY,
 ];
 
+/// Scatter to a place, and leave it the moment a blow shows where the tail
+/// will lie.
+const fn scatter(place: Place) -> Cue {
+    cue(Act::Go(place), Until::Blow, 900)
+}
+
 /// A big move from a station, for [`Act::Strike`].
 const fn strike(after: Until, from: Place, near: i32, at: At, until: Until) -> Cue {
     cue(
@@ -285,7 +296,7 @@ const fn strike(after: Until, from: Place, near: i32, at: At, until: Until) -> C
 /// The Elementalist pins it.
 static ELEMENTALISTS: [Cue; 4] = [
     MARCH,
-    go(root(300, 110)),
+    scatter(root(300, 110)),
     strike(
         Until::Burst,
         piece(GRIPPED, 100, 0),
@@ -299,7 +310,7 @@ static ELEMENTALISTS: [Cue; 4] = [
 /// Dace: the bear, and a plate cracks.
 static DACES: [Cue; 4] = [
     MARCH,
-    go(root(280, -90)),
+    scatter(root(280, -90)),
     strike(
         Until::Held,
         piece(PLATE, -68, 0),
@@ -313,7 +324,7 @@ static DACES: [Cue; 4] = [
 /// The Reaver: into the crack, and levers it wider.
 static REAVERS: [Cue; 4] = [
     MARCH,
-    go(root(220, 80)),
+    scatter(root(220, 80)),
     strike(
         Until::Cracked(PLATE),
         piece(PLATE, 75, 0),
@@ -327,7 +338,7 @@ static REAVERS: [Cue; 4] = [
 /// The Blood mage's thorns prise it.
 static BLOODS: [Cue; 4] = [
     MARCH,
-    go(root(320, -130)),
+    scatter(root(320, -130)),
     strike(
         // Her threads are a second coming: she reaches as soon as there is
         // a crack, and they go back in after the Reaver has opened it.
@@ -343,7 +354,7 @@ static BLOODS: [Cue; 4] = [
 /// Maren's lance takes a plate off.
 static MARENS: [Cue; 4] = [
     MARCH,
-    go(root(340, 90)),
+    scatter(root(340, 90)),
     strike(
         Until::Off(PLATE),
         piece(GRIPPED, -40, 0),
@@ -364,7 +375,7 @@ static GUNNER_ONE: [Cue; 9] = [
     go(cart(30, -13)),
     wait(At::Root, Until::Off(SOCKETS[0]), u16::MAX),
     wait(At::Plate(SOCKETS[0]), Until::Off(SOCKETS[1]), u16::MAX),
-    cue(Act::Fire(0), Until::Fast(0), 1200),
+    cue(Act::Fire(0), Until::Fast(0), u16::MAX),
     ABOARD,
 ];
 
@@ -374,7 +385,7 @@ static GUNNER_TWO: [Cue; 7] = [
     go(cart(30, 13)),
     wait(At::Root, Until::Off(SOCKETS[0]), u16::MAX),
     wait(At::Plate(SOCKETS[1]), Until::Off(SOCKETS[1]), u16::MAX),
-    cue(Act::Fire(1), Until::Fast(1), 1200),
+    cue(Act::Fire(1), Until::Fast(1), u16::MAX),
     ABOARD,
 ];
 
@@ -410,6 +421,9 @@ struct Hand {
     last: V3,
 }
 
+/// The latest after the tail has come down that the Vise is still worth
+/// pressing: it takes over a second to close.
+const JUST_DOWN: u16 = 20;
 /// Frames a jump is held: to clear the deck, and the tail.
 const JUMP_HELD: u8 = 16;
 /// Frames the key is up between two presses.
@@ -437,6 +451,8 @@ pub struct Crew {
     opened: bool,
     /// Frames the sockets have lain waiting for the irons.
     waited: u16,
+    /// Frames since the tail last came down, nought while it is up.
+    down_for: u16,
 }
 
 impl Crew {
@@ -452,6 +468,12 @@ impl Crew {
     /// **This frame's eight inputs**, from what is on the screen.
     pub fn inputs(&mut self, w: &World) -> [Input; MAX_PLAYERS] {
         self.opened |= Tail::of(&w.bred.live[0]).open(PLATE) > Fx::ZERO;
+        let tail = Tail::of(&w.bred.live[0]);
+        self.down_for = if tail.down() {
+            self.down_for.saturating_add(1)
+        } else {
+            0
+        };
         let mut inputs = std::array::from_fn(|seat| self.play(w, seat));
         self.volley(w, &mut inputs);
         inputs
@@ -524,7 +546,10 @@ impl Crew {
     fn play(&mut self, w: &World, seat: usize) -> Input {
         let p = &w.players[seat];
         let cues = script(seat);
-        let opened = self.opened;
+        let seen = Seen {
+            opened: self.opened,
+            just_down: (1..=JUST_DOWN).contains(&self.down_for),
+        };
         let hand = &mut self.hands[seat];
         let n = (hand.cue as usize).min(cues.len() - 1);
         let now = cues[n];
@@ -535,10 +560,10 @@ impl Crew {
         if p.health <= 0 {
             return Input::default();
         }
-        let (input, done) = hand.act(w, seat, now.act, opened);
+        let (input, done) = hand.act(w, seat, now.act, seen);
         let met = match now.until {
             Until::Done => done,
-            other => holds(w, other, opened),
+            other => holds(w, other, seen.opened),
         };
         if (met || hand.on >= now.most) && n + 1 < cues.len() {
             hand.cue += 1;
@@ -556,6 +581,14 @@ impl Crew {
     }
 }
 
+/// What the crew remember of the last few moments.
+#[derive(Clone, Copy)]
+struct Seen {
+    opened: bool,
+    /// The tail has this moment come down.
+    just_down: bool,
+}
+
 /// Has it happened?
 fn holds(w: &World, until: Until, opened: bool) -> bool {
     let l = &w.bred.live[0];
@@ -566,6 +599,7 @@ fn holds(w: &World, until: Until, opened: bool) -> bool {
         Until::Done => false,
         Until::Burst => tail.doing() != Doing::Under,
         Until::Down => tail.down(),
+        Until::Blow => tail.down() || tail.doing() == Doing::Slam,
         Until::Held => tail.doing() == Doing::Held,
         Until::Cracked(n) => tail.plate(n) != Plate::Whole,
         Until::Open(n) => open(n),
@@ -643,17 +677,13 @@ fn lying(l: &crate::breed::world::Live) -> [quarry::Piece; quarry::PLATES] {
     }
 }
 
-/// **Is this the moment for `seat`'s big move?** The Vise as the tail commits
-/// to a blow, so that it closes on it lying; the bear once it is held; the rest
-/// while it is where it can be got at.
-fn ripe(w: &World, seat: usize) -> bool {
+/// **Is this the moment for `seat`'s big move?** The Vise as the tail comes
+/// down, so that the stone closes while it still lies; the bear once it is
+/// held; the rest while it is where it can be got at.
+fn ripe(w: &World, seat: usize, seen: Seen) -> bool {
     let tail = Tail::of(&w.bred.live[0]);
     match seat {
-        ELEMENTALIST => {
-            let commits = t::quarry_rear() - t::quarry_commits();
-            tail.doing() == Doing::Slam
-                && (commits..quarry::lands_at() + 45).contains(&tail.frame())
-        }
+        ELEMENTALIST => tail.may_be_held() && seen.just_down,
         DACE => tail.doing() == Doing::Held,
         _ => tail.down(),
     }
@@ -689,7 +719,7 @@ fn where_is(w: &World, place: Place) -> V3 {
 
 impl Hand {
     /// Do the cue's thing for a frame: what to press, and whether it is done.
-    fn act(&mut self, w: &World, seat: usize, act: Act, opened: bool) -> (Input, bool) {
+    fn act(&mut self, w: &World, seat: usize, act: Act, seen: Seen) -> (Input, bool) {
         let p = &w.players[seat];
         let free = matches!(p.action, Action::Free);
         match act {
@@ -721,15 +751,23 @@ impl Hand {
                     return (looking, false);
                 }
                 let there = wide_flat_len(flat(where_is(w, from).sub(p.pos))) <= near;
-                if !there {
+                // The moment does not wait: whoever can reach from where they
+                // are does it from there.
+                let reaches = ripe(w, seat, seen) && {
+                    let slot = moves::ability(p.class);
+                    let reach = slot.map_or(Fx::ZERO, |k| moves::get(p.class, k).reach);
+                    seat == ELEMENTALIST
+                        && wide_flat_len(flat(target(w, seat, at).sub(p.pos))) < reach.sub(dm(20))
+                };
+                if !(there || reaches) {
                     return (self.walk(w, seat, from).0, false);
                 }
-                if !holds(w, after, opened) {
+                if !holds(w, after, seen.opened) {
                     return (looking, false);
                 }
                 // A move that did nothing is tried again, after a while.
                 let again = self.pressed > 90 || (!self.begun && self.pressed > 20);
-                if !(again && free && ripe(w, seat)) {
+                if !(again && free && ripe(w, seat, seen)) {
                     return (looking, false);
                 }
                 self.pressed = 0;
@@ -859,7 +897,8 @@ impl Hand {
     /// sweeps. A player's own: what it reads is the tail's wind-up.
     fn dodge(&mut self, w: &World, seat: usize, input: Input) -> Input {
         let p = &w.players[seat];
-        if w.cart.lashed & (1 << seat) != 0 {
+        // Lashed, or in the middle of saying something that is aimed.
+        if w.cart.lashed & (1 << seat) != 0 || input.travel != Travel::NONE {
             return input;
         }
         let l = &w.bred.live[0];

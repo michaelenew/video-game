@@ -348,25 +348,51 @@ impl World {
     }
 
     /// **Which socket of the quarry's an iron from engine `k` would reach**,
-    /// laid by `seat` looking `look`, as things stand: what a gunner sees down
-    /// the engine before letting go. Changes nothing.
+    /// laid by `seat` looking `look`: what a gunner judges down the engine
+    /// before letting go, leading a tail that is moving as it is moving.
+    /// Changes nothing.
     pub(crate) fn iron_would_bite(&self, k: usize, seat: usize, look: Input) -> Option<usize> {
         let ground = self.terrain();
-        let path = self.iron_aim(k, seat, look, &ground);
         let field = stones::gather(&self.players);
-        let scene = Scene {
+        // The tail as it will be so many frames on, going on with what it is
+        // doing.
+        let ahead = |frames: i32| {
+            let mut pool = self.bred;
+            for l in pool.live.iter_mut().filter(|l| quarry::is(l)) {
+                *l = quarry::foreseen(l, frames);
+            }
+            pool
+        };
+        let view = self.bred_view();
+        let now = Scene {
             stones: &field,
             players: &self.players,
             effects: &self.effects,
             quarry: &self.monsters,
             critters: &self.critters,
-            bred: self.bred_view(),
+            bred: view,
             arena: &ground,
         };
+        let next = ahead(1);
+        let path = aim::iron_path(
+            seat,
+            look,
+            self.cart.at(shape::PIVOTS[k]),
+            shape::MUZZLE,
+            t::cart_iron_range(),
+            t::cart_iron_socket(),
+            &Scene {
+                bred: aim::BredView {
+                    pool: Some(&next),
+                    ..view
+                },
+                ..now
+            },
+        );
         // Flown leg by leg as it will be, since where the iron stands when it
         // strikes is what says which plate it has struck.
         let (mut at, way, mut flown) = (path.from, path.dir(), Fx::ZERO);
-        while flown.raw() < t::cart_iron_range().raw() {
+        for frame in 1.. {
             let step = t::cart_iron_speed()
                 .mul(DT)
                 .min(t::cart_iron_range().sub(flown));
@@ -377,11 +403,19 @@ impl World {
                 from: at,
                 to: at.add(way.scale(step)),
             };
-            if let Some(met) = aim::iron_meets(leg, t::cart_iron_girth(), seat as u8, &scene) {
+            let pool = ahead(frame);
+            let then = Scene {
+                bred: aim::BredView {
+                    pool: Some(&pool),
+                    ..view
+                },
+                ..now
+            };
+            if let Some(met) = aim::iron_meets(leg, t::cart_iron_girth(), seat as u8, &then) {
                 let Contact::Bred { slot, .. } = met else {
                     return None;
                 };
-                let l = &self.bred.live[slot];
+                let l = &pool.live[slot];
                 let n = quarry::is(l)
                     .then(|| quarry::piece_at(l, leg.from.add(way.scale(met.dist()))))?;
                 return quarry::socket(l, n).map(|_| n);

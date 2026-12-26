@@ -7,10 +7,12 @@
 use sim::breed::quarry::{self, Plate, Tail};
 use sim::cart::IronState;
 use sim::fixed::Fx;
-use sim::input::Destination;
+use sim::input::{Destination, Tune};
+use sim::oven::Knob;
 use sim::moves;
 use sim::scene::{Crew, GRIPPED, NAMES, PLATE, SHOWN};
 use sim::state::{Action, MAX_PLAYERS, World};
+use sim::oven::Scalar;
 
 /// The frames the whole of it is given: in the slowest seeds the tail sweeps
 /// before it slams, and the crew wait for it.
@@ -42,8 +44,30 @@ struct Ran {
     least_health: i32,
 }
 
-fn run(seed: u32) -> Ran {
+/// The tail's resting, at `quarters` quarters of what it is: how long it
+/// stands, how long it rests after a blow, how long it lies.
+fn resting(quarters: i32) -> Vec<Tune> {
+    [
+        Scalar::QuarryLooms,
+        Scalar::QuarryRests,
+        Scalar::QuarryDown,
+    ]
+    .into_iter()
+    .filter(|_| quarters != 4)
+    .map(|s| {
+        let knob = Knob::Scalar(s);
+        Tune::set(knob.cell(), knob.raw() * quarters / 4)
+    })
+    .collect()
+}
+
+/// `clean` is a world made before any knob was moved.
+fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
     let mut w = World::intro_scene(seed);
+    // The last run's knobs are still in the store until a world with none of
+    // them steps: put them back before the stage is built.
+    clean.clone().advance([sim::Input::default(); MAX_PLAYERS]);
+    let tunes = resting(quarters);
     let mut crew = Crew::new();
     let mut out = Ran {
         beats: [None; BEATS.len()],
@@ -62,7 +86,11 @@ fn run(seed: u32) -> Ran {
     let mut was_health = w.players.map(|p| p.health);
     for frame in 0..LONG {
         let t = frame as f32 / 60.0;
-        let inputs = crew.inputs(&w);
+        let mut inputs = crew.inputs(&w);
+        // Moved in the match itself, a knob a frame, in this world only.
+        if let Some(&tune) = tunes.get(frame as usize) {
+            inputs[0] = inputs[0].tuning(tune);
+        }
         for (i, input) in inputs.iter().enumerate() {
             if let Some(Destination::Crew(word)) = input.travel.destination() {
                 out.lines
@@ -165,23 +193,37 @@ fn run(seed: u32) -> Ran {
             }
         }
     }
+    for tune in &tunes {
+        let edit = tune.edit().expect("an edit");
+        assert_eq!(w.edits.get(edit.0), Some(edit.1), "the knob did not move");
+    }
     out.checksum = w.checksum();
     out
 }
 
+/// One test, run in turn: the knobs are one store for the whole program.
+///
+/// The tail's timing is another team's to change, so the scene is run again
+/// with a quarter less rest and a quarter more, and the same things happen in
+/// the same order.
 #[test]
 fn it_plays_itself() {
+    let clean = World::intro_scene(SHOWN);
+    for quarters in [4, 3, 5] {
+        holds_the_order(&clean, quarters, &SEEDS);
+    }
+}
+
+fn holds_the_order(clean: &World, quarters: i32, seeds: &[u32]) {
     let shown = std::env::var("SCENE_SEED")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(SHOWN);
     let mut faults = Vec::new();
-    for seed in SEEDS
-        .into_iter()
-        .chain((!SEEDS.contains(&shown)).then_some(shown))
-    {
-        let ran = run(seed);
-        if seed == shown {
+    let extra = (quarters == 4 && !seeds.contains(&shown)).then_some(shown);
+    for seed in seeds.iter().copied().chain(extra) {
+        let ran = run(clean, seed, quarters);
+        if seed == shown && quarters == std::env::var("SCENE_REST").ok().and_then(|s| s.parse().ok()).unwrap_or(4) {
             println!("seed {seed}\n{}", ran.lines.join("\n"));
         }
         let at: Vec<String> = ran
@@ -190,7 +232,7 @@ fn it_plays_itself() {
             .map(|b| b.map_or("never".into(), |f| format!("{:.1}", f as f32 / 60.0)))
             .collect();
         println!(
-            "seed {seed}: beats at {}; least health {}",
+            "seed {seed}, rest {quarters}/4: beats at {}; least health {}",
             at.join(" "),
             ran.least_health
         );
@@ -227,7 +269,7 @@ fn it_plays_itself() {
         }
         assert_eq!(
             ran.checksum,
-            run(seed).checksum,
+            run(clean, seed, quarters).checksum,
             "seed {seed} is not twice the same"
         );
     }
