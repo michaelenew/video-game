@@ -1,0 +1,71 @@
+diff --git a/crates/sim/src/shelf/open/fauna.rs b/crates/sim/src/shelf/open/fauna.rs
+index 600dcc0d..e177e3e7 100644
+--- a/crates/sim/src/shelf/open/fauna.rs
++++ b/crates/sim/src/shelf/open/fauna.rs
+@@ -75,7 +75,7 @@ pub const HOMES: [Home; 9] = [
+     at("the herd", herd::CLIMB_OUT, (-62, 400), (6, 1800), FAR),
+     at("the west herd", herd::MOUNTAIN, (-235, 380), (6, 1800), FAR),
+     // Lying by the bones at the far end.
+-    at("the thing by the hole", 30, (-112, 74), (5, 2400), CLOSE),
++    at("the thing by the hole", 30, (-110, 12), (5, 2400), CLOSE),
+ ];
+ 
+ /// **The kind that starts no fight**, the first animal met: it stands until it
+diff --git a/crates/sim/src/shelf/open/hole.rs b/crates/sim/src/shelf/open/hole.rs
+index 7e52439c..3e29e778 100644
+--- a/crates/sim/src/shelf/open/hole.rs
++++ b/crates/sim/src/shelf/open/hole.rs
+@@ -1,21 +1,23 @@
+ //! **The bones by the hole**: two picked skeletons and bushes short of the
+-//! sinkhole's edge, and what lies by them (`fauna`, "the thing by the hole").
++//! sinkhole's west edge, clear of the line the intro's cart is dragged along
++//! (`docs/world/bowl30`; they stood on it, at (-112, 80), until 2026-12-26),
++//! and what lies by them (`fauna`, "the thing by the hole").
+ 
+ use super::{Lure, Spot};
+ use crate::underfall::growth::Kind;
+ 
+-pub const SPOT: Spot = ("the bones by the hole", (-112, 80), 14);
++pub const SPOT: Spot = ("the bones by the hole", (-110, 18), 14);
+ 
+ pub fn lure() -> Lure {
+     let mut solids = Vec::new();
+     let mut plants = Vec::new();
+     // The end of it: a heap of bones short of the sinkhole's edge.
+-    super::marks::skeleton(&mut solids, (-11100, 7900), 880, 220, 140);
+-    super::marks::skeleton(&mut solids, (-11600, 8400), 120, 150, 100);
++    super::marks::skeleton(&mut solids, (-10900, 1700), 880, 220, 140);
++    super::marks::skeleton(&mut solids, (-11400, 2200), 120, 150, 100);
+     super::grow::patch(
+         &mut plants,
+         0x94,
+-        (-112, 80),
++        (-110, 18),
+         700,
+         12,
+         Kind::Bush,
+diff --git a/crates/sim/tests/shelf.rs b/crates/sim/tests/shelf.rs
+index 66b46c78..4db96003 100644
+--- a/crates/sim/tests/shelf.rs
++++ b/crates/sim/tests/shelf.rs
+@@ -1630,10 +1630,10 @@ fn every_animal_of_the_open_ground_wakes_stands_moves_and_keeps_off_the_drop() {
+             let land = w.terrain().relief_at(V3::new(on.x, top.add(m(100)), on.z));
+             low = low.min(on.y.sub(land));
+             assert!(
+-                !underfall::rent::open_to_sky(at_m(p).0, at_m(p).2),
++                !underfall::rent::open_to_sky(at_m(on).0, at_m(on).2),
+                 "{} is over the drop at {:?}",
+                 h.name,
+-                at_m(p)
++                at_m(on)
+             );
+             let from = *first.get_or_insert(p);
+             moved = moved.max(sim::math::wide_flat_dist(p, from));
+@@ -1731,6 +1731,7 @@ fn everyone_walks_from_the_exit_to_every_open_lure() {
+                 (-4000, 17200),
+                 (-4500, 10500),
+                 (-11200, 9000),
++                (-11000, 3000),
+             ],
+         ),
+     ];
