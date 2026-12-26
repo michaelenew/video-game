@@ -1207,6 +1207,62 @@ fn the_profiled_frame(w: &mut World, inputs: [Input; 2]) {
     std::hint::black_box(w);
 }
 
+/// The bred homes with the dearest frames of all when each was last read
+/// (`every_frame_everywhere`): rock on every side of the ones that lie there.
+const CROWDED_HOMES: [usize; 2] = [26, 29];
+
+/// **No second of a fight is over the budget**, where the dearest ones were.
+///
+/// [`a_frame_of_simulation_fits_its_budget`] takes the mean of a match, and a
+/// mean hid this: for a second or two on end at two homes of the Underfall
+/// every frame was twice the budget, because a creature that could not go back
+/// to rest was asked where it would lie, afresh, each frame (2026-12-26). So
+/// this reads frame by frame, each the quickest of its runs, with every class
+/// that moves: which of them stands there was never what made it dear.
+///
+/// One frame in a hundred is let off, being the machine's or a first time.
+#[test]
+fn no_second_by_a_crowded_home_is_over_budget() {
+    const RUNS: usize = 3;
+    let mut worst = (0, String::new());
+    for home in CROWDED_HOMES {
+        let (x, z) = sim::breed::homes::home(home);
+        for class in sim::class::MOVERS {
+            for (how, script) in [
+                ("run", running_script(FRAMES)),
+                ("flail", input_script(FRAMES)),
+            ] {
+                let start = stood_at(
+                    class,
+                    sim::arena::ArenaId::UNDERFALL,
+                    x * 100 + 800,
+                    z * 100,
+                    None,
+                );
+                let mut quickest = vec![u128::MAX; script.len()];
+                for _ in 0..RUNS {
+                    let mut w = start.clone();
+                    for (q, inputs) in quickest.iter_mut().zip(&script) {
+                        let t = frame_clock::now();
+                        w.advance(*inputs);
+                        *q = (*q).min(t.elapsed_ns());
+                    }
+                    std::hint::black_box(w.checksum());
+                }
+                quickest.sort_unstable();
+                let p99 = quickest[(quickest.len() - 1) * 99 / 100];
+                worst = worst.max((p99, format!("home {home}, {how}, {class:?}")));
+            }
+        }
+    }
+    let (ns, at) = worst;
+    println!("ninety-nine frames in a hundred by a crowded home: {ns} ns at most ({at})");
+    assert!(
+        ns <= ADVANCE_BUDGET_NS,
+        "{at}: one frame in a hundred is over {ns} ns; the budget is {ADVANCE_BUDGET_NS} ns"
+    );
+}
+
 /// **Every frame of every case, timed one by one** (ignored: a reading, not a
 /// guard -- docs/world/budgets/frame.md). Each case is run [`SWEEP_RUNS`]
 /// times with the same inputs and each frame takes its quickest run, so what

@@ -142,3 +142,31 @@ answers they replace.
 
 **The reading**: the five dearest scenes are now timed eight more times, by turns, and a fixed piece of work is
 timed beside them. If the yardstick reads 200 %, the host is half as fast as the one here, and so is the number.
+
+## 2026-12-26: whole seconds over the budget, which a mean hid
+
+The full sweep (`every_frame_everywhere`, which the gate does not run) had two of the Underfall's bred homes at twice
+the budget, home 29 with the Dual mage and home 26 with the Reaver. **It was neither class**: the sweep gives each home
+one class by its number. With every mover, 190 frames in the sweep were over 347 us, a second or two on end.
+
+**What it was.** Four creatures are awake at most. When a fifth is nearer, the pool asks each frame whether one of the
+four may go back to rest unseen, and for that works out where its home would have it lie: its body put down and pushed
+out of the rock, at five widths and four pushes each. Those homes have rock on every side, so no width is clear and
+all of it is done, for several creatures, every frame. 85% of the frame.
+
+**What was done.** Where a body lies is kept (`girth::Lain`), with everything the answer came of and only where nothing
+that can move is near. A body wedged where it cannot be pushed is asked once, not four times. Whoever only looks for a
+way asks yes or no (`Place::touches`) and is told at the first thing touched.
+
+| us | before | after |
+| --- | --- | --- |
+| dearest frame of the sweep, those homes with every class | 730 | 323 |
+| ninety-nine in a hundred, home 29, the dearest class | 612 | 166 to 281 |
+| frames over 347 | 190 of 240,600 | 0 |
+
+The checksum of every one of those frames is the same before and after. The gate sees it now:
+`no_second_by_a_crowded_home_is_over_budget` reads frame by frame where the other test takes a match's mean.
+
+**The bowl** (not on the line yet) is 60 us a step at its camp and climb-out, 108 at the ninety-ninth of a hundred, and
+this did not change it: half is the land's heights, asked by the animals' walking and looking, spread over all of it.
+Its ways are open, so there was no search to cut short. Left as it is.

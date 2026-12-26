@@ -1521,6 +1521,12 @@ impl Place for Lid<'_> {
     fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
         self.under.out_of(body)
     }
+    fn touches(&self, body: &[super::girth::Disc]) -> bool {
+        self.under.touches(body)
+    }
+    fn unmoving(&self, at: V3, reach: Fx) -> Option<super::place::Ground> {
+        self.under.unmoving(at, reach)
+    }
 }
 
 /// Where a kind's home is in the world: the map's point, less the origin the
