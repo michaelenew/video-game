@@ -16,5 +16,7 @@ pub const GLINT: [f32; 3] = [0.90, 0.98, 1.0];
 pub const WET: [f32; 3] = [0.15, 0.12, 0.08];
 /// What a falling strand goes into, down the hole.
 pub const DARK: [f32; 3] = [0.02, 0.05, 0.10];
+/// The dark inside the great spring's opening.
+pub const MOUTH: [f32; 3] = [0.015, 0.025, 0.035];
 /// A reed's foot, its tip, and its seed head.
 pub const REED: [[f32; 3]; 3] = [[0.30, 0.40, 0.12], [0.62, 0.64, 0.28], [0.34, 0.22, 0.12]];

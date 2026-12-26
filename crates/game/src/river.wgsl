@@ -22,6 +22,7 @@ struct Numbers {
     glint: vec4<f32>,
     wet: vec4<f32>,
     dark: vec4<f32>,
+    mouth: vec4<f32>,
     // The great fall's own: its blue green, its blue, its white.
     fall_deep: vec4<f32>,
     fall_body: vec4<f32>,
@@ -142,6 +143,12 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let fine = fwidth(uv);
     let look = view.world_position.xyz - in.world_position.xyz;
     let flat_on = abs(look.y) / max(length(look), 0.001);
+    if (kind.r > 3.5) {
+        return mouth(in, uv);
+    }
+    if (kind.r > 2.5) {
+        return strand(in, uv, own, t, fine, kind.b);
+    }
     if (kind.r > 1.5) {
         return fall(in, uv, own, t, fine, kind.g);
     }
@@ -257,6 +264,53 @@ fn fall(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>
         discard;
     }
     return lit(in, rgb, a);
+}
+
+// The spring's opening: `uv` -1 to 1 is the dark, wider than it is high,
+// flat at its foot; round it the rock is wet.
+fn mouth(in: VertexOutput, uv: vec2<f32>) -> FragmentOutput {
+    let ragged = 0.30 * (noise(uv * 2.6) - 0.5) + 0.16 * (noise(uv * 7.0) - 0.5);
+    let arch = vec2<f32>(uv.x, max(uv.y * 1.15, -uv.y * 2.2));
+    let r = length(arch) + ragged;
+    let hole = 1.0 - smoothstep(0.90, 0.96, r);
+    // Wet runs down from it further than up.
+    let run = noise(vec2<f32>(uv.x * 9.0, uv.y * 0.9));
+    let rim = (1.0 - smoothstep(1.05, 1.45 + 0.5 * step(uv.y, -0.1) * run, r)) * (0.55 + 0.25 * run);
+    var rgb = mix(n.wet.rgb, n.mouth.rgb, hole);
+    // A lip of light on the wet edge.
+    let gleam = (1.0 - smoothstep(0.02, 0.07, abs(r - 1.02))) * step(0.55, noise(uv * 11.0));
+    rgb = mix(rgb, n.sky.rgb, 0.6 * gleam);
+    let a = max(max(hole, rim), gleam * 0.8);
+    if (a < 0.04) {
+        discard;
+    }
+    return lit(in, rgb, a);
+}
+
+// A strand of the spring running down the rock: `uv` metres across and along
+// from the mouth, `own.x` -1 to 1 across.
+fn strand(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>, gush: f32) -> FragmentOutput {
+    let q = uv.y - 7.0 * t;
+    let at = vec2<f32>(uv.x + 0.3 * (noise(vec2<f32>(uv.x, q / 2.0)) - 0.5), q);
+    let gout = water(at, vec2<f32>(0.9, 3.0), fine);
+    let thread = water(at + vec2<f32>(13.0, 5.0), vec2<f32>(0.3, 1.4), fine);
+    let lumps = 0.45 * gout + 0.55 * thread;
+    // Bursting white, then white in bands where it drops off a ledge.
+    let burst = 1.0 - smoothstep(3.0, 11.0, uv.y + 3.0 * (gout - 0.5));
+    let ledge = smoothstep(0.45, 0.7, noise(vec2<f32>(uv.x * 0.2, uv.y / 2.6)));
+    let white = max(burst, smoothstep(0.50 - 0.12 * ledge, 0.64 - 0.08 * ledge, lumps));
+    let rgb = mix(n.fall_deep.rgb, n.fall_white.rgb, white);
+    let side = 1.0 - abs(own.x);
+    let ragged = side + 0.7 * (thread - 0.5) + 0.3 * (gout - 0.5);
+    let a = mix(0.88, 0.98, white) * smoothstep(0.08, 0.38, ragged) * smoothstep(0.0, 0.15, uv.y + 0.1);
+    // The gush itself is all broken water, ragged and full of gaps.
+    let burst_a = a * smoothstep(0.30, 0.52, lumps + 0.35 * (side - 0.5));
+    let torn = mix(a, burst_a, gush);
+    let tint = mix(rgb, mix(n.fall_body.rgb, n.fall_white.rgb, smoothstep(0.42, 0.62, gout)), gush);
+    if (torn < 0.04) {
+        discard;
+    }
+    return lit(in, tint, torn);
 }
 
 fn lit(in: VertexOutput, rgb: vec3<f32>, a: f32) -> FragmentOutput {

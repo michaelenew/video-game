@@ -12,6 +12,7 @@ use sim::underfall::bowl;
 
 use crate::land::patches;
 use crate::paint::Materials;
+use crate::river::Faces;
 use crate::shapes::hash01;
 use look::bowl::{CUT, ROOT};
 
@@ -271,7 +272,7 @@ fn clods(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
         let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
         atlas.relief_at(fx(p.x), fx(p.y)).to_f32_for_render()
     };
-    let (mut at, mut normal, mut colour): (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<[f32; 4]>) = default();
+    let (mut at, mut normal, mut colour) = Faces::default();
     let mut number = 0u32;
     for (i, &a) in line.iter().enumerate() {
         let b = line[(i + 1) % line.len()];
