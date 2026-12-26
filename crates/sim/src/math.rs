@@ -226,6 +226,36 @@ pub fn ray_hits_solid(from: V3, dir: V3, s: &crate::arena::Solid, fat: Fx) -> Op
                 hollow.sub(fat).max(Fx::ZERO),
             )
         }
+        // **A deck is a turned box sheared**: taken into its own frame, and
+        // its plane's slope taken off the heights, a ray is a ray still.
+        Shape::Deck {
+            cos,
+            sin,
+            half,
+            half_wide,
+            pitch,
+            roll,
+        } => {
+            let (half, half_wide, pitch, roll) =
+                crate::arena::Shape::deck_sizes(half, half_wide, pitch, roll);
+            let (x, z) = s.middle();
+            let (ox, oz) = (from.x.sub(x), from.z.sub(z));
+            let (lx, lz) = (ox.mul(cos).add(oz.mul(sin)), oz.mul(cos).sub(ox.mul(sin)));
+            let (dx, dz) = (
+                dir.x.mul(cos).add(dir.z.mul(sin)),
+                dir.z.mul(cos).sub(dir.x.mul(sin)),
+            );
+            let lean = pitch.abs().mul(half).add(roll.abs().mul(half_wide));
+            let o = V3::new(lx, from.y.sub(pitch.mul(lx)).sub(roll.mul(lz)), lz);
+            let d = V3::new(dx, dir.y.sub(pitch.mul(dx)).sub(roll.mul(dz)), dz);
+            let (hx, hz) = (half.add(fat), half_wide.add(fat));
+            ray_hits_box(
+                o,
+                d,
+                V3::new(hx.neg(), s.min.y.sub(fat), hz.neg()),
+                V3::new(hx, s.max.y.sub(lean).add(fat), hz),
+            )
+        }
         Shape::Turned {
             half,
             half_wide,
@@ -1218,7 +1248,7 @@ pub fn wrap_unit(v: Fx) -> Fx {
 pub const QUARTER_TURN: Fx = Fx::ratio(1, 4);
 
 /// One full turn in radians, as 16.16.
-const TAU: Fx = Fx::from_raw(411_775);
+pub(crate) const TAU: Fx = Fx::from_raw(411_775);
 
 /// The fold that shortens a two-segment leg of total length `len` by `drop`,
 /// as the angle in **turns** each segment leans off the vertical.

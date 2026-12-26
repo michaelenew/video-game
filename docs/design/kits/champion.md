@@ -610,6 +610,24 @@ intact.
 
 It is a way *into* the air on a class whose best moves are up there.
 
+## The Bear -- his ability (2026-12-26)
+
+**Written for the intro's fight** ([the plan](../../world/intro/systems-plan.md),
+scene 2 beat 3 of [the script](../../world/intro/script.md)). **Its balance, what
+it costs and how it is earned are for later, and it is not on any player's
+button yet**: it is pressed by a word on the wire (`Travel::ABILITY`), which a
+developer sends with `0` (and a film with `X` in `SHOT_PRESS`).
+
+A slow two-handed overhead with the hammer, a long wind-up you can read, and a
+bear of pale light rears over him, about three times his height, a little
+behind him. His blow is an ordinary upright swing; as it comes out the bear
+swings one great paw with him, and the paw and foreleg come down along the same
+line about seven metres out (`Effect::bear_arm`), hit each body once, hard,
+with a long freeze. While he is held in that freeze the bear is held too.
+Standing, it comes down on the floor ahead of him; off the ground it follows
+the look, as the air hammer does, and he hangs through the wind-up. Its
+numbers are the `Bear,` knobs in the Oven and the `Bear` row of the move table.
+
 ## Aerials
 
 The three buttons again, and the three moves are what the air game is made of.

@@ -123,6 +123,11 @@ fn cases() -> Vec<Case> {
             flailing(),
         );
     }
+    add(
+        "broken ground",
+        Box::new(|| World::heave_range(CLASSES)),
+        flailing(),
+    );
     add("crossing", Box::new(at_the_gate), walking());
     add(
         "bred woken",

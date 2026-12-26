@@ -146,6 +146,8 @@ pub const fn solid(s: Solid, p: Plan) -> Solid {
                 cos,
                 sin,
             },
+            // No map has one: a deck is a cart's (`crate::cart`).
+            deck @ Shape::Deck { .. } => deck,
         },
     }
 }

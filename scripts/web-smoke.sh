@@ -8,7 +8,8 @@
 #
 # Then the page saves a replay with Y and the harness judges it
 # (`crates/web/replay-smoke.mjs`, then `cargo run -p hunt --bin replay`).
-# Then the Esc menu: one tab creates a room from it, another joins from it
+# Then one painted look (`?look=brushed`) is loaded, failing on any console
+# error. Then the Esc menu: one tab creates a room from it, another joins from it
 # (`crates/web/menu-smoke.mjs`). Then a room that cannot form must say why, in
 # the console and with F10 in the menu (`crates/web/diag-smoke.mjs`).
 #
@@ -70,6 +71,10 @@ node crates/web/replay-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUER
 cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4
 
 node crates/web/front-smoke.mjs "http://127.0.0.1:$PORT/" "${OUT%.png}-front"
+
+# A painted look compiles shaders of its own, and one that the browser refuses
+# takes the page down (2026-12-24, `wash.wgsl`): one of them is loaded too.
+node crates/web/smoke.mjs "http://127.0.0.1:$PORT/?look=brushed" "${OUT%.png}-painted.png"
 
 if [ "${WEB_ROOM:-1}" != 0 ]; then
   node crates/web/room-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-room"

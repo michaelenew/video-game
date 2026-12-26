@@ -69,6 +69,11 @@ fn map(rim: bool) -> Terrain {
             strip(192, 208, 8, 10),
         ];
     }
+    // A block standing on the upper land, well off the hole.
+    extras.push(Solid::new(
+        v(m(160), m(UPPER), m(5)),
+        v(m(172), m(UPPER + 3), m(17)),
+    ));
     let plan = Plan {
         places: vec![PlanPlace {
             arena: proving_ground::ARENA.id,
@@ -273,4 +278,61 @@ fn water_is_answered_only_from_its_own_side() {
     assert!(g.water_depth_at(bottom(0)).is_some_and(|d| d > m(1)));
     assert_eq!(g.water_surface_at(bottom(UPPER)), None);
     assert_eq!(g.water_depth_at(bottom(UPPER)), None);
+}
+
+/// **Where a creature that lives up there asks for its ground**
+/// (`breed::Place::upper`): a point the upper land answers from, and none in a
+/// hole of it.
+#[test]
+fn the_upper_land_is_found_from_x_and_z_alone() {
+    use sim::breed::place::Place;
+    let ground = map(true);
+    let on = Place::upper(&ground, m(150), m(0)).expect("an upper land");
+    assert!(near(Place::floor(&ground, on), m(UPPER)));
+    let lake = Place::upper(&ground, m(240), m(-60)).expect("its lake");
+    assert!(Place::water(&ground, lake).is_some());
+    assert!(Place::upper(&ground, m(200), m(0)).is_none());
+}
+
+/// Many strips answer as one by one they would, wherever they lie.
+#[test]
+fn a_hole_of_many_strips_is_every_one_of_them() {
+    let strips: Vec<Hole> = (0..45)
+        .map(|k| Hole {
+            lo: (m(k * 37 % 50 - 20), m(k * 2)),
+            hi: (m(k * 37 % 50 + k % 7), m(k * 2 + 1)),
+        })
+        .collect();
+    let holes = Holes::new(strips.clone());
+    for x in -30..70 {
+        for z in -5..95 {
+            let (x, z) = (d(x * 10 + 3), d(z * 10 + 5));
+            let one = strips
+                .iter()
+                .any(|h| x >= h.lo.0 && x < h.hi.0 && z >= h.lo.1 && z < h.hi.1);
+            assert_eq!(holes.holds(x, z), one, "{x:?} {z:?}");
+        }
+    }
+}
+
+/// **What stands on the upper land is over the head of whoever is under it**,
+/// and the rim of a hole, which comes up out of the rock, is ground to whoever
+/// is above.
+#[test]
+fn a_box_is_ground_or_overhead_by_where_it_is_asked_from() {
+    let g = map(true);
+    // The block: from the pit, not the floor; from beside it, its top.
+    let block = |y: Fx| v(m(161), y, m(6));
+    assert!(near(g.ground_under(block(m(0))), m(0)));
+    assert!(near(g.floor_below(block(m(15))), m(0)));
+    assert_eq!(g.ceiling_over(m(161), m(6), m(2)), Some(m(UPPER)));
+    assert!(near(g.ground_under(block(m(UPPER))), m(UPPER + 3)));
+    assert!(near(g.floor_below(block(m(UPPER + 5))), m(UPPER + 3)));
+    // The rim: ground from above, and a ceiling from the pit.
+    let rim = |y: Fx| v(m(191), y, m(0));
+    assert!(near(g.floor_below(rim(m(UPPER))), m(UPPER)));
+    assert!(near(g.ground_under(rim(m(UPPER))), m(UPPER)));
+    assert!(near(g.floor_below(rim(m(1))), m(0)));
+    assert!(near(g.ground_under(rim(m(1))), m(0)));
+    assert_eq!(g.ceiling_over(m(191), m(0), m(2)), Some(m(ABOVE)));
 }

@@ -45,8 +45,17 @@ pub const FACE: i32 = 25;
 /// the top of the first frame and the sky shows over it); 50 m over the
 /// Strider's head (85 m), the least it may clear.
 pub const SHELF_UNDER: i32 = LIP_Y + 90;
-/// The lid's top: 55 m of rock over its underside.
+/// **The grass over the pit**, 55 m over the roof's underside: what stands on
+/// top is at this height. The ground itself is the bowl's land
+/// ([`super::bowl`]), and its rim's and caps' boxes round the holes.
 pub const SHELF_TOP: i32 = SHELF_UNDER + 55;
+/// **Where the roof's boxes top out**, buried under the grass: a body on the
+/// bowl stands on the land, and there is no second floor under its feet.
+pub const ROOF_TOP: i32 = SHELF_TOP - 10;
+/// **The height that divides the pit's ground from the ground on its roof**,
+/// metres: in the middle of the rock between them, where nothing ever is
+/// (`atlas::Upper::above`).
+pub const UPPER_FROM: i32 = 160;
 /// Where the lid starts, in `z`: just past the Lip's face.
 pub const SHELF_EDGE_Z: i32 = 60;
 /// The far end of the lid, in `z`, and its half-width in `x`.
@@ -1059,7 +1068,7 @@ pub const STEMS: [(i32, i32, i32, i32); 5] = [
 type Row = (i32, i32, Vec<(i32, i32)>);
 
 /// **The Shelf: a lid of land**, its underside [`SHELF_UNDER`] over the lake
-/// and its top [`SHELF_TOP`], from a ragged near rim ([`super::rent::FRONT`])
+/// and its top [`ROOF_TOP`], under the grass, from a ragged near rim ([`super::rent::FRONT`])
 /// to [`SHELF_END_Z`], cut away over the rent's outline. Boxes that tile what
 /// the outline leaves, to within [`SLICE`] metres: a row of columns over the
 /// Lip's face, slices across the rent's own reach (each leaves the rent's
@@ -1078,7 +1087,7 @@ pub(super) fn lid_boxes() -> Vec<Solid> {
     use super::rent::{self, Z_FAR, Z_NEAR};
     let mut out = Vec::new();
     let b = |x0: i32, x1: i32, z0: i32, z1: i32| {
-        boxm([x0, SHELF_UNDER, z0], [x1, SHELF_TOP, z1], Material::Rock)
+        boxm([x0, SHELF_UNDER, z0], [x1, ROOF_TOP, z1], Material::Rock)
     };
     // The near rim: columns between the rim's points, each as deep as the
     // rim is at its furthest in the column and no more than `SLICE` out of
@@ -1129,7 +1138,7 @@ pub(super) fn lid_boxes() -> Vec<Solid> {
                 for (a, c) in lid {
                     out.push(Solid::cm(
                         [a, SHELF_UNDER * 100, z0],
-                        [c, SHELF_TOP * 100, z1],
+                        [c, ROOF_TOP * 100, z1],
                         Material::Rock,
                     ));
                 }

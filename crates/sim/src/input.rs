@@ -214,6 +214,42 @@ pub enum Destination {
     /// formless one with an empty bag. Once; the first frame of a morph
     /// session's tape, so that the tape reproduces it.
     Morph,
+    /// **The sender presses their class's ability** (`crate::moves::ability`):
+    /// begun on the frame it arrives if their fighter could begin a move then,
+    /// and dropped if not -- it is not kept through an impact freeze or a
+    /// buffer. A word because every button bit is taken. A class with no
+    /// ability ignores it.
+    Ability,
+    /// **The sender's word to the cart's crew** (`crate::cart`): obeyed only
+    /// from within reach of the thing it names.
+    Crew(CrewWord),
+}
+
+/// What a hunter does with the cart: no button is free, so each is a word.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CrewWord {
+    /// Take up the hauling line, or put it down.
+    Haul,
+    /// Open the cart.
+    Open,
+    /// Lash yourself to the mast, or unlash.
+    Lash,
+    FireOne,
+    FireTwo,
+    CutOne,
+    CutTwo,
+}
+
+impl CrewWord {
+    pub const ALL: [CrewWord; 7] = [
+        CrewWord::Haul,
+        CrewWord::Open,
+        CrewWord::Lash,
+        CrewWord::FireOne,
+        CrewWord::FireTwo,
+        CrewWord::CutOne,
+        CrewWord::CutTwo,
+    ];
 }
 
 // Every creature's credit byte lies below the mend byte. A twenty-third
@@ -251,6 +287,7 @@ impl Travel {
     const TAKE_HIGH: u16 = 1;
     const NOVICE_HIGH: u16 = 2;
     const MORPH_HIGH: u16 = 3;
+    const ABILITY_HIGH: u16 = 4;
     /// `0x10` and the class's index: [`Destination::Become`].
     const BECOME_HIGH: u16 = 0x10;
     /// See [`Destination::Mend`].
@@ -261,6 +298,14 @@ impl Travel {
     pub const NOVICE: Travel = Travel(Travel::MEND_BYTE | Travel::NOVICE_HIGH << 8);
     /// See [`Destination::Morph`].
     pub const MORPH: Travel = Travel(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
+    /// See [`Destination::Ability`].
+    pub const ABILITY: Travel = Travel(Travel::MEND_BYTE | Travel::ABILITY_HIGH << 8);
+    /// `0x20` and the word's place in [`CrewWord::ALL`], on the mend byte.
+    const CREW_HIGH: u16 = 0x20;
+    /// See [`Destination::Crew`].
+    pub const fn crew(word: CrewWord) -> Travel {
+        Travel(Travel::MEND_BYTE | (Travel::CREW_HIGH + word as u16) << 8)
+    }
     /// See [`Destination::Become`].
     pub const fn step_up(class: crate::Class) -> Travel {
         let index = class as u16 & Travel::CLASS_INDEX;
@@ -431,6 +476,7 @@ impl Travel {
                 Travel::TAKE_HIGH => Some(Destination::Take),
                 Travel::NOVICE_HIGH => Some(Destination::Novice),
                 Travel::MORPH_HIGH => Some(Destination::Morph),
+                Travel::ABILITY_HIGH => Some(Destination::Ability),
                 h if h & !Travel::CLASS_INDEX == Travel::BECOME_HIGH => {
                     let index = (h & Travel::CLASS_INDEX) as usize;
                     if index < crate::class::ALL_CLASSES.len() {
@@ -438,6 +484,13 @@ impl Travel {
                     } else {
                         None
                     }
+                }
+                h if h >= Travel::CREW_HIGH
+                    && ((h - Travel::CREW_HIGH) as usize) < CrewWord::ALL.len() =>
+                {
+                    Some(Destination::Crew(
+                        CrewWord::ALL[(h - Travel::CREW_HIGH) as usize],
+                    ))
                 }
                 _ => None,
             };

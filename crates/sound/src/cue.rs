@@ -25,7 +25,7 @@ use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
 use sim::monster::Doing;
 use sim::state::{Action, PARRY_FLOURISH, Phase};
-use sim::{Class, V3, World};
+use sim::{Class, Fx, V3, World};
 
 /// One sound to play: what, and where.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -352,6 +352,8 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         mechanic(was, now, out);
     }
 
+    cart_irons(before, after, out);
+
     // The creatures.
     for slot in 0..sim::monster::MAX_MONSTERS {
         let (Some(was), Some(now)) = (&before.monsters[slot], &after.monsters[slot]) else {
@@ -504,6 +506,85 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     // Things left in the world.
     for (was, now) in before.effects.iter().zip(after.effects.iter()) {
         let Some(e) = now else { continue };
+        // **The Vise runs away from her and rises**: a rumble laid at the
+        // front of the ridge three times, each bigger than the last, and on
+        // the frame the fingers meet one deep knock. Then nothing.
+        if e.kind == EffectKind::Vise {
+            let before = was
+                .filter(|w| w.kind == e.kind && w.age <= e.age)
+                .map_or(0, |w| w.age);
+            let passed = |age: u16| before < age && e.age >= age;
+            let run = e.vise_run().max(1);
+            for (k, size) in [(0u16, 1.6), (1, 2.6), (2, 4.0)] {
+                let at = run * k / 3 + 1;
+                if passed(at) {
+                    let u = e.vise_front(at + run / 4).div(e.reach.max(Fx::ONE));
+                    out.push(
+                        Patch::Rumble(Rumble {
+                            frames: run / 2,
+                            size,
+                        }),
+                        sim::math::lerp3(e.pos, e.home, u),
+                    );
+                }
+            }
+            if passed(e.vise_slam()) {
+                out.push(
+                    Patch::Strike(Strike {
+                        weight: 1.0,
+                        sharp: 0.05,
+                        material: Material::Stone,
+                        size: 6.0,
+                    }),
+                    e.home,
+                );
+            }
+            continue;
+        }
+        // **The Thorns are heard going out, not at all, and going in**: a
+        // wet lift as the threads leave the wound, nothing while her fist is
+        // shut, the rush back on the turn of her wrist, and a crack a step as
+        // the thorns drive out.
+        if e.kind == EffectKind::Thorns {
+            let before = was
+                .filter(|w| w.kind == e.kind && w.age <= e.age)
+                .map_or(0, |w| w.age);
+            let passed = |age: u16| before < age && e.age >= age;
+            if e.thorns_broken() {
+                continue;
+            }
+            if passed(1) {
+                out.push(Patch::Wet(Wet { weight: 0.35 }), e.pos);
+            }
+            if passed(e.thorns_turn()) {
+                out.push(
+                    Patch::Whoosh(Whoosh {
+                        frames: e.thorns_burst() - e.thorns_turn(),
+                        size: FIGHTER,
+                        rising: true,
+                        weight: 0.8,
+                    }),
+                    e.pos,
+                );
+            }
+            for k in 0..sim::thorns::STEPS {
+                if passed(e.thorns_burst() + k * sim::tuning::thorns_step().max(1)) {
+                    out.push(
+                        Patch::Strike(Strike {
+                            weight: 0.9 - 0.2 * f32::from(k),
+                            sharp: 0.7,
+                            material: Material::Wood,
+                            size: 2.2 - 0.5 * f32::from(k),
+                        }),
+                        e.pos,
+                    );
+                    if k == 0 {
+                        out.push(Patch::Wet(Wet { weight: 1.0 }), e.pos);
+                    }
+                }
+            }
+            continue;
+        }
         let fresh = match was {
             None => true,
             Some(w) => w.kind != e.kind || e.age < w.age,
@@ -645,6 +726,30 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 frames: 24,
                 size: 3.5,
             }),
+            // The Champion's Bear: the heaviest thing a fighter's blow sounds
+            // like, the paw coming down.
+            EffectKind::Bear => Patch::Rumble(Rumble {
+                frames: 30,
+                size: 4.5,
+            }),
+            // The Dual mage's Twin lance: both forces at once -- the deep
+            // one under it and the bright one tearing out over it. Two cues,
+            // the only effect that needs both to be itself.
+            EffectKind::TwinLance => {
+                out.push(
+                    Patch::Rumble(Rumble {
+                        frames: 26,
+                        size: 4.0,
+                    }),
+                    e.pos,
+                );
+                Patch::Whoosh(Whoosh {
+                    frames: 12,
+                    size: 3.0,
+                    rising: false,
+                    weight: 1.0,
+                })
+            }
             EffectKind::Cuts => Patch::Whoosh(Whoosh {
                 frames: 36,
                 size: FIGHTER,
@@ -677,6 +782,91 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             }),
         };
         out.push(patch, e.pos);
+    }
+}
+
+/// **The cart's irons** (`sim::irons`): the engine letting go, the iron
+/// biting, the line coming taut, the line parting, the engine loaded again.
+fn cart_irons(before: &World, after: &World, out: &mut Cues) {
+    use sim::cart::{FarEnd, IronState};
+    if !after.cart.there {
+        return;
+    }
+    for k in 0..2 {
+        let (was, now) = (before.cart.irons[k].state, after.cart.irons[k].state);
+        let iron = after.cart.irons[k];
+        let engine = after.cart.at(sim::cart_shape::PIVOTS[k]);
+        // The pawl clicking as the drum winds slack back in.
+        if matches!(now, IronState::Fast | IronState::Taut)
+            && iron.paid.raw() < before.cart.irons[k].paid.raw()
+            && (after.frame + 6 * k as u32) % 12 == 0
+        {
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 0.2,
+                    sharp: 0.9,
+                    material: Material::Wood,
+                    size: 0.6,
+                }),
+                engine,
+            );
+        }
+        if was == now {
+            continue;
+        }
+        let knock = |weight, sharp, material, size| {
+            Patch::Strike(Strike {
+                weight,
+                sharp,
+                material,
+                size,
+            })
+        };
+        match (was, now) {
+            (IronState::Loose, IronState::Flying) => {
+                // The bow's arms let go, and the line runs out behind.
+                out.push(knock(1.0, 0.25, Material::Wood, 3.5), engine);
+                out.push(Patch::Ring(Ring { pitch: 98.0 }), engine);
+                out.push(
+                    Patch::Whoosh(Whoosh {
+                        frames: 24,
+                        size: FIGHTER,
+                        rising: false,
+                        weight: 0.9,
+                    }),
+                    engine,
+                );
+            }
+            (IronState::Flying, IronState::Fast) => {
+                let into = match iron.far {
+                    FarEnd::Ground => Material::Earth,
+                    _ => Material::Hide,
+                };
+                out.push(knock(1.0, 0.75, into, 3.0), iron.at);
+                out.push(knock(0.8, 0.9, Material::Plate, 1.5), iron.at);
+            }
+            (IronState::Fast, IronState::Taut) => {
+                // The whole length of it snaps up, heard at the drum.
+                out.push(knock(0.9, 0.3, Material::Wood, 5.0), engine);
+                out.push(Patch::Ring(Ring { pitch: 147.0 }), engine);
+            }
+            (IronState::Flying | IronState::Fast | IronState::Taut, IronState::Cut) => {
+                out.push(knock(0.6, 0.9, Material::Wood, 1.5), engine);
+                out.push(
+                    Patch::Whoosh(Whoosh {
+                        frames: 18,
+                        size: FIGHTER,
+                        rising: false,
+                        weight: 0.5,
+                    }),
+                    engine,
+                );
+            }
+            (IronState::Cut, IronState::Loose) => {
+                out.push(knock(0.35, 0.4, Material::Wood, 2.0), engine);
+            }
+            _ => {}
+        }
     }
 }
 

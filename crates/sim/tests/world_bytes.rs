@@ -32,6 +32,7 @@ fn the_snapshot_by_field() {
         trail,
         pods,
         lifts,
+        heave,
         course,
         paused,
         seats,

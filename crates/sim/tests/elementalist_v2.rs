@@ -1410,7 +1410,7 @@ fn a_pillar_aimed_at_her_stone_lands_on_the_floor_behind_it() {
             // The aiming ray goes through her stones (2026-11-03), so "on
             // the stone" is the camera's line meeting it, read off the eye.
             let p = &w.players[0];
-            let eye = sim::camera::eye_under(p.pos, look, p.aloft, p.clear, &w.terrain());
+            let eye = sim::camera::eye_under(p.pos, look, p.aloft, p.clear, p.over, &w.terrain());
             let _ = reach;
             sim::math::ray_hits_cylinder(
                 eye,

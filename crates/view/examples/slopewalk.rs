@@ -313,6 +313,7 @@ fn walk(arena: ArenaId, class: Class, mx: f32, mz: f32, frames: usize, pitch_deg
             Surroundings {
                 aloft: f(p.aloft),
                 clear: f(p.clear),
+                over: p.over,
                 arena: w.terrain(),
                 ..Default::default()
             },

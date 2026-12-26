@@ -32,12 +32,14 @@ use bevy::prelude::*;
 use bevy::render::mesh::skinning::SkinnedMesh;
 use bevy::render::view::NoFrustumCulling;
 
+use crate::bear::BearLight;
 use crate::beast::MarkMaterial;
 use crate::brushwork::Brushwork;
 use crate::greatfall::Falling;
 use crate::ink::InkMaterial;
 use crate::lightwell::Light;
 use crate::paint::Paint;
+use crate::river::River;
 use crate::still::SkinMaterial;
 use crate::swing::SwingMaterial;
 
@@ -61,9 +63,11 @@ impl Plugin for WarmPlugin {
                 prime::<SkinMaterial>,
                 prime::<InkMaterial>,
                 prime::<SwingMaterial>,
+                prime::<BearLight>,
                 prime::<Brushwork>,
                 prime::<Light>,
                 prime::<Falling>,
+                prime::<River>,
                 retire,
             )
                 .before(bevy::render::view::VisibilitySystems::CheckVisibility),
@@ -170,6 +174,12 @@ impl Warm for InkMaterial {
 }
 
 /// One form: blended, both sides, nothing else to choose.
+impl Warm for BearLight {
+    fn key(&self, h: &mut DefaultHasher) {
+        self.depth_only.hash(h);
+    }
+}
+
 impl Warm for SwingMaterial {
     fn key(&self, _h: &mut DefaultHasher) {}
 }
@@ -184,6 +194,10 @@ impl Warm for Light {
 
 /// One form: cut out, both sides.
 impl Warm for Falling {
+    fn key(&self, _h: &mut DefaultHasher) {}
+}
+
+impl Warm for River {
     fn key(&self, _h: &mut DefaultHasher) {}
 }
 

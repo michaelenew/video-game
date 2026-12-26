@@ -332,6 +332,16 @@ fn a_snapshot_is_a_small_flat_copy() {
 // The workload
 // ---------------------------------------------------------------------------
 
+/// The High Plane's trial line, run until the head is coming up to the
+/// fighters.
+fn broken_ground(c: Class) -> World {
+    let mut w = World::heave_range([c; 2]);
+    for _ in 0..360 {
+        w.advance([Input::new(0); 2]);
+    }
+    w
+}
+
 /// Every fighter in the valley, stood at a map point of a reach (centimetres).
 fn standing_at(c: Class, place: sim::arena::ArenaId, at: (i32, i32)) -> World {
     let mut w = World::arrive(
@@ -360,8 +370,11 @@ type Scenario = (&'static str, fn(Class) -> World);
 /// world holds, are twice that. The last is the same in the range: the biggest
 /// arena and the most solids any arena has, which is what every collision,
 /// floor and aiming query walks.
-fn scenarios() -> [Scenario; 23] {
+fn scenarios() -> [Scenario; 24] {
     [
+        // Ground that breaks (`sim::heave`): the burrower's head still
+        // going, and the fighters on what it has broken.
+        ("broken ground", broken_ground),
         // The valley, one map of eighteen places: the Saddle, with every
         // other place's boxes in tiles around it, and a creature's room in it.
         ("the valley's saddle", |c| {
@@ -995,7 +1008,11 @@ fn stood_at(c: Class, place: sim::arena::ArenaId, x: i32, z: i32, y: Option<i32>
     let z = sim::arena::cm(z).sub(o.z);
     let y = match y {
         Some(y) => sim::arena::cm(y).sub(o.y),
-        None => ground.floor_below(sim::V3::new(x, sim::Fx::from_int(300), z)),
+        None => ground.floor_below(sim::V3::new(
+            x,
+            sim::Fx::from_int(300).min(ground.over_the_lower(x, z).y),
+            z,
+        )),
     };
     w.players[0].pos = sim::V3::new(x, y, z);
     w
@@ -1188,6 +1205,62 @@ fn sweep_cases() -> Vec<Case> {
 fn the_profiled_frame(w: &mut World, inputs: [Input; 2]) {
     w.advance(inputs);
     std::hint::black_box(w);
+}
+
+/// The bred homes with the dearest frames of all when each was last read
+/// (`every_frame_everywhere`): rock on every side of the ones that lie there.
+const CROWDED_HOMES: [usize; 2] = [26, 29];
+
+/// **No second of a fight is over the budget**, where the dearest ones were.
+///
+/// [`a_frame_of_simulation_fits_its_budget`] takes the mean of a match, and a
+/// mean hid this: for a second or two on end at two homes of the Underfall
+/// every frame was twice the budget, because a creature that could not go back
+/// to rest was asked where it would lie, afresh, each frame (2026-12-26). So
+/// this reads frame by frame, each the quickest of its runs, with every class
+/// that moves: which of them stands there was never what made it dear.
+///
+/// One frame in a hundred is let off, being the machine's or a first time.
+#[test]
+fn no_second_by_a_crowded_home_is_over_budget() {
+    const RUNS: usize = 3;
+    let mut worst = (0, String::new());
+    for home in CROWDED_HOMES {
+        let (x, z) = sim::breed::homes::home(home);
+        for class in sim::class::MOVERS {
+            for (how, script) in [
+                ("run", running_script(FRAMES)),
+                ("flail", input_script(FRAMES)),
+            ] {
+                let start = stood_at(
+                    class,
+                    sim::arena::ArenaId::UNDERFALL,
+                    x * 100 + 800,
+                    z * 100,
+                    None,
+                );
+                let mut quickest = vec![u128::MAX; script.len()];
+                for _ in 0..RUNS {
+                    let mut w = start.clone();
+                    for (q, inputs) in quickest.iter_mut().zip(&script) {
+                        let t = frame_clock::now();
+                        w.advance(*inputs);
+                        *q = (*q).min(t.elapsed_ns());
+                    }
+                    std::hint::black_box(w.checksum());
+                }
+                quickest.sort_unstable();
+                let p99 = quickest[(quickest.len() - 1) * 99 / 100];
+                worst = worst.max((p99, format!("home {home}, {how}, {class:?}")));
+            }
+        }
+    }
+    let (ns, at) = worst;
+    println!("ninety-nine frames in a hundred by a crowded home: {ns} ns at most ({at})");
+    assert!(
+        ns <= ADVANCE_BUDGET_NS,
+        "{at}: one frame in a hundred is over {ns} ns; the budget is {ADVANCE_BUDGET_NS} ns"
+    );
 }
 
 /// **Every frame of every case, timed one by one** (ignored: a reading, not a

@@ -139,7 +139,7 @@ fn crosshair_through(w: &World, stone: V3, want: impl Fn(V3) -> bool) -> Option<
         let pitch = tenths(step);
         let look = Input::looking_at(0, LOOK_RIGHT, pitch);
         let p = &w.players[0];
-        let eye = sim::camera::eye_under(p.pos, look, p.aloft, p.clear, &w.terrain());
+        let eye = sim::camera::eye_under(p.pos, look, p.aloft, p.clear, p.over, &w.terrain());
         let d = sim::math::ray_hits_cylinder(
             eye,
             look.look_dir(),

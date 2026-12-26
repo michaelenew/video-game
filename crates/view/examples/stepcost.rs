@@ -58,6 +58,7 @@ fn main() {
                 Surroundings {
                     aloft: p.aloft.to_f32_for_render(),
                     clear: p.clear.to_f32_for_render(),
+                    over: p.over,
                     arena: w.terrain(),
                     ..Default::default()
                 },

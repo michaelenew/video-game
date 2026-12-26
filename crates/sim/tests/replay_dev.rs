@@ -26,6 +26,7 @@ fn start(dev: bool) -> Start {
         seats: 1,
         draft: false,
         dev,
+        scene: None,
     }
 }
 

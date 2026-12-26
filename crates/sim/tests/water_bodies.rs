@@ -473,7 +473,11 @@ fn a_shot_goes_through_the_surface_to_what_is_under_it() {
         for _ in 0..30 {
             w.advance([Input::default(); 2]);
         }
-        let after = w.bred.live[w.bred.slot_of(kind).unwrap_or(slot)].health;
+        let after = w.bred.live[w
+            .bred
+            .slot_of(kind)
+            .expect("it has gone to rest: nothing is being measured")]
+        .health;
         assert!(after < before, "kind {kind}: {before} -> {after}");
     }
 }

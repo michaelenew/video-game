@@ -52,6 +52,7 @@ fn start(class: Class, arena: ArenaId, novice: bool) -> World {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world();

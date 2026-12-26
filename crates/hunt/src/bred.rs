@@ -68,21 +68,21 @@ const BEHIND: usize = 45;
 /// five): sees later, misses some of what begins, times a dodge early or late,
 /// aims a little off, and lets openings go. It draws its own dice, so a hunt
 /// with no [`Lapse`] is what it was.
-struct Lapse {
-    skill: Skill,
+pub(crate) struct Lapse {
+    pub(crate) skill: Skill,
     rng: u32,
-    behind: usize,
+    pub(crate) behind: usize,
     /// The moves it is watching, by whose and the frame they began, and what
     /// it made of each: whether it saw it at all, and how early or late its
     /// dodge is.
     met: [(usize, u32, bool, i32); LIVE],
     next: usize,
-    saw: bool,
-    late: i32,
+    pub(crate) saw: bool,
+    pub(crate) late: i32,
 }
 
 impl Lapse {
-    fn new(skill: Skill, seed: u32) -> Lapse {
+    pub(crate) fn new(skill: Skill, seed: u32) -> Lapse {
         Lapse {
             skill,
             rng: seed.wrapping_mul(0x9E37_79B9) ^ 0x5bd1_e995,
@@ -95,19 +95,19 @@ impl Lapse {
     }
 
     /// One of `0..n`.
-    fn roll(&mut self, n: u32) -> u32 {
+    pub(crate) fn roll(&mut self, n: u32) -> u32 {
         self.rng ^= self.rng << 13;
         self.rng ^= self.rng >> 17;
         self.rng ^= self.rng << 5;
         self.rng % n.max(1)
     }
 
-    fn between(&mut self, a: u16, b: u16) -> u16 {
+    pub(crate) fn between(&mut self, a: u16, b: u16) -> u16 {
         a + self.roll((b - a) as u32 + 1) as u16
     }
 
     /// A move that began on `frame` of the world: made up its mind once.
-    fn meets(&mut self, kind: usize, frame: u32) {
+    pub(crate) fn meets(&mut self, kind: usize, frame: u32) {
         if let Some(m) = self.met.iter().find(|m| (m.0, m.1) == (kind, frame)) {
             (self.saw, self.late) = (m.2, m.3);
             return;
@@ -120,7 +120,7 @@ impl Lapse {
     }
 
     /// Off by up to its error, in the wire's turns.
-    fn off(&mut self) -> u16 {
+    pub(crate) fn off(&mut self) -> u16 {
         let e = self.skill.aim_error.raw().max(0);
         (self.roll(e as u32 * 2 + 1) as i32 - e) as u16
     }

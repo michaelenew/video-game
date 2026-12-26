@@ -31,6 +31,7 @@ fn underfall() -> World {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world()
@@ -145,6 +146,7 @@ fn a_novice_keeps_its_kit_through_a_restart_and_a_valley_word() {
             seats: 1,
             draft: false,
             dev: false,
+            scene: None,
         }
         .tidied()
         .world();
@@ -253,6 +255,7 @@ fn a_novice_keeps_its_kit_and_morph_through_a_restart_in_a_hunt_or_an_arena() {
             seats: 1,
             draft: false,
             dev: false,
+            scene: None,
         }
         .tidied()
         .world();

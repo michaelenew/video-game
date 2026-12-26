@@ -159,7 +159,7 @@ fn arrive() -> World {
 
 fn stand(w: &mut World, at: V3) {
     let t = w.terrain();
-    let y = t.floor_below(V3::new(at.x, Fx::from_int(500), at.z));
+    let y = t.floor_below(V3::new(at.x, Fx::from_int(130), at.z));
     w.players[0].pos = V3::new(at.x, y, at.z);
     w.players[1].pos = w.players[0].pos;
 }

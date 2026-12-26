@@ -85,6 +85,7 @@ pub mod organ;
 pub mod place;
 pub mod plan;
 pub mod posture;
+pub mod quarry;
 pub mod rear;
 pub mod search;
 pub mod senses;

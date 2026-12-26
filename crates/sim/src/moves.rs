@@ -587,6 +587,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Thousand Cuts",
         "Meteor",
         "Heaven-piercer",
+        // His ability, on no button: `moves::ability`.
+        "Bear",
     ],
     // Shadow Reaver -- two bodies. Options are a function of the line between
     // them, and the line always exists: the shadow is never nowhere.
@@ -664,6 +666,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Fire carpet",
         "Fire fountain",
         "Earth jump",
+        // Her ability, on no button: `moves::ability`.
+        "Vise",
     ],
     // Blood mage -- the world bleeds (2026-11-04). Whatever she cuts bleeds,
     // and where blood falls something grows: the scythe sows, the spike
@@ -686,6 +690,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Plant lash",
         "Rip",
         "Impaled",
+        // Her ability, on no button: `moves::ability`.
+        "Thorns",
     ],
     // Dual mage -- her spellbook (2026-10-12). Left is dark, cast on *them*:
     // curses. Right is light, cast on *the ground*: sigils. Middle is
@@ -715,6 +721,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         "Storm",
         "Lance",
         "Flurry dash",
+        // Her ability, on no button: `moves::ability`.
+        "Twin lance",
     ],
 ];
 
@@ -819,13 +827,20 @@ pub mod champion {
     pub const METEOR: u8 = GRAND + HAMMER;
     pub const HEAVEN_PIERCER: u8 = GRAND + SPEAR;
 
-    pub const COUNT: usize = 25;
+    /// **The Bear**, his ability (`moves::ability`): a slow overhead with the
+    /// hammer, and a bear of pale light that swings with him. Past the full
+    /// charges and not one of them: no button throws it.
+    pub const BEAR: u8 = GRAND + 3;
+
+    pub const COUNT: usize = 26;
 
     /// Which weapon a move is thrown with. The column of the grid, except for
     /// the vault, which is planted with the spear like everything else on
     /// right click.
     pub const fn weapon(kind: u8) -> u8 {
-        if kind >= FULL {
+        if kind == BEAR {
+            HAMMER
+        } else if kind >= FULL {
             (kind - FULL) % 3
         } else if kind == POLE_VAULT {
             SPEAR
@@ -836,12 +851,12 @@ pub mod champion {
 
     /// Is this one of the six full charges?
     pub const fn is_full(kind: u8) -> bool {
-        kind >= FULL && (kind as usize) < COUNT
+        kind >= FULL && kind < BEAR
     }
 
     /// Is this a grand finisher -- a third link's full charge?
     pub const fn is_grand(kind: u8) -> bool {
-        kind >= GRAND && (kind as usize) < COUNT
+        kind >= GRAND && kind < BEAR
     }
 
     /// How many hits into the chain this move is, if it is one of the nine.
@@ -1179,8 +1194,15 @@ pub mod dual {
     /// she caught by the tail. A middle click let go before the hold is the
     /// [`CHAIN`] itself.
     pub const FLURRY_DASH: u8 = 17;
+    /// Her ability, on no button ([`super::ability`]): **the Twin lance**.
+    /// Gold gathers over her right shoulder and dark over her left, the two
+    /// wind into one long lance, and one thrust goes through everything on
+    /// the line up to the first wall. Aimed as the lance is
+    /// (`aim::Kind::Behind`, `aim::twin_lance_path`). It is both forces and
+    /// reads and moves neither bar.
+    pub const TWIN_LANCE: u8 = 18;
 
-    pub const COUNT: usize = 18;
+    pub const COUNT: usize = 19;
 
     /// Which button is which force. Every test and bot presses through these.
     pub mod keys {
@@ -1360,7 +1382,13 @@ pub mod blood {
     /// impaling, and the Harvest before that.
     pub const IMPALE: u8 = 13;
 
-    pub const COUNT: usize = 14;
+    /// Her ability, on no button ([`super::ability`]): **the Thorns**.
+    /// Threads lift off the body she points at to her hand, and grow back
+    /// into it as thorns. See `crate::thorns`. (`THORNS` above is a reaped
+    /// plant's.)
+    pub const OF_THORNS: u8 = 14;
+
+    pub const COUNT: usize = 15;
 
     /// **Which button is which of her verbs**, in one place.
     pub mod keys {
@@ -1568,8 +1596,13 @@ pub mod elementalist {
     /// driven back into the ground, where it shatters. See
     /// `state::World::earth_jump`.
     pub const EARTH_JUMP: u8 = 15;
+    /// Her ability, on no button ([`super::ability`]): **the Vise**. A ridge
+    /// of broken stone tears along the ground to the crosshair's place on the
+    /// floor, and there stone fingers rear up and close on it, holding what
+    /// is inside. See `crate::vise`.
+    pub const VISE: u8 = 16;
 
-    pub const COUNT: usize = 16;
+    pub const COUNT: usize = 17;
 
     /// **Which button is which of her verbs**, in one place.
     ///
@@ -1674,6 +1707,19 @@ pub const fn clicks(class: Class) -> [Click; 3] {
 pub const fn key_click(class: Class) -> Option<Click> {
     match class {
         Class::Champion => Some(instant("Rush", "fast dash")),
+        _ => None,
+    }
+}
+
+/// **The move a class's ability is**, begun by the word `Travel::ABILITY`
+/// (`Destination::Ability`) and by no button. `None` for a class that has none
+/// yet, and for the Bulwark for good.
+pub const fn ability(class: Class) -> Option<u8> {
+    match class {
+        Class::Champion => Some(champion::BEAR),
+        Class::DualMage => Some(dual::TWIN_LANCE),
+        Class::Elementalist => Some(elementalist::VISE),
+        Class::BloodMage => Some(blood::OF_THORNS),
         _ => None,
     }
 }
@@ -1844,6 +1890,9 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             21 => "RMB held, 1st/2nd",
             22 => "LMB held, 3rd",
             23 => "MMB held, 3rd",
+            24 => "RMB held, 3rd",
+            // His ability, on no button: the word `Travel::ABILITY`.
+            25 => "ability (word)",
             _ => "RMB held, 3rd",
         },
         // Finishers, neutral, the shadow: left, middle, right (2026-10-10).
@@ -1909,6 +1958,8 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             12 => "RMB",
             13 => "MMB air",
             14 => "Space+MMB",
+            // Her ability, on no button: the word `Travel::ABILITY`.
+            16 => "ability (word)",
             _ => "Space+LMB",
         },
         // Three clicks, three moves, and the auto on the last row: see
@@ -1935,7 +1986,8 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             10 => "Space+RMB",
             11 => "a plant",
             12 => "LMB, head in them",
-            _ => "a plant, shrike",
+            13 => "a plant, shrike",
+            _ => "ability (word)",
         },
         // Slam on the third click, since 2026-09-23: it spends the shield's
         // weight, and the button was free. See `bulwark-v2.md`.
@@ -2000,7 +2052,7 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
             // Up and down the vertical plane the aim lies in. The hammer owns
             // the line under it: overhead to the floor, torn back out of it,
             // and driven through it.
-            c::HAMMER_GROUND | c::UPROOT | c::EARTHBREAKER | c::RUSH_SWEEP => {
+            c::HAMMER_GROUND | c::UPROOT | c::EARTHBREAKER | c::RUSH_SWEEP | c::BEAR => {
                 Shape::Swing(Plane::Upright)
             }
             // Straight out along the aim. The spear owns the distance -- and its
@@ -2065,6 +2117,8 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
         },
         Class::Elementalist => match kind {
             elementalist::AIR_BOLT | elementalist::GALE | elementalist::CINDER => Shape::None,
+            // The Vise does its own striking (`crate::vise`).
+            elementalist::VISE => Shape::None,
             // The four of 2026-10-09 put a thing in the world -- a ball, a
             // carpet, a wash of fire, a stone -- and let it do whatever is
             // done. The fountain's burst is the wash's first frames, not a
@@ -2325,6 +2379,7 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
         // row column places. See `state::World::blood_comes_out`.
         Class::BloodMage => match kind {
             blood::RISING_SPIKE => Some(E::BlackSpike),
+            blood::OF_THORNS => Some(E::Thorns),
             _ => None,
         },
         Class::Champion => match kind {
@@ -2332,6 +2387,12 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
             champion::SHOCKWAVE | champion::METEOR => Some(E::Shockwave),
             champion::THOUSAND_CUTS => Some(E::Cuts),
             champion::HEAVEN_PIERCER => Some(E::Javelin),
+            champion::BEAR => Some(E::Bear),
+            _ => None,
+        },
+        Class::Elementalist if kind == elementalist::VISE => Some(E::Vise),
+        Class::DualMage => match kind {
+            dual::TWIN_LANCE => Some(E::TwinLance),
             _ => None,
         },
         _ => None,

@@ -124,6 +124,7 @@ pub fn world<const N: usize>(start: Start, classes: [Class; N], draft: bool, sea
         seats,
         draft,
         dev: false,
+        scene: None,
     }
     .world()
 }

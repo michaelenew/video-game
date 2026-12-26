@@ -345,12 +345,14 @@ impl Material for Paint {
             }
         } else if key.bind_group_data.two_sided {
             descriptor.primitive.cull_mode = None;
-        } else if key.bind_group_data.windowed || key.bind_group_data.ghost {
+        } else {
             // Bevy's prepass draws both faces unless the material says
-            // otherwise, and the colour pass only the front. Through a
-            // window that difference is on screen: the inside of the far
-            // wall stands in the depth, the colour never draws it, and the
-            // hole is the colour of the sky.
+            // otherwise, and the colour pass only the front. Wherever a back
+            // face is in view the difference is on screen: it stands in the
+            // depth, the colour never draws it, and the hole is the colour of
+            // the sky -- the inside of a far wall through a window, and the
+            // underside of the Underfall's roof boxes, which have no tops,
+            // seen from over a hole.
             descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
         }
         if let Some(fragment) = descriptor.fragment.as_mut() {

@@ -341,6 +341,7 @@ fn a_take_word_finds_the_wreck_part_itself_and_a_forged_one_gets_nothing() {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world();

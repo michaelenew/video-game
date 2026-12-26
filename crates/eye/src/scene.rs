@@ -100,6 +100,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
             aboard: player.aboard(),
             aloft: f(player.aloft),
             clear: f(player.clear),
+            over: player.over,
             carried: f(player.carry_yaw),
             arena: ground,
         },
@@ -555,6 +556,29 @@ fn solid(cv: &mut Canvas, s: &Solid, albedo: [f32; 3]) {
                 [f(cos) * f(half), 0.0, f(sin) * f(half)],
                 [0.0, hy, 0.0],
                 [-f(sin) * f(half_wide), 0.0, f(cos) * f(half_wide)],
+                albedo,
+            );
+        }
+        // The cart's deck: a turned box leaning as its top does, `hi` being
+        // its highest corner.
+        Shape::Deck {
+            cos,
+            sin,
+            half,
+            half_wide,
+            pitch,
+            roll,
+        } => {
+            let (half, half_wide, pitch, roll) = Shape::deck_sizes(half, half_wide, pitch, roll);
+            let (climb, lean) = (f(pitch) * f(half), f(roll) * f(half_wide));
+            let top = hi[1] - climb.abs() - lean.abs();
+            let hy = ((top - lo[1]) * 0.5).max(0.05);
+            obox(
+                cv,
+                [(lo[0] + hi[0]) * 0.5, top - hy, (lo[2] + hi[2]) * 0.5],
+                [f(cos) * f(half), climb, f(sin) * f(half)],
+                [0.0, hy, 0.0],
+                [-f(sin) * f(half_wide), lean, f(cos) * f(half_wide)],
                 albedo,
             );
         }

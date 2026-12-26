@@ -174,6 +174,10 @@ const LEVEL_DATA: &[&str] = &[
     "verdict.rs",
     "land.rs",
     "dragon.rs",
+    // The bowl over the pit (`underfall/bowl.rs`, `docs/world/bowl30/`): its
+    // land, lines, groves and rocks in map centimetres, level data judged by
+    // `tests/bowl.rs` and by looking.
+    "bowl.rs",
     "layout.rs",
     // The Underfall's rent: one outline of points, level data like its
     // layout, judged by `tests/rent.rs`.
@@ -282,11 +286,83 @@ const LEVEL_DATA: &[&str] = &[
     "gorge.rs",
     "henge.rs",
     "sizes.rs",
+    // **The cart's shape** (`cart_shape.rs`): how long its deck is, where its
+    // mast, engines and skids are -- Look's sizes, drawn as well as stood on,
+    // level data as a wreck's is. How it moves is the Oven's (`Cart*`).
+    "cart_shape.rs",
 ];
 
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const CHEST: Fx = Fx::ratio(3, 5)",
+        "where on a fighter's body the Thorns' wound is (`state::thorns`): a place on a body",
+    ),
+    (
+        "const UNDER_PLATE: Fx = Fx::ratio(3, 5)",
+        "how far out of a tail piece's middle the Thorns root, under its drawn plate",
+    ),
+    (
+        "const DEEP: Fx = Fx::ratio(1, 3)",
+        "how far into a creature's part the Thorns root, so that the roots are out of sight",
+    ),
+    (
+        "const OF_THE_WHOLE: Fx = Fx::ratio(1, 3)",
+        "the size of a bred animal at the wound, off the ball that holds all of it, for the picture",
+    ),
+    (
+        "pub const BROKEN: i32 = 1 << 20",
+        "which bit of the Thorns' effect says the threads were lost",
+    ),
+    (
+        "pub const STEPS: u16 = 3",
+        "how many steps the Thorns burst out in: the picture is built in three, and the step's length is the knob",
+    ),
+    (
+        "const SMALL: i32 = 1",
+        "a label for how big the Vise came up (`vise`), in two bits of its effect",
+    ),
+    (
+        "const PERSON: i32 = 2",
+        "the second of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const BIG: i32 = 3",
+        "the third of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const SIZE: i32 = 3",
+        "the two bits of the effect the size labels are kept in (`vise`), a mask and not a magnitude",
+    ),
+    (
+        "const CRITTER: i32 = 1 << 2",
+        "which bit of the Vise's effect says a small animal is held",
+    ),
+    (
+        "const NEAREST: Fx = Fx::ratio(1, 10)",
+        "the share of the eye's line nearest the fighter that is not asked (`camera::over_wanted`): it is inside their own body",
+    ),
+    (
+        "const ASKED: i32 = 28",
+        "how many places along the eye's line the ground is asked at (`camera::over_wanted`): a sampling, not a distance anybody feels",
+    ),
+    (
+        "const PAST_A_CRACK: Fx = Fx::ratio(1, 16)",
+        "how far to one side of a crack a plate is asked about (`arena`): which side of a line, not a distance anybody feels",
+    ),
+    (
+        "const DECIMETRE_SLACK: Fx = Fx::ratio(1, 8)",
+        "the rounding of a carcass's place, kept to a decimetre (`breed::world::Carcass`): packing, not feel",
+    ),
+    (
+        "const PLATE_EDGE: Fx = Fx::from_raw(-1)",
+        "not a distance: the mark in `Edge::out` that says a hold is a plate's and moves (`arena::Edge`), the smallest number that is not nought",
+    ),
+    (
+        "const FINE: i32 = 64",
+        "the unit a point on a creature is stored in (`irons`): 64ths of a metre in two bytes, a precision and no size",
+    ),
     (
         "const SIDES: i32 = 16",
         "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
@@ -302,6 +378,14 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const WADES: i32 = 3",
         "how many points of a way the water is asked at: a sampling count, budgeted",
+    ),
+    (
+        "const KEPT_WITHIN: Fx = Fx::from_int(32)",
+        "how near a thing that moves stops an answer being remembered (`breed::girth::Lain`): it changes what is worked out again and never what is answered",
+    ),
+    (
+        "const READ_PAST: Fx = Fx::from_int(2)",
+        "how far past a body `Place::out_of` reads, for the same memory: a bound on that code, not a distance in the game",
     ),
     (
         "const BEAT: i32 = 32",

@@ -198,6 +198,7 @@ fn draw_one(rig: &mut CameraRig, prev: &World, cur: &World, n: u32) {
             aboard: cur.players[0].aboard(),
             aloft: frame.players[0].aloft,
             clear: frame.players[0].clear,
+            over: frame.players[0].over,
             carried: frame.players[0].carried,
             arena: cur.terrain(),
         },

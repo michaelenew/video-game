@@ -110,7 +110,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run -p game --release -- --profile",
-                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. On the roofed Underfall, --no-crystals leaves the crystals undrawn, --no-glow takes the light they give the ground (and the daylight over the roof) away, and --no-crystal-lights the pool of point lights they give the fighters, so the three costs are differences of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
+                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. On the roofed Underfall, --no-crystals leaves the crystals undrawn, --no-glow takes the light they give the ground (and the daylight over the roof) away, and --no-crystal-lights the pool of point lights they give the fighters, so the three costs are differences of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --one-light draws the outdoors by the sun alone, with the sky's fill lent to the ambient, which is all a browser can draw: with --no-still --cascades 1 it is a page's light on the desktop, for judging it without building the page. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
             ),
             e(
                 "cargo run -p game --release -- --pretty",
@@ -119,6 +119,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run -p game --release -- --look brushed",
                 "Paints the picture in one of the looks built in docs/design/painting.md. They are opt-in: the game is plain by default until a painted look is cheap enough to carry. brushed is Guild Wars 2's broad strokes (crisp near, painted far, strokes that follow paths and slopes, colour that follows the land's contours); the others are painted (soft painted tones, violet shade, coloured haze, cut stones), depths (the same in one blue hue, in layers), wash (watercolour on paper). On the web it is ?look=brushed; there only the surface half of a look is drawn, since the rest reads a depth buffer the browser build cannot. The brush's strokes are placed once per tile of land and drawn as splats, a pass of their own, which is what keeps the brush the same size on the screen for the cost of a particle pass; --exact <m> instead works the brush out at every pixel within so many metres and reads baked sheets beyond, --exact 999 at every pixel everywhere (the reference the splats are measured against), and --exact 0 the sheets everywhere. The look's brush is worked out at a share of the screen's resolution that the game lowers whenever a frame runs over a sixtieth of a second and raises again when it has room, so a slow machine paints with a coarser brush rather than dropping frames; --smear <share> fixes the share (1 the whole resolution, 0.5 half).",
+            ),
+            e(
+                "cargo run -p game --release -- --introfilm",
+                "A developer's flag: draws the intro cutscene's first pass (docs/world/intro/script.md, Scene 2) as numbered pictures at 15 a second, then exits. INTRO_FROM and INTRO_TO film a stretch in seconds, INTRO_STILLS takes a list of moments instead, INTRO_OUT names the files. INTRO_CUT=0 gives the single take in place of the cut film, INTRO_SHEET=1 takes one still from the middle of every shot, INTRO_BIG=1 draws at 960 by 540 instead of 640 by 360, INTRO_CHECK=1 runs the action without drawing it, INTRO_PROOF=1 lines the cast and the cart up to be looked at, INTRO_BODY=<u> draws the quarry's reveal that far along and INTRO_CAVE=<u> the cave under the ground that far open. SHOT_BARE=1 hides the screen furniture.",
             ),
             e(
                 "cargo run -p game --release -- --painted-cast",
@@ -598,6 +602,10 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
+                "0",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise, the Blood mage's Thorns): a developer's key until abilities are earned.",
+            ),
+            e(
                 "V",
                 "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),
@@ -606,12 +614,36 @@ pub const SECTIONS: &[Section] = &[
                 "Start in the proving ground fighting each other, the way a run started before there was a valley. --arena and --hunt start where they say, as they always have.",
             ),
             e(
+                "--cart, ?cart",
+                "Start with a shut cart a few metres ahead of player one, on the lab's long open floor (with --arena or --valley, ahead of you wherever those start). It is a war sledge: walk on to it from a jump, take up its hauling line from ahead of its nose and walk, open it from beside its mast and lash yourself there. With --dev the words are keys, below.",
+            ),
+            e(
+                "Home, End and Delete",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
+            ),
+            e(
+                "Insert and keypad 1, 2 and 3",
+                "Dev mode only, with an open cart, from within reach of an engine or its drum. Insert fires the first iron along your crosshair and keypad 2 the second; keypad 1 cuts the first line and keypad 3 the second. A cut engine is loaded again after a few seconds. --quarry with --cart puts the open cart before the quarry's tail with you at its engines.",
+            ),
+            e(
                 "--open, ?open",
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--quarry <metres>, ?quarry=24",
+                "Start a hunt of the quarry's tail, alone on flat ground, that far from where it lies under it (24 if no number is given). With DEMO=1 the script hunts it.",
+            ),
+            e(
+                "--ride, ?ride",
+                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
+            ),
+            e(
+                "--heave, ?heave",
+                "A place to try broken ground: two fighters on the High Plane beside a line a burrower is about to push up, which sets out again on a restart. Nobody can hurt anybody there.",
             ),
             e(
                 "--arena mouth, ?arena=mouth",
@@ -964,6 +996,10 @@ pub const SECTIONS: &[Section] = &[
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
             ),
             e(
+                "cargo run --release -p hunt --bin quarryfight",
+                "The scripted hunter against the quarry's tail: the five movers, each played by a beginner, a normal player, the plan itself and one who never dodges, twenty fights a row (--class, --fights, --limit in frames). Prints a table: won, lost, unfinished in three minutes, seconds, damage taken and dealt, plates broken, and which blow did the hurting.",
+            ),
+            e(
                 "cargo run --release -p hunt --bin waterfight",
                 "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. --edge puts the Brackenmaw at the edge of the deep and holds each fighter out over it, beside the same stand on dry ground; --trace <class> (--ground dry or deep, --seed) plays one Brackenmaw fight and writes a line a frame to the file $WF_TRACE names. docs/world/water-bodies/fighting-in-water.md has what it found.",
             ),
@@ -1246,7 +1282,19 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_FILM=<from>,<to>,<step>",
-                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title and in the log, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_PATH=<file>",
+                "Walk player one along a path already walked, a line a simulation frame: x y z yaw pitch, the feet in map metres and the look in radians, laid over each frame after it is run. With SHOT_FILM it films a climb the simulation made elsewhere. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_REC=<from>,<to>,<step>",
+                "Film at the game's own pace however slowly it draws: each picture is step sixtieths of a second on from the last, and every step'th simulation frame from from to to is saved as SHOT_OUT_<frame>.png, then the run exits. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_DUEL=<level>",
+                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it), when SHOT_PRESS2 lets go of player two as well: two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_SLOW=<n>[,<from>]",
@@ -1278,7 +1326,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_AT=<x>,<z>",
-                "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
+                "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from; over the Underfall two numbers stand on the grass of the bowl, and a third under 190 stands in the pit. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
             ),
             e(
                 "SHOT_AT2=<x>,<z>",
@@ -1295,6 +1343,34 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_EYE=<x>,<y>,<z>,<tx>,<ty>,<tz>",
                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
+            ),
+            e(
+                "SHOT_CART_EYE=<x>,<y>,<z>[,<h>]",
+                "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
+            ),
+            e(
+                "SHOT_CREW=<class>,...",
+                "With --quarry --crew, the five classes that hunt it, in seat order (the ones that move, for any not named): a film with no Elementalist, whose fire stands in front of the tail.",
+            ),
+            e(
+                "SHOT_CART_LASH=2,3",
+                "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_GUNNER=1",
+                "With --cart, the cart starts open with player one between its engines. A capture hook only.",
+            ),
+            e(
+                "SHOT_AIM_PLATE=<n>",
+                "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
+            ),
+            e(
+                "SHOT_STRIP=2,3,4",
+                "With --quarry --cart, those plates are off from the start. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_TOW=<x>,<z>",
+                "With a cart, an iron that bites the ground is towed at that many metres a second, for a picture of the cart dragged before the quarry runs. A capture hook only.",
             ),
             e(
                 "SHOT_LIT=<n>",
@@ -1374,11 +1450,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_PRESS=R:20,_:2,R:3",
-                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down). Pair it with SHOT_FRAME.",
+                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down); a step may name Y<degrees> among its keys to face that way from there on. Pair it with SHOT_FRAME, or SHOT_REC to film it from the camera that looks there.",
+            ),
+            e(
+                "SHOT_STAND=<n>",
+                "With DEMO=1 against the quarry's tail, player one stands where he is till frame n and only then plays, for a film of the ground breaking under him (--heave --quarry).",
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",
-                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script. SHOT_LOOK2 is player two's first pitch; he faces player one.",
+                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script, and so may H<degrees>, which looks that way from +x from then on, and HAUL, OPEN, LASH, FIRE1, FIRE2, CUT1 and CUT2, the cart's words, said on the step's first frame. SHOT_LOOK2 is player two's first pitch; he faces player one.",
             ),
             e(
                 "SHOT_LOG=1",

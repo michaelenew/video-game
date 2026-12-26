@@ -339,6 +339,10 @@ fn best_case(m: &Move) -> i32 {
     // window. Zero is the normal rule -- one connection.
     let swings = m.active.checked_div(m.rehit).map_or(1, |n| n.max(1) as i32);
     match EffectKind::from_code(m.effect) {
+        // The ridge is not for whoever the fingers close on, so it is one or the
+        // other: the closing is the best of it.
+        Some(EffectKind::Vise) => EffectKind::Vise.damage(m),
+        Some(EffectKind::Thorns) => EffectKind::Thorns.damage(m),
         Some(EffectKind::Bloodletter) => EffectKind::Bloodletter.damage(m) * 2,
         Some(EffectKind::Grasp) => EffectKind::Grasp.damage(m) * GRASP_ARMS as i32,
         // The bolt cuts once, and then the bleed it opened runs its length;
@@ -396,8 +400,13 @@ fn best_case(m: &Move) -> i32 {
             kind @ (EffectKind::Crescent
             | EffectKind::Shockwave
             | EffectKind::Cuts
-            | EffectKind::Javelin),
+            | EffectKind::Javelin
+            // And his ability's Bear, the same way.
+            | EffectKind::Bear),
         ) => m.damage * swings + kind.damage(m),
+        // Her ability's lance is the whole of the move's blow, struck once: the
+        // move itself has no volume.
+        Some(EffectKind::TwinLance) => m.damage,
         // A pool is what a hit leaves, not what a cast places, and it deals
         // nothing on its own. No move's row says it; listed so the match is
         // complete.
@@ -620,12 +629,16 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // Twenty-five: the nineteen of the grid, and the six full
             // charges a link held to full becomes -- 2026-10-12, see
             // `docs/design/exploration/0015_champion_momentum_and_the_charge.md`.
-            Class::Champion => 25,
+            // And the Bear, his ability, begun by a word rather than a button
+            // (`moves::ability`, `docs/design/kits/champion.md`).
+            Class::Champion => 26,
             // Sixteen: the twelve of v2 (the seven, the Cinder spray, the two
             // drafts, Quake and Tremor) and the four of 2026-10-09 -- the Air
             // ball, the Fire carpet, the Fire fountain and the earth jump. See
             // `docs/design/exploration/0008_elementalist_on_three_clicks.md`.
-            Class::Elementalist => 16,
+            // And the Vise, her ability, begun by a word rather than a button
+            // (`docs/design/kits/elementalist-v2.md`).
+            Class::Elementalist => 17,
             // Eleven: the blade, the execution and the shadow on the floor,
             // in the air and leaving it, the lotus, and Deadly mistake on
             // `E` -- 2026-10-09, see
@@ -640,12 +653,15 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // Stake, the three takeoffs, Coagulate on `Q`, the Hemoplague on
             // `E`, and the three finishers -- 2026-10-13. See
             // `docs/design/exploration/0016_blood_mage_thralls_and_the_well.md`.
-            Class::BloodMage => 14,
+            // And the Thorns, her ability, begun by a word rather than a
+            // button (`docs/design/kits/blood-mage.md`).
+            Class::BloodMage => 15,
             // Eighteen: her spellbook, 2026-10-12, and its second pass the
             // same day -- the wing autos, the takeoffs, twilight, `F` and
-            // `R`, the majors, four with no button, and the three long holds.
+            // `R`, the majors, four with no button, and the three long holds;
+            // and her ability, the Twin lance.
             // See `docs/design/exploration/0016_dual_mage_controls.md`.
-            Class::DualMage => 18,
+            Class::DualMage => 19,
         };
         assert_eq!(
             n,

@@ -238,6 +238,9 @@ impl super::place::Place for Lit<'_> {
     fn roof(&self, at: V3) -> Option<Fx> {
         self.place.roof(at)
     }
+    fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
+        self.place.upper(x, z)
+    }
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         self.place.wall(at, normal, height)
     }
@@ -252,6 +255,12 @@ impl super::place::Place for Lit<'_> {
     }
     fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
         self.place.out_of(body)
+    }
+    fn touches(&self, body: &[super::girth::Disc]) -> bool {
+        self.place.touches(body)
+    }
+    fn unmoving(&self, at: V3, reach: Fx) -> Option<super::place::Ground> {
+        self.place.unmoving(at, reach)
     }
     fn light(&self, at: V3) -> Fx {
         let (x, z) = (at.x, at.z);

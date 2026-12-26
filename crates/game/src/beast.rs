@@ -698,8 +698,8 @@ fn overlay_one(gizmos: &mut Gizmos, beast: &Monster) {
 
     // Mountable tops, so it is obvious where the climb goes and where it dead
     // ends. Straight off the rig's own top-face corners.
-    for index in 0..sp.parts.len() {
-        if !sp.parts[index].shape.mountable {
+    for (index, part) in sp.parts.iter().enumerate() {
+        if !part.shape.mountable {
             continue;
         }
         let quad = rig.top_face(index).map(fx3);

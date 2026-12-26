@@ -9,6 +9,7 @@
 
 use crate::fx;
 use crate::math::{Quat, V3};
+use sim::Fx;
 use sim::World;
 use sim::class::Ghost;
 use sim::state::{Action, MAX_PLAYERS};
@@ -76,6 +77,8 @@ pub struct PlayerView {
     /// How high the fighter's feet are off the floor, as the camera may know
     /// it: `sim::state::Player::clear`, blended like `aloft`.
     pub clear: f32,
+    /// `sim::state::Player::over`, blended like `aloft`.
+    pub over: sim::camera::Over,
     /// How far the creature has turned under this fighter, in radians, and so
     /// how far their whole frame of reference has turned with it -- **the
     /// simulation's own number**, out of `sim::state::Player::carry_yaw`.
@@ -551,6 +554,11 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
     } else {
         fx(c.clear)
     };
+    let between = |was: Fx, now: Fx| was.add(now.sub(was).mul(Fx::from_raw((a * 65536.0) as i32)));
+    let over = sim::camera::Over {
+        rise: between(p.over.rise, c.over.rise),
+        draw: between(p.over.draw, c.over.draw),
+    };
     // The carried yaw, blended the **short way round**. It is kept wrapped into
     // half a turn either side, so a rider turning past the back of the animal
     // steps from just under a half to just over minus a half, and a plain lerp
@@ -588,6 +596,7 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
         aim_pitch,
         aloft,
         clear,
+        over,
         carried,
         floating: sim::state::floating(c),
         sunk: lerp(p.swimming() as u8 as f32, c.swimming() as u8 as f32, a),

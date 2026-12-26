@@ -394,6 +394,31 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
             );
         }
         K::Cuts => b.rod(e.pos, e.cuts_end(), Fx::ratio(1, 5), LIGHT),
+        K::Bear => {
+            if e.age <= 4 {
+                let (from, to, thick) = e.bear_arm_at(sim::tuning::bear_swing());
+                b.rod(from, to, thick, LIGHT);
+            }
+        }
+        // The Thorns: the wound they are in.
+        K::Thorns => b.ball(e.pos, e.reach, BLOOD),
+        K::TwinLance => {
+            if let Some((from, to, thick)) = e.twin_lance() {
+                b.rod(from, to, thick, LIGHT);
+            }
+        }
+        // The Vise: the stretch of ridge it strikes, and where it closes.
+        K::Vise => {
+            if e.age >= e.vise_run() && e.age <= e.vise_slam() {
+                b.column(e.home, r, Fx::ZERO, e.vise_tall(), STONE);
+            } else if e.age < e.vise_run() {
+                b.ball(
+                    sim::math::lerp3(e.pos, e.home, e.vise_front(e.age).div(e.reach.max(Fx::ONE))),
+                    Fx::ONE,
+                    STONE,
+                );
+            }
+        }
         K::LanceBurst => b.ball(e.pos, r, LIGHT),
         K::JudgementField | K::Sigil => b.flat(e.pos, r, LIGHT),
         K::Abyss => b.flat(e.pos, r, DARK),

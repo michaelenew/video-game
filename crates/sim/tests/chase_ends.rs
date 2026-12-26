@@ -20,6 +20,7 @@ fn unwatched() -> World {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world();
@@ -426,7 +427,7 @@ fn bred_awake(standoff: i32) -> World {
 fn at(w: &World, x: Fx, z: Fx) -> V3 {
     V3::new(
         x,
-        w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z)),
+        w.terrain().floor_below(V3::new(x, Fx::from_int(130), z)),
         z,
     )
 }

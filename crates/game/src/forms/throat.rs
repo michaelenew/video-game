@@ -21,14 +21,6 @@ pub fn from_a_hole(x: f32, z: f32) -> f32 {
         .fold(f32::MAX, f32::min)
 }
 
-/// Is a map point nearer the great fall's hole than the new one? The fall's
-/// hole is `look::lightwell::holes()[1]`, and its throat is the brighter one
-/// (`look::cave::THROAT_GAIN_FALL`).
-pub fn at_the_fall(x: f32, z: f32) -> bool {
-    let [new, fall] = holes();
-    distance_to(fall, x, z) < distance_to(new, x, z)
-}
-
 /// How far a map point is from an outline's edge, metres (flat).
 fn distance_to(outline: &[[f32; 2]], x: f32, z: f32) -> f32 {
     let mut best = f32::MAX;

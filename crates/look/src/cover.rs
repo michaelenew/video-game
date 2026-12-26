@@ -66,6 +66,11 @@ pub const WIND_SWAY: f32 = 0.16;
 /// Radians a second at the slowest gust.
 pub const WIND_RATE: f32 = 0.9;
 
+/// The darker middle of a flower's head of this colour.
+pub fn heart(head: [f32; 3]) -> [f32; 3] {
+    [head[0] * 0.62, head[1] * 0.45, head[2] * 0.34]
+}
+
 /// What a tuft is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

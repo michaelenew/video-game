@@ -481,7 +481,7 @@ pub fn step_onto_as(
         // no body goes under. Only what hangs higher than that is walked
         // beneath (a vault, a bridge). Skipping every hanging solid let the
         // stalk walk straight at a boulder and climb it layer by layer.
-        let ceiling = ground.hangs(&s) && s.min.y.raw() > y.add(step).raw();
+        let ceiling = ground.hangs_from(&s, y) && s.min.y.raw() > y.add(step).raw();
         if s.max.y.raw() <= y.add(step).raw() || ceiling {
             continue;
         }

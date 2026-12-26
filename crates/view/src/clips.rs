@@ -413,6 +413,13 @@ clips! {
     ElementalistEarthJump, "elementalist_earth_jump", Moves, "elementalist", Length::Move(Class::Elementalist, 15), false,
         "Earth jump: a crouch and a spring as a stone comes up under her feet and launches her.";
 
+    // Her ability, on no button (`moves::ability`).
+    ElementalistVise, "elementalist_vise", Moves, "elementalist", Length::Move(Class::Elementalist, 16), false,
+        "The Vise: a foot planted, both arms low and hauling the ground up, spread wide and wrenched together as the stone closes.";
+    // The Blood mage's, the same.
+    BloodThorns, "blood_thorns", Moves, "blood", Length::Move(Class::BloodMage, 14), false,
+        "The Thorns: the left hand out at them, up over her head as the threads wind round the arm, shut and held still, rolled over and driven back; then down on a knee.";
+
     // -- The Blood mage: thralls, stains and grey (2026-10-13) ---------------
     //
     // A clip per move. The five that were here before keep their names and
@@ -477,6 +484,10 @@ clips! {
         "Phase: both hands pushed out together, the light thrust that carries her through.";
     DualEquinox, "dual_equinox", Moves, "dual", Length::Move(Class::DualMage, 10), false,
         "Equinox: both forces at once from the air, arms crossed and thrown apart.";
+
+    // Her ability, on no button (`moves::ability`).
+    DualTwinLance, "dual_twin_lance", Moves, "dual", Length::Move(Class::DualMage, 18), false,
+        "The Twin lance: both arms drawn back wide, a force over each shoulder, then driven forward together into one thrust.";
 
     // -- The Dual mage, off the floor ---------------------------------------
     //

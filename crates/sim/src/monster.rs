@@ -3310,7 +3310,7 @@ impl Monster {
         arena
             .around(at, Fx::ZERO)
             .filter(|s| s.max.y.raw() <= ceiling.raw() && s.max.y.raw() > land.raw())
-            .filter(|s| s.over(at.x, at.z, inset) && !arena.hangs(s))
+            .filter(|s| s.over(at.x, at.z, inset) && !arena.hangs_from(s, at.y))
             .map(|s| s.max.y)
             .fold(land, Fx::max)
     }
@@ -3332,7 +3332,7 @@ impl Monster {
                     || top.raw() <= land.raw()
                     || top.raw() <= floor.raw()
                     || !s.over(at.x, at.z, inset)
-                    || arena.hangs(&s)
+                    || arena.hangs_from(&s, at.y)
                 {
                     continue;
                 }

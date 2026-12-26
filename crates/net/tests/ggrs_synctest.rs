@@ -29,20 +29,32 @@ fn synctest(world: World, buttons: u16, label: &str) {
 /// Play `frames` frames through SyncTest, each seat's input from `input`
 /// (the frame, and a random number generator). The world as it ends.
 fn synctest_with(
+    world: World,
+    label: &str,
+    frames: u32,
+    input: impl FnMut(u32, &mut dyn FnMut() -> u64) -> Input,
+) -> World {
+    synctest_seats(world, label, 2, frames, input)
+}
+
+/// [`synctest_with`] for a room of `seats` players, `input` asked for each in
+/// seat order on each frame.
+fn synctest_seats(
     mut world: World,
     label: &str,
+    seats: usize,
     frames: u32,
     mut input: impl FnMut(u32, &mut dyn FnMut() -> u64) -> Input,
 ) -> World {
-    let mut session = SessionBuilder::<SessionConfig>::new()
-        .with_num_players(2)
-        .with_check_distance(7)
-        .add_player(PlayerType::Local, 0)
-        .expect("add player 0")
-        .add_player(PlayerType::Local, 1)
-        .expect("add player 1")
-        .start_synctest_session()
-        .expect("synctest session");
+    let mut builder = SessionBuilder::<SessionConfig>::new()
+        .with_num_players(seats)
+        .with_check_distance(7);
+    for handle in 0..seats {
+        builder = builder
+            .add_player(PlayerType::Local, handle)
+            .expect("add a player");
+    }
+    let mut session = builder.start_synctest_session().expect("synctest session");
 
     let mut rng = 0x9e37_79b9_7f4a_7c15_u64;
     let mut next = move || {
@@ -54,7 +66,7 @@ fn synctest_with(
 
     let start = world.frame;
     for frame in 0..frames {
-        for handle in 0..2 {
+        for handle in 0..seats {
             session
                 .add_local_input(handle, NetInput::from(input(frame, &mut next)))
                 .expect("add input");
@@ -219,11 +231,7 @@ fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
     let t = w.terrain();
     for (i, p) in w.players.iter_mut().take(2).enumerate() {
         let (x, z) = (sim::Fx::from_int(-4 + 8 * i as i32), sim::Fx::from_int(98));
-        p.pos = sim::V3::new(
-            x,
-            t.floor_below(sim::V3::new(x, sim::Fx::from_int(500), z)),
-            z,
-        );
+        p.pos = sim::V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
     }
     let fighting = |frame: u32, roll: &mut dyn FnMut() -> u64| {
         let walk = match (frame / 40) % 4 {
@@ -453,4 +461,217 @@ fn ggrs_synctest_finds_no_desync_boarding_a_slab_leaving_it_and_being_caught() {
     };
     let end = synctest_with(start(), "the climb's slab and catch", 600, play);
     assert!(end.players[0].lit == 1, "never lit the rest");
+}
+
+/// **The quarry's tail under rollback** (`sim::breed::quarry`): two fighters
+/// swinging at it while it lies held, tears free, stands over them and comes
+/// down again, with a plate or more coming off.
+///
+/// A rolled-back frame can only re-run what a frame did, and nothing in the
+/// game yet takes hold of the tail, so the hold and the cracks are laid into
+/// the world before the session starts. The fighters' inputs are made on a
+/// bare run of that world first, then played through SyncTest.
+#[test]
+fn ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail() {
+    use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
+    use sim::math::{atan2_turns, wide_flat_dist};
+
+    const FRAMES: u32 = 1200;
+    let off = |w: &World| {
+        let tail = Tail::of(&w.bred.live[0]);
+        (0..PLATES).filter(|&n| tail.plate(n) == Plate::Off).count()
+    };
+
+    let mut start = World::quarry_hunt([Class::Champion, Class::Elementalist], 20, 1);
+    while !Tail::of(&start.bred.live[0]).down() {
+        for p in start.players.iter_mut().take(2) {
+            p.health = 1000;
+        }
+        start.advance([Input::default(); 2]);
+    }
+    // Its outer plates cracked through, so a few blows take one off.
+    let full = start.bred.live[0].health;
+    for i in PLATES / 2..PLATES {
+        let at = quarry::pieces(&start.bred.live[0])[i].at;
+        while Tail::of(&start.bred.live[0]).plate(i) == Plate::Whole {
+            start.bred.hurt_at(0, 40, at);
+        }
+    }
+    start.bred.live[0].health = full;
+    let mut tail = Tail::of(&start.bred.live[0]);
+    assert!(tail.hold(), "down, and could not be held");
+    tail.keep(&mut start.bred.live[0]);
+    // Each of them a pace to one side of a plate that lies there.
+    let pieces = quarry::pieces(&start.bred.live[0]);
+    for (p, i) in start.players.iter_mut().zip([9, 12]) {
+        let way = sim::V3::from_turns(sim::Fx::from_raw(start.bred.live[0].facing as i32));
+        let side = sim::V3::new(way.z.neg(), sim::Fx::ZERO, way.x);
+        let at = pieces[i].at.add(side.scale(sim::Fx::from_int(3)));
+        p.pos = sim::V3::new(at.x, start.bred.live[0].pos().y, at.z);
+    }
+
+    // What each presses: face the plate to work, walk to it, swing.
+    let play = |w: &World, who: usize, frame: u32| -> Input {
+        let l = w.bred.live[0];
+        let me = w.players[who];
+        let pieces = quarry::pieces(&l);
+        let i = quarry::workable(&l, me.pos).unwrap_or(PLATES - 2);
+        let at = pieces[i].at;
+        let yaw = atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
+        let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+        let near = wide_flat_dist(me.pos, at).raw() < sim::Fx::from_int(3).raw();
+        let walk = if near { 0 } else { Input::W };
+        let swing = if frame % 24 < 2 { Input::LEFT } else { 0 };
+        Input::looking_at(walk | swing, wire, pitch)
+    };
+    let mut bare = start.clone();
+    let mut script = Vec::new();
+    let (mut held, mut slams, mut broke) = (0, 0, 0);
+    for frame in 0..FRAMES {
+        let inputs = [play(&bare, 0, frame), play(&bare, 1, frame)];
+        script.push(inputs);
+        let before = off(&bare);
+        bare.advance(inputs);
+        broke += off(&bare).saturating_sub(before);
+        let tail = Tail::of(&bare.bred.live[0]);
+        held += (tail.doing() == Doing::Held) as u32;
+        slams += (tail.doing() == Doing::Slam && tail.frame() == 1) as u32;
+    }
+    println!("held {held} frames, {slams} slams, {broke} plates off");
+    assert!(
+        held > 100 && slams > 0 && broke > 0,
+        "{held} {slams} {broke}"
+    );
+
+    let mut calls = 0usize;
+    let end = synctest_with(start, "the quarry's tail", FRAMES, move |_, _| {
+        let (seat, frame) = (calls % 2, calls / 2);
+        calls += 1;
+        script[frame][seat]
+    });
+    assert_eq!(
+        end.checksum(),
+        bare.checksum(),
+        "SyncTest played another fight"
+    );
+}
+
+/// **The quarry's tail along a line, the ground breaking over it**
+/// (`sim::heave`): plates rising under both fighters, a hole opening where it
+/// comes up, and whoever stands there carried, thrown and struck.
+#[test]
+fn ggrs_synctest_finds_no_desync_as_the_tail_breaks_the_ground() {
+    let mut w = World::quarry_on_the_line([Class::Champion, Class::Elementalist]);
+    for p in &mut w.players {
+        p.health = 1000;
+    }
+    let w = synctest_with(w, "the tail on its line", 1500, |_, roll| {
+        Input::aimed(roll() as u16 & EVERY_BUTTON, roll() as u16)
+    });
+    assert!(w.heave.holes() > 0, "it never came up");
+}
+
+/// **The ride under rollback**: the tail on its run with two irons fast, the
+/// cart dragged behind and two of the crew lashed to it, until it is spent and
+/// goes under. The run, the lines and the cart each read the others.
+#[test]
+fn ggrs_synctest_finds_no_desync_on_the_quarrys_ride() {
+    use sim::breed::quarry::{Doing, Tail};
+
+    const FRAMES: u32 = 1700;
+    let start = World::quarry_ride([Class::Champion, Class::Elementalist], 1);
+    let play = |frame: u32| Input::looking_at(0, (frame * 97) as u16, 0);
+    let mut bare = start.clone();
+    let (mut ran, mut sank) = (0, 0);
+    let from = bare.cart.pos;
+    for frame in 0..FRAMES {
+        bare.advance([play(frame); 2]);
+        match Tail::of(&bare.bred.live[0]).doing() {
+            Doing::Run => ran += 1,
+            Doing::Sinks => sank += 1,
+            _ => {}
+        }
+    }
+    let far = sim::math::wide_flat_dist(from, bare.cart.pos);
+    println!("ran {ran} frames, sank {sank}, the cart {far:?} m off");
+    assert!(ran > 600 && sank > 0, "ran {ran}, sank {sank}");
+    let mut calls = 0u32;
+    let end = synctest_with(start, "the quarry's ride", FRAMES, move |_, _| {
+        let frame = calls / 2;
+        calls += 1;
+        play(frame)
+    });
+    assert_eq!(
+        end.checksum(),
+        bare.checksum(),
+        "SyncTest played another ride"
+    );
+}
+
+/// **The quarry's roll under rollback**: it rolls only on a crew of three or
+/// more, which the two-player runs above never make. Three fighters stand at
+/// it where it lies, swinging, and are rolled on again and again.
+///
+/// Their health is laid high before the session starts, as a rolled-back frame
+/// can only re-run what a frame did. The inputs are made on a bare run first,
+/// then played through SyncTest.
+#[test]
+fn ggrs_synctest_finds_no_desync_as_the_quarrys_tail_rolls_on_a_crew() {
+    use sim::breed::quarry::{self, PLATES, Tail};
+    use sim::math::{atan2_turns, wide_flat_dist};
+
+    const CREW: usize = 3;
+    const FRAMES: u32 = 1500;
+    let mut start = World::quarry_hunt([Class::Champion; CREW], 20, 1);
+    for p in start.players.iter_mut().take(CREW) {
+        p.health = 30_000;
+    }
+
+    // What each presses: walk to its own piece where it lies, and swing.
+    let play = |w: &World, who: usize, frame: u32| -> Input {
+        let l = w.bred.live[0];
+        let me = w.players[who];
+        let at = quarry::pieces(&l)[PLATES - 3 - who].at;
+        let yaw = atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
+        let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+        let near = wide_flat_dist(me.pos, at).raw() < sim::Fx::from_int(3).raw();
+        let walk = if near || !Tail::of(&l).down() {
+            0
+        } else {
+            Input::W
+        };
+        let swing = if frame % 24 < 2 { Input::LEFT } else { 0 };
+        Input::looking_at(walk | swing, wire, pitch)
+    };
+    let mut bare = start.clone();
+    let mut script = Vec::new();
+    let (mut rolls, mut struck, mut rolling) = (0, 0, false);
+    for frame in 0..FRAMES {
+        let inputs: [Input; CREW] = std::array::from_fn(|who| play(&bare, who, frame));
+        script.push(inputs);
+        let before: i32 = bare.players.iter().take(CREW).map(|p| p.health).sum();
+        bare.advance(inputs);
+        let tail = Tail::of(&bare.bred.live[0]);
+        let now = tail.doing().rolls().is_some();
+        rolls += (now && !rolling) as u32;
+        rolling = now;
+        let after: i32 = bare.players.iter().take(CREW).map(|p| p.health).sum();
+        struck += (now && after < before) as u32;
+    }
+    println!("{rolls} rolls, somebody struck on {struck} frames of them");
+    assert!(rolls >= 2 && struck > 0, "{rolls} rolls, {struck} struck");
+
+    let mut calls = 0usize;
+    let end = synctest_seats(start, "the quarry's roll", CREW, FRAMES, move |_, _| {
+        let (seat, frame) = (calls % CREW, calls / CREW);
+        calls += 1;
+        script[frame][seat]
+    });
+    assert_eq!(
+        end.checksum(),
+        bare.checksum(),
+        "SyncTest played another fight"
+    );
 }

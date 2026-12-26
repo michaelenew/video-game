@@ -914,10 +914,12 @@ fn aim_along(pose: Pose, input: PoseInput, kind: u8) -> Pose {
 /// The angle itself arrives as `aim_pitch`, already dead-zoned: by the time the
 /// pose sees it, it is the angle the attack actually came out at.
 pub fn aims_along_the_crosshair(class: Class, kind: u8) -> bool {
-    matches!(
-        sim::moves::get(class, kind).aim(),
-        sim::aim::Kind::Skillshot | sim::aim::Kind::Swing
-    )
+    // And the Twin lance: both arms go down the line the lance does.
+    (class == Class::DualMage && kind == sim::moves::dual::TWIN_LANCE)
+        || matches!(
+            sim::moves::get(class, kind).aim(),
+            sim::aim::Kind::Skillshot | sim::aim::Kind::Swing
+        )
 }
 
 /// Which clip animates one class's move slot: every move its own, since
@@ -964,7 +966,10 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::Champion, 21) => Clip::ChampionRepel,
         (Class::Champion, 22) => Clip::ChampionThousandCuts,
         (Class::Champion, 23) => Clip::ChampionMeteor,
-        (Class::Champion, _) => Clip::ChampionHeavenPiercer,
+        (Class::Champion, 24) => Clip::ChampionHeavenPiercer,
+        // The Bear, his ability: the heaviest overhead he has, stretched to
+        // its frames.
+        (Class::Champion, _) => Clip::ChampionEarthbreaker,
         (Class::ShadowReaver, 0) => Clip::ReaverPoke,
         (Class::ShadowReaver, 1) => Clip::ReaverCommitted,
         (Class::ShadowReaver, 2) => Clip::ReaverSpecial,
@@ -991,7 +996,8 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::Elementalist, 12) => Clip::ElementalistAirBall,
         (Class::Elementalist, 13) => Clip::ElementalistFireCarpet,
         (Class::Elementalist, 14) => Clip::ElementalistFireFountain,
-        (Class::Elementalist, _) => Clip::ElementalistEarthJump,
+        (Class::Elementalist, 15) => Clip::ElementalistEarthJump,
+        (Class::Elementalist, _) => Clip::ElementalistVise,
         // Her territory (2026-10-18): the Sweep, the Reap and the Harvest
         // are the scythe swung, the haft clip drawn for the Rising reap; a
         // heart is planted with the summoning lift.
@@ -1010,6 +1016,7 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::BloodMage, 10) => Clip::BloodSweep,
         (Class::BloodMage, 11) => Clip::BloodVines,
         (Class::BloodMage, 12) => Clip::BloodCascade,
+        (Class::BloodMage, 14) => Clip::BloodThorns,
         (Class::BloodMage, _) => Clip::BloodSweep,
         // A clip per move since 2026-10-14. The Dual mage's spellbook
         // (2026-10-12) came after the clips drawn for her old kit, so hers
@@ -1042,6 +1049,7 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::DualMage, 15) => Clip::DualPhase,
         (Class::DualMage, 16) => Clip::DualSpecial,
         (Class::DualMage, 17) => Clip::DualSweep,
+        (Class::DualMage, 18) => Clip::DualTwinLance,
         (Class::DualMage, _) => Clip::DualSpecial,
     }
 }

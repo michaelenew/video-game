@@ -22,6 +22,13 @@ pub trait Place {
     /// The height of the floor under `at`.
     fn floor(&self, at: V3) -> Fx;
 
+    /// **The floor with nothing broken in it** (`crate::heave`): where it was
+    /// before a plate of it moved. What stands under the ground and is why it
+    /// breaks is not lifted by it. The floor, where no ground breaks.
+    fn still(&self, at: V3) -> Fx {
+        self.floor(at)
+    }
+
     /// **What there is to stand on at a point, as high as `ceiling`**: the floor
     /// and any solid's top on it that is no higher than `ceiling` (a low bank, a
     /// step, a sill -- `floor` is the land's own and does not know them). A
@@ -123,6 +130,13 @@ pub trait Place {
         reach
     }
 
+    /// **Where the upper land is asked about from**, over (x, z): `None` where
+    /// there is none (`crate::atlas::Upper`), or a hole in it. What a creature
+    /// that lives up there finds its ground by.
+    fn upper(&self, _x: Fx, _z: Fx) -> Option<V3> {
+        None
+    }
+
     /// **How much light there is at a point**, nought (black) to one
     /// (daylight): what a creature that sees by it, or shuns it, asks
     /// (generator B1, B6). A place that says nothing is daylight.
@@ -139,6 +153,22 @@ pub trait Place {
         Out::CLEAR
     }
 
+    /// **Is a body in anything solid at all**: [`Place::out_of`] is not
+    /// [`Out::CLEAR`], which is all that somebody looking for a way asks, and
+    /// is known at the first thing it touches.
+    fn touches(&self, body: &[Disc]) -> bool {
+        self.out_of(body) != Out::CLEAR
+    }
+
+    /// **Which ground this is, if nothing within `reach` of a point can
+    /// move**: then [`Place::out_of`] asked there answers tomorrow what it
+    /// answers today, and an answer may be kept
+    /// ([`Actor::lies_at`](super::actor::Actor)). `None`, the default, is a
+    /// place that does not say. A place that wraps another passes it on.
+    fn unmoving(&self, _at: V3, _reach: Fx) -> Option<Ground> {
+        None
+    }
+
     /// The slope of the floor: how much it rises for a metre east and a
     /// metre south, from a half-metre either side of the point.
     fn slope(&self, at: V3) -> (Fx, Fx) {
@@ -150,9 +180,98 @@ pub trait Place {
     }
 }
 
+/// A ground that does not move: whose it is, and where its map's origin is
+/// from here.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ground {
+    arena: crate::arena::ArenaId,
+    mapped: bool,
+    origin: V3,
+}
+
+/// The most boxes a body is pushed out of at once.
+const MOST: usize = 64;
+
+/// The boxes a body could be pushed out of or into, read into `near`: how many.
+fn beside(ground: &Terrain, body: &[Disc], near: &mut [Solid; MOST]) -> usize {
+    let Some(first) = body.first() else {
+        return 0;
+    };
+    let (mut lo, mut hi) = (first.at, first.at);
+    for d in body {
+        let r = d.radius;
+        lo = V3::new(
+            lo.x.min(d.at.x.sub(r)),
+            lo.y.min(d.at.y),
+            lo.z.min(d.at.z.sub(r)),
+        );
+        hi = V3::new(
+            hi.x.max(d.at.x.add(r)),
+            hi.y.max(d.top),
+            hi.z.max(d.at.z.add(r)),
+        );
+    }
+    let mut n = 0;
+    // A push moves it, so what is a little past it is read too.
+    let pad = V3::new(Fx::ONE, Fx::ZERO, Fx::ONE);
+    let (lo, hi) = (lo.sub(pad), hi.add(pad));
+    for s in ground.near_between(lo, hi) {
+        if s.max.y <= lo.y
+            || s.min.y >= hi.y
+            || s.max.x <= lo.x
+            || s.min.x >= hi.x
+            || s.max.z <= lo.z
+            || s.min.z >= hi.z
+        {
+            continue;
+        }
+        // A cliff is a hundred boxes; one no disc could be pushed into is not
+        // asked again.
+        let reach = Fx::ONE;
+        if !body.iter().any(|d| {
+            let r = d.radius.add(reach);
+            d.at.x.add(r) > s.min.x
+                && d.at.x.sub(r) < s.max.x
+                && d.at.z.add(r) > s.min.z
+                && d.at.z.sub(r) < s.max.z
+                && d.top > s.min.y
+                && d.at.y < s.max.y
+        }) {
+            continue;
+        }
+        if n < MOST {
+            near[n] = s;
+            n += 1;
+        }
+    }
+    n
+}
+
 impl Place for Terrain {
+    /// Everything but the land and the tables' own boxes is raised, the cart's
+    /// deck, or broken ground.
+    fn unmoving(&self, at: V3, reach: Fx) -> Option<Ground> {
+        let clear = |s: &Solid| {
+            s.max.x < at.x.sub(reach)
+                || s.min.x > at.x.add(reach)
+                || s.max.z < at.z.sub(reach)
+                || s.min.z > at.z.add(reach)
+        };
+        (self.heave.line == 0 && self.raised().iter().chain(self.deck()).all(clear)).then(|| {
+            Ground {
+                arena: self.arena.id,
+                mapped: self.atlas().is_some(),
+                origin: self.origin(),
+            }
+        })
+    }
+
     fn floor(&self, at: V3) -> Fx {
         self.relief_at(at)
+    }
+
+    fn still(&self, at: V3) -> Fx {
+        self.still_at(at)
     }
 
     /// As the walk judges it: a hole in an upper land is no slope.
@@ -175,7 +294,7 @@ impl Place for Terrain {
             if n == out.len() {
                 break;
             }
-            if s.max.y <= over || s.min.y >= under || self.hangs(&s) {
+            if s.max.y <= over || s.min.y >= under || self.hangs_from(&s, at.y) {
                 continue;
             }
             if let Some(hem) = s.hem(at.x, at.z, reach) {
@@ -188,8 +307,16 @@ impl Place for Terrain {
 
     fn buried(&self, at: V3) -> bool {
         self.near(at, at).any(|s| {
-            s.over(at.x, at.z, Fx::ZERO) && at.y > s.min.y && at.y < s.max.y && !self.hangs(&s)
+            s.over(at.x, at.z, Fx::ZERO)
+                && at.y > s.min.y
+                && at.y < s.max.y
+                && !self.hangs_from(&s, at.y)
         })
+    }
+
+    fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
+        let from = self.atlas()?.upper.as_ref()?.above.sub(self.origin().y);
+        Some(V3::new(x, from, z)).filter(|p| self.on_upper(*p))
     }
 
     fn water(&self, at: V3) -> Option<Fx> {
@@ -234,58 +361,8 @@ impl Place for Terrain {
     /// what is left after three is a place with no room. The solids are read
     /// once, into a table of [`MOST`].
     fn out_of(&self, body: &[Disc]) -> Out {
-        const MOST: usize = 64;
-        let Some(first) = body.first() else {
-            return Out::CLEAR;
-        };
-        let (mut lo, mut hi) = (first.at, first.at);
-        for d in body {
-            let r = d.radius;
-            lo = V3::new(
-                lo.x.min(d.at.x.sub(r)),
-                lo.y.min(d.at.y),
-                lo.z.min(d.at.z.sub(r)),
-            );
-            hi = V3::new(
-                hi.x.max(d.at.x.add(r)),
-                hi.y.max(d.top),
-                hi.z.max(d.at.z.add(r)),
-            );
-        }
         let mut near = [Solid::new(V3::ZERO, V3::ZERO); MOST];
-        let mut n = 0;
-        // A push moves it, so what is a little past it is read too.
-        let pad = V3::new(Fx::ONE, Fx::ZERO, Fx::ONE);
-        let (lo, hi) = (lo.sub(pad), hi.add(pad));
-        for s in self.near_between(lo, hi) {
-            if s.max.y <= lo.y
-                || s.min.y >= hi.y
-                || s.max.x <= lo.x
-                || s.min.x >= hi.x
-                || s.max.z <= lo.z
-                || s.min.z >= hi.z
-            {
-                continue;
-            }
-            // A cliff is a hundred boxes; one no disc could be pushed into is not
-            // asked again.
-            let reach = Fx::ONE;
-            if !body.iter().any(|d| {
-                let r = d.radius.add(reach);
-                d.at.x.add(r) > s.min.x
-                    && d.at.x.sub(r) < s.max.x
-                    && d.at.z.add(r) > s.min.z
-                    && d.at.z.sub(r) < s.max.z
-                    && d.top > s.min.y
-                    && d.at.y < s.max.y
-            }) {
-                continue;
-            }
-            if n < MOST {
-                near[n] = s;
-                n += 1;
-            }
-        }
+        let n = beside(self, body, &mut near);
         let mut push = V3::ZERO;
         let mut left = Fx::ZERO;
         for _ in 0..3 {
@@ -354,6 +431,29 @@ impl Place for Terrain {
             }
         }
         Out { push, left }
+    }
+
+    /// The first round of [`Place::out_of`] and no more of it: a body that is
+    /// pushed there is never left where it was by the rounds after, for from
+    /// where it was it would be pushed again.
+    fn touches(&self, body: &[Disc]) -> bool {
+        let mut near = [Solid::new(V3::ZERO, V3::ZERO); MOST];
+        let n = beside(self, body, &mut near);
+        let in_rock = |d: &Disc| {
+            near[..n].iter().any(|s| {
+                s.max.y > d.at.y
+                    && s.min.y < d.top
+                    && s.side_push(d.at.x, d.at.z, d.radius, d.at.y, d.top)
+                        .is_some_and(|p| p.depth > Fx::ZERO || p.push != (Fx::ZERO, Fx::ZERO))
+            })
+        };
+        let in_a_bank = |d: &Disc| {
+            self.relief_at(d.at) > d.bank && {
+                let (gx, gz) = self.slope(d.at);
+                V3::new(gx, Fx::ZERO, gz).len() > super::fx(1, 4)
+            }
+        };
+        body.iter().any(in_rock) || body.iter().any(in_a_bank)
     }
 
     /// **A stub, and honest about it**: the map has no light yet -- no sun,
