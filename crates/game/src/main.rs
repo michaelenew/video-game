@@ -84,6 +84,7 @@ mod meal;
 mod menu;
 mod models;
 mod novice;
+mod onelight;
 mod online;
 mod opening;
 mod outline;
@@ -562,6 +563,7 @@ fn assemble(app: &mut App) {
         .add_plugins(paint::PaintPlugin)
         .add_plugins(still::StillPlugin)
         .add_plugins(cave::CavePlugin)
+        .add_plugins(onelight::OneLightPlugin)
         .add_plugins(crystal::CrystalPlugin)
         .add_plugins(climblight::ClimbPlugin)
         .add_plugins(pod_stopgap::PodPlugin)
