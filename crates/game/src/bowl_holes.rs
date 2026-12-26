@@ -437,7 +437,15 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32, over: bool) -> Mesh {
             + (hash01((i % n) as u32, 11, seed + 25) - 0.5) * 2.2;
         let reach = patches(p.x, p.y, 7.0, seed + 27) * 3.2;
         let at = if over { at - out * reach * foot } else { at };
-        let drop = down * (1.0 + 0.04 * fine) + dip + tongue * foot;
+        // The soil's foot staggers: no straight line where the earth gives
+        // way to the rock.
+        let stagger = if (2..OVER_ROOF).contains(&r) {
+            (patches(p.x, p.y, 8.0, seed + 31) - 0.5) * down.min(5.0)
+                + (hash01((i % n) as u32, 13, seed + 33) - 0.5) * 1.4
+        } else {
+            0.0
+        };
+        let drop = down * (1.0 + 0.04 * fine) + dip + tongue * foot + stagger;
         Vec3::new(at.x, height(p) - drop - 0.02, at.y)
     };
     let mut tris = Tris::default();
