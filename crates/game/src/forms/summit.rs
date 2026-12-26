@@ -73,11 +73,6 @@ pub(super) struct Top {
 }
 
 impl Top {
-    #[cfg(test)]
-    pub(super) fn new() -> Top {
-        Top::of(TOP)
-    }
-
     /// The same of the boxes that top out at `top`: the pit's roof, which
     /// ends under the bowl's ground (`layout::ROOF_TOP`).
     pub(super) fn of(top: f32) -> Top {
@@ -114,44 +109,6 @@ impl Top {
     pub(super) fn solid(&self, x: f32, z: f32) -> bool {
         let k = self.z.partition_point(|&v| v <= z);
         k > 0 && k < self.z.len() && self.spans[k - 1].iter().any(|s| x >= s[0] && x <= s[1])
-    }
-
-    #[cfg(test)]
-    /// The rectangles of the ground within `x` and `z`, cut at every `step`.
-    fn rects(&self, x: [f32; 2], z: [f32; 2], step: f32, mut f: impl FnMut([f32; 2], [f32; 2])) {
-        let cuts = |lo: f32, hi: f32| {
-            let mut a = lo;
-            std::iter::from_fn(move || {
-                if a >= hi - 1e-3 {
-                    return None;
-                }
-                let b = (((a / step).floor() + 1.0) * step).min(hi);
-                let piece = [a, b];
-                a = b;
-                Some(piece)
-            })
-        };
-        let first = self.z.partition_point(|&v| v <= z[0]).saturating_sub(1);
-        for k in first..self.spans.len() {
-            if self.z[k] >= z[1] {
-                break;
-            }
-            let (z0, z1) = (self.z[k].max(z[0]), self.z[k + 1].min(z[1]));
-            if z1 <= z0 {
-                continue;
-            }
-            for s in &self.spans[k] {
-                let (x0, x1) = (s[0].max(x[0]), s[1].min(x[1]));
-                if x1 <= x0 {
-                    continue;
-                }
-                for zs in cuts(z0, z1) {
-                    for xs in cuts(x0, x1) {
-                        f(xs, zs);
-                    }
-                }
-            }
-        }
     }
 
     #[cfg(test)]
