@@ -607,7 +607,8 @@ fn fall(land: &Land, course: &[Station], out: &mut Sheet) -> Option<Vec4> {
         mouth - wide * 0.5,
         mouth + wide * 0.5,
         edge(mouth) - 0.6,
-        last.surface + 1.0,
+        // The line fades in the eight metres under this.
+        last.surface + 9.0,
     ))
 }
 

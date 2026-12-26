@@ -116,7 +116,7 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
             damp: 0.3,
             seed,
         });
-        colours.push(if grows == Kind::Reed || size > 1.5 {
+        colours.push(if size > 1.5 {
             look::river::REED
         } else {
             look::bowl::blade(ground, mine, bloom)
@@ -149,13 +149,9 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
                 && crate::land::patches(x, z, 6.0, 175) > 0.72
                 && h(8) < 0.3
             {
-                // The stems are tall grass in the reed's colours (the dense
-                // band draws a reed's head and no blades).
+                // The stems are tall grass in the reed's colours, with no
+                // seed head: a head stays when its blades have thinned away.
                 add(x, z, Kind::Grass, 1.9 + 0.8 * h(9), seed, ground);
-                // A head only where its stems are never thinned away.
-                if dense {
-                    add(x, z, Kind::Reed, 0.4 + 0.4 * h(4), seed, ground);
-                }
                 continue;
             }
             if !grassy(ground) {
