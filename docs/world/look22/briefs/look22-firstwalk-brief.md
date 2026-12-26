@@ -21,11 +21,18 @@ What to match: `docs/world/look22/joined/final_*.jpg`.
 3. **The cover**: the bowl's grass, flowers and stones within reach of the walk, thin on the road, tall by the
    water, none on paving. Start dense, then measure and thin.
 4. **The river**: the bowl's river (depth colour, moving surface, broken bank, stones) where the walk sees it.
-5. **The footbridge**: planks on beams, posts and a rope or rail, worn in the middle, exactly on its box.
-   A bridge is drawn by what it is, not by its place's table: any thin flat box over water.
+5. **The footbridge** (agreed with Underfall, 26 Dec): their box is 3 m wide, 40 cm thick, its top level with
+   the banks, about 1 m over the water, 1.5 m of landing at each end, turned toward the hunt; two posts
+   at each end are boxes too. Draw planks worn in the middle, two beams under, kerbs up to 15 cm. No rope,
+   no rail, nothing a player would walk through. Kinds are in their table (`Yard`: Fence, Post the target,
+   Rack, Bench, Straw, Bridge). Until it lands, leave the pink slab alone.
 6. **The gate**: light in the passage (two lamps with their glow; no new lamp types), stone that reads, the far
    end bright, the arch not a square hole. The town's own green gets the same cover at its edges.
 7. **The trees** along it: the bowl's.
+
+## Leave clear
+Short turf only, nothing tall and no stones: the yard, x 48 to 62, z 4 to 18, just outside the gate; and
+30 m across on the South Bank round (100, -42), where the hunt is fought.
 
 ## Rules
 - Nothing in crates/sim, play or net. **Underfall owns the places**: boxes, marks, the yard's fence, post, rack,
