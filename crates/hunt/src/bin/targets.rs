@@ -5,20 +5,17 @@
 //!     cargo run --release -p hunt --bin targets -- champion
 //!     cargo run --release -p hunt --bin targets -- --quick
 //!     cargo run --release -p hunt --bin targets -- --trace 1
-//!     cargo run --release -p hunt --bin targets -- --tapes /some/dir
+//!     cargo run --release -p hunt --bin targets -- --save /some/dir
 //!
 //! A word narrows it to the courses whose class or name holds it; `--quick`
-//! runs a sixth of the shaky runs.
+//! runs a sixth of the shaky runs. `--save DIR` writes each good run as a
+//! replay the game plays back (`--replay`), and `wrong.replay`: the first
+//! sword target hammered.
 
 use hunt::course::{Skill, run};
 use hunt::course_report::{PERSON_GUESS, RUNS, Row, STRENGTHS};
 use sim::replay::class_slug;
 use sim::targetcourses::COURSES;
-
-fn seconds(frames: u32) -> String {
-    let cs = frames as u64 * 100 / sim::TICK_HZ as u64;
-    format!("{}.{:02}", cs / 100, cs % 100)
-}
 
 fn show(t: Option<u32>) -> String {
     t.map_or("--".to_string(), seconds)
@@ -68,16 +65,15 @@ fn main() {
         trace(n, args.iter().any(|a| a == "--new"));
         return;
     }
-    // `--tapes <dir>`: the good runner's run of each course, to be played
-    // back in the game (`--replay`).
-    if let Some(i) = args.iter().position(|a| a == "--tapes") {
-        let dir = std::path::PathBuf::from(args.get(i + 1).map_or(".", |s| s.as_str()));
+    if let Some(dir) = args
+        .iter()
+        .position(|a| a == "--save")
+        .and_then(|i| args.get(i + 1))
+    {
+        let _ = std::fs::write(format!("{dir}/wrong.replay"), wrong());
         for (n, c) in COURSES.iter().enumerate() {
-            let ran = run(n, Skill::Good, 60 * 90);
-            let name = format!("{}-{}.tape", class_slug(c.class), c.slug);
-            if let Err(why) = std::fs::write(dir.join(&name), ran.tape.to_text()) {
-                println!("{name}: {why}");
-            }
+            let good = run(n, Skill::Good, 60 * 90);
+            let _ = std::fs::write(format!("{dir}/{}.replay", c.slug), good.tape.to_text());
         }
         return;
     }
@@ -188,4 +184,37 @@ fn main() {
             );
         }
     }
+}
+
+/// Walk up to the sword course's first target and hit it with the hammer:
+/// the replay of a wrong blow being answered.
+fn wrong() -> String {
+    use sim::input::Input;
+    let mut w = sim::World::yard([sim::Class::Champion], 0);
+    let mut tape = sim::replay::Tape::begin(&w, "hunt::targets");
+    let mut pressed = 0;
+    for _ in 0..360 {
+        let p = w.players[0];
+        let to = w.critters[0].body(w.critters.sp()).middle();
+        let d = to.sub(p.pos);
+        let aim = hunt::turns_to_aim(sim::math::atan2_turns(d.z, d.x));
+        let pitch = sim::aim::look_onto(p.pos, aim, p.aloft, p.clear, to);
+        let near =
+            sim::V3::new(d.x, sim::Fx::ZERO, d.z).flat_len().raw() < sim::Fx::ratio(18, 10).raw();
+        let bits = if !near {
+            Input::W
+        } else {
+            pressed += 1;
+            if (30..33).contains(&pressed) {
+                Input::MIDDLE
+            } else {
+                0
+            }
+        };
+        let input = Input::looking_at(bits, aim, pitch);
+        tape.record(w.frame, [input]);
+        w.advance([input]);
+    }
+    tape.finish(&w);
+    tape.to_text()
 }

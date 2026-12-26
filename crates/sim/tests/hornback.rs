@@ -159,6 +159,7 @@ fn the_herd_is_not_hostile_until_somebody_comes_close_or_hits_one() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        pack::By::NOBODY,
     );
     w.advance(idle());
     assert_eq!(w.pack.unwrap().mood, mood::HUNTING, "a hit alarms the herd");
@@ -559,6 +560,7 @@ fn any_hit_in_the_shoulders_lean_interrupts_it() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        pack::By::NOBODY,
     );
     let c = w.critters[b];
     assert_eq!(c.state, is::FLINCH, "a hit in the lean flinches it");
@@ -576,6 +578,7 @@ fn any_hit_in_the_shoulders_lean_interrupts_it() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        pack::By::NOBODY,
     );
     assert_eq!(
         w.critters[b].state,
@@ -1004,6 +1007,7 @@ fn the_herd_leaves_when_the_bull_dies() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        pack::By::NOBODY,
     );
     w.players[0].pos = at(-22, 18);
     let mut over = false;
@@ -1339,6 +1343,7 @@ fn a_won_hunt_is_the_hornback_trophy_at_its_temper() {
         V3::ZERO,
         Fx::ZERO,
         Fx::ZERO,
+        pack::By::NOBODY,
     );
     w.players[0].pos = at(-22, 18);
     for _ in 0..1200 {

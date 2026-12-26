@@ -733,7 +733,7 @@ pub const SECTIONS: &[Section] = &[
             e("X, Shift+X", "The next course, and the one before."),
             e(
                 "cargo run --release -p hunt --bin targets",
-                "The tuning report: each course by the clean runner, by shaking hands at three strengths and by runners that refuse the lesson, with the medals and the pass or fail. A word narrows it (-- dualmage); --quick is a sixth of the runs; --tapes <dir> writes the good runner's replays.",
+                "The tuning report: each course by the clean runner, by shaking hands at three strengths and by runners that refuse the lesson, with the medals and the pass or fail. A word narrows it (-- dualmage); --quick is a sixth of the runs; --save <dir> writes the good runner's replays.",
             ),
             e(
                 "Best times",

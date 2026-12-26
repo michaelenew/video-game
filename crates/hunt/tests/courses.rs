@@ -11,7 +11,9 @@ fn the_good_runner_finishes_every_course_the_same_every_time() {
     for (n, c) in COURSES.iter().enumerate() {
         let one = run(n, Skill::Good, 60 * 90);
         let two = run(n, Skill::Good, 60 * 90);
-        let time = one.time.unwrap_or_else(|| panic!("{} was not finished", c.slug));
+        let time = one
+            .time
+            .unwrap_or_else(|| panic!("{} was not finished", c.slug));
         assert_eq!(Some(time), two.time, "{}", c.slug);
         assert!(time < c.hunter(), "{}: {time} frames", c.slug);
         // The table's time is a measurement: measure again if a move moved.
@@ -30,7 +32,9 @@ fn a_recording_plays_back_to_the_same_time() {
         let ran = run(n, Skill::Good, 60 * 90);
         let text = ran.tape.to_text();
         let tape = Tape::from_text(&text).expect("the tape reads");
-        let end = tape.play(&mut sim::replay::Unfed, |_, _, _| {}).expect("the tape plays");
+        let end = tape
+            .play(&mut sim::replay::Unfed, |_, _, _| {})
+            .expect("the tape plays");
         assert_eq!(tape.matched(&end), Some(true), "{}", c.slug);
         let again = end.standing_course().expect("the yard");
         assert_eq!(again.number, n);
@@ -42,7 +46,13 @@ fn a_recording_plays_back_to_the_same_time() {
 fn a_beginner_finishes_too_and_slower() {
     for (n, c) in COURSES.iter().enumerate() {
         let new = run(n, Skill::Beginner, 60 * 120);
-        let time = new.time.unwrap_or_else(|| panic!("{} was not finished", c.slug));
-        assert!(time > c.hunter(), "{}: a first try beats the hunter", c.slug);
+        let time = new
+            .time
+            .unwrap_or_else(|| panic!("{} was not finished", c.slug));
+        assert!(
+            time > c.hunter(),
+            "{}: a first try beats the hunter",
+            c.slug
+        );
     }
 }
