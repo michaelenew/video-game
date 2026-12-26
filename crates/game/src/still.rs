@@ -239,16 +239,22 @@ pub struct Maps {
     pub finished: u32,
     /// Whether this build draws a map at all (`bakes_shadows`).
     baked: bool,
+    /// The sun is off, as under a roof (`crate::cave`): no map is coming.
+    sunless: bool,
 }
 
 impl Maps {
     /// Whether the map being read is up to date: drawn, nothing being
-    /// redrawn and nothing waiting to be. True where no map is drawn. The
+    /// redrawn and nothing waiting to be. True where no map is drawn, which
+    /// is also anywhere the sun is off: the cover over the Underfall waited
+    /// its whole twenty seconds for one (2026-12-26). The
     /// opening's cover waits on it (`crate::opening`): the map is sixteen
     /// frames of tiles, and a picture before it is finished is one with
     /// the shadows missing.
     pub fn is_current(&self) -> bool {
-        !self.baked || (self.read.is_some() && self.drawing.is_none() && !self.stale)
+        !self.baked
+            || self.sunless
+            || (self.read.is_some() && self.drawing.is_none() && !self.stale)
     }
 }
 
@@ -480,6 +486,10 @@ fn draw(
         return;
     };
     let origin = origin_of(&sim, &stream);
+    let sunless = suns.single().is_ok_and(|(_, l)| !l.shadows_enabled);
+    if maps.sunless != sunless {
+        maps.sunless = sunless;
+    }
     // A sun that is off (a roofed place's, `crate::cave`) casts no shadow to map.
     let sun = suns
         .single()
@@ -494,6 +504,7 @@ fn draw(
             target: maps.target,
             finished: maps.finished,
             baked: maps.baked,
+            sunless,
             ..default()
         };
         cam.is_active = false;
@@ -619,6 +630,24 @@ fn tell(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The cover over a place waits for its shadow map, and not for one that
+    /// never comes: the sun is off under a roof.
+    #[test]
+    fn a_place_without_a_sun_waits_for_no_map() {
+        let waiting = Maps {
+            baked: true,
+            ..default()
+        };
+        assert!(!waiting.is_current());
+        assert!(
+            Maps {
+                sunless: true,
+                ..waiting
+            }
+            .is_current()
+        );
+    }
 
     /// The shader turns a depth back into metres with its own copy of how
     /// far the camera sees; the two must be the same number.
