@@ -290,6 +290,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // that far from where it lies.
     if opts.flag("--quarry") {
         let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
+        // `--ride`: the tail on its way, two irons fast in it and the cart
+        // behind, everybody lashed to the mast (`World::quarry_ride`).
+        if opts.flag("--ride") {
+            return World::quarry_ride(sim::class::MOVERS, 1);
+        }
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
