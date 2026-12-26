@@ -123,7 +123,7 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - 28 bytes in the snapshot. 3 to 5 us a frame with two fighters on it, 4 to 10 with all that rides.
 - Every mover crosses the ridge anywhere in 6 to 7 s by jumping, none stuck in 126 tries each; at a crossing the highest step is under 0.2 m, elsewhere 3 m.
 - Edges can be grabbed. A plate that stops throws its rider 0.7 to 1.1 m at most, unhurt.
-- Thrown earth and trees came next, below. Not yet: dust.
+- Thrown earth, trees and dust came next, below.
 
 **The camera and a slab** (2026-12-26): the shared eye rises over a plate between it and the fighter and, where that is not enough, comes in ([`aiming.md`](../aiming.md), "The eye behind broken ground"). Over the settled line the fighter is hidden in 1.9% of views (it was 3.2%), and with the slabs rising or being walked over in 2.7% of frames (it was 5.0%).
 
@@ -136,8 +136,11 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 - **Thrown earth**: 72 clods on 200 m, 40 of them solid, none on a crossing. A flying one does 25 of 1000, once, with nothing kept in the snapshot to say so.
 - **Trees**: 25 by the trial line; 14 go over in three quarters of a second and lie as logs, 2 ride up on their plates, 8 never move. A falling trunk does 80.
 - **Cost**, two fighters, earth and trees and plates: 41 to 60 us a frame of the 347, against 12 to 24 with no line.
-- **As a fight, a first measure that does not count.** Creature's bots found the broken ground a little easier than the flat, and found why: everybody's feet were within 0.3 m of the tail's level by its first slam. The trial's fighters stood by a crossing, which settles flat on purpose, and the tail came up on it. They stand at 82 m now, clear of any; to be measured again.
-- **Not yet**: dust, without which the burst is thin from afar; the tail laid over a ridge that stays, not through it (Creature); a slot instead of a hole where it is dragged fast; the camera kept out of the tail, which fills it when it lies across; the collapse into the pit.
+- **As a fight, a first measure that does not count.** Creature's bots found the broken ground a little easier than the flat, and found why: everybody's feet were within 0.3 m of the tail's level by its first slam. The trial's fighters stood by a crossing, which settles flat on purpose, and the tail came up on it. They stand at 82 m now, clear of any; measured again below.
+- **Dust**: a low bank behind the head, thicker at the crown, a burst where the tail breaks out, puffs where great clods and trunks land. It is worked out from the record and the frame, so nothing is kept for it, and it never stands over the fighter. 40 to 50 us a picture to work out, 110 to 190 to put in the mesh (worst 450); nothing with no line.
+- **The tail gives way to the eye**: a piece of it between the camera and the fighter, or about the camera, is drawn see-through in its own colours, its cracks a step plainer. The camera is not moved, because aiming starts from it. Where it filled the screen with black it can now be fought through.
+- **The tail lies over a ridge** rather than through it, and its slam shakes whoever stands on raised ground (Creature).
+- **Not yet**: a slot instead of a hole where the tail is dragged fast; the collapse into the pit; pines that give way to the eye as the tail does; a replay of the scene.
 
 ## The fight on it, measured (2026-12-26, Creature)
 
