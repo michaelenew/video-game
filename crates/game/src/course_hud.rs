@@ -44,6 +44,7 @@ enum Line {
     Times,
     Verdict,
     Teaching,
+    Why,
     Keys,
 }
 
@@ -80,6 +81,7 @@ fn setup(mut commands: Commands) {
                     (Line::Verdict, 24.0, WON),
                     (Line::Times, 17.0, INK),
                     (Line::Teaching, 18.0, WON),
+                    (Line::Why, 16.0, INK),
                     (Line::Keys, 13.0, SOFT),
                 ] {
                     card.spawn((
@@ -183,6 +185,25 @@ fn update(
         .filter(|(_, since)| *since < SAYS && s.time.is_none())
         .map(|(why, _)| sent_back(why).to_string());
     let wanted = back.or(wanted);
+    // **The thought behind a section**, while she stands on its checkpoint
+    // with nothing of it struck: the first step takes it away, and the clock
+    // does not wait for it.
+    let why = s
+        .course
+        .sections
+        .get(s.section as usize)
+        .filter(|_| {
+            let p = &sim.cur.players[s.runner];
+            let (at, _) = s.course.checkpoint(s.section);
+            let d = p.pos.sub(at);
+            let untouched = sim.cur.section_time().is_none_or(|(left, all)| left == all);
+            !watching
+                && s.time.is_none()
+                && untouched
+                && sim::V3::new(d.x, sim::Fx::ZERO, d.z).flat_len().to_f32_for_render() < 1.5
+                && p.vel.flat_len().to_f32_for_render() < 0.5
+        })
+        .map_or("", |section| section.why);
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
             font.font_size = CLOCK + CLOCK * 0.45 * beat;
@@ -253,6 +274,7 @@ fn update(
                 },
                 WON,
             ),
+            Line::Why => (why.to_string(), INK),
             Line::Keys => (
                 if s.time.is_some() {
                     "X  next course      Z  again".to_string()

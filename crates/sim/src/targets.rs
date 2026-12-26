@@ -360,6 +360,10 @@ pub struct Section {
     pub face: (i32, i32),
     /// The one line of what it teaches.
     pub line: &'static str,
+    /// One thought explained, a sentence or two in plain words, for where
+    /// there is a nuance worth it; empty otherwise. Read standing on the
+    /// checkpoint, gone with the first step; the clock waits for nobody.
+    pub why: &'static str,
     pub fails: &'static [Fail],
 }
 

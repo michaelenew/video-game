@@ -1528,7 +1528,14 @@ fn she_never_ends_in_a_wall_off_the_edge_or_over_a_drop() {
             .solids
             .iter()
             .filter(|s| s.max.y.sub(s.min.y).raw() >= Fx::ONE.raw());
-        for s in tall.step_by(5).take(5) {
+        // **And a screen**, on purpose: a tall wall thinner than a body and
+        // a half, whose top a man can stand on and nobody can stand beside
+        // (the training yard's, 2026-12-26, where every fifth box missed it).
+        let screens = arena.solids.iter().filter(|s| {
+            let wide = (s.max.x.sub(s.min.x)).min(s.max.z.sub(s.min.z));
+            s.max.y.sub(s.min.y).raw() >= Fx::from_int(2).raw() && wide.raw() <= Fx::ONE.raw()
+        });
+        for s in tall.step_by(5).take(5).chain(screens.take(1)) {
             let mx = s.min.x.add(s.max.x).mul(Fx::ratio(1, 2));
             let mz = s.min.z.add(s.max.z).mul(Fx::ratio(1, 2));
             let floor = s.min.y.max(Fx::ZERO);
