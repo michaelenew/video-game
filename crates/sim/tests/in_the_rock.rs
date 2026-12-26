@@ -587,7 +587,16 @@ fn on_the_lid() -> (Tally, Vec<String>) {
             };
             let l = w.bred.live[slot];
             let t = w.terrain();
-            assert!(l.pos().y >= top, "{}: under the lid", h.name);
+            // The ground up there is the bowl's land; a body on a slope eases to it.
+            let here = l.pos();
+            let ground = t.relief_at(V3::new(here.x, top.add(Fx::from_int(30)), here.z));
+            assert!(
+                here.y >= ground.sub(Fx::ratio(1, 4)),
+                "{}: under the lid: {:?} on {}, frame {n}",
+                h.name,
+                here,
+                ground.to_f32_for_render()
+            );
             let (what, under) = doing(&l, &kit);
             let now = w.frame as i32;
             out.frames += 1;

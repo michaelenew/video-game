@@ -57,6 +57,22 @@ fn is_at(w: &World, kind: usize) -> Option<V3> {
 /// An animal of it asleep on a frame, with the one it is about alive or long
 /// dead: on the map.
 fn asleep(kind: usize, frame: i32, hunted: bool) -> bw::Live {
+    asleep_on(
+        sim::breed::senses::Surroundings::OPEN.place,
+        kind,
+        frame,
+        hunted,
+    )
+}
+
+/// The same, standing on a given ground: the world's own, where it is to be
+/// told from one awake there (the bowl's ground is not the lid's flat top).
+fn asleep_on(
+    place: &dyn sim::breed::place::Place,
+    kind: usize,
+    frame: i32,
+    hunted: bool,
+) -> bw::Live {
     let mut pool = bw::Pool::NONE;
     pool.on = true;
     if !hunted {
@@ -64,8 +80,7 @@ fn asleep(kind: usize, frame: i32, hunted: bool) -> bw::Live {
         pool.slain = 1 << foe;
         pool.wounds[0] = 1 << (2 * foe);
     }
-    let open = sim::breed::senses::Surroundings::OPEN.place;
-    pool.resting(kind, frame, V3::ZERO, open, true).unwrap()
+    pool.resting(kind, frame, V3::ZERO, place, true).unwrap()
 }
 
 /// Where it is asleep on a frame: its walk along the score.
@@ -301,11 +316,12 @@ fn from_the_way_the_cast_is_there_and_awake_is_as_asleep() {
                 let p = shown(&w, k).unwrap();
                 near = near.min(flat(p, here));
                 let Some(slot) = w.bred.slot_of(k) else {
-                    assert_eq!(p, point(k, frame));
+                    assert_eq!(p, asleep_on(&w.terrain(), k, frame, true).pos());
                     continue;
                 };
                 awake[i] += 1;
-                let (l, r) = (w.bred.live[slot], asleep(k, frame, true));
+                let l = w.bred.live[slot];
+                let r = asleep_on(&w.terrain(), k, frame, true);
                 if frame >= run::CYCLE {
                     let far = flat(p, r.pos());
                     assert!(far < 0.25, "{at:?}: U{k} {far} m off at {frame}");
