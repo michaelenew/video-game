@@ -833,6 +833,7 @@ fn the_hunter_and_the_herd() {
             seats: 1,
             draft: false,
             dev: false,
+            scene: None,
         }
         .tidied()
         .world();

@@ -1038,8 +1038,14 @@ fn the_way_back_goes_round_every_stone() {
                             }
                         }
                         for (i, look) in looks().into_iter().enumerate() {
-                            let e =
-                                sim::camera::eye_under(p.pos, look, p.aloft, p.clear, &w.terrain());
+                            let e = sim::camera::eye_under(
+                                p.pos,
+                                look,
+                                p.aloft,
+                                p.clear,
+                                p.over,
+                                &w.terrain(),
+                            );
                             if inside(&w, e) {
                                 eye[i] += 1;
                                 runs[i] += 1;
@@ -1629,7 +1635,8 @@ fn the_next_stand_is_in_the_picture() {
             let pitch = (-down / 360.0 * 65536.0) as i16;
             let look = Input::looking_at(0, yaw, pitch);
             let feet = at(here.1, here.2);
-            let eye = sim::camera::eye_under(feet, look, Fx::ZERO, Fx::ZERO, &ground);
+            let eye =
+                sim::camera::eye_under(feet, look, Fx::ZERO, Fx::ZERO, Default::default(), &ground);
             let d = at(next.1, next.2).sub(eye);
             let (dx, dy, dz) = (f(d.x), f(d.y), f(d.z));
             let (yr, pr) = ((90.0 + way).to_radians(), (-down).to_radians());
@@ -2218,7 +2225,8 @@ fn the_top_of_the_first_lift_shows_the_whole_of_the_next_rest() {
             V3::new(cm_of(s.at.0 + ax), cm_of(r.top), cm_of(s.at.1 + az)),
         );
         let look = Input::looking_at(0, 16384, pitch);
-        let eye = sim::camera::eye_under(feet, look, Fx::ZERO, Fx::ZERO, &ground);
+        let eye =
+            sim::camera::eye_under(feet, look, Fx::ZERO, Fx::ZERO, Default::default(), &ground);
         let mut most = 0.0f32;
         for &(name, at) in &marks {
             let d = local(&w, at).sub(eye);

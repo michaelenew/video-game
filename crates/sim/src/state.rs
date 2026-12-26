@@ -901,6 +901,10 @@ pub struct Player {
     /// reasons.
     pub clear: Fx,
 
+    /// What broken ground has done to their eye: see [`camera::Over`].
+    /// Stepped beside [`Player::clear`], nought with no line.
+    pub over: camera::Over,
+
     /// Which part of the creature this fighter is standing on, or
     /// `monster::NO_MOUNT`.
     ///
@@ -1786,6 +1790,7 @@ impl Default for Player {
             frozen_bits: 0,
             aloft: Fx::ZERO,
             clear: Fx::ZERO,
+            over: camera::Over::default(),
             mount: monster::NO_MOUNT,
             local: V3::ZERO,
             carry_yaw: Fx::ZERO,
@@ -1891,6 +1896,14 @@ pub struct World {
     /// **How far up its rise each of the climb's slabs is**, in frames
     /// (`crate::catch`, `drift::Kind::Ridden`).
     pub lifts: crate::catch::Lifts,
+    /// **The cart**, if there is one (`crate::cart`): a war sledge, hauled,
+    /// ridden and opened. All zero, and not hashed, where there is none.
+    pub cart: crate::cart::Cart,
+    /// **Ground that is breaking** (`crate::heave`): which line a burrower is
+    /// on, how far its head has come, and when it passed its last steps.
+    /// Nothing, and not hashed, anywhere but where there is one. It holds no
+    /// position, so [`World::shift`] has nothing to move.
+    pub heave: crate::heave::Heave,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -2055,7 +2068,9 @@ impl World {
             lore: Lore::NONE,
             trail: crate::underfall::trail::Trail::NONE,
             pods: crate::glide::hung(),
+            heave: crate::heave::Heave::NONE,
             lifts: [0; crate::catch::LIFTS],
+            cart: Default::default(),
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -2263,6 +2278,62 @@ impl World {
         w
     }
 
+    /// **A place to try broken ground** (`crate::heave`): the High Plane's
+    /// level floor, a burrower's line 200 m and more long curving past where
+    /// the fighters stand, and its head setting out two seconds off.
+    pub fn heave_range<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::arrive(
+            classes,
+            crate::valley::Journey::default(),
+            ArenaId::HIGH_PLANE,
+            None,
+            N as u8,
+        );
+        w.set_the_heave_range();
+        w
+    }
+
+    /// **The quarry's tail under the trial line** (`breed::quarry`), with the
+    /// ground breaking over it: it comes along the line, up by whoever it
+    /// first comes to, dives when they are gone and goes on.
+    pub fn quarry_on_the_line<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::heave_range(classes);
+        w.lay_the_quarry_on_the_line();
+        w
+    }
+
+    /// The tail at the start of the trial line, and no other animal about.
+    fn lay_the_quarry_on_the_line(&mut self) {
+        self.meadow = crate::meadow::Link::OFF;
+        self.bred = crate::breed::world::Pool::NONE;
+        self.bred.on = true;
+        self.bred.slain = u64::MAX;
+        let (origin, ground) = (self.map_origin(), self.terrain());
+        self.bred.live[0] =
+            crate::breed::quarry::born_on(crate::heave::RANGE_LINE, Fx::ZERO, 1, origin, |p| {
+                ground.still_at(ground.over_the_lower(p.x, p.z))
+            });
+    }
+
+    /// The fighters beside the trial line on its near half, and the head
+    /// about to set out.
+    fn set_the_heave_range(&mut self) {
+        self.heave = crate::heave::Heave::begin(crate::heave::RANGE_LINE, self.frame);
+        let here = self.terrain();
+        let origin = self.map_origin();
+        for (i, p) in self.players.iter_mut().enumerate() {
+            let spot = crate::heave::range_spot(i).sub(origin);
+            let up = here.over_the_lower(spot.x, spot.z);
+            p.pos = V3::new(spot.x, here.floor_below(up), spot.z);
+            p.vel = V3::ZERO;
+            p.fall_over = Fx::ZERO;
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+        self.park_absent();
+    }
+
     /// A versus match in a chosen arena.
     pub fn versus_in<const N: usize>(classes: [Class; N], place: ArenaId) -> World {
         World::hunt_in(classes, [None; MAX_MONSTERS], place)
@@ -2272,13 +2343,28 @@ impl World {
     /// same arena, the same temper. What a reset or a class change starts.
     /// As many classes as are named; a seat past them takes the first.
     pub fn restarted<const N: usize>(&self, classes: [Class; N]) -> World {
+        let mut w = self.restarted_without_the_cart(classes);
+        if self.cart.there && !self.valley.on {
+            // A cart put down by a developer is put back, shut, where it got
+            // to, and the fighters beside it.
+            w.put_cart(self.cart.pos, self.cart.heading);
+            let cart = w.cart;
+            for (i, p) in w.players.iter_mut().enumerate() {
+                p.pos = cart.at(crate::cart_shape::beside(i));
+                p.vel = V3::ZERO;
+            }
+        }
+        w
+    }
+
+    fn restarted_without_the_cart<const N: usize>(&self, classes: [Class; N]) -> World {
         let classes = World::seats_of(classes);
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you
             // came in by, with the journey kept.
             // The morph is the seat's own progress, like the journey: kept,
             // and so is a Novice's kit (`crate::salvage`).
-            return World {
+            let mut again = World {
                 morphs: self.morphs,
                 ..World::arrive_all(
                     classes,
@@ -2290,6 +2376,15 @@ impl World {
             }
             .developer(self.dev)
             .with_kit_of(self);
+            // Trying broken ground, a restart is the burrower setting out
+            // again.
+            if self.heave.line != 0 {
+                again.set_the_heave_range();
+                if self.quarry_here() {
+                    again.lay_the_quarry_on_the_line();
+                }
+            }
+            return again;
         }
         World {
             morphs: self.morphs,
@@ -2566,19 +2661,40 @@ impl World {
     /// the world. What every body, ray and glance in the frame reads; see
     /// [`arena::Terrain`].
     pub fn terrain(&self) -> Terrain {
+        self.terrain_on(self.frame)
+    }
+
+    /// [`World::terrain`] with broken ground read on frame `now`.
+    pub(crate) fn terrain_on(&self, now: u32) -> Terrain {
+        let mut ground = self.terrain_without_scenery_on(now);
+        // Last, so that nothing raised already is left out for them.
+        self.raise_scenery(&mut ground, now);
+        ground
+    }
+
+    /// The ground without broken ground's clods and trees.
+    pub(crate) fn terrain_without_scenery(&self) -> Terrain {
+        self.terrain_without_scenery_on(self.frame)
+    }
+
+    fn terrain_without_scenery_on(&self, now: u32) -> Terrain {
         // In the valley the place is on a map, and the map is around it.
         let mut ground = if self.valley.on {
             let mut g = self.valley_ground();
             g.den = self.den();
+            self.cart.raise(&mut g);
             self.raise_drifts(&mut g);
             g
         } else {
             // A versus stage's drifts are raised as the map's are
             // (`versus::Stage::drifts`); anywhere else there are none.
             let mut g = Terrain::bare(self.arena.get());
+            self.cart.raise(&mut g);
             self.raise_drifts(&mut g);
             g
         };
+        ground.heave = self.heave;
+        ground.now = now;
         if self.lore.owner.is_none() {
             return ground;
         }
@@ -2618,6 +2734,8 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Ability
+            | Destination::Crew(_)
             | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
@@ -3088,6 +3206,8 @@ impl World {
     pub fn peaceful(&self) -> bool {
         self.valley.on
             && !self.hunting()
+            // The trial of broken ground is a fight, wherever it is held.
+            && self.heave.line != crate::heave::RANGE_LINE
             && crate::valley::place(self.arena).is_none_or(|p| p.peaceful())
     }
 
@@ -3519,6 +3639,14 @@ impl World {
                 }
             }
         }
+        // Trying broken ground, a round begins as the first did: the fighters
+        // beside the line and the burrower setting out.
+        if self.heave.line != 0 {
+            self.set_the_heave_range();
+            if self.quarry_here() {
+                self.lay_the_quarry_on_the_line();
+            }
+        }
     }
 
     /// Advance exactly one tick. This is the whole simulation.
@@ -3792,6 +3920,10 @@ impl World {
         // The ridden slabs' clocks, before the frame's ground is read, so that
         // it has each where its riders are about to be carried.
         let lifts_were = self.tend_the_slabs();
+        // The burrower's head, and whoever stands on what it lifts.
+        self.step_the_heave();
+        // And the cart: the crew's words, its lines, and where they take it.
+        let cart_was = self.tend_the_cart(&mut wire);
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -4092,6 +4224,7 @@ impl World {
         // hanging from or sliding down one, starts the frame where the stone
         // took it.
         let carried = self.carry_riders(&lifts_were);
+        let carted = self.carry_on_cart(&cart_was);
         // Light catches (`crate::catch`).
         let was_drawn: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.players[i].drawn > 0);
         self.tend_the_catch(here, &mut inputs);
@@ -4148,6 +4281,7 @@ impl World {
         }
         // And a body that let go of one keeps its speed.
         self.let_riders_go(carried);
+        self.let_go_of_cart(carted);
         // The pods (`crate::glide`), from where the step left everybody.
         self.tend_the_pods();
         // The Blood mage's chain (2026-11-04): the leash on what her head
@@ -4422,6 +4556,7 @@ impl World {
                     // `docs/design/exploration/0037_dual_mage_the_razor_edge.md`.
                     moves::dual::ANNIHILATION => self.annihilate(i, input),
                     moves::dual::LANCE => self.lunge_clear(i, input),
+                    moves::dual::TWIN_LANCE => self.thrust_the_twin_lance(i),
                     // **The majors come down on her** (2026-11-06, from the
                     // owner): the black sun and the columns land where she
                     // stood (a reach of nought), and she is already gone --
@@ -5146,6 +5281,8 @@ impl World {
                 debris::blast(&mut self.debris, burst.owner, burst.at, dir);
             }
         }
+        // Broken ground's flying earth and falling trees.
+        self.strike_with_earth();
         stones::touch(&mut self.players);
         let present = self.present();
         separate_bodies(&mut self.players, present);
@@ -5154,6 +5291,10 @@ impl World {
         // The hunt's lore, a frame on: fire on the floor, hazards aging, a
         // cart rolling.
         self.step_the_lore();
+
+        // The cart's engines and irons (`crate::irons`), with everything
+        // where it ends the frame.
+        self.tend_the_irons(&inputs, here);
 
         // The pack's referee, with everything where it ends the frame: which
         // windups began off whose screen, and who has stood under a marker
@@ -5446,6 +5587,11 @@ impl World {
         let mut h = Fnv::new();
         h.write_u64(tuning);
         h.write_u32(self.frame);
+        // Only where there is a line, so no other fight's hash moves.
+        if self.heave.line != 0 {
+            h.write_u32(0x6865_6176);
+            self.heave.hash_into(|v| h.write_u32(v));
+        }
         // Only while a slab is up, so nothing else's hash moves.
         if self.lifts != [0; crate::catch::LIFTS] {
             h.write_u32(0x6c69_6674);
@@ -5662,6 +5808,11 @@ impl World {
             h.write_i32(s.heat.raw());
             h.write_i32(s.flow[0].raw());
             h.write_i32(s.flow[1].raw());
+        }
+        // The cart, only where there is one.
+        if self.cart.there {
+            h.write_u32(0x4341_5254);
+            self.cart.fold(|v| h.write_i32(v));
         }
         // A course's runs, only in a course: every other fight hashes exactly
         // as it did before there were any.
@@ -6953,8 +7104,227 @@ impl World {
                 // out of his hands for longer than it takes him to get there.
                 drive_the_champion(&mut self.players[who], flat(dir), reach, t::follow_speed());
             }
+            // **The Bear**: his own blow is the hammer's; the paw is this.
+            // Its `power` is one and it banks nothing: no meter is spent.
+            c::BEAR => {
+                let flat_facing = flat(p.facing);
+                let ground = self.terrain();
+                let reach = t::bear_reach();
+                let to = aim::bear_lands(
+                    p.pos,
+                    flat_facing,
+                    p.aim_path.dir(),
+                    p.grounded,
+                    reach,
+                    t::bear_rests(),
+                    &ground,
+                );
+                let mut born = Effect::cast(
+                    EffectKind::Bear,
+                    who as u8,
+                    p.class,
+                    kind,
+                    p.pos,
+                    flat_facing,
+                    reach,
+                );
+                born.home = to;
+                spawn_effect(&mut self.effects, born);
+            }
             _ => {}
         }
+    }
+
+    /// **The Twin lance thrust** (the Dual mage's ability), on the move's
+    /// first active frame: put in the world along its line
+    /// (`aim::twin_lance_path`), which does the striking.
+    fn thrust_the_twin_lance(&mut self, who: usize) {
+        let p = self.players[who];
+        let m = moves::get(p.class, moves::dual::TWIN_LANCE);
+        let line = {
+            let stones = stones::gather(&self.players);
+            let seen = self.players;
+            let effects = self.effects;
+            let scene = aim::Scene {
+                stones: &stones,
+                players: &seen,
+                effects: &effects,
+                quarry: &self.monsters,
+                critters: &self.critters,
+                bred: self.bred_view(),
+                arena: &self.terrain(),
+            };
+            aim::twin_lance_path(p.aim_path, who, m.reach, &scene)
+        };
+        let mut born = Effect::cast(
+            EffectKind::TwinLance,
+            who as u8,
+            p.class,
+            moves::dual::TWIN_LANCE,
+            line.from,
+            line.dir(),
+            line.length(),
+        );
+        born.home = line.to;
+        spawn_effect(&mut self.effects, born);
+    }
+
+    /// **The Twin lance on this frame** (`Effect::twin_lance`): everything on
+    /// its line, each body once, and a long freeze on each and on her -- and
+    /// while she is held, the lance is (`World::step_effects`).
+    fn run_the_twin_lance(&mut self, effect: &mut Effect) {
+        let Some((from, to, radius)) = effect.twin_lance() else {
+            return;
+        };
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let hold = effect.source().hitstop;
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(0, i)
+                || !self.on_the_line(i, from, to, radius)
+            {
+                continue;
+            }
+            effect.take_hit(0, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
+            let dealt = self.cut(i, effect, effect.pos, effect.damage());
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        // A creature where the line first meets it, part by part: once.
+        let line = aim::Path { from, to };
+        let (met, n) = {
+            let seen = self.players;
+            let effects = self.effects;
+            let none = Default::default();
+            let scene = aim::Scene {
+                stones: &none,
+                players: &seen,
+                effects: &effects,
+                quarry: &self.monsters,
+                critters: &self.critters,
+                bred: aim::BredView::NONE,
+                arena: &self.terrain(),
+            };
+            aim::every_along(
+                line,
+                radius,
+                effect.owner,
+                &scene,
+                aim::Targets::none().quarry(true),
+            )
+        };
+        for contact in met[..n].iter().flatten() {
+            // The critters on the list are struck below, with the dozen.
+            let Contact::Quarry { slot, part, dist } = *contact else {
+                continue;
+            };
+            let at = line.at(dist);
+            let dealt = self.gore_the_part(slot, effect, 0, part, at, Fx::ONE);
+            if dealt > 0 {
+                if let Some(beast) = self.monsters[slot].as_mut() {
+                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                }
+                landed = true;
+            }
+        }
+        if self.gore_critters_by(effect, EffectReach::Line(from, to, radius), Fx::ONE) > 0 {
+            landed = true;
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
+    /// **The Bear's paw coming down** (`Effect::bear_arm_at`): every body the
+    /// arc passed through, once, on the frame his hammer lands, and a long
+    /// freeze on each and on him -- and while he is held, the bear is
+    /// (`World::step_effects`).
+    fn swipe_with_the_bear(&mut self, effect: &mut Effect) {
+        if !effect.bear_strikes() {
+            return;
+        }
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let hold = t::bear_freeze();
+        let mut landed = false;
+        // The whole arc it came down, each body once: where it lands first,
+        // so that a creature is struck by what the paw ends on.
+        for k in (0..=t::bear_swing().max(1)).rev() {
+            let (from, paw, radius) = effect.bear_arm_at(k);
+            landed |= self.strike_with_the_paw(effect, from, paw, radius, hold);
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
+    /// One place of the Bear's foreleg on its way down. Did it land?
+    fn strike_with_the_paw(
+        &mut self,
+        effect: &mut Effect,
+        elbow: V3,
+        paw: V3,
+        radius: Fx,
+        hold: u16,
+    ) -> bool {
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(0, i)
+                || !self.on_the_line(i, elbow, paw, radius)
+            {
+                continue;
+            }
+            effect.take_hit(0, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
+            let dealt = self.cut(i, effect, effect.pos, effect.damage());
+            self.feed_the_thrower(effect, dealt);
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        // A creature's parts are asked with an upright column, so the capsule
+        // is asked as columns down it: two on each of three points.
+        let low = V3::new(Fx::ZERO, radius.neg(), Fx::ZERO);
+        let high = V3::new(
+            Fx::ZERO,
+            radius.sub(t::body_height()).max(Fx::ZERO),
+            Fx::ZERO,
+        );
+        for slot in 0..MAX_MONSTERS {
+            for k in 0..=2 {
+                let at = crate::math::lerp3(paw, elbow, Fx::ratio(k, 2));
+                for off in [low, high] {
+                    let at = at.add(off);
+                    let dealt = self.gore_for_a_share(slot, effect, 0, at, radius, Fx::ONE);
+                    if dealt > 0 {
+                        self.feed_the_thrower(effect, dealt);
+                        if let Some(beast) = self.monsters[slot].as_mut() {
+                            beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                        }
+                        landed = true;
+                    }
+                }
+            }
+        }
+        let small = self.gore_critters_by(effect, EffectReach::Line(elbow, paw, radius), Fx::ONE);
+        if small > 0 {
+            self.feed_the_thrower(effect, small);
+            landed = true;
+        }
+        landed
     }
 
     /// **Whoever threw a blow the Champion clashed is knocked out of it**
@@ -8278,7 +8648,13 @@ fn step_player(
                 //
                 // The Champion has no special: its identity is the three weapons on
                 // the three clicks, and `Q` is free.
-                if let Some(kind) = input
+                //
+                // **The ability's word** (`Travel::ABILITY`) comes first: it is
+                // asked for by nothing else on the frame.
+                if let Some(kind) = asked_ability(p, input).filter(|k| may(p, *k)) {
+                    begin_ability(p, kind);
+                    begin_move(p, who, kind, input, scene, true)
+                } else if let Some(kind) = input
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()
@@ -9443,7 +9819,8 @@ fn catch_a_ledge(p: &mut Player, input: Input, ground: &Terrain) {
 /// Into, away and along are `lean_against`'s three envelopes: the stick as it
 /// would walk you, by the camera, against the face.
 fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
-    let n = p.ledge.edge.normal;
+    let n_edge = p.ledge.edge;
+    let n = n_edge.normal;
     let depth = t::ledge_depth();
     p.vel = V3::ZERO;
     p.grounded = false;
@@ -9518,8 +9895,15 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                     let skin = crate::arena::SKIN;
                     let slack = skin.add(skin).add(t::ledge_reach()).add(p.ledge.edge.out);
                     let was = p.ledge.edge;
+                    // A plate's rim slopes along itself: as far as a hand's
+                    // shuffle can climb of it, and no further.
+                    let slope = if was.of_a_plate() {
+                        skin.add(t::ledge_shuffle().mul(DT))
+                    } else {
+                        skin
+                    };
                     if let Some(next) = ground
-                        .ledge_near(probe, depth.sub(skin), depth.add(skin), slack, depth)
+                        .ledge_near(probe, depth.sub(slope), depth.add(slope), slack, depth)
                         // Round a corner -- where the edge turns more than its
                         // own length, not the rim of a stone -- only on to a
                         // face with clear air to hang in.
@@ -9527,7 +9911,7 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                             let (a, b) = (was.normal, e.normal);
                             let turn = a.x.mul(b.z).sub(a.z.mul(b.x)).abs();
                             turn.raw() <= t::ledge_shuffle().mul(DT).raw()
-                                || e.out.raw() == 0 && ground.hangs_clear(*e, depth)
+                                || e.out.raw() <= 0 && ground.hangs_clear(*e, depth)
                         })
                     {
                         p.ledge.edge = next;
@@ -9593,6 +9977,11 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 p.air_frames = 0;
             }
         }
+    }
+    // Plates move while she hangs, and a top is tilted: settling into the
+    // hang and the way up and over never go under the ground.
+    if n_edge.of_a_plate() {
+        p.pos.y = p.pos.y.max(ground.relief_at(p.pos));
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
 }
@@ -9697,7 +10086,7 @@ fn toward(from: V3, to: V3, clock: u8, total: u8) -> V3 {
 /// on a wall slide. Free to act from the next frame either way, and no ledge
 /// caught again for `tuning::ledge_regrab`, nor the slide changed for
 /// `wall_slide_flip`.
-fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
+pub(crate) fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
     let edge = p.ledge.edge;
     let n = edge.normal;
     let hang = ground.let_go_at(edge, t::ledge_depth());
@@ -12019,6 +12408,29 @@ fn follow_the_shadow(p: &mut Player, input: Input) {
     }
 }
 
+/// The ability this frame's word asks this fighter for, if their class has
+/// one. A Novice has bare hands and no class's ability.
+fn asked_ability(p: &Player, input: Input) -> Option<u8> {
+    if input.travel != Travel::ABILITY || p.kit.is_novice() {
+        return None;
+    }
+    moves::ability(p.class)
+}
+
+/// What the word that asks for an ability does to the body before the move
+/// starts: a class's own bookkeeping, if it has any.
+fn begin_ability(p: &mut Player, kind: u8) {
+    match p.class {
+        // The weapon in hand, and the chain it ends.
+        Class::Champion => begin_champion(p, kind),
+        // The Twin lance takes nothing from her but the frames: no bar, no
+        // hop, no strike primed or spent by it. Its cost and its unlocking are
+        // for later (`docs/design/kits/dual-mage.md`).
+        Class::DualMage => {}
+        _ => {}
+    }
+}
+
 /// Start a move: commit to where it is aimed, pay what it costs, and enter the
 /// startup frames.
 ///
@@ -14046,6 +14458,11 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     if p.clear.raw() != 0 {
         h.write_i32(p.clear.raw());
     }
+    // And only behind broken ground.
+    if p.over != camera::Over::default() {
+        h.write_i32(p.over.rise.raw());
+        h.write_i32(p.over.draw.raw());
+    }
     h.write_u32(p.action.tag());
     h.write_u32(p.action.frames_left() as u32);
     let kind = match p.action {
@@ -14325,6 +14742,16 @@ fn step_aloft(p: &mut Player, field: &Field, arena: &Terrain, look: Option<Input
         camera::clear_afloat(p.clear, look, p.aloft)
     } else {
         camera::clear_step(p.clear, room)
+    };
+    // With no line of broken ground there is nothing to ask for, and nothing
+    // held over from one.
+    p.over = match look {
+        _ if arena.heave.line == 0 => camera::Over::default(),
+        Some(look) => camera::over_step(
+            p.over,
+            camera::over_wanted(p.pos, look, p.aloft, p.clear, arena),
+        ),
+        None => camera::over_step(p.over, camera::Over::default()),
     };
 }
 
@@ -15270,6 +15697,17 @@ impl World {
             let Some(mut effect) = self.effects[i] else {
                 continue;
             };
+            // The Bear swings with him: held in an impact freeze, so is it.
+            // The Twin lance is in her hands, the same.
+            if matches!(effect.kind, EffectKind::Bear | EffectKind::TwinLance)
+                && effect.age > 0
+                && self
+                    .players
+                    .get(effect.owner as usize)
+                    .is_some_and(|p| p.frozen > 0)
+            {
+                continue;
+            }
             let turning = !effect.returning();
             let going_out = !effect.lotus_coming_back();
             // A thrown thing on its first frame: no critter has been cut by
@@ -15659,6 +16097,8 @@ impl World {
         // cast, so that the hit test and the overlay are the same size without
         // the overlay having to find her. See [`depth`] and `Effect::power`.
         match effect.kind {
+            EffectKind::Bear => self.swipe_with_the_bear(effect),
+            EffectKind::TwinLance => self.run_the_twin_lance(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.
@@ -17003,7 +17443,14 @@ impl World {
                         }
                         self.monsters[slot] = Some(beast);
                     }
-                    self.gore_critters(effect, at, radius, share);
+                    let reach = EffectReach::Column(at, radius);
+                    if self.gore_bred_by(effect, reach, share) > 0 {
+                        dual::landed_a_hit(&mut self.players[owner]);
+                        if !apotheosis {
+                            landed_by_the_mage(&mut self.players[owner], effect.slot);
+                        }
+                    }
+                    self.gore_the_pack_by(effect, reach, share);
                 }
             }
 
@@ -17476,7 +17923,7 @@ impl World {
         if effect.already_hit(part, victim) {
             return 0;
         }
-        let Some(mut beast) = self.monsters[slot] else {
+        let Some(beast) = self.monsters[slot] else {
             return 0;
         };
         if !beast.alive() {
@@ -17485,6 +17932,30 @@ impl World {
         let Some(struck) = beast.part_struck(at, radius, t::body_height()) else {
             return 0;
         };
+        self.gore_the_part(slot, effect, part, struck, at, share)
+    }
+
+    /// [`Self::gore_for_a_share`] once the part it lands on is known -- the
+    /// Twin lance knows which its line met. `at` is where the blow is from.
+    fn gore_the_part(
+        &mut self,
+        slot: usize,
+        effect: &mut Effect,
+        part: usize,
+        struck: usize,
+        at: V3,
+        share: Fx,
+    ) -> i32 {
+        let victim = quarry_victim(slot);
+        if effect.already_hit(part, victim) {
+            return 0;
+        }
+        let Some(mut beast) = self.monsters[slot] else {
+            return 0;
+        };
+        if !beast.alive() {
+            return 0;
+        }
         let raw = Fx::from_int(effect.damage())
             .mul(share)
             .mul(preying(effect.class, beast.disabled()))
@@ -18477,7 +18948,10 @@ fn rider_acts(
                 // Coagulate, not whatever sits in slot two -- which for her
                 // is Judgement, on the other bar, so `Q` aboard with a full
                 // dark bar did nothing (2026-11-08, from a replay).
-                if let Some(kind) = input
+                if let Some(kind) = asked_ability(p, input).filter(|k| p.can_throw(*k, out)) {
+                    begin_ability(p, kind);
+                    begin_move(p, who, kind, input, scene, false)
+                } else if let Some(kind) = input
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()

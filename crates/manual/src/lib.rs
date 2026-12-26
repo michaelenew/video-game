@@ -598,12 +598,28 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
+                "0",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance): a developer's key until abilities are earned.",
+            ),
+            e(
                 "V",
                 "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),
             e(
                 "--versus, ?versus",
                 "Start in the proving ground fighting each other, the way a run started before there was a valley. --arena and --hunt start where they say, as they always have.",
+            ),
+            e(
+                "--cart, ?cart",
+                "Start with a shut cart a few metres ahead of player one, on the lab's long open floor (with --arena or --valley, ahead of you wherever those start). It is a war sledge: walk on to it from a jump, take up its hauling line from ahead of its nose and walk, open it from beside its mast and lash yourself there. With --dev the words are keys, below.",
+            ),
+            e(
+                "Home, End and Delete",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
+            ),
+            e(
+                "Insert and keypad 1, 2 and 3",
+                "Dev mode only, with an open cart, from within reach of an engine or its drum. Insert fires the first iron along your crosshair and keypad 2 the second; keypad 1 cuts the first line and keypad 3 the second. A cut engine is loaded again after a few seconds. --quarry with --cart puts the open cart before the quarry's tail with you at its engines.",
             ),
             e(
                 "--open, ?open",
@@ -616,6 +632,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
+            ),
+            e(
+                "--heave, ?heave",
+                "A place to try broken ground: two fighters on the High Plane beside a line a burrower is about to push up, which sets out again on a restart. Nobody can hurt anybody there.",
             ),
             e(
                 "--arena mouth, ?arena=mouth",
@@ -1257,6 +1277,14 @@ pub const SECTIONS: &[Section] = &[
                 "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
             ),
             e(
+                "SHOT_REC=<from>,<to>,<step>",
+                "Film at the game's own pace however slowly it draws: each picture is step sixtieths of a second on from the last, and every step'th simulation frame from from to to is saved as SHOT_OUT_<frame>.png, then the run exits. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_DUEL=<level>",
+                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it), when SHOT_PRESS2 lets go of player two as well: two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
                 "SHOT_SLOW=<n>[,<from>]",
                 "Run one frame every n pictures, each picture a 1/n share further between frames, from frame from on (from the start without it). A slow renderer then still draws every moment between frames, and what the renderer remembers between pictures, like the arc behind the Champion's blade, comes out as it would on a fast machine.",
             ),
@@ -1303,6 +1331,30 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_EYE=<x>,<y>,<z>,<tx>,<ty>,<tz>",
                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
+            ),
+            e(
+                "SHOT_CART_EYE=<x>,<y>,<z>[,<h>]",
+                "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_LASH=2,3",
+                "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_GUNNER=1",
+                "With --cart, the cart starts open with player one between its engines. A capture hook only.",
+            ),
+            e(
+                "SHOT_AIM_PLATE=<n>",
+                "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
+            ),
+            e(
+                "SHOT_STRIP=2,3,4",
+                "With --quarry --cart, those plates are off from the start. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_TOW=<x>,<z>",
+                "With a cart, an iron that bites the ground is towed at that many metres a second, for a picture of the cart dragged before the quarry runs. A capture hook only.",
             ),
             e(
                 "SHOT_LIT=<n>",
@@ -1382,11 +1434,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_PRESS=R:20,_:2,R:3",
-                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down). Pair it with SHOT_FRAME.",
+                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down); a step may name Y<degrees> among its keys to face that way from there on. Pair it with SHOT_FRAME, or SHOT_REC to film it from the camera that looks there.",
+            ),
+            e(
+                "SHOT_STAND=<n>",
+                "With DEMO=1 against the quarry's tail, player one stands where he is till frame n and only then plays, for a film of the ground breaking under him (--heave --quarry).",
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",
-                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script. SHOT_LOOK2 is player two's first pitch; he faces player one.",
+                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script, and so may H<degrees>, which looks that way from +x from then on, and HAUL, OPEN, LASH, FIRE1, FIRE2, CUT1 and CUT2, the cart's words, said on the step's first frame. SHOT_LOOK2 is player two's first pitch; he faces player one.",
             ),
             e(
                 "SHOT_LOG=1",

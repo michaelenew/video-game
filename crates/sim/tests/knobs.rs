@@ -286,11 +286,39 @@ const LEVEL_DATA: &[&str] = &[
     "gorge.rs",
     "henge.rs",
     "sizes.rs",
+    // **The cart's shape** (`cart_shape.rs`): how long its deck is, where its
+    // mast, engines and skids are -- Look's sizes, drawn as well as stood on,
+    // level data as a wreck's is. How it moves is the Oven's (`Cart*`).
+    "cart_shape.rs",
 ];
 
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const NEAREST: Fx = Fx::ratio(1, 10)",
+        "the share of the eye's line nearest the fighter that is not asked (`camera::over_wanted`): it is inside their own body",
+    ),
+    (
+        "const ASKED: i32 = 28",
+        "how many places along the eye's line the ground is asked at (`camera::over_wanted`): a sampling, not a distance anybody feels",
+    ),
+    (
+        "const PAST_A_CRACK: Fx = Fx::ratio(1, 16)",
+        "how far to one side of a crack a plate is asked about (`arena`): which side of a line, not a distance anybody feels",
+    ),
+    (
+        "const DECIMETRE_SLACK: Fx = Fx::ratio(1, 8)",
+        "the rounding of a carcass's place, kept to a decimetre (`breed::world::Carcass`): packing, not feel",
+    ),
+    (
+        "const PLATE_EDGE: Fx = Fx::from_raw(-1)",
+        "not a distance: the mark in `Edge::out` that says a hold is a plate's and moves (`arena::Edge`), the smallest number that is not nought",
+    ),
+    (
+        "const FINE: i32 = 64",
+        "the unit a point on a creature is stored in (`irons`): 64ths of a metre in two bytes, a precision and no size",
+    ),
     (
         "const SIDES: i32 = 16",
         "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",

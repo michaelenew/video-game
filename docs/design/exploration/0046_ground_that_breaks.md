@@ -1,6 +1,8 @@
 # 0046: Ground that breaks
 
-2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The prototype is `crates/sim/tests/heave_proto.rs`: pictures, timings and one property, not game code.
+2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The pictures and timings here are from a throwaway prototype, since removed. **Step 1 of the order below is built** (`sim::heave`, held by `crates/sim/tests/heave.rs` and `heave_carry.rs`; try it with `World::heave_range`). Three things differ from the prototype: the tilt is measured outward from the line on both sides (it was mirrored on one); the ground breaks one 6 m step behind the head, replaying that step's pace; and the crown's doors are gentler, because the prototype's numbers left steps of 7 m at the crown that no mover could jump (now 3.0 m at most).
+
+**The plates of step 4 are drawn** (`view::heave`, `game::heave`; try it with `--heave` or `?heave`): tops at the simulation's own heights, earth down the sides, the land cut under them. **Clods and trees (step 3) are built and drawn** (`sim::heave::scenery`, `game::earth`, held by `heave_clods.rs` and `heave_trees.rs`): three clods to a step, the great ones stood on; 25 trees by the trial line, which ride their plates or go over and lie as logs in three lengths. Not yet: dust, and hiding ground cover on moved plates (the High Plane has none). Nobody can hurt anybody on the trial range, the High Plane being peaceful.
 
 ## The idea
 
@@ -106,8 +108,21 @@ Other work this leans on, and where it stops: games and films usually cut a thin
 ## The order, if agreed
 
 1. The rule in `sim`, with `Terrain` answering it, on flat ground: walked, jumped and shot over by every mover.
-2. Slope on a plate, edges to grab, being thrown.
+2. Slope on a plate, edges to grab, being thrown. *Edges, the throw and what else stands on a plate are built (`Terrain::ledge_near`, `heave::thrown`, `heave::ride`). A plate brakes at 35 m/s2 at most under a 42 m/s2 gravity, so nothing leaves it of itself: the hop is a share above one of its speed, capped.*
 3. Clods and trees.
 4. Drawn plates (with Look).
 5. The bowl's trail, then the collapse into the pit.
 6. The live burrower's path, with Creature.
+
+## Built: steps 1 and 2, and drawn (2026-12-26)
+
+![In the game, from the fighter's camera](0046_img/in_the_game.jpg)
+
+`0046_img/step1-and-2.mp4`, 30 seconds: it rises under him; he walks and jumps over it; two bots fight a round on it. Try it with `--heave` (`?heave` on the page).
+
+- 28 bytes in the snapshot. 3 to 5 us a frame with two fighters on it, 4 to 10 with all that rides.
+- Every mover crosses the ridge anywhere in 6 to 7 s by jumping, none stuck in 126 tries each; at a crossing the highest step is under 0.2 m, elsewhere 3 m.
+- Edges can be grabbed. A plate that stops throws its rider 0.7 to 1.1 m at most, unhurt.
+- Not yet: thrown earth, trees, dust.
+
+**The camera and a slab** (2026-12-26): the shared eye rises over a plate between it and the fighter and, where that is not enough, comes in ([`aiming.md`](../aiming.md), "The eye behind broken ground"). Over the settled line the fighter is hidden in 1.9% of views (it was 3.2%), and with the slabs rising or being walked over in 2.7% of frames (it was 5.0%).

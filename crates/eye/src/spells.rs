@@ -394,6 +394,17 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
             );
         }
         K::Cuts => b.rod(e.pos, e.cuts_end(), Fx::ratio(1, 5), LIGHT),
+        K::Bear => {
+            if e.age <= 4 {
+                let (from, to, thick) = e.bear_arm_at(sim::tuning::bear_swing());
+                b.rod(from, to, thick, LIGHT);
+            }
+        }
+        K::TwinLance => {
+            if let Some((from, to, thick)) = e.twin_lance() {
+                b.rod(from, to, thick, LIGHT);
+            }
+        }
         K::LanceBurst => b.ball(e.pos, r, LIGHT),
         K::JudgementField | K::Sigil => b.flat(e.pos, r, LIGHT),
         K::Abyss => b.flat(e.pos, r, DARK),

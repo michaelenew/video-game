@@ -43,6 +43,8 @@ conduit, they are a vessel under load, and the load is two things that want to b
 >   own bar, a move of both (the chain, its ride, an annihilation) both, `meter, an auto moves`
 >   (6) a hit. The two big holds fill nothing and **spend** `a big hold spends of its bar` (20)
 >   on the press -- the lance her light, the storm her dark; a major spends its whole bar.
+>   A body is a fighter, a creature or one of the generated animals (`breed::world`, the quarry's
+>   tail too): these last gave her nothing until 2026-12-26.
 > - **Nothing moves the bars on their own and nothing burns her**: no calm, no hill, no drift,
 >   no burn. The band and the gap read nothing.
 > - **Only the majors read a bar** (`dual::depth_at`); everything else hits the same at any bar.

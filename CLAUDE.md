@@ -136,7 +136,9 @@ drive's length, held at least an angle above level (2026-10-18), and `aim::rise_
 above that angle, and stops there (2026-12-16; bodies are not on the sight ray, so
 it used to go to the sky behind him) -- and `aim::plunge_dir`
 *which way does a dive go*: the look, held inside a cone round straight down
-(the Plunge, 2026-10-12). **Every eye `aim.rs` starts
+(the Plunge, 2026-10-12). `aim::bear_lands` answers *where does the Bear's
+paw come down* -- on the line of his swing, the floor ahead of him standing and
+along the look in the air (the Champion's ability, 2026-12-26). **Every eye `aim.rs` starts
 from is `camera::eye_under`**: the eye held under a cave's vault, which the
 drawn camera starts from too; with no ceiling overhead it is `camera::eye`.
 

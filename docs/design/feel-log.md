@@ -213,6 +213,20 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-26: thrown earth, and trees that go over (ground that breaks, step 3)
+
+Three clods a 6 m step, 0.6 to 1.5 m, thrown from the crown back and aside; 72 on
+the trial line, 40 of them great enough (0.85 m) to stand on once down. 25 trees,
+of which 14 go over. A flying clod does 25 (of 1000) and a falling trunk 80, once,
+pushing whom it strikes off to the side. Tried and changed: a tree going over past
+a lean of 0.22 took 16 of the 17 the bow reaches and left nothing to see ride up,
+so 0.32; a push along the clod's own way sent the fighter ahead of it to be struck
+again, so the push is sideways. The list of raised solids stayed at 32: in 4040
+frames of two fighters walking the line nothing within 15 m was left out. Three
+tests of the plates alone now ask for bare ground (`scenery::bare`), and the
+crossing walk allows the hurt of a clod or a trunk that met the walker on the way.
+None of this has been played by the owner.
+
 ### 2026-12-26: sideways and back, and two moonwalks
 
 A run or a walk to the side or back is the recorded stride too: the hips turned
@@ -11727,5 +11741,74 @@ and a whole turn on it (0.67).
 
 **What is given up.** Looking out from a steep bank, one does not see oneself. There
 is no place behind and level that is not inside the hill.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26 — Broken ground: the crown's doors eased
+
+**Changed** `HeaveCrownDrop` 0.85 to 0.35, `HeaveDoorSteepen` 0.9 to 0.2,
+`HeaveDoorTilt` 0.55 to 0.1, `HeaveDoorLift` 0.9 m to 0.2 m, from the numbers of
+exploration 0046's prototype.
+
+**Why** On those numbers a plate that dropped into the crown stood beside one
+stood on edge: steps of 7 m, where the design says about 3 and the shortest full
+held jump is 3.9. In `tests/heave.rs` the movers jumping the ridge stuck in the
+crack in about one crossing in eight. Now the highest step is 3.0 m and none
+stick.
+
+**Verdict** open; not played by a hand, and not yet drawn.
+
+## 2026-12-26 — Broken ground: a plate throws its rider
+
+**Changed** new knobs `HeaveThrowBrake` 15 m/s2, `HeaveThrowShare` 2,
+`HeaveThrowMost` 10 m/s.
+
+**Why** A plate's rise brakes at 35 m/s2 at most and gravity is 42, so nothing
+leaves it of itself: a share of one of its speed lifts nobody. Thrown on the
+frame its braking passes the knob, with twice its speed, the hop is up to 1.06 m
+over the floor from a 4 m bow (78 of 117 spots throw; a plate lifted under 1.7 m
+never does). Without the cap a tall spot threw 2 m and more, from the same
+arithmetic.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26 — Broken ground: a plate's edge is a ledge
+
+**Changed** `Terrain::ledge_near` finds the edges of plates, by a box's rules and
+the same knobs. No new knob.
+
+**Why** A plate standing on edge was a wall with no way up but the jump. A hold
+goes with its plate and is let go of when the edge is no longer one: on moving
+ground most holds end that way (25 of 28 tried). A hop off a plate beside a
+taller one can end with the taller one's rim in the hands, as any hop there
+would.
+
+## 2026-12-26: the Dual mage's bars fill on the generated animals
+
+**What happened.** Hitting one of the generated animals (the thirty-three of the
+floor, and the quarry's tail) filled neither of her bars and readied no hold. So
+in all those fights she never had a storm, a lance or a major: she had strikes. An
+omission, not a decision: the two places a hit lands on these animals paid out her
+springs and nothing else.
+
+**What changed.** Both now call what a hit on a fighter or a creature calls
+(`landed_by_the_mage`): the swing (`trade_with_the_bred`) and a burst of hers. No
+number moved. Her curse still does not take on these animals.
+
+**Measured**, all thirty-three (`docs/world/creatures/notes/dual/bars.md`):
+
+| player | won before | won after | seconds a win | health taken |
+|---|---|---|---|---|
+| plan | 325 of 330 | 323 | 33 to 15 | 48 to 61 |
+| regular | 633 of 660 | 645 | 26 to 17 | 166 to 122 |
+| beginner | 355 of 660 | 426 | 66 to 52 | 400 to 402 |
+| regular, never dodges | 622 of 660 | 649 | 27 to 18 | 183 to 131 |
+
+Against the quarry's tail alone she still wins none; in a crew of five her share of
+the damage is 6% as it was (regular), 4% to 7% (plan).
+
+**The scripted player stalled first.** With both bars full and no major in reach it
+threw nothing, waiting on the wings, which no longer come, and most fights with four
+of the animals (0, 9, 13, 25) never ended. It strikes with the lower hand now.
 
 **Verdict** open; not played by a hand.

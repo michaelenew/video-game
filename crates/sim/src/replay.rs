@@ -72,12 +72,27 @@ pub struct Start {
     /// heard. Written as `dev=1` only when set, so an older tape reads as
     /// it did, and a tape recorded in one plays back to the same checksum.
     pub dev: bool,
+    /// A place set up by a flag that the other settings do not describe.
+    /// Written as `scene=` only when set, so an older tape reads as it did.
+    pub scene: Option<Scene>,
+}
+
+/// A start of its own: see [`Start::scene`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scene {
+    /// Broken ground to try (`--heave`, [`World::heave_range`]).
+    Heave,
 }
 
 impl Start {
     /// **The one way a world is built from its settings.** The game's picker
     /// calls this, and so does a replay, so the two cannot drift.
     pub fn world(&self) -> World {
+        if self.scene == Some(Scene::Heave) {
+            return World::heave_range([self.classes[0], self.classes[1]])
+                .seated(self.seats)
+                .developer(self.dev);
+        }
         let w = match (self.hunt, self.arena) {
             (Some(s), Some(a)) => World::hunt_in(self.classes, herd_of(s), a),
             (Some(s), None) => World::hunt_of(self.classes, s),
@@ -115,6 +130,7 @@ impl Start {
             seats: w.seats,
             draft: w.draft,
             dev: w.dev,
+            scene: (w.heave.line != 0).then_some(Scene::Heave),
         }
         .tidied()
     }
@@ -161,6 +177,9 @@ impl Start {
         if self.dev {
             out.push_str(" dev=1");
         }
+        if self.scene == Some(Scene::Heave) {
+            out.push_str(" scene=heave");
+        }
         out
     }
 
@@ -175,6 +194,7 @@ impl Start {
             seats: 2,
             draft: false,
             dev: false,
+            scene: None,
         };
         for word in line.split_whitespace() {
             let Some((key, value)) = word.split_once('=') else {
@@ -205,6 +225,12 @@ impl Start {
                 "seats" => start.seats = value.parse().map_err(|_| "bad seats")?,
                 "draft" => start.draft = value == "1",
                 "dev" => start.dev = value == "1",
+                "scene" => {
+                    start.scene = Some(match value {
+                        "heave" => Scene::Heave,
+                        _ => return Err(format!("no scene is called {value:?}")),
+                    });
+                }
                 _ => {}
             }
         }
@@ -1081,6 +1107,7 @@ mod tests {
                     seats,
                     draft: seats == 2,
                     dev: false,
+                    scene: None,
                 };
                 let w = start.world();
                 assert_eq!(Start::of(&w), start, "{}", sp.name);
@@ -1096,6 +1123,7 @@ mod tests {
                 seats: 2,
                 draft: true,
                 dev: false,
+                scene: None,
             };
             let w = start.world();
             assert_eq!(Start::of(&w), start, "{}", a.name);

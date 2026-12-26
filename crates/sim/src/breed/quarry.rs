@@ -21,6 +21,7 @@ use super::world::{Live, MAX_BALLS, PartBox};
 use super::*;
 use crate::beast::MAX_PARTS;
 use crate::fixed::{cos_turns, sin_turns};
+use crate::heave;
 use crate::math::{V3, atan2_turns, smoothstep, wide_flat_dist, wide_len};
 use crate::tuning as t;
 
@@ -145,6 +146,8 @@ pub struct Tail {
     after: u8,
     times: u8,
     rng: u32,
+    /// The line it goes along, and how far.
+    way: Way,
 }
 
 fn low(v: i16) -> [u8; 2] {
@@ -196,6 +199,7 @@ impl Tail {
             after: s[2].y as u8,
             times: s[2].z as u8,
             rng: l.brain.rng[0],
+            way: Way::of(l.brain.rng[1]),
         }
     }
 
@@ -230,6 +234,7 @@ impl Tail {
         l.wall = turn16(self.was.aim) as u16;
         l.roll[0] = (self.was.far.raw() >> 8).clamp(0, i16::MAX as i32) as i16;
         l.brain.rng[0] = self.rng;
+        l.brain.rng[1] = self.way.word();
         l.facing = l.act_b;
     }
 
@@ -339,6 +344,11 @@ impl Tail {
         if self.now.doing == Doing::Held {
             self.hold = 0;
         }
+    }
+
+    /// Take plate `n` off: the developer's hook, and a test's.
+    pub fn strip(&mut self, n: usize) {
+        self.plate[n] = 0;
     }
 
     /// Force a cracked plate open by `share` of the way. Whether it gave.
@@ -794,6 +804,7 @@ pub fn born(root: V3, seed: u32) -> Live {
         twice: false,
         after: 0,
         times: 0,
+        way: Way::NONE,
         rng: seed.wrapping_mul(2_654_435_769) | 1,
     }
     .keep(&mut l);
@@ -816,10 +827,102 @@ fn aimed(root: V3, him: V3) -> (Fx, Fx) {
     )
 }
 
+/// **Where a tail on a line is**: which one, one more than its index and
+/// nought for none, and how far along it. A word of the record: five bits and
+/// twenty-seven, 1/1024 m.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Way {
+    line: u8,
+    far: Fx,
+}
+
+impl Way {
+    const NONE: Way = Way {
+        line: 0,
+        far: Fx::ZERO,
+    };
+
+    fn of(word: u32) -> Way {
+        Way {
+            line: (word >> 27) as u8,
+            far: Fx::from_raw(((word & 0x7FF_FFFF) << 6) as i32),
+        }
+    }
+
+    fn word(self) -> u32 {
+        (self.line as u32) << 27 | (self.far.raw().max(0) as u32 >> 6) & 0x7FF_FFFF
+    }
+
+    /// A frame further on at `pace` metres a second, or at the end.
+    fn on(self, pace: Fx) -> Way {
+        let far = self.far.add(pace.mul(crate::DT));
+        Way {
+            far: far.min(heave::length(self.line)),
+            ..self
+        }
+    }
+
+    /// Is it on a line, and at the end of it?
+    fn done(self) -> bool {
+        self.line != 0 && self.far.add(fx(1, 100)) >= heave::length(self.line)
+    }
+}
+
+/// The most it goes at on a line with people over it, whatever the knob says:
+/// the pace the ground was made to lift them at.
+const UNDER_PEOPLE: Fx = fx(11, 1);
+
+/// Its root where `way` says.
+fn put(l: &mut Live, way: Way, origin: V3, floor: &impl Fn(V3) -> Fx) {
+    let to = heave::along(way.line, way.far).0.sub(origin);
+    (l.x, l.z) = (to.x.raw(), to.z.raw());
+    l.y = floor(V3::new(to.x, l.pos().y, to.z)).raw();
+}
+
+/// **Is it through the ground**, this frame or since it last was under? What
+/// opens the hole it stands in (`crate::heave::Heave::open`).
+pub fn breaks_out(l: &Live) -> bool {
+    let tail = Tail::of(l);
+    match tail.doing() {
+        Doing::Under => false,
+        Doing::Burst => tail.frame() >= t::quarry_warns(),
+        _ => l.alive(),
+    }
+}
+
+/// **Which line it goes along and how far its root has come**, metres, if it
+/// goes along one: what the ground breaks by ([`crate::heave`]).
+pub fn on_the_line(l: &Live) -> Option<(u8, Fx)> {
+    let way = Way::of(l.brain.rng[1]);
+    (is(l) && way.line != 0).then_some((way.line, way.far))
+}
+
+/// **A fresh one under a line** ([`crate::heave::Heave::line`]), `far` metres
+/// along it, at the height `floor` gives.
+pub fn born_on(line: u8, far: Fx, seed: u32, origin: V3, floor: impl Fn(V3) -> Fx) -> Live {
+    let mut l = born(V3::ZERO, seed);
+    let mut tail = Tail::of(&l);
+    tail.way = Way {
+        line,
+        far: far.max(Fx::ZERO).min(heave::length(line)),
+    };
+    tail.keep(&mut l);
+    let way = Way::of(l.brain.rng[1]);
+    put(&mut l, way, origin, &floor);
+    l
+}
+
 /// **A frame of it**: go on with what it is doing, or choose. `fighters` are
 /// where the living ones stand; `floor` is the ground's height. What it has
 /// out, and what that does.
-pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Option<(Hit, i32)> {
+///
+/// `origin` is where this place is on the map, which its line is laid on.
+pub fn step(
+    l: &mut Live,
+    fighters: &[(u8, V3)],
+    origin: V3,
+    floor: impl Fn(V3) -> Fx,
+) -> Option<(Hit, i32)> {
     let mut tail = Tail::of(l);
     l.age = l.age.wrapping_add(1);
     let root = l.pos();
@@ -850,12 +953,39 @@ pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Op
     let f = tail.now.frame;
     match tail.now.doing {
         Doing::Under => {
+            // On a line it goes where that goes, so it is whoever it comes to.
+            let nearest = || {
+                fighters
+                    .iter()
+                    .min_by_key(|f| wide_flat_dist(root, f.1).raw())
+            };
+            let on_a_line = tail.way.line != 0;
+            let him = match nearest().filter(|_| on_a_line) {
+                Some(&(seat, at)) => {
+                    tail.after = seat;
+                    Some(at)
+                }
+                None => him,
+            };
             if let Some(him) = him {
                 let (aim, _) = aimed(root, him);
                 let far = wide_flat_dist(root, him);
                 (tail.now.aim, tail.now.far) = (aim, far);
+                // On a line, under him and past, so that he stands on the ground
+                // it has broken: up once he is far enough behind.
+                let ends = tail.way.far >= heave::length(tail.way.line.max(1));
+                let past = on_a_line && {
+                    let way = heave::along(tail.way.line, tail.way.far).1;
+                    let to = him.sub(root);
+                    to.x.mul(way.x).add(to.z.mul(way.z)) < Fx::ZERO && far >= t::quarry_passes()
+                };
+                let short = on_a_line && !past && !ends;
                 // To a good way off him, and up.
-                if far > t::quarry_comes_up() {
+                if (far > t::quarry_comes_up() || short) && on_a_line {
+                    // On its line, as far as that goes, and never back.
+                    tail.way = tail.way.on(t::quarry_swims().min(UNDER_PEOPLE));
+                    put(l, tail.way, origin, &floor);
+                } else if far > t::quarry_comes_up() {
                     let step = t::quarry_swims().mul(crate::DT);
                     let to =
                         root.add(V3::new(cos_turns(aim), Fx::ZERO, sin_turns(aim)).scale(step));
@@ -880,8 +1010,10 @@ pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Op
                 tail.now.aim = tail.now.aim.add(off.max(most.neg()).min(most));
                 let nearer = far.sub(tail.now.far).max(FOLLOWS.neg()).min(FOLLOWS);
                 tail.now.far = tail.now.far.add(nearer);
-                if f > t::quarry_looms() && tail.spent == 0 {
-                    let gone = wide_flat_dist(root, him) > t::quarry_reach().add(PAST);
+                let gone = wide_flat_dist(root, him) > t::quarry_reach().add(PAST);
+                // At its line's end there is nowhere to go on to.
+                let stays = gone && tail.way.done();
+                if f > t::quarry_looms() && tail.spent == 0 && !stays {
                     // Near its root a blow down does not reach him.
                     let sweeps = far <= NEAREST || tail.roll(100) < 45;
                     let last = tail.was.doing;
