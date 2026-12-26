@@ -478,6 +478,10 @@ clips! {
     DualEquinox, "dual_equinox", Moves, "dual", Length::Move(Class::DualMage, 10), false,
         "Equinox: both forces at once from the air, arms crossed and thrown apart.";
 
+    // Her ability, on no button (`moves::ability`).
+    DualTwinLance, "dual_twin_lance", Moves, "dual", Length::Move(Class::DualMage, 18), false,
+        "The Twin lance: both arms drawn back wide, a force over each shoulder, then driven forward together into one thrust.";
+
     // -- The Dual mage, off the floor ---------------------------------------
     //
     // **Two locomotion clips that only one class ever plays.** Deep on her own

@@ -31,6 +31,27 @@ meaningless without it.
 > is the design and the answer to "what is missing from the controls". §"Her hands" below is
 > what was built; where it differs from §"Her spellbook", it wins.
 
+## Her ability: the Twin lance
+
+**Built, unplayed.** One press (the ability word: a dev's `0`, `X` in `SHOT_PRESS`), one big
+effect. Gold gathers over her right shoulder and dark over her left, the two wind round each
+other into one long lance, and one thrust goes through **everything on the line** up to the
+first thing solid -- the floor, a wall, a planted shield -- striking each body once, hard, with
+a long freeze. Fighters, creatures, small animals and bred creatures alike. It works in the air.
+
+- **Aimed as her lance is**: `aim::Kind::Behind`, carried to its whole reach and cut at the
+  first wall by `aim::twin_lance_path`. 30 m of reach, 0.6 m half-thickness.
+- **Frames**: 30 of startup (locked where it was aimed on the press), the tip out to the end in
+  `Twin lance, thrusts out to its end in` (3), the blow on the frame it gets there, 26 of
+  recovery. A hit leaves her well ahead; a block can be punished.
+- **150**, 44 frames of hitstun, 18 of freeze, shoved 7 m/s along the line.
+- **It reads and moves neither bar**, costs nothing and is locked behind nothing: balance, cost
+  and unlocking are for later.
+- **The picture** (`game::twinlance`): two thin ribbons drawing themselves out over her
+  shoulders and spiralling together; then a hard-edged spear, gold-white at the core with the
+  dark wound round it; then it unravels backwards into the two strands and is gone in about
+  half a second.
+
 ## The third play, 2026-11-08
 
 From the owner after twenty minutes against the Ridgeback (a replay). Where this differs from the

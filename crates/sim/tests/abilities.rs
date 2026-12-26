@@ -1,12 +1,13 @@
 //! **The abilities** (`Travel::ABILITY`, `moves::ability`): the word that
-//! presses one, and the Champion's Bear.
+//! presses one, the Champion's Bear and the Dual mage's Twin lance.
 
 use sim::class::Class;
+use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
 use sim::fixed::Fx;
 use sim::input::Travel;
 use sim::math::{V3, atan2_turns};
-use sim::moves::{self, champion};
+use sim::moves::{self, champion, dual};
 use sim::replay::Tape;
 use sim::state::Action;
 use sim::{Input, World};
@@ -211,4 +212,331 @@ fn the_paw_strikes_a_small_animal_once() {
         }
     }
     assert_eq!(blows, 1, "the paw, once");
+}
+
+// -- The Dual mage's Twin lance ----------------------------------------------
+
+/// The Dual mage in seat 0 and three bodies, settled.
+fn four() -> World {
+    settled(World::with_classes([
+        Class::DualMage,
+        Class::Champion,
+        Class::Champion,
+        Class::Champion,
+    ]))
+}
+
+/// The yaw of seat 0's facing, and the unit vectors along it and to its side.
+fn ahead(w: &World) -> (u16, V3, V3) {
+    let f = w.players[0].facing;
+    let f = V3::new(f.x, Fx::ZERO, f.z).normalized();
+    let aim = (atan2_turns(f.z, f.x).raw() & 0xFFFF) as u16;
+    (aim, f, V3::new(f.z, Fx::ZERO, f.x.neg()))
+}
+
+fn stood(w: &World, along: i32, aside: i32) -> V3 {
+    let (_, f, side) = ahead(w);
+    w.players[0]
+        .pos
+        .add(f.scale(Fx::from_int(along)))
+        .add(side.scale(Fx::from_int(aside)))
+}
+
+/// The pitch that puts seat 0's crosshair on `at`.
+fn onto(w: &World, aim: u16, at: V3) -> i16 {
+    let me = w.players[0];
+    sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, at)
+}
+
+/// Throw it and run it out: how many times each seat lost health, and what.
+fn thrown(w: &mut World, aim: u16, pitch: i16) -> ([u32; 4], [i32; 4]) {
+    let mut drops = [0; 4];
+    let start: [i32; 4] = std::array::from_fn(|i| w.players[i].health);
+    let zero = Input::looking_at(0, aim, pitch);
+    for f in 0..120 {
+        let was: [i32; 4] = std::array::from_fn(|i| w.players[i].health);
+        let mine = if f == 0 {
+            zero.travelling(Travel::ABILITY)
+        } else {
+            zero
+        };
+        w.advance([mine, Input::default(), Input::default(), Input::default()]);
+        for i in 0..4 {
+            drops[i] += u32::from(w.players[i].health < was[i]);
+        }
+    }
+    (
+        drops,
+        std::array::from_fn(|i| start[i] - w.players[i].health),
+    )
+}
+
+fn lances(w: &World) -> impl Iterator<Item = &sim::effects::Effect> {
+    w.effects
+        .iter()
+        .flatten()
+        .filter(|e| e.kind == EffectKind::TwinLance)
+}
+
+#[test]
+fn the_word_begins_the_dual_mages_ability_and_leaves_her_bars_alone() {
+    let mut w = four();
+    let bars = sim::dual::bars(&w.players[0]).expect("she has bars");
+    w.players[1].pos = stood(&w, 8, 0);
+    let (aim, _, _) = ahead(&w);
+    let (drops, _) = thrown(&mut w, aim, 0);
+    assert_eq!(drops[1], 1);
+    assert_eq!(sim::dual::bars(&w.players[0]), Some(bars));
+    let m = moves::get(Class::DualMage, dual::TWIN_LANCE);
+    assert!(m.startup < 34);
+    // The blow lands on the frame the tip is out; what is left of the move
+    // after that is shorter than the stun it gives.
+    let landed = i32::from(sim::tuning::twin_out()) - 1;
+    let left = i32::from(m.active) - landed + i32::from(m.recovery);
+    assert!(i32::from(m.hitstun) > left, "a hit leaves her ahead");
+}
+
+#[test]
+fn the_lance_strikes_every_body_on_its_line_once() {
+    let mut w = four();
+    w.players[1].pos = stood(&w, 5, 0);
+    w.players[2].pos = stood(&w, 11, 0);
+    w.players[3].pos = stood(&w, 17, 0);
+    let (aim, _, _) = ahead(&w);
+    let (drops, lost) = thrown(&mut w, aim, 0);
+    assert_eq!(drops, [0, 1, 1, 1], "{lost:?}");
+    let damage = moves::get(Class::DualMage, dual::TWIN_LANCE).damage;
+    assert_eq!(lost, [0, damage, damage, damage]);
+}
+
+#[test]
+fn it_does_nothing_to_a_body_beside_the_line() {
+    let mut w = four();
+    w.players[1].pos = stood(&w, 8, 3);
+    w.players[2].pos = stood(&w, 8, -3);
+    w.players[3].pos = stood(&w, -8, 0);
+    let (aim, _, _) = ahead(&w);
+    let (drops, _) = thrown(&mut w, aim, 0);
+    assert_eq!(drops, [0; 4]);
+}
+
+#[test]
+fn it_stops_at_the_first_wall() {
+    // A Bulwark's planted shield is a wall to her line.
+    let mut w = settled(World::with_classes([
+        Class::DualMage,
+        Class::Bulwark,
+        Class::Champion,
+        Class::Champion,
+    ]));
+    w.players[1].pos = stood(&w, 6, 8);
+    let at = stood(&w, 8, 0);
+    w.players[1].mechanic = Mechanic::Shield(Shield::Planted {
+        pos: at,
+        weight: Fx::from_int(400),
+    });
+    w.players[2].pos = stood(&w, 14, 0);
+    let (aim, _, _) = ahead(&w);
+    let far = stood(&w, 8, 0);
+    let from = w.players[0].pos;
+    let mut reached = Fx::ZERO;
+    for f in 0..60 {
+        let mine = Input::looking_at(0, aim, 0);
+        let mine = if f == 0 {
+            mine.travelling(Travel::ABILITY)
+        } else {
+            mine
+        };
+        let was = w.players[2].health;
+        w.advance([mine, Input::default(), Input::default(), Input::default()]);
+        assert_eq!(w.players[2].health, was, "through the shield");
+        for e in lances(&w) {
+            reached = e.home.sub(from).flat_len();
+        }
+    }
+    assert!(reached.raw() > 0);
+    assert!(reached.raw() < far.sub(from).flat_len().raw() + Fx::ONE.raw());
+}
+
+#[test]
+fn it_stops_at_the_floor() {
+    let mut w = four();
+    let (aim, _, _) = ahead(&w);
+    let zero = Input::looking_at(0, aim, -6000);
+    let mut home = None;
+    for f in 0..60 {
+        let mine = if f == 0 {
+            zero.travelling(Travel::ABILITY)
+        } else {
+            zero
+        };
+        w.advance([mine, Input::default(), Input::default(), Input::default()]);
+        home = home.or(lances(&w).next().map(|e| (e.pos, e.home)));
+    }
+    let (from, to) = home.expect("it came out");
+    assert!(to.sub(from).len().raw() < Fx::from_int(20).raw());
+    assert!(to.y.raw() >= w.players[0].pos.y.raw() - Fx::ONE.raw());
+}
+
+#[test]
+fn it_reaches_about_thirty_metres() {
+    let mut w = four();
+    w.players[1].pos = stood(&w, 26, 0);
+    let (aim, _, _) = ahead(&w);
+    let (drops, _) = thrown(&mut w, aim, 0);
+    assert_eq!(drops[1], 1);
+}
+
+#[test]
+fn it_works_in_the_air() {
+    let mut w = four();
+    for _ in 0..19 {
+        w.advance([
+            Input::new(Input::SPACE),
+            Input::default(),
+            Input::default(),
+            Input::default(),
+        ]);
+    }
+    assert!(!w.players[0].grounded);
+    let height = w.players[0].pos.y;
+    let (aim, _, _) = ahead(&w);
+    // At the floor ten metres out, and somebody standing on the line.
+    w.players[1].pos = stood(&w, 8, 0);
+    w.players[1].pos.y = w.players[2].pos.y;
+    let middle = w.players[1].pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+    let pitch = onto(&w, aim, middle);
+    assert!(pitch < 0, "she is looking down at them");
+    let (drops, _) = thrown(&mut w, aim, pitch);
+    assert_eq!(drops[1], 1, "from {height:?}");
+}
+
+#[test]
+fn it_strikes_a_creature_once() {
+    let mut w = settled(World::hunt([Class::DualMage, Class::Champion]));
+    let beast = w.monsters[0].expect("a hunt has a creature");
+    let health = beast.health;
+    let at = V3::new(
+        beast.pos.x.sub(Fx::from_int(14)),
+        w.players[0].pos.y,
+        beast.pos.z,
+    );
+    w.players[0].pos = at;
+    w.players[1].pos = at.sub(V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
+    let m = moves::get(Class::DualMage, dual::TWIN_LANCE);
+    let mut blows = 0;
+    for f in 0..(m.startup + m.active + m.recovery + 30) {
+        if let Some(b) = w.monsters[0].as_mut() {
+            b.frozen = 2;
+        }
+        let was = w.monsters[0].map_or(0, |b| b.health);
+        w.advance(if f == 0 { ask(0, 0) } else { still(0, 0) });
+        blows += u32::from(w.monsters[0].map_or(0, |b| b.health) < was);
+    }
+    assert_eq!(blows, 1, "of {health}");
+}
+
+#[test]
+fn it_reaches_every_small_animal_on_its_line_once() {
+    let mut w = settled(World::hunt_of(
+        [Class::DualMage, Class::Champion],
+        sim::species::SpeciesId::GNAWERS,
+    ));
+    let alive: Vec<usize> = (0..w.critters.len())
+        .filter(|k| w.critters[*k].alive())
+        .take(2)
+        .collect();
+    let facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    let base = w.critters[alive[0]].pos;
+    let here: Vec<V3> = vec![base, base.add(facing.scale(Fx::from_int(4)))];
+    w.players[0].pos = base.sub(facing.scale(Fx::from_int(6)));
+    w.players[1].pos = base.sub(facing.scale(Fx::from_int(40)));
+    let mut blows = [0u32; 2];
+    // Knee high, so the line is laid on the further one and passes through
+    // the nearer on its way down to it.
+    w.players[0].facing = facing;
+    let pitch = onto(
+        &w,
+        0,
+        here[1].add(V3::new(Fx::ZERO, Fx::ratio(1, 4), Fx::ZERO)),
+    );
+    for f in 0..90 {
+        for (n, k) in alive.iter().enumerate() {
+            w.critters[*k].pos = here[n];
+        }
+        let was: Vec<_> = alive.iter().map(|k| w.critters[*k].health).collect();
+        w.advance(if f == 0 {
+            ask(0, pitch)
+        } else {
+            still(0, pitch)
+        });
+        for (n, k) in alive.iter().enumerate() {
+            blows[n] += u32::from(w.critters[*k].health < was[n]);
+        }
+    }
+    assert_eq!(blows, [1, 1]);
+}
+
+#[test]
+fn a_lance_is_reproduced_bit_for_bit() {
+    let mut w = World::hunt([Class::DualMage, Class::Champion]);
+    let mut tape = Tape::begin(&w, "test");
+    let mut mid = None;
+    for f in 0..300u32 {
+        let wire = if f == 40 { ask(0, 0) } else { still(0, 0) };
+        // Inside the thrust, as a rollback would.
+        if f == 72 {
+            mid = Some((w.clone(), tape.len()));
+        }
+        tape.record(w.frame, wire);
+        w.advance(wire);
+    }
+    tape.finish(&w);
+    let (mut again, from) = mid.expect("a frame was kept");
+    for wire in &tape.frames[from..] {
+        again.advance(*wire);
+    }
+    assert_eq!(again.state_checksum(), w.state_checksum());
+}
+
+#[test]
+fn it_hurts_a_bred_creature_once() {
+    use sim::breed::world::{self, Live};
+    const KIND: usize = 3;
+    let mut w = World::bred_hunt([Class::DualMage; 2], KIND, 12);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    assert!(w.bred.live.iter().any(Live::alive), "it did not wake");
+    let slot = w.bred.slot_of(KIND).expect("live");
+    let held = w.bred.live[slot];
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    world::balls(&held, w.frame as i32, w.map_origin(), &mut balls);
+    let mid = balls[0].0;
+    // From where the hunt stood her, a dozen metres off, turned to face it.
+    let to = mid.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    w.players[0].facing = V3::new(to.x, Fx::ZERO, to.z).normalized();
+    w.players[1].pos = w.players[0]
+        .pos
+        .sub(w.players[0].facing.scale(Fx::from_int(3)));
+    let me = w.players[0];
+    let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, mid);
+    let mut blows = 0;
+    for f in 0..90 {
+        // Held where it stood: the test is the lance, not the creature.
+        let health = w.bred.live[slot].health;
+        w.bred.live[slot] = Live {
+            health,
+            seared: w.bred.live[slot].seared,
+            ..held
+        };
+        w.advance(if f == 0 {
+            ask(aim, pitch)
+        } else {
+            still(aim, pitch)
+        });
+        blows += u32::from(w.bred.live[slot].health < health);
+    }
+    assert_eq!(blows, 1);
 }
