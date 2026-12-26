@@ -338,7 +338,15 @@ pub fn update(
         let mut plants: Vec<(usize, [f32; 2])> = Vec::new();
         for &i in &l.index[&key] {
             let pl = &table[i as usize];
-            if layer.far() {
+            if bowl && pl.kind == Kind::Tree {
+                crate::forms::growth::trees::bowl_tree(
+                    &mut kit,
+                    origin,
+                    pl,
+                    &palette,
+                    !layer.far(),
+                );
+            } else if layer.far() {
                 crate::forms::growth::draw_far(&mut kit, origin, pl, &palette);
             } else {
                 crate::forms::growth::draw(&mut kit, origin, pl, &palette);

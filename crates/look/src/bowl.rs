@@ -254,6 +254,11 @@ pub fn stone(light: f32, up: f32, moss: f32) -> [f32; 3] {
     mix(c, LEDGE_GREEN, green)
 }
 
+/// The bark of the bowl's trees: grey brown on the broad ones, a darker
+/// brown on the pines.
+pub const BARK: [f32; 3] = [0.31, 0.31, 0.30];
+pub const PINE_BARK: [f32; 3] = [0.21, 0.17, 0.14];
+
 #[cfg(test)]
 mod tests {
     use super::*;

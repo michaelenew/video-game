@@ -33,6 +33,8 @@ struct Tree<'a> {
     leaf: [f32; 3],
     bark: [f32; 3],
     near: bool,
+    /// One of the bowl's (`bowl_tree`).
+    bowl: bool,
 }
 
 impl Tree<'_> {
@@ -151,6 +153,16 @@ fn on_shell(seed: u32, j: u32, n: u32, floor: f32) -> Vec3 {
 /// **A tree** at its entry's place, by its habit. `near` is the near form
 /// (limbs, roots, many clumps); not near, the far form of the same tree.
 pub fn tree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool) {
+    grow(kit, o, p, pal, near, false);
+}
+
+/// **A tree of the bowl over the pit**: the same forms under its day, with
+/// its own bark (`look::bowl`) and a pine whose tiers close up to the tip.
+pub fn bowl_tree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool) {
+    grow(kit, o, p, pal, near, true);
+}
+
+fn grow(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool, bowl: bool) {
     let seed = seed_of(p);
     let pine = p.variant == 1;
     let t = p.yaw as f32 / 65536.0 * TAU;
@@ -162,8 +174,16 @@ pub fn tree(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool) {
         way: Vec3::new(t.cos(), 0.0, t.sin()),
         pal,
         leaf: look::cover::tree_leaf(pal, pine, hash01(seed, 5, 1), hash01(seed, 6, 1)),
-        bark: scale(pal.bark(), 0.8 + 0.4 * hash01(seed, 2, 1)),
+        bark: scale(
+            match (bowl, pine) {
+                (false, _) => pal.bark(),
+                (true, false) => look::bowl::BARK,
+                (true, true) => look::bowl::PINE_BARK,
+            },
+            0.8 + 0.4 * hash01(seed, 2, 1),
+        ),
         near,
+        bowl,
     };
     let from = kit.len();
     match p.variant {
@@ -393,7 +413,8 @@ fn conifer(kit: &mut Kit, t: &Tree) {
     let h = t.h;
     let lean = t.way * h * 0.03;
     // The trunk runs to the tip; the tiers hide most of it.
-    let fork = t.trunk(kit, h * 0.9, h * 0.03, h * 0.008, 1.0);
+    let up = if t.bowl { 0.78 } else { 0.9 };
+    let fork = t.trunk(kit, h * up, h * 0.03, h * 0.008, 1.0);
     let _ = fork;
     let tiers = if t.near {
         8 + (h as usize / 8).min(3)
@@ -411,6 +432,42 @@ fn conifer(kit: &mut Kit, t: &Tree) {
     // Far off the tiers are fewer, so each is broader and hangs lower: the
     // same dark mass, not a spire with a few collars.
     let widest = h * (0.17 + 0.03 * t.hash(4, 4)) * if t.near { 1.0 } else { 1.3 };
+    // The bowl's pine: tiers laid evenly to the tip, each reaching down
+    // over the one below, so no trunk shows between them.
+    if t.bowl {
+        let tiers = if t.near { 12 } else { 5 };
+        let (foot, top) = (0.16, 0.90);
+        let step = h * (top - foot) / (tiers - 1) as f32;
+        for k in 0..tiers {
+            let f = k as f32 / (tiers - 1) as f32;
+            let y = h * (foot + (top - foot) * f);
+            let radius = (widest * (1.0 - 0.86 * f)).max(0.3) * (0.9 + 0.2 * t.hash(k as u32, 70));
+            let droop = (step * 1.35)
+                .max(radius * 0.5)
+                .min(((y - 0.1) / 1.05).max(0.15));
+            let c = t.base + Vec3::Y * y + lean * f;
+            skirt(
+                kit,
+                c,
+                radius,
+                droop,
+                sides,
+                t.seed ^ (k as u32 * 131),
+                &needles,
+            );
+        }
+        let c = t.base + Vec3::Y * h + lean;
+        skirt(
+            kit,
+            c,
+            0.22 + h * 0.012,
+            step * 1.4,
+            6,
+            t.seed ^ 17,
+            &needles,
+        );
+        return;
+    }
     for k in 0..tiers {
         let f = k as f32 / tiers as f32;
         // The lowest tier a little off the ground, the tiers drawing in.
