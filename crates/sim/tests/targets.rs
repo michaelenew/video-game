@@ -279,3 +279,18 @@ fn a_watcher_counts_for_nothing() {
     w.advance([Input::default(), take]);
     assert_eq!(w.standing_course().unwrap().runner, 0);
 }
+
+/// A Dual mage's strike on a target fills that force's bar, so that a course
+/// can ask for her lance: she has nothing else there to build it on.
+#[test]
+fn a_target_fills_the_dual_mages_bar() {
+    let light = |w: &World| match w.players[0].mechanic {
+        Mechanic::Meter { light, .. } => light,
+        _ => panic!("no bars"),
+    };
+    let mut w = probe(Class::DualMage, 2, 0);
+    idle(&mut w, 2);
+    assert_eq!(light(&w), Fx::ZERO);
+    once(&mut w, sim::moves::dual::LIGHT_AUTO, 0);
+    assert!(light(&w).raw() > 0, "the bar did not fill");
+}
