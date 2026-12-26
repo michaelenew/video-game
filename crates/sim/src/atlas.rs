@@ -53,6 +53,82 @@ pub const MAX_SPAN_M: i32 = 16_000;
 /// correct and slow -- and only the rare whole-place questions ask one.
 pub const MAX_TILES: usize = 64;
 
+/// **A height below every land**: what [`lower_land`] asks from. Under any
+/// map's void and any dividing height, and far inside what 16.16 holds.
+const LOWER_LAND: Fx = Fx::from_int(-MAX_SPAN_M);
+
+/// **A point to ask about the lower land from**, at (x, z): for the callers
+/// that have no height of their own -- planning, tests, map tools, the
+/// picture of the lower land. **Nothing in a frame uses it**: a frame asks
+/// from the height of the thing it is asking about, or it is answered by the
+/// wrong land under [`Upper`].
+pub const fn lower_land(x: Fx, z: Fx) -> V3 {
+    V3::new(x, LOWER_LAND, z)
+}
+
+/// **A second land, over the first** ([`Plan::upper`]): a green bowl above a
+/// roofed pit, on the same map over the same x and z. Every question about
+/// the ground is asked from a height, and from `above` or higher, outside
+/// the `holes`, this land answers; otherwise the map answers as if this were
+/// not here. It has no places of its own and no floor kept by one.
+///
+/// `above` is meant to lie in solid rock, over everything of the lower land
+/// and under every point of this one. **The boxes round a hole's edge must
+/// reach down to it**: a body below the upper ground and out of the hole's
+/// column is inside the upper land.
+#[derive(Clone, Debug, Default)]
+pub struct Upper {
+    pub land: Land,
+    /// The dividing height, on the map.
+    pub above: Fx,
+    /// What its floor is where it is not water, rock or a path.
+    pub floor: Material,
+    /// Where it is absent. The rim of a hole is boxes whose tops are level
+    /// with the land, standing inside the hole.
+    pub holes: Holes,
+}
+
+/// A rectangle of map (x, z) the upper land is absent from: `lo` in it, `hi`
+/// not, so that two side by side leave no seam of land between them.
+#[derive(Clone, Copy, Debug)]
+pub struct Hole {
+    pub lo: (Fx, Fx),
+    pub hi: (Fx, Fx),
+}
+
+impl Hole {
+    fn holds(&self, x: Fx, z: Fx) -> bool {
+        x.raw() >= self.lo.0.raw()
+            && x.raw() < self.hi.0.raw()
+            && z.raw() >= self.lo.1.raw()
+            && z.raw() < self.hi.1.raw()
+    }
+}
+
+/// The upper land's holes, with the one box round them all that turns most
+/// points away.
+#[derive(Clone, Debug, Default)]
+pub struct Holes {
+    rects: Vec<Hole>,
+    /// Round every rectangle; holds nothing while there are none.
+    round: Option<Hole>,
+}
+
+impl Holes {
+    pub fn new(rects: Vec<Hole>) -> Holes {
+        let round = rects.iter().copied().reduce(|a, b| Hole {
+            lo: (a.lo.0.min(b.lo.0), a.lo.1.min(b.lo.1)),
+            hi: (a.hi.0.max(b.hi.0), a.hi.1.max(b.hi.1)),
+        });
+        Holes { rects, round }
+    }
+
+    /// Is the map point (x, z) in one of them?
+    pub fn holds(&self, x: Fx, z: Fx) -> bool {
+        self.round.is_some_and(|r| r.holds(x, z)) && self.rects.iter().any(|h| h.holds(x, z))
+    }
+}
+
 /// A place, put down on the map.
 #[derive(Clone, Copy, Debug)]
 pub struct Placed {
@@ -164,6 +240,8 @@ pub struct Plan {
     /// ([`crate::valley::land`]), if the map has any: without it, the floor
     /// anywhere is the place's own, and the void where no place is.
     pub land: Option<Land>,
+    /// A second land over the first ([`Upper`]), if the map has one.
+    pub upper: Option<Upper>,
     /// Boxes in no place, on the map: cliffs round a room, a door's sill.
     pub extras: Vec<Solid>,
     /// **Extras not drawn as boxes**, by their indices in [`Plan::extras`]:
@@ -234,6 +312,8 @@ pub struct Atlas {
     pub void: Fx,
     /// The land between the pads, if there is any.
     pub land: Option<Land>,
+    /// The land over that one, if there is any ([`Upper`]).
+    pub upper: Option<Upper>,
     /// Everything on the map lies inside this (x, z).
     pub lo: (Fx, Fx),
     pub hi: (Fx, Fx),
@@ -583,6 +663,7 @@ impl Atlas {
             doors,
             void: plan.void,
             land: plan.land.clone(),
+            upper: plan.upper.clone(),
             lo,
             hi,
             hidden,
@@ -657,11 +738,36 @@ impl Atlas {
             .or_else(|| self.place_at(feet.x, feet.z))
     }
 
-    /// **The floor's height at a map point**: the relief of the place it is
-    /// in, raised to where that place sits; the void anywhere else.
-    pub fn relief_at(&self, x: Fx, z: Fx) -> Fx {
+    /// The upper land, if it is what answers a question asked from the map
+    /// point `at` ([`Upper`]).
+    fn upper_at(&self, at: V3) -> Option<&Upper> {
+        self.upper
+            .as_ref()
+            .filter(|u| at.y.raw() >= u.above.raw() && !u.holes.holds(at.x, at.z))
+    }
+
+    /// Does the upper land answer a question asked from `at`?
+    pub fn on_upper(&self, at: V3) -> bool {
+        self.upper_at(at).is_some()
+    }
+
+    /// Is the upper land absent over the map point (x, z)? Never, on a map
+    /// without one.
+    pub fn in_hole(&self, x: Fx, z: Fx) -> bool {
+        self.upper.as_ref().is_some_and(|u| u.holes.holds(x, z))
+    }
+
+    /// **The floor's height at a map point**, asked from `at`'s height: the
+    /// upper land's, where it answers ([`Upper`]); else the relief of the
+    /// place the point is in, raised to where that place sits, and the void
+    /// anywhere else.
+    pub fn relief_at(&self, at: V3) -> Fx {
+        let (x, z) = (at.x, at.z);
+        if let Some(u) = self.upper_at(at) {
+            return u.land.height(x, z);
+        }
         if let Some(land) = &self.land {
-            return match self.pad_at(x, z) {
+            return match self.pad_at(at) {
                 Some(p) => p.get().relief_at(x.sub(p.at.x), z.sub(p.at.z)).add(p.at.y),
                 None => land.height(x, z),
             };
@@ -672,21 +778,45 @@ impl Atlas {
         }
     }
 
+    /// **The floor at (x, z) as a slope from `from` sees it**: of the same
+    /// land as the floor under `from`, and on the upper land a point in a
+    /// hole counts as level with `from`'s own. The rim of a hole is not a
+    /// cliff: the land stops there and the boxes take over.
+    pub fn relief_beside(&self, from: V3, x: Fx, z: Fx) -> Fx {
+        match self.upper_at(from) {
+            Some(u) if u.holes.holds(x, z) => u.land.height(from.x, from.z),
+            Some(u) => u.land.height(x, z),
+            None => self.relief_at(V3::new(x, from.y, z)),
+        }
+    }
+
     /// The place with its own floor that a map point is on, if any: the
     /// town, the Ring, a room. Elsewhere on a map with land, the land is the
-    /// floor.
-    pub fn pad_at(&self, x: Fx, z: Fx) -> Option<&Placed> {
-        self.place_at(x, z).filter(|p| p.pad)
+    /// floor. None where the upper land answers.
+    pub fn pad_at(&self, at: V3) -> Option<&Placed> {
+        if self.on_upper(at) {
+            return None;
+        }
+        self.place_at(at.x, at.z).filter(|p| p.pad)
     }
 
     /// Is the floor one plane at this map point -- no hills, no ramps? The
     /// void counts as flat.
-    pub fn is_flat_at(&self, x: Fx, z: Fx) -> bool {
-        if self.land.is_some() && self.pad_at(x, z).is_none() {
+    pub fn is_flat_at(&self, at: V3) -> bool {
+        if self.on_upper(at) || (self.land.is_some() && self.pad_at(at).is_none()) {
             return false;
         }
-        self.place_at(x, z)
+        self.place_at(at.x, at.z)
             .is_none_or(|p| arena::relief::is_flat(p.arena))
+    }
+
+    /// The land that answers a question asked from `at`, if land does: the
+    /// upper where it is, and elsewhere the map's own, off the pads.
+    fn land_under(&self, at: V3) -> Option<&Land> {
+        match self.upper_at(at) {
+            Some(u) => Some(&u.land),
+            None => self.land.as_ref(),
+        }
     }
 
     /// **How deep the water is over the ground at a map point**: the land's
@@ -695,12 +825,12 @@ impl Atlas {
     /// answer to *how deep is it here*, for a body (`crate::water`), a
     /// creature's roam and the rig's reach alike; `floor_at` says only that
     /// it is water.
-    pub fn water_depth_at(&self, x: Fx, z: Fx) -> Option<Fx> {
-        let land = self.land.as_ref()?;
-        if !land.may_be_wet(x, z) || self.pad_at(x, z).is_some() {
+    pub fn water_depth_at(&self, at: V3) -> Option<Fx> {
+        let land = self.land_under(at)?;
+        if !land.may_be_wet(at.x, at.z) || self.pad_at(at).is_some() {
             return None;
         }
-        let sample = land.sample(x, z);
+        let sample = land.sample(at.x, at.z);
         sample.water.map(|surface| surface.sub(sample.height))
     }
 
@@ -709,20 +839,22 @@ impl Atlas {
     /// Asked at the point snapped to a quarter metre of the map, so that a
     /// line marched from nearly the same place asks the same points and the
     /// land answers from what it remembers.
-    pub fn water_surface_at(&self, x: Fx, z: Fx) -> Option<Fx> {
-        let land = self.land.as_ref()?;
+    pub fn water_surface_at(&self, at: V3) -> Option<Fx> {
+        let land = self.land_under(at)?;
         let snap = |v: Fx| Fx::from_raw(v.raw() & !0x3FFF);
-        let (x, z) = (snap(x), snap(z));
-        if !land.may_be_wet(x, z) || self.pad_at(x, z).is_some() {
+        let (x, z) = (snap(at.x), snap(at.z));
+        if !land.may_be_wet(x, z) || self.pad_at(V3::new(x, at.y, z)).is_some() {
             return None;
         }
         land.sample(x, z).water
     }
 
     /// What the floor is made of at a map point, ignoring every box.
-    pub fn floor_at(&self, x: Fx, z: Fx) -> Material {
-        if let Some(land) = &self.land {
-            if self.pad_at(x, z).is_none() {
+    pub fn floor_at(&self, at: V3) -> Material {
+        let (x, z) = (at.x, at.z);
+        let upper = self.upper_at(at);
+        if let Some(land) = self.land_under(at) {
+            if self.pad_at(at).is_none() {
                 // The land's own: under water, water; too steep to stand
                 // on, bare rock; down the middle of a way, the trodden path;
                 // otherwise whatever the place says its ground is.
@@ -737,6 +869,9 @@ impl Atlas {
                     return Material::Ground;
                 }
             }
+        }
+        if let Some(u) = upper {
+            return u.floor;
         }
         match self.place_at(x, z) {
             Some(p) => p.get().floor_at(x.sub(p.at.x), z.sub(p.at.z)),

@@ -2129,10 +2129,10 @@ fn trail(w: &mut World, m: &Monster, now: u32, den: &crate::arena::Den) {
         let floor = ground.ground_under(at);
         let skin = crate::arena::SKIN;
         // The floor itself -- the relief under this foot, not a trunk's top.
-        let plain = ground.relief_at(at.x, at.z);
+        let plain = ground.relief_at(at);
         let on_floor =
             floor.sub(plain).raw() <= skin.raw() && m.pos.y.raw() <= floor.add(skin).raw();
-        if !on_floor || !ground.floor_at(at.x, at.z).takes_prints() {
+        if !on_floor || !ground.floor_at(at).takes_prints() {
             return;
         }
         w.lore.set_word(
@@ -2429,10 +2429,10 @@ fn sense(w: &mut World, m: &Monster, slot: usize) {
         if inside(m.pos) {
             bits |= view::IN_SMOKE;
         }
-        if !ground.floor_at(m.pos.x, m.pos.z).takes_prints()
+        if !ground.floor_at(m.pos).takes_prints()
             || ground.ground_under(m.pos).raw()
                 > ground
-                    .relief_at(m.pos.x, m.pos.z)
+                    .relief_at(m.pos)
                     .add(crate::arena::SKIN)
                     .raw()
         {
@@ -2544,7 +2544,7 @@ fn ghost_place(m: &Monster, at: V3, yaw: Fx, scene: &Scene) -> Option<V3> {
     let range = math::half(Knob::MimicFrom.fx().add(Knob::MimicTo.fx()));
     let spot = at.add(V3::from_turns(yaw.add(off)).scale(range));
     // On the floor itself -- the relief under it, not on a trunk.
-    let spot = V3::new(spot.x, scene.arena.relief_at(spot.x, spot.z), spot.z);
+    let spot = V3::new(spot.x, scene.arena.relief_at(V3::new(spot.x, at.y, spot.z)), spot.z);
     let mid = spot.add(V3::new(Fx::ZERO, Knob::MiddleHeight.fx(), Fx::ZERO));
     let inside = scene.arena.inside(spot) && scene.arena.ground_under(spot).raw() <= spot.y.raw();
     (inside && aim::in_view_from(at, Fx::ZERO, yaw, mid, cone, scene)).then_some(spot)

@@ -621,11 +621,11 @@ impl Actor {
         if !matches!(self.act, Act::Go { .. }) || self.caps.swims {
             return p;
         }
-        let floor = place.floor(p.x, p.z);
+        let floor = place.floor(p);
         if floor >= p.y {
             return V3::new(p.x, floor, p.z);
         }
-        let bed = place.water_column(p.x, p.z).map_or(floor, |(_, b)| b);
+        let bed = place.water_column(p).map_or(floor, |(_, b)| b);
         V3::new(p.x, p.y.min(bed.max(floor)), p.z)
     }
 
@@ -766,7 +766,7 @@ impl Actor {
                 // Its next step or two first: there may be a hole at its feet.
                 let far = reach.mul(fx(k, WADES)).max(fx(1, 10));
                 let p = self.at.add(dir.scale(far));
-                let d = place.water(p.x, p.z).unwrap_or(Fx::ZERO);
+                let d = place.water(p).unwrap_or(Fx::ZERO);
                 if d < least || d > most {
                     return Way::Water;
                 }
@@ -778,7 +778,7 @@ impl Actor {
     /// The least and the most water it can go on in from `from`
     /// (`Actor::keep_to_water`'s rule); `None` for a body no water stops.
     fn waters(&self, place: &dyn Place, from: V3) -> Option<(Fx, Fx)> {
-        let here = || place.water(from.x, from.z).unwrap_or(Fx::ZERO);
+        let here = || place.water(from).unwrap_or(Fx::ZERO);
         match self.genome.form.medium {
             super::Medium::Land => Some((Fx::ZERO, self.wade_depth().max(here()))),
             super::Medium::Water => {
@@ -791,7 +791,7 @@ impl Actor {
     /// Is `at` in water it does not go into from `before`?
     pub(super) fn out_of_its_water(&self, place: &dyn Place, at: V3, before: V3) -> bool {
         self.waters(place, before).is_some_and(|(least, most)| {
-            let d = place.water(at.x, at.z).unwrap_or(Fx::ZERO);
+            let d = place.water(at).unwrap_or(Fx::ZERO);
             d < least || d > most
         })
     }
