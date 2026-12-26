@@ -118,6 +118,11 @@ fn stamp(
     put(egui::Vec2::ZERO, ink(colour, fade));
 }
 
+/// A fighter's shoulder, under his crown, and how far clear of his middle a
+/// total stands beside him, metres.
+const SHOULDER: f32 = 0.35;
+const BESIDE: f32 = 0.6;
+
 #[allow(clippy::too_many_arguments)] // a Bevy system
 pub fn draw(
     trial: Res<Trial>,
@@ -226,9 +231,19 @@ pub fn draw(
             // As big as its body allows, as a number is.
             let tall = t.size(p.distance(q) / k);
             // Over the creature's bar, always: the bars leave the room
-            // (`bars::draw`), and nothing else moves it.
+            // (`bars::draw`), and nothing else moves it. A fighter has no bar,
+            // and over his head is where the crosshair lives: beside him at
+            // the shoulder, to the left, the numbers going right.
             let [x, y] = match bars.stood(t.slot) {
                 Some(bar) => view::bars::over(&bar, tall * k, k),
+                None if t.slot >= view::hits::FIGHTERS_AT => {
+                    let Some(shoulder) = see(crown - Vec3::Y * SHOULDER) else {
+                        continue;
+                    };
+                    let half = t.amount.to_string().len() as f32 * tall * k * 0.27;
+                    let body = p.distance(q) * BESIDE;
+                    [shoulder.x - body - half, shoulder.y]
+                }
                 None => [p.x, p.y - (24.0 + tall * 0.5) * k],
             };
             write(x, y, t.amount, tall, YELLOW, t.alpha, false);
