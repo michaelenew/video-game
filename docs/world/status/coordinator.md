@@ -3088,3 +3088,9 @@ The owner: "You can pr and merge this to main. It's much better than the current
 
 - **Systems b805269b merged** (offer 21, the Shadow Reaver's Lever). The lead's gate on a head holding the line 7bcccc61: PASS, 960 s, 3,717 passed (8 programs left out as unchanged); page built from it, exit 0, town 0.383; versus-check PASS. The line had gained documents only since, so its gate stands. No new bytes, no recorded fight re-made. Not played by hand; the films predate the tail's new skin. A merge's leftover, `crates/game/src/hud.rs.orig`, removed with this.
 - The owner the same hours: the lesson is challenge courses, not one click at a time (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
+
+## 2026-12-26 19:05 UTC — The fighter's shadow on the page; where the courses stand
+
+- **Look 7a206f22 merged** (offer 42): on the page a fighter's shadow is at their feet again (the one shadow map covered 150 m; now 70, fading over the last 21). The lead's gate on a head holding the line: PASS, 736 s, 3,887 passed; page built from it, exit 0. The line had gained documents only. Wrong: nothing beyond 70 m casts a shadow on the page; the page's frame time before and after not measured.
+- The owner, since 17:20Z: courses first, the intro's scene paused behind them; a course has sections, checkpoints and things that send you back; the courses stand at a hunters' camp under a city's wall, not Hearth and not the valley, which is scrap (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
+- In my gate: Engine 09be2afc0 (the trench and the towed cart) joined with this line.
