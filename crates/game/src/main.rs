@@ -38,6 +38,7 @@ mod bred;
 mod bredskin;
 mod brushwork;
 mod cairns;
+mod camp_things;
 mod carapace;
 mod cart;
 mod cave;

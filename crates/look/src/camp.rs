@@ -55,6 +55,24 @@ pub struct Point {
     pub stone: f32,
 }
 
+/// **The camp's own things**, albedos: timber, its pale sawn top, cut stone
+/// and its top, canvas in two tones, the dark of a tent's mouth, charred wood,
+/// flame, iron, a stretched hide, and the hunters' banner.
+pub const TIMBER: [f32; 3] = [0.42, 0.30, 0.18];
+pub const SAWN: [f32; 3] = [0.74, 0.62, 0.42];
+pub const BARK: [f32; 3] = [0.31, 0.23, 0.16];
+pub const STONE: [f32; 3] = [0.55, 0.53, 0.49];
+pub const STONE_TOP: [f32; 3] = [0.76, 0.73, 0.66];
+pub const CANVAS: [f32; 3] = [0.66, 0.58, 0.42];
+pub const CANVAS_GREEN: [f32; 3] = [0.44, 0.47, 0.30];
+pub const MOUTH: [f32; 3] = [0.13, 0.10, 0.08];
+pub const CHAR: [f32; 3] = [0.16, 0.12, 0.10];
+pub const FLAME: [f32; 3] = [1.0, 0.55, 0.10];
+pub const FLAME_CORE: [f32; 3] = [1.0, 0.85, 0.30];
+pub const IRON: [f32; 3] = [0.34, 0.35, 0.38];
+pub const HIDE: [f32; 3] = [0.58, 0.42, 0.28];
+pub const BANNER: [f32; 3] = [0.20, 0.35, 0.45];
+
 /// **What the camp's ground is at a point.**
 pub fn kind(p: &Point) -> Kind {
     let [big, small] = p.wobble;

@@ -1872,7 +1872,7 @@ impl BoxKit<'_, '_, '_, '_> {
             None => self.root,
         };
         // A tree's trunk is drawn as a tree.
-        if crate::land::is_tree(s) {
+        if crate::land::is_tree(s) && !crate::camp_things::mast(look.id, s) {
             let palette = look.palette;
             let e = st.trees.spawn(
                 self.commands,

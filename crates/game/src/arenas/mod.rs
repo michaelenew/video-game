@@ -995,6 +995,12 @@ pub fn solid_mesh(
             ));
         }
     }
+    // The camp's things are drawn as what they are, from its own tables.
+    if let Some(mesh) = crate::camp_things::mesh(look.id, solid, &look.palette) {
+        let at = |v: sim::V3| Vec3::new(fx(v.x), fx(v.y), fx(v.z));
+        let mid = (at(solid.min) + at(solid.max)) * 0.5 - offset;
+        return mesh.map(|m| (m, None, mid));
+    }
     let mut got = painted_mesh(solid, offset, hangs, look, near)?;
     if look.day && matches!(solid.material, Material::Rock | Material::Stone) {
         crate::bowl_ground::greyed(&mut got.0);

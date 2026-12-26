@@ -11,5 +11,6 @@ start -25,0 0 0.02
 road -80,24 1.0 0.08
 fire -45,8 0.3 0.05
 back 28,4 3.2 0.05
+arrival -62,24 -1.5708 0.1
 L
 kill $X; echo DONE
