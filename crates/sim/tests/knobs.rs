@@ -292,6 +292,26 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const SMALL: i32 = 1",
+        "a label for how big the Vise came up (`vise`), in two bits of its effect",
+    ),
+    (
+        "const PERSON: i32 = 2",
+        "the second of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const BIG: i32 = 3",
+        "the third of the labels for how big the Vise came up (`vise`)",
+    ),
+    (
+        "const SIZE: i32 = 3",
+        "the two bits of the effect the size labels are kept in (`vise`), a mask and not a magnitude",
+    ),
+    (
+        "const CRITTER: i32 = 1 << 2",
+        "which bit of the Vise's effect says a small animal is held",
+    ),
+    (
         "const SIDES: i32 = 16",
         "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
     ),

@@ -1933,6 +1933,24 @@ scalars! {
     TwinLinger,       "Dual mage", "Twin lance, unravels over (frames)",             Frames, 0, 120;
     QuarryPlateTakes,      "The quarry's tail", "A plate coming off takes of its health", Int, 0, 30000;
     QuarryBlowOpens,       "The quarry's tail", "A blow on a cracked plate opens it this far (x)", Fixed, 0, fx(1,1);
+    // **The Elementalist's Vise** (her ability, `crate::vise`): the rest of
+    // its numbers are its move row.
+    ViseRun,          "Elementalist", "Vise, the ridge runs its whole reach in (frames)", Frames, 6, 90;
+    ViseStartsAt,     "Elementalist", "Vise, ridge speed off her feet (x its mean)",      Fixed, 0, fx(1,1);
+    ViseClose,        "Elementalist", "Vise, the fingers close over (frames)",            Frames, 2, 40;
+    ViseStand,        "Elementalist", "Vise, stands on nothing for (frames)",             Frames, 0, 120;
+    ViseCrumble,      "Elementalist", "Vise, crumbles over (frames)",                     Frames, 1, 120;
+    VisePin,          "Elementalist", "Vise, holds a fighter or a small animal (frames)", Frames, 0, 180;
+    ViseRidgeDamage,  "Elementalist", "Vise, ridge damage",                               Int, 0, 300;
+    ViseRidgeStun,    "Elementalist", "Vise, ridge hitstun",                              Frames, 0, 60;
+    ViseRidgeToss,    "Elementalist", "Vise, ridge throws aside at (m/s)",                Fixed, 0, fx(20,1);
+    ViseRidgeLift,    "Elementalist", "Vise, ridge throws up at (m/s)",                   Fixed, 0, fx(20,1);
+    ViseRidgeHalf,    "Elementalist", "Vise, ridge half-width (m)",                       Fixed, fx(1,4), fx(3,1);
+    ViseRidgeUp,      "Elementalist", "Vise, ridge strikes about this high (m)",          Fixed, 0, fx(3,1);
+    ViseClimbs,       "Elementalist", "Vise, ridge climbs this far over its ends (m)",    Fixed, fx(1,1), fx(20,1);
+    ViseTall,         "Elementalist", "Vise, fingers on a fighter stand (m)",             Fixed, fx(1,1), fx(5,1);
+    ViseTallBig,      "Elementalist", "Vise, fingers on something big stand (m)",         Fixed, fx(1,1), fx(5,1);
+    ViseTallSmall,    "Elementalist", "Vise, fingers on a small animal stand (m)",        Fixed, fx(1,2), fx(5,1);
 }
 
 // ---------------------------------------------------------------------------

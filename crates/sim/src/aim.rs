@@ -1260,6 +1260,45 @@ pub fn twin_lance_path(aimed: Path, who: usize, reach: Fx, scene: &Scene) -> Pat
     }
 }
 
+/// **Where the Elementalist's Vise runs** (her ability): the grounded line to
+/// the crosshair's place (`aimed`), started on the floor under her -- she may
+/// be in the air -- and cut at the first wall on the way. It goes up and down
+/// slopes and off a ledge; ground that rises faster than it can climb, or
+/// anything solid in front of it, is a wall. No structure is ground, hers or
+/// anybody's: a stone on the way does not stop it.
+pub fn vise_path(aimed: Path, reach: Fx, arena: &Terrain) -> Path {
+    let from = V3::new(aimed.from.x, arena.floor_below(aimed.from), aimed.from.z);
+    let flat = V3::new(aimed.to.x.sub(from.x), Fx::ZERO, aimed.to.z.sub(from.z));
+    let span = flat.flat_len().min(reach);
+    if span.raw() <= 0 {
+        return Path { from, to: from };
+    }
+    let dir = flat.normalized();
+    let step = Fx::from_raw(t::body_radius().raw());
+    // What it can rise between one look and the next: the steepest a body
+    // walks, or a step up.
+    let climbs = step.max(t::body_radius());
+    let knee = t::vise_ridge_up();
+    let mut at = from;
+    let mut along = Fx::ZERO;
+    while along.raw() < span.raw() {
+        let next = along.add(step).min(span);
+        let p = from.add(dir.scale(next));
+        let over = V3::new(p.x, at.y.add(climbs).add(knee), p.z);
+        let floor = arena.floor_below(over);
+        let eye = V3::new(at.x, at.y.add(climbs).add(knee), at.z);
+        let gap = next.sub(along);
+        if floor.sub(at.y).raw() > climbs.raw()
+            || room_along(eye, dir, gap, arena).raw() < gap.raw()
+        {
+            break;
+        }
+        at = V3::new(p.x, floor, p.z);
+        along = next;
+    }
+    Path { from, to: at }
+}
+
 /// **Where a chain of lightning goes next** (2026-10-12): the body nearest
 /// the bolt's line -- from `from` to `near` -- no further than `reach` from
 /// it, with nothing solid between `from` and it, and not one of `spent`. The

@@ -405,6 +405,18 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
                 b.rod(from, to, thick, LIGHT);
             }
         }
+        // The Vise: the stretch of ridge it strikes, and where it closes.
+        K::Vise => {
+            if e.age >= e.vise_run() && e.age <= e.vise_slam() {
+                b.column(e.home, r, Fx::ZERO, e.vise_tall(), STONE);
+            } else if e.age < e.vise_run() {
+                b.ball(
+                    sim::math::lerp3(e.pos, e.home, e.vise_front(e.age).div(e.reach.max(Fx::ONE))),
+                    Fx::ONE,
+                    STONE,
+                );
+            }
+        }
         K::LanceBurst => b.ball(e.pos, r, LIGHT),
         K::JudgementField | K::Sigil => b.flat(e.pos, r, LIGHT),
         K::Abyss => b.flat(e.pos, r, DARK),

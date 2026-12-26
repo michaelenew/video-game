@@ -4415,6 +4415,10 @@ impl World {
             if p.class == Class::Elementalist && kind == SLOT_COMMITTED {
                 self.race_the_crack(i, input);
             }
+            // Her ability: the Vise, torn out of the floor.
+            if p.class == Class::Elementalist && kind == moves::elementalist::VISE {
+                self.raise_the_vise(i);
+            }
             // The two drafts: a column of air on her own feet. Her own lift
             // is the move's `self_lift`, applied above like any leaping
             // move's; the column is what catches everybody and everything
@@ -7051,6 +7055,291 @@ impl World {
         spawn_effect(&mut self.effects, born);
     }
 
+    /// **The Vise torn up** (the Elementalist's ability), on the move's first
+    /// active frame: from the floor under her to the crosshair's place, or to
+    /// the first wall (`aim::vise_path`). The effect does the rest.
+    fn raise_the_vise(&mut self, who: usize) {
+        let p = self.players[who];
+        let m = moves::get(p.class, moves::elementalist::VISE);
+        let line = aim::vise_path(p.aim_path, m.reach, &self.terrain());
+        let apart = V3::new(
+            line.to.x.sub(line.from.x),
+            Fx::ZERO,
+            line.to.z.sub(line.from.z),
+        );
+        let mut born = Effect::cast(
+            EffectKind::Vise,
+            who as u8,
+            p.class,
+            moves::elementalist::VISE,
+            line.from,
+            apart.normalized(),
+            apart.flat_len(),
+        );
+        born.home = line.to;
+        born.life = born
+            .vise_slam()
+            .saturating_add(t::vise_stand())
+            .saturating_add(t::vise_crumble());
+        spawn_effect(&mut self.effects, born);
+    }
+
+    /// **The Vise on this frame**: the ridge strikes what it passes under,
+    /// lightly; the fingers, as they close, what is inside, hard; and from
+    /// then it stands for as long as anything is held.
+    fn run_the_vise(&mut self, effect: &mut Effect) {
+        let slam = effect.vise_slam();
+        if effect.age <= effect.vise_run() {
+            self.vise_ridge(effect);
+        }
+        if effect.age == effect.vise_run().saturating_add(1) {
+            // How big the fingers come up, asked as the ground splits.
+            effect.banked |= self.vise_fits(effect);
+        }
+        if effect.age == slam {
+            self.vise_closes(effect);
+        }
+        if effect.age >= slam && self.vise_still_holds(effect) {
+            effect.life = effect.life.max(
+                effect
+                    .age
+                    .saturating_add(1)
+                    .saturating_add(t::vise_crumble()),
+            );
+        }
+    }
+
+    fn vise_ridge(&mut self, effect: &mut Effect) {
+        let Some((from, to, half)) = effect.vise_ridge(&self.terrain()) else {
+            return;
+        };
+        let m = effect.source();
+        let damage = t::vise_ridge_damage();
+        for i in 0..MAX_PLAYERS {
+            let q = self.players[i];
+            // What is where the fingers will close is theirs.
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(crate::vise::RIDGE, i)
+                || effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
+                || !self.on_the_line(i, from, to, half)
+                || (q.crouching && !m.hits_crouching)
+            {
+                continue;
+            }
+            effect.take_hit(crate::vise::RIDGE, i);
+            let (guarding, parried) = guard_against(&q, effect.pos, m.unblockable);
+            let off = V3::new(q.pos.x.sub(from.x), Fx::ZERO, q.pos.z.sub(from.z));
+            let left = V3::new(effect.dir.z.neg(), Fx::ZERO, effect.dir.x);
+            let aside = if off.dot(left).raw() >= 0 {
+                left
+            } else {
+                left.scale(Fx::ONE.neg())
+            };
+            let dealt = Fx::from_int(damage)
+                .mul(preying(effect.class, q.disabled()))
+                .mul(effect.power)
+                .to_int();
+            apply_hit(
+                &mut self.players[i],
+                Hit {
+                    damage: dealt,
+                    hitstun: t::vise_ridge_stun(),
+                    blockstun: m.blockstun,
+                    knockback: t::vise_ridge_toss(),
+                    launch: t::vise_ridge_lift(),
+                    grabs: 0,
+                    by: effect.owner,
+                    dir: aside,
+                    blocked: guarding,
+                    parried,
+                    interrupts: true,
+                },
+            );
+            if parried {
+                self.players[i].parried = PARRY_FLOURISH;
+            }
+        }
+        let share = Fx::ratio(damage, effect.damage().max(1));
+        for slot in 0..MAX_MONSTERS {
+            self.gore_for_a_share(slot, effect, crate::vise::RIDGE, to, half, share);
+        }
+        self.gore_critters_by(effect, EffectReach::Line(from, to, half), share);
+    }
+
+    /// The size the fingers come up at: about the height of what is there.
+    fn vise_fits(&self, effect: &Effect) -> i32 {
+        use crate::vise;
+        let (at, radius) = (effect.home, effect.source().radius);
+        let beast = self
+            .monsters
+            .iter()
+            .flatten()
+            .any(|b| b.alive() && b.part_struck(at, radius, t::body_height()).is_some());
+        let column = EffectReach::Column(at, radius);
+        let quarry = (0..crate::breed::world::LIVE).any(|slot| {
+            let l = self.bred.live[slot];
+            self.bred.on
+                && l.alive()
+                && crate::breed::quarry::is(&l)
+                && self.bred_reached(slot, column)
+        });
+        if beast || quarry {
+            return vise::BIG;
+        }
+        let person = (0..MAX_PLAYERS).any(|i| {
+            let p = self.players[i];
+            self.effects_reach(i, effect.owner)
+                && effect.vise_holds_at(p.pos, p.hurt_height(), t::body_radius())
+        });
+        let bred = (0..crate::breed::world::LIVE).any(|slot| {
+            self.bred.on && self.bred.live[slot].alive() && self.bred_reached(slot, column)
+        });
+        let small = self.critters.iter().any(|c| {
+            c.alive()
+                && c.body(self.critters.sp())
+                    .touched_by_column(at, radius, t::body_height())
+        });
+        if small && !person && !bred {
+            vise::SMALL
+        } else {
+            vise::PERSON
+        }
+    }
+
+    /// **The fingers close**: everything inside, once, hard, and held.
+    fn vise_closes(&mut self, effect: &mut Effect) {
+        use crate::vise;
+        let (at, radius) = (effect.home, effect.source().radius);
+        let hold = effect.source().hitstop;
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            let q = self.players[i];
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(vise::JAWS, i)
+                || q.untouchable()
+                || !effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
+            {
+                continue;
+            }
+            effect.take_hit(vise::JAWS, i);
+            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
+            let dealt = self.cut(i, effect, effect.pos, effect.damage());
+            if dealt > 0 {
+                effect.take_hit(vise::HELD, i);
+            }
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        // A creature: the blow, and whatever hold its own rules let it feel
+        // (`Effect::control`).
+        for slot in 0..MAX_MONSTERS {
+            let dealt = self.gore_for_a_share(slot, effect, vise::JAWS, at, radius, Fx::ONE);
+            if dealt > 0 {
+                if let Some(beast) = self.monsters[slot].as_mut() {
+                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                    if beast.rooted > 0 {
+                        effect.banked |= vise::beast_bit(slot);
+                    }
+                }
+                landed = true;
+            }
+        }
+        // The small and the bred: they may have been under the ridge already,
+        // and are struck again by the closing.
+        for c in self.critters.iter_mut() {
+            c.sear(effect.owner, effect.slot, false);
+        }
+        let column = EffectReach::Column(at, radius);
+        let inside: [bool; crate::breed::world::LIVE] = std::array::from_fn(|slot| {
+            self.bred.on && self.bred.live[slot].alive() && self.bred_reached(slot, column)
+        });
+        for (slot, _) in inside.iter().enumerate().filter(|(_, x)| **x) {
+            self.bred.live[slot].seared &= !(1 << owner);
+        }
+        if self.gore_critters_by(effect, column, Fx::ONE) > 0 {
+            landed = true;
+        }
+        if self.critters.any() && self.pack.is_some() {
+            let sp = self.critters.sp();
+            for c in 0..critter::MAX_CRITTERS {
+                let body = self.critters[c];
+                if body.alive()
+                    && body
+                        .body(sp)
+                        .touched_by_column(at, radius, t::body_height())
+                {
+                    pack::clutch(&mut self.pack, &mut self.critters, c, t::vise_pin());
+                    effect.banked |= vise::CRITTER;
+                }
+            }
+        }
+        for (slot, _) in inside.iter().enumerate().filter(|(_, x)| **x) {
+            let l = &mut self.bred.live[slot];
+            if !l.alive() {
+                continue;
+            }
+            if crate::breed::quarry::is(l) {
+                // Asked, never taken: it says whether, and for how long.
+                let mut tail = crate::breed::quarry::Tail::of(l);
+                if tail.hold() {
+                    tail.keep(l);
+                    effect.banked |= vise::bred_bit(slot);
+                }
+            } else if l.stun > 0 {
+                effect.banked |= vise::bred_bit(slot);
+            }
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
+    /// Whether anything is still fast in it, slowing the fighters that are.
+    fn vise_still_holds(&mut self, effect: &Effect) -> bool {
+        use crate::vise;
+        let mut held = false;
+        let timed = effect.age < effect.vise_slam().saturating_add(t::vise_pin());
+        if timed {
+            held |= effect.banked & vise::CRITTER != 0;
+            for i in 0..MAX_PLAYERS {
+                let p = self.players[i];
+                let alone = std::array::from_fn::<_, 1, _>(|_| Some(*effect));
+                if p.health > 0 && vise::pins(&alone, i, p.pos) {
+                    let q = &mut self.players[i];
+                    // The root's own slow (`tuning::root_slow`), and nothing
+                    // carries them off while the fingers have them.
+                    q.slow(2, t::root_slow());
+                    (q.vel.x, q.vel.z) = (Fx::ZERO, Fx::ZERO);
+                    held = true;
+                }
+            }
+        }
+        for slot in 0..MAX_MONSTERS {
+            if effect.banked & vise::beast_bit(slot) != 0 {
+                held |= self.monsters[slot].is_some_and(|b| b.alive() && b.rooted > 0);
+            }
+        }
+        for slot in 0..crate::breed::world::LIVE {
+            if effect.banked & vise::bred_bit(slot) != 0 {
+                let l = self.bred.live[slot];
+                held |= l.alive()
+                    && if crate::breed::quarry::is(&l) {
+                        crate::breed::quarry::Tail::of(&l).doing()
+                            == crate::breed::quarry::Doing::Held
+                    } else {
+                        l.stun > 0
+                    };
+            }
+        }
+        held
+    }
+
     /// **The Twin lance on this frame** (`Effect::twin_lance`): everything on
     /// its line, each body once, and a long freeze on each and on her -- and
     /// while she is held, the lance is (`World::step_effects`).
@@ -8214,7 +8503,7 @@ fn step_player(
     // walk is slowed through the ordinary slow (`World::feel_the_floor`);
     // these two are read here, where the dodge and the jump are thrown. On
     // clear floor all three are one, and multiplying by one changes nothing.
-    let foot = if p.footed() {
+    let mut foot = if p.footed() {
         scene
             .arena
             .floor
@@ -8222,6 +8511,10 @@ fn step_player(
     } else {
         hazard::Underfoot::CLEAR
     };
+    // Fast in somebody's Vise: the floor's root, with no dodge and no jump.
+    if crate::vise::pins(scene.effects, who, p.pos) {
+        (foot.dodge, foot.jump) = (Fx::ZERO, Fx::ZERO);
+    }
     // Before anything moves the body, so the frame the feet land on still
     // sees the fall that got them there.
     bulwark::track_fall(p);
@@ -12296,6 +12589,10 @@ fn begin_ability(p: &mut Player, kind: u8) {
         // hop, no strike primed or spent by it. Its cost and its unlocking are
         // for later (`docs/design/kits/dual-mage.md`).
         Class::DualMage => {}
+        // The Vise takes nothing but the frames, the same: none of her stones,
+        // and nothing held or churning is spent by it
+        // (`docs/design/kits/elementalist-v2.md`).
+        Class::Elementalist => {}
         _ => {}
     }
 }
@@ -12956,7 +13253,13 @@ fn aim_at(p: &mut Player, who: usize, kind: u8, reach: Fx, input: Input, scene: 
         // (`aim::grounded_kept`); everybody else's are the plain rule, and so
         // is her Fire pillar (2026-10-21, from play): fire is not footing, and
         // from a ledge she means the floor below it.
-        aim::Kind::Grounded if p.class == Class::Elementalist && kind != SLOT_SPECIAL => {
+        // The Vise is a blow, not footing: it takes the plain rule, and goes
+        // down off a ledge if that is where she pointed.
+        aim::Kind::Grounded
+            if p.class == Class::Elementalist
+                && kind != SLOT_SPECIAL
+                && kind != moves::elementalist::VISE =>
+        {
             aim::grounded_kept(who, input, reach, scene)
         }
         aim::Kind::Grounded => aim::grounded_path(who, input, reach, scene),
@@ -15551,6 +15854,17 @@ impl World {
             let Some(mut effect) = self.effects[i] else {
                 continue;
             };
+            // **The Vise's hard stop**: it closes and, if it caught anybody,
+            // stands where it is until she is let go of the freeze.
+            if effect.kind == EffectKind::Vise
+                && effect.age == effect.vise_slam()
+                && self
+                    .players
+                    .get(effect.owner as usize)
+                    .is_some_and(|p| p.frozen > 0)
+            {
+                continue;
+            }
             // The Bear swings with him: held in an impact freeze, so is it.
             // The Twin lance is in her hands, the same.
             if matches!(effect.kind, EffectKind::Bear | EffectKind::TwinLance)
@@ -15953,6 +16267,7 @@ impl World {
         match effect.kind {
             EffectKind::Bear => self.swipe_with_the_bear(effect),
             EffectKind::TwinLance => self.run_the_twin_lance(effect),
+            EffectKind::Vise => self.run_the_vise(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.

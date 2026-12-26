@@ -413,6 +413,10 @@ clips! {
     ElementalistEarthJump, "elementalist_earth_jump", Moves, "elementalist", Length::Move(Class::Elementalist, 15), false,
         "Earth jump: a crouch and a spring as a stone comes up under her feet and launches her.";
 
+    // Her ability, on no button (`moves::ability`).
+    ElementalistVise, "elementalist_vise", Moves, "elementalist", Length::Move(Class::Elementalist, 16), false,
+        "The Vise: a foot planted, both arms low and hauling the ground up, spread wide and wrenched together as the stone closes.";
+
     // -- The Blood mage: thralls, stains and grey (2026-10-13) ---------------
     //
     // A clip per move. The five that were here before keep their names and

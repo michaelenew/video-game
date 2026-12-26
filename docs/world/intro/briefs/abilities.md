@@ -28,3 +28,17 @@ Stand-ins to beat: `crates/game/src/introcast.rs` there. Each colour belongs to 
 9. The kit document: a section saying what it is, and that balance, cost and unlocking are for later.
 
 **What the first Bear got wrong**, so that the next does not: a smooth see-through skin looks like a plastic balloon; what is stretched to reach looks like a sausage; the big thing landed ten frames after the hand that threw it; from the player's own camera it covered the fight, and a see-through blue over orange sand turns pink (light must add, not blend).
+
+## Learned on the Twin lance and the Vise
+
+- After setting a reach, run `tests/fight_space.rs`: no place is sized to an
+  ability (`sim/src/fightspace.rs`).
+- A new clip needs a placeholder row in `view/src/baked.rs`'s `TABLE` (and a
+  static of the right length) before the bake will compile. Keep only your own
+  clip from what the bake writes.
+- If her body has to do something on the frame the effect does (the Vise's
+  wrench), make the move last until then and give the effect a run that does
+  not depend on the distance; a test holds the two together.
+- An ability that is not a Champion's still needs an arm in `begin_ability`,
+  and a `Shape::None` if its aim is grounded, or the hit loop puts a disc at
+  the crosshair.

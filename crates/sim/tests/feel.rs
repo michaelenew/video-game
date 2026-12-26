@@ -339,6 +339,9 @@ fn best_case(m: &Move) -> i32 {
     // window. Zero is the normal rule -- one connection.
     let swings = m.active.checked_div(m.rehit).map_or(1, |n| n.max(1) as i32);
     match EffectKind::from_code(m.effect) {
+        // The ridge is not for whoever the fingers close on, so it is one or the
+        // other: the closing is the best of it.
+        Some(EffectKind::Vise) => EffectKind::Vise.damage(m),
         Some(EffectKind::Bloodletter) => EffectKind::Bloodletter.damage(m) * 2,
         Some(EffectKind::Grasp) => EffectKind::Grasp.damage(m) * GRASP_ARMS as i32,
         // The bolt cuts once, and then the bleed it opened runs its length;
@@ -632,7 +635,9 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // drafts, Quake and Tremor) and the four of 2026-10-09 -- the Air
             // ball, the Fire carpet, the Fire fountain and the earth jump. See
             // `docs/design/exploration/0008_elementalist_on_three_clicks.md`.
-            Class::Elementalist => 16,
+            // And the Vise, her ability, begun by a word rather than a button
+            // (`docs/design/kits/elementalist-v2.md`).
+            Class::Elementalist => 17,
             // Eleven: the blade, the execution and the shadow on the floor,
             // in the air and leaving it, the lotus, and Deadly mistake on
             // `E` -- 2026-10-09, see

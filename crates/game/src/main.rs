@@ -123,6 +123,7 @@ mod twinlance;
 mod typeface;
 mod valley;
 mod veil;
+mod vise;
 mod vitals;
 mod voice;
 mod waders;
@@ -495,6 +496,7 @@ fn assemble(app: &mut App) {
         .add_plugins(swing::SwingPlugin)
         .add_plugins(bear::BearPlugin)
         .add_plugins(twinlance::TwinLancePlugin)
+        .add_plugins(vise::VisePlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)

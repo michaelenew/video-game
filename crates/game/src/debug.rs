@@ -420,6 +420,32 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
                     }
                 }
             }
+            // The Vise: the stretch of ridge it strikes this frame, and the
+            // ground the fingers close on, up to as high as it catches.
+            EffectKind::Vise => {
+                if let Some((from, to, half)) = effect.vise_ridge(&ground) {
+                    let (from, to) = (crate::fx3(from), crate::fx3(to));
+                    let r = half.to_f32_for_render();
+                    for end in [from, to] {
+                        gizmos.sphere(Isometry3d::from_translation(end), r, PILLAR);
+                    }
+                    gizmos.line(from, to, PILLAR);
+                }
+                if effect.age >= effect.vise_run() && effect.age <= effect.vise_slam() {
+                    let foot = crate::fx3(effect.home);
+                    let r = effect.field_radius().to_f32_for_render();
+                    let tall = sim::tuning::vise_tall().to_f32_for_render();
+                    let flat = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+                    for y in [0.0, tall] {
+                        gizmos.circle(Isometry3d::new(foot + Vec3::Y * y, flat), r, PILLAR);
+                    }
+                    for k in 0..8 {
+                        let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                        let at = foot + Vec3::new(a.cos(), 0.0, a.sin()) * r;
+                        gizmos.line(at, at + Vec3::Y * tall, PILLAR);
+                    }
+                }
+            }
             // The Bear's blow: the capsules it tested on its first frame, the
             // arc its foreleg came down (`Effect::bear_arm_at`).
             EffectKind::Bear => {

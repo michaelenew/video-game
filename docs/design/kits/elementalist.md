@@ -907,6 +907,36 @@ a dodge. It is the one thing in the kit that beats a string rather than a hit.
 Blast on the first side button, Hover on `R` in the air, and the fire Trail on a dodge through
 fire — all carried in [../elementalist-v2.md](../elementalist-v2.md) §"Inputs" and §"Open questions".
 
+## Her ability: the Vise
+
+Built 2026-12-26. One press (the word `Travel::ABILITY`; a developer's `0`),
+no button of the three. She plants a foot and drags the ground up with both
+hands: a ridge of broken stone tears from her along the floor to the place
+under the crosshair, quicker and quicker, and there stone fingers rear up
+either side and close on it. The hit and the shape are `crates/sim/src/vise.rs`
+(one effect, worked out from its age).
+
+- **Aim**: grounded (`aim::grounded_path`), 24 m at most, then
+  `aim::vise_path`: from the floor under her even in the air, up and down
+  slopes, off a ledge, stopped by a wall. No structure is in its way.
+- **Frames**: 28 of startup; the ridge runs 33 whatever the distance and the
+  fingers close over 15, and her move lasts until they meet (48 active, 14
+  recovery), so her wrench and the closing are one frame.
+- **The ridge** strikes what it passes under once, lightly (40), and lifts it
+  aside. It does not touch what is where the fingers will close.
+- **The closing** strikes once, hard (180), with a 16-frame freeze, and holds:
+  a fighter the blow landed on is rooted for a second -- the floor's own root:
+  no dodge, no jump, the walk all but gone; they may guard and swing. A guard
+  or a parry stops the hold. A creature takes whatever hold its own rules let
+  it feel, a bred one flinches, a small animal is held the full second, and
+  the quarry only if `may_be_held()` says so, for as long as it says.
+- **The columns stand while anything is held**, then crack and slump. Their
+  height follows what is caught, never over 4.6 m.
+- They are not her stones: nothing collides with them, they count toward
+  nothing, and the ability costs none of her stones and spends no charge.
+
+**Balance, cost and unlocking are for later.**
+
 ## Playing it
 
 Raise or Fissure to seed the field, then read the opponent's position and detonate the

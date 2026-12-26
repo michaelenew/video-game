@@ -540,3 +540,370 @@ fn it_hurts_a_bred_creature_once() {
     }
     assert_eq!(blows, 1);
 }
+
+// -- The Elementalist's Vise --------------------------------------------------
+
+/// The Elementalist in seat 0 and three bodies, against each other on the
+/// High Plane, where the floor is flat for further than she reaches.
+fn mason() -> World {
+    let mut w = World::with_classes([
+        Class::Elementalist,
+        Class::Champion,
+        Class::Champion,
+        Class::Champion,
+    ]);
+    w.arena = sim::arena::ArenaId::HIGH_PLANE;
+    for (i, p) in w.players.iter_mut().take(4).enumerate() {
+        p.pos = V3::new(
+            Fx::from_int(-23),
+            Fx::ZERO,
+            Fx::from_int(-104 + 30 * i as i32),
+        );
+    }
+    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    settled(w)
+}
+
+fn vises(w: &World) -> impl Iterator<Item = &sim::effects::Effect> {
+    w.effects
+        .iter()
+        .flatten()
+        .filter(|e| e.kind == EffectKind::Vise)
+}
+
+/// Seat 0 throws it at the floor at `at` and the fight runs `frames`, the
+/// others doing what `them` says: how often each seat lost health, how much,
+/// and the last of the effect seen.
+fn closed(
+    w: &mut World,
+    at: V3,
+    frames: u32,
+    them: impl Fn(u32) -> Input,
+) -> ([u32; 4], [i32; 4], Option<sim::effects::Effect>) {
+    let to = at.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    let pitch = onto(w, aim, at);
+    let mut drops = [0; 4];
+    let start: [i32; 4] = std::array::from_fn(|i| w.players[i].health);
+    let mut seen = None;
+    for f in 0..frames {
+        let was: [i32; 4] = std::array::from_fn(|i| w.players[i].health);
+        let mine = Input::looking_at(0, aim, pitch);
+        let mine = if f == 0 {
+            mine.travelling(Travel::ABILITY)
+        } else {
+            mine
+        };
+        w.advance([mine, them(f), them(f), them(f)]);
+        for i in 0..4 {
+            drops[i] += u32::from(w.players[i].health < was[i]);
+        }
+        seen = vises(w).next().copied().or(seen);
+    }
+    (
+        drops,
+        std::array::from_fn(|i| start[i] - w.players[i].health),
+        seen,
+    )
+}
+
+fn apart(a: V3, b: V3) -> f32 {
+    V3::new(a.x.sub(b.x), Fx::ZERO, a.z.sub(b.z))
+        .flat_len()
+        .to_f32_for_render()
+}
+
+#[test]
+fn the_vise_closes_on_what_is_there_holds_it_and_lets_go() {
+    let mut w = mason();
+    let at = stood(&w, 14, 0);
+    w.players[1].pos = at;
+    let m = moves::get(Class::Elementalist, moves::elementalist::VISE);
+    assert!(m.startup < 34);
+    // The fingers close on the last active frame, her hands with them; what
+    // is left of the move after that is shorter than the stun it gives.
+    assert_eq!(
+        m.active,
+        sim::tuning::vise_run() + sim::tuning::vise_close(),
+        "her wrench and the closing are one frame"
+    );
+    assert!(
+        i32::from(m.hitstun) > i32::from(m.recovery) + 1,
+        "a hit leaves her ahead"
+    );
+    let stones = w.players[0].mechanic;
+
+    // It is walking, jumping and dodging the whole time, and goes nowhere
+    // once the fingers have it.
+    let struggle = |f: u32| {
+        if f < 60 {
+            return Input::default();
+        }
+        let mut bits = Input::W;
+        if f % 20 < 2 {
+            bits |= Input::SHIFT;
+        }
+        if f % 14 < 2 {
+            bits |= Input::SPACE;
+        }
+        Input::new(bits)
+    };
+    let mut w = mason();
+    w.players[1].pos = at;
+    let mut caught = None;
+    let mut freed = None;
+    let to = at.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    let pitch = onto(&w, aim, at);
+    let mut blows = 0;
+    for f in 0..260 {
+        let mine = Input::looking_at(0, aim, pitch);
+        let mine = if f == 0 {
+            mine.travelling(Travel::ABILITY)
+        } else {
+            mine
+        };
+        let was = w.players[1].health;
+        let fight = match caught {
+            Some(c) if f > c => struggle(100 + f - c),
+            _ => Input::default(),
+        };
+        w.advance([mine, fight, Input::default(), Input::default()]);
+        if w.players[1].health < was {
+            blows += 1;
+            caught.get_or_insert(f);
+        }
+        if let Some(c) = caught {
+            if sim::vise::pins(&w.effects, 1, w.players[1].pos) {
+                assert!(apart(w.players[1].pos, at) < 0.6, "it got out at {f}");
+                assert!(w.players[1].pos.y.raw() <= at.y.raw() + Fx::ONE.raw() / 4);
+            } else {
+                freed.get_or_insert(f - c);
+            }
+        }
+    }
+    assert_eq!(blows, 1, "struck once, by the closing");
+    let held = freed.expect("it lets go");
+    let pin = u32::from(sim::tuning::vise_pin());
+    assert!((pin - 2..=pin + 20).contains(&held), "held {held}");
+    assert!(vises(&w).next().is_none(), "the columns crumbled");
+    assert!(apart(w.players[1].pos, at) > 0.6, "and it walks off");
+    assert_eq!(w.players[0].mechanic, stones, "none of her stones");
+}
+
+#[test]
+fn the_vise_misses_what_is_beside_it_and_brushes_what_it_passes_under() {
+    let mut w = mason();
+    let at = stood(&w, 18, 0);
+    // On the way, beside the closing, and well off the line.
+    w.players[1].pos = stood(&w, 8, 0);
+    w.players[2].pos = stood(&w, 18, 5);
+    w.players[3].pos = stood(&w, 8, 4);
+    let (drops, lost, _) = closed(&mut w, at, 200, |_| Input::default());
+    assert_eq!(drops, [0, 1, 0, 0]);
+    assert_eq!(lost[1], sim::tuning::vise_ridge_damage());
+    assert!(
+        apart(w.players[1].pos, stood(&w, 8, 0)) > 0.5,
+        "lifted aside"
+    );
+}
+
+#[test]
+fn the_vise_works_from_the_air() {
+    let mut w = mason();
+    let at = stood(&w, 12, 0);
+    w.players[1].pos = at;
+    let floor = w.players[0].pos.y;
+    for _ in 0..20 {
+        w.advance([
+            Input::new(Input::SPACE),
+            Input::default(),
+            Input::default(),
+            Input::default(),
+        ]);
+    }
+    assert!(!w.players[0].grounded);
+    let (drops, _, seen) = closed(&mut w, at, 200, |_| Input::default());
+    assert_eq!(drops[1], 1);
+    let e = seen.expect("it came out");
+    assert!(
+        e.pos.y.raw() <= floor.raw() + Fx::ONE.raw() / 8,
+        "from the floor"
+    );
+}
+
+#[test]
+fn the_vise_follows_a_slope_and_stops_at_a_wall() {
+    use sim::arena::ArenaId;
+    let w = World::hunt_in(
+        [Class::Elementalist; 2],
+        [None; sim::monster::MAX_MONSTERS],
+        ArenaId::HIGH_PLANE,
+    );
+    let ground = w.terrain();
+    let under = |x: i32, z: i32| {
+        ground.floor_below(V3::new(Fx::from_int(x), Fx::from_int(200), Fx::from_int(z)))
+    };
+    // A wall: something solid and tall standing on level ground.
+    let mut walls = 0;
+    for s in ground.solids() {
+        let tall = s.max.y.sub(s.min.y);
+        if tall.raw() < Fx::from_int(3).raw() || s.shape != sim::arena::Shape::Box {
+            continue;
+        }
+        let z = Fx::from_raw((s.min.z.raw() + s.max.z.raw()) / 2);
+        let x = s.min.x.sub(Fx::from_int(8));
+        let y = ground.floor_below(V3::new(x, s.min.y.add(Fx::ONE), z));
+        if y.sub(s.min.y).abs().raw() > Fx::ONE.raw() / 2 {
+            continue;
+        }
+        let path = sim::aim::vise_path(
+            sim::aim::Path {
+                from: V3::new(x, y, z),
+                to: V3::new(s.max.x.add(Fx::from_int(4)), y, z),
+            },
+            Fx::from_int(24),
+            &ground,
+        );
+        assert!(path.to.x.raw() <= s.min.x.raw(), "through a wall: {s:?}");
+        walls += 1;
+    }
+    assert!(walls > 0, "no wall to run at");
+    // A slope: fifteen metres of ground that climbs two without a step.
+    let slopes = (-20..20)
+        .flat_map(|x| (-20..20).map(move |z| (x * 8, z * 8)))
+        .filter(|&(x, z)| {
+            let rise = under(x + 15, z).sub(under(x, z));
+            rise.raw() > Fx::from_int(2).raw()
+                && (0..15).all(|k| {
+                    under(x + k + 1, z).sub(under(x + k, z)).abs().raw() < Fx::ratio(2, 5).raw()
+                })
+        })
+        .take(1)
+        .collect::<Vec<_>>();
+    let &(x, z) = slopes.first().expect("a slope on the High Plane");
+    let at = |x: i32| V3::new(Fx::from_int(x), under(x, z), Fx::from_int(z));
+    let path = sim::aim::vise_path(
+        sim::aim::Path {
+            from: at(x),
+            to: at(x + 15),
+        },
+        Fx::from_int(24),
+        &ground,
+    );
+    assert!(
+        apart(path.to, at(x + 15)) < 0.1,
+        "stopped on a slope: {path:?}"
+    );
+    assert!((path.to.y.sub(at(x + 15).y)).abs().raw() < Fx::ONE.raw() / 4);
+}
+
+#[test]
+fn the_vise_holds_the_quarry_only_when_it_may_be_held() {
+    use sim::breed::quarry::{self, Doing, Tail};
+    let mut w = World::quarry_hunt([Class::Elementalist, Class::Champion], 20, 3);
+    w.players[1].health = 1_000_000;
+    w.players[0].health = 1_000_000;
+    let tail = |w: &World| Tail::of(&w.bred.live[0]);
+    // Standing up over them, nothing takes hold of it.
+    let throw_at_the_tail = |w: &mut World| -> (bool, i32) {
+        let pieces = quarry::pieces(&w.bred.live[0]);
+        let mid = pieces[quarry::PLATES * 2 / 3].at;
+        let floor = w
+            .terrain()
+            .floor_below(V3::new(mid.x, mid.y.add(Fx::ONE), mid.z));
+        let feet = V3::new(mid.x, floor, mid.z);
+        let out = V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(10));
+        let from = feet.sub(out);
+        let from = V3::new(
+            from.x,
+            w.terrain()
+                .floor_below(from.add(V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO))),
+            from.z,
+        );
+        w.players[0].pos = from;
+        w.players[0].vel = V3::ZERO;
+        w.players[0].action = Action::Free;
+        w.players[0].repeat_lock = Default::default();
+        let to = feet.sub(from);
+        let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+        let pitch = onto(w, aim, feet);
+        let health = w.bred.live[0].health;
+        let mut held = 0;
+        let mut ever = false;
+        for f in 0..900 {
+            let mine = Input::looking_at(0, aim, pitch);
+            let mine = if f == 0 {
+                mine.travelling(Travel::ABILITY)
+            } else {
+                mine
+            };
+            w.advance([mine, Input::default()]);
+            if tail(w).doing() == Doing::Held {
+                ever = true;
+                held += 1;
+                assert!(vises(w).next().is_some(), "the columns stand with it");
+            }
+            if f > 120 && vises(w).next().is_none() {
+                break;
+            }
+        }
+        assert!(vises(w).next().is_none());
+        (
+            ever,
+            if ever {
+                held
+            } else {
+                (health - w.bred.live[0].health) as i32
+            },
+        )
+    };
+    let until = |w: &mut World, what: &dyn Fn(&Tail) -> bool| {
+        for _ in 0..3000 {
+            if what(&Tail::of(&w.bred.live[0])) {
+                return;
+            }
+            w.advance([Input::default(); 2]);
+        }
+        panic!("it never did");
+    };
+    until(&mut w, &|t| t.doing() == Doing::Loom);
+    let (held, _) = throw_at_the_tail(&mut w);
+    assert!(!held, "held standing up");
+
+    // Lying after a slam, with time for the fingers to get there.
+    let early = sim::tuning::quarry_rear() + 20;
+    until(&mut w, &|t| {
+        t.doing() == Doing::Slam && t.frame() > early - 30 && t.frame() < early
+    });
+    assert!(tail(&w).frame() > 0);
+    let (held, frames) = throw_at_the_tail(&mut w);
+    assert!(held, "not held lying down");
+    assert!(
+        (200..=sim::tuning::quarry_hold()).contains(&frames),
+        "{frames}"
+    );
+}
+
+#[test]
+fn a_vise_is_reproduced_bit_for_bit() {
+    let mut w = mason();
+    let at = stood(&w, 10, 0);
+    w.players[1].pos = at;
+    let aim = ahead(&w).0;
+    let pitch = onto(&w, aim, at);
+    let mine = Input::looking_at(0, aim, pitch);
+    let start = w.clone();
+    let run = |mut w: World| {
+        for f in 0..200 {
+            let first = if f == 0 {
+                mine.travelling(Travel::ABILITY)
+            } else {
+                mine
+            };
+            w.advance([first, Input::default(), Input::default(), Input::default()]);
+        }
+        w.checksum()
+    };
+    assert_eq!(run(start.clone()), run(start));
+}

@@ -145,6 +145,7 @@ pub fn clips() -> Vec<Recipe> {
         fire_carpet(),
         fire_fountain(),
         earth_jump(),
+        vise(),
     ]
 }
 
@@ -2539,4 +2540,112 @@ fn earth_riding() -> Pose {
         0.85,
         0.0,
     )
+}
+
+// ---------------------------------------------------------------------------
+// The Vise (her ability)
+// ---------------------------------------------------------------------------
+
+/// The ground dragged up and wrenched shut.
+///
+/// Long, because the move lasts until the stone closes: the wind-up gets both
+/// hands down to the floor over a planted left foot, the first of the active
+/// window hauls them up against a weight, the arms go wide as the columns rear
+/// either side of the place, and on the last active frame -- the frame the
+/// fingers meet -- they are wrenched together. Then it is held: the silence.
+fn vise() -> Recipe {
+    let clip = Clip::ElementalistVise;
+    let (_, contact, recover) = clip.phases().expect("an attack clip has phases");
+    let end = clip.length() - 1;
+    let shut = recover.saturating_sub(1);
+    let wide = shut.saturating_sub(7);
+    let lifted = shut.saturating_sub(16);
+    let haul = contact + (lifted - contact) * 2 / 5;
+    let reach = (contact / 3).max(2);
+    let held = (recover + 6).min(end);
+
+    Recipe {
+        clip,
+        looseness: Looseness::MARTIAL,
+        notes: "Plant, grip, haul, open, wrench. The left foot goes out and \
+                down and both hands reach for the floor beside it, palms up, \
+                as though taking hold of something under it; they come up \
+                slowly with the back doing the work -- this is heavy -- then \
+                out wide as the stone rears, and together hard in front of \
+                her chest on the frame it closes. Held there a beat before \
+                she lets it go."
+            .into(),
+        keys: vec![
+            Key::eased(0, ready(), Ease::OUT),
+            Key::eased(reach, vise_reaching(), Ease::SMOOTH),
+            Key::eased(contact, vise_gripped(), Ease::SMOOTH),
+            Key::eased(haul, vise_straining(), Ease::SMOOTH),
+            Key::eased(lifted, vise_hauled(), Ease::SMOOTH),
+            Key::eased(wide, vise_open(), Ease::STRIKE),
+            Key::eased(shut, vise_shut(), Ease::OUT),
+            Key::eased(held, vise_shut(), Ease::SMOOTH),
+            Key::eased(end.saturating_sub(1), ready(), Ease::SMOOTH),
+        ],
+    }
+}
+
+/// The left foot set out ahead and the body starting down over it.
+fn vise_low(hips: f32, pitch: f32) -> Pose {
+    let (l, r) = ankles();
+    ready()
+        .hips(0.0, hips, 0.03)
+        .spine(pitch, 0.0, 0.0)
+        .chest(pitch * 0.4, 0.0, 0.0)
+        .head(-pitch * 0.7, 0.0, 0.0)
+        .plant_l([l[0] - 0.06, l[1], l[2] + 0.22])
+        .plant_r([r[0] + 0.06, r[1], r[2] - 0.08])
+        .toe_l(0.0)
+        .toe_r(10.0)
+}
+
+fn vise_reaching() -> Pose {
+    vise_low(-0.14, 20.0)
+        .shoulders(40.0, 24.0, -6.0)
+        .elbows(30.0)
+        .wrists(-20.0, 0.0, 0.0)
+}
+
+/// Hands at the floor, taking hold.
+fn vise_gripped() -> Pose {
+    vise_low(-0.30, 36.0)
+        .shoulders(46.0, 18.0, 30.0)
+        .elbows(16.0)
+        .wrists(-46.0, 0.0, 0.0)
+}
+
+/// Coming up against the weight: knees still bent, the elbows drawn back.
+fn vise_straining() -> Pose {
+    vise_low(-0.24, 14.0)
+        .shoulders(22.0, 22.0, 34.0)
+        .elbows(62.0)
+        .wrists(-36.0, 0.0, 0.0)
+}
+
+/// The ground up: hands at the ribs, leaning back off it.
+fn vise_hauled() -> Pose {
+    vise_low(-0.14, -6.0)
+        .shoulders(36.0, 40.0, 28.0)
+        .elbows(80.0)
+        .wrists(-30.0, 0.0, 0.0)
+}
+
+/// Wide: both arms thrown out either side, level, the hands open.
+fn vise_open() -> Pose {
+    vise_low(-0.12, -10.0)
+        .shoulders(20.0, 88.0, 0.0)
+        .elbows(18.0)
+        .wrists(30.0, 0.0, 0.0)
+}
+
+/// Shut: the hands driven together in front of her chest, weight forward.
+fn vise_shut() -> Pose {
+    vise_low(-0.20, 14.0)
+        .shoulders(78.0, -4.0, -30.0)
+        .elbows(48.0)
+        .wrists(-8.0, 0.0, 0.0)
 }
