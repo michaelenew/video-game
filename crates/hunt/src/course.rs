@@ -117,6 +117,8 @@ pub struct Runner {
     /// Where it is looking, and at which target it last was.
     aim: u16,
     at: usize,
+    /// The way there, if it is being crossed by the class's movement.
+    trip: Option<crate::course_plans::Trip>,
 }
 
 /// Where target `i` is aimed at: its middle.
@@ -170,6 +172,7 @@ impl Runner {
             hop: 0,
             aim: 0,
             at: usize::MAX,
+            trip: None,
         }
     }
 
@@ -185,6 +188,13 @@ impl Runner {
     /// takes them as the table lists them.
     fn choose(&self, w: &World) -> Option<usize> {
         let p = &w.players[self.who];
+        // A course with a planned route is run in the order its table is
+        // written.
+        if w.standing_course()
+            .is_some_and(|s| crate::course_plans::routed(s.course.slug))
+        {
+            return (0..w.critters.len()).find(|&i| w.critters[i].alive());
+        }
         let now = w.standing_course()?;
         let up: Vec<usize> = (0..w.critters.len())
             .filter(|&i| w.critters[i].alive())
@@ -431,9 +441,26 @@ impl Runner {
                 return self.press(w, g, i, f);
             }
         }
+        // On the way somewhere by the class's own movement.
+        if let Some(mut trip) = self.trip.take()
+            && let Some(input) = trip.step(w, self.who)
+        {
+            self.trip = Some(trip);
+            self.aim = input.aim;
+            return input;
+        }
         let Some(i) = self.choose(w) else {
             return Input::default();
         };
+        if self.skill == Skill::Good
+            && crate::course_plans::routed(now.course.slug)
+            && let Some(mut trip) = crate::course_plans::Trip::to(w, self.who, i)
+            && let Some(input) = trip.step(w, self.who)
+        {
+            self.trip = Some(trip);
+            self.aim = input.aim;
+            return input;
+        }
         let (want, pitch) = look_at(w, self.who, i);
         // Another target: take it in, and turn to it.
         if i != self.at {
