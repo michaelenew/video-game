@@ -2108,6 +2108,71 @@ pub fn crescent_damage() -> i32 {
     oven::scalar(Scalar::CrescentDamage)
 }
 
+/// Bear, paw lands this far out (m).
+pub fn bear_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearReach))
+}
+
+/// Bear, paw and foreleg half-thickness (m).
+pub fn bear_paw() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearPaw))
+}
+
+/// Bear, paw comes down over the wind-up's last (frames).
+pub fn bear_swing() -> u16 {
+    oven::scalar(Scalar::BearSwing).max(0) as u16
+}
+
+/// Bear, fades over (frames).
+pub fn bear_linger() -> u16 {
+    oven::scalar(Scalar::BearLinger).max(0) as u16
+}
+
+/// Bear, paw damage.
+pub fn bear_damage() -> i32 {
+    oven::scalar(Scalar::BearDamage)
+}
+
+/// Bear, paw impact freeze (frames).
+pub fn bear_freeze() -> u16 {
+    oven::scalar(Scalar::BearFreeze).max(0) as u16
+}
+
+/// Bear, paw starts this high (m).
+pub fn bear_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearHigh))
+}
+
+/// Bear, shoulder height as it rears (m).
+pub fn bear_stands() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearStands))
+}
+
+/// Bear, shoulder short of the paw as it lands (m).
+pub fn bear_arm() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearArm))
+}
+
+/// Bear, shoulder over the paw as it lands (m).
+pub fn bear_shoulder() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearShoulder))
+}
+
+/// Bear, stands this far behind him (m).
+pub fn bear_behind() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearBehind))
+}
+
+/// Bear, share of the foreleg that strikes.
+pub fn bear_forearm() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearForearm))
+}
+
+/// Bear, paw stops this far off the floor (m).
+pub fn bear_rests() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BearRests))
+}
+
 /// Shockwave, ring out to (m).
 pub fn shockwave_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ShockwaveReach))
@@ -7267,6 +7332,80 @@ pub fn bred_leg_slack() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredLegSlack))
 }
 
+// **The cart** (`crate::cart`).
+pub fn cart_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartReach))
+}
+pub fn cart_haul_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulReach))
+}
+pub fn cart_haul_length() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulLength))
+}
+pub fn cart_haul_stiff() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulStiff))
+}
+pub fn cart_haul_damp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulDamp))
+}
+pub fn cart_haul_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulMost))
+}
+pub fn cart_haul_walk() -> i32 {
+    oven::scalar(Scalar::CartHaulWalk).max(1)
+}
+pub fn cart_haul_held() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulHeld))
+}
+pub fn cart_haul_give() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulGive))
+}
+pub fn cart_haul_snap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartHaulSnap))
+}
+pub fn cart_skid_drag() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSkidDrag))
+}
+pub fn cart_open_drag() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartOpenDrag))
+}
+pub fn cart_side_give() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSideGive))
+}
+pub fn cart_grip() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartGrip))
+}
+pub fn cart_top_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTopSpeed))
+}
+pub fn cart_turn_gain() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTurnGain))
+}
+pub fn cart_turn_most() -> i32 {
+    oven::scalar(Scalar::CartTurnMost).max(1)
+}
+pub fn cart_turn_ease() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTurnEase))
+}
+pub fn cart_turn_still() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTurnStill))
+}
+pub fn cart_open_frames() -> i32 {
+    oven::scalar(Scalar::CartOpenFrames).max(1)
+}
+pub fn cart_step() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartStep))
+}
+pub fn cart_dev_ahead() -> i32 {
+    oven::scalar(Scalar::CartDevAhead).max(1)
+}
+pub fn cart_open_turn_loss() -> i32 {
+    oven::scalar(Scalar::CartOpenTurnLoss).clamp(0, 100)
+}
+pub fn cart_steepest() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartSteepest))
+}
+
 // ---------------------------------------------------------------- the quarry's tail
 
 /// Half its thickness at the root (m).
@@ -7417,4 +7556,14 @@ pub fn quarry_plate_takes() -> i32 {
 /// A blow on a cracked plate opens it this far.
 pub fn quarry_blow_opens() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
+}
+
+/// Twin lance, thrusts out to its end in (frames).
+pub fn twin_out() -> u16 {
+    oven::scalar(Scalar::TwinOut).max(0) as u16
+}
+
+/// Twin lance, unravels over (frames).
+pub fn twin_linger() -> u16 {
+    oven::scalar(Scalar::TwinLinger).max(0) as u16
 }

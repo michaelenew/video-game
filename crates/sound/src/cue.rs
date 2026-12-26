@@ -645,6 +645,30 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 frames: 24,
                 size: 3.5,
             }),
+            // The Champion's Bear: the heaviest thing a fighter's blow sounds
+            // like, the paw coming down.
+            EffectKind::Bear => Patch::Rumble(Rumble {
+                frames: 30,
+                size: 4.5,
+            }),
+            // The Dual mage's Twin lance: both forces at once -- the deep
+            // one under it and the bright one tearing out over it. Two cues,
+            // the only effect that needs both to be itself.
+            EffectKind::TwinLance => {
+                out.push(
+                    Patch::Rumble(Rumble {
+                        frames: 26,
+                        size: 4.0,
+                    }),
+                    e.pos,
+                );
+                Patch::Whoosh(Whoosh {
+                    frames: 12,
+                    size: 3.0,
+                    rising: false,
+                    weight: 1.0,
+                })
+            }
             EffectKind::Cuts => Patch::Whoosh(Whoosh {
                 frames: 36,
                 size: FIGHTER,

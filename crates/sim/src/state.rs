@@ -1896,6 +1896,9 @@ pub struct World {
     /// **How far up its rise each of the climb's slabs is**, in frames
     /// (`crate::catch`, `drift::Kind::Ridden`).
     pub lifts: crate::catch::Lifts,
+    /// **The cart**, if there is one (`crate::cart`): a war sledge, hauled,
+    /// ridden and opened. All zero, and not hashed, where there is none.
+    pub cart: crate::cart::Cart,
     /// **Ground that is breaking** (`crate::heave`): which line a burrower is
     /// on, how far its head has come, and when it passed its last steps.
     /// Nothing, and not hashed, anywhere but where there is one. It holds no
@@ -2067,6 +2070,7 @@ impl World {
             pods: crate::glide::hung(),
             heave: crate::heave::Heave::NONE,
             lifts: [0; crate::catch::LIFTS],
+            cart: Default::default(),
             course: [crate::course::Run::default(); MAX_PLAYERS],
             paused: false,
             seats: MAX_PLAYERS as u8,
@@ -2339,6 +2343,21 @@ impl World {
     /// same arena, the same temper. What a reset or a class change starts.
     /// As many classes as are named; a seat past them takes the first.
     pub fn restarted<const N: usize>(&self, classes: [Class; N]) -> World {
+        let mut w = self.restarted_without_the_cart(classes);
+        if self.cart.there && !self.valley.on {
+            // A cart put down by a developer is put back, shut, where it got
+            // to, and the fighters beside it.
+            w.put_cart(self.cart.pos, self.cart.heading);
+            let cart = w.cart;
+            for (i, p) in w.players.iter_mut().enumerate() {
+                p.pos = cart.at(crate::cart_shape::beside(i));
+                p.vel = V3::ZERO;
+            }
+        }
+        w
+    }
+
+    fn restarted_without_the_cart<const N: usize>(&self, classes: [Class; N]) -> World {
         let classes = World::seats_of(classes);
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you
@@ -2663,12 +2682,14 @@ impl World {
         let mut ground = if self.valley.on {
             let mut g = self.valley_ground();
             g.den = self.den();
+            self.cart.raise(&mut g);
             self.raise_drifts(&mut g);
             g
         } else {
             // A versus stage's drifts are raised as the map's are
             // (`versus::Stage::drifts`); anywhere else there are none.
             let mut g = Terrain::bare(self.arena.get());
+            self.cart.raise(&mut g);
             self.raise_drifts(&mut g);
             g
         };
@@ -2713,6 +2734,8 @@ impl World {
             | Destination::Take
             | Destination::Novice
             | Destination::Morph
+            | Destination::Ability
+            | Destination::Crew(_)
             | Destination::Become(_)
             | Destination::Admit { .. }
             | Destination::Credit(_)
@@ -3899,6 +3922,8 @@ impl World {
         let lifts_were = self.tend_the_slabs();
         // The burrower's head, and whoever stands on what it lifts.
         self.step_the_heave();
+        // And the cart: the crew's words, its lines, and where they take it.
+        let cart_was = self.tend_the_cart(&mut wire);
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -4199,6 +4224,7 @@ impl World {
         // hanging from or sliding down one, starts the frame where the stone
         // took it.
         let carried = self.carry_riders(&lifts_were);
+        let carted = self.carry_on_cart(&cart_was);
         // Light catches (`crate::catch`).
         let was_drawn: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.players[i].drawn > 0);
         self.tend_the_catch(here, &mut inputs);
@@ -4255,6 +4281,7 @@ impl World {
         }
         // And a body that let go of one keeps its speed.
         self.let_riders_go(carried);
+        self.let_go_of_cart(carted);
         // The pods (`crate::glide`), from where the step left everybody.
         self.tend_the_pods();
         // The Blood mage's chain (2026-11-04): the leash on what her head
@@ -4529,6 +4556,7 @@ impl World {
                     // `docs/design/exploration/0037_dual_mage_the_razor_edge.md`.
                     moves::dual::ANNIHILATION => self.annihilate(i, input),
                     moves::dual::LANCE => self.lunge_clear(i, input),
+                    moves::dual::TWIN_LANCE => self.thrust_the_twin_lance(i),
                     // **The majors come down on her** (2026-11-06, from the
                     // owner): the black sun and the columns land where she
                     // stood (a reach of nought), and she is already gone --
@@ -5776,6 +5804,11 @@ impl World {
             h.write_i32(s.heat.raw());
             h.write_i32(s.flow[0].raw());
             h.write_i32(s.flow[1].raw());
+        }
+        // The cart, only where there is one.
+        if self.cart.there {
+            h.write_u32(0x4341_5254);
+            self.cart.fold(|v| h.write_i32(v));
         }
         // A course's runs, only in a course: every other fight hashes exactly
         // as it did before there were any.
@@ -7067,8 +7100,227 @@ impl World {
                 // out of his hands for longer than it takes him to get there.
                 drive_the_champion(&mut self.players[who], flat(dir), reach, t::follow_speed());
             }
+            // **The Bear**: his own blow is the hammer's; the paw is this.
+            // Its `power` is one and it banks nothing: no meter is spent.
+            c::BEAR => {
+                let flat_facing = flat(p.facing);
+                let ground = self.terrain();
+                let reach = t::bear_reach();
+                let to = aim::bear_lands(
+                    p.pos,
+                    flat_facing,
+                    p.aim_path.dir(),
+                    p.grounded,
+                    reach,
+                    t::bear_rests(),
+                    &ground,
+                );
+                let mut born = Effect::cast(
+                    EffectKind::Bear,
+                    who as u8,
+                    p.class,
+                    kind,
+                    p.pos,
+                    flat_facing,
+                    reach,
+                );
+                born.home = to;
+                spawn_effect(&mut self.effects, born);
+            }
             _ => {}
         }
+    }
+
+    /// **The Twin lance thrust** (the Dual mage's ability), on the move's
+    /// first active frame: put in the world along its line
+    /// (`aim::twin_lance_path`), which does the striking.
+    fn thrust_the_twin_lance(&mut self, who: usize) {
+        let p = self.players[who];
+        let m = moves::get(p.class, moves::dual::TWIN_LANCE);
+        let line = {
+            let stones = stones::gather(&self.players);
+            let seen = self.players;
+            let effects = self.effects;
+            let scene = aim::Scene {
+                stones: &stones,
+                players: &seen,
+                effects: &effects,
+                quarry: &self.monsters,
+                critters: &self.critters,
+                bred: self.bred_view(),
+                arena: &self.terrain(),
+            };
+            aim::twin_lance_path(p.aim_path, who, m.reach, &scene)
+        };
+        let mut born = Effect::cast(
+            EffectKind::TwinLance,
+            who as u8,
+            p.class,
+            moves::dual::TWIN_LANCE,
+            line.from,
+            line.dir(),
+            line.length(),
+        );
+        born.home = line.to;
+        spawn_effect(&mut self.effects, born);
+    }
+
+    /// **The Twin lance on this frame** (`Effect::twin_lance`): everything on
+    /// its line, each body once, and a long freeze on each and on her -- and
+    /// while she is held, the lance is (`World::step_effects`).
+    fn run_the_twin_lance(&mut self, effect: &mut Effect) {
+        let Some((from, to, radius)) = effect.twin_lance() else {
+            return;
+        };
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let hold = effect.source().hitstop;
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(0, i)
+                || !self.on_the_line(i, from, to, radius)
+            {
+                continue;
+            }
+            effect.take_hit(0, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
+            let dealt = self.cut(i, effect, effect.pos, effect.damage());
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        // A creature where the line first meets it, part by part: once.
+        let line = aim::Path { from, to };
+        let (met, n) = {
+            let seen = self.players;
+            let effects = self.effects;
+            let none = Default::default();
+            let scene = aim::Scene {
+                stones: &none,
+                players: &seen,
+                effects: &effects,
+                quarry: &self.monsters,
+                critters: &self.critters,
+                bred: aim::BredView::NONE,
+                arena: &self.terrain(),
+            };
+            aim::every_along(
+                line,
+                radius,
+                effect.owner,
+                &scene,
+                aim::Targets::none().quarry(true),
+            )
+        };
+        for contact in met[..n].iter().flatten() {
+            // The critters on the list are struck below, with the dozen.
+            let Contact::Quarry { slot, part, dist } = *contact else {
+                continue;
+            };
+            let at = line.at(dist);
+            let dealt = self.gore_the_part(slot, effect, 0, part, at, Fx::ONE);
+            if dealt > 0 {
+                if let Some(beast) = self.monsters[slot].as_mut() {
+                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                }
+                landed = true;
+            }
+        }
+        if self.gore_critters_by(effect, EffectReach::Line(from, to, radius), Fx::ONE) > 0 {
+            landed = true;
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
+    /// **The Bear's paw coming down** (`Effect::bear_arm_at`): every body the
+    /// arc passed through, once, on the frame his hammer lands, and a long
+    /// freeze on each and on him -- and while he is held, the bear is
+    /// (`World::step_effects`).
+    fn swipe_with_the_bear(&mut self, effect: &mut Effect) {
+        if !effect.bear_strikes() {
+            return;
+        }
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let hold = t::bear_freeze();
+        let mut landed = false;
+        // The whole arc it came down, each body once: where it lands first,
+        // so that a creature is struck by what the paw ends on.
+        for k in (0..=t::bear_swing().max(1)).rev() {
+            let (from, paw, radius) = effect.bear_arm_at(k);
+            landed |= self.strike_with_the_paw(effect, from, paw, radius, hold);
+        }
+        if landed {
+            freeze(&mut self.players[owner], hold);
+        }
+    }
+
+    /// One place of the Bear's foreleg on its way down. Did it land?
+    fn strike_with_the_paw(
+        &mut self,
+        effect: &mut Effect,
+        elbow: V3,
+        paw: V3,
+        radius: Fx,
+        hold: u16,
+    ) -> bool {
+        let mut landed = false;
+        for i in 0..MAX_PLAYERS {
+            if !self.effects_reach(i, effect.owner)
+                || effect.already_hit(0, i)
+                || !self.on_the_line(i, elbow, paw, radius)
+            {
+                continue;
+            }
+            effect.take_hit(0, i);
+            let q = self.players[i];
+            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
+            let dealt = self.cut(i, effect, effect.pos, effect.damage());
+            self.feed_the_thrower(effect, dealt);
+            if dealt > 0 || guarding || parried {
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(hold, guarding && !parried),
+                );
+                landed = true;
+            }
+        }
+        // A creature's parts are asked with an upright column, so the capsule
+        // is asked as columns down it: two on each of three points.
+        let low = V3::new(Fx::ZERO, radius.neg(), Fx::ZERO);
+        let high = V3::new(
+            Fx::ZERO,
+            radius.sub(t::body_height()).max(Fx::ZERO),
+            Fx::ZERO,
+        );
+        for slot in 0..MAX_MONSTERS {
+            for k in 0..=2 {
+                let at = crate::math::lerp3(paw, elbow, Fx::ratio(k, 2));
+                for off in [low, high] {
+                    let at = at.add(off);
+                    let dealt = self.gore_for_a_share(slot, effect, 0, at, radius, Fx::ONE);
+                    if dealt > 0 {
+                        self.feed_the_thrower(effect, dealt);
+                        if let Some(beast) = self.monsters[slot].as_mut() {
+                            beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
+                        }
+                        landed = true;
+                    }
+                }
+            }
+        }
+        let small = self.gore_critters_by(effect, EffectReach::Line(elbow, paw, radius), Fx::ONE);
+        if small > 0 {
+            self.feed_the_thrower(effect, small);
+            landed = true;
+        }
+        landed
     }
 
     /// **Whoever threw a blow the Champion clashed is knocked out of it**
@@ -8392,7 +8644,13 @@ fn step_player(
                 //
                 // The Champion has no special: its identity is the three weapons on
                 // the three clicks, and `Q` is free.
-                if let Some(kind) = input
+                //
+                // **The ability's word** (`Travel::ABILITY`) comes first: it is
+                // asked for by nothing else on the frame.
+                if let Some(kind) = asked_ability(p, input).filter(|k| may(p, *k)) {
+                    begin_ability(p, kind);
+                    begin_move(p, who, kind, input, scene, true)
+                } else if let Some(kind) = input
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()
@@ -12146,6 +12404,29 @@ fn follow_the_shadow(p: &mut Player, input: Input) {
     }
 }
 
+/// The ability this frame's word asks this fighter for, if their class has
+/// one. A Novice has bare hands and no class's ability.
+fn asked_ability(p: &Player, input: Input) -> Option<u8> {
+    if input.travel != Travel::ABILITY || p.kit.is_novice() {
+        return None;
+    }
+    moves::ability(p.class)
+}
+
+/// What the word that asks for an ability does to the body before the move
+/// starts: a class's own bookkeeping, if it has any.
+fn begin_ability(p: &mut Player, kind: u8) {
+    match p.class {
+        // The weapon in hand, and the chain it ends.
+        Class::Champion => begin_champion(p, kind),
+        // The Twin lance takes nothing from her but the frames: no bar, no
+        // hop, no strike primed or spent by it. Its cost and its unlocking are
+        // for later (`docs/design/kits/dual-mage.md`).
+        Class::DualMage => {}
+        _ => {}
+    }
+}
+
 /// Start a move: commit to where it is aimed, pay what it costs, and enter the
 /// startup frames.
 ///
@@ -15412,6 +15693,17 @@ impl World {
             let Some(mut effect) = self.effects[i] else {
                 continue;
             };
+            // The Bear swings with him: held in an impact freeze, so is it.
+            // The Twin lance is in her hands, the same.
+            if matches!(effect.kind, EffectKind::Bear | EffectKind::TwinLance)
+                && effect.age > 0
+                && self
+                    .players
+                    .get(effect.owner as usize)
+                    .is_some_and(|p| p.frozen > 0)
+            {
+                continue;
+            }
             let turning = !effect.returning();
             let going_out = !effect.lotus_coming_back();
             // A thrown thing on its first frame: no critter has been cut by
@@ -15801,6 +16093,8 @@ impl World {
         // cast, so that the hit test and the overlay are the same size without
         // the overlay having to find her. See [`depth`] and `Effect::power`.
         match effect.kind {
+            EffectKind::Bear => self.swipe_with_the_bear(effect),
+            EffectKind::TwinLance => self.run_the_twin_lance(effect),
             // **The Champion's full charges** (exploration 0015, C5).
             //
             // The crescent: one wide blade on its line, each body once.
@@ -17625,7 +17919,7 @@ impl World {
         if effect.already_hit(part, victim) {
             return 0;
         }
-        let Some(mut beast) = self.monsters[slot] else {
+        let Some(beast) = self.monsters[slot] else {
             return 0;
         };
         if !beast.alive() {
@@ -17634,6 +17928,30 @@ impl World {
         let Some(struck) = beast.part_struck(at, radius, t::body_height()) else {
             return 0;
         };
+        self.gore_the_part(slot, effect, part, struck, at, share)
+    }
+
+    /// [`Self::gore_for_a_share`] once the part it lands on is known -- the
+    /// Twin lance knows which its line met. `at` is where the blow is from.
+    fn gore_the_part(
+        &mut self,
+        slot: usize,
+        effect: &mut Effect,
+        part: usize,
+        struck: usize,
+        at: V3,
+        share: Fx,
+    ) -> i32 {
+        let victim = quarry_victim(slot);
+        if effect.already_hit(part, victim) {
+            return 0;
+        }
+        let Some(mut beast) = self.monsters[slot] else {
+            return 0;
+        };
+        if !beast.alive() {
+            return 0;
+        }
         let raw = Fx::from_int(effect.damage())
             .mul(share)
             .mul(preying(effect.class, beast.disabled()))
@@ -18626,7 +18944,10 @@ fn rider_acts(
                 // Coagulate, not whatever sits in slot two -- which for her
                 // is Judgement, on the other bar, so `Q` aboard with a full
                 // dark bar did nothing (2026-11-08, from a replay).
-                if let Some(kind) = input
+                if let Some(kind) = asked_ability(p, input).filter(|k| p.can_throw(*k, out)) {
+                    begin_ability(p, kind);
+                    begin_move(p, who, kind, input, scene, false)
+                } else if let Some(kind) = input
                     .has(Input::SPECIAL)
                     .then(|| keyed_q(p))
                     .flatten()

@@ -1237,6 +1237,49 @@ pub fn behind_path(who: usize, look: Input, reach: Fx, side: Fx, scene: &Scene) 
     }
 }
 
+/// **The line of the Dual mage's Twin lance** (her ability): the lance's own
+/// line from behind her ([`behind_path`], `aimed`) carried on to `reach`
+/// past her, ending at the first thing that is solid -- the floor, a wall, or
+/// a planted shield -- and going through everything else. A wall behind her
+/// back does not end it: the search starts beside her.
+pub fn twin_lance_path(aimed: Path, who: usize, reach: Fx, scene: &Scene) -> Path {
+    let most = reach.add(t::behind_back());
+    let whole = soaked(through(aimed, most), most, scene.arena);
+    let rest = Path {
+        from: whole.at(t::behind_back()),
+        to: whole.to,
+    };
+    let mut end = rest.length();
+    if let Some(floor) = floor_along(rest, scene) {
+        end = end.min(floor);
+    }
+    let (met, n) = every_along(
+        rest,
+        Fx::ZERO,
+        who as u8,
+        scene,
+        Targets::none().walls().stones(),
+    );
+    for contact in met[..n].iter().flatten() {
+        let solid = match *contact {
+            Contact::Terrain { .. } => true,
+            // The stones a Bulwark puts in the field are his planted shield.
+            Contact::Stone { index, .. } => matches!(
+                scene.players[index / crate::class::MAX_STRUCTURES].mechanic,
+                Mechanic::Shield(_)
+            ),
+            _ => false,
+        };
+        if solid {
+            end = end.min(contact.dist());
+        }
+    }
+    Path {
+        from: whole.from,
+        to: rest.at(end),
+    }
+}
+
 /// **Where a chain of lightning goes next** (2026-10-12): the body nearest
 /// the bolt's line -- from `from` to `near` -- no further than `reach` from
 /// it, with nothing solid between `from` and it, and not one of `spent`. The
@@ -2395,6 +2438,34 @@ pub fn planted_ahead(
         stones,
         arena,
     )
+}
+
+/// **Where the Bear's paw comes down** (the Champion's ability): on the line
+/// of his swing, `reach` out. Standing, that is the floor ahead of him along
+/// his flat facing (or the footing at his own height nearest it, past an
+/// edge); off the ground it is along the look, as his air hammer is, and no
+/// lower than what is under it. `rests` is how far over the floor the paw's
+/// middle stops. Not a sixth line of effect: the move is a swing, and this is
+/// the second, further thing the swing puts in the world.
+pub fn bear_lands(
+    pos: V3,
+    facing: V3,
+    look: V3,
+    grounded: bool,
+    reach: Fx,
+    rests: Fx,
+    arena: &Terrain,
+) -> V3 {
+    let flat = V3::new(facing.x, Fx::ZERO, facing.z).normalized();
+    let out = if grounded {
+        pos.add(flat.scale(reach))
+    } else {
+        origin(pos).add(look.scale(reach))
+    };
+    let from = V3::new(out.x, out.y.max(origin(pos).y), out.z);
+    let floor = arena.floor_below(from).add(rests);
+    let y = if grounded { floor } else { out.y.max(floor) };
+    V3::new(out.x, y, out.z)
 }
 
 /// **How far along a line from `from` it meets the floor**, of whichever land

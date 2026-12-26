@@ -25,6 +25,7 @@ mod arenas;
 mod bag;
 mod bake;
 mod bars;
+mod bear;
 mod beast;
 mod blades;
 mod brackenmaw;
@@ -34,6 +35,7 @@ mod bredskin;
 mod brushwork;
 mod cairns;
 mod carapace;
+mod cart;
 mod cave;
 mod claimed;
 mod climblight;
@@ -119,6 +121,7 @@ mod trophies;
 #[cfg(test)]
 mod trunk_gap;
 mod tutorial;
+mod twinlance;
 mod typeface;
 mod valley;
 mod veil;
@@ -281,6 +284,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // the way here (`--picked`, the front screen's Versus). A room's link
     // does not carry it, so friends are asked.
     let drafting = drafts() && !opts.flag("--picked");
+    // `--cart`: a shut cart a few metres ahead of player one (`sim::cart`), on
+    // the lab's long open floor unless somewhere else was asked for.
+    if opts.flag("--cart") {
+        return cart_world(opts, dummy);
+    }
     // `--quarry [metres]`: the quarry's tail alone on flat ground, player one
     // that far from where it lies.
     if opts.flag("--quarry") && !opts.flag("--heave") {
@@ -341,6 +349,37 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
             dummy,
         ),
     }
+}
+
+/// See `--cart` in [`start_world`].
+fn cart_world(opts: &platform::Options, dummy: Dummy) -> World {
+    let classes = chosen_classes(opts);
+    let mut w = if opts.value("--arena").is_some() || opts.flag("--valley") {
+        picker::world(chosen_start(opts), classes, false, 2)
+    } else {
+        let mut w = World::versus_in(World::seats_of(classes), sim::arena::ArenaId::LAB);
+        w.seats = chosen_players(opts);
+        // Out past the lab's own stands, where the floor goes on empty.
+        let seats = w.seats as usize;
+        for (i, p) in w.players.iter_mut().enumerate().take(seats) {
+            p.pos = sim::V3::new(
+                sim::Fx::from_int(150),
+                sim::Fx::ZERO,
+                sim::Fx::from_int(i as i32 * 4),
+            );
+            p.facing = sim::V3::new(sim::Fx::ONE, sim::Fx::ZERO, sim::Fx::ZERO);
+        }
+        w
+    };
+    w.put_cart_ahead();
+    // `SHOT_CART_LASH=2,3`: those seats start lashed to the mast, for a
+    // picture of more of them than a script can drive. A screenshot hook only.
+    if let Some(seats) = platform::env("SHOT_CART_LASH") {
+        for i in seats.split(',').filter_map(|v| v.trim().parse::<u8>().ok()) {
+            w.cart.lashed |= 1 << (i % MAX_PLAYERS as u8);
+        }
+    }
+    if w.seats > 2 { w } else { seated(w, dummy) }
 }
 
 fn main() {
@@ -472,6 +511,8 @@ fn assemble(app: &mut App) {
         .add_plugins(pod_stopgap::PodPlugin)
         .add_plugins(splats::SplatsPlugin)
         .add_plugins(swing::SwingPlugin)
+        .add_plugins(bear::BearPlugin)
+        .add_plugins(twinlance::TwinLancePlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(warm::WarmPlugin)
@@ -525,6 +566,7 @@ fn assemble(app: &mut App) {
                 veil::setup,
                 keep::setup,
                 scrape::setup,
+                cart::setup,
             ),
         )
         .add_systems(
@@ -566,6 +608,7 @@ fn assemble(app: &mut App) {
                     pose_models,
                     swing_coats,
                     scrape::place,
+                    cart::place,
                 )
                     .chain(),
                 place_shields,
@@ -2263,9 +2306,16 @@ fn shot_form(w: &mut World) {
 /// caught, `SHOT_AT=20,6.55,10.4` beside the range tower's north face with
 /// `--arena range`, `DEMO=0` and `SHOT_FRAME=40` lands on the hang.
 fn shot_at(w: &mut World) {
-    // `SHOT_AT2` stands player two the same way, and `SHOT_FACE=a,b` turns
+    // `SHOT_AT2` stands player two the same way (`SHOT_AT3` and `4` the others
+    // of `--players`), and `SHOT_FACE=a,b` turns
     // each to face `a` and `b` degrees round from `+x` toward `+z`.
-    for (seat, key) in [(0, "SHOT_AT"), (1, "SHOT_AT2")] {
+    let seats = [
+        (0, "SHOT_AT"),
+        (1, "SHOT_AT2"),
+        (2, "SHOT_AT3"),
+        (3, "SHOT_AT4"),
+    ];
+    for (seat, key) in seats {
         if let Some(spec) = platform::env(key) {
             shot_at_seat(w, seat, &spec);
         }
@@ -8636,6 +8686,22 @@ fn tick_sim(
         sim.rehearsing = Some(0);
         sim.paused = false;
     }
+    // **The cart's words** (`sim::cart`), for a developer until they have a
+    // home of their own: `Home` takes up the hauling line or puts it down,
+    // `End` opens the cart, `Delete` lashes or unlashes. On the wire, as every
+    // word is.
+    if dev_mode() && sim.cur.cart.there {
+        use sim::input::{CrewWord, Travel};
+        for (key, word) in [
+            (KeyCode::Home, CrewWord::Haul),
+            (KeyCode::End, CrewWord::Open),
+            (KeyCode::Delete, CrewWord::Lash),
+        ] {
+            if keys.just_pressed(key) {
+                sim.travel = Travel::crew(word);
+            }
+        }
+    }
     if keys.just_pressed(KeyCode::F1) {
         // Toggled here rather than in the debug module so all input reading
         // stays in one place.
@@ -8762,6 +8828,11 @@ fn tick_sim(
         } else {
             picker::toggle(&sim.cur)
         };
+    }
+    // `0`: your class's ability (`sim::moves::ability`), a developer's key
+    // while no player's button has it.
+    if dev_mode() && keys.just_pressed(KeyCode::Digit0) {
+        sim.travel = sim::input::Travel::ABILITY;
     }
     // `V`: back to the valley -- Hearth's square, with the journey kept.
     if dev_mode() && keys.just_pressed(KeyCode::KeyV) {
@@ -8947,9 +9018,9 @@ fn tick_sim(
             // The third and fourth are people on other machines (`online`),
             // and send nothing here.
             let mut pair = [SimInput::default(); MAX_PLAYERS];
-            pair[0] = rehearsed
-                .unwrap_or_else(|| scripted_or(scripted, held))
-                .travelling(travel)
+            let mine = rehearsed.unwrap_or_else(|| scripted_or(scripted, held));
+            pair[0] = mine
+                .travelling(word_of(travel, mine))
                 .tuning(sim.tunes.next());
             // The Novice's hands are the world's own now: it presses the
             // seat (`sim::salvage::Carry::press`), nothing is masked here.
@@ -9068,7 +9139,8 @@ fn tick_sim(
             // What was picked up and fed, for this game's bag and morphs.
             let me = sim.local_player();
             keeping.record(&sim.prev, &pair, &sim.cur, me);
-            if asked != sim::input::Travel::NONE {
+            // The ability's word is not a trip.
+            if asked != sim::input::Travel::NONE && asked != sim::input::Travel::ABILITY {
                 // A new fight: nothing to interpolate from. (Player two sits
                 // a hunt out unless a person has their keys -- the
                 // simulation's doing now, from `World::seats`.)
@@ -9084,8 +9156,9 @@ fn tick_sim(
         for _ in 0..ticks {
             let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
             let travel = std::mem::take(&mut sim.travel);
-            let local = scripted_or(scripted, held)
-                .travelling(travel)
+            let mine = scripted_or(scripted, held);
+            let local = mine
+                .travelling(word_of(travel, mine))
                 .tuning(sim.tunes.next());
             let was = sim.cur.frame;
             online::step(&mut sim, local, &mut scape, &mut keeping, &mut coach);
@@ -9165,6 +9238,16 @@ pub fn save_replay(sim: &mut Sim) {
             sim.saved = Some(at);
         }
         None => platform::log("the replay could not be saved"),
+    }
+}
+
+/// The word this tick sends: what was asked for, or else the script's own
+/// (`SHOT_PRESS`'s `X` or the crew's).
+fn word_of(asked: sim::input::Travel, input: SimInput) -> sim::input::Travel {
+    if asked == sim::input::Travel::NONE {
+        input.travel
+    } else {
+        asked
     }
 }
 
@@ -9532,7 +9615,9 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
 /// first frame, and then nothing -- so a capture can land on a move of any
 /// class at the frame it wants, held or tapped, without a person at the
 /// controls. Keys are `L`, `M`, `R`, `E`, `Q`, `SPACE`, `SHIFT`, `W`, `A`,
-/// `S` and `D`, joined with `+`; `_` is nothing. `SHOT_LOOK=<pitch>` is the
+/// `S` and `D`, and `X` for the class's ability (no key is held for it: it is
+/// the word the developer's `0` sends), joined with `+`; `_` is nothing.
+/// `SHOT_LOOK=<pitch>` is the
 /// pitch to look at (the wire's own units; negative looks down), facing the
 /// way she started. `SHOT_PRESS=R:20,_:2,R:3` holds right click twenty frames,
 /// lets go for two, and taps it.
@@ -9550,9 +9635,13 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
             Some((parse_press(&spec), pitch))
         })
         .as_ref()?;
-    let (bits, pitch, yaw) = held_at(steps, w.frame, *pitch);
-    let yaw = yaw.unwrap_or_else(|| aim_toward(w.players[0].facing));
-    Some(SimInput::new(bits).looking(yaw, pitch))
+    let (bits, pitch) = held_at(steps, w.frame, *pitch);
+    let aim = heading_at(steps, w.frame).unwrap_or_else(|| aim_toward(w.players[0].facing));
+    Some(
+        SimInput::new(bits)
+            .looking(aim, pitch)
+            .travelling(word_at(steps, w.frame)),
+    )
 }
 
 /// `SHOT_PRESS2=keys:frames,...` (2026-12-16): the same script for **player
@@ -9580,33 +9669,53 @@ fn shot_press2(w: &sim::World) -> Option<SimInput> {
         })
         .as_ref()?;
     let toward = w.players[0].pos.sub(w.players[1].pos);
-    let (bits, pitch, yaw) = held_at(steps, w.frame, *pitch);
-    Some(SimInput::new(bits).looking(yaw.unwrap_or_else(|| aim_toward(toward)), pitch))
+    let (bits, pitch) = held_at(steps, w.frame, *pitch);
+    let aim = heading_at(steps, w.frame).unwrap_or_else(|| aim_toward(toward));
+    Some(
+        SimInput::new(bits)
+            .looking(aim, pitch)
+            .travelling(word_at(steps, w.frame)),
+    )
 }
 
 /// One step of a `SHOT_PRESS` script: the keys held, for how many frames,
 /// and the pitch from there on if the step names one (`P-4000`, with the
-/// keys: the wire's own units, negative down), and the way to face from there
-/// on (`Y90`: degrees round from +x toward +z).
-type Step = (u16, u32, Option<i16>, Option<u16>);
+/// keys: the wire's own units, negative down), its heading
+/// (`H90` or `Y90`), and the word it says (`X`, `HAUL`, `OPEN`, `LASH`).
+type Step = (u16, u32, Option<i16>, Option<u16>, sim::input::Travel);
 
 /// The steps of a `SHOT_PRESS` spec.
 fn parse_press(spec: &str) -> Vec<Step> {
     spec.split(',')
         .filter_map(|step| {
             let (keys, frames) = step.trim().split_once(':')?;
-            let (mut pitch, mut yaw) = (None, None);
+            let mut pitch = None;
+            let mut heading = None;
+            let mut word = sim::input::Travel::NONE;
             let bits = keys.split('+').fold(0u16, |bits, key| {
                 let key = key.trim().to_uppercase();
-                if let Some(p) = key.strip_prefix('P') {
-                    pitch = p.parse().ok();
+                // The crew's words (`sim::cart`), said on the step's first
+                // frame.
+                if let Some(w) = match key.as_str() {
+                    "HAUL" => Some(sim::input::CrewWord::Haul),
+                    "OPEN" => Some(sim::input::CrewWord::Open),
+                    "LASH" => Some(sim::input::CrewWord::Lash),
+                    _ => None,
+                } {
+                    word = sim::input::Travel::crew(w);
                     return bits;
                 }
-                if let Some(y) = key.strip_prefix('Y') {
-                    yaw = y
-                        .parse::<f32>()
-                        .ok()
-                        .map(|d| aim_from_radians(d.to_radians()));
+                // `H90` or `Y90`: look that many degrees round from `+x`,
+                // toward `+z`, from here on.
+                if let Some(h) = key
+                    .strip_prefix(['H', 'Y'])
+                    .and_then(|h| h.parse::<i32>().ok())
+                {
+                    heading = Some((h.rem_euclid(360) as u32 * 65536 / 360) as u16);
+                    return bits;
+                }
+                if let Some(p) = key.strip_prefix('P') {
+                    pitch = p.parse().ok();
                     return bits;
                 }
                 bits | match key.as_str() {
@@ -9621,26 +9730,54 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     "A" => SimInput::A,
                     "S" => SimInput::S,
                     "D" => SimInput::D,
+                    "X" => {
+                        word = sim::input::Travel::ABILITY;
+                        0
+                    }
                     _ => 0,
                 }
             });
-            Some((bits, frames.trim().parse().ok()?, pitch, yaw))
+            Some((bits, frames.trim().parse().ok()?, pitch, heading, word))
         })
         .collect()
 }
 
+/// The heading the script has set by `frame`, if it has set one.
+fn heading_at(steps: &[Step], frame: u32) -> Option<u16> {
+    let (mut start, mut heading) = (0, None);
+    for &(_, frames, _, set, _) in steps {
+        if start > frame {
+            break;
+        }
+        heading = set.or(heading);
+        start += frames;
+    }
+    heading
+}
+
+/// The word said on `frame`: a step's, on its first.
+fn word_at(steps: &[Step], frame: u32) -> sim::input::Travel {
+    let mut start = 0;
+    for &(_, frames, _, _, word) in steps {
+        if start == frame {
+            return word;
+        }
+        start += frames;
+    }
+    sim::input::Travel::NONE
+}
+
 /// The keys a script holds on `frame`, and the pitch it has then.
-fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16, Option<u16>) {
-    let (mut left, mut pitch, mut yaw) = (frame, first, None);
-    for &(keys, frames, set, turn) in steps {
+fn held_at(steps: &[Step], frame: u32, first: i16) -> (u16, i16) {
+    let (mut left, mut pitch) = (frame, first);
+    for &(keys, frames, set, ..) in steps {
         pitch = set.unwrap_or(pitch);
-        yaw = turn.or(yaw);
         if left < frames {
-            return (keys, pitch, yaw);
+            return (keys, pitch);
         }
         left -= frames;
     }
-    (0, pitch, yaw)
+    (0, pitch)
 }
 
 fn demo_input(w: &sim::World, frame: u32) -> SimInput {
@@ -9872,6 +10009,8 @@ fn apply_poses(
     let stands: [(Vec3, Quat); MAX_PLAYERS] = std::array::from_fn(|owner| {
         let p = frame.players[owner];
         let (origin, turn) = body_frame(&p, fades.0[owner].turn(), lifts[owner]);
+        // A body roped to the cart's mast leans as it is swung.
+        let turn = cart::sway(&sim.prev, &sim.cur, owner) * turn;
         let jolt = stricken.fighter(owner);
         if jolt.stamp == 0 {
             return (origin, turn);
@@ -10303,7 +10442,7 @@ fn drive_camera(
         }
         // `SHOT_EYE`: the camera anywhere, looking at a point -- last, so
         // it wins over the rest.
-        if let Some((eye, at)) = shot_eye() {
+        if let Some((eye, at)) = shot_eye().or_else(|| cart::shot_eye(&sim)) {
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
         }

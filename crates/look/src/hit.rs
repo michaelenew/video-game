@@ -213,16 +213,16 @@ pub const BLOOD: usize = 12;
 const KINDS: [&[u8]; 6] = [
     // Bulwark.
     b"BBBBBFB",
-    // Champion.
-    b"CBPCUPCUCCBPCCPCBPBCUBFFF",
+    // Champion; the last is his ability, the Bear, a heavy blunt.
+    b"CBPCUPCUCCBPCCPCBPBCUBFFFB",
     // Reaver.
     b"CCFCFPCFCCP",
     // Elementalist.
     b"PUUFPBBPUBUUBUUU",
     // Blood mage.
     b"PCCUCFCUCBCCCP",
-    // Dual mage.
-    b"PLFFPFBBLBFUBCLLPC",
+    // Dual mage; the last is her ability, the Twin lance, a thrust.
+    b"PLFFPFBBLBFUBCLLPCP",
 ];
 
 /// The kind of move `kind` of `class`. `bare`: a Novice's empty hands, which
