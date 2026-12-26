@@ -3083,3 +3083,8 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 17:20 UTC — Challenge courses, not one click at a time
 
 - The owner changed the lesson: all clicks at once, then timed courses of targets (one a click, then combinations), best times kept; many courses a class. Their words: `docs/world/first-hour/direction.md`. Systems stops the one-click class and the Dual mage's one-hand mend; Creature's first-hunt animal is to be measured again with the whole class.
+
+## 2026-12-26 17:55 UTC — The Lever merged; the five abilities are on the line
+
+- **Systems b805269b merged** (offer 21, the Shadow Reaver's Lever). The lead's gate on a head holding the line 7bcccc61: PASS, 960 s, 3,717 passed (8 programs left out as unchanged); page built from it, exit 0, town 0.383; versus-check PASS. The line had gained documents only since, so its gate stands. No new bytes, no recorded fight re-made. Not played by hand; the films predate the tail's new skin. A merge's leftover, `crates/game/src/hud.rs.orig`, removed with this.
+- The owner the same hours: the lesson is challenge courses, not one click at a time (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
