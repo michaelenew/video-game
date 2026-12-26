@@ -547,8 +547,31 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
 pub const BOXES: usize = PLATES * 3 + 4;
 const _: () = assert!(BOXES <= MAX_PARTS);
 
+/// Half a plate's thickness and how far out its middle stands, of the girth.
+const PLATE_THICK: Fx = fx(7, 25);
+const PLATE_OUT: Fx = fx(49, 50);
+
+/// **The plate down one flank of a piece**, `s` the side, one or less one. The
+/// picture draws one on every piece; the boxes have room for the thick half.
+pub fn flank(p: &Piece, s: Fx) -> PartBox {
+    let side = p.along.cross(p.up);
+    // Seven tenths of the way round from the back.
+    let (c, k) = (fx(17, 50), fx(47, 50).mul(s));
+    let out = p.up.scale(c).add(side.scale(k));
+    PartBox {
+        centre: p.at.add(out.scale(p.girth.mul(PLATE_OUT))),
+        axes: [p.along, p.along.cross(out), out],
+        half: V3::new(
+            p.long.mul(fx(23, 25)),
+            p.girth.mul(fx(11, 20)),
+            p.girth.mul(PLATE_THICK),
+        ),
+        name: "shell",
+    }
+}
+
 /// **It as boxes**, for the picture: a core and a back plate a piece, plates down
-/// both sides of the thick half, and four spines. A plate that is off is a
+/// both flanks of the thick half, and four spines. A plate that is off is a
 /// box of nothing, so the count never changes.
 pub fn boxes(l: &Live, out: &mut [PartBox; MAX_PARTS]) -> usize {
     let tail = Tail::of(l);
@@ -578,10 +601,14 @@ pub fn boxes(l: &Live, out: &mut [PartBox; MAX_PARTS]) -> usize {
         // It stands off as it is opened.
         let off = p
             .girth
-            .mul(fx(23, 25))
+            .mul(PLATE_OUT)
             .add(tail.open(i).mul(p.girth).mul(fx(1, 2)));
         let gone = tail.plate(i) == Plate::Off;
-        let size = V3::new(p.long, p.girth.mul(fx(31, 50)), p.girth.mul(fx(1, 5)));
+        let size = V3::new(
+            p.long.mul(fx(23, 25)),
+            p.girth.mul(fx(31, 50)),
+            p.girth.mul(PLATE_THICK),
+        );
         put(
             p.at.add(p.up.scale(off)),
             [p.along, side, p.up],
@@ -590,17 +617,9 @@ pub fn boxes(l: &Live, out: &mut [PartBox; MAX_PARTS]) -> usize {
         );
     }
     for p in &pieces[..PLATES / 2] {
-        let side = p.along.cross(p.up);
         for s in [Fx::ONE.neg(), Fx::ONE] {
-            // Three quarters round from the back.
-            let (c, k) = (fx(29, 50), fx(81, 100).mul(s));
-            let out = p.up.scale(c).add(side.scale(k));
-            put(
-                p.at.add(out.scale(p.girth.mul(fx(23, 25)))),
-                [p.along, p.along.cross(out), out],
-                V3::new(p.long, p.girth.mul(fx(31, 50)), p.girth.mul(fx(1, 5))),
-                "shell",
-            );
+            let b = flank(p, s);
+            put(b.centre, b.axes, b.half, b.name);
         }
     }
     for i in [1, 4, 7, 10] {
@@ -612,7 +631,7 @@ pub fn boxes(l: &Live, out: &mut [PartBox; MAX_PARTS]) -> usize {
             p.girth.mul(fx(2, 5)),
         );
         put(
-            p.at.add(p.up.scale(p.girth.mul(fx(27, 20)))),
+            p.at.add(p.up.scale(p.girth.mul(fx(29, 20)))),
             [p.along, p.along.cross(p.up), p.up],
             if gone { V3::ZERO } else { half },
             "ridge",
