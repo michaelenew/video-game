@@ -104,6 +104,10 @@ hour needs only the gate, the yard and the South Bank brought up.
 (a rule of the place, Engine's design: past the ridges you are set back inside), then the yard and the hunt's ground. Nothing in the snapshot for either.
 Each is offered with pictures from the player's camera and walked by every mover.
 
+**Marks agreed since (map centimetres; degrees from +x toward +z).** The courses' field, 60 by 30 m, north of the road outside the gate: corners (6300, 1200)
+(12200, 2200) (11700, 5200) (5800, 4200), 8 s from the gate, 7 s from the bridge; built when the owner has played the first four. The hunt: the animal at
+(4700, -4700) facing 45, 15 m open round it; the player wakes at (6450, -800) facing 256. The gnawers **and the Riverside herd** are away until the hunt is over.
+
 ## What I need
 
 **From Underfall:** the yard larger: about 40 by 30 m of flat ground beside the gate, its furniture one table (a wall to go round, two blocks at 1.5 and 3 m, a
