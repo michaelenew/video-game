@@ -610,6 +610,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--quarry <metres>, ?quarry=24",
+                "Start a hunt of the quarry's tail, alone on flat ground, that far from where it lies under it (24 if no number is given). With DEMO=1 the script hunts it.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
@@ -962,6 +966,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run --release -p hunt --bin bredfight",
                 "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
+            ),
+            e(
+                "cargo run --release -p hunt --bin quarryfight",
+                "The scripted hunter against the quarry's tail: the five movers, each played by a beginner, a normal player, the plan itself and one who never dodges, twenty fights a row (--class, --fights, --limit in frames). Prints a table: won, lost, unfinished in three minutes, seconds, damage taken and dealt, plates broken, and which blow did the hurting.",
             ),
             e(
                 "cargo run --release -p hunt --bin waterfight",

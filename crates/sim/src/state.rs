@@ -3078,7 +3078,7 @@ impl World {
     /// hunt won, trophies, eggs, the den, the cairn's rest and travel
     /// ([`World::peaceful`]) and the class pick read.
     pub fn hunting(&self) -> bool {
-        self.creatures_here() && !self.resident()
+        self.creatures_here() && !self.resident() || self.quarry_here()
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -3812,6 +3812,12 @@ impl World {
                     advance_clocks(p, afloat);
                     step_aloft(p, &field, here, None, afloat);
                 }
+                return;
+            }
+            // The quarry's is fought on the plain, which is the valley's,
+            // and starts again as a hunt outside it does.
+            if self.quarry_here() {
+                self.quarry_again();
                 return;
             }
             // **A hunt in the valley does not start again.** Won, the place
@@ -5228,6 +5234,7 @@ impl World {
             } else if objective::won(&self.lore)
                 || !self.monsters.iter().flatten().any(Monster::alive)
                     && pack::beaten(&self.critters)
+                    && !self.quarry_alive()
             {
                 0
             } else if !standing {
@@ -7246,7 +7253,7 @@ impl World {
                 let worth = Fx::from_int(t::shoulder_damage())
                     .mul(preying(p.class, false))
                     .to_int();
-                self.bred.hurt(slot, worth);
+                self.bred.hurt_at(slot, worth, at);
                 freeze(&mut self.players[i], t::shoulder_freeze());
                 struck = true;
             }
@@ -14969,7 +14976,8 @@ impl World {
             if let Some(slot) =
                 (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
             {
-                self.bred.hurt(slot, raw);
+                let met = self.bred_met(slot, &box_out);
+                self.bred.hurt_at(slot, raw, met);
                 return true;
             }
         }
@@ -15042,7 +15050,7 @@ impl World {
                 let raw = Fx::from_int(m.damage)
                     .mul(preying(Class::ShadowReaver, false))
                     .to_int();
-                self.bred.hurt(slot, raw);
+                self.bred.hurt_at(slot, raw, ghost.pos);
                 shadow::mark_cut(&mut self.players[owner], victim);
             }
         }
@@ -20449,7 +20457,7 @@ impl World {
             if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
                 return 0;
             }
-            let dealt = self.bred.hurt(slot, x);
+            let dealt = self.bred.hurt_at(slot, x, th.pos);
             if dealt > 0 {
                 let at = self.bred.live[slot].pos();
                 self.spill(
@@ -21919,7 +21927,8 @@ impl World {
                     }
                     met.creatures.set(Met::BRED_AT + slot);
                     hit = true;
-                    self.bred.hurt(slot, damage);
+                    let met = self.bred_met(slot, &volume);
+                    self.bred.hurt_at(slot, damage, met);
                 }
             }
 
