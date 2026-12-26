@@ -3407,6 +3407,7 @@ fn setup(
                         MeshMaterial3d(skin.clone()),
                         Transform::default(),
                         BodyPart { owner, joint },
+                        hitfx::Of::new(hitfx::Who::Fighter(owner)),
                     ));
                 }
                 for joint in BALLS {
@@ -3415,6 +3416,7 @@ fn setup(
                         MeshMaterial3d(skin.clone()),
                         Transform::default(),
                         BodyBall { owner, joint },
+                        hitfx::Of::new(hitfx::Who::Fighter(owner)),
                     ));
                 }
             });
@@ -9809,6 +9811,7 @@ fn apply_poses(
     mut shadow_roots: Posed<ShadowRoot, Fighter, BodyPart, ShadowPart>,
     mut shadow_parts: Posed<ShadowPart, Fighter, BodyPart, ShadowRoot>,
     mut joints: ResMut<Joints>,
+    stricken: Res<hitfx::Stricken>,
 ) {
     let frame = interpolate(&sim.prev, &sim.cur, sim.clock.alpha());
     // The time a picture stands for: real, except under `SHOT_SLOW`, where a
@@ -9851,19 +9854,36 @@ fn apply_poses(
     let lifts: [f32; MAX_PLAYERS] = std::array::from_fn(|owner| {
         view::dodge::drawn_lift(&frame.players[owner], &skins[owner], &skeletons[owner])
     });
+    // Where each body stands this picture: with its answer to a blow
+    // (`hitfx`), which rocks it about its feet over the pose the stun gives it.
+    // The camera and the aim are read off the simulation and never move.
+    let stands: [(Vec3, Quat); MAX_PLAYERS] = std::array::from_fn(|owner| {
+        let p = frame.players[owner];
+        let (origin, turn) = body_frame(&p, fades.0[owner].turn(), lifts[owner]);
+        // A body roped to the cart's mast leans as it is swung.
+        let turn = cart::sway(&sim.prev, &sim.cur, owner) * turn;
+        let jolt = stricken.fighter(owner);
+        if jolt.stamp == 0 {
+            return (origin, turn);
+        }
+        let mut t = Transform::from_translation(origin).with_rotation(turn);
+        hitfx::Jolt {
+            about: origin,
+            ..jolt
+        }
+        .apply(&mut t);
+        (t.translation, t.rotation)
+    });
     for (fighter, mut tf) in roots.iter_mut() {
-        let p = frame.players[fighter.0];
-        let (origin, turn) = body_frame(&p, fades.0[fighter.0].turn(), lifts[fighter.0]);
+        let (origin, turn) = stands[fighter.0];
         tf.translation = origin;
-        tf.rotation = cart::sway(&sim.prev, &sim.cur, fighter.0) * turn;
+        tf.rotation = turn;
     }
 
     // The shield hand, in the arena rather than in the character's own space,
     // so whatever is holding something can be placed against it.
     for owner in 0..MAX_PLAYERS {
-        let p = frame.players[owner];
-        let (origin, turn) = body_frame(&p, fades.0[owner].turn(), lifts[owner]);
-        let turn = cart::sway(&sim.prev, &sim.cur, owner) * turn;
+        let (origin, turn) = stands[owner];
         // The body's **left** hand, which in a drawn pose is not the slot of
         // that name -- see `view::hand_joint`.
         let (at, rot) = skins[owner].box_of(&skeletons[owner], view::hand_joint(true));

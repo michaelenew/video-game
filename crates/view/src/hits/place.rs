@@ -8,7 +8,7 @@
 //! to the creature's middle. Drawing only; nothing is decided by it.
 
 use crate::bars::{self, BRED_AT};
-use crate::hits::By;
+use crate::hits::{By, FIGHTERS_AT, fighter};
 use sim::World;
 use sim::beast::MAX_PARTS;
 use sim::breed::world::{self, PartBox};
@@ -181,7 +181,7 @@ fn parts_of(w: &World, slot: usize, into: &mut [Bx; MOST]) -> usize {
 }
 
 /// Does this stand or lie on the ground, rather than fly?
-fn on_the_ground(kind: EffectKind) -> bool {
+pub(super) fn on_the_ground(kind: EffectKind) -> bool {
     use EffectKind as K;
     matches!(
         kind,
@@ -202,6 +202,9 @@ fn on_the_ground(kind: EffectKind) -> bool {
 /// `by` is who struck it (`hits::Hits::struck`); with nobody, its top. `None`
 /// if there is no such creature to be seen.
 pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
+    if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
+        return on_a_fighter(w, seat, by);
+    }
     let creature = bars::collect(w, w, 1.0).get(slot).copied().flatten();
     // A killed one has no bar: its parts still say where it lies.
     let mut parts = [NO_BOX; MOST];
@@ -368,4 +371,84 @@ pub fn place(w: &World, slot: usize, by: Option<By>) -> Option<Place> {
         ground: false,
         size,
     })
+}
+
+/// **On a fighter**: his own column, the side of it toward who struck, at the
+/// height of the swing or of the thing thrown.
+fn on_a_fighter(w: &World, seat: usize, by: Option<By>) -> Option<Place> {
+    let (feet, r, high) = column_of(w, seat)?;
+    let thrown = by
+        .and_then(|by| by.effect)
+        .and_then(|i| w.effects.get(usize::from(i)).copied().flatten());
+    if let Some(e) = thrown.filter(|e| on_the_ground(e.kind)) {
+        let foot = v3(e.pos);
+        let away = unit([feet[0] - foot[0], 0.0, feet[2] - foot[2]]).unwrap_or([0.0; 3]);
+        let at = [
+            feet[0] - away[0] * r,
+            feet[1] + LOW.min(high * 0.5),
+            feet[2] - away[2] * r,
+        ];
+        let dir = unit([away[0] * 0.5, 1.0, away[2] * 0.5]).unwrap_or([0.0, 1.0, 0.0]);
+        return Some(Place {
+            at,
+            into: at,
+            dir,
+            ground: true,
+            size: size_of(r, high),
+        });
+    }
+    // Nobody named: the top of him, as a creature's.
+    let Some(by) = by else {
+        let at = [feet[0], feet[1] + high, feet[2]];
+        return Some(Place {
+            at,
+            into: at,
+            dir: [0.0, 1.0, 0.0],
+            ground: false,
+            size: size_of(r, high),
+        });
+    };
+    let p = w.players.get(usize::from(by.seat))?;
+    let chest = {
+        let p = v3(p.pos);
+        [p[0], p[1] + CHEST, p[2]]
+    };
+    let from = thrown.map_or(chest, |e| v3(e.pos));
+    Some(facing(feet, r, high, from, v3(p.facing)))
+}
+
+/// Where a blow from `from` met a column, `ahead` being the way the striker
+/// faces, for one standing inside it.
+fn facing(feet: V, r: f32, high: f32, from: V, ahead: V) -> Place {
+    let dir = unit([feet[0] - from[0], 0.0, feet[2] - from[2]])
+        .or_else(|| unit([ahead[0], 0.0, ahead[2]]))
+        .unwrap_or([1.0, 0.0, 0.0]);
+    let y = from[1].clamp(feet[1] + high * 0.25, feet[1] + high * 0.9);
+    let at = [feet[0] - dir[0] * r, y, feet[2] - dir[2] * r];
+    Place {
+        at,
+        into: [feet[0], y, feet[2]],
+        dir,
+        ground: false,
+        size: size_of(r, high),
+    }
+}
+
+/// The size a creature of a fighter's build would be taken for.
+fn size_of(r: f32, high: f32) -> f32 {
+    (high * 0.5).max(2.0 * r * 0.33)
+}
+
+fn column_of(w: &World, seat: usize) -> Option<(V, f32, f32)> {
+    w.is_present(seat).then(|| fighter::column(w, seat))
+}
+
+/// **Where a creature's blow met the fighter in `slot`**: `beast` is the
+/// creature's slot (`bars`').
+pub fn place_from(w: &World, slot: usize, beast: usize) -> Option<Place> {
+    let (feet, r, high) = column_of(w, slot.checked_sub(FIGHTERS_AT)?)?;
+    let mut from = fighter::beast_at(w, beast).unwrap_or(feet);
+    // A great one's middle is far over his head: its blow comes at his chest.
+    from[1] = from[1].min(feet[1] + high * 0.66);
+    Some(facing(feet, r, high, from, [1.0, 0.0, 0.0]))
 }
