@@ -38,3 +38,4 @@
 - Engine lead (12-23): a short bred creature cannot be hit by a left click (row 11, 0.38 m tall: 0 damage from every class at 1.2 to 3 m). Likely, not checked: `state.rs`, the `aim::Kind::Swing` arm asks `aim::swing_stands` only when `scene.critters.any()`. Case in shelf-r4/results.md.
 - Systems (12-23): no way to heal on the roof; four walkers asked.
 - Look lead (12-23): bones as bone, the ring's lumps as broken rock, a soft edge to the seep, the southern hunter lost against the pines (shelf-r4/results.md).
+- Look lead (12-26, by way of the Underfall lead; pictures look22/joined/final_11, final_12): on the bowl the bones by the hole and the ring's round things are drawn as grey stumps; wanted pale bone, curved ribs, pale round things. If the ribs need other solids, that is ours (`open/marks.rs`, `skeleton`): for our next round.
