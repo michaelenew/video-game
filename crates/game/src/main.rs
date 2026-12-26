@@ -28,6 +28,7 @@ mod bars;
 mod beast;
 mod blades;
 mod bowl_ground;
+mod bowl_trees;
 mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
