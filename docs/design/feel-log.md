@@ -11720,3 +11720,17 @@ and a whole turn on it (0.67).
 is no place behind and level that is not inside the hill.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-26 — Broken ground: the crown's doors eased
+
+**Changed** `HeaveCrownDrop` 0.85 to 0.35, `HeaveDoorSteepen` 0.9 to 0.2,
+`HeaveDoorTilt` 0.55 to 0.1, `HeaveDoorLift` 0.9 m to 0.2 m, from the numbers of
+exploration 0046's prototype.
+
+**Why** On those numbers a plate that dropped into the crown stood beside one
+stood on edge: steps of 7 m, where the design says about 3 and the shortest full
+held jump is 3.9. In `tests/heave.rs` the movers jumping the ridge stuck in the
+crack in about one crossing in eight. Now the highest step is 3.0 m and none
+stick.
+
+**Verdict** open; not played by a hand, and not yet drawn.

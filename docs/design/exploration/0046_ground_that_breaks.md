@@ -1,6 +1,6 @@
 # 0046: Ground that breaks
 
-2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The prototype is `crates/sim/tests/heave_proto.rs`: pictures, timings and one property, not game code.
+2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The pictures and timings here are from a throwaway prototype, since removed. **Step 1 of the order below is built** (`sim::heave`, held by `crates/sim/tests/heave.rs` and `heave_carry.rs`; try it with `World::heave_range`). Three things differ from the prototype: the tilt is measured outward from the line on both sides (it was mirrored on one); the ground breaks one 6 m step behind the head, replaying that step's pace; and the crown's doors are gentler, because the prototype's numbers left steps of 7 m at the crown that no mover could jump (now 3.0 m at most).
 
 ## The idea
 
