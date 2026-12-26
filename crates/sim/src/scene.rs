@@ -23,6 +23,7 @@ use crate::breed::quarry::{self, Doing, Plate, Tail};
 use crate::cart::{FarEnd, IronState};
 use crate::cart_shape as shape;
 use crate::class::Class;
+use crate::effects::EffectKind;
 use crate::fixed::Fx;
 use crate::input::{CrewWord, Input, Travel};
 use crate::math::{V3, atan2_turns, wide_flat_len};
@@ -217,6 +218,9 @@ pub enum Until {
     /// Cracked and prised some way open, or off.
     Open(usize),
     Off(usize),
+    /// The plate is off and the thorns have been into where it was (or have
+    /// had their chance, long since).
+    Thorned,
     CartOpen,
     /// Engine `k`'s iron is fast in something.
     Fast(usize),
@@ -321,7 +325,7 @@ static DACES: [Cue; 4] = [
     ABOARD,
 ];
 
-/// The Reaver: into the crack, and levers it wider.
+/// The Reaver: across by her shadow on to the crack, and the Lever in it.
 static REAVERS: [Cue; 4] = [
     MARCH,
     scatter(root(220, 80)),
@@ -346,7 +350,7 @@ static BLOODS: [Cue; 4] = [
         piece(PLATE, -80, -20),
         30,
         At::Short(PLATE),
-        Until::Off(PLATE),
+        Until::Thorned,
     ),
     ABOARD,
 ];
@@ -356,7 +360,7 @@ static MARENS: [Cue; 4] = [
     MARCH,
     scatter(root(340, 90)),
     strike(
-        Until::Off(PLATE),
+        Until::Thorned,
         piece(GRIPPED, -40, 0),
         12,
         At::Short(GRIPPED),
@@ -424,6 +428,8 @@ struct Hand {
 /// The latest after the tail has come down that the Vise is still worth
 /// pressing: it takes over a second to close.
 const JUST_DOWN: u16 = 20;
+/// The latest after the plate is off that the lance waits for the thorns.
+const THORNS_BY: u16 = 240;
 /// Frames a jump is held: to clear the deck, and the tail.
 const JUMP_HELD: u8 = 16;
 /// Frames the key is up between two presses.
@@ -451,6 +457,13 @@ pub struct Crew {
     opened: bool,
     /// Frames the sockets have lain waiting for the irons.
     waited: u16,
+    /// Frames the second engine holds its iron after the first is away, so
+    /// that the two strike together: the first to bite sets the tail running.
+    hold_fire: u16,
+    /// The Blood mage's thorns have been seen to burst.
+    thorned: bool,
+    /// Frames since the drill's plate came off.
+    off_for: u16,
     /// Frames since the tail last came down, nought while it is up.
     down_for: u16,
 }
@@ -474,6 +487,14 @@ impl Crew {
         } else {
             0
         };
+        self.thorned |= w
+            .effects
+            .iter()
+            .flatten()
+            .any(|e| e.kind == EffectKind::Thorns && e.thorns_grown(e.age) > 0);
+        if tail.plate(PLATE) == Plate::Off {
+            self.off_for = self.off_for.saturating_add(1);
+        }
         let mut inputs = std::array::from_fn(|seat| self.play(w, seat));
         self.volley(w, &mut inputs);
         inputs
@@ -506,6 +527,7 @@ impl Crew {
             .map(|k| w.cart.irons[k].part as usize)
             .next();
         let mut shots: [Option<Input>; 2] = [None; 2];
+        let mut flies = [0; 2];
         for k in [1, 0] {
             if !manned(k) {
                 continue;
@@ -516,10 +538,10 @@ impl Crew {
                     continue;
                 }
                 let at = look(w, seat, target(w, seat, At::Plate(n)));
-                if let Some(m) = w.iron_would_bite(k, seat, at)
+                if let Some((m, frames)) = w.iron_would_bite(k, seat, at)
                     && (shares || Some(m) != taken)
                 {
-                    shots[k] = Some(at);
+                    (shots[k], flies[k]) = (Some(at), frames);
                     taken = Some(m);
                     break;
                 }
@@ -530,6 +552,18 @@ impl Crew {
         });
         if !(both || self.waited > ALONE_AFTER) {
             return;
+        }
+        // The longer flight goes first.
+        if self.hold_fire > 0 {
+            self.hold_fire -= 1;
+            if self.hold_fire > 0 {
+                return;
+            }
+        } else if let [Some(_), Some(_)] = shots
+            && flies[0] != flies[1]
+        {
+            shots[usize::from(flies[1] < flies[0])] = None;
+            self.hold_fire = flies[0].abs_diff(flies[1]);
         }
         for k in 0..2 {
             let seat = GUNNERS[k];
@@ -548,6 +582,7 @@ impl Crew {
         let cues = script(seat);
         let seen = Seen {
             opened: self.opened,
+            thorned: self.off_for > 0 && (self.thorned || self.off_for > THORNS_BY),
             just_down: (1..=JUST_DOWN).contains(&self.down_for),
         };
         let hand = &mut self.hands[seat];
@@ -563,7 +598,7 @@ impl Crew {
         let (input, done) = hand.act(w, seat, now.act, seen);
         let met = match now.until {
             Until::Done => done,
-            other => holds(w, other, seen.opened),
+            other => holds(w, other, seen),
         };
         if (met || hand.on >= now.most) && n + 1 < cues.len() {
             hand.cue += 1;
@@ -585,16 +620,18 @@ impl Crew {
 #[derive(Clone, Copy)]
 struct Seen {
     opened: bool,
+    thorned: bool,
     /// The tail has this moment come down.
     just_down: bool,
 }
 
 /// Has it happened?
-fn holds(w: &World, until: Until, opened: bool) -> bool {
+fn holds(w: &World, until: Until, seen: Seen) -> bool {
     let l = &w.bred.live[0];
     let tail = Tail::of(l);
-    let open =
-        |n: usize| tail.plate(n) == Plate::Off || tail.open(n) > Fx::ZERO || (n == PLATE && opened);
+    let open = |n: usize| {
+        tail.plate(n) == Plate::Off || tail.open(n) > Fx::ZERO || (n == PLATE && seen.opened)
+    };
     match until {
         Until::Done => false,
         Until::Burst => tail.doing() != Doing::Under,
@@ -604,6 +641,7 @@ fn holds(w: &World, until: Until, opened: bool) -> bool {
         Until::Cracked(n) => tail.plate(n) != Plate::Whole,
         Until::Open(n) => open(n),
         Until::Off(n) => tail.plate(n) == Plate::Off,
+        Until::Thorned => seen.thorned,
         Until::CartOpen => w.cart.openness() >= Fx::ONE,
         Until::Fast(k) => fast(w, k),
         Until::AnyFast => fast(w, 0) || fast(w, 1),
@@ -652,7 +690,7 @@ fn target(w: &World, seat: usize, at: At) -> V3 {
         At::Short(n) => {
             let piece = &pieces[n];
             let from = flat(piece.at.sub(w.players[seat].pos));
-            let back = piece.girth.add(dm(3));
+            let back = piece.girth.sub(dm(2));
             let mut p = piece.at.sub(from.normalized().scale(back));
             p.y = l.pos().y;
             p
@@ -756,13 +794,13 @@ impl Hand {
                 let reaches = ripe(w, seat, seen) && {
                     let slot = moves::ability(p.class);
                     let reach = slot.map_or(Fx::ZERO, |k| moves::get(p.class, k).reach);
-                    seat == ELEMENTALIST
+                    (seat == ELEMENTALIST || seat == REAVER)
                         && wide_flat_len(flat(target(w, seat, at).sub(p.pos))) < reach.sub(dm(20))
                 };
                 if !(there || reaches) {
                     return (self.walk(w, seat, from).0, false);
                 }
-                if !holds(w, after, seen.opened) {
+                if !holds(w, after, seen) {
                     return (looking, false);
                 }
                 // A move that did nothing is tried again, after a while.
@@ -773,9 +811,7 @@ impl Hand {
                 self.pressed = 0;
                 let input = match moves::ability(p.class) {
                     Some(_) => looking.travelling(Travel::ABILITY),
-                    // No ability of its own yet: a plain blow, a thrown blade,
-                    // light enough to leave the plate for the Thorns.
-                    None => looking.with(Input::MIDDLE),
+                    None => looking,
                 };
                 (input, false)
             }

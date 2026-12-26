@@ -359,10 +359,15 @@ impl World {
     }
 
     /// **Which socket of the quarry's an iron from engine `k` would reach**,
-    /// laid by `seat` looking `look`: what a gunner judges down the engine
-    /// before letting go, leading a tail that is moving as it is moving.
-    /// Changes nothing.
-    pub(crate) fn iron_would_bite(&self, k: usize, seat: usize, look: Input) -> Option<usize> {
+    /// laid by `seat` looking `look`, and in how many frames: what a gunner
+    /// judges down the engine before letting go, leading a tail that is moving
+    /// as it is moving. Changes nothing.
+    pub(crate) fn iron_would_bite(
+        &self,
+        k: usize,
+        seat: usize,
+        look: Input,
+    ) -> Option<(usize, u16)> {
         let ground = self.terrain();
         let field = stones::gather(&self.players);
         // The tail as it will be so many frames on, going on with what it is
@@ -429,7 +434,7 @@ impl World {
                 let l = &pool.live[slot];
                 let n = quarry::is(l)
                     .then(|| quarry::piece_at(l, leg.from.add(way.scale(met.dist()))))?;
-                return quarry::socket(l, n).map(|_| n);
+                return quarry::socket(l, n).map(|_| (n, frame as u16));
             }
             (at, flown) = (leg.to, flown.add(step));
         }

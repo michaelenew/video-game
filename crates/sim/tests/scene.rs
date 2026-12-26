@@ -8,11 +8,11 @@ use sim::breed::quarry::{self, Plate, Tail};
 use sim::cart::IronState;
 use sim::fixed::Fx;
 use sim::input::{Destination, Tune};
-use sim::oven::Knob;
 use sim::moves;
+use sim::oven::Knob;
+use sim::oven::Scalar;
 use sim::scene::{Crew, GRIPPED, NAMES, PLATE, SHOWN};
 use sim::state::{Action, MAX_PLAYERS, World};
-use sim::oven::Scalar;
 
 /// The frames the whole of it is given: in the slowest seeds the tail sweeps
 /// before it slams, and the crew wait for it.
@@ -47,18 +47,14 @@ struct Ran {
 /// The tail's resting, at `quarters` quarters of what it is: how long it
 /// stands, how long it rests after a blow, how long it lies.
 fn resting(quarters: i32) -> Vec<Tune> {
-    [
-        Scalar::QuarryLooms,
-        Scalar::QuarryRests,
-        Scalar::QuarryDown,
-    ]
-    .into_iter()
-    .filter(|_| quarters != 4)
-    .map(|s| {
-        let knob = Knob::Scalar(s);
-        Tune::set(knob.cell(), knob.raw() * quarters / 4)
-    })
-    .collect()
+    [Scalar::QuarryLooms, Scalar::QuarryRests, Scalar::QuarryDown]
+        .into_iter()
+        .filter(|_| quarters != 4)
+        .map(|s| {
+            let knob = Knob::Scalar(s);
+            Tune::set(knob.cell(), knob.raw() * quarters / 4)
+        })
+        .collect()
 }
 
 /// `clean` is a world made before any knob was moved.
@@ -223,7 +219,13 @@ fn holds_the_order(clean: &World, quarters: i32, seeds: &[u32]) {
     let extra = (quarters == 4 && !seeds.contains(&shown)).then_some(shown);
     for seed in seeds.iter().copied().chain(extra) {
         let ran = run(clean, seed, quarters);
-        if seed == shown && quarters == std::env::var("SCENE_REST").ok().and_then(|s| s.parse().ok()).unwrap_or(4) {
+        if seed == shown
+            && quarters
+                == std::env::var("SCENE_REST")
+                    .ok()
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(4)
+        {
             println!("seed {seed}\n{}", ran.lines.join("\n"));
         }
         let at: Vec<String> = ran
