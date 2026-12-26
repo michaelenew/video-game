@@ -520,7 +520,10 @@ fn the_dead() {
         .filter(|l| std::env::var("LINE_RUN").is_ok() == l.run)
     {
         let depth = g
-            .water_depth_at(sim::atlas::lower_land(m(l.at.0).sub(o.x), m(l.at.2).sub(o.z)))
+            .water_depth_at(sim::atlas::lower_land(
+                m(l.at.0).sub(o.x),
+                m(l.at.2).sub(o.z),
+            ))
             .map_or(-1, cmf);
         let s = &c.stands[c.line[l.stone]];
         let under = c

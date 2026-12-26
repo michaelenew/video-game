@@ -485,8 +485,13 @@ fn swims_home(
     let o = w.map_origin();
     let ground = w.terrain();
     let (lx, lz) = (m(from.0 * 100).sub(o.x), m(from.1 * 100).sub(o.z));
-    let d = ground.water_depth_at(sim::atlas::lower_land(lx, lz)).expect("water");
-    let surface = ground.relief_at(sim::atlas::lower_land(lx, lz)).add(d).add(o.y);
+    let d = ground
+        .water_depth_at(sim::atlas::lower_land(lx, lz))
+        .expect("water");
+    let surface = ground
+        .relief_at(sim::atlas::lower_land(lx, lz))
+        .add(d)
+        .add(o.y);
     put(
         w,
         from.0 * 100,

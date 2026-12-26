@@ -433,9 +433,7 @@ const MARCHES: i32 = 128;
 /// How far a point is under the water's surface: nought or less is above it,
 /// `None` where the land holds no water.
 fn below(ground: &Terrain, at: V3) -> Option<Fx> {
-    ground
-        .water_surface_at(at)
-        .map(|surface| surface.sub(at.y))
+    ground.water_surface_at(at).map(|surface| surface.sub(at.y))
 }
 
 /// The metres of one stretch, `len` long, that are under water, from how far

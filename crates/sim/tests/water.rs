@@ -33,7 +33,8 @@ fn fx(v: f32) -> Fx {
 
 /// Depth of water at a point, metres (nought on dry ground).
 fn depth(t: &Terrain, x: f32, z: f32) -> f32 {
-    t.water_depth_at(sim::atlas::lower_land(fx(x), fx(z))).map_or(0.0, f)
+    t.water_depth_at(sim::atlas::lower_land(fx(x), fx(z)))
+        .map_or(0.0, f)
 }
 
 fn aim_at(dx: f32, dz: f32) -> u16 {
@@ -386,15 +387,27 @@ fn a_creature_on_foot_does_not_walk_into_deep_water() {
     let t = w.terrain();
     // From the shallows into the deep channel and from dry ground into the
     // deep: refused. From the deep toward the shore: allowed.
-    let shallow = V3::new(fx(0.0), t.relief_at(sim::atlas::lower_land(fx(0.0), fx(380.0))), fx(380.0));
-    let deep = V3::new(fx(0.0), t.relief_at(sim::atlas::lower_land(fx(0.0), fx(400.0))), fx(400.0));
+    let shallow = V3::new(
+        fx(0.0),
+        t.relief_at(sim::atlas::lower_land(fx(0.0), fx(380.0))),
+        fx(380.0),
+    );
+    let deep = V3::new(
+        fx(0.0),
+        t.relief_at(sim::atlas::lower_land(fx(0.0), fx(400.0))),
+        fx(400.0),
+    );
     assert!(depth(&t, 0.0, 380.0) < f(tuning::water_roam_deep()));
     assert!(depth(&t, 0.0, 400.0) > f(tuning::water_roam_deep()));
     assert!(sim::valley::roam::ground_step(&t, shallow, deep).is_none());
     // Out: a step along the deep toward shallower water, which a creature in
     // it can always make.
     let ok = (410..460).any(|z| {
-        let a = V3::new(fx(0.0), t.relief_at(sim::atlas::lower_land(fx(0.0), fx(z as f32))), fx(z as f32));
+        let a = V3::new(
+            fx(0.0),
+            t.relief_at(sim::atlas::lower_land(fx(0.0), fx(z as f32))),
+            fx(z as f32),
+        );
         let b = V3::new(
             fx(0.0),
             t.relief_at(sim::atlas::lower_land(fx(0.0), fx(z as f32 + 0.1))),

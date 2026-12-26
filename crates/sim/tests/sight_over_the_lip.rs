@@ -61,7 +61,11 @@ fn the_herd_is_seen_from_the_lip_and_the_foot_of_the_face_is_not() {
         }
     }
     let z = Fx::from_int(30);
-    let under = V3::new(p.x, t.relief_at(sim::atlas::lower_land(p.x, z)).add(Fx::ONE), z);
+    let under = V3::new(
+        p.x,
+        t.relief_at(sim::atlas::lower_land(p.x, z)).add(Fx::ONE),
+        z,
+    );
     assert!(
         !aim::sight_clear(eye, under, &scene),
         "the Lip's rock hides its own foot"
@@ -89,7 +93,12 @@ fn a_point_behind_a_rise_of_land_is_not_in_view() {
     let (mut hidden, mut seen) = (0, 0);
     for (ox, oz) in [(0, 60), (0, 200), (-80, 150), (80, 300)] {
         let (ox, oz) = (Fx::from_int(ox), Fx::from_int(oz));
-        let eye = V3::new(ox, t.relief_at(sim::atlas::lower_land(ox, oz)).add(Fx::from_int(2)), oz);
+        let eye = V3::new(
+            ox,
+            t.relief_at(sim::atlas::lower_land(ox, oz))
+                .add(Fx::from_int(2)),
+            oz,
+        );
         for dir in 0..16i32 {
             let (s, c) = (
                 sim::fixed::sin_turns(Fx::from_raw(dir * 4096)),

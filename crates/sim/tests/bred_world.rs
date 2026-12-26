@@ -1233,7 +1233,11 @@ fn every_perch_is_a_place_the_wall_holds_a_body() {
         };
         seen += 1;
         let (px, pz) = (cm(x).sub(o.x), cm(z).sub(o.z));
-        let at = V3::new(px, t.floor(sim::atlas::lower_land(px, pz)).add(cm(rise)), pz);
+        let at = V3::new(
+            px,
+            t.floor(sim::atlas::lower_land(px, pz)).add(cm(rise)),
+            pz,
+        );
         // The normal is the turn of +z, out of the cliff.
         assert_eq!(normal, 16384);
         let held = t.wall(at, V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE), Fx::ONE);

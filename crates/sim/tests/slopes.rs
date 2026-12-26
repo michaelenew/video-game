@@ -246,7 +246,10 @@ fn ground_with_no_footing_is_crossed_but_never_climbed() {
     let from = w.players[0].pos;
     for f in 0..60 {
         let was = w.players[0].pos;
-        let bare = w.terrain().downhill(sim::atlas::lower_land(was.x, was.z)).is_some();
+        let bare = w
+            .terrain()
+            .downhill(sim::atlas::lower_land(was.x, was.z))
+            .is_some();
         walk(&mut w, Input::W, facing(slant));
         let rose = w.players[0].pos.y.sub(was.y);
         assert!(
@@ -303,7 +306,11 @@ fn dash_jump(w: &mut World, dir: V3) -> Fx {
     }
     let ground = w.terrain();
     let out = w.players[0].pos.add(dir.scale(Fx::from_int(6)));
-    let out = V3::new(out.x, ground.relief_at(sim::atlas::lower_land(out.x, out.z)), out.z);
+    let out = V3::new(
+        out.x,
+        ground.relief_at(sim::atlas::lower_land(out.x, out.z)),
+        out.z,
+    );
     let Mechanic::Shadow(mut s) = w.players[0].mechanic else {
         panic!("not the Reaver")
     };

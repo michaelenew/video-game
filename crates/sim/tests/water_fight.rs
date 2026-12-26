@@ -297,7 +297,9 @@ fn after_fighting_she_gets_out_at_a_bank_and_the_same_after_a_rollback() {
             w.advance([Input::looking_at(Input::W, yaw, 0), Input::new(0)]);
             let t = w.terrain();
             let p = &w.players[0];
-            let deep = t.water_depth_at(sim::atlas::lower_land(p.pos.x, p.pos.z)).map_or(0.0, f);
+            let deep = t
+                .water_depth_at(sim::atlas::lower_land(p.pos.x, p.pos.z))
+                .map_or(0.0, f);
             if deep == 0.0 && p.grounded {
                 out = true;
                 break;

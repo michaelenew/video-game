@@ -1002,5 +1002,8 @@ fn a_stone_attack_in_the_world_is_the_same_twice_and_after_a_rollback_and_alloca
         again.advance([Input::default(); 2]);
     }
     assert_eq!(w, again, "a replay from a snapshot differs");
-    let _ = (LIVE, Place::floor(&OpenGround, sim::atlas::lower_land(Fx::ZERO, Fx::ZERO)));
+    let _ = (
+        LIVE,
+        Place::floor(&OpenGround, sim::atlas::lower_land(Fx::ZERO, Fx::ZERO)),
+    );
 }

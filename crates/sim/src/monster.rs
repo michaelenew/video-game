@@ -3228,8 +3228,7 @@ impl Monster {
 
     /// Is it off the bed here, held at its draught?
     pub fn floating(&self, arena: &Terrain) -> bool {
-        crate::valley::roam::held_to(arena, self.pos, self.swim())
-            > arena.relief_at(self.pos)
+        crate::valley::roam::held_to(arena, self.pos, self.swim()) > arena.relief_at(self.pos)
     }
 
     /// The height of the ground under `at` as its feet have it: the land, or

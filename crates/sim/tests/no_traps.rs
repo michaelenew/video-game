@@ -241,7 +241,9 @@ fn climbable(from: V3, to: V3) -> bool {
 /// the feet is not the land, it is flat.
 fn steady_ground(terr: &Terrain, p: V3) -> bool {
     let floor = terr.relief_at(sim::atlas::lower_land(p.x, p.z));
-    if !terr.on_land(sim::atlas::lower_land(p.x, p.z)) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
+    if !terr.on_land(sim::atlas::lower_land(p.x, p.z))
+        || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw()
+    {
         return true;
     }
     let e = Fx::ratio(1, 2);
@@ -598,7 +600,12 @@ impl Plain {
     /// Where a body that landed at `p` in `c` ends up when it steps to the
     /// middle, if the cell is plain and it came down on the land.
     fn landed(&self, terr: &Terrain, p: V3, c: Cell) -> Option<V3> {
-        (self.is(terr, c) && p.y.sub(terr.relief_at(sim::atlas::lower_land(p.x, p.z))).abs().raw() <= m(1).raw() / 10)
+        (self.is(terr, c)
+            && p.y
+                .sub(terr.relief_at(sim::atlas::lower_land(p.x, p.z)))
+                .abs()
+                .raw()
+                <= m(1).raw() / 10)
             .then(|| self.floor(terr, c))
     }
 

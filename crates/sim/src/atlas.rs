@@ -59,9 +59,10 @@ const LOWER_LAND: Fx = Fx::from_int(-MAX_SPAN_M);
 
 /// **A point to ask about the lower land from**, at (x, z): for the callers
 /// that have no height of their own -- planning, tests, map tools, the
-/// picture of the lower land. **Nothing in a frame uses it**: a frame asks
+/// picture of the lower land. **A frame does not use it**: a frame asks
 /// from the height of the thing it is asking about, or it is answered by the
-/// wrong land under [`Upper`].
+/// wrong land under [`Upper`]. The one thing in a frame that does is a bred
+/// creature's home, a row of a table with no height, on the lower land.
 pub const fn lower_land(x: Fx, z: Fx) -> V3 {
     V3::new(x, LOWER_LAND, z)
 }

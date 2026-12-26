@@ -1148,7 +1148,8 @@ fn a_water_body_swims_holds_a_depth_and_never_leaves() {
         a.step_in(&pond);
         if let Act::Go { gait, .. } = a.act {
             swam |= gait.kind == GaitKind::Swim;
-            left |= gait.kind == GaitKind::Slither && pond.water(sim::atlas::lower_land(a.at.x, a.at.z)).is_none();
+            left |= gait.kind == GaitKind::Slither
+                && pond.water(sim::atlas::lower_land(a.at.x, a.at.z)).is_none();
         }
     }
     assert!(swam && left, "swam {swam}, left {left}");
@@ -1828,7 +1829,11 @@ impl Place for Gloaming {
         Fx::ZERO
     }
     fn light(&self, at: V3) -> Fx {
-        if at.x < Fx::ZERO { self.west } else { self.east }
+        if at.x < Fx::ZERO {
+            self.west
+        } else {
+            self.east
+        }
     }
 }
 
@@ -2615,8 +2620,15 @@ fn the_glows_light_is_what_the_senses_read() {
         place: &dark,
         lamps: &lamps,
     };
-    assert!(lit.light(sim::atlas::lower_land(m(10), m(2))) > fx(1, 4), "the glow lit nothing");
-    assert_eq!(lit.light(sim::atlas::lower_land(m(-30), m(0))), fx(1, 20), "it lit the whole place");
+    assert!(
+        lit.light(sim::atlas::lower_land(m(10), m(2))) > fx(1, 4),
+        "the glow lit nothing"
+    );
+    assert_eq!(
+        lit.light(sim::atlas::lower_land(m(-30), m(0))),
+        fx(1, 20),
+        "it lit the whole place"
+    );
 
     let believes = |g: &Genome, place: &dyn Place, from: V3, s: Subject| {
         let around = Surroundings { place, mates: &[] };
@@ -3005,8 +3017,15 @@ fn a_drinking_eye_dims_the_place_and_hides_what_stands_in_it() {
         place: &day,
         lamps: &lamps,
     };
-    assert!(dim.light(sim::atlas::lower_land(m(10), m(0))) < fx(1, 4), "it drank nothing");
-    assert_eq!(dim.light(sim::atlas::lower_land(m(-20), m(0))), Fx::ONE, "it drank the whole day");
+    assert!(
+        dim.light(sim::atlas::lower_land(m(10), m(0))) < fx(1, 4),
+        "it drank nothing"
+    );
+    assert_eq!(
+        dim.light(sim::atlas::lower_land(m(-20), m(0))),
+        Fx::ONE,
+        "it drank the whole day"
+    );
     let sees = |place: &dyn Place| {
         let around = Surroundings { place, mates: &[] };
         let mut eyed = MOTH;

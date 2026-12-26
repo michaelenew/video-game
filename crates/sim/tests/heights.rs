@@ -53,7 +53,10 @@ fn the_plane_stands_over_the_mountains_and_the_land_is_held_up_to_it() {
         floor.to_f32_for_render()
     );
     // Sixty metres past its south edge, the mountains, well below it.
-    let below = atlas.relief_at(sim::atlas::lower_land(x, cm(PLANE_AT[2] - PLANE_HALF.1 - 6000)));
+    let below = atlas.relief_at(sim::atlas::lower_land(
+        x,
+        cm(PLANE_AT[2] - PLANE_HALF.1 - 6000),
+    ));
     assert!(
         below.raw() < cm(PLANE_AT[1] - 3000).raw(),
         "sixty metres off its edge the land is at {} m",

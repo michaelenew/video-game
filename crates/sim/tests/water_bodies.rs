@@ -68,7 +68,10 @@ fn depth(t: &Terrain, x: Fx, z: Fx) -> Fx {
     let Some(over) = t.water_depth_at(sim::atlas::lower_land(x, z)) else {
         return Fx::ZERO;
     };
-    let line = t.relief_at(sim::atlas::lower_land(x, z)).add(over).sub(tuning::water_float());
+    let line = t
+        .relief_at(sim::atlas::lower_land(x, z))
+        .add(over)
+        .sub(tuning::water_float());
     water::wet(t, V3::new(x, line, z)).map_or(Fx::ZERO, |w| w.depth)
 }
 
@@ -97,10 +100,10 @@ fn deep_spot(t: &Terrain) -> (Fx, Fx) {
 /// wall of one of the giant tree's roots.
 fn tall_stone(t: &Terrain) -> (Fx, Fx) {
     let found = |x: i32, z: i32| {
-        let tall =
-            water::column(t, sim::atlas::lower_land(m(x), m(z))).is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
-        let open =
-            water::column(t, sim::atlas::lower_land(m(x - 6), m(z))).is_some_and(|(s, b)| b <= s.sub(Fx::ratio(16, 10)));
+        let tall = water::column(t, sim::atlas::lower_land(m(x), m(z)))
+            .is_some_and(|(s, b)| b > s.add(tuning::water_climb_out()));
+        let open = water::column(t, sim::atlas::lower_land(m(x - 6), m(z)))
+            .is_some_and(|(s, b)| b <= s.sub(Fx::ratio(16, 10)));
         tall && open
     };
     let lake = (420..660).flat_map(|z| (-90..90).map(move |x| (x, z)));
@@ -127,7 +130,11 @@ fn drives() -> impl Iterator<Item = ((i32, i32), Fx)> {
 }
 
 fn placed(g: &Genome, t: &Terrain, x: Fx, z: Fx, facing: Fx) -> Actor {
-    Actor::new(g, V3::new(x, t.relief_at(sim::atlas::lower_land(x, z)), z), facing)
+    Actor::new(
+        g,
+        V3::new(x, t.relief_at(sim::atlas::lower_land(x, z)), z),
+        facing,
+    )
 }
 
 /// **One answer**: a creature is told of the water a fighter is, everywhere in
@@ -201,7 +208,11 @@ fn a_body_of_the_water_only_stays_in_it_and_keeps_moving() {
         for (home, heading) in drives() {
             let mut a = placed(&g, &t, m(home.0), m(home.1), heading);
             let need = water::draught(a.height());
-            assert!(Place::deep_enough(&t, sim::atlas::lower_land(a.at.x, a.at.z), a.height()));
+            assert!(Place::deep_enough(
+                &t,
+                sim::atlas::lower_land(a.at.x, a.at.z),
+                a.height()
+            ));
             let rate = a.turn_rate().add(Fx::from_raw(64));
             let mut travelled = 0.0;
             for frame in 0..900 {
@@ -264,7 +275,10 @@ fn a_body_of_both_changes_its_gait_at_the_edge() {
                     walked += i32::from(gait.kind != GaitKind::Swim && wet == Fx::ZERO);
                 }
                 let step = f(a.at.y.sub(was.y)).abs();
-                let ground = f(t.relief_at(sim::atlas::lower_land(a.at.x, a.at.z)).sub(t.relief_at(sim::atlas::lower_land(was.x, was.z)))).abs();
+                let ground = f(t
+                    .relief_at(sim::atlas::lower_land(a.at.x, a.at.z))
+                    .sub(t.relief_at(sim::atlas::lower_land(was.x, was.z))))
+                .abs();
                 // Where the land's water stops short over ground that is
                 // still under its surface (`docs/world/water-bodies`), there
                 // is nothing to hold it up on the far side: not the
@@ -277,7 +291,8 @@ fn a_body_of_both_changes_its_gait_at_the_edge() {
                 // Stepping off a stone standing out of the water at its
                 // edge is a step down, not a pop.
                 let stone = [was, a.at].iter().any(|p| {
-                    water::column(&t, sim::atlas::lower_land(p.x, p.z)).is_some_and(|(_, b)| b > t.relief_at(sim::atlas::lower_land(p.x, p.z)))
+                    water::column(&t, sim::atlas::lower_land(p.x, p.z))
+                        .is_some_and(|(_, b)| b > t.relief_at(sim::atlas::lower_land(p.x, p.z)))
                 });
                 if stone {
                     continue;
@@ -316,7 +331,8 @@ fn a_swimmer_does_not_go_through_a_stone_in_the_lake() {
                 z.sub(sin_turns(turn).mul(m(6))),
             );
             let open = |x: Fx, z: Fx| {
-                water::column(&t, sim::atlas::lower_land(x, z)).is_some_and(|(s, b)| b < s.sub(water::draught(m(3))))
+                water::column(&t, sim::atlas::lower_land(x, z))
+                    .is_some_and(|(s, b)| b < s.sub(water::draught(m(3))))
             };
             if !open(sx, sz) {
                 continue;

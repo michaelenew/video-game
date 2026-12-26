@@ -712,8 +712,7 @@ fn edge(fighters: &[(Class, bool)]) {
                     let tag = m.doing.tag();
                     attacks += u32::from(tag == 1 && last_tag != 1);
                     last_tag = tag;
-                    deepest =
-                        deepest.max(w.terrain().water_depth_at(m.pos).map_or(0.0, f));
+                    deepest = deepest.max(w.terrain().water_depth_at(m.pos).map_or(0.0, f));
                 }
             }
             let m = w.monsters[0].expect("the maw");

@@ -224,7 +224,9 @@ fn climbable(from: V3, to: V3) -> bool {
 /// the feet is not the land, it is flat.
 fn steady_ground(terr: &Terrain, p: V3) -> bool {
     let floor = terr.relief_at(sim::atlas::lower_land(p.x, p.z));
-    if !terr.on_land(sim::atlas::lower_land(p.x, p.z)) || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw() {
+    if !terr.on_land(sim::atlas::lower_land(p.x, p.z))
+        || p.y.sub(floor).abs().raw() > Fx::ratio(3, 10).raw()
+    {
         return true;
     }
     let e = Fx::ratio(1, 2);

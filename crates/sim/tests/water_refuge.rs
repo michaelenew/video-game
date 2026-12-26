@@ -58,7 +58,8 @@ fn lake(w: &World) -> Vec<(f32, f32, f32)> {
 fn spot(lake: &[(f32, f32, f32)], w: &World, home: V3, wade: f32, clear: i32) -> Option<V3> {
     let t = w.terrain();
     let deeper = |x: f32, z: f32| {
-        water::column(&t, sim::atlas::lower_land(fx(x), fx(z))).is_some_and(|(s, b)| f(s.sub(b)) > wade + 0.03)
+        water::column(&t, sim::atlas::lower_land(fx(x), fx(z)))
+            .is_some_and(|(s, b)| f(s.sub(b)) > wade + 0.03)
     };
     let mut there: Vec<(f32, f32, f32)> = lake
         .iter()
@@ -86,7 +87,11 @@ fn stood(w: &World, x: Fx, z: Fx) -> V3 {
         }
         _ => V3::new(
             x,
-            t.floor_below(V3::new(x, t.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE), z)),
+            t.floor_below(V3::new(
+                x,
+                t.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE),
+                z,
+            )),
             z,
         ),
     }
@@ -117,7 +122,9 @@ struct Out {
 /// where a creature that has followed somebody stands.
 fn shore(w: &World, to: V3, wade: f32) -> V3 {
     let t = w.terrain();
-    let fine = |x: Fx, z: Fx| water::column(&t, sim::atlas::lower_land(x, z)).is_none_or(|(s, b)| f(s.sub(b)) <= wade);
+    let fine = |x: Fx, z: Fx| {
+        water::column(&t, sim::atlas::lower_land(x, z)).is_none_or(|(s, b)| f(s.sub(b)) <= wade)
+    };
     let mut best: Option<(i32, V3, V3)> = None;
     for turn in 0..32 {
         let a = turn as f32 / 32.0 * std::f32::consts::TAU;
@@ -411,8 +418,8 @@ fn is_the_lake_a_refuge() {
                         println!("row {kind} {h} {chosen} {name}: no water that deep");
                         continue;
                     };
-                    let depth =
-                        water::column(&w.terrain(), sim::atlas::lower_land(to.x, to.z)).map_or(0.0, |(s, b)| f(s.sub(b)));
+                    let depth = water::column(&w.terrain(), sim::atlas::lower_land(to.x, to.z))
+                        .map_or(0.0, |(s, b)| f(s.sub(b)));
                     let at_shore = (shore(&w, to, height * chosen), to);
                     for &share in shares {
                         oven::set_scalar(Scalar::BreedWadeShare, fx(share).raw());

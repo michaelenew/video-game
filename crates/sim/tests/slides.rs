@@ -25,7 +25,10 @@ fn alone(class: Class, arena: ArenaId) -> World {
 fn let_go(w: &mut World, x: f32, z: f32) {
     let o = w.map_origin();
     let (x, z) = (fx(x).sub(o.x), fx(z).sub(o.z));
-    let y = w.terrain().relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE);
+    let y = w
+        .terrain()
+        .relief_at(sim::atlas::lower_land(x, z))
+        .add(Fx::ONE);
     let p = &mut w.players[0];
     p.pos = V3::new(x, y, z);
     p.vel = V3::ZERO;
@@ -51,7 +54,9 @@ fn longest_bank(w: &World) -> (f32, f32) {
             let from = g.relief_at(sim::atlas::lower_land(x, z));
             let mut low = from;
             for _ in 0..200 {
-                let Some(down) = g.downhill(sim::atlas::lower_land(x, z)) else { break };
+                let Some(down) = g.downhill(sim::atlas::lower_land(x, z)) else {
+                    break;
+                };
                 let next = (x.add(down.x), z.add(down.z));
                 let y = g.relief_at(sim::atlas::lower_land(next.0, next.1));
                 let feet = V3::new(next.0, y, next.1);
@@ -120,7 +125,9 @@ fn a_slide_can_be_jumped_off_and_not_climbed() {
         // Up the bank is against the way it went.
         let g = w.terrain();
         let p = w.players[0].pos;
-        let down = g.downhill(sim::atlas::lower_land(p.x, p.z)).expect("on the bank");
+        let down = g
+            .downhill(sim::atlas::lower_land(p.x, p.z))
+            .expect("on the bank");
         let up = sim::math::atan2_turns(down.z.neg(), down.x.neg()).raw() as u16;
         let start = f(p.y);
         let (mut jumps, mut waited, mut longest) = (0, 0, 0);
@@ -134,7 +141,10 @@ fn a_slide_can_be_jumped_off_and_not_climbed() {
                 break;
             }
             best = best.max(f(p.pos.y));
-            let touching = p.pos.y.sub(w.terrain().relief_at(sim::atlas::lower_land(p.pos.x, p.pos.z))) < fx(0.05);
+            let touching = p.pos.y.sub(
+                w.terrain()
+                    .relief_at(sim::atlas::lower_land(p.pos.x, p.pos.z)),
+            ) < fx(0.05);
             if p.vel.y.raw() > 0 && waited > 0 {
                 jumps += 1;
                 waited = 0;

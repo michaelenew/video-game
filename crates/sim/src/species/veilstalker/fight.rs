@@ -2431,10 +2431,7 @@ fn sense(w: &mut World, m: &Monster, slot: usize) {
         }
         if !ground.floor_at(m.pos).takes_prints()
             || ground.ground_under(m.pos).raw()
-                > ground
-                    .relief_at(m.pos)
-                    .add(crate::arena::SKIN)
-                    .raw()
+                > ground.relief_at(m.pos).add(crate::arena::SKIN).raw()
         {
             bits |= view::BARE;
         }
@@ -2544,7 +2541,11 @@ fn ghost_place(m: &Monster, at: V3, yaw: Fx, scene: &Scene) -> Option<V3> {
     let range = math::half(Knob::MimicFrom.fx().add(Knob::MimicTo.fx()));
     let spot = at.add(V3::from_turns(yaw.add(off)).scale(range));
     // On the floor itself -- the relief under it, not on a trunk.
-    let spot = V3::new(spot.x, scene.arena.relief_at(V3::new(spot.x, at.y, spot.z)), spot.z);
+    let spot = V3::new(
+        spot.x,
+        scene.arena.relief_at(V3::new(spot.x, at.y, spot.z)),
+        spot.z,
+    );
     let mid = spot.add(V3::new(Fx::ZERO, Knob::MiddleHeight.fx(), Fx::ZERO));
     let inside = scene.arena.inside(spot) && scene.arena.ground_under(spot).raw() <= spot.y.raw();
     (inside && aim::in_view_from(at, Fx::ZERO, yaw, mid, cone, scene)).then_some(spot)

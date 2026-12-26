@@ -1920,9 +1920,7 @@ fn short_of_the_land(from: V3, to: V3, scene: &Scene) -> V3 {
         // At the height of the feet that are walking it.
         let feet = V3::new(at.x, from.y, at.z);
         let ground = scene.arena.relief_at(feet);
-        if scene.arena.downhill(feet).is_some()
-            || ground.raw() > from.y.add(arena::SKIN).raw()
-        {
+        if scene.arena.downhill(feet).is_some() || ground.raw() > from.y.add(arena::SKIN).raw() {
             let back = along.sub(t::body_radius()).max(Fx::ZERO);
             let flat = from.add(dir.scale(back));
             return V3::new(flat.x, to.y, flat.z);

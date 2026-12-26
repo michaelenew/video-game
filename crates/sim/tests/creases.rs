@@ -28,7 +28,11 @@ fn alone(arena: ArenaId) -> World {
 /// has it, no key held: where it is held, if it is never on its feet in the
 /// last second and gets nowhere in it.
 fn held(ground: &Terrain, x: Fx, z: Fx) -> Option<V3> {
-    let mut pos = V3::new(x, ground.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE), z);
+    let mut pos = V3::new(
+        x,
+        ground.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE),
+        z,
+    );
     let mut vel = V3::ZERO;
     let mut grounded = false;
     let mut from = pos;
@@ -41,7 +45,12 @@ fn held(ground: &Terrain, x: Fx, z: Fx) -> Option<V3> {
         }
         let r = ground.resolve(pos.add(vel.scale(sim::DT)), vel, grounded);
         (pos, vel, grounded) = (r.pos, r.vel, r.grounded);
-        if grounded && (i >= 240 || ground.downhill(sim::atlas::lower_land(pos.x, pos.z)).is_none()) {
+        if grounded
+            && (i >= 240
+                || ground
+                    .downhill(sim::atlas::lower_land(pos.x, pos.z))
+                    .is_none())
+        {
             return None;
         }
     }
@@ -55,7 +64,9 @@ fn all_held(w: &World, (x0, x1): (i32, i32), (z0, z1): (i32, i32), every: usize)
     for z in (z0..z1).step_by(every) {
         for x in (x0..x1).step_by(every) {
             let (lx, lz) = (Fx::from_int(x).sub(o.x), Fx::from_int(z).sub(o.z));
-            if !ground.on_land(sim::atlas::lower_land(lx, lz)) || ground.downhill(sim::atlas::lower_land(lx, lz)).is_none() {
+            if !ground.on_land(sim::atlas::lower_land(lx, lz))
+                || ground.downhill(sim::atlas::lower_land(lx, lz)).is_none()
+            {
                 continue;
             }
             asked += 1;
@@ -99,7 +110,11 @@ fn a_champion_at_the_foot_of_one_stands_and_jumps() {
     let raw = |v: f32| Fx::from_raw((v * 65536.0) as i32);
     let (x, z) = (raw(-6.1).sub(o.x), raw(-70.37).sub(o.z));
     let p = &mut w.players[0];
-    p.pos = V3::new(x, ground.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE), z);
+    p.pos = V3::new(
+        x,
+        ground.relief_at(sim::atlas::lower_land(x, z)).add(Fx::ONE),
+        z,
+    );
     p.vel = V3::ZERO;
     p.grounded = false;
     p.falling_from(p.pos.y);

@@ -93,7 +93,10 @@ fn every_wood_home_is_level_walkable_spaced_apart_and_far_from_the_ways_in() {
         let (fx, fz) = (metres(x).sub(origin.x), metres(z).sub(origin.z));
         // Dry, and level: the floor within a metre of the clearing's, and of
         // itself three metres every way round.
-        assert!(Place::water(&t, sim::atlas::lower_land(fx, fz)).is_none(), "row {k}: wet");
+        assert!(
+            Place::water(&t, sim::atlas::lower_land(fx, fz)).is_none(),
+            "row {k}: wet"
+        );
         let floor = Place::floor(&t, sim::atlas::lower_land(fx, fz));
         assert!(
             floor.abs().raw() < metres(1).raw(),
@@ -101,7 +104,10 @@ fn every_wood_home_is_level_walkable_spaced_apart_and_far_from_the_ways_in() {
             floor.raw() as f64 / 65536.0
         );
         for (dx, dz) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
-            let e = Place::floor(&t, sim::atlas::lower_land(fx.add(metres(dx)), fz.add(metres(dz))));
+            let e = Place::floor(
+                &t,
+                sim::atlas::lower_land(fx.add(metres(dx)), fz.add(metres(dz))),
+            );
             assert!(
                 e.sub(floor).abs().raw() < Fx::ratio(1, 2).raw(),
                 "row {k}: ({x},{z}) is not level"

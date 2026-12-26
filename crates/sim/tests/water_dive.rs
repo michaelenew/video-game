@@ -57,8 +57,10 @@ fn bodies() -> Vec<(String, Genome)> {
 /// open two metres round (the lake has little water of just 2 m: within half a
 /// metre or a quarter of the depth, whichever is more).
 fn spot(t: &Terrain, deep: i32) -> (Fx, Fx) {
-    let off =
-        |x: i32, z: i32| water::column(t, sim::atlas::lower_land(m(x), m(z))).map(|(s, b)| s.sub(b).sub(m(deep)).abs());
+    let off = |x: i32, z: i32| {
+        water::column(t, sim::atlas::lower_land(m(x), m(z)))
+            .map(|(s, b)| s.sub(b).sub(m(deep)).abs())
+    };
     let slack = m(deep).mul(Fx::ratio(1, 4)).max(Fx::ratio(3, 4));
     let mut best: Option<(Fx, (Fx, Fx))> = None;
     for z in 80..800 {
@@ -391,7 +393,10 @@ fn how_far_under_the_surface_is_read_off_the_record() {
                 under.is_some(),
                 water::column(&t, sim::atlas::lower_land(at.x, at.z)).is_some_and(|(s, b)| b < s)
             );
-            if let (Some(u), Some((s, _))) = (under, Place::water_column(&t, sim::atlas::lower_land(at.x, at.z))) {
+            if let (Some(u), Some((s, _))) = (
+                under,
+                Place::water_column(&t, sim::atlas::lower_land(at.x, at.z)),
+            ) {
                 seen += 1;
                 assert!(u < s.sub(at.y), "its own height is not counted");
             }

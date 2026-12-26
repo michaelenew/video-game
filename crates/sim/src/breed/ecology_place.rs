@@ -483,7 +483,13 @@ fn near_water(t: &Terrain, ox: Fx, oz: Fx, x: i32, z: i32) -> bool {
         (0, -5),
     ]
     .iter()
-    .any(|(dx, dz)| Place::water(t, lower_land(fx.add(Fx::from_int(*dx)), fz.add(Fx::from_int(*dz)))).is_some())
+    .any(|(dx, dz)| {
+        Place::water(
+            t,
+            lower_land(fx.add(Fx::from_int(*dx)), fz.add(Fx::from_int(*dz))),
+        )
+        .is_some()
+    })
 }
 
 /// Whether a box is a thing standing on the ground (a boulder, a log, a
@@ -530,7 +536,10 @@ fn probe(
         return None;
     }
     for (dx, dz) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
-        let e = Place::floor(t, lower_land(fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz))));
+        let e = Place::floor(
+            t,
+            lower_land(fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz))),
+        );
         if e.sub(floor).abs() >= Fx::ratio(1, 2) {
             return None;
         }
@@ -552,7 +561,11 @@ fn probe(
     // Room to stand and be met: a body can stand three metres off every way.
     for (dx, dz) in [(3, 0), (-3, 0), (0, 3), (0, -3)] {
         let (ax, az) = (fx.add(Fx::from_int(dx)), fz.add(Fx::from_int(dz)));
-        let f = V3::new(ax, Place::floor(t, lower_land(ax, az)).add(Fx::ratio(1, 4)), az);
+        let f = V3::new(
+            ax,
+            Place::floor(t, lower_land(ax, az)).add(Fx::ratio(1, 4)),
+            az,
+        );
         let s = t
             .resolve_sized(
                 f,
