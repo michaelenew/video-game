@@ -338,10 +338,23 @@ pub fn update(
         let mut plants: Vec<(usize, [f32; 2])> = Vec::new();
         for &i in &l.index[&key] {
             let pl = &table[i as usize];
-            if layer.far() {
+            if bowl && pl.kind == Kind::Tree {
+                crate::forms::growth::trees::bowl_tree(
+                    &mut kit,
+                    origin,
+                    pl,
+                    &palette,
+                    !layer.far(),
+                );
+            } else if layer.far() {
                 crate::forms::growth::draw_far(&mut kit, origin, pl, &palette);
             } else {
                 crate::forms::growth::draw(&mut kit, origin, pl, &palette);
+            }
+            // The bowl's stones are its walls' grey.
+            if bowl && pl.kind == Kind::Scree {
+                let from = plants.last().map_or(0, |p: &(usize, [f32; 2])| p.0);
+                kit.repaint(from, crate::bowl_ground::grey);
             }
             plants.push((
                 kit.len(),

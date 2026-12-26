@@ -27,6 +27,7 @@ mod bake;
 mod bars;
 mod beast;
 mod blades;
+mod bowl_grass;
 mod bowl_ground;
 mod bowl_trees;
 mod brackenmaw;

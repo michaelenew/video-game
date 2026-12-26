@@ -213,6 +213,8 @@ pub struct Stream {
     walls: HashMap<(i32, i32), bool>,
     /// What grows on the Underfall's ground (`crate::growth`).
     growth: crate::growth::Layers,
+    /// The bowl's grass round the camera (`crate::bowl_grass`).
+    bowl_grass: crate::bowl_grass::Grass,
     /// What grows in the bowl (`crate::bowl_trees`).
     bowl_growth: Option<crate::growth::Layers>,
     /// The dens its kinds leave at home (`crate::marks`).
@@ -904,6 +906,22 @@ pub fn stream(
     {
         layers.clear(&mut commands);
     }
+    if storey.bowl() && crate::storey::bowl_land(atlas) {
+        behind |= crate::bowl_grass::tiles(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &mut st.bowl_grass,
+            atlas,
+            root,
+            at,
+            &started,
+            pace.tiles,
+            pace.ms,
+        );
+    } else {
+        st.bowl_grass.clear(&mut commands);
+    }
 
     // The crystals hanging from its roof, drawn a chunk at a time
     // (`--no-crystals` leaves them out, for measuring).
@@ -1299,12 +1317,14 @@ fn land_tiles(
                 .or_insert_with(|| crate::land::walled(atlas, t));
         if !wall {
             cells
-        } else if d < 100.0 {
+        } else if d < 60.0 {
             32
-        } else if d < 250.0 {
+        } else if d < 150.0 {
             16
+        } else if d < 300.0 {
+            8
         } else {
-            cells.max(8)
+            cells.max(4)
         }
     };
     let mut work: Vec<(f32, Job)> = Vec::new();

@@ -81,6 +81,25 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
             out.push(plant(Kind::Bush, at, size, tall, 0, g as u32 * 4001 + i));
         }
     }
+    // Stones turned out along the trail's sides.
+    for (i, pair) in bowl::TRAIL.windows(2).enumerate() {
+        let a = Vec2::new(pair[0].0 as f32, pair[0].1 as f32) / 100.0;
+        let b = Vec2::new(pair[1].0 as f32, pair[1].1 as f32) / 100.0;
+        let along = (b - a).normalize_or_zero();
+        let across = Vec2::new(-along.y, along.x);
+        for k in 0..(a.distance(b) / 3.5) as u32 {
+            let h = |salt| hash01(i as u32, k, salt);
+            if h(136) > 0.6 {
+                continue;
+            }
+            let side = if h(137) > 0.5 { 1.0 } else { -1.0 };
+            let at =
+                a + along * (k as f32 * 3.5 + 2.0 * h(138)) + across * side * (2.6 + 2.4 * h(139));
+            let at = Vec3::new(at.x, height(atlas, at.x, at.y), at.y);
+            let (r, tall) = (0.25 + 0.45 * h(140), 0.15 + 0.2 * h(147));
+            out.push(plant(Kind::Scree, at, r, tall, 0, i as u32 * 977 + k));
+        }
+    }
     // Pines on the ridges, and small ones on the ledges of the walls.
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
     for c in bowl::CREST {
@@ -114,9 +133,9 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
                     let p = Vec3::new(at.x, up - 0.4, at.y);
                     out.push(plant(Kind::Tree, p, 0.3, tall, 1, seed));
                 }
-            } else if clump > 0.45 && crate::bowl_ground::bed_at(at.x, up, at.y) > 0.9 {
-                // The top of a bed: a ledge.
-                let off = crate::bowl_ground::stand(at.x, up, at.y, n);
+            } else if clump > 0.45 && look::bowl::line(look::bowl::level(up, at.x, at.y)) == 1 {
+                // The top of a great bed: a ledge.
+                let off = crate::bowl_ground::stand(at.x, up, at.y, n, 4.0);
                 let p = Vec3::new(at.x + off.x, up - 0.5, at.y + off.y);
                 out.push(plant(Kind::Tree, p, 0.15, 3.0 + 4.0 * h(146), 1, seed));
             }

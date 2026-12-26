@@ -23,11 +23,13 @@ pub const EARTH_DARK: [f32; 3] = [0.38, 0.26, 0.15];
 pub const GRAVEL: [f32; 3] = [0.70, 0.63, 0.49];
 pub const MUD: [f32; 3] = [0.45, 0.35, 0.20];
 pub const BED: [f32; 3] = [0.36, 0.35, 0.27];
-/// Rock: a face, the lit top of a ledge, the shadow under it, and what grows
-/// on the ledge.
-pub const ROCK: [f32; 3] = [0.40, 0.37, 0.35];
-pub const ROCK_TOP: [f32; 3] = [0.66, 0.59, 0.47];
-pub const ROCK_UNDER: [f32; 3] = [0.26, 0.23, 0.23];
+/// Rock: a face in three close tones, the lit top of a ledge, the shadow
+/// under it, and what grows on the ledge.
+pub const ROCK: [f32; 3] = [0.42, 0.39, 0.37];
+pub const ROCK_WARM: [f32; 3] = [0.46, 0.41, 0.36];
+pub const ROCK_COOL: [f32; 3] = [0.37, 0.36, 0.38];
+pub const ROCK_TOP: [f32; 3] = [0.64, 0.58, 0.47];
+pub const ROCK_UNDER: [f32; 3] = [0.25, 0.23, 0.24];
 pub const LEDGE_GREEN: [f32; 3] = [0.34, 0.43, 0.11];
 /// Broken stone at a wall's foot.
 pub const SCREE: [f32; 3] = [0.50, 0.46, 0.39];
@@ -42,17 +44,43 @@ pub const ROCK_AT: f32 = 0.78;
 pub const TRAIL_HALF: f32 = 2.4;
 pub const RUT_AT: f32 = 0.75;
 
-/// The heights of the walls' beds (ledge to ledge), metres, in the order they are laid: no two
-/// that lie together are alike.
-const BEDS: [f32; 6] = [7.0, 11.0, 5.0, 14.0, 8.0, 6.0];
+/// The height of one of the walls' great beds, metres: three to five of them
+/// stand over one another on a ridge.
+pub const GREAT: f32 = 24.0;
 
-/// How far up its bed a height of wall is, 0 at the bed's foot to 1 at its
-/// top. `up` is metres over the datum, `broad` and `mid` noise that lifts and
-/// drops the beds along the wall.
-pub fn bed(up: f32, broad: f32, mid: f32) -> f32 {
-    let all: f32 = BEDS.iter().sum();
-    let mut h = (up + 8.0 * broad + 1.5 * mid).rem_euclid(all);
-    for high in BEDS {
+/// The heights of the small ledges, seen only near, in the order they are
+/// laid.
+const LEDGES: [f32; 6] = [5.0, 7.0, 3.5, 9.0, 5.5, 4.0];
+
+/// **The height a wall's beds are laid at**: level, with a slight tilt, and
+/// nothing of the mesh or its noise in it. `up` is metres over the datum at
+/// the map point (`x`, `z`).
+pub fn level(up: f32, x: f32, z: f32) -> f32 {
+    up + 0.035 * x + 0.015 * z
+}
+
+/// How far up its great bed a level is, 0 at the foot to 1 at the top, and
+/// which bed it is.
+pub fn great(level: f32) -> (f32, i32) {
+    let b = level / GREAT;
+    (b - b.floor(), b.floor() as i32)
+}
+
+/// Is a level in the shadow under a great bed's lip (-1), on its lit top (1)
+/// or on its face (0)?
+pub fn line(level: f32) -> i8 {
+    match great(level).0 {
+        f if f > 0.91 => 1,
+        f if f < 0.10 => -1,
+        _ => 0,
+    }
+}
+
+/// How far up its small ledge a level is.
+pub fn ledge(level: f32) -> f32 {
+    let all: f32 = LEDGES.iter().sum();
+    let mut h = level.rem_euclid(all);
+    for high in LEDGES {
         if h < high {
             return h / high;
         }
@@ -61,20 +89,22 @@ pub fn bed(up: f32, broad: f32, mid: f32) -> f32 {
     1.0
 }
 
-/// **How far out of the land a wall is drawn**, metres, along the way it
-/// faces: each bed leans out to its top and the next begins set back, so
-/// there is a ledge between them; buttresses stand out of it and cracks cut
-/// into it. Half a metre at most where a body can reach, more above that.
-/// `t` is [`bed`], `buttress` and `crack` noise at a dozen metres and at six.
-pub fn proud(up: f32, t: f32, buttress: f32, crack: f32) -> f32 {
-    let most = 0.5 + 2.2 * ((up - 8.0) / 12.0).clamp(0.0, 1.0);
-    let cut = if cracked(crack) { 0.9 } else { 0.0 };
-    most * (1.3 * (t - 0.5) + 1.8 * (buttress - 0.5) - cut).clamp(-1.0, 1.0)
+/// **How deep in a gully a point is**, 0 outside one to 1 along its bed.
+/// `noise` is smooth, 0 to 1, many tens of metres across.
+pub fn gully(noise: f32) -> f32 {
+    (1.0 - (noise - 0.5).abs() / 0.09).max(0.0)
 }
 
-/// Is a crack here?
-pub fn cracked(crack: f32) -> bool {
-    (crack - 0.5).abs() < 0.025
+/// **How far out of the land a wall is drawn**, metres, along the way it
+/// faces: broad buttresses stand out of it, deep gullies cut into it, each
+/// great bed leans out to its top, and near the eye small ledges step it
+/// (`near` is [`ledge`] there). Half a metre at most where a body can reach,
+/// several above that.
+pub fn proud(up: f32, bed: f32, buttress: f32, gully: f32, near: Option<f32>) -> f32 {
+    let most = 0.5 + 5.5 * ((up - 8.0) / 22.0).clamp(0.0, 1.0);
+    let broad = (2.4 * (buttress - 0.5) + 0.45 * (bed - 0.5) - 1.6 * gully).clamp(-1.0, 1.0);
+    let small = near.map_or(0.0, |t| (t - 0.5) * most.min(2.6));
+    (most * broad + small).clamp(-most, most)
 }
 
 /// **What is asked of one point of the bowl's ground.** The kind of ground is
@@ -212,31 +242,62 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
     times(base, 1.0 + apart * (own - 0.5) + 0.02 * (face - 0.5))
 }
 
-/// **A rock face**: broken into facets, coloured by which way the stood-out
-/// face looks: a ledge's top is lit and pale, green on some; what leans out
-/// over is in shadow; a crack is dark. `lies` is the face's normal's height
-/// (1 a floor, 0 a plumb wall), `t` is [`bed`] at the face, `grain` the
-/// metres between the mesh's vertices, `mid` the patch's noise, `own` and
-/// `face` as in [`ground`].
-pub fn rock(lies: f32, t: f32, grain: f32, crack: bool, mid: f32, own: f32, face: f32) -> [f32; 3] {
-    let tone = 0.88 + 0.18 * own + 0.06 * face;
-    let c = if grain > 4.5 {
-        // Too coarse a mesh for the beds: their mean.
-        mix(mix(ROCK, ROCK_UNDER, 0.2), LEDGE_GREEN, 0.14)
-    } else if crack {
-        ROCK_UNDER
-    } else if lies > 0.58 {
-        if mid + 0.3 * (face - 0.5) > 0.45 {
-            LEDGE_GREEN
-        } else {
-            ROCK_TOP
-        }
-    } else if lies < 0.2 || t < 0.14 {
-        ROCK_UNDER
-    } else {
-        ROCK
+/// What is asked of a face of the walls.
+#[derive(Clone, Copy, Debug)]
+pub struct Face {
+    /// The stood-out face's normal's height: 1 a floor, 0 a plumb wall.
+    pub lies: f32,
+    /// [`level`] at the face.
+    pub level: f32,
+    /// [`gully`] there.
+    pub gully: f32,
+    /// The buttresses' noise there, 0 to 1: more stands further out.
+    pub buttress: f32,
+    /// [`ledge`] there, near the eye.
+    pub near: Option<f32>,
+    /// Smooth noise at a dozen metres, the patch's number and the face's.
+    pub mid: f32,
+    pub own: f32,
+    pub face: f32,
+}
+
+/// **A rock face**: far off, the great beds in two or three close tones, a
+/// shadow under each and a pale top with green on it, gullies dark; near,
+/// the small ledges too, a lit top and a shadow to each.
+pub fn rock(f: &Face) -> [f32; 3] {
+    let tones = [ROCK, ROCK_WARM, ROCK_COOL];
+    let base = tones[great(f.level).1.rem_euclid(3) as usize];
+    let mut c = match line(f.level) {
+        1 if f.mid + 0.3 * (f.face - 0.5) > 0.5 => mix(base, LEDGE_GREEN, 0.8),
+        1 => mix(base, ROCK_TOP, 0.65),
+        -1 => mix(base, ROCK_UNDER, 0.6),
+        _ => base,
     };
-    times(c, tone)
+    if let Some(t) = f.near {
+        if f.lies > 0.58 {
+            c = if f.mid > 0.55 {
+                LEDGE_GREEN
+            } else {
+                mix(c, ROCK_TOP, 0.8)
+            };
+        } else if t < 0.2 || f.lies < 0.12 {
+            c = mix(c, ROCK_UNDER, 0.95);
+        }
+    }
+    // A buttress catches the light and what lies back between two does not.
+    let out = ((f.buttress - 0.5) * 3.0).clamp(-1.0, 1.0);
+    c = if out > 0.0 {
+        mix(c, ROCK_TOP, 0.3 * out)
+    } else {
+        mix(c, ROCK_UNDER, -0.35 * out)
+    };
+    c = mix(c, ROCK_UNDER, (1.3 * f.gully).min(0.85));
+    // Near, the faces stand apart; far, they are one calm mass.
+    let apart = if f.near.is_some() { 0.16 } else { 0.05 };
+    times(
+        c,
+        1.0 + apart * (f.own - 0.5) + 0.3 * apart * (f.face - 0.5),
+    )
 }
 
 /// **A standing rock of the bowl** (a knoll, the tower): the walls' grey,
@@ -252,6 +313,24 @@ pub fn stone(light: f32, up: f32, moss: f32) -> [f32; 3] {
     };
     let green = ((up - 0.62) / 0.2).clamp(0.0, 1.0) * ((moss - 0.3) * 4.0).clamp(0.0, 1.0);
     mix(c, LEDGE_GREEN, green)
+}
+
+/// The bark of the bowl's trees: grey brown on the broad ones, a darker
+/// brown on the pines.
+pub const BARK: [f32; 3] = [0.31, 0.31, 0.30];
+pub const PINE_BARK: [f32; 3] = [0.21, 0.17, 0.14];
+
+/// The colours of a tuft of grass on ground of this kind: root, tip, and the
+/// head of a flower in it (`white`, else yellow). The root is the ground's own
+/// shade, so a tuft grows out of its patch.
+pub fn blade(k: Kind, own: f32, white: bool) -> [[f32; 3]; 3] {
+    let soil = ground(k, own, 0.5);
+    let head = if white {
+        [0.93, 0.93, 0.86]
+    } else {
+        [1.0, 0.93, 0.22]
+    };
+    [times(soil, 0.95), times(soil, 1.42), head]
 }
 
 #[cfg(test)]
@@ -294,7 +373,16 @@ mod tests {
         assert_eq!(kind(&wall), Kind::Rock);
         let grass = ground(Kind::Meadow, 0.5, 0.5);
         let earth = ground(Kind::Trail, 0.5, 0.5);
-        let stone = rock(0.4, 0.5, 1.0, false, 0.5, 0.5, 0.5);
+        let stone = rock(&Face {
+            lies: 0.4,
+            level: 12.0,
+            gully: 0.0,
+            buttress: 0.5,
+            near: None,
+            mid: 0.5,
+            own: 0.5,
+            face: 0.5,
+        });
         assert!(grass[1] > grass[0] * 0.9 && grass[1] > grass[2] * 2.0);
         assert!(earth[0] > earth[1], "the trail is earth, not grass");
         assert!((stone[0] - stone[2]).abs() < 0.2, "rock is near grey");

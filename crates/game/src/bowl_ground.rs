@@ -72,7 +72,7 @@ fn noise(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
 /// jittered grid of sites, and that site's own number. The grid is one metre
 /// and a half in some places and four in others, so the patches are not of a
 /// size.
-fn patch(x: f32, z: f32) -> (Vec2, f32) {
+pub(crate) fn patch(x: f32, z: f32) -> (Vec2, f32) {
     let wide = if noise(x, z, 19.0, 87) > 0.5 {
         3.6
     } else {
@@ -108,10 +108,10 @@ fn stone(x: f32, z: f32) -> f32 {
     (1.0 - Vec2::new(x, z).distance(mid) / size).max(0.0)
 }
 
-/// What is slow to ask of the land, asked at a face's corners and read
-/// between them.
+/// What is slow to ask of the land, asked at a few points and read between
+/// them.
 #[derive(Clone, Copy, Default)]
-struct Lie {
+pub(crate) struct Lie {
     bank: f32,
     ford: f32,
     under: f32,
@@ -122,7 +122,24 @@ fn fx(v: f32) -> sim::Fx {
     sim::Fx::from_raw((v * 65536.0) as i32)
 }
 
-fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
+impl Lie {
+    /// Between four corners, `u` along x and `v` along z.
+    pub(crate) fn between(a: Lie, b: Lie, c: Lie, d: Lie, u: f32, v: f32) -> Lie {
+        let m = |f: fn(&Lie) -> f32| {
+            let top = f(&a) + (f(&b) - f(&a)) * u;
+            let bottom = f(&c) + (f(&d) - f(&c)) * u;
+            top + (bottom - top) * v
+        };
+        Lie {
+            bank: m(|l| l.bank),
+            ford: m(|l| l.ford),
+            under: m(|l| l.under),
+            wet: m(|l| l.wet),
+        }
+    }
+}
+
+pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
     let at = Vec2::new(x, z);
     let height = |x: f32, z: f32| atlas.relief_at(fx(x), fx(z)).to_f32_for_render();
     let wet = atlas
@@ -149,7 +166,7 @@ fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
 }
 
 /// The kind of ground at a map point, `slope` of the face there.
-fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
+pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     let two = |salt: u32| {
         [
             (noise(x, z, 2.1, salt) - 0.5) * 2.2,
@@ -178,22 +195,35 @@ fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     })
 }
 
-/// How far up its bed of the walls a point is.
-pub fn bed_at(x: f32, up: f32, z: f32) -> f32 {
-    look::bowl::bed(up, noise(x, z, 37.0, 117), noise(x, z, 11.0, 115))
+/// How deep in a gully of the walls a map point is.
+fn gully(x: f32, z: f32) -> f32 {
+    look::bowl::gully(noise(x, z, 75.0, 111))
+}
+
+/// Are the walls' small ledges drawn on a mesh this fine? Only near the eye,
+/// where the stream draws them so (`stream`).
+fn ledged(grain: f32) -> bool {
+    grain <= 1.0
 }
 
 /// How far, and which way on the map, the wall at a point is stood out from
 /// the land, `up` metres over the datum, the land's normal there `n`.
-pub fn stand(x: f32, up: f32, z: f32, n: Vec3) -> Vec2 {
+pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
     let out = Vec2::new(n.x, n.z);
     let slope = out.length() / n.y.abs().max(1e-3);
     let wall = ((slope - look::bowl::ROCK_AT) / 0.5).clamp(0.0, 1.0);
     if wall <= 0.0 {
         return Vec2::ZERO;
     }
-    let t = bed_at(x, up, z);
-    let far = wall * look::bowl::proud(up, t, noise(x, z, 14.0, 111), noise(x, z, 14.0, 113));
+    let level = look::bowl::level(up, x, z);
+    let far = wall
+        * look::bowl::proud(
+            up,
+            look::bowl::great(level).0,
+            noise(x, z, 46.0, 113),
+            gully(x, z),
+            ledged(grain).then(|| look::bowl::ledge(level)),
+        );
     out.normalize_or_zero() * far
 }
 
@@ -228,7 +258,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             } else {
                 p[1] + crate::land::SKIRT
             };
-            let out = stand(x0 + p[0], up, z0 + p[2], Vec3::from(*n));
+            let out = stand(x0 + p[0], up, z0 + p[2], Vec3::from(*n), grain);
             [p[0] + out.x, p[1], p[2] + out.y]
         })
         .collect();
@@ -283,12 +313,6 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 .entry((c.x.to_bits(), c.z.to_bits()))
                 .or_insert_with(|| lie(atlas, x0 + c.x, z0 + c.z))
         });
-        // The two faces of a cell share a height, so a bed of the walls
-        // steps along the cells and does not saw through them.
-        let pair = (k ^ 1) * 3;
-        let level = positions
-            .get(pair..pair + 3)
-            .map(|q| p.iter().chain(q).map(|v| v[1]).sum::<f32>() / 6.0);
         // A point of the face by its weights on the corners.
         let point = |w: Vec3| corners[0] * w.x + corners[1] * w.y + corners[2] * w.z;
         let lie_at = |w: Vec3| {
@@ -304,7 +328,21 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let c = point(w);
             kind(x0 + c.x, z0 + c.z, slope, lie_at(w))
         };
-        let n_cut = if cut == 1 || skirt || slope > look::bowl::ROCK_AT + 0.15 {
+        // The walls' beds are level: a face with one of their lines across
+        // it is cut, so the line is straight whatever the mesh does.
+        let banded = corners.map(|c| {
+            let level = look::bowl::level(c.y, x0 + c.x, z0 + c.z);
+            (look::bowl::great(level).1, look::bowl::line(level))
+        });
+        let n_cut = if skirt {
+            1
+        } else if slope > look::bowl::ROCK_AT + 0.15 {
+            if banded[0] == banded[1] && banded[1] == banded[2] {
+                1
+            } else {
+                4
+            }
+        } else if cut == 1 {
             1
         } else {
             let mid = point(Vec3::splat(1.0 / 3.0));
@@ -350,16 +388,17 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 kind_at(centre)
             };
             let rgb = if what == look::bowl::Kind::Rock {
-                let t = bed_at(x, level.unwrap_or(mid.y), z);
-                look::bowl::rock(
-                    n[0][1],
-                    t,
-                    grain,
-                    look::bowl::cracked(noise(x, z, 14.0, 113)),
-                    noise(site.x, site.y, 13.0, 67),
-                    mine,
-                    own,
-                )
+                let level = look::bowl::level(mid.y, x, z);
+                look::bowl::rock(&look::bowl::Face {
+                    lies: n[0][1],
+                    level,
+                    gully: gully(x, z),
+                    buttress: noise(x, z, 46.0, 113),
+                    near: ledged(grain).then(|| look::bowl::ledge(level)),
+                    mid: noise(site.x, site.y, 13.0, 67),
+                    own: mine,
+                    face: own,
+                })
             } else {
                 look::bowl::ground(what, mine, own)
             };
@@ -390,6 +429,19 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
     mesh.insert_indices(bevy::render::mesh::Indices::U32((0..n).collect()));
 }
 
+/// A vertex's colour as the walls' grey: `up` its normal's height.
+fn stoned(c: [f32; 4], up: f32, moss: f32) -> [f32; 4] {
+    // Linear light in, about a third of the way up to read as half.
+    let light = (0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]).max(0.0).sqrt();
+    let rgb = look::tint::linear(look::bowl::stone(light, up, moss));
+    [rgb[0], rgb[1], rgb[2], c[3]]
+}
+
+/// [`stoned`] for a small stone, with no moss on it.
+pub(crate) fn grey(n: Vec3, c: [f32; 4]) -> [f32; 4] {
+    stoned(c, n.y, 0.0)
+}
+
 /// **Paint a standing rock of the bowl over** in the walls' grey, mossed on
 /// top, keeping the light and dark its own form gave it.
 pub fn greyed(mesh: &mut Mesh) {
@@ -410,12 +462,14 @@ pub fn greyed(mesh: &mut Mesh) {
         .iter()
         .zip(positions.iter().zip(normals))
         .map(|(c, (p, n))| {
-            // Linear light in, about a third of the way up to read as half.
-            let light = (0.3 * c[0] + 0.6 * c[1] + 0.1 * c[2]).max(0.0).sqrt();
             let moss = noise(p[0] + p[1], p[2], 1.9, 121);
-            let rgb = look::tint::linear(look::bowl::stone(light, n[1], moss));
-            [rgb[0], rgb[1], rgb[2], c[3]]
+            stoned(*c, n[1], moss)
         })
         .collect();
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, new);
+}
+
+/// How far a map point is from the middle of the trail, metres.
+pub(crate) fn trail_off(x: f32, z: f32) -> f32 {
+    outside(Vec2::new(x, z), bowl::TRAIL.iter().map(|&(x, z)| (x, z, 0)))
 }

@@ -21,7 +21,7 @@ use super::Kit;
 use crate::shapes::hash01;
 
 pub(super) mod shapes;
-mod trees;
+pub(crate) mod trees;
 
 fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     look::tint::mix(a, b, t.clamp(0.0, 1.0))
