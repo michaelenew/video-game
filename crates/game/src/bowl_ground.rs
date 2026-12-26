@@ -258,7 +258,7 @@ fn facets(at: Vec3, salt: u32) -> (f32, f32) {
     (height - 0.5, value(corners[most] + Vec3::splat(31.0)))
 }
 
-/// The broken rock of a wall at a point: its facets, 3 to 12 m across and of
+/// The broken rock of a wall at a point: its facets, 6 to 20 m across and of
 /// no even spacing, and the facet's number.
 fn crag(x: f32, up: f32, z: f32) -> (f32, f32) {
     // Bent out of the lattice's lines by slow noise.
@@ -268,9 +268,9 @@ fn crag(x: f32, up: f32, z: f32) -> (f32, f32) {
         noise(x, z, 31.0, 195) - 0.5,
     ) * 16.0;
     let p = Vec3::new(x, up * 1.2, z) + bend;
-    let (big, id) = facets(p / 11.0, 197);
-    let (small, fine) = facets(Vec3::new(p.z, p.x, p.y) / 4.7, 199);
-    (0.7 * big + 0.4 * small, 0.65 * id + 0.35 * fine)
+    let (big, id) = facets(p / 19.0, 197);
+    let (small, fine) = facets(Vec3::new(p.z, p.x, p.y) / 9.5, 199);
+    (0.75 * big + 0.2 * small, 0.75 * id + 0.25 * fine)
 }
 
 /// Is one of the deep cracks here? Few, and running up the wall.
@@ -351,7 +351,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let wall = out != Vec2::ZERO;
             let slid = along
                 * if wall {
-                    (own - 0.5) * grain.min(3.0)
+                    (own - 0.5) * 0.35 * grain.min(3.0)
                 } else {
                     0.0
                 };
@@ -380,6 +380,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
     } else {
         1
     };
+    let sun = Vec3::from(look::skies::BOWL_SUN).normalize();
     let mut lies: std::collections::HashMap<(u32, u32), Lie> = Default::default();
     let mut out_p: Vec<[f32; 3]> = Vec::with_capacity(positions.len());
     let mut out_n: Vec<[f32; 3]> = Vec::with_capacity(positions.len());
@@ -399,11 +400,8 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
         let flat = lean.y.abs();
         // A skirt's faces stand on end: they are what hangs under them.
         let skirt = of[3 * k..3 * k + 3].iter().any(|&i| i >= top);
-        let slope = if skirt {
-            0.0
-        } else {
-            (1.0 - flat * flat).max(0.0).sqrt() / flat
-        };
+        let steep = (1.0 - flat * flat).max(0.0).sqrt() / flat;
+        let slope = if skirt { 0.0 } else { steep };
         let at = corners.map(|c| {
             *lies
                 .entry((c.x.to_bits(), c.z.to_bits()))
@@ -483,7 +481,9 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);
-            let what = if skirt {
+            let what = if skirt && steep > look::bowl::ROCK_AT {
+                look::bowl::Kind::Rock
+            } else if skirt {
                 look::bowl::Kind::Meadow
             } else {
                 kind_at(centre)
@@ -493,6 +493,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 let level = look::bowl::level(up, x, z);
                 look::bowl::rock(&look::bowl::Face {
                     lies: n[0][1],
+                    away: (0.45 - Vec3::from(n[0]).dot(sun)).clamp(0.0, 1.0),
                     level,
                     gully: gully(x, z),
                     buttress: buttress(x, up, z),
@@ -509,7 +510,9 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             } else {
                 look::bowl::ground(what, mine, own)
             };
-            let rgb = look::bowl::soaked(rgb, crate::river::soak(Vec2::new(x, z)));
+            let soak = crate::river::soak(Vec2::new(x, z));
+            let rock = what == look::bowl::Kind::Rock;
+            let rgb = look::bowl::soaked(rgb, if rock { 0.55 * soak } else { soak });
             let c = look::tint::linear(rgb);
             for v in q {
                 out_p.push(v.to_array());

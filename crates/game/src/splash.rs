@@ -401,6 +401,7 @@ fn spawn(
     }
 }
 
+#[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are what it reads
 fn draw(
     sim: Res<crate::Sim>,
     scape: Res<Soundscape>,

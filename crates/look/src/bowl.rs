@@ -344,6 +344,8 @@ pub fn soaked(c: [f32; 3], wet: f32) -> [f32; 3] {
 pub struct Face {
     /// The stood-out face's normal's height: 1 a floor, 0 a plumb wall.
     pub lies: f32,
+    /// How far the face is turned from the sun, 0 to 1.
+    pub away: f32,
     /// [`level`] at the face.
     pub level: f32,
     /// [`gully`] there.
@@ -374,9 +376,9 @@ pub fn rock(f: &Face) -> [f32; 3] {
     let tones = [ROCK, ROCK_WARM, ROCK_COOL];
     let base = tones[great(f.level).1.rem_euclid(3) as usize];
     let mut c = match line(f.level) {
-        1 if f.mid + 0.3 * (f.face - 0.5) > 0.5 => blend(base, LEDGE_GREEN, 0.85),
+        1 if f.mid > 0.5 => blend(base, LEDGE_GREEN, 0.75),
         1 => blend(base, ROCK_TOP, 0.65),
-        -1 => blend(base, ROCK_UNDER, 0.6),
+        -1 => blend(base, ROCK_UNDER, 0.45),
         _ => base,
     };
     // A buttress catches the light and what lies back between two does not.
@@ -384,18 +386,20 @@ pub fn rock(f: &Face) -> [f32; 3] {
     c = if out > 0.0 {
         blend(c, ROCK_TOP, 0.3 * out)
     } else {
-        blend(c, ROCK_UNDER, -0.35 * out)
+        blend(c, ROCK_UNDER, -0.25 * out)
     };
-    c = blend(c, ROCK_UNDER, (1.3 * f.gully).min(0.85));
+    c = blend(c, ROCK_UNDER, (0.9 * f.gully).min(0.5));
     if f.cracked {
-        c = blend(c, ROCK_UNDER, 0.85);
+        c = blend(c, ROCK_UNDER, 0.35);
     }
     let shade = match f.facet {
         // A facet turned up is paler, whatever the sun does.
-        Some(n) => 0.70 + 0.6 * n + 0.6 * (f.lies - 0.35).clamp(-0.3, 0.4) + 0.03 * (f.face - 0.5),
+        Some(n) => 0.88 + 0.24 * n + 0.3 * (f.lies - 0.35).clamp(-0.2, 0.4) + 0.02 * (f.face - 0.5),
         None => 1.0 + 0.05 * (f.own - 0.5) + 0.02 * (f.face - 0.5),
     };
-    times(c, shade)
+    // A face the sun does not reach is painted paler, so that in its shade
+    // it is a grey and never a black hole.
+    times(c, shade * (1.0 + 0.4 * f.away))
 }
 
 /// **A standing rock of the bowl** (a knoll, the tower): the walls' grey,
@@ -474,6 +478,7 @@ mod tests {
         let earth = ground(Kind::Trail, 0.5, 0.5);
         let stone = rock(&Face {
             lies: 0.4,
+            away: 0.0,
             level: 12.0,
             gully: 0.0,
             buttress: 0.5,

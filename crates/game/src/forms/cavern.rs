@@ -233,7 +233,7 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
     }
     // A sliver by the great fall is cut away whole: a speck inside the rock,
     // under the ground, so that no mesh is empty.
-    if kit.len() == 0 {
+    if kit.is_empty() {
         let top = Vec3::Y * ((max.y - min.y) * 0.5 - 0.1);
         let c = (cap, 1.0);
         let pts = [top, top + Vec3::X * 0.02, top - Vec3::Y * 0.02];

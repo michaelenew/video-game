@@ -523,14 +523,14 @@ impl Cave {
                     if self.of(x, z).is_some() {
                         continue;
                     }
-                    for row in 0..DEEP.len() - 1 {
+                    for (row, ring) in DEEP.iter().enumerate().take(DEEP.len() - 1) {
                         let (p, q, r, s) = (
                             wall(a, row),
                             wall(b, row),
                             wall(b, row + 1),
                             wall(a, row + 1),
                         );
-                        let colour = DEEP[row].2;
+                        let colour = ring.2;
                         shade(&mut t, p, q, r, colour);
                         shade(&mut t, p, r, s, colour.map(|v| v * 0.9));
                     }
@@ -691,7 +691,7 @@ impl Cave {
                     + across * (off * (1.0 + drop / 70.0) + sway);
                 Vec3::new(p.x, 0.12 - drop, p.y)
             };
-            let mut piece = |out: &mut Tris, d0: f32, d1: f32, a0: f32, a1: f32| {
+            let piece = |out: &mut Tris, d0: f32, d1: f32, a0: f32, a1: f32| {
                 let thin = |d: f32| wide * (1.0 + d / 45.0);
                 out.ribbon(
                     at(d0),

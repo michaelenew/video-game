@@ -5,7 +5,6 @@
 //! bones. `INTRO_CUT=0` gives the single take back; `INTRO_SHEET=1` takes one
 //! still from the middle of every shot and prints their names.
 
-use bevy::prelude::*;
 use view::skeleton::Joint;
 
 use super::*;
@@ -691,6 +690,7 @@ pub fn tint(
 #[derive(Component)]
 pub struct Tinted;
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)] // a Bevy system: its arguments are what it reads
 pub fn eye(
     film: Res<Film>,
     sim: Res<Sim>,
