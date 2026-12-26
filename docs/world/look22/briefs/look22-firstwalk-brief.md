@@ -24,15 +24,17 @@ What to match: `docs/world/look22/joined/final_*.jpg`.
 5. **The footbridge** (agreed with Underfall, 26 Dec): their box is 3 m wide, 40 cm thick, its top level with
    the banks, about 1 m over the water, 1.5 m of landing at each end, turned toward the hunt; two posts
    at each end are boxes too. Draw planks worn in the middle, two beams under, kerbs up to 15 cm. No rope,
-   no rail, nothing a player would walk through. Kinds are in their table (`Yard`: Fence, Post the target,
-   Rack, Bench, Straw, Bridge). Until it lands, leave the pink slab alone.
+   no rail, nothing a player would walk through. Its kind is in their table. Until it lands, leave the pink slab alone.
 6. **The gate**: light in the passage (two lamps with their glow; no new lamp types), stone that reads, the far
    end bright, the arch not a square hole. The town's own green gets the same cover at its edges.
 7. **The trees** along it: the bowl's.
 
-## Leave clear
-Short turf only, nothing tall and no stones: the yard, x 48 to 62, z 4 to 18, just outside the gate; and
-30 m across on the South Bank round (100, -42), where the hunt is fought.
+## Leave clear, and leave for later
+- **The yard is for later** (Underfall, 17:30Z): it becomes a level field of about 60 by 30 m with walls,
+  platforms and a tall post, built after the owner has played the first courses. Its place is not fixed. Do
+  nothing special for it: the land outside the gate gets the common ground and cover, by rule, so that a
+  field laid there later clears itself.
+- Short turf only, nothing tall and no stones, 30 m across on the South Bank round (100, -42): the hunt.
 
 ## Rules
 - Nothing in crates/sim, play or net. **Underfall owns the places**: boxes, marks, the yard's fence, post, rack,
