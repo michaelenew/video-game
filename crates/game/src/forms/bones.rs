@@ -44,6 +44,8 @@ pub enum Piece {
     },
     /// A splinter of bone, or of rock.
     Chip,
+    /// One of the pale round things in the ring of stones.
+    Egg,
 }
 
 fn f(v: sim::Fx) -> f32 {
@@ -55,6 +57,19 @@ fn centre(s: &Solid) -> Vec3 {
         * 0.5
 }
 
+/// A box as the forms are handed it: lowered by the bowl's datum.
+fn lowered(s: &Solid) -> Solid {
+    let down = sim::V3::new(
+        sim::Fx::ZERO,
+        sim::Fx::ratio(sim::underfall::bowl::DATUM, 100),
+        sim::Fx::ZERO,
+    );
+    let mut low = *s;
+    low.min = low.min.sub(down);
+    low.max = low.max.sub(down);
+    low
+}
+
 /// The solids of both lures, each with what it is.
 fn all() -> &'static [(Solid, Piece)] {
     static ALL: OnceLock<Vec<(Solid, Piece)>> = OnceLock::new();
@@ -64,22 +79,12 @@ fn all() -> &'static [(Solid, Piece)] {
             sim::shelf::open::bones::lure(),
             sim::shelf::open::hole::lure(),
         ] {
-            let down = sim::V3::new(
-                sim::Fx::ZERO,
-                sim::Fx::ratio(sim::underfall::bowl::DATUM, 100),
-                sim::Fx::ZERO,
-            );
-            let lowered: Vec<Solid> = lure
-                .solids
-                .iter()
-                .map(|s| {
-                    let mut low = *s;
-                    low.min = low.min.sub(down);
-                    low.max = low.max.sub(down);
-                    low
-                })
-                .collect();
+            let lowered: Vec<Solid> = lure.solids.iter().map(lowered).collect();
             told(&lowered, &mut out);
+        }
+        let eggs = sim::shelf::open::nest::lure().solids;
+        for s in eggs.iter().filter(|s| s.material == Material::Snow) {
+            out.push((lowered(s), Piece::Egg));
         }
         out
     })
@@ -184,6 +189,7 @@ pub fn draw(piece: &Piece, s: &Solid, p: &Palette) -> Option<Mesh> {
             jaw(&mut kit, &frame, seed, p);
         }
         Piece::Chip => chip(&mut kit, s, mid, seed, p),
+        Piece::Egg => egg(&mut kit, s, mid, seed, p),
     }
     let mut mesh = kit.build();
     crate::shapes::lay_natural(&mut mesh, crate::shapes::NATURAL_STONE);
@@ -286,13 +292,16 @@ fn rib(kit: &mut Kit, through: &[Solid], small: bool, mid: Vec3, seed: u32, p: &
     let out = Vec3::new(c[1].x - c[0].x, 0.0, c[1].z - c[0].z).normalize_or(spine.cross(Vec3::Y));
     let foot = flat(c[0], TOP - 0.35);
     let h0 = f(through[0].max.y) - TOP;
+    if small {
+        return curled(kit, through, spine, out, mid, seed, p);
+    }
     let mut line = vec![foot, flat(c[0], TOP + 0.65 * h0)];
     line.push(flat(c[0].lerp(c[1], 0.45), f(through[0].max.y) + 0.04 * h0));
     let upto = if snapped { 3 } else { n };
     for k in 1..upto {
         line.push(c[k]);
     }
-    if !small && !snapped {
+    if !snapped {
         // The tip, out to the last box's far end.
         let last = c[n - 1];
         line.push(last - out * 0.24 - Vec3::Y * 0.06);
@@ -302,13 +311,9 @@ fn rib(kit: &mut Kit, through: &[Solid], small: bool, mid: Vec3, seed: u32, p: &
     for w in line.windows(2) {
         lengths.push(lengths[lengths.len() - 1] + w[0].distance(w[1]));
     }
-    let (rows, round) = if small { (14, 8) } else { (30, 12) };
+    let (rows, round) = (30, 12);
     // Half widths along the spine and across, at the foot and the tip.
-    let (a0, a1, n0, n1) = if small {
-        (0.12, 0.05, 0.14, 0.05)
-    } else {
-        (0.215, 0.11, 0.27, 0.12)
-    };
+    let (a0, a1, n0, n1) = (0.215, 0.11, 0.27, 0.12);
     let mut at = Vec::with_capacity(rows * round);
     let mut rgb = Vec::with_capacity(rows * round);
     for r in 0..rows {
@@ -326,7 +331,7 @@ fn rib(kit: &mut Kit, through: &[Solid], small: bool, mid: Vec3, seed: u32, p: &
             (a0 + (a1 - a0) * taper) * swell,
             (n0 + (n1 - n0) * taper) * swell,
         );
-        let end = !small && !snapped && r == rows - 1;
+        let end = !snapped && r == rows - 1;
         let (wa, wn) = if end { (0.015, 0.015) } else { (wa, wn) };
         for i in 0..round {
             let a = TAU * i as f32 / round as f32;
@@ -392,6 +397,63 @@ fn rib(kit: &mut Kit, through: &[Solid], small: bool, mid: Vec3, seed: u32, p: &
         0.11,
         look::bone::bone(p, 0.66, 1.5),
     );
+}
+
+/// **A small rib**: thin and pale, up out of the ground by the spine,
+/// bowed wide through its boxes and curled back in at the top, as far as
+/// the boxes let it. Its foot is swept a little along the spine and its tip
+/// the other way, so it is a curve from the side too.
+fn curled(
+    kit: &mut Kit,
+    through: &[Solid],
+    spine: Vec3,
+    out: Vec3,
+    mid: Vec3,
+    seed: u32,
+    p: &Palette,
+) {
+    const ROWS: usize = 18;
+    const ROUND: usize = 7;
+    let c: Vec<Vec3> = through.iter().map(centre).collect();
+    let at_y = |v: Vec3, y: f32| Vec3::new(v.x, y, v.z);
+    let (h0, top) = (f(through[0].max.y) - TOP, f(through[2].max.y) - TOP);
+    let line = smoothed(vec![
+        // Out of the ground on the spine's side of the first box.
+        at_y(c[0] - out * 0.36, TOP - 0.06) - spine * 0.1,
+        at_y(c[0] - out * 0.14, TOP + 0.1) - spine * 0.08,
+        at_y(c[0] + out * 0.08, TOP + h0 * 0.8) - spine * 0.09,
+        at_y(c[1] + out * 0.14, TOP + top * 0.5),
+        at_y(c[1] + out * 0.11, TOP + top * 0.78) + spine * 0.04,
+        at_y(c[2], TOP + top * 0.98) + spine * 0.09,
+        at_y(c[2] - out * 0.2, TOP + top * 0.9) + spine * 0.11,
+    ]);
+    let mut lengths = vec![0.0];
+    for w in line.windows(2) {
+        lengths.push(lengths[lengths.len() - 1] + w[0].distance(w[1]));
+    }
+    let mut at = Vec::new();
+    let mut rgb = Vec::new();
+    for r in 0..ROWS {
+        let t = r as f32 / (ROWS - 1) as f32;
+        let here = along(&line, &lengths, t);
+        let tangent = (along(&line, &lengths, (t + 0.04).min(1.0))
+            - along(&line, &lengths, (t - 0.04).max(0.0)))
+        .normalize_or(Vec3::Y);
+        let across = spine.cross(tangent).normalize_or(out);
+        let wide = if r == ROWS - 1 {
+            0.008
+        } else {
+            0.085 * (1.0 - 0.65 * t)
+        };
+        for i in 0..ROUND {
+            let a = TAU * i as f32 / ROUND as f32;
+            let v = here + spine * a.cos() * wide + across * a.sin() * wide * 1.15;
+            at.push(v - mid);
+            let tone = 0.82 + 0.3 * (vnoise(seed, i as f32, t * 8.0, 706) - 0.5);
+            rgb.push(look::bone::bone(p, tone, v.y - TOP + 0.35));
+        }
+    }
+    skin(kit, ROUND, &at, &rgb);
 }
 
 /// **A vertebra** lying along the spine: a spool flared at both ends, a
@@ -720,6 +782,39 @@ fn chip(kit: &mut Kit, s: &Solid, mid: Vec3, seed: u32, p: &Palette) {
             );
         }
     }
+}
+
+/// **An egg** in its drum: fatter below, sat in the ground, speckled.
+fn egg(kit: &mut Kit, s: &Solid, mid: Vec3, seed: u32, p: &Palette) {
+    const ROUND: usize = 14;
+    const ROWS: usize = 10;
+    let Shape::Round { bottom, .. } = s.shape else {
+        return;
+    };
+    let (r, h) = (f(bottom), f(s.max.y) - TOP);
+    let base = Vec3::new(mid.x, TOP, mid.z) - mid;
+    let lean = Vec3::new(hash01(seed, 1, 740) - 0.5, 0.0, hash01(seed, 2, 740) - 0.5) * r * 0.3;
+    let mut at = Vec::new();
+    let mut rgb = Vec::new();
+    for j in 0..ROWS {
+        // From under the ground up to the crown.
+        let t = j as f32 / (ROWS - 1) as f32;
+        let a = -0.42 * std::f32::consts::PI + t * 0.91 * std::f32::consts::PI;
+        let y = h * (0.47 + 0.53 * a.sin());
+        let wide = r * a.cos().max(0.03) * (1.0 - 0.1 * a.sin());
+        for i in 0..ROUND {
+            let q = TAU * i as f32 / ROUND as f32;
+            at.push(base + Vec3::new(q.cos() * wide, y, q.sin() * wide) + lean * t * t);
+            let speck = hash01(seed, (j * ROUND + i) as u32, 741);
+            let tone = if speck > 0.86 {
+                0.25
+            } else {
+                0.8 + 0.2 * speck
+            };
+            rgb.push(look::bone::shell(p, tone, y));
+        }
+    }
+    skin(kit, ROUND, &at, &rgb);
 }
 
 #[cfg(test)]

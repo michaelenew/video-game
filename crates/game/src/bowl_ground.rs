@@ -341,6 +341,10 @@ pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
     out.normalize_or_zero() * far
 }
 
+/// The slope (rise over run) from which a skirt is the wall's own rock and
+/// never turf.
+const HELD: f32 = 0.6;
+
 /// **Facet a tile of the bowl's ground**: every face its own vertices, one
 /// colour and a flat normal. A face with an edge of the ground's kinds across
 /// it, or on the trail, is cut into small ones first, lying in it. `x0`, `z0`
@@ -358,20 +362,22 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
     ) else {
         return;
     };
-    // **The walls' beds, stood out** (`look::bowl::proud`): a function of
-    // where a vertex is, so tiles agree at their edges. A skirt's vertex goes
-    // where the one it hangs from does.
+    // **The walls' beds, stood out** (`look::bowl::proud`). A tile drawn
+    // coarser beside this one stands its own edge somewhere else, metres off
+    // on a wall, so **a skirt's foot stays on the land as it lies**: the skirt
+    // is then a flange from the stood edge back into the slope, and closes the
+    // crack. Stood out with its edge it was a flap in the air with a black
+    // hole behind it.
     let top = (cells + 1) * (cells + 1);
     let stood: Vec<[f32; 3]> = lies_at
         .iter()
         .zip(&leans)
         .enumerate()
         .map(|(i, (p, n))| {
-            let up = if i < top {
-                p[1]
-            } else {
-                p[1] + crate::land::SKIRT
-            } - crate::storey::FLOOR;
+            if i >= top {
+                return *p;
+            }
+            let up = p[1] - crate::storey::FLOOR;
             let (x, z) = (x0 + p[0], z0 + p[2]);
             let out = stand(x, up, z, Vec3::from(*n), grain);
             // And slid along the wall by its own amount, so the mesh's
@@ -515,7 +521,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);
-            let what = if skirt && steep > look::bowl::ROCK_AT {
+            let what = if skirt && steep > HELD {
                 look::bowl::Kind::Rock
             } else if skirt {
                 look::bowl::Kind::Meadow
