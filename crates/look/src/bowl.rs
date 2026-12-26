@@ -17,6 +17,14 @@ pub const LUSH: [f32; 3] = [0.30, 0.48, 0.10];
 /// The trail's trodden earth, and the darker patches in it.
 pub const EARTH: [f32; 3] = [0.49, 0.34, 0.19];
 pub const EARTH_DARK: [f32; 3] = [0.38, 0.26, 0.15];
+/// **The hunters' camp's own ground** (`crate::camp`): the training yard's
+/// packed earth, a dull dark grey brown so that every board on it stands
+/// out, neither red nor orange; grass worn thin where people walk; and the
+/// road's dry earth and its ruts.
+pub const PACKED: [f32; 3] = [0.34, 0.29, 0.23];
+pub const WORN: [f32; 3] = [0.47, 0.46, 0.17];
+pub const ROAD: [f32; 3] = [0.45, 0.36, 0.24];
+pub const ROAD_RUT: [f32; 3] = [0.33, 0.26, 0.17];
 /// River gravel, the mud of a bank, the bed under the water.
 pub const GRAVEL: [f32; 3] = [0.70, 0.63, 0.49];
 pub const MUD: [f32; 3] = [0.45, 0.35, 0.20];
@@ -212,6 +220,12 @@ pub enum Kind {
     Lush,
     /// Broken earth round a hole.
     Torn,
+    /// The camp's ([`crate::camp`]): packed earth, worn grass, the road and
+    /// its ruts.
+    Packed,
+    Worn,
+    Road,
+    RoadRut,
 }
 
 /// **What the ground is at a point.**
@@ -296,12 +310,17 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
         Kind::Meadow => MEADOW,
         Kind::Lush => LUSH,
         Kind::Torn => TORN,
+        Kind::Packed => PACKED,
+        Kind::Worn => WORN,
+        Kind::Road => ROAD,
+        Kind::RoadRut => ROAD_RUT,
     };
     // How far the patches' shades stand apart.
     let apart = match k {
         Kind::Gravel | Kind::Scree => 0.30,
         Kind::Torn => 0.55,
         Kind::Stone => 0.20,
+        Kind::Packed => 0.12,
         _ => 0.09,
     };
     times(base, 1.0 + apart * (own - 0.5) + 0.02 * (face - 0.5))

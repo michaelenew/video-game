@@ -1475,15 +1475,17 @@ fn land_tiles(
     let to_fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
     let (x0, z0) = block_of(atlas.tile_at(to_fx(at.x - reach), to_fx(at.z - reach)));
     let (x1, z1) = block_of(atlas.tile_at(to_fx(at.x + reach), to_fx(at.z + reach)));
-    // The bowl's walls are drawn finer than their distance asks.
-    let bowl = upper;
+    // The bowl's walls, and the camp's, are drawn finer than their distance
+    // asks.
+    let country = crate::country::Country::of(atlas, upper);
     let cells_for = |walls: &mut HashMap<(i32, i32), bool>, t: (i32, i32), d: f32| {
         let cells = crate::land::cells_at(d);
-        let wall = bowl
-            && d < crate::land::WALL_FINE
-            && *walls
-                .entry(t)
-                .or_insert_with(|| crate::land::walled(atlas, t));
+        let wall = country.is_some_and(|c| {
+            d < crate::land::WALL_FINE
+                && *walls
+                    .entry(t)
+                    .or_insert_with(|| crate::land::walled(c, atlas, t))
+        });
         if !wall {
             cells
         } else if d < 60.0 {

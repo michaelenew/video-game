@@ -11,6 +11,7 @@
 
 use std::collections::HashMap;
 
+use crate::country::Country;
 use crate::paint::{Materials, Paint};
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
@@ -42,10 +43,10 @@ pub const WALL_FINE: f32 = 900.0;
 
 /// Is there a wall on this tile: does its ground stand or fall nine metres
 /// across it?
-pub fn walled(atlas: &Atlas, t: (i32, i32)) -> bool {
+pub fn walled(country: Country, atlas: &Atlas, t: (i32, i32)) -> bool {
     let size = TILE_M as f32;
     let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
-    let h = |i: f32, j: f32| crate::storey::upper_height(atlas, x0 + i * size, z0 + j * size);
+    let h = |i: f32, j: f32| country.height(atlas, x0 + i * size, z0 + j * size);
     let at = [
         h(0.0, 0.0),
         h(1.0, 0.0),
@@ -274,17 +275,14 @@ pub fn area_mesh(
     // The Underfall's ground carries what grows on it, in its colour, so the
     // distance has the drifts and the worn ground without a blade of cover
     // (`crate::cover`).
-    // The bowl's land is under its own day, and none of the pit's.
-    let over = atlas.upper.as_ref().filter(|_| upper);
-    let bowl = over.is_some();
-    let height = |x: f32, z: f32| {
-        if bowl {
-            crate::storey::upper_height(atlas, x, z)
-        } else {
-            f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z))))
-        }
+    // The bowl's land is under its own day, and none of the pit's; it and
+    // the camp's are drawn the same way, a face at a time (`Country`).
+    let country = Country::of(atlas, upper);
+    let height = |x: f32, z: f32| match country {
+        Some(c) => c.height(atlas, x, z),
+        None => f(atlas.relief_at(sim::atlas::lower_land(fx(x), fx(z)))),
     };
-    let underfall = !bowl && crate::cover::is_underfall(atlas);
+    let underfall = country.is_none() && crate::cover::is_underfall(atlas);
     let mut water: HashMap<(i32, i32), f32> = HashMap::new();
     let last = (corner.0 + span - 1, corner.1 + span - 1);
     let mesh = grid_mesh(
@@ -294,10 +292,10 @@ pub fn area_mesh(
         cells,
         &height,
         &mut |x, z, slope| {
-            // The bowl's ground is coloured a face at a time, below; here it
+            // A country's ground is coloured a face at a time, below; here it
             // is only asked where its water lies.
-            let (m, rise, path) = match over {
-                Some(u) => match u.land.sample(fx(x), fx(z)).water {
+            let (m, rise, path) = match country {
+                Some(c) => match c.water(atlas, x, z) {
                     Some(_) => (Material::Water, 0.0, f32::MAX),
                     None => (Material::Grass, 0.0, f32::MAX),
                 },
@@ -305,8 +303,8 @@ pub fn area_mesh(
             };
             let palette = palette_at(atlas, x, z, cache);
             if m == Material::Water {
-                let surface = match over {
-                    Some(u) => u.land.sample(fx(x), fx(z)).water.map(|w| w.add(u.at)),
+                let surface = match country {
+                    Some(c) => c.water(atlas, x, z),
                     None => land.sample(fx(x), fx(z)).water,
                 };
                 if let Some(surface) = surface {
@@ -334,8 +332,8 @@ pub fn area_mesh(
                     }
                 }
             }
-            // The bowl's ground is coloured a face at a time, below.
-            if bowl {
+            // A country's ground is coloured a face at a time, below.
+            if country.is_some() {
                 return [1.0; 3];
             }
             // **Under the roof there is no snow** (the sides of the pit read as
@@ -362,14 +360,14 @@ pub fn area_mesh(
         },
     );
     let mut mesh = mesh;
-    if !bowl {
+    if country.is_none() {
         lay_strokes(&mut mesh, x0, z0, &height, &|x, z, slope| {
             stroke_kind_at(atlas, x, z, slope)
         });
     }
-    if bowl {
+    if let Some(c) = country {
         let grain = size * span as f32 / cells as f32;
-        crate::bowl_ground::facet(atlas, &mut mesh, x0, z0, grain, cells);
+        crate::bowl_ground::facet(c, atlas, &mut mesh, x0, z0, grain, cells);
     }
     (mesh, water)
 }

@@ -22,6 +22,7 @@ pub mod bone;
 pub mod bowl;
 pub mod brackenmaw;
 pub mod brood;
+pub mod camp;
 pub mod cave;
 pub mod class;
 pub mod climb;
