@@ -1213,7 +1213,11 @@ impl Default for Sim {
         // world with a player's.
         // The menu walks from a versus stage into the valley on a frame: its
         // map is asked for now, where the run is loading anyway (`sim::lazy`).
-        sim::lazy::load_valley();
+        // A link straight to a challenge course asks for no map: there is
+        // none under it.
+        if !opts.flag("--course") {
+            sim::lazy::load_valley();
+        }
         let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
@@ -2942,6 +2946,13 @@ impl Look {
         let ahead = match () {
             // Down the line, at what tows them.
             _ if opts.flag("--heave") && opts.flag("--ride") => -0.42,
+            // Down the course, from its start mark.
+            _ if opts.flag("--course") => {
+                let number = opts.value("--course").and_then(sim::targets::named);
+                let ahead = sim::targets::course(number.unwrap_or(0)).facing();
+                let ahead = fx3(ahead);
+                ahead.z.atan2(ahead.x)
+            }
             _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
