@@ -62,13 +62,13 @@ fn it_comes_up_out_of_a_hole_that_stays() {
     let was = deep(&w);
     println!("{was:.2} m deep");
     assert!((-3.6..=-3.3).contains(&was), "{was}");
-    // They go, so it dives and goes on; and long after.
+    // They go sixty metres off, so it dives and goes on; and long after.
+    let ground = w.terrain();
     for p in w.players.iter_mut().take(2) {
-        p.pos = p
-            .pos
-            .add(V3::new(Fx::from_int(30), Fx::ZERO, Fx::from_int(30)));
+        p.pos = at.add(V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(-60)));
+        p.pos.y = ground.floor_below(p.pos.add(V3::new(Fx::ZERO, Fx::from_int(20), Fx::ZERO)));
     }
-    for _ in 0..600 {
+    for _ in 0..900 {
         // Kept alive: a new round has new ground.
         for p in w.players.iter_mut().take(2) {
             p.health = 1000;
