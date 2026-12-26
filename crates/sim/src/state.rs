@@ -23304,7 +23304,11 @@ impl World {
                         } else {
                             kind
                         },
-                    ),
+                    )
+                    .on_beat(matches!(
+                        attacker.mechanic,
+                        Mechanic::Forms { fury, .. } if fury.true_link
+                    )),
                 );
                 // A target that did not take the blow lost nothing to it.
                 let dealt = if counted { before.min(worth).max(0) } else { 0 };

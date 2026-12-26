@@ -13,6 +13,7 @@ pub fn gestures(mark: Mark) -> Vec<Gesture> {
     [18, 30]
         .into_iter()
         .map(|at| Gesture {
+            lead: false,
             jump: false,
             rush: false,
             button: Input::RIGHT,

@@ -44,7 +44,12 @@ fn a_recording_plays_back_to_the_same_time() {
 
 #[test]
 fn a_beginner_finishes_too_and_slower() {
-    for (n, c) in COURSES.iter().enumerate() {
+    // Not the hard one: a first try is meant to be sent back, again and again.
+    for (n, c) in COURSES
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.slug != "trial")
+    {
         let new = run(n, Skill::Beginner, 60 * 120);
         let time = new
             .time

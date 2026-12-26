@@ -3,7 +3,7 @@
 //! centimetres, in the yard (`arena::yard`).
 
 use crate::class::Class;
-use crate::targets::{Click, Course, Mark, Target, Use};
+use crate::targets::{Click, Course, Fail, Mark, Section, Target, Use};
 
 /// **The hunter's time** is the good scripted player's, this many hundredths
 /// of it: slower, so that a second or third human try beats it.
@@ -64,6 +64,29 @@ const fn mending(x: i32, z: i32) -> Target {
 
 /// Frames a mending one waits for the next blow.
 const MEND: u16 = 80;
+
+const SWORD_BEAT: Mark = Mark::of(Click::Left, Use::Beat);
+const SPEAR_BEAT: Mark = Mark::of(Click::Right, Use::Beat);
+
+/// A post that takes its marks in turn, a blow each, in wave `wave`.
+const fn in_turn(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
+    Target {
+        at: [x, 40, z],
+        size: [110, 150],
+        marks,
+        blows: marks.len() as u8,
+        mend: 0,
+        wave,
+    }
+}
+
+/// A plain target of the hard course, in wave `wave`.
+const fn of_wave(mark: &'static [Mark], x: i32, y: i32, z: i32, wave: u8) -> Target {
+    Target {
+        wave,
+        ..one(mark, x, y, z)
+    }
+}
 
 const BLADE: Mark = Mark::of(Click::Left, Use::Any);
 const DIVE: Mark = Mark::of(Click::Left, Use::Air);
@@ -143,7 +166,7 @@ const fn bled(x: i32, z: i32) -> Target {
     }
 }
 
-pub static COURSES: [Course; 20] = [
+pub static COURSES: [Course; 21] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -159,6 +182,7 @@ pub static COURSES: [Course; 20] = [
             one(&[SWORD_AIR], -650, 340, 150),
             one(&[SWORD], -950, 0, 550),
         ],
+        sections: &[],
         measured: 274,
     },
     Course {
@@ -169,15 +193,22 @@ pub static COURSES: [Course; 20] = [
         start: (-2500, 0),
         face: (0, 0),
         targets: &[
-            heavy(-1600, -550),
-            heavy(-800, 500),
-            heavy(100, -350),
-            stud(900, -150),
-            stud(1150, 100),
-            stud(950, 250),
-            stud(1200, -200),
+            heavy(-1600, -450),
+            heavy(-800, 400),
+            // The third stands in the middle of the ring to come: whoever
+            // breaks it is where one held slam (5 m) takes all eight.
+            heavy(0, 0),
+            stud(300, 0),
+            stud(212, 212),
+            stud(0, 300),
+            stud(-212, 212),
+            stud(-300, 0),
+            stud(-212, -212),
+            stud(0, -300),
+            stud(212, -212),
         ],
-        measured: 547,
+        sections: &[],
+        measured: 421,
     },
     Course {
         slug: "spear",
@@ -193,6 +224,7 @@ pub static COURSES: [Course; 20] = [
             one(&[SPEAR_UP], -200, 550, -350),
             one(&[SPEAR], 2100, 0, 250),
         ],
+        sections: &[],
         measured: 217,
     },
     Course {
@@ -216,6 +248,7 @@ pub static COURSES: [Course; 20] = [
             mending(850, 150),
             one(&[SPEAR], 2100, 0, -300),
         ],
+        sections: &[],
         measured: 402,
     },
     Course {
@@ -233,6 +266,7 @@ pub static COURSES: [Course; 20] = [
             one(&[DRIVE], 100, 320, -150),
             one(&[BLADE], 600, 40, 100),
         ],
+        sections: &[],
         measured: 293,
     },
     Course {
@@ -249,6 +283,7 @@ pub static COURSES: [Course; 20] = [
             one(&[TUMBLED], -500, 350, 250),
             one(&[THROWN_AIR], -100, 40, -200),
         ],
+        sections: &[],
         measured: 256,
     },
     Course {
@@ -266,6 +301,7 @@ pub static COURSES: [Course; 20] = [
             post(&[BLADE], -340, -850),
             one(&[WHIRLED], 0, 40, -400),
         ],
+        sections: &[],
         measured: 228,
     },
     Course {
@@ -281,6 +317,7 @@ pub static COURSES: [Course; 20] = [
             marked(-200, -150),
             one(&[THROWN], 700, 40, 200),
         ],
+        sections: &[],
         measured: 375,
     },
     Course {
@@ -298,6 +335,7 @@ pub static COURSES: [Course; 20] = [
             one(&[DARK], 100, 260, -100),
             one(&[DARK], 600, 40, 100),
         ],
+        sections: &[],
         measured: 300,
     },
     Course {
@@ -323,6 +361,7 @@ pub static COURSES: [Course; 20] = [
                 ..one(&[LANCED], 200, 40, 100)
             },
         ],
+        sections: &[],
         measured: 168,
     },
     Course {
@@ -339,6 +378,7 @@ pub static COURSES: [Course; 20] = [
             one(&[CHAINED], 200, 250, 200),
             one(&[RIDDEN], 1100, 40, 100),
         ],
+        sections: &[],
         measured: 300,
     },
     Course {
@@ -354,6 +394,7 @@ pub static COURSES: [Course; 20] = [
             both(&[DARK, LIGHT], -500, -200),
             both(&[LIGHT, DARK], 100, 150),
         ],
+        sections: &[],
         measured: 318,
     },
     Course {
@@ -371,6 +412,7 @@ pub static COURSES: [Course; 20] = [
             one(&[RACED], -300, 40, 0),
             one(&[STONE], 300, 40, 150),
         ],
+        sections: &[],
         measured: 299,
     },
     Course {
@@ -387,6 +429,7 @@ pub static COURSES: [Course; 20] = [
             one(&[CARPET], -200, 200, 150),
             one(&[FLAME], 400, 40, -100),
         ],
+        sections: &[],
         measured: 301,
     },
     Course {
@@ -403,6 +446,7 @@ pub static COURSES: [Course; 20] = [
             one(&[WIND], -100, 40, -100),
             one(&[WIND], 150, 40, -100),
         ],
+        sections: &[],
         measured: 315,
     },
     Course {
@@ -418,6 +462,7 @@ pub static COURSES: [Course; 20] = [
             one(&[BURNING], -400, 80, -250),
             one(&[BURNING], 200, 80, 100),
         ],
+        sections: &[],
         measured: 544,
     },
     Course {
@@ -434,6 +479,7 @@ pub static COURSES: [Course; 20] = [
             one(&[RAKE], 100, 40, 200),
             one(&[CLAWED], 1000, 40, 0),
         ],
+        sections: &[],
         measured: 364,
     },
     Course {
@@ -449,8 +495,10 @@ pub static COURSES: [Course; 20] = [
             one(&[RISEN], -700, 0, -100),
             one(&[SPIKE], -100, 0, 200),
             one(&[RISEN], 500, 0, -100),
+            one(&[SPIKE], 1100, 0, 200),
         ],
-        measured: 406,
+        sections: &[],
+        measured: 438,
     },
     Course {
         slug: "scythe",
@@ -467,6 +515,7 @@ pub static COURSES: [Course; 20] = [
             one(&[REAPED], 0, 200, -100),
             one(&[CAST_OUT], 1100, 100, 0),
         ],
+        sections: &[],
         measured: 334,
     },
     Course {
@@ -477,11 +526,63 @@ pub static COURSES: [Course; 20] = [
         start: (-2300, 0),
         face: (0, 0),
         targets: &[
-            bled(-1700, -200),
-            bled(-1000, 250),
             bled(-300, -200),
+            bled(-1700, -200),
             bled(400, 100),
+            bled(-1000, 250),
         ],
+        sections: &[],
         measured: 510,
+    },
+    // **The hard one**: the beat, the right weapon for each thing, and no
+    // stopping. Each section runs out from its first blow, and sends you back
+    // to where it began.
+    Course {
+        slug: "trial",
+        name: "The trial",
+        class: Class::Champion,
+        line: "Each part runs out from its first blow. Keep hitting.",
+        start: (-2500, 0),
+        face: (0, 0),
+        targets: &[
+            // The beat: two posts, the second a dash from the first.
+            in_turn(&[SWORD, SWORD_BEAT, SWORD_BEAT], -1900, -150, 0),
+            in_turn(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -1400, 250, 0),
+            // The right weapon for each: a high one, a heavy one, a pair to
+            // thread, and one that must be left standing beside them.
+            of_wave(&[SWORD_AIR], -800, 320, -200, 1),
+            in_turn(&[HAMMER, HAMMER], -500, 200, 1),
+            of_wave(&[SPEAR], -200, 70, -100, 1),
+            of_wave(&[SPEAR], -80, 70, -100, 1),
+            of_wave(&[Mark::WRONG], -140, 70, 60, 1),
+            // All of it: a post in three, then one held slam for the ring.
+            in_turn(&[SPEAR, HAMMER, SWORD_BEAT], 500, 0, 2),
+            of_wave(&[HAMMER_HELD], 800, 0, 0, 2),
+            of_wave(&[HAMMER_HELD], 650, 0, 260, 2),
+            of_wave(&[HAMMER_HELD], 650, 0, -260, 2),
+            of_wave(&[HAMMER_HELD], 350, 0, 260, 2),
+            of_wave(&[HAMMER_HELD], 350, 0, -260, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2500, 0),
+                face: (-1900, -150),
+                line: "The beat: press again as the bar reaches the gold.",
+                fails: &[Fail::Slow(480)],
+            },
+            Section {
+                at: (-1200, 0),
+                face: (-500, 0),
+                line: "The right weapon for each. Leave the crossed one.",
+                fails: &[Fail::Slow(390)],
+            },
+            Section {
+                at: (50, 0),
+                face: (500, 0),
+                line: "Three in one go, then one slam for all five.",
+                fails: &[Fail::Slow(300)],
+            },
+        ],
+        measured: 953,
     },
 ];

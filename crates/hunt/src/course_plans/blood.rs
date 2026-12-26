@@ -8,6 +8,7 @@ use crate::course::Gesture;
 
 pub fn gestures(mark: Mark) -> Vec<Gesture> {
     let low = |button: u16, hold: u16, jump: bool| Gesture {
+        lead: false,
         jump,
         rush: false,
         button,

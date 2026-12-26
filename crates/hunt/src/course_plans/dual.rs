@@ -18,6 +18,7 @@ pub fn gestures(mark: Mark) -> Vec<Gesture> {
     [false, true]
         .into_iter()
         .map(|through| Gesture {
+            lead: false,
             jump: false,
             rush: false,
             button,
