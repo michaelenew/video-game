@@ -64,7 +64,7 @@ fn rock(w: &World, home: V3) -> Option<V3> {
     let t = w.terrain();
     t.around(home, Fx::from_int(30))
         .filter(|s| {
-            let floor = t.relief_at(s.middle().0, s.middle().1);
+            let floor = t.relief_at(sim::atlas::lower_land(s.middle().0, s.middle().1));
             let wide = s.max.x.sub(s.min.x).min(s.max.z.sub(s.min.z));
             m(s.max.y.sub(floor)) > 1.5
                 && m(s.min.y.sub(floor)) < 0.5

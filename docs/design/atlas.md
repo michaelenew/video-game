@@ -186,6 +186,21 @@ them off the replay the report came with.
 bottom is above the floor under it, not above zero. A tree or a crag stands
 on ground metres up and is not a ceiling for being there.
 
+### A second land over the first (`atlas::Upper`)
+
+A map may carry a second land over the same x and z (`Plan::upper`; no map
+has one yet): its own `Land`, a dividing height `above`, and rectangles where
+it is absent. Every question about the ground is asked from a point, height
+and all: from `above` or higher, outside a hole, the upper land answers, and
+otherwise the lower, as before. A hole's rim is boxes standing inside it with
+their tops level with the land; they reach down to `above`, which lies in
+solid rock between the two. A slope measured across a hole's edge takes the
+hole as level with the ground it is measured from, and a ray asks from no
+higher than it began, so one from below never meets the upper land. A caller
+with no height of its own (planning, tests, map tools) asks from
+`atlas::lower_land`. The renderer draws only the lower land, and the bred
+creatures' homes are on it. Held by `tests/two_lands.rs`.
+
 ## Where things go (`sim::valley::layout`)
 
 - **The town and the reaches share the map's coordinates**: a reach's origin

@@ -8,7 +8,9 @@
 //! as the rest of the simulation reads the ground) and, in a test, on a
 //! place made of three lines. Nothing here allocates.
 //!
-//! Every answer is in the place's coordinates, metres.
+//! Every answer is in the place's coordinates, metres. A question about the
+//! ground is asked from a point, height and all: where one land lies over
+//! another (`crate::atlas::Upper`) the height says which is meant.
 
 use super::girth::{Disc, Out};
 use crate::arena::{Hem, Solid, Terrain};
@@ -17,16 +19,16 @@ use crate::math::V3;
 
 /// The questions.
 pub trait Place {
-    /// The height of the floor at a point.
-    fn floor(&self, x: Fx, z: Fx) -> Fx;
+    /// The height of the floor under `at`.
+    fn floor(&self, at: V3) -> Fx;
 
     /// **What there is to stand on at a point, as high as `ceiling`**: the floor
     /// and any solid's top on it that is no higher than `ceiling` (a low bank, a
     /// step, a sill -- `floor` is the land's own and does not know them). A
     /// place with nothing on its floor answers `floor`, the default. What a
     /// swarm's members stand over, so none is inside a bank.
-    fn top(&self, x: Fx, z: Fx, _ceiling: Fx) -> Fx {
-        self.floor(x, z)
+    fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
+        self.floor(V3::new(x, ceiling, z))
     }
 
     /// **Is a point inside a solid?** Over a solid's footprint, its own shape,
@@ -47,7 +49,7 @@ pub trait Place {
 
     /// The depth of the water over the floor there, or `None` where it is
     /// dry.
-    fn water(&self, x: Fx, z: Fx) -> Option<Fx>;
+    fn water(&self, at: V3) -> Option<Fx>;
 
     /// **How far along the unit `dir` a shot gets** on `budget` of reach
     /// (`crate::water::coast`): all of it in a place with no water.
@@ -65,17 +67,17 @@ pub trait Place {
     /// under it (`crate::water::column`). A top at or over the surface is
     /// something standing out of the water. `None` where there is no water at
     /// all. A place of a test's three lines is its `water` over its floor.
-    fn water_column(&self, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
-        let floor = self.floor(x, z);
-        self.water(x, z).map(|d| (floor.add(d), floor))
+    fn water_column(&self, at: V3) -> Option<(Fx, Fx)> {
+        let floor = self.floor(at);
+        self.water(at).map(|d| (floor.add(d), floor))
     }
 
     /// **Is there water enough here for a body this tall to swim in**
     /// (`crate::water::draught`)? What a home for a creature of the water is
     /// asked, with [`super::actor::Actor::height`].
-    fn deep_enough(&self, x: Fx, z: Fx, height: Fx) -> bool {
+    fn deep_enough(&self, at: V3, height: Fx) -> bool {
         let need = crate::water::draught(height);
-        self.water(x, z).is_some_and(|d| d >= need)
+        self.water(at).is_some_and(|d| d >= need)
     }
 
     /// **How far from `from` along the flat direction `dir` the water stays
@@ -87,7 +89,10 @@ pub trait Place {
         for i in 1..=n {
             let d = step.mul(Fx::from_int(i));
             let (x, z) = (from.x.add(dir.x.mul(d)), from.z.add(dir.z.mul(d)));
-            if !self.water(x, z).is_some_and(|deep| deep >= need) {
+            if !self
+                .water(V3::new(x, from.y, z))
+                .is_some_and(|deep| deep >= need)
+            {
                 return step.mul(Fx::from_int(i - 1));
             }
         }
@@ -96,7 +101,7 @@ pub trait Place {
 
     /// The underside of the roof over a point, if there is one to hang
     /// from.
-    fn roof(&self, x: Fx, z: Fx) -> Option<Fx>;
+    fn roof(&self, at: V3) -> Option<Fx>;
 
     /// How much of a wall stands behind a body at `at`, against a face
     /// looking along `normal`, over `height` metres (see
@@ -121,7 +126,7 @@ pub trait Place {
     /// **How much light there is at a point**, nought (black) to one
     /// (daylight): what a creature that sees by it, or shuns it, asks
     /// (generator B1, B6). A place that says nothing is daylight.
-    fn light(&self, _x: Fx, _z: Fx) -> Fx {
+    fn light(&self, _at: V3) -> Fx {
         Fx::ONE
     }
 
@@ -136,17 +141,28 @@ pub trait Place {
 
     /// The slope of the floor: how much it rises for a metre east and a
     /// metre south, from a half-metre either side of the point.
-    fn slope(&self, x: Fx, z: Fx) -> (Fx, Fx) {
+    fn slope(&self, at: V3) -> (Fx, Fx) {
         let e = Fx::ratio(1, 2);
-        let gx = self.floor(x.add(e), z).sub(self.floor(x.sub(e), z));
-        let gz = self.floor(x, z.add(e)).sub(self.floor(x, z.sub(e)));
+        let h = |x: Fx, z: Fx| self.floor(V3::new(x, at.y, z));
+        let gx = h(at.x.add(e), at.z).sub(h(at.x.sub(e), at.z));
+        let gz = h(at.x, at.z.add(e)).sub(h(at.x, at.z.sub(e)));
         (gx, gz)
     }
 }
 
 impl Place for Terrain {
-    fn floor(&self, x: Fx, z: Fx) -> Fx {
-        self.relief_at(x, z)
+    fn floor(&self, at: V3) -> Fx {
+        self.relief_at(at)
+    }
+
+    /// As the walk judges it: a hole in an upper land is no slope.
+    fn slope(&self, at: V3) -> (Fx, Fx) {
+        let e = Fx::ratio(1, 2);
+        let h = |x: Fx, z: Fx| self.relief_beside(at, x, z);
+        (
+            h(at.x.add(e), at.z).sub(h(at.x.sub(e), at.z)),
+            h(at.x, at.z.add(e)).sub(h(at.x, at.z.sub(e))),
+        )
     }
 
     fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
@@ -176,17 +192,17 @@ impl Place for Terrain {
         })
     }
 
-    fn water(&self, x: Fx, z: Fx) -> Option<Fx> {
+    fn water(&self, at: V3) -> Option<Fx> {
         // The land's own surface over its bed or a stone in it, as a fighter
         // is told it. An arena fought on alone holds no depth of water (its
         // pool is a box to stand on), so no creature swims there either.
-        crate::water::column(self, x, z)
+        crate::water::column(self, at)
             .map(|(surface, bed)| surface.sub(bed))
             .filter(|d| *d > Fx::ZERO)
     }
 
-    fn water_column(&self, x: Fx, z: Fx) -> Option<(Fx, Fx)> {
-        crate::water::column(self, x, z)
+    fn water_column(&self, at: V3) -> Option<(Fx, Fx)> {
+        crate::water::column(self, at)
     }
 
     fn shot_run(&self, from: V3, dir: V3, budget: Fx) -> Fx {
@@ -197,8 +213,8 @@ impl Place for Terrain {
         crate::water::time_between(self, a, b)
     }
 
-    fn roof(&self, x: Fx, z: Fx) -> Option<Fx> {
-        self.ceiling_over(x, z, self.relief_at(x, z))
+    fn roof(&self, at: V3) -> Option<Fx> {
+        self.ceiling_over(at.x, at.z, self.relief_at(at))
     }
 
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
@@ -277,9 +293,9 @@ impl Place for Terrain {
             for d in body {
                 // The land itself, where it stands up like a wall: back down it.
                 let (x, z) = (d.at.x.add(push.x), d.at.z.add(push.z));
-                let over = self.relief_at(x, z).sub(d.bank);
+                let over = self.relief_at(V3::new(x, d.at.y, z)).sub(d.bank);
                 if over > Fx::ZERO {
-                    let (gx, gz) = self.slope(x, z);
+                    let (gx, gz) = self.slope(V3::new(x, d.at.y, z));
                     let up = V3::new(gx, Fx::ZERO, gz);
                     let steep = up.len();
                     // Nearly level, there is no way down it to be pushed.
@@ -350,8 +366,8 @@ impl Place for Terrain {
     /// holes in the lid that daylight comes down, and the crystals' own
     /// light, are not modelled. Whoever gives the map its light replaces this
     /// one function.
-    fn light(&self, x: Fx, z: Fx) -> Fx {
-        if crate::underfall::is(self.arena.id) || self.roof(x, z).is_some() {
+    fn light(&self, at: V3) -> Fx {
+        if crate::underfall::is(self.arena.id) || self.roof(at).is_some() {
             crate::tuning::breed_gloom()
         } else {
             Fx::ONE

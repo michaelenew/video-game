@@ -140,7 +140,7 @@ fn a_hop_into_deep_water_says_water() {
         let o = s.world().map_origin();
         s.world()
             .terrain()
-            .water_depth_at(fx(x).sub(o.x), fx(z).sub(o.z))
+            .water_depth_at(sim::atlas::lower_land(fx(x).sub(o.x), fx(z).sub(o.z)))
             .map_or(0.0, |d| d.to_f32_for_render())
     };
     // Dry or shallow footing with deep water a few strides south.

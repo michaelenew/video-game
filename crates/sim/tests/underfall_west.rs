@@ -42,10 +42,10 @@ fn depth_at(w: &World, x: i32, z: i32) -> i32 {
     let ground = w.terrain();
     let o = w.map_origin();
     let (lx, lz) = (m(x).sub(o.x), m(z).sub(o.z));
-    let Some(d) = ground.water_depth_at(lx, lz) else {
+    let Some(d) = ground.water_depth_at(sim::atlas::lower_land(lx, lz)) else {
         return 0;
     };
-    let relief = ground.relief_at(lx, lz);
+    let relief = ground.relief_at(sim::atlas::lower_land(lx, lz));
     let surface = relief.add(d);
     let top = ground
         .ground_under(V3::new(lx, surface.add(t::water_climb_out()), lz))
@@ -192,7 +192,7 @@ fn the_west_way_is_a_strip_of_land_not_a_sliver() {
                 narrowest = (width, (cx, cz));
             }
             let (lx, lz) = (m(cx).sub(o.x), m(cz).sub(o.z));
-            let h = cmf(ground.relief_at(lx, lz).add(o.y));
+            let h = cmf(ground.relief_at(sim::atlas::lower_land(lx, lz)).add(o.y));
             if h < lowest.0 {
                 lowest = (h, (cx, cz));
             }

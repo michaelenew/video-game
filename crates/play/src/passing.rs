@@ -620,7 +620,7 @@ impl Walk {
         }
         // The trodden way, as the land is drawn and stood on.
         if footed && water == 0 {
-            let on = ground.on_land(me.pos.x, me.pos.z)
+            let on = ground.on_land(me.pos)
                 && ground
                     .atlas()
                     .and_then(|a| a.land.as_ref())
