@@ -21,4 +21,25 @@ their bounding boxes (so they look far bigger and squarer than in the game).
 alone cannot hold a cliff. It stops well short of the crest: it comes out of
 the face.
 
+## Moving a swell
+
+The bowl's 500-odd mounds are not typed by hand. `mound_parts.txt` holds the
+pieces somebody chose, one block each, in metres:
+
+    part swell-041  0 0  1 1              name, dx dz (move), tall wide (scale)
+      -140 145 -160 205 70 59.5 2.5 2     x0 z0 x1 z1 radius0 radius1 height0 height1
+
+`ring-*` and `mass-*` are on the ridges, `bowl-*` make the floor fall to the
+fall's hole, `swell-*` are the swells, `fall-*` are the rock under the fall.
+To move or reshape one, edit its `dx dz tall wide` (or its lines), then:
+
+    ./scripts/cargo.sh build --release -p sim --example bowl_map
+    python3 docs/world/bowl32/mounds.py
+    ./scripts/test-all.py -p sim --only bowl,bowl_join,bowl_walk,shelf,shelf_run
+
+`mounds.py` (needs numpy) adds the small hollows that keep what stands on the
+grass level, and writes `MOUNDS` in `bowl.rs`. **Do not edit `MOUNDS` by hand:
+the next run overwrites it.** The script does not check lanes, holes or
+crests; the tests do. `land.png` and the eye pictures are not remade by it.
+
 **Not judged in the game.** No game build was made.

@@ -11,7 +11,8 @@
 //! the views from a standing eye. `TABLE=file` draws a table still being
 //! shaped instead of the one in `underfall::bowl`: `pad x0 z0 x1 z1`,
 //! `way depth (x z y half)...`, `mound x z r h` and
-//! `ridge x0 z0 x1 z1 r0 r1 h0 h1` in map centimetres.
+//! `ridge x0 z0 x1 z1 r0 r1 h0 h1` in map centimetres. `SCENE=1` lists
+//! instead what stands and runs on it (`docs/world/bowl32/mounds.py`).
 
 use sim::Fx;
 use sim::underfall::bowl;
@@ -46,7 +47,42 @@ fn table(path: &str) -> Land {
     Land::raised(&ways, pads, &mounds)
 }
 
+/// What a level place is kept under, for `docs/world/bowl32/mounds.py`: every
+/// solid of the Shelf's (`solid name x0 z0 x1 z1 y0 y1`) and where the run
+/// and the quarrel have their animals through the round (`score part x z`, the part its place in `run::CAST`).
+fn scene() {
+    let f = |v: Fx| v.raw() as f64 / 65536.0;
+    for (name, part) in sim::shelf::parts() {
+        for s in part.solids {
+            let n = name.replace(' ', "_");
+            let (a, b) = (s.min, s.max);
+            println!(
+                "solid {n} {} {} {} {} {} {}",
+                f(a.x),
+                f(a.z),
+                f(b.x),
+                f(b.z),
+                f(a.y),
+                f(b.y)
+            );
+        }
+    }
+    use sim::shelf::open::run;
+    for (i, part) in run::CAST.iter().enumerate() {
+        for hunted in [true, false] {
+            for frame in (0..run::CYCLE).step_by(30) {
+                let (x, z) = run::at(part, frame, hunted);
+                println!("score {i} {:.1} {:.1}", f(x), f(z));
+            }
+        }
+    }
+}
+
 fn main() {
+    if std::env::var_os("SCENE").is_some() {
+        scene();
+        return;
+    }
     let a: Vec<f32> = std::env::args()
         .skip(1)
         .map(|s| s.parse().unwrap())
