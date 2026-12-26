@@ -1777,14 +1777,12 @@ impl Pool {
                     *a = f.at;
                 }
                 out.blows[slot] =
-                    quarry::step(l, &at[..n], |v| place.floor(v.x, v.z)).map(|(hit, damage)| {
-                        Blow {
-                            slot,
-                            kind: l.kind,
-                            index: 0,
-                            damage,
-                            hit,
-                        }
+                    quarry::step(l, &at[..n], |v| place.floor(v)).map(|(hit, damage)| Blow {
+                        slot,
+                        kind: l.kind,
+                        index: 0,
+                        damage,
+                        hit,
                     });
                 continue;
             }
