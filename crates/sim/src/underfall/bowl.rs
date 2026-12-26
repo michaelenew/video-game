@@ -8,7 +8,10 @@
 //!
 //! Level data, judged by `tests/bowl.rs` and by looking.
 
+use crate::arena::{ArenaId, Material, Solid};
+use crate::atlas::{Plan, PlanPlace};
 use crate::fixed::Fx;
+use crate::math::V3;
 use crate::valley::land::{Land, Pad, Way, at, mound};
 
 /// The floor over the lake, centimetres.
@@ -1570,4 +1573,254 @@ pub fn land() -> Land {
         .map(|&(x, z, r, h)| mound(x, z, r, h))
         .collect();
     Land::raised(&ways, PADS.iter().map(|&p| pad(p)).collect(), &mounds)
+}
+
+// ---- the engine's rules: the land stops short of the holes --------------
+
+/// How much land is left to boxes round each hole, metres.
+pub const RIM: i32 = 2;
+/// How deep the rim's and the plug's boxes reach, centimetres on the map.
+pub const UNDER: i32 = 15800;
+/// The breadth of one row of a hole, metres in z.
+const ROW: i32 = 2;
+
+fn cm(v: i32) -> Fx {
+    Fx::ratio(v, 100)
+}
+
+/// **One row of a hole**: its z, what of it is rim and what is open, in
+/// whole metres.
+#[derive(Clone, Copy, Debug)]
+struct Row {
+    z: i32,
+    lo: i32,
+    hi: i32,
+    open: Option<(i32, i32)>,
+}
+
+/// The widest an outline runs in `x` between two lines of `z`, centimetres.
+fn across(outline: &[(i32, i32)], z0: i32, z1: i32) -> Option<(i32, i32)> {
+    let mut got: Option<(i32, i32)> = None;
+    let mut take = |x: i32| {
+        got = Some(got.map_or((x, x), |(a, b)| (a.min(x), b.max(x))));
+    };
+    for i in 0..outline.len() {
+        let ((ax, az), (bx, bz)) = (outline[i], outline[(i + 1) % outline.len()]);
+        if az >= z0 && az <= z1 {
+            take(ax);
+        }
+        for z in [z0, z1] {
+            if (az - z) * (bz - z) < 0 {
+                take(ax + ((bx - ax) as i64 * (z - az) as i64 / (bz - az) as i64) as i32);
+            }
+        }
+    }
+    got
+}
+
+fn rows(outline: &[(i32, i32)]) -> Vec<Row> {
+    let low = outline.iter().map(|p| p.1).min().unwrap_or(0);
+    let high = outline.iter().map(|p| p.1).max().unwrap_or(0);
+    let open = |z: i32| {
+        across(outline, z * 100, (z + ROW) * 100)
+            .map(|(a, b)| (a.div_euclid(100), (b + 99).div_euclid(100)))
+    };
+    let first = (low.div_euclid(100) - RIM).div_euclid(ROW) * ROW;
+    let last = (high + 99).div_euclid(100) + RIM;
+    let mut out = Vec::new();
+    let mut z = first;
+    while z < last {
+        // As wide as this row and its neighbours are open, and the rim.
+        let (lo, hi) = [z - ROW, z, z + ROW]
+            .into_iter()
+            .filter_map(open)
+            .fold((i32::MAX, i32::MIN), |(a, b), (c, d)| (a.min(c), b.max(d)));
+        if lo < hi {
+            out.push(Row {
+                z,
+                lo: lo - RIM,
+                hi: hi + RIM,
+                open: open(z),
+            });
+        }
+        z += ROW;
+    }
+    out
+}
+
+/// **Where the land is absent**: `(lo x, lo z, hi x, hi z)` in whole map
+/// metres, rows side by side, covering both holes and [`RIM`] round them.
+pub fn holes() -> Vec<(i32, i32, i32, i32)> {
+    [&FALL_HOLE[..], &NEW_HOLE[..]]
+        .into_iter()
+        .flat_map(rows)
+        .map(|r| (r.lo, r.z, r.hi, r.z + ROW))
+        .collect()
+}
+
+/// **The holes' rims as boxes**, inside [`holes`]: everything of them that is
+/// not open, each top exactly the land's height there (the datum, but where
+/// the river goes over), down to [`UNDER`]. Map coordinates.
+pub fn rim_boxes() -> Vec<Solid> {
+    let land = land();
+    let mut out = Vec::new();
+    for r in [&FALL_HOLE[..], &NEW_HOLE[..]].into_iter().flat_map(rows) {
+        let sides: [(i32, i32); 2] = match r.open {
+            Some((a, b)) => [(r.lo, a), (b, r.hi)],
+            None => [(r.lo, r.hi), (0, 0)],
+        };
+        for (from, to) in sides {
+            // Two metres at a time, joined where the land is level.
+            let mut run: Option<(i32, i32, Fx)> = None;
+            let mut x = from;
+            while x < to {
+                let next = (x + ROW).min(to);
+                let top = land.height(cm((x + next) * 50), cm((r.z * 2 + ROW) * 50));
+                run = match run {
+                    Some((a, _, was)) if was == top => Some((a, next, was)),
+                    other => {
+                        out.extend(other.map(|run| slab(run, r.z)));
+                        Some((x, next, top))
+                    }
+                };
+                x = next;
+            }
+            out.extend(run.map(|run| slab(run, r.z)));
+        }
+    }
+    out
+}
+
+/// A box of one row, from `x` to `x`, its top at a height of the land's.
+fn slab((from, to, top): (i32, i32, Fx), z: i32) -> Solid {
+    let mut s = Solid::cm(
+        [from * 100, UNDER, z * 100],
+        [to * 100, DATUM, (z + ROW) * 100],
+        Material::Rock,
+    );
+    s.max.y = cm(DATUM).add(top);
+    s
+}
+
+/// **The new hole filled**, flush with the ground: whole until the attack
+/// opens it. Map coordinates.
+pub fn plug() -> Vec<Solid> {
+    rows(&NEW_HOLE)
+        .into_iter()
+        .filter_map(|r| r.open.map(|(a, b)| slab((a, b, Fx::ZERO), r.z)))
+        .collect()
+}
+
+// ---- what stands on it ---------------------------------------------------
+
+/// **Every tree as a plain trunk**, in [`TREES`]' order, so a tree's number
+/// is its place here: they can be thrown down one at a time. Map coordinates.
+pub fn trees(land: &Land) -> Vec<Solid> {
+    TREES
+        .iter()
+        .map(|&(x, z, high, thick)| {
+            let ground = cm(DATUM).add(land.height(cm(x), cm(z)));
+            Solid::round(
+                cm(x),
+                cm(z),
+                ground.sub(cm(60)),
+                ground.add(cm(high)),
+                cm(thick),
+                cm(thick * 7 / 10),
+                Material::Wood,
+            )
+        })
+        .collect()
+}
+
+/// **The knolls as stone**: each a great leaning mass, two slabs thrown off
+/// it and a low block to step up by, all inside the knoll's radius, none
+/// turned alike. Map coordinates.
+pub fn rocks(land: &Land) -> Vec<Solid> {
+    let mut out = Vec::new();
+    for (k, &(x, z, r, h)) in KNOLLS.iter().enumerate() {
+        let turn = k as i32 * 17 + 5;
+        // A point out from the middle: a share of the radius (per cent) at
+        // an angle in hundredths of a turn.
+        let at = |share: i32, angle: i32| {
+            let way = V3::from_turns(Fx::ratio(angle, 100));
+            let far = cm(r * share / 100);
+            (cm(x).add(way.x.mul(far)), cm(z).add(way.z.mul(far)))
+        };
+        let ground = |(px, pz): (Fx, Fx)| cm(DATUM).add(land.height(px, pz));
+        let mid = (cm(x), cm(z));
+        out.push(Solid::round(
+            mid.0,
+            mid.1,
+            ground(mid).sub(cm(100)),
+            ground(mid).add(cm(h)),
+            cm(r * 45 / 100),
+            cm(r * 26 / 100),
+            Material::Stone,
+        ));
+        for (share, angle, long, wide, tall) in [(48, 0, 40, 22, 55), (52, 37, 30, 18, 38)] {
+            let p = at(share, turn + angle);
+            out.push(Solid::turned(
+                p.0,
+                p.1,
+                ground(p).sub(cm(100)),
+                ground(p).add(cm(h * tall / 100)),
+                cm(r * long / 100),
+                cm(r * wide / 100),
+                Fx::ratio(turn + angle + 20, 100),
+                Material::Rock,
+            ));
+        }
+        let p = at(70, turn + 68);
+        out.push(Solid::round(
+            p.0,
+            p.1,
+            ground(p).sub(cm(60)),
+            ground(p).add(cm(140)),
+            cm(r * 16 / 100),
+            cm(r * 13 / 100),
+            Material::Rock,
+        ));
+    }
+    out
+}
+
+// ---- walked on its own ---------------------------------------------------
+
+/// **The bowl alone**: `--underfall` stands on the bowl's land at 190 m, with
+/// the Shelf's things, its trees and its rocks, and none of the pit. A switch
+/// for walking it before the engine joins the two; **committed off**.
+pub const BOWL_ALONE: bool = false;
+
+/// The plan when [`BOWL_ALONE`]. The land's heights are over the datum, so
+/// the map's origin of height is put at the datum: the place stands `DATUM`
+/// down the map, and every box, which is written in the world's heights,
+/// comes down with it.
+pub fn alone() -> Plan {
+    let land = land();
+    let mut plan = Plan {
+        void: cm(-DATUM - 1000),
+        ..Plan::default()
+    };
+    plan.places.push(PlanPlace {
+        arena: ArenaId::UNDERFALL,
+        at: V3::new(Fx::ZERO, cm(-DATUM), Fx::ZERO),
+        apron: Fx::ZERO,
+        pad: false,
+        band: None,
+    });
+    crate::shelf::put(&mut plan);
+    plan.extras.extend(trees(&land));
+    plan.extras.extend(rocks(&land));
+    let down = V3::new(Fx::ZERO, cm(DATUM), Fx::ZERO);
+    for s in &mut plan.extras {
+        s.min = s.min.sub(down);
+        s.max = s.max.sub(down);
+    }
+    for d in &mut plan.drifts {
+        d.solid.min = d.solid.min.sub(down);
+        d.solid.max = d.solid.max.sub(down);
+    }
+    plan.land = Some(land);
+    plan
 }

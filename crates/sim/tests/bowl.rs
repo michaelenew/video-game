@@ -393,3 +393,174 @@ fn the_river_runs_down_to_the_hole_and_can_be_waded() {
     assert!(deepest < f(tuning::water_swim_from()), "nobody has to swim");
     assert!(fords >= 2);
 }
+
+/// The engine's rules: the land is absent in `holes`, `rim_boxes` carry what
+/// of them is not open, flush, and `plug` fills the new hole.
+#[test]
+fn the_holes_are_rimmed_and_the_new_one_can_be_plugged() {
+    let land = bowl::land();
+    let holes = bowl::holes();
+    let datum = f64::from(bowl::DATUM) / 100.0;
+    let within = |s: &sim::arena::Solid| {
+        holes.iter().any(|&(x0, z0, x1, z1)| {
+            f(s.min.x) >= f64::from(x0)
+                && f(s.max.x) <= f64::from(x1)
+                && f(s.min.z) >= f64::from(z0)
+                && f(s.max.z) <= f64::from(z1)
+        })
+    };
+    let rims = bowl::rim_boxes();
+    let outlines = [line(&bowl::FALL_HOLE), line(&bowl::NEW_HOLE)];
+    for s in &rims {
+        assert!(within(s), "{s:?} outside the holes' rectangles");
+        assert_eq!(f(s.min.y), f64::from(bowl::UNDER) / 100.0);
+        let mid = (
+            (f(s.min.x) + f(s.max.x)) / 2.0,
+            (f(s.min.z) + f(s.max.z)) / 2.0,
+        );
+        for hole in &outlines {
+            assert!(
+                !inside(mid, hole),
+                "a rim box over the open hole at {mid:?}"
+            );
+        }
+        // Flush: its top is the land's own height there.
+        let top = f(s.max.y) - datum;
+        assert!((top - h(&land, mid)).abs() < 0.35, "{top} at {mid:?}");
+    }
+    // Both holes and two metres round them are inside the rectangles.
+    for hole in &outlines {
+        let mut ring = hole.clone();
+        ring.push(ring[0]);
+        for (p, d) in walk(&ring, 1.0) {
+            for side in [-2.0, 2.0] {
+                let q = (p.0 - d.1 * side * 0.99, p.1 + d.0 * side * 0.99);
+                assert!(
+                    holes.iter().any(|&(x0, z0, x1, z1)| q.0 >= f64::from(x0)
+                        && q.0 <= f64::from(x1)
+                        && q.1 >= f64::from(z0)
+                        && q.1 <= f64::from(z1)),
+                    "{q:?} is within two metres of a hole and not left out"
+                );
+            }
+        }
+    }
+    let plug = bowl::plug();
+    for s in &plug {
+        assert!(within(s));
+        assert_eq!(f(s.max.y), datum);
+    }
+    // Plug and rim together leave no gap over the new hole.
+    for x in -84..16 {
+        for z in -38..86 {
+            let p = (f64::from(x) + 0.5, f64::from(z) + 0.5);
+            if inside(p, &outlines[1]) {
+                assert!(
+                    plug.iter().any(|s| f(s.min.x) <= p.0
+                        && f(s.max.x) >= p.0
+                        && f(s.min.z) <= p.1
+                        && f(s.max.z) >= p.1),
+                    "a gap in the plug at {p:?}"
+                );
+            }
+        }
+    }
+    println!(
+        "{} hole rows, {} rim boxes, {} plug boxes",
+        holes.len(),
+        rims.len(),
+        plug.len()
+    );
+    // The pit's own land under the new hole and within five metres of it.
+    let pit = sim::underfall::layout::land();
+    let mut ring = outlines[1].clone();
+    ring.push(ring[0]);
+    let mut high = (f64::MIN, (0.0, 0.0));
+    for x in -90..22 {
+        for z in -45..92 {
+            let p = (f64::from(x), f64::from(z));
+            if inside(p, &outlines[1]) || to_line(p, &ring) <= 5.0 {
+                let y = f(pit.height(q(p.0), q(p.1)));
+                if y > high.0 {
+                    high = (y, p);
+                }
+            }
+        }
+    }
+    println!(
+        "highest pit land under the new hole and within 5 m: {:.1} m at {:?}",
+        high.0, high.1
+    );
+}
+
+/// The trees and the rocks keep where they were asked to keep.
+#[test]
+fn what_stands_keeps_out_of_the_lines_and_the_grounds() {
+    let land = bowl::land();
+    let trees = bowl::trees(&land);
+    let rocks = bowl::rocks(&land);
+    assert_eq!(trees.len(), bowl::TREES.len());
+    let (trail, run, body) = (line(&bowl::TRAIL), line(&bowl::RUN), line(&bowl::BODY));
+    let tail = m(bowl::TAIL);
+    let (ax0, az0, ax1, az1) = bowl::OPEN_GROUND;
+    let (a, b) = (m((ax0, az0)), m((ax1, az1)));
+    let shelf: Vec<_> = sim::shelf::parts()
+        .into_iter()
+        .flat_map(|(_, part)| part.solids)
+        .collect();
+    // West of the drag: nearer it than sixty metres and on the mountain's side.
+    let west = |p: P| {
+        let nearest = run
+            .windows(2)
+            .min_by(|a, b| to_segment(p, a[0], a[1]).total_cmp(&to_segment(p, b[0], b[1])))
+            .expect("a line");
+        let (a, b) = (nearest[0], nearest[1]);
+        let t = ((p.1 - a.1) / (b.1 - a.1)).clamp(0.0, 1.0);
+        to_segment(p, a, b) < 60.0 && p.0 < a.0 + (b.0 - a.0) * t
+    };
+    for (s, what) in trees
+        .iter()
+        .map(|s| (s, "tree"))
+        .chain(rocks.iter().map(|s| (s, "rock")))
+    {
+        let p = (
+            (f(s.min.x) + f(s.max.x)) / 2.0,
+            (f(s.min.z) + f(s.max.z)) / 2.0,
+        );
+        let r = (f(s.max.x) - f(s.min.x)) / 2.0;
+        assert!(to_line(p, &run) - r > 20.0, "{what} on the drag at {p:?}");
+        assert!(
+            dist(p, tail) - r > 40.0,
+            "{what} where the tail comes up {p:?}"
+        );
+        assert!(!west(p), "{what} west of the drag at {p:?}");
+        assert!(
+            !(p.0 + r > a.0 && p.0 - r < b.0 && p.1 + r > a.1 && p.1 - r < b.1),
+            "{what} on the animals' ground at {p:?}"
+        );
+        let clear = if what == "rock" { 30.0 } else { 14.9 };
+        assert!(
+            to_line(p, &body) - r.min(0.5) > clear,
+            "{what} by the body {p:?}"
+        );
+        assert!(to_line(p, &trail) - r > 5.0, "{what} on the trail at {p:?}");
+        for c in bowl::CROSSINGS {
+            assert!(dist(p, m(c)) - r > 8.0, "{what} on the crossing {c:?}");
+        }
+        for t in &shelf {
+            assert!(
+                f(s.max.x) < f(t.min.x)
+                    || f(s.min.x) > f(t.max.x)
+                    || f(s.max.z) < f(t.min.z)
+                    || f(s.min.z) > f(t.max.z),
+                "{what} at {p:?} stands in the Shelf's {t:?}"
+            );
+        }
+    }
+    println!(
+        "{} trees, {} stones, {} crossings",
+        trees.len(),
+        rocks.len(),
+        bowl::CROSSINGS.len()
+    );
+}
