@@ -454,3 +454,97 @@ fn ggrs_synctest_finds_no_desync_boarding_a_slab_leaving_it_and_being_caught() {
     let end = synctest_with(start(), "the climb's slab and catch", 600, play);
     assert!(end.players[0].lit == 1, "never lit the rest");
 }
+
+/// **The quarry's tail under rollback** (`sim::breed::quarry`): two fighters
+/// swinging at it while it lies held, tears free, stands over them and comes
+/// down again, with a plate or more coming off.
+///
+/// A rolled-back frame can only re-run what a frame did, and nothing in the
+/// game yet takes hold of the tail, so the hold and the cracks are laid into
+/// the world before the session starts. The fighters' inputs are made on a
+/// bare run of that world first, then played through SyncTest.
+#[test]
+fn ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail() {
+    use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
+    use sim::math::{atan2_turns, wide_flat_dist};
+
+    const FRAMES: u32 = 1200;
+    let off = |w: &World| {
+        let tail = Tail::of(&w.bred.live[0]);
+        (0..PLATES).filter(|&n| tail.plate(n) == Plate::Off).count()
+    };
+
+    let mut start = World::quarry_hunt([Class::Champion, Class::Elementalist], 20, 1);
+    while !Tail::of(&start.bred.live[0]).down() {
+        for p in start.players.iter_mut().take(2) {
+            p.health = 1000;
+        }
+        start.advance([Input::default(); 2]);
+    }
+    // Its outer plates cracked through, so a few blows take one off.
+    let full = start.bred.live[0].health;
+    for i in PLATES / 2..PLATES {
+        let at = quarry::pieces(&start.bred.live[0])[i].at;
+        while Tail::of(&start.bred.live[0]).plate(i) == Plate::Whole {
+            start.bred.hurt_at(0, 40, at);
+        }
+    }
+    start.bred.live[0].health = full;
+    let mut tail = Tail::of(&start.bred.live[0]);
+    assert!(tail.hold(), "down, and could not be held");
+    tail.keep(&mut start.bred.live[0]);
+    // Each of them a pace to one side of a plate that lies there.
+    let pieces = quarry::pieces(&start.bred.live[0]);
+    for (p, i) in start.players.iter_mut().zip([9, 12]) {
+        let way = sim::V3::from_turns(sim::Fx::from_raw(start.bred.live[0].facing as i32));
+        let side = sim::V3::new(way.z.neg(), sim::Fx::ZERO, way.x);
+        let at = pieces[i].at.add(side.scale(sim::Fx::from_int(3)));
+        p.pos = sim::V3::new(at.x, start.bred.live[0].pos().y, at.z);
+    }
+
+    // What each presses: face the plate to work, walk to it, swing.
+    let play = |w: &World, who: usize, frame: u32| -> Input {
+        let l = w.bred.live[0];
+        let me = w.players[who];
+        let pieces = quarry::pieces(&l);
+        let i = quarry::workable(&l, me.pos).unwrap_or(PLATES - 2);
+        let at = pieces[i].at;
+        let yaw = atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
+        let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+        let near = wide_flat_dist(me.pos, at).raw() < sim::Fx::from_int(3).raw();
+        let walk = if near { 0 } else { Input::W };
+        let swing = if frame % 24 < 2 { Input::LEFT } else { 0 };
+        Input::looking_at(walk | swing, wire, pitch)
+    };
+    let mut bare = start.clone();
+    let mut script = Vec::new();
+    let (mut held, mut slams, mut broke) = (0, 0, 0);
+    for frame in 0..FRAMES {
+        let inputs = [play(&bare, 0, frame), play(&bare, 1, frame)];
+        script.push(inputs);
+        let before = off(&bare);
+        bare.advance(inputs);
+        broke += off(&bare).saturating_sub(before);
+        let tail = Tail::of(&bare.bred.live[0]);
+        held += (tail.doing() == Doing::Held) as u32;
+        slams += (tail.doing() == Doing::Slam && tail.frame() == 1) as u32;
+    }
+    println!("held {held} frames, {slams} slams, {broke} plates off");
+    assert!(
+        held > 100 && slams > 0 && broke > 0,
+        "{held} {slams} {broke}"
+    );
+
+    let mut calls = 0usize;
+    let end = synctest_with(start, "the quarry's tail", FRAMES, move |_, _| {
+        let (seat, frame) = (calls % 2, calls / 2);
+        calls += 1;
+        script[frame][seat]
+    });
+    assert_eq!(
+        end.checksum(),
+        bare.checksum(),
+        "SyncTest played another fight"
+    );
+}
