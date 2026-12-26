@@ -37,8 +37,12 @@ pub fn mesh(arena: ArenaId, s: &Solid, p: &look::Palette) -> Option<Option<Mesh>
         Some(Kind::Top) if half.y < 2.0 => draw.stone_block(half),
         Some(Kind::Top) => draw.stage(half),
         Some(Kind::Post) => draw.mast(half),
+        Some(Kind::SittingLog) => draw.log(half.x, half.y, half.z),
+        Some(Kind::FireStone) => {
+            draw.nugget(Vec3::ZERO, half * 2.0, col::STONE);
+        }
         Some(_) => return None,
-        None => return None,
+        None => return thing(s, p),
     }
     Some(Some(k.build()))
 }
@@ -63,6 +67,54 @@ fn same(a: &Solid, b: &Solid) -> bool {
     a.min == b.min && a.max == b.max
 }
 
+/// The camp's turned things and its tents, known by where they stand.
+fn thing(s: &Solid, p: &look::Palette) -> Option<Option<Mesh>> {
+    let (lo, hi) = (at(s.min), at(s.max));
+    let mid = (lo + hi) * 0.5;
+    let here = |x: i32, z: i32| {
+        (mid.x - x as f32 / 100.0).abs() < 0.05 && (mid.z - z as f32 / 100.0).abs() < 0.05
+    };
+    let level = |v: f32, cm: i32| (v - cm as f32 / 100.0).abs() < 0.05;
+    let cm = |v: i32| v as f32 / 100.0;
+    let mut k = Kit::new();
+    let mut draw = Draw {
+        k: &mut k,
+        p,
+        seed: (mid.x * 17.0 + mid.z * 31.0 + mid.y * 7.0) as i32 as u32,
+    };
+    if let Some(t) = camp::TENTS.iter().find(|t| here(t.x, t.z)) {
+        // The whole tent from its lowest step, the others from none.
+        if !level(lo.y, 0) {
+            return Some(None);
+        }
+        draw.tent(cm(t.half), cm(t.wide), cm(t.high), mid.y);
+        draw.turn(0, t.yaw);
+        return Some(Some(k.build()));
+    }
+    let t = camp::THINGS
+        .iter()
+        .find(|t| here(t.x, t.z) && level(lo.y, t.y.0) && level(hi.y, t.y.1))?;
+    let (long, wide, high) = (cm(t.half), cm(t.wide), (hi.y - lo.y) * 0.5);
+    let half = Vec3::new(long, high, wide);
+    match t.kind {
+        Kind::Fire => draw.fire(half),
+        Kind::Log => draw.log(long, high, wide),
+        Kind::Table => draw.table(half),
+        Kind::Crate => draw.crate_of(half),
+        Kind::Barrel => draw.barrel(long, high),
+        Kind::Woodpile => draw.woodpile(half),
+        Kind::Banner if long > 0.3 => draw.cloth(half),
+        Kind::Banner => draw.pole(long, high),
+        // A rack's parts: posts, the bars on them, and the hide frame.
+        Kind::Rack if t.material == sim::arena::Material::Sand => draw.hide(half),
+        Kind::Rack if long < 0.2 => draw.pole(long, high),
+        Kind::Rack => draw.bar(half, mid.y),
+        _ => return None,
+    }
+    draw.turn(0, t.yaw);
+    Some(Some(k.build()))
+}
+
 struct Draw<'a> {
     k: &'a mut Kit,
     p: &'a look::Palette,
@@ -76,6 +128,13 @@ impl Draw<'_> {
         self.p.surface(rgb).map(|v| (v * k).min(1.0))
     }
 
+    /// Turn everything drawn from the `from`th vertex on to a yaw, degrees
+    /// from +x toward +z, about the middle.
+    fn turn(&mut self, from: usize, yaw: i32) {
+        self.k
+            .rotate(from, Quat::from_rotation_y(-(yaw as f32).to_radians()));
+    }
+
     fn block(&mut self, lo: Vec3, hi: Vec3, rgb: [f32; 3], top: [f32; 3], n: u32) {
         let (rgb, top) = (self.tint(rgb, n), self.tint(top, n));
         self.k.cube(lo, hi, rgb, top);
@@ -84,6 +143,11 @@ impl Draw<'_> {
     fn round(&mut self, a: Vec3, b: Vec3, r: f32, rgb: [f32; 3], end: [f32; 3], n: u32) {
         let (rgb, end) = (self.tint(rgb, n), self.tint(end, n));
         self.k.tube(a, b, r, r, 8, rgb, Some(end));
+    }
+
+    fn nugget(&mut self, mid: Vec3, size: Vec3, rgb: [f32; 3]) {
+        let rgb = self.tint(rgb, 1);
+        self.k.nugget(mid, size, self.seed, rgb);
     }
 
     /// **Squared logs stacked**, a course one way and the next the other, the
@@ -235,5 +299,250 @@ impl Draw<'_> {
     fn mast(&mut self, h: Vec3) {
         let (a, b) = (Vec3::NEG_Y * h.y, Vec3::Y * h.y);
         self.round(a, b, h.x, col::TIMBER, col::SAWN, 0);
+    }
+
+    fn pole(&mut self, r: f32, high: f32) {
+        self.round(
+            Vec3::NEG_Y * high,
+            Vec3::Y * high,
+            r,
+            col::TIMBER,
+            col::SAWN,
+            0,
+        );
+    }
+
+    /// A log lying along x, its sawn ends pale; one more under it where the
+    /// box is tall.
+    fn log(&mut self, long: f32, high: f32, wide: f32) {
+        let r = high.min(wide);
+        let mut at = |y: f32, n: u32| {
+            let y = Vec3::Y * y;
+            self.round(
+                y - Vec3::X * long,
+                y + Vec3::X * long,
+                r,
+                col::BARK,
+                col::SAWN,
+                n,
+            );
+        };
+        at(high - r, 0);
+        if high - r > 0.05 {
+            at(r - high, 1);
+        }
+    }
+
+    /// A bar along x, and on a weapon rack's the spears leaning at it.
+    fn bar(&mut self, h: Vec3, at: f32) {
+        let r = h.y.min(h.z);
+        self.round(
+            Vec3::NEG_X * h.x,
+            Vec3::X * h.x,
+            r,
+            col::TIMBER,
+            col::SAWN,
+            0,
+        );
+        // The spit over the fire is bare.
+        if h.x < 1.4 || at > 2.0 || h.z < 0.06 {
+            return;
+        }
+        for i in 0..4 {
+            let x = h.x * (-0.6 + 0.4 * i as f32);
+            let foot = Vec3::new(x, -at, 0.25);
+            let head = Vec3::new(x, 2.2 - at, 0.04);
+            self.round(foot, head, 0.03, col::SAWN, col::SAWN, i);
+            let tip = head + (head - foot).normalize() * 0.3;
+            let iron = self.tint(col::IRON, i);
+            self.k.tube(head, tip, 0.07, 0.0, 4, iron, None);
+        }
+    }
+
+    /// A stretched hide in its frame of poles.
+    fn hide(&mut self, h: Vec3) {
+        for x in [-h.x, h.x] {
+            let x = x * 0.95;
+            self.round(
+                Vec3::new(x, -h.y - 0.4, 0.0),
+                Vec3::new(x, h.y, 0.0),
+                0.06,
+                col::TIMBER,
+                col::SAWN,
+                1,
+            );
+        }
+        for y in [-h.y, h.y - 0.06] {
+            self.round(
+                Vec3::new(-h.x, y, 0.0),
+                Vec3::new(h.x, y, 0.0),
+                0.05,
+                col::TIMBER,
+                col::SAWN,
+                2,
+            );
+        }
+        self.block(
+            Vec3::new(-h.x * 0.75, -h.y * 0.75, -0.02),
+            Vec3::new(h.x * 0.75, h.y * 0.75, 0.02),
+            col::HIDE,
+            col::HIDE,
+            3,
+        );
+    }
+
+    /// The banner's cloth, hanging still.
+    fn cloth(&mut self, h: Vec3) {
+        self.block(
+            Vec3::new(-h.x, -h.y, -0.02),
+            Vec3::new(h.x, h.y, 0.02),
+            col::BANNER,
+            col::BANNER,
+            0,
+        );
+    }
+
+    /// A tent along x, its mouth at the +x end; `mid` its box's middle's
+    /// height.
+    fn tent(&mut self, half: f32, wide: f32, high: f32, mid: f32) {
+        let cloth = if self.seed % 3 == 0 {
+            col::CANVAS_GREEN
+        } else {
+            col::CANVAS
+        };
+        let cloth = self.tint(cloth, 0);
+        let dark = self.tint(col::MOUTH, 0);
+        let (foot, ridge) = (-mid, high - mid);
+        let p = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+        for side in [-1.0f32, 1.0] {
+            self.k.poly(
+                &[
+                    p(-half, foot, side * wide),
+                    p(half, foot, side * wide),
+                    p(half, ridge, 0.0),
+                    p(-half, ridge, 0.0),
+                ],
+                p(0.0, wide, side * high),
+                cloth,
+            );
+        }
+        for end in [-1.0f32, 1.0] {
+            let x = end * half;
+            self.k.poly(
+                &[p(x, foot, -wide), p(x, foot, wide), p(x, ridge, 0.0)],
+                p(end, 0.0, 0.0),
+                cloth.map(|v| v * 0.85),
+            );
+        }
+        let x = half + 0.02;
+        self.k.poly(
+            &[
+                p(x, foot, -wide * 0.45),
+                p(x, foot, wide * 0.45),
+                p(x, foot + high * 0.7, 0.0),
+            ],
+            p(1.0, 0.0, 0.0),
+            dark,
+        );
+        self.round(
+            p(-half - 0.3, ridge, 0.0),
+            p(half + 0.3, ridge, 0.0),
+            0.06,
+            col::TIMBER,
+            col::SAWN,
+            5,
+        );
+    }
+
+    /// A fire in its ring: charred logs leaning in, and its flames.
+    fn fire(&mut self, h: Vec3) {
+        for i in 0..5 {
+            let a = i as f32 * std::f32::consts::TAU / 5.0;
+            let foot = Vec3::new(a.cos() * h.x, -h.y + 0.05, a.sin() * h.z);
+            let top = Vec3::new(0.0, -h.y + 0.3, 0.0);
+            self.round(foot, top, 0.07, col::CHAR, col::CHAR, i);
+        }
+        // Flames are bright of themselves, whatever the shade.
+        for (r, tall, rgb, off) in [
+            (0.24, 0.75, col::FLAME, Vec3::ZERO),
+            (0.13, 0.5, col::FLAME_CORE, Vec3::new(0.1, 0.0, 0.08)),
+            (0.12, 0.45, col::FLAME, Vec3::new(-0.2, 0.0, -0.1)),
+        ] {
+            let a = off + Vec3::Y * (-h.y + 0.2);
+            self.k.tube(a, a + Vec3::Y * tall, r, 0.0, 5, rgb, None);
+        }
+    }
+
+    fn table(&mut self, h: Vec3) {
+        self.block(
+            Vec3::new(-h.x, h.y - 0.1, -h.z),
+            h,
+            col::TIMBER,
+            col::SAWN,
+            0,
+        );
+        for (x, z) in [(-1.0f32, -1.0f32), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let c = Vec3::new(x * (h.x - 0.15), 0.0, z * (h.z - 0.12));
+            let r = Vec3::new(0.07, 0.0, 0.07);
+            self.block(
+                c - r - Vec3::Y * h.y,
+                c + r + Vec3::Y * (h.y - 0.1),
+                col::BARK,
+                col::BARK,
+                1,
+            );
+        }
+    }
+
+    /// A crate: its boards, a darker frame on its edges, a pale lid.
+    fn crate_of(&mut self, h: Vec3) {
+        let inner = h - Vec3::splat(0.03);
+        self.block(-inner, inner, col::TIMBER, col::SAWN, 0);
+        const T: f32 = 0.05;
+        for axis in 0..3 {
+            let (u, w) = ((axis + 1) % 3, (axis + 2) % 3);
+            for (a, b) in [(-1.0f32, -1.0f32), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+                let mut c = Vec3::ZERO;
+                c[u] = a * (h[u] - T);
+                c[w] = b * (h[w] - T);
+                let mut r = Vec3::splat(T);
+                r[axis] = h[axis];
+                self.block(c - r, c + r, col::BARK, col::BARK, 1);
+            }
+        }
+    }
+
+    fn barrel(&mut self, r: f32, high: f32) {
+        let y = Vec3::Y * high;
+        self.round(-y, y, r * 0.94, col::TIMBER, col::SAWN, 0);
+        for at in [-0.6f32, 0.6] {
+            let c = Vec3::Y * high * at;
+            let iron = self.tint(col::IRON, 1);
+            self.k
+                .tube(c - Vec3::Y * 0.05, c + Vec3::Y * 0.05, r, r, 8, iron, None);
+        }
+    }
+
+    /// Split wood stacked, its ends showing along both long sides.
+    fn woodpile(&mut self, h: Vec3) {
+        let rows = (2.0 * h.y / 0.3).round().max(1.0) as usize;
+        let across = (2.0 * h.x / 0.3).round().max(1.0) as usize;
+        let (w, t) = (2.0 * h.x / across as f32, 2.0 * h.y / rows as f32);
+        for j in 0..rows {
+            for i in 0..across {
+                let x = -h.x + (i as f32 + 0.5) * w;
+                let y = -h.y + (j as f32 + 0.5) * t;
+                let n = (j * across + i) as u32;
+                let z = h.z - 0.1 * hash01(self.seed, n, 197);
+                self.round(
+                    Vec3::new(x, y, -z),
+                    Vec3::new(x, y, z),
+                    w.min(t) * 0.5,
+                    col::BARK,
+                    col::SAWN,
+                    n,
+                );
+            }
+        }
     }
 }

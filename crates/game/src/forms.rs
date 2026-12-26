@@ -193,6 +193,14 @@ impl Kit {
         }
     }
 
+    /// Turn every vertex from `from` on by `q`, about the origin.
+    pub fn rotate(&mut self, from: usize, q: Quat) {
+        for k in from..self.p.len() {
+            self.p[k] = (q * Vec3::from(self.p[k])).to_array();
+            self.n[k] = (q * Vec3::from(self.n[k])).to_array();
+        }
+    }
+
     /// A box turned `yaw` radians about the vertical through `centre`.
     pub fn turned(&mut self, centre: Vec3, half: Vec3, yaw: f32, rgb: [f32; 3], top: [f32; 3]) {
         let start = self.p.len();
