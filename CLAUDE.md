@@ -146,7 +146,7 @@ blade* -- on the first body on the crosshair's line, as the Shadowstep finds
 it: the quarry's plate (a cracked one near the point met), a fighter's near
 side, a small body -- or across to the crosshair's point with nobody there;
 `aim::lever_on_fighter` and `aim::lever_on_plate` keep her hold on one that
-moves, `aim::lever_footing` keeps her feet somewhere she could be (in the
+moves -- not down a drop (`aim::lever_follows`), `aim::lever_footing` keeps her feet somewhere she could be (in the
 place, over no pit, nothing solid between) and `aim::lever_off` is where she
 steps back to (2026-12-26). **Every eye `aim.rs` starts
 from is `camera::eye_under`**: the eye held under a cave's vault, which the
