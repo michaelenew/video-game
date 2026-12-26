@@ -295,6 +295,6 @@ pub fn step(
         *slot = (shot.travelled.raw() < t::fire_bolt_range().raw()
             && arena.inside(shot.pos)
             && !arena.inside_a_plate(shot.pos))
-            .then_some(shot);
+        .then_some(shot);
     }
 }

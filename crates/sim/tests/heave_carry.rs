@@ -36,7 +36,10 @@ fn harsh_ground_carries_riders_and_lifts_nobody() {
             }
         }
     }
-    assert!(furthest > Fx::from_int(3), "nobody was dropped: {furthest:?}");
+    assert!(
+        furthest > Fx::from_int(3),
+        "nobody was dropped: {furthest:?}"
+    );
 
     // The crown as steep as it was first drawn: steps of seven metres, and
     // jumped into all along it.
@@ -54,10 +57,7 @@ fn harsh_ground_carries_riders_and_lifts_nobody() {
         settled.advance(idle);
     }
     let f = |v: Fx| v.raw() as f64 / 65536.0;
-    let ground = |w: &World, at: V3| {
-        w.terrain()
-            .relief_at(V3::new(at.x, Fx::from_int(50), at.z))
-    };
+    let ground = |w: &World, at: V3| w.terrain().relief_at(V3::new(at.x, Fx::from_int(50), at.z));
     let mut s = 16;
     while s < 205 {
         for side in [-1, 1] {
@@ -95,7 +95,10 @@ fn harsh_ground_carries_riders_and_lifts_nobody() {
                     let step = f(sim::tuning::step_over()) + 0.25;
                     let most = f(p.vel.y).max(f(before.vel.y)).max(0.0) / 60.0 + step;
                     let rose = f(p.pos.y) - f(before.pos.y);
-                    assert!(rose <= most, "lifted {rose:.2} m in the air at {s} m, side {side}");
+                    assert!(
+                        rose <= most,
+                        "lifted {rose:.2} m in the air at {s} m, side {side}"
+                    );
                 }
             }
         }

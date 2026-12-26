@@ -247,7 +247,10 @@ fn a_fighter_standing_on_a_plate_goes_up_and_down_with_it() {
                     "{class:?} {s} {across} under the ground, {frame}"
                 );
                 if !too_steep {
-                    assert!(p.grounded, "{class:?} {s} {across} left the ground, {frame}");
+                    assert!(
+                        p.grounded,
+                        "{class:?} {s} {across} left the ground, {frame}"
+                    );
                     assert!(
                         (f(p.pos.y) - ground(&w, p.pos)).abs() < 0.05,
                         "{class:?} {s} {across} off the ground, {frame}"

@@ -119,7 +119,10 @@ static RANGE_POINTS: [Knot; 11] = [
 ];
 
 static RANGE_CROSSINGS: [Crossing; 3] = [
-    Crossing { at: 6000, half: 800 },
+    Crossing {
+        at: 6000,
+        half: 800,
+    },
     Crossing {
         at: 12000,
         half: 800,
@@ -212,17 +215,15 @@ impl Line {
         let boxes = (0..last.div_ceil(PER_BOX))
             .map(|k| {
                 let on = &steps[k * PER_BOX..=(k * PER_BOX + PER_BOX).min(last)];
-                on.iter().fold(
-                    (i64::MAX, i64::MIN, i64::MAX, i64::MIN),
-                    |b, s| {
+                on.iter()
+                    .fold((i64::MAX, i64::MIN, i64::MAX, i64::MIN), |b, s| {
                         (
                             b.0.min(s.x - past),
                             b.1.max(s.x + past),
                             b.2.min(s.z - past),
                             b.3.max(s.z + past),
                         )
-                    },
-                )
+                    })
             })
             .collect();
         Laid {
@@ -505,7 +506,9 @@ impl Heave {
     }
 
     fn the_line(&self) -> Option<&'static Line> {
-        (self.line as usize).checked_sub(1).and_then(|k| LINES.get(k))
+        (self.line as usize)
+            .checked_sub(1)
+            .and_then(|k| LINES.get(k))
     }
 
     /// Everything it keeps, a word at a time, for the snapshot's hash.
