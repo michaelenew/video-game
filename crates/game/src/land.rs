@@ -20,7 +20,7 @@ use sim::arena::{ArenaId, Material};
 use sim::atlas::{Atlas, TILE_M};
 
 /// How far a skirt hangs below a tile's edge, in metres.
-const SKIRT: f32 = 3.0;
+pub(crate) const SKIRT: f32 = 3.0;
 
 /// How finely a tile at this distance from the camera is drawn: vertices a
 /// side, less one. Sixteen is a metre apart.
@@ -339,7 +339,7 @@ pub fn area_mesh(
     });
     if bowl {
         let grain = size * span as f32 / cells as f32;
-        crate::bowl_ground::facet(atlas, &mut mesh, x0, z0, grain);
+        crate::bowl_ground::facet(atlas, &mut mesh, x0, z0, grain, cells);
     }
     (mesh, water)
 }

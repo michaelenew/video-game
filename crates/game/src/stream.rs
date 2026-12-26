@@ -1270,7 +1270,15 @@ fn land_tiles(
             && *walls
                 .entry(t)
                 .or_insert_with(|| crate::land::walled(atlas, t));
-        if wall { cells.max(8) } else { cells }
+        if !wall {
+            cells
+        } else if d < 100.0 {
+            32
+        } else if d < 250.0 {
+            16
+        } else {
+            cells.max(8)
+        }
     };
     let mut work: Vec<(f32, Job)> = Vec::new();
     for bz in z0..=z1 {

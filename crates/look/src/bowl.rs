@@ -25,9 +25,9 @@ pub const MUD: [f32; 3] = [0.45, 0.35, 0.20];
 pub const BED: [f32; 3] = [0.36, 0.35, 0.27];
 /// Rock: a face, the lit top of a ledge, the shadow under it, and what grows
 /// on the ledge.
-pub const ROCK: [f32; 3] = [0.46, 0.43, 0.41];
-pub const ROCK_TOP: [f32; 3] = [0.60, 0.55, 0.47];
-pub const ROCK_UNDER: [f32; 3] = [0.31, 0.29, 0.28];
+pub const ROCK: [f32; 3] = [0.40, 0.37, 0.35];
+pub const ROCK_TOP: [f32; 3] = [0.66, 0.59, 0.47];
+pub const ROCK_UNDER: [f32; 3] = [0.26, 0.23, 0.23];
 pub const LEDGE_GREEN: [f32; 3] = [0.34, 0.43, 0.11];
 /// Broken stone at a wall's foot.
 pub const SCREE: [f32; 3] = [0.50, 0.46, 0.39];
@@ -42,8 +42,40 @@ pub const ROCK_AT: f32 = 0.78;
 pub const TRAIL_HALF: f32 = 2.4;
 pub const RUT_AT: f32 = 0.75;
 
-/// The height of one bed of the walls, metres, ledge and face.
-const BED_HIGH: f32 = 14.0;
+/// The heights of the walls' beds (ledge to ledge), metres, in the order they are laid: no two
+/// that lie together are alike.
+const BEDS: [f32; 6] = [7.0, 11.0, 5.0, 14.0, 8.0, 6.0];
+
+/// How far up its bed a height of wall is, 0 at the bed's foot to 1 at its
+/// top. `up` is metres over the datum, `broad` and `mid` noise that lifts and
+/// drops the beds along the wall.
+pub fn bed(up: f32, broad: f32, mid: f32) -> f32 {
+    let all: f32 = BEDS.iter().sum();
+    let mut h = (up + 8.0 * broad + 1.5 * mid).rem_euclid(all);
+    for high in BEDS {
+        if h < high {
+            return h / high;
+        }
+        h -= high;
+    }
+    1.0
+}
+
+/// **How far out of the land a wall is drawn**, metres, along the way it
+/// faces: each bed leans out to its top and the next begins set back, so
+/// there is a ledge between them; buttresses stand out of it and cracks cut
+/// into it. Half a metre at most where a body can reach, more above that.
+/// `t` is [`bed`], `buttress` and `crack` noise at a dozen metres and at six.
+pub fn proud(up: f32, t: f32, buttress: f32, crack: f32) -> f32 {
+    let most = 0.5 + 2.2 * ((up - 8.0) / 12.0).clamp(0.0, 1.0);
+    let cut = if cracked(crack) { 0.9 } else { 0.0 };
+    most * (1.3 * (t - 0.5) + 1.8 * (buttress - 0.5) - cut).clamp(-1.0, 1.0)
+}
+
+/// Is a crack here?
+pub fn cracked(crack: f32) -> bool {
+    (crack - 0.5).abs() < 0.025
+}
 
 /// **What is asked of one point of the bowl's ground.** The kind of ground is
 /// decided where the point is, from how far it is from each thing's own line,
@@ -180,28 +212,26 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
     times(base, 1.0 + apart * (own - 0.5) + 0.02 * (face - 0.5))
 }
 
-/// **A rock face**: broken into facets, with ledges across the steep -- a lit
-/// top, green on some of them, and the dark underside beneath. `up` is metres
-/// over the datum, `grain` the metres between the mesh's vertices, `broad` and
-/// `mid` the noise of the patch, `own` and `face` as in [`ground`].
-pub fn rock(up: f32, grain: f32, broad: f32, mid: f32, own: f32, face: f32) -> [f32; 3] {
-    let h = up + 16.0 * broad + 5.0 * mid;
-    let bed = h / BED_HIGH;
-    let f = bed - bed.floor();
-    let tone = 0.86 + 0.20 * own + 0.07 * face;
+/// **A rock face**: broken into facets, coloured by which way the stood-out
+/// face looks: a ledge's top is lit and pale, green on some; what leans out
+/// over is in shadow; a crack is dark. `lies` is the face's normal's height
+/// (1 a floor, 0 a plumb wall), `t` is [`bed`] at the face, `grain` the
+/// metres between the mesh's vertices, `mid` the patch's noise, `own` and
+/// `face` as in [`ground`].
+pub fn rock(lies: f32, t: f32, grain: f32, crack: bool, mid: f32, own: f32, face: f32) -> [f32; 3] {
+    let tone = 0.88 + 0.18 * own + 0.06 * face;
     let c = if grain > 4.5 {
-        // Too coarse a mesh for the bands: their mean.
-        mix(mix(ROCK, ROCK_UNDER, 0.15), LEDGE_GREEN, 0.14)
-    } else if broad + 0.5 * (mid - 0.5) < 0.27 {
-        // A stretch of clean face: the ledges are broken.
-        ROCK
-    } else if f > 0.80 {
-        if mid + 0.6 * (face - 0.5) > 0.46 {
+        // Too coarse a mesh for the beds: their mean.
+        mix(mix(ROCK, ROCK_UNDER, 0.2), LEDGE_GREEN, 0.14)
+    } else if crack {
+        ROCK_UNDER
+    } else if lies > 0.58 {
+        if mid + 0.3 * (face - 0.5) > 0.45 {
             LEDGE_GREEN
         } else {
             ROCK_TOP
         }
-    } else if f > 0.62 {
+    } else if lies < 0.2 || t < 0.14 {
         ROCK_UNDER
     } else {
         ROCK
@@ -249,7 +279,7 @@ mod tests {
         assert_eq!(kind(&wall), Kind::Rock);
         let grass = ground(Kind::Meadow, 0.5, 0.5);
         let earth = ground(Kind::Trail, 0.5, 0.5);
-        let stone = rock(20.0, 1.0, 0.5, 0.5, 0.5, 0.5);
+        let stone = rock(0.4, 0.5, 1.0, false, 0.5, 0.5, 0.5);
         assert!(grass[1] > grass[0] * 0.9 && grass[1] > grass[2] * 2.0);
         assert!(earth[0] > earth[1], "the trail is earth, not grass");
         assert!((stone[0] - stone[2]).abs() < 0.2, "rock is near grey");

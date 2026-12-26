@@ -178,11 +178,61 @@ fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     })
 }
 
+/// How far up its bed of the walls a point is.
+fn bed_at(x: f32, up: f32, z: f32) -> f32 {
+    look::bowl::bed(up, noise(x, z, 37.0, 117), noise(x, z, 11.0, 115))
+}
+
 /// **Facet a tile of the bowl's ground**: every face its own vertices, one
 /// colour and a flat normal. A face with an edge of the ground's kinds across
 /// it, or on the trail, is cut into small ones first, lying in it. `x0`, `z0`
 /// are the mesh's corner on the map, `grain` the metres between its vertices.
-pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32) {
+pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells: usize) {
+    // The land as it lies, before the walls are stood out from it: what kind
+    // of ground a face is, is asked of this.
+    let (Some(lies_at), Some(leans)) = (
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(|a| a.as_float3())
+            .map(<[_]>::to_vec),
+        mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+            .and_then(|a| a.as_float3())
+            .map(<[_]>::to_vec),
+    ) else {
+        return;
+    };
+    // **The walls' beds, stood out** (`look::bowl::proud`): a function of
+    // where a vertex is, so tiles agree at their edges. A skirt's vertex goes
+    // where the one it hangs from does.
+    let top = (cells + 1) * (cells + 1);
+    let stood: Vec<[f32; 3]> = lies_at
+        .iter()
+        .zip(&leans)
+        .enumerate()
+        .map(|(i, (p, n))| {
+            let up = if i < top {
+                p[1]
+            } else {
+                p[1] + crate::land::SKIRT
+            };
+            let out = Vec2::new(n[0], n[2]);
+            let slope = out.length() / n[1].abs().max(1e-3);
+            let wall = ((slope - look::bowl::ROCK_AT) / 0.5).clamp(0.0, 1.0);
+            if wall <= 0.0 {
+                return *p;
+            }
+            let (x, z) = (x0 + p[0], z0 + p[2]);
+            let t = bed_at(x, up, z);
+            let far =
+                wall * look::bowl::proud(up, t, noise(x, z, 14.0, 111), noise(x, z, 14.0, 113));
+            let out = out.normalize_or_zero() * far;
+            [p[0] + out.x, p[1], p[2] + out.y]
+        })
+        .collect();
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, stood);
+    let of: Vec<usize> = match mesh.indices() {
+        Some(i) => i.iter().collect(),
+        None => return,
+    };
     mesh.duplicate_vertices();
     mesh.compute_flat_normals();
     let (Some(positions), Some(normals)) = (
@@ -210,9 +260,15 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32) {
         .enumerate()
     {
         let corners = [Vec3::from(p[0]), Vec3::from(p[1]), Vec3::from(p[2])];
-        let flat = n[0][1].abs();
+        // How the land leans under this face, not how it is stood out.
+        let lean: Vec3 = of[3 * k..3 * k + 3]
+            .iter()
+            .map(|&i| Vec3::from(leans[i]))
+            .sum::<Vec3>()
+            .normalize_or(Vec3::Y);
+        let flat = lean.y.abs();
         // A skirt's faces stand on end: they are what hangs under them.
-        let skirt = flat < 0.02;
+        let skirt = of[3 * k..3 * k + 3].iter().any(|&i| i >= top);
         let slope = if skirt {
             0.0
         } else {
@@ -290,10 +346,12 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32) {
                 kind_at(centre)
             };
             let rgb = if what == look::bowl::Kind::Rock {
+                let t = bed_at(x, level.unwrap_or(mid.y), z);
                 look::bowl::rock(
-                    level.unwrap_or(mid.y),
+                    n[0][1],
+                    t,
                     grain,
-                    noise(site.x, site.y, 37.0, 61),
+                    look::bowl::cracked(noise(x, z, 14.0, 113)),
                     noise(site.x, site.y, 13.0, 67),
                     mine,
                     own,
