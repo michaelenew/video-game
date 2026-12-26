@@ -241,6 +241,145 @@ pub fn step_down() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::StepDown)).max(Fx::ZERO)
 }
 
+// Ground that breaks (`crate::heave`).
+
+pub fn heave_rise_frames() -> u16 {
+    oven::scalar(Scalar::HeaveRise).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_settle_frames() -> u16 {
+    oven::scalar(Scalar::HeaveSettle).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_stays() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveStays))
+}
+
+pub fn heave_bend() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveBend))
+}
+
+pub fn heave_knock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveKnock))
+}
+
+pub fn heave_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTilt))
+}
+
+pub fn heave_open_after() -> u16 {
+    oven::scalar(Scalar::HeaveOpenAfter).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_open_frames() -> u16 {
+    oven::scalar(Scalar::HeaveOpenFrames).clamp(0, u16::MAX as i32) as u16
+}
+
+pub fn heave_crown_gap() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrownGap))
+}
+
+pub fn heave_door_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorReach))
+}
+
+pub fn heave_crown_drop() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrownDrop))
+}
+
+pub fn heave_door_steepen() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorSteepen))
+}
+
+pub fn heave_door_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorTilt))
+}
+
+pub fn heave_door_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveDoorLift))
+}
+
+pub fn heave_cross_flat() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrossFlat))
+}
+
+pub fn heave_cross_ease() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveCrossEase))
+}
+pub fn heave_throw_brake() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveThrowBrake))
+}
+pub fn heave_throw_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveThrowShare))
+}
+pub fn heave_throw_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveThrowMost))
+}
+pub fn heave_hole_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleWide))
+}
+pub fn heave_hole_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleDeep))
+}
+pub fn heave_hole_rim() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveHoleRim))
+}
+pub fn heave_hole_frames() -> u16 {
+    oven::scalar(Scalar::HeaveHoleFrames).clamp(1, u16::MAX as i32) as u16
+}
+// Thrown earth and trees that go over (`crate::heave::scenery`).
+pub fn heave_clod_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodUp))
+}
+pub fn heave_clod_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodOut))
+}
+pub fn heave_clod_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodBack))
+}
+pub fn heave_clod_gravity() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodGravity))
+}
+pub fn heave_clod_small() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSmall))
+}
+pub fn heave_clod_big() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodBig))
+}
+pub fn heave_clod_solid() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSolid))
+}
+pub fn heave_clod_sink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSink))
+}
+pub fn heave_clod_damage() -> i32 {
+    oven::scalar(Scalar::HeaveClodDamage)
+}
+pub fn heave_clod_stun() -> u16 {
+    oven::scalar(Scalar::HeaveClodStun).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_clod_push() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodPush))
+}
+pub fn heave_tree_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTreeTilt))
+}
+pub fn heave_tree_fall() -> u16 {
+    oven::scalar(Scalar::HeaveTreeFall).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_tree_damage() -> i32 {
+    oven::scalar(Scalar::HeaveTreeDamage)
+}
+pub fn heave_tree_stun() -> u16 {
+    oven::scalar(Scalar::HeaveTreeStun).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_tree_push() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTreePush))
+}
+pub fn heave_log_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveLogHigh))
+}
+
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into
 /// (`arena::Terrain::resolve`). Also what a seam in the land may rise by
@@ -7266,6 +7405,100 @@ pub fn cart_open_turn_loss() -> i32 {
 pub fn cart_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartSteepest))
 }
+// The irons and their lines (`crate::irons`).
+pub fn cart_engine_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartEngineReach))
+}
+pub fn cart_iron_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronSpeed))
+}
+pub fn cart_iron_range() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronRange))
+}
+pub fn cart_iron_girth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronGirth))
+}
+pub fn cart_iron_damage() -> i32 {
+    oven::scalar(Scalar::CartIronDamage)
+}
+pub fn cart_iron_body_damage() -> i32 {
+    oven::scalar(Scalar::CartIronBodyDamage)
+}
+pub fn cart_iron_knock() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronKnock))
+}
+pub fn cart_iron_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronLift))
+}
+pub fn cart_iron_socket() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronSocket))
+}
+pub fn cart_iron_holds_size() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartIronHoldsSize))
+}
+pub fn cart_line_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineOut))
+}
+pub fn cart_line_slack() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineSlack))
+}
+pub fn cart_line_stiff() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineStiff))
+}
+pub fn cart_line_damp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineDamp))
+}
+pub fn cart_line_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineMost))
+}
+pub fn cart_line_loose() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineLoose))
+}
+pub fn cart_line_reel() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineReel))
+}
+pub fn cart_line_end() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineEnd))
+}
+pub fn cart_line_end_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineEndMost))
+}
+pub fn cart_lone_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLoneMost))
+}
+pub fn cart_lone_drag() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLoneDrag))
+}
+pub fn cart_line_give() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineGive))
+}
+pub fn cart_line_turn_most() -> i32 {
+    oven::scalar(Scalar::CartLineTurnMost)
+}
+pub fn cart_jerk_share() -> i32 {
+    oven::scalar(Scalar::CartJerkShare).clamp(0, 100)
+}
+pub fn cart_jerk_most() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartJerkMost))
+}
+pub fn cart_throw_jerk() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartThrowJerk))
+}
+pub fn cart_throw_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartThrowBack))
+}
+pub fn cart_throw_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartThrowUp))
+}
+pub fn cart_line_falls() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartLineFalls))
+}
+pub fn cart_fall_frames() -> i32 {
+    oven::scalar(Scalar::CartFallFrames).max(1)
+}
+pub fn cart_load_frames() -> i32 {
+    oven::scalar(Scalar::CartLoadFrames).max(1)
+}
 
 // ---------------------------------------------------------------- the quarry's tail
 
@@ -7327,6 +7560,11 @@ pub fn quarry_stays_under() -> i32 {
 /// It goes under the ground at (m/s).
 pub fn quarry_swims() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarrySwims))
+}
+
+/// On a line, it goes this far past somebody before it comes up (m).
+pub fn quarry_passes() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarryPasses))
 }
 
 /// It comes up this far off somebody (m).
@@ -7402,16 +7640,6 @@ pub fn quarry_cocks() -> i32 {
 /// A sweep deals.
 pub fn quarry_sweep() -> i32 {
     oven::scalar(Scalar::QuarrySweep)
-}
-
-/// Twin lance, thrusts out to its end in (frames).
-pub fn twin_out() -> u16 {
-    oven::scalar(Scalar::TwinOut).max(0) as u16
-}
-
-/// Twin lance, unravels over (frames).
-pub fn twin_linger() -> u16 {
-    oven::scalar(Scalar::TwinLinger).max(0) as u16
 }
 
 /// A plate coming off takes of its health.
@@ -7502,4 +7730,14 @@ pub fn vise_tall_big() -> Fx {
 /// Vise, fingers on a small animal stand.
 pub fn vise_tall_small() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ViseTallSmall))
+}
+
+/// Twin lance, thrusts out to its end in (frames).
+pub fn twin_out() -> u16 {
+    oven::scalar(Scalar::TwinOut).max(0) as u16
+}
+
+/// Twin lance, unravels over (frames).
+pub fn twin_linger() -> u16 {
+    oven::scalar(Scalar::TwinLinger).max(0) as u16
 }

@@ -3018,3 +3018,20 @@ The owner: "You can pr and merge this to main. It's much better than the current
 
 - **Creature be4de37f merged** on the lead's gate (PASS 871 s, 3,706 passed; the line had not moved under it) and its page load (exit 0): the tail leans and coils, commits earlier, its plates are its health, and it is in ggrs_synctest (identical). Its cost: 31 us a frame with it up against 29 without. Still behind `--quarry`. The lead's figures, won of 20: a regular player alone Champion 5, Reaver 4, Elementalist 16, Blood 0, Dual 0; a regular crew of five 20 in 22 s with nobody down, which is too short and too easy, and more health does not mend it. Not done: skin, sound, the body; not played by a hand.
 - **Found by Creature**: the Dual mage's bars never fill against a bred animal. I told Creature to mend it as its own offer (3f515d64, at its gate); the owner is told.
+
+## 2026-12-26 06:20 UTC — The Dual mage's bars fill on bred animals
+
+- **Creature 39ddcc2b merged**: her swing and bursts on a generated animal, or the tail, fill her bars as on a fighter. My gate on the line: PASS, 799 s, 3,719 passed. The lead's hunts over all 33 animals, before to after: a regular player 633 to 645 wins of 660, 26 to 17 s a win; a beginner 355 to 426. Her scripted player no longer stands still with both bars full. One hunt pin re-made for that player. Not compared with the other classes; not played by a hand; the pack's small critters still give her no bars. The owner was told and may overrule.
+
+## 2026-12-26 06:55 UTC — Ground that breaks, steps 1 and 2, merged
+
+- **Engine 625f81f1 merged** on the lead's gate (PASS 803 s, 3,725 passed; the line bd587565 had not moved under it): plates up to 4 m lifted along a line and settling into a ridge, drawn from the heights feet stand on, edges grabbable, behind `--heave`; the Cliffs' outside edge is a wall. World +32 B. The page was loaded on the lead's commit before its merge of the line, not after, and not by me. Not yet: thrown earth, trees, dust; the camera over a slab.
+- I stopped my own gate of Systems' offer 17 (c4f73bd0) to take this first, and run it again on the new line.
+
+## 2026-12-26 07:40 UTC — The Bear, the cart and the Twin lance merged
+
+- **Systems df1e37b3 merged** on the lead's gate (PASS 618 s, 3,644 passed, 14 unchanged programs left out; the line 092ac0c0 had not moved under it) and its page load (exit 0): the Champion's Bear and the Dual mage's Twin lance as real moves pressed only by a word on the wire, and the intro's cart behind `--cart`. World 26,016 of 26,624 B. `sim::fightspace` leaves abilities out of a class's reach until a player can press one: a decision owed when abilities are earned. Faults the lead names: the Bear pinkish over sand, the cart's outriggers not solid, the lance's dark strand like cable; no film of this head; nobody played it.
+
+## 2026-12-26 09:50 UTC — The tail drives the ground: step 3 merged
+
+- **Engine dcd8dc0d merged** on the lead's gate (PASS 929 s, 3,720 passed, 11 unchanged programs left out; the line 59f4b6d7 had not moved under it) and its page load on that commit: the ground's head is the tail's root, a 12 m hole where it breaks out, thrown earth solid from 85 cm, pines that go over and lie as logs, the camera over slabs. `--heave --quarry`. Cost with two fighters, earth, trees and plates: 41 to 60 us a frame of 347. Known: the screen goes black when the tail lies across the camera; no dust; that scene's replay does not play back; the clods' blows belong to nobody yet.

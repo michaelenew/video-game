@@ -645,6 +645,23 @@ up. `tests/eye_bubble.rs` holds the properties; the design is
 [exploration/0014](exploration/0014_shadow_reaver_marks_and_throws.md)
 §"The camera".
 
+### The eye behind broken ground (2026-12-26)
+
+A raised plate (`sim::heave`) is a sheer step, and one between the eye and the
+fighter hid them from the waist down. **The mend is in the shared eye**
+(`camera::Over`, the last thing `eye_under` is told), so the drawn eye and the
+aimed one stay one: the eye is raised until the line to the fighter's middle
+clears the moved ground, by no more than a share of its distance (more would
+put them under the screen), and past that it comes in along the line, no
+nearer than leaves their body drawn. A plate's edge asks for that all at once,
+so the eye goes at a rate, in quickly and back slowly, and what it has so far
+is in the snapshot (`Player::over`), as `aloft` is. With no line of broken
+ground it is nought and nothing moves. Behind an edge within a metre or two
+the fighter is still hidden: nothing short of the inside of their head clears
+it. The drawn camera follows a plate *under* its eye by itself, as it keeps
+off any floor. All of it is in the Oven (`Eye over plates`), and
+`view/tests/behind_a_plate.rs` holds it. `aim::look_onto` does not ask for it.
+
 ### The eye under a ceiling (2026-10-01)
 
 The ray starts at the eye, and the eye rides a sphere round the body that can

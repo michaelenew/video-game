@@ -100,6 +100,7 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "F10" => vec!["F10"],
         // The cart's words, `--dev` only (`sim::cart`).
         "Home" | "End" | "Delete" => vec!["Home, End and Delete"],
+        "Insert" | "Numpad1" | "Numpad2" | "Numpad3" => vec!["Insert and keypad 1, 2 and 3"],
         _ => vec![],
     }
 }

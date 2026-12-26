@@ -53,6 +53,7 @@ fn aiming_eye(w: &World, at: [f32; 3], pitch: f32) -> [f32; 3] {
         look,
         Fx::ZERO,
         Fx::ZERO,
+        Default::default(),
         &w.terrain(),
     );
     [

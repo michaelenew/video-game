@@ -300,6 +300,9 @@ pub const LAIN: u16 = 600;
 /// How many carcasses outlast their records: what the pool's bytes leave.
 pub const CARCASSES: usize = 2;
 
+/// How far off the floor a carcass kept to a decimetre may read.
+const DECIMETRE_SLACK: Fx = Fx::ratio(1, 8);
+
 /// **A carcass with no record**: its row, which way it lies, and where, in
 /// decimetres of the map, so a change of frame does not move it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -712,6 +715,36 @@ impl Pool {
     /// The slot a kind is live in.
     pub fn slot_of(&self, kind: usize) -> Option<usize> {
         self.live.iter().position(|l| l.kind as usize == kind)
+    }
+
+    /// **Ground that moved under them** (`crate::heave`): `ride` is given each
+    /// point standing on a floor, and how near the floor it has to be, and
+    /// moves it. A wall or a roof holds its own, and a carcass with no record
+    /// is kept to a decimetre. **Not the quarry's tail**, which is why the
+    /// ground moves.
+    pub(crate) fn ride(&mut self, map_origin: V3, mut ride: impl FnMut(&mut V3, Fx)) {
+        let rides = |l: &&mut Live| l.here() && !quarry::is(l);
+        for l in self.live.iter_mut().filter(rides) {
+            if l.surface == 0 && l.act != 2 {
+                let mut at = l.pos();
+                ride(&mut at, crate::arena::SKIN);
+                l.y = at.y.raw();
+            }
+        }
+        for c in self.carcasses.iter_mut().filter(|c| c.kind != NONE) {
+            let place = |dm: i16, o: Fx| Fx::ratio(dm as i32, 10).sub(o);
+            let mut at = V3::new(
+                place(c.x, map_origin.x),
+                place(c.y, map_origin.y),
+                place(c.z, map_origin.z),
+            );
+            let was = at.y;
+            ride(&mut at, DECIMETRE_SLACK);
+            if at.y != was {
+                let y = at.y.add(map_origin.y).raw() as i64;
+                c.y = ((y * 10 + 32768) >> 16).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
+            }
+        }
     }
 
     /// **A change of frame**: every position it holds moves by `d`. (A sleeper
@@ -1459,8 +1492,16 @@ impl Place for Lid<'_> {
         self.upper(at.x, at.z)
             .map_or(self.top, |p| self.under.floor(p))
     }
+    fn still(&self, at: V3) -> Fx {
+        self.upper(at.x, at.z)
+            .map_or(self.top, |p| self.under.still(p))
+    }
     fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
         self.under.upper(x, z)
+    }
+    fn top(&self, x: Fx, z: Fx, ceiling: Fx) -> Fx {
+        self.upper(x, z)
+            .map_or(self.top, |_| self.under.top(x, z, ceiling))
     }
     fn buried(&self, at: V3) -> bool {
         self.under.buried(at)
@@ -1805,14 +1846,15 @@ impl Pool {
                 for (a, f) in at.iter_mut().zip(fighters) {
                     *a = (f.seat, f.at);
                 }
-                out.blows[slot] =
-                    quarry::step(l, &at[..n], |v| place.floor(v)).map(|(hit, damage)| Blow {
+                out.blows[slot] = quarry::step(l, &at[..n], map_origin, |v| place.still(v)).map(
+                    |(hit, damage)| Blow {
                         slot,
                         kind: l.kind,
                         index: 0,
                         damage,
                         hit,
-                    });
+                    },
+                );
                 continue;
             }
             let kind = l.kind as usize;

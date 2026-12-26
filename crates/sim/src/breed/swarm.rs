@@ -48,8 +48,10 @@ const STEP: Fx = fx(1, 1);
 /// Half of it: what stands no higher is only stepped on.
 const HALF: Fx = fx(1, 2);
 
-/// The most solids a swarm keeps off at once.
-pub const HEMS: usize = 32;
+/// The most solids a swarm keeps off at once. More than any place has within
+/// its reach (a ring of stones has fifty-six): which were left out changed from
+/// frame to frame, and its members jumped.
+pub const HEMS: usize = 64;
 
 /// Where the swarm is, which way it faces, how many it is and how wide.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

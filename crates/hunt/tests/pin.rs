@@ -141,7 +141,10 @@ const PINNED: [(Class, u32, u64); 7] = [
     // annihilation where it was a second jump on a tier.
     // Moved 2026-11-08: Q and E on the press, the hop a push, the
     // annihilation a disengage, slipping past bodies.
-    (Class::DualMage, 2_222, 0xe98371fbe384afde),
+    // And 2026-12-26, deliberately, for her hands alone (no other hunt moved):
+    // with both bars full and no major in reach she strikes, where she stood
+    // throwing nothing (`hunt::class`, `auto_for`).
+    (Class::DualMage, 2_222, 0x962255499ae7ab56),
     // Added 2026-10-01 with the class layer, so that what it does with the
     // shadow, the fire and the pools is pinned as the plan's moves are.
     // Moved 2026-10-09, deliberately: her clicks in the air and off the

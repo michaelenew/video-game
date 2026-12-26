@@ -755,6 +755,10 @@ impl Hands {
         order
             .into_iter()
             .find(|(_, k)| keeps(me, *k))
+            // Both full and no major in reach: a strike moves neither bar, so
+            // there is nothing to keep level. She stood throwing nothing
+            // (2026-12-26, once the dozen filled her bars).
+            .or(pair_open(me, moves::dual::ABYSS).then_some(order[0]))
             .unwrap_or((0, moves::dual::DARK_AUTO))
     }
 
