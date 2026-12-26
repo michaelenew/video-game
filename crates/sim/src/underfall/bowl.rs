@@ -1298,8 +1298,8 @@ pub const KNOLLS: [(i32, i32, i32, i32); 8] = [
     (-34400, 67500, 3000, 1100),
     (5800, -10500, 1400, 500),
     (22000, 4500, 1900, 800),
-    (-19400, 68700, 2400, 700),
-    (9400, 78900, 1500, 600),
+    (-19400, 68700, 1500, 600),
+    (9400, 78900, 2400, 700),
 ];
 /// **Every tree, by its number**: `(x, z, height, trunk radius)`. The first
 /// 346 stand in the groves, the rest along the lines, to be thrown down.
