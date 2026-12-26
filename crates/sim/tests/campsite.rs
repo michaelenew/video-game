@@ -1,7 +1,7 @@
 //! **The relief party's camp** (`underfall::campsite`).
 
 use sim::arena::ArenaId;
-use sim::underfall::campsite::{CAPTAIN, FIRE, HUNTERS, Mark};
+use sim::underfall::campsite::{CAPTAIN, FIRE, HUNTERS, Mark, THINGS, Thing};
 use sim::{Class, Fx, V3, World, valley};
 
 fn world() -> World {
@@ -30,6 +30,12 @@ fn seen(w: &World, to: V3) -> bool {
     sim::aim::room_along(from, d.normalized(), d.len(), &w.terrain()) >= d.len()
 }
 
+/// Is a map point within a thing's reach (its box's circle).
+fn reaches(t: &Thing, p: (i32, i32)) -> bool {
+    let d = ((p.0 - t.at.0) as f64).hypot((p.1 - t.at.1) as f64);
+    d <= (t.half.0 as f64).hypot(t.half.1 as f64) + 40.0
+}
+
 #[test]
 fn the_camp_is_seen_from_the_climb_out() {
     let w = world();
@@ -46,6 +52,7 @@ fn the_marks_are_apart_and_flat() {
         let h = w.terrain().ground_under(at(p, 100));
         (h.raw() - at(p, 0).y.raw()).abs() < Fx::ratio(1, 4).raw()
     };
+    let under_a_thing = |p: (i32, i32)| THINGS.iter().filter(|t| t.solid).any(|t| reaches(t, p));
     let all: Vec<Mark> = std::iter::once(CAPTAIN).chain(HUNTERS).collect();
     for m in &all {
         for (dx, dz) in [
@@ -59,7 +66,15 @@ fn the_marks_are_apart_and_flat() {
             (140, -140),
             (-140, -140),
         ] {
-            assert!(flat((m.at.0 + dx, m.at.1 + dz)), "{m:?} at {dx} {dz}");
+            let p = (m.at.0 + dx, m.at.1 + dz);
+            assert!(under_a_thing(p) || flat(p), "{m:?} at {dx} {dz}");
+        }
+    }
+    for m in &all {
+        for t in THINGS.iter().filter(|t| t.solid) {
+            let d = ((m.at.0 - t.at.0) as f64).hypot((m.at.1 - t.at.1) as f64);
+            let r = (t.half.0 as f64).hypot(t.half.1 as f64);
+            assert!(d - r >= 150.0, "{t:?} crowds {m:?}");
         }
     }
     for (i, a) in HUNTERS.iter().enumerate() {

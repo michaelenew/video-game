@@ -114,10 +114,10 @@ const fn row(
 
 #[rustfmt::skip]
 pub static THINGS: &[Thing] = &[
-    row(FramePost, (-2330, 57230), (11, 11), 12, (0, 330), Wood, true),
-    row(FramePost, (-2350, 57630), (11, 11), 31, (0, 330), Wood, true),
-    row(Beam, (-2340, 57430), (205, 9), 93, (330, 348), Wood, false),
-    row(RopePost, (-2760, 57800), (11, 9), 14, (0, 260), Wood, true),
+    row(FramePost, (-2330, 57230), (11, 11), 12, (0, 245), Wood, true),
+    row(FramePost, (-2350, 57630), (11, 11), 31, (0, 245), Wood, true),
+    row(Beam, (-2340, 57430), (205, 9), 93, (245, 262), Wood, false),
+    row(RopePost, (-2760, 57800), (11, 9), 14, (0, 240), Wood, true),
     row(RopePost, (-2745, 58260), (9, 10), 62, (0, 135), Wood, true),
     row(RopePost, (-2790, 58730), (12, 10), 37, (0, 150), Wood, true),
     row(RopePost, (-2900, 59200), (10, 11), 80, (0, 128), Wood, true),
