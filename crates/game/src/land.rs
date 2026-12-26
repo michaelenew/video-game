@@ -307,7 +307,9 @@ pub fn area_mesh(
                     Some(c) => c.water(atlas, x, z),
                     None => land.sample(fx(x), fx(z)).water,
                 };
-                if let Some(surface) = surface {
+                // The camp's water is drawn whole, as the bowl's river is
+                // (`river::spawn_camp`), not a plane to a tile.
+                if let Some(surface) = surface.filter(|_| country != Some(Country::Camp)) {
                     // The tile it is in; on the far edge, the last one.
                     let t = (
                         ((x / size).floor() as i32).min(last.0),

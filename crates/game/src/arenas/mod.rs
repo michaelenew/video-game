@@ -456,6 +456,16 @@ pub fn dress(
             Scenery,
         );
     }
+    if arena.id == ArenaId::YARD {
+        let o = sim.cur.map_origin();
+        crate::river::spawn_camp(
+            &mut commands,
+            &mut meshes,
+            sim::atlas::of(arena.id),
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
+    }
     if mapped {
         return;
     }
