@@ -497,7 +497,7 @@ impl<'a> Mason<'a> {
             line.at(g0, 0.0, 0.04),
         ];
         self.k.poly(&floor, Vec3::Y, flags);
-        let iron = self.colour(col::IRON, 0.8);
+        let iron = self.colour(col::IRON, 1.5);
         for y in [1.2, 4.2, 7.2, 10.4] {
             let over: f32 = (y + 0.45 - spring).max(0.0);
             let half = (r * r - over * over).max(0.0).sqrt() - 0.1;

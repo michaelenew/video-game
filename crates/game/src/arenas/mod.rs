@@ -999,9 +999,13 @@ pub fn solid_mesh(
     if let Some(mesh) = crate::camp_things::mesh(look.id, solid, &look.palette) {
         let at = |v: sim::V3| Vec3::new(fx(v.x), fx(v.y), fx(v.z));
         let mid = (at(solid.min) + at(solid.max)) * 0.5 - offset;
-        return mesh.map(|m| (m, None, mid));
+        return mesh.map(|mut m| {
+            crate::camp_things::lift_shade(look.id, solid, &mut m);
+            (m, None, mid)
+        });
     }
     let mut got = painted_mesh(solid, offset, hangs, look, near)?;
+    crate::camp_things::lift_shade(look.id, solid, &mut got.0);
     if look.day && matches!(solid.material, Material::Rock | Material::Stone) {
         crate::bowl_ground::greyed(&mut got.0);
         if let Some(relief) = &mut got.1 {

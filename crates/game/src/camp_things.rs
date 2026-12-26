@@ -49,8 +49,6 @@ pub fn mesh(arena: ArenaId, s: &Solid, p: &look::Palette) -> Option<Option<Mesh>
             Mason::new(&mut k, p).paving(-half, half);
         }
         Some(Kind::LowWall | Kind::Pier) => Mason::new(&mut k, p).dressed(-half, half),
-        // Fallen from the wall, and of its stone.
-        Some(Kind::FallenBlock) => draw.block(-half, half, col::WALL[1], col::WALL_TOP, 0),
         Some(_) => return None,
         // The city's wall, all of it from one of its boxes.
         None if s.material == Material::Stone => {
@@ -68,6 +66,35 @@ pub fn mast(arena: ArenaId, s: &Solid) -> bool {
         && sim::arena::yard::ROWS
             .iter()
             .any(|r| r.kind == Kind::Post && same(&r.solid(), s))
+}
+
+/// **Lift the side of the yard's wood and stone that the sun does not reach**:
+/// the vertex colour's alpha, which `paint.wgsl` reads as a lift of the shade's
+/// light alone, as on the bowl's rock. Its sunlit faces are left as they are.
+pub fn lift_shade(arena: ArenaId, s: &Solid, mesh: &mut Mesh) {
+    use bevy::render::mesh::VertexAttributeValues;
+    let b = sim::arena::yard::ARENA.bounds;
+    let inside = s.min.x >= b.lo_x && s.max.x <= b.hi_x && s.min.z >= b.lo_z && s.max.z <= b.hi_z;
+    if arena != ArenaId::YARD || !inside {
+        return;
+    }
+    let sun = Vec3::from(look::skies::CAMP_SUN).normalize();
+    let Some(normals) = mesh
+        .attribute(Mesh::ATTRIBUTE_NORMAL)
+        .and_then(|a| a.as_float3())
+        .map(<[_]>::to_vec)
+    else {
+        return;
+    };
+    let Some(VertexAttributeValues::Float32x4(colours)) = mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+    else {
+        return;
+    };
+    for (c, n) in colours.iter_mut().zip(normals) {
+        if Vec3::from(n).dot(sun) < 0.15 {
+            c[3] = 2.0;
+        }
+    }
 }
 
 fn at(v: sim::V3) -> Vec3 {
