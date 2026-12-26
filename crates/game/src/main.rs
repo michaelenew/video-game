@@ -45,6 +45,7 @@ mod crosshair;
 mod crystal;
 mod debug;
 mod dens;
+mod earth;
 mod empties;
 mod falls;
 mod far_waders;
@@ -466,6 +467,7 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
+        .add_plugins(earth::EarthPlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)

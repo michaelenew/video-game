@@ -21,6 +21,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sim::Fx;
+use sim::heave::scenery::LOG_PIECES;
 use sim::heave::{self, Heave, Moving};
 
 /// How long a piece of an edge is at most, in metres, and how many rings a
@@ -763,4 +764,182 @@ mod tests {
             );
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Thrown earth and trees (`sim::heave::scenery`)
+// ---------------------------------------------------------------------------
+
+/// How long a clod too small to stand on takes to crumble away once down.
+pub const CRUMBLES: f32 = 60.0;
+/// Crumbs thrown with each clod, only drawn.
+pub const CRUMBS: usize = 9;
+
+fn mixed(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [0, 1, 2].map(|k| mixed(a[k], b[k], t))
+}
+
+fn point(v: sim::V3) -> [f32; 3] {
+    [v.x, v.y, v.z].map(|v| metres(v) as f32)
+}
+
+/// **A clod as drawn**: its middle (map x, height over the still ground, map
+/// z), how big, and how far it has still to turn before it lies.
+#[derive(Clone, Copy, Debug)]
+pub struct ClodPose {
+    pub at: [f32; 3],
+    pub size: f32,
+    /// Radians left to turn, about the flat axis `about`.
+    pub turn: f32,
+    pub about: [f32; 3],
+    /// Frames since it left, and those it flies.
+    pub age: f32,
+    pub flight: f32,
+    pub seed: u32,
+}
+
+/// Clod `k` between two simulated frames; none while it has not left, or once
+/// a small one has crumbled.
+pub fn clod(was: (Heave, u32), now: (Heave, u32), k: usize, alpha: f32) -> Option<ClodPose> {
+    let b = now.0.clod(k, now.1)?;
+    let a = was.0.clod(k, was.1).unwrap_or(b);
+    let flight = b.flight as f32;
+    let age = mixed(a.age.min(100_000) as f32, b.age.min(100_000) as f32, alpha);
+    let mut size = metres(b.size) as f32;
+    if !b.solid {
+        let left = 1.0 - (age - flight).max(0.0) / CRUMBLES;
+        if left <= 0.0 {
+            return None;
+        }
+        size *= left;
+    }
+    let v = point(b.vel);
+    let long = v[0].hypot(v[2]).max(0.001);
+    let spin = 3.0 + (b.seed & 0xff) as f32 / 40.0;
+    Some(ClodPose {
+        at: mix3(point(a.at), point(b.at), alpha),
+        size,
+        turn: (flight - age).max(0.0) / sim::TICK_HZ as f32 * spin,
+        about: [v[2] / long, 0.0, -v[0] / long],
+        age,
+        flight,
+        seed: b.seed,
+    })
+}
+
+/// **Crumb `j` of a clod**: a little earth that flies beside it, comes down
+/// with it and is gone a second after. Its middle and size, `ground` being
+/// the lift under the clod now.
+pub fn crumb(p: &ClodPose, j: usize, ground: f32) -> Option<([f32; 3], f32)> {
+    let bits = p
+        .seed
+        .rotate_left(j as u32 * 7 + 3)
+        .wrapping_mul(0x2545_F491);
+    let share = |at: u32| ((bits >> at) & 0xff) as f32 / 255.0;
+    let left = 1.0 - (p.age - p.flight).max(0.0) / CRUMBLES;
+    if left <= 0.0 {
+        return None;
+    }
+    let secs = p.age.min(p.flight) / sim::TICK_HZ as f32;
+    let t = p.age.min(p.flight) / p.flight.max(1.0);
+    // Away from the clod as it goes, and up over it on the way.
+    let out = [share(0) - 0.5, share(8) - 0.5];
+    let size = (0.18 + 0.45 * share(16) * share(16)) * left;
+    // Some go well over the clod, so the whole reads as one burst.
+    let height = p.at[1] + (share(24) - 0.25) * 20.0 * t * (1.0 - t);
+    let y = mixed(height, ground + size * 0.3, t * t * t);
+    Some((
+        [
+            p.at[0] + out[0] * (1.0 + 5.0 * secs),
+            y.max(ground + size * 0.3),
+            p.at[2] + out[1] * (1.0 + 5.0 * secs),
+        ],
+        size,
+    ))
+}
+
+/// **A tree as drawn**: the three lengths of its trunk, each from one end to
+/// the other with its radius, and where its crown hangs from and to. Map x and
+/// z, heights over the still ground.
+#[derive(Clone, Copy, Debug)]
+pub struct TreePose {
+    pub trunk: [([f32; 3], [f32; 3], f32); LOG_PIECES],
+    pub foot: [f32; 3],
+    pub tip: [f32; 3],
+    /// Nought standing to one lying.
+    pub down: f32,
+}
+
+impl TreePose {
+    /// **What still joins one length of a log to the next**, where the ground
+    /// has stepped them apart: the splintered core from the end of length `i`
+    /// to the start of the one after, once it lies. Only drawn.
+    pub fn joint(&self, i: usize) -> Option<([f32; 3], [f32; 3], f32)> {
+        (self.down >= 1.0).then(|| {
+            let (a, b) = (self.trunk[i], self.trunk[i + 1]);
+            // From a little inside each.
+            (mix3(a.1, a.0, 0.15), mix3(b.0, b.1, 0.15), 0.55 * b.2)
+        })
+    }
+}
+
+fn pose_of(heave: &Heave, now: u32, k: usize) -> Option<TreePose> {
+    let t = heave.tree(k, now)?;
+    let (foot, tip) = (point(t.foot), point(t.tip));
+    let thick = metres(t.thick) as f32;
+    let down = if t.standing() {
+        0.0
+    } else {
+        (t.age as f32 / t.falls_in as f32).min(1.0)
+    };
+    let trunk = std::array::from_fn(|i| {
+        if t.lying() {
+            // Exactly where the log is.
+            let p = t.piece(i, heave, now);
+            let (mid, half, r) = (
+                point(p.middle),
+                metres(p.half) as f32,
+                metres(p.half_wide) as f32,
+            );
+            let way = point(t.way);
+            let end = |s: f32| [mid[0] + way[0] * s, mid[1] - r, mid[2] + way[2] * s];
+            (end(-half), end(half), r)
+        } else {
+            let at = |s: f32| mix3(foot, tip, s / LOG_PIECES as f32);
+            let r = thick * (1.0 - 0.25 * (i as f32 + 0.5) / LOG_PIECES as f32);
+            // Standing, it narrows into its crown.
+            let r = r * [1.0, 0.8, 0.45][i];
+            let end = if i == LOG_PIECES - 1 { 0.9 } else { 1.0 };
+            (at(i as f32), at(i as f32 + end), r)
+        }
+    });
+    Some(TreePose {
+        trunk,
+        foot,
+        tip,
+        down,
+    })
+}
+
+/// Tree `k` between two simulated frames.
+pub fn tree(was: (Heave, u32), now: (Heave, u32), k: usize, alpha: f32) -> Option<TreePose> {
+    let b = pose_of(&now.0, now.1, k)?;
+    let a = pose_of(&was.0, was.1, k).unwrap_or(b);
+    Some(TreePose {
+        trunk: std::array::from_fn(|i| {
+            let (p, q) = (a.trunk[i], b.trunk[i]);
+            (
+                mix3(p.0, q.0, alpha),
+                mix3(p.1, q.1, alpha),
+                mixed(p.2, q.2, alpha),
+            )
+        }),
+        foot: mix3(a.foot, b.foot, alpha),
+        tip: mix3(a.tip, b.tip, alpha),
+        down: mixed(a.down, b.down, alpha),
+    })
 }

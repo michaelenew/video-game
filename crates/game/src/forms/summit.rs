@@ -505,7 +505,7 @@ pub(super) fn near_tree(top: &Top, x: f32, z: f32, k: f32) -> Option<f32> {
 /// **A mountain pine**: a bent trunk and ragged skirts of needles, each skirt
 /// a ring of boughs of its own length, dark under and paler on top. Made to be
 /// stood next to.
-pub(super) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: &Palette) {
+pub(crate) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: &Palette) {
     let k = |a: u32, b: u32| hash01(seed, a, 220 + b);
     let tone = k(0, 0);
     let top = |f: f32| base + lean * f * f + Vec3::Y * h * f;
