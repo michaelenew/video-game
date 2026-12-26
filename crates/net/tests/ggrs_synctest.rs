@@ -548,3 +548,40 @@ fn ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail() {
         "SyncTest played another fight"
     );
 }
+
+/// **The ride under rollback**: the tail on its run with two irons fast, the
+/// cart dragged behind and two of the crew lashed to it, until it is spent and
+/// goes under. The run, the lines and the cart each read the others.
+#[test]
+fn ggrs_synctest_finds_no_desync_on_the_quarrys_ride() {
+    use sim::breed::quarry::{Doing, Tail};
+
+    const FRAMES: u32 = 1700;
+    let start = World::quarry_ride([Class::Champion, Class::Elementalist], 1);
+    let play = |frame: u32| Input::looking_at(0, (frame * 97) as u16, 0);
+    let mut bare = start.clone();
+    let (mut ran, mut sank) = (0, 0);
+    let from = bare.cart.pos;
+    for frame in 0..FRAMES {
+        bare.advance([play(frame); 2]);
+        match Tail::of(&bare.bred.live[0]).doing() {
+            Doing::Run => ran += 1,
+            Doing::Sinks => sank += 1,
+            _ => {}
+        }
+    }
+    let far = sim::math::wide_flat_dist(from, bare.cart.pos);
+    println!("ran {ran} frames, sank {sank}, the cart {far:?} m off");
+    assert!(ran > 600 && sank > 0, "ran {ran}, sank {sank}");
+    let mut calls = 0u32;
+    let end = synctest_with(start, "the quarry's ride", FRAMES, move |_, _| {
+        let frame = calls / 2;
+        calls += 1;
+        play(frame)
+    });
+    assert_eq!(
+        end.checksum(),
+        bare.checksum(),
+        "SyncTest played another ride"
+    );
+}
