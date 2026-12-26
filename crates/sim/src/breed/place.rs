@@ -123,6 +123,13 @@ pub trait Place {
         reach
     }
 
+    /// **Where the upper land is asked about from**, over (x, z): `None` where
+    /// there is none (`crate::atlas::Upper`), or a hole in it. What a creature
+    /// that lives up there finds its ground by.
+    fn upper(&self, _x: Fx, _z: Fx) -> Option<V3> {
+        None
+    }
+
     /// **How much light there is at a point**, nought (black) to one
     /// (daylight): what a creature that sees by it, or shuns it, asks
     /// (generator B1, B6). A place that says nothing is daylight.
@@ -190,6 +197,11 @@ impl Place for Terrain {
         self.near(at, at).any(|s| {
             s.over(at.x, at.z, Fx::ZERO) && at.y > s.min.y && at.y < s.max.y && !self.hangs(&s)
         })
+    }
+
+    fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
+        let from = self.atlas()?.upper.as_ref()?.above.sub(self.origin().y);
+        Some(V3::new(x, from, z)).filter(|p| self.on_upper(*p))
     }
 
     fn water(&self, at: V3) -> Option<Fx> {

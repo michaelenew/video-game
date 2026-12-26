@@ -117,27 +117,42 @@ impl Hole {
     }
 }
 
-/// The upper land's holes, with the one box round them all that turns most
-/// points away.
+/// How many rectangles share a box round them ([`Holes`]).
+const TOGETHER: usize = 8;
+
+/// The upper land's holes. A round hole is a hundred strips, so neighbours in
+/// the list share a box, and one box round them all turns most points away.
 #[derive(Clone, Debug, Default)]
 pub struct Holes {
     rects: Vec<Hole>,
-    /// Round every rectangle; holds nothing while there are none.
+    /// Round each [`TOGETHER`] of them, and round every one.
+    groups: Vec<Hole>,
     round: Option<Hole>,
 }
 
 impl Holes {
     pub fn new(rects: Vec<Hole>) -> Holes {
-        let round = rects.iter().copied().reduce(|a, b| Hole {
-            lo: (a.lo.0.min(b.lo.0), a.lo.1.min(b.lo.1)),
-            hi: (a.hi.0.max(b.hi.0), a.hi.1.max(b.hi.1)),
-        });
-        Holes { rects, round }
+        let about = |some: &[Hole]| {
+            some.iter().copied().reduce(|a, b| Hole {
+                lo: (a.lo.0.min(b.lo.0), a.lo.1.min(b.lo.1)),
+                hi: (a.hi.0.max(b.hi.0), a.hi.1.max(b.hi.1)),
+            })
+        };
+        Holes {
+            groups: rects.chunks(TOGETHER).filter_map(about).collect(),
+            round: about(&rects),
+            rects,
+        }
     }
 
     /// Is the map point (x, z) in one of them?
     pub fn holds(&self, x: Fx, z: Fx) -> bool {
-        self.round.is_some_and(|r| r.holds(x, z)) && self.rects.iter().any(|h| h.holds(x, z))
+        self.round.is_some_and(|r| r.holds(x, z))
+            && self
+                .groups
+                .iter()
+                .zip(self.rects.chunks(TOGETHER))
+                .any(|(g, some)| g.holds(x, z) && some.iter().any(|h| h.holds(x, z)))
     }
 }
 
