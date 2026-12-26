@@ -127,6 +127,8 @@ pub struct Jolt {
     pub pale: u8,
     /// A light coat, which is turned warm: whitening cannot be seen on it.
     pub light: bool,
+    /// A fighter, who is only lifted ([`lifted_look`]).
+    pub fighter: bool,
     /// A turn about its own foot, away from the blow, and a short shove of
     /// the whole of it the same way.
     pub rock: Quat,
@@ -141,6 +143,7 @@ impl Jolt {
     pub const NONE: Jolt = Jolt {
         pale: 0,
         light: false,
+        fighter: false,
         rock: Quat::IDENTITY,
         shove: Vec3::ZERO,
         about: Vec3::ZERO,
@@ -261,6 +264,19 @@ pub fn struck_look(base: &mut StandardMaterial, light: bool, hard: bool) {
     }
 }
 
+/// **A fighter struck**: his own texture and colours, lifted part of the way
+/// to pale (`look::hit::FIGHTER_PALE`), never one flat colour.
+fn lifted_look(base: &mut StandardMaterial, hard: bool) {
+    let f = look::hit::FIGHTER_PALE[usize::from(hard)];
+    let c = base.base_color.to_linear();
+    let up = 1.0 + look::hit::FIGHTER_TINT * f;
+    base.base_color = Color::linear_rgba(c.red * up, c.green * up, c.blue * up, c.alpha);
+    // His own texture given out as light: hue and folds are its own.
+    let glow = look::hit::FIGHTER_GLOW * f;
+    base.emissive = LinearRgba::rgb(c.red * glow, c.green * glow, c.blue * glow);
+    base.emissive_texture = base.base_color_texture.clone();
+}
+
 /// Is a coat of this colour a light one?
 pub fn light_coat(c: [f32; 3]) -> bool {
     0.21 * c[0] + 0.72 * c[1] + 0.07 * c[2] > 0.3
@@ -326,7 +342,11 @@ impl<M: Skinned> Twins<M> {
                 let Some(mut look) = materials.get(&worn.0).cloned() else {
                     return;
                 };
-                struck_look(look.base(), jolt.light, hard);
+                if jolt.fighter {
+                    lifted_look(look.base(), hard);
+                } else {
+                    struck_look(look.base(), jolt.light, hard);
+                }
                 let t = materials.add(look);
                 self.0.push((now, jolt.light, hard, t.clone()));
                 t
@@ -788,6 +808,7 @@ fn watch(
                 1
             },
             light,
+            fighter: slot >= FIGHTERS_AT,
             rock: Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone),
             shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed * push,
             about,
@@ -854,7 +875,7 @@ fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
         )
     };
     if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
-        // Dressed darker than light: paled, never turned warm.
+        // Never turned warm: he has a lift of his own (`lifted_look`).
         w.players.get(seat).map(|p| (at(p.pos), false))
     } else if slot >= BRED_AT {
         let l = w.bred.live.get(slot - BRED_AT)?;
