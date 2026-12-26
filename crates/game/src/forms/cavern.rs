@@ -1,4 +1,4 @@
-//! **The roof, the throats and the end wall of the Underfall, drawn as cave
+//! **The roof and the end wall of the Underfall, drawn as cave
 //! rock** (`docs/world/roof/light-plan.md`, step 3; the owner: natural terrain
 //! has a natural shape, no boxes, no straight lines, no rows).
 //!
@@ -16,10 +16,9 @@
 //!   where the roof meets something drawn another way. Above the lifted
 //!   surface is a dark cap, so a hairline between two slabs shows the dark of
 //!   the rock and not the sky.
-//! - **A throat** is the face of a slab that looks into a hole. Drawn as
-//!   beds of rock that stand out and recede (never out into the hole, so
-//!   inside the box), lit by the sky at the top and falling away down to the
-//!   cave, pale at the opening where the day comes in.
+//! - **The faces that look into a hole are not drawn**: each hole has one
+//!   wall of its own, following its outline (`crate::bowl_holes`,
+//!   `forms::fallwall`), so that no box face shows there.
 //! - **The end wall** ([`wall`]) is stacked beds, each cut back a different
 //!   amount, with a tread of rock between them.
 //!
@@ -37,15 +36,6 @@ const SEAM: f32 = 16.0;
 /// The world's own seed for the cave's noise: a function of the world point
 /// only, so slabs that touch agree.
 const WORLD: u32 = 0x5ea1;
-/// How near a hole's outline a slab's face must be to be its throat.
-const THROAT_AT: f32 = 8.0;
-/// A throat's cell, metres along and up.
-const THROAT_CELL: [f32; 2] = [7.0, 9.0];
-/// How far along a face from where it ends, or from where a neighbour stands
-/// against it, the cut is brought back to the face's plane, metres.
-const THROAT_RAMP: f32 = 4.0;
-/// How far into the rock a throat's beds may be cut back, metres.
-const THROAT_CUT: f32 = 3.2;
 /// The end wall's cell and bed height, and how far a bed may be cut back.
 const WALL_CELL: f32 = 8.0;
 const WALL_BED: f32 = 10.0;
@@ -59,7 +49,7 @@ pub fn is_roof(s: &sim::arena::Solid) -> bool {
     let f = |v: sim::Fx| v.to_f32_for_render();
     s.material == sim::arena::Material::Rock
         && matches!(s.shape, sim::arena::Shape::Box)
-        && f(s.max.y) == SHELF_TOP_M
+        && f(s.max.y) == ROOF_TOP_M
         && (f(s.min.y) - (SHELF_UNDER as f32 - 0.3)).abs() < 0.01
 }
 
@@ -69,13 +59,13 @@ pub fn is_wall(s: &sim::arena::Solid) -> bool {
     let f = |v: sim::Fx| v.to_f32_for_render();
     s.material == sim::arena::Material::Rock
         && matches!(s.shape, sim::arena::Shape::Box)
-        && f(s.max.y) == SHELF_TOP_M
+        && f(s.max.y) == ROOF_TOP_M
         && f(s.min.y) == -10.0
         && f(s.min.z) >= WALL_Z as f32
         && f(s.max.z) == (WALL_Z + WALL_DEEP) as f32
 }
 
-const SHELF_TOP_M: f32 = sim::underfall::layout::SHELF_TOP as f32;
+const ROOF_TOP_M: f32 = sim::underfall::layout::ROOF_TOP as f32;
 
 /// **How far up into the rock the underside is at a map point**, 0 (the box's
 /// own plane: a pendant's tip) to [`RELIEF`] metres.
@@ -217,7 +207,6 @@ pub(super) fn under_colour(p: &Palette, rock: [f32; 3], x: f32, z: f32) -> ([f32
 pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
     let centre = (min + max) * 0.5;
     let mut kit = Kit::new();
-    let bone = p.lip_rock();
     let local = |x: f32, y: f32, z: f32| Vec3::new(x - centre.x, y - centre.y, z - centre.z);
     let floor = min.y;
     // ---- The underside ----------------------------------------------------
@@ -242,20 +231,9 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
             kit.glow_tri(t.map(|i| k[i]), Vec3::NEG_Y, Vec3::Y, [(cap, 1.0); 3]);
         }
     }
-    // ---- The throats --------------------------------------------------------
-    // Each of the four faces, a cell at a time, where it is on a hole.
-    let sides = [
-        (Vec3::NEG_X, (min.x, min.z), (min.x, max.z)),
-        (Vec3::X, (max.x, min.z), (max.x, max.z)),
-        (Vec3::NEG_Z, (min.x, min.z), (max.x, min.z)),
-        (Vec3::Z, (min.x, max.z), (max.x, max.z)),
-    ];
-    for (out, a, b) in sides {
-        throat(&mut kit, centre, out, a, b, floor, max.y, bone);
-    }
     // A sliver by the great fall is cut away whole: a speck inside the rock,
     // under the ground, so that no mesh is empty.
-    if kit.len() == 0 {
+    if kit.is_empty() {
         let top = Vec3::Y * ((max.y - min.y) * 0.5 - 0.1);
         let c = (cap, 1.0);
         let pts = [top, top + Vec3::X * 0.02, top - Vec3::Y * 0.02];
@@ -263,219 +241,6 @@ pub fn roof(min: Vec3, max: Vec3, p: &Palette, _near: bool) -> Mesh {
     }
     kit.weld(0);
     kit.build()
-}
-
-/// Every box a roof slab's face can stand against, as (min, max) corners in
-/// metres, once: the roof's own slabs, **the lid** (`layout::lid`, whose
-/// undersides begin 30 cm over theirs) and the pit's back wall. What a face
-/// asks when it wants to know who stands against it.
-fn slabs() -> &'static [([f32; 3], [f32; 3])] {
-    static SLABS: std::sync::OnceLock<Vec<([f32; 3], [f32; 3])>> = std::sync::OnceLock::new();
-    SLABS.get_or_init(|| {
-        let mut all = sim::underfall::roof::near();
-        all.extend(sim::underfall::roof::infill());
-        all.extend(sim::underfall::roof::wall());
-        all.extend(sim::underfall::layout::lid());
-        all.iter()
-            .map(|s| {
-                let f = |v: sim::Fx| v.to_f32_for_render();
-                (
-                    [f(s.min.x), f(s.min.y), f(s.min.z)],
-                    [f(s.max.x), f(s.max.y), f(s.max.z)],
-                )
-            })
-            .collect()
-    })
-}
-
-/// **Where another slab stands against a face**: the stretches of it (along
-/// coordinates, `lo..hi` being the face's own) that a neighbour covers, from
-/// the roof's whole table. `plane` is the face's coordinate on its own axis, `out`
-/// which way it faces. A neighbour that begins at the plane and reaches
-/// outward, over any of the face's height, hides that stretch: it is not on the
-/// hole, and it is where a cut must be nothing.
-fn covered_by_neighbours(
-    out: Vec3,
-    plane: f32,
-    lo: f32,
-    hi: f32,
-    y0: f32,
-    y1: f32,
-) -> Vec<(f32, f32)> {
-    covered_in(slabs(), out, plane, lo, hi, y0, y1)
-}
-
-/// [`covered_by_neighbours`] against a given table of boxes.
-fn covered_in(
-    table: &[([f32; 3], [f32; 3])],
-    out: Vec3,
-    plane: f32,
-    lo: f32,
-    hi: f32,
-    y0: f32,
-    y1: f32,
-) -> Vec<(f32, f32)> {
-    const EPS: f32 = 0.06;
-    let mut found: Vec<(f32, f32)> = Vec::new();
-    for (mn, mx) in table.iter() {
-        // Any vertical overlap: the lid's boxes begin above the roof's
-        // bottoms, and a neighbour of another height still hides the stretch
-        // it covers (a cut of nothing is always safe).
-        if mn[1] > y1 - EPS || mx[1] < y0 + EPS {
-            continue;
-        }
-        // The slab's two extents: across the face's axis and along it.
-        let (across, along) = if out.x != 0.0 {
-            ((mn[0], mx[0]), (mn[2], mx[2]))
-        } else {
-            ((mn[2], mx[2]), (mn[0], mx[0]))
-        };
-        let sign = if out.x + out.z > 0.0 { 1.0 } else { -1.0 };
-        // Begins at the plane and reaches outward.
-        let touches = if sign > 0.0 {
-            (across.0 - plane).abs() < EPS && across.1 > plane + EPS
-        } else {
-            (across.1 - plane).abs() < EPS && across.0 < plane - EPS
-        };
-        if !touches {
-            continue;
-        }
-        let (c0, c1) = (along.0.max(lo), along.1.min(hi));
-        if c1 > c0 + EPS {
-            found.push((c0, c1));
-        }
-    }
-    found
-}
-
-/// **One face of a slab, as throat where it is on a hole**: beds of rock
-/// cut back into the slab by the world's noise, the sky's gain strongest at
-/// the top and falling down.
-#[allow(clippy::too_many_arguments)]
-fn throat(
-    kit: &mut Kit,
-    centre: Vec3,
-    out: Vec3,
-    a: (f32, f32),
-    b: (f32, f32),
-    y0: f32,
-    y1: f32,
-    bone: [f32; 3],
-) {
-    let len = (b.0 - a.0).hypot(b.1 - a.1);
-    let along = Vec3::new(b.0 - a.0, 0.0, b.1 - a.1) / len.max(1e-3);
-    let n = (len / THROAT_CELL[0]).ceil().max(1.0) as usize;
-    let rows = ((y1 - y0) / THROAT_CELL[1]).ceil().max(1.0) as usize;
-    let at = |s: f32, y: f32| {
-        let (x, z) = (a.0 + (b.0 - a.0) * s, a.1 + (b.1 - a.1) * s);
-        (x, z, y)
-    };
-    // Is any of the face on a hole? Then all of it is drawn: the roof's boxes
-    // meet the hole's outline only to within a few metres, so a face that
-    // is on it here and there is the hole's wall along its whole length.
-    let on_a_hole = (0..=8).any(|k| {
-        let (x, z, _) = at(k as f32 / 8.0, y0);
-        super::throat::from_a_hole(x, z) < THROAT_AT
-    });
-    // The great fall's hole has one wall for all of it (`forms::fallwall`).
-    let (x, z, _) = at(0.5, y0);
-    if !on_a_hole || super::throat::at_the_fall(x, z) {
-        return;
-    }
-    // **The cut is nothing wherever the face is not open to the hole**: at its
-    // two ends, so that it meets the face round the corner, and along every
-    // stretch where another slab stands against it (a T-junction: the long
-    // face of a column whose neighbour runs into it), and for a ramp each side
-    // of those. The cut is only ever inward, so it stays in the box; and it is
-    // exactly nothing at every place a neighbour's own face begins or ends, so
-    // the long faces break up like the short ones without a gap to the void.
-    let (lo, hi, plane) = if out.x != 0.0 {
-        (a.1.min(b.1), a.1.max(b.1), a.0)
-    } else {
-        (a.0.min(b.0), a.0.max(b.0), a.1)
-    };
-    let covered = covered_by_neighbours(out, plane, lo, hi, y0, y1);
-    let ends = |s: f32| {
-        let t = if out.x != 0.0 {
-            a.1 + (b.1 - a.1) * s
-        } else {
-            a.0 + (b.0 - a.0) * s
-        };
-        let mut d = (t - lo).min(hi - t);
-        for &(c0, c1) in &covered {
-            d = d.min(if t < c0 {
-                c0 - t
-            } else if t > c1 {
-                t - c1
-            } else {
-                0.0
-            });
-        }
-        smooth(d / THROAT_RAMP)
-    };
-    let depth = |s: f32, x: f32, y: f32, z: f32| {
-        let bed = vnoise(WORLD, (y / 9.0).floor(), (x + z) / 37.0, 11);
-        let wob = vnoise(WORLD, (x + z) / 6.5, y / 5.5, 12);
-        let foot = smooth((y - y0) / 7.0);
-        THROAT_CUT * (0.15 + 0.85 * (0.6 * bed + 0.4 * wob)) * foot * ends(s)
-    };
-    let vert = |s: f32, r: usize| {
-        let y = y0 + (y1 - y0) * r as f32 / rows as f32;
-        let (x, z, _) = at(s, y);
-        let d = depth(s, x, y, z);
-        let into = -out * d;
-        let jag =
-            along * (vnoise(WORLD, x / 4.0, y / 4.0, 13) - 0.5) * 1.2 * (d / THROAT_CUT) * ends(s);
-        (Vec3::new(x, y, z) + into + jag, y, x, z)
-    };
-    for i in 0..n {
-        let (s0, s1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
-        for r in 0..rows {
-            let v = [vert(s0, r), vert(s1, r), vert(s1, r + 1), vert(s0, r + 1)];
-            let pt = v.map(|(p, ..)| p - centre);
-            let colour = |k: usize, tone: f32, stain: f32| {
-                let (_, y, x, z) = v[k];
-                let share = ((y - y0) / (y1 - y0)).clamp(0.0, 1.0);
-                let (open, _) = opening(x, z);
-                let lit = look::cave::THROAT_GAIN * share.powf(look::cave::THROAT_FALL) * open;
-                let rock = look::cave::rock(tone, stain, 0.0);
-                (
-                    look::tint::mix(rock, bone, (0.35 + 0.5 * share) * open),
-                    1.0 + lit,
-                )
-            };
-            let m = (v[0].0 + v[2].0) * 0.5;
-            let tone = 0.42
-                + 0.35 * vnoise(WORLD, (m.x + m.z) / 9.0, m.y / 6.0, 14)
-                + 0.1 * (hash01(WORLD, (m.x * 2.0) as i32 as u32, (m.y * 2.0) as i32 as u32) - 0.5);
-            let stain = vnoise(WORLD, (m.x + m.z) / 31.0, m.y / 17.0, 15);
-            // Two triangles a cell, the diagonal alternating.
-            let flip = (i + r) % 2 == 0;
-            let tris: [[usize; 3]; 2] = if flip {
-                [[0, 1, 2], [0, 2, 3]]
-            } else {
-                [[0, 1, 3], [1, 2, 3]]
-            };
-            for t in tris {
-                let raw = (pt[t[1]] - pt[t[0]]).cross(pt[t[2]] - pt[t[0]]);
-                // **The sky's light falls on a bed's tread and not on its
-                // underside**: the gain a triangle is given is scaled by how
-                // far it faces up, so the beds' steps show as light and shade
-                // instead of one pale wash across the whole wall.
-                let up = (raw.normalize_or(out) * raw.dot(out).signum()).y;
-                let sky = (look::cave::THROAT_SKY[0] + look::cave::THROAT_SKY[1] * up)
-                    .clamp(look::cave::THROAT_SKY[2], look::cave::THROAT_SKY[3]);
-                let c = t.map(|k| {
-                    let (rgb, gain) = colour(k, tone, stain);
-                    (rgb, 1.0 + (gain - 1.0) * sky)
-                });
-                let lit = (raw.normalize_or(out) * raw.dot(out).signum()
-                    + out * look::cave::THROAT_FACET)
-                    .normalize_or(out);
-                kit.glow_tri([pt[t[0]], pt[t[1]], pt[t[2]]], out, lit, c);
-            }
-        }
-    }
 }
 
 /// **The end wall of the pit**: one chunk of `roof::wall`, its face toward the
@@ -673,64 +438,5 @@ mod tests {
         }
         // On the new hole's back edge there is none.
         assert!(lift(-38.0, -22.0) < 0.05);
-    }
-
-    type Table = [([f32; 3], [f32; 3])];
-
-    #[allow(non_snake_case)]
-    fn B(x0: f32, x1: f32, z0: f32, z1: f32) -> ([f32; 3], [f32; 3]) {
-        ([x0, 0.0, z0], [x1, 10.0, z1])
-    }
-
-    /// A face of the box at x 0..4, on its +x side (the plane x = 4), along z
-    /// 0..20, against a table.
-    fn on_east(table: &Table) -> Vec<(f32, f32)> {
-        covered_in(table, Vec3::X, 4.0, 0.0, 20.0, 0.0, 10.0)
-    }
-
-    #[test]
-    fn a_neighbour_that_runs_into_the_face_covers_its_stretch() {
-        // A T-junction: a column from the plane outward, along z 6..12.
-        assert_eq!(on_east(&[B(4.0, 9.0, 6.0, 12.0)]), vec![(6.0, 12.0)]);
-        // A partial overlap past the face's end is clipped to it.
-        assert_eq!(on_east(&[B(4.0, 9.0, 16.0, 30.0)]), vec![(16.0, 20.0)]);
-    }
-
-    #[test]
-    fn a_corner_touch_or_a_neighbour_the_other_way_covers_nothing() {
-        // Touches at one z only; stands on the face's own side; away from it.
-        assert!(on_east(&[B(4.0, 9.0, 20.0, 30.0)]).is_empty());
-        assert!(on_east(&[B(-5.0, 4.0, 6.0, 12.0)]).is_empty());
-        assert!(on_east(&[B(6.0, 9.0, 6.0, 12.0)]).is_empty());
-    }
-
-    #[test]
-    fn a_neighbour_of_another_height_covers_where_it_overlaps() {
-        let short = ([4.0, 0.3, 6.0], [9.0, 5.0, 12.0]);
-        let tall = ([4.0, -5.0, 2.0], [9.0, 30.0, 4.0]);
-        let above = ([4.0, 11.0, 14.0], [9.0, 20.0, 18.0]);
-        assert_eq!(
-            on_east(&[short, tall, above]),
-            vec![(6.0, 12.0), (2.0, 4.0)]
-        );
-    }
-
-    #[test]
-    fn the_lid_and_the_back_wall_are_neighbours_too() {
-        use sim::underfall::layout::SHELF_UNDER;
-        // A roof slab's face and a lid box standing against it: the lid begins
-        // 30 cm over the slab's bottom.
-        let (y0, y1) = (SHELF_UNDER as f32 - 0.3, SHELF_TOP as f32);
-        let lid = ([4.0, SHELF_UNDER as f32, 6.0], [30.0, y1, 12.0]);
-        let c = covered_in(&[lid], Vec3::X, 4.0, 0.0, 20.0, y0, y1);
-        assert_eq!(c, vec![(6.0, 12.0)]);
-        // And the real table holds them: the lid's near rim columns and the
-        // back wall's chunks are in it.
-        let all = slabs();
-        let n = sim::underfall::roof::near().len()
-            + sim::underfall::roof::infill().len()
-            + sim::underfall::roof::wall().len()
-            + sim::underfall::layout::lid().len();
-        assert_eq!(all.len(), n);
     }
 }

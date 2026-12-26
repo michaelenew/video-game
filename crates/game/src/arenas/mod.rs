@@ -218,13 +218,13 @@ pub struct Skylight;
 /// Everything drawn for the arena, so all of it can go when the arena does.
 /// In the valley, only the sky and the light: the places and their boxes are
 /// streamed (`crate::stream`) and come and go with distance instead.
-#[derive(Component)]
+#[derive(Component, Clone, Copy)]
 pub struct Scenery;
 
 /// Which arena is drawn, if any yet, and whether it was drawn as a place on
 /// the valley's map.
 #[derive(Resource, Default)]
-pub struct Drawn(Option<(ArenaId, bool)>);
+pub struct Drawn(Option<(ArenaId, bool, bool)>);
 
 /// How far the floor runs past the bounds, so the edge of the world is not the
 /// edge of the walls.
@@ -260,14 +260,32 @@ pub struct PlaceLook {
     pub palette: look::palette::Palette,
     pub brush: crate::shapes::Brush,
     pub dressing: &'static Dressing,
+    /// Under the bowl's day: its standing rock is grey (`look::bowl::stone`).
+    pub day: bool,
 }
 
 impl PlaceLook {
+    /// What stands in the bowl over the pit is under the bowl's day
+    /// (`crate::storey`), whatever arena it is filed under.
+    pub fn bowl(arena: &sim::arena::Arena) -> PlaceLook {
+        let mut look = PlaceLook::under(arena, look::skies::bowl());
+        // The crest rule over the bowl's own heights, not the pit's.
+        let floor = sim::underfall::bowl::DATUM as f32 / 100.0;
+        look.brush.edge = look::edge::EDGE.across(floor, floor + 25.0);
+        look.day = true;
+        look
+    }
+
     pub fn of(arena: &sim::arena::Arena) -> PlaceLook {
-        // One table, keyed by arena: `look::skies`. Resolved once here rather
-        // than per frame, and shared by the dome, the fog and the drop below,
-        // which is what keeps all three agreeing about where the horizon is.
-        let sky = look::skies::of(arena.id).resolved();
+        // One table, keyed by arena: `look::skies`.
+        PlaceLook::under(arena, look::skies::of(arena.id))
+    }
+
+    fn under(arena: &sim::arena::Arena, sky: look::Sky) -> PlaceLook {
+        // Resolved once here rather than per frame, and shared by the dome,
+        // the fog and the drop below, which is what keeps all three agreeing
+        // about where the horizon is.
+        let sky = sky.resolved();
         // Derived from that sky, so an arena that has one has both.
         let palette = look::palette::Palette::under(&sky);
         // The crest half of the rule is stretched over the heights this arena
@@ -296,6 +314,7 @@ impl PlaceLook {
             palette,
             brush,
             dressing: dressing(arena.id),
+            day: false,
         }
     }
 }
@@ -307,7 +326,7 @@ impl PlaceLook {
 #[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn dress(
     mut commands: Commands,
-    sim: Res<crate::Sim>,
+    (sim, storey): (Res<crate::Sim>, Res<crate::storey::Storey>),
     mut drawn: ResMut<Drawn>,
     old: Query<Entity, With<Scenery>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -325,31 +344,42 @@ pub fn dress(
 ) {
     let arena = sim.cur.arena();
     let mapped = sim.cur.valley.on;
-    if drawn.0 == Some((arena.id, mapped)) {
+    let key_now = (arena.id, mapped, storey.bowl());
+    if drawn.0 == Some(key_now) {
         return;
     }
-    drawn.0 = Some((arena.id, mapped));
+    drawn.0 = Some(key_now);
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    let look = PlaceLook::of(arena);
-    let sky = &look.sky;
-    let sun_at = key(arena.id);
+    let look = if storey.bowl() {
+        PlaceLook::bowl(arena)
+    } else {
+        PlaceLook::of(arena)
+    };
+    let here = if storey.day() > 0.0 {
+        storey.sky(arena.id).resolved()
+    } else {
+        look.sky
+    };
+    let sky = &here;
+    let sun_at = storey.sun(arena.id);
 
     // The clear colour still matters: it is what shows in the sliver of a frame
     // before the dome is drawn, and anywhere the dome does not reach. Set to
     // the horizon so that sliver is never a different colour from the sky.
     // **Under a roof the air is the cave's** (`look::cave::air`): the fog and
     // the clear colour fade to it, and the dome keeps the sky for the holes.
-    let air = look::cave::air(arena.id, sky);
+    let air = storey.air(arena.id, sky);
     let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
+    let (dome, dome_sun) = storey.dome(arena.id, sky);
     sky::raise(
         &mut commands,
         &mut meshes,
         &mut standard,
-        sky,
-        sun_at,
+        &dome,
+        dome_sun.unwrap_or(sun_at),
         Scenery,
     );
     // How far the eye is let see, which this arena's sky decides.
@@ -374,13 +404,55 @@ pub fn dress(
     }
     // Both the ambient term and the fill light take the sky's colour, so every
     // shadow in the arena is the complement of what cast it.
-    let shade = crate::cave::shade(arena.id, look.palette.shade);
+    let shade = storey.shade(arena.id, look.palette.shade);
     ambient.color = Color::srgb(shade[0], shade[1], shade[2]);
     for mut light in &mut fill {
         light.color = Color::srgb(shade[0], shade[1], shade[2]);
     }
     for mut light in &mut suns {
         *light = Transform::from_translation(sun_at).looking_at(Vec3::ZERO, Vec3::Y);
+    }
+    // **What is seen from both storeys**: the holes' torn walls, and the
+    // clouds in the sky through them.
+    if sim::underfall::is(arena.id) && sim::atlas::of(arena.id).upper.is_some() {
+        let mut materials = Materials {
+            standard: &mut standard,
+            paint: &mut paints,
+            lights: &mut lights,
+        };
+        let o = sim.cur.map_origin();
+        crate::bowl_holes::spawn(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            sim::atlas::of(arena.id),
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
+        crate::lightwell::pools(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
+        let day = look::skies::bowl().resolved();
+        crate::river::spawn(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            sim::atlas::of(arena.id),
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
+        crate::scale::bowl_clouds(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &look::palette::Palette::under(&day),
+            day.horizon,
+            Scenery,
+        );
     }
     if mapped {
         return;
@@ -819,9 +891,8 @@ pub fn draw_solid(
         );
     };
     // **What stands on the Underfall's lid** is not drawn from under it.
-    let standing = (look.id == ArenaId::UNDERFALL
-        && crate::forms::field::of(solid).is_some_and(crate::forms::field::under_the_lid))
-    .then_some(at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
+    let standing = (look.id == ArenaId::UNDERFALL && crate::forms::field::of(solid).is_some())
+        .then_some(at.y + offset.y - sim::underfall::layout::SHELF_UNDER as f32);
     // **A box the camera passes through is drawn see-through round the line
     // to the fighter** (`crate::window`): the window paint, and its ghost
     // over the window.
@@ -899,6 +970,40 @@ pub fn draw_solid(
 /// draws whole; and its relief that casts no shadow, as
 /// [`crate::forms::build_parts`] has it, as does `near`.
 pub fn solid_mesh(
+    solid: &sim::arena::Solid,
+    offset: Vec3,
+    hangs: bool,
+    look: &PlaceLook,
+    near: bool,
+) -> Option<(Mesh, Option<Mesh>, Vec3)> {
+    // **The thickets that stand in the bowl** are round boxes of grass: bushes
+    // that fill them, not green drums.
+    if look.day
+        && solid.material == Material::Grass
+        && matches!(solid.shape, sim::arena::Shape::Round { .. })
+    {
+        let lo = Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z)) - offset;
+        let hi = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)) - offset;
+        if hi.y - lo.y < 5.0 {
+            let at = (lo + hi) * 0.5;
+            return Some((
+                crate::bowl_trees::thicket(lo, hi, at, &look.palette),
+                None,
+                at,
+            ));
+        }
+    }
+    let mut got = painted_mesh(solid, offset, hangs, look, near)?;
+    if look.day && matches!(solid.material, Material::Rock | Material::Stone) {
+        crate::bowl_ground::greyed(&mut got.0);
+        if let Some(relief) = &mut got.1 {
+            crate::bowl_ground::greyed(relief);
+        }
+    }
+    Some(got)
+}
+
+fn painted_mesh(
     solid: &sim::arena::Solid,
     offset: Vec3,
     hangs: bool,
@@ -1008,15 +1113,11 @@ pub fn solid_mesh(
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
     }
-    // **The mat, the Tumble, the peg and the crystals on the lid**:
+    // **The mat, the Tumble and the peg on the lid**:
     // `forms::field`.
     if look.id == ArenaId::UNDERFALL
         && let Some(thing) = crate::forms::field::of(solid)
     {
-        // The lit crystal is unlit, so `crate::crystal`'s.
-        if thing == crate::forms::field::Thing::Lit {
-            return None;
-        }
         let (mesh, soft) = crate::forms::field::draw(thing, solid, palette);
         return Some((mesh, soft, at));
     }

@@ -119,9 +119,13 @@ fn place(k: usize, map_origin: sim::V3) -> Vec3 {
     )
 }
 
-fn show(sim: Res<crate::Sim>, mut pods: Query<(&Pod, &mut Transform, &mut Visibility)>) {
+fn show(
+    sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
+    mut pods: Query<(&Pod, &mut Transform, &mut Visibility)>,
+) {
     let w = &sim.cur;
-    let there = w.valley.on && sim::underfall::is(w.arena);
+    let there = w.valley.on && sim::underfall::is(w.arena) && !storey.bowl();
     for (pod, mut at, mut seen) in &mut pods {
         let k = pod.0;
         let ripe = there && w.pods[k] == 0;

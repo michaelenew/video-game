@@ -167,6 +167,7 @@ fn take(
                 && let Ok(mut w) = window.single_mut()
             {
                 w.title = format!("Arena film {want}");
+                platform::log(&format!("shot: film {want}"));
             }
             if rig.lifted_for >= FILM_HOLD {
                 rig.lifted_for = 0;

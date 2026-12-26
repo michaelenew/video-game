@@ -1,0 +1,255 @@
+From 75948a24bdca280093cbf2e53c8628087b9e1dc8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:57:09 +0000
+Subject: [PATCH] WIP, not seen in the game: the kit's columns of light give
+ way near the player
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Z1XjTGPW9Qxo2SX8hh
+---
+ crates/game/src/novice.rs | 30 +++++++++++++----
+ crates/game/src/tended.rs | 30 +++++++++++++----
+ crates/look/src/beacon.rs | 68 +++++++++++++++++++++++++++++++++++++++
+ crates/look/src/lib.rs    |  1 +
+ 4 files changed, 117 insertions(+), 12 deletions(-)
+ create mode 100644 crates/look/src/beacon.rs
+
+diff --git a/crates/game/src/novice.rs b/crates/game/src/novice.rs
+index 853de936..4645b6c6 100644
+--- a/crates/game/src/novice.rs
++++ b/crates/game/src/novice.rs
+@@ -15,6 +15,7 @@
+ //! free, where the morph alone has `Z` for feeding.
+ 
+ use bevy::prelude::*;
++use look::beacon;
+ 
+ use crate::typeface;
+ use crate::voice::Hushed;
+@@ -45,7 +46,7 @@ pub struct Shapes {
+     steel: Handle<StandardMaterial>,
+     leather: Handle<StandardMaterial>,
+     clay: Handle<StandardMaterial>,
+-    beams: [Handle<StandardMaterial>; 3],
++    beams: [[Handle<StandardMaterial>; beacon::STEPS]; 3],
+ }
+ 
+ fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
+@@ -57,9 +58,21 @@ fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<Stan
+     })
+ }
+ 
+-fn light(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
++/// A column of light in each of its strengths (`look::beacon`).
++fn light(
++    materials: &mut Assets<StandardMaterial>,
++    rgb: [f32; 3],
++) -> [Handle<StandardMaterial>; beacon::STEPS] {
++    std::array::from_fn(|step| beam(materials, rgb, beacon::alpha(step)))
++}
++
++fn beam(
++    materials: &mut Assets<StandardMaterial>,
++    rgb: [f32; 3],
++    alpha: f32,
++) -> Handle<StandardMaterial> {
+     materials.add(StandardMaterial {
+-        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], 0.3),
++        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], alpha),
+         emissive: LinearRgba::rgb(rgb[0] * 2.0, rgb[1] * 2.0, rgb[2] * 2.0),
+         alpha_mode: AlphaMode::Blend,
+         unlit: true,
+@@ -104,7 +117,7 @@ pub fn setup(
+         ));
+         commands.spawn((
+             Mesh3d(shapes.beam.clone()),
+-            MeshMaterial3d(shapes.beams[0].clone()),
++            MeshMaterial3d(shapes.beams[0][0].clone()),
+             Transform::default(),
+             Visibility::Hidden,
+             bevy::pbr::NotShadowCaster,
+@@ -252,15 +265,20 @@ pub fn place(
+             *vis = Visibility::Hidden;
+             continue;
+         };
++        let from = fx3(sim.cur.players[sim.local_player()].pos) - fx3(at);
++        let Some(column) = beacon::column(Vec2::new(from.x, from.z).length()) else {
++            *vis = Visibility::Hidden;
++            continue;
++        };
+         let want = &shapes.beams[match piece {
+             Piece::Weapon(_) => 0,
+             Piece::Armour(_) => 1,
+             Piece::Salve => 2,
+-        }];
++        }][column.step];
+         *tr = Transform {
+             translation: fx3(at) + Vec3::new(0.0, BEAM * 0.5, 0.0),
+             rotation: Quat::IDENTITY,
+-            scale: Vec3::new(1.0, BEAM, 1.0),
++            scale: Vec3::new(column.width, BEAM, column.width),
+         };
+         *vis = Visibility::Inherited;
+         if mat.0 != *want {
+diff --git a/crates/game/src/tended.rs b/crates/game/src/tended.rs
+index 9b125b74..24f5a9b7 100644
+--- a/crates/game/src/tended.rs
++++ b/crates/game/src/tended.rs
+@@ -16,6 +16,7 @@
+ //! whichever of a wreck piece or a part is nearer (`novice::take_either`).
+ 
+ use bevy::prelude::*;
++use look::beacon;
+ use sim::keep::Item;
+ use tend::{Kept, hunger_word, item_name, species_name};
+ 
+@@ -54,7 +55,7 @@ pub struct Shapes {
+     pink: Handle<StandardMaterial>,
+     grown: Handle<StandardMaterial>,
+     bars: Handle<StandardMaterial>,
+-    beams: [Handle<StandardMaterial>; 3],
++    beams: [[Handle<StandardMaterial>; beacon::STEPS]; 3],
+ }
+ 
+ fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
+@@ -66,9 +67,21 @@ fn solid(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<Stan
+     })
+ }
+ 
+-fn light(materials: &mut Assets<StandardMaterial>, rgb: [f32; 3]) -> Handle<StandardMaterial> {
++/// A column of light in each of its strengths (`look::beacon`).
++fn light(
++    materials: &mut Assets<StandardMaterial>,
++    rgb: [f32; 3],
++) -> [Handle<StandardMaterial>; beacon::STEPS] {
++    std::array::from_fn(|step| beam(materials, rgb, beacon::alpha(step)))
++}
++
++fn beam(
++    materials: &mut Assets<StandardMaterial>,
++    rgb: [f32; 3],
++    alpha: f32,
++) -> Handle<StandardMaterial> {
+     materials.add(StandardMaterial {
+-        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], 0.3),
++        base_color: Color::srgba(rgb[0], rgb[1], rgb[2], alpha),
+         emissive: LinearRgba::rgb(rgb[0] * 2.0, rgb[1] * 2.0, rgb[2] * 2.0),
+         alpha_mode: AlphaMode::Blend,
+         unlit: true,
+@@ -122,7 +135,7 @@ pub fn setup(
+         ));
+         commands.spawn((
+             Mesh3d(shapes.beam.clone()),
+-            MeshMaterial3d(shapes.beams[0].clone()),
++            MeshMaterial3d(shapes.beams[0][0].clone()),
+             Transform::default(),
+             Visibility::Hidden,
+             bevy::pbr::NotShadowCaster,
+@@ -291,11 +304,16 @@ pub fn place(
+             *vis = Visibility::Hidden;
+             continue;
+         };
+-        let want = &shapes.beams[kind_of(item).1];
++        let from = fx3(sim.cur.players[sim.local_player()].pos) - fx3(at);
++        let Some(column) = beacon::column(Vec2::new(from.x, from.z).length()) else {
++            *vis = Visibility::Hidden;
++            continue;
++        };
++        let want = &shapes.beams[kind_of(item).1][column.step];
+         *tr = Transform {
+             translation: fx3(at) + Vec3::new(0.0, BEAM * 0.5, 0.0),
+             rotation: Quat::IDENTITY,
+-            scale: Vec3::new(1.0, BEAM, 1.0),
++            scale: Vec3::new(column.width, BEAM, column.width),
+         };
+         *vis = Visibility::Inherited;
+         if mat.0 != *want {
+diff --git a/crates/look/src/beacon.rs b/crates/look/src/beacon.rs
+new file mode 100644
+index 00000000..a8cf3ec8
+--- /dev/null
++++ b/crates/look/src/beacon.rs
+@@ -0,0 +1,68 @@
++//! **The column of light over a thing lying about** (the recruit's kit and
++//! the morph's parts): there to find it from across the basin, and gone by
++//! the time you are near enough to see the thing itself. From near by five of
++//! them read as poles.
++
++/// Nothing of a column is drawn this near, in metres along the ground.
++pub const GONE: f32 = 25.0;
++/// And all of it from here.
++pub const FULL: f32 = 40.0;
++/// Past here it thins toward a glint,
++pub const FAR: f32 = 80.0;
++/// which it is from here on.
++pub const GLINT: f32 = 160.0;
++/// The alpha of a whole column.
++pub const ALPHA: f32 = 0.3;
++/// How many strengths a column is drawn in: one material each, made once.
++pub const STEPS: usize = 8;
++
++/// How a column `away` metres off is drawn.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Column {
++    /// Which of the [`STEPS`] strengths, the last the whole one.
++    pub step: usize,
++    /// Its width, as a share of the whole.
++    pub width: f32,
++}
++
++/// The alpha of strength `step`.
++pub fn alpha(step: usize) -> f32 {
++    ALPHA * (step + 1) as f32 / STEPS as f32
++}
++
++/// The column at `away` metres, or none at all.
++pub fn column(away: f32) -> Option<Column> {
++    let near = ((away - GONE) / (FULL - GONE)).clamp(0.0, 1.0);
++    let far = ((away - FAR) / (GLINT - FAR)).clamp(0.0, 1.0);
++    if near <= 0.0 {
++        return None;
++    }
++    let strength = near * (1.0 - 0.5 * far);
++    Some(Column {
++        step: ((strength * STEPS as f32).ceil() as usize).clamp(1, STEPS) - 1,
++        width: (0.35 + 0.65 * near) * (1.0 - 0.55 * far),
++    })
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_column_is_gone_near_whole_at_a_distance_and_thin_far_off() {
++        assert_eq!(column(0.0), None);
++        assert_eq!(column(GONE), None);
++        let mut last = 0.0;
++        for k in 1..=15 {
++            let c = column(GONE + k as f32).unwrap();
++            assert!(c.width > last);
++            last = c.width;
++        }
++        let whole = column(FULL).unwrap();
++        assert_eq!((whole.step, whole.width), (STEPS - 1, 1.0));
++        let far = column(GLINT).unwrap();
++        assert!(far.width < 0.5 && far.step < STEPS - 1);
++        assert_eq!(column(1000.0), Some(far));
++        assert!(alpha(STEPS - 1) <= 1.0);
++    }
++}
+diff --git a/crates/look/src/lib.rs b/crates/look/src/lib.rs
+index d90d6d8d..681d9a00 100644
+--- a/crates/look/src/lib.rs
++++ b/crates/look/src/lib.rs
+@@ -17,6 +17,7 @@
+ //! they change by hand is a tweak. What the tweak turns out to be *generally*
+ //! true about is moved into the derivation, so the next arena starts closer.
+ 
++pub mod beacon;
+ pub mod brackenmaw;
+ pub mod brood;
+ pub mod cave;
+-- 
+2.43.0
+

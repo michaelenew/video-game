@@ -431,7 +431,8 @@ fn bedded(
     let mut line_part = Vec::new();
     // One dark line, and no pale one beside it: every side cut costs corners
     // on the pieces next to it.
-    for (lo, hi, tone) in [(0.0, PARTING, 0.56)] {
+    {
+        let (lo, hi, tone) = (0.0, PARTING, 0.56);
         clip(&rest, (gx, gz, from + lo), &mut part);
         clip(&part, (-gx, -gz, -(from + hi)), &mut line_part);
         let mut shaded = plate;
@@ -1232,12 +1233,11 @@ mod tests {
             .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
             .expect("the box the lid is built in");
         let size = at(carrier.max) - at(carrier.min);
-        let (body, growth, above) =
-            build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        let (body, growth) =
+            build_parts(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
         println!("the roof made in {:?}", begun.elapsed());
         count(&body, "the lid");
         count(&growth.expect("what grows"), "the lid's growth");
-        assert!(above.expect("the lid's top").count_vertices() > 0);
         println!("{tris} triangles, {verts} vertices");
         assert!(
             tris <= 160_000 && verts <= 450_000,
@@ -1276,8 +1276,7 @@ mod tests {
             .find(|s| form_of(ArenaId::UNDERFALL, s, true) == Form::Lid)
             .expect("the box the lid is built in");
         let size = at(carrier.max) - at(carrier.min);
-        let (body, _, _) =
-            build_all(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
+        let (body, _) = build_parts(Form::Lid, size, 7, Material::Rock, &p, true).expect("the lid");
         meshes.push((super::super::lid::origin(size), body));
         let mut out = Vec::new();
         for (origin, mesh) in &meshes {

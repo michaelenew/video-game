@@ -71,6 +71,13 @@ const GLOW_SHAPE_TURN: f32 = 0.35;
 // (`look::crystal::DAY_Y`, `DAY_LUX`).
 const DAY_Y: f32 = 188.5;
 const DAY_LUX: f32 = 5000.0;
+// **The drop under the grass, seen from over it**: full day at the brim, the
+// pit's dark from the abyss down, its colour what is left of the day's light
+// and a blue haze.
+const BRIM: f32 = 189.0;
+const ABYSS: f32 = 152.0;
+const DEPTH_TINT: vec3<f32> = vec3<f32>(0.045, 0.095, 0.20);
+const DEPTH_HAZE: vec3<f32> = vec3<f32>(0.5, 3.0, 11.0);
 // How many stroke lengths a sheet is across (`look::strokes::PERIOD`), and
 // how many angles a rigidity is drawn at (`look::strokes::ANGLES`).
 const STROKE_PERIOD: f32 = 8.0;
@@ -558,6 +565,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var shade_lift = 1.0;
 #ifdef VERTEX_COLORS
     shade_lift = max(in.color.a, 1.0);
+    // From over a hole the air is the day's and many times the cave's: the
+    // lift the pit's rock is given for its dark would burn it white.
+    if (paint.glow.w != 0.0 && paint.glow.w < 1.0 && in.world_position.y + paint.glow.z < BRIM) {
+        // As a power and not a share: the lift is a hundred and more, and a
+        // share of that is still white rock while the day comes up.
+        shade_lift = pow(max(shade_lift, 1.0), max((1.0 + paint.glow.w) * 0.5, 0.0));
+    }
 #endif
     var lit = (ambient_diffuse * shade_lift + ambient_specular) * lights.ambient_color.rgb;
 
@@ -619,20 +633,50 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // turned from it. Without it every face of a crag took the same flat
         // add and the rock was one blue.
         let shape = clamp(GLOW_SHAPE_FLOOR + (1.0 - GLOW_SHAPE_FLOOR) * clamp(n.y * 0.6 + 0.4, 0.0, 1.0) + GLOW_SHAPE_TURN * dot(n.xz, toward), 0.1, 1.25);
-        lit += base.rgb * light * (GLOW_GAIN * shape);
+        lit += base.rgb * light * (GLOW_GAIN * shape * paint.glow.w);
         if (in.world_position.y + paint.glow.z > DAY_Y) {
-            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)));
+            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)) * paint.glow.w);
+        }
+    }
+
+    // **The pit seen from over it, through a hole** (`glow.w` below nought):
+    // the eye is under the day, so what lies down there is given its depth
+    // here -- darker and bluer the further under the grass, with what the
+    // crystals round it give.
+    if (paint.glow.w < 0.0) {
+        let at = in.world_position.y + paint.glow.z;
+        // Most of it in the first paces under the grass: the roof's own top,
+        // nine metres down, is a flat of pale rock in the open sun.
+        let deep = max(1.0 - smoothstep(ABYSS, BRIM, at), 0.85 * (1.0 - smoothstep(180.5, BRIM, at)));
+        if (deep > 0.0) {
+            let uv = clamp((in.world_position.xz + paint.glow.xy - GLOW_MIN) / GLOW_SPAN, vec2<f32>(0.002), vec2<f32>(0.998));
+            let g = textureSampleLevel(glow_tex, glow_sampler, uv, 0.0);
+            // Darker the further down, so the drop reads as deep and not
+            // as a fog of one tone.
+            let far = mix(0.45, 1.0, smoothstep(0.0, 170.0, at));
+            let dark = (lit * DEPTH_TINT + DEPTH_HAZE) * far + base.rgb * GLOW_LIGHT * (g.r * GLOW_GAIN * 0.5);
+            lit = mix(lit, dark, deep * min(-paint.glow.w, 1.0));
         }
     }
 
     var pbr_input = pbr_input_new();
     pbr_input.material.flags = STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
+    // And none of the day's haze lies over it: its depth is its distance.
+    if (paint.glow.w < -0.5 && in.world_position.y + paint.glow.z < ABYSS + 24.0) {
+        pbr_input.material.flags = 0u;
+    }
     pbr_input.world_position = in.world_position;
     pbr_input.frag_coord = in.position;
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(lit * view.exposure, min(base.a, 1.0)));
 #ifdef PAINT_GHOST
     out.color.a = mix(1.0, GHOST_ALPHA, in_window);
+#endif
+#ifdef PAINT_BLADES
+    // **A mark for the line pass**: nothing else in the picture has no alpha
+    // at all. A paint at half takes no ink (`outline.wgsl`); every other
+    // blade is kept clear of the mark.
+    out.color.a = select(max(out.color.a, 0.01), 0.0, paint.color.a < 0.75);
 #endif
     return out;
 }

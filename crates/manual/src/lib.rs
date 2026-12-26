@@ -121,6 +121,10 @@ pub const SECTIONS: &[Section] = &[
                 "Paints the picture in one of the looks built in docs/design/painting.md. They are opt-in: the game is plain by default until a painted look is cheap enough to carry. brushed is Guild Wars 2's broad strokes (crisp near, painted far, strokes that follow paths and slopes, colour that follows the land's contours); the others are painted (soft painted tones, violet shade, coloured haze, cut stones), depths (the same in one blue hue, in layers), wash (watercolour on paper). On the web it is ?look=brushed; there only the surface half of a look is drawn, since the rest reads a depth buffer the browser build cannot. The brush's strokes are placed once per tile of land and drawn as splats, a pass of their own, which is what keeps the brush the same size on the screen for the cost of a particle pass; --exact <m> instead works the brush out at every pixel within so many metres and reads baked sheets beyond, --exact 999 at every pixel everywhere (the reference the splats are measured against), and --exact 0 the sheets everywhere. The look's brush is worked out at a share of the screen's resolution that the game lowers whenever a frame runs over a sixtieth of a second and raises again when it has room, so a slow machine paints with a coarser brush rather than dropping frames; --smear <share> fixes the share (1 the whole resolution, 0.5 half).",
             ),
             e(
+                "cargo run -p game --release -- --introfilm",
+                "A developer's flag: draws the intro cutscene's first pass (docs/world/intro/script.md, Scene 2) as numbered pictures at 15 a second, then exits. INTRO_FROM and INTRO_TO film a stretch in seconds, INTRO_STILLS takes a list of moments instead, INTRO_OUT names the files. INTRO_CUT=0 gives the single take in place of the cut film, INTRO_SHEET=1 takes one still from the middle of every shot, INTRO_BIG=1 draws at 960 by 540 instead of 640 by 360, INTRO_CHECK=1 runs the action without drawing it, INTRO_PROOF=1 lines the cast and the cart up to be looked at, INTRO_BODY=<u> draws the quarry's reveal that far along and INTRO_CAVE=<u> the cave under the ground that far open. SHOT_BARE=1 hides the screen furniture.",
+            ),
+            e(
                 "cargo run -p game --release -- --painted-cast",
                 "The Shadow Reaver, the Champion and the Blood mage painted over: brushstrokes riding their clothes, each one a point on the skin carried by the skeleton and drawn square to the eye, so the brushwork moves with the body and never slides or squashes as they turn. Clothes only for now, and at a hem or a cuff a stroke frays past the edge like a cloak turning to flame. The other classes are drawn as without it. The reasoning and what was tried is docs/design/exploration/0025_painted_in_motion.md.",
             ),
@@ -1278,7 +1282,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_FILM=<from>,<to>,<step>",
-                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title and in the log, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_PATH=<file>",
+                "Walk player one along a path already walked, a line a simulation frame: x y z yaw pitch, the feet in map metres and the look in radians, laid over each frame after it is run. With SHOT_FILM it films a climb the simulation made elsewhere. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_REC=<from>,<to>,<step>",
@@ -1318,7 +1326,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_AT=<x>,<z>",
-                "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
+                "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from; over the Underfall two numbers stand on the grass of the bowl, and a third under 190 stands in the pit. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
             ),
             e(
                 "SHOT_AT2=<x>,<z>",
