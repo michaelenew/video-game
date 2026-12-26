@@ -179,8 +179,22 @@ fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
 }
 
 /// How far up its bed of the walls a point is.
-fn bed_at(x: f32, up: f32, z: f32) -> f32 {
+pub fn bed_at(x: f32, up: f32, z: f32) -> f32 {
     look::bowl::bed(up, noise(x, z, 37.0, 117), noise(x, z, 11.0, 115))
+}
+
+/// How far, and which way on the map, the wall at a point is stood out from
+/// the land, `up` metres over the datum, the land's normal there `n`.
+pub fn stand(x: f32, up: f32, z: f32, n: Vec3) -> Vec2 {
+    let out = Vec2::new(n.x, n.z);
+    let slope = out.length() / n.y.abs().max(1e-3);
+    let wall = ((slope - look::bowl::ROCK_AT) / 0.5).clamp(0.0, 1.0);
+    if wall <= 0.0 {
+        return Vec2::ZERO;
+    }
+    let t = bed_at(x, up, z);
+    let far = wall * look::bowl::proud(up, t, noise(x, z, 14.0, 111), noise(x, z, 14.0, 113));
+    out.normalize_or_zero() * far
 }
 
 /// **Facet a tile of the bowl's ground**: every face its own vertices, one
@@ -214,17 +228,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             } else {
                 p[1] + crate::land::SKIRT
             };
-            let out = Vec2::new(n[0], n[2]);
-            let slope = out.length() / n[1].abs().max(1e-3);
-            let wall = ((slope - look::bowl::ROCK_AT) / 0.5).clamp(0.0, 1.0);
-            if wall <= 0.0 {
-                return *p;
-            }
-            let (x, z) = (x0 + p[0], z0 + p[2]);
-            let t = bed_at(x, up, z);
-            let far =
-                wall * look::bowl::proud(up, t, noise(x, z, 14.0, 111), noise(x, z, 14.0, 113));
-            let out = out.normalize_or_zero() * far;
+            let out = stand(x0 + p[0], up, z0 + p[2], Vec3::from(*n));
             [p[0] + out.x, p[1], p[2] + out.y]
         })
         .collect();

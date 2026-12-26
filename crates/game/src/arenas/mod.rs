@@ -951,6 +951,23 @@ pub fn solid_mesh(
     look: &PlaceLook,
     near: bool,
 ) -> Option<(Mesh, Option<Mesh>, Vec3)> {
+    // **The thickets that stand in the bowl** are round boxes of grass: bushes
+    // that fill them, not green drums.
+    if look.day
+        && solid.material == Material::Grass
+        && matches!(solid.shape, sim::arena::Shape::Round { .. })
+    {
+        let lo = Vec3::new(fx(solid.min.x), fx(solid.min.y), fx(solid.min.z)) - offset;
+        let hi = Vec3::new(fx(solid.max.x), fx(solid.max.y), fx(solid.max.z)) - offset;
+        if hi.y - lo.y < 5.0 {
+            let at = (lo + hi) * 0.5;
+            return Some((
+                crate::bowl_trees::thicket(lo, hi, at, &look.palette),
+                None,
+                at,
+            ));
+        }
+    }
     let mut got = painted_mesh(solid, offset, hangs, look, near)?;
     if look.day && matches!(solid.material, Material::Rock | Material::Stone) {
         crate::bowl_ground::greyed(&mut got.0);

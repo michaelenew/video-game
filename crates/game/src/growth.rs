@@ -63,6 +63,10 @@ pub const LOW_FADE: (f32, f32) = (28.0, 36.0);
 const SLACK: f32 = 20.0;
 /// Chunks built a frame, after the opening.
 const PER_FRAME: usize = 3;
+/// The bowl's far trees are seen across it, a kilometre and more, and stand
+/// thin on the ground: drawn that far, in bigger chunks.
+const BOWL_REACH: f32 = 1500.0;
+const BOWL_CHUNK: i32 = 96;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Layer {
@@ -80,16 +84,18 @@ enum Layer {
 }
 
 impl Layer {
-    fn side(self) -> i32 {
+    fn side(self, bowl: bool) -> i32 {
         match self {
+            Layer::TreesFar if bowl => BOWL_CHUNK,
             Layer::Trees | Layer::TreesFar => TREE_CHUNK,
             Layer::Low | Layer::LowFar | Layer::FineFar => LOW_CHUNK,
         }
     }
 
     /// From how far to how far from the camera this layer is drawn.
-    fn band(self) -> (f32, f32) {
+    fn band(self, bowl: bool) -> (f32, f32) {
         match self {
+            Layer::TreesFar if bowl => (TREE_FADE.0, BOWL_REACH),
             Layer::Trees => (0.0, TREE_FADE.1),
             Layer::TreesFar => (TREE_FADE.0, TREE_REACH),
             Layer::Low => (0.0, LOW_FADE.1),
@@ -114,13 +120,13 @@ impl Layer {
 
     /// Whether a chunk this far (nearest, farthest point) is in the band, as
     /// loaded and as kept.
-    fn wants(self, near: f32, far: f32) -> bool {
-        let (from, to) = self.band();
+    fn wants(self, near: f32, far: f32, bowl: bool) -> bool {
+        let (from, to) = self.band(bowl);
         near <= to && far >= from
     }
 
-    fn keeps(self, near: f32, far: f32) -> bool {
-        let (from, to) = self.band();
+    fn keeps(self, near: f32, far: f32, bowl: bool) -> bool {
+        let (from, to) = self.band(bowl);
         near <= to + SLACK && far >= from - SLACK
     }
 
@@ -166,18 +172,42 @@ pub struct Layers {
     /// forms over, with a window cut in it (`crate::window`) and the see-through
     /// wood drawn over the window.
     paints: Option<[(Handle<Paint>, Handle<Paint>); 4]>,
+    /// The bowl's own table (`crate::bowl_trees`), for the bowl's layers.
+    own: Option<Vec<growth::Plant>>,
+}
+
+impl Layers {
+    /// The layers of the bowl over the pit: its own table, under its day.
+    pub fn bowl(table: Vec<growth::Plant>) -> Self {
+        Layers {
+            own: Some(table),
+            ..Default::default()
+        }
+    }
+
+    /// Let go of every chunk drawn.
+    pub fn clear(&mut self, commands: &mut Commands) {
+        for (_, (e, _)) in self.drawn.drain() {
+            commands.entity(e).despawn();
+        }
+    }
+
+    /// Whether these are the bowl's.
+    pub fn of_bowl(&self) -> bool {
+        self.own.is_some()
+    }
 }
 
 /// The chunk a map point (metres) is in.
-fn chunk_of(layer: Layer, x: f32, z: f32) -> (i32, i32) {
-    let s = layer.side() as f32;
+fn chunk_of(layer: Layer, x: f32, z: f32, bowl: bool) -> (i32, i32) {
+    let s = layer.side(bowl) as f32;
     ((x / s).floor() as i32, (z / s).floor() as i32)
 }
 
 /// The flat distances from `at` to the nearest and the farthest point of a
 /// chunk, metres.
-fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
-    let s = layer.side() as f32;
+fn distances(layer: Layer, c: (i32, i32), at: Vec3, bowl: bool) -> (f32, f32) {
+    let s = layer.side(bowl) as f32;
     let (x0, z0) = (c.0 as f32 * s, c.1 as f32 * s);
     let dx = (x0 - at.x).max(at.x - (x0 + s)).max(0.0);
     let dz = (z0 - at.z).max(at.z - (z0 + s)).max(0.0);
@@ -188,7 +218,12 @@ fn distances(layer: Layer, c: (i32, i32), at: Vec3) -> (f32, f32) {
 
 fn make_index(l: &mut Layers) {
     l.made = true;
-    for (i, p) in growth::drawn().iter().enumerate() {
+    let bowl = l.of_bowl();
+    let table = match &l.own {
+        Some(own) => &own[..],
+        None => &growth::drawn()[..],
+    };
+    for (i, p) in table.iter().enumerate() {
         for layer in [
             Layer::Trees,
             Layer::TreesFar,
@@ -197,7 +232,7 @@ fn make_index(l: &mut Layers) {
             Layer::FineFar,
         ] {
             if layer.has(p) {
-                let c = chunk_of(layer, p.x as f32 / 100.0, p.z as f32 / 100.0);
+                let c = chunk_of(layer, p.x as f32 / 100.0, p.z as f32 / 100.0, bowl);
                 l.index.entry((layer, c.0, c.1)).or_default().push(i as u32);
             }
         }
@@ -226,14 +261,15 @@ pub fn update(
     if !l.made {
         make_index(l);
     }
+    let bowl = l.of_bowl();
     // Drop what is out of reach.
     let gone: Vec<(Layer, i32, i32)> = l
         .drawn
         .keys()
         .copied()
         .filter(|&(layer, cx, cz)| {
-            let (near, far) = distances(layer, (cx, cz), at);
-            !layer.keeps(near, far)
+            let (near, far) = distances(layer, (cx, cz), at, bowl);
+            !layer.keeps(near, far, bowl)
         })
         .collect();
     for k in gone {
@@ -247,8 +283,10 @@ pub fn update(
         .keys()
         .filter(|k| !l.drawn.contains_key(k))
         .filter_map(|&(layer, cx, cz)| {
-            let (near, far) = distances(layer, (cx, cz), at);
-            layer.wants(near, far).then_some((near, (layer, cx, cz)))
+            let (near, far) = distances(layer, (cx, cz), at, bowl);
+            layer
+                .wants(near, far, bowl)
+                .then_some((near, (layer, cx, cz)))
         })
         .collect();
     wanted.sort_by(|a, b| {
@@ -272,8 +310,15 @@ pub fn update(
             })
         })
         .clone();
-    let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
-    let table = growth::drawn();
+    let palette = if bowl {
+        look::palette::Palette::under(&look::skies::bowl().resolved())
+    } else {
+        look::palette::of(sim::arena::ArenaId::UNDERFALL)
+    };
+    let table = match &l.own {
+        Some(own) => &own[..],
+        None => &growth::drawn()[..],
+    };
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {
         let opening = pace.tiles == usize::MAX;
@@ -285,7 +330,7 @@ pub fn update(
             break;
         }
         let (layer, cx, cz) = key;
-        let s = layer.side() as f32;
+        let s = layer.side(bowl) as f32;
         let origin = Vec3::new(cx as f32 * s, 0.0, cz as f32 * s);
         let mut kit = Kit::new();
         // Where each plant's vertices end, and its centre: what the vertex

@@ -213,6 +213,8 @@ pub struct Stream {
     walls: HashMap<(i32, i32), bool>,
     /// What grows on the Underfall's ground (`crate::growth`).
     growth: crate::growth::Layers,
+    /// What grows in the bowl (`crate::bowl_trees`).
+    bowl_growth: Option<crate::growth::Layers>,
     /// The dens its kinds leave at home (`crate::marks`).
     marks: crate::dens::Marked,
     /// The crystals of the Underfall's roof (`crate::crystal`).
@@ -756,7 +758,7 @@ pub fn stream(
     let mut new: Vec<u32> = want
         .into_iter()
         // A grown tree's boxes are drawn as the tree.
-        .filter(|i| !atlas.hidden[*i as usize])
+        .filter(|i| !atlas.hidden[*i as usize] && !bowl_trunk(atlas, *i as usize))
         .filter(|i| !st.box_block[*i as usize].is_some_and(|b| far.contains(&b)))
         .filter(|i| match st.solids.get(i) {
             None => true,
@@ -876,6 +878,31 @@ pub fn stream(
             pace,
             BUILD_BUDGET_MS,
         );
+    }
+
+    // The bowl's trees, its own table by the same means.
+    if storey.bowl() && crate::storey::bowl_land(atlas) {
+        let layers = st
+            .bowl_growth
+            .get_or_insert_with(|| crate::growth::Layers::bowl(crate::bowl_trees::table(atlas)));
+        behind |= crate::growth::update(
+            &mut commands,
+            &mut meshes,
+            layers,
+            root,
+            materials.paint,
+            &mut windows,
+            at,
+            &started,
+            pace,
+            BUILD_BUDGET_MS,
+        );
+    }
+
+    if !storey.bowl()
+        && let Some(mut layers) = st.bowl_growth.take()
+    {
+        layers.clear(&mut commands);
     }
 
     // The crystals hanging from its roof, drawn a chunk at a time
@@ -1655,6 +1682,15 @@ impl BoxKit<'_, '_, '_, '_> {
     }
 }
 
+/// A trunk of the bowl's table: drawn as a tree, with its crown, by
+/// `crate::bowl_trees`, and not as a box.
+fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
+    let s = &atlas.solids[i];
+    s.material == sim::arena::Material::Wood
+        && matches!(s.shape, sim::arena::Shape::Round { .. })
+        && crate::storey::bowl_land(atlas)
+}
+
 /// Which block of boxes each box is merged into far off, and each block's
 /// boxes.
 fn index_boxes(st: &mut Stream, atlas: &Atlas) {
@@ -1670,7 +1706,8 @@ fn index_boxes(st: &mut Stream, atlas: &Atlas) {
             // merged block would leave behind.
             let falling = s.material == sim::arena::Material::Water
                 && (hi.y - lo.y) > (hi.x - lo.x).max(hi.z - lo.z);
-            if atlas.hidden[i] || crate::land::is_tree(s) || wide || falling {
+            let trunk = bowl_trunk(atlas, i);
+            if atlas.hidden[i] || trunk || crate::land::is_tree(s) || wide || falling {
                 return None;
             }
             let m = (lo + hi) * 0.5;
