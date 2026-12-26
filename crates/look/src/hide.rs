@@ -200,8 +200,9 @@ pub enum Facet {
     /// A bevelled edge, and the upright side under it.
     Bevel,
     Wall,
-    /// The thin line rubbed bright: along a keel, and along the edge of a
-    /// flank that drags on the ground.
+    /// The line rubbed smooth: along a keel, and along the edge of a flank
+    /// that drags on the ground. Only a shade off the plate: **pale means
+    /// cracked**, and nothing else.
     Worn,
     /// A line of growth, across a plate.
     Growth,
@@ -246,10 +247,10 @@ pub fn tail(part: Tailpiece, facet: Facet, u: f32, grit: f32) -> Rgb {
         (Tailpiece::Core, Facet::Bevel) => mix(belly, flank, 0.45),
         (Tailpiece::Core, Facet::Wall) => mix(crease, flank, 0.4),
         (Tailpiece::Core, _) => crease,
-        (_, Facet::Worn) => light(0.16),
-        (_, Facet::Lip) => Lch::new(0.68, 0.06, 0.2).rgb(),
-        (_, Facet::Break) => [0.07, 0.02, 0.02],
-        (_, Facet::Growth) => light(-0.06),
+        (_, Facet::Worn) => light(0.03),
+        (_, Facet::Lip) => Lch::new(0.86, 0.06, 0.2).rgb(),
+        (_, Facet::Break) => [0.05, 0.015, 0.015],
+        (_, Facet::Growth) => light(-0.03),
         (_, Facet::Tuck) => light(-0.09),
         (_, Facet::Bevel) => light(0.05),
         (_, Facet::Wall) => light(-0.05),
@@ -259,6 +260,8 @@ pub fn tail(part: Tailpiece, facet: Facet, u: f32, grit: f32) -> Rgb {
     // plates, and up the lower parts of them.
     let buried = smooth(0.5, 0.08, u);
     let takes = match (part, facet) {
+        // Never over a break: it is what says the plate is cracked.
+        (_, Facet::Break | Facet::Lip) => 0.0,
         (Tailpiece::Core, Facet::Face | Facet::Tuck | Facet::Wall) => 1.0,
         (Tailpiece::Core, _) => 0.75,
         (_, Facet::Tuck | Facet::Wall) => 1.0,
@@ -320,6 +323,31 @@ mod tests {
         // A crack is dark between pale lips.
         let lip = at(Tailpiece::Back, Facet::Lip);
         assert!(lip.l > at(Tailpiece::Back, Facet::Break).l + 0.4);
+    }
+
+    #[test]
+    fn on_a_plate_pale_means_cracked_and_nothing_else() {
+        let l = |part, facet, u, grit| Lch::of(tail(part, facet, u, grit)).l;
+        // Every flat a whole plate is cut into.
+        let whole = [
+            Facet::Face,
+            Facet::Tuck,
+            Facet::Bevel,
+            Facet::Wall,
+            Facet::Worn,
+            Facet::Growth,
+        ];
+        for part in [Tailpiece::Back, Tailpiece::Flank, Tailpiece::Keel] {
+            for u in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                for grit in [0.0, 0.5, 1.0] {
+                    let lip = l(part, Facet::Lip, u, grit);
+                    for facet in whole {
+                        let palest = l(part, facet, u, grit);
+                        assert!(lip > palest + 0.2, "{part:?} {facet:?} {u} {grit}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

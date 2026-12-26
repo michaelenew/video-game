@@ -12008,14 +12008,16 @@ satin cushions and not as armour.
 **What it is now.** Old horn. Each back and flank plate is a slab cut in flat
 facets with their own flat normals: a keel, bevelled edges, a V trailing edge
 standing over the plate behind, chipped in two places that differ piece to
-piece, one faint growth line across it. The keel, the trailing bevel and the
-edge of a flank that drags are rubbed lighter. One colour (`look::hide::QUARRY`,
-a dark umber) gives three lightnesses: back darkest, flank middle, belly pale
-in two broad quiet bands. Earth is packed between the plates and up the lower
-parts near the root. Matt: no sheen. A cracked plate is split across, its far
-half dropped, dark between pale lips, its edge badly chipped, with thin pale
-scratches over it; a socket is raw red with a torn dark rim. All in the meshes
-made at startup, in the material type it had. Nothing in the simulation changed.
+piece. The keel, the growth line and the rubbed edges are only a shade off the
+plate: shape and light carry them. One colour (`look::hide::QUARRY`, a dark
+umber) gives three lightnesses: back darkest, flank middle, belly pale in two
+broad quiet bands. Earth is packed between the plates and up the lower parts
+near the root. Matt: no sheen. **On a plate, pale means cracked**: a cracked one
+is split wide across and down its sides, dark between broad pale lips, its far
+half dropped and its edge badly chipped; a look test keeps every flat of a whole
+plate well darker than a lip. A socket is raw red with a torn dark rim. All in
+the meshes made at startup, in the material type it had. Nothing in the
+simulation changed.
 
 **Tried and dropped.**
 - Soft rounded boxes with smooth shading: cushions. The sheen and the fine
@@ -12025,11 +12027,14 @@ made at startup, in the material type it had. Nothing in the simulation changed.
 - A crocodile's squared plate with the same facets: close, but at 20 m one
   plate ran into the next. The pointed, pangolin's one was kept.
 - A brighter worn line the whole length of a flank plate: read as piping.
+- Pale worn lines on whole plates, with a narrow crack and thin pale scratches
+  over it: at 20 m a cracked plate took a second look, as whole ones had pale
+  lines too. The worn lines are now quiet and the scratches are gone.
 
 **Not right yet.** On screen the sun decides more than the paint does: a sunlit
 back reads lighter than a flank in shade, and a tail wholly in shade is very
-dark, its back and flank hardly told apart. Past 25 m a cracked plate is told by
-its pale lips and little else. The earth on the tail is faint; it is the clods
+dark, its back and flank hardly told apart. `skin_broken_ground.jpg` was taken
+before the pale lines were quieted. The earth on the tail is faint; it is the clods
 round the root that show. Judged in the High Plane's light only, not in the
 dark of the Underfall.
 
