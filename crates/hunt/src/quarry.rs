@@ -435,18 +435,6 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
         w.advance([input, Input::default()]);
         fight.frames = w.frame;
         let Some(l) = of(&w) else { break };
-        // A death is never seen at nought here: the fighter is stood up
-        // again, whole and somewhere else, in the same frame.
-        if crate::bred::stood_up(&was, &w.players[0]) {
-            fight.taken += was.health;
-            fight.from[match Tail::of(&l).doing() {
-                Doing::Burst => 0,
-                Doing::Sweep => 3,
-                _ => 2,
-            }] += was.health;
-            fight.lost = true;
-            break;
-        }
         let now = w.players[0].health;
         let left = l.health.max(0) as i32;
         fight.landed += (left < full - fight.dealt) as u32;

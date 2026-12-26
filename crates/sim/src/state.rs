@@ -3078,7 +3078,7 @@ impl World {
     /// hunt won, trophies, eggs, the den, the cairn's rest and travel
     /// ([`World::peaceful`]) and the class pick read.
     pub fn hunting(&self) -> bool {
-        self.creatures_here() && !self.resident()
+        self.creatures_here() && !self.resident() || self.quarry_here()
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -3812,6 +3812,12 @@ impl World {
                     advance_clocks(p, afloat);
                     step_aloft(p, &field, here, None, afloat);
                 }
+                return;
+            }
+            // The quarry's is fought on the plain, which is the valley's,
+            // and starts again as a hunt outside it does.
+            if self.quarry_here() {
+                self.quarry_again();
                 return;
             }
             // **A hunt in the valley does not start again.** Won, the place
@@ -5228,6 +5234,7 @@ impl World {
             } else if objective::won(&self.lore)
                 || !self.monsters.iter().flatten().any(Monster::alive)
                     && pack::beaten(&self.critters)
+                    && !self.quarry_alive()
             {
                 0
             } else if !standing {

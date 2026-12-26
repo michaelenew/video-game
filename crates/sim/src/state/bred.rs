@@ -403,28 +403,59 @@ impl World {
     /// where it lies under the ground, the rest beside them, all facing it.
     /// `seed` is its luck.
     pub fn quarry_hunt<const N: usize>(classes: [Class; N], standoff: i32, seed: u32) -> World {
-        use crate::breed::quarry;
         let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::HIGH_PLANE);
         w.monsters = [None; MAX_MONSTERS];
         w.meadow = crate::meadow::Link::OFF;
         w.bred = world::Pool::NONE;
         w.bred.on = true;
-        let ground = w.terrain();
+        // No animal of any row is on the plain, awake or resting.
+        w.bred.slain = u64::MAX;
+        w.lay_the_quarry(standoff, seed, N);
+        w.phase = Phase::Fighting;
+        w
+    }
+
+    /// The tail under the ground, and `seats` fighters `standoff` metres off.
+    fn lay_the_quarry(&mut self, standoff: i32, seed: u32, seats: usize) {
+        use crate::breed::quarry;
+        let ground = self.terrain();
         let on =
             |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
         // Eighty metres of it are dead level, round here.
         let middle = Fx::from_int(-60);
-        w.bred.live[0] = quarry::born(on(Fx::ZERO, middle), seed);
-        for (i, p) in w.players.iter_mut().enumerate().take(N.min(MAX_PLAYERS)) {
+        self.bred.live[0] = quarry::born(on(Fx::ZERO, middle), seed);
+        for (i, p) in self
+            .players
+            .iter_mut()
+            .enumerate()
+            .take(seats.min(MAX_PLAYERS))
+        {
             p.pos = on(
                 Fx::from_int(3 * i as i32),
                 middle.sub(Fx::from_int(standoff)),
             );
             p.vel = V3::ZERO;
             p.facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE);
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(crate::class::Shadow::attending(p.pos, p.facing));
+            }
         }
-        w.phase = Phase::Fighting;
-        w
+    }
+
+    /// Is this a hunt of the quarry's tail?
+    pub(super) fn quarry_here(&self) -> bool {
+        self.bred.on && self.bred.live.iter().any(crate::breed::quarry::is)
+    }
+
+    pub(super) fn quarry_alive(&self) -> bool {
+        let up = |l: &world::Live| crate::breed::quarry::is(l) && l.health > 0;
+        self.bred.on && self.bred.live.iter().any(up)
+    }
+
+    /// **The fight over, it starts again**: fresh fighters, a fresh tail.
+    pub(super) fn quarry_again(&mut self) {
+        self.begin_round();
+        self.lay_the_quarry(24, self.frame, self.seats as usize);
     }
 
     /// **A fight with one of the Underfall's dozen**: the basin as it is, with

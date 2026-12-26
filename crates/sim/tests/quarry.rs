@@ -217,6 +217,9 @@ fn killed_at_anything_it_is_no_carcass_keeper() {
             };
             let was = plates(&w);
             for _ in 0..200 {
+                // Kept running: its death ends the fight, which would start
+                // again with a new one.
+                w.phase = sim::state::Phase::Fighting;
                 w.advance([Input::default(); 2]);
                 let (o, ground) = (w.map_origin(), w.terrain());
                 for l in w.bred.lying(o).iter().flatten() {
@@ -319,7 +322,9 @@ fn a_standing_swing_meets_its_outer_six() {
         let chest = f(l.pos().y.add(t::cast_height()));
         let (r, dy) = (f(piece.girth), f(piece.at.y) - chest);
         let off = (r * r - dy * dy).max(0.0).sqrt() + 0.5;
-        let at = piece.at.add(side.scale(Fx::ratio((off * 100.0) as i32, 100)));
+        let at = piece
+            .at
+            .add(side.scale(Fx::ratio((off * 100.0) as i32, 100)));
         w.players[0].pos = V3::new(at.x, l.pos().y, at.z);
         let back = side.scale(Fx::ONE.neg());
         let yaw = sim::math::atan2_turns(back.z, back.x);
@@ -367,8 +372,7 @@ fn a_sweep_strikes_the_standing_and_is_jumped_near_the_tip() {
         assert!(swept(&w, d, None) > 0, "it passed over somebody at {d} m");
     }
     for d in 24..=32 {
-        let cleared = (1..t::quarry_cocks() + quarry::SWINGS)
-            .any(|p| swept(&w, d, Some(p)) == 0);
+        let cleared = (1..t::quarry_cocks() + quarry::SWINGS).any(|p| swept(&w, d, Some(p)) == 0);
         assert!(cleared, "no jump clears it at {d} m");
     }
 }
@@ -402,6 +406,31 @@ fn the_tail_strikes_before_the_ground_shakes() {
         sum
     };
     assert_eq!(taken(tip.at), t::quarry_slam());
-    assert_eq!(taken(tip.at.add(side.scale(Fx::from_int(4)))), t::quarry_shake());
+    assert_eq!(
+        taken(tip.at.add(side.scale(Fx::from_int(4)))),
+        t::quarry_shake()
+    );
     assert!(t::quarry_shake() < t::quarry_slam());
+}
+
+/// **No animal is on the plain with it, and a death ends the fight**, as in
+/// any hunt: the tail has won, and then it starts again.
+#[test]
+fn a_death_ends_the_fight_and_it_starts_again() {
+    let mut w = World::quarry_hunt([Class::Champion], 20, 1);
+    assert_eq!(w.bred.slain, u64::MAX);
+    let mut over = false;
+    for _ in 0..6000 {
+        w.advance([Input::default(); 2]);
+        if let sim::state::Phase::RoundOver { winner, .. } = w.phase {
+            assert_ne!(winner, 0);
+            assert!(w.players[0].health <= 0);
+            over = true;
+        } else if over {
+            break;
+        }
+    }
+    assert!(over, "he never died");
+    assert!(w.players[0].health > 0);
+    assert_eq!(w.bred.live[0].health, t::quarry_health() as i16);
 }
