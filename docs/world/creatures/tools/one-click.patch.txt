@@ -1,0 +1,78 @@
+diff --git a/crates/hunt/src/bred.rs b/crates/hunt/src/bred.rs
+index 43d7527c..6b535788 100644
+--- a/crates/hunt/src/bred.rs
++++ b/crates/hunt/src/bred.rs
+@@ -249,6 +249,9 @@ impl BredPlan {
+     pub fn act(&mut self, w: &World) -> Input {
+         let input = self.decide(w);
+         let me = w.players[self.who];
++        if one_click().is_some() {
++            return input;
++        }
+         self.hands.finish(w, &me, input)
+     }
+ 
+@@ -413,7 +416,11 @@ impl BredPlan {
+ 
+         // 2. Swing when in reach, and nothing is about to land.
+         let poke = sim::moves::get(me.class, sim::state::SLOT_POKE);
+-        let reach = self.hands.reach(&me);
++        let reach = match one_click() {
++            Some((_, 0)) => sim::state::live_reach(&me, &poke),
++            Some((_, r)) => Fx::ratio(r, 10),
++            None => self.hands.reach(&me),
++        };
+         let open =
+             !threatened || recovering || contact > (poke.startup + poke.active) as i32 + EXIT;
+         let mut go =
+@@ -434,6 +441,9 @@ impl BredPlan {
+             let swing_wire = swing_wire.wrapping_add(off);
+             let pitch = sim::aim::look_onto(me.pos, swing_wire, me.aloft, me.clear, aimed);
+             let input = Input::looking_at(Input::LEFT, swing_wire, pitch);
++            if let Some((b, _)) = one_click() {
++                return Input::looking_at(b, swing_wire, pitch);
++            }
+             // How long the opening has left, in the present: what a class
+             // that plants something before it shoots plans by.
+             let window = match coming {
+@@ -855,3 +865,18 @@ mod tests {
+         assert!(lost.count() > 0, "nobody ever dies");
+     }
+ }
++
++/// Scratch: `ONECLICK=left:28`, the one button and its reach in tenths.
++fn one_click() -> Option<(u16, i32)> {
++    static C: std::sync::OnceLock<Option<(u16, i32)>> = std::sync::OnceLock::new();
++    *C.get_or_init(|| {
++        let v = std::env::var("ONECLICK").ok()?;
++        let (b, r) = v.split_once(':')?;
++        let b = match b {
++            "left" => Input::LEFT,
++            "middle" => Input::MIDDLE,
++            _ => Input::RIGHT,
++        };
++        Some((b, r.parse().ok()?))
++    })
++}
+diff --git a/crates/sim/src/breed/world.rs b/crates/sim/src/breed/world.rs
+index ef534c87..521d9233 100644
+--- a/crates/sim/src/breed/world.rs
++++ b/crates/sim/src/breed/world.rs
+@@ -913,7 +913,7 @@ impl Kind {
+             actor,
+             brain,
+             fresh,
+-            health,
++            health: health * scratch_times() / 10,
+             bound,
+             member,
+             size,
+@@ -2911,3 +2911,8 @@ pub fn reaches(s: &strike::Sphere, feet: V3, tall: Fx, wide: Fx) -> bool {
+     }
+     s.top() >= feet.y && s.bottom() <= feet.y.add(tall)
+ }
++
++fn scratch_times() -> i32 {
++    static C: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
++    *C.get_or_init(|| std::env::var("HPX").ok().and_then(|v| v.parse().ok()).unwrap_or(10))
++}
