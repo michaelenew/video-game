@@ -1123,6 +1123,11 @@ pub fn stream(
         cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
+            // Another pass, for the camp's grass to follow the first view.
+            if camp {
+                st.at = None;
+                st.settled = false;
+            }
             commands.entity(root).insert(Visibility::Inherited);
             let ms = st
                 .opening_began
