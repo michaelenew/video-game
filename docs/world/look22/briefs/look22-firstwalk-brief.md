@@ -1,11 +1,11 @@
-# The first walk: town, gate, yard, bridge, South Bank, to the bowl's standard
+# The first walk: town, gate, bridge, South Bank, to the bowl's standard
 
 **The owner's goal** (docs/world/first-hour/direction.md, plan.md): out of the waterfall, choose a class,
 appear in the town, a gradual tutorial, one small hunt. The player leaves the bowl, the best looking place
 in the game, and lands in the plainest. **Bring that one walk, and only it, up to the bowl.**
 
-The walk, about 13 s: Hearth's square, down the street, the valley gate, the new yard just outside it
-beside the road, over the river by the footbridge, the South Bank (level strip, 110 by 40 m).
+The walk, about 13 s: Hearth's square, down the street, the valley gate, past the courses' field
+(later), over the river by the footbridge, the hunt's ground on the South Bank.
 Today's pictures: `docs/world/first-hour/places/today_*.jpg` (Underfall's, claude/world-underfall 40b29d6e2):
 a flat blue-green ground with no grass, a pink slab for a bridge, a black tunnel of a gate, flat blue water,
 mountains with green smears, a muddy brown-green sky.
@@ -22,19 +22,20 @@ What to match: `docs/world/look22/joined/final_*.jpg`.
    water, none on paving. Start dense, then measure and thin.
 4. **The river**: the bowl's river (depth colour, moving surface, broken bank, stones) where the walk sees it.
 5. **The footbridge** (agreed with Underfall, 26 Dec): their box is 3 m wide, 40 cm thick, its top level with
-   the banks, about 1 m over the water, 1.5 m of landing at each end, turned toward the hunt; two posts
+   the banks, about 0.5 m over the water, 1.5 m of landing at each end, turned toward the hunt; two posts
    at each end are boxes too. Draw planks worn in the middle, two beams under, kerbs up to 15 cm. No rope,
    no rail, nothing a player would walk through. Its kind is in their table. Until it lands, leave the pink slab alone.
 6. **The gate**: light in the passage (two lamps with their glow; no new lamp types), stone that reads, the far
    end bright, the arch not a square hole. The town's own green gets the same cover at its edges.
 7. **The trees** along it: the bowl's.
 
-## Leave clear, and leave for later
-- **The yard is for later** (Underfall, 17:30Z): it becomes a level field of about 60 by 30 m with walls,
-  platforms and a tall post, built after the owner has played the first courses. Its place is not fixed. Do
-  nothing special for it: the land outside the gate gets the common ground and cover, by rule, so that a
-  field laid there later clears itself.
-- Short turf only, nothing tall and no stones, 30 m across on the South Bank round (100, -42): the hunt.
+## Leave clear of tall growth and stones (Underfall's measured places, 17:43Z; these replace all earlier ones)
+Short turf is welcome in all three.
+- **The hunt's ground**: round (47, -47) m, 30 m across, west of the road to the Wood.
+- **The footbridge**: from (62.4, -11) to (59.1, -35) m, 3 m wide, about 0.5 m over the water, BESIDE the
+  causeway where the road crosses. The causeway is earth and is drawn as earth; the pink slab on it goes.
+- **The courses' field**, built later: north of the road, corners (63, 12) (122, 22) (117, 52) (58, 42), the
+  hill's foot cut back behind it as a grass bank. It replaces the yard. Do not build for it yet.
 
 ## Rules
 - Nothing in crates/sim, play or net. **Underfall owns the places**: boxes, marks, the yard's fence, post, rack,
