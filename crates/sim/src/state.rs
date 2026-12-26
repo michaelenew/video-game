@@ -2288,6 +2288,32 @@ impl World {
         w
     }
 
+    /// **The quarry's tail under the trial line** (`breed::quarry`), with the
+    /// ground breaking over it: it comes along the line, up by whoever it
+    /// first comes to, dives when they are gone and goes on.
+    pub fn quarry_on_the_line<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::heave_range(classes);
+        w.lay_the_quarry_on_the_line();
+        w
+    }
+
+    /// The tail at the start of the trial line, and no other animal about.
+    fn lay_the_quarry_on_the_line(&mut self) {
+        self.meadow = crate::meadow::Link::OFF;
+        self.bred = crate::breed::world::Pool::NONE;
+        self.bred.on = true;
+        self.bred.slain = u64::MAX;
+        let (origin, ground) = (self.map_origin(), self.terrain());
+        self.bred.live[0] = crate::breed::quarry::born_on(
+            crate::heave::RANGE_LINE,
+            Fx::ZERO,
+            1,
+            self.seats as usize,
+            origin,
+            |p| ground.still_at(ground.over_the_lower(p.x, p.z)),
+        );
+    }
+
     /// The fighters beside the trial line on its near half, and the head
     /// about to set out.
     fn set_the_heave_range(&mut self) {
@@ -2353,6 +2379,9 @@ impl World {
             // again.
             if self.heave.line != 0 {
                 again.set_the_heave_range();
+                if self.quarry_here() {
+                    again.lay_the_quarry_on_the_line();
+                }
             }
             return again;
         }

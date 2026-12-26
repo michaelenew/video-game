@@ -1081,6 +1081,12 @@ scalars! {
     HeaveThrowBrake,  "Heave", "Throws a rider when it stops rising harder than (m/s2)", Fixed, 0, fx(200,1);
     HeaveThrowShare,  "Heave", "Thrown with this much of its upward speed (x)",     Fixed, 0, fx(4,1);
     HeaveThrowMost,   "Heave", "Thrown no faster than (m/s)",                       Fixed, 0, fx(30,1);
+    // Where something breaks out: walkable while 1.5 x deep / wide is under
+    // the steepest ground.
+    HeaveHoleWide,    "Heave", "A hole it breaks out of is this far across its half (m)", Fixed, fx(2,1), fx(20,1);
+    HeaveHoleDeep,    "Heave", "A hole's middle is this deep (m)",                  Fixed, 0, fx(10,1);
+    HeaveHoleRim,     "Heave", "The earth round a hole is heaped this high (m)",    Fixed, 0, fx(4,1);
+    HeaveHoleFrames,  "Heave", "A hole takes to open",                              Frames, 1, 120;
     StepOver,             "Movement", "Step, walked up onto (m)",                         Fixed, 0, fx(1,1);
     // **Four fighters** (2026-10-14). Every arena, seam and hunt names two
     // marks; the third and fourth fighters stand beside the first and second,
@@ -1873,6 +1879,7 @@ scalars! {
     QuarryStaysUnder,       "The quarry's tail", "It is under the ground at least", Frames, 0, 1200;
     QuarrySwims,            "The quarry's tail", "It goes under the ground at (m/s)", Fixed, 0, fx(40,1);
     QuarryComesUp,          "The quarry's tail", "It comes up this far off somebody (m)", Fixed, 0, fx(60,1);
+    QuarryPasses,           "The quarry's tail", "On a line, it goes this far past somebody first (m)", Fixed, 0, fx(40,1);
     QuarryWarns,            "The quarry's tail", "The ground works this long before it breaks out", Frames, 1, 600;
     QuarryBursts,           "The quarry's tail", "Breaking out deals", Int, 0, 1000;
     QuarryLooms,            "The quarry's tail", "It stands over them at least this long", Frames, 0, 1200;

@@ -489,7 +489,8 @@ fn a_shot_stops_on_a_raised_plate_and_one_over_it_does_not() {
 
 #[test]
 fn the_record_is_small_and_a_stopped_head_leaves_plates_settling() {
-    assert!(std::mem::size_of::<Heave>() <= 32);
+    // Twenty-eight, and twelve for where it was broken out of.
+    assert!(std::mem::size_of::<Heave>() <= 40);
     println!(
         "Heave {} bytes, World {}",
         std::mem::size_of::<Heave>(),

@@ -289,7 +289,7 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     }
     // `--quarry [metres]`: the quarry's tail alone on flat ground, player one
     // that far from where it lies.
-    if opts.flag("--quarry") {
+    if opts.flag("--quarry") && !opts.flag("--heave") {
         let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
         // `--ride`: the tail on its way, two irons fast in it and the cart
         // behind, everybody lashed to the mast (`World::quarry_ride`).
@@ -317,6 +317,16 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // (`sim::heave`), two fighters beside the trial line.
     if opts.flag("--heave") {
         let [one, two, ..] = chosen_classes(opts);
+        // With `--quarry`, the quarry's tail goes along it, one player alone
+        // with it unless another is asked for (`--p2`).
+        if opts.flag("--quarry") {
+            let mut w = World::quarry_on_the_line([one, two]).seated(2);
+            if opts.value("--p2").is_none() {
+                w.players[1].health = 0;
+                w.players[1].pos.x = sim::Fx::from_int(300);
+            }
+            return w;
+        }
         return World::heave_range([one, two]).seated(2);
     }
     // `--range <name>`: walked into one of the valley's creature ranges, its

@@ -2837,10 +2837,13 @@ impl Terrain {
     /// caller with none asks from [`crate::atlas::lower_land`].
     pub fn relief_at(&self, at: V3) -> Fx {
         let still = self.still_at(at);
-        match self.plate_at(at) {
-            None => still,
-            Some(m) => still.add(self.lift_of(&m, at.x, at.z)),
+        if self.heave.line == 0 {
+            return still;
         }
+        let lift = self
+            .plate_at(at)
+            .map_or(Fx::ZERO, |m| self.lift_of(&m, at.x, at.z));
+        still.add(self.dug(at, at.x, at.z, lift))
     }
 
     /// [`Terrain::relief_at`] with no plate of it lifted (`crate::heave`).
@@ -2861,6 +2864,28 @@ impl Terrain {
         self.heave.under(self.now, p.x, p.z)
     }
 
+    /// The lift at (x, z), with what a hole does to it there
+    /// (`heave::Heave::hole_at`), on the land that answers at `from`.
+    fn dug(&self, from: V3, x: Fx, z: Fx, lift: Fx) -> Fx {
+        if self.on_upper(from) != self.heave.upper() {
+            return lift;
+        }
+        self.heave
+            .hole_at(self.now, x.add(self.origin.x), z.add(self.origin.z))
+            .map_or(lift, |hole| hole.over(lift))
+    }
+
+    /// **Has the ground at a point moved**: a plate that has begun to, or a
+    /// hole?
+    pub fn breaks_at(&self, at: V3) -> bool {
+        self.heave.line != 0
+            && (self.plate_at(at).is_some()
+                || self.on_upper(at) == self.heave.upper() && {
+                    let p = self.on_the_map(at);
+                    self.heave.hole_at(self.now, p.x, p.z).is_some()
+                })
+    }
+
     /// Would a slide of `pace` along `down` end under a plate more than a
     /// step over the feet? Then it stops at its foot, rather than putting the
     /// body on its top the frame after.
@@ -2874,7 +2899,7 @@ impl Terrain {
     /// **Is a point inside broken ground**: under a plate that has moved?
     /// What stops a shot that flies where the land is not asked about.
     pub fn inside_a_plate(&self, at: V3) -> bool {
-        self.plate_at(at).is_some() && at.y.raw() < self.relief_at(at).sub(SKIN).raw()
+        self.breaks_at(at) && at.y.raw() < self.relief_at(at).sub(SKIN).raw()
     }
 
     /// A plate's lift at (x, z) of this place, its plane carried on past its
@@ -2891,6 +2916,11 @@ impl Terrain {
         let lift = self
             .plate_at(from)
             .map_or(Fx::ZERO, |m| self.lift_of(&m, x, z));
+        let lift = if self.heave.line == 0 {
+            lift
+        } else {
+            self.dug(from, x, z, lift)
+        };
         lift.add(match self.atlas {
             None => self.arena.relief_at(x, z),
             Some(a) => a
@@ -2947,7 +2977,7 @@ impl Terrain {
     /// floor? Where the steepness of the ground is a wall.
     pub fn on_land(&self, at: V3) -> bool {
         // A plate that has moved is land, wherever it was: a pad's floor too.
-        if self.plate_at(at).is_some() {
+        if self.breaks_at(at) {
             return true;
         }
         match self.atlas {
