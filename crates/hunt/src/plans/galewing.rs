@@ -1023,15 +1023,7 @@ impl Tally for GaleTally {
         }
         let stones = sim::stones::gather(&after.players);
         let ground = after.terrain();
-        let scene = Scene {
-            stones: &stones,
-            players: &after.players,
-            effects: &after.effects,
-            quarry: &after.monsters,
-            critters: &after.critters,
-            bred: after.bred_view(),
-            arena: &ground,
-        };
+        let scene = after.scene(&stones, &ground);
         // Out of reach: nothing the first hunter has touches it from where
         // it stands -- its swing from the top of a hop, or its longest
         // throw -- **or from the floor under it**, walked to. §9's measure

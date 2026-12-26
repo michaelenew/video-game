@@ -5344,15 +5344,7 @@ impl World {
             let field = stones::gather(&self.players);
             let ground = self.terrain();
             let signs = self.signs();
-            let scene = Scene {
-                stones: &field,
-                players: &self.players,
-                effects: &self.effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &ground,
-            };
+            let scene = self.scene(&field, &ground);
             pack::watch(&mut brain, &self.critters, &inputs, &scene, &signs);
             self.pack = Some(brain);
         }
@@ -7188,15 +7180,8 @@ impl World {
         let m = moves::get(p.class, moves::reaver::LEVER);
         let to = {
             let stones = stones::gather(&self.players);
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &self.players,
-                effects: &self.effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             aim::lever_to(who, p.aim_path, self.pvp(), &scene)
         };
         let mut born = Effect::cast(
@@ -7243,15 +7228,8 @@ impl World {
             let hold = aim::LeverHold::from_code(effect.banked);
             let found = {
                 let stones = stones::gather(&self.players);
-                let scene = aim::Scene {
-                    stones: &stones,
-                    players: &self.players,
-                    effects: &self.effects,
-                    quarry: &self.monsters,
-                    critters: &self.critters,
-                    bred: self.bred_view(),
-                    arena: &self.terrain(),
-                };
+                let ground = self.terrain();
+                let scene = self.scene(&stones, &ground);
                 match hold {
                     aim::LeverHold::Ground | aim::LeverHold::Nobody => None,
                     aim::LeverHold::Fighter(i) => {
@@ -7271,15 +7249,8 @@ impl World {
         if age == leaves {
             let to = {
                 let stones = stones::gather(&self.players);
-                let scene = aim::Scene {
-                    stones: &stones,
-                    players: &self.players,
-                    effects: &self.effects,
-                    quarry: &self.monsters,
-                    critters: &self.critters,
-                    bred: self.bred_view(),
-                    arena: &self.terrain(),
-                };
+                let ground = self.terrain();
+                let scene = self.scene(&stones, &ground);
                 aim::lever_off(effect.pos, effect.home, &scene)
             };
             effect.pos = effect.home;
@@ -7366,17 +7337,8 @@ impl World {
         let m = moves::get(p.class, moves::dual::TWIN_LANCE);
         let line = {
             let stones = stones::gather(&self.players);
-            let seen = self.players;
-            let effects = self.effects;
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &seen,
-                effects: &effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             aim::twin_lance_path(p.aim_path, who, m.reach, &scene)
         };
         let mut born = Effect::cast(
@@ -15458,15 +15420,8 @@ impl World {
     /// button tiles, which dim by it.
     pub fn move_ready(&self, who: usize, kind: u8) -> bool {
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let p = &self.players[who];
         p.can_throw(kind, &p.abilities_out(who, &scene))
     }
@@ -15486,15 +15441,8 @@ impl World {
     /// arena behind it, to wherever it is going now.
     fn order_the_shadow(&mut self, who: usize, to: V3) {
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let footing = aim::walk_toward(self.players[who].pos, to, &scene);
         let Some(order) = shadow::order(&mut self.players[who], footing) else {
             return;
@@ -15573,15 +15521,8 @@ impl World {
                 // What the throw runs into is `aim::first_along`'s.
                 let to = {
                     let stones = stones::gather(&self.players);
-                    let scene = aim::Scene {
-                        stones: &stones,
-                        players: &self.players,
-                        effects: &self.effects,
-                        quarry: &self.monsters,
-                        critters: &self.critters,
-                        bred: self.bred_view(),
-                        arena: &self.terrain(),
-                    };
+                    let ground = self.terrain();
+                    let scene = self.scene(&stones, &ground);
                     let path = aim::Path {
                         from: p.aim_path.from,
                         to: p.aim_at(),
@@ -15760,15 +15701,8 @@ impl World {
             return;
         };
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let facing = aim::shadow_faces(at, owner, reach, !self.creatures_here(), &scene)
             .unwrap_or(self.players[owner].facing);
         shadow::turn_to(&mut self.players[owner], facing);
@@ -16546,15 +16480,8 @@ impl World {
         // second guess at it.
         let met = effect.pos.add(effect.dir.scale(effect.reach));
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         // **Is there anything to pull on?** Asked along the arms' own path with
         // the shared question `aim::first_along` already answers for every
         // thrown thing in the game -- see `aim::Contact::is_an_anchor`. A
@@ -19874,19 +19801,8 @@ impl World {
             &self.terrain(),
         );
         let field = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let beast = self.monsters;
-        let crowd = self.critters;
-        let scene = Scene {
-            stones: &field,
-            players: &seen,
-            effects: &effects,
-            quarry: &beast,
-            critters: &crowd,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&field, &ground);
         // **Everything on the line, at once** (2026-10-18): every stone and
         // every fire up to the first wall, so a stone in front of another
         // no longer takes the shot meant for the one behind it.
@@ -19966,19 +19882,8 @@ impl World {
             &self.terrain(),
         );
         let field = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let beast = self.monsters;
-        let crowd = self.critters;
-        let scene = Scene {
-            stones: &field,
-            players: &seen,
-            effects: &effects,
-            quarry: &beast,
-            critters: &crowd,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&field, &ground);
         // Every stone and every fire on the line, as the beam's (2026-10-18).
         let (met, n) = aim::every_along(beam, m.radius, i as u8, &scene, bolt::targets());
 
@@ -20093,19 +19998,8 @@ impl World {
         let p = self.players[i];
         let m = moves::get(p.class, SLOT_COMMITTED);
         let field = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let beast = self.monsters;
-        let crowd = self.critters;
-        let scene = Scene {
-            stones: &field,
-            players: &seen,
-            effects: &effects,
-            quarry: &beast,
-            critters: &crowd,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&field, &ground);
         // Along the floor it was raised on: stopped at an edge rather than
         // run off it into the floor below (`aim::kept_along`), and at a wall.
         let path = aim::kept_along(p.aim_path, &scene);
@@ -21874,17 +21768,8 @@ impl World {
         let mut links = [None::<(V3, V3)>; 6];
         {
             let stones = stones::gather(&self.players);
-            let seen = self.players;
-            let effects = self.effects;
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &seen,
-                effects: &effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             let cloud = aim::overhead(near);
             let first = near;
             let (mut from, mut near, mut reach) = (cloud, near, t::chain_first());
@@ -21928,17 +21813,8 @@ impl World {
     /// or the whole path. The question the ray and the flare both ask.
     fn first_on_the_line(&self, i: usize, path: aim::Path, radius: Fx, terrain: bool) -> Fx {
         let stones = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &seen,
-            effects: &effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let mut targets = aim::Targets::none()
             .fighters(self.pvp())
             .spare(self.allies(i))
