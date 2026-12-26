@@ -302,9 +302,7 @@ fn rib(kit: &mut Kit, through: &[Solid], small: bool, mid: Vec3, seed: u32, p: &
     let mut line = vec![foot, flat(c[0], TOP + 0.65 * h0)];
     line.push(flat(c[0].lerp(c[1], 0.45), f(through[0].max.y) + 0.04 * h0));
     let upto = if snapped { 3 } else { n };
-    for k in 1..upto {
-        line.push(c[k]);
-    }
+    line.extend_from_slice(&c[1..upto]);
     if !snapped {
         // The tip, out to the last box's far end.
         let last = c[n - 1];
