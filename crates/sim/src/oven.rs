@@ -2034,6 +2034,34 @@ scalars! {
     QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
     QuarryRollMore,        "The quarry's tail", "And this much more for each hunter after the third", Int, 0, 500;
     QuarrySecond,          "The quarry's tail", "More health and plate worth for the second hunter (x)", Fixed, 0, fx(2,1);
+    // **The Elementalist's Vise** (her ability, `crate::vise`): the rest of
+    // its numbers are its move row.
+    ViseRun,          "Elementalist", "Vise, the ridge runs its whole reach in (frames)", Frames, 6, 90;
+    ViseStartsAt,     "Elementalist", "Vise, ridge speed off her feet (x its mean)",      Fixed, 0, fx(1,1);
+    ViseClose,        "Elementalist", "Vise, the fingers close over (frames)",            Frames, 2, 40;
+    ViseStand,        "Elementalist", "Vise, stands on nothing for (frames)",             Frames, 0, 120;
+    ViseCrumble,      "Elementalist", "Vise, crumbles over (frames)",                     Frames, 1, 120;
+    VisePin,          "Elementalist", "Vise, holds a fighter or a small animal (frames)", Frames, 0, 180;
+    ViseRidgeDamage,  "Elementalist", "Vise, ridge damage",                               Int, 0, 300;
+    ViseRidgeStun,    "Elementalist", "Vise, ridge hitstun",                              Frames, 0, 60;
+    ViseRidgeToss,    "Elementalist", "Vise, ridge throws aside at (m/s)",                Fixed, 0, fx(20,1);
+    ViseRidgeLift,    "Elementalist", "Vise, ridge throws up at (m/s)",                   Fixed, 0, fx(20,1);
+    ViseRidgeHalf,    "Elementalist", "Vise, ridge half-width (m)",                       Fixed, fx(1,4), fx(3,1);
+    ViseRidgeUp,      "Elementalist", "Vise, ridge strikes about this high (m)",          Fixed, 0, fx(3,1);
+    ViseClimbs,       "Elementalist", "Vise, ridge climbs this far over its ends (m)",    Fixed, fx(1,1), fx(20,1);
+    ViseTall,         "Elementalist", "Vise, fingers on a fighter stand (m)",             Fixed, fx(1,1), fx(5,1);
+    ViseTallBig,      "Elementalist", "Vise, fingers on something big stand (m)",         Fixed, fx(1,1), fx(5,1);
+    ViseTallSmall,    "Elementalist", "Vise, fingers on a small animal stand (m)",        Fixed, fx(1,2), fx(5,1);
+    // **The Blood mage's Thorns** (her ability, `crate::thorns`): the rest of
+    // its numbers are its move row.
+    ThornsDraw,       "Blood mage", "Thorns, the threads reach her hand and wind in (frames)", Frames, 6, 90;
+    ThornsBeat,       "Blood mage", "Thorns, everything stops for (frames)",                   Frames, 0, 60;
+    ThornsBack,       "Blood mage", "Thorns, it goes back into the wound in (frames)",         Frames, 1, 30;
+    ThornsStep,       "Blood mage", "Thorns, between one step of the burst and the next (frames)", Frames, 1, 15;
+    ThornsStand,      "Blood mage", "Thorns, stand for (frames)",                              Frames, 0, 240;
+    ThornsCrumble,    "Blood mage", "Thorns, crumble over (frames)",                           Frames, 1, 90;
+    ThornsEmpty,      "Blood mage", "Thorns, recovery when her hand closes on nothing (frames)", Frames, 1, 90;
+    ThornsOpens,      "Blood mage", "Thorns, force a cracked plate of the tail open (x)",      Fixed, 0, fx(1,1);
 }
 
 // ---------------------------------------------------------------------------
