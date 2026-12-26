@@ -2,6 +2,8 @@
 
 2026-12-26. A design before code, asked for by the owner: a burrowing thing pushes plates of earth up, throws earth that lands and can be stood on, topples trees, and leaves the ground changed, in a fight that could be played. The pictures and timings here are from a throwaway prototype, since removed. **Step 1 of the order below is built** (`sim::heave`, held by `crates/sim/tests/heave.rs` and `heave_carry.rs`; try it with `World::heave_range`). Three things differ from the prototype: the tilt is measured outward from the line on both sides (it was mirrored on one); the ground breaks one 6 m step behind the head, replaying that step's pace; and the crown's doors are gentler, because the prototype's numbers left steps of 7 m at the crown that no mover could jump (now 3.0 m at most).
 
+**The plates of step 4 are drawn** (`view::heave`, `game::heave`; try it with `--heave` or `?heave`): tops at the simulation's own heights, earth down the sides, the land cut under them. Not yet: dust, clods, trees, and hiding ground cover on moved plates (the High Plane has none). Nobody can hurt anybody on the trial range, the High Plane being peaceful.
+
 ## The idea
 
 **The ground is already cracked, everywhere, in a pattern fixed to the map. The burrower only decides which cracks open.** So the world remembers one thing, the burrower's **path**. Every plate, its tilt, every thrown clod and every fallen tree is worked out from the path, the frame number and the place on the map, as a lift's position is worked out from the frame number today (`sim::drift`). Nothing is simulated piece by piece, so nothing can drift apart between two machines.
