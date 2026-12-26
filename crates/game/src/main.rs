@@ -59,8 +59,8 @@ mod ground;
 mod grove;
 mod grown;
 mod growth;
-mod heel;
 mod heave;
+mod heel;
 mod hill;
 mod hitfx;
 mod hits;
@@ -8848,12 +8848,8 @@ fn tick_sim(
             // whatever the frame rate happened to be -- which makes two
             // runs of the same script diverge.
             let scripted = demo_mode().then(|| script(&mut scripted.0, &sim.cur));
-            let scripted = shot_duel(
-                &mut sparring.1,
-                &sim.cur,
-                time.elapsed().as_nanos() as u32,
-            )
-            .or(scripted);
+            let scripted =
+                shot_duel(&mut sparring.1, &sim.cur, time.elapsed().as_nanos() as u32).or(scripted);
             // A film is from the fighter's own camera, so the camera turns
             // with what the script looks at.
             if platform::env("SHOT_REC").is_some()
@@ -9142,11 +9138,7 @@ fn dummy_input(mode: Dummy, frame: u32, live: SimInput) -> SimInput {
 /// can be filmed from player one's own camera (`SHOT_REC` turns it where the
 /// bot looks). From frame `SHOT_DUEL_FROM` on, whatever `SHOT_PRESS` says
 /// before it. A capture hook only, as `SHOT_AT` is.
-fn shot_duel(
-    bot: &mut Option<hunt::Duelist>,
-    w: &World,
-    seed: u32,
-) -> Option<SimInput> {
+fn shot_duel(bot: &mut Option<hunt::Duelist>, w: &World, seed: u32) -> Option<SimInput> {
     let name = platform::env("SHOT_DUEL")?;
     if w.frame < env_num("SHOT_DUEL_FROM").unwrap_or(0) {
         return None;

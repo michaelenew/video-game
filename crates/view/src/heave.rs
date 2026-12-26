@@ -465,11 +465,7 @@ impl Sheet {
                     (hi - down).max(lo)
                 }
             };
-            positions[i] = [
-                x - corner[0],
-                ground[i] + lift - corner[1],
-                z - corner[2],
-            ];
+            positions[i] = [x - corner[0], ground[i] + lift - corner[1], z - corner[2]];
             normals[i] = [0.0; 3];
         }
         for t in self.indices.chunks_exact(3) {
@@ -696,8 +692,8 @@ mod tests {
                     let (p, q, r) = (positions[a], positions[b], positions[c]);
                     let mean = |k: usize| (p[k] + q[k] + r[k]) as f64 / 3.0;
                     // A sliver at a cell's edge is asked of the next cell.
-                    let area = ((q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0]))
-                        .abs();
+                    let area =
+                        ((q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0])).abs();
                     if area < 0.02 {
                         continue;
                     }
@@ -745,7 +741,11 @@ mod tests {
         for _ in 0..200 {
             lifts.ask(&plan, (w.heave, w.frame - 1), (w.heave, w.frame), 0.5);
         }
-        println!("asking {} plates: {:?}", plan.plates.len(), start.elapsed() / 200);
+        println!(
+            "asking {} plates: {:?}",
+            plan.plates.len(),
+            start.elapsed() / 200
+        );
         for s in &sheets {
             let ground = vec![0.0; s.flat.len()];
             let mut positions = vec![[0.0; 3]; s.flat.len()];
