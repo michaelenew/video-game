@@ -605,6 +605,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BredFlesh", 1), // bred_creatures.bred_bodies_wear_flesh:_off,_they_are_the_plan's_tubes = on
     ("RoamReframe", 1966080), // roam.out,_the_world_moves_to_a_nearer_place_by_(m) = 30
     ("RushBreaks", 150), // champion.rush,_damage_that_breaks_it = 150
+    ("CartLineLoose", 393216), // cart.the_drum_leaves_this_much_slack_in_a_line_(m) = 6
     ("CartThrowBack", 589824), // cart.throws_them_against_the_jerk_at_(m/s) = 9
     ("SwellStart", 98304), // knockback.knockback_at_full_health_(x) = 1.5
     ("HeelCaution", 120), // keep.danger_past,_the_morph_waits_before_coming_out = 120
@@ -792,7 +793,6 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("WaterWaistSlow", 49152), // water.wading:_walks_at_(x_walk)_at_the_waist = 0.75
     ("GroundWidest", 262144), // blood_mage.ground,_widest_patch_(m) = 4
     ("StoneKnockDamp", 49152), // stones.knock_damping_(x) = 0.75
-    ("CartLineLoose", 393216), // cart.the_drum_leaves_this_much_slack_in_a_line_(m)
     ("CartLineReel", 262144), // cart.a_slack_line_is_wound_back_at_(m/s) = 4
     ("UnbiddenRadius", 91750), // dual_mage.ascension,_an_unbidden_strike_reaches_(m) = 1.4
     ("AirBallHolds", 32768), // elementalist.air_ball,_holds_a_body_down_to_(m) = 0.5

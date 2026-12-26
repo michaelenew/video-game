@@ -99,10 +99,7 @@ impl Cart {
     /// Is line `k`'s iron the only one that is fast in something? A second
     /// line gone slack for a moment still counts: it is the crew's second.
     fn alone(&self, k: usize) -> bool {
-        !matches!(
-            self.irons[1 - k].state,
-            IronState::Fast | IronState::Taut
-        )
+        !matches!(self.irons[1 - k].state, IronState::Fast | IronState::Taut)
     }
 
     /// The drag a single line adds, short of its end: it hauls from one side
