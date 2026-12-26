@@ -79,13 +79,10 @@ impl Show {
 
 /// Numbers in the air at once; the oldest goes first.
 pub const NUMBERS: usize = 32;
-/// **The hop** (Ragnarok Online's): thrown up at `THROW` rises a frame and
-/// pulled down by `GRAVITY` rises a frame a frame, so it tops out one rise up
-/// (`THROW² / 2 GRAVITY`) after `THROW / GRAVITY` frames.
-pub const THROW: f32 = 0.08;
-pub const GRAVITY: f32 = 0.0032;
-/// How long one is up.
-pub const LIFE: u32 = 52;
+/// **How long one is up**, and its hop is Ragnarok Online's: `sin(1.5 pi t)`
+/// over that life, so it tops out one hop up a third of the way through, is
+/// back at its start at two thirds, and falls on to one hop below as it goes.
+pub const LIFE: u32 = 90;
 /// A heavy blow's hangs this long at the top, and is up so much longer.
 pub const HANG: u32 = 14;
 /// **One stream, whatever the body**: every number starts at one place and
@@ -95,8 +92,9 @@ pub const HANG: u32 = 14;
 /// distance and not with anything else; held in pixels between `RISE`.
 pub const HOP: f32 = 1.5;
 pub const RISE: [f32; 2] = [48.0, 150.0];
-/// How far to the right it has drifted when it goes, in hops.
-pub const DRIFT: f32 = 1.1;
+/// How far to the right it has drifted when it goes, in hops: Ragnarok
+/// Online's, so a little over half a hop when it is back at its start's height.
+pub const DRIFT: f32 = 0.8;
 /// **It starts at the hit, and every number after it takes the same path**
 /// (the owner: "Do it like RO"): a blow that lands within this of where the
 /// stream starts, metres, starts there too; one further off starts its own.
@@ -655,13 +653,13 @@ impl Hits {
             let age = age as f32 + alpha;
             // The time it has been in motion: the hang stops the clock at the
             // top.
-            let top = THROW / GRAVITY;
+            let top = LIFE as f32 / 3.0;
             let t = if age < top {
                 age
             } else {
                 (age - hang as f32).max(top)
             };
-            let up = THROW * t - 0.5 * GRAVITY * t * t;
+            let up = (1.5 * std::f32::consts::PI * t / LIFE as f32).sin();
             let gone = ((t - SETTLE) / (LIFE as f32 - SETTLE)).clamp(0.0, 1.0);
             Some(Drawn {
                 at: n.stream,
