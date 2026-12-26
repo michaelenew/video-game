@@ -207,7 +207,7 @@ pub struct Stream {
     /// seen from over it it is dimmed and the bowl's river is not.
     deep_water: Option<Handle<StandardMaterial>>,
     /// For which storey, and which waters, they were last dimmed.
-    water_dim: Option<(bool, (bool, bool))>,
+    water_dim: Option<(u8, (bool, bool))>,
     /// One tile's water surface, shared by every tile that has water.
     pond: Option<Handle<Mesh>>,
     /// **The Underfall's ground cover** (`crate::cover`): grass, sedge, reeds
@@ -527,27 +527,22 @@ pub fn stream(
     // The pit's water seen from over it is down in the dark, and gives no
     // light of its own: it is not paint, so it is dimmed here.
     let waters = (st.deep_water.is_some(), st.cave_water.is_some());
-    if atlas.upper.is_some() && st.water_dim != Some((storey.bowl(), waters)) {
-        st.water_dim = Some((storey.bowl(), waters));
+    if atlas.upper.is_some() && st.water_dim != Some(((storey.day() * 64.0) as u8, waters)) {
+        st.water_dim = Some(((storey.day() * 64.0) as u8, waters));
         let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
         let l = look::tint::linear(look::crystal::LIGHT);
-        let k = if storey.bowl() { 0.045 } else { 1.0 };
-        let glows = if storey.bowl() {
-            0.008
-        } else {
-            look::crystal::WATER_LIGHT
-        };
-        // The bowl's own river is the open water: only where it is the eye
-        // above, so the open water is dimmed by its tile (`pond`).
+        let day = storey.day();
+        let mix = |pit: f32, over: f32| pit + (over - pit) * day;
+        let k = mix(1.0, 0.045);
+        let glows = mix(look::crystal::WATER_LIGHT, 0.008);
         for (water, lit) in [(&st.deep_water, 0.0), (&st.cave_water, glows)] {
             if let Some(m) = water.as_ref().and_then(|h| materials.standard.get_mut(h)) {
                 m.base_color = Color::srgba(c[0] * k, c[1] * k, c[2] * k, 0.78);
                 m.emissive = LinearRgba::rgb(l[0] * lit, l[1] * lit, l[2] * lit);
-                // And none of the day's sun glints off it.
-                let over = k < 1.0;
-                m.reflectance = if over { 0.0 } else { 0.6 };
-                m.fog_enabled = !over;
-                m.perceptual_roughness = if over { 1.0 } else { 0.15 };
+                // And none of the day's sun glints off it, nor its haze.
+                m.reflectance = mix(0.6, 0.0);
+                m.perceptual_roughness = mix(0.15, 1.0);
+                m.fog_enabled = day < 0.5;
             }
         }
     }

@@ -173,7 +173,14 @@ const BLEND: f32 = 24.0;
 /// the dome it was put on.
 #[derive(Default)]
 pub struct Weather {
-    shown: Option<(sim::arena::ArenaId, sim::arena::ArenaId, u8, Entity, bool)>,
+    shown: Option<(
+        sim::arena::ArenaId,
+        sim::arena::ArenaId,
+        u8,
+        Entity,
+        bool,
+        u8,
+    )>,
 }
 
 /// **The air across a doorway** (`docs/design/atlas.md`): in the valley each
@@ -240,7 +247,8 @@ pub fn weather(
         _ => (home, 0.0),
     };
     let step = (t * 50.0).round() as u8;
-    let key = (home, other, step, dome, storey.bowl());
+    let day = (storey.day() * 64.0) as u8;
+    let key = (home, other, step, dome, storey.bowl(), day);
     if state.shown == Some(key) {
         return;
     }
@@ -252,12 +260,14 @@ pub fn weather(
     meshes.insert(&mesh.0, self::dome(&over, over_sun.unwrap_or(sun)));
     // Under a roof the fog and the clear colour are the cave's, and the dome
     // keeps the sky for the holes (`look::cave::air`).
-    let air = if storey.bowl() {
-        sky
-    } else {
-        look::cave::air(home, &sky)
-    };
+    let air = storey.air(home, &sky);
     commands.entity(eye).insert(fog(&air));
+    // The line fades over the same distance the air does.
+    if sim::underfall::is(home) && crate::platform::draws_outlines() {
+        commands
+            .entity(eye)
+            .insert(crate::outline::Outline::over(look::edge::LINE, &air));
+    }
     for mut lens in &mut lenses {
         reach_to(&mut lens, &sky);
     }

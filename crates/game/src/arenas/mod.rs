@@ -357,7 +357,12 @@ pub fn dress(
     } else {
         PlaceLook::of(arena)
     };
-    let sky = &look.sky;
+    let here = if storey.day() > 0.0 {
+        storey.sky(arena.id).resolved()
+    } else {
+        look.sky
+    };
+    let sky = &here;
     let sun_at = storey.sun(arena.id);
 
     // The clear colour still matters: it is what shows in the sliver of a frame
@@ -365,11 +370,7 @@ pub fn dress(
     // the horizon so that sliver is never a different colour from the sky.
     // **Under a roof the air is the cave's** (`look::cave::air`): the fog and
     // the clear colour fade to it, and the dome keeps the sky for the holes.
-    let air = if storey.bowl() {
-        *sky
-    } else {
-        look::cave::air(arena.id, sky)
-    };
+    let air = storey.air(arena.id, sky);
     let h = air.horizon;
     clear.0 = Color::srgb(h[0], h[1], h[2]);
     let (dome, dome_sun) = storey.dome(arena.id, sky);

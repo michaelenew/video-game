@@ -567,8 +567,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     shade_lift = max(in.color.a, 1.0);
     // From over a hole the air is the day's and many times the cave's: the
     // lift the pit's rock is given for its dark would burn it white.
-    if (paint.glow.w < 0.0 && in.world_position.y + paint.glow.z < BRIM) {
-        shade_lift = min(shade_lift, 1.0);
+    if (paint.glow.w != 0.0 && paint.glow.w < 1.0 && in.world_position.y + paint.glow.z < BRIM) {
+        shade_lift = mix(shade_lift, min(shade_lift, 1.0), (1.0 - paint.glow.w) * 0.5);
     }
 #endif
     var lit = (ambient_diffuse * shade_lift + ambient_specular) * lights.ambient_color.rgb;
@@ -631,9 +631,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         // turned from it. Without it every face of a crag took the same flat
         // add and the rock was one blue.
         let shape = clamp(GLOW_SHAPE_FLOOR + (1.0 - GLOW_SHAPE_FLOOR) * clamp(n.y * 0.6 + 0.4, 0.0, 1.0) + GLOW_SHAPE_TURN * dot(n.xz, toward), 0.1, 1.25);
-        lit += base.rgb * light * (GLOW_GAIN * shape);
+        lit += base.rgb * light * (GLOW_GAIN * shape * paint.glow.w);
         if (in.world_position.y + paint.glow.z > DAY_Y) {
-            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)));
+            lit += base.rgb * vec3<f32>(1.0, 0.95, 0.84) * (DAY_LUX * (0.4 + 0.6 * clamp(n.y, 0.0, 1.0)) * paint.glow.w);
         }
     }
 
@@ -653,14 +653,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             // as a fog of one tone.
             let far = mix(0.45, 1.0, smoothstep(0.0, 170.0, at));
             let dark = (lit * DEPTH_TINT + DEPTH_HAZE) * far + base.rgb * GLOW_LIGHT * (g.r * GLOW_GAIN * 0.5);
-            lit = mix(lit, dark, deep);
+            lit = mix(lit, dark, deep * min(-paint.glow.w, 1.0));
         }
     }
 
     var pbr_input = pbr_input_new();
     pbr_input.material.flags = STANDARD_MATERIAL_FLAGS_FOG_ENABLED_BIT;
     // And none of the day's haze lies over it: its depth is its distance.
-    if (paint.glow.w < 0.0 && in.world_position.y + paint.glow.z < ABYSS + 24.0) {
+    if (paint.glow.w < -0.5 && in.world_position.y + paint.glow.z < ABYSS + 24.0) {
         pbr_input.material.flags = 0u;
     }
     pbr_input.world_position = in.world_position;

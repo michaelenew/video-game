@@ -923,8 +923,11 @@ fn tell(
 ) {
     // From over a hole the paint under the grass is given its depth
     // (`paint.wgsl`): the same field, told apart by the sign.
-    let over = storey.bowl() && sim::underfall::is(sim.cur.arena);
-    let want = if (storey.roofed(sim.cur.arena) || over) && field_on() {
+    // Over the Underfall the sign and size say how much of each the paint
+    // is given: the crystals' light in the pit (1), the depth seen from the
+    // day (-1), and both fading through nothing between.
+    let under = sim::underfall::is(sim.cur.arena);
+    let want = if (storey.roofed(sim.cur.arena) || (under && storey.bowl())) && field_on() {
         // This frame's origin, or nothing yet: the stream has not placed
         // the map.
         let Some(origin) = stream.origin() else {
@@ -935,7 +938,10 @@ fn tell(
             images.insert(crate::paint::GLOW.id(), baked_image());
             return;
         }
-        Vec4::new(origin.x, origin.z, origin.y, if over { -1.0 } else { 1.0 })
+        let w = if under { 1.0 - 2.0 * storey.day() } else { 1.0 };
+        // Never nothing, which would read as a place with none.
+        let w = if w == 0.0 { 0.001 } else { w };
+        Vec4::new(origin.x, origin.z, origin.y, w)
     } else {
         Vec4::ZERO
     };

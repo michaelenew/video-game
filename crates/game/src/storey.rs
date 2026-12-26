@@ -23,16 +23,31 @@ pub const FLOOR: f32 = bowl::DATUM as f32 / 100.0;
 /// it to be drawn.
 const HOLE_SEEN: f32 = 260.0;
 
+/// **How far either side of the dividing height the day comes up**, metres:
+/// light, air and sky go from the pit's to the bowl's over twice this as the
+/// eye climbs through a hole, while what is drawn changes at the middle.
+const FADE: f32 = 8.0;
+/// The steps of that change, so that nothing is written every frame.
+const STEPS: f32 = 48.0;
+
 /// The storey the eye is in. The pit, everywhere but over the bowl.
 #[derive(Resource, Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Storey {
     bowl: bool,
+    /// How far into the day the eye is, in [`STEPS`]ths.
+    day: u8,
 }
 
 impl Storey {
     /// The eye is over the bowl: the pit and all that is in it is hidden.
     pub fn bowl(self) -> bool {
         self.bowl
+    }
+
+    /// How much of the light and air is the day's, 0 in the pit to 1 in
+    /// the bowl.
+    pub fn day(self) -> f32 {
+        f32::from(self.day) / STEPS
     }
 
     /// Is a place of this arena lit by its holes, as seen from here? Never
@@ -43,10 +58,29 @@ impl Storey {
 
     /// The sky over an arena as seen from here.
     pub fn sky(self, arena: sim::arena::ArenaId) -> look::Sky {
-        if self.bowl {
-            look::skies::bowl()
+        match self.day {
+            0 => look::skies::of(arena),
+            _ => look::skies::of(arena).toward(look::skies::bowl(), self.day()),
+        }
+    }
+
+    /// The air the fog and the clear colour are of, `sky` the sky here:
+    /// under a roof the cave's, going over to the day's on the way out.
+    pub fn air(self, arena: sim::arena::ArenaId, sky: &look::Sky) -> look::Sky {
+        match self.day {
+            0 => look::cave::air(arena, sky),
+            _ => look::cave::air(arena, &look::skies::of(arena))
+                .toward(look::skies::bowl(), self.day()),
+        }
+    }
+
+    /// How open the sky is over the eye, for the day's own lamps: all of it
+    /// anywhere without a roof.
+    pub fn open(self, arena: sim::arena::ArenaId) -> f32 {
+        if look::cave::roofed(arena) {
+            self.day()
         } else {
-            look::skies::of(arena)
+            1.0
         }
     }
 
@@ -71,20 +105,16 @@ impl Storey {
 
     /// What fills the shadows: the palette's own, but in the bowl.
     pub fn shade(self, arena: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
-        if self.bowl {
-            look::skies::BOWL_SHADE
-        } else {
-            crate::cave::shade(self.roofed(arena), sky_shade)
+        let here = crate::cave::shade(look::cave::roofed(arena), sky_shade);
+        match self.day {
+            0 => crate::cave::shade(self.roofed(arena), sky_shade),
+            _ => look::tint::mix(here, look::skies::BOWL_SHADE, self.day()),
         }
     }
 
     /// Where an arena's key light stands as seen from here.
     pub fn sun(self, arena: sim::arena::ArenaId) -> Vec3 {
-        if self.bowl {
-            Vec3::from(look::skies::BOWL_SUN)
-        } else {
-            crate::arenas::key(arena)
-        }
+        crate::arenas::key(arena).lerp(Vec3::from(look::skies::BOWL_SUN), self.day())
     }
 }
 
@@ -142,9 +172,16 @@ pub fn write(
     let Ok(eye) = camera.single() else {
         return;
     };
-    let bowl = sim::underfall::is(sim.cur.arena)
+    let under = sim::underfall::is(sim.cur.arena)
         && sim.cur.valley.on
-        && sim::atlas::of(sim.cur.arena).upper.is_some()
-        && eye.translation.y > DIVIDE;
-    storey.set_if_neq(Storey { bowl });
+        && sim::atlas::of(sim.cur.arena).upper.is_some();
+    let y = eye.translation.y;
+    let bowl = under && y > DIVIDE;
+    let t = ((y - DIVIDE + FADE) / (2.0 * FADE)).clamp(0.0, 1.0);
+    let day = if under {
+        (t * t * (3.0 - 2.0 * t) * STEPS).round() as u8
+    } else {
+        0
+    };
+    storey.set_if_neq(Storey { bowl, day });
 }
