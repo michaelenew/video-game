@@ -2612,6 +2612,23 @@ impl World {
     /// the world. What every body, ray and glance in the frame reads; see
     /// [`arena::Terrain`].
     pub fn terrain(&self) -> Terrain {
+        self.terrain_on(self.frame)
+    }
+
+    /// [`World::terrain`] with broken ground read on frame `now`.
+    pub(crate) fn terrain_on(&self, now: u32) -> Terrain {
+        let mut ground = self.terrain_without_scenery_on(now);
+        // Last, so that nothing raised already is left out for them.
+        self.raise_scenery(&mut ground, now);
+        ground
+    }
+
+    /// The ground without broken ground's clods and trees.
+    pub(crate) fn terrain_without_scenery(&self) -> Terrain {
+        self.terrain_without_scenery_on(self.frame)
+    }
+
+    fn terrain_without_scenery_on(&self, now: u32) -> Terrain {
         // In the valley the place is on a map, and the map is around it.
         let mut ground = if self.valley.on {
             let mut g = self.valley_ground();
@@ -2626,7 +2643,7 @@ impl World {
             g
         };
         ground.heave = self.heave;
-        ground.now = self.frame;
+        ground.now = now;
         if self.lore.owner.is_none() {
             return ground;
         }
@@ -5198,6 +5215,8 @@ impl World {
                 debris::blast(&mut self.debris, burst.owner, burst.at, dir);
             }
         }
+        // Broken ground's flying earth and falling trees.
+        self.strike_with_earth();
         stones::touch(&mut self.players);
         let present = self.present();
         separate_bodies(&mut self.players, present);

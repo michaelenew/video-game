@@ -315,6 +315,58 @@ pub fn heave_throw_share() -> Fx {
 pub fn heave_throw_most() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveThrowMost))
 }
+// Thrown earth and trees that go over (`crate::heave::scenery`).
+pub fn heave_clod_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodUp))
+}
+pub fn heave_clod_out() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodOut))
+}
+pub fn heave_clod_back() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodBack))
+}
+pub fn heave_clod_gravity() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodGravity))
+}
+pub fn heave_clod_small() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSmall))
+}
+pub fn heave_clod_big() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodBig))
+}
+pub fn heave_clod_solid() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSolid))
+}
+pub fn heave_clod_sink() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodSink))
+}
+pub fn heave_clod_damage() -> i32 {
+    oven::scalar(Scalar::HeaveClodDamage)
+}
+pub fn heave_clod_stun() -> u16 {
+    oven::scalar(Scalar::HeaveClodStun).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_clod_push() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveClodPush))
+}
+pub fn heave_tree_tilt() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTreeTilt))
+}
+pub fn heave_tree_fall() -> u16 {
+    oven::scalar(Scalar::HeaveTreeFall).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_tree_damage() -> i32 {
+    oven::scalar(Scalar::HeaveTreeDamage)
+}
+pub fn heave_tree_stun() -> u16 {
+    oven::scalar(Scalar::HeaveTreeStun).clamp(0, u16::MAX as i32) as u16
+}
+pub fn heave_tree_push() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveTreePush))
+}
+pub fn heave_log_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveLogHigh))
+}
 
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into

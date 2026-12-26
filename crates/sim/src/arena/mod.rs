@@ -690,7 +690,22 @@ impl Solid {
         material: Material,
     ) -> Solid {
         let d = V3::from_turns(yaw);
-        let (c, s) = (d.x, d.z);
+        Solid::lying(x, z, y0, y1, half, half_wide, d.x, d.z, material)
+    }
+
+    /// [`Solid::turned`], its length pointing `c`, `s` in the floor plane.
+    #[allow(clippy::too_many_arguments)]
+    pub fn lying(
+        x: Fx,
+        z: Fx,
+        y0: Fx,
+        y1: Fx,
+        half: Fx,
+        half_wide: Fx,
+        c: Fx,
+        s: Fx,
+        material: Material,
+    ) -> Solid {
         // The box round it: each corner of the turned rectangle.
         let ex = half.mul(c.abs()).add(half_wide.mul(s.abs()));
         let ez = half.mul(s.abs()).add(half_wide.mul(c.abs()));
@@ -1738,6 +1753,12 @@ fn resolve_asking<const ASK: bool>(
             }
         }
 
+        // Put out of a clod or a log, on broken ground, may be on to the
+        // next plate, which stands higher.
+        if wall && ground.heave.line != 0 {
+            pos.y = pos.y.max(ground.relief_at(pos));
+        }
+
         // On land, ground too steep to stand on is no footing: the body slides
         // down it, and cannot jump from it.
         // Standing within a skin of it counts, as it does below for being
@@ -2318,6 +2339,9 @@ pub struct Terrain {
     origin: V3,
     raised: [Solid; MAX_RAISED],
     raised_len: u8,
+    /// Where the raised list's earth and trees begin (`crate::heave`); the
+    /// list's end where there are none.
+    scenery_from: u8,
     /// Which of the raised solids are drifts (`crate::drift`), a bit each.
     moving: u32,
     /// The floor hazards, placed: `crate::hazard`.
@@ -2344,6 +2368,10 @@ impl std::ops::Deref for Terrain {
 pub struct Solids<'a> {
     own: Own<'a>,
     raised: std::slice::Iter<'a, Solid>,
+    /// Broken ground's earth and trees, and the box (x and z) asked about:
+    /// there are many, and only those in it are given.
+    scenery: std::slice::Iter<'a, Solid>,
+    within: (V3, V3),
     /// Leave out what the camera passes through ([`Terrain::seen_around`]).
     seen: bool,
 }
@@ -2397,7 +2425,17 @@ impl Iterator for Solids<'_> {
                 }
             }),
         };
-        own.or_else(|| self.raised.next().copied())
+        let (lo, hi) = self.within;
+        own.or_else(|| self.raised.next().copied()).or_else(|| {
+            self.scenery
+                .find(|s| {
+                    s.max.x.raw() >= lo.x.raw()
+                        && s.min.x.raw() <= hi.x.raw()
+                        && s.max.z.raw() >= lo.z.raw()
+                        && s.min.z.raw() <= hi.z.raw()
+                })
+                .copied()
+        })
     }
 }
 
@@ -2441,6 +2479,7 @@ impl Terrain {
             origin: V3::ZERO,
             raised: [Solid::new(V3::ZERO, V3::ZERO); MAX_RAISED],
             raised_len: 0,
+            scenery_from: u8::MAX,
             moving: 0,
             floor: crate::hazard::Floor::NONE,
             heave: crate::heave::Heave::NONE,
@@ -2513,6 +2552,16 @@ impl Terrain {
             })
     }
 
+    /// What is raised from here on is broken ground's earth and trees.
+    pub(crate) fn scenery_begins(&mut self) {
+        self.scenery_from = self.raised_len;
+    }
+
+    /// The raised solids that are broken ground's: clods, logs, stumps.
+    pub(crate) fn scenery(&self) -> &[Solid] {
+        &self.raised()[(self.scenery_from as usize).min(self.raised_len as usize)..]
+    }
+
     /// The solids raised this fight.
     pub fn raised(&self) -> &[Solid] {
         &self.raised[..self.raised_len as usize]
@@ -2558,9 +2607,12 @@ impl Terrain {
                 _ground: std::marker::PhantomData,
             },
         };
+        let kept = self.raised().len() - self.scenery().len();
         Solids {
             own,
-            raised: self.raised().iter(),
+            raised: self.raised()[..kept].iter(),
+            scenery: self.scenery().iter(),
+            within: (lo, hi),
             seen,
         }
     }
@@ -2704,10 +2756,16 @@ impl Terrain {
         }
     }
 
-    /// **Is a point inside broken ground**: under a plate that has moved?
-    /// What stops a shot that flies where the land is not asked about.
+    /// **Is a point inside broken ground**: under a plate that has moved, or
+    /// in a clod, a log or a trunk of it? What stops a shot that flies where
+    /// the land is not asked about.
     pub fn inside_a_plate(&self, at: V3) -> bool {
-        self.plate_at(at).is_some() && at.y.raw() < self.relief_at(at).sub(SKIN).raw()
+        (self.plate_at(at).is_some() && at.y.raw() < self.relief_at(at).sub(SKIN).raw())
+            || self.scenery().iter().any(|s| {
+                at.y.raw() < s.max.y.raw()
+                    && at.y.raw() > s.min.y.raw()
+                    && s.over(at.x, at.z, Fx::ZERO)
+            })
     }
 
     /// A plate's lift at (x, z) of this place, its plane carried on past its

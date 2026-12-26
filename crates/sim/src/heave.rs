@@ -23,6 +23,8 @@
 //! that brakes hard under a fighter throws them ([`thrown`]), and a plate's
 //! edge is a ledge (`Terrain::ledge_near`).
 
+pub mod scenery;
+
 use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
@@ -94,6 +96,8 @@ pub struct Line {
     /// wait before anything moves.
     lead: i32,
     pub crossings: &'static [Crossing],
+    /// The trees that stand by it (`scenery`).
+    pub trees: &'static [scenery::Tree],
     laid: OnceLock<Laid>,
 }
 
@@ -140,6 +144,73 @@ static RANGE_CROSSINGS: [Crossing; 3] = [
     },
 ];
 
+/// A tree written as the knots are, from the High Plane's middle.
+const fn tree(x: i32, z: i32, high: i32, thick: i32) -> scenery::Tree {
+    let at = point(x, z, 0, 0);
+    scenery::Tree {
+        x: at.x,
+        z: at.z,
+        high,
+        thick,
+    }
+}
+
+/// The trees of the trial line: a dozen on the bow's flanks, some at its
+/// edge, and some well out that it never reaches. None on a crossing or by a
+/// starting spot.
+static RANGE_TREES: [scenery::Tree; 25] = [
+    // 14 m along, +4.5 across
+    tree(-9807, -2253, 700, 50),
+    // 24 m along, -5.2 across
+    tree(-8613, -2974, 775, 50),
+    // 33 m along, +3.4 across
+    tree(-7917, -1943, 500, 42),
+    // 41 m along, -4.0 across
+    tree(-7164, -2721, 675, 48),
+    // 45 m along, +5.8 across
+    tree(-6517, -1886, 525, 32),
+    // 73 m along, -3.6 across
+    tree(-4292, -3762, 575, 38),
+    // 78 m along, +4.2 across
+    tree(-3447, -3383, 875, 34),
+    // 92 m along, +5.5 across
+    tree(-2204, -4040, 800, 44),
+    // 101 m along, -4.8 across
+    tree(-2006, -5393, 575, 46),
+    // 137 m along, +3.8 across
+    tree(1560, -6328, 675, 28),
+    // 150 m along, -5.4 across
+    tree(2510, -7634, 650, 40),
+    // 160 m along, +4.6 across
+    tree(3722, -6906, 700, 32),
+    // 38 m along, -8.5 across
+    tree(-7564, -3084, 800, 32),
+    // 86 m along, +8.8 across
+    tree(-2525, -3436, 550, 32),
+    // 108 m along, +7.5 across
+    tree(-755, -4731, 850, 32),
+    // 144 m along, -9.0 across
+    tree(1815, -7809, 600, 28),
+    // 196 m along, +8.0 across
+    tree(6998, -6641, 500, 34),
+    // 20 m along, -17.0 across
+    tree(-8753, -4212, 650, 32),
+    // 48 m along, +16.0 across
+    tree(-5939, -994, 625, 36),
+    // 76 m along, +22.0 across
+    tree(-2640, -1784, 750, 34),
+    // 95 m along, -14.0 across
+    tree(-3019, -5837, 650, 32),
+    // 133 m along, -21.0 across
+    tree(251, -8472, 650, 40),
+    // 163 m along, +15.0 across
+    tree(4266, -5970, 725, 28),
+    // 192 m along, -24.0 across
+    tree(7313, -9850, 775, 40),
+    // 70 m along, -13.0 across
+    tree(-5057, -4385, 625, 32),
+];
+
 /// Where the seats stand on the trial line: centimetres along it, and to one
 /// side or the other of it.
 static RANGE_SPOTS: [(i32, i32); MAX_PLAYERS] = [
@@ -168,6 +239,7 @@ static LINES: [Line; 1] = [Line {
     speed: 1000,
     lead: 2000,
     crossings: &RANGE_CROSSINGS,
+    trees: &RANGE_TREES,
     laid: OnceLock::new(),
 }];
 
@@ -571,6 +643,7 @@ impl Heave {
     pub fn begin(line: u8, frame: u32) -> Heave {
         let l = &LINES[line as usize - 1];
         l.laid();
+        scenery::warm(line);
         Heave {
             line,
             head: -cm(l.lead) as i32,
@@ -648,7 +721,9 @@ impl Heave {
         // than a rise (the head had stopped in it) is played at a rise's.
         let took = (self.gaps[k as usize % RING] as i64).min(t::heave_rise_frames() as i64);
         let into = (s - STEP * (k - 1)).clamp(0, STEP);
-        let since = now.wrapping_sub(self.passed) as i64 + ago - took * into / STEP;
+        // Signed: asked about a frame before the last step was passed, as
+        // "a frame ago" is, it is less than nothing and not an age.
+        let since = now.wrapping_sub(self.passed) as i32 as i64 + ago - took * into / STEP;
         (since >= 0).then_some(since)
     }
 }
@@ -933,8 +1008,7 @@ impl World {
         if self.heave.line == 0 {
             return;
         }
-        let mut was = self.terrain();
-        was.now = self.frame.wrapping_sub(1);
+        let was = self.terrain_on(self.frame.wrapping_sub(1));
         self.heave.advance(self.frame);
         let now = self.terrain();
         // The fighters first: one on a stone is found where the stone was.
@@ -966,6 +1040,17 @@ impl World {
             });
             if let Some(stone) = on_stone {
                 base = stone.at;
+            }
+            // A clod, a log or a stump carries as the ground under its
+            // middle does.
+            let on_earth = was.scenery().iter().find(|s| {
+                p.pos.y.sub(s.max.y).abs().raw() <= skin.raw()
+                    && s.over(p.pos.x, p.pos.z, t::body_radius())
+            });
+            if let Some(s) = on_earth {
+                let (x, z) = s.middle();
+                let at = V3::new(x, s.max.y, z);
+                base = V3::new(x, was.relief_at(at), z);
             }
             let from = base;
             let Some(rose) = ride(was, now, &mut base, skin) else {

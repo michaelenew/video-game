@@ -1068,6 +1068,23 @@ scalars! {
     HeaveThrowBrake,  "Heave", "Throws a rider when it stops rising harder than (m/s2)", Fixed, 0, fx(200,1);
     HeaveThrowShare,  "Heave", "Thrown with this much of its upward speed (x)",     Fixed, 0, fx(4,1);
     HeaveThrowMost,   "Heave", "Thrown no faster than (m/s)",                       Fixed, 0, fx(30,1);
+    HeaveClodUp, "Heave", "Clods, most speed upward (m/s)", Fixed, 0, fx(30,1);
+    HeaveClodOut, "Heave", "Clods, most speed aside (m/s)", Fixed, 0, fx(20,1);
+    HeaveClodBack, "Heave", "Clods, most speed backward (m/s)", Fixed, 0, fx(20,1);
+    HeaveClodGravity, "Heave", "Clods, how hard they fall (m/s2)", Fixed, fx(5,1), fx(60,1);
+    HeaveClodSmall, "Heave", "Clods, the smallest across (m)", Fixed, fx(1,5), fx(3,1);
+    HeaveClodBig, "Heave", "Clods, the greatest across (m)", Fixed, fx(1,5), fx(3,1);
+    HeaveClodSolid, "Heave", "Clods, stood on from this across (m)", Fixed, fx(1,5), fx(4,1);
+    HeaveClodSink, "Heave", "Clods, share of one sunk in (x)", Fixed, 0, fx(1,2);
+    HeaveClodDamage, "Heave", "Clods, what a flying one does", Int, 0, 300;
+    HeaveClodStun, "Heave", "Clods, stun of a flying one", Frames, 0, 60;
+    HeaveClodPush, "Heave", "Clods, push of a flying one (m/s)", Fixed, 0, fx(30,1);
+    HeaveTreeTilt, "Heave", "Trees, go over past this lean of the ground (slope)", Fixed, fx(1,20), fx(2,1);
+    HeaveTreeFall, "Heave", "Trees, take this long to fall", Frames, 10, 120;
+    HeaveTreeDamage, "Heave", "Trees, what a falling one does", Int, 0, 600;
+    HeaveTreeStun, "Heave", "Trees, stun of a falling one", Frames, 0, 120;
+    HeaveTreePush, "Heave", "Trees, push of a falling one (m/s)", Fixed, 0, fx(30,1);
+    HeaveLogHigh, "Heave", "Logs, how high one lies (x its trunk's radius)", Fixed, fx(1,2), fx(2,1);
     StepOver,             "Movement", "Step, walked up onto (m)",                         Fixed, 0, fx(1,1);
     // **Four fighters** (2026-10-14). Every arena, seam and hunt names two
     // marks; the third and fourth fighters stand beside the first and second,
