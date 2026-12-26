@@ -54,6 +54,45 @@ pub const CUT: [[f32; 3]; 8] = [
     [0.045, 0.045, 0.075],
     [0.012, 0.016, 0.035],
 ];
+/// Moss on the wall of a hole, near the day.
+pub const WALL_MOSS: [f32; 3] = [0.20, 0.31, 0.07];
+/// The rock of a hole's wall under its earth, at so many metres down: brown
+/// where the soil has stained it, then grey, then dark and wet.
+const WALL_ROCK: [(f32, [f32; 3]); 6] = [
+    (2.0, [0.27, 0.18, 0.11]),
+    (6.0, [0.25, 0.20, 0.17]),
+    (12.0, [0.20, 0.18, 0.18]),
+    (22.0, [0.12, 0.12, 0.15]),
+    (36.0, [0.055, 0.070, 0.105]),
+    (56.0, [0.020, 0.030, 0.055]),
+];
+/// How far down the sun reaches into a hole, metres.
+pub const WALL_SUN: f32 = 20.0;
+
+/// **The wall of a hole**, `down` metres under its edge: `sunny` 0 to 1 by how
+/// far the face turns to the sun (which only reaches the top of the drop),
+/// `facet` 0 to 1 of the face's own, `moss` 0 to 1.
+pub fn wall(down: f32, sunny: f32, facet: f32, moss: f32) -> [f32; 3] {
+    let k = WALL_ROCK
+        .iter()
+        .position(|r| r.0 > down)
+        .unwrap_or(WALL_ROCK.len());
+    let (a, b) = (
+        WALL_ROCK[k.saturating_sub(1)],
+        WALL_ROCK[k.min(WALL_ROCK.len() - 1)],
+    );
+    let t = ((down - a.0) / (b.0 - a.0).max(1.0)).clamp(0.0, 1.0);
+    let damp = 1.0 - (down / 14.0).clamp(0.0, 1.0);
+    let green = (moss * damp * 1.4).clamp(0.0, 1.0);
+    let sun = sunny.clamp(0.0, 1.0) * (1.0 - down / WALL_SUN).clamp(0.0, 1.0);
+    let tone = 0.72 + 0.56 * facet;
+    let warm = [1.15, 0.95, 0.65];
+    std::array::from_fn(|c| {
+        let rock = a.1[c] + (b.1[c] - a.1[c]) * t;
+        let own = rock + (WALL_MOSS[c] - rock) * green;
+        (own * tone * (0.85 + warm[c] * 1.1 * sun)).min(1.0)
+    })
+}
 /// Broken stone at a wall's foot.
 pub const SCREE: [f32; 3] = [0.50, 0.46, 0.39];
 /// A stone worn pale in the trail.

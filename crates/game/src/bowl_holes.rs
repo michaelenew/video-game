@@ -62,17 +62,74 @@ pub fn edge_off(x: f32, z: f32) -> f32 {
     d + torn(x, z)
 }
 
-/// The rings of a hole's wall, from the turf down to the roof's rock: how
-/// far down and how far back from the edge it may break, metres. Their
-/// colours are `look::bowl::CUT`. Under these the pit's own roof is the wall.
-const RINGS: [(f32, f32); 6] = [
+/// The rings of a hole's wall, from the turf down to the pit's ceiling: how
+/// far down, and how far the face breaks at that height, metres -- back into
+/// the rock above the roof's boxes, and out from them as ledges below.
+const RINGS: [(f32, f32); 21] = [
     (0.0, 0.0),
     (0.45, 0.15),
     (1.3, 0.7),
     (2.3, 0.6),
-    (6.0, 2.0),
-    (11.5, 1.6),
+    (4.0, 1.6),
+    (6.0, 1.3),
+    (8.5, 0.9),
+    (10.5, 0.0),
+    (13.0, 0.3),
+    (16.0, 0.0),
+    (16.8, 1.3),
+    (20.0, 0.5),
+    (24.0, 0.1),
+    (24.8, 1.5),
+    (29.0, 0.6),
+    (34.0, 0.2),
+    (34.8, 1.4),
+    (40.0, 0.4),
+    (46.0, 1.0),
+    (52.0, 0.2),
+    (57.0, 0.6),
 ];
+/// The rings down to here stand on the torn edge; the roof's boxes begin just
+/// under them.
+const OVER_ROOF: usize = 7;
+
+/// **How far into the drop the roof's rock reaches** past each point of the
+/// edge, metres, eased along the edge: the wall under the roof's top stands
+/// out this far, so that no box is seen.
+fn jut(rim: &[(Vec2, Vec2)]) -> Vec<f32> {
+    let f = |v: sim::Fx| v.to_f32_for_render();
+    let mut slabs = sim::underfall::roof::near();
+    slabs.extend(sim::underfall::roof::infill());
+    slabs.extend(sim::underfall::layout::lid());
+    let boxes: Vec<[f32; 4]> = slabs
+        .iter()
+        .map(|s| [f(s.min.x), f(s.max.x), f(s.min.z), f(s.max.z)])
+        .collect();
+    let raw: Vec<f32> = rim
+        .iter()
+        .map(|&(p, out)| {
+            (0..=24)
+                .rev()
+                .map(|k| k as f32 * 0.25)
+                .find(|t| {
+                    let q = p - out * *t;
+                    boxes
+                        .iter()
+                        .any(|b| q.x >= b[0] && q.x <= b[1] && q.y >= b[2] && q.y <= b[3])
+                })
+                .unwrap_or(0.0)
+        })
+        .collect();
+    let n = raw.len();
+    let near = |v: &[f32], i: usize, r: usize| -> Vec<f32> {
+        (0..=2 * r).map(|k| v[(i + n + k - r) % n]).collect()
+    };
+    let most: Vec<f32> = (0..n)
+        .map(|i| near(&raw, i, 4).into_iter().fold(0.0, f32::max))
+        .collect();
+    (0..n)
+        .map(|i| near(&most, i, 3).iter().sum::<f32>() / 7.0 + 0.4)
+        .collect()
+}
 
 /// The dark at the bottom of everything.
 const ABYSS: [f32; 3] = [0.02, 0.045, 0.085];
@@ -111,7 +168,9 @@ fn shaded(c: [f32; 3], k: f32) -> [f32; 3] {
 }
 
 /// The drop of one hole, in map coordinates.
-fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
+/// `over` the roof's boxes, the wall under the roof's top stands out past
+/// them; else it stands back behind the great fall's own wall.
+fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32, over: bool) -> Mesh {
     let height = |p: Vec2| crate::storey::upper_height(atlas, p.x, p.y);
     let middle = line.iter().copied().sum::<Vec2>() / line.len() as f32;
     // The torn edge: walked round the outline, each step's point slid in or
@@ -141,31 +200,72 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
         }
     }
     let n = rim.len();
+    let jut = jut(&rim);
     let point = |i: usize, r: usize| {
         let (p, out) = rim[i % n];
         let (down, back) = RINGS[r];
         // Broken back in lumps, some of it left standing out.
         let lump = patches(p.x + down, p.y - down, 4.0, seed) - 0.45;
         let fine = hash01((i % n) as u32, r as u32, seed + 1) - 0.5;
-        let at = p + out * back * (1.6 * lump + 0.7 * fine);
-        let drop = down * (1.0 + 0.35 * fine);
+        let back = if r < OVER_ROOF {
+            back * (1.6 * lump + 0.7 * fine)
+        } else {
+            // Broad buttresses and ledges, never back past the boxes.
+            let broad = patches(p.x + down * 0.3, p.y - down * 0.3, 9.0, seed + 4);
+            let rough = back + 1.8 * broad + 0.8 * (fine + 0.5);
+            if over {
+                -(jut[i % n] + rough)
+            } else {
+                2.6 + 0.5 * rough
+            }
+        };
+        let at = p + out * back;
+        // The ledges dip and rise along the wall.
+        let dip = if r >= OVER_ROOF && r + 1 < RINGS.len() {
+            (patches(p.x, p.y, 11.0, seed + 12) - 0.5) * 3.6
+        } else {
+            0.0
+        };
+        let drop = down * (1.0 + 0.04 * fine) + dip;
         Vec3::new(at.x, height(p) - drop - 0.02, at.y)
     };
     let mut tris = Tris::default();
     for i in 0..n {
+        let (_, out) = rim[i];
+        // How far the face here turns to the sun.
+        let sunny = out.dot(Vec2::new(-0.57, -0.82)).max(0.0);
+        // A crack now and then, running down.
+        let cracked = hash01(i as u32, 5, seed) < 0.07;
         for r in 0..RINGS.len() - 1 {
             let (a, b) = (point(i, r), point(i + 1, r));
             let (c, d) = (point(i, r + 1), point(i + 1, r + 1));
-            // The walls the sun reaches are those on the far side from it.
-            let (_, out) = rim[i];
-            let lit = 1.0
-                + 0.25 * out.dot(Vec2::new(-0.57, -0.82)) * (1.0 - r as f32 / RINGS.len() as f32);
+            let (top_down, low_down) = (RINGS[r].0, RINGS[r + 1].0);
             for (k, half) in [[a, b, d], [a, d, c]].into_iter().enumerate() {
-                let tone = lit * (0.8 + 0.4 * hash01(i as u32, (r * 2 + k) as u32, seed + 2));
-                // The upper bands are layers, each its own colour to its
-                // foot; lower down they run into one another.
-                let top = shaded(CUT[if r < 4 { r + 1 } else { r }], tone);
-                let low = shaded(CUT[r + 1], tone);
+                let facet = hash01(i as u32, (r * 2 + k) as u32, seed + 2);
+                let mid = (half[0] + half[1] + half[2]) / 3.0;
+                let moss = (patches(mid.x + mid.y, mid.z - mid.y, 3.5, seed + 9) - 0.55) * 3.0;
+                // A ledge's top takes what light comes down the drop, and
+                // what hangs under one takes none.
+                let face = (half[1] - half[0]).cross(half[2] - half[0]);
+                let up =
+                    face.normalize_or_zero().y * -face.dot(Vec3::new(out.x, 0.0, out.y)).signum();
+                let tread = (1.0 + 1.1 * up).clamp(0.6, 1.9);
+                let dark = if cracked && top_down > 3.0 && top_down < 34.0 {
+                    0.5
+                } else {
+                    1.0
+                };
+                let at = |down: f32, ring: usize| {
+                    let c = if ring < 4 {
+                        // The layers of earth under the turf.
+                        shaded(CUT[ring.max(1)], (0.8 + 0.4 * facet) * (1.0 + 0.6 * sunny))
+                    } else {
+                        look::bowl::wall(down, sunny, facet, moss)
+                    };
+                    shaded(c, dark * tread)
+                };
+                let top = at(top_down, if r < 4 { r + 1 } else { r });
+                let low = at(low_down, r + 1);
                 let colours = if k == 0 {
                     [top, top, low]
                 } else {
@@ -173,6 +273,19 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
                 };
                 tris.tri(half, colours);
             }
+        }
+        // Moss hanging from the ledges near the day.
+        for r in [5usize, 7, 10] {
+            let h = |salt| hash01(i as u32, r as u32 * 8 + salt, seed + 17);
+            if h(0) > 0.3 {
+                continue;
+            }
+            let (a, b) = (point(i, r), point(i + 1, r));
+            let proud = -Vec3::new(out.x, 0.0, out.y) * 0.12;
+            let hang = 0.5 + 2.0 * h(1) * h(1);
+            let tip = a.lerp(b, h(2)) - Vec3::Y * hang + proud;
+            let rgb = look::bowl::wall(RINGS[r].0, sunny, h(3), 1.0);
+            tris.tri([a + proud, b + proud, tip], [rgb, rgb, shaded(rgb, 0.7)]);
         }
         // A lip of earth under the turf, so no gap shows at the edge.
         let (p, q) = (rim[i], rim[(i + 1) % n]);
@@ -209,7 +322,7 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             let inward = -Vec3::new(away.x, 0.0, away.y);
             let along = (b - a).normalize_or_zero();
             let mut at = a.lerp(b, h(1)) + inward * 0.08 - Vec3::Y * 0.1;
-            let long = 0.5 + 2.2 * h(2) * h(2);
+            let long = 0.5 + 5.0 * h(2) * h(2) * h(2);
             let mut wide = 0.06 + 0.06 * h(3);
             let tone = shaded(ROOT, 0.6 + 0.6 * h(4));
             for part in 0..3 {
@@ -358,7 +471,7 @@ pub fn spawn(
             scenery.clone(),
         ));
         commands.spawn((
-            Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16))),
+            Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16, k == 0))),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(-origin),
             bevy::pbr::NotShadowCaster,
