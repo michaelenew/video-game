@@ -451,19 +451,19 @@ pub const FALL: [(i32, i32, i32, i32); 4] = [
     (-24500, 90400, 500, 600),
     (-24000, 88500, -30, 600),
 ];
-/// **The fall in the notch**: water out of the rock [`FALL_DEPTH`] deep, two
-/// short ways over the foot and one long one up the face, **one** because the ground climbs no steeper
-/// than the gentle foot of the lowest point near: a second piece would hang
-/// over the ground as a wall of water to swim up. Steeper than a body swims
+/// **The fall in the notch**: water [`FALL_DEPTH`] deep down the face. A way
+/// climbs no steeper than the foot of its lowest point lets the ground, so
+/// **the rock is brought out to meet it**: the small mounds at the end of
+/// [`MOUNDS`], under the sheet. Steeper than a body swims
 /// (`water::too_steep`) through its middle.
 pub const FALL_WATER: [(i32, i32, i32, i32); 4] = [
-    (-24000, 88500, -60, 600),
-    (-24330, 89700, -20, 500),
-    (-24700, 91000, 120, 500),
-    (-25550, 94200, 2050, 450),
+    (-24000, 88500, -90, 600),
+    (-24330, 89700, -60, 500),
+    (-24700, 91000, 75, 500),
+    (-25550, 94200, 1995, 450),
 ];
 /// How deep the fall's water lies, centimetres.
-pub const FALL_DEPTH: i32 = 35;
+pub const FALL_DEPTH: i32 = 90;
 /// The river from the fall's foot to the upper ford.
 pub const RIVER_GORGE: [(i32, i32, i32, i32); 6] = [
     (-24000, 88500, -100, 600),
@@ -544,7 +544,7 @@ pub const FORD_DEPTHS: (i32, i32) = (30, 35);
 /// under what stands on the grass, so that it keeps its level place. The land
 /// **sums** them all, so two ends that would meet are drawn apart by about half
 /// a radius each.
-pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 545] = [
+pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 552] = [
     (761, -27728, 761, -27728, 8220, 8220, 1534, 1534),
     (-4408, -26857, -4408, -26857, 6726, 6726, 427, 427),
     (7121, -23653, 7121, -23653, 4698, 4698, 768, 768),
@@ -1090,6 +1090,13 @@ pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 545] = [
     (-19500, 66300, -19500, 66300, 4000, 4000, -27, -27),
     (-16900, 66300, -16900, 66300, 4000, 4000, -85, -85),
     (-14300, 66300, -14300, 66300, 4000, 4000, -31, -31),
+    (-24468, 90186, -24468, 90186, 600, 600, 57, 57),
+    (-24564, 90523, -24564, 90523, 600, 600, 45, 45),
+    (-24932, 91874, -24932, 91874, 800, 800, 64, 64),
+    (-24932, 91874, -24932, 91874, 1100, 1100, 109, 109),
+    (-25202, 92888, -25202, 92888, 1500, 1500, 477, 477),
+    (-25291, 93227, -25291, 93227, 1500, 1500, 431, 431),
+    (-25381, 93565, -25381, 93565, 1100, 1100, 240, 240),
 ];
 /// The feet of the ridges, as the plan draws them.
 pub const FOOT: [(i32, i32); 22] = [
