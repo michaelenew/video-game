@@ -394,14 +394,11 @@ const BURIED: Pose = [
 /// **Up, and coiled**: leant back and bent to one side, its end brought round
 /// the other way and hanging over whoever it is after. A post seen end-on is a
 /// stick; this shows its curve from where he stands. `far` is how far off it
-/// takes him to be, and `f` the frame of standing there, over which the bend
-/// goes across to the other side and back.
+/// takes him to be, and `f` the frame of standing there, over which the coil
+/// tightens and slackens. It never goes across: on the way it would be the
+/// straight post again, and it did, in the film.
 fn looms(far: Fx, f: i32) -> Pose {
-    // Held at each side for a while, not swung through like a metronome.
-    let bend = cos_turns(Fx::ratio(f % COILS, COILS))
-        .mul(fx(3, 2))
-        .max(Fx::ONE.neg())
-        .min(Fx::ONE);
+    let bend = fx(9, 10).add(cos_turns(Fx::ratio(f % COILS, COILS)).mul(fx(1, 10)));
     let bob = sin_turns(Fx::ratio(f % 97, 97));
     // Short of him, so its end is in front of his eyes and not over his head.
     let out = far.mul(fx(13, 20)).max(fx(12, 1)).min(fx(20, 1));
@@ -414,8 +411,8 @@ fn looms(far: Fx, f: i32) -> Pose {
 }
 /// Where every pose of it that stands starts from: under the floor.
 const ROOT: V3 = at(0, -40, 0);
-/// Frames it takes to coil across and back.
-const COILS: i32 = 190;
+/// Frames it takes to tighten and slacken.
+const COILS: i32 = 90;
 /// How fast its end draws in and out after him while it stands there, metres
 /// a frame: it does not leap to somebody else.
 const FOLLOWS: Fx = fx(1, 10);

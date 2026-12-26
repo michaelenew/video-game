@@ -56,6 +56,16 @@ fn it_rises_and_strikes_and_never_without_warning() {
             hurts += 1;
             assert!(tail.frame() >= 45, "{:?} {}", tail.doing(), tail.frame());
         }
+        // Standing, it shows a curve to somebody it is pointed at.
+        if tail.doing() == Doing::Loom && tail.frame() > 20 {
+            let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+            let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
+            let off = pieces
+                .iter()
+                .map(|p| f(p.at.sub(l.pos()).dot(side)).abs())
+                .fold(0.0, f32::max);
+            assert!(off > 4.5, "a post: {off} m off its line");
+        }
         if matches!(tail.doing(), Doing::Loom | Doing::Slam | Doing::Sweep) && tail.frame() > 20 {
             let long: f32 = pieces.iter().map(|p| 2.0 * f(p.long)).sum();
             assert!((26.0..46.0).contains(&long), "{long} m, {:?}", tail.doing());
