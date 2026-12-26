@@ -31,6 +31,29 @@ pub const ROCK_UNDER: [f32; 3] = [0.25, 0.23, 0.24];
 pub const LEDGE_GREEN: [f32; 3] = [0.34, 0.43, 0.11];
 /// The earth turned up round a hole.
 pub const TORN: [f32; 3] = [0.46, 0.31, 0.18];
+/// The same turned up in clods: the dark of the topsoil, a paler subsoil,
+/// and the damp next to the edge.
+pub const TORN_DARK: [f32; 3] = [0.30, 0.19, 0.11];
+pub const TORN_PALE: [f32; 3] = [0.56, 0.41, 0.24];
+pub const DAMP: [f32; 3] = [0.21, 0.135, 0.09];
+/// A root hanging from the turf.
+pub const ROOT: [f32; 3] = [0.72, 0.58, 0.38];
+/// The light a long way down a hole, and its glints.
+pub const DROP_GLOW: [f32; 3] = [0.10, 0.28, 0.52];
+pub const DROP_GLINT: [f32; 3] = [0.35, 0.70, 0.95];
+/// The cut face of a hole, top down: the turf's edge, the black topsoil,
+/// brown earth, a damp seam, clay, and on into the dark. One to each of the
+/// wall's bands (`game::bowl_holes`).
+pub const CUT: [[f32; 3]; 8] = [
+    [0.22, 0.17, 0.08],
+    [0.36, 0.23, 0.12],
+    [0.17, 0.11, 0.08],
+    [0.30, 0.19, 0.11],
+    [0.17, 0.14, 0.14],
+    [0.10, 0.09, 0.12],
+    [0.045, 0.045, 0.075],
+    [0.012, 0.016, 0.035],
+];
 /// Broken stone at a wall's foot.
 pub const SCREE: [f32; 3] = [0.50, 0.46, 0.39];
 /// A stone worn pale in the trail.
@@ -243,6 +266,21 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
         _ => 0.09,
     };
     times(base, 1.0 + apart * (own - 0.5) + 0.02 * (face - 0.5))
+}
+
+/// **The earth round a hole**: three browns by the clod (`own`, `face`, 0
+/// to 1), damp and dark toward the edge, `off` metres outside it.
+pub fn torn(off: f32, own: f32, face: f32) -> [f32; 3] {
+    let n = (0.55 * own + 1.45 * face).fract();
+    let c = if n < 0.34 {
+        TORN_DARK
+    } else if n < 0.76 {
+        TORN
+    } else {
+        TORN_PALE
+    };
+    let damp = 1.0 - ((off - 0.4 - 1.2 * own) / 0.6).clamp(0.0, 1.0);
+    times(blend(c, DAMP, 0.8 * damp), 0.95 + 0.1 * face)
 }
 
 /// What is asked of a face of the walls.

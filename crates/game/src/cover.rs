@@ -562,7 +562,8 @@ fn own_flower(b: &mut Buffers, t: &Tuft, top: Vec3, head: [f32; 3]) {
     let petals = 5 + usize::from(h(6) > 0.5);
     let step = std::f32::consts::TAU / petals as f32;
     let n = Vec3::Y;
-    let at = |a: f32, out: f32, up: f32| top + (u * a.cos() + v * a.sin()) * out * r + axis * up * r;
+    let at =
+        |a: f32, out: f32, up: f32| top + (u * a.cos() + v * a.sin()) * out * r + axis * up * r;
     for p in 0..petals {
         let a = t.yaw + p as f32 * step;
         let root = at(a, 0.0, 0.0);
@@ -931,7 +932,12 @@ pub(crate) fn build(
         // A flower's head: a few petals on the stem's tip, in a colour of
         // the palette's bloom.
         if owned && matches!(band, Band::Near | Band::Dense) {
-            own_flower(&mut b, t, foot + Vec3::new(0.0, h, 0.0), mine.map_or([1.0; 3], |c| c[2]));
+            own_flower(
+                &mut b,
+                t,
+                foot + Vec3::new(0.0, h, 0.0),
+                mine.map_or([1.0; 3], |c| c[2]),
+            );
         } else if t.kind == Kind::Flower && matches!(band, Band::Near | Band::Dense) {
             let head = mine.map_or_else(|| cover::bloom(palette, t.seed, t.tone), |c| c[2]);
             let top = foot + Vec3::new(0.0, h, 0.0);

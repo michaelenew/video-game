@@ -472,7 +472,8 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let mid = point(centre);
             let (x, z) = (x0 + mid.x, z0 + mid.z);
             // Over a hole there is no ground.
-            if crate::bowl_holes::edge_off(x, z) < 0.0 {
+            // Nor a tile's skirt, which would hang green down the drop.
+            if crate::bowl_holes::edge_off(x, z) < if skirt { 3.0 } else { 0.0 } {
                 return;
             }
             let own =
@@ -496,6 +497,10 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                     own: mine,
                     face: own,
                 })
+            } else if what == look::bowl::Kind::Torn {
+                // Clods under a metre across, not a colour to a triangle.
+                let clod = noise(x, z, 0.55, 109) * 1.7 + 0.08 * own;
+                look::bowl::torn(crate::bowl_holes::edge_off(x, z), mine, clod)
             } else {
                 look::bowl::ground(what, mine, own)
             };
