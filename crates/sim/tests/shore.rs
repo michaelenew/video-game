@@ -220,6 +220,7 @@ fn the_cover_is_boulders_slabs_reeds_and_logs() {
         match s.shape {
             Shape::Round { .. } => round += 1,
             Shape::Turned { .. } => turned += 1,
+            Shape::Deck { .. } => panic!("a deck of cover: {s:?}"),
             Shape::Box => {
                 // Stalks had the only boxes, and they no longer collide.
                 panic!("a ruled box of cover: {s:?}");

@@ -341,6 +341,11 @@ impl Tail {
         }
     }
 
+    /// Take plate `n` off: the developer's hook, and a test's.
+    pub fn strip(&mut self, n: usize) {
+        self.plate[n] = 0;
+    }
+
     /// Force a cracked plate open by `share` of the way. Whether it gave.
     pub fn open_plate(&mut self, n: usize, share: Fx) -> bool {
         if self.plate(n) != Plate::Cracked {

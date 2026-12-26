@@ -213,8 +213,8 @@ pub const BLOOD: usize = 12;
 const KINDS: [&[u8]; 6] = [
     // Bulwark.
     b"BBBBBFB",
-    // Champion.
-    b"CBPCUPCUCCBPCCPCBPBCUBFFF",
+    // Champion; the last is his ability, the Bear, a heavy blunt.
+    b"CBPCUPCUCCBPCCPCBPBCUBFFFB",
     // Reaver.
     b"CCFCFPCFCCP",
     // Elementalist.

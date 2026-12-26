@@ -460,6 +460,65 @@ pub enum Shape {
         cos: Fx,
         sin: Fx,
     },
+    /// **A turned box whose top slopes**: the cart's deck (`crate::cart`).
+    /// Turned as [`Shape::Turned`] is, its top a plane that climbs `pitch` a
+    /// metre along its length and `roll` a metre across, the box's `max.y`
+    /// being its highest corner. Built by [`Shape::deck`]: the halves in
+    /// 256ths of a metre and the slopes as raw fixed point shifted down two,
+    /// so that a solid is no bigger for it.
+    Deck {
+        cos: Fx,
+        sin: Fx,
+        half: u16,
+        half_wide: u16,
+        pitch: i16,
+        roll: i16,
+    },
+}
+
+impl Shape {
+    pub fn deck(half: Fx, half_wide: Fx, cos: Fx, sin: Fx, pitch: Fx, roll: Fx) -> Shape {
+        Shape::Deck {
+            cos,
+            sin,
+            half: (half.raw() >> 8) as u16,
+            half_wide: (half_wide.raw() >> 8) as u16,
+            pitch: (pitch.raw() >> 2) as i16,
+            roll: (roll.raw() >> 2) as i16,
+        }
+    }
+
+    /// What it is to a question asked flat: a deck is a turned box.
+    pub fn level(self) -> Shape {
+        match self {
+            Shape::Deck {
+                cos,
+                sin,
+                half,
+                half_wide,
+                ..
+            } => {
+                let (half, half_wide, _, _) = Shape::deck_sizes(half, half_wide, 0, 0);
+                Shape::Turned {
+                    half,
+                    half_wide,
+                    cos,
+                    sin,
+                }
+            }
+            other => other,
+        }
+    }
+
+    /// A deck's halves and slopes: `(half, half_wide, pitch, roll)`.
+    pub fn deck_sizes(half: u16, half_wide: u16, pitch: i16, roll: i16) -> (Fx, Fx, Fx, Fx) {
+        (
+            Fx::from_raw((half as i32) << 8),
+            Fx::from_raw((half_wide as i32) << 8),
+            Fx::from_raw((pitch as i32) << 2),
+            Fx::from_raw((roll as i32) << 2),
+        )
+    }
 }
 
 /// An upright piece of the arena's geometry: an axis-aligned box, or a round
@@ -556,7 +615,7 @@ impl Solid {
             }
             Some((n.x, n.z, off, from, to))
         };
-        let (nx, nz, off, from, to) = match self.shape {
+        let (nx, nz, off, from, to) = match self.shape.level() {
             Shape::Box => {
                 let hx = self.max.x.sub(mx);
                 let hz = self.max.z.sub(mz);
@@ -601,6 +660,7 @@ impl Solid {
                 let n = crate::math::wide_normalized(v);
                 (n.x, n.z, off, r.neg(), r)
             }
+            Shape::Deck { .. } => unreachable!("level() makes a deck a turned box"),
         };
         Some(Hem {
             nx,
@@ -707,6 +767,43 @@ impl Solid {
         }
     }
 
+    /// **The height of its top at (x, z)**: a deck's plane, at the point of
+    /// the deck nearest; the top of anything else.
+    pub fn deck_top(&self, x: Fx, z: Fx) -> Fx {
+        let Shape::Deck {
+            cos,
+            sin,
+            half,
+            half_wide,
+            pitch,
+            roll,
+        } = self.shape
+        else {
+            return self.max.y;
+        };
+        let (half, half_wide, pitch, roll) = Shape::deck_sizes(half, half_wide, pitch, roll);
+        let (lx, lz) = self.local(x, z, cos, sin);
+        let middle = self
+            .max
+            .y
+            .sub(pitch.abs().mul(half))
+            .sub(roll.abs().mul(half_wide));
+        middle
+            .add(pitch.mul(lx.clamp(half.neg(), half)))
+            .add(roll.mul(lz.clamp(half_wide.neg(), half_wide)))
+    }
+
+    /// A deck as it is stood on about (x, z): a turned box whose top is the
+    /// plane's height there. A body is small beside a deck's slope, so what
+    /// asks about the ground round a body asks this.
+    pub fn levelled(&self, x: Fx, z: Fx) -> Solid {
+        Solid {
+            max: V3::new(self.max.x, self.deck_top(x, z), self.max.z),
+            shape: self.shape.level(),
+            ..*self
+        }
+    }
+
     /// The middle of its box in the floor plane.
     pub fn middle(&self) -> (Fx, Fx) {
         // Never half of each corner: see `math::midpoint`.
@@ -741,7 +838,7 @@ impl Solid {
     /// disc at the top (a ring's hole is not an edge anybody hangs from), a
     /// turned box's its turned rectangle.
     pub fn nearest_on_top(&self, x: Fx, z: Fx) -> (Fx, Fx) {
-        match self.shape {
+        match self.shape.level() {
             Shape::Box => (
                 x.clamp(self.min.x, self.max.x),
                 z.clamp(self.min.z, self.max.z),
@@ -773,6 +870,7 @@ impl Solid {
                     mz.add(lx.mul(sin).add(lz.mul(cos))),
                 )
             }
+            Shape::Deck { .. } => unreachable!("level() makes a deck a turned box"),
         }
     }
 
@@ -804,7 +902,7 @@ impl Solid {
             }
         };
         let (mx, mz) = self.middle();
-        let (nx, nz, deep) = match self.shape {
+        let (nx, nz, deep) = match self.shape.level() {
             Shape::Box => {
                 let half = self.max.x.sub(mx);
                 side(x.sub(mx), z.sub(mz), half, self.max.z.sub(mz))
@@ -836,6 +934,7 @@ impl Solid {
                     deep,
                 )
             }
+            Shape::Deck { .. } => unreachable!("level() makes a deck a turned box"),
         };
         let at = (x.add(nx.mul(deep)), z.add(nz.mul(deep)));
         Some((at, V3::new(nx, Fx::ZERO, nz), deep.neg()))
@@ -845,7 +944,7 @@ impl Solid {
     /// inside. For a box, the larger of the two flat distances, as the
     /// ceilings always measured it.
     pub fn outside_at(&self, x: Fx, z: Fx, y: Fx) -> Fx {
-        match self.shape {
+        match self.shape.level() {
             Shape::Box => {
                 let dx = self.min.x.sub(x).max(x.sub(self.max.x)).max(Fx::ZERO);
                 let dz = self.min.z.sub(z).max(z.sub(self.max.z)).max(Fx::ZERO);
@@ -873,13 +972,14 @@ impl Solid {
                 let dz = lz.abs().sub(half_wide).max(Fx::ZERO);
                 dx.max(dz)
             }
+            Shape::Deck { .. } => unreachable!("level() makes a deck a turned box"),
         }
     }
 
     /// Does its footprint at height `y` cover (x, z), grown by `pad` all
     /// round? Strictly inside, as [`Solid::over`] has always been.
     pub fn covers_at(&self, x: Fx, z: Fx, y: Fx, pad: Fx) -> bool {
-        match self.shape {
+        match self.shape.level() {
             Shape::Box => {
                 x.raw() > self.min.x.sub(pad).raw()
                     && x.raw() < self.max.x.add(pad).raw()
@@ -909,6 +1009,7 @@ impl Solid {
                 let (lx, lz) = self.local(x, z, cos, sin);
                 lx.abs().raw() < half.add(pad).raw() && lz.abs().raw() < half_wide.add(pad).raw()
             }
+            Shape::Deck { .. } => unreachable!("level() makes a deck a turned box"),
         }
     }
 
@@ -930,7 +1031,7 @@ impl Solid {
     /// axis, at its widest over the overlap; a turned box out of its nearer
     /// side, turned back into the floor plane.
     pub fn side_push(&self, x: Fx, z: Fx, radius: Fx, lo: Fx, hi: Fx) -> Option<SidePush> {
-        match self.shape {
+        match self.shape.level() {
             Shape::Box => {
                 let (min_x, max_x) = (self.min.x.sub(radius), self.max.x.add(radius));
                 let (min_z, max_z) = (self.min.z.sub(radius), self.max.z.add(radius));
@@ -1057,6 +1158,7 @@ impl Solid {
                     normal: turn(nx, nz),
                 })
             }
+            Shape::Deck { .. } => unreachable!("level() makes a deck a turned box"),
         }
     }
 
@@ -1804,8 +1906,11 @@ fn resolve_asking<const ASK: bool>(
                 let gap = pos.y.sub(under);
                 let run = crate::math::wide_len(V3::new(vel.x, Fx::ZERO, vel.z)).mul(crate::DT);
                 let follows = t::step_down().add(t::terrain_steepest().mul(run));
-                if !ground.is_flat_at(pos)
-                    && under.raw() == floor.raw()
+                let on_deck = ground.deck().is_some_and(|d| {
+                    d.levelled(pos.x, pos.z).over(pos.x, pos.z, Fx::ZERO)
+                        && d.deck_top(pos.x, pos.z) == under
+                });
+                if (on_deck || !ground.is_flat_at(pos) && under.raw() == floor.raw())
                     && gap.raw() > 0
                     && gap.raw() <= follows.raw()
                 {
@@ -2132,8 +2237,13 @@ fn supported_among(ground: &Terrain, pos: V3, radius: Fx) -> bool {
 
 fn ground_among(ground: &Terrain, pos: V3) -> Fx {
     let mut best = ground.relief_at(pos);
+    // The deck is ground to whoever is on it or above it, a step's reach
+    // under it counted, and to nobody else.
+    if let Some(top) = ground.deck_under(pos, t::step_over()) {
+        best = best.max(top);
+    }
     for s in ground.around(pos, Fx::ZERO) {
-        if !s.over(pos.x, pos.z, Fx::ZERO) || s.max.y.raw() <= best.raw() {
+        if ground.is_deck(&s) || !s.over(pos.x, pos.z, Fx::ZERO) || s.max.y.raw() <= best.raw() {
             continue;
         }
         // **Whether it hangs is asked last**: on the map it is a sample of
@@ -2251,6 +2361,9 @@ pub struct Terrain {
     raised_len: u8,
     /// Which of the raised solids are drifts (`crate::drift`), a bit each.
     moving: u32,
+    /// **A sloping deck** standing on the ground (`crate::cart`): asked as a
+    /// height, not as boxes, so that it can lie at any heading.
+    deck: Option<Solid>,
     /// The floor hazards, placed: `crate::hazard`.
     pub floor: crate::hazard::Floor,
     /// **The hunt's home**, as seen from here: what a creature reads of its
@@ -2270,6 +2383,7 @@ impl std::ops::Deref for Terrain {
 /// moved into the place's coordinates, then the raised ones.
 pub struct Solids<'a> {
     own: Own<'a>,
+    deck: Option<Solid>,
     raised: std::slice::Iter<'a, Solid>,
     /// Leave out what the camera passes through ([`Terrain::seen_around`]).
     seen: bool,
@@ -2324,7 +2438,8 @@ impl Iterator for Solids<'_> {
                 }
             }),
         };
-        own.or_else(|| self.raised.next().copied())
+        own.or_else(|| self.deck.take())
+            .or_else(|| self.raised.next().copied())
     }
 }
 
@@ -2369,6 +2484,7 @@ impl Terrain {
             raised: [Solid::new(V3::ZERO, V3::ZERO); MAX_RAISED],
             raised_len: 0,
             moving: 0,
+            deck: None,
             floor: crate::hazard::Floor::NONE,
             den: Den::of(arena),
         }
@@ -2404,6 +2520,31 @@ impl Terrain {
             self.raised[self.raised_len as usize] = s;
             self.raised_len += 1;
         }
+    }
+
+    /// The same ground with a [`Shape::Deck`] standing on it. There is room
+    /// for one.
+    pub fn set_deck(&mut self, deck: Solid) {
+        self.deck = Some(deck);
+    }
+
+    /// **The deck's top under (x, z), answered only to someone asking from
+    /// on it or above** -- no more than `below` under it. Somebody beside it
+    /// below its edge, or beneath it, is asking about the ground.
+    pub fn deck_under(&self, at: V3, below: Fx) -> Option<Fx> {
+        let d = self.deck?.levelled(at.x, at.z);
+        (d.over(at.x, at.z, Fx::ZERO) && at.y.add(below).raw() >= d.max.y.raw()).then_some(d.max.y)
+    }
+
+    /// Is this the deck, as a query hands it out?
+    fn is_deck(&self, s: &Solid) -> bool {
+        self.deck
+            .is_some_and(|d| d.min == s.min && d.max.x == s.max.x && d.max.z == s.max.z)
+    }
+
+    /// The deck standing on this ground, as it lies.
+    pub fn deck(&self) -> Option<&Solid> {
+        self.deck.as_ref()
     }
 
     /// The same ground with a drift's box raised on it as it stands this
@@ -2483,8 +2624,24 @@ impl Terrain {
                 _ground: std::marker::PhantomData,
             },
         };
+        // The deck, as it is stood on about the middle of what is asked.
+        let deck = self
+            .deck
+            .filter(|d| {
+                d.max.x.raw() >= lo.x.raw()
+                    && d.min.x.raw() <= hi.x.raw()
+                    && d.max.z.raw() >= lo.z.raw()
+                    && d.min.z.raw() <= hi.z.raw()
+            })
+            .map(|d| {
+                d.levelled(
+                    crate::math::midpoint(lo.x, hi.x),
+                    crate::math::midpoint(lo.z, hi.z),
+                )
+            });
         Solids {
             own,
+            deck,
             raised: self.raised().iter(),
             seen,
         }
@@ -2531,7 +2688,12 @@ impl Terrain {
             .sub(V3::new(pad, pad, pad));
         let hi = V3::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z))
             .add(V3::new(pad, pad, pad));
-        self.near_between(lo, hi)
+        let mut near = self.near_between(lo, hi);
+        // A line meets the deck as it lies, slope and all.
+        if near.deck.is_some() {
+            near.deck = self.deck;
+        }
+        near
     }
 
     /// **Every solid of this place**: the arena's own table and the raised
@@ -2855,10 +3017,14 @@ impl Terrain {
     /// shelf twelve metres under it.
     pub fn floor_below(&self, pos: V3) -> Fx {
         let mut best = self.relief_at(pos);
+        if let Some(top) = self.deck_under(pos, SKIN) {
+            best = best.max(top);
+        }
         for s in self.around(pos, Fx::ZERO) {
             let top = s.max.y;
             // Whether it hangs last: on the map it is a sample of the land.
-            if s.over(pos.x, pos.z, Fx::ZERO)
+            if !self.is_deck(&s)
+                && s.over(pos.x, pos.z, Fx::ZERO)
                 && top.raw() <= pos.y.add(SKIN).raw()
                 && top.raw() > best.raw()
                 && !self.hangs_from(&s, pos.y)

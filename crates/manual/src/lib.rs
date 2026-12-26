@@ -598,12 +598,24 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
+                "0",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear): a developer's key until abilities are earned.",
+            ),
+            e(
                 "V",
                 "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),
             e(
                 "--versus, ?versus",
                 "Start in the proving ground fighting each other, the way a run started before there was a valley. --arena and --hunt start where they say, as they always have.",
+            ),
+            e(
+                "--cart, ?cart",
+                "Start with a shut cart a few metres ahead of player one, on the lab's long open floor (with --arena or --valley, ahead of you wherever those start). It is a war sledge: walk on to it from a jump, take up its hauling line from ahead of its nose and walk, open it from beside its mast and lash yourself there. With --dev the words are keys, below.",
+            ),
+            e(
+                "Home, End and Delete",
+                "Dev mode only, with a cart. Home takes up the hauling line from within reach of the nose, or puts it down; End opens the cart from within reach of the mast; Delete lashes you to the mast, or unlashes you.",
             ),
             e(
                 "--open, ?open",
@@ -1305,6 +1317,14 @@ pub const SECTIONS: &[Section] = &[
                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
             ),
             e(
+                "SHOT_CART_EYE=<x>,<y>,<z>[,<h>]",
+                "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
+            ),
+            e(
+                "SHOT_CART_LASH=2,3",
+                "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
+            ),
+            e(
                 "SHOT_LIT=<n>",
                 "Player one has lit the first n rests of the Underfall's climb, for a picture of what the climb shows from there. A capture hook only.",
             ),
@@ -1386,7 +1406,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",
-                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script. SHOT_LOOK2 is player two's first pitch; he faces player one.",
+                "The same script for player two (2026-12-16), from the same first frame, so a capture can have somebody doing something to the fighter it is filming -- an attacker for a Plunge to stop, a jumper for Gallows to meet. A step may also name a pitch, P<units> among its keys (P-8192+L:2 looks down an eighth of a turn as it presses), for either script, and so may H<degrees>, which looks that way from +x from then on, and HAUL, OPEN and LASH, the cart's words, said on the step's first frame. SHOT_LOOK2 is player two's first pitch; he faces player one.",
             ),
             e(
                 "SHOT_LOG=1",

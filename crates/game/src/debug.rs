@@ -405,6 +405,21 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
                     PILLAR,
                 );
             }
+            // The Bear's blow: the capsules it tested on its first frame, the
+            // arc its foreleg came down (`Effect::bear_arm_at`).
+            EffectKind::Bear => {
+                if effect.age <= 4 {
+                    for k in 0..=sim::tuning::bear_swing() {
+                        let (from, to, thick) = effect.bear_arm_at(k);
+                        let (from, to) = (crate::fx3(from), crate::fx3(to));
+                        let r = thick.to_f32_for_render();
+                        for end in [from, to] {
+                            gizmos.sphere(Isometry3d::from_translation(end), r, PILLAR);
+                        }
+                        gizmos.line(from, to, PILLAR);
+                    }
+                }
+            }
             // The cuts: the line they land along.
             EffectKind::Cuts => {
                 gizmos.line(
