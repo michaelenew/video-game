@@ -91,6 +91,7 @@ mod platform;
 mod pod_stopgap;
 mod pretty;
 mod profile;
+mod quarry;
 mod scale;
 mod scrape;
 mod settings;
@@ -285,6 +286,17 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // the lab's long open floor unless somewhere else was asked for.
     if opts.flag("--cart") {
         return cart_world(opts, dummy);
+    }
+    // `--quarry [metres]`: the quarry's tail alone on flat ground, player one
+    // that far from where it lies.
+    if opts.flag("--quarry") {
+        let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
+        let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
+        // Alone with it: player two is out, as the hunter's fights are.
+        w.players[1].health = 0;
+        // Nor lying beside player one in the picture.
+        w.players[1].pos.x = sim::Fx::from_int(300);
+        return seated(w, dummy);
     }
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
@@ -639,6 +651,8 @@ fn assemble(app: &mut App) {
         .add_systems(Update, waders::place.after(sighted::update))
         // The Underfall's bred creatures, a box a part (`wild`).
         .add_plugins(bredskin::BredSkinPlugin)
+        // And the quarry's tail, which is not a row of theirs.
+        .add_plugins(quarry::QuarryPlugin)
         .add_systems(Startup, wild::setup)
         .add_systems(Startup, sound::prepare_roar)
         .add_systems(Update, wild::place.after(sighted::update))
@@ -2578,11 +2592,11 @@ impl Sim {
 /// Renderer-side state: it produces *inputs*, and inputs are transmitted rather
 /// than recomputed, so nothing about it can reach a peer's simulation.
 #[derive(Resource)]
-struct Scripted(hunt::Hunter);
+struct Scripted(hunt::Hunter, Option<hunt::quarry::QuarryPlan>);
 
 impl Default for Scripted {
     fn default() -> Self {
-        Scripted(hunt::Hunter::new(0))
+        Scripted(hunt::Hunter::new(0), None)
     }
 }
 
@@ -2739,9 +2753,15 @@ impl Look {
     /// The first look of a game opened with these settings.
     fn opening(opts: &platform::Options) -> Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
+        // The quarry lies toward +z of whoever hunts it.
+        let ahead = match () {
+            _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
+            _ if underfall => UNDERFALL_YAW,
+            _ => 0.0,
+        };
         Look {
             // Player one spawns at -X looking toward +X, where player two is.
-            yaw: env_f32("SHOT_YAW").unwrap_or(if underfall { UNDERFALL_YAW } else { 0.0 }),
+            yaw: env_f32("SHOT_YAW").unwrap_or(ahead),
             // Below the horizon, not level, and far enough below it that the
             // eye has ridden out far enough to show your own fighter -- see
             // `Zones::start_pitch`. **`--underfall` starts looking out** over
@@ -3416,6 +3436,7 @@ fn setup(
                         MeshMaterial3d(skin.clone()),
                         Transform::default(),
                         BodyPart { owner, joint },
+                        hitfx::Of::new(hitfx::Who::Fighter(owner)),
                     ));
                 }
                 for joint in BALLS {
@@ -3424,6 +3445,7 @@ fn setup(
                         MeshMaterial3d(skin.clone()),
                         Transform::default(),
                         BodyBall { owner, joint },
+                        hitfx::Of::new(hitfx::Who::Fighter(owner)),
                     ));
                 }
             });
@@ -8906,7 +8928,7 @@ fn tick_sim(
             // reusing a sample across them smears a four-frame press into
             // whatever the frame rate happened to be -- which makes two
             // runs of the same script diverge.
-            let scripted = demo_mode().then(|| script(&mut scripted.0, &sim.cur));
+            let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
             // The rehearsal outranks the demo script and the keyboard, and
             // ends by handing the controls back rather than looping.
             let rehearsed = sim.rehearsing.and_then(|from| {
@@ -8957,6 +8979,9 @@ fn tick_sim(
                 .tuning(sim.tunes.next());
             // The Novice's hands are the world's own now: it presses the
             // seat (`sim::salvage::Carry::press`), nothing is masked here.
+            if demo_mode() {
+                quarry::follow(&mut look, pair[0], &sim.cur);
+            }
             pair[1] = two;
             // **One keyboard readies both seats**: player two, or the dummy,
             // is in this room, and a dummy cannot press Enter.
@@ -9081,7 +9106,7 @@ fn tick_sim(
         let ticks = sim.clock.advance(time.delta_secs());
         let ticks = online::pace(&mut sim, ticks);
         for _ in 0..ticks {
-            let scripted = demo_mode().then(|| script(&mut scripted.0, &sim.cur));
+            let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
             let travel = std::mem::take(&mut sim.travel);
             let mine = scripted_or(scripted, held);
             let local = mine
@@ -9459,9 +9484,17 @@ fn aim_toward(v: sim::V3) -> u16 {
 /// Against another fighter it is the fixed beat below, which exists to exercise
 /// posing and framing. Against a creature it is the real hunter, because a
 /// fixed beat played at a monster would be a demonstration of nothing.
-fn script(hunter: &mut hunt::Hunter, w: &sim::World) -> SimInput {
+fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     if let Some(input) = shot_press(w) {
         return input;
+    }
+    let Scripted(hunter, tail) = scripted;
+    // The quarry's tail has a plan of its own (`hunt::quarry`).
+    if quarry::of(w).is_some() {
+        let plan =
+            tail.get_or_insert_with(|| hunt::quarry::QuarryPlan::new(0, w.players[0].class, 0));
+        plan.watch(w);
+        return plan.act(w);
     }
     if let Some(beast) = w.monster() {
         // A plan is for one creature. Against another, the plan for that one,
@@ -9818,6 +9851,7 @@ fn apply_poses(
     mut shadow_roots: Posed<ShadowRoot, Fighter, BodyPart, ShadowPart>,
     mut shadow_parts: Posed<ShadowPart, Fighter, BodyPart, ShadowRoot>,
     mut joints: ResMut<Joints>,
+    stricken: Res<hitfx::Stricken>,
 ) {
     let frame = interpolate(&sim.prev, &sim.cur, sim.clock.alpha());
     // The time a picture stands for: real, except under `SHOT_SLOW`, where a
@@ -9860,19 +9894,36 @@ fn apply_poses(
     let lifts: [f32; MAX_PLAYERS] = std::array::from_fn(|owner| {
         view::dodge::drawn_lift(&frame.players[owner], &skins[owner], &skeletons[owner])
     });
+    // Where each body stands this picture: with its answer to a blow
+    // (`hitfx`), which rocks it about its feet over the pose the stun gives it.
+    // The camera and the aim are read off the simulation and never move.
+    let stands: [(Vec3, Quat); MAX_PLAYERS] = std::array::from_fn(|owner| {
+        let p = frame.players[owner];
+        let (origin, turn) = body_frame(&p, fades.0[owner].turn(), lifts[owner]);
+        // A body roped to the cart's mast leans as it is swung.
+        let turn = cart::sway(&sim.prev, &sim.cur, owner) * turn;
+        let jolt = stricken.fighter(owner);
+        if jolt.stamp == 0 {
+            return (origin, turn);
+        }
+        let mut t = Transform::from_translation(origin).with_rotation(turn);
+        hitfx::Jolt {
+            about: origin,
+            ..jolt
+        }
+        .apply(&mut t);
+        (t.translation, t.rotation)
+    });
     for (fighter, mut tf) in roots.iter_mut() {
-        let p = frame.players[fighter.0];
-        let (origin, turn) = body_frame(&p, fades.0[fighter.0].turn(), lifts[fighter.0]);
+        let (origin, turn) = stands[fighter.0];
         tf.translation = origin;
-        tf.rotation = cart::sway(&sim.prev, &sim.cur, fighter.0) * turn;
+        tf.rotation = turn;
     }
 
     // The shield hand, in the arena rather than in the character's own space,
     // so whatever is holding something can be placed against it.
     for owner in 0..MAX_PLAYERS {
-        let p = frame.players[owner];
-        let (origin, turn) = body_frame(&p, fades.0[owner].turn(), lifts[owner]);
-        let turn = cart::sway(&sim.prev, &sim.cur, owner) * turn;
+        let (origin, turn) = stands[owner];
         // The body's **left** hand, which in a drawn pose is not the slot of
         // that name -- see `view::hand_joint`.
         let (at, rot) = skins[owner].box_of(&skeletons[owner], view::hand_joint(true));

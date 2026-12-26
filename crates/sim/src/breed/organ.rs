@@ -238,6 +238,9 @@ impl super::place::Place for Lit<'_> {
     fn roof(&self, at: V3) -> Option<Fx> {
         self.place.roof(at)
     }
+    fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
+        self.place.upper(x, z)
+    }
     fn wall(&self, at: V3, normal: V3, height: Fx) -> Fx {
         self.place.wall(at, normal, height)
     }

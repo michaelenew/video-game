@@ -54,6 +54,8 @@ pub struct Way {
     /// Trodden: a dirt path runs down its middle.
     pub path: bool,
     /// Water this deep over its floor, in centimetres: a river, a lake.
+    /// Where its surface comes down steeper than a body swims
+    /// (`crate::water::too_steep`) it is there to be seen and no more.
     pub water: Option<i32>,
 }
 
@@ -98,29 +100,89 @@ pub struct Pad {
 /// whose steepest slope lands at about 1.0 to 1.5 is the thing to avoid
 /// (a body walks "part way up and stops"): choose it plainly under 1.05 or
 /// plainly over, and say which.
+///
+/// **A long one** ([`ridge`]) is a rounded bar between two ends, with a
+/// radius and a height at each: the same smoothstep across it, radius and
+/// height running evenly from the first end to the second, and past an end
+/// it closes as a round mound of that end does. A round mound is the long
+/// one with both ends at one point, where the first end's numbers are the
+/// only ones read. Where its ends differ it has no step anywhere, but a
+/// crease across it at each end.
 #[derive(Clone, Copy, Debug)]
 pub struct Mound {
     pub x: i32,
     pub z: i32,
     pub radius: i32,
     pub height: i32,
+    /// The second end: its place, radius and height.
+    pub x1: i32,
+    pub z1: i32,
+    pub radius1: i32,
+    pub height1: i32,
 }
 
 /// A mound, from centimetres.
 pub const fn mound(x: i32, z: i32, radius: i32, height: i32) -> Mound {
+    ridge((x, z), (x, z), (radius, radius), (height, height))
+}
+
+/// A long mound ([`Mound`]), from centimetres: its two ends, and the radius
+/// and the height at each.
+pub const fn ridge(
+    from: (i32, i32),
+    to: (i32, i32),
+    radius: (i32, i32),
+    height: (i32, i32),
+) -> Mound {
     Mound {
-        x,
-        z,
-        radius,
-        height,
+        x: from.0,
+        z: from.1,
+        radius: radius.0,
+        height: height.0,
+        x1: to.0,
+        z1: to.1,
+        radius1: radius.1,
+        height1: height.1,
     }
 }
 
+/// How finely [`Mound::steepest`] looks across a long mound's flank.
+const ACROSS: i64 = 256;
+
 impl Mound {
-    /// The steepest this mound's own flank gets, as a slope: `1.5 *
-    /// height / radius`, half way up it.
+    /// The steepest this mound's own flank gets, as a slope. A round one's is
+    /// `1.5 * height / radius`, half way up it. A long one's also has the
+    /// slope along it, from its height and its radius changing: both parts
+    /// together, at whichever end and however far out they come to most.
     pub fn steepest(&self) -> Fx {
-        Fx::ratio(3 * self.height, 2 * self.radius.max(1))
+        let (dx, dz) = ((self.x1 - self.x) as i64, (self.z1 - self.z) as i64);
+        let len = isqrt((dx * dx + dz * dz) as u128) as i64;
+        if len == 0 {
+            return Fx::ratio(3 * self.height, 2 * self.radius.max(1));
+        }
+        const ONE: i64 = 1 << 16;
+        let (r0, r1) = (self.radius.max(1) as i64, self.radius1.max(1) as i64);
+        let (h0, h1) = (self.height as i64, self.height1 as i64);
+        // How fast the height and the radius change along it.
+        let climb = (h1 - h0) * ONE / len;
+        let widen = (r1 - r0) * ONE / len;
+        let mut most = 0u128;
+        // The height over the radius runs one way from end to end, and the
+        // square of the slope is convex in it: the ends are where it is most.
+        for (h, r) in [(h0, r0), (h1, r1)] {
+            let tall = h * ONE / r;
+            // `u`: how far in from the edge, of the radius.
+            for i in 0..=ACROSS {
+                let u = i * ONE / ACROSS;
+                let s = (u * u / ONE) * (3 * ONE - 2 * u) / ONE;
+                let ds = 6 * u * (ONE - u) / ONE;
+                let across = tall * ds / ONE;
+                let along = climb * s / ONE + (across * (ONE - u) / ONE) * widen / ONE;
+                let (a, b) = (across as i128, along as i128);
+                most = most.max((a * a + b * b) as u128);
+            }
+        }
+        Fx::from_raw(isqrt(most).min(i32::MAX as u128) as i32)
     }
 }
 
@@ -130,33 +192,148 @@ struct Heap {
     at: (i64, i64),
     radius: i64,
     height: Fx,
+    /// The run to a long mound's other end; none for a round one.
+    bar: Option<Bar>,
+}
+
+/// What a long mound has past its first end.
+#[derive(Clone, Copy, Debug)]
+struct Bar {
+    to: (i64, i64),
+    radius: i64,
+    height: Fx,
+    /// Which way it runs and how long it is ([`run_of`]).
+    dir: (i64, i64),
+    len: i64,
+}
+
+/// A mound's cross-section: its height times a smoothstep of the share of
+/// the radius left to the middle, at a distance squared from the middle.
+#[inline]
+fn dome(radius: i64, height: Fx, d2: u128) -> Fx {
+    if d2 >= (radius * radius) as u128 {
+        return Fx::ZERO;
+    }
+    let d = isqrt(d2) as i64;
+    let t = Fx::from_raw((((radius - d) << 16) / radius) as i32);
+    let s = t.mul(t).mul(Fx::from_int(3).sub(t.add(t)));
+    height.mul(s)
 }
 
 impl Heap {
-    /// **How much it raises the ground at a map point**: nothing past its
-    /// radius, its height times a smoothstep of the share of the radius
-    /// left to the middle inside it. Integers and fixed point only.
-    #[inline]
-    fn raise(&self, px: i64, pz: i64) -> Fx {
-        let (dx, dz) = (px - self.at.0, pz - self.at.1);
-        if dx.abs() >= self.radius || dz.abs() >= self.radius {
-            return Fx::ZERO;
+    fn of(m: &Mound) -> Heap {
+        let raw = |v: i32| cm(v).raw() as i64;
+        let radius = |v: i32| raw(v).clamp(1, 1 << 30);
+        let (at, to) = ((raw(m.x), raw(m.z)), (raw(m.x1), raw(m.z1)));
+        let (dir, len) = run_of(at, to);
+        Heap {
+            at,
+            radius: radius(m.radius),
+            height: cm(m.height),
+            bar: (len > 0).then(|| Bar {
+                to,
+                radius: radius(m.radius1),
+                height: cm(m.height1),
+                dir,
+                len,
+            }),
         }
-        let d2 = (dx * dx + dz * dz) as u128;
-        if d2 >= (self.radius * self.radius) as u128 {
-            return Fx::ZERO;
-        }
-        let d = isqrt(d2) as i64;
-        let t = Fx::from_raw((((self.radius - d) << 16) / self.radius) as i32);
-        let s = t.mul(t).mul(Fx::from_int(3).sub(t.add(t)));
-        self.height.mul(s)
     }
 
-    /// Can it raise anything in this box of the map?
+    /// The box of the map outside which it raises nothing: round both ends.
+    fn bounds(&self) -> ((i64, i64), (i64, i64)) {
+        let (to, r1) = self
+            .bar
+            .map_or((self.at, self.radius), |b| (b.to, b.radius));
+        let r0 = self.radius;
+        (
+            (
+                (self.at.0 - r0).min(to.0 - r1),
+                (self.at.1 - r0).min(to.1 - r1),
+            ),
+            (
+                (self.at.0 + r0).max(to.0 + r1),
+                (self.at.1 + r0).max(to.1 + r1),
+            ),
+        )
+    }
+
+    /// How far along a long mound (0..1 in 2^16ths) the point of its middle
+    /// line nearest a map point is, and that point.
+    #[inline]
+    fn along(&self, b: &Bar, px: i64, pz: i64) -> (i64, (i64, i64)) {
+        let (wx, wz) = (px - self.at.0, pz - self.at.1);
+        let along = (wx * b.dir.0 + wz * b.dir.1) >> 30;
+        let t = (along.clamp(0, b.len) << 16) / b.len;
+        let on = |a: i64, to: i64| a + (((to - a) * t) >> 16);
+        (t, (on(self.at.0, b.to.0), on(self.at.1, b.to.1)))
+    }
+
+    /// **How much it raises the ground at a map point**: nothing past its
+    /// radius, its cross-section ([`dome`]) inside it, of the radius and the
+    /// height it has where it is nearest. Integers and fixed point only.
+    #[inline]
+    fn raise(&self, px: i64, pz: i64) -> Fx {
+        let Some(b) = &self.bar else {
+            let (dx, dz) = (px - self.at.0, pz - self.at.1);
+            if dx.abs() >= self.radius || dz.abs() >= self.radius {
+                return Fx::ZERO;
+            }
+            return dome(self.radius, self.height, (dx * dx + dz * dz) as u128);
+        };
+        let (lo, hi) = self.bounds();
+        if px <= lo.0 || px >= hi.0 || pz <= lo.1 || pz >= hi.1 {
+            return Fx::ZERO;
+        }
+        let (t, c) = self.along(b, px, pz);
+        let radius = self.radius + (((b.radius - self.radius) * t) >> 16);
+        let height = crate::math::lerp(self.height, b.height, Fx::from_raw(t as i32));
+        let (dx, dz) = (px - c.0, pz - c.1);
+        dome(radius, height, (dx * dx + dz * dz) as u128)
+    }
+
+    /// Can it raise anything in this box of the map? Never no where it can;
+    /// for a long one, sometimes yes where it cannot.
     fn reaches(&self, lo: (i64, i64), hi: (i64, i64)) -> bool {
-        let dx = (lo.0 - self.at.0).max(self.at.0 - hi.0).max(0);
-        let dz = (lo.1 - self.at.1).max(self.at.1 - hi.1).max(0);
-        ((dx * dx + dz * dz) as u128) < (self.radius * self.radius) as u128
+        let Some(b) = &self.bar else {
+            let dx = (lo.0 - self.at.0).max(self.at.0 - hi.0).max(0);
+            let dz = (lo.1 - self.at.1).max(self.at.1 - hi.1).max(0);
+            return ((dx * dx + dz * dz) as u128) < (self.radius * self.radius) as u128;
+        };
+        // From the box's middle to the middle line, and as far again as the
+        // box's own corners are from its middle (their two halves summed).
+        let (mx, mz) = ((lo.0 + hi.0) / 2, (lo.1 + hi.1) / 2);
+        let (_, c) = self.along(b, mx, mz);
+        let (dx, dz) = (mx - c.0, mz - c.1);
+        let spare = (hi.0 - lo.0) / 2 + (hi.1 - lo.1) / 2 + 2;
+        let far = self.radius.max(b.radius) + spare;
+        ((dx * dx + dz * dz) as u128) < (far as u128 * far as u128)
+    }
+
+    /// **Whether it stays a margin clear of a point or a box** of the map,
+    /// `off` giving how far a point of its middle line is from that: every
+    /// disc of it, from end to end. The distance to a box along a straight
+    /// line is convex and the radius even, so their difference is, and its
+    /// least is found by thirds.
+    fn clear_of(&self, margin: i64, off: impl Fn(i64, i64) -> i64) -> bool {
+        let Some(b) = &self.bar else {
+            return off(self.at.0, self.at.1) >= self.radius + margin;
+        };
+        let spare = |t: i64| {
+            let on = |a: i64, to: i64| a + (((to - a) * t) >> 16);
+            off(on(self.at.0, b.to.0), on(self.at.1, b.to.1)) - on(self.radius, b.radius) - margin
+        };
+        let (mut lo, mut hi) = (0i64, 1i64 << 16);
+        while hi - lo > 2 {
+            let third = (hi - lo) / 3;
+            let (a, c) = (lo + third, hi - third);
+            if spare(a) < spare(c) {
+                hi = c;
+            } else {
+                lo = a;
+            }
+        }
+        (lo..=hi).chain([0, 1 << 16]).all(|t| spare(t) >= 0)
     }
 }
 
@@ -197,6 +374,10 @@ struct Seg {
     hb: Fx,
     path: bool,
     water: Option<Fx>,
+    /// **The steepest its water's surface gets**, as a slope: half way
+    /// along, where its floor's ease is steepest. Nought for level water and
+    /// for none, so a lake is asked nothing more ([`Seg::pitch_at`]).
+    pitch: Fx,
     /// How high off its floor this piece's water still reaches
     /// ([`wet_rise`]): nought for a piece with none.
     wet_rise: Fx,
@@ -334,6 +515,16 @@ impl Seg {
         )
     }
 
+    /// **How steep its water's surface is** `t` of the way along: the slope
+    /// of the ease [`Seg::across`] takes the floor by.
+    #[inline]
+    fn pitch_at(&self, t: Fx) -> Fx {
+        if self.pitch.raw() == 0 {
+            return Fx::ZERO;
+        }
+        self.pitch.mul(t.mul(Fx::ONE.sub(t)).mul(Fx::from_int(4)))
+    }
+
     /// **How far along the piece (0..1) the nearest point to a map point
     /// is, and how far off it** -- the distance rounded down. Worked in
     /// 64 bits where the numbers fit (a piece of a hundred metres or so, a
@@ -442,6 +633,11 @@ pub struct Sample {
     pub path: Fx,
     /// The water's surface, if the ground here is under it.
     pub water: Option<Fx>,
+    /// How steep the water is here, as a slope; nought where there is none.
+    /// The surface's own slope, or that of the stretch of water way whose
+    /// width this is, whichever is more: a level pool above a fall reaches
+    /// out over it, and that sheet is no more to be swum than the fall.
+    pub pitch: Fx,
     /// The same within the ways' own widths only, not up their banks: what
     /// a map is **laid out** by (growth, trees, cover), so that nothing
     /// planted moved when the water was given its banks (2026-12-22).
@@ -592,6 +788,15 @@ fn cm(v: i32) -> Fx {
     Fx::ratio(v, 100)
 }
 
+/// [`Seg::pitch`]: of a floor easing from `ya` to `yb` over `len` raw units.
+fn pitch_of(ya: Fx, yb: Fx, len: i64) -> Fx {
+    if len == 0 {
+        return Fx::ZERO;
+    }
+    let fall = (yb.raw() as i64 - ya.raw() as i64).abs();
+    Fx::from_raw((((fall * 3) << 16) / (2 * len)).min(i32::MAX as i64) as i32)
+}
+
 impl Land {
     /// **Lay out the land** from its ways and the pads of the places that
     /// keep their own floors.
@@ -609,27 +814,28 @@ impl Land {
         // through it. Its whole radius is clear of a rimmed pad's footprint
         // and the band the rim holds up round it, and of the door's ledge.
         for m in mounds {
-            let (mx, mz, r) = (
-                cm(m.x).raw() as i64,
-                cm(m.z).raw() as i64,
-                cm(m.radius).raw() as i64,
-            );
+            let heap = Heap::of(m);
+            let far = |dx: i64, dz: i64| isqrt((dx * dx + dz * dz) as u128) as i64;
             for p in &pads {
                 let Some((rim, _)) = &p.rim else { continue };
                 let band = rim.run().add(crate::arena::rim::HELD).raw() as i64;
                 let (x0, x1) = (p.lo.0.raw() as i64 - band, p.hi.0.raw() as i64 + band);
                 let (z0, z1) = (p.lo.1.raw() as i64 - band, p.hi.1.raw() as i64 + band);
-                let (dx, dz) = ((x0 - mx).max(mx - x1).max(0), (z0 - mz).max(mz - z1).max(0));
                 assert!(
-                    (dx * dx + dz * dz) as u128 >= (r * r) as u128,
+                    heap.clear_of(0, |x, z| far(
+                        (x0 - x).max(x - x1).max(0),
+                        (z0 - z).max(z - z1).max(0)
+                    )),
                     "a mound at ({}, {}) reaches a rim's band",
                     m.x,
                     m.z
                 );
-                let (ddx, ddz) = (p.door.0.raw() as i64 - mx, p.door.1.raw() as i64 - mz);
-                let reach = r + ledge_reach(rim).raw() as i64;
+                let door = (p.door.0.raw() as i64, p.door.1.raw() as i64);
                 assert!(
-                    (ddx * ddx + ddz * ddz) as u128 >= (reach * reach) as u128,
+                    heap.clear_of(ledge_reach(rim).raw() as i64, |x, z| far(
+                        door.0 - x,
+                        door.1 - z
+                    )),
                     "a mound at ({}, {}) reaches a room's door",
                     m.x,
                     m.z
@@ -651,6 +857,9 @@ impl Land {
                     hb: cm(q.half),
                     path: way.path,
                     water: way.water.map(cm),
+                    pitch: way
+                        .water
+                        .map_or(Fx::ZERO, |_| pitch_of(cm(p.y), cm(q.y), len)),
                     wet_rise: way.water.map_or(Fx::ZERO, |d| wet_rise(cm(d))),
                     flood: DRY,
                     lo: (raw(p.x).min(raw(q.x)), raw(p.z).min(raw(q.z))),
@@ -669,14 +878,7 @@ impl Land {
         let mut land = Land {
             segs,
             pads,
-            heaps: mounds
-                .iter()
-                .map(|m| Heap {
-                    at: (cm(m.x).raw() as i64, cm(m.z).raw() as i64),
-                    radius: (cm(m.radius).raw() as i64).clamp(1, 1 << 30),
-                    height: cm(m.height),
-                })
-                .collect(),
+            heaps: mounds.iter().map(Heap::of).collect(),
             id: LAID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             ..Land::default()
         };
@@ -791,12 +993,8 @@ impl Land {
         // A mound reaches its radius and no further: the rest of its cell's
         // list is not asked about it ([`Heap::reaches`]).
         for h in &self.heaps {
-            out.push((
-                h.at.0 - h.radius,
-                h.at.1 - h.radius,
-                h.at.0 + h.radius,
-                h.at.1 + h.radius,
-            ));
+            let (lo, hi) = h.bounds();
+            out.push((lo.0, lo.1, hi.0, hi.1));
         }
         out
     }
@@ -1099,6 +1297,10 @@ impl Land {
         let mut path = SKY_HIGH;
         let mut water: Option<Fx> = None;
         let mut channel: Option<Fx> = None;
+        // The slope of `water`'s surface here, and of the water ways whose
+        // own width this is.
+        let mut pitch = Fx::ZERO;
+        let mut own = Fx::ZERO;
         // The highest any trodden way or pad holds the ground up to: its
         // floor on it, falling away off its edge as an embankment. What lets
         // a path climb above the valley it leaves, to a room on a rise.
@@ -1181,14 +1383,23 @@ impl Land {
                     && water.is_none_or(|w| s.flood.raw() > w.raw())
                 {
                     water = Some(s.flood);
+                    // Water let into a cut lies level.
+                    pitch = Fx::ZERO;
                 }
                 if let Some(depth) = s.water {
+                    if d.raw() <= half.raw() {
+                        own = own.max(s.pitch_at(t));
+                    }
                     // Over the way's width `r` is nought; past it, up
                     // the bank while that is still under the surface.
                     if r.raw() < s.wet_rise.raw() {
                         let surface = floor.add(depth);
                         if water.is_none_or(|w| surface.raw() > w.raw()) {
                             water = Some(surface);
+                            pitch = s.pitch_at(t);
+                        } else if water == Some(surface) {
+                            // Two that meet at one height: the gentler.
+                            pitch = pitch.min(s.pitch_at(t));
                         }
                         if d.raw() <= half.raw() && channel.is_none_or(|w| surface.raw() > w.raw())
                         {
@@ -1312,11 +1523,17 @@ impl Land {
             .sub(slept.div(Fx::from_int(24)).min(Fx::ratio(1, 2)))
             .mul(Fx::ONE.sub(carve));
         let height = best.add(noise(x, z).mul(amp)).add(crag.mul(smooth));
+        let water = water.filter(|w| height.raw() < w.raw());
         Sample {
             height,
             rise: best_rise,
             path,
-            water: water.filter(|w| height.raw() < w.raw()),
+            water,
+            pitch: if water.is_some() {
+                pitch.max(own)
+            } else {
+                Fx::ZERO
+            },
             channel: channel.filter(|w| height.raw() < w.raw()),
         }
     }
@@ -1353,6 +1570,44 @@ impl Land {
 mod tests {
     use super::*;
 
+    /// **A mound is never ruled out of a box it raises**, round or long.
+    #[test]
+    fn a_mound_is_never_ruled_out_where_it_raises() {
+        let mut seed = 11u64;
+        let mut roll = move |span: i64| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 20) as i64 % span
+        };
+        let mut raised = 0;
+        for _ in 0..2_000 {
+            let mut v = |span: i64| roll(span) as i32;
+            let m = ridge(
+                (v(8_000), v(8_000)),
+                (v(8_000), v(8_000)),
+                (1 + v(3_000), 1 + v(3_000)),
+                (1 + v(2_000), 1 + v(2_000)),
+            );
+            let heap = Heap::of(&m);
+            let (lo, hi) = heap.bounds();
+            for _ in 0..200 {
+                let p = (lo.0 + roll(hi.0 - lo.0), lo.1 + roll(hi.1 - lo.1));
+                if heap.raise(p.0, p.1) == Fx::ZERO {
+                    continue;
+                }
+                raised += 1;
+                // Boxes holding the point, down to the point itself.
+                for side in [0, 1 << 16, (CELL_M << 16) / FINE - 1] {
+                    let from = (p.0 - roll(side + 1), p.1 - roll(side + 1));
+                    let to = (from.0 + side, from.1 + side);
+                    assert!(heap.reaches(from, to), "{m:?} at {p:?}, side {side}");
+                }
+            }
+        }
+        assert!(raised > 100_000, "{raised}");
+    }
+
     /// **A piece passed over is a piece that changes nothing**: the land at
     /// points all over both maps, and close about every way, worked out with
     /// the pieces that cannot matter left out and with every one measured.
@@ -1378,8 +1633,8 @@ mod tests {
                     land.work_out_with::<false>(x, z, true, true),
                 );
                 assert_eq!(
-                    (a.height, a.rise, a.path, a.water, a.channel),
-                    (b.height, b.rise, b.path, b.water, b.channel),
+                    (a.height, a.rise, a.path, a.water, a.pitch, a.channel),
+                    (b.height, b.rise, b.path, b.water, b.pitch, b.channel),
                     "at {x:?}, {z:?}"
                 );
                 for &k in land.near(x, z).0 {

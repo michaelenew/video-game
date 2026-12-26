@@ -395,7 +395,8 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
         }
         K::Cuts => b.rod(e.pos, e.cuts_end(), Fx::ratio(1, 5), LIGHT),
         K::Bear => {
-            if let Some((from, to, thick)) = e.bear_arm() {
+            if e.age <= 4 {
+                let (from, to, thick) = e.bear_arm_at(sim::tuning::bear_swing());
                 b.rod(from, to, thick, LIGHT);
             }
         }

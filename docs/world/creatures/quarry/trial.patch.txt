@@ -1,0 +1,145 @@
+diff --git a/crates/sim/src/breed/bred.rs b/crates/sim/src/breed/bred.rs
+index e1fb7e07..e6b0cc0a 100644
+--- a/crates/sim/src/breed/bred.rs
++++ b/crates/sim/src/breed/bred.rs
+@@ -376,18 +376,13 @@ pub const TABLE: &[Bred] = &[
+         want: "",
+         genome:
+             Genome {
+-                stance: Stance::Level, head: HeadKind::Merged,
+-                segments: Segments { thorax: false, abdomen: false, tail: Tail::None },
+-                limbs: [
+-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(17127), girth: Fx::from_raw(36765) }),
+-                    None,
+-                    None,
+-                    Some(LimbPair { role: Role::Walk, build: Build::Stub, tip: Tip::Pad, length: Fx::from_raw(19899), girth: Fx::from_raw(32553) }),
+-                ],
+-                minors: Minors { jaw: Jaw::Maw, crown: Crown::Frill, tail_tip: TailTip::Plain, hide: Hide::Slick, back: Back::Sacs },
+-                sliders: Sliders { size: Fx::from_raw(45207), mass: Fx::from_raw(40935), pitch: Fx::from_raw(0), speed: Fx::from_raw(19805), reaction: Fx::from_raw(28091), aggression: Fx::from_raw(16867), tempo: Fx::from_raw(19128), guard: Fx::from_raw(19971) },
+-                form: Form { trunk: 0, burrow: Burrow::Auto, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
+-                mind: Mind { senses: Senses { eyes: Eyes::Sharp, dark: true, motion: false, hearing: false, vibration: false, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: true, lure: false },
++                stance: Stance::Limbless, head: HeadKind::Merged,
++                segments: Segments { thorax: false, abdomen: false, tail: Tail::Level },
++                limbs: [None, None, None, None],
++                minors: Minors { jaw: Jaw::Maw, crown: Crown::None, tail_tip: TailTip::Blade, hide: Hide::Plates, back: Back::Ridge },
++                sliders: Sliders { size: Fx::from_raw(65536), mass: Fx::from_raw(45000), pitch: Fx::from_raw(0), speed: Fx::from_raw(39000), reaction: Fx::from_raw(28091), aggression: Fx::from_raw(16867), tempo: Fx::from_raw(19128), guard: Fx::from_raw(19971) },
++                form: Form { trunk: 0, burrow: Burrow::Always, medium: Medium::Land, ball: false, neck: 0, lean: Lean::Off },
++                mind: Mind { senses: Senses { eyes: Eyes::None, dark: false, motion: false, hearing: true, vibration: true, smell: false }, ambush: false, fear: Fear::Fight, den: Fx::from_raw(0), scavenger: false, shy: false, swarm: Swarm { count: 0, spread: Fx::from_raw(0) }, curious: false, lure: false },
+                 organ: Organ { glow: Fx::from_raw(0), spit: false, magic: Magic::None, schools: Schools::NONE },
+             },
+         fit: 50509, plausible: 63378, reads: 63899, total: 58412,
+diff --git a/crates/sim/src/breed/world.rs b/crates/sim/src/breed/world.rs
+index 31c97f4e..4bfc2b8c 100644
+--- a/crates/sim/src/breed/world.rs
++++ b/crates/sim/src/breed/world.rs
+@@ -2295,10 +2295,98 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
+                 name: p.name,
+             };
+         }
++        if l.kind == 14 {
++            return quarry_trial(l, now, &body, out);
++        }
+         body.part_count
+     })
+ }
+ 
++/// A TRIAL FOR ONE PICTURE, in floats, never to be merged: the generated
++/// body's own trunk segment (its thickness and its tail's taper) laid along a
++/// curve out of the ground, with its plated hide as separate plates, one off.
++fn quarry_trial(l: &Live, now: i32, body: &build::Body, out: &mut [PartBox; MAX_PARTS]) -> usize {
++    let f = |v: Fx| v.raw() as f32 / 65536.0;
++    let q = |v: f32| Fx::from_raw((v * 65536.0) as i32);
++    let of = |name: &str| (0..body.part_count).find(|&i| body.parts[i].name == name);
++    let thick = |i: usize| {
++        let p = &body.parts[i];
++        f(p.shape.max.y.sub(p.shape.min.y)) * 0.5
++    };
++    let trunk = thick(of("segment").unwrap());
++    let taper = thick(of("tail5").unwrap()) / trunk;
++    let yaw = f(l.facing()) * std::f32::consts::TAU;
++    let (sy, cy) = yaw.sin_cos();
++    let t = now as f32 / 60.0;
++    let keys = [
++        [20.0, -5.0, 0.0],
++        [19.0, 17.0, -3.0],
++        [2.0, 21.0 + (t * 1.3).sin(), 5.0],
++        [-17.0, 7.0 + 2.0 * (t * 1.7).sin(), 10.0],
++    ];
++    let at = |u: f32| -> [f32; 3] {
++        let v = 1.0 - u;
++        let w = [v * v * v, 3.0 * v * v * u, 3.0 * v * u * u, u * u * u];
++        let mut p = [0.0; 3];
++        for k in 0..4 {
++            for a in 0..3 {
++                p[a] += w[k] * keys[k][a];
++            }
++        }
++        [p[0] * cy - p[2] * sy, p[1], p[0] * sy + p[2] * cy]
++    };
++    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
++    let len = |a: [f32; 3]| (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
++    let unit = |a: [f32; 3]| a.map(|c| c / len(a).max(0.001));
++    let cross = |a: [f32; 3], b: [f32; 3]| {
++        [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
++    };
++    let v3q = |a: [f32; 3]| V3::new(q(a[0]), q(a[1]), q(a[2]));
++    let pos = l.pos();
++    let mut n = 0;
++    let mut put = |c: [f32; 3], axes: [[f32; 3]; 3], half: [f32; 3], name| {
++        out[n] = PartBox {
++            centre: pos.add(v3q(c)),
++            axes: axes.map(v3q),
++            half: v3q(half),
++            name,
++        };
++        n += 1;
++    };
++    const SEGMENTS: usize = 11;
++    for i in 0..SEGMENTS {
++        let (a, b) = (at(i as f32 / 11.0), at((i + 1) as f32 / 11.0));
++        let u = (i as f32 + 0.5) / 11.0;
++        // Thickness: the trunk's at the root, past the generator's own taper
++        // to a tip.
++        let r = trunk * 0.72 * (1.0 - (1.0 - taper * 0.55) * u * u.sqrt());
++        let d = unit(sub(b, a));
++        let long = len(sub(b, a)) * 0.5;
++        let c = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
++        // Its back is the outside of the curve.
++        let side = unit(cross(d, [sy, 0.0, -cy]));
++        let up = if side[1] < 0.0 { side.map(|c| -c) } else { side };
++        let side = cross(d, up);
++        let on = |k: f32, m: f32| {
++            [0, 1, 2].map(|e| c[e] + (up[e] * k.cos() + side[e] * k.sin()) * m)
++        };
++        put(c, [d, side, up], [long * 1.08, r * 0.86, r * 0.86], "tail");
++        for k in [0.0f32, -0.95, 0.95] {
++            // One plate is off: the socket an iron goes into.
++            if i == 4 && k > 0.0 {
++                continue;
++            }
++            let u2 = [0, 1, 2].map(|e| up[e] * k.cos() + side[e] * k.sin());
++            let s2 = cross(d, u2);
++            put(on(k, r * 0.92), [d, s2, u2], [long * 1.0, r * 0.62, r * 0.2], "shell");
++        }
++        if i % 3 == 1 {
++            put(on(0.0, r * 1.35), [d, side, up], [long * 0.3, r * 0.12, r * 0.4], "ridge");
++        }
++    }
++    n
++}
++
+ // ---------------------------------------------------------------------------
+ // Swarms: one record, drawn as many
+ // ---------------------------------------------------------------------------
+diff --git a/crates/sim/tests/zz_quarry.rs b/crates/sim/tests/zz_quarry.rs
+new file mode 100644
+index 00000000..f74f4492
+--- /dev/null
++++ b/crates/sim/tests/zz_quarry.rs
+@@ -0,0 +1,6 @@
++use sim::breed::world::{self, PartBox}; use sim::beast::MAX_PARTS; use sim::*;
++#[test] fn look(){ let w=World::bred_hunt([Class::Champion;2],14,40); let mut w=w; for _ in 0..30 { w.advance([Input::default();2]); }
++ let z=PartBox{centre:V3::ZERO,axes:[V3::ZERO;3],half:V3::ZERO,name:""}; let mut b=[z;MAX_PARTS]; let s=w.bred.slot_of(14); println!("slot {s:?}"); let Some(s)=s else {return}; let l=w.bred.live[s];
++ let n=world::boxes(&l,w.frame as i32,w.map_origin(),&mut b); let f=|v:Fx| v.to_f32_for_render(); println!("{n} boxes, act {} health {}",l.act,l.health);
++ for p in &b[..n]{ println!("{:<16} at {:6.1} {:5.1} {:6.1} half {:4.1} {:4.1} {:4.1}",p.name,f(p.centre.x)-f(l.pos().x),f(p.centre.y),f(p.centre.z)-f(l.pos().z),f(p.half.x),f(p.half.y),f(p.half.z)); }
++ let (m,k)=world::moves_of(14); for x in m[..k].iter().flatten(){ println!("{:?} reach {:.1} startup {} active {} dmg {}",x.kind,f(x.reach),x.startup,x.active,x.damage);} }

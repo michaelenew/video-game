@@ -8,6 +8,12 @@
 //! for a hit, and does nothing for a miss. The body's own
 //! reaction is Look's, and the creatures' bars go slim (`bars::SLIM`).
 //!
+//! **A fighter struck is shown as a creature struck is** (the owner,
+//! 2026-12-25: "Combat looks the same both ways"): after the creatures' slots
+//! comes one a seat ([`FIGHTERS_AT`]), through the same loop. What differs is
+//! only who may be named (`fighter`), and the watched seat's own body, which
+//! has no number and no total.
+//!
 //! A hit is a creature's health going below the least it has lately been, the
 //! rule `bars::Memory` has, so a rollback that lands a hit again shows it
 //! once. Fed every simulated frame, so two hits in one picture are two
@@ -15,11 +21,20 @@
 
 use crate::bars::{self, CRITTERS_AT, Creature, REWIND, SLOTS};
 use sim::World;
+use sim::breed::world::LIVE;
 use sim::effects::{MAX_EFFECTS, Struck};
+use sim::monster::MAX_MONSTERS;
 use sim::state::{Action, MAX_PLAYERS};
 
+mod fighter;
 mod place;
-pub use place::{Place, place};
+use fighter::{Named, Seat, Since};
+pub use place::{Place, place, place_from};
+
+/// Where the fighters' slots start, a seat each, after every creature's.
+pub const FIGHTERS_AT: usize = bars::SLOTS;
+/// A slot for every body that can be struck.
+pub const BODIES: usize = SLOTS + MAX_PLAYERS;
 
 /// What `--hits` asked for: the one place the word is read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -165,7 +180,7 @@ pub struct Drawn {
     pub alpha: f32,
     pub heavy: bool,
     pub killed: bool,
-    /// The creature's slot (`bars`'), whose total the stream passes.
+    /// The body's slot ([`BODIES`]), whose total the stream passes.
     pub slot: usize,
 }
 
@@ -214,7 +229,7 @@ pub struct Rising {
 /// What the blows of one flurry add up to, to stand over the creature.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Total {
-    /// The creature's slot (`bars`'), to stand it over that bar.
+    /// The body's slot ([`BODIES`]), to stand it over that bar.
     pub slot: usize,
     pub crown: [f32; 3],
     pub amount: i32,
@@ -263,6 +278,10 @@ pub struct Blow {
     pub share: f32,
     /// Nobody, for what has no striker: a burn, another creature.
     pub by: Option<By>,
+    /// The creature (`bars`' slot) whose blow met a fighter.
+    pub beast: Option<u8>,
+    /// A tick of a burn or a bleed somebody laid on a fighter: `by` says whose.
+    pub tick: bool,
     /// It took the last of the creature's health.
     pub killed: bool,
 }
@@ -285,6 +304,8 @@ struct Track {
     amount: i32,
     share: f32,
     by: Option<By>,
+    beast: Option<u8>,
+    tick: bool,
     killed: bool,
     /// The flurry: its sum, how many blows, and the creature's crown.
     total: i32,
@@ -297,32 +318,38 @@ struct Track {
 
 #[derive(Clone, Debug)]
 pub struct Hits {
-    tracks: [Track; SLOTS],
+    tracks: [Track; BODIES],
     numbers: [Option<Number>; NUMBERS],
     next: usize,
     frame: u32,
     /// The heaviest blow yet, which the others are measured against.
     heaviest: i32,
     hit: Option<u32>,
-    /// Every fighter's health a frame ago.
-    fighters: [i32; MAX_PLAYERS],
+    /// Every seat a frame ago, and the one watched.
+    seats: [Seat; MAX_PLAYERS],
+    watched: usize,
     /// Whose blow had met something, and what each effect had struck, a frame
     /// ago: what has changed is what struck now.
     met: [bool; MAX_PLAYERS],
+    monsters_met: [bool; MAX_MONSTERS],
+    bred_met: [u8; LIVE],
     caught: [(u16, Struck); MAX_EFFECTS],
 }
 
 impl Default for Hits {
     fn default() -> Hits {
         Hits {
-            tracks: [Track::default(); SLOTS],
+            tracks: [Track::default(); BODIES],
             numbers: [None; NUMBERS],
             next: 0,
             frame: 0,
             heaviest: 1,
             hit: None,
-            fighters: [0; MAX_PLAYERS],
+            seats: [Seat::default(); MAX_PLAYERS],
+            watched: 0,
             met: [false; MAX_PLAYERS],
+            monsters_met: [false; MAX_MONSTERS],
+            bred_met: [0; LIVE],
             caught: [(0, Struck::EMPTY); MAX_EFFECTS],
         }
     }
@@ -331,7 +358,10 @@ impl Default for Hits {
 /// The body in this slot has died and still lies there: the blow that killed
 /// it took all it had left.
 fn dead(w: &World, slot: usize) -> bool {
-    if slot < CRITTERS_AT {
+    if slot >= FIGHTERS_AT {
+        let seat = slot - FIGHTERS_AT;
+        w.is_present(seat) && w.players[seat].health <= 0
+    } else if slot < CRITTERS_AT {
         w.monsters[slot].is_some_and(|m| !m.alive())
     } else if slot < bars::BRED_AT {
         let c = &w.critters[slot - CRITTERS_AT];
@@ -358,7 +388,7 @@ impl Hits {
     /// Whose blow landed this frame: an arm that has just met something, or
     /// something thrown that has just caught somebody; failing both, a
     /// fighter whose move is out.
-    fn striker(&mut self, w: &World) -> Option<By> {
+    fn striker(&mut self, w: &World, since: &mut Since) -> Option<By> {
         let (mut arm, mut thrown, mut out) = (None, None, None);
         for (seat, p) in w.players.iter().enumerate() {
             let kind = p.action.attack_kind();
@@ -370,6 +400,7 @@ impl Hits {
                 };
                 if p.hit_used && !self.met[seat] {
                     arm = arm.or(Some(by));
+                    since.arm[seat] = true;
                 }
                 if matches!(p.action, Action::Active { .. }) {
                     out = out.or(Some(by));
@@ -385,6 +416,7 @@ impl Hits {
             };
             // A younger one is another in the same slot: it had struck nobody.
             let had = if e.age > was.0 { was.1 } else { Struck::EMPTY };
+            since.caught(w, slot, had);
             if (e.struck.0.iter().zip(had.0)).any(|(now, had)| now & !had != 0) {
                 thrown = thrown.or(Some(By {
                     seat: e.owner,
@@ -396,6 +428,25 @@ impl Hits {
         arm.or(thrown).or(out)
     }
 
+    /// The creatures whose blow has just met somebody.
+    fn beasts(&mut self, w: &World, since: &mut Since) {
+        for (i, m) in w.monsters.iter().enumerate() {
+            let used = m.as_ref().is_some_and(|m| m.hit_used);
+            since.monsters[i] = used && !self.monsters_met[i];
+            self.monsters_met[i] = used;
+        }
+        for (i, l) in w.bred.live.iter().enumerate() {
+            let struck = if w.bred.on && l.here() { l.struck } else { 0 };
+            let new = struck & !self.bred_met[i];
+            self.bred_met[i] = struck;
+            for (v, by) in since.bred.iter_mut().enumerate() {
+                if new >> v & 1 != 0 {
+                    *by = Some(i);
+                }
+            }
+        }
+    }
+
     /// One simulated frame. `heaviest` is the hardest blow the fighter in
     /// `seat` has, so a light one looks light before a heavy one has landed.
     pub fn frame(&mut self, w: &World, seat: usize, heaviest: i32) {
@@ -403,16 +454,25 @@ impl Hits {
         if w.frame + REWIND < self.frame {
             *self = Hits::default();
         }
+        // Ground not yet seen: nothing here is a rollback's.
+        let forward = w.frame > self.frame;
+        self.watched = seat;
         self.frame = self.frame.max(w.frame);
         self.heaviest = self.heaviest.max(heaviest);
         let now = self.frame;
         let creatures = bars::collect(w, w, 1.0);
-        let by = self.striker(w);
-        for (slot, c) in creatures.iter().enumerate() {
+        let mut since = Since::default();
+        let by = self.striker(w, &mut since);
+        self.beasts(w, &mut since);
+        let bodies = creatures
+            .into_iter()
+            .chain((0..MAX_PLAYERS).map(|s| fighter::creature(w, s)));
+        for (slot, c) in bodies.enumerate() {
+            let fought = slot.checked_sub(FIGHTERS_AT);
             let t = &mut self.tracks[slot];
             // **The one rule of a kill**: this blow leaves it no health --
             // seen on the body at nothing, or on the body gone dead.
-            let (lost, killed) = match c {
+            let (lost, killed) = match &c {
                 Some(c) => {
                     if t.key != c.key || now.saturating_sub(t.seen) > REWIND {
                         *t = Track {
@@ -421,6 +481,18 @@ impl Hits {
                             low_frame: now,
                             ..Track::default()
                         };
+                    }
+                    // A fighter healed, drinking or standing up again: from
+                    // here a fall is a new blow. A creature heals seldom, and
+                    // is left to the rule below.
+                    if let Some(s) = fought
+                        && forward
+                        && c.health > self.seats[s].health
+                    {
+                        if fighter::stood_up(w, s, &self.seats[s]) {
+                            (t.total, t.count, t.last) = (0, 0, None);
+                        }
+                        (t.low, t.low_frame) = (c.health, now);
                     }
                     t.seen = now;
                     (t.at, t.beside) = start(c);
@@ -446,6 +518,28 @@ impl Hits {
             if lost <= 0 {
                 continue;
             }
+            // **Who**: a creature's is whoever's blow is out; a fighter's must
+            // be somebody, or it is no blow.
+            let (lost, who) = match fought {
+                None => (
+                    lost,
+                    Named {
+                        by,
+                        beast: None,
+                        tick: false,
+                    },
+                ),
+                Some(v) => {
+                    let lost = fighter::not_paid(w, v, &self.seats[v], lost);
+                    let who = (lost > 0)
+                        .then(|| fighter::named(w, v, &self.seats, &since, lost))
+                        .flatten();
+                    let Some(who) = who else {
+                        continue;
+                    };
+                    (lost, who)
+                }
+            };
             t.column = match t.last {
                 Some(last) if now - last < LIFE => t.column + 1,
                 _ => 0,
@@ -457,7 +551,11 @@ impl Hits {
             // (`place`, what is drawn there), followed a part of the way from
             // where the string has had it; today's place when it has none.
             let middle = t.at;
-            let met = place(w, slot, by).map_or(middle, |p| p.at);
+            let met = match who.beast {
+                Some(beast) => place_from(w, slot, usize::from(beast)),
+                None => place(w, slot, who.by.filter(|_| !who.tick)),
+            }
+            .map_or(middle, |p| p.at);
             let follow = if t.count == 0 { 1.0 } else { FOLLOW };
             for k in 0..3 {
                 t.lean[k] += (met[k] - middle[k] - t.lean[k]) * follow;
@@ -466,8 +564,19 @@ impl Hits {
             t.count += 1;
             t.last = Some(now);
             self.heaviest = self.heaviest.max(lost);
-            (t.amount, t.by, t.killed) = (lost, by, killed);
+            (t.amount, t.by, t.killed) = (lost, who.by, killed);
+            (t.beast, t.tick) = (who.beast, who.tick);
             t.share = lost as f32 / self.heaviest as f32;
+            // The crosshair: any blow on a creature, and on a fighter only the
+            // watched seat's own.
+            let mine = who.by.is_some_and(|b| usize::from(b.seat) == seat) && !who.tick;
+            if fought.is_none() || mine {
+                self.hit = Some(now);
+            }
+            // Your own body has no number: you see what it shows.
+            if fought == Some(seat) {
+                continue;
+            }
             self.numbers[self.next] = Some(Number {
                 at: t.at,
                 beside: t.beside,
@@ -482,22 +591,9 @@ impl Hits {
                 slot,
             });
             self.next = (self.next + 1) % NUMBERS;
-            self.hit = Some(now);
         }
-        self.fought(w, seat, now);
-    }
-
-    /// A blow of this fighter's that took health off another fighter: those
-    /// have no track of their own yet, and it warms the crosshair the same.
-    /// A blow that meets nothing, or does nothing, does not.
-    fn fought(&mut self, w: &World, seat: usize, now: u32) {
-        let p = &w.players[seat];
-        let out = matches!(p.action, Action::Active { .. }) && p.hit_used;
-        for (i, (other, was)) in w.players.iter().zip(&mut self.fighters).enumerate() {
-            if out && i != seat && other.health < *was {
-                self.hit = Some(now);
-            }
-            *was = other.health;
+        for (s, was) in self.seats.iter_mut().enumerate() {
+            was.keep(w, s);
         }
     }
 
@@ -574,11 +670,12 @@ impl Hits {
         old.iter().chain(new).flatten()
     }
 
-    /// The running totals: a creature struck twice or more, lately.
+    /// The running totals: a body struck twice or more, lately, but your own.
     pub fn totals(&self) -> impl Iterator<Item = Total> + '_ {
-        self.tracks.iter().enumerate().filter_map(|(slot, t)| {
+        let own = FIGHTERS_AT + self.watched;
+        self.tracks.iter().enumerate().filter_map(move |(slot, t)| {
             let ago = self.frame.saturating_sub(t.last?);
-            (t.count >= 2 && ago < TOTAL_STAND).then(|| Total {
+            (slot != own && t.count >= 2 && ago < TOTAL_STAND).then(|| Total {
                 slot,
                 crown: t.crown,
                 amount: t.total,
@@ -593,7 +690,7 @@ impl Hits {
         })
     }
 
-    /// The last blow on the creature in this slot (`bars`' slots). What the
+    /// The last blow on the body in this slot ([`BODIES`]). What the
     /// body's own reaction starts from, so that it and the number are one
     /// event. Two in one frame are one blow of both their weights.
     pub fn struck(&self, slot: usize) -> Option<Blow> {
@@ -603,6 +700,8 @@ impl Hits {
             amount: t.amount,
             share: t.share,
             by: t.by,
+            beast: t.beast,
+            tick: t.tick,
             killed: t.killed,
         })
     }
