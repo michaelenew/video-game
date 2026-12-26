@@ -158,8 +158,6 @@ pub struct Crystals {
     drawn: HashMap<(Layer, i32, i32), (Entity, usize)>,
     material: Option<Handle<StandardMaterial>>,
     glow: Option<Handle<StandardMaterial>>,
-    /// The lid's lit crystal, once drawn.
-    lip: Option<Entity>,
 }
 
 impl Crystals {
@@ -168,14 +166,11 @@ impl Crystals {
         for (_, (e, _)) in self.drawn.drain() {
             commands.entity(e).despawn();
         }
-        if let Some(e) = self.lip.take() {
-            commands.entity(e).despawn();
-        }
     }
 
     /// Is anything drawn?
     pub fn any(&self) -> bool {
-        !self.drawn.is_empty() || self.lip.is_some()
+        !self.drawn.is_empty()
     }
 
     /// Vertices resident, near and far.
@@ -294,6 +289,55 @@ fn climbs(c: &Cluster) -> bool {
 /// Which way a facet faces the light the shards are shaded by: from the
 /// side and below, as the pit's own glow reaches a hanging thing.
 const FACET_LIGHT: Vec3 = Vec3::new(0.35, -0.55, 0.45);
+
+/// **The lit crystal on the lid's edge**, the solid the course stands there,
+/// unlit like every shard: a faceted spike with shorter points round its foot,
+/// all inside its cone's box. `origin` is the map's origin.
+pub fn lip(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    origin: Vec3,
+    scenery: impl Bundle,
+) {
+    let [lit, _] = sim::underfall::course::lip_crystals();
+    let c = crate::forms::field::cone(&lit);
+    let mid = Vec3::new(c.x, (c.foot + c.top) * 0.5, c.z);
+    let mut kit = Kit::new();
+    crate::forms::field::spire(&mut kit, &c, |t, facet| look::crystal::shard(0.2, t, facet));
+    let foot = Vec3::new(0.0, c.foot - mid.y, 0.0);
+    let wide = c.radius(c.foot);
+    for k in 0..6u32 {
+        let h = |salt| hash01(k, salt, 271);
+        let turn = (k as f32 + 0.6 * h(1)) / 6.0 * std::f32::consts::TAU;
+        let out = Vec3::new(turn.cos(), 0.0, turn.sin());
+        let long = 5.0 + 9.0 * h(2);
+        // Leaning out no further than its box lets it.
+        let lean = wide * 0.45 / long;
+        shard(
+            &mut kit,
+            foot + out * wide * 0.4,
+            Vec3::Y + out * lean,
+            long,
+            0.45 + 0.4 * h(3),
+            0.1 + 0.5 * h(4),
+            271 + k,
+        );
+    }
+    commands.spawn((
+        Mesh3d(meshes.add(drawn_only(kit.build()))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::WHITE,
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        })),
+        Transform::from_translation(mid - origin),
+        bevy::pbr::NotShadowCaster,
+        scenery,
+        Name::new("the lid's crystal"),
+    ));
+}
 
 /// **One shard**: a six-sided prism hung from `root` along `axis`, `len`
 /// long and `rad` across, with a pointed tip: a band of faces up to the
@@ -825,27 +869,6 @@ pub fn update(
             })
         })
         .clone();
-    // **The lit crystal on the lid's edge**, the solid the course stands
-    // there, unlit like every shard: seen from the Lip, so never culled.
-    if l.lip.is_none() {
-        let [lit, _] = sim::underfall::course::lip_crystals();
-        let c = crate::forms::field::cone(&lit);
-        let mut kit = Kit::new();
-        crate::forms::field::spire(&mut kit, &c, |t, facet| look::crystal::shard(0.2, t, facet));
-        let origin = Vec3::new(c.x, (c.foot + c.top) * 0.5, c.z);
-        let e = commands
-            .spawn((
-                Mesh3d(meshes.add(drawn_only(kit.build()))),
-                MeshMaterial3d(material.clone()),
-                Transform::from_translation(origin),
-                Visibility::default(),
-                ChildOf(root),
-                bevy::pbr::NotShadowCaster,
-                Name::new("the lid's crystal"),
-            ))
-            .id();
-        l.lip = Some(e);
-    }
     let table = crystals::table();
     let mut behind = false;
     for (n, &(_, key)) in wanted.iter().enumerate() {

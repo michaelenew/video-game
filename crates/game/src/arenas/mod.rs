@@ -429,6 +429,13 @@ pub fn dress(
             Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,
         );
+        crate::crystal::lip(
+            &mut commands,
+            &mut meshes,
+            materials.standard,
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
         crate::lightwell::pools(
             &mut commands,
             &mut meshes,
@@ -1113,6 +1120,14 @@ fn painted_mesh(
     {
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
+    }
+    // **The lip's crystal and its rock**, standing on the bowl's ground: the
+    // crystal is drawn unlit with the rest (`crystal::lip`).
+    if look.id == ArenaId::UNDERFALL
+        && let Some(thing) = crate::forms::field::lip_drawn(solid)
+    {
+        return (thing == crate::forms::field::Thing::Twin)
+            .then(|| (crate::forms::field::stone_spire(solid), None, at));
     }
     // **The mat, the Tumble, the peg and the crystals on the lid**:
     // `forms::field`.

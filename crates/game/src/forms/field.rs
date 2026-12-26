@@ -113,6 +113,22 @@ fn of_the_flight(s: &Solid) -> bool {
     matches!(s.shape, Shape::Turned { .. }) && (s.material == Material::Stone || cone(s).foot < TOP)
 }
 
+/// **The lip's two spires as the bowl's boxes are drawn**, moved down to the
+/// lid's own heights (`stream::as_drawn`): which of the two this is.
+pub fn lip_drawn(s: &Solid) -> Option<Thing> {
+    let down = sim::Fx::ratio(sim::underfall::bowl::DATUM, 100);
+    lip_solids()
+        .into_iter()
+        .find(|(a, _)| {
+            a.material == s.material
+                && a.min.x == s.min.x
+                && a.min.z == s.min.z
+                && a.min.y.sub(down) == s.min.y
+                && a.max.y.sub(down) == s.max.y
+        })
+        .map(|(_, t)| t)
+}
+
 /// The lit crystal and its dark twin on the lid's edge.
 fn lip_solids() -> [(Solid, Thing); 2] {
     let [a, b] = sim::underfall::course::lip_crystals();
@@ -183,6 +199,16 @@ pub fn under_the_lid(thing: Thing) -> bool {
 
 /// **A lump drawn**, about its middle: the mesh that casts shadows and the
 /// soft things that do not.
+/// **The rock across from the lit crystal**, a faceted spike of stone inside
+/// its cone, mossed at the foot.
+pub fn stone_spire(s: &Solid) -> Mesh {
+    let mut kit = Kit::new();
+    spire(&mut kit, &cone(s), |t, facet| {
+        look::bowl::stone(0.1 + 0.75 * facet, t, (0.35 - t).max(0.0) * 2.0)
+    });
+    kit.build()
+}
+
 pub fn draw(thing: Thing, s: &Solid, p: &Palette) -> (Mesh, Option<Mesh>) {
     let c = cone(s);
     let mut kit = Kit::new();
