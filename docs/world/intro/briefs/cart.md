@@ -36,3 +36,14 @@ No button is free, so what a hunter does with the cart is a word on the wire, `D
 2. It opens. Drawn opening.
 3. Lashing.
 4. Irons and the pull, on a creature that is there already as the stand-in.
+
+## For step 4 and the abilities: asking the quarry (Creature, 39592a9f on `claude/world-creatures`)
+
+`World::quarry_hunt(classes, metres off, seed)` puts the tail itself on flat ground (the High Plane): it rises, looms, slams, sweeps. In `sim::breed::quarry`, of the record `l = w.bred.live[slot]` where `quarry::is(l)`:
+
+- `pieces(l)[n]`: plate `n`'s place, its back, which way it runs, its sizes; 14, root first.
+- `Tail::of(l)`: `.plate(n)` whole, cracked or off; `.open(n)` nought to one; `.down()`, `.may_be_held()`, `.hold()`, `.free()`, `.doing()`; `.open_plate(n, share)` (the Lever, the Thorns; false unless cracked; it closes again over 3 s). After changing one, `.keep(&mut l)`.
+- `workable(l, from)`: the nearest plate that is down and not off. `socket(l, n)`: its place once the plate is off.
+- A blow is `w.bred.hurt_at(slot, damage, point)`, which every ability's blow goes through already.
+
+Not there yet: the pull on a line and tiring by it, the socket's velocity (take it from two frames), pain: they come with the irons.
