@@ -29,6 +29,14 @@ forecourt, the camp's things, the fence. Their next hash comes about 21:00Z; mer
 7. After Underfall's next hash: the gate (arch, great doors, iron, light over them), the buttresses, the forecourt's paving,
    then tents, fire, racks, table, crates, the fence, screens, stages, the mast, the board, and light tops on every platform.
 
+## Settled since
+- The three tops in the yard are solid from the ground up: a stack of squared logs (1.5 m), a cut stone block (3 m), a timber stage
+  (5 m), about 4 by 4 m, standing on the earth. The 8 m post is a bare practice mast, 60 cm thick, no crown.
+- The camp's shade is set in `Storey::shade`, not in the palette; tests in crates/look hold every arena's palette and fog to
+  the same rules, so change a place's look where it is drawn, not there.
+- Engine is changing load.rs, opening.rs, warm.rs and the setups of brackenmaw.rs and waders.rs: leave those.
+- crates/game/src/targets.rs is finished for now; leave it.
+
 ## Limits
 - 700,000 triangles in view at the start line. Give the count at each step.
 - **It must open on the page about as fast as the bare yard did** (measure `--course sword` at Systems' d8bd3fc4 on the page
@@ -39,7 +47,8 @@ forecourt, the camp's things, the fence. Their next hash comes about 21:00Z; mer
 - Nothing in crates/sim, play or net. Colours only in crates/look. No empty meshes, no new uniform buffers on
   Paint, new material kinds in game::warm, no table built mid-play, no test's limit raised.
 - rustfmt only the files you edit. Builds one at a time through /home/user/video-game/target/look-queue.sh and
-  ./scripts/cargo.sh; one game at a time. Commit at every step; do NOT push. Delete only what you made; stop only
+  ./scripts/cargo.sh; one game at a time. **The disk is small: check `df -h .` before a build; under
+  4 GB, delete this worktree's target/debug/incremental and your own pictures' PNGs.** Commit at every step; do NOT push. Delete only what you made; stop only
   what you started, by id. If a permission is denied, stop and say so.
 - Commits end with
   Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
