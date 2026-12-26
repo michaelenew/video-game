@@ -1156,7 +1156,9 @@ fn painted_mesh(
     // **A round or turned solid** (`sim::arena::Shape`): drawn as the shape
     // the simulation collides against, not as its box.
     match solid.shape {
-        sim::arena::Shape::Box => {}
+        // A cart's deck is never drawn as ground: the cart is its own thing
+        // (`crate::cart`).
+        sim::arena::Shape::Box | sim::arena::Shape::Deck { .. } => {}
         sim::arena::Shape::Round {
             bottom,
             top,

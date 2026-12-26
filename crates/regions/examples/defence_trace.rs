@@ -37,6 +37,7 @@ fn underfall() -> World {
         seats: 1,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world()
@@ -103,7 +104,14 @@ fn main() {
     );
     for f in 0..frames {
         let p = w.players[0].pos;
-        let eye = sim::camera::eye_under(p, look, Fx::ZERO, Fx::ZERO, &w.terrain());
+        let eye = sim::camera::eye_under(
+            p,
+            look,
+            Fx::ZERO,
+            Fx::ZERO,
+            Default::default(),
+            &w.terrain(),
+        );
         if f % every == 0 {
             if let Some(b) = w.monsters[0] {
                 let back = |up: f32| {

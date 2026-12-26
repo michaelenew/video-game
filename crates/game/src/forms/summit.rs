@@ -216,6 +216,82 @@ pub(super) fn ground_at(x: f32, z: f32) -> Ground {
     }
 }
 
+/// **A mountain pine**: a bent trunk and ragged skirts of needles, each skirt
+/// a ring of boughs of its own length, dark under and paler on top. Made to be
+/// stood next to.
+pub(crate) fn pine(kit: &mut Kit, base: Vec3, h: f32, lean: Vec3, seed: u32, p: &Palette) {
+    let k = |a: u32, b: u32| hash01(seed, a, 220 + b);
+    let tone = k(0, 0);
+    let top = |f: f32| base + lean * f * f + Vec3::Y * h * f;
+    let r0 = 0.05 + h * 0.028;
+    let mid = top(0.45) + Vec3::new(k(0, 1) - 0.5, 0.0, k(0, 2) - 0.5) * h * 0.05;
+    let bark = look::summit::bark(p, k(0, 3));
+    kit.tube(
+        base - Vec3::Y * 0.2,
+        mid,
+        r0 * 1.25,
+        r0 * 0.7,
+        7,
+        bark,
+        None,
+    );
+    kit.tube(mid, top(0.9), r0 * 0.7, r0 * 0.2, 5, bark, None);
+    let skirts = (3.0 + h * 0.55) as u32;
+    let wide = h * (0.2 + 0.1 * k(0, 4));
+    for s in 0..skirts {
+        let f = s as f32 / skirts as f32;
+        let at = 0.2 + 0.76 * f;
+        let reach = wide * (1.0 - 0.82 * f) * (0.8 + 0.4 * k(s, 5));
+        let crown = top(at + 0.62 / skirts as f32 + 0.04);
+        let mid = top(at);
+        let boughs = 7 + (3.0 * (1.0 - f)) as u32;
+        let turn = k(s, 6) * std::f32::consts::TAU;
+        let bough = |b: u32, long: f32| {
+            let a = turn + std::f32::consts::TAU * b as f32 / (boughs * 2) as f32;
+            let droop = 0.1 + 0.22 * k(s * 31 + b, 7);
+            mid + Vec3::new(a.cos(), -droop, a.sin()) * reach * long
+        };
+        for b in 0..boughs * 2 {
+            // Points and notches by turns, none the same length.
+            let long = |b: u32| {
+                let b = b % (boughs * 2);
+                let j = k(s * 31 + b, 8);
+                if b % 2 == 0 {
+                    0.85 + 0.4 * j
+                } else {
+                    0.45 + 0.25 * j
+                }
+            };
+            let (a, c) = (bough(b, long(b)), bough(b + 1, long(b + 1)));
+            let out = (a + c) * 0.5 - mid;
+            let shade = k(s * 31 + b, 9);
+            kit.poly(
+                &[crown, a, c],
+                out + Vec3::Y * reach,
+                look::summit::needle(p, 0.45 + 0.55 * shade, tone),
+            );
+            kit.poly(
+                &[mid - Vec3::Y * reach * 0.05, a, c],
+                -Vec3::Y,
+                look::summit::needle(p, 0.05 + 0.15 * shade, tone),
+            );
+        }
+    }
+    let tip = top(1.0) + Vec3::Y * h * 0.04;
+    for b in 0..4u32 {
+        let ring = |b: u32| {
+            let a = std::f32::consts::TAU * b as f32 / 4.0;
+            top(0.9) + Vec3::new(a.cos(), 0.0, a.sin()) * wide * 0.14
+        };
+        let (a, c) = (ring(b), ring(b + 1));
+        kit.poly(
+            &[tip, a, c],
+            (a + c) * 0.5 - top(0.9) + Vec3::Y * 0.3,
+            look::summit::needle(p, 0.7, tone),
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Seen only from above
 

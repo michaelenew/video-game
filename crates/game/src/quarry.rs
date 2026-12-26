@@ -10,15 +10,22 @@
 //! round its root, and a ring of dust stands where a slam's shake reaches, on
 //! the frame it strikes: a blow with nothing to see is one nobody can answer.
 //!
+//! **Never a wall in front of the eye**: a piece that stands on the line from
+//! the eye to the fighter, or about the eye, is drawn see-through in its own
+//! colours (`view::through`), so a plate still shows whole, cracked, open or
+//! off. The camera is not moved: aiming starts from it.
+//!
 //! Everything is spawned at startup, hidden, in the fighters' own material
 //! type, so it is warmed with the rest (`crate::warm`) and nothing is made in
 //! a fight.
 
 use bevy::prelude::*;
+use bevy::render::view::VisibilitySystems;
 use sim::beast::MAX_PARTS;
 use sim::breed::quarry::{self, Doing, PLATES, Plate, Tail};
 use sim::breed::world::{self, Live, PartBox};
 use sim::tuning as t;
+use view::through::{Faint, LEVELS, wanted};
 
 use crate::still::{SkinMaterial, skin};
 
@@ -48,20 +55,41 @@ pub enum Part {
     Puff(usize),
 }
 
+/// How thick a paint is at each step of faintness.
+const SHOWN: [f32; LEVELS] = [1.0, 0.55, 0.3, 0.14];
+
+/// A colour at every step of faintness, solid first.
+type Steps = [Handle<SkinMaterial>; LEVELS];
+
 #[derive(Resource)]
 pub struct Paints {
-    plate: Handle<SkinMaterial>,
-    cracked: Handle<SkinMaterial>,
-    core: Handle<SkinMaterial>,
-    raw: Handle<SkinMaterial>,
+    plate: Steps,
+    cracked: Steps,
+    core: Steps,
+    bone: Steps,
+    raw: Steps,
+    seam: Steps,
+}
+
+/// Each piece's faintness, and the frame it was last moved on.
+#[derive(Default)]
+struct Given {
+    faint: [Faint; PLATES],
+    frame: u32,
 }
 
 pub struct QuarryPlugin;
 
 impl Plugin for QuarryPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup)
-            .add_systems(Update, place.after(crate::sighted::update));
+        app.add_systems(Startup, setup).add_systems(
+            PostUpdate,
+            // After the camera is where it is this frame: what gives way is
+            // read off its arm.
+            place
+                .before(TransformSystem::TransformPropagate)
+                .before(VisibilitySystems::VisibilityPropagate),
+        );
     }
 }
 
@@ -70,15 +98,22 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<SkinMaterial>>,
 ) {
-    let mut paint = |r: f32, g: f32, b: f32, glow: f32| {
-        let colour = Color::srgb(r, g, b);
-        skins.add(skin(StandardMaterial {
-            base_color: colour,
-            emissive: LinearRgba::from(colour) * glow,
-            perceptual_roughness: 0.85,
-            reflectance: 0.2,
-            ..default()
-        }))
+    let mut paint = |r: f32, g: f32, b: f32, glow: f32| -> Steps {
+        SHOWN.map(|shown| {
+            let colour = Color::srgb(r, g, b);
+            skins.add(skin(StandardMaterial {
+                base_color: colour.with_alpha(shown),
+                emissive: LinearRgba::from(colour) * glow,
+                alpha_mode: if shown < 1.0 {
+                    AlphaMode::Blend
+                } else {
+                    AlphaMode::Opaque
+                },
+                perceptual_roughness: 0.85,
+                reflectance: 0.2,
+                ..default()
+            }))
+        })
     };
     // Dark plum plates on a dark warm brown-grey, spines of bone.
     let plate = paint(0.30, 0.07, 0.22, 0.04);
@@ -115,33 +150,35 @@ fn setup(
             _ if i < quarry::BOXES - 4 => &plate,
             _ => &bone,
         };
-        spawn(&cube, material, Part::Box(i));
+        spawn(&cube, &material[0], Part::Box(i));
     }
     for n in 0..PLATES {
         if n >= PLATES / 2 {
             for side in 0..2 {
-                spawn(&cube, &plate, Part::Flank(n, side));
+                spawn(&cube, &plate[0], Part::Flank(n, side));
             }
         }
         for face in 0..FACES {
             for k in 0..SEAMS {
-                spawn(&cube, &seam, Part::Seam(n, face, k));
+                spawn(&cube, &seam[0], Part::Seam(n, face, k));
             }
         }
     }
     for i in 0..RING + HEAP {
-        spawn(&cube, &earth, Part::Clod(i));
+        spawn(&cube, &earth[0], Part::Clod(i));
     }
-    spawn(&disc, &dark, Part::Swell);
-    spawn(&ring, &dust, Part::Ring);
+    spawn(&disc, &dark[0], Part::Swell);
+    spawn(&ring, &dust[0], Part::Ring);
     for i in 0..PUFFS {
-        spawn(&cube, &dust, Part::Puff(i));
+        spawn(&cube, &dust[0], Part::Puff(i));
     }
     commands.insert_resource(Paints {
         plate,
         cracked,
         core,
+        bone,
         raw,
+        seam,
     });
 }
 
@@ -232,8 +269,35 @@ fn clod(i: usize, root: Vec3, far: f32, shaking: bool, frame: u32) -> Transform 
     }
 }
 
+/// **Move each piece's faintness on** by the frames the simulation has made
+/// since the last picture: the camera's arm says what each stands in front of.
+fn give_way(given: &mut Given, l: &Live, frame: u32, boom: &crate::beast::Boom) {
+    let frames = frame.wrapping_sub(given.frame);
+    given.frame = frame;
+    let pieces = quarry::pieces(l);
+    let under = Tail::of(l).doing() == Doing::Under;
+    for (faint, p) in given.faint.iter_mut().zip(&pieces) {
+        // As long as its box, and as far round as its plates stand.
+        let half = v(p.along) * p.long.to_f32_for_render();
+        let at = v(p.at);
+        let round = p.girth.to_f32_for_render() * 1.4;
+        let want = wanted(
+            (at - half).to_array(),
+            (at + half).to_array(),
+            round,
+            boom.eye.to_array(),
+            boom.to.to_array(),
+        );
+        // Under the ground nothing is drawn to be in the way.
+        let want = if under { 0.0 } else { want };
+        faint.toward(want, frames);
+    }
+}
+
 fn place(
     sim: Res<crate::Sim>,
+    boom: Res<crate::beast::Boom>,
+    mut given: Local<Given>,
     paints: Res<Paints>,
     mut parts: Query<(
         &Part,
@@ -255,6 +319,8 @@ fn place(
         half: sim::V3::ZERO,
         name: "",
     };
+    give_way(&mut given, l, w.frame, &boom);
+    let level = |n: usize| given.faint[n].level;
     let mut boxes = [blank; MAX_PARTS];
     world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
     let tail = Tail::of(l);
@@ -276,8 +342,8 @@ fn place(
     let reach = t::quarry_shock().to_f32_for_render();
     let gone = |n: usize| tail.plate(n) == Plate::Off;
     let armour = |n: usize| match tail.plate(n) {
-        Plate::Cracked => &paints.cracked,
-        _ => &paints.plate,
+        Plate::Cracked => &paints.cracked[level(n)],
+        _ => &paints.plate[level(n)],
     };
     for (part, mut transform, mut visible, mut material) in parts.iter_mut() {
         // What it is painted in, as its piece's plate is.
@@ -292,13 +358,22 @@ fn place(
                 // go with it.
                 let mut off = false;
                 if i < PLATES {
-                    wear(if gone(i) { &paints.raw } else { &paints.core });
+                    wear(if gone(i) {
+                        &paints.raw[level(i)]
+                    } else {
+                        &paints.core[level(i)]
+                    });
+                    // Seen through, the core is left out under its plates:
+                    // one coat over another is a wall again.
+                    off = !gone(i) && level(i) > 1;
                 } else if i < 2 * PLATES {
                     wear(armour(i - PLATES));
                 } else if i < quarry::BOXES - 4 {
                     let n = (i - 2 * PLATES) / 2;
                     off = gone(n);
                     wear(armour(n));
+                } else {
+                    wear(&paints.bone[level([1, 4, 7, 10][i - (quarry::BOXES - 4)])]);
                 }
                 (!under && !off).then(|| at(&boxes[i]))
             }
@@ -307,6 +382,9 @@ fn place(
                 (!under && !gone(n)).then(|| at(&flank(n, side)))
             }
             Part::Seam(n, face, k) => (!under && tail.plate(n) == Plate::Cracked).then(|| {
+                // A crack is what says where to strike: it stays a step
+                // plainer than the plate.
+                wear(&paints.seam[level(n).saturating_sub(1)]);
                 // A crooked line down the length of the plate, standing just
                 // proud of it.
                 let mut b = at(&match face {

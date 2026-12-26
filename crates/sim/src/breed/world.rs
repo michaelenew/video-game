@@ -300,6 +300,9 @@ pub const LAIN: u16 = 600;
 /// How many carcasses outlast their records: what the pool's bytes leave.
 pub const CARCASSES: usize = 2;
 
+/// How far off the floor a carcass kept to a decimetre may read.
+const DECIMETRE_SLACK: Fx = Fx::ratio(1, 8);
+
 /// **A carcass with no record**: its row, which way it lies, and where, in
 /// decimetres of the map, so a change of frame does not move it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -714,6 +717,36 @@ impl Pool {
         self.live.iter().position(|l| l.kind as usize == kind)
     }
 
+    /// **Ground that moved under them** (`crate::heave`): `ride` is given each
+    /// point standing on a floor, and how near the floor it has to be, and
+    /// moves it. A wall or a roof holds its own, and a carcass with no record
+    /// is kept to a decimetre. **Not the quarry's tail**, which is why the
+    /// ground moves.
+    pub(crate) fn ride(&mut self, map_origin: V3, mut ride: impl FnMut(&mut V3, Fx)) {
+        let rides = |l: &&mut Live| l.here() && !quarry::is(l);
+        for l in self.live.iter_mut().filter(rides) {
+            if l.surface == 0 && l.act != 2 {
+                let mut at = l.pos();
+                ride(&mut at, crate::arena::SKIN);
+                l.y = at.y.raw();
+            }
+        }
+        for c in self.carcasses.iter_mut().filter(|c| c.kind != NONE) {
+            let place = |dm: i16, o: Fx| Fx::ratio(dm as i32, 10).sub(o);
+            let mut at = V3::new(
+                place(c.x, map_origin.x),
+                place(c.y, map_origin.y),
+                place(c.z, map_origin.z),
+            );
+            let was = at.y;
+            ride(&mut at, DECIMETRE_SLACK);
+            if at.y != was {
+                let y = at.y.add(map_origin.y).raw() as i64;
+                c.y = ((y * 10 + 32768) >> 16).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
+            }
+        }
+    }
+
     /// **A change of frame**: every position it holds moves by `d`. (A sleeper
     /// holds none: its home is a point of the map.)
     pub fn shift(&mut self, d: V3) {
@@ -891,21 +924,6 @@ impl Kind {
         k.track = run::part(kind).map(|p| Arc::new(Track::of(&mut k, p)));
         k
     }
-}
-
-thread_local! {
-    /// What each seat has taken off the quarry's tail. **Written by the frame
-    /// and never read by it**: it is for the harness that plays a crew and
-    /// says whose work the kill was, so it is not in the snapshot, and a
-    /// rollback would count a blow twice.
-    static BLOWS: std::cell::Cell<[u32; crate::state::MAX_PLAYERS]> =
-        const { std::cell::Cell::new([0; crate::state::MAX_PLAYERS]) };
-}
-
-/// **What each seat has taken off the quarry's tail** since this was last
-/// asked, on this thread.
-pub fn take_tally() -> [u32; crate::state::MAX_PLAYERS] {
-    BLOWS.with(|b| b.replace([0; crate::state::MAX_PLAYERS]))
 }
 
 thread_local! {
@@ -1459,6 +1477,10 @@ impl Place for Lid<'_> {
         self.upper(at.x, at.z)
             .map_or(self.top, |p| self.under.floor(p))
     }
+    fn still(&self, at: V3) -> Fx {
+        self.upper(at.x, at.z)
+            .map_or(self.top, |p| self.under.still(p))
+    }
     fn upper(&self, x: Fx, z: Fx) -> Option<V3> {
         self.under.upper(x, z)
     }
@@ -1765,6 +1787,7 @@ impl Pool {
         map_origin: V3,
         kinds: std::ops::Range<usize>,
         seen: Seen,
+        pull: &crate::irons::CartPull,
     ) -> Stepped {
         let mut out = Stepped::NONE;
         if !self.on {
@@ -1809,14 +1832,18 @@ impl Pool {
                 for (a, f) in at.iter_mut().zip(fighters) {
                     *a = (f.seat, f.at);
                 }
-                out.blows[slot] =
-                    quarry::step(l, &at[..n], |v| place.floor(v)).map(|(hit, damage)| Blow {
+                let lines = quarry::Lines::of(pull, slot);
+                let still = |v| place.still(v);
+                let rise = |v| place.floor(v).sub(place.still(v));
+                out.blows[slot] = quarry::step(l, &at[..n], lines, map_origin, still, rise).map(
+                    |(hit, damage)| Blow {
                         slot,
                         kind: l.kind,
                         index: 0,
                         damage,
                         hit,
-                    });
+                    },
+                );
                 continue;
             }
             let kind = l.kind as usize;
@@ -2181,22 +2208,6 @@ impl Pool {
     pub fn hurt(&mut self, slot: usize, damage: i32) -> i32 {
         let at = self.live[slot].pos();
         self.hurt_at(slot, damage, at)
-    }
-
-    /// [`Pool::hurt_at`], by fighter `who`: what it took of the quarry's tail
-    /// is added to their tally ([`take_tally`]).
-    pub(crate) fn hurt_by(&mut self, who: u8, slot: usize, damage: i32, point: V3) -> i32 {
-        let dealt = self.hurt_at(slot, damage, point);
-        if quarry::is(&self.live[slot]) {
-            BLOWS.with(|b| {
-                let mut all = b.get();
-                if let Some(mine) = all.get_mut(who as usize) {
-                    *mine = mine.wrapping_add(dealt.max(0) as u32);
-                }
-                b.set(all);
-            });
-        }
-        dealt
     }
 
     /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's

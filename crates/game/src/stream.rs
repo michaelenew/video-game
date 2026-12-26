@@ -134,8 +134,11 @@ pub struct Stream {
     pit: Option<Entity>,
     /// Whether it is hidden now.
     pit_hidden: bool,
-    /// Which map it is loaded from: its address, there being one of each.
-    map: Option<usize>,
+    /// Which map it is loaded from, by its address (there being one of
+    /// each), and which line of broken ground it is cut for.
+    map: Option<(usize, u8)>,
+    /// What that line will move (`crate::heave`): its tiles' land is cut.
+    broken: Option<std::sync::Arc<crate::heave::Broken>>,
     /// The map origin the root was last put at.
     origin: Option<Vec3>,
     /// Places by their index on the map.
@@ -414,6 +417,12 @@ fn fx(v: sim::Fx) -> f32 {
 }
 
 impl Stream {
+    /// What the world's line of broken ground will move, if it has one and
+    /// the map is drawn.
+    pub fn broken(&self) -> Option<&std::sync::Arc<crate::heave::Broken>> {
+        self.broken.as_ref()
+    }
+
     /// The entity everything streamed hangs off, while the valley is drawn.
     /// Whether everything within reach of the camera is built: the last
     /// pass left nothing waiting.
@@ -497,11 +506,13 @@ pub fn stream(
     // on the map it came from, so none of it says anything about this one.
     // The cover goes up again, and the first view waits for the camera to
     // have been driven to where this one starts.
-    let map = std::ptr::from_ref(atlas) as usize;
+    let line = w.heave.line;
+    let map = (std::ptr::from_ref(atlas) as usize, line);
     if st.map != Some(map) {
         let another = st.map.is_some();
         st.forget(&mut commands);
         st.map = Some(map);
+        st.broken = (line != 0).then(|| crate::heave::Broken::new(line));
         if another {
             hold.again();
             return;
@@ -1469,10 +1480,15 @@ fn land_tiles(
                 continue;
             }
             let drawn = st.blocks.get(&b).map(|&(_, cells)| cells);
-            let whole = match drawn {
-                Some(_) => d >= BLOCK_FROM - BLOCK_SLACK,
-                None => d >= BLOCK_FROM,
-            };
+            // A tile the ground breaks in is never drawn in a block: its
+            // land is cut, at any distance.
+            let cut =
+                |t: (i32, i32)| !upper && st.broken.as_ref().is_some_and(|x| x.tiles.contains(&t));
+            let whole = !tiles_of(b).any(cut)
+                && match drawn {
+                    Some(_) => d >= BLOCK_FROM - BLOCK_SLACK,
+                    None => d >= BLOCK_FROM,
+                };
             if whole {
                 let cells = tiles_of(b)
                     .map(|t| cells_for(&mut st.walls, t, d))
@@ -1490,7 +1506,12 @@ fn land_tiles(
                     if d > reach || !seen(t) {
                         continue;
                     }
-                    let cells = cells_for(&mut st.walls, t, d);
+                    // The cut ground has one fineness.
+                    let cells = if cut(t) {
+                        16
+                    } else {
+                        cells_for(&mut st.walls, t, d)
+                    };
                     match st.tiles.get(&t) {
                         Some(&(_, now, _)) if now == cells => {}
                         _ => work.push((d, Job::Tile(t, cells))),
@@ -1519,8 +1540,14 @@ fn land_tiles(
         }
         match job {
             Job::Tile(t, cells) => {
-                let (mesh, water) =
-                    crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes, upper);
+                let broken = st
+                    .broken
+                    .as_ref()
+                    .filter(|b| !upper && b.tiles.contains(&t));
+                let (mesh, water) = match broken {
+                    Some(b) => (b.ground_mesh(atlas, t, &mut st.palettes), None),
+                    None => crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes, upper),
+                };
                 let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
                 let e = ground_piece(commands, meshes, &ground, root, mesh, corner);
                 let w = water.and_then(|surface| {

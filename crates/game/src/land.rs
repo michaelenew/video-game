@@ -69,7 +69,7 @@ fn f(v: Fx) -> f32 {
 /// The palette of the place a map point is in, or of the reach whose stretch
 /// of the valley it is level with: the mountains beyond a reach's bounds are
 /// that reach's mountains.
-fn palette_at(
+pub(crate) fn palette_at(
     atlas: &Atlas,
     x: f32,
     z: f32,

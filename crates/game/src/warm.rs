@@ -32,6 +32,7 @@ use bevy::prelude::*;
 use bevy::render::mesh::skinning::SkinnedMesh;
 use bevy::render::view::NoFrustumCulling;
 
+use crate::bear::BearLight;
 use crate::beast::MarkMaterial;
 use crate::brushwork::Brushwork;
 use crate::greatfall::Falling;
@@ -62,6 +63,7 @@ impl Plugin for WarmPlugin {
                 prime::<SkinMaterial>,
                 prime::<InkMaterial>,
                 prime::<SwingMaterial>,
+                prime::<BearLight>,
                 prime::<Brushwork>,
                 prime::<Light>,
                 prime::<Falling>,
@@ -172,6 +174,12 @@ impl Warm for InkMaterial {
 }
 
 /// One form: blended, both sides, nothing else to choose.
+impl Warm for BearLight {
+    fn key(&self, h: &mut DefaultHasher) {
+        self.depth_only.hash(h);
+    }
+}
+
 impl Warm for SwingMaterial {
     fn key(&self, _h: &mut DefaultHasher) {}
 }

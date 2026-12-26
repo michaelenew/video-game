@@ -33,6 +33,7 @@ fn start() -> World {
         seats: SEATS,
         draft: false,
         dev: false,
+        scene: None,
     }
     .tidied()
     .world();

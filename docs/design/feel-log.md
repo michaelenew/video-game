@@ -213,6 +213,20 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-26: thrown earth, and trees that go over (ground that breaks, step 3)
+
+Three clods a 6 m step, 0.6 to 1.5 m, thrown from the crown back and aside; 72 on
+the trial line, 40 of them great enough (0.85 m) to stand on once down. 25 trees,
+of which 14 go over. A flying clod does 25 (of 1000) and a falling trunk 80, once,
+pushing whom it strikes off to the side. Tried and changed: a tree going over past
+a lean of 0.22 took 16 of the 17 the bow reaches and left nothing to see ride up,
+so 0.32; a push along the clod's own way sent the fighter ahead of it to be struck
+again, so the push is sideways. The list of raised solids stayed at 32: in 4040
+frames of two fighters walking the line nothing within 15 m was left out. Three
+tests of the plates alone now ask for bare ground (`scenery::bare`), and the
+crossing walk allows the hurt of a clod or a trunk that met the walker on the way.
+None of this has been played by the owner.
+
 ### 2026-12-26: sideways and back, and two moonwalks
 
 A run or a walk to the side or back is the recorded stride too: the hips turned
@@ -11727,5 +11741,217 @@ and a whole turn on it (0.67).
 
 **What is given up.** Looking out from a steep bank, one does not see oneself. There
 is no place behind and level that is not inside the hill.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26 — Broken ground: the crown's doors eased
+
+**Changed** `HeaveCrownDrop` 0.85 to 0.35, `HeaveDoorSteepen` 0.9 to 0.2,
+`HeaveDoorTilt` 0.55 to 0.1, `HeaveDoorLift` 0.9 m to 0.2 m, from the numbers of
+exploration 0046's prototype.
+
+**Why** On those numbers a plate that dropped into the crown stood beside one
+stood on edge: steps of 7 m, where the design says about 3 and the shortest full
+held jump is 3.9. In `tests/heave.rs` the movers jumping the ridge stuck in the
+crack in about one crossing in eight. Now the highest step is 3.0 m and none
+stick.
+
+**Verdict** open; not played by a hand, and not yet drawn.
+
+## 2026-12-26 — Broken ground: a plate throws its rider
+
+**Changed** new knobs `HeaveThrowBrake` 15 m/s2, `HeaveThrowShare` 2,
+`HeaveThrowMost` 10 m/s.
+
+**Why** A plate's rise brakes at 35 m/s2 at most and gravity is 42, so nothing
+leaves it of itself: a share of one of its speed lifts nobody. Thrown on the
+frame its braking passes the knob, with twice its speed, the hop is up to 1.06 m
+over the floor from a 4 m bow (78 of 117 spots throw; a plate lifted under 1.7 m
+never does). Without the cap a tall spot threw 2 m and more, from the same
+arithmetic.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26 — Broken ground: a plate's edge is a ledge
+
+**Changed** `Terrain::ledge_near` finds the edges of plates, by a box's rules and
+the same knobs. No new knob.
+
+**Why** A plate standing on edge was a wall with no way up but the jump. A hold
+goes with its plate and is let go of when the edge is no longer one: on moving
+ground most holds end that way (25 of 28 tried). A hop off a plate beside a
+taller one can end with the taller one's rim in the hands, as any hop there
+would.
+
+## 2026-12-26: the Dual mage's bars fill on the generated animals
+
+**What happened.** Hitting one of the generated animals (the thirty-three of the
+floor, and the quarry's tail) filled neither of her bars and readied no hold. So
+in all those fights she never had a storm, a lance or a major: she had strikes. An
+omission, not a decision: the two places a hit lands on these animals paid out her
+springs and nothing else.
+
+**What changed.** Both now call what a hit on a fighter or a creature calls
+(`landed_by_the_mage`): the swing (`trade_with_the_bred`) and a burst of hers. No
+number moved. Her curse still does not take on these animals.
+
+**Measured**, all thirty-three (`docs/world/creatures/notes/dual/bars.md`):
+
+| player | won before | won after | seconds a win | health taken |
+|---|---|---|---|---|
+| plan | 325 of 330 | 323 | 33 to 15 | 48 to 61 |
+| regular | 633 of 660 | 645 | 26 to 17 | 166 to 122 |
+| beginner | 355 of 660 | 426 | 66 to 52 | 400 to 402 |
+| regular, never dodges | 622 of 660 | 649 | 27 to 18 | 183 to 131 |
+
+Against the quarry's tail alone she still wins none; in a crew of five her share of
+the damage is 6% as it was (regular), 4% to 7% (plan).
+
+**The scripted player stalled first.** With both bars full and no major in reach it
+threw nothing, waiting on the wings, which no longer come, and most fights with four
+of the animals (0, 9, 13, 25) never ended. It strikes with the lower hand now.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's tail runs, and is bigger for a bigger crew
+
+**The run.** An iron fast in a socket and nothing holding it: it tears loose, and
+drags the cart. 21 m/s fresh and 6 spent (`QuarryRuns`, `QuarryRunsSpent`). What
+tires it is taut lines and its own pace; slack gives a little back; once gone its
+wind never returns. With two irons it is spent in about 19 s, the cart at 17 m/s
+early and 8 later, and it goes under 4 s after. Held taut throughout it would be
+14 s with two lines and 25 with one. Lines cut, it stops and fights.
+With one iron the open cart is hardly towed: with Systems, who mean one to be a
+real but worse way.
+
+**The crew.** A crew of five regular players had won every time in 23 s with nobody
+down. For each hunter after the first it now has its whole health and plate worth
+again (`QuarryMore` 1) and looms and rests shorter (`QuarryHastes` 0.3). Forty hunts
+each, regular: won, seconds, down.
+
+| crew | before | more 0.5 | more 1 | more 1.5 | kept: 1 and hastes 0.3 |
+|---|---|---|---|---|---|
+| 1 | 11, 68 s | | | | the same |
+| 2 | 29, 50 s, 0.1 | 26, 62 s | 20, 63 s | 17, 69 s | 17, 65 s, 0.2 |
+| 3 | 40, 40 s, 0.1 | 38, 57 s | 32, 68 s | 27, 69 s | 32, 68 s, 0.6 |
+| 5 | 40, 23 s, 0.0 | 40, 41 s | 40, 53 s | 39, 64 s | 40, 50 s, 0.4 |
+
+**Not right yet.** Five still always win, with fewer down than the one or two aimed
+at; two are worse off than one was meant to make them; five beginners went from 3 of
+40 to none. More health lengthens it and does not make it dangerous.
+
+**Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's tail rolls on a crew
+
+**The fault.** Five regular players always won, with 0.4 down. More health only
+made the fight longer. Two were worse off than before the growth (17 of 40, 29
+before). Asked first: does a crew that never dodges ("heedless") lose? It did at
+one, two and three (0, 0 and 1 of 40) but **won 11 of 40 at five**.
+
+**The roll.** Lying after a slam, with a crew of three or more and two of them
+within 6 m of it, after 150 frames it gathers for 75 frames (its length comes up
+off the ground and draws a little the other way), rolls to the side with more of
+them (0.2 of a turn, 30 frames) and comes back up. Stepped off on the side it
+leaves, dodged, or jumped near its end. One and two hunters never see it. No new
+byte: it is two more values of what it is doing.
+
+**Two are light.** A second hunter now adds 0.7 of its health (`QuarrySecond`),
+each one after 1 as before. It hastes by 0.6 a hunter, up from 0.3.
+
+Forty hunts each: won, seconds (all hunts), down at the end of a win.
+
+| crew | player | before | after |
+|---|---|---|---|
+| 1 | beginner | 0, 38 s | the same |
+| 1 | normal | 11, 68 s | the same |
+| 1 | heedless | 0, 28 s | the same |
+| 2 | beginner | 0, 48 s | 0, 48 s |
+| 2 | normal | 17, 81 s, 0.3 | 26, 77 s, 0.4 |
+| 2 | heedless | 0, 35 s | 0, 34 s |
+| 3 | beginner | 0, 55 s | 0, 44 s |
+| 3 | normal | 35, 72 s, 0.7 | 20, 74 s, 0.9 |
+| 3 | heedless | 1, 39 s | 0, 33 s |
+| 5 | beginner | 0, 60 s | 0, 46 s |
+| 5 | normal | 40, 49 s, 0.4 | 35, 61 s, 1.9 |
+| 5 | heedless | 11, 40 s | 1, 37 s |
+
+For three and five regular players the roll is 45 to 50 per cent of what hurts
+them, the sweep 30 to 33, the slam's body 14 to 22.
+
+**Tried and dropped.**
+- Rolling after 50 frames of lying: the crew lost two thirds of its time to cut
+  it, and three regulars won 9 of 40 with the roll doing no harm at all.
+- Rolling after 50 frames with 160 damage: three and five regulars won 1 and 0.
+- The roll for two: regulars won 15 to 20 of 40, and heedless two still won 3.
+- A second hunter adding 0.4 instead: regulars better (two 28, three 24, five
+  36 of 40), but a heedless two and three each won one. Not kept: a heedless
+  crew losing comes first. It is one knob if that is the wrong order.
+- Longer lying down (200 frames) for everyone: heedless five won 14 of 40.
+- Less health for each hunter after the second (`QuarryMore` 0.7): no beginner
+  wins, and heedless five won 5.
+- Not tried: a second blow straight after the first, and harder blows for a
+  crew.
+
+**Not right.** Beginners at five still win none: they die in about 46 s with a
+third of its health gone, and did so before the roll too. A heedless five still
+wins one hunt in 40. Three regulars win half, under the 60 per cent wanted; two
+win 26, not the 29 they had before the growth. Five are at 88, near the top.
+
+**Changed after: the second hunter adds 0.4.** A hundred hunts each, won, at 0.7 and
+at 0.4: two regulars 62 and 69, three 52 and 58, five about 88 and 89; heedless
+crews 2 and 3 at two, 0 and 1 at three, 2 at five. The one lucky hunt in a hundred
+is a fair price for three regulars winning more than half.
+
+**On broken ground** (`quarryfight --crew 5 --line`; the scripted hunter now stands
+while it passes under him). Forty each, flat and on the line: one regular 11 and 12;
+five regulars 36 and 40; five heedless **1 and 8**. The ground is not a shelter:
+measured as seven slams landed, it had settled, and everybody's feet were within
+0.3 m of the root's level. What else differs is where they start: on the line they
+stand to both sides of it and it breaks out 13 m off, on the flat they walk up
+together from 14 to 36 m. That is the likely cause; it has not been tried.
+
+**In pictures** (`docs/world/creatures/quarry/roll_film.mp4`, `roll_sheet.jpg`): it
+reads as lifting, hanging over them and slapping down across, not as rolling: no
+plate turns about its length. The lift is plain from the side; from under it the end
+is over the top of the screen, and its shadow on the grass is what warns.
+
+**Verdict** open; not played by a hand. No sound.
+
+## 2026-12-26: the quarry's tail lies on the ridge
+
+**What happened.** Its poses were laid from its root's level, the ground as it was
+before it broke. Where the broken ground stays up (two to four metres on the crown
+of a ridge, away from a line's crossings) a slam put its last fifteen metres under
+the earth, with nothing to cut; and its shake, one level disc, missed anybody whose
+piece of ground had been left half a metre higher.
+
+**What changed.** The ground under its middle and its end is asked for each frame and
+followed at up to 11 m/s (`QuarryClimbs`), and its curve is laid over the two. It
+never goes down into a hole but bridges it. The shake is felt at the feet of whoever
+is on the ground within its reach. On level ground nothing moved: a lone hunter's
+fight there is the same to the bit. No new byte.
+
+**Verdict** open; not seen in a picture yet, nor played by a hand.
+
+## 2026-12-26: a crew that never dodges, started spread out
+
+**Asked.** Five who never dodge won more on the line than on the flat: the ground, or
+where they start? `quarryfight --swapped` starts them on either as on the other. Of
+60, a roll of 140: flat in one row **1**, flat in two files close by **12**, on the
+line as it was **20**, on the line in one row **8**. Mostly where they start, and the
+ground a little.
+
+**What changed.** A roll deals 30 more for each hunter after the third
+(`QuarryRollMore`): 140 for three, 200 for five.
+
+**Tried, forty hunts each, started spread on the flat** (five regular, five heedless,
+three regular; before: 33, 12, 19): a roll of 200 for all 27, 0, **9**; a sweep of 180
+28, 4, 11; a quarter more health a hunter 32, 8, 16; rolling after 110 frames 20, 0, 8.
+
+**On real broken ground** (0046's table) thirty is hard on five regulars: 15 of 60,
+against 23 with fifteen and 30 with nothing. But with fifteen a crew that never
+dodges wins 4 of 60 in two of the four scenes, and with nothing 8. Kept at thirty:
+that they do not win comes first.
 
 **Verdict** open; not played by a hand.
