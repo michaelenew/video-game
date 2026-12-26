@@ -786,7 +786,11 @@ fn solo(seed: u32) -> u64 {
         let yaw = sim::math::atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
         let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
         let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
-        let mut bits = if (k / 90) % 3 != 0 { Input::W } else { Input::A };
+        let mut bits = if (k / 90) % 3 != 0 {
+            Input::W
+        } else {
+            Input::A
+        };
         if k % 30 < 2 {
             bits |= Input::LEFT;
         }
@@ -872,7 +876,11 @@ fn rolled_on(from: &World, far: i32, off: i32, key: Option<(u16, i32, i32)>) -> 
             }
         });
         let before = w.players[0].health;
-        w.advance([Input::default().with(bits), Input::default(), Input::default()]);
+        w.advance([
+            Input::default().with(bits),
+            Input::default(),
+            Input::default(),
+        ]);
         let hurt = (before - w.players[0].health).max(0);
         if hurt > 0 && first == 0 {
             first = f;
@@ -899,13 +907,11 @@ fn a_roll_is_warned_and_answered() {
             struck += 1;
             assert!(first >= shortest, "{far} m: struck on frame {first}");
             assert!(
-                press
-                    .clone()
-                    .any(|p| {
-                        [Input::W, Input::A, Input::S, Input::D].iter().any(|&k| {
-                            rolled_on(&w, far, 3, Some((Input::SHIFT | k, p, 2))).0 == 0
-                        })
-                    }),
+                press.clone().any(|p| {
+                    [Input::W, Input::A, Input::S, Input::D]
+                        .iter()
+                        .any(|&k| rolled_on(&w, far, 3, Some((Input::SHIFT | k, p, 2))).0 == 0)
+                }),
                 "{far} m: no dodge gets through it"
             );
             jumped += press
@@ -915,7 +921,10 @@ fn a_roll_is_warned_and_answered() {
         }
         assert_eq!(rolled_on(&w, far, -7, None).0, 0, "{far} m: the far side");
     }
-    assert!(struck >= 3, "standing still on its side: struck at {struck}");
+    assert!(
+        struck >= 3,
+        "standing still on its side: struck at {struck}"
+    );
     assert!(jumped >= 1, "nowhere a jump clears it");
 }
 
@@ -942,4 +951,28 @@ fn it_rolls_only_for_a_crew() {
             assert!(Tail::of(&w.bred.live[0]).doing().rolls().is_none());
         }
     }
+}
+
+/// **Dead in the middle of a roll**, it lies down like any other.
+#[test]
+fn killed_rolling_it_lies_down() {
+    let mut w = rolled();
+    for _ in 0..200 {
+        w.bred.hurt_at(0, 1000, V3::ZERO);
+    }
+    assert_eq!(Tail::of(&w.bred.live[0]).doing(), Doing::Dead);
+    for _ in 0..60 {
+        w.advance([Input::default(); 3]);
+    }
+    assert!(!w.bred.live[0].alive());
+    assert_eq!(Tail::of(&w.bred.live[0]).doing(), Doing::Dead);
+}
+
+/// **A second hunter adds less of it than each one after**, and one hunter's
+/// is what it was.
+#[test]
+fn two_are_kept_light() {
+    let health = |n: usize| quarry::health_for(n);
+    assert_eq!(health(1), t::quarry_health());
+    assert!(health(2) - health(1) < health(3) - health(2));
 }

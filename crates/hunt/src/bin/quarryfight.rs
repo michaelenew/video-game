@@ -175,8 +175,7 @@ fn crews(crew: usize, players: &[(&str, How)], fights: u32, limit: u32) {
         let won = played.iter().filter(|f| f.won).count();
         let lost = played.iter().filter(|f| f.lost).count();
         let total: i32 = played.iter().flat_map(|f| f.from).sum();
-        let share =
-            |i: usize| 100 * played.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
+        let share = |i: usize| 100 * played.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
         println!(
             "| {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.1} | {:.0} | {:.1} | {} | {}%, {}%, {}%, {}%, {}% |",
             played.len() - won - lost,

@@ -11827,3 +11827,59 @@ at; two are worse off than one was meant to make them; five beginners went from 
 40 to none. More health lengthens it and does not make it dangerous.
 
 **Verdict** open; not played by a hand.
+
+## 2026-12-26: the quarry's tail rolls on a crew
+
+**The fault.** Five regular players always won, with 0.4 down. More health only
+made the fight longer. Two were worse off than before the growth (17 of 40, 29
+before). Asked first: does a crew that never dodges ("heedless") lose? It did at
+one, two and three (0, 0 and 1 of 40) but **won 11 of 40 at five**.
+
+**The roll.** Lying after a slam, with a crew of three or more and two of them
+within 6 m of it, after 150 frames it gathers for 75 frames (its length comes up
+off the ground and draws a little the other way), rolls to the side with more of
+them (0.2 of a turn, 30 frames) and comes back up. Stepped off on the side it
+leaves, dodged, or jumped near its end. One and two hunters never see it. No new
+byte: it is two more values of what it is doing.
+
+**Two are light.** A second hunter now adds 0.4 of its health (`QuarrySecond`),
+each one after 1 as before. It hastes by 0.6 a hunter, up from 0.3.
+
+Forty hunts each: won, seconds (all hunts), down at the end of a win.
+
+| crew | player | before | after |
+|---|---|---|---|
+| 1 | beginner | 0, 38 s | the same |
+| 1 | normal | 11, 68 s | the same |
+| 1 | heedless | 0, 28 s | the same |
+| 2 | beginner | 0, 48 s | 0, 48 s |
+| 2 | normal | 17, 81 s, 0.3 | 28, 72 s, 0.3 |
+| 2 | heedless | 0, 35 s | 1, 34 s |
+| 3 | beginner | 0, 55 s | 0, 44 s |
+| 3 | normal | 35, 72 s, 0.7 | 24, 70 s, 1.0 |
+| 3 | heedless | 1, 39 s | 1, 33 s |
+| 5 | beginner | 0, 60 s | 0, 46 s |
+| 5 | normal | 40, 49 s, 0.4 | 36, 59 s, 1.8 |
+| 5 | heedless | 11, 40 s | 1, 37 s |
+
+For three and five regular players the roll is 45 to 50 per cent of what hurts
+them, the sweep 30 to 33, the slam's body 14 to 22.
+
+**Tried and dropped.**
+- Rolling after 50 frames of lying: the crew lost two thirds of its time to cut
+  it, and three regulars won 9 of 40 with the roll doing no harm at all.
+- Rolling after 50 frames with 160 damage: three and five regulars won 1 and 0.
+- The roll for two: regulars won 15 to 20 of 40, and heedless two still won 3.
+- Longer lying down (200 frames) for everyone: heedless five won 14 of 40.
+- Less health for each hunter after the second (`QuarryMore` 0.7): no beginner
+  wins, and heedless five won 5.
+- Not tried: a second blow straight after the first, and harder blows for a
+  crew.
+
+**Not right.** Beginners at five still win none: they die in about 46 s with a
+third of its health gone, and did so before the roll too. A heedless crew of two,
+three or five still wins one hunt in 40. Five regulars are at the top of the 60
+to 90 per cent wanted.
+
+**Verdict** open; not played by a hand. The roll has no sound, and has not been
+looked at in pictures.

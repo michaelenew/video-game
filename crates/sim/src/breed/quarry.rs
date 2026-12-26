@@ -642,7 +642,10 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
                 mixed(&down, &swung(&up, back), to(0, warns * 2 / 3))
             } else if f < warns + ROLLS {
                 let k = to(warns, ROLLS);
-                swung(&mixed(&up, &down, to(warns, ROLLS / 3)), crate::math::lerp(back, over, k))
+                swung(
+                    &mixed(&up, &down, to(warns, ROLLS / 3)),
+                    crate::math::lerp(back, over, k),
+                )
             } else {
                 mixed(
                     &swung(&down, over),
@@ -1175,9 +1178,19 @@ fn crewed(seats: u8, more: Fx) -> Fx {
     Fx::ONE.add(more.mul(Fx::from_int(seats.max(1) as i32 - 1)))
 }
 
+/// **How much more of it there is to cut** for a crew of `seats`: the second
+/// hunter adds a share of his own, so that two can be kept light, and every
+/// one after him adds [`t::quarry_more`].
+fn bulk(seats: u8) -> Fx {
+    let seats = seats.max(1) as i32;
+    Fx::ONE
+        .add(t::quarry_second().mul(Fx::from_int((seats - 1).min(1))))
+        .add(t::quarry_more().mul(Fx::from_int((seats - 2).max(0))))
+}
+
 /// Its whole health for a crew of `seats`.
 pub fn health_for(seats: usize) -> i32 {
-    let share = crewed(seats.min(16) as u8, t::quarry_more());
+    let share = bulk(seats.min(16) as u8);
     Fx::from_int(t::quarry_health())
         .mul(share)
         .to_int()
@@ -1696,7 +1709,7 @@ pub fn hurt(l: &mut Live, damage: i32, point: V3) -> i32 {
     // Only the blow that takes it off.
     if !was_off && tail.plate(n) == Plate::Off {
         dealt += Fx::from_int(t::quarry_plate_takes())
-            .mul(crewed(tail.seats, t::quarry_more()))
+            .mul(bulk(tail.seats))
             .to_int();
     }
     if !whole {

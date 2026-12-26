@@ -7684,3 +7684,8 @@ pub fn quarry_roll_turns() -> Fx {
 pub fn quarry_roll() -> i32 {
     oven::scalar(Scalar::QuarryRoll)
 }
+
+/// More health and plate worth for the second hunter.
+pub fn quarry_second() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::QuarrySecond))
+}
