@@ -121,6 +121,7 @@ pub use crate::tuning::max_health;
 
 mod bleeds;
 mod bred;
+mod fields;
 mod thorns;
 mod water_shots;
 
