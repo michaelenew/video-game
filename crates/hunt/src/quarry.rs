@@ -13,7 +13,7 @@
 //! dodge through it where it is not; walk to where it lies and hit the nearest
 //! plate; swing at anything else in reach when nothing is coming.
 
-use sim::breed::quarry::{self, Doing, PLATES, Plate, STRIKES, SWINGS, Tail};
+use sim::breed::quarry::{self, Doing, PLATES, Plate, ROLLS, STRIKES, SWINGS, Tail};
 use sim::breed::strike::SHOCK_HEIGHT;
 use sim::breed::world::{Live, MAX_BALLS};
 use sim::fixed::Fx;
@@ -76,6 +76,10 @@ pub fn touch(l: &Live, at: V3) -> Option<Touch> {
         Doing::Slam => (land - 3, land + 4),
         Doing::Sweep => (t::quarry_cocks() + 3, t::quarry_cocks() + SWINGS - 3),
         Doing::Burst => (t::quarry_warns(), t::quarry_warns() + 8),
+        Doing::RollBack | Doing::RollOn => (
+            t::quarry_roll_warns() + 3,
+            t::quarry_roll_warns() + ROLLS - 2,
+        ),
         _ => return None,
     };
     let wide = t::body_radius();
@@ -249,7 +253,8 @@ impl QuarryPlan {
         };
         let mut contact = coming.map_or(i32::MAX, |c| c.in_frames - behind);
         if let Some(lapse) = self.lapse.as_mut()
-            && matches!(tail.doing(), Doing::Slam | Doing::Sweep | Doing::Burst)
+            && (matches!(tail.doing(), Doing::Slam | Doing::Sweep | Doing::Burst)
+                || tail.doing().rolls().is_some())
         {
             lapse.meets(
                 tail.doing() as usize,
@@ -273,6 +278,12 @@ impl QuarryPlan {
         // Looking at the root, unless something better asks for the look.
         let (root_dir, root_aim, root_wire) = toward(root);
 
+        // **On a line, he lets it come.** It passes under him and breaks out
+        // behind: he stands where he is, on what it breaks, until it is up.
+        if tail.doing() == Doing::Under && quarry::on_the_line(&l).is_some() {
+            return Input::aimed(0, root_wire);
+        }
+
         if let Some(c) = coming
             && contact > -8
         {
@@ -281,12 +292,23 @@ impl QuarryPlan {
             let away = match tail.doing() {
                 Doing::Sweep => V3::new(out.z.neg(), Fx::ZERO, out.x).normalized(),
                 Doing::Burst => out.normalized(),
-                _ => off_line,
+                // Off the side it is not rolling to.
+                d => d.rolls().map_or(off_line, |side| {
+                    V3::new(ahead.z, Fx::ZERO, ahead.x.neg()).scale(side)
+                }),
             };
+            // A roll coming across cannot be walked from, only the side it
+            // leaves.
+            let rolled_at = tail
+                .doing()
+                .rolls()
+                .is_some_and(|side| square.scale(side).dot(out).raw() > 0);
             // How long before it arrives the feet must leave the floor to be
             // over it, if they can be.
             let lead = self.rise.iter().position(|h| *h > c.top.add(OVER));
-            let jumps = lead.filter(|_| !c.body || tail.doing() == Doing::Sweep);
+            let jumps = lead.filter(|_| {
+                !c.body || tail.doing() == Doing::Sweep || tail.doing().rolls().is_some()
+            });
             if let Some(lead) = jumps {
                 if contact <= lead as i32 + 2 && me.grounded && me.action.actionable() {
                     self.jumping = (lead as i32 + c.lasts + 4) as u16;
@@ -300,7 +322,7 @@ impl QuarryPlan {
             let held = if self.jumping > 0 { Input::SPACE } else { 0 };
             // Walking out of it while there is time: off a slam's line, away
             // from a burst. A sweep covers too much to be walked from.
-            if tail.doing() != Doing::Sweep && contact > DODGE_LEAD {
+            if tail.doing() != Doing::Sweep && !rolled_at && contact > DODGE_LEAD {
                 return Input::aimed(steer(root_aim, away) | held, root_wire);
             }
             if held != 0 {
@@ -467,11 +489,26 @@ pub struct How {
     /// Played as well as this person would; `None`: as well as the plan can.
     pub by: Option<Skill>,
     pub heedless: bool,
+    /// On the trial line, the ground breaking over it
+    /// (`World::quarry_on_the_line`), and not on flat ground.
+    pub line: bool,
+}
+
+/// The ground they meet it on.
+fn meeting<const N: usize>(classes: [Class; N], how: How, standoff: i32, seed: u32) -> World {
+    if !how.line {
+        return World::quarry_hunt(classes, standoff, seed);
+    }
+    let mut w = World::quarry_on_the_line(classes);
+    // Its luck is the fight's own, as it is on the flat.
+    let luck = &mut w.bred.live[0].brain.rng[0];
+    *luck = (*luck ^ seed.wrapping_mul(2_654_435_769)) | 1;
+    w
 }
 
 /// **Play one hunt**, for up to `limit` frames.
 pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fight {
-    let mut w = World::quarry_hunt([class], standoff, seed);
+    let mut w = meeting([class], how, standoff, seed);
     w.players[1].health = 0;
     let mut plan = QuarryPlan::new(0, class, seed);
     plan.heedless = how.heedless;
@@ -542,6 +579,9 @@ pub struct CrewFight {
     /// still stood.
     pub at: [u32; 5],
     pub running: u32,
+    /// Damage the whole crew took, by move: a burst, a slam's body, the
+    /// ground it shakes, a sweep, and a roll.
+    pub from: [i32; 6],
 }
 
 /// **Play one hunt with a crew of `crew`**, each by its own plan. Five is one
@@ -577,7 +617,7 @@ fn crew_of<const N: usize>(
     limit: u32,
 ) -> CrewFight {
     let classes: [Class; N] = std::array::from_fn(|i| seat_of(first, i));
-    let mut w = World::quarry_hunt(classes, standoff, seed);
+    let mut w = meeting(classes, how, standoff, seed);
     // A world of one has a second seat that is not in it.
     for p in w.players.iter_mut().skip(N) {
         p.health = 0;
@@ -599,10 +639,22 @@ fn crew_of<const N: usize>(
             plans[i].watch(&w);
             plans[i].act(&w)
         });
+        let before: [i32; N] = std::array::from_fn(|i| w.players[i].health.max(0));
         w.advance(inputs);
         fight.frames = w.frame;
         let Some(l) = of(&w) else { break };
         let tail = Tail::of(&l);
+        let from = match tail.doing() {
+            Doing::Burst => 0,
+            Doing::Slam if tail.frame() <= quarry::lands_at() => 1,
+            Doing::Slam => 2,
+            Doing::Sweep => 3,
+            d if d.rolls().is_some() => 4,
+            _ => 5,
+        };
+        for (i, was) in before.iter().enumerate() {
+            fight.from[from] += (was - w.players[i].health.max(0)).max(0);
+        }
         for i in 0..N {
             if fight.fell[i].is_none() && w.players[i].health <= 0 {
                 fight.fell[i] = Some(w.frame);

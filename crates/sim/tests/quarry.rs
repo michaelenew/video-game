@@ -1,7 +1,7 @@
 //! **The quarry's tail** (`sim::breed::quarry`,
 //! `docs/world/creatures/quarry/design.md`, step 1).
 
-use sim::breed::quarry::{self, Doing, Plate, Tail};
+use sim::breed::quarry::{self, Doing, Plate, STRIKES, Tail};
 use sim::{Class, Fx, Input, V3, World, tuning as t};
 
 fn f(v: Fx) -> f32 {
@@ -771,4 +771,208 @@ fn it_is_bigger_for_a_crew() {
     assert!(health(5) > health(3) && health(3) > health(1));
     let w = World::quarry_hunt(sim::class::MOVERS, 20, 1);
     assert_eq!(w.bred.live[0].health as i32, health(5));
+}
+
+/// A fight by one hunter, played by the frame number: he walks in, swings,
+/// dodges and jumps, and dies and starts again as it goes. The checksum of
+/// where it all ended up.
+fn solo(seed: u32) -> u64 {
+    let mut w = World::quarry_hunt([Class::Champion], 20, seed);
+    w.players[1].health = 0;
+    for k in 0..6000u32 {
+        let l = w.bred.live[0];
+        let me = w.players[0];
+        let at = quarry::pieces(&l)[quarry::PLATES - 3].at;
+        let yaw = sim::math::atan2_turns(at.z.sub(me.pos.z), at.x.sub(me.pos.x));
+        let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
+        let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+        let mut bits = if (k / 90) % 3 != 0 {
+            Input::W
+        } else {
+            Input::A
+        };
+        if k % 30 < 2 {
+            bits |= Input::LEFT;
+        }
+        if k % 211 < 2 {
+            bits |= Input::SHIFT;
+        }
+        if k % 97 < 20 {
+            bits |= Input::SPACE;
+        }
+        w.advance([Input::looking_at(bits, wire, pitch), Input::default()]);
+    }
+    w.state_checksum()
+}
+
+/// **One hunter's fight is what it was** before the tail had anything of its
+/// own for a crew: recorded at 7e5d206a. A change meant for one hunter too
+/// records these again.
+#[test]
+fn a_hunter_alone_fights_the_same_fight() {
+    let got = [solo(1), solo(2), solo(3)];
+    println!("{got:?}");
+    assert_eq!(
+        got,
+        [
+            9722748546113012951,
+            5288861010941509274,
+            16551999494964830040
+        ]
+    );
+}
+
+/// A crew of three on the plate after it has come down, until it rolls.
+fn rolled() -> World {
+    let mut w = World::quarry_hunt([Class::Champion; 3], 20, 1);
+    for _ in 0..8000 {
+        let l = w.bred.live[0];
+        let tail = Tail::of(&l);
+        if tail.doing().rolls().is_some() {
+            return w;
+        }
+        let lying = tail.doing() == Doing::Slam && tail.frame() > quarry::lands_at() + 8;
+        let at = quarry::pieces(&l)[quarry::PLATES - 4].at;
+        for p in w.players.iter_mut().take(3) {
+            p.health = 1000;
+            if lying {
+                p.pos = V3::new(at.x, l.pos().y, at.z);
+                p.vel = V3::ZERO;
+            }
+        }
+        w.advance([Input::default(); 3]);
+    }
+    panic!("it never rolled");
+}
+
+/// What one fighter took of a roll, stood `far` from the root and `off` to the
+/// side it rolls to (less than nought, the side it leaves), pressing `key` for
+/// `held` frames from frame `press`. And the frame it was first struck.
+fn rolled_on(from: &World, far: i32, off: i32, key: Option<(u16, i32, i32)>) -> (i32, i32) {
+    let mut w = from.clone();
+    let l = w.bred.live[0];
+    let tail = Tail::of(&l);
+    let side = tail.doing().rolls().expect("rolling");
+    let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+    let over = V3::new(way.z.neg(), Fx::ZERO, way.x).scale(side);
+    let at = l
+        .pos()
+        .add(way.scale(Fx::from_int(far)))
+        .add(over.scale(Fx::from_int(off)));
+    w.players[0].pos = V3::new(at.x, l.pos().y, at.z);
+    w.players[0].vel = V3::ZERO;
+    w.players[0].health = 1000;
+    for p in w.players.iter_mut().take(3).skip(1) {
+        p.health = 0;
+    }
+    let (mut taken, mut first) = (0, 0);
+    while Tail::of(&w.bred.live[0]).doing().rolls().is_some() {
+        let f = Tail::of(&w.bred.live[0]).frame();
+        let bits = key.map_or(0, |(bits, press, held)| {
+            if (press..press + held).contains(&f) {
+                bits
+            } else {
+                0
+            }
+        });
+        let before = w.players[0].health;
+        w.advance([
+            Input::default().with(bits),
+            Input::default(),
+            Input::default(),
+        ]);
+        let hurt = (before - w.players[0].health).max(0);
+        if hurt > 0 && first == 0 {
+            first = f;
+        }
+        taken += hurt;
+    }
+    (taken, first)
+}
+
+/// **The roll is told as long as anything it does, and is answered**: stepped
+/// off on the side it leaves, dodged, or jumped near its end.
+#[test]
+fn a_roll_is_warned_and_answered() {
+    let w = rolled();
+    let shortest = (t::quarry_cocks() + 3)
+        .min(t::quarry_rear() + STRIKES - 3)
+        .min(t::quarry_warns());
+    assert!(t::quarry_roll_warns() >= shortest);
+    let press = 1..t::quarry_roll_warns() + quarry::ROLLS;
+    let (mut struck, mut jumped) = (0, 0);
+    for far in [16, 20, 24, 28] {
+        let (taken, first) = rolled_on(&w, far, 3, None);
+        if taken > 0 {
+            struck += 1;
+            assert!(first >= shortest, "{far} m: struck on frame {first}");
+            assert!(
+                press.clone().any(|p| {
+                    [Input::W, Input::A, Input::S, Input::D]
+                        .iter()
+                        .any(|&k| rolled_on(&w, far, 3, Some((Input::SHIFT | k, p, 2))).0 == 0)
+                }),
+                "{far} m: no dodge gets through it"
+            );
+            jumped += press
+                .clone()
+                .any(|p| rolled_on(&w, far, 3, Some((Input::SPACE, p, 30))).0 == 0)
+                as i32;
+        }
+        assert_eq!(rolled_on(&w, far, -7, None).0, 0, "{far} m: the far side");
+    }
+    assert!(
+        struck >= 3,
+        "standing still on its side: struck at {struck}"
+    );
+    assert!(jumped >= 1, "nowhere a jump clears it");
+}
+
+/// **It does not roll for one, or two**: a lone hunter's lie-down is whole.
+#[test]
+fn it_rolls_only_for_a_crew() {
+    for crew in [1usize, 2] {
+        let mut w = World::quarry_hunt([Class::Champion; 2], 20, 1);
+        if crew == 1 {
+            w.players[1].health = 0;
+        }
+        for _ in 0..8000 {
+            let l = w.bred.live[0];
+            let at = quarry::pieces(&l)[quarry::PLATES - 4].at;
+            let down = Tail::of(&l).down();
+            for p in w.players.iter_mut().take(crew) {
+                p.health = 1000;
+                if down {
+                    p.pos = V3::new(at.x, l.pos().y, at.z);
+                    p.vel = V3::ZERO;
+                }
+            }
+            w.advance([Input::default(); 2]);
+            assert!(Tail::of(&w.bred.live[0]).doing().rolls().is_none());
+        }
+    }
+}
+
+/// **Dead in the middle of a roll**, it lies down like any other.
+#[test]
+fn killed_rolling_it_lies_down() {
+    let mut w = rolled();
+    for _ in 0..200 {
+        w.bred.hurt_at(0, 1000, V3::ZERO);
+    }
+    assert_eq!(Tail::of(&w.bred.live[0]).doing(), Doing::Dead);
+    for _ in 0..60 {
+        w.advance([Input::default(); 3]);
+    }
+    assert!(!w.bred.live[0].alive());
+    assert_eq!(Tail::of(&w.bred.live[0]).doing(), Doing::Dead);
+}
+
+/// **A second hunter adds less of it than each one after**, and one hunter's
+/// is what it was.
+#[test]
+fn two_are_kept_light() {
+    let health = |n: usize| quarry::health_for(n);
+    assert_eq!(health(1), t::quarry_health());
+    assert!(health(2) - health(1) < health(3) - health(2));
 }

@@ -2001,6 +2001,14 @@ scalars! {
     // the rest of its numbers are its move row.
     TwinOut,          "Dual mage", "Twin lance, thrusts out to its end in (frames)", Frames, 1, 12;
     TwinLinger,       "Dual mage", "Twin lance, unravels over (frames)",             Frames, 0, 120;
+    QuarryRollCrew,        "The quarry's tail", "Lying, it rolls only for a crew this big", Int, 1, 16;
+    QuarryRollNear,        "The quarry's tail", "And with this many of them close to where it lies", Int, 1, 16;
+    QuarryRollWithin,      "The quarry's tail", "Close is this far off its side (m)", Fixed, 0, fx(20,1);
+    QuarryRollAfter,       "The quarry's tail", "It has lain this long when it rolls", Frames, 0, 1200;
+    QuarryRollWarns,       "The quarry's tail", "It gathers this long before it rolls", Frames, 30, 600;
+    QuarryRollTurns,       "The quarry's tail", "It rolls this far round its root (turns)", Fixed, 0, fx(1,2);
+    QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
+    QuarrySecond,          "The quarry's tail", "More health and plate worth for the second hunter (x)", Fixed, 0, fx(2,1);
 }
 
 // ---------------------------------------------------------------------------
