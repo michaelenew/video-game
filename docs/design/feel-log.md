@@ -11769,4 +11769,32 @@ ground most holds end that way (25 of 28 tried). A hop off a plate beside a
 taller one can end with the taller one's rim in the hands, as any hop there
 would.
 
+## 2026-12-26: the Dual mage's bars fill on the generated animals
+
+**What happened.** Hitting one of the generated animals (the thirty-three of the
+floor, and the quarry's tail) filled neither of her bars and readied no hold. So
+in all those fights she never had a storm, a lance or a major: she had strikes. An
+omission, not a decision: the two places a hit lands on these animals paid out her
+springs and nothing else.
+
+**What changed.** Both now call what a hit on a fighter or a creature calls
+(`landed_by_the_mage`): the swing (`trade_with_the_bred`) and a burst of hers. No
+number moved. Her curse still does not take on these animals.
+
+**Measured**, all thirty-three (`docs/world/creatures/notes/dual/bars.md`):
+
+| player | won before | won after | seconds a win | health taken |
+|---|---|---|---|---|
+| plan | 325 of 330 | 323 | 33 to 15 | 48 to 61 |
+| regular | 633 of 660 | 645 | 26 to 17 | 166 to 122 |
+| beginner | 355 of 660 | 426 | 66 to 52 | 400 to 402 |
+| regular, never dodges | 622 of 660 | 649 | 27 to 18 | 183 to 131 |
+
+Against the quarry's tail alone she still wins none; in a crew of five her share of
+the damage is 6% as it was (regular), 4% to 7% (plan).
+
+**The scripted player stalled first.** With both bars full and no major in reach it
+threw nothing, waiting on the wings, which no longer come, and most fights with four
+of the animals (0, 9, 13, 25) never ended. It strikes with the lower hand now.
+
 **Verdict** open; not played by a hand.

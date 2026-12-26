@@ -21,12 +21,13 @@ impl World {
         }
         let mut fighters = [Subject::standing(V3::ZERO, V3::ZERO); MAX_PLAYERS];
         let mut n = 0;
-        for p in self.players.iter().take(self.present()) {
+        for (i, p) in self.players.iter().take(self.present()).enumerate() {
             if p.health <= 0 {
                 continue;
             }
             let mut s =
                 Subject::standing(p.pos, V3::new(p.vel.x, Fx::ZERO, p.vel.z).scale(crate::DT));
+            s.seat = i as u8;
             s.crouched = p.crouching;
             s.grounded = p.grounded;
             // **A stub, honestly**: the simulation has no scent of its own, so a
@@ -263,7 +264,7 @@ impl World {
                 let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
                 let worth = crate::water::worth(worth, share);
                 let met = self.bred_met(slot, &box_out);
-                let dealt = self.bred.hurt_at(slot, worth, met);
+                let dealt = self.bred.hurt_by(i as u8, slot, worth, met);
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
                     // Her double duty: spill under what the blade struck.
@@ -278,6 +279,9 @@ impl World {
                     self.players[i].kit.landed_blow();
                     self.players[i].heal(m.leeched(dealt));
                     dual::landed_a_hit(&mut self.players[i]);
+                    // And it builds her bars and readies her next hold, as on
+                    // a fighter or a creature (2026-12-26).
+                    landed_by_the_mage(&mut self.players[i], kind);
                 }
                 any = true;
             }
@@ -573,7 +577,7 @@ impl World {
                 EffectReach::Slab(..) => effect.pos,
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
-            let dealt = self.bred.hurt_at(slot, raw, from);
+            let dealt = self.bred.hurt_by(effect.owner, slot, raw, from);
             if dealt > 0 && effect.spills_nothing() {
                 self.credit(effect.owner, dealt);
             }
