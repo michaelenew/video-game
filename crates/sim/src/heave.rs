@@ -215,14 +215,14 @@ static RANGE_TREES: [scenery::Tree; 25] = [
 /// Where the seats stand on the trial line: centimetres along it, and to one
 /// side or the other of it.
 static RANGE_SPOTS: [(i32, i32); MAX_PLAYERS] = [
-    (5000, -600),
-    (5000, 600),
-    (5400, -600),
-    (5400, 600),
-    (5800, -600),
-    (5800, 600),
-    (6200, -600),
-    (6200, 600),
+    (8200, -600),
+    (8200, 600),
+    (8600, -600),
+    (8600, 300),
+    (9000, -600),
+    (8200, 1000),
+    (9400, -600),
+    (8200, -1000),
 ];
 
 /// Where seat `seat` stands to try the trial line, on the map.
