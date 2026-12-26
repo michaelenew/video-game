@@ -13,16 +13,16 @@ its clicks, five people to choose between, a lesson that says one thing at a tim
 | 1 | 0:00 | Over the edge of the hole into daylight. The camp is in view; the captain calls you over | people | 40 s |
 | 2 | 0:40 | The captain's few lines (script.md, scene 4). Five hunters at their work; walk up to one, one line each | what a class is | 90 s |
 | 3 | 2:10 | Confirm once. You are that class, with **one click**. "Good. We move before dark." The screen goes dark; two words say time has passed | your weapon | 15 s |
-| 4 | 2:25 | You stand in the town's yard. The hunter you chose is there, with a post to hit | that click, tapped: land it three times | 20 s |
+| 4 | 2:25 | You stand in the town's square, the gate open ahead. Seven seconds on, in a yard beside the road, is the hunter you chose, with a post to hit | that click, tapped: land it three times | 20 s |
 | 5 | 2:45 | The same click, the one other thing it does best (held, or in the air) | the same click, a second way: land it once | 30 s |
 | 6 | 3:15 | The post swings, slowly, and you can see it coming | dodge it, then hit it: twice | 40 s |
-| 7 | 4:00 | "There's one small one at the commons. It's yours." Out of the gate, half a minute's walk | hunting something alone | 3 to 4 min |
+| 7 | 4:00 | "There's one small one over the river. It's yours." You can see it from the yard; six seconds' walk | hunting something alone | 3 to 4 min |
 | 8 | 7:45 | It falls. Your hunter walks up: "Now you're ready for this." **The second click**, there on the spot. Land it once, then one click after the other | the second click | 60 s |
 
 At 9 minutes the lesson is over and the valley is open. The third click, the keys and the ability are for later hunts.
 
 **Rules.** One line on the screen at a time: what to do, and the button. A step is done when you do it, and the next line comes at once. No list and no
-score. Nothing is locked: walk out of the gate and the hunt is there, whatever step you were on. Knocked out, you wake at the gate and the animal is
+score. Nothing is locked: walk past the yard and the hunt is there, whatever step you were on. Knocked out, you wake at the gate and the animal is
 waiting; nothing before it is repeated.
 
 ## Which click first, which second (a proposal: feel is the owner's)
@@ -59,6 +59,41 @@ the game, as the halls' tally is. A class taken any other way (the menu, versus,
 
 **Saving.** Nothing of the story is saved today: close the game at minute nine and you start in the pit. I would save three things (class, clicks,
 hunt won) and have PLAY put you back in the town. It is the last step below, and I think it is needed before anybody outside is sent a link.
+
+## The places (Underfall)
+
+Measured today; pictures in `places/today_*.jpg`. Everybody walks 7 m a second, the recruit and every class alike, so one time holds for both.
+
+| | Place | Today | To build | Walked |
+| --- | --- | --- | --- | --- |
+| 1 | **The camp** by the climb-out (`bowl::CAMP`) | bare grass, 33 m off, behind a boulder and beside a tall pine | see below | 5 s |
+| 2 | **Where you appear** | Hearth's square, looking down the street at the open gate. It serves as it is | nothing | -- |
+| 3 | **The yard** | meadow, just outside that gate, beside the road | a low fence 14 by 14 m, open to the road; the post's mark, the hunter's, yours; a rack, a bench, straw | 44 m, 7 s |
+| 4 | **The hunt** | the South Bank, a level strip 110 by 40 m over a shallow river, seen from the yard; six gnawers and a Big One roam it and come at you 12 s from the square | the animal's mark and yours; the gnawers absent; a proper footbridge (today a pink slab) | about 40 m, 6 s |
+
+**The way is one line:** street, gate, yard, bridge, hunt. Nobody walks back. The three legs are 13 s of walking in all.
+
+**The camp, as you come over the edge.** The climb-out faces away from it, so three things pull you: a line of rope with coloured rags from the lip to the
+fire, smoke, and the captain standing at the near end, facing you. Then a half circle, 12 m across, round the fire: five hunters 4 to 6 m apart, each
+beside the thing that tells them apart, all turned to the captain's mark.
+
+| | Beside them |
+| --- | --- |
+| Champion | a rack: sword, hammer, spear, as tall as they are |
+| Shadow Reaver | a half-packed pack, and a shadow on the ground that does not match |
+| Elementalist | three stones pulled up out of the turf in a row, one scorched |
+| Blood mage | a table with a red basin and bandages |
+| Dual mage | an open book on a crate, a white lamp on one side and a black one on the other |
+
+Behind them the worn road runs to the east saddle, with the towers beyond it. Rope crates carry the crowned seal and no town's name.
+
+**What stands in the way.** The boulder and the pine at the climb-out hide the camp from the first step; the camp moves or they do, whichever the first
+picture says. The valley was drawn long before the bowl: coming from one to the other, its hills and water look plain. That is for Look to judge; the first
+hour needs only the gate, the yard and the South Bank brought up.
+
+**Order and cost, one worker each, two at once.** (a) The camp, blocked out with stand-ins so that Systems' marks are real, then dressed. (b) The bowl's edge
+(a rule of the place, Engine's design: past the ridges you are set back inside), then the yard and the hunt's ground. Nothing in the snapshot for either.
+Each is offered with pictures from the player's camera and walked by every mover.
 
 ## What I need
 
