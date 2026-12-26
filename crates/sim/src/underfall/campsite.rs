@@ -8,11 +8,7 @@
 use crate::arena::{Material, Solid, cm};
 use crate::atlas::Plan;
 use crate::fixed::Fx;
-
-/// The floor, centimetres (`bowl::DATUM`).
-const FLOOR: i32 = super::bowl::DATUM;
-/// How far a thing that stands on the ground is sunk into it.
-const SINK: i32 = 15;
+use crate::underfall::bowl::DATUM;
 
 /// What a thing is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,12 +189,13 @@ pub static THINGS: &[Thing] = &[
 
 /// A thing's box as the simulation holds it.
 pub fn solid_of(t: &Thing) -> Solid {
-    let foot = if t.y.0 == 0 { -SINK } else { t.y.0 };
+    // A thing on the ground is sunk 15 cm into it.
+    let foot = if t.y.0 == 0 { -15 } else { t.y.0 };
     Solid::turned(
         cm(t.at.0),
         cm(t.at.1),
-        cm(FLOOR + foot),
-        cm(FLOOR + t.y.1),
+        cm(DATUM + foot),
+        cm(DATUM + t.y.1),
         cm(t.half.0),
         cm(t.half.1),
         Fx::ratio(t.turn, 360),
