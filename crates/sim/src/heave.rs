@@ -733,7 +733,10 @@ impl Heave {
     pub fn open(&mut self, at: Fx, frame: u32) {
         let kept = (at.raw() as i64 * HOLE_UNIT / ONE + 1).clamp(1, u16::MAX as i64) as u16;
         let n = self.holes.iter().take_while(|&&h| h != 0).count();
-        if n == HOLES || n > 0 && self.holes[n - 1] == kept {
+        // One that is dragged along with its root out asks at every step of the
+        // way: the hole it is in is that hole still.
+        let apart = (2 * t::heave_hole_wide().raw() as i64 * HOLE_UNIT / ONE) as u16;
+        if n == HOLES || n > 0 && kept.abs_diff(self.holes[n - 1]) < apart {
             return;
         }
         self.holes[n] = kept;

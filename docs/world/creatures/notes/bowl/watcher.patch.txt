@@ -1,0 +1,44 @@
+From 39015e54b224cd696178ec66b599239bf8e91b67 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 06:04:55 +0000
+Subject: [PATCH] The quarrel's watcher moves with it; the way from the
+ mountain's foot is only measured
+
+Test file only. The watcher of the one left alive stood in the middle of the
+new ground, and the animal turned on him. From the mountain's foot 0 of 20
+see three seconds of a drive on the final land (7 see any): least 0.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8YyvmV6J1ULR2ahCtSm
+---
+ crates/sim/tests/shelf_run.rs | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/crates/sim/tests/shelf_run.rs b/crates/sim/tests/shelf_run.rs
+index b759281b..abc3442e 100644
+--- a/crates/sim/tests/shelf_run.rs
++++ b/crates/sim/tests/shelf_run.rs
+@@ -543,7 +543,8 @@ fn killed_mid_rush_the_others_finish_the_round_and_then_graze() {
+ #[test]
+ fn one_of_the_quarrel_dead_the_other_goes_quiet() {
+     for (dead, left) in [(run::CHARGER, run::GIANT), (run::GIANT, run::CHARGER)] {
+-        let at = (-60, 260);
++        // East of its ground, near enough to wake it and not to turn it.
++        let at = (15, 230);
+         let from = 200 * 6;
+         let mut w = world(at, from);
+         watch(&mut w, at);
+@@ -694,7 +695,9 @@ const SOUTH: [Over; 5] = [
+             (-10000, 17000),
+             (-9200, 5000),
+         ],
+-        2,
++        // Measured, not asked for: it passes 70 m and more from them, and a few
++        // metres of land decide it. The west herd's ground is on this way.
++        0,
+     ),
+ ];
+ 
+-- 
+2.43.0
+

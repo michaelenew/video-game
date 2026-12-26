@@ -286,13 +286,18 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     let drafting = drafts() && !opts.flag("--picked");
     // `--cart`: a shut cart a few metres ahead of player one (`sim::cart`), on
     // the lab's long open floor unless somewhere else was asked for.
-    if opts.flag("--cart") {
+    if opts.flag("--cart") && !opts.flag("--quarry") {
         return cart_world(opts, dummy);
     }
     // `--quarry [metres]`: the quarry's tail alone on flat ground, player one
     // that far from where it lies.
     if opts.flag("--quarry") && !opts.flag("--heave") {
         let standoff = opts.value("--quarry").and_then(|n| n.parse().ok());
+        // `--ride`: the tail on its way, two irons fast in it and the cart
+        // behind, everybody lashed to the mast (`World::quarry_ride`).
+        if opts.flag("--ride") {
+            return World::quarry_ride(sim::class::MOVERS, 1);
+        }
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
@@ -303,6 +308,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         w.players[1].health = 0;
         // Nor lying beside player one in the picture.
         w.players[1].pos.x = sim::Fx::from_int(300);
+        // `--cart` as well: the cart where player one stood, facing the
+        // tail, open, its engines manned by player one.
+        if opts.flag("--cart") {
+            cart_at_the_quarry(&mut w);
+        }
         return seated(w, dummy);
     }
     // `--heave` (`?heave`): a place to try broken ground
@@ -351,6 +361,22 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     }
 }
 
+/// `--quarry --cart`: see [`start_world`].
+fn cart_at_the_quarry(w: &mut World) {
+    let root = w.bred.live[0].pos();
+    let at = w.players[0].pos;
+    w.put_cart(at, sim::Fx::ratio(1, 4));
+    man_the_engines(w);
+    let d = root.sub(w.players[0].pos);
+    w.players[0].facing = sim::V3::new(d.x, sim::Fx::ZERO, d.z).normalized();
+    // `SHOT_STRIP=0,1,2`: those plates are off already.
+    if let Some(plates) = platform::env("SHOT_STRIP") {
+        for n in plates.split(',').filter_map(|v| v.trim().parse().ok()) {
+            w.strip_quarry(n);
+        }
+    }
+}
+
 /// See `--cart` in [`start_world`].
 fn cart_world(opts: &platform::Options, dummy: Dummy) -> World {
     let classes = chosen_classes(opts);
@@ -379,7 +405,27 @@ fn cart_world(opts: &platform::Options, dummy: Dummy) -> World {
             w.cart.lashed |= 1 << (i % MAX_PLAYERS as u8);
         }
     }
+    // `SHOT_CART_GUNNER=1`: the cart starts open with player one at its
+    // engines. A screenshot hook only.
+    if platform::env("SHOT_CART_GUNNER").is_some() {
+        man_the_engines(&mut w);
+    }
     if w.seats > 2 { w } else { seated(w, dummy) }
+}
+
+/// Open the cart and stand player one between its engines, looking ahead.
+fn man_the_engines(w: &mut World) {
+    w.cart.opening = true;
+    w.cart.open = sim::tuning::cart_open_frames() as u16;
+    let engine = sim::cart_shape::ENGINES[0];
+    // Between the two engines, where the camera behind has room.
+    let stand = w.cart.at(sim::V3::new(
+        engine.x.sub(sim::Fx::ratio(14, 10)),
+        engine.y,
+        sim::Fx::ZERO,
+    ));
+    w.players[0].pos = stand;
+    w.players[0].facing = w.cart.axes().0;
 }
 
 fn main() {
@@ -567,6 +613,7 @@ fn assemble(app: &mut App) {
                 keep::setup,
                 scrape::setup,
                 cart::setup,
+                cart::setup_lines,
             ),
         )
         .add_systems(
@@ -609,6 +656,7 @@ fn assemble(app: &mut App) {
                     swing_coats,
                     scrape::place,
                     cart::place,
+                    cart::place_lines,
                 )
                     .chain(),
                 place_shields,
@@ -8559,6 +8607,19 @@ struct MainThread;
 // A Bevy system's parameter list *is* its dependency declaration: every entry
 // is something the scheduler has to know this system touches. Splitting one to
 // get under a count would split the system, which is the opposite of the point.
+/// `SHOT_CART_TOW=x,z`: an iron that bites the ground is towed at that many
+/// metres a second, for a picture of the cart dragged before the quarry runs.
+/// A screenshot hook only.
+fn tow_for_a_picture(sim: &mut Sim) {
+    if let Some(v) = platform::env("SHOT_CART_TOW") {
+        let mut it = v.split(',').filter_map(|v| v.trim().parse::<i32>().ok());
+        if let (Some(x), Some(z)) = (it.next(), it.next()) {
+            let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z));
+            sim.cur.tow_irons(sim::V3::new(x, sim::Fx::ZERO, z));
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn tick_sim(
     keys: Res<ButtonInput<KeyCode>>,
@@ -8584,6 +8645,7 @@ fn tick_sim(
     mut coach: ResMut<tutorial::Coach>,
     opening: Res<opening::Hold>,
 ) {
+    tow_for_a_picture(&mut sim);
     // A hall follows the class you are playing (`tutorial::steer`).
     tutorial::steer(&mut sim, &mut coach);
     // A won hunt is the player's trophy (world W1), whoever's machine it was
@@ -8688,7 +8750,8 @@ fn tick_sim(
     }
     // **The cart's words** (`sim::cart`), for a developer until they have a
     // home of their own: `Home` takes up the hauling line or puts it down,
-    // `End` opens the cart, `Delete` lashes or unlashes. On the wire, as every
+    // `End` opens the cart, `Delete` lashes or unlashes; `Insert` fires the
+    // first iron and keypad 2 the second, keypad 1 and 3 cut their lines. On the wire, as every
     // word is.
     if dev_mode() && sim.cur.cart.there {
         use sim::input::{CrewWord, Travel};
@@ -8696,6 +8759,10 @@ fn tick_sim(
             (KeyCode::Home, CrewWord::Haul),
             (KeyCode::End, CrewWord::Open),
             (KeyCode::Delete, CrewWord::Lash),
+            (KeyCode::Insert, CrewWord::FireOne),
+            (KeyCode::Numpad1, CrewWord::CutOne),
+            (KeyCode::Numpad2, CrewWord::FireTwo),
+            (KeyCode::Numpad3, CrewWord::CutTwo),
         ] {
             if keys.just_pressed(key) {
                 sim.travel = Travel::crew(word);
@@ -9635,13 +9702,31 @@ fn shot_press(w: &sim::World) -> Option<SimInput> {
             Some((parse_press(&spec), pitch))
         })
         .as_ref()?;
-    let (bits, pitch) = held_at(steps, w.frame, *pitch);
-    let aim = heading_at(steps, w.frame).unwrap_or_else(|| aim_toward(w.players[0].facing));
+    let (bits, mut pitch) = held_at(steps, w.frame, *pitch);
+    let mut aim = heading_at(steps, w.frame).unwrap_or_else(|| aim_toward(w.players[0].facing));
+    if let Some((yaw, up)) = shot_aim_plate(w) {
+        (aim, pitch) = (yaw, up);
+    }
     Some(
         SimInput::new(bits)
             .looking(aim, pitch)
             .travelling(word_at(steps, w.frame)),
     )
+}
+
+/// `SHOT_AIM_PLATE=n` (with `SHOT_PRESS`): player one keeps the crosshair on
+/// the quarry's plate `n`, or the socket under it once it is off, for a
+/// picture of an iron going into it. A screenshot hook only.
+fn shot_aim_plate(w: &sim::World) -> Option<(u16, i16)> {
+    use sim::breed::quarry;
+    let n: usize = platform::env("SHOT_AIM_PLATE")?.trim().parse().ok()?;
+    let l = w.bred.live.iter().find(|l| quarry::is(l))?;
+    let n = n.min(quarry::PLATES - 1);
+    let at = quarry::socket(l, n).unwrap_or_else(|| quarry::pieces(l)[n].at);
+    let me = &w.players[0];
+    let aim = aim_toward(at.sub(me.pos));
+    let up = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, at);
+    Some((aim, up))
 }
 
 /// `SHOT_PRESS2=keys:frames,...` (2026-12-16): the same script for **player
@@ -9700,13 +9785,17 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     "HAUL" => Some(sim::input::CrewWord::Haul),
                     "OPEN" => Some(sim::input::CrewWord::Open),
                     "LASH" => Some(sim::input::CrewWord::Lash),
+                    "FIRE1" => Some(sim::input::CrewWord::FireOne),
+                    "FIRE2" => Some(sim::input::CrewWord::FireTwo),
+                    "CUT1" => Some(sim::input::CrewWord::CutOne),
+                    "CUT2" => Some(sim::input::CrewWord::CutTwo),
                     _ => None,
                 } {
                     word = sim::input::Travel::crew(w);
                     return bits;
                 }
-                // `H90` or `Y90`: look that many degrees round from `+x`,
-                // toward `+z`, from here on.
+                // `H90` or `Y90`: look that many degrees round from `+x` from
+                // here on.
                 if let Some(h) = key
                     .strip_prefix(['H', 'Y'])
                     .and_then(|h| h.parse::<i32>().ok())

@@ -1896,6 +1896,7 @@ scalars! {
     QuarryStaysUnder,       "The quarry's tail", "It is under the ground at least", Frames, 0, 1200;
     QuarrySwims,            "The quarry's tail", "It goes under the ground at (m/s)", Fixed, 0, fx(40,1);
     QuarryComesUp,          "The quarry's tail", "It comes up this far off somebody (m)", Fixed, 0, fx(60,1);
+    QuarryClimbs,           "The quarry's tail", "It rises and sinks over broken ground at (m/s)", Fixed, fx(1,1), fx(60,1);
     QuarryPasses,           "The quarry's tail", "On a line, it goes this far past somebody first (m)", Fixed, 0, fx(40,1);
     QuarryWarns,            "The quarry's tail", "The ground works this long before it breaks out", Frames, 1, 600;
     QuarryBursts,           "The quarry's tail", "Breaking out deals", Int, 0, 1000;
@@ -1910,6 +1911,23 @@ scalars! {
     QuarryShock,            "The quarry's tail", "The ground it lands on shakes this far round its end (m)", Fixed, 0, fx(30,1);
     QuarryCocks,            "The quarry's tail", "It is drawn back this long before it sweeps", Frames, 12, 600;
     QuarrySweep,            "The quarry's tail", "A sweep deals", Int, 0, 1000;
+    QuarryRuns,             "The quarry's tail", "On the run, fresh, it goes at (m/s)", Fixed, 0, fx(40,1);
+    QuarryRunsSpent,        "The quarry's tail", "And spent (m/s)", Fixed, 0, fx(40,1);
+    QuarryRunsUp,           "The quarry's tail", "It works up to its speed over", Frames, 1, 600;
+    QuarryRunsOn,           "The quarry's tail", "Its wind gone, it runs on this long before it goes under", Frames, 1, 1200;
+    QuarryStops,            "The quarry's tail", "Both lines cut, it pulls up over", Frames, 1, 600;
+    QuarryRing,             "The quarry's tail", "The half circles of the lane on the plain are this wide round (m)", Fixed, fx(20,1), fx(200,1);
+    QuarryBend,             "The quarry's tail", "Its run bends no tighter than a circle of (m)", Fixed, fx(5,1), fx(200,1);
+    QuarryTrails,           "The quarry's tail", "Its end comes round after the cart at (turns a second)", Fixed, 0, fx(1,1);
+    QuarryWhips,            "The quarry's tail", "Running, it whips this far to each side (m)", Fixed, 0, fx(20,1);
+    QuarryWhipEvery,        "The quarry's tail", "A whip to one side and back takes", Frames, 30, 1200;
+    QuarryBeats,            "The quarry's tail", "On the run it beats the ground every", Frames, 150, 3000;
+    QuarryTiresLine,        "The quarry's tail", "A taut line takes of its wind a second (x of all)", Fixed, 0, fx(1,1);
+    QuarryTiresRun,         "The quarry's tail", "And running flat out on a line, a second (x)", Fixed, 0, fx(1,1);
+    QuarryRecovers,         "The quarry's tail", "With every line slack it gets back a second (x)", Fixed, 0, fx(1,1);
+    QuarryRoused,           "The quarry's tail", "Pain inside its sockets that rouses it", Int, 1, 30000;
+    QuarryMore,             "The quarry's tail", "More health and plate worth for each hunter after the first (x)", Fixed, 0, fx(2,1);
+    QuarryHastes,           "The quarry's tail", "It looms and rests the shorter for each hunter after the first (x)", Fixed, 0, fx(2,1);
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;
@@ -1951,6 +1969,37 @@ scalars! {
     CartSteepest,     "Cart", "It lies no steeper than (slope)", Fixed, fx(1,20), fx(1,1);
     CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
     CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
+    CartEngineReach,  "Cart", "An engine and its drum are worked from within (m)", Fixed, fx(1,1), fx(12,1);
+    CartIronSpeed,    "Cart", "An iron flies at (m/s)", Fixed, fx(10,1), fx(200,1);
+    CartIronRange,    "Cart", "An iron flies no further than (m)", Fixed, fx(5,1), fx(150,1);
+    CartIronGirth,    "Cart", "An iron is this thick to what it flies into (m)", Fixed, fx(1,20), fx(1,1);
+    CartIronDamage,   "Cart", "An iron that holds in a creature deals", Int, 0, 5000;
+    CartIronBodyDamage,"Cart", "An iron that knocks a fighter or a small animal deals", Int, 0, 2000;
+    CartIronKnock,    "Cart", "And knocks it back at (m/s)", Fixed, 0, fx(40,1);
+    CartIronLift,     "Cart", "And up at (m/s)", Fixed, 0, fx(30,1);
+    CartIronSocket,   "Cart", "A crosshair this near a socket is on it (m)", Fixed, fx(1,10), fx(5,1);
+    CartIronHoldsSize,"Cart", "It holds in a bred creature at least this big (m)", Fixed, 0, fx(20,1);
+    CartLineOut,      "Cart", "A line that has bitten pays out to (m)", Fixed, fx(5,1), fx(100,1);
+    CartLineSlack,    "Cart", "And to this much past where it bit, at least (m)", Fixed, 0, fx(30,1);
+    CartLineStiff,    "Cart", "A taut line pulls (m/s2 a metre over)", Fixed, fx(1,2), fx(100,1);
+    CartLineDamp,     "Cart", "And a taut line pulls for every m/s it stretches (1/s)", Fixed, 0, fx(30,1);
+    CartLineMost,     "Cart", "One line pulls at most (m/s2)", Fixed, fx(1,1), fx(60,1);
+    CartLineLoose,    "Cart", "The drum leaves this much slack in a line (m)", Fixed, 0, fx(40,1);
+    CartLineReel,     "Cart", "A slack line is wound back at (m/s)", Fixed, 0, fx(30,1);
+    CartLineEnd,      "Cart", "All the line a drum holds (m)", Fixed, fx(20,1), fx(600,1);
+    CartLineEndMost,  "Cart", "At its end a line pulls at most (m/s2)", Fixed, fx(5,1), fx(100,1);
+    CartLoneMost,     "Cart", "A line pulling alone pulls at most (m/s2)", Fixed, fx(5,1), fx(60,1);
+    CartLoneDrag,     "Cart", "Under one line alone the cart drags more for every m/s (1/s)", Fixed, 0, fx(5,1);
+    CartLineGive,     "Cart", "Stretched further than this, the drum gives line (m)", Fixed, fx(1,10), fx(10,1);
+    CartLineTurnMost, "Cart", "A taut line turns it at most (degrees a second)", Int, 1, 360;
+    CartJerkShare,    "Cart", "Going taut, it takes this share of the line's speed at once (%)", Percent, 0, 100;
+    CartJerkMost,     "Cart", "But no more than (m/s)", Fixed, 0, fx(20,1);
+    CartThrowJerk,    "Cart", "A change of speed in one frame over this throws the unlashed (m/s)", Fixed, fx(1,4), fx(20,1);
+    CartThrowBack,    "Cart", "Throws them against the jerk at (m/s)", Fixed, 0, fx(30,1);
+    CartThrowUp,      "Cart", "And lifts them at (m/s)", Fixed, 0, fx(20,1);
+    CartLineFalls,    "Cart", "A cut line's end comes down at (m/s2)", Fixed, fx(1,1), fx(60,1);
+    CartFallFrames,   "Cart", "A cut line falls and is gone in", Frames, 30, 600;
+    CartLoadFrames,   "Cart", "A cut engine is loaded again after", Frames, 30, 3600;
     // Light catches, stone carries (`crate::catch`, the Underfall's climb).
     // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
     CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);
@@ -1976,6 +2025,14 @@ scalars! {
     // the rest of its numbers are its move row.
     TwinOut,          "Dual mage", "Twin lance, thrusts out to its end in (frames)", Frames, 1, 12;
     TwinLinger,       "Dual mage", "Twin lance, unravels over (frames)",             Frames, 0, 120;
+    QuarryRollCrew,        "The quarry's tail", "Lying, it rolls only for a crew this big", Int, 1, 16;
+    QuarryRollNear,        "The quarry's tail", "And with this many of them close to where it lies", Int, 1, 16;
+    QuarryRollWithin,      "The quarry's tail", "Close is this far off its side (m)", Fixed, 0, fx(20,1);
+    QuarryRollAfter,       "The quarry's tail", "It has lain this long when it rolls", Frames, 0, 1200;
+    QuarryRollWarns,       "The quarry's tail", "It gathers this long before it rolls", Frames, 30, 600;
+    QuarryRollTurns,       "The quarry's tail", "It rolls this far round its root (turns)", Fixed, 0, fx(1,2);
+    QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
+    QuarrySecond,          "The quarry's tail", "More health and plate worth for the second hunter (x)", Fixed, 0, fx(2,1);
 }
 
 // ---------------------------------------------------------------------------

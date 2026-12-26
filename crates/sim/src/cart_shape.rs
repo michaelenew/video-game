@@ -46,6 +46,15 @@ pub const ENGINE_WIDE: Fx = dm(10);
 pub const ENGINE_SHUT: Fx = dm(7);
 pub const ENGINE_OPEN: Fx = dm(16);
 
+/// An iron striking this near the deck has struck the cart.
+pub const IRON_SKIN: Fx = dm(3);
+
+/// The pivot of each engine once it stands open: what its line pulls on, and
+/// what an iron is aimed from. The muzzle is [`MUZZLE`] ahead of it along the
+/// way the engine points.
+pub const PIVOTS: [V3; 2] = [p(46, 30, -13), p(46, 30, 13)];
+pub const MUZZLE: Fx = dm(18);
+
 /// The two drums of line: where they stand, how wide, how high.
 pub const DRUMS: [V3; 2] = [p(16, 15, -14), p(16, 15, 14)];
 /// Narrow enough that a body passes between the two at any heading.
@@ -56,6 +65,19 @@ pub const DRUM_HIGH: Fx = dm(14);
 /// astern, across the cart.
 pub const PROW: [V3; 3] = [p(82, 0, 0), p(65, 0, -25), p(65, 0, 25)];
 pub const STERN: [V3; 3] = [p(-70, 0, 0), p(-65, 0, -25), p(-65, 0, 25)];
+
+/// Points along the two sides of the deck, asked about as the ends are when
+/// it is dragged or swung that way.
+pub const SIDES: [V3; 8] = [
+    p(-48, 0, -25),
+    p(-16, 0, -25),
+    p(16, 0, -25),
+    p(48, 0, -25),
+    p(-48, 0, 25),
+    p(-16, 0, 25),
+    p(16, 0, 25),
+    p(48, 0, 25),
+];
 
 /// Where each seat stands beside a cart that has been put back.
 pub const fn beside(seat: usize) -> V3 {
