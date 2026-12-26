@@ -11891,8 +11891,11 @@ is a fair price for three regulars winning more than half.
 
 **On broken ground** (`quarryfight --crew 5 --line`; the scripted hunter now stands
 while it passes under him). Forty each, flat and on the line: one regular 11 and 12;
-five regulars 36 and 40; five heedless **1 and 8**. The ridge shelters somebody who
-does nothing. Not looked into.
+five regulars 36 and 40; five heedless **1 and 8**. The ground is not a shelter:
+measured as seven slams landed, it had settled, and everybody's feet were within
+0.3 m of the root's level. What else differs is where they start: on the line they
+stand to both sides of it and it breaks out 13 m off, on the flat they walk up
+together from 14 to 36 m. That is the likely cause; it has not been tried.
 
 **Verdict** open; not played by a hand. The roll has no sound, and has not been
 looked at in pictures.
