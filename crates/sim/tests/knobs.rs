@@ -292,10 +292,6 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
-        "const FINE: i32 = 64",
-        "the unit a point on a creature is stored in (`irons`): 64ths of a metre in two bytes, a precision and no size",
-    ),
-    (
         "const PAST_A_CRACK: Fx = Fx::ratio(1, 16)",
         "how far to one side of a crack a plate is asked about (`arena`): which side of a line, not a distance anybody feels",
     ),
@@ -306,6 +302,10 @@ const EXEMPT: &[(&str, &str)] = &[
     (
         "const PLATE_EDGE: Fx = Fx::from_raw(-1)",
         "not a distance: the mark in `Edge::out` that says a hold is a plate's and moves (`arena::Edge`), the smallest number that is not nought",
+    ),
+    (
+        "const FINE: i32 = 64",
+        "the unit a point on a creature is stored in (`irons`): 64ths of a metre in two bytes, a precision and no size",
     ),
     (
         "const SIDES: i32 = 16",

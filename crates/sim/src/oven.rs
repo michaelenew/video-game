@@ -1966,6 +1966,12 @@ scalars! {
     CartLineStiff,    "Cart", "A taut line pulls (m/s2 a metre over)", Fixed, fx(1,2), fx(100,1);
     CartLineDamp,     "Cart", "And a taut line pulls for every m/s it stretches (1/s)", Fixed, 0, fx(30,1);
     CartLineMost,     "Cart", "One line pulls at most (m/s2)", Fixed, fx(1,1), fx(60,1);
+    CartLineLoose,    "Cart", "The drum leaves this much slack in a line (m)", Fixed, 0, fx(40,1);
+    CartLineReel,     "Cart", "A slack line is wound back at (m/s)", Fixed, 0, fx(30,1);
+    CartLineEnd,      "Cart", "All the line a drum holds (m)", Fixed, fx(20,1), fx(600,1);
+    CartLineEndMost,  "Cart", "At its end a line pulls at most (m/s2)", Fixed, fx(5,1), fx(100,1);
+    CartLoneMost,     "Cart", "A line pulling alone pulls at most (m/s2)", Fixed, fx(5,1), fx(60,1);
+    CartLoneDrag,     "Cart", "Under one line alone the cart drags more for every m/s (1/s)", Fixed, 0, fx(5,1);
     CartLineGive,     "Cart", "Stretched further than this, the drum gives line (m)", Fixed, fx(1,10), fx(10,1);
     CartLineTurnMost, "Cart", "A taut line turns it at most (degrees a second)", Int, 1, 360;
     CartJerkShare,    "Cart", "Going taut, it takes this share of the line's speed at once (%)", Percent, 0, 100;

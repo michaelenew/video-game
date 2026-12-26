@@ -80,11 +80,41 @@ impl Cart {
             return V3::ZERO;
         };
         let closing = iron.vel.dot(dir).sub(self.vel.dot(dir));
+        // At its end it holds, and hauls the cart after it whatever that
+        // takes. Short of it, a line alone pulls harder than each of two.
+        let most = if iron.paid.raw() >= t::cart_line_end().raw() {
+            t::cart_line_end_most()
+        } else if self.alone(k) {
+            t::cart_lone_most()
+        } else {
+            t::cart_line_most()
+        };
         let force = over
             .mul(t::cart_line_stiff())
             .add(closing.mul(t::cart_line_damp()))
-            .clamp(Fx::ZERO, t::cart_line_most());
+            .clamp(Fx::ZERO, most);
         dir.scale(force)
+    }
+
+    /// Is line `k`'s iron the only one that is fast in something? A second
+    /// line gone slack for a moment still counts: it is the crew's second.
+    fn alone(&self, k: usize) -> bool {
+        !matches!(self.irons[1 - k].state, IronState::Fast | IronState::Taut)
+    }
+
+    /// The drag a single line adds, short of its end: it hauls from one side
+    /// of the bow, and the flukes that side dig in the harder for speed
+    /// (m/s2 for the m/s it goes).
+    pub(crate) fn lone_drag(&self) -> Fx {
+        let hauls = |k: usize| {
+            let i = &self.irons[k];
+            i.state == IronState::Taut && i.paid.raw() < t::cart_line_end().raw() && self.alone(k)
+        };
+        if (0..2).any(hauls) {
+            t::cart_lone_drag().mul(wide_flat_len(self.vel))
+        } else {
+            Fx::ZERO
+        }
     }
 
     /// **Line `k`'s frame**: it goes taut or slack, jerks the cart as it goes
@@ -107,15 +137,24 @@ impl Cart {
                 }
                 let give = t::cart_line_give();
                 if over.raw() > give.raw() {
-                    self.irons[k].paid = iron.paid.add(over.sub(give));
+                    let end = t::cart_line_end().max(iron.paid);
+                    self.irons[k].paid = iron.paid.add(over.sub(give)).min(end);
                 }
             }
             None => {
                 // Slack again only once it has come in a little.
                 let d = V3::new(iron.at.x.sub(on.x), Fx::ZERO, iron.at.z.sub(on.z));
-                if iron.paid.sub(wide_flat_len(d)).raw() > Fx::ratio(1, 2).raw() {
+                let long = wide_flat_len(d);
+                if iron.paid.sub(long).raw() > Fx::ratio(1, 2).raw() {
                     self.irons[k].state = IronState::Fast;
                 }
+                // And the drum winds the slack back in, all but what it is
+                // left to lie loose by: a moment's slack is not wound.
+                let least = long
+                    .add(t::cart_line_loose())
+                    .max(t::cart_line_out())
+                    .min(iron.paid);
+                self.irons[k].paid = iron.paid.sub(t::cart_line_reel().mul(DT)).max(least);
             }
         }
         self.line_pull(k)

@@ -715,11 +715,26 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
     }
     for k in 0..2 {
         let (was, now) = (before.cart.irons[k].state, after.cart.irons[k].state);
+        let iron = after.cart.irons[k];
+        let engine = after.cart.at(sim::cart_shape::PIVOTS[k]);
+        // The pawl clicking as the drum winds slack back in.
+        if matches!(now, IronState::Fast | IronState::Taut)
+            && iron.paid.raw() < before.cart.irons[k].paid.raw()
+            && (after.frame + 6 * k as u32) % 12 == 0
+        {
+            out.push(
+                Patch::Strike(Strike {
+                    weight: 0.2,
+                    sharp: 0.9,
+                    material: Material::Wood,
+                    size: 0.6,
+                }),
+                engine,
+            );
+        }
         if was == now {
             continue;
         }
-        let iron = after.cart.irons[k];
-        let engine = after.cart.at(sim::cart_shape::PIVOTS[k]);
         let knock = |weight, sharp, material, size| {
             Patch::Strike(Strike {
                 weight,
