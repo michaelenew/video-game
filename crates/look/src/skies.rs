@@ -267,6 +267,29 @@ pub fn of(id: ArenaId) -> Sky {
     }
 }
 
+/// **The bowl over the Underfall's pit** (`sim::underfall::bowl`): a clear
+/// late morning. It has no arena id of its own -- it is the Underfall seen
+/// from above (`game::storey`) -- so it is asked for by name.
+pub fn bowl() -> Sky {
+    Sky {
+        // Past `sky::FAR_ABOVE`: the ridges stand 500 to 900 m off and are
+        // all to be drawn. The air begins at 80 m, so each ridge behind the
+        // last is bluer than it.
+        reach: 2400.0,
+        fog_from: 0.055,
+        zenith: [0.36, 0.60, 0.98],
+        ..Sky::over([0.78, 0.91, 1.0])
+    }
+}
+
+/// What lights the bowl's shadows: a warm grey-green and not the sky's blue,
+/// so a shaded meadow is olive and not mint.
+pub const BOWL_SHADE: [f32; 3] = [0.84, 0.82, 0.72];
+
+/// Where the bowl's sun stands, as a direction from the ground: 33 degrees
+/// up, so the shadows are long, and off to the side of a walker going west.
+pub const BOWL_SUN: [f32; 3] = [7.0, 8.0, 10.0];
+
 /// The jump courses' sky: dawn, **above the cloud deck**.
 ///
 /// This one is written out rather than derived, because it is the sky that has

@@ -26,7 +26,7 @@
 //! (`camera::eye_under`), and the sky (`Terrain::ground_under` from above)
 //! is its top. Nothing in the snapshot, nothing per frame.
 
-use super::layout::{SHELF_TOP, SHELF_UNDER, SLICE};
+use super::layout::{ROOF_TOP, SHELF_UNDER, SLICE};
 use super::rent::{self, Z_FAR, Z_NEAR};
 use crate::arena::{Material, Solid};
 use crate::atlas::Plan;
@@ -129,7 +129,7 @@ fn covered((from, to): (Fx, Fx), mut spans: Vec<(Fx, Fx)>) -> bool {
 fn slab(x0: i32, x1: i32, z0: i32, z1: i32) -> Solid {
     Solid::cm(
         [x0 * 100, SHELF_UNDER * 100 - 30, z0 * 100],
-        [x1 * 100, SHELF_TOP * 100, z1 * 100],
+        [x1 * 100, ROOF_TOP * 100, z1 * 100],
         Material::Rock,
     )
 }
@@ -144,7 +144,7 @@ pub fn near() -> Vec<Solid> {
 }
 
 /// [`near`] before [`lap`].
-fn near_boxes() -> Vec<Solid> {
+pub(super) fn near_boxes() -> Vec<Solid> {
     let mut out = Vec::new();
     let (hx0, hx1) = rent::NEW_HOLE_X;
     for w in rent::FRONT.windows(2) {
@@ -214,7 +214,7 @@ pub fn infill() -> Vec<Solid> {
 }
 
 /// [`infill`] before [`lap`].
-fn infill_boxes() -> Vec<Solid> {
+pub(super) fn infill_boxes() -> Vec<Solid> {
     let mut out = Vec::new();
     // Centimetres throughout.
     let (wx0, wx1) = (rent::TORN_X.0 * 100, rent::TORN_X.1 * 100);
@@ -263,7 +263,7 @@ fn join(out: &mut Vec<Solid>, rows: Vec<Run>) {
             for (a, c) in v {
                 out.push(Solid::cm(
                     [a, SHELF_UNDER * 100 - 30, z0],
-                    [c, SHELF_TOP * 100, z1],
+                    [c, ROOF_TOP * 100, z1],
                     Material::Rock,
                 ));
             }
@@ -291,7 +291,7 @@ pub fn wall() -> Vec<Solid> {
         .map(|(x, jag)| {
             Solid::cm(
                 [x[0] * 100, -1000, (WALL_Z + jag) * 100],
-                [x[1] * 100, SHELF_TOP * 100, (WALL_Z + WALL_DEEP) * 100],
+                [x[1] * 100, ROOF_TOP * 100, (WALL_Z + WALL_DEEP) * 100],
                 Material::Rock,
             )
         })

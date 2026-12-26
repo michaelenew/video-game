@@ -26,3 +26,15 @@ sense."
 1. A line follows the path the blade really took, streaks in, then fades.
 2. Lightning dances: redrawn while it lives, never one frozen fork.
 3. A ring is never still: it grows, shrinks or travels, and fades.
+
+## The owner, 2026-12-25: what a hit may look like
+
+- "The parallelograms read bad everywhere. Over the top and ugly. Just remove them. We have lots of other indicators of a hit,
+  those can carry the feeling": nothing is thrown by the generic hit.
+- Of the crosshair's flash: "Make it more subtle, a subtle color change of the crosshairs would be better. Players that know what
+  to look for have the information but it's not distracting."
+- Of the Shadow Reaver's own ink spray (`crates/game/src/impact.rs`), having seen it: "Ink spray is fine to stay. **We keep the
+  generic hit indicators relatively simple so they can live with more intricate and specific animations like that**."
+
+So: what every hit shows (`look::hit`, the numbers, the bars, the crosshair) stays plain; richness belongs to a class's or a
+move's own animation. A fighter struck and a creature struck look the same ("Combat looks the same both ways").

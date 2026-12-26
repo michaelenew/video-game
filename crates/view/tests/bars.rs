@@ -50,9 +50,7 @@ fn bred(swarm: bool) -> World {
         .expect("the Underfall has swarms and single bodies");
     let (x, z) = sim::breed::homes::home(kind);
     let (x, z) = (sim::Fx::from_int(x), sim::Fx::from_int(z - 6));
-    let y = w
-        .terrain()
-        .floor_below(sim::V3::new(x, sim::Fx::from_int(500), z));
+    let y = w.terrain().floor_below(w.terrain().over_the_lower(x, z));
     w.players[0].pos = sim::V3::new(x, y, z);
     for _ in 0..30 {
         w.advance([Input::default(); MAX_PLAYERS]);

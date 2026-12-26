@@ -1,0 +1,30 @@
+diff --git a/crates/game/src/main.rs b/crates/game/src/main.rs
+index a3ff8981..78f3faaa 100644
+--- a/crates/game/src/main.rs
++++ b/crates/game/src/main.rs
+@@ -1012,6 +1012,10 @@ impl Default for Sim {
+         shot_momentum(&mut w);
+         shot_form(&mut w);
+         shot_at(&mut w);
++        // `SHOT_LIT=n`: player one has lit the climb's first `n` rests.
++        if let Some(n) = platform::env_parsed::<u8>("SHOT_LIT") {
++            w.players[0].lit = n;
++        }
+         shot_bracken(&mut w);
+         shot_move(&mut w);
+         shot_climb(&mut w);
+diff --git a/crates/manual/src/lib.rs b/crates/manual/src/lib.rs
+index c04ea14b..4a65a2d5 100644
+--- a/crates/manual/src/lib.rs
++++ b/crates/manual/src/lib.rs
+@@ -1288,6 +1288,10 @@ pub const SECTIONS: &[Section] = &[
+                 "SHOT_EYE=<x>,<y>,<z>,<tx>,<ty>,<tz>",
+                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
+             ),
++            e(
++                "SHOT_LIT=<n>",
++                "Player one has lit the first n rests of the Underfall's climb, for a picture of what the climb shows from there. A capture hook only.",
++            ),
+             e(
+                 "SHOT_CLIMB=up",
+                 "Start a hunt with the creature at the proving ground's west platform, side on to the camera, already getting up it; SHOT_CLIMB=down has it on the platform, getting down. Pair it with SHOT_FRAME to land partway through, and DEMO=0.",

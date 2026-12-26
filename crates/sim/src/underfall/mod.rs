@@ -23,6 +23,7 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::{Kind, Place};
 
+pub mod bowl;
 pub mod cart_trail;
 pub mod columns;
 pub mod course;
@@ -169,6 +170,7 @@ pub fn plan() -> Plan {
     crate::shelf::put(&mut plan);
     scramble::put(&mut plan, &land);
     root::put(&mut plan);
+    bowl::put(&mut plan);
     plan.land = Some(land);
     plan
 }

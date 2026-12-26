@@ -54,7 +54,7 @@ fn idle() -> [Input; 2] {
 /// Stand fighter 0 on the ground at map metres `(x, z)`.
 fn stand_at(w: &mut World, x: i32, z: i32) {
     let (x, z) = (Fx::from_int(x), Fx::from_int(z));
-    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+    let y = w.terrain().floor_below(w.terrain().over_the_lower(x, z));
     let p = &mut w.players[0];
     p.pos = V3::new(x, y, z);
     p.vel = V3::ZERO;
@@ -289,7 +289,7 @@ fn a_second_herd_waits_for_the_first() {
     // Another fighter stands by the second herd.
     {
         let (x, z) = (Fx::from_int(-243), Fx::from_int(500));
-        let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+        let y = w.terrain().floor_below(w.terrain().over_the_lower(x, z));
         let p = &mut w.players[1];
         p.pos = V3::new(x, y, z);
         p.vel = V3::ZERO;
@@ -601,7 +601,7 @@ fn a_hunted_herd_stays_a_body_and_an_unhunted_one_goes_back() {
     let hunter = |w: &mut World| {
         let mut mon = sim::monster::Monster::new(sim::species::SpeciesId(0));
         let (x, z) = (Fx::from_int(home.0), Fx::from_int(home.1));
-        let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
+        let y = w.terrain().floor_below(w.terrain().over_the_lower(x, z));
         mon.pos = V3::new(x, y, z);
         w.monsters[0] = Some(mon);
     };
