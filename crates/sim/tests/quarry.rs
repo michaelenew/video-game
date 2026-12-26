@@ -56,6 +56,16 @@ fn it_rises_and_strikes_and_never_without_warning() {
             hurts += 1;
             assert!(tail.frame() >= 45, "{:?} {}", tail.doing(), tail.frame());
         }
+        // Standing, it shows a curve to somebody it is pointed at.
+        if tail.doing() == Doing::Loom && tail.frame() > 20 {
+            let way = V3::from_turns(Fx::from_raw(l.facing as i32));
+            let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
+            let off = pieces
+                .iter()
+                .map(|p| f(p.at.sub(l.pos()).dot(side)).abs())
+                .fold(0.0, f32::max);
+            assert!(off > 4.5, "a post: {off} m off its line");
+        }
         if matches!(tail.doing(), Doing::Loom | Doing::Slam | Doing::Sweep) && tail.frame() > 20 {
             let long: f32 = pieces.iter().map(|p| 2.0 * f(p.long)).sum();
             assert!((26.0..46.0).contains(&long), "{long} m, {:?}", tail.doing());
@@ -433,4 +443,71 @@ fn a_death_ends_the_fight_and_it_starts_again() {
     assert!(over, "he never died");
     assert!(w.players[0].health > 0);
     assert_eq!(w.bred.live[0].health, t::quarry_health() as i16);
+}
+
+/// **Its plates are its health**: ten of them off take all of it with the
+/// blows given back, and a plate that is off never pays again. A blow on a
+/// cracked one leaves it standing a little open.
+#[test]
+fn ten_plates_off_are_the_death_of_it_and_none_pays_twice() {
+    let mut w = alone(20, 1);
+    while !Tail::of(&w.bred.live[0]).down() {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+    }
+    let (full, takes) = (t::quarry_health(), t::quarry_plate_takes());
+    let pieces = quarry::pieces(&w.bred.live[0]);
+    let mut off = 0;
+    let mut i = 0;
+    while w.bred.live[0].alive() {
+        let at = pieces[i].at;
+        let n = quarry::piece_at(&w.bred.live[0], at);
+        let before = w.bred.live[0].health as i32;
+        let was = Tail::of(&w.bred.live[0]);
+        assert_ne!(was.plate(n), Plate::Off, "piece {i} is not its own");
+        let dealt = w.bred.hurt_at(0, 60, at);
+        let now = Tail::of(&w.bred.live[0]);
+        if was.plate(n) == Plate::Cracked && now.plate(n) == Plate::Cracked {
+            assert!(now.open(n) > was.open(n), "a blow did not open it");
+        }
+        if now.plate(n) == Plate::Off {
+            off += 1;
+            i += 1;
+            if w.bred.live[0].alive() {
+                assert!(dealt > takes && dealt == before - w.bred.live[0].health as i32);
+                // Again on the bare socket: the blow alone.
+                let again = w.bred.hurt_at(0, 60, at);
+                assert!(again < takes, "it paid twice: {again}");
+                // The blows given back, so that only the plates count.
+                w.bred.live[0].health = (full - off * takes) as i16;
+            }
+        } else if w.bred.live[0].alive() {
+            w.bred.live[0].health = before as i16;
+        }
+    }
+    assert_eq!(off, (full + takes - 1) / takes);
+    assert_eq!(off, 10);
+}
+
+/// **With a crew it goes round them**: more than one is struck at, and nobody
+/// three blows running while others stand in reach.
+#[test]
+fn it_is_after_different_people() {
+    let mut w = World::quarry_hunt(sim::class::MOVERS, 20, 1);
+    let (mut blows, mut last, mut running) = ([0; 5], usize::MAX, 0);
+    for _ in 0..8000 {
+        for p in w.players.iter_mut().take(5) {
+            p.health = 1000;
+        }
+        w.advance([Input::default(); 5]);
+        let tail = Tail::of(&w.bred.live[0]);
+        if matches!(tail.doing(), Doing::Slam | Doing::Sweep) && tail.frame() == 1 {
+            let him = tail.after();
+            blows[him] += 1;
+            running = if him == last { running + 1 } else { 1 };
+            last = him;
+            assert!(running < 3, "three running at seat {him}: {blows:?}");
+        }
+    }
+    assert!(blows.iter().filter(|&&n| n > 0).count() >= 3, "{blows:?}");
 }

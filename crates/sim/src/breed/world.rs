@@ -894,6 +894,21 @@ impl Kind {
 }
 
 thread_local! {
+    /// What each seat has taken off the quarry's tail. **Written by the frame
+    /// and never read by it**: it is for the harness that plays a crew and
+    /// says whose work the kill was, so it is not in the snapshot, and a
+    /// rollback would count a blow twice.
+    static BLOWS: std::cell::Cell<[u32; crate::state::MAX_PLAYERS]> =
+        const { std::cell::Cell::new([0; crate::state::MAX_PLAYERS]) };
+}
+
+/// **What each seat has taken off the quarry's tail** since this was last
+/// asked, on this thread.
+pub fn take_tally() -> [u32; crate::state::MAX_PLAYERS] {
+    BLOWS.with(|b| b.replace([0; crate::state::MAX_PLAYERS]))
+}
+
+thread_local! {
     /// The derived halves, by row of [`TABLE`], each with the Oven's edit
     /// count it was built under.
     ///
@@ -1785,10 +1800,10 @@ impl Pool {
                 continue;
             }
             if quarry::is(l) {
-                let mut at = [V3::ZERO; crate::state::MAX_PLAYERS];
+                let mut at = [(0, V3::ZERO); crate::state::MAX_PLAYERS];
                 let n = fighters.len().min(at.len());
                 for (a, f) in at.iter_mut().zip(fighters) {
-                    *a = f.at;
+                    *a = (f.seat, f.at);
                 }
                 out.blows[slot] =
                     quarry::step(l, &at[..n], |v| place.floor(v)).map(|(hit, damage)| Blow {
@@ -2162,6 +2177,22 @@ impl Pool {
     pub fn hurt(&mut self, slot: usize, damage: i32) -> i32 {
         let at = self.live[slot].pos();
         self.hurt_at(slot, damage, at)
+    }
+
+    /// [`Pool::hurt_at`], by fighter `who`: what it took of the quarry's tail
+    /// is added to their tally ([`take_tally`]).
+    pub(crate) fn hurt_by(&mut self, who: u8, slot: usize, damage: i32, point: V3) -> i32 {
+        let dealt = self.hurt_at(slot, damage, point);
+        if quarry::is(&self.live[slot]) {
+            BLOWS.with(|b| {
+                let mut all = b.get();
+                if let Some(mine) = all.get_mut(who as usize) {
+                    *mine = mine.wrapping_add(dealt.max(0) as u32);
+                }
+                b.set(all);
+            });
+        }
+        dealt
     }
 
     /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's
