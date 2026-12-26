@@ -2768,6 +2768,15 @@ pub fn lever_to(who: usize, aimed: Path, pvp: bool, scene: &Scene) -> Lever {
     let class = scene.players[who].class;
     let full = crate::moves::get(class, crate::moves::reaver::LEVER).reach;
     let met = step_body(who, dir, full, full, pvp, scene);
+    if met.is_none()
+        && let Some(blade) = over_the_line(mid, dir, full, scene)
+    {
+        return Lever {
+            perch: lever_against(feet, blade, flat, scene),
+            blade,
+            hold: LeverHold::Ground,
+        };
+    }
     let Some(met) = met else {
         let go = way.len().min(t::lever_bare());
         let at = phase_to(who, dir, go, scene);
@@ -2826,6 +2835,28 @@ pub fn lever_to(who: usize, aimed: Path, pvp: bool, scene: &Scene) -> Lever {
     }
 }
 
+/// **A creature standing over the line**: a level line at a man's middle
+/// goes under a tall creature's belly, with the crosshair on its flank and the
+/// floor behind it. The first point along the line with a part of one over it,
+/// and how high that part begins: where the blade goes.
+fn over_the_line(mid: V3, dir: V3, reach: Fx, scene: &Scene) -> Option<V3> {
+    let step = t::body_radius();
+    let mut along = Fx::ZERO;
+    while along.raw() <= reach.raw() {
+        let at = mid.add(dir.scale(along));
+        for k in 0..16 {
+            let high = V3::new(at.x, at.y.add(step.mul(Fx::from_int(k))), at.z);
+            for beast in scene.quarry.iter().flatten() {
+                if beast.alive() && beast.part_struck(high, step, step).is_some() {
+                    return Some(high);
+                }
+            }
+        }
+        along = along.add(step);
+    }
+    None
+}
+
 /// **The Lever's hold on a fighter** this frame: her feet and the blade.
 pub fn lever_on_fighter(from: V3, index: usize, scene: &Scene) -> (V3, V3) {
     let them = &scene.players[index];
@@ -2837,21 +2868,23 @@ pub fn lever_on_fighter(from: V3, index: usize, scene: &Scene) -> (V3, V3) {
     } else {
         to.normalized()
     };
-    let mut at = them.pos.sub(flat.scale(t::lever_close()));
+    let at = them.pos.sub(flat.scale(t::lever_close()));
     // Stood at the lip of something, there is no floor on her side of them:
-    // she stands where they do.
+    // she stands where they do, which is somewhere a body can.
     let none = Default::default();
-    if them.grounded
-        && them.pos.y.sub(settle(at, &none, scene.arena).y).raw() > t::step_over().raw()
-    {
-        at = them.pos;
-    }
+    let lip = them.grounded
+        && them.pos.y.sub(settle(at, &none, scene.arena).y).raw() > t::step_over().raw();
     let blade = them.pos.add(V3::new(
         Fx::ZERO,
         them.hurt_height().mul(t::lever_high()),
         Fx::ZERO,
     ));
-    (lever_footing(from, at, scene), blade)
+    let feet = if lip {
+        them.pos
+    } else {
+        lever_footing(from, at, scene)
+    };
+    (feet, blade)
 }
 
 /// **The Lever's hold on plate `n` of the quarry's tail** this frame: her
@@ -2926,12 +2959,15 @@ pub fn lever_footing(from: V3, at: V3, scene: &Scene) -> V3 {
     let way = at.sub(from);
     let long = way.len();
     let dir = way.normalized();
+    // Nothing on the way is taken that is a drop below both ends.
+    let lowest = from.y.min(at.y).sub(t::placement_drop());
     let mut along = long;
     loop {
         let p = from.add(dir.scale(along));
         let under = settle(p, &none, scene.arena);
         let feet = V3::new(p.x, p.y.max(under.y), p.z);
         if standable(under, scene.arena)
+            && under.y.raw() >= lowest.raw()
             && scene.arena.footing_at(under) == crate::arena::Footing::Walk
             && nothing_between(from.add(half), feet.add(half), scene)
             && lever_clear(feet, scene)
@@ -2943,6 +2979,14 @@ pub fn lever_footing(from: V3, at: V3, scene: &Scene) -> V3 {
         }
         along = along.sub(step).max(Fx::ZERO);
     }
+}
+
+/// **Does her hold follow** from `was` to `now`? Not down a drop: a fighter
+/// knocked off a lip goes without her.
+pub fn lever_follows(was: V3, now: V3, scene: &Scene) -> bool {
+    let none = Default::default();
+    let floor = |p: V3| settle(p, &none, scene.arena).y;
+    floor(now).raw() >= floor(was).sub(t::placement_drop()).raw()
 }
 
 /// Would a body with its feet at `feet` be clear of every wall? Asked of the

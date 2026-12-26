@@ -624,8 +624,15 @@ is `aim::lever_to`:
 
 A blow that takes her out of the move ends it where she is. She cashes no
 marks with it. Her shadow, out or at her heel, is not moved and does not copy
-it. Where her feet come down is always in the place, over no pit and with
-nothing solid between (`aim::lever_footing`).
+it. Where her feet come down is always in the place, clear of walls, over no pit
+and with nothing solid between (`aim::lever_footing`); against a fighter at
+the lip of something she stands where they do, and stepping back off she
+takes no step down a drop (`aim::lever_off`).
+
+**Drawn**: a hairline split in the plate's own surface as the blade goes in,
+jumping wide on the wrench with slabs of the plate kicked up at its lips,
+gone soon after she is; on a body, a small slash. It lays no hit mark on the
+wound (`look::hit`, the mark that lies at the body's feet).
 
 Frames and damage are in the Oven: the move row `Shadow Reaver / Lever`, and
 `Lever, …` under Shadow Reaver.

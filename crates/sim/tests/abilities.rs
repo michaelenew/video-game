@@ -1153,3 +1153,199 @@ fn the_lever_strikes_a_bred_creature_twice() {
     assert_eq!(blows, 2);
     assert!(over_ground(&w, 0).raw() < Fx::ratio(1, 10).raw());
 }
+
+/// Within the place's bounds, whatever height its floor is at.
+fn within(w: &World, p: V3) -> bool {
+    w.terrain().inside(V3::new(p.x, p.y.max(Fx::ZERO), p.z))
+}
+
+/// Is a body with its feet at `p` in a wall or a box -- would the world push
+/// it out sideways?
+fn in_a_wall(w: &World, p: V3) -> bool {
+    let out = w.terrain().resolve(p, V3::ZERO, false).pos;
+    let off = V3::new(out.x.sub(p.x), Fx::ZERO, out.z.sub(p.z));
+    off.flat_len().raw() > Fx::ratio(1, 20).raw()
+}
+
+fn floor_at(w: &World, p: V3) -> Fx {
+    w.terrain().ground_under(p)
+}
+
+/// One Lever thrown from `from` at a fighter standing at `them`, checked on
+/// every frame she is held on him and after it. `false` when the pair cannot
+/// be stood there to begin with.
+fn lever_stays_in_the_world(arena: sim::arena::ArenaId, from: V3, them: V3) -> bool {
+    let mut w = World::with_classes([Class::ShadowReaver, Class::Champion]);
+    w.arena = arena;
+    w.players[0].pos = from;
+    w.players[1].pos = them;
+    for p in &mut w.players[..2] {
+        p.vel = V3::ZERO;
+    }
+    for _ in 0..30 {
+        w.advance([Input::default(); 2]);
+    }
+    let (me, q) = (w.players[0], w.players[1]);
+    let pit =
+        |w: &World, p: V3| !sim::aim::standable(V3::new(p.x, floor_at(w, p), p.z), &w.terrain());
+    let stood = |w: &World, p: &sim::state::Player| {
+        p.grounded && p.health > 0 && within(w, p.pos) && !in_a_wall(w, p.pos) && !pit(w, p.pos)
+    };
+    if !stood(&w, &me) || !stood(&w, &q) || me.action != Action::Free {
+        return false;
+    }
+    let to = q.pos.sub(me.pos);
+    if to.flat_len().raw() < Fx::from_int(2).raw() || to.len().raw() > Fx::from_int(22).raw() {
+        return false;
+    }
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    let mid = q.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+    let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, mid);
+    let lowest = me.pos.y.min(q.pos.y).sub(sim::tuning::placement_drop());
+    let case = || format!("arena {} from {:?} at {:?}", arena.0, me.pos, q.pos);
+    for f in 0..lever_frames() + 90 {
+        w.advance(if f == 0 {
+            ask(aim, pitch)
+        } else {
+            still(aim, pitch)
+        });
+        let p = w.players[0].pos;
+        let held = w.effects.iter().flatten().any(|e| {
+            e.kind == EffectKind::Lever
+                && e.age >= sim::effects::LeverPhase::arrives()
+                && e.age < sim::effects::LeverPhase::leaves()
+        });
+        if held || f + 1 == lever_frames() + 90 {
+            assert!(within(&w, p), "off the edge at {p:?}: {}", case());
+            assert!(!in_a_wall(&w, p), "in a wall at {p:?}: {}", case());
+            assert!(!pit(&w, p), "over a pit at {p:?}: {}", case());
+            // Or she is where he stands: on a lid the floor query does not
+            // count, which he is grounded on.
+            let him = w.players[1];
+            let with_him = him.grounded
+                && him.pos.sub(p).len().raw() < Fx::from_int(2).raw()
+                && him.pos.y == p.y;
+            let unmoved = p.sub(me.pos).len().raw() < Fx::ONE.raw();
+            assert!(
+                floor_at(&w, p).raw() >= lowest.raw() || with_him || unmoved,
+                "over a drop at {p:?}: {}",
+                case()
+            );
+        }
+    }
+    true
+}
+
+/// Targets beside every sort of box, on top of it at its lip, and at the
+/// edges of every place; and whoever throws it, out from them.
+#[test]
+fn she_never_ends_in_a_wall_off_the_edge_or_over_a_drop() {
+    let out = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    let (mut beside, mut on_top, mut edges) = (0, 0, 0);
+    let at = |x: Fx, y: Fx, z: Fx| V3::new(x, y, z);
+    for n in 0..sim::arena::COUNT as u8 {
+        let id = sim::arena::ArenaId(n);
+        let arena = id.get();
+        let tall = arena
+            .solids
+            .iter()
+            .filter(|s| s.max.y.sub(s.min.y).raw() >= Fx::ONE.raw());
+        for s in tall.step_by(5).take(5) {
+            let mx = s.min.x.add(s.max.x).mul(Fx::ratio(1, 2));
+            let mz = s.min.z.add(s.max.z).mul(Fx::ratio(1, 2));
+            let floor = s.min.y.max(Fx::ZERO);
+            for (dx, dz) in out {
+                // Its face on that side, and `d` metres out from it.
+                let face = |d: Fx, y: Fx| {
+                    let x = match dx {
+                        1 => s.max.x.add(d),
+                        -1 => s.min.x.sub(d),
+                        _ => mx,
+                    };
+                    let z = match dz {
+                        1 => s.max.z.add(d),
+                        -1 => s.min.z.sub(d),
+                        _ => mz,
+                    };
+                    at(x, y, z)
+                };
+                let them = face(Fx::ratio(1, 2), floor);
+                let from = face(Fx::from_int(8), floor);
+                beside += u32::from(lever_stays_in_the_world(id, from, them));
+                // From along the wall as well as out from it.
+                let along = them.add(at(Fx::from_int(6 * dz), Fx::ZERO, Fx::from_int(6 * dx)));
+                beside += u32::from(lever_stays_in_the_world(id, along, them));
+                // And him up on it at the lip, she below and she beside him.
+                let lip = face(Fx::ratio(-3, 10), s.max.y);
+                on_top += u32::from(lever_stays_in_the_world(id, from, lip));
+                let back = face(Fx::from_int(-6), s.max.y);
+                on_top += u32::from(lever_stays_in_the_world(id, back, lip));
+            }
+        }
+        let b = arena.bounds;
+        let (mx, mz) = (
+            b.lo_x.add(b.hi_x).mul(Fx::ratio(1, 2)),
+            b.lo_z.add(b.hi_z).mul(Fx::ratio(1, 2)),
+        );
+        let in_by = |d: i32, side: usize| {
+            let d = Fx::ratio(d, 2);
+            match side {
+                0 => at(b.hi_x.sub(d), Fx::ZERO, mz),
+                1 => at(b.lo_x.add(d), Fx::ZERO, mz),
+                2 => at(mx, Fx::ZERO, b.hi_z.sub(d)),
+                _ => at(mx, Fx::ZERO, b.lo_z.add(d)),
+            }
+        };
+        for side in 0..4 {
+            edges += u32::from(lever_stays_in_the_world(
+                id,
+                in_by(16, side),
+                in_by(1, side),
+            ));
+        }
+    }
+    println!("{beside} beside a box, {on_top} on one, {edges} at an edge");
+    assert!(beside > 100 && on_top > 40 && edges > 20);
+}
+
+#[test]
+fn the_lever_strikes_a_table_creature_twice() {
+    let mut w = settled(World::hunt([Class::ShadowReaver, Class::Champion]));
+    let beast = w.monsters[0].expect("a hunt has a creature");
+    let dir = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    let far = beast.pos.sub(dir.scale(Fx::from_int(20)));
+    let floor = w.players[0].pos.y;
+    let (d, z) = (-16..=16)
+        .filter_map(|k| {
+            let z = beast.pos.z.add(Fx::ratio(k, 4));
+            to_the_body(&w, V3::new(far.x, floor, z), dir).map(|d| (d, z))
+        })
+        .min()
+        .expect("aimed at it");
+    w.players[0].pos = V3::new(far.x.add(d).sub(Fx::from_int(8)), floor, z);
+    w.players[1].health = 0;
+    // The crosshair on the middle of it, not under its belly.
+    let to = beast.pos.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    let me = w.players[0];
+    let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, beast.pos);
+    let mut blows = 0;
+    for f in 0..lever_frames() + 60 {
+        if let Some(b) = w.monsters[0].as_mut() {
+            b.frozen = 2;
+        }
+        w.players[0].health = 1000;
+        let was = w.monsters[0].map_or(0, |b| b.health);
+        w.advance(if f == 0 {
+            ask(aim, pitch)
+        } else {
+            still(aim, pitch)
+        });
+        blows += u32::from(w.monsters[0].map_or(0, |b| b.health) < was);
+    }
+    assert_eq!(blows, 2);
+    assert_eq!(w.players[0].action, Action::Free);
+    let p = w.players[0].pos;
+    assert!(!in_a_wall(&w, p) && within(&w, p));
+    assert!(over_ground(&w, 0).raw() < Fx::ratio(1, 10).raw());
+}

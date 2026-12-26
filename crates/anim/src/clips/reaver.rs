@@ -2025,39 +2025,20 @@ fn lever() -> Recipe {
         34.0,
     );
 
-    // Drawn up tall before she goes down into it: both blades high behind her
-    // and the chest open. The frame before the drop, so that the two read as
+    // Gathered before she goes down into it: still standing, both blades
+    // cocked wide at her hips and the chest turned. The frame before the drop, so that the two read as
     // two.
     let coiled = footing(
         stance()
             .hips(0.0, 0.0, -0.06)
-            .root(-12.0, 0.0, 14.0)
-            .spine(-10.0, 0.0, 10.0)
-            .chest(-8.0, 0.0, 10.0)
-            .head(6.0, 0.0, -18.0)
-            .shoulder_r(120.0, 46.0, 0.0)
-            .elbow_r(70.0)
-            .shoulder_l(100.0, 46.0, 0.0)
-            .elbow_l(70.0),
-        0.0,
-        30.0,
-    );
-
-    // Rising out of it: both hands together high over the head, the blade
-    // pointing down at what she is coming up on.
-    let raised = footing(
-        stance()
-            .hips(0.0, -0.10, -0.04)
-            .root(-8.0, 0.0, 0.0)
-            .spine(-12.0, 0.0, 0.0)
-            .chest(-8.0, 0.0, 0.0)
-            .head(14.0, 0.0, 0.0)
-            .shoulder_r(150.0, 12.0, 0.0)
-            .elbow_r(56.0)
-            .wrist_r(30.0, 0.0, 0.0)
-            .shoulder_l(150.0, 12.0, 0.0)
-            .elbow_l(56.0)
-            .wrist_l(30.0, 0.0, 0.0),
+            .root(16.0, 0.0, 14.0)
+            .spine(10.0, 0.0, 10.0)
+            .chest(4.0, 0.0, 10.0)
+            .head(-6.0, 0.0, -18.0)
+            .shoulder_r(-8.0, 50.0, 0.0)
+            .elbow_r(76.0)
+            .shoulder_l(-8.0, 50.0, 0.0)
+            .elbow_l(76.0),
         0.0,
         30.0,
     );
@@ -2069,10 +2050,10 @@ fn lever() -> Recipe {
         lunge_feet(
             Pose::rest()
                 .hips(0.06, -0.30 - 0.08 * sink, 0.20 + 0.08 * sink)
-                .root(46.0 + 10.0 * sink, 10.0, 0.0)
+                .root(37.0 + 7.0 * sink, 10.0, 0.0)
                 .spine(24.0 + 6.0 * sink, 4.0, 0.0)
                 .chest(14.0 + 4.0 * sink, 0.0, 0.0)
-                .head(-50.0 - 10.0 * sink, -8.0, 0.0)
+                .head(-34.0 - 6.0 * sink, -8.0, 0.0)
                 // Elbows out wide, the hands on top of one another on the
                 // hilt: the shape of somebody bearing down.
                 .shoulder_r(96.0 + 6.0 * sink, 34.0, 0.0)
@@ -2144,15 +2125,15 @@ fn lever() -> Recipe {
 
     let mut keys = vec![
         Key::eased(0, ready(), Ease::SMOOTH),
+        Key::eased(contact / 2, ready().blend(&coiled, 0.6), Ease::SMOOTH),
         Key::eased(contact.saturating_sub(1).max(1), coiled, Ease::LINEAR),
         Key::eased(contact, sunk, Ease::LINEAR),
-        Key::eased((contact + arrive) / 2, sunk, Ease::LINEAR),
-        Key::eased(arrive - 2, raised, Ease::LINEAR),
+        Key::eased(contact + 1, sunk, Ease::LINEAR),
         // In on the frame the blow lands.
         Key::eased(arrive, weighed(0.0), Ease::OUT),
         // Settling her weight on to it, until just short of the haul.
-        Key::eased(wrench - 5, weighed(1.0), Ease::SMOOTH),
-        Key::eased(wrench - 3, weighed(1.2), Ease::LINEAR),
+        Key::eased(wrench - 10, weighed(1.0), Ease::SMOOTH),
+        Key::eased(wrench - 6, weighed(1.2), Ease::LINEAR),
         // The haul arrives on the frame the wound wrenches, and holds.
         Key::eased(wrench, hauled(0.0), Ease::OUT),
         Key::eased(leave - 2, hauled(1.0), Ease::SMOOTH),
@@ -2165,8 +2146,7 @@ fn lever() -> Recipe {
     Recipe {
         clip,
         looseness: Looseness::CRISP,
-        notes: "Her ability. Sunk low with both blades back, up out of the \
-                shadow with them high, both driven straight down with the \
+        notes: "Her ability. Gathered, then down into her shadow, up out of it with both driven straight down with the \
                 chest over the hands and the weight on the hilt; then the \
                 haul, hips thrown back and the back arched, dragging the hilt \
                 past her hip on the frame the wound wrenches, held, and off."

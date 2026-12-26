@@ -7219,6 +7219,7 @@ impl World {
                         let i = i.min(MAX_PLAYERS - 1);
                         (self.players[i].health > 0)
                             .then(|| aim::lever_on_fighter(effect.pos, i, &scene))
+                            .filter(|(to, _)| aim::lever_follows(effect.home, *to, &scene))
                     }
                     aim::LeverHold::Plate(n) => aim::lever_on_plate(effect.pos, n, &scene),
                 }
