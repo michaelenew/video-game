@@ -1268,43 +1268,17 @@ pub struct Bodies {
 #[derive(Component)]
 pub struct Body;
 
-/// Ask for every formed body, and give every slot the entities to draw one.
-/// The species' own bodies come from their files ([`install_models`]), or are
+/// Give every slot the entities to draw a formed body. The species' own bodies
+/// come from their files ([`ask_for_models`], [`install_models`]), or are
 /// grown if those do not ([`grow_stand_ins`]).
 pub fn setup_bodies(
     mut commands: Commands,
-    server: Res<AssetServer>,
     mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
     mut brushes: ResMut<Assets<crate::brushwork::Brushwork>>,
 ) {
     let species: Vec<Option<Species>> = (0..kinds::COUNT).map(|_| None).collect();
-    let mut arriving = Arriving::default();
-    let mut any = false;
-    for sp in kinds::all() {
-        if !crate::grown::grows(sp.id) {
-            continue;
-        }
-        any = true;
-        if let Some(file) = crate::grown::model_of(sp.id) {
-            let mesh = server.load(
-                bevy::gltf::GltfAssetLabel::Primitive {
-                    mesh: 0,
-                    primitive: 0,
-                }
-                .from_asset(file),
-            );
-            let material = server.load(
-                bevy::gltf::GltfAssetLabel::Material {
-                    index: 0,
-                    is_scale_inverted: false,
-                }
-                .from_asset(file),
-            );
-            arriving.0.push((sp.id, mesh, material));
-        }
-    }
-    commands.insert_resource(arriving);
-    if !any {
+    commands.insert_resource(Arriving::default());
+    if !kinds::all().any(|sp| crate::grown::grows(sp.id)) {
         commands.insert_resource(Bodies {
             species,
             slots: Vec::new(),
@@ -1361,15 +1335,58 @@ pub fn setup_bodies(
     commands.insert_resource(Bodies { species, slots });
 }
 
+/// **Ask for the creatures' files** (`crate::load` says when): a few tens of
+/// megabytes that a start which can show none of them has no use for.
+pub fn ask_for_models(server: Res<AssetServer>, mut arriving: ResMut<Arriving>) -> bool {
+    for sp in kinds::all() {
+        if let Some(file) = crate::grown::model_of(sp.id) {
+            let mesh = server.load(
+                bevy::gltf::GltfAssetLabel::Primitive {
+                    mesh: 0,
+                    primitive: 0,
+                }
+                .from_asset(file),
+            );
+            let material = server.load(
+                bevy::gltf::GltfAssetLabel::Material {
+                    index: 0,
+                    is_scale_inverted: false,
+                }
+                .from_asset(file),
+            );
+            arriving.0.push((sp.id, mesh, material));
+        }
+    }
+    true
+}
+
+/// Can this world show a creature whose body is a file? In the valley any of
+/// them may wake on any frame; alone, only those it is fighting.
+fn shows(w: &sim::World, id: SpeciesId) -> bool {
+    crate::grown::model_of(id).is_some()
+        && if w.valley.on {
+            !sim::underfall::is(w.arena)
+        } else {
+            w.monsters.iter().flatten().any(|m| m.species == id)
+        }
+}
+
+/// Is there a creature this world can show that has no body yet?
+pub fn lacks_bodies(w: &sim::World, bodies: &Bodies) -> bool {
+    kinds::all().any(|sp| shows(w, sp.id) && bodies.species[sp.id.0 as usize].is_none())
+}
+
 /// **Grow a body for a species whose formed one has not come**, one a call
 /// (`crate::load`); true once every species that has a body has one. A file
-/// still on its way is waited for while there is patience: what is grown in
-/// its place is thrown away as soon as it lands.
+/// still on its way is waited for while there is patience, under the cover:
+/// what is grown in its place is thrown away as soon as it lands. A file's
+/// species that the world in hand cannot show is left alone.
 #[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are what it reads
 pub fn grow_stand_ins(
     mut loading: ResMut<crate::load::Loading>,
     server: Res<AssetServer>,
     arriving: Res<Arriving>,
+    sim: Res<crate::Sim>,
     mut bodies: ResMut<Bodies>,
     standard: Res<Assets<StandardMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -1385,16 +1402,18 @@ pub fn grow_stand_ins(
         {
             continue;
         }
-        if let Some((_, hide, material)) = arriving.0.iter().find(|a| a.0 == sp.id) {
+        if crate::grown::model_of(sp.id).is_some() {
+            if !shows(&sim.cur, sp.id) {
+                continue;
+            }
             // Arrived and not yet put in place, or worth waiting for.
-            if (meshes.contains(hide) && standard.contains(material))
-                || !(loading.out_of_patience() || server.load_state(hide).is_failed())
+            if let Some((_, hide, material)) = arriving.0.iter().find(|a| a.0 == sp.id)
+                && !server.load_state(hide).is_failed()
+                && ((meshes.contains(hide) && standard.contains(material)) || !loading.given_up())
             {
                 all = false;
                 continue;
             }
-        }
-        if crate::grown::model_of(sp.id).is_some() {
             crate::platform::log(&format!(
                 "load: {}'s model has not come; its body is grown",
                 sp.name
