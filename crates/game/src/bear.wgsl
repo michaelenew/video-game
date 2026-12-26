@@ -19,7 +19,7 @@
 @group(2) @binding(1) var<uniform> outline: vec4<f32>;
 // xyz: its Champion's chest. w: how much of the bear is there, 0 to 1.
 @group(2) @binding(2) var<uniform> hero: vec4<f32>;
-// x: seconds.
+// x: seconds. yz: which way it faces along the floor.
 @group(2) @binding(3) var<uniform> time: vec4<f32>;
 
 fn hash(p: vec3<f32>) -> f32 {
@@ -89,11 +89,16 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let past = length(to_him - v * dot(to_him, v));
     let nearer = 1.0 - smoothstep(him - 1.0, him + 1.0, far);
     let over_him = (1.0 - smoothstep(1.0, 2.8, past)) * nearer;
-    // What is between the eye and him at all is emptied, its rim left -- but
-    // for the head and shoulders standing clear over his head.
+    // **From behind him** -- the player's own camera, and no other -- all of
+    // it that is not well out in front of him is emptied, its rim left, but
+    // for the head and shoulders standing clear over his head. From the side
+    // and the front it is whole.
     let over_head = smoothstep(1.0, 2.2, in.world_position.y - hero.y) * dense;
-    let between = nearer * (1.0 - 0.75 * over_head);
-    cover *= 1.0 - between * mix(0.93, 0.3, edge);
+    let flat_way = normalize(vec2<f32>(to_him.x, to_him.z) + vec2<f32>(0.0001, 0.0));
+    let behind = smoothstep(0.3, 0.8, dot(flat_way, time.yz));
+    let ahead = smoothstep(1.5, 3.5, dot(in.world_position.xz - hero.xz, time.yz));
+    let between = behind * (1.0 - ahead);
+    cover *= 1.0 - between * mix(0.93, 0.35, edge) * (1.0 - 0.35 * over_head);
     cover *= 1.0 - over_him * (1.0 - over_head) * mix(0.8, 0.35, edge);
     // And nothing fills the lens.
     cover *= smoothstep(0.4, 2.2, far) * hero.w;
@@ -101,6 +106,6 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
 
     var out: FragmentOutput;
     // Premultiplied: all of its colour, and only part of what is behind taken.
-    out.color = vec4<f32>(colour * cover, cover * 0.62);
+    out.color = vec4<f32>(colour * cover, cover * 0.8);
     return out;
 }

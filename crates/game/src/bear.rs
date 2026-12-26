@@ -52,7 +52,8 @@ pub struct BearLight {
     #[uniform(2)]
     pub hero: Vec4,
     /// `x`: seconds of the simulation since it was cast, for its fur to drift
-    /// by.
+    /// by. `y`, `z`: which way it faces along the floor (`x` and `z`), so
+    /// that it is thinned for an eye behind it and for no other.
     #[uniform(3)]
     pub time: Vec4,
     /// The first of the two: writes how near it is and no colour.
@@ -945,7 +946,7 @@ fn pose(
         if let Some(light) = lights.get_mut(&bear.light) {
             let chest = fx3(sim.cur.players[bear.seat].pos) + Vec3::Y;
             light.hero = chest.extend(doing.there);
-            light.time = Vec4::new(doing.seconds, 0.0, 0.0, 0.0);
+            light.time = Vec4::new(doing.seconds, facing.x, facing.z, 0.0);
         }
         let Some(mesh) = meshes.get_mut(&bear.mesh) else {
             continue;
