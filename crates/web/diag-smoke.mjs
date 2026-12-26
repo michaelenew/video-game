@@ -14,6 +14,7 @@
 // - the Esc menu, in dev mode, shows the same details (the screenshot).
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { mayskip, picture, pictures } from './drawing.mjs';
 
 const root = execSync('npm root -g').toString().trim();
 const { chromium } = createRequire(root + '/')('playwright');
@@ -28,6 +29,7 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+await mayskip(page);
 const logged = [];
 const errors = [];
 page.on('console', (m) => logged.push(m.text()));
@@ -44,7 +46,7 @@ await page.keyboard.press('F10');
 await page.waitForTimeout(2_000);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(4_000);
-await page.screenshot({ path: `${prefix}.png` });
+await picture(page, { path: `${prefix}.png` });
 await browser.close();
 
 const report = logged.slice(logged.findIndex((l) => l.startsWith('meeting failed')));
@@ -62,7 +64,7 @@ const want = [
 for (const w of want) {
   if (!logged.some((l) => l.includes(w))) errors.push(`the console never said: ${w}`);
 }
-console.log(`screenshot: ${prefix}.png`);
+pictures(`${prefix}.png`);
 if (errors.length) {
   console.error(`${errors.length} problem(s):`);
   for (const e of errors.slice(0, 10)) console.error(`  ${e}`);

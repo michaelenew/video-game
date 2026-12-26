@@ -3120,3 +3120,14 @@ the ask, pictures before full checks, every offer lists its files and why.
 Rig owns how long builds and checks take; Engine cleans the core (audit:
 snapshot lists, shapes touching bodies, a blow landing, lingering things) and
 cuts the Underfall's load time.
+
+## 2026-12-26 22:50Z: the page load has a quick form
+
+Merged Rig b7d420e96 (held the line 19c1a66d; Rig's gate PASS 759 s, 3,907
+passed). web-smoke.sh without a flag is QUICK (the plain page and the painted
+look are drawn; button, room and replay steps skip drawing): 13 min 10 s whole
+against 33 to 45. `--full` draws everything and is what runs before anything
+goes to main; --full was NOT run after the change. Quick does not see a
+drawing fault that shows only in a room, behind a menu or after a replay.
+Rig now owns how long builds and checks take (the owner: "Someone needs to be
+responsible for operational efficiency ... 42 minutes is not acceptable").
