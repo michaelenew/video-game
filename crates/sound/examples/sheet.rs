@@ -17,8 +17,8 @@
 
 use look::sheet::{text, write};
 use sound::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, Patch, Plough, Ring, Roar, Rumble, Scrape, Splash,
-    SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Hauls, Material, Patch, Plough, Ring, Roar, Rumble, Scrape,
+    Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
 };
 use sound::{spectrum, wav};
 
@@ -55,6 +55,12 @@ fn plough(speed: f32) -> Patch {
         frames: 18,
         seed: 1,
     })
+}
+
+const REAR: Hauls = Hauls::Rear { fall: 13 };
+
+fn warning(hauls: Hauls, frames: u16) -> Patch {
+    Patch::Strain(Strain { frames, hauls })
 }
 
 /// The sheet's rows: a title, and up to `COLS` patches.
@@ -283,9 +289,9 @@ fn rows() -> Vec<(&'static str, Vec<Patch>)> {
         (
             "the quarry's tail: warnings (roll, slam, sweep); crossing, landing, tearing loose",
             vec![
-                Patch::Strain(Strain { frames: 75 }),
-                Patch::Strain(Strain { frames: 58 }),
-                Patch::Strain(Strain { frames: 40 }),
+                warning(Hauls::Turn, 75),
+                warning(REAR, 73),
+                warning(Hauls::Draw, 50),
                 tumble(30, 1.0),
                 tumble(10, 0.7),
                 tumble(20, 0.6),
@@ -465,10 +471,16 @@ fn levels(what: &str, v: &[f32]) {
 /// quieter with its distance from player one as the game's fall-off has it
 /// (`game::sound`), at the game's own first volume of 0.8, in one channel.
 /// The mixer's panning is left out. And how many samples would clip.
-fn mixed(
+fn mixed(w: sim::World, frames: u32, drive: impl Fn(&mut sim::World)) -> (Vec<f32>, usize, u32) {
+    mixed_of(w, frames, drive, |_| true)
+}
+
+/// [`mixed`], of the cues `wanted` alone.
+fn mixed_of(
     mut w: sim::World,
     frames: u32,
     drive: impl Fn(&mut sim::World),
+    wanted: impl Fn(&Patch) -> bool,
 ) -> (Vec<f32>, usize, u32) {
     let per = sound::synth::RATE as usize / 60;
     let mut out = vec![0.0f32; per * frames as usize + sound::synth::RATE as usize];
@@ -480,7 +492,7 @@ fn mixed(
         sound::cues(&before, &w, &mut cues);
         let ears = w.players[0].pos;
         let ears = [ears.x, ears.y, ears.z].map(|v| v.to_f32_for_render());
-        for cue in cues.iter() {
+        for cue in cues.iter().filter(|c| wanted(&c.patch)) {
             let d = (0..3)
                 .map(|i| (cue.at[i] - ears[i]).powi(2))
                 .sum::<f32>()
@@ -506,7 +518,9 @@ fn tail_report(out_dir: &std::path::Path) {
     use sim::breed::quarry::{self, Doing, Tail};
     use sim::{Input, V3, World};
     for (what, patch) in [
-        ("the roll's warning", Patch::Strain(Strain { frames: 75 })),
+        ("the roll's warning", warning(Hauls::Turn, 75)),
+        ("the slam's warning", warning(REAR, 73)),
+        ("the sweep's warning", warning(Hauls::Draw, 50)),
         ("the crossing", tumble(30, 1.0)),
         ("a slam landing", tumble(10, 0.7)),
         ("ploughing at 21 m/s", plough(21.0)),
@@ -532,7 +546,12 @@ fn tail_report(out_dir: &std::path::Path) {
             }),
         ),
     ] {
-        levels(what, &patch.render());
+        let v = patch.render();
+        levels(what, &v);
+        if let Patch::Strain(w) = patch {
+            let third = sound::synth::frames(w.frames) / 3.0;
+            levels("  its first third", &v[..sound::synth::samples(third)]);
+        }
     }
 
     // The roll: a crew lain against it where it falls, up to half a second
@@ -584,6 +603,7 @@ fn tail_report(out_dir: &std::path::Path) {
             last = frames;
         }
     }
+    plough_under(start.clone(), frames, drive);
     save(out_dir, "quarry_run", mixed(start, frames, drive));
 }
 
@@ -605,5 +625,51 @@ fn save(out_dir: &std::path::Path, name: &str, mix: (Vec<f32>, usize, u32)) {
         "{name}: {frames} frames, {:.1} s, {clipped} samples past full scale, {}",
         v.len() as f32 / sound::synth::RATE as f32,
         file.display()
+    );
+}
+
+/// **The plough as the riders hear it**: how far off its root is, and in how
+/// much of the ride it is louder than everything else sounding, a tenth of a
+/// second at a time.
+fn plough_under(start: sim::World, frames: u32, drive: impl Fn(&mut sim::World) + Copy) {
+    let only = |plough: bool| {
+        mixed_of(start.clone(), frames, drive, |p| {
+            matches!(p, Patch::Plough(_)) == plough
+        })
+        .0
+    };
+    let (plough, rest) = (only(true), only(false));
+    let n = sound::synth::RATE as usize / 10;
+    let rms = |v: &[f32]| (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt();
+    let (mut over, mut all, mut mine, mut theirs) = (0, 0, 0.0, 0.0);
+    for (p, r) in plough.chunks_exact(n).zip(rest.chunks_exact(n)) {
+        let (p, r) = (rms(p), rms(r));
+        if p > 0.001 {
+            all += 1;
+            over += (p > r) as u32;
+            (mine, theirs) = (mine + p, theirs + r);
+        }
+    }
+    let (mut w, mut near, mut far) = (start, f32::MAX, 0.0f32);
+    for _ in 0..frames {
+        drive(&mut w);
+        if sim::breed::quarry::Tail::of(&w.bred.live[0])
+            .ploughing()
+            .is_some()
+        {
+            let d = w.bred.live[0].pos().sub(w.players[0].pos);
+            let d = [d.x, d.y, d.z]
+                .map(|v| v.to_f32_for_render().powi(2))
+                .iter()
+                .sum::<f32>()
+                .sqrt();
+            (near, far) = (near.min(d), far.max(d));
+        }
+    }
+    println!(
+        "the plough on the ride: {near:.0} to {far:.0} m off; louder than the rest in \
+         {over} of {all} tenths; mean level {:.3} against {:.3}",
+        mine / all as f32,
+        theirs / all as f32
     );
 }

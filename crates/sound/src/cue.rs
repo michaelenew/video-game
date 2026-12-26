@@ -18,8 +18,8 @@
 //! frame.
 
 use crate::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, PLOUGH_OVER, Patch, Plough, Ring, Rumble, Scrape,
-    Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Hauls, Material, PLOUGH_OVER, Patch, Plough, Ring, Rumble,
+    Scrape, Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
 };
 use sim::breed::quarry::{self, Doing as Tailing, PLATES, Plate, Tail};
 use sim::class::{Mechanic, Shield};
@@ -813,10 +813,15 @@ fn quarry_tail(
     let reached = |at: i32| !entered && old.frame() < at && new.frame() >= at;
     // Where piece `n` of it is. Worked out only when something sounds.
     let piece = |n: usize| quarry::pieces(now)[n].at;
-    let warn = |frames: i32| {
+    let warn = |frames: i32, hauls| {
         Patch::Strain(Strain {
             frames: frames.clamp(1, u16::MAX as i32) as u16,
+            hauls,
         })
+    };
+    // A slam's, on the run too: its last frames are the fall of it.
+    let rear = Hauls::Rear {
+        fall: quarry::STRIKES as u16,
     };
     let tumble = |frames: i32, weight: f32| {
         Patch::Tumble(Tumble {
@@ -828,7 +833,7 @@ fn quarry_tail(
         Tailing::RollBack | Tailing::RollOn => {
             let warns = sim::tuning::quarry_roll_warns();
             if entered {
-                out.push(warn(warns), piece(9));
+                out.push(warn(warns, Hauls::Turn), piece(9));
             }
             if reached(warns) {
                 out.push(tumble(quarry::ROLLS, 1.0), piece(9));
@@ -837,7 +842,7 @@ fn quarry_tail(
         Tailing::Slam => {
             let lands = quarry::lands_at();
             if entered {
-                out.push(warn(lands), piece(10));
+                out.push(warn(lands, rear), piece(10));
             }
             if reached(lands) {
                 out.push(tumble(10, 0.7), piece(10));
@@ -846,7 +851,7 @@ fn quarry_tail(
         Tailing::Sweep => {
             let cocks = sim::tuning::quarry_cocks();
             if entered {
-                out.push(warn(cocks), piece(9));
+                out.push(warn(cocks, Hauls::Draw), piece(9));
             }
             if reached(cocks) {
                 out.push(
@@ -894,7 +899,7 @@ fn quarry_tail(
     if let Some(into) = new.beating() {
         let lands = quarry::lands_at();
         if into == 0 && old.beating() != Some(0) {
-            out.push(warn(lands), piece(11));
+            out.push(warn(lands, rear), piece(11));
         }
         if old.beating().is_some_and(|b| b < lands) && into >= lands {
             out.push(tumble(10, 0.7), piece(11));
@@ -1678,21 +1683,57 @@ mod tests {
             cues(&before, &w, &mut c);
             for cue in c.iter() {
                 match cue.patch {
-                    Patch::Strain(s) => warned.push((k, s.frames as i32)),
+                    Patch::Strain(s) => warned.push((k, s.frames as i32, s.hauls)),
                     Patch::Tumble(t) => crossed.push((k, t.frames as i32, t.weight)),
                     _ => {}
                 }
             }
         }
-        assert_eq!(warned, [(0, warns)]);
+        assert_eq!(warned, [(0, warns, Hauls::Turn)]);
         assert_eq!(crossed, [(warns, quarry::ROLLS, 1.0)]);
         // And the patch is that long, to its short release.
         let v = Patch::Strain(Strain {
             frames: warns as u16,
+            hauls: Hauls::Turn,
         })
         .render();
         let asked = crate::synth::samples(crate::synth::frames(warns as u16));
         assert!(v.len() >= asked && v.len() <= asked + crate::synth::samples(0.05) + 1);
+    }
+
+    /// Each blow it warns of is warned as itself: the sweep and the slam as
+    /// they come in a hunt. (The roll's is above.)
+    #[test]
+    fn a_slam_and_a_sweep_are_warned_as_themselves() {
+        let mut w = World::quarry_hunt([Class::Champion], 20, 1);
+        w.players[1].health = 0;
+        let (mut slams, mut sweeps) = (0, 0);
+        for _ in 0..6000 {
+            let before = w.clone();
+            w.players[0].health = 1000;
+            w.advance([Input::default(); 2]);
+            let mut c = Cues::default();
+            cues(&before, &w, &mut c);
+            for cue in c.iter() {
+                let Patch::Strain(s) = cue.patch else {
+                    continue;
+                };
+                match Tail::of(&w.bred.live[0]).doing() {
+                    Tailing::Slam => {
+                        assert!(matches!(s.hauls, Hauls::Rear { .. }));
+                        assert_eq!(s.frames as i32, quarry::lands_at());
+                        slams += 1;
+                    }
+                    Tailing::Sweep => {
+                        assert_eq!(s.hauls, Hauls::Draw);
+                        assert_eq!(s.frames as i32, sim::tuning::quarry_cocks());
+                        sweeps += 1;
+                    }
+                    other => panic!("warned of nothing: {other:?}"),
+                }
+            }
+        }
+        assert!(slams > 3 && sweeps > 3, "{slams} slams, {sweeps} sweeps");
     }
 
     #[test]

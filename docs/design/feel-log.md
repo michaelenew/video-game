@@ -12054,12 +12054,20 @@ does not tire while it stands.
 
 ## 2026-12-26 — The quarry's tail: its sound
 
-**Changed** The tail was heard only when struck or dying. Its warnings now
-grind and creak for exactly as long as they last, a roll's crossing and the
+**Changed** The tail was heard only when struck or dying. Each warning is now
+heard for exactly as long as it lasts, the roll, the slam and the sweep each in
+its own character (first third: centroid about 470, 1100 and 4900 Hz), a
+roll's crossing and the
 landings tumble, the run ploughs for as long as it runs, and a plate cracking
 and coming off are heard (`sound.md`, `cue::quarry_tail`).
 **Why** A roll gathering behind a player was silent, so it was a hit from
 nowhere.
+**Tried and dropped** One rising creak for all three, told apart only by
+length: a player learns which it was when it is over, and the three want
+different answers. A roll's gathering mostly under 250 Hz: the thuds of a
+fight sit there. The ride's plough was left as it was: its root is 50 to 84 m
+from the riders, and in the mix it is still louder than everything else in two
+tenths of a second out of three.
 **Verdict** open: not heard by anybody. Judged by spectrograms and levels
 only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
 loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
