@@ -670,6 +670,7 @@ impl World {
                                 V3::ZERO,
                                 Fx::ZERO,
                                 Fx::ZERO,
+                                crate::pack::By::NOBODY,
                             );
                         } else if left > 0 {
                             self.critters.all[k].health = (left - more.max(0)) as i16;

@@ -45,6 +45,7 @@ mod claimed;
 mod climblight;
 mod coat;
 mod contour;
+mod course_hud;
 mod cover;
 mod critters;
 mod crosshair;
@@ -104,6 +105,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod records;
 mod river;
 mod scale;
 mod scrape;
@@ -123,6 +125,7 @@ mod still;
 mod storey;
 mod stream;
 mod swing;
+mod targets;
 mod tended;
 mod thorns;
 mod thread;
@@ -382,6 +385,19 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         .drafting(drafting);
         return seated(w, dummy);
     }
+    // `--course <name>` (`?course=sword`): a challenge course
+    // (`sim::targets`), as its class, in the yard.
+    if opts.flag("--course") {
+        let number = opts
+            .value("--course")
+            .and_then(sim::targets::named)
+            .unwrap_or(0);
+        let w = World::yard(chosen_classes(opts), number);
+        return match chosen_players(opts) {
+            n if n > 2 => w.seated(n),
+            _ => seated(w, dummy),
+        };
+    }
     // Seated as the start is built, the way its tape's line rebuilds it:
     // seated after, a room for three or four started from a world no line
     // describes.
@@ -605,6 +621,8 @@ fn assemble(app: &mut App) {
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(river::RiverPlugin)
         .add_plugins(warm::WarmPlugin)
+        .add_plugins(targets::TargetsPlugin)
+        .add_plugins(course_hud::CourseHudPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)
@@ -8972,6 +8990,32 @@ fn tick_sim(
     // the replay records.
     if keys.just_pressed(KeyCode::Backspace) {
         sim.travel = sim::input::Travel::RESTART;
+    }
+    // **A challenge course's keys** (`sim::targets`): `Z` again from the
+    // start mark, `X` the next course, `Shift+X` the one before. All three
+    // are free of every class. The look turns down the course with it.
+    if let Some(course) = sim.cur.standing_course() {
+        use sim::input::{CourseWord, Travel};
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        let word = if keys.just_pressed(KeyCode::KeyZ) {
+            Some(CourseWord::Again)
+        } else if keys.just_pressed(KeyCode::KeyX) {
+            Some(if shift {
+                CourseWord::Previous
+            } else {
+                CourseWord::Next
+            })
+        } else {
+            None
+        };
+        if let Some(word) = word {
+            sim.travel = Travel::course(word);
+        }
+        if word.is_some() || keys.just_pressed(KeyCode::Backspace) {
+            let ahead = fx3(course.course.facing());
+            look.yaw = ahead.z.atan2(ahead.x);
+            look.pitch = view::camera::Zones::tuned().start_pitch();
+        }
     }
     // The picker. `H` swaps between hunting the Ridgeback and fighting each
     // other; `Shift+H` steps to the next creature there is, in its own arena.

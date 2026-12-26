@@ -265,6 +265,7 @@ fn every_registered_species_stands_and_moves() {
                 ),
                 sim::fixed::Fx::ZERO,
                 sim::fixed::Fx::ZERO,
+                sim::pack::By::NOBODY,
             );
             assert_eq!(dealt, 1, "{} cannot be hurt", sp.name);
         }

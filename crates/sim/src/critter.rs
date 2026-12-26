@@ -136,6 +136,9 @@ pub mod flag {
     pub const LEADER: u8 = 1 << 2;
     /// Off the floor.
     pub const AIRBORNE: u8 = 1 << 3;
+    /// **A target of the yard** (`crate::targets`): its box is its own, and
+    /// nothing moves it or thinks for it.
+    pub const TARGET: u8 = 1 << 4;
     // Bits 4 and 5 were "struck by fighter 0's / 1's current swing": that is
     // `Critter::swung` now, a bit per fighter, since there are four.
     /// Going round something in its way, and which way: see `pack`'s
@@ -366,6 +369,9 @@ impl Critter {
     /// The body the hit test, the aiming ray, the overlay and the renderer all
     /// read. See the module docs for why it is a box.
     pub fn body(&self, sp: &Species) -> Body {
+        if self.has(flag::TARGET) {
+            return crate::targets::body(self);
+        }
         let half = Fx::ratio(1, 2);
         let plain = Body {
             foot: self.pos,
