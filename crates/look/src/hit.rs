@@ -215,8 +215,8 @@ const KINDS: [&[u8]; 6] = [
     b"BBBBBFB",
     // Champion; the last is his ability, the Bear, a heavy blunt.
     b"CBPCUPCUCCBPCCPCBPBCUBFFFB",
-    // Reaver; the last is her ability, the Lever, a thrust.
-    b"CCFCFPCFCCPP",
+    // Reaver; the last is her ability, the Lever, a cut.
+    b"CCFCFPCFCCPC",
     // Elementalist.
     b"PUUFPBBPUBUUBUUU",
     // Blood mage.

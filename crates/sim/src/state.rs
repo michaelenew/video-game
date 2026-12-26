@@ -12549,6 +12549,11 @@ fn follow_the_shadow(p: &mut Player, input: Input) {
     }
 }
 
+/// Is she in the Lever, from its first frame to its last?
+pub fn levering(p: &Player) -> bool {
+    p.class == Class::ShadowReaver && p.action.attack_kind() == Some(moves::reaver::LEVER)
+}
+
 /// **Is she crossing by her shadow**, out or back, in the Lever? Nothing
 /// touches her then. Read off the move's own frames.
 pub fn crossing(p: &Player) -> bool {

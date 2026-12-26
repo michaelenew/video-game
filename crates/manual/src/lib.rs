@@ -1349,6 +1349,10 @@ pub const SECTIONS: &[Section] = &[
                 "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
             ),
             e(
+                "SHOT_CRACK=<n>",
+                "With --quarry, plate n is cracked from the start, for a picture of the Reaver's Lever going into it. A capture hook only.",
+            ),
+            e(
                 "SHOT_STRIP=2,3,4",
                 "With --quarry --cart, those plates are off from the start. A capture hook only.",
             ),

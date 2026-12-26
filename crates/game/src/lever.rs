@@ -19,6 +19,8 @@ use bevy::prelude::*;
 use bevy::render::mesh::{PrimitiveTopology, VertexAttributeValues};
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::view::NoFrustumCulling;
+use sim::aim::LeverHold;
+use sim::breed::quarry;
 use sim::effects::{Effect, EffectKind, LeverPhase};
 use sim::state::MAX_PLAYERS;
 
@@ -163,14 +165,20 @@ fn ground(world: &sim::World, at: Vec3) -> f32 {
     world.terrain().ground_under(at).to_f32_for_render()
 }
 
-/// Where the wound is and which way it faces: up, on a back that lies flat;
-/// else at her.
-fn wound(effect: &Effect) -> (Vec3, Vec3) {
+/// Where the wound is and which way it faces: out of the plate she is on,
+/// if its back is the thing under her; else at her.
+fn wound(world: &sim::World, effect: &Effect) -> (Vec3, Vec3) {
     let dir = fx3(effect.dir);
     let blade = fx3(effect.home) + dir;
     let flat = Vec3::new(dir.x, 0.0, dir.z).normalize_or(Vec3::Z);
-    // Level with her feet: the plate is under her.
-    let normal = if dir.y.abs() < 0.3 { Vec3::Y } else { -flat };
+    // Level with her feet: she is stood on what the blade is in.
+    let on_top = dir.y.abs() < 0.3;
+    let tail = world.bred.live.iter().find(|l| quarry::is(l));
+    let normal = match (LeverHold::from_code(effect.banked), tail) {
+        (LeverHold::Plate(n), Some(l)) if on_top => fx3(quarry::plate_face(l, n).1),
+        _ if on_top => Vec3::Y,
+        _ => -flat,
+    };
     (blade, normal)
 }
 
@@ -180,7 +188,7 @@ fn scene(world: &sim::World, seat: usize, hands: Vec3) -> Option<Scene> {
         .iter()
         .flatten()
         .find(|e| e.kind == EffectKind::Lever && usize::from(e.owner) == seat)?;
-    let (mut blade, normal) = wound(e);
+    let (mut blade, normal) = wound(world, e);
     // Once she has gone, what she left stays where it was.
     if e.age >= LeverPhase::leaves() {
         blade = fx3(e.pos) + fx3(e.dir);
@@ -343,57 +351,85 @@ fn slit(sketch: &mut Sketch, s: &Scene, long: f32, gape: f32, flare: f32) {
         .cross(her)
         .normalize_or(n.cross(Vec3::X).normalize_or(Vec3::X));
     let open = across.cross(n).normalize_or(her);
-    let middle = s.blade + n * 0.07;
+    // Clear of the plate, whose face is not quite flat.
+    let middle = s.blade + n * 0.2;
     let point = |i: usize| {
         let u = i as f32 / PARTS as f32 * 2.0 - 1.0;
         let zig = (hash(i as u32 * 17) - 0.5) * 0.28;
         let belly = (1.0 - u * u).max(0.0).powf(0.7);
         (middle + across * u * long * 0.5 + open * zig, belly)
     };
-    let inside = HOT * (0.75 + 0.6 * flare);
+    // Violet black down in it, with one hot seam along the bottom: a hole,
+    // not a lamp.
+    let inside = Vec4::new(0.20, 0.012, 0.55, 1.0) * (1.0 + 0.6 * flare);
+    let deep = DARK.lerp(EDGE.with_w(1.0), 0.12 + 0.18 * flare);
+    // A lip's crest at part `i`, on the side `hand`: standing off the body and
+    // leaning out, higher the wider it is levered.
+    let crest = |i: usize, hand: f32| {
+        let (at, w) = point(i);
+        let tear = 0.8 + 0.45 * hash(i as u32 * 5 + (hand as i32 + 3) as u32);
+        let inner = at + open * hand * gape * 0.5 * w;
+        let top = inner + (n * (0.1 + gape * 0.42) * tear + open * hand * gape * 0.36) * w;
+        let foot = inner + open * hand * (0.30 + gape * 0.28) * w;
+        (inner, top, foot)
+    };
     for i in 0..PARTS {
         let (a, wa) = point(i);
         let (b, wb) = point(i + 1);
         let (ha, hb) = (open * gape * 0.5 * wa, open * gape * 0.5 * wb);
         // The light in it, hottest along the middle.
-        sketch.tri3([a + ha, b + hb, a], [EDGE, EDGE, inside]);
-        sketch.tri3([b + hb, b, a], [EDGE, inside, inside]);
-        sketch.tri3([a - ha, a, b - hb], [EDGE, inside, EDGE]);
-        sketch.tri3([b - hb, a, b], [EDGE, inside, inside]);
-        // The lips: torn flanges standing off the body, higher the wider.
+        sketch.tri3([a + ha, b + hb, a], [deep, deep, inside]);
+        sketch.tri3([b + hb, b, a], [deep, inside, inside]);
+        sketch.tri3([a - ha, a, b - hb], [deep, inside, deep]);
+        sketch.tri3([b - hb, a, b], [deep, inside, inside]);
+        let seam = |w: f32| open * gape * 0.11 * w;
+        let lift = n * 0.03;
+        sketch.quad(
+            a + seam(wa) + lift,
+            b + seam(wb) + lift,
+            b - seam(wb) + lift,
+            a - seam(wa) + lift,
+            HOT,
+        );
         for hand in [-1.0f32, 1.0] {
-            let tear = 0.6 + 0.9 * hash(i as u32 * 5 + (hand as i32 + 3) as u32);
-            let stand = n * gape * 0.55 * tear + open * hand * gape * 0.35;
-            let (la, lb) = (
-                a + open * hand * gape * 0.5 * wa,
-                b + open * hand * gape * 0.5 * wb,
+            let (ia, ta, fa) = crest(i, hand);
+            let (ib, tb, fb) = crest(i + 1, hand);
+            // The torn side of the lip, lit from inside.
+            sketch.tri3([ia, ib, tb], [deep, deep, BODY]);
+            sketch.tri3([ia, tb, ta], [deep, BODY, BODY]);
+            // Its outer face, solid dark, and a violet rim along the crest.
+            sketch.quad(ta, tb, fb, fa, DARK);
+            let rim = n * 0.045;
+            sketch.quad(
+                ta + rim,
+                tb + rim,
+                tb - rim * 0.3,
+                ta - rim * 0.3,
+                EDGE.with_w(0.9),
             );
-            let tip = (la + lb) * 0.5 + stand * (wa + wb) * 0.5 + open * hand * 0.06;
-            let foot = open * hand * 0.16 * (wa + wb);
-            sketch.tri(la + foot, lb + foot, tip, DARK);
-            sketch.tri(la, tip, lb, BODY);
         }
     }
-    // Cracks running out of its ends and sides, on the wrench.
-    for k in 0..9u32 {
-        let turn = (k as f32 + hash(k)) / 9.0 * std::f32::consts::TAU;
+    // A few cracks running out of it, on the wrench.
+    for k in 0..6u32 {
+        let turn = (k as f32 + 0.5 + 0.4 * hash(k)) / 6.0 * std::f32::consts::TAU;
         let out = across * turn.cos() + open * turn.sin();
-        let reach = (0.4 + 0.9 * hash(k + 40)) * flare;
+        let reach = (0.35 + 0.55 * hash(k + 40)) * flare;
         if reach <= 0.05 {
             continue;
         }
-        let foot = middle + across * turn.cos() * long * 0.35;
-        let knee = foot + out * reach * 0.55 + (across * (hash(k + 9) - 0.5)) * 0.35;
+        let foot =
+            middle + across * turn.cos() * long * 0.42 + open * turn.sin() * (gape * 0.5 + 0.3);
+        let knee = foot + out * reach * 0.55 + (across * (hash(k + 9) - 0.5)) * 0.3;
         let tip = foot + out * reach;
-        let w = out.cross(n).normalize_or(across) * 0.045;
+        let w = out.cross(n).normalize_or(across) * 0.06;
         sketch.quad(
             foot + w,
-            knee + w * 0.6,
-            knee - w * 0.6,
+            knee + w * 0.5,
+            knee - w * 0.5,
             foot - w,
             HOT * flare,
         );
-        sketch.tri(knee + w * 0.6, tip, knee - w * 0.6, HOT * flare);
+        sketch.tri(knee + w * 0.5, tip, knee - w * 0.5, HOT * flare);
     }
 }
 
@@ -443,7 +479,7 @@ fn splinters(sketch: &mut Sketch, s: &Scene, since: f32) {
     if there <= 0.0 {
         return;
     }
-    for k in 0..26u32 {
+    for k in 0..14u32 {
         let turn = hash(k * 3) * std::f32::consts::TAU;
         let out = Vec3::new(turn.cos(), 0.0, turn.sin());
         let fling = s.normal * (0.09 + 0.14 * hash(k * 3 + 1)) + out * (0.04 + 0.1 * hash(k + 77));
@@ -471,8 +507,11 @@ fn draw(sketch: &mut Sketch, world: &sim::World, s: Scene, eye: Vec3) {
         shadow_run(sketch, world, &s, head, there);
     }
     if age >= arrives && age < leaves {
-        let wide = 0.95 - 0.35 * smooth(since(arrives) / 10.0);
-        pool(sketch, s.to, wide, u32::from(age));
+        // Where she came up, gone once she has her weight on the blade.
+        let wide = 0.85 * (1.0 - smooth(since(arrives + 4) / 10.0));
+        if wide > 0.05 {
+            pool(sketch, s.to, wide, u32::from(age));
+        }
     }
     // The wound: cut on the arrival, wrenched wide, held, and closing once
     // she has gone.
@@ -481,8 +520,8 @@ fn draw(sketch: &mut Sketch, world: &sim::World, s: Scene, eye: Vec3) {
         // Loaded: it creaks open a little under her weight first.
         let creak = 0.1 * smooth(since(arrives + 8) / f32::from((wrenches - arrives).max(9) - 8));
         let shut = 1.0 - smooth(since(leaves + 4) / f32::from(sim::tuning::lever_linger().max(5)));
-        let gape = (0.16 + creak + 0.85 * haul) * shut;
-        let long = (0.9 + 1.3 * haul) * smooth((since(arrives) + 1.0) / 3.0) * shut.sqrt();
+        let gape = (0.36 + creak * 1.5 + 0.85 * haul) * shut;
+        let long = (1.8 + 1.2 * haul) * smooth((since(arrives) + 1.0) / 3.0) * shut.sqrt();
         let flare = haul * (1.0 - 0.55 * smooth(since(wrenches + 3) / 10.0)) * shut;
         slit(sketch, &s, long, gape, flare);
         if haul > 0.0 {
@@ -510,14 +549,18 @@ fn pose(
     let world = &sim.cur;
     let eye = eyes.iter().next().map_or(Vec3::ZERO, |t| t.translation);
     for (lever, mut transform, mut seen) in &mut levers {
-        // **In her shadow she is not to be seen**, nor the one at her heel.
-        // Whatever shows a fighter puts her back the next picture.
-        if sim::state::crossing(&world.players[lever.seat]) {
+        // **In her shadow she is not to be seen**, and while the move runs
+        // the one at her heel is what carries her, so it is not drawn beside
+        // her either. Whatever shows a body puts it back the next picture.
+        let p = &world.players[lever.seat];
+        if sim::state::crossing(p) {
             for (fighter, mut body) in &mut fighters {
                 if fighter.0 == lever.seat {
                     *body = Visibility::Hidden;
                 }
             }
+        }
+        if sim::state::levering(p) && sim::shadow::of(p).is_some_and(|s| !s.is_out()) {
             for (shadow, mut body) in &mut shadows {
                 if shadow.0 == lever.seat {
                     *body = Visibility::Hidden;

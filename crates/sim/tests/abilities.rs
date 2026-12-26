@@ -748,3 +748,41 @@ fn a_lever_is_reproduced_bit_for_bit() {
     }
     assert_eq!(a.state_checksum(), b.state_checksum());
 }
+
+#[test]
+fn the_lever_strikes_a_bred_creature_twice() {
+    use sim::breed::world::{self, Live};
+    const KIND: usize = 3;
+    let mut w = World::bred_hunt([Class::ShadowReaver, Class::Champion], KIND, 12);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(KIND).expect("live");
+    let held = w.bred.live[slot];
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    world::balls(&held, w.frame as i32, w.map_origin(), &mut balls);
+    let mid = balls[0].0;
+    let to = mid.sub(w.players[0].pos);
+    let aim = (atan2_turns(to.z, to.x).raw() & 0xFFFF) as u16;
+    w.players[0].facing = V3::new(to.x, Fx::ZERO, to.z).normalized();
+    w.players[0].action = Action::Free;
+    w.players[0].frozen = 0;
+    w.players[1].health = 0;
+    let me = w.players[0];
+    let pitch = sim::aim::look_onto_closely(me.pos, aim, me.aloft, me.clear, mid);
+    let mut blows = 0;
+    for f in 0..lever_frames() + 40 {
+        // Held where it stood: the test is the blade, not the creature.
+        let health = w.bred.live[slot].health;
+        w.bred.live[slot] = Live { health, ..held };
+        w.players[0].health = 1000;
+        w.advance(if f == 0 {
+            ask(aim, pitch)
+        } else {
+            still(aim, pitch)
+        });
+        blows += u32::from(w.bred.live[slot].health < health);
+    }
+    assert_eq!(blows, 2);
+    assert!(over_ground(&w, 0).raw() < Fx::ratio(1, 10).raw());
+}

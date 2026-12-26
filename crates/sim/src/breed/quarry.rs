@@ -346,6 +346,13 @@ impl Tail {
         self.plate[n] = 0;
     }
 
+    /// Crack plate `n`, if it is whole: the developer's hook.
+    pub fn crack(&mut self, n: usize) {
+        if self.plate(n) == Plate::Whole {
+            self.plate[n] = 100;
+        }
+    }
+
     /// Force a cracked plate open by `share` of the way. Whether it gave.
     pub fn open_plate(&mut self, n: usize, share: Fx) -> bool {
         if self.plate(n) != Plate::Cracked {

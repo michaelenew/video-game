@@ -303,6 +303,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         w.players[1].health = 0;
         // Nor lying beside player one in the picture.
         w.players[1].pos.x = sim::Fx::from_int(300);
+        // `SHOT_CRACK=9`: that plate is cracked already, for a picture of the
+        // Lever going into it.
+        if let Some(n) = platform::env_parsed::<usize>("SHOT_CRACK") {
+            w.crack_quarry(n);
+        }
         // `--cart` as well: the cart where player one stood, facing the
         // tail, open, its engines manned by player one.
         if opts.flag("--cart") {
@@ -4312,7 +4317,13 @@ fn fade_own_body(
     let me = sim.local_player();
     // The rig has already worked out how much of the body to take away and
     // why -- coming up on the crosshair, or the eye simply being close to it.
-    let alpha = (1.0 - inside.0).clamp(0.0, 1.0);
+    // **Solid through the Lever**: it stands her on the crosshair on purpose,
+    // and her weight on the blade is what there is to see.
+    let alpha = if sim::state::levering(&sim.cur.players[me]) {
+        1.0
+    } else {
+        (1.0 - inside.0).clamp(0.0, 1.0)
+    };
     let mine = parts
         .iter()
         .filter(|(part, _)| part.owner == me)

@@ -280,6 +280,17 @@ impl World {
         }
     }
 
+    /// Developer's hook: crack the quarry's plate `n`.
+    pub fn crack_quarry(&mut self, n: usize) {
+        for l in self.bred.live.iter_mut() {
+            if quarry::is(l) && n < quarry::PLATES {
+                let mut tail = quarry::Tail::of(l);
+                tail.crack(n);
+                tail.keep(l);
+            }
+        }
+    }
+
     /// The seat at `at` of the cart, if anybody: the nearest within reach.
     fn at_work(&self, at: V3) -> Option<usize> {
         (0..self.present())
