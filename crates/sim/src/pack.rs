@@ -55,6 +55,7 @@ use crate::fixed::{Fx, cos_turns};
 use crate::math::V3;
 use crate::monster::{Attack, Doing, Herd, NO_MOUNT, mount_of, mount_slot};
 use crate::species::{Species, SpeciesId};
+pub use crate::targets::By;
 use crate::state::{MAX_PLAYERS, NOBODY, Player};
 use crate::tuning as t;
 
@@ -745,10 +746,16 @@ pub fn struck(
     dir: V3,
     shove: Fx,
     launch: Fx,
-) {
+    by: By,
+) -> bool {
     let sp = pack.sp();
     if !critters[i].alive() {
-        return;
+        return false;
+    }
+    // A target of the yard is asked whether the blow counts, and nothing else
+    // happens to it: no shove, no flinch, no morale.
+    if critters[i].has(flag::TARGET) {
+        return crate::targets::struck(pack, critters, i, by);
     }
     pack.grace = 0;
     if pack.mood == mood::CALM {
@@ -758,7 +765,7 @@ pub fn struck(
     c.health = (c.health as i32 - dealt).max(0) as i16;
     if c.health <= 0 {
         killed(pack, critters, i);
-        return;
+        return true;
     }
     let takes = stat_fx(sp, c.kind, CritterField::Shove);
     c.vel = c.vel.add(dir.scale(shove.mul(takes)));
@@ -775,6 +782,7 @@ pub fn struck(
     if let Some(decl) = sp.pack {
         decl.mind.hurt(pack, critters, i, dealt);
     }
+    true
 }
 
 /// **Held fast** where it stands for `frames` (the Elementalist's Vise): out
@@ -783,7 +791,10 @@ pub fn clutch(pack: &mut Option<Pack>, critters: &mut Critters, i: usize, frames
     let Some(brain) = pack.as_mut() else {
         return;
     };
-    if !critters.get(i).is_some_and(|c| c.alive()) {
+    if !critters
+        .get(i)
+        .is_some_and(|c| c.alive() && !c.has(flag::TARGET))
+    {
         return;
     }
     let c = &mut critters[i];
@@ -839,6 +850,7 @@ pub fn hurt(
     dir: V3,
     shove: Fx,
     launch: Fx,
+    by: By,
 ) -> i32 {
     let Some(brain) = pack.as_mut() else {
         return 0;
@@ -847,9 +859,14 @@ pub fn hurt(
     if !c.alive() || damage <= 0 {
         return 0;
     }
+    // A target's health is the blows it has left, so a blow that counts
+    // deals what a blow is worth, and one that does not deals nothing.
+    let target = c.has(flag::TARGET);
     let dealt = damage.min(c.health as i32);
-    struck(brain, critters, i, damage, dir, shove, launch);
-    dealt
+    if !struck(brain, critters, i, damage, dir, shove, launch, by) {
+        return 0;
+    }
+    if target { damage } else { dealt }
 }
 
 /// **Frames until the soonest hit the pack could land**, as things stand: the

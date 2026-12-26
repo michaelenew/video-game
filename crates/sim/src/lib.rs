@@ -71,6 +71,8 @@ pub mod state;
 pub mod stones;
 pub mod temper;
 pub mod thorns;
+pub mod targetcourses;
+pub mod targets;
 pub mod tuned;
 pub mod tuning;
 pub mod tutorial;

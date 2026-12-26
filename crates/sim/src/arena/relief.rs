@@ -43,6 +43,17 @@ impl Bump {
     }
 }
 
+/// The yard of targets: a shallow ditch across the lane, fourteen metres in
+/// from the start.
+const YARD: [Bump; 6] = [
+    Bump::cm(-1300, -1150, 380, -45),
+    Bump::cm(-1300, -690, 380, -45),
+    Bump::cm(-1300, -230, 380, -45),
+    Bump::cm(-1300, 230, 380, -45),
+    Bump::cm(-1300, 690, 380, -45),
+    Bump::cm(-1300, 1150, 380, -45),
+];
+
 /// The low meadow (48 by 40): a long swell to the west where the hunters
 /// walk in, a rise in the middle the two spawn on, a hollow in the south
 /// where the herd grazes and another at the south-west corner, rises
@@ -127,6 +138,7 @@ pub fn of(id: ArenaId) -> &'static [Bump] {
         ArenaId::DELTA => &super::hills::delta::BUMPS,
         ArenaId::GORGE => &super::hills::gorge::BUMPS,
         ArenaId::HENGE => &super::hills::henge::BUMPS,
+        ArenaId::YARD => &YARD,
         _ => &[],
     }
 }

@@ -82,6 +82,9 @@ pub struct Start {
 pub enum Scene {
     /// Broken ground to try (`--heave`, [`World::heave_range`]).
     Heave,
+    /// A challenge course that is not the first (`--course`,
+    /// [`World::yard`]).
+    Course(u8),
 }
 
 impl Start {
@@ -90,6 +93,11 @@ impl Start {
     pub fn world(&self) -> World {
         if self.scene == Some(Scene::Heave) {
             return World::heave_range([self.classes[0], self.classes[1]])
+                .seated(self.seats)
+                .developer(self.dev);
+        }
+        if let Some(Scene::Course(k)) = self.scene {
+            return World::yard(self.classes, k as usize)
                 .seated(self.seats)
                 .developer(self.dev);
         }
@@ -130,7 +138,10 @@ impl Start {
             seats: w.seats,
             draft: w.draft,
             dev: w.dev,
-            scene: (w.heave.line != 0).then_some(Scene::Heave),
+            scene: match w.standing_course() {
+                Some(s) if s.number > 0 => Some(Scene::Course(s.number as u8)),
+                _ => (w.heave.line != 0).then_some(Scene::Heave),
+            },
         }
         .tidied()
     }
@@ -177,8 +188,13 @@ impl Start {
         if self.dev {
             out.push_str(" dev=1");
         }
-        if self.scene == Some(Scene::Heave) {
-            out.push_str(" scene=heave");
+        match self.scene {
+            Some(Scene::Heave) => out.push_str(" scene=heave"),
+            Some(Scene::Course(k)) => {
+                out.push_str(" scene=");
+                out.push_str(crate::targets::course(k as usize).slug);
+            }
+            None => {}
         }
         out
     }
@@ -228,7 +244,10 @@ impl Start {
                 "scene" => {
                     start.scene = Some(match value {
                         "heave" => Scene::Heave,
-                        _ => return Err(format!("no scene is called {value:?}")),
+                        other => match crate::targets::named(other) {
+                            Some(k) => Scene::Course(k as u8),
+                            None => return Err(format!("no scene is called {value:?}")),
+                        },
                     });
                 }
                 _ => {}
