@@ -568,7 +568,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // From over a hole the air is the day's and many times the cave's: the
     // lift the pit's rock is given for its dark would burn it white.
     if (paint.glow.w != 0.0 && paint.glow.w < 1.0 && in.world_position.y + paint.glow.z < BRIM) {
-        shade_lift = mix(shade_lift, min(shade_lift, 1.0), (1.0 - paint.glow.w) * 0.5);
+        // As a power and not a share: the lift is a hundred and more, and a
+        // share of that is still white rock while the day comes up.
+        shade_lift = pow(max(shade_lift, 1.0), max((1.0 + paint.glow.w) * 0.5, 0.0));
     }
 #endif
     var lit = (ambient_diffuse * shade_lift + ambient_specular) * lights.ambient_color.rgb;
