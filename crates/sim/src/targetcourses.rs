@@ -146,7 +146,12 @@ const WIND: Mark = Mark::of(Click::Right, Use::Any);
 const GALE: Mark = Mark::of(Click::Right, Use::Air);
 const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
 
-pub static COURSES: [Course; 17] = [
+/// Wave `wave` of a target.
+const fn then_in(wave: u8, target: Target) -> Target {
+    Target { wave, ..target }
+}
+
+pub static COURSES: [Course; 18] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -495,5 +500,54 @@ pub static COURSES: [Course; 17] = [
             },
         ],
         measured: 953,
+    },
+    // **The Reaver's hard one**: the cut, the dive and the drive one out of
+    // another; the shadow sent where she cannot go; blades marked and the cut
+    // that cashes them.
+    Course {
+        slug: "gauntlet",
+        name: "The gauntlet",
+        class: Class::ShadowReaver,
+        line: "Each part runs out from its first blow. Keep hitting.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            // Cuts out of each other: two on the floor, a dive, a drive.
+            one(&[BLADE], -1750, 40, -150),
+            one(&[BLADE], -1350, 40, 200),
+            one(&[DIVE], -950, 0, -100),
+            one(&[DRIVE], -600, 320, 100),
+            // The shadow's: two behind the wall, one to whirl, and beside it
+            // one that must not be cut.
+            then_in(1, post(&[BLADE], -340, -600)),
+            then_in(1, post(&[BLADE], -340, -850)),
+            then_in(1, one(&[WHIRLED], -100, 40, -330)),
+            then_in(1, one(&[Mark::WRONG], -100, 40, -150)),
+            // Mark, mark, cut: twice, and up to a high one with the tumble.
+            then_in(2, marked(450, 150)),
+            then_in(2, marked(850, -250)),
+            then_in(2, one(&[TUMBLED], 1250, 350, 0)),
+        ],
+        sections: &[
+            Section {
+                at: (-2300, 0),
+                face: (-1750, -150),
+                line: "Cut, cut, dive, drive: each one carries you to the next.",
+                fails: &[Fail::Slow(270)],
+            },
+            Section {
+                at: (-900, -200),
+                face: (-340, -700),
+                line: "Send your shadow behind the wall. Leave the crossed one.",
+                fails: &[Fail::Slow(330)],
+            },
+            Section {
+                at: (100, 0),
+                face: (450, 150),
+                line: "Two blades, then the cut. Then tumble up.",
+                fails: &[Fail::Slow(390)],
+            },
+        ],
+        measured: 652,
     },
 ];
