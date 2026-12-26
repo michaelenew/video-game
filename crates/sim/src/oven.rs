@@ -2082,6 +2082,9 @@ scalars! {
     LeverOpens,           "Shadow Reaver", "Lever, the wrench levers a cracked plate open by (share)", Fixed, 0, fx(1,1);
     LeverHigh,            "Shadow Reaver", "Lever, the blade goes in this high up a body (share)", Fixed, 0, fx(1,1);
     LeverSeek,            "Shadow Reaver", "Lever, goes to a cracked plate within (m) of the one met", Fixed, 0, fx(12,1);
+    // **Break the targets** (`crate::targets`): the two clocks a target keeps.
+    TargetBlowGap,        "Targets", "Takes another blow after",            Frames, 1, 60;
+    TargetShake,          "Targets", "A wrong blow shakes it for",          Frames, 1, 120;
 }
 
 // ---------------------------------------------------------------------------

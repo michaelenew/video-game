@@ -16,6 +16,11 @@
 //!    (`crate::grown::model_of`): the file is what is drawn, so the grown
 //!    stand-in is made only for one whose file has not come by the time it is
 //!    all that is left ([`WAIT`]).
+//!
+//! **A course wants none of it** ([`wanted`]): its yard has targets and no
+//! creature, and it is where a new player comes in. The stages wait there
+//! undone, and are run when a place that wants them is come to, under the
+//! cover that goes up for it.
 
 use bevy::ecs::system::IntoSystem;
 use bevy::platform::time::Instant;
@@ -52,16 +57,36 @@ pub struct Loading {
     at_once: bool,
     /// The last call for stand-ins grew one, and may have more to grow.
     pub grew: bool,
+    /// The world in hand has no use for what is left: nothing is built, and
+    /// nothing waits for it.
+    resting: bool,
+}
+
+/// Has a place any use for the creatures' bodies?
+fn wanted(arena: sim::arena::ArenaId) -> bool {
+    !sim::targets::is_yard(arena)
 }
 
 impl Loading {
+    /// Whether there is nothing left to build that the world in hand wants.
     pub fn done(&self) -> bool {
-        self.stage == Stage::Done
+        self.resting || self.stage == Stage::Done
+    }
+
+    /// The world in hand wants the bodies, or does not. Coming from a place
+    /// that did not is a start: the cover is new, and so is the patience.
+    fn look(&mut self, wanted: bool) {
+        if self.resting && wanted {
+            self.covered = false;
+            self.at_once = false;
+            self.waiting = None;
+        }
+        self.resting = !wanted;
     }
 
     /// Whether the land may be streamed: the grown bodies are in.
     pub fn bodies_grown(&self) -> bool {
-        matches!(self.stage, Stage::Creatures | Stage::Done)
+        self.resting || matches!(self.stage, Stage::Creatures | Stage::Done)
     }
 
     /// Whether a file still on its way is to be waited for no longer.
@@ -83,7 +108,12 @@ impl Plugin for LoadPlugin {
 
 /// Build the next piece, or with no cover up, all that is left.
 fn step(world: &mut World) {
-    if world.resource::<Loading>().done() {
+    if world.resource::<Loading>().stage == Stage::Done {
+        return;
+    }
+    let wanted = wanted(world.resource::<crate::Sim>().cur.arena);
+    world.resource_mut::<Loading>().look(wanted);
+    if !wanted {
         return;
     }
     let covered = world.resource::<crate::Sim>().cur.valley.on
@@ -149,4 +179,37 @@ fn next(world: &mut World) -> bool {
         loading.stage = then;
     }
     !loading.done()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::arena::ArenaId;
+
+    #[test]
+    fn a_course_builds_no_creature_and_the_next_place_builds_them_all() {
+        assert!(!wanted(ArenaId::YARD));
+        for id in [ArenaId::UNDERFALL, ArenaId::HEARTH, ArenaId::RANGE] {
+            assert!(wanted(id), "{id:?}");
+        }
+        let mut l = Loading::default();
+        l.look(false);
+        assert!(l.done() && l.bodies_grown(), "a course waits for nothing");
+        assert_eq!(l.stage, Stage::default(), "and has built nothing");
+        // As if the course had been opened with no cover up.
+        l.at_once = true;
+        l.look(true);
+        assert!(!l.done() && !l.bodies_grown(), "the next place waits");
+        assert!(!l.at_once && !l.covered && !l.out_of_patience());
+        // Looked at again part way, it goes on where it was.
+        l.covered = true;
+        l.stage = Stage::Waders;
+        l.look(true);
+        assert!(l.covered && l.stage == Stage::Waders);
+        // And one that is done stays so, there and back.
+        l.stage = Stage::Done;
+        l.look(false);
+        l.look(true);
+        assert!(l.done());
+    }
 }

@@ -378,6 +378,19 @@ mod host {
         write_to(&p, text, "trophies");
     }
 
+    /// The best times of the challenge courses (`crate::records`): a file
+    /// beside the trophies.
+    pub fn load_times() -> Option<String> {
+        read_from(&path("times.conf", "ARENA_TIMES")?)
+    }
+
+    pub fn save_times(text: &str) {
+        let Some(p) = path("times.conf", "ARENA_TIMES") else {
+            return;
+        };
+        write_to(&p, text, "best times");
+    }
+
     /// The cairns this player has touched ([`crate::cairns`]), for fast
     /// travel: a file beside the trophies, and like them, delete it to
     /// start again.
@@ -538,6 +551,19 @@ mod host {
         if let Some(store) = storage() {
             // As above: a full store loses the record, not the match.
             let _ = store.set_item(TROPHY_KEY, text);
+        }
+    }
+
+    /// The best times of the challenge courses, beside the trophies.
+    const TIMES_KEY: &str = "arena.times";
+
+    pub fn load_times() -> Option<String> {
+        storage()?.get_item(TIMES_KEY).ok()?
+    }
+
+    pub fn save_times(text: &str) {
+        if let Some(store) = storage() {
+            let _ = store.set_item(TIMES_KEY, text);
         }
     }
 
@@ -742,9 +768,9 @@ mod host {
 
 use host::read_options;
 pub use host::{
-    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_trophies, log,
-    one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns, save_replay,
-    save_settings, save_trophies, say, show_room,
+    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_times,
+    load_trophies, log, one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns,
+    save_replay, save_settings, save_times, save_trophies, say, show_room,
 };
 
 /// A sheet a test draws, written where a person can look at it.

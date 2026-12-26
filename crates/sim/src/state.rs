@@ -2176,6 +2176,11 @@ impl World {
             }
         }
         w.reset_positions();
+        // **The yard of targets** is stood up with its first course, whoever
+        // built the world and however.
+        if crate::targets::is_yard(w.arena) {
+            w.stand_course(0, 0);
+        }
         // **A place of the valley that is not a creature's room is the
         // valley**: Hearth, the Ring, a reach. A room is only the valley when
         // a seam leads into it (`World::arrive`), so `--hunt` and a room's
@@ -2594,7 +2599,7 @@ impl World {
     /// still, and under the middle of the place's floor, where nothing reaches
     /// it and nothing draws it in view. What the valley has always done with
     /// a fighter nobody plays, done for every fight now there are four seats.
-    fn park_absent(&mut self) {
+    pub(crate) fn park_absent(&mut self) {
         let present = self.present();
         if present >= MAX_PLAYERS && !self.away.any() {
             return;
@@ -2650,7 +2655,11 @@ impl World {
     /// the first slot nobody holds.
     pub fn hunted(&self) -> [Option<SpeciesId>; MAX_MONSTERS] {
         let mut herd = self.monsters.map(|m| m.map(|m| m.species));
-        if let Some(pack) = self.pack.filter(|p| p.owner == pack::NONE) {
+        // The yard's targets are filed under a pack and are nobody's quarry.
+        if let Some(pack) = self
+            .pack
+            .filter(|p| p.owner == pack::NONE && !crate::targets::is_yard(self.arena))
+        {
             if let Some(free) = herd.iter_mut().find(|s| s.is_none()) {
                 *free = Some(pack.species);
             }
@@ -2749,7 +2758,8 @@ impl World {
             | Destination::Feed(_)
             | Destination::SetDown(_)
             | Destination::Grant(_)
-            | Destination::Cairn(_) => return None,
+            | Destination::Cairn(_)
+            | Destination::Course(_) => return None,
             Destination::Valley => World {
                 morphs: self.morphs,
                 ..World::arrive_all(classes, self.valley, crate::valley::START, None, self.seats)
@@ -2802,7 +2812,8 @@ impl World {
     /// were none -- and always while a versus round has the classes locked
     /// ([`World::classes_locked`]): the request is not heard at all.
     fn recast(&self, wire: &[Input; MAX_PLAYERS]) -> Option<[Class; MAX_PLAYERS]> {
-        if self.classes_locked() {
+        // A course is its class's (`crate::targets`).
+        if self.classes_locked() || crate::targets::is_yard(self.arena) {
             return None;
         }
         let mut classes = self.players.map(|p| p.class);
@@ -3203,7 +3214,9 @@ impl World {
     /// hunt won, trophies, eggs, the den, the cairn's rest and travel
     /// ([`World::peaceful`]) and the class pick read.
     pub fn hunting(&self) -> bool {
-        self.creatures_here() && !self.resident() || self.quarry_here()
+        (self.creatures_here() && !self.resident() || self.quarry_here())
+            // Targets are not a fight to be won.
+            && !crate::targets::is_yard(self.arena)
     }
 
     /// **Is this a peaceful place of the valley**: the town, a reach, a room
@@ -3230,7 +3243,10 @@ impl World {
     /// false in a hunt, a peaceful place or a pick. Whether a pair may is
     /// [`World::foes`]; a hall's dummy may be struck wherever the frame is.
     fn fights(&self) -> bool {
-        !self.hunting() && !self.peaceful() && !matches!(self.phase, Phase::Picking { .. })
+        !self.hunting()
+            && !self.peaceful()
+            && !crate::targets::is_yard(self.arena)
+            && !matches!(self.phase, Phase::Picking { .. })
     }
 
     /// **The world, drafting or not** ([`World::draft`]): the game's play
@@ -3263,6 +3279,7 @@ impl World {
             && !self.valley.on
             && crate::course::of(self.arena).is_none()
             && crate::tutorial::of(self.arena).is_none()
+            && !crate::targets::is_yard(self.arena)
     }
 
     /// **Are the classes locked?** For a versus round, from the moment its
@@ -3846,6 +3863,11 @@ impl World {
             }
         }
 
+        // The yard of targets' own words (`crate::targets`): again, next,
+        // before. Taken off the wire here, so that a restart there is the
+        // course again and not a world rebuilt.
+        self.hear_the_yard(&mut wire);
+
         // The picker. A request from either side is a fresh fight, and the
         // frame it arrives on is spent building it: player one's request wins
         // if both send one on the same frame, which both machines agree on
@@ -4109,7 +4131,10 @@ impl World {
         // critter standing on one is carried by a pose that is final for this
         // frame. It sees the fighters' bodies and nothing of their buttons --
         // see `pack::Seen`.
-        if let Some(mut brain) = self.pack {
+        // The yard's targets have a pack and no mind: nothing steps them.
+        if let Some(mut brain) = self.pack
+            && !crate::targets::is_yard(self.arena)
+        {
             let seen = self.players;
             let beasts = self.monsters;
             let effects = self.effects;
@@ -5310,7 +5335,9 @@ impl World {
         // The pack's referee, with everything where it ends the frame: which
         // windups began off whose screen, and who has stood under a marker
         // how long (`pack::watch`).
-        if let Some(mut brain) = self.pack {
+        if let Some(mut brain) = self.pack
+            && !crate::targets::is_yard(self.arena)
+        {
             let field = stones::gather(&self.players);
             let ground = self.terrain();
             let signs = self.signs();
@@ -5331,6 +5358,9 @@ impl World {
         // and reaching a gate is the run's. After every body has moved, so a
         // fall is read against where the frame left them.
         self.step_course();
+        // The yard of targets, likewise: what broke this frame is counted on
+        // it.
+        self.step_the_yard(&inputs);
 
         // The valley: a death in a peaceful place is a cairn, a cairn rests
         // you, and a seam everybody is in -- or somebody has held -- takes
@@ -5414,6 +5444,7 @@ impl World {
         if matches!(self.phase, Phase::Fighting)
             && !self.peaceful()
             && crate::tutorial::of(self.arena).is_none()
+            && !crate::targets::is_yard(self.arena)
         {
             // **Last one standing.** Two fighters is the duel it always was;
             // with three or four it is everybody against everybody, and the
@@ -5566,7 +5597,7 @@ impl World {
             for &w in self.away.words() {
                 h.write_u32(w);
             }
-            if crate::course::of(self.arena).is_some() {
+            if crate::course::of(self.arena).is_some() || crate::targets::is_yard(self.arena) {
                 for r in &self.course {
                     h.write_u32(r.reached as u32 | (r.falls as u32) << 8);
                     h.write_u32(r.started);
@@ -5827,7 +5858,7 @@ impl World {
         }
         // A course's runs, only in a course: every other fight hashes exactly
         // as it did before there were any.
-        if crate::course::of(self.arena).is_some() {
+        if crate::course::of(self.arena).is_some() || crate::targets::is_yard(self.arena) {
             for r in &self.course {
                 h.write_u32(r.reached as u32 | (r.falls as u32) << 8);
                 h.write_u32(r.started);
@@ -18440,6 +18471,7 @@ impl World {
             away,
             Fx::ZERO,
             Fx::ZERO,
+            pack::By::of(effect.owner, effect.class, effect.slot),
         );
         if dealt > 0 && effect.spills_nothing() {
             self.credit(effect.owner, dealt);
@@ -21526,6 +21558,7 @@ impl World {
             away,
             Fx::ZERO,
             Fx::ZERO,
+            pack::By::of(th.owner, th.class, th.slot),
         );
         if dealt > 0 {
             self.spill(
@@ -22604,6 +22637,11 @@ impl World {
                     V3::ZERO,
                     Fx::ZERO,
                     Fx::ZERO,
+                    pack::By::of(
+                        owner,
+                        self.players[owner as usize % MAX_PLAYERS].class,
+                        SLOT_SPECIAL,
+                    ),
                 );
             }
         }
@@ -22904,6 +22942,7 @@ impl World {
                         along,
                         t::shield_knockback(),
                         Fx::ZERO,
+                        pack::By::of(owner as u8, thrower.class, SLOT_MECHANIC),
                     );
                     // Loaded, it knocks a small body down as it would a
                     // fighter, for the frames a fighter would lie there --
@@ -23216,7 +23255,7 @@ impl World {
                 };
                 let dir = V3::new(dir.x, Fx::ZERO, dir.z).normalized();
                 let before = body.health as i32;
-                pack::struck(
+                let counted = pack::struck(
                     &mut brain,
                     &mut self.critters,
                     c,
@@ -23224,8 +23263,10 @@ impl World {
                     dir,
                     m.knockback.abs(),
                     m.launch.max(Fx::ZERO),
+                    pack::By::of(i as u8, attacker.class, kind),
                 );
-                let dealt = before.min(worth).max(0);
+                // A target that did not take the blow lost nothing to it.
+                let dealt = if counted { before.min(worth).max(0) } else { 0 };
                 // A link that lands on a critter -- the Hornback's bull, a
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
@@ -23725,6 +23766,7 @@ impl World {
                         V3::ZERO,
                         Fx::ZERO,
                         Fx::ZERO,
+                        pack::By::NOBODY,
                     );
                 }
             }

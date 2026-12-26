@@ -2179,6 +2179,17 @@ pub fn bear_rests() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BearRests))
 }
 
+/// **A target takes another blow after** this long, so that one blow is one
+/// blow however many of its parts touch (`crate::targets`).
+pub fn target_blow_gap() -> u8 {
+    oven::scalar(Scalar::TargetBlowGap).clamp(1, 60) as u8
+}
+
+/// A wrong blow shakes a target, and shows its mark, for this long.
+pub fn target_shake() -> i16 {
+    oven::scalar(Scalar::TargetShake).clamp(1, 120) as i16
+}
+
 /// Shockwave, ring out to (m).
 pub fn shockwave_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::ShockwaveReach))

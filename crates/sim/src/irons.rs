@@ -479,6 +479,7 @@ impl World {
                     along,
                     t::cart_iron_knock(),
                     t::cart_iron_lift(),
+                    crate::pack::By::NOBODY,
                 );
                 false
             }
