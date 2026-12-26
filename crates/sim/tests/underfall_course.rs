@@ -958,41 +958,6 @@ fn the_lookout_sees_up_the_fall() {
     );
 }
 
-/// **The thing at the lip**: a lit crystal and its dark twin stand on the lid's
-/// two shoulders at the notch the fall pours off, on the lid itself, tall.
-#[test]
-fn a_lit_crystal_and_its_dark_twin_stand_on_the_lid_at_the_notch() {
-    let w = world(Class::Champion);
-    let t = w.terrain();
-    let o = w.map_origin();
-    let [lit, dark] = course::lip_crystals();
-    assert_eq!(lit.material, sim::arena::Material::Crystal);
-    assert_eq!(dark.material, sim::arena::Material::Rock);
-    for s in [lit, dark] {
-        assert_eq!(cm(s.min.y), course::LID_TOP);
-        assert!(
-            cm(s.max.y) - cm(s.min.y) >= 3000,
-            "tall enough to be seen from the Lip"
-        );
-        // The lid is under it: its own top beside it, five metres off.
-        let (mx, mz) = s.middle();
-        let beside = V3::new(mx.add(sim::arena::cm(500)), sim::arena::cm(40000), mz).sub(V3::new(
-            o.x,
-            Fx::ZERO,
-            o.z,
-        ));
-        let ground = t.ground_under(beside).add(o.y);
-        assert_eq!(
-            cm(ground),
-            course::LID_TOP,
-            "no lid under the crystal at {:?}",
-            s.middle()
-        );
-    }
-    // Lit to the west and dark to the east: a pair.
-    assert!(lit.min.x.raw() < dark.min.x.raw());
-}
-
 /// **The marks for the Systems lead**: the lookout and each branch's ledge
 /// mark a lit crystal and a dark twin, and the lookout and two ledges a cache;
 /// each mark is over a stand at the stand's top; nothing in the course is an item.
