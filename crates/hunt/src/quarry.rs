@@ -31,6 +31,8 @@ const DODGE_LEAD: i32 = 3;
 /// it wants its feet, metres.
 const RISE: usize = 40;
 const OVER: Fx = Fx::ratio(2, 10);
+/// Frames of peace the Dual mage wants before she begins a long hold.
+const HOLDS_FOR: i32 = 50;
 /// Frames between swings, so it does not mash.
 const SWING_GAP: u16 = 24;
 /// Room left beyond what would touch, stepping out of the way, metres.
@@ -147,6 +149,9 @@ pub struct QuarryPlan {
     dodge_left: u16,
     /// Frames the jump key stays held.
     jumping: u16,
+    /// The Dual mage's long hold in hand: the click, frames left, and where
+    /// she looks.
+    holding: (u16, u16, Input),
     hands: Hands,
     lapse: Option<Lapse>,
     /// It takes no notice of what is coming: never dodges, jumps or steps
@@ -169,6 +174,7 @@ impl QuarryPlan {
             cooldown: 0,
             dodge_left: 0,
             jumping: 0,
+            holding: (0, 0, Input::default()),
             hands: Hands::new(who, seed),
             lapse: None,
             heedless: false,
@@ -204,6 +210,15 @@ impl QuarryPlan {
     pub fn act(&mut self, w: &World) -> Input {
         let input = self.decide(w);
         let me = w.players[self.who];
+        let (click, left, look) = self.holding;
+        if left > 0 {
+            // Held as she chose it: the hands would swap it for an auto.
+            self.holding.1 = left - 1;
+            return Input {
+                bits: click,
+                ..look
+            };
+        }
         self.hands.finish(w, &me, input)
     }
 
@@ -293,6 +308,15 @@ impl QuarryPlan {
             }
         }
         let held = if self.jumping > 0 { Input::SPACE } else { 0 };
+        // **The Dual mage stands to her strikes.** Her autos hop her the way
+        // she is walking, and a player at a thing lying in front of her lets
+        // go of the keys: walking on, she flies over it.
+        let striking = me.class == Class::DualMage
+            && me
+                .action
+                .attack_kind()
+                .is_some_and(sim::moves::dual::is_an_auto);
+        let stood = |walk: u16| if striking { 0 } else { walk };
 
         // The rearing tail is aimed at her or by her: step off the line before
         // it is coming down, not only once it would touch.
@@ -338,6 +362,35 @@ impl QuarryPlan {
         // Nothing is begun that would still be going when a blow lands.
         let poke = sim::moves::get(me.class, sim::state::SLOT_POKE);
         let open = contact > (poke.startup + poke.active) as i32 + 8;
+        // **Her long holds**, on a tail that lies there long enough for one:
+        // the lance from the light bar or the storm from the dark, whichever
+        // she has more of, which also keeps them level.
+        if me.class == Class::DualMage
+            && let Some((at, _)) = aimed
+            && tail.down()
+            && contact > HOLDS_FOR
+            && self.cooldown == 0
+            && me.action.actionable()
+            && me.grounded
+            && let Some((dark, light)) = sim::dual::bars(&me)
+        {
+            let lance = (Input::RIGHT, sim::moves::dual::LANCE);
+            let storm = (Input::LEFT, sim::moves::dual::STORM);
+            let order = if light >= dark {
+                [lance, storm]
+            } else {
+                [storm, lance]
+            };
+            if let Some((click, kind)) = order.into_iter().find(|h| sim::dual::affords(&me, h.1)) {
+                let (_, _, wire) = toward(at);
+                let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
+                let input = Input::looking_at(click, wire, pitch);
+                self.holding = (click, sim::moves::get(me.class, kind).channel + 2, input);
+                self.cooldown = SWING_GAP * 2;
+                self.swings += 1;
+                return input;
+            }
+        }
         if let Some((at, _)) = aimed
             && open
             && self.cooldown == 0
@@ -372,7 +425,7 @@ impl QuarryPlan {
             let at = of_plate.map_or(pieces[i].at, |b| b.0);
             let (dir, aim, wire) = toward(at);
             let close = of_plate.is_some_and(|b| gap(&b) <= keep.mul(Fx::ratio(7, 10)));
-            let walk = if close { 0 } else { steer(aim, dir) };
+            let walk = if close { 0 } else { stood(steer(aim, dir)) };
             return Input::aimed(walk | held, wire);
         }
         let far = wide_flat_dist(root, me.pos);
@@ -383,7 +436,7 @@ impl QuarryPlan {
         } else {
             0
         };
-        Input::aimed(walk | held, root_wire)
+        Input::aimed(stood(walk) | held, root_wire)
     }
 }
 
