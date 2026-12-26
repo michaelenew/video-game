@@ -887,7 +887,7 @@ fn rebuild(
     }
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn pose(
     sim: Res<Sim>,
     shown: Option<Res<Shown>>,

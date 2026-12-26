@@ -180,10 +180,10 @@ mod tests {
     #[test]
     fn the_three_boards_differ_in_edge_and_in_lightness() {
         let light = |c: [f32; 3]| 0.21 * c[0] + 0.72 * c[1] + 0.07 * c[2];
-        for a in 0..CLICKS {
-            for b in a + 1..CLICKS {
+        for (a, one) in BOARD.iter().enumerate() {
+            for (b, other) in BOARD.iter().enumerate().skip(a + 1) {
                 assert_ne!(edge(a, 0.5).len(), edge(b, 0.5).len());
-                assert!((light(BOARD[a]) - light(BOARD[b])).abs() > 0.08);
+                assert!((light(*one) - light(*other)).abs() > 0.08);
             }
         }
     }
