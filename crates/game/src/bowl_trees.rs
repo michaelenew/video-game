@@ -206,11 +206,6 @@ pub fn rim(atlas: &Atlas) -> Vec<Plant> {
                 continue;
             }
             let at = Vec3::new(at.x, height(atlas, at.x, at.y), at.y);
-            // Nothing stands between the climb-out and the relief party's camp.
-            let (cx, cz) = bowl::CLIMB_OUT;
-            if (at.x - cx as f32 / 100.0).hypot(at.z - cz as f32 / 100.0) < 26.0 {
-                continue;
-            }
             if h(3) > 0.6 {
                 out.push(plant(Kind::Tree, at, 0.25, 5.0 + 5.0 * h(4), 1, n));
             } else {
