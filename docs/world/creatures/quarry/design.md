@@ -27,7 +27,8 @@ Every part follows the same line, head first, as a train does. The line is Under
 
 - **Hidden:** its back is 2 m under the grass. The ground may swell; nothing breaks.
 - **The tail up:** the last 45 m leave the line and arch over the ground: burst, sweep, rear, slam, held, running ahead of the cart, dive. Each is four points of a curve over time, as in Look's film, so the film's staging carries over.
-- **The body up:** a front runs out from the root and what it passes rises, a third of its thickness showing at first, more as it heaves. I would run it at 90 m a second, about 11 seconds for 970 m. The film's end speed, 359, would tear the ground faster than anyone could see.
+- **The body up:** a front runs out from the root and what it passes rises, a third of its thickness showing at first, more as it heaves. **At about 20 m a second, 35 in a burst:** faster than that Engine's ground is thrown and not lifted, and what should be a back coming up through turf is a spray of earth (the film's end speed was 359). One front would take 48 seconds for 970 m, so the line is cut in five stretches of about 200 m, each starting two seconds after the one before it, nearest the tail first: the rise still runs away from the tail, and the ring is closed in some 18 seconds. The starts follow from one clock, so they are no bytes.
+- **On the run** the tail goes at 21 m a second, well over the 11 at which its hump is lifted: so it throws the ground and leaves a furrow, which is what the script asks for. In a fight people stand in, it should keep under 11.
 
 **Thickness:** 5 m at the root and 1.2 at the tip, as filmed. The body grows to **24 m thick from 400 m on.** Underfall's plan allows 12; from the cart, 155 m away, that would look like a hedge. 24 needs 26 m of the 55 m of rock.
 
@@ -37,7 +38,7 @@ Every part follows the same line, head first, as a train does. The line is Under
 |---|---|
 | Does it steer? | It runs a line set beforehand, so its way is known a whole body ahead |
 | How big is the lift? | Tail: 4 m high, 22 wide is right. Body: about 0.6 of its thickness high and 2.5 of it wide, so up to 15 by 60 m |
-| How fast? | 0 to 21 m/s along the line. It stops when held. It never turns back or crosses itself |
+| How fast? | 0 to 21 m/s along the line; the body rises at 20, in five stretches. It stops when held. It never turns back or crosses itself |
 | Does the ground settle? | Over the trail, yes, as you have it. Where the back came through, it stays open |
 | Where does it break through? | At the tail's root: a hole 12 m wide at (90, 385), then a slot 8 m wide along the run as the root is dragged. Along the body: wherever the front has passed |
 | Thrown earth? | The quarry asks only for the ground's height. If a clod hurts, a little, and it is the quarry's hit |
@@ -68,7 +69,7 @@ Its own record, not the animal pool: a pool animal is 116 bytes and has one plac
 | | Bytes |
 |---|---|
 | Which line, how far along, how fast | 7 |
-| How far the body has risen | 2 |
+| How far the body has risen (one clock for all five stretches) | 2 |
 | The tail's move, its frame, its aim, and the move it blends from | 10 |
 | Fourteen plates: health, and how open | 28 |
 | Hold, wind, pain and where it hurts | 9 |
