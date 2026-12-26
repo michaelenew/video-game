@@ -180,6 +180,25 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
         };
         return Some((click(k), if held { Use::Held } else { using }));
     }
+    if class == Class::BloodMage {
+        use moves::blood;
+        let (k, using) = match slot {
+            blood::REND => (0, Use::Tap),
+            blood::CLAW | blood::RIP => (0, Use::Held),
+            blood::RISING_REND => (0, Use::Takeoff),
+            blood::BLACK_SPIKE => (1, Use::Tap),
+            blood::RISING_SPIKE => (1, Use::Takeoff),
+            // What a spike left standing, lashing on its own.
+            blood::LASH => (1, Use::Any),
+            blood::SWEEP => (2, Use::Tap),
+            blood::CAST => (2, Use::Held),
+            // A plant the scythe reaped.
+            blood::THORNS => (2, Use::Any),
+            blood::RISING_REAP => (2, Use::Takeoff),
+            _ => return None,
+        };
+        return Some((click(k), using));
+    }
     if class == Class::DualMage {
         use moves::dual;
         // Her autos are the same move in the air as on the floor: height is

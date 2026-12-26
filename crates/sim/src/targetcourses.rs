@@ -123,7 +123,27 @@ const WIND: Mark = Mark::of(Click::Right, Use::Any);
 const GALE: Mark = Mark::of(Click::Right, Use::Air);
 const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
 
-pub static COURSES: [Course; 16] = [
+const RAKE: Mark = Mark::of(Click::Left, Use::Tap);
+const CLAWED: Mark = Mark::of(Click::Left, Use::Held);
+const SPIKE: Mark = Mark::of(Click::Middle, Use::Tap);
+const RISEN: Mark = Mark::of(Click::Middle, Use::Takeoff);
+const SWEPT: Mark = Mark::of(Click::Right, Use::Tap);
+const CAST_OUT: Mark = Mark::of(Click::Right, Use::Held);
+const REAPED: Mark = Mark::of(Click::Right, Use::Takeoff);
+
+/// The scythe, then the spike out of what it bled.
+const fn bled(x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks: &[SWEPT, SPIKE],
+        blows: 2,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+pub static COURSES: [Course; 20] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -399,5 +419,69 @@ pub static COURSES: [Course; 16] = [
             one(&[BURNING], 200, 80, 100),
         ],
         measured: 544,
+    },
+    Course {
+        slug: "claw",
+        name: "The red hand",
+        class: Class::BloodMage,
+        line: "Left click: rake. Hold it: the longer, the further the claw lands.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[RAKE], -1700, 40, -150),
+            one(&[RAKE], -1250, 40, 250),
+            one(&[CLAWED], -300, 40, -100),
+            one(&[RAKE], 100, 40, 200),
+            one(&[CLAWED], 1000, 40, 0),
+        ],
+        measured: 364,
+    },
+    Course {
+        slug: "spike",
+        name: "The spike",
+        class: Class::BloodMage,
+        line: "Middle click raises a spike. Space and middle click throws you up on one.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[SPIKE], -1700, 0, -150),
+            one(&[SPIKE], -1250, 0, 250),
+            one(&[RISEN], -700, 0, -100),
+            one(&[SPIKE], -100, 0, 200),
+            one(&[RISEN], 500, 0, -100),
+        ],
+        measured: 406,
+    },
+    Course {
+        slug: "scythe",
+        name: "The scythe",
+        class: Class::BloodMage,
+        line: "Right click sweeps; hold it to throw the blade. Space with it reaps upward.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[SWEPT], -1600, 40, -130),
+            one(&[SWEPT], -1520, 40, 0),
+            one(&[SWEPT], -1600, 40, 130),
+            one(&[CAST_OUT], -500, 100, 250),
+            one(&[REAPED], 0, 200, -100),
+            one(&[CAST_OUT], 1100, 100, 0),
+        ],
+        measured: 334,
+    },
+    Course {
+        slug: "bleed_and_spike",
+        name: "Bleed, then spike",
+        class: Class::BloodMage,
+        line: "Sweep it (right click) so the floor bleeds, then the spike out of it (middle).",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            bled(-1700, -200),
+            bled(-1000, 250),
+            bled(-300, -200),
+            bled(400, 100),
+        ],
+        measured: 510,
     },
 ];
