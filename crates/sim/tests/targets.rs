@@ -5,7 +5,7 @@ use sim::class::{Mechanic, Shadow};
 use sim::critter::{Critter, is};
 use sim::input::{CourseWord, Input, Travel};
 use sim::state::{Action, Player, World};
-use sim::targets::{self, Mark, PROBE};
+use sim::targets::{self, Click, Mark, PROBE, Use};
 use sim::{Class, Fx, V3};
 
 /// A yard with nothing in it but one straw target `metres` ahead of a fighter
@@ -171,7 +171,7 @@ fn a_marked_target_breaks_to_its_click_alone() {
 #[test]
 fn a_use_is_told_apart() {
     use sim::moves::champion as c;
-    use sim::targets::{Click, Use, mark_of};
+    use sim::targets::mark_of;
     let air = Mark::of(Click::Left, Use::Air);
     assert!(air.takes(mark_of(Class::Champion, c::AIR_SWORD), false));
     assert!(!air.takes(mark_of(Class::Champion, c::SWORD_GROUND), false));
@@ -314,4 +314,56 @@ fn a_target_fills_the_dual_mages_bar() {
     assert_eq!(light(&w), Fx::ZERO);
     once(&mut w, sim::moves::dual::LIGHT_AUTO, 0);
     assert!(light(&w).raw() > 0, "the bar did not fill");
+}
+
+/// One blow breaks a section's last good target and the crossed one with it:
+/// the section has failed. The runner is back at its checkpoint and its
+/// targets are whole, not on to the next.
+#[test]
+fn the_last_target_and_the_crossed_one_at_once_fail_that_section() {
+    let number = sim::targets::named("trial").unwrap();
+    let mut w = World::yard([Class::Champion], number);
+    let course = w.standing_course().unwrap().course;
+    for (k, c) in w.critters.iter_mut().enumerate() {
+        if course.targets.get(k).is_some_and(|t| t.wave == 0) {
+            c.state = is::DEAD;
+        }
+    }
+    // Something pressed, so that the run is under way.
+    w.advance([Input::new(Input::CROUCH)]);
+    idle(&mut w, 40);
+    assert_eq!(w.standing_course().unwrap().section, 1);
+    // Of the second section, one spear target left, the crossed one behind it
+    // on the same line.
+    let wave = |t: &sim::targets::Target| t.wave == 1;
+    let wrong = course
+        .targets
+        .iter()
+        .position(|t| wave(t) && t.wrong())
+        .unwrap();
+    let last = course
+        .targets
+        .iter()
+        .position(|t| wave(t) && !t.wrong() && t.marks == [Mark::of(Click::Right, Use::Any)])
+        .unwrap();
+    for (k, c) in w.critters.iter_mut().enumerate() {
+        if course.targets.get(k).is_some_and(wave) && k != last && k != wrong {
+            c.state = is::DEAD;
+        }
+    }
+    let at = w.critters[last].pos;
+    w.critters[wrong].pos = V3::new(at.x.add(Fx::ratio(9, 10)), at.y, at.z);
+    w.players[0].pos = V3::new(at.x.sub(Fx::ratio(15, 10)), Fx::ZERO, at.z);
+    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    once(&mut w, SPEAR, last);
+    let s = w.standing_course().unwrap();
+    assert_eq!(s.failures, 1);
+    assert_eq!(s.failed.map(|f| f.0), Some(sim::targets::Why::Wrong));
+    assert_eq!(s.section, 1);
+    let (mark, _) = s.course.checkpoint(1);
+    assert_eq!((w.players[0].pos.x, w.players[0].pos.z), (mark.x, mark.z));
+    for (k, t) in course.targets.iter().enumerate().filter(|(_, t)| wave(t)) {
+        assert!(w.critters[k].alive(), "target {k} is not standing");
+        assert_eq!(w.critters[k].health, t.blows as i16);
+    }
 }
