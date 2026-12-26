@@ -143,11 +143,17 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let fine = fwidth(uv);
     let look = view.world_position.xyz - in.world_position.xyz;
     let flat_on = abs(look.y) / max(length(look), 0.001);
+    if (kind.r > 5.5) {
+        return spray(in, uv, own, t);
+    }
+    if (kind.r > 4.5) {
+        return churn(in, uv, own, t, fine);
+    }
     if (kind.r > 3.5) {
         return mouth(in, uv);
     }
     if (kind.r > 2.5) {
-        return strand(in, uv, own, t, fine, kind.b);
+        return strand(in, uv, own, t, fine, kind.g);
     }
     if (kind.r > 1.5) {
         return fall(in, uv, own, t, fine, kind.g);
@@ -266,51 +272,86 @@ fn fall(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>
     return lit(in, rgb, a);
 }
 
-// The spring's opening: `uv` -1 to 1 is the dark, wider than it is high,
-// flat at its foot; round it the rock is wet.
+// The source's mouth, `uv.x` -1 to 1 across, `uv.y` 0 to 1 up: the dark of
+// a hollow, ragged at its top and sides, a little of the water's light low in
+// it.
 fn mouth(in: VertexOutput, uv: vec2<f32>) -> FragmentOutput {
-    let ragged = 0.30 * (noise(uv * 2.6) - 0.5) + 0.16 * (noise(uv * 7.0) - 0.5);
-    let arch = vec2<f32>(uv.x, max(uv.y * 1.15, -uv.y * 2.2));
-    let r = length(arch) + ragged;
-    let hole = 1.0 - smoothstep(0.90, 0.96, r);
-    // Wet runs down from it further than up.
-    let run = noise(vec2<f32>(uv.x * 9.0, uv.y * 0.9));
-    let rim = (1.0 - smoothstep(1.05, 1.45 + 0.5 * step(uv.y, -0.1) * run, r)) * (0.55 + 0.25 * run);
-    var rgb = mix(n.wet.rgb, n.mouth.rgb, hole);
-    // A lip of light on the wet edge.
-    let gleam = (1.0 - smoothstep(0.02, 0.07, abs(r - 1.02))) * step(0.55, noise(uv * 11.0));
-    rgb = mix(rgb, n.sky.rgb, 0.6 * gleam);
-    let a = max(max(hole, rim), gleam * 0.8);
+    let ragged = 0.22 * (noise(vec2<f32>(uv.x * 5.0, uv.y * 4.0)) - 0.5) + 0.12 * (noise(uv * 17.0) - 0.5);
+    let r = length(vec2<f32>(uv.x * 0.96, max(uv.y - 0.35, 0.0) * 1.55)) + ragged;
+    let a = 1.0 - smoothstep(0.96, 1.02, r);
     if (a < 0.04) {
+        discard;
+    }
+    // Rock dimly seen at the sides of it, black further in.
+    let deep = smoothstep(0.35, 0.95, r + 0.25 * (noise(uv * 6.0) - 0.5));
+    var rgb = mix(n.mouth.rgb, n.wet.rgb * 0.45, deep);
+    let low = (1.0 - smoothstep(0.2, 0.55, uv.y)) * (1.0 - smoothstep(0.3, 0.9, abs(uv.x)));
+    rgb = mix(rgb, n.fall_deep.rgb * 0.35, 0.6 * low);
+    return lit(in, rgb, a);
+}
+
+// The source's water: `uv` metres across and along from the mouth, `own.x` -1
+// to 1 across, `own.y` how steeply it is falling here; `sheet` 0 the body and
+// 1 the loose water thrown off the edges.
+fn strand(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>, sheet: f32) -> FragmentOutput {
+    let drop = own.y;
+    let q = uv.y - 6.5 * t;
+    let at = vec2<f32>(uv.x + 0.5 * (noise(vec2<f32>(uv.x / 1.5, q / 3.0)) - 0.5), q);
+    let gout = water(at, vec2<f32>(1.7, 2.6), fine);
+    let strands = water(at + vec2<f32>(13.0, 5.0), vec2<f32>(0.45, 1.9), fine);
+    let fleck = water(at + vec2<f32>(41.0, 17.0), vec2<f32>(0.24, 0.55), fine);
+    let lumps = 0.35 * gout + 0.45 * strands + 0.20 * fleck;
+    // It bursts from the mouth white.
+    let burst = 1.0 - smoothstep(2.0, 8.0, uv.y + 4.0 * (gout - 0.5));
+    let falling = max(smoothstep(0.05, 0.45, drop), burst);
+    // White where it falls; on a ledge it runs green between patches of foam.
+    let white = smoothstep(0.57 - 0.11 * falling, 0.69 - 0.09 * falling, lumps + 0.05 * (gout - 0.5));
+    var rgb = mix(n.fall_deep.rgb, n.fall_body.rgb, smoothstep(0.3, 0.75, 0.55 * falling + gout * 0.6));
+    rgb = mix(rgb, n.fall_white.rgb, max(white, 0.55 * falling * smoothstep(0.35, 0.6, strands)));
+    // The shadow under each edge, seen between the strands.
+    rgb = mix(rgb, n.fall_deep.rgb * 0.55, falling * (1.0 - smoothstep(0.30, 0.46, strands)));
+    let side = 1.0 - abs(own.x);
+    let edge = smoothstep(0.02, 0.22, side + 0.45 * (strands - 0.5) + 0.25 * (gout - 0.5));
+    var a = mix(0.90, 0.98, white) * edge;
+    if (sheet > 0.5) {
+        rgb = n.fall_white.rgb;
+        a = 0.85 * edge * falling * smoothstep(0.52, 0.66, lumps) * (1.0 - 0.5 * burst);
+    }
+    if (a < 0.05) {
         discard;
     }
     return lit(in, rgb, a);
 }
 
-// A strand of the spring running down the rock: `uv` metres across and along
-// from the mouth, `own.x` -1 to 1 across.
-fn strand(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>, gush: f32) -> FragmentOutput {
-    let q = uv.y - 7.0 * t;
-    let at = vec2<f32>(uv.x + 0.3 * (noise(vec2<f32>(uv.x, q / 2.0)) - 0.5), q);
-    let gout = water(at, vec2<f32>(0.9, 3.0), fine);
-    let thread = water(at + vec2<f32>(13.0, 5.0), vec2<f32>(0.3, 1.4), fine);
-    let lumps = 0.45 * gout + 0.55 * thread;
-    // Bursting white, then white in bands where it drops off a ledge.
-    let burst = 1.0 - smoothstep(3.0, 11.0, uv.y + 3.0 * (gout - 0.5));
-    let ledge = smoothstep(0.45, 0.7, noise(vec2<f32>(uv.x * 0.2, uv.y / 2.6)));
-    let white = max(burst, smoothstep(0.50 - 0.12 * ledge, 0.64 - 0.08 * ledge, lumps));
-    let rgb = mix(n.fall_deep.rgb, n.fall_white.rgb, white);
-    let side = 1.0 - abs(own.x);
-    let ragged = side + 0.7 * (thread - 0.5) + 0.3 * (gout - 0.5);
-    let a = mix(0.88, 0.98, white) * smoothstep(0.08, 0.38, ragged) * smoothstep(0.0, 0.15, uv.y + 0.1);
-    // The gush itself is all broken water, ragged and full of gaps.
-    let burst_a = a * smoothstep(0.30, 0.52, lumps + 0.35 * (side - 0.5));
-    let torn = mix(a, burst_a, gush);
-    let tint = mix(rgb, mix(n.fall_body.rgb, n.fall_white.rgb, smoothstep(0.42, 0.62, gout)), gush);
-    if (torn < 0.04) {
+// The boil where it meets the river: `uv` metres across and out from the foot,
+// `own.x` the water's half width.
+fn churn(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32, fine: vec2<f32>) -> FragmentOutput {
+    let off = vec2<f32>(max(abs(uv.x) - 0.7 * own.x, 0.0), uv.y);
+    let r = length(off);
+    let roll = 0.5 * water(uv + vec2<f32>(1.3 * t, -2.6 * t), vec2<f32>(2.2, 2.2), fine)
+        + 0.5 * water(uv + vec2<f32>(-1.9 * t, -1.1 * t), vec2<f32>(0.9, 0.9), fine);
+    let boil = smoothstep(0.36, 0.60, roll + 0.22 * (1.0 - smoothstep(0.0, 4.0, r))) * (1.0 - smoothstep(2.0, 8.0, r + 7.0 * (roll - 0.5)));
+    // Rings of foam riding out and away.
+    let ring = water(vec2<f32>(uv.x, r - 2.2 * t), vec2<f32>(1.8, 0.7), fine);
+    let rings = smoothstep(0.60, 0.72, ring) * (1.0 - smoothstep(5.0, 11.0, r)) * smoothstep(2.0, 4.0, r);
+    let a = max(0.96 * boil, 0.7 * rings) * smoothstep(-2.5, -0.5, uv.y);
+    if (a < 0.05) {
         discard;
     }
-    return lit(in, tint, torn);
+    return lit(in, n.foam.rgb, a);
+}
+
+// Spray standing over the foot: `uv.x` metres across, `uv.y` 0 to 1 up,
+// `own.x` -1 to 1 across.
+fn spray(in: VertexOutput, uv: vec2<f32>, own: vec2<f32>, t: f32) -> FragmentOutput {
+    let p = vec2<f32>(uv.x, uv.y * 3.2 - 1.7 * t);
+    let puff = 0.6 * noise(p * vec2<f32>(0.75, 0.9)) + 0.4 * noise(p * 2.3 + vec2<f32>(0.0, -t));
+    let top = smoothstep(0.0, 0.5, 1.0 - uv.y + 0.9 * (puff - 0.6));
+    let a = 0.62 * smoothstep(0.38, 0.72, puff) * top * (1.0 - smoothstep(0.55, 1.0, abs(own.x)));
+    if (a < 0.05) {
+        discard;
+    }
+    return lit(in, n.fall_white.rgb, a);
 }
 
 fn lit(in: VertexOutput, rgb: vec3<f32>, a: f32) -> FragmentOutput {

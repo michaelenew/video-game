@@ -509,6 +509,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             } else {
                 look::bowl::ground(what, mine, own)
             };
+            let rgb = look::bowl::soaked(rgb, crate::river::soak(Vec2::new(x, z)));
             let c = look::tint::linear(rgb);
             for v in q {
                 out_p.push(v.to_array());
