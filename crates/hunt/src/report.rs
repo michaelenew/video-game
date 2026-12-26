@@ -535,15 +535,7 @@ impl Report {
         let sp = after.critters.sp();
         let stones = sim::stones::gather(&after.players);
         let ground = after.terrain();
-        let scene = sim::aim::Scene {
-            stones: &stones,
-            players: &after.players,
-            effects: &after.effects,
-            quarry: &after.monsters,
-            critters: &after.critters,
-            bred: after.bred_view(),
-            arena: &ground,
-        };
+        let scene = after.scene(&stones, &ground);
         for (i, (b, a)) in before
             .critters
             .iter()

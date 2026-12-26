@@ -263,3 +263,18 @@ and carries what stands on it (`step_the_heave`); once down it is not there, and
 the scene, `World::begin_the_collapse()`. The cap of a third of health on a fall holds. First step: put the plug on the
 map as boxes that are there until that frame, and prove a rollback over it. **The coordinator's answers, for then**: build
 on the line, the bowl being there; and the scene starts it, with the one call.
+
+### The core cleanup and the Underfall's load (2026-12-26)
+
+**The core, in six ideas, dearest first** (the owner approved the scope and left order and timing to me): a blow lands on a body (health comes off in five places); a shape touches bodies; a thing is in the snapshot; a lingering thing is a row and a file; a frame is a list of steps; a drawn thing draws itself (with Look, later). Aiming, rays, the ground and the attack volume are already one idea in one place. Cut: a knob written in two files (a test catches it), leaf code, splitting state.rs for its length.
+
+Order: snapshot, touch, blows (once Systems' numbers change is on the line), lingering things.
+- Snapshot, done: `state/fields.rs` lists every field of nine records as compared, moved, both or neither. One left out does not compile and is named; `tests/snapshot_fields.rs` holds the lists to `digest` and `shift`. A pack's three notes and `Lying::since` are compared now; no recorded result moved.
+- Touch, begun: `state/strikes.rs` (`World::takes`, `World::strike_hard`), and `World::scene`, the one list of what a ray meets.
+- Proof for every step: `cargo run --release -p sim --example blow_trace`, before and after, the same output.
+- `cargo run --release -p sim --example who_it_hits` is the table of which move hurts which kind of body. Quake and Tremor never hurt a creature; Cataclysm hurts only a creature. Both are with the owner; nothing changed.
+
+**The Underfall's load.** On the page with no graphics card, 82 s to the cover's lift: about 52 s is the browser and its software drawing, which says nothing about a real card, and about 29 s is our own work. Desktop: 12.6 and 19.0 s to the lift. A page time on a real card is still wanted from a person.
+- On the local branch `load`: the coats read from a table (64 ms to 0 on the desktop), the plants laid with less asked twice (about 900 to 735 ms). Being built: the three big animals' files not fetched for a place without them.
+- Then, by size: textures squeezed at build time (3.3 s on the page), the river (1.5), the holes' edges (1.2), fewer drawing programs.
+- Set aside: the cover over any start (`docs/world/engine-wip/cover-any-start.patch`). A course went 59 to 47 s, but the pit went 79 to 99 s, and it was more than was asked.

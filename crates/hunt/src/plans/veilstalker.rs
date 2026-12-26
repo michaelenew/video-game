@@ -246,15 +246,7 @@ fn scene_of<'a>(
     stones: &'a sim::stones::Field,
     ground: &'a sim::arena::Terrain,
 ) -> Scene<'a> {
-    Scene {
-        stones,
-        players: &w.players,
-        effects: &w.effects,
-        quarry: &w.monsters,
-        critters: &w.critters,
-        bred: w.bred_view(),
-        arena: ground,
-    }
+    w.scene(stones, ground)
 }
 
 /// The creature's slot, if there is one alive.

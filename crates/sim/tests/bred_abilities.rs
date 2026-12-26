@@ -169,15 +169,7 @@ fn chain_lightning_finds_a_bred_creature_and_the_storm_strikes_it() {
     {
         let t = w.terrain();
         let stones = sim::stones::gather(&w.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &w.players,
-            effects: &w.effects,
-            quarry: &w.monsters,
-            critters: &w.critters,
-            bred: w.bred_view(),
-            arena: &t,
-        };
+        let scene = w.scene(&stones, &t);
         let cloud = aim::overhead(m);
         let met = aim::chain_next(cloud, m, Fx::from_int(8), 0, 0, false, &scene);
         let slot = w.bred.slot_of(HUNTER).unwrap();
