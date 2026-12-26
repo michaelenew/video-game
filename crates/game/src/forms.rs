@@ -555,13 +555,13 @@ pub enum Form {
 /// (`sim::underfall::layout::lid`), none of which is drawn as a box; the one
 /// beyond the rent, out to the lid's end, carries the mesh.
 fn is_lid(arena: ArenaId, s: &Solid) -> bool {
-    use sim::underfall::layout::{SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
+    use sim::underfall::layout::{ROOF_TOP, SHELF_END_Z, SHELF_HALF, SHELF_UNDER};
     if arena != ArenaId::UNDERFALL {
         return false;
     }
     let f = |v: sim::Fx| v.to_f32_for_render();
     f(s.min.y) == SHELF_UNDER as f32
-        && f(s.max.y) == SHELF_TOP as f32
+        && f(s.max.y) == ROOF_TOP as f32
         && f(s.max.z) == SHELF_END_Z as f32
         && f(s.min.x) == -(SHELF_HALF as f32)
         && f(s.max.x) == SHELF_HALF as f32
@@ -2678,14 +2678,14 @@ mod tests {
     /// The lid's boxes (`sim::underfall::layout::extras`): the ones of
     /// rock between its underside and top.
     fn lid_boxes() -> Vec<Solid> {
-        use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER, extras, land};
+        use sim::underfall::layout::{ROOF_TOP, SHELF_UNDER, extras, land};
         extras(&land())
             .into_iter()
             .filter(|s| {
                 s.material == Material::Rock
                     && matches!(s.shape, sim::arena::Shape::Box)
                     && s.min.y.to_f32_for_render() == SHELF_UNDER as f32
-                    && s.max.y.to_f32_for_render() == SHELF_TOP as f32
+                    && s.max.y.to_f32_for_render() == ROOF_TOP as f32
             })
             .collect()
     }

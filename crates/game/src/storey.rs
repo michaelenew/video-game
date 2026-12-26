@@ -10,12 +10,18 @@
 //! go back down.
 
 use bevy::prelude::*;
+use sim::arena::{Material, Solid};
 use sim::atlas::Atlas;
+use sim::underfall::bowl;
 
-/// The dividing height, in the world's metres. Over it the bowl, under it the
-/// pit. Engine will name this in `sim` when it joins the two storeys: take it
-/// from there then.
-const DIVIDE: f32 = 160.0;
+/// The dividing height, the world's metres: the bowl's land answers from it
+/// up (`sim::underfall::bowl::ABOVE`).
+const DIVIDE: f32 = bowl::ABOVE as f32 / 100.0;
+/// The height of the bowl's floor: what `up` is measured from in its drawing.
+pub const FLOOR: f32 = bowl::DATUM as f32 / 100.0;
+/// How near a hole's middle (flat, metres) the eye must be for what is past
+/// it to be drawn.
+const HOLE_SEEN: f32 = 260.0;
 
 /// The storey the eye is in. The pit, everywhere but over the bowl.
 #[derive(Resource, Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -63,10 +69,48 @@ impl Storey {
     }
 }
 
-/// Is the bowl's land the land of this map? Until Engine joins the two
-/// storeys, only when the sim is switched to stand the bowl alone.
-pub fn bowl_land(atlas: &Atlas) -> bool {
-    sim::underfall::bowl::BOWL_ALONE && crate::cover::is_underfall(atlas)
+/// A height in `sim`'s centimetres.
+fn cm(v: i32) -> sim::Fx {
+    sim::Fx::ratio(v, 100)
+}
+
+/// **Is a box one of the upper storey's?** Everything of the bowl, down to
+/// the ground it keeps round the holes, stands from `bowl::UNDER` up.
+pub fn upper_box(s: &Solid) -> bool {
+    s.min.y.raw() >= cm(bowl::UNDER).raw()
+}
+
+/// One of the boxes that carry the grass where the bowl's land is absent
+/// (`bowl::cover`): drawn as that grass (`bowl_ground`), never as itself.
+pub fn carrier(s: &Solid) -> bool {
+    s.material == Material::Rock && s.min.y.raw() == cm(bowl::UNDER).raw()
+}
+
+/// The bowl's height at a map point, the holes or no.
+pub fn upper_height(atlas: &Atlas, x: f32, z: f32) -> f32 {
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+    atlas.upper.as_ref().map_or(0.0, |u| {
+        u.land.height(fx(x), fx(z)).add(u.at).to_f32_for_render()
+    })
+}
+
+/// **The hole the eye is near enough to see through**, its middle on the map:
+/// the nearer of the two, if within [`HOLE_SEEN`].
+pub fn window(eye: Vec3) -> Option<Vec2> {
+    let at = Vec2::new(eye.x, eye.z);
+    look::lightwell::holes()
+        .into_iter()
+        .map(|h| {
+            h.outline
+                .iter()
+                .map(|&[x, z]| Vec2::new(x, z))
+                .sum::<Vec2>()
+                / h.outline.len() as f32
+        })
+        .map(|mid| (mid.distance(at), mid))
+        .filter(|&(d, _)| d < HOLE_SEEN)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, mid)| mid)
 }
 
 /// Say which storey the eye is in, after the camera has been put where the
@@ -81,7 +125,7 @@ pub fn write(
     };
     let bowl = sim::underfall::is(sim.cur.arena)
         && sim.cur.valley.on
-        && bowl_land(sim::atlas::of(sim.cur.arena))
+        && sim::atlas::of(sim.cur.arena).upper.is_some()
         && eye.translation.y > DIVIDE;
     storey.set_if_neq(Storey { bowl });
 }

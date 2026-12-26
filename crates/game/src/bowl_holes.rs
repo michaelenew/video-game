@@ -112,10 +112,7 @@ fn shaded(c: [f32; 3], k: f32) -> [f32; 3] {
 
 /// The drop of one hole, in map coordinates.
 fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
-    let height = |p: Vec2| {
-        let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
-        atlas.relief_at(fx(p.x), fx(p.y)).to_f32_for_render()
-    };
+    let height = |p: Vec2| crate::storey::upper_height(atlas, p.x, p.y);
     let middle = line.iter().copied().sum::<Vec2>() / line.len() as f32;
     // The torn edge: walked round the outline, each step's point slid in or
     // out to where `edge_off` is nought.

@@ -53,8 +53,7 @@ struct Land<'a> {
 
 impl cover::Ground for Land<'_> {
     fn height(&self, x: f32, z: f32) -> f32 {
-        let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
-        self.atlas.relief_at(fx(x), fx(z)).to_f32_for_render()
+        crate::storey::upper_height(self.atlas, x, z)
     }
 
     fn depth(&self, _: f32, _: f32) -> f32 {
@@ -70,7 +69,9 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
     let mut lies = [(Lie::default(), 0.0f32); ASK * ASK];
     for (i, l) in lies.iter_mut().enumerate() {
         let (x, z) = (x0 + (i % ASK) as f32 * step, z0 + (i / ASK) as f32 * step);
-        *l = (lie(atlas, x, z), crate::land::ground_normal(atlas, x, z).1);
+        let h = |x: f32, z: f32| crate::storey::upper_height(atlas, x, z);
+        let slope = ((h(x + 0.5, z) - h(x - 0.5, z)).hypot(h(x, z + 0.5) - h(x, z - 0.5))) / 1.0;
+        *l = (lie(atlas, x, z), slope);
     }
     let asked = |x: f32, z: f32| {
         let (u, v) = (

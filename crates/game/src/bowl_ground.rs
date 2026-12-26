@@ -27,7 +27,7 @@ fn outside(at: Vec2, line: impl Iterator<Item = (i32, i32, i32)>) -> f32 {
 /// How far a map point is outside the river's edge, metres.
 fn bank(at: Vec2) -> f32 {
     [
-        &bowl::RIVER_ABOVE[..],
+        &bowl::FALL_WATER[..],
         &bowl::RIVER_GORGE[..],
         &bowl::RIVER_MIDDLE[..],
         &bowl::RIVER_LOWER[..],
@@ -42,7 +42,12 @@ fn bank(at: Vec2) -> f32 {
 /// The tables say where the river runs; the land says where its water
 /// stops, which on a low bank is further out. Near the river, ask it.
 fn shore(atlas: &Atlas, at: Vec2, table: f32) -> f32 {
-    let Some(land) = atlas.land.as_ref().filter(|_| table < 25.0) else {
+    let Some(land) = atlas
+        .upper
+        .as_ref()
+        .map(|u| &u.land)
+        .filter(|_| table < 25.0)
+    else {
         return table;
     };
     let wet = |r: f32| {
@@ -141,11 +146,11 @@ impl Lie {
 
 pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
     let at = Vec2::new(x, z);
-    let height = |x: f32, z: f32| atlas.relief_at(fx(x), fx(z)).to_f32_for_render();
+    let height = |x: f32, z: f32| crate::storey::upper_height(atlas, x, z);
     let wet = atlas
-        .land
+        .upper
         .as_ref()
-        .is_some_and(|l| l.sample(fx(x), fx(z)).water.is_some());
+        .is_some_and(|u| u.land.sample(fx(x), fx(z)).water.is_some());
     // A wall's foot: what stands over this a few strides off.
     const OFF: f32 = 10.0;
     let up = height(x, z);
@@ -327,7 +332,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 p[1]
             } else {
                 p[1] + crate::land::SKIRT
-            };
+            } - crate::storey::FLOOR;
             let (x, z) = (x0 + p[0], z0 + p[2]);
             let out = stand(x, up, z, Vec3::from(*n), grain);
             // And slid along the wall by its own amount, so the mesh's
@@ -417,7 +422,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
         // The walls' beds are level: a face with one of their lines across
         // it is cut, so the line is straight whatever the mesh does.
         let banded = corners.map(|c| {
-            let level = look::bowl::level(c.y, x0 + c.x, z0 + c.z);
+            let level = look::bowl::level(c.y - crate::storey::FLOOR, x0 + c.x, z0 + c.z);
             (look::bowl::great(level).1, look::bowl::line(level))
         });
         let n_cut = if skirt {
@@ -479,14 +484,15 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 kind_at(centre)
             };
             let rgb = if what == look::bowl::Kind::Rock {
-                let level = look::bowl::level(mid.y, x, z);
+                let up = mid.y - crate::storey::FLOOR;
+                let level = look::bowl::level(up, x, z);
                 look::bowl::rock(&look::bowl::Face {
                     lies: n[0][1],
                     level,
                     gully: gully(x, z),
-                    buttress: buttress(x, mid.y, z),
+                    buttress: buttress(x, up, z),
                     cracked: close(grain) && crack(x, z),
-                    facet: close(grain).then(|| crag(x, mid.y, z).1),
+                    facet: close(grain).then(|| crag(x, up, z).1),
                     mid: noise(site.x, site.y, 13.0, 67),
                     own: mine,
                     face: own,

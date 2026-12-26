@@ -215,6 +215,15 @@ pub struct Stream {
     growth: crate::growth::Layers,
     /// The bowl's grass round the camera (`crate::bowl_grass`).
     bowl_grass: crate::bowl_grass::Grass,
+    /// **The upper land's tiles and blocks** (`atlas::Upper`), kept as
+    /// `tiles` and `blocks` keep the lower's: swapped in while they are
+    /// streamed.
+    upper_tiles: HashMap<(i32, i32), (Entity, usize, Option<Entity>)>,
+    upper_blocks: HashMap<(i32, i32), (Entity, usize)>,
+    /// The bowl's own look, for the boxes that stand in it.
+    bowl_look: Option<PlaceLook>,
+    /// Which storey and which hole's window the loaded set was chosen for.
+    seen: (bool, Option<(i32, i32)>),
     /// What grows in the bowl (`crate::bowl_trees`).
     bowl_growth: Option<crate::growth::Layers>,
     /// The dens its kinds leave at home (`crate::marks`).
@@ -520,6 +529,24 @@ pub fn stream(
             pit
         }
     };
+    // The hole the eye is near enough to see through, if any: what of the
+    // other storey is drawn is chosen by it.
+    let window = atlas
+        .upper
+        .as_ref()
+        .and_then(|_| camera.single().ok())
+        .and_then(|eye| crate::storey::window(eye.translation + origin));
+    let seen = (storey.bowl(), window.map(|m| (m.x as i32, m.y as i32)));
+    if st.seen != seen {
+        st.seen = seen;
+        st.at = None;
+        // A far block of boxes is chosen whole: built again.
+        for (_, parts) in st.merged.drain() {
+            for e in parts {
+                commands.entity(e).despawn();
+            }
+        }
+    }
     if st.pit_hidden != storey.bowl() {
         st.pit_hidden = storey.bowl();
         commands.entity(pit).insert(if storey.bowl() {
@@ -585,7 +612,7 @@ pub fn stream(
             let look = st
                 .looks
                 .entry(place.arena)
-                .or_insert_with(|| PlaceLook::on(place.get(), atlas))
+                .or_insert_with(|| PlaceLook::of(place.get()))
                 .clone();
             let e = draw_solid(
                 &mut commands,
@@ -707,7 +734,7 @@ pub fn stream(
         let look = st
             .looks
             .entry(p.arena)
-            .or_insert_with(|| PlaceLook::on(arena, atlas))
+            .or_insert_with(|| PlaceLook::of(arena))
             .clone();
         let place = commands
             .spawn((
@@ -739,7 +766,7 @@ pub fn stream(
         .solids
         .keys()
         .copied()
-        .filter(|i| !keep.contains(i))
+        .filter(|i| !keep.contains(i) || !drawn_from(atlas, *i as usize, storey.bowl(), window))
         .collect();
     for i in gone {
         if let Some((e, _)) = st.solids.remove(&i) {
@@ -761,6 +788,7 @@ pub fn stream(
         .into_iter()
         // A grown tree's boxes are drawn as the tree.
         .filter(|i| !atlas.hidden[*i as usize] && !bowl_trunk(atlas, *i as usize))
+        .filter(|i| drawn_from(atlas, *i as usize, storey.bowl(), window))
         .filter(|i| !st.box_block[*i as usize].is_some_and(|b| far.contains(&b)))
         .filter(|i| match st.solids.get(i) {
             None => true,
@@ -816,6 +844,9 @@ pub fn stream(
     );
     // The land: every tile within reach, drawn as finely as its distance
     // asks, nearest first.
+    // The pit's land: all of it from the pit; from the bowl, what is under
+    // the hole the eye is near.
+    let bowl = storey.bowl();
     behind |= land_tiles(
         &mut commands,
         &mut meshes,
@@ -827,7 +858,32 @@ pub fn stream(
         reach,
         &started,
         pace,
+        false,
+        &|mid| !bowl || window.is_some_and(|w| w.distance(mid) < UNDER_HOLE),
     );
+    // The bowl's land: all of it from the bowl; from the pit, the rim of the
+    // hole the eye is near.
+    if atlas.upper.is_some() {
+        let st = &mut *st;
+        std::mem::swap(&mut st.tiles, &mut st.upper_tiles);
+        std::mem::swap(&mut st.blocks, &mut st.upper_blocks);
+        behind |= land_tiles(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            st,
+            atlas,
+            root,
+            at,
+            reach,
+            &started,
+            pace,
+            true,
+            &|mid| bowl || crate::bowl_holes::edge_off(mid.x, mid.y) < RIM_SEEN,
+        );
+        std::mem::swap(&mut st.tiles, &mut st.upper_tiles);
+        std::mem::swap(&mut st.blocks, &mut st.upper_blocks);
+    }
     // The cover of that land, on the Underfall's: grass and its kin, a mesh
     // a tile a band, nearest first, on the same pace.
     // `--no-cover` leaves it out, for measuring what it costs.
@@ -883,7 +939,7 @@ pub fn stream(
     }
 
     // The bowl's trees, its own table by the same means.
-    if storey.bowl() && crate::storey::bowl_land(atlas) {
+    if storey.bowl() && atlas.upper.is_some() {
         let layers = st
             .bowl_growth
             .get_or_insert_with(|| crate::growth::Layers::bowl(crate::bowl_trees::table(atlas)));
@@ -906,7 +962,7 @@ pub fn stream(
     {
         layers.clear(&mut commands);
     }
-    if storey.bowl() && crate::storey::bowl_land(atlas) {
+    if storey.bowl() && atlas.upper.is_some() {
         behind |= crate::bowl_grass::tiles(
             &mut commands,
             &mut meshes,
@@ -929,14 +985,19 @@ pub fn stream(
         if st.crystals.any() {
             st.crystals.clear(&mut commands);
         }
-    } else if crate::crystal::drawn() && !storey.bowl() {
+    } else if crate::crystal::drawn() && (!storey.bowl() || window.is_some()) {
+        // From over a hole, the crystals round its foot, not round the eye.
+        let by = match window.filter(|_| storey.bowl()) {
+            Some(mid) => Vec3::new(mid.x, at.y, mid.y),
+            None => at,
+        };
         behind |= crate::crystal::update(
             &mut commands,
             &mut meshes,
             materials.standard,
             &mut st.crystals,
-            pit,
-            at,
+            root,
+            by,
             &started,
             pace,
             BUILD_BUDGET_MS,
@@ -1069,7 +1130,7 @@ fn groves(
             let look = st
                 .looks
                 .entry(place.arena)
-                .or_insert_with(|| PlaceLook::on(place.get(), atlas))
+                .or_insert_with(|| PlaceLook::of(place.get()))
                 .clone();
             let detail = match want {
                 0 => 0.0,
@@ -1247,6 +1308,9 @@ fn land_tiles(
     reach: f32,
     started: &Instant,
     pace: Pace,
+    upper: bool,
+    // Is a tile whose middle is here on the map drawn from where the eye is?
+    shown: &dyn Fn(Vec2) -> bool,
 ) -> bool {
     if atlas.land.is_none() {
         return false;
@@ -1277,13 +1341,16 @@ fn land_tiles(
         let dz = (z0 - at.z).max(at.z - z0 - side).max(0.0);
         (dx * dx + dz * dz).sqrt()
     };
+    let seen = |t: (i32, i32)| shown(centre(t).xz());
     // Drop what is past reach: a tile on its own by its middle, a block by
     // its nearest, with its tiles.
     let gone: Vec<(i32, i32)> = st
         .tiles
         .keys()
         .copied()
-        .filter(|t| !st.blocks.contains_key(&block_of(*t)) && flat(*t) > reach + SLACK)
+        .filter(|t| {
+            !st.blocks.contains_key(&block_of(*t)) && (flat(*t) > reach + SLACK || !seen(*t))
+        })
         .collect();
     for t in gone {
         drop_tile(commands, st, t);
@@ -1292,10 +1359,12 @@ fn land_tiles(
         .blocks
         .keys()
         .copied()
-        .filter(|b| near(*b) > reach + SLACK)
+        .filter(|b| near(*b) > reach + SLACK || !tiles_of(*b).any(seen))
         .collect();
     for b in gone {
-        if let Some((e, _)) = st.blocks.remove(&b) {
+        if let Some((e, _)) = st.blocks.remove(&b)
+            && e != Entity::PLACEHOLDER
+        {
             commands.entity(e).despawn();
         }
         for t in tiles_of(b) {
@@ -1307,7 +1376,7 @@ fn land_tiles(
     let (x0, z0) = block_of(atlas.tile_at(to_fx(at.x - reach), to_fx(at.z - reach)));
     let (x1, z1) = block_of(atlas.tile_at(to_fx(at.x + reach), to_fx(at.z + reach)));
     // The bowl's walls are drawn finer than their distance asks.
-    let bowl = crate::storey::bowl_land(atlas);
+    let bowl = upper;
     let cells_for = |walls: &mut HashMap<(i32, i32), bool>, t: (i32, i32), d: f32| {
         let cells = crate::land::cells_at(d);
         let wall = bowl
@@ -1332,7 +1401,7 @@ fn land_tiles(
         for bx in x0..=x1 {
             let b = (bx, bz);
             let d = near(b);
-            if d > reach {
+            if d > reach || !tiles_of(b).any(seen) {
                 continue;
             }
             let drawn = st.blocks.get(&b).map(|&(_, cells)| cells);
@@ -1354,7 +1423,7 @@ fn land_tiles(
             } else {
                 for t in tiles_of(b) {
                     let d = flat(t);
-                    if d > reach {
+                    if d > reach || !seen(t) {
                         continue;
                     }
                     let cells = cells_for(&mut st.walls, t, d);
@@ -1387,20 +1456,12 @@ fn land_tiles(
         match job {
             Job::Tile(t, cells) => {
                 let (mesh, water) =
-                    crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes);
+                    crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes, upper);
                 let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
-                let e = commands
-                    .spawn((
-                        Mesh3d(meshes.add(drawn_only(mesh))),
-                        MeshMaterial3d(ground.clone()),
-                        Transform::from_translation(corner),
-                        bevy::pbr::NotShadowCaster,
-                        ChildOf(root),
-                    ))
-                    .id();
+                let e = ground_piece(commands, meshes, &ground, root, mesh, corner);
                 let w = water.map(|surface| {
                     pond(
-                        commands, meshes, materials, st, root, atlas, t, surface, true,
+                        commands, meshes, materials, st, root, atlas, t, surface, true, upper,
                     )
                 });
                 drop_tile(commands, st, t);
@@ -1409,22 +1470,21 @@ fn land_tiles(
             Job::Block(b, cells) => {
                 let corner = (b.0 * BLOCK, b.1 * BLOCK);
                 let (mesh, water) =
-                    crate::land::area_mesh(atlas, corner, BLOCK, cells, &mut st.palettes);
-                let e = commands
-                    .spawn((
-                        Mesh3d(meshes.add(drawn_only(mesh))),
-                        MeshMaterial3d(ground.clone()),
-                        Transform::from_translation(Vec3::new(
-                            corner.0 as f32 * size,
-                            0.0,
-                            corner.1 as f32 * size,
-                        )),
-                        bevy::pbr::NotShadowCaster,
-                        ChildOf(root),
-                        Name::new("a block of far land"),
-                    ))
-                    .id();
-                if let Some((old, _)) = st.blocks.insert(b, (e, cells)) {
+                    crate::land::area_mesh(atlas, corner, BLOCK, cells, &mut st.palettes, upper);
+                let e = ground_piece(
+                    commands,
+                    meshes,
+                    &ground,
+                    root,
+                    mesh,
+                    Vec3::new(corner.0 as f32 * size, 0.0, corner.1 as f32 * size),
+                );
+                if e != Entity::PLACEHOLDER {
+                    commands.entity(e).insert(Name::new("a block of far land"));
+                }
+                if let Some((old, _)) = st.blocks.insert(b, (e, cells))
+                    && old != Entity::PLACEHOLDER
+                {
                     commands.entity(old).despawn();
                 }
                 // Each of its tiles is still a tile, to the brush and the
@@ -1436,7 +1496,7 @@ fn land_tiles(
                         // A far block keeps the level plane: a mesh a tile for
                         // water seen from this far would be a draw each.
                         pond(
-                            commands, meshes, materials, st, root, atlas, t, surface, false,
+                            commands, meshes, materials, st, root, atlas, t, surface, false, upper,
                         )
                     });
                     drop_tile(commands, st, t);
@@ -1452,32 +1512,50 @@ fn land_tiles(
                 for t in tiles_of(b) {
                     let cells = cells_for(&mut st.walls, t, flat(t));
                     let (mesh, water) =
-                        crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes);
+                        crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes, upper);
                     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
-                    let e = commands
-                        .spawn((
-                            Mesh3d(meshes.add(drawn_only(mesh))),
-                            MeshMaterial3d(ground.clone()),
-                            Transform::from_translation(corner),
-                            bevy::pbr::NotShadowCaster,
-                            ChildOf(root),
-                        ))
-                        .id();
+                    let e = ground_piece(commands, meshes, &ground, root, mesh, corner);
                     let w = water.map(|surface| {
                         pond(
-                            commands, meshes, materials, st, root, atlas, t, surface, true,
+                            commands, meshes, materials, st, root, atlas, t, surface, true, upper,
                         )
                     });
                     drop_tile(commands, st, t);
                     st.tiles.insert(t, (e, cells, w));
                 }
-                if let Some((e, _)) = st.blocks.remove(&b) {
+                if let Some((e, _)) = st.blocks.remove(&b)
+                    && e != Entity::PLACEHOLDER
+                {
                     commands.entity(e).despawn();
                 }
             }
         }
     }
     behind
+}
+
+/// A piece of the ground as drawn, or nothing for one all of which is over a
+/// hole.
+fn ground_piece(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    ground: &Handle<Paint>,
+    root: Entity,
+    mesh: Mesh,
+    corner: Vec3,
+) -> Entity {
+    if mesh.indices().is_some_and(|i| i.is_empty()) {
+        return Entity::PLACEHOLDER;
+    }
+    commands
+        .spawn((
+            Mesh3d(meshes.add(drawn_only(mesh))),
+            MeshMaterial3d(ground.clone()),
+            Transform::from_translation(corner),
+            bevy::pbr::NotShadowCaster,
+            ChildOf(root),
+        ))
+        .id()
 }
 
 /// A tile let go of: whatever draws it or carries its strokes, and its water.
@@ -1504,6 +1582,7 @@ fn pond(
     t: (i32, i32),
     surface: f32,
     near: bool,
+    upper: bool,
 ) -> Entity {
     let size = sim::atlas::TILE_M as f32;
     let level = st
@@ -1512,9 +1591,9 @@ fn pond(
         .clone();
     // Where the surface runs downhill (a river), the tile's water is a mesh
     // that follows it (`land::sloped_water`); where it is level, one plane.
-    let bowl = crate::storey::bowl_land(atlas);
+    let bowl = upper;
     let sloped = near
-        .then(|| crate::land::sloped_water(atlas, t))
+        .then(|| crate::land::sloped_water(atlas, t, upper))
         .flatten()
         // Over a hole the bowl has no water sheet to lay.
         .or_else(|| bowl.then(|| crate::bowl_holes::water(t, surface)).flatten())
@@ -1522,8 +1601,13 @@ fn pond(
             if bowl {
                 crate::bowl_holes::cut_water(t, &mut m);
             }
-            meshes.add(m)
+            m
         });
+    // A sheet all of which is over a hole is not drawn.
+    let hollow = sloped
+        .as_ref()
+        .is_some_and(|m| m.indices().is_some_and(|i| i.is_empty()));
+    let sloped = sloped.filter(|_| !hollow).map(|m| meshes.add(m));
     // **By the tile's own place**, not the one the player is in: the map
     // shows its neighbours.
     let mid = sim::atlas::TILE_M / 2;
@@ -1532,7 +1616,7 @@ fn pond(
             sim::Fx::from_int(t.0 * sim::atlas::TILE_M + mid),
             sim::Fx::from_int(t.1 * sim::atlas::TILE_M + mid),
         )
-        .is_some_and(|p| look::cave::roofed(p.arena) && !crate::storey::bowl_land(atlas));
+        .is_some_and(|p| look::cave::roofed(p.arena) && !upper);
     let colour = if roofed {
         st.cave_water.get_or_insert_with(|| {
             let c = look::palette::of(sim::arena::ArenaId::MOUTH).of(sim::arena::Material::Water);
@@ -1567,6 +1651,9 @@ fn pond(
         Some(mesh) => (mesh, corner),
         None => (level, corner + Vec3::new(size * 0.5, surface, size * 0.5)),
     };
+    if hollow {
+        return commands.spawn(Name::new("no water here")).id();
+    }
     commands
         .spawn((
             Mesh3d(plane),
@@ -1622,11 +1709,16 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     } else {
         atlas.places.get(src.place as usize)
     }?;
-    let look = st
-        .looks
-        .entry(place.arena)
-        .or_insert_with(|| PlaceLook::on(place.get(), atlas))
-        .clone();
+    let look = if atlas.upper.is_some() && crate::storey::upper_box(s) {
+        st.bowl_look
+            .get_or_insert_with(|| PlaceLook::bowl(place.get()))
+            .clone()
+    } else {
+        st.looks
+            .entry(place.arena)
+            .or_insert_with(|| PlaceLook::of(place.get()))
+            .clone()
+    };
     let hangs = s.min.y.raw() > atlas.relief_at(sim::atlas::lower_land(x, z)).raw();
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
@@ -1716,7 +1808,32 @@ fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
     let s = &atlas.solids[i];
     s.material == sim::arena::Material::Wood
         && matches!(s.shape, sim::arena::Shape::Round { .. })
-        && crate::storey::bowl_land(atlas)
+        && atlas.upper.is_some()
+        && crate::storey::upper_box(s)
+}
+
+/// How far under a hole, flat from its middle, the pit is drawn from above,
+/// and how far round its torn edge the bowl is from below.
+const UNDER_HOLE: f32 = 230.0;
+const RIM_SEEN: f32 = 30.0;
+
+/// **Is a box drawn from where the eye is**, by its storey: its own storey's
+/// all of it, the other's only what a hole shows. The boxes that only carry
+/// the bowl's grass are never drawn.
+fn drawn_from(atlas: &Atlas, i: usize, bowl: bool, window: Option<Vec2>) -> bool {
+    if atlas.upper.is_none() {
+        return true;
+    }
+    let s = &atlas.solids[i];
+    if crate::storey::carrier(s) {
+        return false;
+    }
+    let mid = (v3(s.min) + v3(s.max)).xz() * 0.5;
+    if crate::storey::upper_box(s) {
+        bowl || crate::bowl_holes::edge_off(mid.x, mid.y) < RIM_SEEN
+    } else {
+        !bowl || window.is_some_and(|w| w.distance(mid) < UNDER_HOLE)
+    }
 }
 
 /// Which block of boxes each box is merged into far off, and each block's
@@ -1820,7 +1937,12 @@ fn merge_boxes(
             behind = true;
             break;
         }
-        let boxes = st.box_blocks.get(&b).cloned().unwrap_or_default();
+        let mut boxes = st.box_blocks.get(&b).cloned().unwrap_or_default();
+        let (bowl, window) = (
+            st.seen.0,
+            st.seen.1.map(|(x, z)| Vec2::new(x as f32, z as f32)),
+        );
+        boxes.retain(|&i| drawn_from(kit.atlas, i as usize, bowl, window));
         if merge {
             let parts = merged_parts(kit, st, &boxes, b);
             st.merged.insert(b, parts);

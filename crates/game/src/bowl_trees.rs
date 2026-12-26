@@ -18,8 +18,15 @@ use crate::shapes::hash01;
 const IN_GROVES: usize = 346;
 
 fn height(atlas: &Atlas, x: f32, z: f32) -> f32 {
-    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
-    atlas.relief_at(fx(x), fx(z)).to_f32_for_render()
+    crate::storey::upper_height(atlas, x, z)
+}
+
+/// The land's normal and slope there.
+fn normal(atlas: &Atlas, x: f32, z: f32) -> (Vec3, f32) {
+    let e = 0.5;
+    let dx = (height(atlas, x + e, z) - height(atlas, x - e, z)) / (2.0 * e);
+    let dz = (height(atlas, x, z + e) - height(atlas, x, z - e)) / (2.0 * e);
+    (Vec3::new(-dx, 1.0, -dz).normalize(), dx.hypot(dz))
 }
 
 /// How far a map point is from the crest's line, metres.
@@ -119,15 +126,15 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
                 continue;
             }
             let up = height(atlas, at.x, at.y);
-            if up < 14.0 {
+            let high = up - crate::storey::FLOOR;
+            if high < 14.0 {
                 continue;
             }
-            let (n, slope) = crate::land::ground_normal(atlas, at.x, at.y);
-            let n = Vec3::from(n);
+            let (n, slope) = normal(atlas, at.x, at.y);
             let clump = crate::land::patches(at.x, at.y, 28.0, 144);
             let seed = j * across + i;
             // Blocks come down off the walls and lie at their feet.
-            if (0.3..0.8).contains(&slope) && up < 24.0 && h(147) < 0.09 && clump > 0.4 {
+            if (0.3..0.8).contains(&slope) && high < 24.0 && h(147) < 0.09 && clump > 0.4 {
                 let big = h(148) * h(148);
                 let p = Vec3::new(at.x, up - 0.2, at.y);
                 let (r, tall) = (0.7 + 2.0 * big, 0.6 + 1.4 * big);
@@ -140,9 +147,9 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
                     let p = Vec3::new(at.x, up - 0.4, at.y);
                     out.push(plant(Kind::Tree, p, 0.3, tall, 1, seed));
                 }
-            } else if clump > 0.45 && look::bowl::line(look::bowl::level(up, at.x, at.y)) == 1 {
+            } else if clump > 0.45 && look::bowl::line(look::bowl::level(high, at.x, at.y)) == 1 {
                 // The top of a great bed: a ledge.
-                let off = crate::bowl_ground::stand(at.x, up, at.y, n, 4.0);
+                let off = crate::bowl_ground::stand(at.x, high, at.y, n, 4.0);
                 let p = Vec3::new(at.x + off.x, up - 0.5, at.y + off.y);
                 out.push(plant(Kind::Tree, p, 0.15, 3.0 + 4.0 * h(146), 1, seed));
             }
