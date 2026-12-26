@@ -304,6 +304,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "not a distance: the mark in `Edge::out` that says a hold is a plate's and moves (`arena::Edge`), the smallest number that is not nought",
     ),
     (
+        "const FINE: i32 = 64",
+        "the unit a point on a creature is stored in (`irons`): 64ths of a metre in two bytes, a precision and no size",
+    ),
+    (
         "const SIDES: i32 = 16",
         "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
     ),

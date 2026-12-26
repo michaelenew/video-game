@@ -1927,6 +1927,37 @@ scalars! {
     CartSteepest,     "Cart", "It lies no steeper than (slope)", Fixed, fx(1,20), fx(1,1);
     CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
     CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
+    CartEngineReach,  "Cart", "An engine and its drum are worked from within (m)", Fixed, fx(1,1), fx(12,1);
+    CartIronSpeed,    "Cart", "An iron flies at (m/s)", Fixed, fx(10,1), fx(200,1);
+    CartIronRange,    "Cart", "An iron flies no further than (m)", Fixed, fx(5,1), fx(150,1);
+    CartIronGirth,    "Cart", "An iron is this thick to what it flies into (m)", Fixed, fx(1,20), fx(1,1);
+    CartIronDamage,   "Cart", "An iron that holds in a creature deals", Int, 0, 5000;
+    CartIronBodyDamage,"Cart", "An iron that knocks a fighter or a small animal deals", Int, 0, 2000;
+    CartIronKnock,    "Cart", "And knocks it back at (m/s)", Fixed, 0, fx(40,1);
+    CartIronLift,     "Cart", "And up at (m/s)", Fixed, 0, fx(30,1);
+    CartIronSocket,   "Cart", "A crosshair this near a socket is on it (m)", Fixed, fx(1,10), fx(5,1);
+    CartIronHoldsSize,"Cart", "It holds in a bred creature at least this big (m)", Fixed, 0, fx(20,1);
+    CartLineOut,      "Cart", "A line that has bitten pays out to (m)", Fixed, fx(5,1), fx(100,1);
+    CartLineSlack,    "Cart", "And to this much past where it bit, at least (m)", Fixed, 0, fx(30,1);
+    CartLineStiff,    "Cart", "A taut line pulls (m/s2 a metre over)", Fixed, fx(1,2), fx(100,1);
+    CartLineDamp,     "Cart", "And a taut line pulls for every m/s it stretches (1/s)", Fixed, 0, fx(30,1);
+    CartLineMost,     "Cart", "One line pulls at most (m/s2)", Fixed, fx(1,1), fx(60,1);
+    CartLineLoose,    "Cart", "The drum leaves this much slack in a line (m)", Fixed, 0, fx(40,1);
+    CartLineReel,     "Cart", "A slack line is wound back at (m/s)", Fixed, 0, fx(30,1);
+    CartLineEnd,      "Cart", "All the line a drum holds (m)", Fixed, fx(20,1), fx(600,1);
+    CartLineEndMost,  "Cart", "At its end a line pulls at most (m/s2)", Fixed, fx(5,1), fx(100,1);
+    CartLoneMost,     "Cart", "A line pulling alone pulls at most (m/s2)", Fixed, fx(5,1), fx(60,1);
+    CartLoneDrag,     "Cart", "Under one line alone the cart drags more for every m/s (1/s)", Fixed, 0, fx(5,1);
+    CartLineGive,     "Cart", "Stretched further than this, the drum gives line (m)", Fixed, fx(1,10), fx(10,1);
+    CartLineTurnMost, "Cart", "A taut line turns it at most (degrees a second)", Int, 1, 360;
+    CartJerkShare,    "Cart", "Going taut, it takes this share of the line's speed at once (%)", Percent, 0, 100;
+    CartJerkMost,     "Cart", "But no more than (m/s)", Fixed, 0, fx(20,1);
+    CartThrowJerk,    "Cart", "A change of speed in one frame over this throws the unlashed (m/s)", Fixed, fx(1,4), fx(20,1);
+    CartThrowBack,    "Cart", "Throws them against the jerk at (m/s)", Fixed, 0, fx(30,1);
+    CartThrowUp,      "Cart", "And lifts them at (m/s)", Fixed, 0, fx(20,1);
+    CartLineFalls,    "Cart", "A cut line's end comes down at (m/s2)", Fixed, fx(1,1), fx(60,1);
+    CartFallFrames,   "Cart", "A cut line falls and is gone in", Frames, 30, 600;
+    CartLoadFrames,   "Cart", "A cut engine is loaded again after", Frames, 30, 3600;
     // Light catches, stone carries (`crate::catch`, the Underfall's climb).
     // Appended: `tuned::SCALARS` is read by this enum's own discriminant.
     CatchDrop,        "Light catches", "Caught this far under the last footing (m)", Fixed, fx(2,1), fx(40,1);

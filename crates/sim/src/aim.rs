@@ -3298,6 +3298,95 @@ fn each_along(
     }
 }
 
+// ---------------------------------------------------------------------------
+// The cart's irons
+// ---------------------------------------------------------------------------
+
+/// **Where an iron goes** (`crate::irons`): an aimed skillshot that leaves from
+/// an engine, not from the one who aims it. The crosshair's ray picks the
+/// point, and the iron flies to it from the muzzle, `ahead` of the engine's
+/// `pivot` along that line.
+///
+/// Not [`skillshot_path`], for two reasons. An iron holds in the ground, so a
+/// floor under the crosshair is the target itself and is not raised to a
+/// body's middle. And its quarry is what it is thrown **into**: the engine
+/// stands to one side of the eye, so a line to the ground behind a creature
+/// passes beside the thing the player was looking at. So, as
+/// [`rise_to`] does for a fighter, a socket the crosshair passes within
+/// `socket` of is the target, and failing that the first creature the ray
+/// goes through, in front of what it meets.
+pub fn iron_path(
+    who: usize,
+    look: Input,
+    pivot: V3,
+    ahead: Fx,
+    reach: Fx,
+    socket: Fx,
+    scene: &Scene,
+) -> Path {
+    let caster = &scene.players[who];
+    let seen = sight_for_attack(who, look, reach, scene);
+    let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
+    let dir = look.look_dir();
+    let near = near_clip(eye, dir, origin(caster.pos));
+    let sight = Path {
+        from: eye.add(dir.scale(near)),
+        to: seen.at,
+    };
+    let mut on: Option<(Fx, V3)> = None;
+    if let Some(pool) = scene.bred.pool {
+        for l in pool.live.iter().filter(|l| crate::breed::quarry::is(l)) {
+            for n in 0..crate::breed::quarry::PLATES {
+                let Some(at) = crate::breed::quarry::socket(l, n) else {
+                    continue;
+                };
+                if let Some(d) =
+                    crate::math::ray_hits_capsule(sight.from, dir, sight.length(), at, at, socket)
+                    && on.is_none_or(|(b, _)| d.raw() < b.raw())
+                {
+                    on = Some((d, at));
+                }
+            }
+        }
+    }
+    let to = on.map(|(_, at)| at).unwrap_or_else(|| {
+        let quarry = Targets::none().quarry(true);
+        match first_along(sight, Fx::ZERO, who as u8, scene, quarry) {
+            // A little into it, so that the line from the muzzle does not
+            // shave past.
+            Some(met) => sight.from.add(dir.scale(met.dist().add(Fx::ratio(1, 2)))),
+            None => seen.at,
+        }
+    });
+    let out = to.sub(pivot).normalized();
+    Path {
+        from: pivot.add(out.scale(ahead)),
+        to,
+    }
+}
+
+/// **What a flying iron meets on this leg of its flight**, `owner` its own
+/// thrower: a body, a creature, a stone, a wall or the floor.
+pub fn iron_meets(leg: Path, girth: Fx, owner: u8, scene: &Scene) -> Option<Contact> {
+    if leg.length().raw() <= 0 {
+        return None;
+    }
+    let targets = Targets::none()
+        .fighters(true)
+        .stones()
+        .quarry(true)
+        .terrain();
+    let met = first_along(leg, girth, owner, scene, targets);
+    match floor_along(leg, scene) {
+        Some(d)
+            if d.raw() <= leg.length().raw() && met.is_none_or(|m| d.raw() < m.dist().raw()) =>
+        {
+            Some(Contact::Terrain { dist: d })
+        }
+        _ => met,
+    }
+}
+
 /// [`settle`], with the creatures' backs as floors too: the highest of the
 /// floor, a stone, or a part's top face under the point.
 fn settle_aboard(at: V3, scene: &Scene) -> V3 {
