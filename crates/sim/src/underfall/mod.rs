@@ -23,6 +23,7 @@ use crate::fixed::Fx;
 use crate::math::V3;
 use crate::valley::{Kind, Place};
 
+pub mod bowl;
 pub mod cart_trail;
 pub mod columns;
 pub mod course;

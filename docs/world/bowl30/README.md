@@ -1,6 +1,6 @@
 # The place above the pit: the plan (2026-12-26)
 
-Built once, for the attack in the intro and for where the player climbs out. Numbers and drawing: `plan.py` (one table; the block-out is made from it).
+Built once, for the attack in the intro and for where the player climbs out. **The numbers are now `crates/sim/src/underfall/bowl.rs`** (the land as data, `tests/bowl.rs`); `plan.py` draws that table over `land.png` (`examples/bowl_map.rs`), and `eye.py` the views from a standing eye. Where the text below and the table differ (the tail comes up at (-111, 297), crests 60 to 180 m, a bowl with skirts and not a flat floor), the table is what was asked for since.
 
 ![From above, and cut through](plan.png)
 
