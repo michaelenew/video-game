@@ -634,6 +634,10 @@ pub const SECTIONS: &[Section] = &[
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
             e(
+                "--heave, ?heave",
+                "A place to try broken ground: two fighters on the High Plane beside a line a burrower is about to push up, which sets out again on a restart. Nobody can hurt anybody there.",
+            ),
+            e(
                 "--arena mouth, ?arena=mouth",
                 "Start somewhere else in the valley by name: hearth, ring, mouth, bank, shelves, pinewood or saddle.",
             ),
@@ -1273,6 +1277,14 @@ pub const SECTIONS: &[Section] = &[
                 "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
             ),
             e(
+                "SHOT_REC=<from>,<to>,<step>",
+                "Film at the game's own pace however slowly it draws: each picture is step sixtieths of a second on from the last, and every step'th simulation frame from from to to is saved as SHOT_OUT_<frame>.png, then the run exits. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_DUEL=<level>",
+                "Have the sparring bot play player one as well, at that level, with the camera turning where it looks, from frame SHOT_DUEL_FROM on (from the start without it), when SHOT_PRESS2 lets go of player two as well: two bots filmed from player one's own camera. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
                 "SHOT_SLOW=<n>[,<from>]",
                 "Run one frame every n pictures, each picture a 1/n share further between frames, from frame from on (from the start without it). A slow renderer then still draws every moment between frames, and what the renderer remembers between pictures, like the arc behind the Champion's blade, comes out as it would on a fast machine.",
             ),
@@ -1422,7 +1434,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_PRESS=R:20,_:2,R:3",
-                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down). Pair it with SHOT_FRAME.",
+                "With DEMO=1, press keys for player one from the first frame, a step at a time -- keys joined with + (L, M, R, E, Q, SPACE, SHIFT, W, A, S, D; _ is nothing), a colon, and how many frames -- and then nothing, so a capture can land on any move held or tapped. SHOT_LOOK is the pitch to look at, in the wire's units (negative looks down); a step may name Y<degrees> among its keys to face that way from there on. Pair it with SHOT_FRAME, or SHOT_REC to film it from the camera that looks there.",
             ),
             e(
                 "SHOT_PRESS2=_:76,L:2",

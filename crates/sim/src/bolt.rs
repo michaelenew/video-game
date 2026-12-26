@@ -294,7 +294,9 @@ pub fn step(
             .add(crate::water::toll(arena, leg.from, leg.to, step));
         // Spent, or gone off the end of the world. A bolt aimed at the sky has
         // to expire on something, and its range is the honest answer.
-        *slot = (shot.travelled.raw() < t::fire_bolt_range().raw() && arena.inside(shot.pos))
-            .then_some(shot);
+        *slot = (shot.travelled.raw() < t::fire_bolt_range().raw()
+            && arena.inside(shot.pos)
+            && !arena.inside_a_plate(shot.pos))
+        .then_some(shot);
     }
 }

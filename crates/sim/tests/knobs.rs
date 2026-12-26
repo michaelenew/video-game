@@ -296,6 +296,18 @@ const EXEMPT: &[(&str, &str)] = &[
         "the unit a point on a creature is stored in (`irons`): 64ths of a metre in two bytes, a precision and no size",
     ),
     (
+        "const PAST_A_CRACK: Fx = Fx::ratio(1, 16)",
+        "how far to one side of a crack a plate is asked about (`arena`): which side of a line, not a distance anybody feels",
+    ),
+    (
+        "const DECIMETRE_SLACK: Fx = Fx::ratio(1, 8)",
+        "the rounding of a carcass's place, kept to a decimetre (`breed::world::Carcass`): packing, not feel",
+    ),
+    (
+        "const PLATE_EDGE: Fx = Fx::from_raw(-1)",
+        "not a distance: the mark in `Edge::out` that says a hold is a plate's and moves (`arena::Edge`), the smallest number that is not nought",
+    ),
+    (
         "const SIDES: i32 = 16",
         "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
     ),

@@ -1894,6 +1894,11 @@ pub struct World {
     /// **The cart**, if there is one (`crate::cart`): a war sledge, hauled,
     /// ridden and opened. All zero, and not hashed, where there is none.
     pub cart: crate::cart::Cart,
+    /// **Ground that is breaking** (`crate::heave`): which line a burrower is
+    /// on, how far its head has come, and when it passed its last steps.
+    /// Nothing, and not hashed, anywhere but where there is one. It holds no
+    /// position, so [`World::shift`] has nothing to move.
+    pub heave: crate::heave::Heave,
     /// **A jump course's runs**, one per fighter: the furthest gate reached,
     /// the falls, the clock (`crate::course`). All zero, and not hashed, in an
     /// arena that is not a course.
@@ -2058,6 +2063,7 @@ impl World {
             lore: Lore::NONE,
             trail: crate::underfall::trail::Trail::NONE,
             pods: crate::glide::hung(),
+            heave: crate::heave::Heave::NONE,
             lifts: [0; crate::catch::LIFTS],
             cart: Default::default(),
             course: [crate::course::Run::default(); MAX_PLAYERS],
@@ -2267,6 +2273,40 @@ impl World {
         w
     }
 
+    /// **A place to try broken ground** (`crate::heave`): the High Plane's
+    /// level floor, a burrower's line 200 m and more long curving past where
+    /// the fighters stand, and its head setting out two seconds off.
+    pub fn heave_range<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::arrive(
+            classes,
+            crate::valley::Journey::default(),
+            ArenaId::HIGH_PLANE,
+            None,
+            N as u8,
+        );
+        w.set_the_heave_range();
+        w
+    }
+
+    /// The fighters beside the trial line on its near half, and the head
+    /// about to set out.
+    fn set_the_heave_range(&mut self) {
+        self.heave = crate::heave::Heave::begin(crate::heave::RANGE_LINE, self.frame);
+        let here = self.terrain();
+        let origin = self.map_origin();
+        for (i, p) in self.players.iter_mut().enumerate() {
+            let spot = crate::heave::range_spot(i).sub(origin);
+            let up = here.over_the_lower(spot.x, spot.z);
+            p.pos = V3::new(spot.x, here.floor_below(up), spot.z);
+            p.vel = V3::ZERO;
+            p.fall_over = Fx::ZERO;
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+        self.park_absent();
+    }
+
     /// A versus match in a chosen arena.
     pub fn versus_in<const N: usize>(classes: [Class; N], place: ArenaId) -> World {
         World::hunt_in(classes, [None; MAX_MONSTERS], place)
@@ -2297,7 +2337,7 @@ impl World {
             // came in by, with the journey kept.
             // The morph is the seat's own progress, like the journey: kept,
             // and so is a Novice's kit (`crate::salvage`).
-            return World {
+            let mut again = World {
                 morphs: self.morphs,
                 ..World::arrive_all(
                     classes,
@@ -2309,6 +2349,12 @@ impl World {
             }
             .developer(self.dev)
             .with_kit_of(self);
+            // Trying broken ground, a restart is the burrower setting out
+            // again.
+            if self.heave.line != 0 {
+                again.set_the_heave_range();
+            }
+            return again;
         }
         World {
             morphs: self.morphs,
@@ -2600,6 +2646,8 @@ impl World {
             self.raise_drifts(&mut g);
             g
         };
+        ground.heave = self.heave;
+        ground.now = self.frame;
         if self.lore.owner.is_none() {
             return ground;
         }
@@ -3111,6 +3159,8 @@ impl World {
     pub fn peaceful(&self) -> bool {
         self.valley.on
             && !self.hunting()
+            // The trial of broken ground is a fight, wherever it is held.
+            && self.heave.line != crate::heave::RANGE_LINE
             && crate::valley::place(self.arena).is_none_or(|p| p.peaceful())
     }
 
@@ -3817,6 +3867,8 @@ impl World {
         let lifts_were = self.tend_the_slabs();
         // And the cart: the crew's words, its lines, and where they take it.
         let cart_was = self.tend_the_cart(&mut wire);
+        // The burrower's head, and whoever stands on what it lifts.
+        self.step_the_heave();
         let here = self.terrain();
         let here = &here;
         if let Phase::RoundOver { winner, left } = self.phase {
@@ -5477,6 +5529,11 @@ impl World {
         let mut h = Fnv::new();
         h.write_u64(tuning);
         h.write_u32(self.frame);
+        // Only where there is a line, so no other fight's hash moves.
+        if self.heave.line != 0 {
+            h.write_u32(0x6865_6176);
+            self.heave.hash_into(|v| h.write_u32(v));
+        }
         // Only while a slab is up, so nothing else's hash moves.
         if self.lifts != [0; crate::catch::LIFTS] {
             h.write_u32(0x6c69_6674);
@@ -9596,7 +9653,8 @@ fn catch_a_ledge(p: &mut Player, input: Input, ground: &Terrain) {
 /// Into, away and along are `lean_against`'s three envelopes: the stick as it
 /// would walk you, by the camera, against the face.
 fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
-    let n = p.ledge.edge.normal;
+    let n_edge = p.ledge.edge;
+    let n = n_edge.normal;
     let depth = t::ledge_depth();
     p.vel = V3::ZERO;
     p.grounded = false;
@@ -9671,8 +9729,15 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                     let skin = crate::arena::SKIN;
                     let slack = skin.add(skin).add(t::ledge_reach()).add(p.ledge.edge.out);
                     let was = p.ledge.edge;
+                    // A plate's rim slopes along itself: as far as a hand's
+                    // shuffle can climb of it, and no further.
+                    let slope = if was.of_a_plate() {
+                        skin.add(t::ledge_shuffle().mul(DT))
+                    } else {
+                        skin
+                    };
                     if let Some(next) = ground
-                        .ledge_near(probe, depth.sub(skin), depth.add(skin), slack, depth)
+                        .ledge_near(probe, depth.sub(slope), depth.add(slope), slack, depth)
                         // Round a corner -- where the edge turns more than its
                         // own length, not the rim of a stone -- only on to a
                         // face with clear air to hang in.
@@ -9680,7 +9745,7 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                             let (a, b) = (was.normal, e.normal);
                             let turn = a.x.mul(b.z).sub(a.z.mul(b.x)).abs();
                             turn.raw() <= t::ledge_shuffle().mul(DT).raw()
-                                || e.out.raw() == 0 && ground.hangs_clear(*e, depth)
+                                || e.out.raw() <= 0 && ground.hangs_clear(*e, depth)
                         })
                     {
                         p.ledge.edge = next;
@@ -9746,6 +9811,11 @@ fn hang_on(p: &mut Player, input: Input, ground: &Terrain) {
                 p.air_frames = 0;
             }
         }
+    }
+    // Plates move while she hangs, and a top is tilted: settling into the
+    // hang and the way up and over never go under the ground.
+    if n_edge.of_a_plate() {
+        p.pos.y = p.pos.y.max(ground.relief_at(p.pos));
     }
     p.fall_over = p.pos.y.sub(t::fall_free()).max(ground.lowest());
 }
@@ -9850,7 +9920,7 @@ fn toward(from: V3, to: V3, clock: u8, total: u8) -> V3 {
 /// on a wall slide. Free to act from the next frame either way, and no ledge
 /// caught again for `tuning::ledge_regrab`, nor the slide changed for
 /// `wall_slide_flip`.
-fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
+pub(crate) fn let_go_of_the_ledge(p: &mut Player, into_a_slide: bool, ground: &Terrain) {
     let edge = p.ledge.edge;
     let n = edge.normal;
     let hang = ground.let_go_at(edge, t::ledge_depth());
