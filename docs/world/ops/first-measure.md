@@ -2,7 +2,7 @@
 
 From the leads' own logs for the day (`rig/ops/times.py`), their gates, and one
 page load timed step by step on the rig's machine (four cores, no graphics
-card). Nothing has been changed yet.
+card). This is how it stood before any mend; what each has done since is at the end.
 
 ## The day, over four leads (Look, Systems, Engine, Underfall)
 
@@ -72,6 +72,18 @@ anew, usually four in a row. Without a card at Underfall, about 2 minutes each.
 | Page load | under 5 min | The checks alone: 7 min with mend 1, about 5 if two run at once. With the build: only if mend 2 gives what I hope; not promised |
 | Gate | under 8 min | 9 to 12 for a change to the simulation, with mend 3. Under 8 needs the test programs built faster: not yet understood |
 | Picture | under 3 min | Yes, with mend 4 alone |
+
+## What the mends have done
+
+All on the rig's machine, one build at a time.
+
+| Mend | Before | After | Cost |
+| --- | --- | --- | --- |
+| 1 The page load skips drawing nobody looks at | 33 to 45 min | 13 min 10 s, 376 s of it the build | A drawing fault that shows only in those steps waits for `--full` |
+| 6 Picture builds keep half-done work | 91 to 150 s | 7 to 13 s for a number or a line, 44 s for a new function in the game | 1.4 GB a checkout; the first build 161 s; under 6 GB free it builds the old way |
+| 2 A quick page build | 376 to 512 s | 20 to 25 s for a number or a line; the first 266 s, outside libraries included | 2.2 GB a checkout; the page checked is not the published one (58 MB, not 48) |
+
+With 1 and 2 together the whole page load took **8 min 29 s**: 32 s of building and 476 s of checks.
 
 ## Not known
 
