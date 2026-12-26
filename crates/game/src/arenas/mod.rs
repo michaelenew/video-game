@@ -1113,6 +1113,13 @@ fn painted_mesh(
         return crate::forms::summit::draw(rock, solid, size.y, at, offset, palette)
             .map(|mesh| (mesh, None, at));
     }
+    // **The great bones and the picked skeletons** (`forms::bones`): a rib
+    // is one curve through its boxes, drawn by the lowest of them.
+    if look.id == ArenaId::UNDERFALL
+        && let Some(piece) = crate::forms::bones::of(solid)
+    {
+        return crate::forms::bones::draw(piece, solid, palette).map(|mesh| (mesh, None, at));
+    }
     // **The mat, the Tumble and the peg on the lid**:
     // `forms::field`.
     if look.id == ArenaId::UNDERFALL
