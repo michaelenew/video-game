@@ -118,3 +118,31 @@ knee.
    judges that sheet before anything is filmed.
 2. The whole at 640 by 360, 24 to 30 pictures a second.
 3. The two moves, put in as they land.
+
+## On the real scene (26 December)
+
+What the real parts change for the cameras, as each lead has told us:
+
+- **The body takes about 18 seconds to close its ring**, in five stretches
+  running away from the tail (the ground can only be lifted at about 20 m/s), not
+  7.5. It is cut, and `t` never runs fast for it:
+
+  | s | Shot |
+  | --- | --- |
+  | 0 to 1.2 | 26 a face at the mast stops smiling and turns |
+  | 1.2 to 6.5 | 27 the recruit's own view: the first and second stretch, from the tail's root round the left |
+  | 6.5 to 8.0 | From the grass at the foot of the third stretch as it goes up: trees going over, the cart small beyond |
+  | 8.0 to 9.3 | 29 Maren's face; then her arm: cut us loose |
+  | 9.3 to 11.0 | 30 axes at the line, the fourth stretch rising behind them |
+  | 11.0 to 15.0 | 28 high over the bowl: the fifth stretch closes the ring round the cart |
+  | 15.0 to 18.0 | 27 again, the recruit's own view of the far side closing; the tail lifts out of the picture, up |
+
+  This is better than the film's: the order is given while there is still a gap in
+  the ring, and the high shot shows it shut.
+- **The river goes over its own hole, 414 m from the break.** No water beside the
+  fall; the glow from the pit lights it. The high shot shows both holes.
+- **The run is one long left turn**, 324 m, from (-111, 297) to the wreck at
+  (-34, 30), the ground at y 190; the left side is clear out to the body's line,
+  about 150 m off.
+- **The stone must not hide the wound**: it grips lower or leaves the crew's side
+  open.
