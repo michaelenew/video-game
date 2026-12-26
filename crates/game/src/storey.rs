@@ -16,7 +16,7 @@ use sim::underfall::bowl;
 
 /// The dividing height, the world's metres: the bowl's land answers from it
 /// up (`sim::underfall::bowl::ABOVE`).
-const DIVIDE: f32 = bowl::ABOVE as f32 / 100.0;
+pub const DIVIDE: f32 = bowl::ABOVE as f32 / 100.0;
 /// The height of the bowl's floor: what `up` is measured from in its drawing.
 pub const FLOOR: f32 = bowl::DATUM as f32 / 100.0;
 /// How near a hole's middle (flat, metres) the eye must be for what is past

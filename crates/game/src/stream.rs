@@ -235,6 +235,9 @@ pub struct Stream {
     bowl_look: Option<PlaceLook>,
     /// Which storey and which hole's window the loaded set was chosen for.
     seen: (bool, Option<(i32, i32)>),
+    /// Whether the pit's land is being built as the bowl sees it
+    /// (`under_the_divide`).
+    from_bowl: bool,
     /// Whether it was chosen with the bowl's land in it (`Storey::coming`).
     coming: bool,
     /// What stands round the holes, as the pit sees it.
@@ -599,6 +602,10 @@ pub fn stream(
             }
         }
     }
+    if st.from_bowl != storey.bowl() {
+        st.from_bowl = storey.bowl();
+        rebuild_high_land(&mut commands, &mut st, atlas);
+    }
     if st.pit_hidden != storey.bowl() {
         st.pit_hidden = storey.bowl();
         commands.entity(pit).insert(if storey.bowl() {
@@ -922,9 +929,7 @@ pub fn stream(
         &started,
         pace,
         false,
-        &|mid| {
-            !bowl || (window.is_some_and(|w| w.distance(mid) < UNDER_HOLE) && !pokes(atlas, mid))
-        },
+        &|mid| !bowl || window.is_some_and(|w| w.distance(mid) < UNDER_HOLE),
     );
     // The bowl's land: all of it from the bowl, and from high on the climb to
     // it, so that it stands when the climber does; from the pit, the rim of
@@ -1504,9 +1509,7 @@ fn land_tiles(
             // land is cut, at any distance.
             let cut =
                 |t: (i32, i32)| !upper && st.broken.as_ref().is_some_and(|x| x.tiles.contains(&t));
-            // And a block is drawn whole, so only if all of it is wanted.
             let whole = !tiles_of(b).any(cut)
-                && (upper || tiles_of(b).all(seen))
                 && match drawn {
                     Some(_) => d >= BLOCK_FROM - BLOCK_SLACK,
                     None => d >= BLOCK_FROM,
@@ -1566,10 +1569,11 @@ fn land_tiles(
                     .broken
                     .as_ref()
                     .filter(|b| !upper && b.tiles.contains(&t));
-                let (mesh, water) = match broken {
+                let (mut mesh, water) = match broken {
                     Some(b) => (b.ground_mesh(atlas, t, &mut st.palettes), None),
                     None => crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes, upper),
                 };
+                let water = from_bowl(st, upper, &mut mesh, water);
                 let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
                 let e = ground_piece(commands, meshes, &ground, root, mesh, corner);
                 let w = water.and_then(|surface| {
@@ -1582,8 +1586,12 @@ fn land_tiles(
             }
             Job::Block(b, cells) => {
                 let corner = (b.0 * BLOCK, b.1 * BLOCK);
-                let (mesh, water) =
+                let (mut mesh, mut water) =
                     crate::land::area_mesh(atlas, corner, BLOCK, cells, &mut st.palettes, upper);
+                if st.from_bowl && !upper {
+                    under_the_divide(&mut mesh);
+                    water.retain(|_, surface| *surface <= crate::storey::DIVIDE);
+                }
                 let e = ground_piece(
                     commands,
                     meshes,
@@ -1624,8 +1632,9 @@ fn land_tiles(
             Job::Split(b) => {
                 for t in tiles_of(b) {
                     let cells = cells_for(&mut st.walls, t, flat(t));
-                    let (mesh, water) =
+                    let (mut mesh, water) =
                         crate::land::tile_mesh(atlas, t.0, t.1, cells, &mut st.palettes, upper);
+                    let water = from_bowl(st, upper, &mut mesh, water);
                     let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
                     let e = ground_piece(commands, meshes, &ground, root, mesh, corner);
                     let w = water.and_then(|surface| {
@@ -1645,6 +1654,48 @@ fn land_tiles(
         }
     }
     behind
+}
+
+/// Let go of the pit's land that reaches the divide, to be built as the
+/// other storey draws it.
+fn rebuild_high_land(commands: &mut Commands, st: &mut Stream, atlas: &Atlas) {
+    let tiles_of = |b: (i32, i32)| {
+        (0..BLOCK * BLOCK).map(move |k| (b.0 * BLOCK + k % BLOCK, b.1 * BLOCK + k / BLOCK))
+    };
+    let blocks: Vec<(i32, i32)> = st
+        .blocks
+        .keys()
+        .copied()
+        .filter(|&b| tiles_of(b).any(|t| near_the_divide(atlas, t)))
+        .collect();
+    for b in blocks {
+        if let Some((e, _)) = st.blocks.remove(&b)
+            && e != Entity::PLACEHOLDER
+        {
+            commands.entity(e).despawn();
+        }
+        for t in tiles_of(b) {
+            drop_tile(commands, st, t);
+        }
+    }
+    let tiles: Vec<(i32, i32)> = st
+        .tiles
+        .keys()
+        .copied()
+        .filter(|&t| near_the_divide(atlas, t))
+        .collect();
+    for t in tiles {
+        drop_tile(commands, st, t);
+    }
+}
+
+/// A tile's mesh and water as the eye's storey draws them.
+fn from_bowl(st: &Stream, upper: bool, mesh: &mut Mesh, water: Option<f32>) -> Option<f32> {
+    if !st.from_bowl || upper {
+        return water;
+    }
+    under_the_divide(mesh);
+    water.filter(|&surface| surface <= crate::storey::DIVIDE)
 }
 
 /// A piece of the ground as drawn, or nothing for one all of which is over a
@@ -1960,21 +2011,50 @@ fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
         && crate::storey::upper_box(s)
 }
 
-/// **Would a tile of the pit's land stand up through the bowl's ground?**
-/// The land under the bowl is the valley's, and its hills reach over the
-/// bowl's floor: drawn from the day for what a hole shows, they stood in the
-/// grass as smooth blue-green hills. `mid` is the tile's middle.
-fn pokes(atlas: &Atlas, mid: Vec2) -> bool {
+/// **The pit's land drawn from the bowl ends at the divide**
+/// (`storey::DIVIDE`). The pit is a cave under the bowl and its mountainsides
+/// climb to within a few metres of the bowl's floor, and over it where that
+/// lies lower: they stood in the grass as smooth blue-green hills. Nothing
+/// stands on any of it. What a hole shows is far below.
+fn under_the_divide(mesh: &mut Mesh) {
+    use bevy::render::mesh::{Indices, VertexAttributeValues};
+    let top = crate::storey::DIVIDE;
+    let Some(VertexAttributeValues::Float32x3(at)) = mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    else {
+        return;
+    };
+    let over: Vec<bool> = at.iter().map(|p| p[1] > top).collect();
+    if !over.contains(&true) {
+        return;
+    }
+    // A face that crosses it is bent down to it; one all over it goes.
+    for p in at.iter_mut() {
+        p[1] = p[1].min(top);
+    }
+    let Some(of) = mesh.indices() else {
+        return;
+    };
+    let all: Vec<usize> = of.iter().collect();
+    let kept: Vec<u32> = all
+        .chunks_exact(3)
+        .filter(|t| !t.iter().all(|&i| over[i]))
+        .flat_map(|t| t.iter().map(|&i| i as u32))
+        .collect();
+    mesh.insert_indices(Indices::U32(kept));
+}
+
+/// Could a tile of the pit's land reach the divide, and so be drawn
+/// differently from the bowl? Asked with room for a crest between samples.
+fn near_the_divide(atlas: &Atlas, t: (i32, i32)) -> bool {
     let Some(land) = atlas.land.as_ref() else {
         return false;
     };
     let size = sim::atlas::TILE_M as f32;
     let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
     (0..25).any(|k| {
-        let x = mid.x + ((k % 5) as f32 / 4.0 - 0.5) * size;
-        let z = mid.y + ((k / 5) as f32 / 4.0 - 0.5) * size;
-        land.height(fx(x), fx(z)).to_f32_for_render()
-            > crate::storey::upper_height(atlas, x, z) - 1.0
+        let x = (t.0 as f32 + (k % 5) as f32 / 4.0) * size;
+        let z = (t.1 as f32 + (k / 5) as f32 / 4.0) * size;
+        land.height(fx(x), fx(z)).to_f32_for_render() > crate::storey::DIVIDE - 12.0
     })
 }
 
@@ -2303,6 +2383,48 @@ fn append(to: &mut VertexAttributeValues, from: &VertexAttributeValues, by: Opti
 
 #[cfg(test)]
 mod tests {
+    /// Over the whole bowl, no face of the pit's land drawn from the day
+    /// stands above the divide, or so above the bowl's own ground.
+    #[test]
+    fn no_pit_land_drawn_from_the_bowl_stands_in_its_grass() {
+        use bevy::prelude::*;
+        let atlas = sim::atlas::of(sim::arena::ArenaId::UNDERFALL);
+        let size = sim::atlas::TILE_M as f32;
+        let mut palettes = Default::default();
+        let (mut cut, mut tiles) = (0, 0);
+        for tx in -40..44 {
+            for tz in -24..50 {
+                let (mut mesh, _) = crate::land::tile_mesh(atlas, tx, tz, 8, &mut palettes, false);
+                let before = mesh.indices().map_or(0, |i| i.len());
+                let high = mesh
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                    .and_then(|a| a.as_float3())
+                    .is_some_and(|p| p.iter().any(|v| v[1] > crate::storey::DIVIDE));
+                // A tile the cut changes is one built again on the way up.
+                assert!(
+                    !high || super::near_the_divide(atlas, (tx, tz)),
+                    "{tx},{tz}"
+                );
+                super::under_the_divide(&mut mesh);
+                let at = mesh
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                    .and_then(|a| a.as_float3())
+                    .expect("positions");
+                for i in mesh.indices().expect("indices").iter() {
+                    let [x, y, z] = at[i];
+                    let (x, z) = (tx as f32 * size + x, tz as f32 * size + z);
+                    assert!(y <= crate::storey::DIVIDE, "{y} at {x},{z}");
+                    let bowl = crate::storey::upper_height(atlas, x, z);
+                    assert!(y < bowl, "{y} over the bowl's {bowl} at {x},{z}");
+                }
+                tiles += 1;
+                cut += (before != mesh.indices().map_or(0, |i| i.len()) || high) as usize;
+            }
+        }
+        println!("{cut} of {tiles} tiles reached over the divide");
+        assert!(cut > 0, "{cut}");
+    }
+
     use super::*;
 
     /// **Every box a far block merges keeps all it carries**: each of its

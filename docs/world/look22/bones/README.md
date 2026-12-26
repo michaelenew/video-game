@@ -15,8 +15,9 @@ own camera (`SHOT_AT`, `SHOT_YAW`, `SHOT_PITCH`, `--underfall --novice`).
 | shadow, sun | -120,575 3.55 -0.15 / -156,562 0.96 0.35 | Unchanged on purpose: the shade is the tower's own, and its darkness is the bowl's. The flat wedges by the tower in `before_sun` were the two needles' boxes: gone with the line merged, where the needles are cut. |
 | saddle | 475,321  3.14  -0.05 | The black slab and the flat olive block are gone; thin dark strips remain along the ridge's edge. |
 | terr_n, terr_far | -200,-180 -1.57 / -200,-120 -1.57 | No black undersides or flaps in these two; the walls below 50 degrees are smoother than they were. |
-| hill | -200,-120  -1.57  0.05 | The pit's land stood up through the grass as a blue-green hill; before is the merged build without the fix. |
-| sideN, sideS, sideW, sideE | -34,-60 1.57 / -34,125 -1.57 / -125,33 0 / 55,33 3.14, pitch -0.3 | After only: the new hole from four sides, with none of the pit's land showing in the grass. |
+| hill | -200,-120  -1.57  0.05 | Gone: from the bowl no pit land is drawn above the divide (160 m). Before is the merged build without the rule. |
+| pit | the Underfall's start, no SHOT_AT | Before and after the rule, from the pit: no difference seen. |
+| sideN, sideS, sideW, sideE | -34,-60 1.57 / -34,125 -1.57 / -125,33 0 / 55,33 3.14, pitch -0.3 | After only, taken before the rule replaced a tile filter: the new hole from four sides, with none of the pit's land in the grass. |
 | hole9, holeN | -34,92 -1.57 -0.75 / -38,-24 1.57 -0.95 | The deepest walls are still very dark; the pool's edge is the hole's share of sky, so soft and not a shaft's shape. |
 
 The before picture of `saddle` and the terraces also shows what was wrong: the
