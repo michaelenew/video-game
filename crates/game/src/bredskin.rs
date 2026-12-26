@@ -560,12 +560,13 @@ pub(crate) fn place(
     mut bodies: Query<(&mut Visibility, &mut MeshMaterial3d<SkinMaterial>)>,
     mut lines: Gizmos,
     stricken: Res<crate::hitfx::Stricken>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let (Some(mut herd), Some(coats)) = (herd, coats) else {
         return;
     };
     let herd = &mut *herd;
-    if herd.outline && sim.cur.bred.on {
+    if herd.outline && sim.cur.bred.on && !storey.bowl() {
         let origin = sim.cur.map_origin();
         let mut boxes = [BLANK; MAX_PARTS];
         for live in &sim.cur.bred.live {
@@ -603,7 +604,7 @@ pub(crate) fn place(
     for (own, kind) in herd.kinds.iter_mut().enumerate() {
         // A living swarm is drawn as its members (`wild::place_mites`); a
         // resting body as far off as the simulation counts one as seen.
-        let live = (w.bred.on && world::drawn_in(w.arena).contains(&kind.kind))
+        let live = (w.bred.on && !storey.bowl() && world::drawn_in(w.arena).contains(&kind.kind))
             .then(|| {
                 w.bred
                     .body_of(kind.kind, w.frame as i32, origin, &ground, high)

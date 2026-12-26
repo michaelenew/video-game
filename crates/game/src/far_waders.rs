@@ -468,13 +468,14 @@ pub fn place(
     waders: Option<Res<crate::waders::Waders>>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut bodies: Query<(&mut Transform, &mut Visibility, &mut Mesh3d)>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let Some(far) = far else { return };
     let eye = camera
         .single()
         .map(|c| c.translation())
         .unwrap_or(Vec3::ZERO);
-    let on = draws(sim.cur.arena);
+    let on = draws(sim.cur.arena) && !storey.bowl();
     let alpha = sim.clock.alpha();
     let lakestilts = SpeciesId::LAKESTILTS.get();
     // The world's herd, past the skinned bodies' reach, slot by slot.

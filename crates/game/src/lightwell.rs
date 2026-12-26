@@ -111,7 +111,52 @@ impl Plugin for LightPlugin {
             shadows_enabled: false,
             ..default()
         })
-        .add_systems(Update, (clock, crate::forms::summit::show_the_top));
+        .add_systems(
+            Update,
+            (
+                clock,
+                day_down,
+                pooled_haze,
+                crate::forms::summit::show_the_top,
+            ),
+        );
+    }
+}
+
+/// The shafts and glints painted down the holes, seen from the pit only.
+#[derive(Component)]
+pub struct DayDown;
+
+/// The light the holes throw on the floor and the lake: it lies there
+/// whichever storey it is looked at from.
+#[derive(Component)]
+pub struct Pooled;
+
+/// From over a hole the day's haze is not laid on the light on the lake.
+fn pooled_haze(
+    storey: Res<crate::storey::Storey>,
+    pools: Query<&MeshMaterial3d<StandardMaterial>, With<Pooled>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let fogged = !storey.bowl();
+    for m in &pools {
+        if materials.get(&m.0).is_some_and(|m| m.fog_enabled != fogged)
+            && let Some(m) = materials.get_mut(&m.0)
+        {
+            m.fog_enabled = fogged;
+        }
+    }
+}
+
+/// Hide it while the eye is over the bowl.
+fn day_down(storey: Res<crate::storey::Storey>, mut lit: Query<&mut Visibility, With<DayDown>>) {
+    let want = if storey.bowl() {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut shown in &mut lit {
+        shown.set_if_neq(want);
     }
 }
 
@@ -436,6 +481,60 @@ fn glint(centre: Vec3, gain: f32, length: f32) -> Mesh {
     sheet.build()
 }
 
+/// **The light each hole lays on the floor and the lake**, in map
+/// coordinates: spawned with the holes, so that it lies there whichever
+/// storey it is looked at from.
+pub fn pools(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    origin: Vec3,
+    scenery: impl Bundle + Clone,
+) {
+    use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
+    let palette = look::palette::of(sim::arena::ArenaId::UNDERFALL);
+    let (under, top) = (SHELF_UNDER as f32, SHELF_TOP as f32);
+    let light = materials.standard.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        alpha_mode: AlphaMode::Add,
+        cull_mode: None,
+        double_sided: true,
+        ..default()
+    });
+    for (i, hole) in look::lightwell::holes().into_iter().enumerate() {
+        let fall = i == 1;
+        let sun = Vec3::from(hole.to_sun).normalize();
+        let Some(patch) = look::lightwell::patch(
+            sun.to_array(),
+            look::lightwell::bounds(&hole.outline),
+            under,
+            top,
+            hole.floor,
+        ) else {
+            continue;
+        };
+        let (rgb, gain, feather) = if fall {
+            (FALL_DAYLIGHT, PATCH_GAIN_FALL, FEATHER)
+        } else {
+            (
+                look::lightwell::new_pool(palette.lit_water()),
+                PATCH_GAIN_NEW,
+                FEATHER_NEW,
+            )
+        };
+        let mesh = pool(sun, &hole.outline, patch, under, top, (rgb, gain, feather));
+        commands.spawn((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(light.clone()),
+            Transform::from_translation(-origin),
+            NotShadowCaster,
+            Pooled,
+            scenery.clone(),
+        ));
+    }
+}
+
 /// What lights the water and the air: for each of the roof's two holes, the
 /// light that comes down it, from the simulation's layout. `centre` is where
 /// the box these hang from has its middle, so the meshes can be in its own
@@ -449,22 +548,21 @@ pub fn spawn(
     palette: &Palette,
 ) {
     use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER};
+    // **The light in the air is the day as the pit sees it** ([`DayDown`]):
+    // from over a hole it is not there. What it lays on the floor is
+    // [`pools`].
+    let parent = commands
+        .spawn((
+            Transform::default(),
+            Visibility::default(),
+            ChildOf(parent),
+            DayDown,
+        ))
+        .id();
     let (under, top) = (SHELF_UNDER as f32, SHELF_TOP as f32);
-    // The pool is seen from above only; the shaft from outside and inside,
-    // by its faces' own winding (inward), so it is one layer of haze deep
-    // from wherever it is seen, not two.
-    let material = |materials: &mut Materials,
-                    cull: Option<bevy::render::render_resource::Face>| {
-        materials.standard.add(StandardMaterial {
-            base_color: Color::WHITE,
-            unlit: true,
-            alpha_mode: AlphaMode::Add,
-            cull_mode: cull,
-            double_sided: cull.is_none(),
-            ..default()
-        })
-    };
-    let pool_light = material(materials, None);
+    // The shaft is seen from outside and inside, by its faces' own winding
+    // (inward), so it is one layer of haze deep from wherever it is seen,
+    // not two.
     // Everything is built in world coordinates and moved into the box's own.
     let local = Transform::from_translation(-centre);
     // Index 1 is the great fall's hole (`look::lightwell::holes`): its pool
@@ -473,35 +571,20 @@ pub fn spawn(
     for (i, hole) in look::lightwell::holes().into_iter().enumerate() {
         let fall = i == 1;
         let sun = Vec3::from(hole.to_sun).normalize();
-        let Some(patch) = look::lightwell::patch(
+        if look::lightwell::patch(
             sun.to_array(),
             look::lightwell::bounds(&hole.outline),
             under,
             top,
             hole.floor,
-        ) else {
+        )
+        .is_none()
+        {
             continue;
-        };
+        }
         let k = (under - hole.floor) / sun.y;
         let slide = [sun.x * k, sun.z * k];
-        let (pool_rgb, pool_gain, shaft_rgb, feather) = if fall {
-            (FALL_DAYLIGHT, PATCH_GAIN_FALL, FALL_DAYLIGHT, FEATHER)
-        } else {
-            (
-                look::lightwell::new_pool(palette.lit_water()),
-                PATCH_GAIN_NEW,
-                palette.shaft(),
-                FEATHER_NEW,
-            )
-        };
-        let ground = meshes.add(pool(
-            sun,
-            &hole.outline,
-            patch,
-            under,
-            top,
-            (pool_rgb, pool_gain, feather),
-        ));
+        let shaft_rgb = if fall { FALL_DAYLIGHT } else { palette.shaft() };
         let (air, waves) = shaft(
             &hole.outline,
             hole.floor + 0.6,
@@ -516,13 +599,6 @@ pub fn spawn(
             waves,
             soft: Vec4::new(BEAM_SOFT, BEAM_NEAR, 0.0, 0.0),
         });
-        commands.spawn((
-            Mesh3d(ground),
-            MeshMaterial3d(pool_light.clone()),
-            local,
-            NotShadowCaster,
-            ChildOf(parent),
-        ));
         commands.spawn((
             Mesh3d(meshes.add(air)),
             MeshMaterial3d(beams),

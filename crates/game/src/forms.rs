@@ -424,6 +424,14 @@ impl Kit {
         self.p.len()
     }
 
+    /// Paint the vertices from `from` on again: `how` is given each one's
+    /// normal and its colour, in linear light.
+    pub fn repaint(&mut self, from: usize, how: impl Fn(Vec3, [f32; 4]) -> [f32; 4]) {
+        for (n, c) in self.n[from..].iter().zip(&mut self.c[from..]) {
+            *c = how(Vec3::from(*n), *c);
+        }
+    }
+
     /// Is it empty?
     pub fn is_empty(&self) -> bool {
         self.p.is_empty()
@@ -547,13 +555,13 @@ pub enum Form {
 /// (`sim::underfall::layout::lid`), none of which is drawn as a box; the one
 /// beyond the rent, out to the lid's end, carries the mesh.
 fn is_lid(arena: ArenaId, s: &Solid) -> bool {
-    use sim::underfall::layout::{SHELF_END_Z, SHELF_HALF, SHELF_TOP, SHELF_UNDER};
+    use sim::underfall::layout::{ROOF_TOP, SHELF_END_Z, SHELF_HALF, SHELF_UNDER};
     if arena != ArenaId::UNDERFALL {
         return false;
     }
     let f = |v: sim::Fx| v.to_f32_for_render();
     f(s.min.y) == SHELF_UNDER as f32
-        && f(s.max.y) == SHELF_TOP as f32
+        && f(s.max.y) == ROOF_TOP as f32
         && f(s.max.z) == SHELF_END_Z as f32
         && f(s.min.x) == -(SHELF_HALF as f32)
         && f(s.max.x) == SHELF_HALF as f32
@@ -882,22 +890,8 @@ pub fn build_parts(
     p: &Palette,
     near: bool,
 ) -> Option<(Mesh, Option<Mesh>)> {
-    build_all(form, size, seed, material, p, near).map(|(body, relief, _)| (body, relief))
-}
-
-/// [`build_parts`], and the lid's third mesh: what is seen only from above it
-/// (`summit::OnTheLid`).
-pub fn build_all(
-    form: Form,
-    size: Vec3,
-    seed: u32,
-    material: Material,
-    p: &Palette,
-    near: bool,
-) -> Option<(Mesh, Option<Mesh>, Option<Mesh>)> {
     let mut kit = Kit::new();
     let mut relief = Kit::new();
-    let mut above = Kit::new();
     match form {
         Form::Masonry => masonry(&mut kit, &mut relief, size, seed, p, near),
         Form::DryStone => dry_stone(&mut kit, size, seed, p),
@@ -913,12 +907,12 @@ pub fn build_all(
         Form::Basalt => basalt(&mut kit, size, seed, material, p),
         Form::Skyfall => skyfall(&mut kit, size, seed, p),
         Form::Shelf => shelf(&mut kit, size, seed, p),
-        Form::Lid => lid::lid(&mut kit, &mut relief, &mut above, size, seed, p),
+        Form::Lid => lid::lid(&mut kit, &mut relief, size, seed, p),
         Form::Rubble => rubble::rubble(&mut kit, size, seed, p, near),
         Form::Limb => limb::shelf(&mut kit, size, seed, false, p, near),
         Form::Perch => limb::shelf(&mut kit, size, seed, true, p, near),
         // Whole, with its own normals and no settling at its foot.
-        Form::Bluff => return Some((bluff::bluff(size, seed, p), None, None)),
+        Form::Bluff => return Some((bluff::bluff(size, seed, p), None)),
         Form::Plain => return None,
     }
     let (floor, reach) = (-size.y * 0.5, 0.6_f32.min(size.y * 0.5));
@@ -938,11 +932,7 @@ pub fn build_all(
         crate::shapes::lay_natural(&mut mesh, crate::shapes::NATURAL_STONE);
         crate::shapes::lay_bend(&mut mesh);
     }
-    Some((
-        mesh,
-        (!relief.is_empty()).then(|| relief.build()),
-        (!above.is_empty()).then(|| above.build()),
-    ))
+    Some((mesh, (!relief.is_empty()).then(|| relief.build())))
 }
 
 // ---------------------------------------------------------------------------
@@ -2143,95 +2133,6 @@ fn face_bands(seed: u32, total: f32) -> Vec<f32> {
     out.iter().map(|m| m / total).collect()
 }
 
-/// A crown of the fewest faces that is still a lump: two rings of six, for a
-/// canopy of hundreds.
-fn crown_lo(kit: &mut Kit, at: Vec3, radii: Vec3, seed: u32, rgb: [f32; 3]) {
-    crown_of(kit, at, radii, seed, rgb, (2, 6));
-}
-
-fn crown_of(
-    kit: &mut Kit,
-    at: Vec3,
-    radii: Vec3,
-    seed: u32,
-    rgb: [f32; 3],
-    (rings, segs): (usize, usize),
-) {
-    let point = |j: usize, k: usize| -> (Vec3, Vec3, [f32; 3]) {
-        let v = std::f32::consts::PI * j as f32 / rings as f32;
-        let a = std::f32::consts::TAU * (k % segs) as f32 / segs as f32;
-        let n = Vec3::new(v.sin() * a.cos(), v.cos(), v.sin() * a.sin());
-        let r = if j == 0 || j == rings {
-            1.0
-        } else {
-            0.82 + 0.36 * hash01(seed, (j * 17 + k % segs) as u32, 61)
-        };
-        (at + n * radii * r, n, look::growth::crown_shade(rgb, n.y))
-    };
-    for j in 0..rings {
-        for k in 0..segs {
-            let q = [
-                point(j, k),
-                point(j, k + 1),
-                point(j + 1, k + 1),
-                point(j + 1, k),
-            ];
-            kit.smooth_poly(&q.map(|c| c.0), &q.map(|c| c.1), &q.map(|c| c.2));
-        }
-    }
-}
-
-/// **A small tree of the canopy**, 10 to 20 m: a thin trunk and either one
-/// cone of needles or a crown of two or three lumps -- thirty-odd faces, so
-/// that hundreds of them are one mesh and no cost. `lean` is how far its top
-/// is carried off to the side.
-#[allow(clippy::too_many_arguments)]
-fn sapling_tree(
-    kit: &mut Kit,
-    base: Vec3,
-    h: f32,
-    conifer: bool,
-    lean: Vec3,
-    seed: u32,
-    bark: [f32; 3],
-    leaf: [f32; 3],
-) {
-    let r0 = (h * 0.025).max(0.18);
-    let top = |f: f32| base + lean * f * f + Vec3::Y * h * f;
-    if conifer {
-        kit.tube(base, top(0.4), r0, r0 * 0.6, 4, bark, None);
-        kit.tube(
-            top(0.18),
-            top(1.0),
-            h * (0.15 + 0.06 * hash01(seed, 0, 140)),
-            h * 0.01,
-            5,
-            ceil1(leaf),
-            Some(look::growth::tier_floor(ceil1(leaf))),
-        );
-    } else {
-        // A trunk into the crown and lumps round and above it, taller than
-        // wide: a tree, not a cap on a stalk.
-        kit.tube(base, top(0.55), r0, r0 * 0.55, 4, bark, None);
-        let c = top(0.64);
-        let rad = h * (0.2 + 0.06 * hash01(seed, 1, 140));
-        crown_lo(kit, c, Vec3::new(rad, rad * 1.15, rad), seed, ceil1(leaf));
-        for n in 0..2u32 {
-            if hash01(seed, 2 + n, 140) < 0.85 {
-                let a = hash01(seed, 3 + n, 140) * std::f32::consts::TAU;
-                let up = 0.1 + 0.5 * n as f32;
-                crown_lo(
-                    kit,
-                    c + Vec3::new(a.cos() * rad * 0.8, rad * up, a.sin() * rad * 0.8),
-                    Vec3::new(rad * 0.75, rad * 0.8, rad * 0.75),
-                    seed ^ (7 + n),
-                    ceil1(vary(leaf, hash01(seed, 4 + n, 140), 0.12)),
-                );
-            }
-        }
-    }
-}
-
 /// A fine strand hanging from `from` in two lengths, a little out of the
 /// vertical: a root, a vine, a rope of water. Three sides, thirty-odd
 /// vertices; the point of it is that there are a great many.
@@ -2670,14 +2571,14 @@ mod tests {
     /// The lid's boxes (`sim::underfall::layout::extras`): the ones of
     /// rock between its underside and top.
     fn lid_boxes() -> Vec<Solid> {
-        use sim::underfall::layout::{SHELF_TOP, SHELF_UNDER, extras, land};
+        use sim::underfall::layout::{ROOF_TOP, SHELF_UNDER, extras, land};
         extras(&land())
             .into_iter()
             .filter(|s| {
                 s.material == Material::Rock
                     && matches!(s.shape, sim::arena::Shape::Box)
                     && s.min.y.to_f32_for_render() == SHELF_UNDER as f32
-                    && s.max.y.to_f32_for_render() == SHELF_TOP as f32
+                    && s.max.y.to_f32_for_render() == ROOF_TOP as f32
             })
             .collect()
     }
@@ -2726,7 +2627,7 @@ mod tests {
     /// a few metres, and every vertex of the body stays in the lid's volume.
     #[test]
     fn the_lid_is_cut_to_the_outline_and_stays_in_its_volume() {
-        use sim::underfall::layout::{SHELF_END_Z, SHELF_TOP, SHELF_UNDER, extras, land};
+        use sim::underfall::layout::{ROOF_TOP, SHELF_END_Z, SHELF_TOP, SHELF_UNDER, extras, land};
         let p = look::palette::of(ArenaId::UNDERFALL);
         let carrier = lid_boxes()
             .into_iter()
@@ -2752,8 +2653,8 @@ mod tests {
             .iter()
             .map(|&(x, z)| [x as f32, z as f32])
             .collect();
-        let (lo, hi) = (SHELF_UNDER as f32 - o.y, SHELF_TOP as f32 - o.y);
-        let ground = summit::Top::new();
+        let (lo, hi) = (SHELF_UNDER as f32 - o.y, ROOF_TOP as f32 - o.y);
+        let ground = summit::Top::of(ROOF_TOP as f32);
         let mut deepest = 0.0f32;
         for q in &ps {
             let v = Vec3::from(*q);
@@ -2765,6 +2666,13 @@ mod tests {
                 lo - 2.0
             } else {
                 lo - 0.3 - pitroof::DOWN
+            };
+            // The wall round the great fall's hole also goes on up through
+            // the ten metres of ground over the roof, to the bowl's grass.
+            let hi = if by_the_fall {
+                SHELF_TOP as f32 - o.y
+            } else {
+                hi
             };
             assert!(
                 v.y >= lo - 1e-3 && v.y <= hi + 1e-3,

@@ -62,7 +62,7 @@ fn scene(on: bool) -> World {
     w.bred.on = on;
     let t = w.terrain();
     let (x, z) = (sim::Fx::from_int(0), sim::Fx::from_int(100));
-    w.players[0].pos = V3::new(x, t.floor_below(V3::new(x, sim::Fx::from_int(500), z)), z);
+    w.players[0].pos = V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
     // A first second for them to wake.
     for f in 0..60 {
         w.advance(script(f));

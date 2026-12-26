@@ -105,8 +105,9 @@ pub fn spawn(
     mut hunter: ResMut<Hunter>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut plain: ResMut<Assets<StandardMaterial>>,
+    storey: Res<crate::storey::Storey>,
 ) {
-    if hunter.root.is_some() || !wanted(&sim.cur) {
+    if hunter.root.is_some() || !wanted(&sim.cur) || storey.bowl() {
         return;
     }
     let reaver = crate::models::model_of(sim::Class::ShadowReaver).expect("the Reaver has a model");
@@ -469,11 +470,12 @@ pub fn pose(
     hunter: Res<Hunter>,
     mut seen: Query<&mut Visibility>,
     mut places: Query<&mut Transform, Without<crate::Fighter>>,
+    storey: Res<crate::storey::Storey>,
 ) {
     let Some(root) = hunter.root else {
         return;
     };
-    let here = wanted(&sim.cur) && hunter.joints.is_some();
+    let here = wanted(&sim.cur) && !storey.bowl() && hunter.joints.is_some();
     if let Ok(mut v) = seen.get_mut(root) {
         v.set_if_neq(if here {
             Visibility::Inherited

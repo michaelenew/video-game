@@ -51,13 +51,16 @@ impl Climb {
     }
 }
 
+/// A walk and the body it was worked out for, once there is one.
+type Walked = Option<((u64, i32, u8), Walk)>;
+
 #[derive(Resource, Default)]
 pub struct Heels {
     pub seat: [Heel; MAX_PLAYERS],
     /// Each seat's walker: its mood and where it is going.
     walker: [Walker; MAX_PLAYERS],
     /// Each seat's walk and size, and the body they were worked out for.
-    walk: [Option<((u64, i32, u8), Walk)>; MAX_PLAYERS],
+    walk: [Walked; MAX_PLAYERS],
     /// Where the world's coordinates were last frame.
     origin: Option<Vec3>,
 }

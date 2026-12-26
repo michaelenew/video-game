@@ -218,9 +218,14 @@ pub fn update(
     mut names: Query<(&Name, &mut TextFont), Without<Words>>,
     mut colours: Query<(&mut TextColor, Has<Words>), Or<(With<Words>, With<Name>)>>,
     mut hushed: Query<&mut Visibility, With<Hushed>>,
+    storey: Res<crate::storey::Storey>,
 ) {
     // The rock's offer at the top of the climb wins over the hunter.
-    let camp = sim.camp.as_ref().filter(|_| !sim.cur.may_step_up(0));
+    // The hunter and his words are the pit's.
+    let camp = sim
+        .camp
+        .as_ref()
+        .filter(|_| !sim.cur.may_step_up(0) && !storey.bowl());
     let says = camp.and_then(|c| c.saying(&sim.cur));
     // A line due and not yet heard (the frame between two) is still his turn,
     // but the fade never rises with no words to stand on it: a game stopped

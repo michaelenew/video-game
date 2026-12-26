@@ -1,0 +1,400 @@
+From 092b91c5c74474946d384a89da9c187c9cef235a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:57:10 +0000
+Subject: [PATCH] Look, not to offer yet: threads of water where an Underfall
+ fall's sheet is near the eye
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018Vt8Z1XjTGPW9Qxo2SX8hh
+---
+ crates/game/src/crystal.rs |   9 +-
+ crates/game/src/cut.wgsl   |  42 ++++++++--
+ crates/game/src/scale.rs   | 166 ++++++++++++++++++++++++++++++++++++-
+ crates/game/src/stream.rs  |  15 +++-
+ crates/game/src/window.rs  |  33 +++++++-
+ 5 files changed, 253 insertions(+), 12 deletions(-)
+
+diff --git a/crates/game/src/crystal.rs b/crates/game/src/crystal.rs
+index b9913b38..25cde148 100644
+--- a/crates/game/src/crystal.rs
++++ b/crates/game/src/crystal.rs
+@@ -1058,7 +1058,14 @@ impl Plugin for CrystalPlugin {
+             .init_resource::<Baked>()
+             .add_systems(
+                 Update,
+-                (tell, lights, crate::scale::run, crate::scale::drift, crate::scale::near_the_eye)
++                (
++                    tell,
++                    lights,
++                    crate::scale::run,
++                    crate::scale::drift,
++                    crate::scale::near_the_eye,
++                    crate::scale::thin_the_falls,
++                )
+                     .after(crate::stream::stream),
+             );
+     }
+diff --git a/crates/game/src/cut.wgsl b/crates/game/src/cut.wgsl
+index 136d19ef..bc39b6ec 100644
+--- a/crates/game/src/cut.wgsl
++++ b/crates/game/src/cut.wgsl
+@@ -13,23 +13,55 @@
+ // ending at an edge. The window runs along the line from `eye` to `cut.xyz`,
+ // `cut.w` across at that end and narrower toward the eye, and stops short of
+ // the fighter, so what they stand on stays solid. None where `cut.w` is
+-// zero.
++// zero. **Below nought is a torn window** (the Underfall's falls): as wide,
++// its edge in long ragged tongues down the water and never a line.
+ fn window(cut: vec4<f32>, eye: vec3<f32>, at: vec3<f32>) -> f32 {
+-    if (cut.w <= 0.0) {
++    if (cut.w == 0.0) {
+         return 0.0;
+     }
++    var w = cut.w;
++    var tear = 0.0;
++    if (w < 0.0) {
++        w = -w;
++        tear = torn(at);
++    }
+     let to = cut.xyz - eye;
+     let t = dot(at - eye, to) / max(dot(to, to), 1e-4);
+-    if (t <= 0.0 || t >= 0.85) {
++    // A torn window has no far end: a sheet is higher than the line to the
++    // fighter is long, and stopping there ruled it off level across the top.
++    let torn_one = cut.w < 0.0;
++    if (t <= 0.0 || (!torn_one && t >= 0.85)) {
+         return 0.0;
+     }
+     let off = length(at - (eye + to * t));
+-    let r = cut.w * (0.5 + 0.5 * t);
++    let r = w * (0.5 + 0.5 * min(t, 1.0)) * (1.0 + 0.6 * tear);
+     let across = 1.0 - smoothstep(0.3 * r, r, off);
+-    let along = 1.0 - smoothstep(0.7, 0.85, t);
++    let along = select(1.0 - smoothstep(0.7, 0.85, t), 1.0, torn_one);
+     return across * along;
+ }
+ 
++// How far a torn edge is out or in here, -0.5..0.5: narrow tongues across
++// the water, each long down it.
++fn torn(at: vec3<f32>) -> f32 {
++    let x = at.x + 0.37 * at.z;
++    let fine = lumps(x * 2.3, 0.0) - 0.5;
++    let broad = lumps(x * 0.55, at.y * 0.12) - 0.5;
++    let run = lumps(x * 5.0, at.y * 0.45) - 0.5;
++    return clamp(0.5 * fine + 0.6 * broad + 0.35 * run, -0.5, 0.5);
++}
++
++fn lump(x: f32, y: f32) -> f32 {
++    return fract(sin(x * 127.1 + y * 311.7) * 43758.5453);
++}
++
++fn lumps(x: f32, y: f32) -> f32 {
++    let i = floor(vec2<f32>(x, y));
++    let f = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), fract(vec2<f32>(x, y)));
++    let low = mix(lump(i.x, i.y), lump(i.x + 1.0, i.y), f.x);
++    let high = mix(lump(i.x, i.y + 1.0), lump(i.x + 1.0, i.y + 1.0), f.x);
++    return mix(low, high, f.y);
++}
++
+ // Is this point at the window's rim or inside it: the window grown a little
+ // either way. What the outline asks of the nearer side of an edge before it
+ // inks it (`outline.wgsl`): the wood around the window stands in front of
+diff --git a/crates/game/src/scale.rs b/crates/game/src/scale.rs
+index e5a243e9..2d6f7b1a 100644
+--- a/crates/game/src/scale.rs
++++ b/crates/game/src/scale.rs
+@@ -151,7 +151,11 @@ pub fn mist(
+         // Under the roof a card stands on the water and never through it:
+         // its own soft rim is its foot, where a card cut by the water ends
+         // in a ruled line.
+-        let rise = if cave { rise.max(radius.1 - half) } else { rise };
++        let rise = if cave {
++            rise.max(radius.1 - half)
++        } else {
++            rise
++        };
+         let at = Vec3::new(u * reach, rise, -size.z * 0.5 - m * 0.5 * hash01(s, d, 45));
+         // Thinner as it climbs: the foot is where the spray is.
+         let strength = gain * (1.0 - 0.6 * fy) * (0.7 + 0.3 * hash01(s, d, 47));
+@@ -422,7 +426,7 @@ pub fn streaks(
+     size: Vec3,
+     top: f32,
+     seed: u32,
+-) {
++) -> [Handle<StandardMaterial>; 2] {
+     let (half, wide) = (size.y * 0.5, size.x * 0.5);
+     let s = seed % 977;
+     let mesh = meshes.add(strip());
+@@ -472,6 +476,164 @@ pub fn streaks(
+             ChildOf(parent),
+         ));
+     }
++    [bright, faint]
++}
++
++/// The alpha of the streaks' two paints, whole.
++const STREAKS: [f32; 2] = [0.9, 0.28];
++/// A thread's strength (`light.wgsl`, the light that streams down).
++const THREAD: f32 = 0.55;
++/// How long a thread's dashes are, metres: at the shader's beat, about
++/// nineteen metres a second.
++const DASH: f32 = 10.0;
++
++/// **What hangs where an Underfall fall's sheet was**, once the eye is near
++/// it and the sheet has opened (`window`): narrow broken threads of water at
++/// its face, running down on the simulation's frame, and a little spray at
++/// the foot. Each gives way to an eye within three metres (`light.wgsl`).
++#[derive(Component)]
++pub struct Threads {
++    lo: Vec2,
++    hi: Vec2,
++    streaks: [Handle<StandardMaterial>; 2],
++}
++
++/// The threads of a fall whose box is `lo` to `hi` on the map, hung from
++/// `parent` at its middle, up to `top`.
++#[allow(clippy::too_many_arguments)]
++pub fn threads(
++    commands: &mut Commands,
++    meshes: &mut Assets<Mesh>,
++    materials: &mut Materials,
++    parent: Entity,
++    (lo, hi): (Vec3, Vec3),
++    top: f32,
++    streaks: [Handle<StandardMaterial>; 2],
++    seed: u32,
++) {
++    let size = hi - lo;
++    let (half, wide) = (size.y * 0.5, size.x * 0.5);
++    let s = seed % 977;
++    let (top, low) = (top.min(half), -half + 0.2);
++    let height = (top - low).max(1.0);
++    let rgb = look::cave::FALL_STREAK;
++    let lean = |y: f32| -size.z * 0.5 * (1.0 - (y + half) / size.y) - 0.3;
++    let mut sheet = crate::lightwell::Sheet::default();
++    let count = if size.x > 20.0 { 34u32 } else { 14 };
++    for r in 0..count {
++        // Spread evenly and then shaken, so there are no bare halves.
++        let u = ((r as f32 + hash01(s, r, 71)) / count as f32 - 0.5) * 2.0 * wide * 0.95;
++        let w = 0.05 + 0.25 * hash01(s, r, 72).powi(2);
++        let phase = 0.95 * hash01(s, r, 73);
++        let strength = THREAD * (0.45 + 0.55 * hash01(s, r, 74));
++        let mut from = height * 0.12 * hash01(s, r, 75);
++        for k in 0..8 {
++            if from >= height {
++                break;
++            }
++            let to = (from + 6.0 + 30.0 * hash01(s, r * 9 + k, 76)).min(height);
++            let drift = |k: u32| (hash01(s, r * 9 + k, 77) - 0.5) * 0.7;
++            let corner = [
++                (from, drift(k), -1.0),
++                (from, drift(k), 1.0),
++                (to, drift(k + 1), 1.0),
++                (to, drift(k + 1), -1.0),
++            ];
++            let base = sheet.p.len() as u32;
++            for (down, x, side) in corner {
++                let y = top - down;
++                sheet.lit(
++                    Vec3::new(u + x + side * w, y, lean(y)),
++                    Vec3::ZERO,
++                    rgb,
++                    strength,
++                    [side, 0.4 * down / height],
++                    [2.0 + phase, height / (DASH * 0.4)],
++                );
++            }
++            // Both ways round: the material culls the backs.
++            sheet
++                .i
++                .extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2].map(|i| base + i));
++            from = to + 2.0 + 9.0 * hash01(s, r * 9 + k, 78);
++        }
++    }
++    // The spray low down.
++    for m in 0..count * 2 {
++        let at = Vec3::new(
++            (hash01(s, m, 81) - 0.5) * 2.0 * wide,
++            low + 2.5 * hash01(s, m, 82),
++            lean(low) - 2.5 * hash01(s, m, 83),
++        );
++        let base = sheet.p.len() as u32;
++        for uv in [[-1.0f32, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]] {
++            sheet.lit(
++                at,
++                Vec3::new(0.08 + 0.14 * hash01(s, m, 84), 1.0, 0.0),
++                rgb,
++                0.45,
++                uv,
++                [1.0 + 0.95 * hash01(s, m, 85), 3.0],
++            );
++        }
++        sheet.i.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
++    }
++    let light = materials.lights.add(crate::lightwell::Light::climb());
++    commands.spawn((
++        Mesh3d(meshes.add(sheet.build())),
++        MeshMaterial3d(light),
++        Transform::default(),
++        Visibility::Hidden,
++        bevy::render::mesh::MeshTag(0),
++        bevy::pbr::NotShadowCaster,
++        bevy::render::view::NoFrustumCulling,
++        Threads {
++            lo: lo.xz(),
++            hi: hi.xz(),
++            streaks,
++        },
++        ChildOf(parent),
++    ));
++}
++
++/// **Each frame**: the threads come as the sheet opens, and the broad
++/// streaks that rode on it go with it.
++pub fn thin_the_falls(
++    sim: Res<crate::Sim>,
++    stream: Res<crate::stream::Stream>,
++    camera: Query<&Transform, With<crate::MainCamera>>,
++    mut falls: Query<(
++        &Threads,
++        &mut Visibility,
++        &mut bevy::render::mesh::MeshTag,
++        &mut bevy::pbr::NotShadowCaster,
++    )>,
++    mut paints: ResMut<Assets<StandardMaterial>>,
++) {
++    let Ok(eye) = camera.single() else {
++        return;
++    };
++    let eye = (eye.translation + stream.origin().unwrap_or(Vec3::ZERO)).xz();
++    for (f, mut seen, mut tag, mut mark) in &mut falls {
++        let open = crate::window::torn_open(eye, f.lo, f.hi);
++        seen.set_if_neq(if open > 0.0 {
++            Visibility::Inherited
++        } else {
++            Visibility::Hidden
++        });
++        let level = (open * 255.0) as u32;
++        crate::lightwell::send(&mut tag, &mut mark, level << 24 | sim.cur.frame & 0xff_ffff);
++        for (paint, whole) in f.streaks.iter().zip(STREAKS) {
++            let want = whole * (1.0 - open);
++            if paints
++                .get(paint)
++                .is_some_and(|m| (m.base_color.alpha() - want).abs() > 0.01)
++                && let Some(m) = paints.get_mut(paint)
++            {
++                m.base_color.set_alpha(want);
++            }
++        }
++    }
+ }
+ 
+ /// **Each frame**: the streaks run down the fall, on the simulation's
+diff --git a/crates/game/src/stream.rs b/crates/game/src/stream.rs
+index 0e32a9f4..479613de 100644
+--- a/crates/game/src/stream.rs
++++ b/crates/game/src/stream.rs
+@@ -1578,14 +1578,25 @@ impl BoxKit<'_, '_, '_, '_> {
+             // foot (`scale::streaks`, on the simulation's clock).
+             if look.id == ArenaId::UNDERFALL {
+                 let roof = sim::underfall::layout::SHELF_UNDER as f32 - (lo.y + hi.y) * 0.5;
+-                crate::scale::streaks(
++                let seed = crate::forms::seed_of((lo + hi) * 0.5, hi - lo);
++                let paints = crate::scale::streaks(
+                     self.commands,
+                     self.meshes,
+                     self.materials,
+                     e,
+                     hi - lo,
+                     roof,
+-                    crate::forms::seed_of((lo + hi) * 0.5, hi - lo),
++                    seed,
++                );
++                crate::scale::threads(
++                    self.commands,
++                    self.meshes,
++                    self.materials,
++                    e,
++                    (lo, hi),
++                    roof,
++                    paints,
++                    seed,
+                 );
+             }
+         }
+diff --git a/crates/game/src/window.rs b/crates/game/src/window.rs
+index b48584d5..81d2843c 100644
+--- a/crates/game/src/window.rs
++++ b/crates/game/src/window.rs
+@@ -37,6 +37,18 @@ const FALL_OPEN: f32 = 8.0;
+ const FALL_PAST: f32 = 30.0;
+ const FALL_WIDTH: f32 = 36.0;
+ 
++/// The Underfall's falls open all at once rather than by degrees: all open
++/// from this near, metres, and this wide, so that none of the sheet is left
++/// across the picture.
++const TORN_OPEN: f32 = 18.0;
++const TORN_WIDTH: f32 = 80.0;
++
++/// How open an Underfall fall's window is with the eye at `eye`.
++pub(crate) fn torn_open(eye: Vec2, lo: Vec2, hi: Vec2) -> f32 {
++    let off = (lo - eye).max(eye - hi).max(Vec2::ZERO).length();
++    ((FALL_FROM - off) / (FALL_FROM - TORN_OPEN)).clamp(0.0, 1.0)
++}
++
+ /// A fall's paints, and its footprint in the map's coordinates.
+ struct Fall {
+     pair: Pair,
+@@ -198,6 +210,7 @@ pub fn follow(
+     mut paints: ResMut<Assets<Paint>>,
+     mut outlines: Query<&mut crate::outline::Outline>,
+     camera: Query<&Transform, With<crate::MainCamera>>,
++    sim: Res<crate::Sim>,
+     mut ghosts: Query<(&Ghost, &mut Visibility)>,
+ ) {
+     let f = rig.0.focus();
+@@ -222,8 +235,16 @@ pub fn follow(
+     );
+     let to = cut.truncate() - eye.translation;
+     let past = cut.truncate() + to.normalize_or_zero() * FALL_PAST;
++    // The Underfall's falls open to nothing at all, torn at the edge, and
++    // threads hang where the sheet was (`scale::threads`): their window is
++    // told as a width below nought (`cut.wgsl`), and they have no ghost.
++    let torn = sim::underfall::is(sim.cur.arena);
+     for f in &windows.falls {
+-        let wide = FALL_WIDTH * fall_open(a, f.lo, f.hi);
++        let wide = if torn {
++            -TORN_WIDTH * torn_open(a, f.lo, f.hi)
++        } else {
++            FALL_WIDTH * fall_open(a, f.lo, f.hi)
++        };
+         for h in [&f.pair.0, &f.pair.1] {
+             if let Some(p) = paints.get_mut(h) {
+                 p.cut = past.extend(wide);
+@@ -231,7 +252,8 @@ pub fn follow(
+         }
+     }
+     for (g, mut v) in &mut ghosts {
+-        v.set_if_neq(if g.near(a, b, g.pad) {
++        let gone = torn && g.pad == FALL_FROM;
++        v.set_if_neq(if !gone && g.near(a, b, g.pad) {
+             Visibility::Inherited
+         } else {
+             Visibility::Hidden
+@@ -253,6 +275,13 @@ mod tests {
+         assert_eq!(fall_open(Vec2::new(0.0, 592.0), lo, hi), 1.0);
+     }
+ 
++    #[test]
++    fn an_underfall_fall_is_all_open_well_before_the_eye_is_at_it() {
++        let (lo, hi) = (Vec2::new(-18.0, 586.0), Vec2::new(18.0, 598.0));
++        assert_eq!(torn_open(Vec2::new(0.0, 561.0), lo, hi), 0.0);
++        assert_eq!(torn_open(Vec2::new(0.0, 568.0), lo, hi), 1.0);
++    }
++
+     #[test]
+     fn a_ghost_is_near_a_line_that_crosses_or_passes_it() {
+         let g = Ghost::over(Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, 1.0, 2.0));
+-- 
+2.43.0
+
