@@ -511,3 +511,254 @@ fn it_is_after_different_people() {
     }
     assert!(blows.iter().filter(|&&n| n > 0).count() >= 3, "{blows:?}");
 }
+
+// ---------------------------------------------------------------------------
+// The run
+// ---------------------------------------------------------------------------
+
+/// One frame of a ride as a test reads it.
+#[derive(Clone, Copy)]
+struct Ridden {
+    doing: Doing,
+    beating: bool,
+    socket: [V3; 2],
+    taut: [bool; 2],
+    cart: f32,
+    wind: f32,
+}
+
+/// **Ride it** with the lines of `irons` fast, until it goes under or `frames`
+/// are up.
+fn ride(irons: usize, frames: u32) -> (World, Vec<Ridden>) {
+    let mut w = World::quarry_ride(sim::class::MOVERS, 1);
+    if irons < 2 {
+        w.cart.irons[1] = Default::default();
+    }
+    let mut seen = Vec::new();
+    for _ in 0..frames {
+        for p in w.players.iter_mut().take(5) {
+            p.health = 1000;
+        }
+        w.advance([Input::default(); 5]);
+        let l = w.bred.live[0];
+        let tail = Tail::of(&l);
+        let told = w.cart_pull();
+        seen.push(Ridden {
+            doing: tail.doing(),
+            beating: tail.beating().is_some(),
+            socket: [6, 8].map(|n| quarry::socket(&l, n).expect("stripped")),
+            taut: [0, 1].map(|k| told.irons[k].taut),
+            cart: f(told.speed),
+            wind: f(tail.wind()),
+        });
+        if tail.doing() == Doing::Under {
+            break;
+        }
+    }
+    (w, seen)
+}
+
+/// **Seconds until its wind is gone with `irons` lines held taut**: before
+/// each frame the drums are wound to a metre short of the far end, as a loaded
+/// cart that keeps up would have them.
+fn tired_in(irons: usize) -> f32 {
+    let mut w = World::quarry_ride(sim::class::MOVERS, 1);
+    if irons < 2 {
+        w.cart.irons[1] = Default::default();
+    }
+    for k in 0..60 * 60 {
+        for p in w.players.iter_mut().take(5) {
+            p.health = 1000;
+        }
+        for n in 0..irons {
+            let from = w.cart.at(sim::cart_shape::PIVOTS[n]);
+            let d = sim::math::wide_flat_dist(from, w.cart.irons[n].at);
+            w.cart.irons[n].paid = d.sub(Fx::ONE);
+            w.cart.irons[n].state = sim::cart::IronState::Taut;
+        }
+        w.advance([Input::default(); 5]);
+        if Tail::of(&w.bred.live[0]).spent() {
+            return k as f32 / 60.0;
+        }
+    }
+    f32::MAX
+}
+
+/// **Fresh to spent in about fourteen seconds with both lines taut, about
+/// twenty-five with one, and never with none.**
+#[test]
+fn two_lines_tire_it_in_fourteen_seconds_one_in_twenty_five_none_never() {
+    let (two, one) = (tired_in(2), tired_in(1));
+    println!("spent in {two:.1} s with two lines, {one:.1} with one");
+    assert!((12.0..17.0).contains(&two), "{two}");
+    assert!((21.0..29.0).contains(&one), "{one}");
+    let mut w = World::quarry_hunt([Class::Champion], 20, 1);
+    for _ in 0..3000 {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+        let tail = Tail::of(&w.bred.live[0]);
+        assert_eq!(tail.wind(), Fx::ONE);
+        assert!(!matches!(tail.doing(), Doing::Run | Doing::Sinks));
+    }
+}
+
+/// **It tears loose and runs, tires, and sounds**: its wind gone, four more
+/// seconds at its slow pace and it goes under, and stays there while a line is
+/// in it.
+#[test]
+fn spent_it_runs_on_and_sounds() {
+    let (mut w, seen) = ride(2, 60 * 40);
+    assert_eq!(seen[0].doing, Doing::Run);
+    let spent = seen.iter().position(|r| r.wind == 0.0).expect("spent") as f32 / 60.0;
+    let sinks = seen.iter().position(|r| r.doing == Doing::Sinks).unwrap() as f32 / 60.0;
+    println!("spent at {spent:.1} s, sinks at {sinks:.1} s");
+    for (k, r) in seen.iter().enumerate().step_by(60) {
+        println!(
+            "{:2} s {:?} wind {:.2} cart {:.1} m/s taut {:?}",
+            k / 60,
+            r.doing,
+            r.wind,
+            r.cart,
+            r.taut
+        );
+    }
+    assert!((3.0..7.0).contains(&(sinks - spent)));
+    assert!(seen.iter().any(|r| r.beating), "it never beat the ground");
+    assert_eq!(seen.last().unwrap().doing, Doing::Under);
+    let at = w.bred.live[0].pos();
+    for _ in 0..600 {
+        w.advance([Input::default(); 5]);
+    }
+    assert_eq!(Tail::of(&w.bred.live[0]).doing(), Doing::Under);
+    assert!(Tail::of(&w.bred.live[0]).spent());
+    assert_eq!(w.bred.live[0].pos(), at, "it swam about, towing");
+}
+
+/// **What a line made fast to it sees is smooth**: its socket never jumps,
+/// and on a steady stretch no line goes slack and taut more than twice a
+/// second; the cart behind it goes at the tail's pace and slows as it tires.
+#[test]
+fn the_lines_on_it_see_it_move_smoothly_and_drag_the_cart() {
+    let (_, seen) = ride(2, 60 * 40);
+    let mut most = [0.0f32; 2];
+    for p in seen.windows(2) {
+        for k in 0..2 {
+            let d = V3::new(
+                p[1].socket[k].x.sub(p[0].socket[k].x),
+                Fx::ZERO,
+                p[1].socket[k].z.sub(p[0].socket[k].z),
+            );
+            let flat = f(sim::math::wide_len(d));
+            let which = (p[1].beating || p[0].beating) as usize;
+            most[which] = most[which].max(flat);
+        }
+    }
+    println!(
+        "a socket goes at most {:.2} m a frame running, {:.2} in a beat",
+        most[0], most[1]
+    );
+    // Its run at 21 m/s and its whip at some 12, and a little.
+    let allows = f(t::quarry_runs()) * 1.7 / 60.0;
+    assert!(most[0] < allows, "{} m", most[0]);
+    assert!(most[1] < 2.0 * allows, "{} m in a beat", most[1]);
+    // Steady: from the fourth second until it is spent.
+    let steady = &seen[240..seen.iter().position(|r| r.wind == 0.0).unwrap()];
+    for k in 0..2 {
+        let turns: Vec<usize> = (1..steady.len())
+            .filter(|&i| steady[i].taut[k] != steady[i - 1].taut[k])
+            .collect();
+        let worst = (0..turns.len())
+            .map(|i| {
+                turns[i..]
+                    .iter()
+                    .take_while(|&&t| t < turns[i] + 60)
+                    .count()
+            })
+            .max()
+            .unwrap_or(0);
+        let held = steady.iter().filter(|r| r.taut[k]).count() * 100 / steady.len();
+        println!(
+            "line {k}: {} changes, {worst} in the worst second, taut {held}% of it",
+            turns.len()
+        );
+        // There and back is twice.
+        assert!(worst <= 4, "line {k}: {worst} changes in a second");
+    }
+    let mean = |from: usize, to: usize| {
+        let s = &seen[from * 60..to * 60];
+        s.iter().map(|r| r.cart).sum::<f32>() / s.len() as f32
+    };
+    let (early, late) = (mean(3, 6), mean(11, 14));
+    let last = &seen[seen.iter().position(|r| r.wind == 0.0).unwrap() + 120..];
+    let slow = last.iter().take(60).map(|r| r.cart).sum::<f32>() / 60.0;
+    println!("the cart: {early:.1} m/s early, {late:.1} later, {slow:.1} once it is spent");
+    assert!((15.0..22.5).contains(&early), "{early}");
+    assert!(late < early - 3.0);
+    assert!((3.0..9.0).contains(&slow), "{slow}");
+}
+
+/// **Both lines cut, it stops, turns and fights again**, with what wind it had.
+#[test]
+fn cut_loose_it_pulls_up_and_fights() {
+    let mut w = World::quarry_ride([Class::Champion], 1);
+    let step = |w: &mut World| {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+    };
+    for _ in 0..360 {
+        step(&mut w);
+    }
+    for i in &mut w.cart.irons {
+        i.state = sim::cart::IronState::Cut;
+    }
+    step(&mut w);
+    let wind = Tail::of(&w.bred.live[0]).wind();
+    let mut was = w.bred.live[0].pos();
+    let mut pieces = quarry::pieces(&w.bred.live[0]);
+    for k in 0..240 {
+        step(&mut w);
+        let now = w.bred.live[0].pos();
+        let went = f(sim::math::wide_len(now.sub(was)));
+        assert!(went < 0.4, "{went}");
+        // Stood, until it goes under after the crew it has left behind.
+        let up = Tail::of(&w.bred.live[0]).doing() == Doing::Loom;
+        assert!(!up || k < 80 || went == 0.0, "still going at frame {k}");
+        was = now;
+        let next = quarry::pieces(&w.bred.live[0]);
+        for (a, b) in pieces.iter().zip(&next) {
+            let d = f(sim::math::wide_len(a.at.sub(b.at)));
+            assert!(d < 5.0, "a piece went {d} m in a frame");
+        }
+        pieces = next;
+    }
+    let tail = Tail::of(&w.bred.live[0]);
+    assert!(!matches!(tail.doing(), Doing::Run | Doing::Sinks));
+    assert_eq!(tail.wind(), wind);
+}
+
+/// **Blows inside its sockets rouse it**, once and for good; blows on its
+/// plates do not.
+#[test]
+fn what_it_takes_inside_a_socket_rouses_it() {
+    let mut w = alone(20, 1);
+    for _ in 0..400 {
+        w.players[0].health = 1000;
+        w.advance([Input::default(); 2]);
+    }
+    w.strip_quarry(8);
+    let at = quarry::pieces(&w.bred.live[0])[8].at;
+    let plated = quarry::pieces(&w.bred.live[0])[2].at;
+    for _ in 0..3 {
+        w.bred.hurt_at(0, 100, plated);
+    }
+    assert!(!Tail::of(&w.bred.live[0]).roused());
+    let mut blows = 0;
+    while !Tail::of(&w.bred.live[0]).roused() {
+        w.bred.hurt_at(0, 300, at);
+        blows += 1;
+        assert!(blows < 10);
+    }
+    assert_eq!(blows, (t::quarry_roused() + 299) / 300);
+    w.advance([Input::default(); 2]);
+    assert!(Tail::of(&w.bred.live[0]).roused());
+}

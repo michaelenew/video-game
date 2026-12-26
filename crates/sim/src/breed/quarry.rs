@@ -20,8 +20,10 @@ use super::strike::{Hit, Sphere};
 use super::world::{Live, MAX_BALLS, PartBox};
 use super::*;
 use crate::beast::MAX_PARTS;
+use crate::cart::FarEnd;
 use crate::fixed::{cos_turns, sin_turns};
-use crate::math::{V3, atan2_turns, smoothstep, wide_flat_dist, wide_len};
+use crate::irons::CartPull;
+use crate::math::{TAU, V3, atan2_turns, smoothstep, wide_flat_dist, wide_len};
 use crate::tuning as t;
 
 /// Its row: past every animal's of the table, which it is not one of.
@@ -90,6 +92,10 @@ pub enum Doing {
     Dive = 6,
     /// Dead, and down.
     Dead = 7,
+    /// **Irons in it, and running**, its tail behind it toward the cart.
+    Run = 8,
+    /// Spent, going under as it runs: a whale sounding.
+    Sinks = 9,
 }
 
 impl Doing {
@@ -102,6 +108,8 @@ impl Doing {
             5 => Doing::Held,
             6 => Doing::Dive,
             7 => Doing::Dead,
+            8 => Doing::Run,
+            9 => Doing::Sinks,
             _ => Doing::Under,
         }
     }
@@ -137,8 +145,20 @@ pub struct Tail {
     /// Frames it is still held, and until it can be held again.
     hold: u16,
     again: u16,
-    /// How spent it is, frames of rest it owes.
-    spent: u16,
+    /// Frames of rest it owes; on the run, frames it has left once its wind
+    /// is gone.
+    rests: u16,
+    /// Its wind, [`FULL`] when fresh. It never comes back from nought.
+    wind: u16,
+    /// Which way its root is going on the run, raw turns.
+    heading: i16,
+    /// Which way round the lane it went.
+    clockwise: bool,
+    /// What it has taken inside its sockets, and whether that was too much.
+    pain: u16,
+    roused: bool,
+    /// How many were hunting it when it woke.
+    seats: u8,
     /// The move before this one, so it is not a third time the same.
     twice: bool,
     /// The seat it is after, and how many blows running it has chosen them.
@@ -191,8 +211,14 @@ impl Tail {
             open,
             hold: s[2].frame,
             again: s[2].size,
-            spent: s[2].x as u16,
-            twice: s[2].flags != 0,
+            rests: s[2].x as u16,
+            wind: s[2].vx as u16,
+            heading: s[2].vz,
+            twice: s[2].flags & 1 != 0,
+            roused: s[2].flags & 2 != 0,
+            clockwise: s[2].flags & 4 != 0,
+            seats: (s[2].flags >> 4) + 1,
+            pain: l.brain.rng[1] as u16,
             after: s[2].y as u8,
             times: s[2].z as u8,
             rng: l.brain.rng[0],
@@ -217,8 +243,14 @@ impl Tail {
         let s = &mut l.brain.seen[2];
         s.frame = self.hold;
         s.size = self.again;
-        s.x = self.spent as i16;
-        s.flags = self.twice as u8;
+        s.x = self.rests as i16;
+        s.vx = self.wind as i16;
+        s.vz = self.heading;
+        s.flags = self.twice as u8
+            | (self.roused as u8) << 1
+            | (self.clockwise as u8) << 2
+            | (self.seats.saturating_sub(1).min(15)) << 4;
+        l.brain.rng[1] = self.pain as u32;
         s.y = self.after as i16;
         s.z = self.times as i16;
         l.brain.last = self.now.doing as u8;
@@ -302,6 +334,49 @@ impl Tail {
     /// How far plate `n` stands open, nought to one.
     pub fn open(&self, n: usize) -> Fx {
         Fx::ratio(self.open[n] as i32, 255)
+    }
+
+    /// What is left of its wind, nought to one.
+    pub fn wind(&self) -> Fx {
+        Fx::ratio(self.wind as i32, FULL as i32)
+    }
+
+    /// **It has run itself out.** The body's part of the fight starts here.
+    pub fn spent(&self) -> bool {
+        self.wind == 0
+    }
+
+    /// **It has been hurt past what it will bear**, once and for good: the
+    /// body's rising will hang on it.
+    pub fn roused(&self) -> bool {
+        self.roused
+    }
+
+    /// The slam it is beating the ground with on the run, if it is in one:
+    /// frames into it, and which side of the cart.
+    fn beat(&self) -> Option<(i32, Fx)> {
+        if self.now.doing != Doing::Run {
+            return None;
+        }
+        beat_at(self.now.frame)
+    }
+
+    /// **The frame of it that warns**, and lands: frames into a slam on the
+    /// run. For a test and a picture.
+    pub fn beating(&self) -> Option<i32> {
+        self.beat().map(|b| b.0)
+    }
+
+    /// Ready to be ridden: standing, its end toward `aim`, turns. For
+    /// [`crate::World::quarry_ride`].
+    pub(crate) fn stand_toward(&mut self, aim: Fx) {
+        self.now = Stage {
+            doing: Doing::Loom,
+            frame: 2 * BLENDS,
+            aim,
+            far: fx(20, 1),
+        };
+        self.was = self.now;
     }
 
     /// Is any of it lying where it can be got at?
@@ -476,7 +551,7 @@ fn swung(p: &Pose, by: Fx) -> Pose {
 const DRAWN: Fx = fx(7, 25);
 
 /// The pose of a stage, off the root, ahead along its aim.
-fn pose(s: &Stage) -> Pose {
+fn pose(s: &Stage, wind: Fx) -> Pose {
     let f = s.frame;
     let to = |from: i32, over: i32| smoothstep(Fx::ratio((f - from).clamp(0, over), over.max(1)));
     let sway = |every: i32, by: Fx| sin_turns(Fx::ratio(f % every, every)).mul(by);
@@ -526,23 +601,35 @@ fn pose(s: &Stage) -> Pose {
             p
         }
         Doing::Dead => LIES,
+        Doing::Run => {
+            let run = runs(f, wind);
+            match beat_at(f) {
+                Some((into, side)) => beats(&run, into, side),
+                None => run,
+            }
+        }
+        Doing::Sinks => BURIED,
     }
 }
 
 /// **The four points of its curve this frame**, off the root, in the world's
 /// axes: the pose of what it is doing, come out of the one it was in.
 fn points(tail: &Tail) -> Pose {
-    let now = swung(&pose(&tail.now), tail.now.aim);
-    // A fall is slower than a change of mind.
-    let over = if tail.now.doing == Doing::Dead {
-        DIVES
-    } else {
-        BLENDS
+    let wind = tail.wind();
+    let now = swung(&pose(&tail.now, wind), tail.now.aim);
+    // A fall is slower than a change of mind, and the run's comings and goings
+    // slower yet: a line is made fast to it through them.
+    let over = match (tail.now.doing, tail.was.doing) {
+        (Doing::Dead, _) => DIVES,
+        (Doing::Run, _) => RUNS_IN,
+        (Doing::Sinks, _) => SINKS,
+        (Doing::Loom, Doing::Run) => PULLS_UP,
+        _ => BLENDS,
     };
     if tail.now.frame >= over {
         return now;
     }
-    let was = swung(&pose(&tail.was), tail.was.aim);
+    let was = swung(&pose(&tail.was, wind), tail.was.aim);
     mixed(&was, &now, smoothstep(Fx::ratio(tail.now.frame, over)))
 }
 
@@ -769,17 +856,284 @@ pub fn socket(l: &Live, n: usize) -> Option<V3> {
 }
 
 // ---------------------------------------------------------------------------
+// The run
+// ---------------------------------------------------------------------------
+
+/// Its wind when fresh.
+const FULL: u16 = u16::MAX;
+/// Frames in which it goes from how it stood to how it runs, from running to
+/// standing again, and under at the end.
+const RUNS_IN: i32 = 90;
+const PULLS_UP: i32 = 60;
+const SINKS: i32 = 100;
+/// Frames a slam on the run takes to come back up from.
+const BEAT_UP: i32 = 40;
+/// A run's clock goes back by this once it gets this far.
+const WRAPS_AT: i32 = 30_000;
+const WRAPS_BY: i32 = 24_000;
+/// How far ahead on the lane its root steers for, metres.
+const AHEAD: Fx = fx(30, 1);
+
+/// **What the irons' lines are doing to it this frame.**
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Lines {
+    /// Irons fast in its sockets.
+    pub fast: u8,
+    /// How many of them are taut, and so pulling on it.
+    pub taut: u8,
+    /// Where the cart is.
+    pub cart: V3,
+}
+
+impl Lines {
+    /// Those of the lines that are in the record in `slot` of the pool.
+    pub fn of(pull: &CartPull, slot: usize) -> Lines {
+        let mut out = Lines {
+            cart: pull.pos,
+            ..Lines::default()
+        };
+        for i in &pull.irons {
+            if !i.whole || i.far != FarEnd::Bred || i.slot as usize != slot {
+                continue;
+            }
+            out.fast += 1;
+            out.taut += i.taut as u8;
+        }
+        out
+    }
+}
+
+/// **The lane it runs**: the point `dist` metres along it, on the flat, and
+/// which way it heads there, turns, gone round one way or the other. On the
+/// test plain a long ring, two straights and two half circles, laid where
+/// nothing of the plain's rocks stands in a dragged cart's way; a set line
+/// takes its place when there is country to set one in.
+pub fn lane(dist: Fx, clockwise: bool) -> (V3, Fx) {
+    let (r, turn) = (t::quarry_ring(), t::quarry_ring().mul(TAU));
+    let half = turn.mul(fx(1, 2));
+    let straight = LANE_EAST.sub(LANE_WEST);
+    let round = turn.add(straight.add(straight));
+    let way = if clockwise { Fx::ONE.neg() } else { Fx::ONE };
+    let mut d = Fx::from_raw(dist.mul(way).raw().rem_euclid(round.raw()));
+    // Which of the four it is on, and how far into that one.
+    let part = |d: &mut Fx, long: Fx| {
+        let on = d.raw() < long.raw();
+        if !on {
+            *d = d.sub(long);
+        }
+        on
+    };
+    let about = |x: Fx, angle: Fx| {
+        let out = V3::new(cos_turns(angle), Fx::ZERO, sin_turns(angle)).scale(r);
+        (V3::new(x, Fx::ZERO, Fx::ZERO).add(out), angle.add(fx(1, 4)))
+    };
+    let (at, heading) = if part(&mut d, straight) {
+        (V3::new(LANE_WEST.add(d), Fx::ZERO, r.neg()), Fx::ZERO)
+    } else if part(&mut d, half) {
+        about(LANE_EAST, d.div(turn).sub(fx(1, 4)))
+    } else if part(&mut d, straight) {
+        (V3::new(LANE_EAST.sub(d), Fx::ZERO, r), fx(1, 2))
+    } else {
+        about(LANE_WEST, d.div(turn).add(fx(1, 4)))
+    };
+    let back = if clockwise { fx(1, 2) } else { Fx::ZERO };
+    (at, heading.add(back))
+}
+
+/// Where the two half circles of the plain's lane are centred, east and west.
+const LANE_EAST: Fx = fx(28, 1);
+const LANE_WEST: Fx = fx(-30, 1);
+
+/// How far along the lane the nearest of it to `p` is.
+pub fn lane_at(p: V3, clockwise: bool) -> Fx {
+    let turn = t::quarry_ring().mul(TAU);
+    let half = turn.mul(fx(1, 2));
+    let straight = LANE_EAST.sub(LANE_WEST);
+    let d = if p.x.raw() > LANE_EAST.raw() {
+        let angle = atan2_turns(p.z, p.x.sub(LANE_EAST));
+        straight.add(angle.add(fx(1, 4)).mul(turn))
+    } else if p.x.raw() < LANE_WEST.raw() {
+        // From the far straight round to the near one, a quarter turn to
+        // three quarters.
+        let angle = atan2_turns(p.z, p.x.sub(LANE_WEST));
+        let angle = Fx::from_raw((angle.raw() - fx(1, 4).raw()).rem_euclid(Fx::ONE.raw()));
+        straight.add(half).add(straight).add(angle.mul(turn))
+    } else if p.z.raw() < 0 {
+        p.x.sub(LANE_WEST)
+    } else {
+        straight.add(half).add(LANE_EAST.sub(p.x))
+    };
+    if clockwise { d.neg() } else { d }
+}
+
+/// `v` brought toward `want` by no more than `most`, both in turns.
+fn turned(v: Fx, want: Fx, most: Fx) -> Fx {
+    let off = crate::math::wrap_turns(want.sub(v));
+    v.add(off.max(most.neg()).min(most))
+}
+
+/// Where in a slam on the run frame `f` of a run is, if it is in one.
+fn beat_at(f: i32) -> Option<(i32, Fx)> {
+    let every = t::quarry_beats().max(1);
+    let since = f - RUNS_IN;
+    let into = since % every;
+    let long = t::quarry_rear() + STRIKES + BEAT_UP;
+    let side = if since / every % 2 == 0 {
+        Fx::ONE
+    } else {
+        Fx::ONE.neg()
+    };
+    (since >= every && into < long).then_some((into, side))
+}
+
+impl Tail {
+    /// Off it goes: straight away from the cart, to begin with.
+    fn tear_loose(&mut self, root: V3, cart: V3) {
+        let away = root.sub(cart);
+        let heading = atan2_turns(away.z, away.x);
+        self.turn_to(Doing::Run);
+        self.heading = turn16(heading);
+        // Round the lane whichever way it is already going.
+        let (_, along) = lane(lane_at(root, false), false);
+        self.clockwise = cos_turns(along.sub(heading)).raw() < 0;
+        self.rests = 0;
+    }
+
+    /// Its speed on the run, m/s: by its wind, and worked up to.
+    fn speed(&self) -> Fx {
+        let fresh = t::quarry_runs();
+        let spent = t::quarry_runs_spent();
+        let up = t::quarry_runs_up().max(1);
+        // How far into the run it was, if it is pulling up or going under.
+        let f = if self.now.doing == Doing::Run {
+            self.now.frame
+        } else {
+            self.was.frame
+        };
+        let worked = smoothstep(Fx::ratio(f.clamp(0, up), up));
+        crate::math::lerp(spent, fresh, self.wind()).mul(worked)
+    }
+
+    /// A frame of its root along the lane, at `share` of its speed.
+    fn run(&mut self, l: &mut Live, share: Fx, floor: &impl Fn(V3) -> Fx) {
+        let step = self.speed().mul(share).mul(crate::DT);
+        let root = l.pos();
+        let (next, _) = lane(lane_at(root, self.clockwise).add(AHEAD), self.clockwise);
+        let want = atan2_turns(next.z.sub(root.z), next.x.sub(root.x));
+        let most = step.div(TAU.mul(t::quarry_bend()));
+        let heading = turned(Fx::from_raw(self.heading as i32), want, most);
+        self.heading = turn16(heading);
+        let to = root.add(V3::from_turns(heading).scale(step));
+        (l.x, l.z) = (to.x.raw(), to.z.raw());
+        l.y = floor(to).raw();
+    }
+
+    /// Its end comes round after the cart, no faster than its weight allows.
+    fn trail(&mut self, root: V3, cart: V3) {
+        let to = cart.sub(root);
+        let want = atan2_turns(to.z, to.x);
+        let most = t::quarry_trails().mul(crate::DT);
+        self.now.aim = turned(self.now.aim, want, most);
+    }
+
+    /// **A frame of its wind.** Every taut line takes of it, and the
+    /// running itself while a line is on it; slack lines give a little back.
+    /// Nothing gives it back once it is gone.
+    fn tire(&mut self, lines: Lines) {
+        if self.wind == 0 {
+            return;
+        }
+        let units = |a_second: Fx| {
+            (a_second.raw() as i64 * FULL as i64 / crate::TICK_HZ as i64 >> 16) as i32
+        };
+        let takes = if lines.taut == 0 {
+            -units(t::quarry_recovers())
+        } else {
+            let pace = self.speed().div(t::quarry_runs().max(Fx::ONE));
+            units(
+                t::quarry_tires_line()
+                    .mul(Fx::from_int(lines.taut as i32))
+                    .add(t::quarry_tires_run().mul(pace)),
+            )
+        };
+        self.wind = (self.wind as i32 - takes).clamp(0, FULL as i32) as u16;
+        if self.wind == 0 {
+            self.rests = t::quarry_runs_on().clamp(0, u16::MAX as i32) as u16;
+        }
+    }
+}
+
+/// **How it runs**: the last of it behind the root toward the cart, arched
+/// high, its end a man's height and more over the ground, whipping from side
+/// to side. `f` is the run's clock, `wind` what is left of it, which the whip
+/// goes with.
+fn runs(f: i32, wind: Fx) -> Pose {
+    let every = t::quarry_whip_every().max(1);
+    let wide = t::quarry_whips().mul(fx(2, 5).add(fx(3, 5).mul(wind)));
+    // It comes to its whip as it gets going.
+    let wide = wide.mul(smoothstep(Fx::ratio(f.clamp(0, 2 * RUNS_IN), 2 * RUNS_IN)));
+    // A wave down it: each point a little behind the one before.
+    let z = |behind: i32, share: Fx| {
+        let at = (f - behind * every / 8).rem_euclid(every);
+        sin_turns(Fx::ratio(at, every)).mul(wide).mul(share)
+    };
+    [
+        ROOT,
+        V3::new(fx(12, 1), fx(14, 1), z(0, Fx::ONE)),
+        V3::new(fx(27, 1), fx(10, 1), z(1, fx(8, 9))),
+        V3::new(fx(38, 1), fx(3, 1), z(2, fx(4, 9))),
+    ]
+}
+
+/// The run with its end lifted and brought down to one side of the cart.
+fn beats(run: &Pose, into: i32, side: Fx) -> Pose {
+    let rear = t::quarry_rear();
+    let mut high = *run;
+    high[2] = V3::new(fx(26, 1), fx(13, 1), side.mul(fx(4, 1)));
+    high[3] = V3::new(fx(30, 1), fx(22, 1), side.mul(fx(7, 1)));
+    let mut down = *run;
+    down[2] = V3::new(fx(27, 1), fx(4, 1), side.mul(fx(7, 1)));
+    down[3] = V3::new(fx(36, 1), fx(7, 10), side.mul(fx(11, 1)));
+    let to =
+        |from: i32, over: i32| smoothstep(Fx::ratio((into - from).clamp(0, over), over.max(1)));
+    if into < rear {
+        mixed(run, &high, to(0, rear * 2 / 3))
+    } else if into < rear + STRIKES {
+        let k = Fx::ratio(into - rear, STRIKES);
+        mixed(&high, &down, k.mul(k))
+    } else {
+        mixed(&down, run, to(rear + STRIKES, BEAT_UP))
+    }
+}
+
+// ---------------------------------------------------------------------------
 // What it does
 // ---------------------------------------------------------------------------
 
-/// A fresh one, under the ground at `root`.
-pub fn born(root: V3, seed: u32) -> Live {
+/// **How much more of a thing it is for a crew of `seats`**: one for one
+/// hunter, and `more` again for each after.
+fn crewed(seats: u8, more: Fx) -> Fx {
+    Fx::ONE.add(more.mul(Fx::from_int(seats.max(1) as i32 - 1)))
+}
+
+/// Its whole health for a crew of `seats`.
+pub fn health_for(seats: usize) -> i32 {
+    let share = crewed(seats.min(16) as u8, t::quarry_more());
+    Fx::from_int(t::quarry_health())
+        .mul(share)
+        .to_int()
+        .clamp(1, i16::MAX as i32)
+}
+
+/// A fresh one, under the ground at `root`, woken by `seats` hunters.
+pub fn born(root: V3, seed: u32, seats: usize) -> Live {
+    let seats = seats.clamp(1, 16);
     let mut l = Live {
         x: root.x.raw(),
         y: root.y.raw(),
         z: root.z.raw(),
         kind: QUARRY as u8,
-        health: t::quarry_health().clamp(1, i16::MAX as i32) as i16,
+        health: health_for(seats) as i16,
         ..Live::EMPTY
     };
     let under = Stage {
@@ -795,7 +1149,13 @@ pub fn born(root: V3, seed: u32) -> Live {
         open: [0; PLATES],
         hold: 0,
         again: 0,
-        spent: 0,
+        rests: 0,
+        wind: FULL,
+        heading: 0,
+        clockwise: false,
+        pain: 0,
+        roused: false,
+        seats: seats as u8,
         twice: false,
         after: 0,
         times: 0,
@@ -824,7 +1184,12 @@ fn aimed(root: V3, him: V3) -> (Fx, Fx) {
 /// **A frame of it**: go on with what it is doing, or choose. `fighters` are
 /// where the living ones stand; `floor` is the ground's height. What it has
 /// out, and what that does.
-pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Option<(Hit, i32)> {
+pub fn step(
+    l: &mut Live,
+    fighters: &[(u8, V3)],
+    lines: Lines,
+    floor: impl Fn(V3) -> Fx,
+) -> Option<(Hit, i32)> {
     let mut tail = Tail::of(l);
     l.age = l.age.wrapping_add(1);
     let root = l.pos();
@@ -846,14 +1211,55 @@ pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Op
     let him = him.map(|f| f.1);
     tail.now.frame += 1;
     tail.again = tail.again.saturating_sub(1);
-    tail.spent = tail.spent.saturating_sub(1);
+    tail.rests = tail.rests.saturating_sub(1);
     // An opened plate closes, unless something keeps at it.
     let shuts = (255 / t::quarry_shuts().max(1)).max(1) as u8;
     for o in tail.open.iter_mut() {
         *o = o.saturating_sub(shuts);
     }
+    // **An iron in it, and nothing holding it: it tears loose and runs.**
+    if lines.fast > 0
+        && tail.wind > 0
+        && matches!(
+            tail.now.doing,
+            Doing::Loom | Doing::Slam | Doing::Sweep | Doing::Dive
+        )
+    {
+        tail.tear_loose(root, lines.cart);
+    }
     let f = tail.now.frame;
     match tail.now.doing {
+        Doing::Run => {
+            if lines.fast == 0 {
+                // Both lines gone: it pulls up, turns and fights again.
+                tail.turn_to(Doing::Loom);
+                tail.rests = t::quarry_stops().clamp(0, u16::MAX as i32) as u16;
+            } else if tail.wind == 0 && tail.rests == 0 && tail.beat().is_none() {
+                tail.turn_to(Doing::Sinks);
+            } else {
+                tail.tire(lines);
+                // Round at a whole number of whips and beats, long after any
+                // real run is over.
+                if tail.now.frame >= WRAPS_AT {
+                    tail.now.frame -= WRAPS_BY;
+                }
+                tail.trail(root, lines.cart);
+                tail.run(l, Fx::ONE, &floor);
+                if tail.beat().is_some_and(|b| b.0 == 0) {
+                    l.struck = 0;
+                }
+            }
+        }
+        Doing::Sinks => {
+            if f >= SINKS {
+                tail.turn_to(Doing::Under);
+            } else {
+                tail.run(l, Fx::ONE.sub(Fx::ratio(f, SINKS)), &floor);
+            }
+        }
+        // **Spent, with a line still in it, it lies low**: it does not come
+        // up, nor drag anybody anywhere, until the lines are cut.
+        Doing::Under if tail.wind == 0 && lines.fast > 0 => tail.now.frame = 0,
         Doing::Under => {
             if let Some(him) = him {
                 let (aim, _) = aimed(root, him);
@@ -877,6 +1283,10 @@ pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Op
         }
         Doing::Dive if f >= DIVES => tail.turn_to(Doing::Under),
         Doing::Loom => {
+            let stops = t::quarry_stops();
+            if tail.was.doing == Doing::Run && f < stops {
+                tail.run(l, Fx::ONE.sub(Fx::ratio(f, stops)), &floor);
+            }
             if let Some(him) = him {
                 let (aim, far) = aimed(root, him);
                 // Turning to him, no faster than its weight allows.
@@ -885,7 +1295,10 @@ pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Op
                 tail.now.aim = tail.now.aim.add(off.max(most.neg()).min(most));
                 let nearer = far.sub(tail.now.far).max(FOLLOWS.neg()).min(FOLLOWS);
                 tail.now.far = tail.now.far.add(nearer);
-                if f > t::quarry_looms() && tail.spent == 0 {
+                let looms = Fx::from_int(t::quarry_looms())
+                    .div(crewed(tail.seats, t::quarry_hastes()))
+                    .to_int();
+                if f > looms && tail.rests == 0 {
                     let gone = wide_flat_dist(root, him) > t::quarry_reach().add(PAST);
                     // Near its root a blow down does not reach him.
                     let sweeps = far <= NEAREST || tail.roll(100) < 45;
@@ -944,7 +1357,10 @@ pub fn step(l: &mut Live, fighters: &[(u8, V3)], floor: impl Fn(V3) -> Fx) -> Op
 fn loom_again(tail: &mut Tail, was: Doing) {
     tail.turn_to(Doing::Loom);
     tail.was.doing = was;
-    tail.spent = t::quarry_rests().clamp(0, u16::MAX as i32) as u16;
+    tail.rests = Fx::from_int(t::quarry_rests())
+        .div(crewed(tail.seats, t::quarry_hastes()))
+        .to_int()
+        .clamp(0, u16::MAX as i32) as u16;
 }
 
 /// The frame of a slam on which it lands.
@@ -958,7 +1374,20 @@ pub fn lands_at() -> i32 {
 /// the dust.
 fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
     let f = tail.now.frame;
+    let mut slam = tail.now.doing == Doing::Slam;
     let (first, damage) = match tail.now.doing {
+        Doing::Run => {
+            let into = tail.beat()?.0;
+            let land = lands_at();
+            slam = true;
+            if (land - 3..=land).contains(&into) {
+                (PLATES / 2, t::quarry_slam())
+            } else if (land + 1..land + 4).contains(&into) {
+                (PLATES, t::quarry_shake())
+            } else {
+                return None;
+            }
+        }
         Doing::Slam => {
             let land = lands_at();
             if (land - 3..=land).contains(&f) {
@@ -999,7 +1428,7 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
         return Some((hit, damage));
     }
     let pieces = pieces(l);
-    if tail.now.doing == Doing::Slam && first == PLATES {
+    if slam && first == PLATES {
         // The ground it landed on: jumped, or stood well off.
         put(Sphere {
             at: V3::new(pieces[PLATES - 1].at.x, l.pos().y, pieces[PLATES - 1].at.z),
@@ -1050,13 +1479,20 @@ pub fn hurt(l: &mut Live, damage: i32, point: V3) -> i32 {
     let mut dealt = Fx::from_int(damage).mul(through).to_int().max(1);
     // Only the blow that takes it off.
     if !was_off && tail.plate(n) == Plate::Off {
-        dealt += t::quarry_plate_takes();
+        dealt += Fx::from_int(t::quarry_plate_takes())
+            .mul(crewed(tail.seats, t::quarry_more()))
+            .to_int();
     }
     if !whole {
         tail.open_plate(n, t::quarry_blow_opens());
     }
     let dealt = dealt.min(l.health as i32);
     l.health -= dealt as i16;
+    // Inside an open socket it is pain as well: irons and blows add up.
+    if was_off {
+        tail.pain = tail.pain.saturating_add(damage.min(u16::MAX as i32) as u16);
+        tail.roused |= tail.pain as i32 >= t::quarry_roused();
+    }
     if l.health <= 0 {
         tail.turn_to(Doing::Dead);
     }

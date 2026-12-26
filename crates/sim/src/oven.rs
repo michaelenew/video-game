@@ -1867,6 +1867,23 @@ scalars! {
     QuarryShock,            "The quarry's tail", "The ground it lands on shakes this far round its end (m)", Fixed, 0, fx(30,1);
     QuarryCocks,            "The quarry's tail", "It is drawn back this long before it sweeps", Frames, 12, 600;
     QuarrySweep,            "The quarry's tail", "A sweep deals", Int, 0, 1000;
+    QuarryRuns,             "The quarry's tail", "On the run, fresh, it goes at (m/s)", Fixed, 0, fx(40,1);
+    QuarryRunsSpent,        "The quarry's tail", "And spent (m/s)", Fixed, 0, fx(40,1);
+    QuarryRunsUp,           "The quarry's tail", "It works up to its speed over", Frames, 1, 600;
+    QuarryRunsOn,           "The quarry's tail", "Its wind gone, it runs on this long before it goes under", Frames, 1, 1200;
+    QuarryStops,            "The quarry's tail", "Both lines cut, it pulls up over", Frames, 1, 600;
+    QuarryRing,             "The quarry's tail", "The half circles of the lane on the plain are this wide round (m)", Fixed, fx(20,1), fx(200,1);
+    QuarryBend,             "The quarry's tail", "Its run bends no tighter than a circle of (m)", Fixed, fx(5,1), fx(200,1);
+    QuarryTrails,           "The quarry's tail", "Its end comes round after the cart at (turns a second)", Fixed, 0, fx(1,1);
+    QuarryWhips,            "The quarry's tail", "Running, it whips this far to each side (m)", Fixed, 0, fx(20,1);
+    QuarryWhipEvery,        "The quarry's tail", "A whip to one side and back takes", Frames, 30, 1200;
+    QuarryBeats,            "The quarry's tail", "On the run it beats the ground every", Frames, 150, 3000;
+    QuarryTiresLine,        "The quarry's tail", "A taut line takes of its wind a second (x of all)", Fixed, 0, fx(1,1);
+    QuarryTiresRun,         "The quarry's tail", "And running flat out on a line, a second (x)", Fixed, 0, fx(1,1);
+    QuarryRecovers,         "The quarry's tail", "With every line slack it gets back a second (x)", Fixed, 0, fx(1,1);
+    QuarryRoused,           "The quarry's tail", "Pain inside its sockets that rouses it", Int, 1, 30000;
+    QuarryMore,             "The quarry's tail", "More health and plate worth for each hunter after the first (x)", Fixed, 0, fx(2,1);
+    QuarryHastes,           "The quarry's tail", "It looms and rests the shorter for each hunter after the first (x)", Fixed, 0, fx(2,1);
     // **The climb out of the water, and the stroke** (2026-12-24, the owner:
     // "you just appear on the land"; `state::climb_from_the_water`).
     WaterOutQuick,    "Water", "Climbing out, frames for a bank level with the surface", Int, 1, 60;

@@ -538,20 +538,53 @@ pub struct CrewFight {
     pub broken: u32,
     /// The frame each fell on, if they did.
     pub fell: [Option<u32>; 5],
-    /// What each took off it. A plate coming off is the last blow's.
-    pub by: [u32; 5],
     /// Blows begun at each, and the most running at one of them while another
     /// still stood.
     pub at: [u32; 5],
     pub running: u32,
 }
 
-/// **Play one hunt with the whole crew**, each by its own plan.
-pub fn play_crew(how: How, seed: u32, standoff: i32, limit: u32) -> CrewFight {
-    let mut w = World::quarry_hunt(CREW, standoff, seed);
-    let mut plans: [QuarryPlan; 5] = std::array::from_fn(|i| {
+/// **Play one hunt with a crew of `crew`**, each by its own plan. Five is one
+/// of each; fewer take their classes in turn from `first`, so that a run of
+/// fights goes round them all.
+pub fn play_crew(
+    crew: usize,
+    first: usize,
+    how: How,
+    seed: u32,
+    standoff: i32,
+    limit: u32,
+) -> CrewFight {
+    match crew {
+        1 => crew_of::<1>(first, how, seed, standoff, limit),
+        2 => crew_of::<2>(first, how, seed, standoff, limit),
+        3 => crew_of::<3>(first, how, seed, standoff, limit),
+        4 => crew_of::<4>(first, how, seed, standoff, limit),
+        _ => crew_of::<5>(0, how, seed, standoff, limit),
+    }
+}
+
+/// The class in seat `i` of a crew that starts at `first`.
+pub fn seat_of(first: usize, i: usize) -> Class {
+    CREW[(first + i) % CREW.len()]
+}
+
+fn crew_of<const N: usize>(
+    first: usize,
+    how: How,
+    seed: u32,
+    standoff: i32,
+    limit: u32,
+) -> CrewFight {
+    let classes: [Class; N] = std::array::from_fn(|i| seat_of(first, i));
+    let mut w = World::quarry_hunt(classes, standoff, seed);
+    // A world of one has a second seat that is not in it.
+    for p in w.players.iter_mut().skip(N) {
+        p.health = 0;
+    }
+    let mut plans: [QuarryPlan; N] = std::array::from_fn(|i| {
         let own = seed.wrapping_mul(1000).wrapping_add(standoff as u32) + 7919 * i as u32;
-        let mut plan = QuarryPlan::new(i, CREW[i], own);
+        let mut plan = QuarryPlan::new(i, classes[i], own);
         plan.heedless = how.heedless;
         match how.by {
             Some(skill) => plan.played_by(skill, own),
@@ -560,31 +593,27 @@ pub fn play_crew(how: How, seed: u32, standoff: i32, limit: u32) -> CrewFight {
     });
     let mut fight = CrewFight::default();
     let full = of(&w).map_or(0, |l| l.health as i32);
-    let _ = sim::breed::world::take_tally();
     let (mut last, mut running) = (usize::MAX, 0);
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
-        let inputs: [Input; 5] = std::array::from_fn(|i| {
+        let inputs: [Input; N] = std::array::from_fn(|i| {
             plans[i].watch(&w);
             plans[i].act(&w)
         });
         w.advance(inputs);
         fight.frames = w.frame;
-        for (mine, more) in fight.by.iter_mut().zip(sim::breed::world::take_tally()) {
-            *mine += more;
-        }
         let Some(l) = of(&w) else { break };
         let tail = Tail::of(&l);
-        for i in 0..5 {
+        for i in 0..N {
             if fight.fell[i].is_none() && w.players[i].health <= 0 {
                 fight.fell[i] = Some(w.frame);
             }
         }
         if matches!(tail.doing(), Doing::Slam | Doing::Sweep) && tail.frame() == 1 {
-            let him = tail.after().min(4);
+            let him = tail.after().min(N - 1);
             fight.at[him] += 1;
             running = if him == last { running + 1 } else { 1 };
             last = him;
-            if fight.fell.iter().filter(|f| f.is_none()).count() > 1 {
+            if fight.fell[..N].iter().filter(|f| f.is_none()).count() > 1 {
                 fight.running = fight.running.max(running);
             }
         }
@@ -594,7 +623,7 @@ pub fn play_crew(how: How, seed: u32, standoff: i32, limit: u32) -> CrewFight {
             fight.won = true;
             break;
         }
-        if w.players[..5].iter().all(|p| p.health <= 0) {
+        if w.players[..N].iter().all(|p| p.health <= 0) {
             fight.lost = true;
             break;
         }

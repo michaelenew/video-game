@@ -474,7 +474,7 @@ pub fn step(
             Some(Contact::Bred { slot: which, dist }) => {
                 prey.bred
                     .pool
-                    .hurt_by(shot.owner, which, worth(leg.at(dist)), leg.at(dist));
+                    .hurt_at(which, worth(leg.at(dist)), leg.at(dist));
                 if burst_radius.is_some() {
                     burst_at(leg.at(dist), None);
                 }
