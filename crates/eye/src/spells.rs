@@ -399,6 +399,11 @@ fn effect(b: &mut Brush, e: &Effect, ground: &sim::arena::Terrain) {
                 b.rod(from, to, thick, LIGHT);
             }
         }
+        K::TwinLance => {
+            if let Some((from, to, thick)) = e.twin_lance() {
+                b.rod(from, to, thick, LIGHT);
+            }
+        }
         K::LanceBurst => b.ball(e.pos, r, LIGHT),
         K::JudgementField | K::Sigil => b.flat(e.pos, r, LIGHT),
         K::Abyss => b.flat(e.pos, r, DARK),

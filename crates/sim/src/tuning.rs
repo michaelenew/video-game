@@ -7251,3 +7251,13 @@ pub fn cart_open_turn_loss() -> i32 {
 pub fn cart_steepest() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartSteepest))
 }
+
+/// Twin lance, thrusts out to its end in (frames).
+pub fn twin_out() -> u16 {
+    oven::scalar(Scalar::TwinOut).max(0) as u16
+}
+
+/// Twin lance, unravels over (frames).
+pub fn twin_linger() -> u16 {
+    oven::scalar(Scalar::TwinLinger).max(0) as u16
+}

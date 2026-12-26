@@ -1217,6 +1217,49 @@ pub fn behind_path(who: usize, look: Input, reach: Fx, side: Fx, scene: &Scene) 
     }
 }
 
+/// **The line of the Dual mage's Twin lance** (her ability): the lance's own
+/// line from behind her ([`behind_path`], `aimed`) carried on to `reach`
+/// past her, ending at the first thing that is solid -- the floor, a wall, or
+/// a planted shield -- and going through everything else. A wall behind her
+/// back does not end it: the search starts beside her.
+pub fn twin_lance_path(aimed: Path, who: usize, reach: Fx, scene: &Scene) -> Path {
+    let most = reach.add(t::behind_back());
+    let whole = soaked(through(aimed, most), most, scene.arena);
+    let rest = Path {
+        from: whole.at(t::behind_back()),
+        to: whole.to,
+    };
+    let mut end = rest.length();
+    if let Some(floor) = floor_along(rest, scene) {
+        end = end.min(floor);
+    }
+    let (met, n) = every_along(
+        rest,
+        Fx::ZERO,
+        who as u8,
+        scene,
+        Targets::none().walls().stones(),
+    );
+    for contact in met[..n].iter().flatten() {
+        let solid = match *contact {
+            Contact::Terrain { .. } => true,
+            // The stones a Bulwark puts in the field are his planted shield.
+            Contact::Stone { index, .. } => matches!(
+                scene.players[index / crate::class::MAX_STRUCTURES].mechanic,
+                Mechanic::Shield(_)
+            ),
+            _ => false,
+        };
+        if solid {
+            end = end.min(contact.dist());
+        }
+    }
+    Path {
+        from: whole.from,
+        to: rest.at(end),
+    }
+}
+
 /// **Where a chain of lightning goes next** (2026-10-12): the body nearest
 /// the bolt's line -- from `from` to `near` -- no further than `reach` from
 /// it, with nothing solid between `from` and it, and not one of `spent`. The

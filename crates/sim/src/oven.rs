@@ -1893,6 +1893,10 @@ scalars! {
     CatchRound,       "Light catches", "Drawn back, she goes up this far past a rest's reach (m)", Fixed, fx(1,1), fx(20,1);
     CatchUnder,       "Light catches", "Drawn back from below, she passes this far under a rest's top (m)", Fixed, fx(2,1), fx(20,1);
     CatchTurn,        "Light catches", "Drawn back, she steers at a point this far along (m)", Fixed, fx(1,4), fx(10,1);
+    // **The Dual mage's Twin lance** (her ability, `moves::dual::TWIN_LANCE`):
+    // the rest of its numbers are its move row.
+    TwinOut,          "Dual mage", "Twin lance, thrusts out to its end in (frames)", Frames, 1, 12;
+    TwinLinger,       "Dual mage", "Twin lance, unravels over (frames)",             Frames, 0, 120;
 }
 
 // ---------------------------------------------------------------------------

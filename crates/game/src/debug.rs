@@ -407,6 +407,21 @@ pub fn draw(show: Res<ShowDebug>, sim: Res<crate::Sim>, mut gizmos: Gizmos) {
             }
             // The Bear's striking foreleg: the capsule it tests, this frame
             // (`Effect::bear_arm`), as its two ends and its sides.
+            // The Twin lance: the capsule it tests, on the frames it does.
+            EffectKind::TwinLance => {
+                if let Some((from, to, thick)) = effect.twin_lance() {
+                    let (from, to) = (crate::fx3(from), crate::fx3(to));
+                    let r = thick.to_f32_for_render();
+                    for end in [from, to] {
+                        gizmos.sphere(Isometry3d::from_translation(end), r, PILLAR);
+                    }
+                    let along = (to - from).normalize_or_zero();
+                    let side = along.any_orthonormal_vector();
+                    for off in [side, -side, along.cross(side), -along.cross(side)] {
+                        gizmos.line(from + off * r, to + off * r, PILLAR);
+                    }
+                }
+            }
             EffectKind::Bear => {
                 if let Some((from, to, thick)) = effect.bear_arm() {
                     let (from, to) = (crate::fx3(from), crate::fx3(to));
