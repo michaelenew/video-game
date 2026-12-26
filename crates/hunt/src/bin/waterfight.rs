@@ -157,7 +157,7 @@ fn spot(lo: f32, hi: f32, radius: i32, near: (i32, i32)) -> Option<(i32, i32)> {
     let w = World::hunt_in([Class::Champion; 2], [None, None], ArenaId::UNDERFALL);
     let t = w.terrain();
     let depth = |x: i32, z: i32| {
-        t.water_depth_at(Fx::from_int(x), Fx::from_int(z))
+        t.water_depth_at(sim::atlas::lower_land(Fx::from_int(x), Fx::from_int(z)))
             .map_or(0.0, f)
     };
     let mut best: Option<(i32, (i32, i32))> = None;
@@ -668,7 +668,7 @@ fn edge(fighters: &[(Class, bool)]) {
             );
             let deep_at = |w: &World, z: i32| {
                 w.terrain()
-                    .water_depth_at(Fx::ZERO, Fx::from_int(z))
+                    .water_depth_at(sim::atlas::lower_land(Fx::ZERO, Fx::from_int(z)))
                     .map_or(0.0, f)
             };
             let line = f(sim::tuning::water_roam_deep());

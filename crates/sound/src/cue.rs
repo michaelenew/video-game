@@ -1384,7 +1384,7 @@ mod tests {
     fn throw_at_water(mut w: World) -> [usize; 2] {
         let lake = |v: i32| sim::Fx::from_int(v);
         let (x, z) = (lake(-30), lake(548));
-        let surface = w.terrain().water_surface_at(x, z);
+        let surface = w.terrain().water_surface_at(sim::atlas::lower_land(x, z));
         let top = surface.unwrap_or(sim::Fx::ZERO);
         // Feet just under the surface, so the hand is over it: a swimmer
         // floating lower throws from under the water and crosses nothing.
@@ -1455,7 +1455,10 @@ mod tests {
             2,
         );
         let (x, z) = (sim::Fx::from_int(-30), sim::Fx::from_int(548));
-        let surface = w.terrain().water_surface_at(x, z).expect("the lake");
+        let surface = w
+            .terrain()
+            .water_surface_at(sim::atlas::lower_land(x, z))
+            .expect("the lake");
         w.players[0].pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
         assert_eq!(dives(&mut w), 1);
         assert_eq!(dives(&mut World::new()), 0);
