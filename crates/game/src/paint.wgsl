@@ -610,8 +610,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         var shadow = 1.0;
 #ifndef NO_SHADOW_LOOKUP
         if (ndotl > 0.0 && ((*light).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u) {
-            shadow = fetch_directional_shadow(i, in.world_position, n, view_z)
-                * still::shade(paint.shade, map_a, map_b, p, n);
+            shadow = fetch_directional_shadow(i, in.world_position, n, view_z);
+            // One map for everything (a page, `game::onelight`) ends in sight:
+            // its shadows thin out toward the end, where they would stop dead.
+            if ((*light).num_cascades == 1u) {
+                let far = (*light).cascades[0].far_bound;
+                shadow = mix(shadow, 1.0, smoothstep(0.7 * far, far, -view_z));
+            }
+            shadow *= still::shade(paint.shade, map_a, map_b, p, n);
         }
 #endif
         // How much of this light the surface takes: as it was, or laid down
