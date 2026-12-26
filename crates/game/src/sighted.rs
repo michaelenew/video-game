@@ -50,9 +50,13 @@ impl Default for Sighted {
 }
 
 /// Work out what is sighted this frame.
-pub fn update(sim: Res<crate::Sim>, mut sighted: ResMut<Sighted>) {
+pub fn update(
+    sim: Res<crate::Sim>,
+    storey: Res<crate::storey::Storey>,
+    mut sighted: ResMut<Sighted>,
+) {
     let world = &sim.cur;
-    if !world.valley.on {
+    if !world.valley.on || storey.bowl() {
         if sighted.at.is_some() {
             sighted.bodies = [None; BODIES];
             sighted.packs = [None; PACKS];

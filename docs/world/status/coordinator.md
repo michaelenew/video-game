@@ -3049,3 +3049,52 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 12:00 UTC — The scripted player that knows ridges
 
 - **Creature 4b48626f merged** on the lead's gate (PASS 924 s, 3,827 passed); it sits on Engine's d78736d9, and the line differs from that only in this log. Four files: the scripted player gets over a step it cannot walk up and judges a blow by the ground it stands on; one helper only it calls; the tables. The fight is unchanged, QuarryRollMore 30. Five regulars on the ridge win 29 of 60 (were 15 with the script stuck on slabs). The roll at three strengths is tabled in 0046 for the owner.
+
+## 2026-12-26 14:00 UTC — The page has its sun
+
+- **Engine a22f7d7e merged** on the lead's gate (PASS 1,043 s, 3,830 passed; the line b8cf5697 had not moved under it): `game::onelight` keeps the sun on the page wherever it shines and lends the ambient what the fill gave; under a roof it keeps the fill. The town's road 0.38 on the page, 0.44 on the desktop, 0.16 before; I looked at the lead's sheet of town, pit and Anvil, desktop beside page, and they match. web-smoke now fails on a town under 0.3. The desktop's lights are untouched. The page was loaded once, just before the last two commits (a desktop-only mend to the Underfall's loading cover, which waited 20 s for a shadow map never drawn under a roof, and the line). Cost on a real graphics card: unknown; with software drawing a town frame went 414 to 595 ms. Not done: the fighter's own shadow on the page; the bowl and the climb by one light (Look judges).
+- **Not on main**: main still has the dark page.
+- **From Underfall, by way of Engine**: in the full budget sweep, which the gate does not run, two Underfall homes go over 347 us with the Dual mage (home 29 at 610 to 871, home 26 at 515 to 784), on today's line. Engine takes them next.
+- **The meter at 12:28Z**: week 26%, five-hour 41%. Rig told to hold its walks.
+
+## 2026-12-26 14:50 UTC — Two Underfall homes brought inside the frame budget
+
+- **Engine 2851d0fa merged** on the lead's gate (PASS 840 s, 3,833 passed; the line d71c336c had not moved under it). It was never the Dual mage: the sweep gives each home one class by its number. With every class both homes ran over, up to 730 us of 347 for a second or two on end. Cause: with a fifth creature nearer than one of the four awake, the pool worked out afresh every frame where a resting body would lie, pushing it out of rock on all sides. Mend: where a body lies is remembered where nothing that moves is near. After: worst frame 323 us; the checksum of all 228,600 frames of the sweep unchanged. In the gate now: `no_second_by_a_crowded_home_is_over_budget`, frame by frame. The old test took a match's mean, which is how whole seconds hid. No page load: nothing drawn changed.
+
+## 2026-12-26 16:15 UTC — The Vise and the Thorns merged
+
+- **Systems bcdb578a merged**: the Elementalist's Vise (stone tears along the ground and closes like fingers; holds a fighter one second, the quarry when its rule allows) and the Blood mage's Thorns (blood drawn to her hand, a beat, then thorns: 170, unblockable, 18 m; forces a cracked plate open). My gate on the line 3bec4915: PASS, 1,150 s (build 588 s), 3,857 passed. The lead's page load on its own head: exit 0, the town's light 0.383. Four of the five moves are on the line; the Reaver's Lever is in a second round. Faults named: the Vise on the tail reads as a clump of stone, a platform counts as a wall to it; the Thorns from afar look like red bushes and on a bred animal do damage without stopping it, untested; nobody played either.
+
+## 2026-12-26 16:30 UTC — The tail's skin, the roll's look, the end of its line
+
+- **Creature 2b884b7b merged**. My gate of it joined to the line ac4df480: PASS, 913 s, 3,863 passed. The lead's page load on its own head: exit 0, the town and the menu looked at; the quarry itself was not looked at in the page. Skin: dark chipped horn on a pale belly, and on a plate pale means cracked and nothing else (I looked at the far picture: socket, cracked and whole are told apart at 25 m, better in sun than in shade). Roll: winds, lifts, turns belly-up across; a new test holds that it leaves no shelter under its arch; in ggrs_synctest with a crew. With an iron in it at the end of its line it stands and fights. Hunts after the roll's new look, won of 60, regular / never dodging: five flat 47 / 2, five on the ridge 28 / 4. Not done: sound; an iron does not tire it at the end of its line; nobody played it.
+- In my gate now: Underfall's bowl, 11a88f70, joined with this.
+
+## 2026-12-26 16:50 UTC — The bowl merged
+
+- **Underfall 11a88f70 merged** (with 1b326d4f, pictures and notes only): the place above the pit on the same map, 190 m up: ridges, the river from the north-west spring down the fall's hole, the climb coming out beside it, the trail over the east saddle, the cart's lane 324 by 40 m, the second hole over the wreck; Look's drawing of it (day above, the true pit through both holes). Also in it: surfaces drawn on their facing side only, everywhere; the intro film's code behind `--introfilm`. My gate of it joined with Creature's 2b884b7b on the line: PASS, 1,105 s, 3,878 passed. The lead's page: built from 11a88f70, opened in the pit and on the bowl, 0 errors, replay bit for bit. I looked at six of its pictures. Still wrong: the south-west slope (black undersides), the west floor nearly flat, bones like grey posts, no fighter's shadow on the page, the Dual mage can chain over the ridges, the quarrel no longer seen from the mountain's foot (test set to 0 of 20 by Creature), nobody new walked it.
+
+## 2026-12-26 17:10 UTC — The line is on main again; the intro's scene is paused
+
+- The owner: "Merge the working line to main". Pull request 252 merged 7bcccc61 as `c9a5ce0c`; main had nothing the line lacked.
+- The owner paused the intro's scene and set the next goal: the game up to the class choice, a gradual tutorial at the kingdom (no journey: you appear there), one small fast hunt, then the second click. Their words and my reading: `docs/world/first-hour/direction.md`.
+- Leads: Systems and Underfall work on it, two workers each. Engine, Creature and Look save what is in flight, offer what is finished and green, and park. Rig holds for walks of the new stretch.
+
+## 2026-12-26 17:20 UTC — Challenge courses, not one click at a time
+
+- The owner changed the lesson: all clicks at once, then timed courses of targets (one a click, then combinations), best times kept; many courses a class. Their words: `docs/world/first-hour/direction.md`. Systems stops the one-click class and the Dual mage's one-hand mend; Creature's first-hunt animal is to be measured again with the whole class.
+
+## 2026-12-26 17:55 UTC — The Lever merged; the five abilities are on the line
+
+- **Systems b805269b merged** (offer 21, the Shadow Reaver's Lever). The lead's gate on a head holding the line 7bcccc61: PASS, 960 s, 3,717 passed (8 programs left out as unchanged); page built from it, exit 0, town 0.383; versus-check PASS. The line had gained documents only since, so its gate stands. No new bytes, no recorded fight re-made. Not played by hand; the films predate the tail's new skin. A merge's leftover, `crates/game/src/hud.rs.orig`, removed with this.
+- The owner the same hours: the lesson is challenge courses, not one click at a time (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
+
+## 2026-12-26 19:05 UTC — The fighter's shadow on the page; where the courses stand
+
+- **Look 7a206f22 merged** (offer 42): on the page a fighter's shadow is at their feet again (the one shadow map covered 150 m; now 70, fading over the last 21). The lead's gate on a head holding the line: PASS, 736 s, 3,887 passed; page built from it, exit 0. The line had gained documents only. Wrong: nothing beyond 70 m casts a shadow on the page; the page's frame time before and after not measured.
+- The owner, since 17:20Z: courses first, the intro's scene paused behind them; a course has sections, checkpoints and things that send you back; the courses stand at a hunters' camp under a city's wall, not Hearth and not the valley, which is scrap (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
+- In my gate: Engine 09be2afc0 (the trench and the towed cart) joined with this line.
+
+## 2026-12-26 19:30 UTC — The trench and the towed cart merged
+
+- **Engine 09be2afc0 merged**: while the tail is out and moving its hole is dragged into a trench (8 m wide, 2.25 m deep, a ramp at its end, every mover out in 2.5 s); the cart lies on broken ground and whoever is lashed stays aboard. My gate of it joined to the line bda80d3c: PASS, 1,079 s, 3,892 passed. The lead's page: every step passed on its build, not in one run (the two-tab menu step ran into its own 18-minute limit, now 30). World 26,064 B when last measured. Not ridden by hand. This is finished intro work brought home; the intro's scene stays paused and Engine is parked.

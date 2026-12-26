@@ -777,6 +777,23 @@ pub fn struck(
     }
 }
 
+/// **Held fast** where it stands for `frames` (the Elementalist's Vise): out
+/// of whatever it was doing, as a flinch is, for as long as it is told.
+pub fn clutch(pack: &mut Option<Pack>, critters: &mut Critters, i: usize, frames: u16) {
+    let Some(brain) = pack.as_mut() else {
+        return;
+    };
+    if !critters.get(i).is_some_and(|c| c.alive()) {
+        return;
+    }
+    let c = &mut critters[i];
+    give_back(brain, c);
+    c.state = is::FLINCH;
+    c.timer = frames.max(1);
+    c.vel = V3::ZERO;
+    c.set(flag::HIT_USED, false);
+}
+
 /// **Everything a shot can hit that is not a fighter**: the creatures, the
 /// small bodies and the brain that drives them, lent together to the things
 /// that fly about the arena -- a bolt, a shard, an air shot -- as one argument.

@@ -16,6 +16,13 @@ fn on_underfall() -> World {
     )
 }
 
+/// The bowl's grass over a point, asked at its half metres.
+fn grass(x: i32, z: i32) -> f32 {
+    static LAND: std::sync::OnceLock<sim::valley::land::Land> = std::sync::OnceLock::new();
+    let land = LAND.get_or_init(sim::underfall::bowl::land);
+    layout::SHELF_TOP as f32 + land.height(half(x), half(z)).to_f32_for_render()
+}
+
 /// A metre and a half-metre: off the seams between boxes.
 fn half(m: i32) -> Fx {
     Fx::ratio(2 * m + 1, 2)
@@ -43,7 +50,7 @@ fn the_sky_shows_through_two_holes_and_nowhere_else() {
                 open += 1;
             } else if !near_edge(x, z) {
                 assert!(
-                    top >= layout::SHELF_TOP as f32 - 0.01,
+                    top >= grass(x, z) - 0.4,
                     "({x}, {z}) is under the sky: the ground from above is {top}"
                 );
                 shut += 1;
@@ -157,7 +164,7 @@ fn the_pit_ends_in_a_wall() {
     // Walk a line of bodies along the flat behind the pool: none gets past.
     for x in (-700..=700).step_by(10) {
         let top = from_above(&w, x, roof::WALL_Z + 12);
-        assert!(top >= layout::SHELF_TOP as f32 - 0.01, "x {x}: {top}");
+        assert!(top >= grass(x, roof::WALL_Z + 12) - 0.4, "x {x}: {top}");
         // A ceiling over the floor in front of it, a wall between.
         let ceil = t.ceiling_over(Fx::from_int(x), Fx::from_int(700), Fx::from_int(100));
         assert!(ceil.is_some(), "no roof over ({x}, 700)");

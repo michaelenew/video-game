@@ -110,7 +110,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run -p game --release -- --profile",
-                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. On the roofed Underfall, --no-crystals leaves the crystals undrawn, --no-glow takes the light they give the ground (and the daylight over the roof) away, and --no-crystal-lights the pool of point lights they give the fighters, so the three costs are differences of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
+                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. On the roofed Underfall, --no-crystals leaves the crystals undrawn, --no-glow takes the light they give the ground (and the daylight over the roof) away, and --no-crystal-lights the pool of point lights they give the fighters, so the three costs are differences of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --one-light draws the outdoors by the sun alone, with the sky's fill lent to the ambient, which is all a browser can draw: with --no-still --cascades 1 it is a page's light on the desktop, for judging it without building the page. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
             ),
             e(
                 "cargo run -p game --release -- --pretty",
@@ -119,6 +119,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run -p game --release -- --look brushed",
                 "Paints the picture in one of the looks built in docs/design/painting.md. They are opt-in: the game is plain by default until a painted look is cheap enough to carry. brushed is Guild Wars 2's broad strokes (crisp near, painted far, strokes that follow paths and slopes, colour that follows the land's contours); the others are painted (soft painted tones, violet shade, coloured haze, cut stones), depths (the same in one blue hue, in layers), wash (watercolour on paper). On the web it is ?look=brushed; there only the surface half of a look is drawn, since the rest reads a depth buffer the browser build cannot. The brush's strokes are placed once per tile of land and drawn as splats, a pass of their own, which is what keeps the brush the same size on the screen for the cost of a particle pass; --exact <m> instead works the brush out at every pixel within so many metres and reads baked sheets beyond, --exact 999 at every pixel everywhere (the reference the splats are measured against), and --exact 0 the sheets everywhere. The look's brush is worked out at a share of the screen's resolution that the game lowers whenever a frame runs over a sixtieth of a second and raises again when it has room, so a slow machine paints with a coarser brush rather than dropping frames; --smear <share> fixes the share (1 the whole resolution, 0.5 half).",
+            ),
+            e(
+                "cargo run -p game --release -- --introfilm",
+                "A developer's flag: draws the intro cutscene's first pass (docs/world/intro/script.md, Scene 2) as numbered pictures at 15 a second, then exits. INTRO_FROM and INTRO_TO film a stretch in seconds, INTRO_STILLS takes a list of moments instead, INTRO_OUT names the files. INTRO_CUT=0 gives the single take in place of the cut film, INTRO_SHEET=1 takes one still from the middle of every shot, INTRO_BIG=1 draws at 960 by 540 instead of 640 by 360, INTRO_CHECK=1 runs the action without drawing it, INTRO_PROOF=1 lines the cast and the cart up to be looked at, INTRO_BODY=<u> draws the quarry's reveal that far along and INTRO_CAVE=<u> the cave under the ground that far open. SHOT_BARE=1 hides the screen furniture.",
             ),
             e(
                 "cargo run -p game --release -- --painted-cast",
@@ -599,7 +603,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "0",
-                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance): a developer's key until abilities are earned.",
+                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise, the Blood mage's Thorns): a developer's key until abilities are earned.",
             ),
             e(
                 "V",
@@ -631,7 +635,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--ride, ?ride",
-                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
+                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
                 "--underfall, ?underfall",
@@ -1278,7 +1282,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_FILM=<from>,<to>,<step>",
-                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title and in the log, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
+            ),
+            e(
+                "SHOT_PATH=<file>",
+                "Walk player one along a path already walked, a line a simulation frame: x y z yaw pitch, the feet in map metres and the look in radians, laid over each frame after it is run. With SHOT_FILM it films a climb the simulation made elsewhere. A capture hook only, as SHOT_AT is.",
             ),
             e(
                 "SHOT_REC=<from>,<to>,<step>",
@@ -1318,7 +1326,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_AT=<x>,<z>",
-                "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
+                "Stand player one at that point of the place the world is in (metres, decimals allowed), facing +x, so a capture can look at somewhere that is not a start: SHOT_AT=772,-4 with --arena pinewood --open is the foot of the Waterfall. A third number is the height to look down from; over the Underfall two numbers stand on the grass of the bowl, and a third under 190 stands in the pit. A round start puts fighters back on their marks, so in a fight or a course it does nothing.",
             ),
             e(
                 "SHOT_AT2=<x>,<z>",
@@ -1341,6 +1349,10 @@ pub const SECTIONS: &[Section] = &[
                 "With a cart (--cart), a camera that goes with it: that far from its middle in metres in the world, looking at a point h over it. A capture hook only.",
             ),
             e(
+                "SHOT_CREW=<class>,...",
+                "With --quarry --crew, the five classes that hunt it, in seat order (the ones that move, for any not named): a film with no Elementalist, whose fire stands in front of the tail.",
+            ),
+            e(
                 "SHOT_CART_LASH=2,3",
                 "With --cart, those seats start lashed to the mast, for a picture of more of them than a script can drive. A capture hook only.",
             ),
@@ -1351,6 +1363,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_AIM_PLATE=<n>",
                 "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
+            ),
+            e(
+                "SHOT_CRACK=<n>",
+                "With --quarry, plate n is cracked from the start, for a picture of the Reaver's Lever going into it. A capture hook only.",
             ),
             e(
                 "SHOT_STRIP=2,3,4",

@@ -139,8 +139,10 @@ struct Drawn {
     /// How many of its plates had begun when it was last written, and
     /// whether any was still moving.
     last: Option<(usize, bool)>,
-    /// How many holes its colours know of.
-    holes: usize,
+    /// What a hole does at each corner, as last written, and how bare its
+    /// colours have it.
+    dug: Vec<sim::heave::Dug>,
+    bared: Vec<f32>,
     /// The box of the map it covers.
     span: ([f32; 2], [f32; 2]),
 }
@@ -271,7 +273,8 @@ fn build(
                 corner,
                 ground,
                 last: None,
-                holes: 0,
+                dug: Vec::new(),
+                bared: Vec::new(),
                 span: (lo.into(), hi.into()),
             }
         })
@@ -289,7 +292,6 @@ fn draw(
     mut paints: ResMut<Assets<Paint>>,
 ) {
     let now = stream.broken();
-    let holes = sim.cur.heave.holes();
     let same = match (&st.of, now) {
         (None, None) => true,
         (Some(a), Some(b)) => Arc::ptr_eq(a, b),
@@ -368,6 +370,7 @@ fn draw(
             lifts,
             d.corner,
             &d.ground,
+            &mut d.dug,
             &mut st.positions,
             &mut st.normals,
         );
@@ -379,20 +382,22 @@ fn draw(
                 to.copy_from_slice(from);
             }
         }
-        // A hole is earth where it was grass, from the frame it opens.
-        if d.holes != holes {
-            d.holes = holes;
-            let bared = d.sheet.flat.iter().any(|&[x, z]| lifts.bare(x, z) > 0.0);
-            if bared
-                && let Some(VertexAttributeValues::Float32x4(to)) =
-                    mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+        // A hole is earth where it was grass from the frame it opens, and a
+        // slot from the frame it is dug.
+        if lifts.opening(d.span.0, d.span.1)
+            && let Some(VertexAttributeValues::Float32x4(to)) =
+                mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+        {
+            let mut palettes = HashMap::new();
+            d.bared.resize(d.sheet.flat.len(), 0.0);
+            let corners = d.sheet.flat.iter().zip(&d.sheet.parts);
+            for (((c, was), dug), (&at, &part)) in
+                to.iter_mut().zip(&mut d.bared).zip(&d.dug).zip(corners)
             {
-                let mut palettes = HashMap::new();
-                for ((c, &at), &part) in to.iter_mut().zip(&d.sheet.flat).zip(&d.sheet.parts) {
-                    let bare = lifts.bare(at[0], at[1]);
-                    if bare > 0.0 {
-                        *c = colour(atlas, &mut palettes, part, at, bare);
-                    }
+                let bare = 1.0 - dug.keeps.to_f32_for_render();
+                if (bare - *was).abs() > 0.02 {
+                    *was = bare;
+                    *c = colour(atlas, &mut palettes, part, at, bare);
                 }
             }
         }

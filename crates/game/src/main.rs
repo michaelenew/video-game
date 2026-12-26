@@ -28,6 +28,10 @@ mod bars;
 mod bear;
 mod beast;
 mod blades;
+mod bowl_grass;
+mod bowl_ground;
+mod bowl_holes;
+mod bowl_trees;
 mod brackenmaw;
 #[allow(dead_code)]
 mod bred;
@@ -75,8 +79,12 @@ mod hunter;
 mod impact;
 mod ink;
 mod inspect;
+mod introcast; // introcast
+mod introfilm;
+mod introland; // introland
 mod keep;
 mod land;
+mod lever;
 mod lightwell;
 mod load;
 mod marks;
@@ -84,6 +92,7 @@ mod meal;
 mod menu;
 mod models;
 mod novice;
+mod onelight;
 mod online;
 mod opening;
 mod outline;
@@ -95,6 +104,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod river;
 mod scale;
 mod scrape;
 mod settings;
@@ -110,9 +120,11 @@ mod splash;
 mod splats;
 mod squeeze;
 mod still;
+mod storey;
 mod stream;
 mod swing;
 mod tended;
+mod thorns;
 mod thread;
 mod tiles;
 #[allow(dead_code)]
@@ -126,6 +138,7 @@ mod twinlance;
 mod typeface;
 mod valley;
 mod veil;
+mod vise;
 mod vitals;
 mod voice;
 mod waders;
@@ -266,6 +279,15 @@ fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
     std::array::from_fn(|i| if i < played { named[i] } else { named[0] })
 }
 
+/// **The crew a film is taken of** (`SHOT_CREW=champion,reaver,...`, a
+/// capture hook): five classes for `--quarry --crew`, the ones that move in
+/// their own order for any not named.
+fn filmed_crew() -> [sim::Class; 5] {
+    let asked = platform::env("SHOT_CREW").unwrap_or_default();
+    let mut names = asked.split(',');
+    sim::class::MOVERS.map(|own| names.next().and_then(parse_class).unwrap_or(own))
+}
+
 /// **How many play** (`--players`, `?players=` in a link): two to four. More
 /// than two is a room of friends on other machines -- one keyboard drives two
 /// seats -- and every one of them is seated from the first frame.
@@ -302,13 +324,18 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // `--crew`: one of each class that moves, five at once, which a
         // scripted run plays at a regular player's skill.
         if opts.flag("--crew") {
-            return World::quarry_hunt(sim::class::MOVERS, standoff.unwrap_or(24), 1);
+            return World::quarry_hunt(filmed_crew(), standoff.unwrap_or(24), 1);
         }
         let mut w = World::quarry_hunt(chosen_classes(opts), standoff.unwrap_or(24), 1);
         // Alone with it: player two is out, as the hunter's fights are.
         w.players[1].health = 0;
         // Nor lying beside player one in the picture.
         w.players[1].pos.x = sim::Fx::from_int(300);
+        // `SHOT_CRACK=9`: that plate is cracked already, for a picture of the
+        // Lever going into it.
+        if let Some(n) = platform::env_parsed::<usize>("SHOT_CRACK") {
+            w.crack_quarry(n);
+        }
         // `--cart` as well: the cart where player one stood, facing the
         // tail, open, its engines manned by player one.
         if opts.flag("--cart") {
@@ -323,6 +350,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // With `--quarry`, the quarry's tail goes along it, one player alone
         // with it unless another is asked for (`--p2`).
         if opts.flag("--quarry") {
+            // `--ride`: up at once with the cart fast to it, the ride along
+            // the line with everybody lashed (`World::quarry_ride_on_the_line`).
+            if opts.flag("--ride") {
+                return World::quarry_ride_on_the_line(sim::class::MOVERS);
+            }
             let mut w = World::quarry_on_the_line([one, two]).seated(2);
             if opts.value("--p2").is_none() {
                 w.players[1].health = 0;
@@ -459,6 +491,9 @@ fn main() {
             }),
     );
     assemble(&mut app);
+    if platform::flag("--introfilm") {
+        app.add_plugins(introfilm::IntroPlugin);
+    }
     app.run();
 }
 
@@ -504,6 +539,8 @@ fn assemble(app: &mut App) {
         .init_resource::<Sim>()
         .init_resource::<arenas::Drawn>()
         .init_resource::<stream::Stream>()
+        .init_resource::<storey::Storey>()
+        .add_systems(Update, storey::write.after(drive_camera))
         .add_systems(Update, cover::sway)
         .init_resource::<window::Windows>()
         .init_resource::<Rig>()
@@ -553,6 +590,7 @@ fn assemble(app: &mut App) {
         .add_plugins(paint::PaintPlugin)
         .add_plugins(still::StillPlugin)
         .add_plugins(cave::CavePlugin)
+        .add_plugins(onelight::OneLightPlugin)
         .add_plugins(crystal::CrystalPlugin)
         .add_plugins(climblight::ClimbPlugin)
         .add_plugins(pod_stopgap::PodPlugin)
@@ -560,8 +598,12 @@ fn assemble(app: &mut App) {
         .add_plugins(swing::SwingPlugin)
         .add_plugins(bear::BearPlugin)
         .add_plugins(twinlance::TwinLancePlugin)
+        .add_plugins(vise::VisePlugin)
+        .add_plugins(thorns::ThornsPlugin)
+        .add_plugins(lever::LeverPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
+        .add_plugins(river::RiverPlugin)
         .add_plugins(warm::WarmPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
@@ -585,7 +627,7 @@ fn assemble(app: &mut App) {
         .add_plugins(outline::OutlinePlugin.only_if(platform::draws_outlines()))
         // The watercolour's paper half, round the line (`wash`, `look::wash`).
         .add_plugins(wash::WashPlugin {
-            outlines: platform::draws_outlines(),
+            depth: platform::draws_outlines(),
         })
         .add_systems(
             PostUpdate,
@@ -633,7 +675,7 @@ fn assemble(app: &mut App) {
                 // longer than that, so a dome left at the origin is a sphere
                 // the player can walk out of.
                 (
-                    tick_sim,
+                    tick_sim.run_if(introfilm::off),
                     same_frame,
                     arenas::dress,
                     arenas::move_drifts,
@@ -704,7 +746,7 @@ fn assemble(app: &mut App) {
                 )
                     .chain(),
                 drive_camera,
-                (colour_by_side, fade_own_body).chain(),
+                (colour_by_side, fade_own_body.run_if(introfilm::off)).chain(),
                 hud::toggle_class_buttons,
                 hud::class_buttons,
                 (hud::update, hud::update_heart),
@@ -1038,6 +1080,9 @@ struct Torsos(
     [[Vec3; 2]; MAX_PLAYERS],
     /// Who is swimming: a swimmer's weapon is put away (`view::arms::stow`).
     [bool; MAX_PLAYERS],
+    /// The other arm's elbow, the left as drawn: what the Blood mage's
+    /// threads wind down (`thorns`).
+    [Vec3; MAX_PLAYERS],
 );
 
 /// One cross-fade per fighter. Renderer-local: a rollback rewinds it to
@@ -2381,6 +2426,45 @@ fn shot_at(w: &mut World) {
     }
 }
 
+/// `SHOT_PATH=file` walks player one along a path already walked: a line a
+/// simulation frame, `x y z yaw pitch` -- the feet in map metres and the look
+/// in radians -- laid over the frame after it is run. It films a climb the
+/// simulation made elsewhere, at the game's own pace (with `SHOT_FILM`).
+/// **A picture's hook only**, as `SHOT_AT` is.
+fn shot_path(w: &mut World, look: &mut Look) {
+    static PATH: std::sync::OnceLock<Vec<[f32; 5]>> = std::sync::OnceLock::new();
+    let path = PATH.get_or_init(|| {
+        platform::env("SHOT_PATH")
+            .and_then(|at| platform::load_replay(&at))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| {
+                let v: Vec<f32> = line
+                    .split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
+                v.try_into().ok()
+            })
+            .collect()
+    });
+    let Some(last) = path.len().checked_sub(1) else {
+        return;
+    };
+    let [x, y, z, yaw, pitch] = path[(w.frame as usize).min(last)];
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0).round() as i32);
+    let at = sim::V3::new(fx(x), fx(y), fx(z)).sub(w.map_origin());
+    let p = &mut w.players[0];
+    let step = at.sub(p.pos);
+    p.pos = at;
+    p.vel = step;
+    p.grounded = true;
+    p.falling_from(at.y);
+    if step.flat_len() > sim::Fx::ratio(2, 100) {
+        p.facing = sim::V3::new(step.x, sim::Fx::ZERO, step.z).normalized();
+    }
+    (look.yaw, look.pitch) = (yaw, pitch);
+}
+
 /// `SHOT_BRACKEN=x,z[,degrees]` stands the first creature at that point of the
 /// place (metres) facing `degrees` round from `+x` toward `+z`, for a picture of
 /// the Brackenmaw where the Lip's edge does not hide it (it works the shore
@@ -2838,6 +2922,8 @@ impl Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         // The quarry lies toward +z of whoever hunts it.
         let ahead = match () {
+            // Down the line, at what tows them.
+            _ if opts.flag("--heave") && opts.flag("--ride") => -0.42,
             _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
@@ -4329,7 +4415,13 @@ fn fade_own_body(
     let me = sim.local_player();
     // The rig has already worked out how much of the body to take away and
     // why -- coming up on the crosshair, or the eye simply being close to it.
-    let alpha = (1.0 - inside.0).clamp(0.0, 1.0);
+    // **Solid through the Lever**: it stands her on the crosshair on purpose,
+    // and her weight on the blade is what there is to see.
+    let alpha = if sim::state::levering(&sim.cur.players[me]) {
+        1.0
+    } else {
+        (1.0 - inside.0).clamp(0.0, 1.0)
+    };
     let mine = parts
         .iter()
         .filter(|(part, _)| part.owner == me)
@@ -9156,6 +9248,7 @@ fn tick_sim(
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.advance(cur, pair);
             }
+            shot_path(&mut sim.cur, &mut look);
             {
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.confirm_through(cur.frame, cur);
@@ -10150,6 +10243,8 @@ fn apply_poses(
             let at = skins[owner].origin[view::drawn_joint(joint).index()];
             torsos.1[owner][slot] = origin + turn * Vec3::new(at[0], at[1], at[2]);
         }
+        let at = skins[owner].origin[view::drawn_joint(view::Joint::ForearmL).index()];
+        torsos.3[owner] = origin + turn * Vec3::new(at[0], at[1], at[2]);
     }
 
     for (bp, mut tf) in parts.iter_mut() {

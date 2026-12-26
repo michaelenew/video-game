@@ -93,20 +93,34 @@ didn't work".
 
 ### Found by loading it (2026-12-23)
 
-**The page has no sun.** A WebGL page draws one distant light (Bevy's
-`MAX_DIRECTIONAL_LIGHTS` is 1 there) and the game has two: the sun, and the
-sky's dim fill (`arenas::Sun`, `arenas::Skylight`). Bevy 0.16 sorts lights that
-cast no shadow *first*, whatever its comment says, so the one it keeps is the
-fill. Outdoors the page is all shade: the town's picture is 0.18 bright on
-average against the desk's 0.44, and the build of 2026-12-08 is the same.
-Hiding the fill on the page brings the sun and its shadow back
-([picture](../world/web/2026-12-23_page_sun.jpg): the page, the page with the
-fill hidden, the desk). **Not done**, because it costs: under software drawing
-a frame of the town went from 414 to 595 ms and of the Great Wood from 715 to
-1039 (one run each), and shade with no fill in it is nearly black. It wants a
-real graphics card's figure, a lift of the ambient light to stand in for the
-fill, and care under a roof, where `cave::light` turns the sun off and the fill
-is the one wanted.
+**The page had no sun, and has it now** (2026-12-26). A WebGL page draws one
+distant light (Bevy's `MAX_DIRECTIONAL_LIGHTS` is 1 there) and the game has
+two: the sun, and the sky's dim fill (`arenas::Sun`, `arenas::Skylight`). Bevy
+0.16 sorts lights that cast no shadow *first*, whatever its comment says, so
+the one it kept was the fill, and outdoors the page was all shade: the road in
+the town 0.16 bright against the desktop's 0.44, from the first page on
+([then](../world/web/2026-12-23_page_sun.jpg); [now, desktop beside page](../world/web/2026-12-26_page_sun.jpg)).
+
+`game::onelight` leaves one of them out. Wherever the sun shines at all it is
+the sun that is kept, and the ambient is lent what the fill gave a floor, so a
+shadow is about as deep as on the desktop; under a roof, where the sun is out,
+the fill is kept. It asks the lights and not the place. **Look at a page's
+light on the desktop** with `--one-light --no-still`. Nothing of
+it runs where both lights are drawn (`platform::draws_two_suns`).
+
+`smoke.mjs` measures the road and fails under 0.3. That check is there because
+the page was *looked at* several times in those months and called as bright as
+before, which it was: it was compared with itself. Compare a page with the
+desktop.
+
+What it costs is the sun's shadow map, drawn every frame as the desktop's was
+before `game::still`: with software
+drawing, the only kind measured, a frame of the town went from 414 to 595 ms
+and of the Great Wood from 715 to 1039 (2026-12-23, one run each, the same two
+pictures). **On a real graphics card it is not known.** Not as the desktop: no
+outlines, and one shadow map for everything where the desktop has four, so its
+shadows are softer. It reaches 70 m and fades out toward the end; over Bevy's
+150 m the fighter's own was smeared until it could not be seen.
 
 **The page was silent, and is not now.** A browser opens a page's sound stopped
 until the player clicks, and nothing started it again. The page

@@ -66,7 +66,9 @@ await page.goto(url + (url.includes('?') ? '&dev' : '?dev'), { waitUntil: 'load'
 // So wait for the game to say it is showing, up to four minutes, and say how
 // long that was.
 const began = Date.now();
-while (!shown && Date.now() - began < 240_000) await page.waitForTimeout(1_000);
+// A panic is the end of it: nothing more is coming, so say so at once.
+const dead = () => errors.some((e) => e.includes('panicked'));
+while (!shown && !dead() && Date.now() - began < 240_000) await page.waitForTimeout(1_000);
 if (!shown) errors.push('the game did not show its first view in four minutes');
 await page.waitForTimeout(8_000);
 console.log(`showing after ${Math.round((Date.now() - began) / 1000)} s`);
@@ -83,7 +85,26 @@ const missing = expected.filter((k) => !text.includes(k));
 if (!canvas) errors.push('no canvas on the page');
 if (missing.length) errors.push(`controls panel is missing: ${missing.join(', ')}`);
 
-if (shot) await page.screenshot({ path: shot, timeout: 120_000 });
+const picture = await page.screenshot({ ...(shot ? { path: shot } : {}), timeout: 120_000 });
+// **Is the town in the sun?** A page can load without a word of complaint and
+// be drawn all in shade: from the first page until 2026-12-26 a browser kept
+// the sky's fill and dropped the sun (`game::onelight`), and every check
+// passed. The road ahead of the first view, as grey from 0 to 1: 0.44 on the
+// desktop, 0.16 without the sun. Only the plain page opens on the town.
+if (!new URL(url).search) {
+  const light = await page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+    const road = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), 480, 220, 600, 250);
+    const g = new OffscreenCanvas(600, 250).getContext('2d');
+    g.drawImage(road, 0, 0);
+    const p = g.getImageData(0, 0, 600, 250).data;
+    let sum = 0;
+    for (let i = 0; i < p.length; i += 4) sum += 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2];
+    return sum / (p.length / 4) / 255;
+  }, picture.toString('base64'));
+  console.log(`the town's light: ${light.toFixed(3)} (0.44 on the desktop)`);
+  if (light < 0.3) errors.push(`the town is dark: ${light.toFixed(3)}, under 0.3 (no sun?)`);
+}
 // A browser keeps a page silent until somebody clicks. The page has to start
 // its sound on that click: it did not until 2026-12-23, and nothing said so.
 await page.mouse.click(500, 300);

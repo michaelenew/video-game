@@ -1280,6 +1280,67 @@ pub fn twin_lance_path(aimed: Path, who: usize, reach: Fx, scene: &Scene) -> Pat
     }
 }
 
+/// **Whose body the Blood mage's Thorns take** (her ability): the first
+/// body -- a fighter who is not on her side, a creature's part, a critter, a
+/// bred animal -- on the crosshair's line (`path`, a skillshot's), `girth`
+/// wide. A wall or a planted shield in front of it keeps it from her.
+pub fn thorns_mark(
+    path: Path,
+    girth: Fx,
+    who: u8,
+    scene: &Scene,
+    fighters: bool,
+    spared: u8,
+) -> Option<Contact> {
+    let targets = Targets::none()
+        .fighters(fighters)
+        .spare(spared)
+        .quarry(true)
+        .stones()
+        .walls();
+    first_along(path, girth, who, scene, targets)
+        .filter(|c| !matches!(c, Contact::Stone { .. } | Contact::Terrain { .. }))
+}
+
+/// **Where the Elementalist's Vise runs** (her ability): the grounded line to
+/// the crosshair's place (`aimed`), started on the floor under her -- she may
+/// be in the air -- and cut at the first wall on the way. It goes up and down
+/// slopes and off a ledge; ground that rises faster than it can climb, or
+/// anything solid in front of it, is a wall. No structure is ground, hers or
+/// anybody's: a stone on the way does not stop it.
+pub fn vise_path(aimed: Path, reach: Fx, arena: &Terrain) -> Path {
+    let from = V3::new(aimed.from.x, arena.floor_below(aimed.from), aimed.from.z);
+    let flat = V3::new(aimed.to.x.sub(from.x), Fx::ZERO, aimed.to.z.sub(from.z));
+    let span = flat.flat_len().min(reach);
+    if span.raw() <= 0 {
+        return Path { from, to: from };
+    }
+    let dir = flat.normalized();
+    let step = Fx::from_raw(t::body_radius().raw());
+    // What it can rise between one look and the next: the steepest a body
+    // walks, or a step up.
+    let climbs = step.max(t::body_radius());
+    let knee = t::vise_ridge_up();
+    let mut at = from;
+    let mut along = Fx::ZERO;
+    while along.raw() < span.raw() {
+        let next = along.add(step).min(span);
+        let p = from.add(dir.scale(next));
+        let over = V3::new(p.x, at.y.add(climbs).add(knee), p.z);
+        let floor = arena.floor_below(over);
+        let eye = V3::new(at.x, at.y.add(climbs).add(knee), at.z);
+        let gap = next.sub(along);
+        if floor.sub(at.y).raw() > climbs.raw()
+            || room_along(eye, dir, gap, arena).raw() < gap.raw()
+        {
+            break;
+        }
+        at = V3::new(p.x, floor, p.z);
+        along = next;
+    }
+    Path { from, to: at }
+}
+
 /// **Where a chain of lightning goes next** (2026-10-12): the body nearest
 /// the bolt's line -- from `from` to `near` -- no further than `reach` from
 /// it, with nothing solid between `from` and it, and not one of `spent`. The
@@ -2513,37 +2574,17 @@ pub fn phase_to(who: usize, dir: V3, travel: Fx, scene: &Scene) -> V3 {
     V3::new(at.x, at.y.sub(half).max(floor), at.z)
 }
 
-/// Where a Shadowstep takes her, and the body it took her to.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Shadowstep {
-    /// Her feet, where she arrives.
-    pub to: V3,
-    /// The middle of the body she arrived behind -- where the lash she
-    /// arrives in lands -- or `None` if the line had nobody on it.
-    pub struck: Option<V3>,
-}
-
-/// **Where the Dual mage's Shadowstep puts her** (2026-10-12): along `dir` --
-/// the crosshair's line, as this module solved it -- from the middle of her
-/// body, to the **first body on it**, and `behind` past it -- or, a creature
-/// being as big as it is, up against the part the line met. A body is found as
-/// far as `reach`, or as far as `cursed_reach` if it carries a curse: a cursed
-/// body is a door. Behind it, she travels as Phase does, stopped a body short
-/// of the first wall. With nobody on the line, or a wall before anybody, she
-/// still goes, `bare` along it, as Phase would. Bodies are fighters when
-/// `pvp`, and the creatures and the critters. See
-/// `docs/design/exploration/0015_dual_mage_spellbook.md`.
-#[allow(clippy::too_many_arguments)]
-pub fn shadowstep_to(
+/// The body a step along `dir` goes to: the first on the line within `reach`,
+/// or within `cursed_reach` if it is cursed. Asked by [`shadowstep_to`] and
+/// [`lever_to`].
+fn step_body(
     who: usize,
     dir: V3,
     reach: Fx,
     cursed_reach: Fx,
-    bare: Fx,
-    behind: Fx,
     pvp: bool,
     scene: &Scene,
-) -> Shadowstep {
+) -> Option<Contact> {
     let feet = scene.players[who].pos;
     let half = t::body_height().mul(Fx::ratio(1, 2));
     let mid = V3::new(feet.x, feet.y.add(half), feet.z);
@@ -2591,7 +2632,7 @@ pub fn shadowstep_to(
             .is_some_and(|m| crate::dual::stacks(m.curse) > 0),
         _ => false,
     };
-    let body = met.filter(|c| {
+    met.filter(|c| {
         matches!(
             c,
             Contact::Fighter { .. }
@@ -2599,7 +2640,44 @@ pub fn shadowstep_to(
                 | Contact::Critter { .. }
                 | Contact::Bred { .. }
         ) && (c.dist().raw() <= reach.raw() || (cursed(*c) && c.dist().raw() <= cursed_reach.raw()))
-    });
+    })
+}
+
+/// Where a Shadowstep takes her, and the body it took her to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Shadowstep {
+    /// Her feet, where she arrives.
+    pub to: V3,
+    /// The middle of the body she arrived behind -- where the lash she
+    /// arrives in lands -- or `None` if the line had nobody on it.
+    pub struck: Option<V3>,
+}
+
+/// **Where the Dual mage's Shadowstep puts her** (2026-10-12): along `dir` --
+/// the crosshair's line, as this module solved it -- from the middle of her
+/// body, to the **first body on it**, and `behind` past it -- or, a creature
+/// being as big as it is, up against the part the line met. A body is found as
+/// far as `reach`, or as far as `cursed_reach` if it carries a curse: a cursed
+/// body is a door. Behind it, she travels as Phase does, stopped a body short
+/// of the first wall. With nobody on the line, or a wall before anybody, she
+/// still goes, `bare` along it, as Phase would. Bodies are fighters when
+/// `pvp`, and the creatures and the critters. See
+/// `docs/design/exploration/0015_dual_mage_spellbook.md`.
+#[allow(clippy::too_many_arguments)]
+pub fn shadowstep_to(
+    who: usize,
+    dir: V3,
+    reach: Fx,
+    cursed_reach: Fx,
+    bare: Fx,
+    behind: Fx,
+    pvp: bool,
+    scene: &Scene,
+) -> Shadowstep {
+    let feet = scene.players[who].pos;
+    let half = t::body_height().mul(Fx::ratio(1, 2));
+    let mid = V3::new(feet.x, feet.y.add(half), feet.z);
+    let body = step_body(who, dir, reach, cursed_reach, pvp, scene);
     // Behind a fighter or a critter; against a creature, whose far side may
     // be ten metres off, right up to the part the line met.
     let past = |c: Contact| match c {
@@ -2628,6 +2706,342 @@ pub fn shadowstep_to(
             to: phase_to(who, dir, bare, scene),
             struck: None,
         },
+    }
+}
+
+/// What the Lever went to, and so what her hold on it follows
+/// (`state::World::run_the_lever`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LeverHold {
+    /// A small body or a creature. Where she stood up stays where it is.
+    Ground,
+    /// Nobody: the blade is in nothing.
+    Nobody,
+    /// A fighter: she stays on them as they move.
+    Fighter(usize),
+    /// A plate of the quarry's tail: she rides it.
+    Plate(usize),
+}
+
+impl LeverHold {
+    /// Kept in the effect's `banked`, so the snapshot carries no new byte.
+    pub const fn code(self) -> i32 {
+        match self {
+            LeverHold::Ground => 0,
+            LeverHold::Nobody => i32::MIN,
+            LeverHold::Fighter(i) => -1 - i as i32,
+            LeverHold::Plate(n) => 1 + n as i32,
+        }
+    }
+
+    pub const fn from_code(code: i32) -> LeverHold {
+        match code {
+            0 => LeverHold::Ground,
+            i32::MIN => LeverHold::Nobody,
+            c if c < 0 => LeverHold::Fighter((-1 - c) as usize),
+            c => LeverHold::Plate((c - 1) as usize),
+        }
+    }
+}
+
+/// Where the Reaver's Lever goes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Lever {
+    /// Her feet while the blade is in.
+    pub perch: V3,
+    /// Where the blade goes in.
+    pub blade: V3,
+    pub hold: LeverHold,
+}
+
+/// **Where the Reaver's Lever goes** (her ability, `moves::reaver::LEVER`):
+/// along the line from the middle of her body to the crosshair's point, to
+/// the first body on it -- the Shadowstep's own question -- and up **on** it:
+///
+/// - the quarry's tail, the plate that was met, or a cracked one within
+///   `tuning::lever_seek` of there: on top of it while it lies, and hung
+///   against its side while it stands;
+/// - a fighter: against them, on her side;
+/// - a creature or a small body: against the point the line met;
+/// - nobody: across to the crosshair's point, `tuning::lever_bare` at most,
+///   and the blade goes in just ahead of her.
+///
+/// Where her feet come down is always somewhere she could be: in the place,
+/// over no pit, with nothing solid between ([`lever_footing`]).
+pub fn lever_to(who: usize, aimed: Path, pvp: bool, scene: &Scene) -> Lever {
+    let feet = scene.players[who].pos;
+    let half = t::body_height().mul(Fx::ratio(1, 2));
+    let mid = V3::new(feet.x, feet.y.add(half), feet.z);
+    let way = aimed.to.sub(mid);
+    let dir = way.normalized();
+    let flat = {
+        let f = V3::new(dir.x, Fx::ZERO, dir.z);
+        if f.flat_len().raw() <= 0 {
+            V3::new(
+                scene.players[who].facing.x,
+                Fx::ZERO,
+                scene.players[who].facing.z,
+            )
+            .normalized()
+        } else {
+            f.normalized()
+        }
+    };
+    let class = scene.players[who].class;
+    let full = crate::moves::get(class, crate::moves::reaver::LEVER).reach;
+    let met = step_body(who, dir, full, full, pvp, scene);
+    if met.is_none()
+        && let Some(blade) = over_the_line(mid, dir, full, scene)
+    {
+        return Lever {
+            perch: lever_against(feet, blade, flat, scene),
+            blade,
+            hold: LeverHold::Ground,
+        };
+    }
+    let Some(met) = met else {
+        let go = way.len().min(t::lever_bare());
+        let at = phase_to(who, dir, go, scene);
+        let perch = lever_footing(feet, at, scene);
+        let ahead = perch.add(flat.scale(t::lever_close()));
+        return Lever {
+            perch,
+            blade: V3::new(ahead.x, perch.y.add(half.mul(Fx::ratio(1, 2))), ahead.z),
+            hold: LeverHold::Nobody,
+        };
+    };
+    let on = mid.add(dir.scale(met.dist()));
+    match met {
+        Contact::Fighter { index, .. } => {
+            let index = index.min(MAX_PLAYERS - 1);
+            let (perch, blade) = lever_on_fighter(feet, index, scene);
+            Lever {
+                perch,
+                blade,
+                hold: LeverHold::Fighter(index),
+            }
+        }
+        Contact::Bred { slot, .. }
+            if scene
+                .bred
+                .pool
+                .is_some_and(|p| crate::breed::quarry::is(&p.live[slot])) =>
+        {
+            let n = lever_plate(scene, slot, on);
+            let (perch, blade) = lever_on_plate(feet, n, scene).unwrap_or((feet, on));
+            Lever {
+                perch,
+                blade,
+                hold: LeverHold::Plate(n),
+            }
+        }
+        _ => {
+            // A critter's middle; anything bigger, the point the line met.
+            let blade = match met {
+                Contact::Critter { index, .. } => {
+                    let body = scene.critters[index].body(scene.critters.sp());
+                    V3::new(
+                        body.foot.x,
+                        body.foot.y.add(body.height.mul(t::lever_high())),
+                        body.foot.z,
+                    )
+                }
+                _ => on,
+            };
+            Lever {
+                perch: lever_against(feet, blade, flat, scene),
+                blade,
+                hold: LeverHold::Ground,
+            }
+        }
+    }
+}
+
+/// **A creature standing over the line**: a level line at a man's middle
+/// goes under a tall creature's belly, with the crosshair on its flank and the
+/// floor behind it. The first point along the line with a part of one over it,
+/// and how high that part begins: where the blade goes.
+fn over_the_line(mid: V3, dir: V3, reach: Fx, scene: &Scene) -> Option<V3> {
+    let step = t::body_radius();
+    let mut along = Fx::ZERO;
+    while along.raw() <= reach.raw() {
+        let at = mid.add(dir.scale(along));
+        for k in 0..16 {
+            let high = V3::new(at.x, at.y.add(step.mul(Fx::from_int(k))), at.z);
+            for beast in scene.quarry.iter().flatten() {
+                if beast.alive() && beast.part_struck(high, step, step).is_some() {
+                    return Some(high);
+                }
+            }
+        }
+        along = along.add(step);
+    }
+    None
+}
+
+/// **The Lever's hold on a fighter** this frame: her feet and the blade.
+pub fn lever_on_fighter(from: V3, index: usize, scene: &Scene) -> (V3, V3) {
+    let them = &scene.players[index];
+    let to = V3::new(them.pos.x.sub(from.x), Fx::ZERO, them.pos.z.sub(from.z));
+    let flat = if to.flat_len().raw() <= 0 {
+        V3::new(them.facing.x, Fx::ZERO, them.facing.z)
+            .normalized()
+            .scale(Fx::ONE.neg())
+    } else {
+        to.normalized()
+    };
+    let at = them.pos.sub(flat.scale(t::lever_close()));
+    // Stood at the lip of something, there is no floor on her side of them:
+    // she stands where they do, which is somewhere a body can.
+    let none = Default::default();
+    let lip = them.grounded
+        && them.pos.y.sub(settle(at, &none, scene.arena).y).raw() > t::step_over().raw();
+    let blade = them.pos.add(V3::new(
+        Fx::ZERO,
+        them.hurt_height().mul(t::lever_high()),
+        Fx::ZERO,
+    ));
+    let feet = if lip {
+        them.pos
+    } else {
+        lever_footing(from, at, scene)
+    };
+    (feet, blade)
+}
+
+/// **The Lever's hold on plate `n` of the quarry's tail** this frame: her
+/// feet and the blade. `from` is where she was cast from: the side she stays
+/// on. `None` with no tail there.
+pub fn lever_on_plate(from: V3, n: usize, scene: &Scene) -> Option<(V3, V3)> {
+    let pool = scene.bred.pool?;
+    let l = pool.live.iter().find(|l| crate::breed::quarry::is(l))?;
+    let (face, up) = crate::breed::quarry::plate_face(l, n);
+    let to = V3::new(face.x.sub(from.x), Fx::ZERO, face.z.sub(from.z));
+    let flat = if to.flat_len().raw() <= 0 {
+        V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)
+    } else {
+        to.normalized()
+    };
+    let close = t::lever_close();
+    // Lying: on its back, the blade down into the plate ahead of her.
+    if up.y.raw() >= Fx::ratio(1, 2).raw() {
+        let at = face.sub(flat.scale(close.mul(Fx::ratio(1, 2))));
+        let at = lever_footing(from, at, scene);
+        let blade = face.add(flat.scale(close.mul(Fx::ratio(1, 2))));
+        return Some((at, blade));
+    }
+    // Standing: hung against the side of it, the blade in at her chest.
+    let at = face.sub(flat.scale(close));
+    let at = V3::new(at.x, at.y.sub(t::body_height().mul(Fx::ratio(1, 2))), at.z);
+    Some((lever_footing(from, at, scene), face))
+}
+
+/// Which plate of the tail she goes to, having met it at `at`: a cracked one
+/// near there, for the crack is what the blade is for; else the one met.
+fn lever_plate(scene: &Scene, slot: usize, at: V3) -> usize {
+    use crate::breed::quarry;
+    let Some(pool) = scene.bred.pool else {
+        return 0;
+    };
+    let l = &pool.live[slot];
+    let tail = quarry::Tail::of(l);
+    let met = quarry::piece_at(l, at);
+    let mut best: Option<(Fx, usize)> = None;
+    for (n, piece) in quarry::pieces(l).iter().enumerate() {
+        let d = crate::math::wide_len(piece.at.sub(at));
+        if tail.plate(n) == quarry::Plate::Cracked
+            && d.raw() <= t::lever_seek().raw()
+            && best.is_none_or(|(b, _)| d.raw() < b.raw())
+        {
+            best = Some((d, n));
+        }
+    }
+    best.map_or(met, |(_, n)| n)
+}
+
+/// Her feet against a body met at `blade`: `tuning::lever_close` short of it
+/// on her side, on the floor, or hung under it if it is high.
+fn lever_against(from: V3, blade: V3, flat: V3, scene: &Scene) -> V3 {
+    let at = blade.sub(flat.scale(t::lever_close()));
+    let hung = at.y.sub(t::body_height().mul(t::lever_high()));
+    let floor = scene.arena.ground_under(at);
+    lever_footing(from, V3::new(at.x, hung.max(floor), at.z), scene)
+}
+
+/// **Where she may be**, of the places from `at` back toward `from`: in the
+/// place's bounds, with nothing solid between `from` and it, no lower than
+/// what is under it, clear of every wall, and over footing she could stand on
+/// -- no pit, no land too steep. `from` itself when none of the way there will
+/// do.
+pub fn lever_footing(from: V3, at: V3, scene: &Scene) -> V3 {
+    let at = within_bounds(from, at, scene);
+    let half = V3::new(Fx::ZERO, t::body_height().mul(Fx::ratio(1, 2)), Fx::ZERO);
+    let none = Default::default();
+    let step = Fx::from_raw(t::body_radius().raw());
+    let way = at.sub(from);
+    let long = way.len();
+    let dir = way.normalized();
+    // Nothing on the way is taken that is a drop below both ends.
+    let lowest = from.y.min(at.y).sub(t::placement_drop());
+    let mut along = long;
+    loop {
+        let p = from.add(dir.scale(along));
+        let under = settle(p, &none, scene.arena);
+        let feet = V3::new(p.x, p.y.max(under.y), p.z);
+        if standable(under, scene.arena)
+            && under.y.raw() >= lowest.raw()
+            && scene.arena.footing_at(under) == crate::arena::Footing::Walk
+            && nothing_between(from.add(half), feet.add(half), scene)
+            && lever_clear(feet, scene)
+        {
+            return feet;
+        }
+        if along.raw() <= 0 {
+            return from;
+        }
+        along = along.sub(step).max(Fx::ZERO);
+    }
+}
+
+/// **Does her hold follow** from `was` to `now`? Not down a drop: a fighter
+/// knocked off a lip goes without her.
+pub fn lever_follows(was: V3, now: V3, scene: &Scene) -> bool {
+    let none = Default::default();
+    let floor = |p: V3| settle(p, &none, scene.arena).y;
+    floor(now).raw() >= floor(was).sub(t::placement_drop()).raw()
+}
+
+/// Would a body with its feet at `feet` be clear of every wall? Asked of the
+/// geometry the way a step is: it must not be pushed aside.
+fn lever_clear(feet: V3, scene: &Scene) -> bool {
+    let pushed = scene.arena.resolve(feet, V3::ZERO, false).pos;
+    let off = V3::new(pushed.x.sub(feet.x), Fx::ZERO, pushed.z.sub(feet.z));
+    off.flat_len().raw() <= crate::arena::SKIN.raw()
+}
+
+/// **Where she steps back to** as she leaves the blow: `tuning::lever_off`
+/// off the body on the side she came from, on the floor there -- or as much of
+/// that as keeps her from going down a drop: no more than
+/// `tuning::placement_drop` below both where she came from and where she
+/// stood.
+pub fn lever_off(from: V3, perch: V3, scene: &Scene) -> V3 {
+    let to = V3::new(perch.x.sub(from.x), Fx::ZERO, perch.z.sub(from.z));
+    let dir = to.normalized();
+    let none = Default::default();
+    let lowest = from.y.min(perch.y).sub(t::placement_drop());
+    let step = t::body_radius();
+    let mut back = t::lever_off().min(to.flat_len());
+    loop {
+        let at = perch.sub(dir.scale(back));
+        let floor = settle(at, &none, scene.arena).y;
+        let there = lever_footing(from, V3::new(at.x, floor, at.z), scene);
+        if settle(there, &none, scene.arena).y.raw() >= lowest.raw() {
+            return there;
+        }
+        if back.raw() <= 0 {
+            return perch;
+        }
+        back = back.sub(step).max(Fx::ZERO);
     }
 }
 

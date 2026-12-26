@@ -980,7 +980,8 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::ShadowReaver, 7) => Clip::ReaverGallows,
         (Class::ShadowReaver, 8) => Clip::ReaverTumble,
         (Class::ShadowReaver, 9) => Clip::ReaverRisingWhirl,
-        (Class::ShadowReaver, _) => Clip::ReaverShuriken,
+        (Class::ShadowReaver, 10) => Clip::ReaverShuriken,
+        (Class::ShadowReaver, _) => Clip::ReaverLever,
         (Class::Elementalist, 0) => Clip::ElementalistPoke,
         (Class::Elementalist, 1) => Clip::ElementalistCommitted,
         (Class::Elementalist, 2) => Clip::ElementalistSpecial,
@@ -996,7 +997,8 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::Elementalist, 12) => Clip::ElementalistAirBall,
         (Class::Elementalist, 13) => Clip::ElementalistFireCarpet,
         (Class::Elementalist, 14) => Clip::ElementalistFireFountain,
-        (Class::Elementalist, _) => Clip::ElementalistEarthJump,
+        (Class::Elementalist, 15) => Clip::ElementalistEarthJump,
+        (Class::Elementalist, _) => Clip::ElementalistVise,
         // Her territory (2026-10-18): the Sweep, the Reap and the Harvest
         // are the scythe swung, the haft clip drawn for the Rising reap; a
         // heart is planted with the summoning lift.
@@ -1015,6 +1017,7 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
         (Class::BloodMage, 10) => Clip::BloodSweep,
         (Class::BloodMage, 11) => Clip::BloodVines,
         (Class::BloodMage, 12) => Clip::BloodCascade,
+        (Class::BloodMage, 14) => Clip::BloodThorns,
         (Class::BloodMage, _) => Clip::BloodSweep,
         // A clip per move since 2026-10-14. The Dual mage's spellbook
         // (2026-10-12) came after the clips drawn for her old kit, so hers

@@ -18,6 +18,7 @@
 //! true about is moved into the derivation, so the next arena starts closer.
 
 pub mod beacon;
+pub mod bowl;
 pub mod brackenmaw;
 pub mod brood;
 pub mod cave;
@@ -34,11 +35,13 @@ pub mod growth;
 pub mod hide;
 pub mod hit;
 pub mod hunter;
+pub mod introcast;
 pub mod lightwell;
 pub mod magic;
 pub mod marks;
 pub mod morsel;
 pub mod palette;
+pub mod river;
 pub mod sheet;
 pub mod skies;
 pub mod sky;

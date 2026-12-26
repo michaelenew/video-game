@@ -1087,6 +1087,9 @@ scalars! {
     HeaveHoleDeep,    "Heave", "A hole's middle is this deep (m)",                  Fixed, 0, fx(10,1);
     HeaveHoleRim,     "Heave", "The earth round a hole is heaped this high (m)",    Fixed, 0, fx(4,1);
     HeaveHoleFrames,  "Heave", "A hole takes to open",                              Frames, 1, 120;
+    HeaveSlotWide,    "Heave", "The slot it drags out of a hole is this far across its half (m)", Fixed, fx(2,1), fx(12,1);
+    HeaveSlotDeep,    "Heave", "The slot's floor is this deep (m)",                 Fixed, 0, fx(8,1);
+    HeaveSlotRamp,    "Heave", "The slot comes up to the ground at its end over (m)", Fixed, fx(3,1), fx(20,1);
     HeaveClodUp, "Heave", "Clods, most speed upward (m/s)", Fixed, 0, fx(30,1);
     HeaveClodOut, "Heave", "Clods, most speed aside (m/s)", Fixed, 0, fx(20,1);
     HeaveClodBack, "Heave", "Clods, most speed backward (m/s)", Fixed, 0, fx(20,1);
@@ -1968,6 +1971,8 @@ scalars! {
     CartOpenFrames,   "Cart", "Opening takes", Frames, 30, 900;
     CartSteepest,     "Cart", "It lies no steeper than (slope)", Fixed, fx(1,20), fx(1,1);
     CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
+    CartRides,        "Cart", "On broken ground it comes up or down no quicker than (m/s)", Fixed, fx(1,1), fx(40,1);
+    CartTips,         "Cart", "On broken ground it tips no quicker than (slope a second)", Fixed, fx(1,10), fx(10,1);
     CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
     CartEngineReach,  "Cart", "An engine and its drum are worked from within (m)", Fixed, fx(1,1), fx(12,1);
     CartIronSpeed,    "Cart", "An iron flies at (m/s)", Fixed, fx(10,1), fx(200,1);
@@ -2034,6 +2039,49 @@ scalars! {
     QuarryRoll,            "The quarry's tail", "Rolled on, it deals", Int, 0, 1000;
     QuarryRollMore,        "The quarry's tail", "And this much more for each hunter after the third", Int, 0, 500;
     QuarrySecond,          "The quarry's tail", "More health and plate worth for the second hunter (x)", Fixed, 0, fx(2,1);
+    // **The Elementalist's Vise** (her ability, `crate::vise`): the rest of
+    // its numbers are its move row.
+    ViseRun,          "Elementalist", "Vise, the ridge runs its whole reach in (frames)", Frames, 6, 90;
+    ViseStartsAt,     "Elementalist", "Vise, ridge speed off her feet (x its mean)",      Fixed, 0, fx(1,1);
+    ViseClose,        "Elementalist", "Vise, the fingers close over (frames)",            Frames, 2, 40;
+    ViseStand,        "Elementalist", "Vise, stands on nothing for (frames)",             Frames, 0, 120;
+    ViseCrumble,      "Elementalist", "Vise, crumbles over (frames)",                     Frames, 1, 120;
+    VisePin,          "Elementalist", "Vise, holds a fighter or a small animal (frames)", Frames, 0, 180;
+    ViseRidgeDamage,  "Elementalist", "Vise, ridge damage",                               Int, 0, 300;
+    ViseRidgeStun,    "Elementalist", "Vise, ridge hitstun",                              Frames, 0, 60;
+    ViseRidgeToss,    "Elementalist", "Vise, ridge throws aside at (m/s)",                Fixed, 0, fx(20,1);
+    ViseRidgeLift,    "Elementalist", "Vise, ridge throws up at (m/s)",                   Fixed, 0, fx(20,1);
+    ViseRidgeHalf,    "Elementalist", "Vise, ridge half-width (m)",                       Fixed, fx(1,4), fx(3,1);
+    ViseRidgeUp,      "Elementalist", "Vise, ridge strikes about this high (m)",          Fixed, 0, fx(3,1);
+    ViseClimbs,       "Elementalist", "Vise, ridge climbs this far over its ends (m)",    Fixed, fx(1,1), fx(20,1);
+    ViseTall,         "Elementalist", "Vise, fingers on a fighter stand (m)",             Fixed, fx(1,1), fx(5,1);
+    ViseTallBig,      "Elementalist", "Vise, fingers on something big stand (m)",         Fixed, fx(1,1), fx(5,1);
+    ViseTallSmall,    "Elementalist", "Vise, fingers on a small animal stand (m)",        Fixed, fx(1,2), fx(5,1);
+    // **The Blood mage's Thorns** (her ability, `crate::thorns`): the rest of
+    // its numbers are its move row.
+    ThornsDraw,       "Blood mage", "Thorns, the threads reach her hand and wind in (frames)", Frames, 6, 90;
+    ThornsBeat,       "Blood mage", "Thorns, everything stops for (frames)",                   Frames, 0, 60;
+    ThornsBack,       "Blood mage", "Thorns, it goes back into the wound in (frames)",         Frames, 1, 30;
+    ThornsStep,       "Blood mage", "Thorns, between one step of the burst and the next (frames)", Frames, 1, 15;
+    ThornsStand,      "Blood mage", "Thorns, stand for (frames)",                              Frames, 0, 240;
+    ThornsCrumble,    "Blood mage", "Thorns, crumble over (frames)",                           Frames, 1, 90;
+    ThornsEmpty,      "Blood mage", "Thorns, recovery when her hand closes on nothing (frames)", Frames, 1, 90;
+    ThornsOpens,      "Blood mage", "Thorns, force a cracked plate of the tail open (x)",      Fixed, 0, fx(1,1);
+    // **The Reaver's Lever** (her ability, `moves::reaver::LEVER`): the rest
+    // of its numbers are its move row.
+    LeverGo,              "Shadow Reaver", "Lever, crosses to the body in (frames)", Frames, 1, 40;
+    LeverPry,             "Shadow Reaver", "Lever, the wrench after the blade is in (frames)", Frames, 1, 90;
+    LeverHold,            "Shadow Reaver", "Lever, holds on it after the wrench (frames)", Frames, 0, 90;
+    LeverBack,            "Shadow Reaver", "Lever, goes back off it in (frames)", Frames, 1, 30;
+    LeverLinger,          "Shadow Reaver", "Lever, the shadow fades over (frames)", Frames, 0, 120;
+    LeverWrenchDamage,    "Shadow Reaver", "Lever, the wrench's damage", Int, 0, 900;
+    LeverFreeze,          "Shadow Reaver", "Lever, the wrench's impact freeze (frames)", Frames, 0, 60;
+    LeverClose,           "Shadow Reaver", "Lever, stands this close to what she is on (m)", Fixed, 0, fx(4,1);
+    LeverBare,            "Shadow Reaver", "Lever, crosses this far with nobody there (m)", Fixed, fx(1,1), fx(30,1);
+    LeverOff,             "Shadow Reaver", "Lever, steps back off it this far (m)", Fixed, 0, fx(12,1);
+    LeverOpens,           "Shadow Reaver", "Lever, the wrench levers a cracked plate open by (share)", Fixed, 0, fx(1,1);
+    LeverHigh,            "Shadow Reaver", "Lever, the blade goes in this high up a body (share)", Fixed, 0, fx(1,1);
+    LeverSeek,            "Shadow Reaver", "Lever, goes to a cracked plate within (m) of the one met", Fixed, 0, fx(12,1);
 }
 
 // ---------------------------------------------------------------------------

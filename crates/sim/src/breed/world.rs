@@ -1521,6 +1521,12 @@ impl Place for Lid<'_> {
     fn out_of(&self, body: &[super::girth::Disc]) -> super::girth::Out {
         self.under.out_of(body)
     }
+    fn touches(&self, body: &[super::girth::Disc]) -> bool {
+        self.under.touches(body)
+    }
+    fn unmoving(&self, at: V3, reach: Fx) -> Option<super::place::Ground> {
+        self.under.unmoving(at, reach)
+    }
 }
 
 /// Where a kind's home is in the world: the map's point, less the origin the
@@ -2208,6 +2214,20 @@ impl Pool {
     pub fn hurt(&mut self, slot: usize, damage: i32) -> i32 {
         let at = self.live[slot].pos();
         self.hurt_at(slot, damage, at)
+    }
+
+    /// **Lever the quarry's cracked plate at `point` open** by `share` of the
+    /// way, as [`quarry::Tail::open_plate`] does. Nothing on anything else.
+    pub(crate) fn pry(&mut self, slot: usize, point: V3, share: Fx) {
+        let l = &mut self.live[slot];
+        if !l.alive() || !quarry::is(l) {
+            return;
+        }
+        let n = quarry::piece_at(l, point);
+        let mut tail = quarry::Tail::of(l);
+        if tail.open_plate(n, share) {
+            tail.keep(l);
+        }
     }
 
     /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's

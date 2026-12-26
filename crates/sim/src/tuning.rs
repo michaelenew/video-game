@@ -327,6 +327,18 @@ pub fn heave_hole_rim() -> Fx {
 pub fn heave_hole_frames() -> u16 {
     oven::scalar(Scalar::HeaveHoleFrames).clamp(1, u16::MAX as i32) as u16
 }
+/// Half the width of the slot the tail drags out of its hole.
+pub fn heave_slot_wide() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveSlotWide))
+}
+/// How deep the slot's floor is.
+pub fn heave_slot_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveSlotDeep))
+}
+/// How long the slope is that the slot ends in, either end.
+pub fn heave_slot_ramp() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveSlotRamp))
+}
 // Thrown earth and trees that go over (`crate::heave::scenery`).
 pub fn heave_clod_up() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveClodUp))
@@ -7393,6 +7405,15 @@ pub fn cart_turn_still() -> Fx {
 pub fn cart_open_frames() -> i32 {
     oven::scalar(Scalar::CartOpenFrames).max(1)
 }
+/// How quickly the cart comes up on to broken ground or down off it.
+pub fn cart_rides() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartRides))
+}
+/// How quickly it tips on broken ground, slope a second.
+pub fn cart_tips() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTips))
+}
+/// Ground this much over an end of the cart stops it.
 pub fn cart_step() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartStep))
 }
@@ -7742,6 +7763,126 @@ pub fn quarry_blow_opens() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarryBlowOpens))
 }
 
+/// Vise, the ridge runs its whole reach in (frames).
+pub fn vise_run() -> u16 {
+    oven::scalar(Scalar::ViseRun).max(0) as u16
+}
+
+/// Vise, ridge speed off her feet, of its mean.
+pub fn vise_starts_at() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseStartsAt))
+}
+
+/// Vise, the fingers close over (frames).
+pub fn vise_close() -> u16 {
+    oven::scalar(Scalar::ViseClose).max(0) as u16
+}
+
+/// Vise, stands on nothing for (frames).
+pub fn vise_stand() -> u16 {
+    oven::scalar(Scalar::ViseStand).max(0) as u16
+}
+
+/// Vise, crumbles over (frames).
+pub fn vise_crumble() -> u16 {
+    oven::scalar(Scalar::ViseCrumble).max(0) as u16
+}
+
+/// Vise, holds a fighter or a small animal (frames).
+pub fn vise_pin() -> u16 {
+    oven::scalar(Scalar::VisePin).max(0) as u16
+}
+
+/// Vise, ridge damage.
+pub fn vise_ridge_damage() -> i32 {
+    oven::scalar(Scalar::ViseRidgeDamage)
+}
+
+/// Vise, ridge hitstun.
+pub fn vise_ridge_stun() -> u16 {
+    oven::scalar(Scalar::ViseRidgeStun).max(0) as u16
+}
+
+/// Vise, ridge throws aside at.
+pub fn vise_ridge_toss() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeToss))
+}
+
+/// Vise, ridge throws up at.
+pub fn vise_ridge_lift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeLift))
+}
+
+/// Vise, ridge half-width.
+pub fn vise_ridge_half() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeHalf))
+}
+
+/// Vise, ridge strikes about this high.
+pub fn vise_ridge_up() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseRidgeUp))
+}
+
+/// Vise, ridge climbs this far over its ends.
+pub fn vise_climbs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseClimbs))
+}
+
+/// Vise, fingers on a fighter stand.
+pub fn vise_tall() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTall))
+}
+
+/// Vise, fingers on something big stand.
+pub fn vise_tall_big() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTallBig))
+}
+
+/// Vise, fingers on a small animal stand.
+pub fn vise_tall_small() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ViseTallSmall))
+}
+
+/// Thorns, the threads reach her hand and wind in.
+pub fn thorns_draw() -> u16 {
+    oven::scalar(Scalar::ThornsDraw).max(0) as u16
+}
+
+/// Thorns, everything stops for.
+pub fn thorns_beat() -> u16 {
+    oven::scalar(Scalar::ThornsBeat).max(0) as u16
+}
+
+/// Thorns, it goes back into the wound in.
+pub fn thorns_back() -> u16 {
+    oven::scalar(Scalar::ThornsBack).max(0) as u16
+}
+
+/// Thorns, between one step of the burst and the next.
+pub fn thorns_step() -> u16 {
+    oven::scalar(Scalar::ThornsStep).max(0) as u16
+}
+
+/// Thorns, stand for.
+pub fn thorns_stand() -> u16 {
+    oven::scalar(Scalar::ThornsStand).max(0) as u16
+}
+
+/// Thorns, crumble over.
+pub fn thorns_crumble() -> u16 {
+    oven::scalar(Scalar::ThornsCrumble).max(0) as u16
+}
+
+/// Thorns, recovery when her hand closes on nothing.
+pub fn thorns_empty() -> u16 {
+    oven::scalar(Scalar::ThornsEmpty).max(0) as u16
+}
+
+/// Thorns, force a cracked plate of the tail open.
+pub fn thorns_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ThornsOpens))
+}
+
 /// Twin lance, thrusts out to its end in (frames).
 pub fn twin_out() -> u16 {
     oven::scalar(Scalar::TwinOut).max(0) as u16
@@ -7795,4 +7936,69 @@ pub fn quarry_roll() -> i32 {
 /// More health and plate worth for the second hunter.
 pub fn quarry_second() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::QuarrySecond))
+}
+
+/// Lever, crosses to the body in (frames).
+pub fn lever_go() -> u16 {
+    oven::scalar(Scalar::LeverGo).max(0) as u16
+}
+
+/// Lever, the wrench after the blade is in (frames).
+pub fn lever_pry() -> u16 {
+    oven::scalar(Scalar::LeverPry).max(0) as u16
+}
+
+/// Lever, holds on it after the wrench (frames).
+pub fn lever_hold() -> u16 {
+    oven::scalar(Scalar::LeverHold).max(0) as u16
+}
+
+/// Lever, goes back off it in (frames).
+pub fn lever_back() -> u16 {
+    oven::scalar(Scalar::LeverBack).max(0) as u16
+}
+
+/// Lever, the shadow fades over (frames).
+pub fn lever_linger() -> u16 {
+    oven::scalar(Scalar::LeverLinger).max(0) as u16
+}
+
+/// Lever, the wrench's damage.
+pub fn lever_wrench_damage() -> i32 {
+    oven::scalar(Scalar::LeverWrenchDamage)
+}
+
+/// Lever, the wrench's impact freeze (frames).
+pub fn lever_freeze() -> u16 {
+    oven::scalar(Scalar::LeverFreeze).max(0) as u16
+}
+
+/// Lever, stands this close to what she is on (m).
+pub fn lever_close() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverClose))
+}
+
+/// Lever, crosses this far with nobody there (m).
+pub fn lever_bare() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverBare))
+}
+
+/// Lever, steps back off it this far (m).
+pub fn lever_off() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverOff))
+}
+
+/// Lever, the wrench levers a cracked plate open by (share).
+pub fn lever_opens() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverOpens))
+}
+
+/// Lever, the blade goes in this high up a body (share).
+pub fn lever_high() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverHigh))
+}
+
+/// Lever, goes to a cracked plate within (m) of the one met.
+pub fn lever_seek() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::LeverSeek))
 }

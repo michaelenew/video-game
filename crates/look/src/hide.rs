@@ -157,6 +157,124 @@ impl Carapace {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The quarry's tail
+// ---------------------------------------------------------------------------
+
+/// **The one colour the quarry's tail is named for** (sRGB): a dark umber, as
+/// old horn that has lain in the ground.
+pub const QUARRY: Rgb = [0.36, 0.24, 0.17];
+
+/// The earth it comes up out of, and what clings to it.
+pub const EARTH: Rgb = [0.53, 0.36, 0.16];
+
+/// **The three lightnesses it is read by** (Oklab): its back, its flank and
+/// its belly. A step between each that is still there with no colour at all.
+const BACK: f32 = 0.21;
+const FLANK: f32 = 0.52;
+const BELLY: f32 = 0.78;
+
+/// What a piece of the tail's armour or skin is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tailpiece {
+    /// The plate on its back.
+    Back,
+    /// A plate down a flank.
+    Flank,
+    /// The hide the plates lie on, all round.
+    Core,
+    /// The knob of ridge on a back plate.
+    Keel,
+    /// The socket where a plate has come off.
+    Socket,
+}
+
+/// **Which flat of a piece**: a piece is cut into flats, each one colour, so
+/// that where two meet is a sharp line.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Facet {
+    /// The broad face of a plate; the top of the hide under it.
+    Face,
+    /// The end of a plate that lies under the one before it.
+    Tuck,
+    /// A bevelled edge, and the upright side under it.
+    Bevel,
+    Wall,
+    /// The line rubbed smooth: along a keel, and along the edge of a flank
+    /// that drags on the ground. Only a shade off the plate: **pale means
+    /// cracked**, and nothing else.
+    Worn,
+    /// A line of growth, across a plate.
+    Growth,
+    /// The split in a cracked plate, and the fresh horn at its lips.
+    Break,
+    Lip,
+    /// The belly, its two broad bands.
+    Under,
+    Band,
+}
+
+/// **The colour of one flat of the tail**, sRGB. `u` is how far along the tail
+/// its piece is, 0 at the root and 1 at the tip, and `grit` a noise, 0 to 1.
+pub fn tail(part: Tailpiece, facet: Facet, u: f32, grit: f32) -> Rgb {
+    let named = Lch::of(QUARRY);
+    let horn = |l: f32, c: f32| Lch { l, c, ..named }.rgb();
+    // Toward the tip it hardens: darker.
+    let tip = smooth(0.45, 1.0, u);
+    let back = horn(BACK - 0.03 * tip, 0.032);
+    let flank = horn(FLANK - 0.06 * tip, 0.055);
+    let belly = Lch::new(BELLY, 0.03, 0.21).rgb();
+    if part == Tailpiece::Socket {
+        let raw = [0.86, 0.09, 0.05];
+        let torn = [0.36, 0.02, 0.04];
+        return match facet {
+            Facet::Bevel | Facet::Tuck => torn,
+            _ => mix(raw, [0.98, 0.34, 0.22], smooth(0.62, 0.9, grit) * 0.6),
+        };
+    }
+    let base = match part {
+        Tailpiece::Back | Tailpiece::Keel => back,
+        _ => flank,
+    };
+    let light = |by: f32| {
+        let of = Lch::of(base);
+        Lch { l: of.l + by, ..of }.rgb()
+    };
+    let crease = horn(0.16, 0.025);
+    let mut out = match (part, facet) {
+        (Tailpiece::Core, Facet::Under) => belly,
+        (Tailpiece::Core, Facet::Band) => mix(belly, flank, 0.14),
+        (Tailpiece::Core, Facet::Bevel) => mix(belly, flank, 0.45),
+        (Tailpiece::Core, Facet::Wall) => mix(crease, flank, 0.4),
+        (Tailpiece::Core, _) => crease,
+        (_, Facet::Worn) => light(0.03),
+        (_, Facet::Lip) => Lch::new(0.86, 0.06, 0.2).rgb(),
+        (_, Facet::Break) => [0.05, 0.015, 0.015],
+        (_, Facet::Growth) => light(-0.03),
+        (_, Facet::Tuck) => light(-0.09),
+        (_, Facet::Bevel) => light(0.05),
+        (_, Facet::Wall) => light(-0.05),
+        _ => base,
+    };
+    // Earth where it came out of the ground: packed into the hide between the
+    // plates, and up the lower parts of them.
+    let buried = smooth(0.5, 0.08, u);
+    let takes = match (part, facet) {
+        // Never over a break: it is what says the plate is cracked.
+        (_, Facet::Break | Facet::Lip) => 0.0,
+        (Tailpiece::Core, Facet::Face | Facet::Tuck | Facet::Wall) => 1.0,
+        (Tailpiece::Core, _) => 0.75,
+        (_, Facet::Tuck | Facet::Wall) => 1.0,
+        (Tailpiece::Flank, Facet::Bevel) => 0.8,
+        (Tailpiece::Flank, _) => 0.45,
+        _ => 0.25,
+    };
+    let clod = smooth(0.95, 0.7, grit + 1.0 - 1.3 * takes * buried);
+    out = mix(out, EARTH, clod);
+    let k = 0.93 + 0.14 * grit;
+    [out[0] * k, out[1] * k, out[2] * k]
+}
+
 /// Smoothstep from `a` to `b` (either way round).
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -189,6 +307,47 @@ mod tests {
         assert!(l(c.stone) > l(h.flank) + 0.2);
         assert!(l(c.groove) < l(h.back));
         assert!(l(c.horn_tip) > l(c.horn_root) + 0.4);
+    }
+
+    #[test]
+    fn the_tails_back_flank_and_belly_step_apart_without_their_colour() {
+        let at = |part, facet| Lch::of(tail(part, facet, 0.6, 0.5));
+        let back = at(Tailpiece::Back, Facet::Face);
+        let flank = at(Tailpiece::Flank, Facet::Face);
+        let belly = at(Tailpiece::Core, Facet::Under);
+        assert!(flank.l > back.l + 0.12, "{flank:?} {back:?}");
+        assert!(belly.l > flank.l + 0.2, "{belly:?} {flank:?}");
+        // Its bands are quiet, its socket is not.
+        assert!((belly.l - at(Tailpiece::Core, Facet::Band).l).abs() < 0.08);
+        assert!(at(Tailpiece::Socket, Facet::Face).c > back.c + 0.1);
+        // A crack is dark between pale lips.
+        let lip = at(Tailpiece::Back, Facet::Lip);
+        assert!(lip.l > at(Tailpiece::Back, Facet::Break).l + 0.4);
+    }
+
+    #[test]
+    fn on_a_plate_pale_means_cracked_and_nothing_else() {
+        let l = |part, facet, u, grit| Lch::of(tail(part, facet, u, grit)).l;
+        // Every flat a whole plate is cut into.
+        let whole = [
+            Facet::Face,
+            Facet::Tuck,
+            Facet::Bevel,
+            Facet::Wall,
+            Facet::Worn,
+            Facet::Growth,
+        ];
+        for part in [Tailpiece::Back, Tailpiece::Flank, Tailpiece::Keel] {
+            for u in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                for grit in [0.0, 0.5, 1.0] {
+                    let lip = l(part, Facet::Lip, u, grit);
+                    for facet in whole {
+                        let palest = l(part, facet, u, grit);
+                        assert!(lip > palest + 0.2, "{part:?} {facet:?} {u} {grit}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
