@@ -62,6 +62,16 @@ impl cover::Ground for Land<'_> {
     }
 }
 
+/// Is the water over this point, if any, a hand deep at most?
+fn atlas_dry(atlas: &Atlas, x: f32, z: f32) -> bool {
+    let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+    let water = atlas
+        .land
+        .as_ref()
+        .and_then(|l| l.sample(fx(x), fx(z)).water);
+    water.is_none_or(|w| w.sub(atlas.relief_at(fx(x), fx(z))).to_f32_for_render() < 0.15)
+}
+
 /// A tile's tufts, and for each the colours it takes.
 fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]; 3]>) {
     let size = cover::TILE;
@@ -106,7 +116,11 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
             damp: 0.3,
             seed,
         });
-        colours.push(look::bowl::blade(ground, mine, bloom));
+        colours.push(if grows == Kind::Reed || size > 1.5 {
+            look::river::REED
+        } else {
+            look::bowl::blade(ground, mine, bloom)
+        });
     };
     let grassy = |g: Ground| {
         matches!(
@@ -128,9 +142,25 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
             let z = z0 + (j as f32 + h(2)) * each;
             let (l, slope) = asked(x, z);
             let ground = kind(x, z, slope, l);
+            // A few reeds, in clumps, where the water meets the bank.
+            if !l.wet()
+                && (-0.6..1.4).contains(&l.bank())
+                && atlas_dry(atlas, x, z)
+                && crate::land::patches(x, z, 6.0, 175) > 0.72
+                && h(8) < 0.3
+            {
+                // The stems are tall grass in the reed's colours (the dense
+                // band draws a reed's head and no blades).
+                add(x, z, Kind::Grass, 1.9 + 0.8 * h(9), seed, ground);
+                // A head only where its stems are never thinned away.
+                if dense {
+                    add(x, z, Kind::Reed, 0.4 + 0.4 * h(4), seed, ground);
+                }
+                continue;
+            }
             if !grassy(ground) {
                 // A few stones on the gravel and the scree.
-                if matches!(ground, Ground::Scree | Ground::Gravel) && h(3) < 0.12 {
+                if matches!(ground, Ground::Scree | Ground::Gravel) && !l.wet() && h(3) < 0.12 {
                     add(x, z, Kind::Pebble, h(4), seed, ground);
                 }
                 continue;

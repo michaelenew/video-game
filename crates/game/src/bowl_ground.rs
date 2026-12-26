@@ -26,17 +26,11 @@ fn outside(at: Vec2, line: impl Iterator<Item = (i32, i32, i32)>) -> f32 {
 
 /// How far a map point is outside the river's edge, metres.
 fn bank(at: Vec2) -> f32 {
-    [
-        &bowl::RIVER_ABOVE[..],
-        &bowl::RIVER_GORGE[..],
-        &bowl::RIVER_MIDDLE[..],
-        &bowl::RIVER_LOWER[..],
-        &bowl::FORD_UPPER[..],
-        &bowl::FORD_LOWER[..],
-    ]
-    .into_iter()
-    .map(|w| outside(at, w.iter().map(|&(x, z, _, half)| (x, z, half))))
-    .fold(f32::MAX, f32::min)
+    crate::river::tables()
+        .0
+        .into_iter()
+        .map(|(w, _)| outside(at, w.iter().map(|&(x, z, _, half)| (x, z, half))))
+        .fold(f32::MAX, f32::min)
 }
 
 /// The tables say where the river runs; the land says where its water
@@ -123,6 +117,16 @@ fn fx(v: f32) -> sim::Fx {
 }
 
 impl Lie {
+    /// Metres outside the river's edge.
+    pub(crate) fn bank(&self) -> f32 {
+        self.bank
+    }
+
+    /// Is it under water?
+    pub(crate) fn wet(&self) -> bool {
+        self.wet > 0.5
+    }
+
     /// Between four corners, `u` along x and `v` along z.
     pub(crate) fn between(a: Lie, b: Lie, c: Lie, d: Lie, u: f32, v: f32) -> Lie {
         let m = |f: fn(&Lie) -> f32| {
@@ -153,9 +157,10 @@ pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
         .into_iter()
         .map(|(dx, dz)| height(x + dx, z + dz) - up)
         .fold(0.0, f32::max);
-    let ford = [&bowl::FORD_UPPER[..], &bowl::FORD_LOWER[..]]
+    let ford = crate::river::tables()
+        .1
         .into_iter()
-        .map(|w| outside(at, w.iter().map(|&(x, z, ..)| (x, z, 0))))
+        .map(|(w, _)| outside(at, w.iter().map(|&(x, z, ..)| (x, z, 0))))
         .fold(f32::MAX, f32::min);
     Lie {
         bank: shore(atlas, at, bank(at)),
