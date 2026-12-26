@@ -1512,10 +1512,18 @@ fn pond(
         .clone();
     // Where the surface runs downhill (a river), the tile's water is a mesh
     // that follows it (`land::sloped_water`); where it is level, one plane.
+    let bowl = crate::storey::bowl_land(atlas);
     let sloped = near
         .then(|| crate::land::sloped_water(atlas, t))
         .flatten()
-        .map(|m| meshes.add(m));
+        // Over a hole the bowl has no water sheet to lay.
+        .or_else(|| bowl.then(|| crate::bowl_holes::water(t, surface)).flatten())
+        .map(|mut m| {
+            if bowl {
+                crate::bowl_holes::cut_water(t, &mut m);
+            }
+            meshes.add(m)
+        });
     // **By the tile's own place**, not the one the player is in: the map
     // shows its neighbours.
     let mid = sim::atlas::TILE_M / 2;

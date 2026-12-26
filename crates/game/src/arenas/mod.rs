@@ -218,7 +218,7 @@ pub struct Skylight;
 /// Everything drawn for the arena, so all of it can go when the arena does.
 /// In the valley, only the sky and the light: the places and their boxes are
 /// streamed (`crate::stream`) and come and go with distance instead.
-#[derive(Component)]
+#[derive(Component, Clone, Copy)]
 pub struct Scenery;
 
 /// Which arena is drawn, if any yet, and whether it was drawn as a place on
@@ -419,6 +419,15 @@ pub fn dress(
             paint: &mut paints,
             lights: &mut lights,
         };
+        let o = sim.cur.map_origin();
+        crate::bowl_holes::spawn(
+            &mut commands,
+            &mut meshes,
+            materials.standard,
+            sim::atlas::of(arena.id),
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
+            Scenery,
+        );
         crate::scale::bowl_clouds(
             &mut commands,
             &mut meshes,

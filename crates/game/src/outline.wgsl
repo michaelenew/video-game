@@ -266,7 +266,12 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 
     var ink = colour.rgb;
     var lost = vec3<f32>(0.0);
+    // **What is marked takes no line** (`paint.wgsl`): neither round it nor
+    // across it.
     if (closest > settings.step) {
+        if (textureLoad(screen_texture, found, 0).a < 0.002) {
+            return colour;
+        }
         // **No ring round the trees' window**: the step from the wood at its
         // rim to what is behind is the camera's doing, not an edge in the
         // world (`cut.wgsl`).
@@ -275,7 +280,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         }
         ink = ink_over(textureLoad(screen_texture, found, 0).rgb);
         lost = world_at(found, size);
-    } else if (fold > settings.fold) {
+    } else if (fold > settings.fold && colour.a >= 0.002) {
         if (by_window(settings.cut, view.world_position, world_at(here, size))) {
             return colour;
         }

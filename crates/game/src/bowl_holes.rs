@@ -1,0 +1,303 @@
+//! **The two holes of the bowl, seen from above**: a ragged edge torn in the
+//! ground, broken brown earth round it, the walls of the drop going down into
+//! the dark, and a faint blue light a long way below. Their outlines are the
+//! tables' (`sim::underfall::bowl`). Only their look: what is seen through
+//! them comes when the two storeys are joined.
+
+use bevy::prelude::*;
+use bevy::render::mesh::{Indices, PrimitiveTopology};
+use bevy::render::render_asset::RenderAssetUsages;
+use sim::atlas::Atlas;
+use sim::underfall::bowl;
+
+use crate::land::patches;
+use crate::shapes::hash01;
+
+/// The outlines of the two holes, metres.
+fn outlines() -> [Vec<Vec2>; 2] {
+    [&bowl::FALL_HOLE[..], &bowl::NEW_HOLE[..]].map(|o| {
+        o.iter()
+            .map(|&(x, z)| Vec2::new(x as f32, z as f32) / 100.0)
+            .collect()
+    })
+}
+
+/// How far outside an outline a point is, negative inside, metres.
+fn outside(line: &[Vec2], p: Vec2) -> f32 {
+    let mut best = f32::MAX;
+    let mut within = false;
+    for (i, &a) in line.iter().enumerate() {
+        let b = line[(i + 1) % line.len()];
+        let along = b - a;
+        let t = ((p - a).dot(along) / along.length_squared().max(1e-3)).clamp(0.0, 1.0);
+        best = best.min(p.distance(a + along * t));
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * along.x {
+            within = !within;
+        }
+    }
+    if within { -best } else { best }
+}
+
+/// What tears the edge: metres either way, at a few and at under one.
+fn torn(x: f32, z: f32) -> f32 {
+    (patches(x, z, 5.0, 211) - 0.5) * 4.0 + (patches(x, z, 1.3, 213) - 0.5) * 1.4
+}
+
+/// **How far a map point is outside the nearer hole's torn edge**, metres,
+/// negative over the drop. Anywhere far from both it is just a great number.
+pub fn edge_off(x: f32, z: f32) -> f32 {
+    static LINES: std::sync::OnceLock<[Vec<Vec2>; 2]> = std::sync::OnceLock::new();
+    let near = (-100.0..60.0).contains(&x) && (-40.0..610.0).contains(&z);
+    if !near || (110.0..470.0).contains(&z) {
+        return 1000.0;
+    }
+    let p = Vec2::new(x, z);
+    let d = LINES
+        .get_or_init(outlines)
+        .iter()
+        .map(|l| outside(l, p))
+        .fold(f32::MAX, f32::min);
+    d + torn(x, z)
+}
+
+/// The rings of a hole's wall: how far down, how far back from the edge it
+/// may break (metres), and its colour.
+const RINGS: [(f32, f32, [f32; 3]); 8] = [
+    (0.0, 0.0, [0.33, 0.33, 0.12]),
+    (0.5, 0.3, [0.46, 0.30, 0.17]),
+    (1.8, 0.9, [0.36, 0.23, 0.14]),
+    (4.0, 1.4, [0.27, 0.19, 0.14]),
+    (9.0, 2.2, [0.19, 0.16, 0.16]),
+    (18.0, 2.8, [0.10, 0.09, 0.12]),
+    (32.0, 3.2, [0.045, 0.045, 0.075]),
+    (55.0, 3.4, [0.012, 0.016, 0.035]),
+];
+
+/// The light a long way down.
+const GLOW: [f32; 3] = [0.10, 0.28, 0.52];
+const GLINT: [f32; 3] = [0.35, 0.70, 0.95];
+
+#[derive(Default)]
+struct Tris {
+    at: Vec<[f32; 3]>,
+    colour: Vec<[f32; 4]>,
+}
+
+impl Tris {
+    fn tri(&mut self, p: [Vec3; 3], rgb: [[f32; 3]; 3]) {
+        for (v, c) in p.into_iter().zip(rgb) {
+            self.at.push(v.to_array());
+            let c = look::tint::linear(c);
+            self.colour.push([c[0], c[1], c[2], 1.0]);
+        }
+    }
+
+    fn mesh(self) -> Mesh {
+        let n = self.at.len() as u32;
+        let up = vec![[0.0, 1.0, 0.0]; n as usize];
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.at)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, up)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colour)
+        .with_inserted_indices(Indices::U32((0..n).collect()))
+    }
+}
+
+fn shaded(c: [f32; 3], k: f32) -> [f32; 3] {
+    c.map(|v| (v * k).clamp(0.0, 1.0))
+}
+
+/// The drop of one hole, in map coordinates.
+fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
+    let height = |p: Vec2| {
+        let fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
+        atlas.relief_at(fx(p.x), fx(p.y)).to_f32_for_render()
+    };
+    let middle = line.iter().copied().sum::<Vec2>() / line.len() as f32;
+    // The torn edge: walked round the outline, each step's point slid in or
+    // out to where `edge_off` is nought.
+    let mut rim: Vec<(Vec2, Vec2)> = Vec::new();
+    for (i, &a) in line.iter().enumerate() {
+        let b = line[(i + 1) % line.len()];
+        let steps = (a.distance(b) / 1.2).ceil() as u32;
+        for k in 0..steps {
+            let q = a.lerp(b, k as f32 / steps as f32);
+            let mut out = Vec2::new((b - a).y, -(b - a).x).normalize_or_zero();
+            if outside(line, q + out) < 0.0 {
+                out = -out;
+            }
+            let (mut lo, mut hi) = (-5.0f32, 5.0f32);
+            for _ in 0..10 {
+                let mid = (lo + hi) * 0.5;
+                let p = q + out * mid;
+                if edge_off(p.x, p.y) < 0.0 {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let p = q + out * lo;
+            rim.push((p, (p - middle).normalize_or(out)));
+        }
+    }
+    let n = rim.len();
+    let point = |i: usize, r: usize| {
+        let (p, out) = rim[i % n];
+        let (down, back, _) = RINGS[r];
+        // Broken back in lumps, some of it left standing out.
+        let lump = patches(p.x + down, p.y - down, 4.0, seed) - 0.45;
+        let fine = hash01((i % n) as u32, r as u32, seed + 1) - 0.5;
+        let at = p + out * back * (1.6 * lump + 0.7 * fine);
+        let drop = down * (1.0 + 0.35 * fine);
+        Vec3::new(at.x, height(p) - drop - 0.02, at.y)
+    };
+    let mut tris = Tris::default();
+    for i in 0..n {
+        for r in 0..RINGS.len() - 1 {
+            let (a, b) = (point(i, r), point(i + 1, r));
+            let (c, d) = (point(i, r + 1), point(i + 1, r + 1));
+            // The walls the sun reaches are those on the far side from it.
+            let (_, out) = rim[i];
+            let lit = 1.0 + 0.25 * out.dot(Vec2::new(-0.57, -0.82)) * (1.0 - r as f32 / 7.0);
+            for (k, half) in [[a, b, d], [a, d, c]].into_iter().enumerate() {
+                let tone = lit * (0.8 + 0.4 * hash01(i as u32, (r * 2 + k) as u32, seed + 2));
+                let top = shaded(RINGS[r].2, tone);
+                let low = shaded(RINGS[r + 1].2, tone);
+                let colours = if k == 0 {
+                    [top, top, low]
+                } else {
+                    [top, low, low]
+                };
+                tris.tri(half, colours);
+            }
+        }
+        // A lip of earth under the turf, so no gap shows at the edge.
+        let (p, q) = (rim[i], rim[(i + 1) % n]);
+        let out = |(at, o): (Vec2, Vec2)| {
+            let w = at + o * 0.8;
+            Vec3::new(w.x, height(w) - 0.12, w.y)
+        };
+        let soil = shaded(RINGS[1].2, 0.85 + 0.3 * hash01(i as u32, 9, seed));
+        let (a, b) = (point(i, 0), point(i + 1, 0));
+        tris.tri([a, out(p), out(q)], [soil; 3]);
+        tris.tri([a, out(q), b], [soil; 3]);
+        // Clods and slabs hanging at the lip.
+        if hash01(i as u32, 3, seed) < 0.3 {
+            let h = |salt| hash01(i as u32, salt, seed + 3);
+            let c = point(i, 1) - Vec3::new(p.1.x, 0.0, p.1.y) * (0.2 + 0.6 * h(1));
+            let s = 0.25 + 0.7 * h(2);
+            let along = Vec3::new(-p.1.y, 0.0, p.1.x) * s;
+            let tip = c - Vec3::Y * s * (0.6 + h(3));
+            let inward = Vec3::new(p.1.x, 0.0, p.1.y) * -s * 0.6;
+            let top = shaded(RINGS[1].2, 1.1);
+            let low = shaded(RINGS[2].2, 0.8);
+            tris.tri([c - along, c + along, c + inward], [top; 3]);
+            tris.tri([c - along, tip, c + inward], [low; 3]);
+            tris.tri([c + inward, tip, c + along], [top, low, top]);
+        }
+        // The floor of the dark: black at the walls, the faint light in the
+        // middle.
+        let last = RINGS.len() - 1;
+        let deep = RINGS[last].2;
+        let (a, b) = (point(i, last), point(i + 1, last));
+        let y = height(middle) - RINGS[last].0;
+        let inner = |v: Vec3| {
+            let w = middle.lerp(v.xz(), 0.45);
+            Vec3::new(w.x, y, w.y)
+        };
+        let half = [0, 1, 2].map(|k| (deep[k] + GLOW[k]) * 0.5);
+        tris.tri([a, b, inner(b)], [deep, deep, half]);
+        tris.tri([a, inner(b), inner(a)], [deep, half, half]);
+        let heart = Vec3::new(middle.x, y, middle.y);
+        tris.tri([inner(a), inner(b), heart], [half, half, GLOW]);
+    }
+    // Glints of crystal far down.
+    for k in 0..60u32 {
+        let h = |salt| hash01(k, salt, seed + 7);
+        let (p, _) = rim[(h(1) * n as f32) as usize % n];
+        let at = middle.lerp(p, 0.15 + 0.75 * h(2));
+        let y = height(middle) - 30.0 - 23.0 * h(3);
+        let c = Vec3::new(at.x, y, at.y);
+        let s = 0.12 + 0.3 * h(4);
+        let glint = shaded(GLINT, 0.4 + 0.6 * h(5));
+        tris.tri(
+            [c - Vec3::X * s, c + Vec3::X * s, c + Vec3::Z * s * 1.8],
+            [glint; 3],
+        );
+    }
+    tris.mesh()
+}
+
+/// **Draw both drops**, `origin` the map's origin as the world sees it.
+pub fn spawn(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    atlas: &Atlas,
+    origin: Vec3,
+    scenery: impl Bundle + Clone,
+) {
+    let material = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    });
+    for (k, line) in outlines().iter().enumerate() {
+        commands.spawn((
+            Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16))),
+            MeshMaterial3d(material.clone()),
+            Transform::from_translation(-origin),
+            bevy::pbr::NotShadowCaster,
+            scenery.clone(),
+        ));
+    }
+}
+
+/// A level sheet of water over a tile near a hole, in cells that can be cut
+/// (`cut_water`), or nothing for a tile nowhere near one.
+pub fn water(t: (i32, i32), surface: f32) -> Option<Mesh> {
+    let size = sim::atlas::TILE_M as f32;
+    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
+    if edge_off(x0 + size * 0.5, z0 + size * 0.5) > size {
+        return None;
+    }
+    let mut mesh = Mesh::from(Plane3d::default().mesh().size(size, size).subdivisions(15));
+    if let Some(bevy::render::mesh::VertexAttributeValues::Float32x3(v)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+    {
+        for p in v {
+            *p = [p[0] + size * 0.5, surface, p[2] + size * 0.5];
+        }
+    }
+    Some(mesh)
+}
+
+/// Take the water's cells that lie over a hole out of a tile's sheet (its
+/// vertices from the tile's corner).
+pub fn cut_water(t: (i32, i32), mesh: &mut Mesh) {
+    let size = sim::atlas::TILE_M as f32;
+    let (x0, z0) = (t.0 as f32 * size, t.1 as f32 * size);
+    let Some(at) = mesh
+        .attribute(Mesh::ATTRIBUTE_POSITION)
+        .and_then(|a| a.as_float3())
+    else {
+        return;
+    };
+    let Some(Indices::U32(indices)) = mesh.indices() else {
+        return;
+    };
+    let kept: Vec<u32> = indices
+        .chunks_exact(3)
+        .filter(|f| {
+            let mid = f.iter().map(|&i| Vec3::from(at[i as usize])).sum::<Vec3>() / 3.0;
+            edge_off(x0 + mid.x, z0 + mid.z) > 0.0
+        })
+        .flatten()
+        .copied()
+        .collect();
+    mesh.insert_indices(Indices::U32(kept));
+}

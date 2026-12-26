@@ -817,11 +817,17 @@ pub(crate) fn build(
         let y = ground.height(t.x, t.z);
         let foot = Vec3::new(t.x - corner.x, y - 0.015, t.z - corner.z);
         b.start(foot.x, foot.z, cover::hash(t.seed as i32, 11, 33));
-        let h = cover::height(t);
+        let mine = own(t);
+        // A place's own flowers stand taller and open wider (`Own`).
+        let big = if t.kind == Kind::Flower && mine.is_some() {
+            2.2
+        } else {
+            1.0
+        };
+        let h = cover::height(t) * if big > 1.0 { 1.8 } else { 1.0 };
         if ground_kind(&mut b, t, palette, foot) {
             continue;
         }
-        let mine = own(t);
         let (root_c, tip_c) = match mine {
             Some([root, tip, _]) => (root, tip),
             None => cover::blade(palette, t.kind, t.damp, t.tone),
@@ -892,7 +898,7 @@ pub(crate) fn build(
             for p in 0..petals {
                 let a = t.yaw + p as f32 * std::f32::consts::TAU / petals as f32;
                 let (c, s) = (a.cos(), a.sin());
-                let r = 0.05 + 0.025 * t.size;
+                let r = (0.05 + 0.025 * t.size) * big;
                 let n = Vec3::Y;
                 let side = Vec3::new(-s, 0.0, c);
                 b.vertex(top + Vec3::Y * 0.01, n, head, 1.0, 0.0);

@@ -634,5 +634,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 #ifdef PAINT_GHOST
     out.color.a = mix(1.0, GHOST_ALPHA, in_window);
 #endif
+#ifdef PAINT_BLADES
+    // **A mark for the line pass**: nothing else in the picture has no alpha
+    // at all. A paint at half takes no ink (`outline.wgsl`); every other
+    // blade is kept clear of the mark.
+    out.color.a = select(max(out.color.a, 0.01), 0.0, paint.color.a < 0.75);
+#endif
     return out;
 }

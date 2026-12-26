@@ -182,6 +182,7 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     let trail = outside(Vec2::new(x, z), bowl::TRAIL.iter().map(|&(x, z)| (x, z, 0)));
     look::bowl::kind(&look::bowl::Point {
         slope,
+        hole: crate::bowl_holes::edge_off(x, z),
         trail,
         bank: lie.bank,
         wet: lie.wet > 0.5,
@@ -190,6 +191,7 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
         wobble,
         broad: noise(wx, wz, 37.0, 61),
         mid: noise(wx, wz, 9.0, 67),
+        fine: noise(wx, wz, 5.0, 69),
         tuft: noise(x, z, 0.7, 107),
         stone: if trail < 4.0 { stone(x, z) } else { 0.0 },
     })
@@ -200,10 +202,76 @@ fn gully(x: f32, z: f32) -> f32 {
     look::bowl::gully(noise(x, z, 75.0, 111))
 }
 
-/// Are the walls' small ledges drawn on a mesh this fine? Only near the eye,
-/// where the stream draws them so (`stream`).
-fn ledged(grain: f32) -> bool {
-    grain <= 1.0
+/// Is a mesh this fine near enough the eye for the walls' facets and
+/// cracks?
+fn close(grain: f32) -> bool {
+    grain <= 2.0
+}
+
+/// **Noise in flat facets**: a random height at each corner of a lattice of
+/// tetrahedra and straight between them, so what it makes is planes meeting
+/// in creases. `-0.5..0.5`, and the number of the corner nearest in weight.
+fn facets(at: Vec3, salt: u32) -> (f32, f32) {
+    let cell = at.floor();
+    let f = at - cell;
+    let value = |c: Vec3| {
+        crate::shapes::hash01(
+            (c.x as i32 as u32).wrapping_add((c.y as i32 as u32).wrapping_mul(7919)),
+            c.z as i32 as u32,
+            salt,
+        )
+    };
+    // The tetrahedron the point is in: step along the axes from the largest
+    // part to the smallest.
+    let mut axes = [(f.x, Vec3::X), (f.y, Vec3::Y), (f.z, Vec3::Z)];
+    axes.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let corners = [
+        cell,
+        cell + axes[0].1,
+        cell + axes[0].1 + axes[1].1,
+        cell + Vec3::ONE,
+    ];
+    let weights = [
+        1.0 - axes[0].0,
+        axes[0].0 - axes[1].0,
+        axes[1].0 - axes[2].0,
+        axes[2].0,
+    ];
+    let mut height = 0.0;
+    let mut most = 0;
+    for i in 0..4 {
+        height += weights[i] * value(corners[i]);
+        if weights[i] > weights[most] {
+            most = i;
+        }
+    }
+    (height - 0.5, value(corners[most] + Vec3::splat(31.0)))
+}
+
+/// The broken rock of a wall at a point: its facets, 3 to 12 m across and of
+/// no even spacing, and the facet's number.
+fn crag(x: f32, up: f32, z: f32) -> (f32, f32) {
+    // Bent out of the lattice's lines by slow noise.
+    let bend = Vec3::new(
+        noise(x, z, 29.0, 191) - 0.5,
+        noise(x + up, z - up, 23.0, 193) - 0.5,
+        noise(x, z, 31.0, 195) - 0.5,
+    ) * 16.0;
+    let p = Vec3::new(x, up * 1.2, z) + bend;
+    let (big, id) = facets(p / 11.0, 197);
+    let (small, fine) = facets(Vec3::new(p.z, p.x, p.y) / 4.7, 199);
+    (0.7 * big + 0.4 * small, 0.65 * id + 0.35 * fine)
+}
+
+/// Is one of the deep cracks here? Few, and running up the wall.
+fn crack(x: f32, z: f32) -> bool {
+    (noise(x, z, 26.0, 201) - 0.5).abs() < 0.018 && noise(x, z, 61.0, 203) > 0.45
+}
+
+/// The buttresses' noise at a point: they lean, so it is asked a way off
+/// that grows with the height.
+fn buttress(x: f32, up: f32, z: f32) -> f32 {
+    noise(x + 0.4 * up, z - 0.25 * up, 43.0, 113)
 }
 
 /// How far, and which way on the map, the wall at a point is stood out from
@@ -216,13 +284,15 @@ pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
         return Vec2::ZERO;
     }
     let level = look::bowl::level(up, x, z);
+    let near = close(grain);
     let far = wall
         * look::bowl::proud(
             up,
             look::bowl::great(level).0,
-            noise(x, z, 46.0, 113),
+            buttress(x, up, z),
             gully(x, z),
-            ledged(grain).then(|| look::bowl::ledge(level)),
+            if near { crag(x, up, z).0 } else { 0.0 },
+            near && crack(x, z),
         );
     out.normalize_or_zero() * far
 }
@@ -258,8 +328,24 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             } else {
                 p[1] + crate::land::SKIRT
             };
-            let out = stand(x0 + p[0], up, z0 + p[2], Vec3::from(*n), grain);
-            [p[0] + out.x, p[1], p[2] + out.y]
+            let (x, z) = (x0 + p[0], z0 + p[2]);
+            let out = stand(x, up, z, Vec3::from(*n), grain);
+            // And slid along the wall by its own amount, so the mesh's
+            // rows do not show as rows.
+            let along = Vec2::new(-n[2], n[0]).normalize_or_zero();
+            let own = crate::shapes::hash01(
+                (x * 4.0).round() as i32 as u32,
+                (z * 4.0).round() as i32 as u32,
+                205,
+            );
+            let wall = out != Vec2::ZERO;
+            let slid = along
+                * if wall {
+                    (own - 0.5) * grain.min(3.0)
+                } else {
+                    0.0
+                };
+            [p[0] + out.x + slid.x, p[1], p[2] + out.y + slid.y]
         })
         .collect();
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, stood);
@@ -361,7 +447,8 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 Vec3::splat(1.0 / 3.0),
             ];
             let first = kind_at(ask[0]);
-            if trail < 4.5 || ask[1..].iter().any(|&w| kind_at(w) != first) {
+            let lip = crate::bowl_holes::edge_off(x0 + mid.x, z0 + mid.z).abs() < grain * 1.5;
+            if trail < 4.5 || lip || ask[1..].iter().any(|&w| kind_at(w) != first) {
                 cut
             } else {
                 1
@@ -379,6 +466,10 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let centre = (w[0] + w[1] + w[2]) / 3.0;
             let mid = point(centre);
             let (x, z) = (x0 + mid.x, z0 + mid.z);
+            // Over a hole there is no ground.
+            if crate::bowl_holes::edge_off(x, z) < 0.0 {
+                return;
+            }
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);
@@ -393,8 +484,9 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                     lies: n[0][1],
                     level,
                     gully: gully(x, z),
-                    buttress: noise(x, z, 46.0, 113),
-                    near: ledged(grain).then(|| look::bowl::ledge(level)),
+                    buttress: buttress(x, mid.y, z),
+                    cracked: close(grain) && crack(x, z),
+                    facet: close(grain).then(|| crag(x, mid.y, z).1),
                     mid: noise(site.x, site.y, 13.0, 67),
                     own: mine,
                     face: own,

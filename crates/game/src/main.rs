@@ -29,6 +29,7 @@ mod beast;
 mod blades;
 mod bowl_grass;
 mod bowl_ground;
+mod bowl_holes;
 mod bowl_trees;
 mod brackenmaw;
 #[allow(dead_code)]

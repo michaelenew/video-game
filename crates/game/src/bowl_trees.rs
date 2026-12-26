@@ -126,6 +126,13 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
             let n = Vec3::from(n);
             let clump = crate::land::patches(at.x, at.y, 28.0, 144);
             let seed = j * across + i;
+            // Blocks come down off the walls and lie at their feet.
+            if (0.3..0.8).contains(&slope) && up < 24.0 && h(147) < 0.09 && clump > 0.4 {
+                let big = h(148) * h(148);
+                let p = Vec3::new(at.x, up - 0.2, at.y);
+                let (r, tall) = (0.7 + 2.0 * big, 0.6 + 1.4 * big);
+                out.push(plant(Kind::Scree, p, r, tall, 0, seed));
+            }
             if slope < 1.1 {
                 // A ridge's shoulder or crest.
                 if clump > 0.52 {

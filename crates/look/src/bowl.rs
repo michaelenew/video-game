@@ -8,8 +8,6 @@
 //! (`skies::bowl`): a blue fill takes the yellow out of a green, so the grass
 //! is written warmer than it is to be seen.
 
-use crate::tint::mix;
-
 /// Meadow: the warm yellow green it mostly is, the straw of the dry drifts,
 /// the darker clover, and the deeper green of the damp by the water.
 pub const MEADOW: [f32; 3] = [0.42, 0.52, 0.11];
@@ -31,6 +29,8 @@ pub const ROCK_COOL: [f32; 3] = [0.37, 0.36, 0.38];
 pub const ROCK_TOP: [f32; 3] = [0.64, 0.58, 0.47];
 pub const ROCK_UNDER: [f32; 3] = [0.25, 0.23, 0.24];
 pub const LEDGE_GREEN: [f32; 3] = [0.34, 0.43, 0.11];
+/// The earth turned up round a hole.
+pub const TORN: [f32; 3] = [0.46, 0.31, 0.18];
 /// Broken stone at a wall's foot.
 pub const SCREE: [f32; 3] = [0.50, 0.46, 0.39];
 /// A stone worn pale in the trail.
@@ -44,13 +44,9 @@ pub const ROCK_AT: f32 = 0.78;
 pub const TRAIL_HALF: f32 = 2.4;
 pub const RUT_AT: f32 = 0.75;
 
-/// The height of one of the walls' great beds, metres: three to five of them
-/// stand over one another on a ridge.
-pub const GREAT: f32 = 24.0;
-
-/// The heights of the small ledges, seen only near, in the order they are
-/// laid.
-const LEDGES: [f32; 6] = [5.0, 7.0, 3.5, 9.0, 5.5, 4.0];
+/// The heights of the walls' great beds, metres, in the order they are laid:
+/// three to five of them stand over one another on a ridge, no two alike.
+const GREATS: [f32; 5] = [19.0, 31.0, 23.0, 36.0, 27.0];
 
 /// **The height a wall's beds are laid at**: level, with a slight tilt, and
 /// nothing of the mesh or its noise in it. `up` is metres over the datum at
@@ -62,8 +58,16 @@ pub fn level(up: f32, x: f32, z: f32) -> f32 {
 /// How far up its great bed a level is, 0 at the foot to 1 at the top, and
 /// which bed it is.
 pub fn great(level: f32) -> (f32, i32) {
-    let b = level / GREAT;
-    (b - b.floor(), b.floor() as i32)
+    let all: f32 = GREATS.iter().sum();
+    let mut h = level.rem_euclid(all);
+    let first = (level / all).floor() as i32 * GREATS.len() as i32;
+    for (i, high) in GREATS.into_iter().enumerate() {
+        if h < high {
+            return (h / high, first + i as i32);
+        }
+        h -= high;
+    }
+    (1.0, first + GREATS.len() as i32 - 1)
 }
 
 /// Is a level in the shadow under a great bed's lip (-1), on its lit top (1)
@@ -76,19 +80,6 @@ pub fn line(level: f32) -> i8 {
     }
 }
 
-/// How far up its small ledge a level is.
-pub fn ledge(level: f32) -> f32 {
-    let all: f32 = LEDGES.iter().sum();
-    let mut h = level.rem_euclid(all);
-    for high in LEDGES {
-        if h < high {
-            return h / high;
-        }
-        h -= high;
-    }
-    1.0
-}
-
 /// **How deep in a gully a point is**, 0 outside one to 1 along its bed.
 /// `noise` is smooth, 0 to 1, many tens of metres across.
 pub fn gully(noise: f32) -> f32 {
@@ -97,14 +88,14 @@ pub fn gully(noise: f32) -> f32 {
 
 /// **How far out of the land a wall is drawn**, metres, along the way it
 /// faces: broad buttresses stand out of it, deep gullies cut into it, each
-/// great bed leans out to its top, and near the eye small ledges step it
-/// (`near` is [`ledge`] there). Half a metre at most where a body can reach,
-/// several above that.
-pub fn proud(up: f32, bed: f32, buttress: f32, gully: f32, near: Option<f32>) -> f32 {
-    let most = 0.5 + 5.5 * ((up - 8.0) / 22.0).clamp(0.0, 1.0);
-    let broad = (2.4 * (buttress - 0.5) + 0.45 * (bed - 0.5) - 1.6 * gully).clamp(-1.0, 1.0);
-    let small = near.map_or(0.0, |t| (t - 0.5) * most.min(2.6));
-    (most * broad + small).clamp(-most, most)
+/// great bed leans out to its top, and near the eye it is broken into large
+/// tilted facets (`crag`, -0.5 to 0.5) with a few deep cracks. Half a metre
+/// at most where a body can reach, several above that.
+pub fn proud(up: f32, bed: f32, buttress: f32, gully: f32, crag: f32, cracked: bool) -> f32 {
+    let most = 0.5 + 5.5 * ((up - 6.0) / 14.0).clamp(0.0, 1.0);
+    let broad = (2.2 * (buttress - 0.5) + 0.45 * (bed - 0.5) - 1.6 * gully).clamp(-1.0, 1.0);
+    let cut: f32 = if cracked { 1.8 } else { 0.0 };
+    (most * broad * 0.75 + 3.2 * most.min(3.0) * crag - cut.min(most)).clamp(-most, most)
 }
 
 /// **What is asked of one point of the bowl's ground.** The kind of ground is
@@ -115,6 +106,8 @@ pub fn proud(up: f32, bed: f32, buttress: f32, gully: f32, near: Option<f32>) ->
 pub struct Point {
     /// Rise over run of the face.
     pub slope: f32,
+    /// Metres outside a hole's torn edge (`game::bowl_holes`).
+    pub hole: f32,
     /// Metres from the middle of the trail.
     pub trail: f32,
     /// Metres outside the river's edge, negative inside it.
@@ -132,6 +125,8 @@ pub struct Point {
     /// wobble off, so their edges are ragged too.
     pub broad: f32,
     pub mid: f32,
+    /// Smooth noise at five metres, 0 to 1: it breaks the straw up.
+    pub fine: f32,
     /// Smooth noise under a metre across, 0 to 1: the tufts.
     pub tuft: f32,
     /// How far into a stone lying in the trail, 0 outside one.
@@ -153,11 +148,17 @@ pub enum Kind {
     Clover,
     Meadow,
     Lush,
+    /// Broken earth round a hole.
+    Torn,
 }
 
 /// **What the ground is at a point.**
 pub fn kind(p: &Point) -> Kind {
     let [big, small] = p.wobble;
+    // The ground broken round a hole, over everything.
+    if p.hole < 2.4 + 1.4 * big + small || (p.hole < 6.0 && p.fine > 0.7 && p.tuft > 0.55) {
+        return Kind::Torn;
+    }
     if p.wet {
         return if p.ford < 7.0 {
             Kind::Gravel
@@ -201,7 +202,7 @@ pub fn kind(p: &Point) -> Kind {
     }
     if p.bank < 10.0 + 3.0 * big {
         Kind::Lush
-    } else if p.broad > 0.66 && p.mid > 0.58 {
+    } else if p.broad > 0.64 && p.mid > 0.55 && p.fine > 0.56 {
         // Meadow first: straw only where a dry drift breaks into patches.
         Kind::Straw
     } else if p.mid > 0.74 {
@@ -232,10 +233,12 @@ pub fn ground(k: Kind, own: f32, face: f32) -> [f32; 3] {
         Kind::Clover => CLOVER,
         Kind::Meadow => MEADOW,
         Kind::Lush => LUSH,
+        Kind::Torn => TORN,
     };
     // How far the patches' shades stand apart.
     let apart = match k {
         Kind::Gravel | Kind::Scree => 0.30,
+        Kind::Torn => 0.55,
         Kind::Stone => 0.20,
         _ => 0.09,
     };
@@ -253,51 +256,52 @@ pub struct Face {
     pub gully: f32,
     /// The buttresses' noise there, 0 to 1: more stands further out.
     pub buttress: f32,
-    /// [`ledge`] there, near the eye.
-    pub near: Option<f32>,
+    /// In one of the deep cracks, seen near.
+    pub cracked: bool,
+    /// Near, the number of the great facet the face is part of.
+    pub facet: Option<f32>,
     /// Smooth noise at a dozen metres, the patch's number and the face's.
     pub mid: f32,
     pub own: f32,
     pub face: f32,
 }
 
-/// **A rock face**: far off, the great beds in two or three close tones, a
-/// shadow under each and a pale top with green on it, gullies dark; near,
-/// the small ledges too, a lit top and a shadow to each.
+/// One colour into another, a channel at a time: two greys and a green mixed
+/// round the wheel of hues pass through orange.
+fn blend(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0);
+    [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
+}
+
+/// **A rock face**: the great beds in two or three close tones, a shadow
+/// under each and a pale top with green on it, gullies and cracks dark, and
+/// near the eye each great facet a shade of its own.
 pub fn rock(f: &Face) -> [f32; 3] {
     let tones = [ROCK, ROCK_WARM, ROCK_COOL];
     let base = tones[great(f.level).1.rem_euclid(3) as usize];
     let mut c = match line(f.level) {
-        1 if f.mid + 0.3 * (f.face - 0.5) > 0.5 => mix(base, LEDGE_GREEN, 0.8),
-        1 => mix(base, ROCK_TOP, 0.65),
-        -1 => mix(base, ROCK_UNDER, 0.6),
+        1 if f.mid + 0.3 * (f.face - 0.5) > 0.5 => blend(base, LEDGE_GREEN, 0.85),
+        1 => blend(base, ROCK_TOP, 0.65),
+        -1 => blend(base, ROCK_UNDER, 0.6),
         _ => base,
     };
-    if let Some(t) = f.near {
-        if f.lies > 0.58 {
-            c = if f.mid > 0.55 {
-                LEDGE_GREEN
-            } else {
-                mix(c, ROCK_TOP, 0.8)
-            };
-        } else if t < 0.2 || f.lies < 0.12 {
-            c = mix(c, ROCK_UNDER, 0.95);
-        }
-    }
     // A buttress catches the light and what lies back between two does not.
     let out = ((f.buttress - 0.5) * 3.0).clamp(-1.0, 1.0);
     c = if out > 0.0 {
-        mix(c, ROCK_TOP, 0.3 * out)
+        blend(c, ROCK_TOP, 0.3 * out)
     } else {
-        mix(c, ROCK_UNDER, -0.35 * out)
+        blend(c, ROCK_UNDER, -0.35 * out)
     };
-    c = mix(c, ROCK_UNDER, (1.3 * f.gully).min(0.85));
-    // Near, the faces stand apart; far, they are one calm mass.
-    let apart = if f.near.is_some() { 0.16 } else { 0.05 };
-    times(
-        c,
-        1.0 + apart * (f.own - 0.5) + 0.3 * apart * (f.face - 0.5),
-    )
+    c = blend(c, ROCK_UNDER, (1.3 * f.gully).min(0.85));
+    if f.cracked {
+        c = blend(c, ROCK_UNDER, 0.85);
+    }
+    let shade = match f.facet {
+        // A facet turned up is paler, whatever the sun does.
+        Some(n) => 0.70 + 0.6 * n + 0.6 * (f.lies - 0.35).clamp(-0.3, 0.4) + 0.03 * (f.face - 0.5),
+        None => 1.0 + 0.05 * (f.own - 0.5) + 0.02 * (f.face - 0.5),
+    };
+    times(c, shade)
 }
 
 /// **A standing rock of the bowl** (a knoll, the tower): the walls' grey,
@@ -307,12 +311,12 @@ pub fn rock(f: &Face) -> [f32; 3] {
 pub fn stone(light: f32, up: f32, moss: f32) -> [f32; 3] {
     let light = light.clamp(0.0, 1.0);
     let c = if light < 0.5 {
-        mix(ROCK_UNDER, ROCK, light * 2.0)
+        blend(ROCK_UNDER, ROCK, light * 2.0)
     } else {
-        mix(ROCK, ROCK_TOP, (light - 0.5) * 1.4)
+        blend(ROCK, ROCK_TOP, (light - 0.5) * 1.4)
     };
     let green = ((up - 0.62) / 0.2).clamp(0.0, 1.0) * ((moss - 0.3) * 4.0).clamp(0.0, 1.0);
-    mix(c, LEDGE_GREEN, green)
+    blend(c, LEDGE_GREEN, green)
 }
 
 /// The bark of the bowl's trees: grey brown on the broad ones, a darker
@@ -320,17 +324,16 @@ pub fn stone(light: f32, up: f32, moss: f32) -> [f32; 3] {
 pub const BARK: [f32; 3] = [0.31, 0.31, 0.30];
 pub const PINE_BARK: [f32; 3] = [0.21, 0.17, 0.14];
 
+/// The heads of the flowers, a colour to a drift: white, yellow, and a
+/// little violet.
+pub const BLOOMS: [[f32; 3]; 3] = [[0.96, 0.96, 0.90], [1.0, 0.90, 0.16], [0.62, 0.42, 0.90]];
+
 /// The colours of a tuft of grass on ground of this kind: root, tip, and the
-/// head of a flower in it (`white`, else yellow). The root is the ground's own
-/// shade, so a tuft grows out of its patch.
-pub fn blade(k: Kind, own: f32, white: bool) -> [[f32; 3]; 3] {
+/// head of a flower in it. The root is the ground's own shade, so a tuft
+/// grows out of its patch, and the tip a step lighter.
+pub fn blade(k: Kind, own: f32, bloom: usize) -> [[f32; 3]; 3] {
     let soil = ground(k, own, 0.5);
-    let head = if white {
-        [0.93, 0.93, 0.86]
-    } else {
-        [1.0, 0.93, 0.22]
-    };
-    [times(soil, 0.95), times(soil, 1.42), head]
+    [soil, times(soil, 1.28), BLOOMS[bloom % 3]]
 }
 
 #[cfg(test)]
@@ -343,11 +346,13 @@ mod tests {
             trail: 100.0,
             bank: 100.0,
             wet: false,
+            hole: 100.0,
             ford: 100.0,
             under: 0.0,
             wobble: [0.0; 2],
             broad: 0.5,
             mid: 0.5,
+            fine: 0.5,
             tuft: 0.5,
             stone: 0.0,
         }
@@ -378,7 +383,8 @@ mod tests {
             level: 12.0,
             gully: 0.0,
             buttress: 0.5,
-            near: None,
+            cracked: false,
+            facet: None,
             mid: 0.5,
             own: 0.5,
             face: 0.5,
