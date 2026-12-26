@@ -46,7 +46,7 @@ use std::sync::OnceLock;
 ///
 /// A `Vec` and a linear scan: this is built once at startup and read a dozen
 /// times, so the frame budget has no opinion about it and neither should we.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pairs: Vec<(String, Option<String>)>,
 }
@@ -143,6 +143,11 @@ impl Options {
         }
     }
 
+    /// Nothing was said at all.
+    pub fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+    }
+
     /// Give a name a value, replacing any it had. How the Esc menu writes a
     /// room it has just made into the settings a link is built from.
     pub fn set(&mut self, name: &str, value: &str) {
@@ -179,6 +184,9 @@ impl Options {
         }
     }
 }
+
+/// Whether a menu offers to quit: a page is left by leaving it.
+pub const QUITS: bool = cfg!(not(target_arch = "wasm32"));
 
 /// Percent-decoding, plus `+` for a space.
 ///
@@ -226,8 +234,26 @@ fn decode(s: &str) -> String {
 /// How this run was configured: argv on the desktop, the query string in the
 /// browser.
 pub fn options() -> &'static Options {
+    #[cfg(test)]
+    if let Some(o) = *PRETENDED.lock().unwrap_or_else(|e| e.into_inner()) {
+        return o;
+    }
     static OPTIONS: OnceLock<Options> = OnceLock::new();
     OPTIONS.get_or_init(read_options)
+}
+
+#[cfg(test)]
+static PRETENDED: std::sync::Mutex<Option<&'static Options>> = std::sync::Mutex::new(None);
+
+/// As if this run had been started with these arguments, for a test that
+/// starts the game; `None` puts the run's own back.
+#[cfg(test)]
+pub fn pretend(args: Option<&[&str]>) {
+    let given = args.map(|a| {
+        let owned = a.iter().map(|s| s.to_string());
+        &*Box::leak(Box::new(Options::from_args(owned)))
+    });
+    *PRETENDED.lock().unwrap_or_else(|e| e.into_inner()) = given;
 }
 
 /// Is this switch on for this run?
@@ -296,6 +322,33 @@ mod host {
             let _ = std::fs::create_dir_all(dir);
         }
         if let Err(e) = std::fs::write(p, text) {
+            eprintln!("could not save {what} to {}: {e}", p.display());
+        }
+    }
+
+    /// A file's bytes, or none.
+    #[cfg(test)]
+    pub fn read_bytes(p: &std::path::Path) -> Vec<u8> {
+        std::fs::read(p).unwrap_or_default()
+    }
+
+    /// The names of the files in a folder.
+    #[cfg(test)]
+    pub fn files_in(p: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(p)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+            .collect()
+    }
+
+    /// [`write_to`] for a file that is not text: a baked body.
+    #[cfg(test)]
+    pub fn write_bytes(p: &std::path::Path, bytes: &[u8], what: &str) {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Err(e) = std::fs::write(p, bytes) {
             eprintln!("could not save {what} to {}: {e}", p.display());
         }
     }
@@ -384,6 +437,11 @@ mod host {
     /// A line for whoever is debugging: the terminal.
     pub fn log(line: &str) {
         eprintln!("{line}");
+    }
+
+    /// A fault of the game's own that it goes on past: the terminal.
+    pub fn fault(line: &str) {
+        eprintln!("ERROR: {line}");
     }
 
     /// Where the published page lives, which is what a room's link opens: a
@@ -674,11 +732,17 @@ mod host {
     pub fn log(line: &str) {
         web_sys::console::log_1(&wasm_bindgen::JsValue::from_str(line));
     }
+
+    /// A fault of the game's own that it goes on past: an error on the
+    /// browser's console, which `scripts/web-smoke.sh` fails on.
+    pub fn fault(line: &str) {
+        web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(line));
+    }
 }
 
 use host::read_options;
 pub use host::{
-    announce, fewer_pixels, load_cairns, load_replay, load_settings, load_trophies, log,
+    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_trophies, log,
     one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns, save_replay,
     save_settings, save_trophies, say, show_room,
 };
@@ -686,6 +750,9 @@ pub use host::{
 /// A sheet a test draws, written where a person can look at it.
 #[cfg(test)]
 pub use host::write_to;
+/// A baked body, written and checked by its tests.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub use host::{files_in, read_bytes, write_bytes};
 
 // ---------------------------------------------------------------------------
 
@@ -710,6 +777,40 @@ pub fn draws_splats() -> bool {
     !cfg!(target_arch = "wasm32")
 }
 
+/// **A picture only the painted looks read**: the baked brush sheets
+/// (`strokes.png`, 8.6 MB) and the paper scan (`paper.jpg`). The desktop
+/// carries them in the program. A page does not (2026-12-24: they were 40% of
+/// its gzipped download, and the default page is plain): `index.html` fetches
+/// them before the game starts, only when the link asks for `look` or
+/// `pretty`, and leaves them on `window.arenaSheets`.
+pub fn sheet(sheet: Sheet) -> std::borrow::Cow<'static, [u8]> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::borrow::Cow::Borrowed(match sheet {
+        Sheet::Strokes => include_bytes!(concat!(env!("OUT_DIR"), "/strokes.png")),
+        Sheet::Paper => include_bytes!("paper.jpg"),
+    });
+    #[cfg(target_arch = "wasm32")]
+    {
+        let name = match sheet {
+            Sheet::Strokes => "strokes.png",
+            Sheet::Paper => "paper.jpg",
+        };
+        let get = |of: &wasm_bindgen::JsValue, key: &str| {
+            js_sys::Reflect::get(of, &key.into()).unwrap_or_default()
+        };
+        let bytes = get(&get(&js_sys::global(), "arenaSheets"), name);
+        assert!(!bytes.is_undefined(), "the page did not fetch {name}");
+        std::borrow::Cow::Owned(js_sys::Uint8Array::new(&bytes).to_vec())
+    }
+}
+
+/// Which of [`sheet`]'s pictures.
+#[derive(Clone, Copy)]
+pub enum Sheet {
+    Strokes,
+    Paper,
+}
+
 /// Whether this build draws the still world's shadow once (`crate::still`)
 /// rather than into Bevy's cascades every frame.
 ///
@@ -725,17 +826,31 @@ pub fn bakes_shadows() -> bool {
 /// characters' models (`crate::models`), which were compiled into the
 /// program and are now read when a seat first plays the class.
 ///
-/// A desktop build reads the checkout's `crates/game/assets`, by the path
-/// it was compiled from: the launchers build from a checkout and run there,
-/// and a run started from anywhere (`./target/debug/game`, a screenshot)
-/// still finds them. A page reads `assets/` beside itself, which
-/// `crates/web/build-game.sh` fills.
+/// A desktop build reads [`checkout`]'s `crates/game/assets`: the launchers
+/// build from a checkout and run there, and a run started from anywhere
+/// (`./target/debug/game`, a screenshot) still finds them. A page reads
+/// `assets/` beside itself, which `crates/web/build-game.sh` fills.
 pub fn asset_root() -> String {
     if cfg!(target_arch = "wasm32") {
         "assets".to_string()
     } else {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/assets").to_string()
+        checkout()
+            .join("crates/game/assets")
+            .to_string_lossy()
+            .into_owned()
     }
+}
+
+/// **The checkout this run belongs to**: the one the program was compiled
+/// in, unless `ARENA_CHECKOUT` names another. `scripts/game-bin.sh` reuses
+/// one binary across checkouts and sets it, so each reads its own assets.
+pub fn checkout() -> std::path::PathBuf {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(named) = std::env::var("ARENA_CHECKOUT") {
+        return named.into();
+    }
+    let game = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    game.ancestors().nth(2).unwrap_or(game).to_path_buf()
 }
 
 /// **How much memory the game holds**, for `--profile`'s census. On Linux,

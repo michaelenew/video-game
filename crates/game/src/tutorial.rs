@@ -20,11 +20,32 @@ use sim::{Class, World};
 #[derive(Resource, Default)]
 pub struct Coach {
     pub progress: Progress,
+    /// What each blow did, for showing it (`crate::hits`), and whether that is
+    /// asked for.
+    pub hits: view::hits::Hits,
+    pub show: view::hits::Show,
     /// The menu asked for this class's hall: the class first, then the trip.
     pub want: Option<Class>,
     /// The newest frame tallied: online a rollback makes a frame again, and
     /// it is counted the first time (as it is sounded).
     through: Option<u32>,
+    /// Whether they have been told to dodge (`tiles`).
+    pub dodge: view::hud::DodgeLesson,
+    /// The game this is a tally of, by `Sim::opened`.
+    game: u32,
+}
+
+impl Coach {
+    /// Another game was opened: its frames are counted from the start, and
+    /// nobody has been told anything in it.
+    pub fn in_game(&mut self, opened: u32) {
+        if self.game != opened {
+            self.game = opened;
+            self.through = None;
+            self.dodge = view::hud::DodgeLesson::default();
+            self.hits = view::hits::Hits::default();
+        }
+    }
 }
 
 /// One tick of the halls: what this machine's fighter, in seat `me`, did --
@@ -38,7 +59,14 @@ pub fn observe(coach: &mut Coach, before: &World, after: &World, me: usize) {
         return;
     }
     coach.through = Some(after.frame);
+    if coach.show != view::hits::Show::Off {
+        let hardest = crate::hits::heaviest(after.players[me].class);
+        coach.hits.frame(after, me, hardest);
+    }
     coach.progress.observe(before, after, me);
+    let landed = sim::breed::world::flash_landed(before, after, me);
+    let dodging = matches!(after.players[me].action, sim::state::Action::Dodge { .. });
+    coach.dodge.frame(dodging, landed);
 }
 
 /// **Keep the hall and the class together**: playing a class in another
@@ -308,4 +336,49 @@ fn panel(ui: &mut egui::Ui, t: &Tutorial, k: usize, w: &World, progress: &Progre
             .small()
             .weak(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::input::Input;
+    use sim::state::MAX_PLAYERS;
+
+    /// Played against the animal that teaches the dodge, wherever it lairs:
+    /// who stands still in its flash is told, and who has dodged before it is
+    /// not.
+    #[test]
+    fn the_teachers_flash_tells_of_the_dodge() {
+        for dodges in [false, true] {
+            let mut w = World::bred_hunt([Class::Champion; 2], sim::breed::homes::TEACHER, 3);
+            w.players[1].health = 0;
+            let spot = w.players[0].pos;
+            let mut coach = Coach::default();
+            let (mut told, mut landed) = (0, 0);
+            for f in 0..3_000 {
+                // Out to one side, and then put back into its reach.
+                let bits = match f {
+                    4..8 if dodges => Input::SHIFT | Input::A,
+                    _ => 0,
+                };
+                if f == 40 {
+                    w.players[0].pos = spot;
+                }
+                w.players[0].health = w.players[0].health.max(500);
+                let before = w.clone();
+                let mut all = [Input::default(); MAX_PLAYERS];
+                all[0] = Input::aimed(bits, 0);
+                w.advance(all);
+                landed += u32::from(sim::breed::world::flash_landed(&before, &w, 0));
+                observe(&mut coach, &before, &w, 0);
+                told += u32::from(coach.dodge.said(w.frame, false));
+            }
+            assert!(landed > 0, "the flash never reached them");
+            assert_eq!(
+                told > 0,
+                !dodges,
+                "dodges {dodges}: told in {told} pictures"
+            );
+        }
+    }
 }

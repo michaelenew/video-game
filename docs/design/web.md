@@ -91,6 +91,28 @@ link and hit a driver bug can then say *what* broke without being talked through
 the developer tools, which is the difference between a bug report and "it
 didn't work".
 
+### Found by loading it (2026-12-23)
+
+**The page has no sun.** A WebGL page draws one distant light (Bevy's
+`MAX_DIRECTIONAL_LIGHTS` is 1 there) and the game has two: the sun, and the
+sky's dim fill (`arenas::Sun`, `arenas::Skylight`). Bevy 0.16 sorts lights that
+cast no shadow *first*, whatever its comment says, so the one it keeps is the
+fill. Outdoors the page is all shade: the town's picture is 0.18 bright on
+average against the desk's 0.44, and the build of 2026-12-08 is the same.
+Hiding the fill on the page brings the sun and its shadow back
+([picture](../world/web/2026-12-23_page_sun.jpg): the page, the page with the
+fill hidden, the desk). **Not done**, because it costs: under software drawing
+a frame of the town went from 414 to 595 ms and of the Great Wood from 715 to
+1039 (one run each), and shade with no fill in it is nearly black. It wants a
+real graphics card's figure, a lift of the ambient light to stand in for the
+fill, and care under a roof, where `cave::light` turns the sun off and the fill
+is the one wanted.
+
+**The page was silent, and is not now.** A browser opens a page's sound stopped
+until the player clicks, and nothing started it again. The page
+(`crates/web/game/index.html`) starts it on the first press, and `smoke.mjs`
+fails if a click leaves it stopped.
+
 ## Why WebGL 2 and not WebGPU
 
 WebGPU is the better target and is what this should move to eventually. It is
@@ -557,3 +579,13 @@ Worth being clear, because a link is easy to over-read:
   is one player on a dummy that stands still, blocks, or attacks on a
   seventy-frame cadence: *does this class feel like anything*, not *is this
   matchup fair*.
+
+## No mesh of nothing (2026-12-24)
+
+A mesh with no vertices is a buffer of no bytes. The desktop draws nothing and goes on; WebGL
+refuses it and the page dies. The page did not load for an hour and a half on 32 of them, with every test
+passing. Now every mesh is looked at as it is made (`game::empties`): an empty one is an error on
+the console, which `web-smoke.sh` fails on, and is given a triangle of no size so that a player's
+page goes on. And the game's own tests start the whole game with no window and no graphics card
+(`headless`) at three of the places a player opens on, and fail on any. What that cannot see: a mesh
+first made further in, and anything else only a browser minds; for those, load the page.

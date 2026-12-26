@@ -478,7 +478,7 @@ fn stepping_out_of_a_room_keeps_its_hunt_and_walking_away_is_followed() {
     let mid = valley::sight::herd_middle(r, w.frame);
     let near = (mid.x.sub(Fx::from_int(25)), mid.z);
     let o = w.map_origin();
-    let y = sim::atlas::valley().relief_at(near.0, near.1);
+    let y = sim::atlas::valley().relief_at(sim::atlas::lower_land(near.0, near.1));
     w.players[0].pos = V3::new(near.0, y.add(Fx::ratio(1, 2)), near.1).sub(o);
     w.advance(idle());
     assert!(
@@ -588,8 +588,26 @@ fn a_change_of_frame_changes_nothing() {
         for f in 0..120 {
             w.advance([script(f), script(f + 45)]);
         }
+        // **With a thread on the ground**: a hunter's marks are positions the
+        // snapshot keeps, so a change of frame has to carry them too.
+        {
+            use sim::underfall::trail::Kind;
+            let at = w.players[0].pos;
+            w.trail.lay(Kind::Blood, at, Fx::ZERO, Fx::ONE);
+            w.trail.lay(
+                Kind::Drag,
+                at.add(V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO)),
+                Fx::ratio(1, 4),
+                Fx::from_int(2),
+            );
+        }
         let mut moved = w.clone();
         moved.shift(bank.sub(den));
+        assert!(
+            moved.trail != w.trail,
+            "{}: a change of frame left the thread where it was",
+            class.name()
+        );
         moved.arena = commons;
         // Two seconds in rather than four: the Champion's Rush covers enough
         // ground since 2026-10-12 (exploration 0015) that by four seconds this
@@ -1086,7 +1104,7 @@ fn every_class_climbs_a_crag() {
     // The meadow west of the face, beside the half the first ledge is not on.
     let gx = face.sub(cm(Crag::OUT + 300));
     let gz = z.add(Fx::from_int(2));
-    let ground = atlas.relief_at(gx, gz);
+    let ground = atlas.relief_at(sim::atlas::lower_land(gx, gz));
     let start = Solid {
         min: V3::new(gx.sub(Fx::ONE), ground.sub(Fx::ONE), gz.sub(Fx::ONE)),
         max: V3::new(gx.add(Fx::ONE), ground, gz.add(Fx::ONE)),

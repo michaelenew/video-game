@@ -37,7 +37,9 @@
 use crate::arena::{self, ArenaId};
 use crate::class::ALL_CLASSES;
 use crate::crowd::{Aggregate, MAX_STREAMS};
+use crate::fixed::Fx;
 use crate::input::{Input, Tune};
+use crate::math::V3;
 use crate::species::{self, SpeciesId};
 use crate::state::MAX_PLAYERS;
 use crate::{Class, World};
@@ -66,6 +68,10 @@ pub struct Start {
     /// ([`World::drafting`]): what the game plays, and not what a bare
     /// harness fight is.
     pub draft: bool,
+    /// A developer's world (`World::dev`): the only one where a grant is
+    /// heard. Written as `dev=1` only when set, so an older tape reads as
+    /// it did, and a tape recorded in one plays back to the same checksum.
+    pub dev: bool,
 }
 
 impl Start {
@@ -81,6 +87,7 @@ impl Start {
         w.tempered(self.temper)
             .seated(self.seats)
             .drafting(self.draft)
+            .developer(self.dev)
     }
 
     /// The settings a world was started from, read back off it: the inverse
@@ -88,7 +95,14 @@ impl Start {
     /// some other way (the Pair with a third creature) comes out as the
     /// nearest start, which is what the tape's start checksum is for.
     pub fn of(w: &World) -> Start {
-        let hunt = w.hunted().into_iter().flatten().next();
+        // The Underfall's herd is the place's own (`underfall::stock`), not a
+        // hunt it was started with.
+        let hunt = w
+            .hunted()
+            .into_iter()
+            .flatten()
+            .next()
+            .filter(|_| !crate::underfall::is(w.arena));
         let own = match hunt {
             Some(s) => arena::for_species(s).id,
             None => ArenaId::PROVING_GROUND,
@@ -100,6 +114,7 @@ impl Start {
             temper: w.temper(),
             seats: w.seats,
             draft: w.draft,
+            dev: w.dev,
         }
         .tidied()
     }
@@ -143,6 +158,9 @@ impl Start {
         if self.draft {
             out.push_str(" draft=1");
         }
+        if self.dev {
+            out.push_str(" dev=1");
+        }
         out
     }
 
@@ -156,6 +174,7 @@ impl Start {
             temper: 0,
             seats: 2,
             draft: false,
+            dev: false,
         };
         for word in line.split_whitespace() {
             let Some((key, value)) = word.split_once('=') else {
@@ -185,6 +204,7 @@ impl Start {
                 "temper" => start.temper = value.parse().map_err(|_| "bad temper")?,
                 "seats" => start.seats = value.parse().map_err(|_| "bad seats")?,
                 "draft" => start.draft = value == "1",
+                "dev" => start.dev = value == "1",
                 _ => {}
             }
         }
@@ -232,6 +252,48 @@ pub enum Event {
     /// The number of played seats changed (the game's dummy keys), which
     /// takes effect at the next fresh fight.
     Seats(u8),
+    /// **A seat is stood somewhere**, facing a way: how a harness starts a
+    /// fight part of the way through a place (`play`'s `start underfall top`),
+    /// on the tape so that the tape replays. Raw fixed point, the world's own
+    /// frame: the feet, and the facing's `x` and `z`.
+    Stand {
+        seat: u8,
+        at: [i32; 3],
+        facing: [i32; 2],
+    },
+}
+
+impl Event {
+    /// Make the change.
+    pub fn apply(self, w: &mut World) {
+        match self {
+            Event::Seats(n) => w.seats = n,
+            Event::Stand { seat, at, facing } => {
+                if let Some(p) = w.players.get_mut(seat as usize) {
+                    let [x, y, z] = at.map(Fx::from_raw);
+                    p.pos = V3::new(x, y, z);
+                    p.vel = V3::ZERO;
+                    p.facing = V3::new(Fx::from_raw(facing[0]), Fx::ZERO, Fx::from_raw(facing[1]));
+                    // **As if she had stood here a while**: a fall is measured from
+                    // here. Left as the spawn's, a harness that rehearses a hop
+                    // before the first frame reads a drop from the top as free.
+                    p.grounded = true;
+                    p.falling_from(y);
+                }
+            }
+        }
+    }
+
+    /// The event's words on its tape line.
+    fn to_words(self) -> String {
+        match self {
+            Event::Seats(n) => format!("seats {n}"),
+            Event::Stand { seat, at, facing } => format!(
+                "stand {seat} {} {} {} {} {}",
+                at[0], at[1], at[2], facing[0], facing[1]
+            ),
+        }
+    }
 }
 
 /// **One second of a match against a person, as this machine saw it.** The
@@ -340,6 +402,17 @@ pub trait Feed {
         before: &World,
         inputs: [Input; MAX_PLAYERS],
     ) -> ([Aggregate; MAX_STREAMS], usize);
+    /// What the Meadow has due at frame `before.frame + 1` (`crate::meadow`),
+    /// asked after [`Feed::due`]. Nothing, for a feed with no Meadow.
+    fn reports(
+        &mut self,
+        _before: &World,
+    ) -> ([crate::meadow::Report; crate::meadow::PER_DUE], usize) {
+        (
+            [crate::meadow::Report::default(); crate::meadow::PER_DUE],
+            0,
+        )
+    }
     /// The frame was made: `after` is the world it made.
     fn kept(&mut self, after: &World);
 }
@@ -521,14 +594,13 @@ impl Tape {
                 if *at as usize > i {
                     break;
                 }
-                match event {
-                    Event::Seats(n) => w.seats = *n,
-                }
+                event.apply(&mut w);
                 events.next();
             }
             let before = w.clone();
             let (due, n) = feed.due(&before, *inputs);
-            w.advance_with(*inputs, &due[..n]);
+            let (reports, m) = feed.reports(&before);
+            w.advance_fed(*inputs, &due[..n], &reports[..m]);
             feed.kept(&w);
             watch(&before, *inputs, &w);
         }
@@ -579,9 +651,7 @@ impl Tape {
                 if *at as usize > i {
                     break;
                 }
-                match event {
-                    Event::Seats(n) => out.push_str(&format!("@{at} seats {n}\n")),
-                }
+                out.push_str(&format!("@{at} {}\n", event.to_words()));
                 events.next();
             }
             // A knob moved on this frame, by whichever seats moved one: said
@@ -615,9 +685,7 @@ impl Tape {
             i += n;
         }
         for (at, event) in events {
-            match event {
-                Event::Seats(n) => out.push_str(&format!("@{at} seats {n}\n")),
-            }
+            out.push_str(&format!("@{at} {}\n", event.to_words()));
         }
         if !self.link.is_empty() {
             out.push_str(
@@ -674,6 +742,24 @@ impl Tape {
                     };
                     let seat = (seat.clamp(1, MAX_PLAYERS as i64) - 1) as usize;
                     tunes.push((frame, seat, Tune::set(cell as u16, raw as i32)));
+                    continue;
+                }
+                if kind == Some("stand") {
+                    let n: Vec<i32> = words.filter_map(|w| w.parse().ok()).collect();
+                    let [seat, x, y, z, fx, fz] = n[..] else {
+                        return Err(format!(
+                            "{}: a stand wants a seat, a place and a facing",
+                            at()
+                        ));
+                    };
+                    tape.events.push((
+                        frame,
+                        Event::Stand {
+                            seat: seat.clamp(0, MAX_PLAYERS as i32 - 1) as u8,
+                            at: [x, y, z],
+                            facing: [fx, fz],
+                        },
+                    ));
                     continue;
                 }
                 match (kind, words.next().and_then(|w| w.parse::<u8>().ok())) {
@@ -994,6 +1080,7 @@ mod tests {
                     temper: 1,
                     seats,
                     draft: seats == 2,
+                    dev: false,
                 };
                 let w = start.world();
                 assert_eq!(Start::of(&w), start, "{}", sp.name);
@@ -1008,6 +1095,7 @@ mod tests {
                 temper: 0,
                 seats: 2,
                 draft: true,
+                dev: false,
             };
             let w = start.world();
             assert_eq!(Start::of(&w), start, "{}", a.name);

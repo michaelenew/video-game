@@ -432,8 +432,16 @@ impl World {
         effect.hold_the_head();
         let hand = effect.pos;
         let was = effect.home;
-        effect.dir.y = effect.dir.y.sub(t::cast_gravity().mul(DT));
-        let mut at = was.add(effect.dir.scale(DT));
+        // Under water the head's whole flight runs slower -- its fall with
+        // it, so the arc it was thrown on is the arc it flies -- and it gets
+        // less far before it gives up (`crate::water`).
+        let step = DT.mul(crate::water::pace_over(
+            &self.terrain(),
+            was,
+            effect.dir.scale(DT),
+        ));
+        effect.dir.y = effect.dir.y.sub(t::cast_gravity().mul(step));
+        let mut at = was.add(effect.dir.scale(step));
         // The chain: never longer than it is.
         let off = at.sub(hand);
         let far = off.len();
@@ -500,6 +508,7 @@ impl World {
             effects: &effects,
             quarry: &self.monsters,
             critters: &self.critters,
+            bred: Default::default(),
             arena: &terrain,
         };
         let path = aim::Path { from: was, to: at };
@@ -1423,9 +1432,16 @@ impl World {
                 && (far.raw() <= stone.radius().add(t::body_radius()).raw()
                     || off.dot(dir).raw() >= far.mul(cone).raw());
             let level = q.pos.y.sub(stone.at.y).abs().raw() <= reach.raw();
-            if !in_cone || !level {
+            // Thrown along a line: a metre of water costs more of their
+            // reach, and takes some of their bite (`crate::water`).
+            let ground = self.terrain();
+            let short = crate::water::spent(&ground, stone.at, q.pos).raw()
+                > q.pos.sub(stone.at).len().max(reach).raw();
+            if !in_cone || !level || short {
                 continue;
             }
+            let share = crate::water::shot_from(&ground, stone.at, q.pos);
+            let damage = crate::water::worth(damage, share);
             let (guarding, parried) = guard_against(&q, stone.at, m.unblockable);
             let dealt = if guarding || parried {
                 0
@@ -1478,6 +1494,7 @@ impl World {
             t::body_height().mul(half),
             Fx::ZERO,
         ));
+        let share = share.mul(crate::water::shot_from(&self.terrain(), stone.at, mid));
         self.gore_each(&mut thorns, 0, mid, reach.mul(half), share);
         self.gore_critters(&mut thorns, mid, reach.mul(half), share);
         thorns.forget_hits();

@@ -1,0 +1,73 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf champion" on a grey roof plain. There was a pillar beside me, a mountain far off and red arrow-shaped tiles on the ground.
+   frame 22-233: Looked round (there was a deep shaft with round stones behind me), then walked toward the red tiles.
+   frame 944-1941: Followed the tile trail toward a claw-shaped mountain with a small frame on its summit.
+   frame 3151-5507: Reached its foot, ran into walls a few times, then found a staircase with the trail ending at its foot.
+   frame 6759: Climbed 23.5 m. The next step was 8.2 m up, too high for my jump.
+   frame 7159: Tried jumping there and could not get higher.
+   frame 7626-13556: Went down and circled the mountain west and north looking for another way up. I saw jagged ridges and no more stairs.
+   frame 14687-15803: Climbed the stairs again to the same dead end.
+   frame 15843-15933: I turned to look up, found myself in mid-air and fell 24 m (-362 hp).
+   frame 15973-21393: Walked about 580 m to the "lid hole", a huge pit.
+   frame 21533: Looked over the edge and saw a whole green and blue land underneath, with a herd of lakestilts and the brackenmaw.
+   frame 23253-28440: Walked back across the roof to the climb-out.
+   frame 30206: Dropped onto the first stone below (-30 hp).
+   frame 30366-30786: Jumped for the next one, missed and fell a very long way.
+   frame 30904: "fell -- you wake at -21,24, whole". This put me down inside the lower land.
+   frame 31270-31974: Walked down a wide ramp. Saw waterfalls, a giant column with a spiral and a huge skeleton on a crag.
+   frame 32058-32573: Picked a fight with a small crawler; a big red six-legged creature joined (first hit on me -26).
+   frame 32582-32744: The big one took 248 from me. I landed sword and hammer blows (it went from 1102 to 796).
+   frame 32864-32999: The brackenmaw arrived and pounced. I hit it twice (7000 to 6740).
+   frame 33016-33614: Tried to run, got stuck against the cliff wall and went down to 26 hp.
+   frame 33722: Died to the brackenmaw's second rake.
+   frame 33794: Woke at the top of the ramp, whole.
+   frame 33962: Took a long look at the skeleton and the column.
+   frame 34110: "the brackenmaw limps away to its den".
+   frame 34639: Tried to walk to the crag; the walker gave up on a green ledge.
+   frame 35814-36032: Went back down the ramp; tried the spear, jump, crouch and E (I saw no effect from E).
+   frame 36090: The walk took me off a 16 m drop (-200), right between the big creatures.
+   frame 36166: Landed a spear blow (827 to 747).
+   frame 36558: Followed the blood and drag marks as far as -0,84 and stopped.
+
+2. The moments
+   Arrival: I expected little. I got a bare grey plain, a pillar, a mountain and a line of red tiles that I wanted to follow at once (frame 0-233).
+   First sight: I expected a hole with rocks in it. Instead there was a lit land far below with a lake, and obs named a brackenmaw and ten lakestilts. I stood and watched them for 8 seconds, then spent the next part of the session getting down (frame 21533-22013).
+   First fight: I expected a small crawler. The "crawler" was a cloud of orange dots, and a red crab-like thing about 6 m long came over and filled the screen. I dodged, then stayed to hit it (frame 32242-32744).
+   First death: I expected to run back up the ramp. I ran into the wall under it, the view was solid grey, and blows came from off screen until I was dead (frame 33278-33722).
+
+3. Where I was lost, bored or stuck
+   frame 6759-7159 and 15803: Stairs end with an 8.2 m gap. I jumped, looked all round and circled the mountain. I never found the way up.
+   frame 4377-4887: Walked straight into mountain walls and saw only flat grey.
+   frame 12886: The walker stalled among the jagged ridges.
+   frame 16000-28440: Bored. This was a long crossing of featureless flat roof, with "the way there is not all on ground you have seen" stopping me again and again.
+   frame 29535: Asked the walker to go down the shaft; it swam about on the roof instead.
+   frame 33278-33722: Cornered at the cliff, with no idea which way was open. "get away" had said it could not (frame 33032).
+
+3b. Where I was when I stopped, and why
+   frame 36558: Standing in shallow water at about 3,84 beside the blood and drag trail, 800 hp, one four-legged creature 16 m off. It was something else: I had passed the 10 minutes and 36000 frames I was asked for and decided to stop.
+   What I still wanted to do: follow the trail to the brackenmaw's den, get to the skeleton on the crag, climb the spiral on the giant column, and reach the frame on top of the mountain. Only my decision stopped the trail. The mountain was stopped by the 8.2 m gap, and the crag walk by the walker giving up (frame 34639).
+
+4. I wish I could ...
+   - I wish I could tell what gets me past the 8.2 m gap, or that there is no way (climbing to the summit frame, frame 6759).
+   - I wish I could see which way was open when I was pressed to a wall and the whole screen was grey (running from the brackenmaw, frame 33278).
+   - I wish I could point at a thing on screen and walk down to it (getting down the shaft stones, frame 28480).
+   - I wish I could be warned that I was at an edge before I turned or walked (frame 15843 and 36090).
+   - I wish I could learn what the red tiles are for (following them, frame 233-5507).
+
+5. It would be cool if ...
+   - The summit frame did something when reached, for example a view or a way across.
+   - The roof had something on the long walk to the lid hole.
+   - The skeleton on the crag could be climbed bone by bone.
+   - The lakestilts reacted when a fight broke out nearby; I did not notice whether they did.
+
+6. Would I go on? Yes. The land under the roof (frame 33962) has at least three things I can see and have not reached, and I want another go at the big red creature now that I know its bellyflop has a long windup (frame 36171). I would not want to cross the empty roof again.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.
+
+Oddities worth a look (seen, cause unknown)
+   - frame 15843: I was airborne after only a look command, right after "climb" reported done on a stone with a 24 m drop beside it.
+   - frame 33794: waking after a death printed "fell -- you wake at -21,24", the same wording as a fall the game undid.
+   - frame 36090: the help says goto will not take a fall over 13 m unless nothing else is left, but "go 75 110" took a 16.1 m fall.

@@ -360,3 +360,38 @@ fn moving_a_camera_knob_is_a_change_to_the_simulation() {
     knob.set_raw(original);
     assert_eq!(before, w.checksum(), "putting it back did not put it back");
 }
+
+/// **The hash a checksum folds in is never an old one**: after every way the
+/// Oven is written -- each store's own knob, a match's edits taken up and put
+/// down, everything put back -- it is what reading every knob gives.
+#[test]
+fn the_kept_hash_follows_every_write() {
+    let _held = the_store();
+    let same = |what: &str| assert_eq!(oven::base_hash(), oven::base_hash_now(), "{what}");
+    same("as baked");
+    let baked = oven::base_hash();
+    let id = sim::species::SpeciesId::RIDGEBACK;
+    oven::set_scalar(Scalar::ALL[0], oven::scalar(Scalar::ALL[0]) + 1);
+    same("a scalar");
+    oven::set_air(Class::Champion, AirField::ALL[0], 7);
+    same("the air");
+    oven::set_move_field(Class::Champion, 0, MoveField::ALL[0], 7);
+    same("a move");
+    oven::set_view(oven::ViewKnob::ALL[0], 7);
+    same("the camera");
+    oven::set_species_raw(id, 0, oven::species_raw(id, 0) + 1);
+    same("a species");
+    assert_ne!(oven::base_hash(), baked);
+    oven::reset_to_baked();
+    same("put back");
+    assert_eq!(oven::base_hash(), baked);
+    // A match's edit is in the live store and not in this hash.
+    let mut edits = oven::Edits::NONE;
+    assert!(edits.set(0, 12_345));
+    oven::adopt(&edits);
+    same("an edit adopted");
+    assert_eq!(oven::base_hash(), baked);
+    oven::adopt(&oven::Edits::NONE);
+    same("an edit put down");
+    assert_eq!(oven::base_hash(), baked);
+}

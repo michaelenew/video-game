@@ -47,8 +47,8 @@
 
 use crate::Peer;
 use crate::meet::{
-    Board, HELLO_EVERY_MS, LINE_FAILED, Line, LineState, Mesh, NEGOTIATE_MS, OFFER_EVERY_MS,
-    PARTNER_SILENT_MS, Reach, Seat, Socket,
+    Board, FRIEND_QUIET_MS, HELLO_EVERY_MS, LINE_FAILED, Line, LineState, Mesh, NEGOTIATE_MS,
+    OFFER_EVERY_MS, PARTNER_SILENT_MS, Reach, Seat, Socket,
 };
 use sim::{Class, World};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -229,11 +229,15 @@ pub trait Gathering: Send + Sync {
     /// and class to put in this machine's input.
     fn admission(&mut self) -> Option<(usize, Class)>;
     /// **Host**: send the newcomer this world, the one their session starts
-    /// from, until they have it.
-    fn send_world(&mut self, world: &World);
-    /// **Newcomer**: the world the host sent, once it is all here and is
-    /// what the host said it was.
-    fn take_world(&mut self) -> Option<World>;
+    /// from, until they have it -- and with it the Meadow of its frame when the
+    /// place keeps one (`crate::raw::carry_bytes`). Nothing is sent, and
+    /// `false` returned, for a Meadow world without its Meadow: a newcomer is
+    /// never sent half of what it needs.
+    fn send_world(&mut self, world: &World, meadow: Option<&sim::meadow::Meadow>) -> bool;
+    /// **Newcomer**: the world the host sent -- and its Meadow's checkpoint,
+    /// when its place keeps one -- once it is all here and is what the host
+    /// said it was.
+    fn take_world(&mut self) -> Option<crate::raw::Carried>;
     /// The session for the newest lineup is running: everybody in it has
     /// what they need, so nothing more is sent to a newcomer.
     fn settled(&mut self);
@@ -423,6 +427,14 @@ struct Partner {
     epoch: u32,
 }
 
+impl Partner {
+    /// This is `id`, and they have been heard from just now: their game is
+    /// running, not standing still.
+    fn awake(&self, id: u64, now: u64) -> bool {
+        self.id == id && now.saturating_sub(self.last_heard) <= FRIEND_QUIET_MS
+    }
+}
+
 enum Stage {
     Looking,
     Offering {
@@ -436,12 +448,41 @@ enum Stage {
     },
 }
 
+/// How long one line is tried, its offer answered, before the end that offered
+/// throws it away and offers another. The far end may have let its own go
+/// while this one stood still, and a browser gives a line up by itself when
+/// nothing comes back down it. The whole of the trying is still
+/// [`NEGOTIATE_MS`].
+const TRY_MS: u64 = 10_000;
+
+/// How long a friend this end is to connect to may stand still, loading,
+/// before they are taken to have gone. The host does not count it: a friend
+/// gone quiet is let out of the lineup and back in when they wake.
+const FRIEND_LOADS_MS: u64 = 120_000;
+
+/// What is said when they are.
+const FRIEND_GONE: &str = "Your friend's game stopped answering. If it is still loading, or \
+     they closed it, open the link again when they are in.";
+
+/// What the page says once a friend who was here has gone quiet.
+const WENT_QUIET: &str = "Your friend's game has gone quiet: still loading, or closed. They will \
+     be let in when it is back.";
+
 struct Link<L> {
     partner: u64,
     line: Shared<L>,
     stage: Stage,
-    /// When negotiating it began, for giving up on it.
-    since: u64,
+    /// How long the two networks have been at it: time both ends were awake
+    /// for ([`NEGOTIATE_MS`]).
+    spent: u64,
+    /// How long this end has been awake for since it began, whatever the
+    /// friend was doing ([`FRIEND_LOADS_MS`]).
+    waited: u64,
+    /// How much of `spent` went on the line it has now, since its answer came
+    /// ([`TRY_MS`]).
+    tried: u64,
+    /// It was open when last looked at.
+    open: bool,
 }
 
 /// The world on its way to a newcomer.
@@ -494,12 +535,14 @@ pub struct Lobby<B: Board, L: Line> {
     joined_posted: Option<u64>,
     outgoing: Option<Outgoing>,
     incoming: Option<Incoming>,
-    received: Option<World>,
+    received: Option<crate::raw::Carried>,
     /// The host said the room is full.
     full: bool,
     mismatch: bool,
     bad_world: bool,
     failed: Option<String>,
+    /// A friend who was here has gone quiet, and nobody has come since.
+    went_quiet: bool,
     now: u64,
     hellos: u32,
     notes: u32,
@@ -553,6 +596,7 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
             now: 0,
             hellos: 0,
             notes: 0,
+            went_quiet: false,
             noise: 0,
         }
     }
@@ -620,7 +664,7 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
 
     /// Take this lineup: a line to every member I have none to (offering
     /// to those with higher ids), and none to anybody not in it.
-    fn take_lineup(&mut self, lineup: Lineup, now: u64) {
+    fn take_lineup(&mut self, lineup: Lineup) {
         let me = self.me;
         self.links.retain(|l| lineup.has(l.partner));
         for m in lineup.members.iter().filter(|m| m.id != me) {
@@ -642,7 +686,10 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                 partner: m.id,
                 line,
                 stage,
-                since: now,
+                spent: 0,
+                waited: 0,
+                tried: 0,
+                open: false,
             });
         }
         self.lineup = Some(lineup);
@@ -679,6 +726,7 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                         p.class = class;
                         p.epoch = epoch;
                     } else {
+                        self.went_quiet = false;
                         self.partners.push(Partner {
                             id: from,
                             waited,
@@ -702,8 +750,12 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                     if newer && lineup.members.iter().any(|m| m.id == from) {
                         if lineup.has(self.me) {
                             self.full = false;
-                            self.take_lineup(lineup, now);
+                            self.take_lineup(lineup);
                         } else if !self.running {
+                            // It went on without me while I stood still: the
+                            // lines I had begun lead nowhere, and I come in
+                            // as anybody new does.
+                            self.links.clear();
                             self.lineup = Some(lineup);
                         }
                     }
@@ -759,7 +811,7 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                                 attempt,
                                 answer: None,
                             };
-                            link.since = now;
+                            link.tried = 0;
                         }
                         _ => {}
                     }
@@ -783,6 +835,9 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                     {
                         link.line.accept(sdp);
                         link.stage = Stage::Calling;
+                        // Its own ten seconds begin here: a slow answer
+                        // has used none of them.
+                        link.tried = 0;
                     }
                 }
             }
@@ -873,9 +928,9 @@ impl<B: Board, L: Line + 'static> Lobby<B, L> {
                             if inc.parts.iter().all(Option::is_some) {
                                 let whole: Vec<u8> =
                                     inc.parts.iter().flatten().flatten().copied().collect();
-                                match crate::raw::world_from(&whole) {
-                                    Some(w) if w.checksum() == inc.checksum => {
-                                        self.received = Some(w);
+                                match crate::raw::carry_from(&whole) {
+                                    Some(c) if c.world.checksum() == inc.checksum => {
+                                        self.received = Some(c);
                                         let ack = ack(epoch);
                                         self.links[k].line.send(&ack);
                                     }
@@ -922,6 +977,7 @@ fn ack(epoch: u32) -> Vec<u8> {
 impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
     fn poll(&mut self, now: u64) {
         let joined = *self.joined.get_or_insert(now);
+        let awake = crate::meet::awake(self.now, now);
         self.now = now;
         let waited = now.saturating_sub(joined);
         if self.board.reach(now) == Reach::Down && !self.running {
@@ -962,6 +1018,7 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
             .collect();
         for id in silent {
             if !self.link_open(id) {
+                self.went_quiet = true;
                 self.partners.retain(|p| p.id != id);
             }
         }
@@ -999,15 +1056,12 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
                             class,
                         })
                         .collect();
-                    self.take_lineup(
-                        Lineup {
-                            epoch: 1,
-                            go: false,
-                            newcomer: 0,
-                            members,
-                        },
-                        now,
-                    );
+                    self.take_lineup(Lineup {
+                        epoch: 1,
+                        go: false,
+                        newcomer: 0,
+                        members,
+                    });
                 }
                 // Before a session runs, a newcomer simply joins the lineup.
                 Some(lineup) if !self.running && !lineup.go && lineup.has(me) => {
@@ -1029,7 +1083,7 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
                     if grown.members != lineup.members {
                         grown.members.sort_by_key(|m| m.seat);
                         grown.epoch += 1;
-                        self.take_lineup(grown, now);
+                        self.take_lineup(grown);
                     }
                 }
                 _ => {}
@@ -1044,7 +1098,7 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
                 let mut go = lineup;
                 go.go = true;
                 go.epoch += 1;
-                self.take_lineup(go, now);
+                self.take_lineup(go);
             }
             // The lineup, until everybody has it -- and for anybody new.
             if let Some(lineup) = self.lineup.clone()
@@ -1114,17 +1168,39 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
 
         // A line that will not open, before a session runs, is the end.
         if !self.running {
-            let mut stuck = false;
             for link in &mut self.links {
                 let state = link.line.state();
-                if state == LineState::Failed
-                    || state != LineState::Open && now.saturating_sub(link.since) > NEGOTIATE_MS
-                {
-                    stuck = true;
+                link.open = state == LineState::Open;
+                if link.open {
+                    continue;
                 }
-            }
-            if stuck {
-                self.failed = Some(LINE_FAILED.into());
+                link.waited += awake;
+                if self.partners.iter().any(|p| p.awake(link.partner, now)) {
+                    link.spent += awake;
+                    link.tried += awake;
+                }
+                if link.spent > NEGOTIATE_MS {
+                    self.failed = Some(LINE_FAILED.into());
+                } else if link.waited > FRIEND_LOADS_MS {
+                    self.failed = Some(FRIEND_GONE.into());
+                } else if state == LineState::Failed
+                    || matches!(link.stage, Stage::Calling) && link.tried > TRY_MS
+                {
+                    // Again, on a new line: the end that offers offers, and
+                    // the end that answers waits to be offered one.
+                    link.line = Shared::new((self.make_line)());
+                    link.tried = 0;
+                    link.stage = if self.me < link.partner {
+                        link.line.offer();
+                        self.attempts += 1;
+                        Stage::Offering {
+                            attempt: self.attempts,
+                            posted: None,
+                        }
+                    } else {
+                        Stage::Looking
+                    };
+                }
             }
         }
     }
@@ -1143,10 +1219,21 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
             "In the room."
         } else if seated && self.lineup.as_ref().is_some_and(|l| l.newcomer == self.me) {
             "Joining the match…"
+        } else if seated
+            && self
+                .links
+                .iter()
+                .any(|l| !l.open && !self.partners.iter().any(|p| p.awake(l.partner, self.now)))
+        {
+            "Found your friends. Waiting for their game to finish loading…"
+        } else if seated && self.links.is_empty() && self.went_quiet {
+            WENT_QUIET
         } else if seated {
             "Found your friends. Opening direct connections…"
         } else if self.lineup.is_some() {
             "Joining a match in progress…"
+        } else if self.partners.is_empty() && self.went_quiet {
+            WENT_QUIET
         } else if self.partners.is_empty() {
             "Waiting for your friends to open the link…"
         } else {
@@ -1180,6 +1267,9 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
                 p.id,
                 crate::meet::seconds(self.now.saturating_sub(p.last_heard))
             ));
+        }
+        if self.partners.is_empty() {
+            out.push("friend: not heard from".into());
         }
         for link in &self.links {
             let stage = match &link.stage {
@@ -1321,8 +1411,7 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
         lineup.newcomer = id;
         self.admitting = Some((lineup.epoch, id));
         self.admission_given = false;
-        let now = self.now;
-        self.take_lineup(lineup, now);
+        self.take_lineup(lineup);
     }
 
     fn admission(&mut self) -> Option<(usize, Class)> {
@@ -1337,16 +1426,18 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
         Some(given)
     }
 
-    fn send_world(&mut self, world: &World) {
+    fn send_world(&mut self, world: &World, meadow: Option<&sim::meadow::Meadow>) -> bool {
         let Some((epoch, to)) = self.admitting.or_else(|| {
             self.lineup
                 .as_ref()
                 .and_then(|l| l.members.iter().find(|m| !self.in_session.contains(&m.id)))
                 .map(|m| (self.lineup.as_ref().map_or(0, |l| l.epoch), m.id))
         }) else {
-            return;
+            return true;
         };
-        let bytes = crate::raw::world_bytes(world);
+        let Some(bytes) = crate::raw::carry_bytes(world, meadow) else {
+            return false;
+        };
         let checksum = world.checksum();
         let total = bytes.len().div_ceil(CHUNK) as u16;
         let packets = bytes
@@ -1370,9 +1461,10 @@ impl<B: Board, L: Line + 'static> Gathering for Lobby<B, L> {
             last_sent: None,
             acked: false,
         });
+        true
     }
 
-    fn take_world(&mut self) -> Option<World> {
+    fn take_world(&mut self) -> Option<crate::raw::Carried> {
         self.received.take()
     }
 

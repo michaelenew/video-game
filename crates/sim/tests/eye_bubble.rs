@@ -236,3 +236,31 @@ fn a_fighter_knows_the_room_in_the_air_and_none_on_the_floor() {
     assert!(f(most) > 0.5, "a jump should leave the floor: {}", f(most));
     assert_eq!(w.players[0].clear, Fx::ZERO, "landed again");
 }
+
+/// **A rise does not push the fighter off the bottom of the screen**
+/// (2026-12-15). Looking up a slope on the land the eye is raised off a close
+/// floor rather than brought in (`Eye bubble, may rise this far`), and a rise
+/// is the fighter dropping down the screen by the rise over the eye's
+/// distance: at three metres of it the head was a fifth of the way up and
+/// the feet were off the bottom. `Eye bubble, rise at most this share of the
+/// eye's distance` holds it: with the eye out of the head, the head is never
+/// more than 14 degrees under the crosshair (the head a quarter of the
+/// screen up, in a 57-degree view).
+#[test]
+fn a_rise_keeps_the_head_near_the_crosshair() {
+    let head = FEET + f(sim::tuning::body_height());
+    for c in [0.6, 1.0, 1.5, 2.5, 3.5, 5.0] {
+        for p in [35.0f32, 43.0, 55.0, 70.0] {
+            let eye = camera::eye(feet(), look(p), Fx::ZERO, m(c));
+            let (back, up) = (-f(eye.x), head - f(eye.y));
+            if back < 1.5 {
+                continue;
+            }
+            let drop = p - up.atan2(back).to_degrees();
+            assert!(
+                drop < 14.0,
+                "{p}° with {c} m of room: the head is {drop:.1}° under the crosshair (eye {back:.1} m back)"
+            );
+        }
+    }
+}

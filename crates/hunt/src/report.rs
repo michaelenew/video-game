@@ -541,6 +541,7 @@ impl Report {
             effects: &after.effects,
             quarry: &after.monsters,
             critters: &after.critters,
+            bred: after.bred_view(),
             arena: &ground,
         };
         for (i, (b, a)) in before
@@ -774,7 +775,7 @@ impl Report {
             let paid = sim::state::landing_damage_over(was, now, lowest);
             if paid > 0 {
                 g.falls += 1;
-                g.fall_damage += paid;
+                g.fall_damage += after.fall_softened(now, paid);
             }
         }
         if after.lore.owner.is_none() {

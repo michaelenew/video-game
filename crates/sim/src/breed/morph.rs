@@ -94,6 +94,18 @@ pub struct Morph {
     /// third a feeding ([`Morph::stance_blend`]).
     pub stance_was: Stance,
     pub settled: u8,
+    /// **Stages passed once grown** (systems morph cut H): a morph at full
+    /// growth that eats a part which moves it nowhere visible -- it has come
+    /// to be the creature it was fed -- is not finished; it passes a stage
+    /// ([`Morph::mature`]), larger each time, up to `MorphStages`. Growth
+    /// before it is the young one's; this is what comes after, so that
+    /// feeding a grown morph is never a meal that changes nothing.
+    pub tier: u8,
+    /// **How much creature it has eaten** since its egg, in metres of
+    /// creature ([`Morph::fill`]), saturating: what swells it, so that every
+    /// part makes it bigger and a big creature's part bigger than a small
+    /// one's. In the padding of the value: no bytes of the `World`.
+    pub heft: u8,
 }
 
 impl Morph {
@@ -113,7 +125,37 @@ impl Morph {
             seat,
             stance_was: egg.stance,
             settled: Morph::SETTLING,
+            tier: 0,
+            heft: 0,
         }
+    }
+
+    /// Whether it has reached full growth (what a stage needs).
+    pub fn grown(&self) -> bool {
+        // Growth comes in the Oven's steps and the last may stop a hair
+        // short of one in 16.16: a hundredth is full.
+        self.growth >= Fx::ONE.sub(Fx::ratio(1, 100))
+    }
+
+    /// Where it is, in a word: young until grown, then a stage a meal.
+    pub fn stage(&self) -> &'static str {
+        const WORDS: [&str; 4] = ["grown", "elder", "great", "ancient"];
+        if !self.grown() {
+            return "young";
+        }
+        WORDS[(self.tier as usize).min(WORDS.len() - 1)]
+    }
+
+    /// **A stage past growth**: its size up by `MorphElder`, one more tier.
+    /// Nothing happens past `MorphStages`. Returns whether it passed one.
+    pub fn mature(&mut self) -> bool {
+        if !self.grown() || self.tier as i32 >= crate::tuning::morph_stages() {
+            return false;
+        }
+        self.tier += 1;
+        let size = self.genome.sliders.size.add(crate::tuning::morph_elder());
+        self.genome.sliders.set(super::Slider::Size, size);
+        true
     }
 
     /// Fed an egg of species `of`: it starts over as that creature, young.
@@ -140,6 +182,7 @@ impl Morph {
             kind,
             donor: *donor,
         };
+        let was_grown = self.grown();
         let mut rng = self.rng();
         let out = cross::feed(&before, &trophy, &mut rng);
         self.genome = out.genome;
@@ -156,6 +199,11 @@ impl Morph {
         }
         self.generation = self.generation.saturating_add(1);
         self.growth = self.growth.add(crate::tuning::morph_grows()).min(Fx::ONE);
+        // Grown and moved nowhere by this part: it passes a stage instead,
+        // which is a visible change of its own (its size).
+        if was_grown && !cross::visible(&before, &self.genome) {
+            self.mature();
+        }
         changes(&before, &self.genome, Some(kind))
     }
 
@@ -173,11 +221,29 @@ impl Morph {
         Some((was, Fx::ratio(self.settled as i32, Morph::SETTLING as i32)))
     }
 
+    /// It has eaten a part of a creature `metres` long (at least one).
+    pub fn fill(&mut self, metres: Fx) {
+        let m = metres.to_int().clamp(1, u8::MAX as i32) as u8;
+        self.heft = self.heft.saturating_add(m);
+    }
+
+    /// **What its meals add to its size**, on the size slider: toward
+    /// `MorphSwell` as it eats, half way at `MorphSwellHalf` metres of
+    /// creature. It never goes down and never passes the knob, so every part
+    /// swells it and no diet grows it without end.
+    pub fn swell(&self) -> Fx {
+        let h = Fx::from_int(self.heft as i32);
+        let half = crate::tuning::morph_swell_half().max(Fx::ONE);
+        crate::tuning::morph_swell().mul(h.div(h.add(half)))
+    }
+
     /// The genome it is drawn and moves as: its size scaled by how grown
-    /// it is -- a young one is small.
+    /// it is -- a young one is small -- and swelled by what it has eaten.
     pub fn shown(&self) -> Genome {
         let mut g = self.genome;
-        g.sliders.size = g.sliders.size.mul(self.growth);
+        // The swelling may pass the slider's end by its own knob, so that a
+        // morph of the biggest creature still grows.
+        g.sliders.size = g.sliders.size.mul(self.growth).add(self.swell());
         g
     }
 }

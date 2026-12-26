@@ -1,0 +1,87 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_range as Dual mage, 1000 hp, swimming in a huge cavern. The brackenmaw was listed 23 m ahead.
+   frame 22: Looked all round and read the kit.
+   frame 196: Threw a Lance. No damage showed, and it began a pounce. I dodged left and it missed.
+   frame 326-420: Threw Judgement and Storm taps. Saw hits for 52 and 39.
+   frame 463: Took a snap (-130).
+   frame 503: Looked straight down and only then understood the picture. The blue cylinder is me and the red long-tailed thing is the brackenmaw.
+   frame 611: Took two rakes (hp 670).
+   frame 756: Tried "get away". It refused because of deep water.
+   frame 882: "Your own magic drains you" started, losing 1 hp every couple of frames (dark and light out of balance).
+   frame 882-1130: Kept fighting in the water down to 40 hp. The drain messages stopped after a later hit.
+   frame 1272-1800: Swam away to a green shore. Saw towers, floating stones and waterfalls.
+   frame 2042: "The brackenmaw limps away to its den." I still had 40 hp.
+   frame 2183-3168: Walked to the "course", a tower with stepping stones.
+   frame 3168-3963: Jumped the stones by hand. Got onto the first ones, then fell into the same gap of water twice (3336, 3963).
+   frame 6673: Let the climb bot try. It put me on a stone beam at y 85.8, under the roof, with the herds as red specks below.
+   frame 6747-6807: Looked up and saw blue sky through a hole in the roof, with red beams across it.
+   frame 6957: Walked off the end of the beam.
+   frame 7317: "fell -- you wake at -21,24, whole". Full hp, on a green ledge at the south end.
+   frame 7361: Saw the whole cavern, and the brackenmaw "lying still, flank heaving".
+   frame 7718: Walked into a red wrecked wagon. I found nothing to take.
+   frame 8970: Walked into the lakestilt herd. Saw a blood trail marked on the ground.
+   frame 9024-9577: Fought two many-legged crawlers in the water and got bored of it.
+   frame 10106-11182: Walked on, past the blood, to where the brackenmaw lay.
+   frame 11206-11806: Watched it rest for 10 seconds.
+   frame 11833-11995: Hit it for 15. It woke and pounced (-150).
+   frame 12074-13243: Let the "auto" helper fight it on land. Mostly 52 per hit, 6249 of 6999 left, me at 513.
+   frame 13243-18551: Gave up the grind and walked back to the course. It limped to its den again on the way (14677).
+   frame 22440: Climb bot reached y 140.7, among floating cup-shaped stones.
+   frame 23873: Climb bot reached y 197. I was out of the cave under open sky.
+   frame 24017-24097: Looked round. There was a grove, a tall tower with ledges, and two mountains.
+   frame 24766-25079: Walked to the tower. The climb did not go up.
+   frame 27132-30849: Walked to the spiral mountain and all around it, looking for the first floating slab. Never got up.
+   frame 33626-33736: Went to the green grove and jumped about in it.
+   frame 33922: Used Flurry dash, Abyss and Judgement in the open. Saw a violet disc and a pale gold disc on the ground. The drain came back (dark 0, light 100).
+   frame 34879: The drain had stopped, at 495 hp.
+   frame 35131-36361: Tried jumping at the tower ledges, then stood and watched the sky.
+   frame 36455: Tried an air dash and going back down (refused), then read the score.
+
+2. The moments
+   Arrival:
+     Expected: nothing in particular.
+     Happened: I was in water in an enormous grey-green cave with a creature straight ahead. Frame 0.
+   First sight:
+     Expected: the red figure in the middle of the screen was me.
+     Happened: it was the brackenmaw, swimming between me and the camera line. I aimed and moved on the wrong idea until I looked down. Listed at frame 0, understood at frame 503.
+   First fight:
+     Expected: a long-range Lance would open it safely.
+     Happened: it closed from 23 m, my taps mostly missed while I looked down at the water, and I went from 1000 to 40 hp while my own magic also drained me. I swam away and did not go back for thousands of frames. Frames 142-1272.
+   First death: did not die.
+     The nearest was 40 hp at frame 1130. The fall at frame 6957-7317 I expected to kill me, and instead the game put me back whole.
+
+3. Where I was lost, bored or stuck
+   frame 756: Wanted to get out of the fight and "get away" refused in water. I swam by hand.
+   frame 882: Did not know which button was the "low hand" the drain message asked for. I tried the Lance and guessed.
+   frame 3336 and 3963: Fell into the same crack between stones. I tried one jump and two jumps, then handed it to the climb bot.
+   frame 9092-9577: Small crawlers took many hits for little damage (19-28 each). I walked off.
+   frame 12326-13243: The brackenmaw at 52 per hit felt endless. I left.
+   frame 27162-30849: At the mountain I could see floating slabs spiralling to a ring at the top and could not find the bottom one. I walked round it, looked from several sides, and used climb twice (0 m both times). This was the most lost I was.
+   frame 33982-34879: Waited about with nothing happening.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36455: Standing on the surface by the tall ledged tower at -128,628, 495 hp. This was "something else": I had passed the ten minutes and the 36000 frames I was asked for, and I decided to stop.
+   What I still wanted to do next, and what stopped me: reach the ring at the top of the spiral mountain (I could not find the first step), climb the ledged tower (the bot found no step and my jumps did not catch), and go back down to finish the brackenmaw (getting down was refused at 36455, and the fight was slow). One oddity: the "score" reply at 36455 said "DOES NOT REPRODUCE: this build ended somewhere else than the game did".
+
+4. I wish I could ...
+   see at a glance which shape was me (first fight).
+   see which of my buttons is dark and which is light, and where the two levels stand, before the drain starts (frame 882 and 33922).
+   aim at something right under me without the screen becoming all water (frame 503-972).
+   find where a climb starts, for example by the first stone looking different (mountain, frame 27162).
+   come back down from the surface on purpose (frame 36455).
+   find something in the wagon (frame 7718).
+
+5. It would be cool if ...
+   the ring on top of the spiral mountain showed the whole cavern and surface at once.
+   the lakestilt herd reacted to the brackenmaw lying nearby.
+   the blood trail led to something left behind at the den.
+   falling from the beam let me splash into deep water and swim out.
+
+6. Would I go on? Why, or why not?
+   Yes, for the places. Looking up to see blue sky through the roof (6807) made me go back and climb again, and coming out on top (23873) was the best part. I would not go on for the brackenmaw fight as I played it: I left it twice. The part where I did the climbing myself was short, because the bot did the two big climbs, and I would want to learn to do those by hand.
+
+7. Answers at pauses
+   The game asked no questions.
+

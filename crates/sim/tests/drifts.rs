@@ -224,3 +224,41 @@ fn a_ride_replays_bit_for_bit() {
         assert_eq!(w.checksum(), copy.checksum(), "frame {f}");
     }
 }
+
+/// **Near is what the swept box says it is**: `Drift::near` compares four
+/// numbers without building the box, for every drift on the map, and must say
+/// what the box would, on every side of it and right at the edge.
+#[test]
+fn near_a_drift_is_near_its_sweep() {
+    let a = sim::atlas::of(ArenaId::SPIRE);
+    assert!(a.drifts.len() > 10, "the map has drifts to ask about");
+    let reach = drift::near_reach();
+    let (mut yes, mut no) = (0, 0);
+    for d in &a.drifts {
+        let s = d.swept();
+        let edges = |lo: Fx, hi: Fx| {
+            let (lo, hi) = (lo.sub(reach), hi.add(reach));
+            let one = Fx::from_raw(1);
+            [
+                lo.sub(one),
+                lo,
+                lo.add(one),
+                Fx::ratio(1, 2).mul(lo.add(hi)),
+                hi.sub(one),
+                hi,
+                hi.add(one),
+            ]
+        };
+        for x in edges(s.min.x, s.max.x) {
+            for z in edges(s.min.z, s.max.z) {
+                let boxed = x.raw() > s.min.x.sub(reach).raw()
+                    && x.raw() < s.max.x.add(reach).raw()
+                    && z.raw() > s.min.z.sub(reach).raw()
+                    && z.raw() < s.max.z.add(reach).raw();
+                assert_eq!(d.near(V3::new(x, Fx::ZERO, z), reach), boxed);
+                if boxed { yes += 1 } else { no += 1 }
+            }
+        }
+    }
+    assert!(yes > 0 && no > 0);
+}

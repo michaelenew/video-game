@@ -15,6 +15,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# The source as it stands, in one line: the commit, and `+dirty` with a digest
+# if any file differs from it. Kept beside the page (target/web-from.txt), and
+# asked for alone with `--from`: `scripts/web-smoke.sh` holds one to the other.
+source_now() {
+  local from
+  from=$(git rev-parse HEAD 2>/dev/null || echo dev)
+  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    from="$from+dirty-$({ git diff HEAD --binary; git ls-files -z --others --exclude-standard | xargs -0 -r sha1sum; } | sha1sum | cut -c1-10)"
+  fi
+  echo "$from"
+}
+if [ "${1:-}" = --from ]; then
+  source_now
+  exit 0
+fi
+
 OUT=target/web
 WASM=target/wasm32-unknown-unknown/wasm-release/game.wasm
 
@@ -48,7 +64,13 @@ rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
 # a desktop built from the deployed commit can join a page's room.
 ARENA_BUILD="$(git rev-parse --short=7 HEAD 2>/dev/null || echo dev)"
 export ARENA_BUILD
-cargo build -p game --target wasm32-unknown-unknown --profile wasm-release
+# Asked before the build, and gone while there is no whole page to speak for.
+FROM=$(source_now)
+rm -f target/web-from.txt
+# The messages say where the game's build script put what it baked.
+MESSAGES=target/web-build.json
+./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile wasm-release \
+  --message-format=json-render-diagnostics >"$MESSAGES"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -59,6 +81,21 @@ wasm-bindgen --target web --no-typescript --out-name game --out-dir "$OUT" "$WAS
 # does not carry five of them.
 mkdir -p "$OUT/assets"
 cp crates/game/assets/*.glb "$OUT/assets/"
+# The bred creatures' baked bodies, fetched as the Underfall is entered.
+mkdir -p "$OUT/assets/bred"
+cp crates/game/assets/bred/*.bred "$OUT/assets/bred/"
+# The painted looks' two pictures, fetched by the page when a link asks for one.
+cp crates/game/src/paper.jpg "$OUT/assets/"
+STROKES=$(python3 - "$MESSAGES" <<'PY'
+import json, sys
+for line in open(sys.argv[1]):
+    if line.startswith("{"):
+        m = json.loads(line)
+        if m.get("reason") == "build-script-executed" and "/crates/game#" in m["package_id"]:
+            print(m["out_dir"] + "/strokes.png")
+PY
+)
+cp "$STROKES" "$OUT/assets/strokes.png"
 
 # ---------------------------------------------------------------------------
 # What gets published has to be something a browser will actually accept.
@@ -110,6 +147,7 @@ PY
 # GitHub Pages runs Jekyll over anything without this, which is slower and has
 # opinions about files beginning with an underscore.
 touch "$OUT/.nojekyll"
+echo "$FROM" > target/web-from.txt
 
 echo
 echo "$OUT"

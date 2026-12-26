@@ -1,0 +1,19 @@
+### slot 1: underfall_walk champion
+- **Played**: 3658 frames = 61 s of game time (1:00), 50 commands; began 21:47:08, ended 21:49:49 (log time).
+- **Started**: `start underfall_walk champion`
+- **First looked**: f8896 `look 90; step 2`; f8896 `eye`; f9259 `look 0; step 20`; f9279 `look 180; step 20`
+- **First went**: f8976 `do goto -21 60 20s`; f9036 `do goto -21 60 30s`; f9099 `do goto -21 60 40s`; f9120 `do goto -21 60 60s`; f9239 `do goto -21 60 60s`
+- **Positions** (frame @x,z y): f8894 @-21,24 y45; f9120 @-21,49 y27; f9314 @-23,58 y18; f9691 @-35,84 y1; f10202 @-35,84 y1; f10990 @-43,83 y1; f11447 @-14,122 y-1; f12552 @-52,199 y3
+- **Farthest from the start**: 178 m at f12552; ended 178 m from the start at f12552.
+- **Lures reached** (marker `^lure (reached|seen): `): f8896 `lure seen: B1`; f8896 `lure seen: B1.top`; f8896 `lure seen: B3.1`; f8896 `lure seen: B3.2 ...`; f8976 `lure seen: B3.3`; f11092 `lure seen: B3.4`; f11152 `lure seen: B3.5`; f11447 `lure seen: B2.foot`; f11447 `lure seen: B2.top`; f11447 `lure seen: a blue shard`
+- **Stuck / refused**: none
+- **Stalls** (within 4 m for 15 s or more): none
+- **Deaths / put back**: none
+- **Last reply** f12552 after `help`: (no woke line)
+- **What it said it wanted** (its words):
+  - - Know which way an unseen creature is without spinning on the spot (frame 9259).
+  - - See which enemy hit me when the hit came "from nowhere you can place" (frame 11998).
+  - - Have the camera not point at the floor after `do attack` (look -70 and below, frames 9577-10990).
+- **Why it said it stopped** (section 3b):
+  - frame 12552: in mid-jump, surrounded by lakestilts after killing the leader. Something else: I decided to stop after the main objective, the brackenmaw kill, was done. I also killed the leader and tried a jump.
+  - What I still wanted to do next: follow the lure cues (B1, B2, B3, the blue shard), try the hammer and spear properly, and look for the den. Nothing in the game stopped me; I just decided to stop.

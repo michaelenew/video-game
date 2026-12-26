@@ -317,6 +317,7 @@ pub struct Heard {
 /// A world on its way in, in chunks.
 #[derive(Clone, Default)]
 struct Incoming {
+    from: u64,
     frame: u32,
     parts: Vec<Option<Vec<u8>>>,
     /// The frame of the last world this put together, if any: a world is
@@ -325,17 +326,29 @@ struct Incoming {
     /// in -- and with the parts kept, that one chunk would complete the same
     /// world again, and a group that had merged and split since would merge
     /// again on a stale world (found 2026-11-03, when the world grew past
-    /// twenty-five chunks and the timing of the last resend moved).
-    done: Option<u32>,
+    /// twenty-five chunks and the timing of the last resend moved). **By who
+    /// sent it as well as its frame**: every newcomer's own world counts from
+    /// nought and is called for moments after it starts, so two of them hand
+    /// over at the same frame, and by the frame alone the second was a late
+    /// copy of the first and waited for ever (2026-12-23).
+    done: Option<(u64, u32)>,
 }
 
 impl Incoming {
-    fn take(&mut self, frame: u32, index: u16, total: u16, bytes: Vec<u8>) -> Option<World> {
-        if self.done == Some(frame) {
+    fn take(
+        &mut self,
+        from: u64,
+        frame: u32,
+        index: u16,
+        total: u16,
+        bytes: Vec<u8>,
+    ) -> Option<World> {
+        if self.done == Some((from, frame)) {
             return None;
         }
-        if self.parts.len() != total as usize || self.frame != frame {
+        if self.parts.len() != total as usize || self.frame != frame || self.from != from {
             *self = Incoming {
+                from,
                 frame,
                 parts: vec![None; total as usize],
                 done: self.done,
@@ -347,7 +360,7 @@ impl Incoming {
         if self.parts.iter().all(Option::is_some) {
             let all: Vec<u8> = self.parts.iter().flatten().flatten().copied().collect();
             self.parts.clear();
-            self.done = Some(frame);
+            self.done = Some((from, frame));
             return raw::world_from(&all);
         }
         None
@@ -704,12 +717,12 @@ impl<L: Line> Session<L> {
                 } => {
                     if merged {
                         if let Merging::Waiting { .. } = self.merging
-                            && let Some(w) = self.merged_in.take(frame, index, total, bytes)
+                            && let Some(w) = self.merged_in.take(line, frame, index, total, bytes)
                         {
                             self.take_merged(w);
                         }
                     } else if self.handed_world.is_none()
-                        && let Some(w) = self.handed.take(frame, index, total, bytes)
+                        && let Some(w) = self.handed.take(line, frame, index, total, bytes)
                     {
                         self.handed_world = Some((frame, w));
                     }
@@ -720,6 +733,7 @@ impl<L: Line> Session<L> {
 
     /// The merged world arrived: it is mine, and so is its group.
     fn take_merged(&mut self, w: World) {
+        sim::breed::world::warm_for(&w);
         self.world = w;
         self.confirmed = self.world.frame;
         *self.tape = Tape::new();
@@ -835,7 +849,7 @@ impl<L: Line> Session<L> {
                 leader: self.leader(),
                 at: cm(at),
                 members: members.len() as u8,
-                hunting: self.world.hunting(),
+                hunting: self.world.creatures_here(),
             }
             .encode()
         });
@@ -949,6 +963,7 @@ impl<L: Line> Session<L> {
                 // Play on from the merged world: what was played past `f`
                 // is played again with it.
                 let now = self.world.frame;
+                sim::breed::world::warm_for(&m.world);
                 self.world = m.world.clone();
                 while self.world.frame < now {
                     let next = self.world.frame + 1;
@@ -972,7 +987,7 @@ impl<L: Line> Session<L> {
         }
         if f % SPLIT_EVERY == 0
             && let Some(w) = self.world_at(f)
-            && !w.hunting()
+            && !w.creatures_here()
         {
             let members = self.members_at(&w, f + 1);
             let origin = w.map_origin();
@@ -1062,7 +1077,7 @@ impl<L: Line> Session<L> {
             .map(|k| self.world.players[k].pos.add(origin))
             .collect();
         let near = (MERGE_AT as i64) * (MERGE_AT as i64);
-        let hunting = self.world.hunting();
+        let hunting = self.world.creatures_here();
         let call = self.heard.iter().find(|(id, h)| {
             !members.contains(id)
                 && h.leader != self.me
@@ -1082,7 +1097,11 @@ impl<L: Line> Session<L> {
     /// Hand my group's world over to `base`'s group: in chunks, to every
     /// peer whose heartbeat says it is in that group.
     fn hand_over(&mut self, base: u64) {
-        let bytes = raw::world_bytes(&self.world);
+        // A group's session keeps no Meadow, so a place that has one cannot be
+        // handed over (`sim::group::merge` refuses it before this is asked).
+        let Some(bytes) = raw::carry_bytes(&self.world, None) else {
+            return;
+        };
         let total = bytes.len().div_ceil(CHUNK) as u16;
         let to: Vec<u64> = self
             .heard
@@ -1113,7 +1132,9 @@ impl<L: Line> Session<L> {
         let Some((w, to, _)) = self.merged_out.clone() else {
             return;
         };
-        let bytes = raw::world_bytes(&w);
+        let Some(bytes) = raw::carry_bytes(&w, None) else {
+            return;
+        };
         let total = bytes.len().div_ceil(CHUNK) as u16;
         for (index, part) in bytes.chunks(CHUNK).enumerate() {
             let p = Packet::Chunk {
@@ -1206,5 +1227,42 @@ impl Room {
             }
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **Two newcomers who hand over at the same frame are two hand-overs**
+    /// (2026-12-23): each one's own world counts from nought, so the frames
+    /// coincide, and the second used to be dropped as a late copy of the first
+    /// -- a friend frozen on their way in for as long as they waited. A late
+    /// copy from the same one still is one.
+    #[test]
+    fn two_who_hand_over_at_one_frame_are_both_taken() {
+        let w = World::arrive(
+            [sim::Class::Champion],
+            sim::valley::Journey::default(),
+            sim::valley::START,
+            None,
+            1,
+        );
+        let bytes = raw::carry_bytes(&w, None).expect("a world with no Meadow");
+        let total = bytes.len().div_ceil(CHUNK) as u16;
+        let mut inbox = Incoming::default();
+        let mut sent = |from: u64| {
+            let mut whole = 0;
+            for (i, part) in bytes.chunks(CHUNK).enumerate() {
+                whole += inbox
+                    .take(from, 22, i as u16, total, part.to_vec())
+                    .is_some() as u32;
+            }
+            whole
+        };
+        assert_eq!(sent(0x20), 1, "the first newcomer's");
+        assert_eq!(sent(0x20), 0, "the first's again, late");
+        assert_eq!(sent(0x30), 1, "the second newcomer's, at the same frame");
+        assert_eq!(sent(0x30), 0, "the second's again, late");
     }
 }

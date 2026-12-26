@@ -134,6 +134,7 @@ fn crosshair_on_the_shadow(w: &World, yaw: u16) -> Option<i16> {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &w.terrain(),
     };
     let at = shadow(w).pos;

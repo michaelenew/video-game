@@ -197,6 +197,7 @@ fn where_only_fighters_stand_every_aim_is_unchanged() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for pitch in [-12000i16, -6000, -2000, 0, 3000] {
@@ -219,6 +220,7 @@ fn a_skillshot_aimed_through_a_gnawer_lands_on_the_gnawer() {
                 effects: &w.effects,
                 quarry: &w.monsters,
                 critters: &w.critters,
+                bred: Default::default(),
                 arena: &ground,
             };
             let path = aim::skillshot_path(0, look, Fx::from_int(20), &scene);
@@ -253,6 +255,7 @@ fn a_standing_swing_pointed_at_a_gnawer_dips_to_meet_it() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let p = w.players[0];
@@ -287,6 +290,7 @@ fn a_swing_pointed_over_a_gnawer_stays_level() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let p = w.players[0];
@@ -537,6 +541,7 @@ fn the_hamstring_marker_is_inside_the_floor_the_camera_shows() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let look = Input::looking_at(0, 0, 0);
@@ -1242,4 +1247,178 @@ fn a_harder_temper_glances_sooner() {
     let hard =
         World::hunt_of([Class::Champion; 2], SpeciesId::GNAWERS).tempered(sim::temper::HIGHEST);
     assert!(hard.pack.unwrap().glance_frames() < plain.pack.unwrap().glance_frames());
+}
+
+// ---------------------------------------------------------------------------
+// The swing meets the body in front of it, not the one under the ray
+// (close_aim.rs: at 1-2.5 m the camera's ray only passes through a gnawer at
+// -57 to -75 degrees; a level look went over its back)
+// ---------------------------------------------------------------------------
+
+fn scene_for<'a>(
+    w: &'a World,
+    field: &'a sim::stones::Field,
+    ground: &'a sim::arena::Terrain,
+) -> Scene<'a> {
+    Scene {
+        stones: field,
+        players: &w.players,
+        effects: &w.effects,
+        quarry: &w.monsters,
+        critters: &w.critters,
+        bred: Default::default(),
+        arena: ground,
+    }
+}
+
+/// How high above its feet a swing's line is where it passes the body.
+fn height_at_body(w: &World, look: Input, reach: Fx) -> (Fx, Fx) {
+    let (field, ground) = scene_of(w);
+    let scene = scene_for(w, &field, &ground);
+    let p = w.players[0];
+    let stands = aim::swing_stands(0, look, p.pos, p.facing, reach, &scene);
+    let path = aim::swing_path(
+        p.pos,
+        p.facing,
+        look,
+        true,
+        reach,
+        aim::Hand::Centre,
+        stands,
+        sim::V3::Y,
+    );
+    let body = w.critters[0].body(w.critters.sp());
+    let run = body.foot.sub(p.pos).flat_len();
+    let rise = path.to.y.sub(path.from.y);
+    let y = path
+        .from
+        .y
+        .add(rise.mul(run).div(path.to.sub(path.from).flat_len()))
+        .sub(body.foot.y);
+    (y, body.height)
+}
+
+#[test]
+fn a_level_swing_meets_a_gnawer_at_any_look_the_dead_zone_allows() {
+    for metres in [1, 2] {
+        for deg in [0i32, -15, -30] {
+            let (w, _) = one_gnawer(Class::Champion, metres, g::GNAWER);
+            let look = Input::looking_at(0, 0, (deg * 65536 / 360) as i16);
+            let (y, h) = height_at_body(&w, look, Fx::from_int(3));
+            assert!(
+                y.raw() > 0 && y.raw() < h.raw(),
+                "{metres} m, look {deg}: the swing passes {y:?} up a body {h:?} tall"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_fighter_nearer_than_the_gnawer_is_what_the_swing_is_swung_at() {
+    let (mut w, _) = one_gnawer(Class::Champion, 3, g::GNAWER);
+    w.players[1].health = w.players[1].full_health();
+    w.players[1].pos = w.players[0].pos.add(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
+    let (field, ground) = scene_of(&w);
+    let scene = scene_for(&w, &field, &ground);
+    let p = w.players[0];
+    let look = Input::looking_at(0, 0, 0);
+    let s = aim::swing_stands(0, look, p.pos, p.facing, Fx::from_int(4), &scene);
+    assert_eq!(s.height, sim::tuning::body_height());
+    assert_eq!(aim::stoop(look, true, s), Fx::ZERO);
+}
+
+#[test]
+fn a_gnawer_off_to_the_side_or_out_of_reach_is_not_swung_at() {
+    let (mut w, _) = one_gnawer(Class::Champion, 6, g::GNAWER);
+    let (field, ground) = scene_of(&w);
+    let scene = scene_for(&w, &field, &ground);
+    let p = w.players[0];
+    let look = Input::looking_at(0, 0, 0);
+    let s = aim::swing_stands(0, look, p.pos, p.facing, Fx::from_int(3), &scene);
+    assert_eq!(s, aim::Stand::fighter(), "out of reach");
+    w.players[0].facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE);
+    let scene = scene_for(&w, &field, &ground);
+    let p = w.players[0];
+    let s = aim::swing_stands(0, look, p.pos, p.facing, Fx::from_int(8), &scene);
+    assert_eq!(s, aim::Stand::fighter(), "off to the side");
+}
+
+/// A swing move pressed with the look `deg` below level at a gnawer `metres`
+/// off: did it lose health?
+fn swing_lands(class: Class, kind: u8, metres: i32, deg: i32) -> bool {
+    let (mut w, _) = one_gnawer(class, metres, g::GNAWER);
+    let look = Input::looking_at(0, 0, (-deg * 65536 / 360) as i16);
+    let before = w.critters[0].health;
+    w.press(0, kind, look);
+    for _ in 0..90 {
+        w.advance([look, Input::default()]);
+        if w.critters[0].health < before {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn every_standing_swing_that_reaches_a_gnawer_level_hurts_it_at_any_look() {
+    // Every mover's swing moves, a gnawer one and two metres off, the look
+    // from level to the dead zone's edge. Printed: how many land; asserted: a
+    // move that lands level lands at every look in the zone.
+    let (mut landed, mut tried) = (0, 0);
+    for class in sim::class::MOVERS {
+        for k in 0..sim::moves::slots(class) {
+            let m = sim::moves::get(class, k as u8);
+            if m.aim() != aim::Kind::Swing {
+                continue;
+            }
+            for metres in [1, 2] {
+                let level = swing_lands(class, k as u8, metres, 0);
+                for deg in [15, 30, 40] {
+                    tried += 1;
+                    let hit = swing_lands(class, k as u8, metres, deg);
+                    landed += hit as i32;
+                    if level {
+                        assert!(hit, "{} {} at {metres} m, {deg} down", class.name(), m.name);
+                    }
+                }
+                tried += 1;
+                landed += level as i32;
+            }
+        }
+    }
+    println!("swing moves landed {landed}/{tried}");
+}
+
+/// A Novice (bare hands, the left click held) with the look `deg` below level
+/// at a gnawer `metres` off: did it lose health?
+fn novice_lands(metres: i32, deg: i32) -> bool {
+    let (mut w, _) = one_gnawer(Class::Champion, metres, g::GNAWER);
+    w.players[0].kit = sim::salvage::Carry::novice();
+    let mut look = Input::looking_at(0, 0, (-deg * 65536 / 360) as i16);
+    look.bits |= Input::LEFT;
+    let before = w.critters[0].health;
+    for _ in 0..90 {
+        w.advance([look, Input::default()]);
+        if w.critters[0].health < before {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn a_novice_who_looks_level_at_a_gnawer_hurts_it() {
+    // The Underfall's opening is played bare-handed. What misses is the same
+    // at every look (`every_standing_swing...`: the moves that never hit a
+    // gnawer, as they never hit a fighter), so only the look is varied here.
+    let mut landed = 0;
+    for metres in [1, 2] {
+        for deg in [0, 10, 20, 30, 40] {
+            let hit = novice_lands(metres, deg);
+            landed += hit as i32;
+            println!("novice {metres} m, {deg} down: {hit}");
+            assert!(hit, "novice {metres} m, look {deg} down: missed");
+        }
+    }
+    println!("novice landed {landed}/10");
 }

@@ -10,9 +10,12 @@
 //! cargo run -p sim --bin breedcheck -- moves [name]      # every move measured against the contract
 //! cargo run -p sim --bin breedcheck -- film <name>[+spades] [move|all] # every move's frames and hits, for a sheet
 //! cargo run -p sim --bin breedcheck -- strides <name>     # every gait's cycle and footfalls, for a sheet
+//! cargo run -p sim --bin breedcheck -- blows             # how far every baked creature's blows go
 //! cargo run -p sim --bin breedcheck -- gaits             # every creature's gaits by speed
 //! cargo run -p sim --bin breedcheck -- boxes <egg> <donor|none> <trophy|none> <every> <seed> <gens> [phase [fly]]
 //!                                            # every generation's body as side-view boxes, for a sheet
+//! cargo run -p sim --bin breedcheck -- bred [underfall|wood|all]
+//!                                            # every creature of the generator's baked table (`breed::bred`) as boxes, for `scripts/bred-sheet.py`
 //! ```
 
 use sim::breed::archetypes::{self, CAST, GALEWING, MANTIS, RIDGEBACK};
@@ -332,6 +335,7 @@ fn print_boxes(body: &build::Body) {
             || name == "jaw"
             || name == "horns"
             || name == "crest"
+            || name == "frill"
             || name == "neck"
         {
             "head"
@@ -570,6 +574,79 @@ fn boxes(args: &[String]) {
     }
 }
 
+/// Every creature of the generator's baked table as its body's boxes at
+/// rest, one block each, for `scripts/bred-sheet.py`.
+///
+/// ```text
+/// creature <place> <index> <cell> | <name> | fit .. plausible .. reads .. total .. | <description> | <length> <top>
+/// gen 0 <stance> <plausibility> <tier> <caps...> | <genome>
+/// obox <tag> <name> <cx> <cy> <cz> <ux> <uy> <uz> <along> <across> <up>
+/// ```
+fn bred(args: &[String]) {
+    use sim::breed::bred::TABLE;
+    use sim::breed::habitat::PLACES;
+    let want = match args.first().map(String::as_str) {
+        Some("underfall") => Some(0),
+        Some("wood") => Some(1),
+        _ => None,
+    };
+    // A place's magic, one line each, for `scripts/magic-places.py`.
+    for (p, h) in PLACES.iter().enumerate() {
+        if want.is_some_and(|w| w != p) {
+            continue;
+        }
+        let names = |set: sim::breed::habitat::SchoolSet| {
+            set.schools()
+                .map(|s| s.name())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        println!(
+            "magic {} | dominant {} | neighbour {} | rare {} | forbidden {}",
+            h.name.replace(' ', "_"),
+            h.magic.dominant.name(),
+            names(h.magic.neighbour),
+            names(h.magic.rare),
+            names(h.magic.forbidden)
+        );
+    }
+    for (i, e) in TABLE.iter().enumerate() {
+        if want.is_some_and(|w| w != e.place as usize) {
+            continue;
+        }
+        let g = &e.genome;
+        let body = build::body(g);
+        let a = plan::assess(g);
+        println!(
+            "creature {} {} {} | {} | fit {:.2} plausible {:.2} reads {:.2} total {:.2} | {} | {:.1} {:.1}",
+            PLACES[e.place as usize].name.replace(' ', "_"),
+            i,
+            e.cell.name(),
+            e.name,
+            f(e.score().fit),
+            f(e.score().plausible),
+            f(e.score().reads),
+            f(e.score().total),
+            e.description,
+            f(body.length),
+            f(body.top())
+        );
+        println!(
+            "gen 0 {:?} {:.2} {} {} | {}",
+            g.stance,
+            f(a.plausibility),
+            a.tier,
+            verdict(g)
+                .split('[')
+                .nth(1)
+                .unwrap_or("")
+                .trim_end_matches(']'),
+            describe(g)
+        );
+        print_boxes(&body);
+    }
+}
+
 /// Every move of a cast member (or all of them), measured against the
 /// bestiary contract: its tell, how much and how early the silhouette
 /// moves, the lane and range its hit reaches, its answer, and the kit's
@@ -655,7 +732,177 @@ fn gaits() {
     }
 }
 
+/// Every baked creature's boxes at rest and through every frame of every
+/// move it has: how many (the count must be the one at rest, in the same
+/// order), how far they reach, and whether the builder ran out of room.
+///
+/// ```text
+/// kind <row> rest <boxes> x <back> <front> y <low> <high> z <half-width> overflow <bool>
+/// nearest <row> plan <row> <thousandths> built <row> <thousandths>
+/// move <row> <name> boxes <fewest> <most> x .. y .. z .. order <same|CHANGES> reach <m> damage <n>
+/// ```
+fn kit() {
+    use sim::breed::shape::{Silhouette, silhouette_distance};
+    use sim::breed::{actor::Actor, bred::TABLE, strike};
+    use sim::math::V3;
+    const NOWHERE: [Fx; 5] = [Fx::MAX, Fx::MIN, Fx::MAX, Fx::MIN, Fx::ZERO];
+    let bounds = |b: &build::Body, o: &mut [Fx; 5]| {
+        for i in 0..b.part_count {
+            if strike::decoration(b.parts[i].name) {
+                continue;
+            }
+            for c in b.corners(i) {
+                o[0] = o[0].min(c.x);
+                o[1] = o[1].max(c.x);
+                o[2] = o[2].min(c.y);
+                o[3] = o[3].max(c.y);
+                o[4] = o[4].max(c.z.abs());
+            }
+        }
+    };
+    let say = |o: &[Fx; 5]| {
+        format!(
+            "x {:.2} {:.2} y {:.2} {:.2} z {:.2}",
+            f(o[0]),
+            f(o[1]),
+            f(o[2]),
+            f(o[3]),
+            f(o[4])
+        )
+    };
+    for (row, e) in TABLE.iter().enumerate() {
+        let a = Actor::new(&e.genome, V3::ZERO, Fx::ZERO);
+        let (g, q) = (&a.genome, &a.posture);
+        let rest = build::body_in(g, q);
+        let mut o = NOWHERE;
+        bounds(&rest, &mut o);
+        println!(
+            "kind {row} rest {} {} overflow {}",
+            rest.part_count,
+            say(&o),
+            rest.overflow
+        );
+        // The kind of its place whose outline is nearest its own, by its
+        // plan alone and as it is built (`shape::MIN_SILHOUETTE`).
+        let nearest = |of: fn(&Genome) -> Silhouette| {
+            let mine = of(g);
+            TABLE
+                .iter()
+                .enumerate()
+                .filter(|(k, o)| *k != row && o.place == e.place && o.name.is_empty())
+                .map(|(k, o)| (silhouette_distance(&mine, &of(&o.genome)), k))
+                .min()
+        };
+        if let (Some((p, a)), Some((b, c))) =
+            (nearest(Silhouette::of_plan), nearest(Silhouette::of))
+        {
+            println!("nearest {row} plan {a} {p} built {c} {b}");
+        }
+        for (spec, m) in a.kit.iter().flatten() {
+            let (mut few, mut most, mut same, mut over) = (usize::MAX, 0, true, false);
+            let mut o = NOWHERE;
+            for frame in 0..(spec.startup + spec.active + spec.recovery) {
+                let b = strike::body_at(g, q, m, spec, frame);
+                few = few.min(b.part_count);
+                most = most.max(b.part_count);
+                over |= b.overflow;
+                same &= b.part_count == rest.part_count
+                    && b.parts()
+                        .iter()
+                        .zip(rest.parts())
+                        .all(|(x, y)| x.name == y.name);
+                bounds(&b, &mut o);
+            }
+            println!(
+                "move {row} {} boxes {few} {most} {} order {} reach {:.2} damage {}{}",
+                spec.kind.name().replace(' ', "_"),
+                say(&o),
+                if same { "same" } else { "CHANGES" },
+                f(spec.reach),
+                spec.damage,
+                if over { " OVERFLOW" } else { "" }
+            );
+        }
+    }
+}
+
+/// How far every move's blow goes, over its strike frames, in the body's own
+/// frame: furthest ahead, behind and to either side, and how high and how low.
+/// Set beside `--flesh-off`, it says which blows the flesh lengthened.
+///
+/// ```text
+/// extent <row> nose <m> rump <m> half <m> top <m>
+/// read <row> <move> <lane> near <m> beyond <m>
+/// blow <row> <move> ahead <m> by <part> back <m> side <m> top <m> low <m> damage <n>
+/// ```
+fn blows() {
+    use sim::breed::{actor::Actor, bred::TABLE, strike, verdict};
+    use sim::math::V3;
+    for (row, e) in TABLE.iter().enumerate() {
+        let a = Actor::new(&e.genome, V3::ZERO, Fx::ZERO);
+        let rest = build::body_in(&a.genome, &a.posture);
+        let e = verdict::extent(&rest, a.genome.stance == sim::breed::Stance::Limbless);
+        println!(
+            "extent {row} nose {:.2} rump {:.2} half {:.2} top {:.2}",
+            f(e.nose),
+            f(e.rump),
+            f(e.half),
+            f(e.top)
+        );
+        for (spec, m) in a.kit.iter().flatten() {
+            let r = verdict::read(&a.genome, &a.posture, &rest, spec, m);
+            println!(
+                "read {row} {} {:?} near {:.2} beyond {:.2}",
+                spec.kind.name().replace(' ', "_"),
+                r.lane,
+                f(r.near),
+                f(r.beyond)
+            );
+            let mut o = [Fx::MIN, Fx::MIN, Fx::ZERO, Fx::MIN, Fx::MAX];
+            let mut by = "-";
+            for frame in 0..(spec.startup + spec.active + spec.recovery) {
+                let hit = strike::hit_at(&a.genome, &a.posture, m, spec, frame);
+                let body = strike::body_at(&a.genome, &a.posture, m, spec, frame);
+                for s in hit.iter() {
+                    if s.at.x.add(s.radius) > o[0] {
+                        o[0] = s.at.x.add(s.radius);
+                        by = body
+                            .parts()
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| strike::struck_by(p.name, &m.strikers))
+                            .min_by_key(|(i, _)| body.centre(*i).sub(s.at).len().raw())
+                            .map_or("-", |(_, p)| p.name);
+                    }
+                    o[1] = o[1].max(s.radius.sub(s.at.x));
+                    o[2] = o[2].max(s.at.z.abs().add(s.radius));
+                    o[3] = o[3].max(s.top());
+                    o[4] = o[4].min(s.bottom());
+                }
+            }
+            if by == "-" {
+                continue;
+            }
+            println!(
+                "blow {row} {} ahead {:.2} by {} back {:.2} side {:.2} top {:.2} low {:.2} damage {}",
+                spec.kind.name().replace(' ', "_"),
+                f(o[0]),
+                by.replace(' ', "_"),
+                f(o[1]),
+                f(o[2]),
+                f(o[3]),
+                f(o[4]),
+                spec.damage
+            );
+        }
+    }
+}
+
 fn main() {
+    // `--flesh-off`: the plan's tubes (`sim::breed::build::flesh`).
+    if std::env::args().any(|a| a == "--flesh-off") {
+        sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let seed = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1u64);
     match args.first().map(String::as_str) {
@@ -683,6 +930,9 @@ fn main() {
         Some("drift") => drift(seed),
         Some("herd") => herd(seed),
         Some("boxes") => boxes(&args[1..]),
+        Some("bred") => bred(&args[1..]),
+        Some("kit") => kit(),
+        Some("blows") => blows(),
         Some("gaits") => gaits(),
         Some("film") => film(&args[1..]),
         Some("strides") => strides(&args[1..]),

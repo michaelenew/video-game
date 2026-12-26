@@ -131,8 +131,11 @@
   #hint {
     position: absolute;
     left: 50%;
-    bottom: 14px;
+    /* Over the band somebody speaks in, the bottom 34% of the picture
+       (`SHARE` in crates/game/src/voice.rs), and under the crosshair. */
+    bottom: 37%;
     transform: translateX(-50%);
+    white-space: nowrap;
     padding: 6px 14px;
     border-radius: 999px;
     background: rgba(10, 13, 18, 0.9);
@@ -266,12 +269,12 @@
       <p id="loading-note">Fetching the build. It is a few megabytes and it is cached after the first time.</p>
     </div>
 
-    <div id="hint" hidden>Click to capture the mouse · Esc for the menu: rooms, progress</div>
+    <div id="hint" hidden>Click to take the mouse · Esc for the menu</div>
     <pre id="fatal" hidden></pre>
   </div>
 
   <div class="under">
-    <span>Six classes. <b>Tab</b> cycles yours, <b>F8</b> shows the pickers, <b>1</b>–<b>4</b> sets what the dummy does.</span>
+    <span><b>Click</b> to play, <b>Esc</b> for the menu. The controls are below.</span>
     <span class="actions">
       <button id="friend" type="button">Play with a friend</button>
       <button id="full" type="button">Fullscreen</button>
@@ -349,6 +352,28 @@ __CONTROLS__
     if (fatal.hidden) die(String(e.reason));
   });
 
+  // Sound. A browser keeps a page silent until the player has clicked or
+  // pressed a key, and one opened before that stays silent for good unless
+  // somebody starts it again. The game opens its sound as it loads, before
+  // any click, so each one it opens is kept here and started by the first
+  // press. The listeners stay: a phone stops the sound when the page is left.
+  const sounds = [];
+  if (window.AudioContext) {
+    window.AudioContext = class extends window.AudioContext {
+      constructor(...options) {
+        super(...options);
+        sounds.push(this);
+      }
+    };
+  }
+  for (const press of ['pointerdown', 'pointerup', 'keydown', 'touchend']) {
+    addEventListener(press, () => {
+      for (const sound of sounds) {
+        if (sound.state !== 'running' && sound.state !== 'closed') sound.resume().catch(() => {});
+      }
+    }, { capture: true, passive: true });
+  }
+
   const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 
   async function fetchWithProgress(url) {
@@ -411,9 +436,20 @@ __CONTROLS__
       return;
     }
 
+    // The painted looks' two pictures are not in the module: a link that asks
+    // for one fetches them here, and the game reads them as it starts
+    // (`platform.rs`, `sheet`).
+    const asked = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`);
+    const painted = [...asked.keys()].some((k) => /^-*(look|pretty)$/i.test(k));
+    const sheets = Promise.all((painted ? ['strokes.png', 'paper.jpg'] : []).map(async (name) => {
+      const response = await fetch(`assets/${name}`);
+      if (!response.ok) throw new Error(`assets/${name}: ${response.status} ${response.statusText}`);
+      (window.arenaSheets ??= {})[name] = new Uint8Array(await response.arrayBuffer());
+    }));
+
     let bytes;
     try {
-      bytes = await fetchWithProgress('game_bg.wasm');
+      [bytes] = await Promise.all([fetchWithProgress('game_bg.wasm'), sheets]);
     } catch (e) {
       die(`Could not download the build.\n\n${e}`);
       return;
@@ -438,14 +474,17 @@ __CONTROLS__
     }
 
     loading.hidden = true;
-    hint.hidden = false;
+    // A link into a game starts in the game, and has to be told how to take
+    // the mouse. A page asked for nothing opens on the game's front screen.
+    hint.hidden = !location.search;
     canvas.focus();
   }
 
   // The game grabs the pointer itself, on a click, the same as on a desktop.
   // All this does is stop telling somebody to do the thing they have done.
   document.addEventListener('pointerlockchange', () => {
-    hint.hidden = document.pointerLockElement === canvas;
+    // Once: after that Esc brings up the game's own screen.
+    if (document.pointerLockElement === canvas) hint.hidden = true;
   });
 
   // Rooms. A short random name to recognise, and a long random secret to

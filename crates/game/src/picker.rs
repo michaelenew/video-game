@@ -123,6 +123,7 @@ pub fn world<const N: usize>(start: Start, classes: [Class; N], draft: bool, sea
         temper: start.temper,
         seats,
         draft,
+        dev: false,
     }
     .world()
 }
@@ -264,6 +265,36 @@ pub fn numeral(t: u8) -> &'static str {
 /// The picker's list, as the HUD shows it: every creature a player is shown,
 /// its trophies, the tempers on offer, and which one is being hunted now. A
 /// dev species is listed only while it is the one being hunted.
+/// **The list as a table**, for a face whose letters differ in width: what is
+/// not a row of it, then the rows' names, trophies and tempers, each a block
+/// with one line a creature.
+pub fn columns(listing: &str) -> [String; 4] {
+    let mut out: [String; 4] = Default::default();
+    for line in listing.lines() {
+        let row = line
+            .split_once(" trophies ")
+            .and_then(|(name, rest)| Some((name, rest.split_once(" tempers ")?)));
+        let cells = match row {
+            Some((name, (won, offered))) => [
+                None,
+                Some(name.trim().to_string()),
+                Some(format!("trophies {}", won.trim())),
+                Some(format!("tempers {}", offered.trim())),
+            ],
+            None => [Some(line.to_string()), None, None, None],
+        };
+        for (block, cell) in out.iter_mut().zip(cells) {
+            if let Some(cell) = cell {
+                if !block.is_empty() {
+                    block.push('\n');
+                }
+                block.push_str(&cell);
+            }
+        }
+    }
+    out
+}
+
 pub fn listing(w: &World, trophies: &Trophies, any: bool) -> String {
     let hunted = w.hunted().into_iter().flatten().next();
     if let Some(panel) = course_panel(w) {
@@ -304,6 +335,17 @@ pub fn listing(w: &World, trophies: &Trophies, any: bool) -> String {
 mod tests {
     use super::*;
     use crate::platform::Options;
+
+    #[test]
+    fn the_list_is_set_as_columns() {
+        let [head, names, won, offered] = columns(
+            "H hunt\n> Ridgeback  trophies 0 II      tempers 0 II   now II\n  Mantis     trophies -         tempers 0\n",
+        );
+        assert_eq!(head, "H hunt");
+        assert_eq!(names, "> Ridgeback\nMantis");
+        assert_eq!(won, "trophies 0 II\ntrophies -");
+        assert_eq!(offered, "tempers 0 II   now II\ntempers 0");
+    }
 
     fn read(o: &Options) -> Start {
         start(

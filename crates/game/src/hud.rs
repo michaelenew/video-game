@@ -8,6 +8,8 @@ use bevy::prelude::*;
 use sim::class::Mechanic;
 use sim::state::{Action, Phase};
 
+use crate::vitals;
+
 const P1: Color = Color::srgb(0.29, 0.66, 1.0);
 const P2: Color = Color::srgb(1.0, 0.54, 0.30);
 /// The third and fourth seats (2026-10-14): a green and a violet, far from
@@ -58,12 +60,6 @@ const INK: Color = Color::srgb(0.86, 0.90, 0.96);
 /// The frame readout. Dimmer than the fighters' own lines, because it is a
 /// developer's instrument rather than part of the fight.
 const STEP: Color = Color::srgb(0.62, 0.70, 0.80);
-/// The creature. Its health bar reads in the same colour as the ridge, which is
-/// the part of it you are trying to reduce.
-const QUARRY: Color = Color::srgb(0.86, 0.32, 0.22);
-/// Its poise -- how close it is to going over. A different colour because it is
-/// a different resource and it refills.
-const POISE: Color = Color::srgb(0.98, 0.78, 0.35);
 const DIM: Color = Color::srgb(0.52, 0.58, 0.67);
 /// The Dual mage's two forces. Read against each other rather than in
 /// isolation: the bar is one thing with two ends, so the two colours have to be
@@ -156,20 +152,6 @@ pub struct OnlineText;
 #[derive(Component)]
 pub struct HillText;
 
-/// The creature's health, and how close it is to losing its footing.
-///
-/// One row rather than two, because they are read together: the question the
-/// player is asking is "can I get it down before it gets me", and poise is the
-/// answer to "is it worth climbing right now".
-#[derive(Component)]
-pub struct QuarryRow;
-
-#[derive(Component)]
-pub struct QuarryBar;
-
-#[derive(Component)]
-pub struct PoiseBar;
-
 /// The Dual mage's bar: where she sits between the two forces.
 ///
 /// A real bar rather than the number the mechanic line prints, because the
@@ -192,9 +174,6 @@ pub struct MeterFill {
     pub who: usize,
     pub force: sim::class::Force,
 }
-
-#[derive(Component)]
-pub struct RoundText;
 
 #[derive(Component)]
 pub struct Banner;
@@ -237,13 +216,8 @@ pub fn setup(mut commands: Commands) {
             ..default()
         })
         .with_children(|root| {
-            // Top: your health, and the round counter beside it. There was a
-            // second player's set mirrored on the right once, for two people
-            // at one keyboard, which nobody does (2026-10-20): the other
-            // fighter -- the dummy, the bot, a person online -- has one bar in
-            // the middle, under the round counter, the way a creature does.
-            // One column, so the root's spacing does not push the two
-            // apart and the bar down onto the valley's line.
+            // Top: your piece at the left (`vitals`), the other side's at
+            // the right, the score between (`vitals::score`).
             root.spawn(Node {
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
@@ -252,60 +226,40 @@ pub fn setup(mut commands: Commands) {
             .with_children(|head| {
                 head.spawn(Node {
                     width: Val::Percent(100.0),
-                    column_gap: Val::Px(18.0),
-                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::FlexStart,
                     ..default()
                 })
                 .with_children(|top| {
-                    spawn_class_button(top, 0, P1);
-                    spawn_health(top, 0, P1);
-                    top.spawn((
-                        Text::new("0 - 0"),
-                        TextFont {
-                            font_size: 26.0,
-                            ..default()
-                        },
-                        TextColor(INK),
-                        RoundText,
-                    ));
-                });
-
-                // The other fighter's health, centred, the creature's shape.
-                head.spawn((
-                    Node {
-                        width: Val::Percent(100.0),
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Center,
-                        margin: UiRect::top(Val::Px(4.0)),
-                        ..default()
-                    },
-                    Visibility::Hidden,
-                    RivalRow,
-                ))
-                .with_children(|row| {
-                    spawn_meter(row, 10.0, P2, RivalBar);
+                    vitals::panel(top, 0, false, ());
+                    vitals::panel(top, 1, true, (Visibility::Hidden, RivalRow));
                 });
 
                 // King of the Hill: both sides' clocks and the point's
                 // state, under the bars, empty on every arena without a
-                // hill.
-                head.spawn(Node {
-                    width: Val::Percent(100.0),
-                    justify_content: JustifyContent::Center,
-                    margin: UiRect::top(Val::Px(6.0)),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        Text::new(""),
-                        TextFont {
-                            font_size: 20.0,
-                            ..default()
-                        },
-                        TextColor(INK),
-                        HillText,
-                    ));
-                });
+                // hill; and how meeting the other player is going.
+                for online in [false, true] {
+                    head.spawn(Node {
+                        width: Val::Percent(100.0),
+                        justify_content: JustifyContent::Center,
+                        margin: UiRect::top(Val::Px(6.0)),
+                        ..default()
+                    })
+                    .with_children(|row| {
+                        let text = |size| {
+                            (
+                                Text::new(""),
+                                crate::typeface::reading(size),
+                                crate::typeface::SHADOW,
+                            )
+                        };
+                        if online {
+                            row.spawn((text(17.0), TextColor(STEP), OnlineText));
+                        } else {
+                            row.spawn((text(22.0), TextColor(INK), HillText));
+                        }
+                    });
+                }
             });
 
             // The third and fourth fighters, when there are any: the same
@@ -323,133 +277,19 @@ pub fn setup(mut commands: Commands) {
                 SeatRow,
             ))
             .with_children(|row| {
-                // Every seat past the first two: its health, its class
-                // button, and the class meters the first two have in the
-                // rows below -- which a third or fourth player online could
-                // not see for themselves when this row was health alone.
-                for (seat, &colour) in SEAT_COLOURS.iter().enumerate().skip(2) {
-                    row.spawn((
-                        Node {
-                            flex_direction: FlexDirection::Column,
-                            align_items: AlignItems::Center,
-                            row_gap: Val::Px(2.0),
-                            ..default()
-                        },
-                        SeatColumn(seat),
-                    ))
-                    .with_children(|column| {
-                        column
-                            .spawn(Node {
-                                column_gap: Val::Px(12.0),
-                                align_items: AlignItems::Center,
-                                ..default()
-                            })
-                            .with_children(|line| {
-                                spawn_class_button(line, seat, colour);
-                                spawn_health(line, seat, colour);
-                            });
-                        spawn_bar(column, seat);
-                        spawn_momentum(column, seat, 34.0);
-                        spawn_tempo(column, seat, 34.0);
-                        spawn_heart(column, seat);
-                    });
+                // Every seat past the first two: the same piece.
+                for seat in 2..SEAT_COLOURS.len() {
+                    vitals::panel(row, seat, false, (SeatColumn(seat), Visibility::Inherited));
                 }
             });
 
-            // The Dual mage's meter, under whichever fighter has one. Same
-            // row shape as the health bars above it so the two read as one
-            // stack, and hidden outright for a class with no meter.
+            // Middle: the round banner, empty while fighting. Placed by the
+            // screen rather than by the rows above it, so it is never down
+            // on the button tiles (`tiles`).
             root.spawn(Node {
-                width: Val::Percent(100.0),
-                column_gap: Val::Px(18.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                margin: UiRect::top(Val::Px(4.0)),
-                ..default()
-            })
-            .with_children(|row| {
-                spawn_bar(row, 0);
-            });
-
-            // The Champion's momentum, under whichever fighter has it, the
-            // same row shape again.
-            root.spawn(Node {
-                width: Val::Percent(100.0),
-                column_gap: Val::Px(18.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                margin: UiRect::top(Val::Px(4.0)),
-                ..default()
-            })
-            .with_children(|row| {
-                // His tempo just under it, in one column with it: the root
-                // spreads its rows out, and the two are read together.
-                row.spawn(Node {
-                    width: Val::Percent(34.0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(3.0),
-                    ..default()
-                })
-                .with_children(|column| {
-                    spawn_momentum(column, 0, 100.0);
-                    spawn_tempo(column, 0, 100.0);
-                });
-            });
-
-            // The Blood mage's heart meter, under whichever fighter has one:
-            // a bar, because a number is not read in a fight.
-            root.spawn(Node {
-                width: Val::Percent(100.0),
-                column_gap: Val::Px(18.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                margin: UiRect::top(Val::Px(3.0)),
-                ..default()
-            })
-            .with_children(|row| {
-                spawn_heart(row, 0);
-            });
-
-            // The creature's bars, under the fighters' own. Hidden entirely in
-            // a versus match rather than drawn empty: a bar for something that
-            // is not there is a thing to wonder about.
-            root.spawn((
-                Node {
-                    width: Val::Percent(100.0),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(3.0),
-                    margin: UiRect::top(Val::Px(8.0)),
-                    ..default()
-                },
-                Visibility::Hidden,
-                QuarryRow,
-            ))
-            .with_children(|row| {
-                spawn_meter(row, 12.0, QUARRY, QuarryBar);
-                spawn_meter(row, 5.0, POISE, PoiseBar);
-            });
-
-            root.spawn(Node {
-                width: Val::Percent(100.0),
-                justify_content: JustifyContent::Center,
-                margin: UiRect::top(Val::Px(6.0)),
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn((
-                    Text::new(""),
-                    TextFont {
-                        font_size: 15.0,
-                        ..default()
-                    },
-                    TextColor(STEP),
-                    OnlineText,
-                ));
-            });
-
-            // Middle: the round banner, empty while fighting.
-            root.spawn(Node {
+                position_type: PositionType::Absolute,
+                top: Val::Percent(24.0),
+                left: Val::Px(0.0),
                 width: Val::Percent(100.0),
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -457,11 +297,10 @@ pub fn setup(mut commands: Commands) {
             .with_children(|mid| {
                 mid.spawn((
                     Text::new(""),
-                    TextFont {
-                        font_size: 44.0,
-                        ..default()
-                    },
+                    crate::typeface::reading(crate::typeface::BANNER),
                     TextColor(INK),
+                    TextLayout::new_with_justify(JustifyText::Center),
+                    crate::typeface::SHADOW,
                     Banner,
                 ));
             });
@@ -482,6 +321,7 @@ pub fn setup(mut commands: Commands) {
                     },
                     TextColor(P1),
                     StateText(0),
+                    crate::voice::Hushed,
                 ));
                 // The middle was empty, and it is where the frame readout
                 // goes. There was a control legend here once, assembled from
@@ -517,22 +357,45 @@ pub struct PickerText;
 /// Spawned beside the HUD rather than inside its column, so it can sit at the
 /// right edge under the health bars without moving anything else.
 pub fn setup_picker(mut commands: Commands) {
-    commands.spawn((
-        Text::new(""),
-        TextFont {
-            font_size: 13.0,
-            ..default()
-        },
-        TextColor(DIM),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(150.0),
-            right: Val::Px(18.0),
-            ..default()
-        },
-        PickerText,
-    ));
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(150.0),
+                right: Val::Px(18.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexEnd,
+                ..default()
+            },
+            PickerText,
+        ))
+        .with_children(|list| {
+            let part = |i: usize, side: JustifyText| {
+                (
+                    Text::new(""),
+                    crate::typeface::reading(15.0),
+                    TextColor(DIM),
+                    TextLayout::new_with_justify(side),
+                    PickerPart(i),
+                )
+            };
+            list.spawn(part(0, JustifyText::Right));
+            list.spawn(Node {
+                column_gap: Val::Px(14.0),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(part(1, JustifyText::Right));
+                row.spawn(part(2, JustifyText::Left));
+                row.spawn(part(3, JustifyText::Left));
+            });
+        });
 }
+
+/// One block of the list: the words above the table (0), or one of its three
+/// columns (`picker::columns`).
+#[derive(Component)]
+pub struct PickerPart(usize);
 
 /// What the picker's list last said: the hunt, its temper, the trophies, and
 /// a jump course's run packed into one number.
@@ -543,7 +406,7 @@ type Shown = (Option<sim::species::SpeciesId>, u8, u32, u64);
 pub fn update_picker(
     sim: Res<crate::Sim>,
     trophies: Res<crate::trophies::Trophies>,
-    mut text: Query<&mut Text, With<PickerText>>,
+    mut parts: Query<(&PickerPart, &mut Text)>,
     mut shown: Local<Option<Shown>>,
 ) {
     // In a jump course the panel is the run: it changes with the arena, the
@@ -565,7 +428,7 @@ pub fn update_picker(
     // A tutorial hall has its own panel where the list would be: the hall
     // this machine's fighter is in, wherever the others are.
     if sim.cur.hall_of(sim.local_player()).is_some() {
-        if let Ok(mut t) = text.single_mut() {
+        for (_, mut t) in &mut parts {
             *t = Text::new("");
         }
         *shown = None;
@@ -574,12 +437,10 @@ pub fn update_picker(
     if shown.as_ref() == Some(&now) {
         return;
     }
-    if let Ok(mut t) = text.single_mut() {
-        *t = Text::new(crate::picker::listing(
-            &sim.cur,
-            &trophies,
-            crate::any_temper(),
-        ));
+    let listing = crate::picker::listing(&sim.cur, &trophies, crate::any_temper());
+    let blocks = crate::picker::columns(&listing);
+    for (part, mut t) in &mut parts {
+        *t = Text::new(crate::typeface::set(&blocks[part.0]));
     }
     *shown = Some(now);
 }
@@ -680,59 +541,10 @@ fn region_readout(ledger: &regions::Ledger) -> String {
     out
 }
 
-fn spawn_class_button(parent: &mut ChildSpawnerCommands, who: usize, colour: Color) {
-    parent.spawn((
-        Button,
-        Node {
-            padding: UiRect::axes(Val::Px(10.0), Val::Px(4.0)),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            border: UiRect::all(Val::Px(1.0)),
-            ..default()
-        },
-        BorderColor(colour),
-        BorderRadius::all(Val::Px(3.0)),
-        BackgroundColor(Color::srgba(0.09, 0.11, 0.14, 0.85)),
-        ClassButton(who),
-        children![(
-            Text::new("—"),
-            TextFont {
-                font_size: 14.0,
-                ..default()
-            },
-            TextColor(colour),
-            ClassLabel(who),
-        )],
-    ));
-}
-
-/// A bar that fills from the left, with its own tag component.
-fn spawn_meter<T: Component>(
-    parent: &mut ChildSpawnerCommands,
-    height: f32,
-    colour: Color,
-    tag: T,
-) {
-    parent
-        .spawn((
-            Node {
-                width: Val::Percent(62.0),
-                height: Val::Px(height),
-                ..default()
-            },
-            BackgroundColor(Color::srgb(0.09, 0.11, 0.14)),
-        ))
-        .with_children(|bar| {
-            bar.spawn((
-                Node {
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    ..default()
-                },
-                BackgroundColor(colour),
-                tag,
-            ));
-        });
+/// **The name over a health bar.** A label; only in dev mode is it also the
+/// old picker, which a press cycles.
+pub(crate) fn picker(parent: &mut ChildSpawnerCommands, who: usize, label: impl Bundle) {
+    parent.spawn((label, Button, ClassButton(who)));
 }
 
 /// The Dual mage's two bars in one track: Dark filling **leftwards** from the
@@ -742,14 +554,14 @@ fn spawn_meter<T: Component>(
 /// the *gap*: two bars that grow away from each other from a shared middle are
 /// lopsided exactly when she is, which is the same picture the wings on her
 /// back make. Everything inside is absolutely positioned because of that.
-fn spawn_bar(parent: &mut ChildSpawnerCommands, who: usize) {
+pub(crate) fn spawn_bar(parent: &mut ChildSpawnerCommands, who: usize) {
     let max = sim::tuning::meter_max().max(1) as f32;
     let blink = 50.0 * sim::tuning::tier_blink() as f32 / max;
     let jump = 50.0 * sim::tuning::tier_jump() as f32 / max;
     parent
         .spawn((
             Node {
-                width: Val::Percent(34.0),
+                width: Val::Percent(100.0),
                 height: Val::Px(11.0),
                 border: UiRect::all(Val::Px(2.0)),
                 ..default()
@@ -801,7 +613,7 @@ fn spawn_bar(parent: &mut ChildSpawnerCommands, who: usize) {
 
 /// The momentum bar: a track, its fill, and a tick at each third. `width`
 /// is the share of its parent it spans.
-fn spawn_momentum(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
+pub(crate) fn spawn_momentum(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
     parent
         .spawn((
             Node {
@@ -872,7 +684,8 @@ pub fn update_momentum(
     mut fills: Query<(&MomentumFill, &mut Node, &mut BackgroundColor)>,
 ) {
     for (row, mut visible, mut border) in rows.iter_mut() {
-        let has = momentum_of(&sim.cur.players[seat(&sim, row.0)]);
+        let p = &sim.cur.players[seat(&sim, row.0)];
+        let has = momentum_of(p).filter(|_| view::hud::champion_meters(p, crate::dev_mode()));
         *visible = if has.is_some() {
             Visibility::Inherited
         } else {
@@ -894,7 +707,7 @@ pub fn update_momentum(
 
 /// The tempo bar, under the momentum bar and the same size: a track, the
 /// time left, and the two ticks of the Beat.
-fn spawn_tempo(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
+pub(crate) fn spawn_tempo(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
     parent
         .spawn((
             Node {
@@ -949,11 +762,12 @@ fn spawn_tempo(parent: &mut ChildSpawnerCommands, who: usize, width: f32) {
         .with_children(|line| {
             line.spawn((
                 Text::new("Hit:"),
-                TextFont {
-                    font_size: 13.0,
+                crate::typeface::reading(15.0),
+                TextColor(INK),
+                Node {
+                    margin: UiRect::right(Val::Px(5.0)),
                     ..default()
                 },
-                TextColor(INK),
             ));
             for hit in 0..3u8 {
                 line.spawn((
@@ -1006,7 +820,8 @@ pub fn update_tempo(
     >,
 ) {
     let shown = |who: usize| {
-        if sim::state::tempo(&sim.cur.players[seat(&sim, who)]).is_some() {
+        let p = &sim.cur.players[seat(&sim, who)];
+        if sim::state::tempo(p).is_some() && view::hud::champion_meters(p, crate::dev_mode()) {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -1073,12 +888,12 @@ pub struct HeartFill(pub usize);
 const HEART_FILLING: Color = Color::srgb(0.42, 0.05, 0.32);
 const HEART_FULL: Color = Color::srgb(1.0, 0.18, 0.36);
 
-fn spawn_heart(parent: &mut ChildSpawnerCommands, who: usize) {
+pub(crate) fn spawn_heart(parent: &mut ChildSpawnerCommands, who: usize) {
     parent
         .spawn((
             Node {
-                width: Val::Percent(34.0),
-                height: Val::Px(6.0),
+                width: Val::Percent(100.0),
+                height: Val::Px(7.0),
                 border: UiRect::all(Val::Px(1.0)),
                 ..default()
             },
@@ -1128,40 +943,6 @@ pub fn update_heart(
     }
 }
 
-fn spawn_health(parent: &mut ChildSpawnerCommands, who: usize, colour: Color) {
-    parent
-        .spawn((
-            Node {
-                width: Val::Percent(34.0),
-                height: Val::Px(16.0),
-                ..default()
-            },
-            BackgroundColor(Color::srgb(0.09, 0.11, 0.14)),
-        ))
-        .with_children(|bar| {
-            bar.spawn((
-                Node {
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
-                    ..default()
-                },
-                BackgroundColor(colour),
-                HealthBar { who, grey: false },
-            ));
-            // Grey health, drawn after the red so the two read as one bar with
-            // a faded tail: what she has lost and can still reclaim.
-            bar.spawn((
-                Node {
-                    width: Val::Percent(0.0),
-                    height: Val::Percent(100.0),
-                    ..default()
-                },
-                BackgroundColor(Color::srgb(0.42, 0.40, 0.42)),
-                HealthBar { who, grey: true },
-            ));
-        });
-}
-
 /// Bevy needs these disjointness bounds spelled out, and inline they are
 /// unreadable. Naming them keeps the signature legible.
 // Each of these touches `&mut Text`, so every one has to be provably disjoint
@@ -1180,47 +961,23 @@ type MeterFillQuery<'w, 's> = Query<
         &'static mut Node,
         &'static mut BackgroundColor,
     ),
-    (Without<QuarryBar>, Without<PoiseBar>, Without<HealthBar>),
+    Without<HealthBar>,
 >;
-
-type QuarryQuery<'w, 's> =
-    Query<'w, 's, &'static mut Node, (With<QuarryBar>, Without<PoiseBar>, Without<HealthBar>)>;
-type PoiseQuery<'w, 's> =
-    Query<'w, 's, &'static mut Node, (With<PoiseBar>, Without<QuarryBar>, Without<HealthBar>)>;
 
 type StateQuery<'w, 's> = Query<
     'w,
     's,
     (&'static StateText, &'static mut Text),
-    (
-        Without<RoundText>,
-        Without<Banner>,
-        Without<ClassLabel>,
-        Without<StepText>,
-    ),
+    (Without<Banner>, Without<ClassLabel>, Without<StepText>),
 >;
-type RoundQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut Text,
-    (
-        With<RoundText>,
-        Without<Banner>,
-        Without<ClassLabel>,
-        Without<StepText>,
-    ),
->;
-type StepQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut Text,
-    (
-        With<StepText>,
-        Without<Banner>,
-        Without<StateText>,
-        Without<RoundText>,
-    ),
->;
+type StepQuery<'w, 's> =
+    Query<'w, 's, &'static mut Text, (With<StepText>, Without<Banner>, Without<StateText>)>;
+
+/// Whether this is a versus match: two or more fighters who may hurt each
+/// other, or the class pick before one.
+pub fn versus(w: &sim::World) -> bool {
+    w.present() > 1 && (w.pvp() || matches!(w.phase, Phase::Picking { .. }))
+}
 
 /// What a stepped frame is doing, in the terms the thing being stepped through
 /// is made of.
@@ -1236,7 +993,9 @@ type StepQuery<'w, 's> = Query<
 /// grounded, with the ground moving up faster than she is. So that frame says
 /// so in words.
 fn step_readout(sim: &crate::Sim) -> String {
-    if !sim.stepping() {
+    // Nor in a picture: a run stopped by `SHOT_FRAME` is looked at, not
+    // stepped through, unless it is a developer's.
+    if !sim.stepping() || sim.stop_at.is_some() && !crate::dev_mode() {
         return String::new();
     }
     step_lines(&sim.cur)
@@ -1279,17 +1038,8 @@ pub fn step_lines(w: &sim::World) -> String {
     out
 }
 
-type BannerQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut Text,
-    (
-        With<Banner>,
-        Without<RoundText>,
-        Without<ClassLabel>,
-        Without<StepText>,
-    ),
->;
+type BannerQuery<'w, 's> =
+    Query<'w, 's, &'static mut Text, (With<Banner>, Without<ClassLabel>, Without<StepText>)>;
 // A Bevy system's parameter list *is* its dependency declaration: every entry
 // is something the scheduler has to know this system touches. Splitting one to
 // get under a count would split the system, which is the opposite of the point.
@@ -1297,17 +1047,12 @@ type BannerQuery<'w, 's> = Query<
 pub fn update(
     sim: Res<crate::Sim>,
     mut bars: Query<(&HealthBar, &mut Node)>,
-    mut quarry: QuarryQuery,
-    mut poise: PoiseQuery,
-    mut quarry_row: Query<&mut Visibility, (With<QuarryRow>, Without<MeterRow>)>,
-    mut meter_rows: Query<(&MeterRow, &mut Visibility), Without<QuarryRow>>,
+    mut meter_rows: Query<(&MeterRow, &mut Visibility)>,
     mut meter_tracks: Query<(&MeterTrack, &mut BorderColor)>,
     mut meter_fills: MeterFillQuery,
     mut states: StateQuery,
-    mut rounds: RoundQuery,
     mut banner: BannerQuery,
     mut step: StepQuery,
-    mut seen_full: Local<(u32, [i32; sim::monster::MAX_MONSTERS])>,
 ) {
     for mut text in step.iter_mut() {
         set_text(&mut text, step_readout(&sim));
@@ -1370,138 +1115,74 @@ pub fn update(
         };
     }
 
-    // The creature, if there is one.
-    if let Ok(mut visible) = quarry_row.single_mut() {
-        *visible = if sim.cur.hunting() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-    }
-    if let Some(beast) = sim.cur.monster() {
-        if let Ok(mut node) = quarry.single_mut() {
-            // Every body in the fight on the one bar: two cats are one hunt.
-            // Each body's full is the most it has been seen with since the
-            // hunt began, which covers a pool its fight sets for itself (the
-            // Pair's, with two hunters).
-            if sim.cur.frame < seen_full.0 {
-                seen_full.1 = [0; sim::monster::MAX_MONSTERS];
-            }
-            seen_full.0 = sim.cur.frame;
-            let (mut now, mut full) = (0, 0);
-            for (slot, m) in sim.cur.monsters.iter().enumerate() {
-                let Some(m) = m else { continue };
-                seen_full.1[slot] = seen_full.1[slot].max(m.health).max(m.sp().health());
-                now += m.health.max(0);
-                full += seen_full.1[slot];
-            }
-            let share = now as f32 / full.max(1) as f32;
-            node.width = Val::Percent(100.0 * share);
-        }
-        if let Ok(mut node) = poise.single_mut() {
-            let share = beast.poise.max(0) as f32 / beast.sp().poise_max().max(1) as f32;
-            node.width = Val::Percent(100.0 * share.min(1.0));
-        }
-    } else if sim.cur.pack.is_some() {
-        // A pack and nothing else: the bar is what is left of all of it,
-        // every body that has stood in the fight counted at its full health.
-        let sp = sim.cur.critters.sp();
-        let (now, full) =
-            sim.cur
-                .critters
-                .iter()
-                .filter(|c| c.present())
-                .fold((0, 0), |(now, full), c| {
-                    let max = sim::critter::stat(sp, c.kind, sim::critter::CritterField::Health);
-                    let left = if c.alive() { c.health as i32 } else { 0 };
-                    (now + left, full + max)
-                });
-        if let Ok(mut node) = quarry.single_mut() {
-            node.width = Val::Percent(100.0 * now as f32 / full.max(1) as f32);
-        }
-        if let Ok(mut node) = poise.single_mut() {
-            node.width = Val::Percent(0.0);
-        }
-    }
-
     for (tag, mut text) in states.iter_mut() {
         let p = &sim.cur.players[seat(&sim, tag.0)];
         // Between fighters, how far the next blow throws this one, where Smash
         // shows its percent: the number that decides whether a hit is a shove
         // or a round ender. See `docs/design/stun.md`.
+        // A Novice session (`--novice`) is a Champion body underneath
+        // (`sim.camp` is the Novice's own play); it is named for what it is.
+        let novice = sim.camp.is_some() && p.kit.is_novice();
+        let class_name = if novice { "Recruit" } else { p.class.name() };
         let name = if sim.cur.pvp() || matches!(sim.cur.phase, Phase::Picking { .. }) {
             format!(
                 "{}   launch x{:.1}",
-                p.class.name(),
+                class_name,
                 sim::state::launch_scale(p).to_f32_for_render()
             )
         } else {
-            p.class.name().to_string()
+            class_name.to_string()
         };
-        set_text(
-            &mut text,
-            format!("{}\n{}\n{}", name, describe(p), mechanic(p)),
-        );
-    }
-
-    if let Ok(mut t) = rounds.single_mut() {
-        // The simulation frame rides along with the score so a screenshot says
-        // which moment it caught. Two captures of "the same" pose are only
-        // comparable if you can see they are the same frame. **While the
-        // simulation is stopped**, which is when a capture is taken
-        // (`SHOT_FRAME`, or `]` and `[`): a readout that changes sixty times
-        // a second re-shapes its text and lays the whole HUD out again sixty
-        // times a second, for a number nobody can read at that speed.
-        let wins: Vec<String> = sim.cur.players[..sim.cur.present()]
-            .iter()
-            .map(|p| p.rounds_won.to_string())
-            .collect();
-        let score = wins.join(" - ");
-        let line = if sim.stepping() {
-            format!("{score}   f{}", sim.cur.frame)
+        // **A developer's instrument**, and dev mode's alone: what a fight
+        // needs of it is on the tiles and the line over them (`tiles`).
+        let readout = if crate::dev_mode() {
+            format!("{}\n{}\n{}", name, describe(p), mechanic(p, novice))
         } else {
-            score
+            String::new()
         };
-        set_text(&mut t, line);
+        set_text(&mut text, readout);
     }
 
     if let Ok(mut t) = banner.single_mut() {
-        let line = match sim.cur.phase {
-            Phase::Fighting => String::new(),
-            // The pick before a versus round: the seconds left, and who is
-            // done. Rounded up, so it reads 1 until the round starts.
-            Phase::Picking { left, ready } => {
-                let secs = (left as u32).div_ceil(60);
-                let me = sim.local_player();
-                let present = sim.cur.present();
-                let waiting = (0..present).filter(|&i| ready & (1 << i) == 0).count();
-                let you = if ready & (1 << me) != 0 {
-                    format!("ready -- waiting on {waiting}")
-                } else {
-                    "Tab to change class, Enter when ready".to_string()
-                };
-                format!("choose your class  {secs}\n{you}")
-            }
-            Phase::RoundOver { winner, .. } if winner == sim::state::QUARRY => {
-                match sim.cur.hunted().into_iter().flatten().next() {
-                    Some(s) => format!("the {} stands", s.get().name),
-                    None => "the quarry stands".into(),
-                }
-            }
-            Phase::RoundOver { winner, .. } if winner == u8::MAX && sim.cur.front.on => {
-                "time: the line is level".into()
-            }
-            Phase::RoundOver { winner, .. } if winner == u8::MAX => "double KO".into(),
-            Phase::RoundOver { winner, .. } if sim.cur.front.on => {
-                format!("{} side takes the line", SIDE_NAMES[winner as usize % 2])
-            }
-            Phase::RoundOver { .. } if sim.cur.hunting() => "the hunt is over".into(),
-            Phase::RoundOver { winner, .. } if sim.cur.hill.on => {
-                format!("{} side holds the hill", SIDE_NAMES[winner as usize % 2])
-            }
-            Phase::RoundOver { winner, .. } => format!("player {} wins the round", winner + 1),
-        };
-        set_text(&mut t, line);
+        set_text(
+            &mut t,
+            crate::typeface::set(&banner_line(&sim.cur, sim.local_player())),
+        );
+    }
+}
+
+/// The words in the middle of the screen between rounds, for the player in
+/// seat `me`. Empty while fighting, and after a lost hunt.
+fn banner_line(w: &sim::World, me: usize) -> String {
+    match w.phase {
+        Phase::Fighting => String::new(),
+        // The pick before a versus round: the seconds left, and who is
+        // done. Rounded up, so it reads 1 until the round starts.
+        Phase::Picking { left, ready } => {
+            let secs = (left as u32).div_ceil(60);
+            let present = w.present();
+            let waiting = (0..present).filter(|&i| ready & (1 << i) == 0).count();
+            let you = if ready & (1 << me) != 0 {
+                format!("ready -- waiting on {waiting}")
+            } else {
+                "Tab to change class, Enter when ready".to_string()
+            };
+            format!("choose your class  {secs}\n{you}")
+        }
+        // A lost hunt says nothing.
+        Phase::RoundOver { winner, .. } if winner == sim::state::QUARRY => String::new(),
+        Phase::RoundOver { winner, .. } if winner == u8::MAX && w.front.on => {
+            "time: the line is level".into()
+        }
+        Phase::RoundOver { winner, .. } if winner == u8::MAX => "double KO".into(),
+        Phase::RoundOver { winner, .. } if w.front.on => {
+            format!("{} side takes the line", SIDE_NAMES[winner as usize % 2])
+        }
+        Phase::RoundOver { .. } if w.hunting() => "the hunt is over".into(),
+        Phase::RoundOver { winner, .. } if w.hill.on => {
+            format!("{} side holds the hill", SIDE_NAMES[winner as usize % 2])
+        }
+        Phase::RoundOver { winner, .. } => format!("player {} wins the round", winner + 1),
     }
 }
 
@@ -1509,7 +1190,7 @@ pub fn update(
 /// player at this machine in the first place, so slot 0 is your seat --
 /// seat 0 offline, whichever seat the wire gave you online -- and the seat it
 /// displaced takes your slot.
-fn seat(sim: &crate::Sim, slot: usize) -> usize {
+pub(crate) fn seat(sim: &crate::Sim, slot: usize) -> usize {
     let you = sim.local_player();
     if slot == 0 {
         you
@@ -1520,41 +1201,25 @@ fn seat(sim: &crate::Sim, slot: usize) -> usize {
     }
 }
 
-/// The other fighter's health, in the middle under the round counter: the
-/// dummy, the sparring bot, a person online. One bar, like a creature's,
-/// because it is somebody to hit rather than somebody you are playing.
+/// The other fighter's piece, at the top right: the dummy, the sparring bot,
+/// a person online.
 #[derive(Component)]
 pub struct RivalRow;
 
-#[derive(Component)]
-pub struct RivalBar;
-
-/// The other fighter's bar: shown while that seat is played, in its colour.
-pub fn update_rival(
-    sim: Res<crate::Sim>,
-    mut rows: Query<&mut Visibility, With<RivalRow>>,
-    mut bars: Query<(&mut Node, &mut BackgroundColor), With<RivalBar>>,
-) {
-    let who = seat(&sim, 1);
-    let want = if sim.cur.is_present(who) {
+/// Shown while that seat is played.
+pub fn update_rival(sim: Res<crate::Sim>, mut rows: Query<&mut Visibility, With<RivalRow>>) {
+    let want = if sim.cur.is_present(seat(&sim, 1)) {
         Visibility::Inherited
     } else {
         Visibility::Hidden
     };
     for mut seen in rows.iter_mut() {
-        if *seen != want {
-            *seen = want;
-        }
-    }
-    let p = &sim.cur.players[who];
-    for (mut node, mut colour) in bars.iter_mut() {
-        node.width = Val::Percent(100.0 * p.health.max(0) as f32 / p.full_health().max(1) as f32);
-        colour.0 = seat_colour(&sim.cur, who);
+        seen.set_if_neq(want);
     }
 }
 
 type SeatRowQuery<'w, 's> =
-    Query<'w, 's, &'static mut Visibility, (With<SeatRow>, Without<QuarryRow>, Without<MeterRow>)>;
+    Query<'w, 's, (&'static mut Node, &'static mut Visibility), (With<SeatRow>, Without<MeterRow>)>;
 
 /// One seat past the first two, in the [`SeatRow`]: shown while it is played.
 #[derive(Component)]
@@ -1564,7 +1229,7 @@ type SeatColumnQuery<'w, 's> = Query<
     'w,
     's,
     (&'static SeatColumn, &'static mut Visibility),
-    (Without<SeatRow>, Without<QuarryRow>, Without<MeterRow>),
+    (Without<SeatRow>, Without<MeterRow>),
 >;
 
 /// Show the row of seats past the first two only while one of them is seated.
@@ -1584,9 +1249,19 @@ pub fn update_seats(sim: Res<crate::Sim>, mut rows: SeatRowQuery, mut columns: S
     } else {
         Visibility::Hidden
     };
-    for mut seen in rows.iter_mut() {
+    for (mut node, mut seen) in rows.iter_mut() {
         if *seen != want {
             *seen = want;
+        }
+        // Out of the layout too: unseen, it still pushed the meters down onto
+        // the button tiles on a small screen.
+        let laid = if want == Visibility::Hidden {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.display != laid {
+            node.display = laid;
         }
     }
 }
@@ -1645,8 +1320,19 @@ fn meter_of(p: &sim::state::Player) -> Option<(f32, f32, sim::class::Force, u16)
 
 /// The class mechanic in one line -- where the shield is, which form is out,
 /// where the two bars stand. Without it the mechanics are invisible.
-fn mechanic(p: &sim::state::Player) -> String {
+///
+/// A Novice (seat 0 in a `--novice` session) is a Champion body, but the
+/// Champion's line names a form and a Rush charge the Novice does not have:
+/// its form is whatever it last swung, so a fresh Novice read "sword" holding
+/// nothing, and Rush is on E, which the Novice's buttons do not include. Its
+/// line names the weapon it holds instead.
+fn mechanic(p: &sim::state::Player, novice: bool) -> String {
     use sim::class::alloc_free::Summary;
+    if novice {
+        if let Some(line) = novice_mechanic(p) {
+            return line;
+        }
+    }
     match p.mechanic.summary() {
         Summary::Text(t) => t.to_string(),
         Summary::Value(label, v) => format!("{label}: {v}"),
@@ -1657,6 +1343,39 @@ fn mechanic(p: &sim::state::Player) -> String {
         } => format!("dark {dark} / light {light}"),
         Summary::Bars { dark, light, tier } => format!("dark {dark} / light {light}  {tier}"),
     }
+}
+
+/// The Novice's mechanic line: what it holds, and the chain if one is open.
+/// `None` if the body is not a Champion's, which a Novice always is.
+///
+/// The weapon is the kit's (`Carry::weapon`), not the form, so bare hands
+/// read "bare hands" and the spear and maul read as what they are. The chain
+/// count is the Champion's own and still applies to bare hands, which are
+/// the Champion's sword. Rush is left out: the Novice has no Rush button.
+fn novice_mechanic(p: &sim::state::Player) -> Option<String> {
+    use sim::class::Mechanic;
+    let Mechanic::Forms {
+        rush,
+        chain,
+        chain_left,
+        ..
+    } = &p.mechanic
+    else {
+        return None;
+    };
+    let held = match p.kit.weapon() {
+        Some(sim::salvage::Weapon::Spear) => "spear",
+        Some(sim::salvage::Weapon::Maul) => "maul",
+        None => "bare hands",
+    };
+    Some(if *rush > 0 {
+        "RUSHING".into()
+    } else if *chain_left > 0 && *chain > 0 {
+        let hit = if *chain == 1 { "2nd" } else { "3rd" };
+        format!("{held} / {hit} hit")
+    } else {
+        held.into()
+    })
 }
 
 /// The action, and how many frames of it remain. `4/3/10` alongside it is the
@@ -1935,7 +1654,7 @@ pub fn class_buttons(
     show: Res<ShowClassButtons>,
     buttons: ButtonQuery,
 ) {
-    if !show.0 {
+    if !show.0 || !crate::dev_mode() {
         return;
     }
     for (interaction, button, _) in buttons.iter() {
@@ -1957,33 +1676,37 @@ pub fn class_buttons(
 #[derive(Component)]
 pub struct ClassLabel(pub usize);
 
-type LabelQuery<'w, 's> = Query<
-    'w,
-    's,
-    (&'static ClassLabel, &'static mut Text),
-    (Without<RoundText>, Without<Banner>, Without<StateText>),
->;
+type LabelQuery<'w, 's> =
+    Query<'w, 's, (&'static ClassLabel, &'static mut Text), (Without<Banner>, Without<StateText>)>;
 
-/// Show or hide the pickers, and keep their labels showing the current class.
+/// Keep the names over the bars current; dev mode's F8 hides them.
 pub fn update_class_buttons(
     sim: Res<crate::Sim>,
     show: Res<ShowClassButtons>,
-    mut buttons: Query<(&mut Node, &mut BackgroundColor, &Interaction), With<ClassButton>>,
+    mut buttons: Query<&mut Node, With<ClassButton>>,
     mut labels: LabelQuery,
 ) {
-    for (mut node, mut bg, interaction) in buttons.iter_mut() {
-        node.display = if show.0 { Display::Flex } else { Display::None };
-        // A hovered picker lightens, so it reads as something you can press
-        // rather than as another readout.
-        bg.0 = match interaction {
-            Interaction::Hovered | Interaction::Pressed => Color::srgba(0.20, 0.24, 0.30, 0.95),
-            Interaction::None => Color::srgba(0.09, 0.11, 0.14, 0.85),
+    for mut node in buttons.iter_mut() {
+        let want = if show.0 || !crate::dev_mode() {
+            Display::Flex
+        } else {
+            Display::None
         };
+        if node.display != want {
+            node.display = want;
+        }
     }
     for (label, mut text) in labels.iter_mut() {
-        let name = sim.cur.players[seat(&sim, label.0)].class.name();
+        let at = seat(&sim, label.0);
+        let p = &sim.cur.players[at];
+        let name = if sim.camp.is_some() && p.kit.is_novice() {
+            "Recruit"
+        } else {
+            p.class.name()
+        };
+        let name = crate::voice::titled(name);
         if text.0 != name {
-            *text = Text::new(name);
+            text.0 = name;
         }
     }
 }
@@ -1999,7 +1722,7 @@ pub fn sample_button_focus(
     buttons: Query<&Interaction, With<ClassButton>>,
     mut focus: ResMut<crate::palette::UiFocus>,
 ) {
-    if !show.0 {
+    if !show.0 || !crate::dev_mode() {
         return;
     }
     if buttons
@@ -2038,6 +1761,16 @@ mod tests {
         heart.initialize(&mut world);
         let mut rival = IntoSystem::into_system(update_rival);
         rival.initialize(&mut world);
+    }
+
+    #[test]
+    fn a_lost_hunt_says_nothing_and_a_won_one_says_so() {
+        let mut w = sim::World::hunt([sim::Class::Champion; sim::state::MAX_PLAYERS]);
+        let over = |winner| Phase::RoundOver { winner, left: 60 };
+        w.phase = over(sim::state::QUARRY);
+        assert_eq!(banner_line(&w, 0), "");
+        w.phase = over(0);
+        assert_eq!(banner_line(&w, 0), "the hunt is over");
     }
 
     #[test]
@@ -2134,6 +1867,37 @@ mod tests {
             let p = sim::state::Player::new(class);
             assert_eq!(locked(&p), None, "{} starts locked", class.name());
         }
+    }
+
+    #[test]
+    fn a_novice_names_what_it_holds_and_never_offers_a_rush() {
+        // The Novice is a Champion body: its line was "sword / rush ready"
+        // whatever it held. Now it names the kit's weapon, and Rush is gone
+        // from it, because the Novice has no Rush button (E is not in its
+        // `salvage::has`). The Champion's own line is unchanged.
+        use sim::salvage::{Carry, Piece, Weapon};
+        let mut p = sim::state::Player::new(Class::Champion);
+        p.kit = Carry::novice();
+        assert_eq!(mechanic(&p, true), "bare hands");
+        p.kit
+            .take(Piece::Weapon(Weapon::Spear))
+            .expect("a spear is taken");
+        assert_eq!(mechanic(&p, true), "spear");
+        p.kit
+            .take(Piece::Weapon(Weapon::Maul))
+            .expect("a maul is taken");
+        assert_eq!(mechanic(&p, true), "maul");
+        if let sim::class::Mechanic::Forms {
+            chain, chain_left, ..
+        } = &mut p.mechanic
+        {
+            *chain = 1;
+            *chain_left = 30;
+        }
+        assert_eq!(mechanic(&p, true), "maul / 2nd hit");
+        assert_eq!(mechanic(&p, false), "sword / 2nd hit");
+        let fresh = sim::state::Player::new(Class::Champion);
+        assert_eq!(mechanic(&fresh, false), "sword / rush ready");
     }
 
     #[test]

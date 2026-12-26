@@ -48,7 +48,10 @@ impl Default for Palette {
         Palette {
             // `OVEN=1` starts it open, so a headless capture can see it, and
             // `--dev` starts it open because that is the working mode.
-            open: crate::dev_mode() || crate::platform::env("OVEN").as_deref() == Some("1"),
+            // A meal's picture (`SHOT_MEAL`) needs `--dev`'s grant and not its
+            // panel.
+            open: (crate::dev_mode() && crate::platform::env("SHOT_MEAL").is_none())
+                || crate::platform::env("OVEN").as_deref() == Some("1"),
             // Presetting the search lets a headless capture show real rows.
             search: crate::platform::env("OVEN_SEARCH").unwrap_or_default(),
             message: String::new(),
@@ -197,6 +200,7 @@ pub fn toggle(
 }
 
 /// Ask egui what it is currently claiming.
+#[allow(clippy::too_many_arguments)] // a Bevy system: one argument per window that can own them
 pub fn sample_focus(
     mut contexts: EguiContexts,
     palette: Res<Palette>,
@@ -208,8 +212,17 @@ pub fn sample_focus(
     menu: Res<crate::menu::Menu>,
     // And the bag, whose items take clicks.
     bag: Res<crate::keep::Bag>,
+    // And the front door's screens, which are the whole window: no click is
+    // the game's while one is up, nor, with the game stopped, any key.
+    front: Res<crate::front::Front>,
+    sim: Res<crate::Sim>,
     mut focus: ResMut<UiFocus>,
 ) {
+    if front.up() {
+        focus.pointer = true;
+        focus.keyboard = sim.held || front.bare() || contexts.ctx_mut().wants_keyboard_input();
+        return;
+    }
     if !palette.open && !hub.open && !menu.open && !bag.open {
         *focus = UiFocus::default();
         return;

@@ -1,0 +1,62 @@
+// A page asked for nothing opens on the main menu, and every way of playing
+// comes back to it.
+//
+//   ./scripts/web-smoke.sh            # runs this after replay-smoke
+//   node crates/web/front-smoke.mjs http://127.0.0.1:8080/ target/front-smoke
+//
+// The bare address, as somebody is sent it: story, a hunt, a fight with the
+// computer, each left by Escape and Main menu, and a hunt again after. Each
+// screen is pictured. What is drawn is in a canvas, so the buttons are found
+// by where the game says they are (`menu:` lines, `front.rs`, `say`), and a
+// button that never comes is the failure.
+import { menuOf, launch } from './menu-hand.mjs';
+
+const [url, prefix = 'target/front-smoke', size = '1000x700'] = process.argv.slice(2);
+if (!url) {
+  console.error('usage: node crates/web/front-smoke.mjs <url> [prefix] [WxH]');
+  process.exit(2);
+}
+const [width, height] = size.split('x').map(Number);
+const { browser, step, errors, finish } = await launch(18);
+const page = await browser.newPage({ viewport: { width, height } });
+const hand = menuOf(page, 'page', errors, step);
+await hand.open(url);
+const shot = async (name) => { await hand.frames(3); await hand.shot(`${prefix}-${name}.png`); };
+await hand.sees('Story');
+await shot('1-main');
+const leave = async (n, name) => {
+  // Into the game: no menu, and it has drawn a while.
+  await hand.closed();
+  await page.waitForTimeout(6_000);
+  await shot(`${n}-${name}`);
+  await hand.escape();
+  await hand.sees('Main menu');
+  await shot(`${n}-${name}-esc`);
+  await hand.press('Main menu');
+  await hand.sees('Yes, to the main menu');
+  if (n === 2) await shot(`${n}-${name}-sure`);
+  await hand.press('Yes, to the main menu');
+  await hand.sees('Story');
+};
+await hand.press('Story');
+await leave(2, 'story');
+await shot('2-main-again');
+await hand.press('Hunt');
+await hand.sees('Hunt the Ridgeback');
+await shot('3-hunt-pick');
+await hand.press('Hunt the Ridgeback');
+await leave(4, 'hunt');
+await hand.press('Versus');
+await hand.sees('Fight the computer');
+await shot('5-versus-pick');
+await hand.press('Fight the computer');
+await leave(6, 'versus');
+await hand.press('Explore');
+await hand.sees('The valley');
+await shot('7-explore');
+await hand.press('The valley');
+await leave(8, 'valley');
+await shot('9-main-last');
+await browser.close();
+console.log(`screenshots: ${prefix}-*.png`);
+finish('every way in came back to the main menu');

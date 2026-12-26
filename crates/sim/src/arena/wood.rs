@@ -618,6 +618,8 @@ fn spring(c: &Climb, d: V3) -> Drift {
     let rise = c.lip - SPRING_SHORT - top;
     let (wait, stay, back) = SPRING_CLOCK;
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: Solid::cm(
             [sx - h, top - 40, sz - h],
             [sx + h, top, sz + h],
@@ -719,6 +721,8 @@ fn hoists(trees: &mut [Tree], wood: &[Solid], out: &mut WaysUp) {
         let car = |n: usize| {
             let (cx, cz) = cars[n];
             Drift {
+                kind: crate::drift::Kind::Clock,
+                hands_speed: true,
                 solid: Solid::cm(
                     [cx - h, foot_y - 40, cz - h],
                     [cx + h, foot_y, cz + h],

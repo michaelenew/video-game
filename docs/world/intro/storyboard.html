@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The intro: storyboard</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ea;--ink:#22201c;--mute:#6b665c;--card:#fff;--line:#d8d2c4}
+@media (prefers-color-scheme:dark){:root{--bg:#16181b;--ink:#e9e6df;--mute:#9a958a;--card:#1f2226;--line:#33373d}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:34px 0 10px}
+p.lead{color:var(--mute);margin:0 0 8px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+svg{display:block;width:100%;height:auto;background:#000}
+figcaption{padding:10px 12px 12px}
+.n{font:600 12px/1 system-ui,sans-serif;color:var(--mute);letter-spacing:.06em}
+.t{font-weight:700;margin:4px 0 2px}.d{font-size:14.5px}.q{font-style:italic;font-size:14.5px;margin-top:6px}
+.cam{font:12px/1.3 system-ui,sans-serif;color:var(--mute);margin-top:6px}
+</style></head><body><main>
+<h1>The intro, in freeze frames</h1>
+<p class="lead">Seventeen frames, about ninety seconds watched, then the game is yours. These are rough sketches to show what is in each shot and where things stand, not how it will look. The words are in <code>script.md</code> beside this file.</p>
+<div id="out"></div>
+</main>
+<script>
+const W=320,H=180;
+const el=(n,a,k='')=>`<${n} ${Object.entries(a).map(([x,y])=>`${x}="${y}"`).join(' ')}>${k}</${n}>`;
+const rect=(x,y,w,h,f,o=1)=>el('rect',{x,y,width:w,height:h,fill:f,opacity:o});
+const poly=(p,f,o=1,s='none',sw=0)=>el('polygon',{points:p,fill:f,opacity:o,stroke:s,'stroke-width':sw});
+const line=(x1,y1,x2,y2,s,w=1,o=1)=>el('line',{x1,y1,x2,y2,stroke:s,'stroke-width':w,opacity:o,'stroke-linecap':'round'});
+const circ=(cx,cy,r,f,o=1)=>el('circle',{cx,cy,r,fill:f,opacity:o});
+const path=(d,f,s='none',w=0,o=1)=>el('path',{d,fill:f,stroke:s,'stroke-width':w,opacity:o,'stroke-linejoin':'round','stroke-linecap':'round'});
+let gid=0;
+function sky(top,bot){const id='g'+(gid++);return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient></defs>`+rect(0,0,W,H,`url(#${id})`)}
+// a person: feet at (x,y), height h, colour c; pose: 0 stand, 1 arm up, 2 kneel, 3 lying, 4 loaded
+function man(x,y,h,c='#111',pose=0){
+  if(pose==3) return path(`M${x-h*.5},${y} h${h} v${-h*.18} h${-h} z`,c)+circ(x+h*.56,y-h*.1,h*.11,c);
+  const k=pose==2?.62:1, top=y-h*k;
+  let s=path(`M${x-h*.13},${y} L${x-h*.1},${top+h*.2} L${x+h*.1},${top+h*.2} L${x+h*.13},${y} z`,c)+circ(x,top+h*.1,h*.1,c);
+  if(pose==1) s+=line(x+h*.08,top+h*.26,x+h*.3,top-h*.12,c,h*.07);
+  if(pose==2) s+=line(x+h*.08,top+h*.3,x+h*.3,y,c,h*.07)+line(x-h*.08,top+h*.3,x-h*.3,y,c,h*.07);
+  if(pose==4) s+=rect(x-h*.3,top+h*.12,h*.2,h*.42,c)+rect(x-h*.36,top+h*.02,h*.3,h*.14,c);
+  return s;
+}
+// the cart: a hull on skids with a harpoon engine; x,y = middle of the skids' base, s = scale
+function cart(x,y,s,c='#1b1a18',seal=true){
+  let k=path(`M${x-34*s},${y} q${-6*s},${-1*s} ${-8*s},${-7*s} h${84*s} q${-2*s},${6*s} ${-8*s},${7*s} z`,c);            // skids
+  k+=path(`M${x-36*s},${y-7*s} l${4*s},${-20*s} h${62*s} l${6*s},${20*s} z`,c);                                        // hull
+  k+=rect(x-30*s,y-33*s,58*s,4*s,'#2c2a26');                                                                          // deck
+  k+=line(x-6*s,y-33*s,x+24*s,y-46*s,'#3a3833',3.2*s)+line(x+24*s,y-46*s,x+31*s,y-49*s,'#8a8f96',1.6*s);              // engine and iron
+  k+=circ(x-20*s,y-37*s,6*s,'#3a3126')+circ(x-20*s,y-37*s,3*s,c);                                                     // coil
+  for(let i=0;i<5;i++) k+=line(x-28*s+i*13*s,y-25*s,x-28*s+i*13*s,y-9*s,'#3d3a35',1.1*s);                             // iron bands
+  if(seal) k+=circ(x+2*s,y-17*s,4.4*s,'#b08a3a')+path(`M${x-1*s},${y-16*s} l${1*s},${-3*s} l${2*s},${2*s} l${2*s},${-2*s} l${1*s},${3*s} z`,'#3a2c10');
+  return k;
+}
+// the creature's back: plates along an arc from x0 to x1, crest at y, rise r
+function back(x0,x1,y,r,c='#2a2f36',n=9,crack=-1){
+  let s=path(`M${x0},${y+r} Q${(x0+x1)/2},${y-r} ${x1},${y+r} z`,c);
+  for(let i=0;i<n;i++){const t=(i+.5)/n,x=x0+(x1-x0)*t,yy=y+r-2*r*(2*t*(1-t))*1.0,w=(x1-x0)/n*.9;
+    s+=path(`M${x-w/2},${yy+3} L${x},${yy-6-r*.12} L${x+w/2},${yy+3} z`,i==crack?'#8c3b2c':'#3a414b','#151719',.6);}
+  return s;
+}
+const tree=(x,y,h,c='#18241a',lean=0)=>line(x,y,x+lean,y-h*.5,'#221a12',h*.07)+path(`M${x+lean-h*.25},${y-h*.4} L${x+lean*1.6},${y-h} L${x+lean+h*.25},${y-h*.4} z`,c);
+const stump=(x,y,h)=>path(`M${x-h*.1},${y} L${x-h*.08},${y-h*.35} L${x-h*.02},${y-h*.25} L${x+h*.03},${y-h*.42} L${x+h*.1},${y} z`,'#221a12')+line(x+h*.1,y-h*.05,x+h*.7,y-h*.02,'#221a12',h*.08);
+const furrow=(pts,c='#3a2c1e')=>path('M'+pts.map(p=>p.join(',')).join(' L'),'none',c,5)+path('M'+pts.map(p=>[p[0],p[1]-1].join(',')).join(' L'),'none','#57422c',1.5);
+const DAY=['#c9b58f','#e9dcc0'], DUSK=['#6a5a6e','#d9a574'], PIT=['#0b1622','#12304a'];
+const land=(y,c='#3f4a2e')=>rect(0,y,W,H-y,c);
+
+const F=[
+['Scene 1 · the column','1','The trail',
+ sky(...DAY)+land(96)+poly('0,96 60,84 130,92 210,80 320,90 320,96','#566246')+
+ furrow([[320,104],[250,112],[190,126],[120,146],[40,176]])+furrow([[320,104],[300,100],[282,97]],'#4a3a28')+
+ tree(40,100,26)+tree(70,104,30)+tree(236,96,18)+tree(300,95,14)+stump(150,140,34)+stump(96,152,40)+tree(210,122,34,'#18241a',10)+tree(250,110,22,'#18241a',-7)+
+ circ(130,160,7,'#4b4640')+circ(176,138,5,'#4b4640')+
+ [0,1,2,3,4,5,6].map(i=>man(206+i*7,121-i*2.2,7-i*.4)).join('')+cart(232,116,.22,'#1b1a18',false),
+ 'Wide and high. A furrow of heaved earth runs to the horizon through snapped and leaning trees. On it, very small, a column and something heavy being hauled.',
+ '', 'Wide, slow push in. Holds long enough to read the trail as one thing\'s path.'],
+['','2','The cart, and you',
+ sky(...DAY)+land(120)+furrow([[0,150],[320,146]])+tree(20,122,40)+stump(292,128,46)+
+ cart(150,138,1.25)+rect(144,92,12,9,'#3b3026')+line(141,101,159,101,'#6b5a3a',1)+
+ man(236,138,30,'#15140f')+man(258,139,30,'#15140f')+man(280,138,29,'#15140f')+line(206,118,236,120,'#3a3126',1.5)+line(206,118,258,121,'#3a3126',1)+
+ man(132,96,22,'#2a2620')+man(58,142,30,'#101010',4),
+ 'The cart fills the frame: an iron-banded hull on two great skids, a harpoon engine on its deck, a coil of line as thick as an arm, the crowned seal on its side, a small covered cage. Hunters haul it. The clerk rides on top. Last in line, under far too much rope and no weapon: you.',
+ '"Keep up, Recruit. The mule\'s making you look slow."', 'Camera settles behind the recruit, where the game\'s camera sits.'],
+['','3','The stare',
+ sky(...DAY)+land(140,'#3a4429')+rect(0,60,W,80,'#1b1a18')+[0,1,2,3,4,5,6].map(i=>line(20+i*48,60,20+i*48,140,'#3d3a35',2)).join('')+circ(250,104,16,'#b08a3a')+
+ man(210,62,60,'#2a2620')+rect(228,22,16,20,'#e6dcc4')+
+ man(92,176,96,'#0f0f0d')+circ(92,90,10,'#0f0f0d'),
+ 'The clerk on the deck, ledger open: the writ says twelve, nine came, the Crown pays on twelve, he will have to amend the… Maren, below, has turned her head and is looking at him. She says nothing. It goes on a moment too long.',
+ '"Twelve. As written."', 'Over Maren\'s shoulder, up at the clerk. One shot, no cut.'],
+['','4','Today\'s ground',
+ sky(...DAY)+land(100)+furrow([[0,138],[120,134],[320,150]],'#2c2015')+tree(260,128,60,'#2c5a2a',34)+line(232,128,300,104,'#221a12',5)+
+ man(120,142,34,'#101010',2)+man(190,134,34,'#101010')+man(60,134,30,'#101010')+cart(300,128,.5),
+ 'The furrow is fresh here: wet earth, a tree down across it with its leaves still green. A hunter kneels with a hand flat on the ground and looks up at Maren. The cage on the cart shifts under its cloth.',
+ '"That\'s today\'s. It\'s slowing." — "Or it\'s stopped running."', ''],
+['','5','The ground is warm',
+ sky(...DUSK)+land(118,'#39422b')+furrow([[0,150],[320,146]],'#2c2015')+
+ man(160,150,70,'#0f0f0d')+path('M150,150 l-4,6 h28 l-4,-6 z','#0f0f0d')+[40,70,250,285].map((x,i)=>man(x,146,28,'#151515')).join('')+cart(92,142,.42)+
+ [0,1,2,3].map(i=>path(`M${200+i*22},${30+i*5} q4,-5 8,0 q4,-5 8,0`,'none','#3a3038',1.2)).join(''),
+ 'The birds have stopped and are leaving. Nobody remarks on it. Dace has slowed, then stopped, looking down at his own boots. The team hauling the cart plants its feet and will not go on.',
+ '"Maren. The ground\'s warm."', 'Low, close on Dace. Quiet. Hold.'],
+['Scene 2 · the stand','6','It lifts',
+ sky(...DUSK)+land(140,'#39422b')+path('M10,140 Q160,58 310,140 z','#414c30')+path('M10,140 Q160,58 310,140','none','#2c2015',4)+
+ tree(74,113,26,'#18241a',-12)+tree(244,113,26,'#18241a',12)+stump(200,94,20)+
+ [112,134,176,198,220].map((x,i)=>man(x,[104,96,92,96,104][i],13,'#111',i%2)).join('')+cart(156,92,.34)+
+ [30,290].map(x=>line(x,150,x+(x<160?-8:8),158,'#2c2015',2)).join(''),
+ 'The whole stretch of torn ground rises, slowly, like a breath being taken. The column and the cart are standing on top of it. Trees lean outward. The cart slews on its skids.',
+ '"Off the rise! Spread! Hit it as it comes up!"', 'Wide again, from the side. The first time we see how big.'],
+['','7','The back',
+ sky(...DUSK)+land(150,'#39422b')+back(-30,350,74,40,'#2a2f36',11)+
+ poly('40,20 96,30 86,74 52,70','#4a3c28')+poly('70,78 80,96 60,92','#4a3c28')+poly('96,70 108,84 92,86','#4a3c28')+
+ cart(84,150,.9)+man(40,152,28,'#0c0c0c',4)+[190,230,270].map((x,i)=>man(x,[66,58,66][i],14,'#111',1)).join(''),
+ 'The ground splits along the line of the column. A ridge of plated back comes up through it and keeps going past both edges of the frame; we never see the whole of it. A slab of turf the size of a house comes down, and breaks on the side of the cart. You are behind the cart.',
+ '', 'From behind the recruit, sheltered. This is why you live. Nobody says so.'],
+['','8','Champion: the bear',
+ sky('#3a3550','#a8744e')+back(-40,360,150,34,'#2a2f36',9,4)+
+ path('M130,20 q20,-16 44,-6 q14,-10 22,6 q22,14 20,46 q10,30 -8,62 l-24,0 q4,-26 -12,-34 q-14,22 -10,34 l-26,0 q-12,-30 -4,-58 q-10,-28 -2,-50 z','#cfe6ff',.34)+
+ path('M196,58 q40,-6 62,36','none','#dff0ff',5,.5)+circ(150,30,5,'#cfe6ff',.5)+circ(188,26,5,'#cfe6ff',.5)+
+ man(178,132,34,'#0c0c0c',1)+line(186,104,214,84,'#c9ced6',2.4)+path('M200,118 l10,-8 l-2,12 l12,-4 l-8,10','none','#ffd9a0',2),
+ 'Dace runs up the rising slope and swings two-handed. Over him a bear made of pale light, four times his height, rears and swings with him: the same swing, a half-beat behind. It lands like a bell. One plate cracks.',
+ '', 'Low, looking up past Dace at the bear. The picture people remember.'],
+['','9','Reaver: where it isn\'t',
+ sky('#3a3550','#a8744e')+back(-40,360,140,30,'#2a2f36',9,4)+
+ path('M60,150 q60,-50 118,-36','none','#1a0f24',2,.8)+man(60,152,26,'#1a0f24')+circ(60,128,9,'#1a0f24',.4)+
+ man(186,118,28,'#0a0810',1)+line(194,94,212,112,'#b9a6d8',2)+path('M176,120 q10,-14 24,-4','none','#6b3fa0',3,.7),
+ 'She throws her shadow across the gap onto its back and is suddenly standing where the shadow was, blade already in the crack the bear opened. A faint figure is left behind where she stood. Then the back rolls and she is gone again.',
+ '', 'One move: empty ground, shadow, her. No cut.'],
+['','10','Elementalist: hold it',
+ sky('#3a3550','#a8744e')+land(152,'#39422b')+back(60,380,96,30,'#2a2f36',8)+
+ [0,1,2,3,4].map(i=>poly(`${96+i*30},152 ${100+i*30},${[70,78,92,110,128][i]} ${114+i*30},${[70,78,92,110,128][i]} ${118+i*30},152`,i<2?'#5d564b':'#6f675a')).join('')+
+ path('M98,100 l14,-6 M128,112 l14,-8','none','#1a1712',2)+poly('104,62 112,50 118,64','#5d564b')+
+ man(44,156,32,'#0c0c0c',2),
+ 'On one knee, both hands on the ground. A line of stone columns comes up under the creature\'s flank, one after another, to pin it. They hold for one breath. Then they snap in order, like teeth.',
+ '', 'From beside her, along the line of columns.'],
+['','11','Blood mage: from inside',
+ sky('#3a3550','#a8744e')+back(-40,360,150,34,'#2a2f36',9,4)+
+ [[150,112,170,36],[168,112,186,58],[184,114,214,44],[160,116,140,62]].map(p=>poly(`${p[0]-7},${p[1]} ${p[2]},${p[3]} ${p[0]+7},${p[1]}`,'#9c1f24')).join('')+
+ man(60,160,34,'#0c0c0c',1)+line(68,130,74,120,'#9c1f24',2.4)+path('M74,120 q40,-30 80,-6','none','#9c1f24',1.4,.7),
+ 'She opens her own palm with a knife and holds the hand up. Red spikes the size of trees come up out of the cracked plate, from the inside.',
+ '', 'Her raised hand close in the foreground, the spikes beyond it.'],
+['','12','Maren: the lance',
+ sky('#2a2740','#8a6a58')+back(-40,360,150,34,'#2a2f36',9,4)+
+ path('M168,0 L176,118','none','#fff6d8',7,.9)+path('M178,0 L170,118','none','#1a1030',6,.9)+circ(173,120,20,'#fff6d8',.35)+circ(173,120,10,'#1a1030',.5)+
+ poly('150,116 164,104 172,122','#8c3b2c')+poly('178,122 190,102 200,118','#8c3b2c')+path('M160,124 l26,0','none','#ffb070',3)+
+ man(70,160,36,'#0c0c0c',1)+circ(80,128,4,'#fff6d8')+circ(62,128,4,'#1a1030'),
+ 'Maren brings both hands together, one bright, one dark. A lance of the two wound round each other comes down out of the sky onto the same plate. The plate splits open. This is what they came to do.',
+ '"Iron! Now!"', ''],
+['','13','The iron goes in',
+ sky('#2a2740','#8a6a58')+land(150,'#39422b')+back(150,400,96,34,'#2a2f36',7,1)+
+ cart(74,150,.95)+line(102,106,214,84,'#c9b38a',2.2)+line(214,84,224,82,'#8a8f96',3)+path('M108,104 q10,-10 20,-2','none','#ddd',1.2,.6)+
+ path('M30,152 l-22,4 M34,158 l-24,6','none','#2c2015',3)+man(40,116,20,'#111',1)+man(60,114,20,'#111')+man(128,150,24,'#111',1),
+ 'The harpoon engine on the cart fires. A barbed iron as long as a man goes into the crack to its socket. The line runs out smoking and comes taut, and the whole cart lurches and starts to slide on its skids, ploughing two furrows, hunters throwing themselves on to add their weight. For a moment it is working. This is how these things are killed: you hold on and let it run until it tires.',
+ '', 'Along the line, from the cart to the wound. The whaling picture.'],
+['','14','The ground goes',
+ sky('#2a2740','#8a6a58')+path('M0,70 L96,74 L120,180 L0,180 z','#39422b')+path('M320,60 L236,70 L214,180 L320,180 z','#39422b')+rect(96,74,140,106,'#07090c')+
+ path('M150,6 q14,-10 30,-4 q10,-6 16,4 q14,10 12,30 q6,18 -4,36 l-50,0 q-8,-18 -2,-36 q-8,-18 -2,-30 z','#cfe6ff',.16)+
+ `<g transform="rotate(24 170 110)">${cart(170,120,.7)}</g>`+line(190,98,236,180,'#c9b38a',1.6)+
+ `<g transform="rotate(-30 128 126)">${man(128,136,20,'#111',4)}</g>`+`<g transform="rotate(50 206 150)">${man(206,160,18,'#111',1)}</g>`+rect(140,92,10,8,'#3b3026')+poly('138,90 152,86 150,94','#7a6a4a'),
+ 'It has not attacked anyone. It finishes turning over, and that is all it does. The ground between the cart and the creature goes, then the ground under everything. The line, still fast, pulls the cart in after it. The bear of light goes out. The cage\'s cloth tears off as it falls beside you.',
+ '', 'Looking up from inside the hole as the sky gets small. Cut to black. Water. The sound of a waterfall.'],
+['Scene 3 · the pit (the game begins)','15','One order',
+ sky(...PIT)+rect(150,20,14,96,'#cfe6f2',.8)+rect(132,40,6,76,'#cfe6f2',.5)+poly('150,6 157,34 164,6','#7fd0ff')+circ(157,18,16,'#7fd0ff',.2)+
+ path('M196,116 q20,-60 60,-66 q30,4 34,66 z','#3a2a1c')+land(116,'#10382e')+rect(60,112,200,10,'#0e2f48')+
+ poly('0,150 120,140 200,150 320,144 320,180 0,180','#1c2a1e')+
+ `<g transform="rotate(8 250 158)">${cart(250,160,.5,'#141310',false)}</g>`+
+ man(196,162,30,'#2a1c12',3)+line(204,156,180,140,'#2a1c12',3)+circ(214,160,3,'#ffb040')+circ(214,160,10,'#ffb040',.15)+
+ man(120,168,40,'#0c0c0c'),
+ 'The first frame of play, as it is today: the pit, the waterfall under the great crystal, the wrecked cart. Maren lies beside her lantern and it is plain she will not get up. She points at the waterfall and gives one order. Then the hand comes down. Her notched token is in it.',
+ '"See the waterfall? The stones beside it go all the way up. It\'s the only way out … Go. That\'s an order."', 'Control is the player\'s from the first word. From here on nobody tells you anything.'],
+['','16','It is still here',
+ sky(...PIT)+land(110,'#10382e')+path('M40,140 Q160,60 280,140 z','#17463a')+path('M70,122 Q160,74 250,122','none','#0a1f1a',3)+
+ back(110,210,96,10,'#2a2f36',5)+poly('104,104 160,84 216,104 160,98','#07090c')+
+ [70,250].map((x,i)=>tree(x,128,26,'#0e2a1c',i?14:-14)).join('')+
+ [[24,150],[44,156],[296,152],[280,160]].map(p=>path(`M${p[0]},${p[1]} l6,-6 l6,6 l-4,0 l0,5 l-4,0 l0,-5 z`,'#c9c2b0')).join('')+
+ man(160,172,26,'#0c0c0c'),
+ 'Later, in the open ground on the way to the waterfall. First every animal stops and faces the same way. Then the ground bows into a hill that was not there and splits along its top. A length of the same plated back slides past in the seam, and sinks. The hill stays: a new ridge with a torn crest, for good.',
+ '', 'In play, no cut, no words. The second of two; the first is only a swell passing under the grass.'],
+['Scene 4 · the top','17','Dead. All of them.',
+ sky('#9fc4e6','#f0e6c8')+land(126,'#5a6b3a')+poly('0,126 80,118 320,124 320,180 0,180','#5a6b3a')+path('M0,180 L0,150 Q60,138 96,180 z','#0b0d10')+
+ poly('250,100 262,70 274,100','#b9b3a4')+poly('276,104 284,84 292,104','#b9b3a4')+rect(246,100,50,6,'#8f897c')+
+ line(120,60,120,126,'#3a3126',2)+line(120,60,150,126,'#c9b38a',1.4)+rect(160,112,22,14,'#3b3026')+circ(171,119,3.4,'#b08a3a')+
+ man(64,158,44,'#0c0c0c')+man(122,150,42,'#1c2430')+
+ [[188,128,1],[212,126,0],[234,130,2],[256,127,0],[280,130,0]].map(p=>man(p[0],p[1],22,'#1c2430',p[2])).join(''),
+ 'Daylight for the first time. A working camp at the lip of the hole: a rope line, crates with the crowned seal, five hunters each busy at their own kit, a road, towers far off. Nobody is impressed. The captain asks where the rest of your column is. Then: nobody comes out of that a recruit, first notch; and he is not walking two days with that thing under the road and you empty-handed. Pick someone. You walk up to one of the five, and that is the class you become.',
+ '"Where\'s the rest of your column?" — "Dead. All of them." — "Strike the rope. Nobody\'s coming up."', 'The five: Champion, Shadow Reaver, Elementalist, Blood mage, Dual mage.'],
+];
+let h='',open=false;
+for(const [sec,n,t,art,d,q,cam] of F){
+  if(sec){ if(open) h+='</div>'; h+=`<h2>${sec}</h2><div class="grid">`; open=true; }
+  h+=`<figure><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t}">${art}</svg><figcaption><div class="n">FRAME ${n}</div><div class="t">${t}</div><div class="d">${d}</div>${q?`<div class="q">${q}</div>`:''}${cam?`<div class="cam">${cam}</div>`:''}</figcaption></figure>`;
+}
+document.getElementById('out').innerHTML=h+'</div>';
+</script></body></html>

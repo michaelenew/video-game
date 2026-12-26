@@ -45,7 +45,7 @@ impl World {
     /// place the world is in.
     pub fn den_id(&self) -> crate::arena::ArenaId {
         match self.valley.den {
-            Some(d) if self.valley.on && self.hunting() => d,
+            Some(d) if self.valley.on && self.creatures_here() => d,
             _ => self.arena,
         }
     }
@@ -56,11 +56,11 @@ impl World {
     /// everywhere but a valley hunt.
     pub fn den(&self) -> Den {
         let here = self.arena();
-        if !self.valley.on || !self.hunting() {
+        if !self.valley.on || !self.creatures_here() {
             return Den::of(here);
         }
         let id = self.den_id();
-        let atlas = atlas::valley();
+        let atlas = atlas::of(self.arena);
         let (Some(home), Some(now)) = (atlas.placed(id), atlas.placed(self.arena)) else {
             return Den::of(here);
         };
@@ -115,7 +115,7 @@ impl World {
     /// them? Always, while somebody carries its egg. Otherwise a creature
     /// that hunts, or has been roused; never a skittish one, which runs.
     pub fn pursuing(&self) -> bool {
-        if !self.valley.on || !self.hunting() {
+        if !self.valley.on || !self.creatures_here() {
             return false;
         }
         if self.egg_carrier().is_some() {
@@ -154,7 +154,8 @@ impl World {
     /// **Once a frame, in a valley hunt**: count the time far from home,
     /// give up, walk home, settle.
     pub(crate) fn step_roam(&mut self) {
-        if !self.valley.on || !self.hunting() {
+        // The Underfall's herd lives where it stands: no den to give up for.
+        if !self.valley.on || !self.creatures_here() || crate::underfall::is(self.arena) {
             return;
         }
         // Its egg is being carried off: it never gives up.
@@ -286,6 +287,18 @@ pub fn way_toward(ground: &Terrain, from: V3, goal: V3, yaw: Fx, radius: Fx) -> 
 /// walked round and no doorway in it. What a creature close to whoever it is
 /// after asks, so its own brain keeps the say unless something is in the way.
 pub fn detour(ground: &Terrain, from: V3, goal: V3, yaw: Fx, radius: Fx) -> Option<V3> {
+    detour_as(ground, from, goal, yaw, radius, None)
+}
+
+/// [`detour`] for a body that may swim ([`Swim`]).
+pub fn detour_as(
+    ground: &Terrain,
+    from: V3,
+    goal: V3,
+    yaw: Fx,
+    radius: Fx,
+    swim: Option<Swim>,
+) -> Option<V3> {
     let (goal, door) = match ground.atlas() {
         Some(atlas) => {
             let via = through_doors(atlas, ground.origin(), from, goal);
@@ -300,7 +313,7 @@ pub fn detour(ground: &Terrain, from: V3, goal: V3, yaw: Fx, radius: Fx) -> Opti
         return door.then_some(goal);
     }
     let base = math::atan2_turns(to.z, to.x);
-    let floor = ground.relief_at(from.x, from.z);
+    let floor = held_to(ground, from, swim);
     let start = V3::new(from.x, floor, from.z);
     let reach = probe.min(dist.max(radius));
     for n in 0..=6 {
@@ -319,7 +332,7 @@ pub fn detour(ground: &Terrain, from: V3, goal: V3, yaw: Fx, radius: Fx) -> Opti
                 continue;
             }
             let dir = V3::from_turns(heading);
-            if open_along(ground, start, dir, reach, radius) {
+            if open_along(ground, start, dir, reach, radius, swim) {
                 return if n == 0 {
                     door.then_some(goal)
                 } else {
@@ -333,11 +346,18 @@ pub fn detour(ground: &Terrain, from: V3, goal: V3, yaw: Fx, radius: Fx) -> Opti
 
 /// Is the way `length` along `dir` from `start` (on the floor) walkable, in
 /// three steps?
-fn open_along(ground: &Terrain, start: V3, dir: V3, length: Fx, radius: Fx) -> bool {
+fn open_along(
+    ground: &Terrain,
+    start: V3,
+    dir: V3,
+    length: Fx,
+    radius: Fx,
+    swim: Option<Swim>,
+) -> bool {
     let mut at = start;
     for k in 1..=3 {
         let p = start.add(dir.scale(length.mul(Fx::ratio(k, 3))));
-        match step_onto(ground, at, p, radius) {
+        match step_onto_as(ground, at, p, radius, swim) {
             Some(y) => at = V3::new(p.x, y, p.z),
             None => return false,
         }
@@ -353,7 +373,45 @@ fn open_along(ground: &Terrain, start: V3, dir: V3, length: Fx, radius: Fx) -> b
 /// does: `Terrain::fence`). Only a climb is refused on a steep slope, so a
 /// body a charge left on one can always walk off it.
 pub fn ground_step(ground: &Terrain, from: V3, to: V3) -> Option<Fx> {
-    let y = ground.relief_at(to.x, to.z);
+    ground_step_as(ground, from, to, None)
+}
+
+/// **A body that swims**, where it would otherwise walk the bed
+/// (`FightDecl::swims`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Swim {
+    /// In water deeper than this its feet are held this far under the
+    /// surface.
+    pub draught: Fx,
+    /// It will go into water over `water_roam_deep` now. Once in it, it may
+    /// always move about and out whatever this says.
+    pub enters: bool,
+    /// Its pace afloat, as a share of its pace on foot.
+    pub pace: Fx,
+}
+
+/// The height a body's feet are held to under `at`: the land, or for a
+/// swimmer in water deeper than its draught, its draught under the surface.
+pub fn held_to(ground: &Terrain, at: V3, swim: Option<Swim>) -> Fx {
+    let land = ground.relief_at(at);
+    match (swim, swim.and_then(|_| ground.water_depth_at(at))) {
+        (Some(s), Some(deep)) if deep > s.draught => land.add(deep).sub(s.draught),
+        _ => land,
+    }
+}
+
+/// [`ground_step`] for a body that may swim: the rise, the drop and the slope
+/// are judged over where its feet would be held ([`held_to`]), so the bed
+/// under deep water is nothing to it.
+pub fn ground_step_as(ground: &Terrain, from: V3, to: V3, swim: Option<Swim>) -> Option<Fx> {
+    // Where it is going, asked from the height of its feet.
+    let ahead = V3::new(to.x, from.y, to.z);
+    let y = held_to(ground, ahead, swim);
+    let floats = swim.is_some() && y > ground.relief_at(ahead);
+    let from = match swim {
+        Some(_) => V3::new(from.x, held_to(ground, from, swim), from.z),
+        None => from,
+    };
     if !ground.inside(V3::new(to.x, y, to.z)) {
         return None;
     }
@@ -361,10 +419,30 @@ pub fn ground_step(ground: &Terrain, from: V3, to: V3) -> Option<Fx> {
     if rise.raw() > t::roam_step().raw() || rise.neg().raw() > t::roam_drop().raw() {
         return None;
     }
+    // **Deep water is a wall to a body on foot**, going in: a step into
+    // water over `water_roam_deep` is refused unless it is no deeper than
+    // where the body stands, so what is in it can always walk out
+    // (`crate::water`; the lake is a place to wade, not a road).
+    if let Some(deep) = ground.water_depth_at(ahead) {
+        if deep.raw() > t::water_roam_deep().raw()
+            && !swim.is_some_and(|s| {
+                // Going after somebody, or in it already.
+                s.enters
+                    || ground
+                        .water_depth_at(from)
+                        .is_some_and(|here| here.raw() > t::water_roam_deep().raw())
+            })
+            && ground
+                .water_depth_at(from)
+                .is_none_or(|here| here.raw() < deep.raw())
+        {
+            return None;
+        }
+    }
     // Up land steeper than a body can climb: the step's own slope, rise
     // over run, so walking along a steep bank or out of a dip is never a
     // climb it is refused.
-    if rise.raw() > 0 && ground.on_land(to.x, to.z) && steeper(rise, to.sub(from)) {
+    if rise.raw() > 0 && !floats && ground.on_land(ahead) && steeper(rise, to.sub(from)) {
         return None;
     }
     Some(y)
@@ -383,11 +461,28 @@ fn steeper(rise: Fx, run: V3) -> bool {
 /// ground allows it ([`ground_step`]) and no solid it could not step over
 /// stands within `radius` of it. What the steering looks ahead with.
 pub fn step_onto(ground: &Terrain, from: V3, to: V3, radius: Fx) -> Option<Fx> {
-    let y = ground_step(ground, from, to)?;
+    step_onto_as(ground, from, to, radius, None)
+}
+
+/// [`step_onto`] for a body that may swim.
+pub fn step_onto_as(
+    ground: &Terrain,
+    from: V3,
+    to: V3,
+    radius: Fx,
+    swim: Option<Swim>,
+) -> Option<Fx> {
+    let y = ground_step_as(ground, from, to, swim)?;
     let at = V3::new(to.x, y, to.z);
     let step = t::roam_step();
     for s in ground.around(at, radius) {
-        if s.max.y.raw() <= y.add(step).raw() || ground.hangs(&s) {
+        // **A layer resting on another is not a ceiling**: a boulder is
+        // stacked, and its upper layers begin a step off the floor -- a gap
+        // no body goes under. Only what hangs higher than that is walked
+        // beneath (a vault, a bridge). Skipping every hanging solid let the
+        // stalk walk straight at a boulder and climb it layer by layer.
+        let ceiling = ground.hangs(&s) && s.min.y.raw() > y.add(step).raw();
+        if s.max.y.raw() <= y.add(step).raw() || ceiling {
             continue;
         }
         if s.side_push(to.x, to.z, radius, y, s.max.y).is_some() {

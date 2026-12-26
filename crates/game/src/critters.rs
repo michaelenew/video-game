@@ -384,10 +384,13 @@ fn held(sp: &Species, c: &Critter, stance: Option<crate::species::Stance>) -> He
             h.roll = 0.45;
             h.pitch = 0.2;
         }
-        // On its side, and fading as the corpse runs out.
+        // Over on to its side by its death clock, and fading as the corpse runs
+        // out.
         (is::DEAD, _) => {
             let corpse = sim::critter::stat(sp, c.kind, CritterField::Corpse).max(1) as f32;
-            h.roll = std::f32::consts::FRAC_PI_2;
+            let died = sim::critter::died(sp, c).unwrap_or(0) as f32;
+            let tall = sim::critter::stat_fx(sp, c.kind, CritterField::Height).to_f32_for_render();
+            h.roll = std::f32::consts::FRAC_PI_2 * view::wild::toppled(died, tall);
             h.stride = 0.0;
             h.tail = 0.0;
             h.left = (c.timer as f32 / corpse * 4.0).clamp(0.0, 1.0);
@@ -427,6 +430,7 @@ pub fn place(
     sim: Res<crate::Sim>,
     sighted: Res<crate::sighted::Sighted>,
     coats: Res<Coats>,
+    waders: Option<Res<crate::waders::Waders>>,
     mut bits: Query<(
         &Bit,
         &mut Transform,
@@ -456,6 +460,16 @@ pub fn place(
         };
         let sp = cur.sp();
         let c = &cur[slot];
+        // The herd of waders is drawn as animals (`crate::waders`), and the
+        // Meadow's far herds as one shape each (`crate::far_waders`).
+        if (pool == 0 && waders.is_some() && crate::waders::draws(cur.species))
+            || (pool > 0
+                && cur.species == sim::species::SpeciesId::LAKESTILTS
+                && crate::far_waders::draws(sim.cur.arena))
+        {
+            *visible = Visibility::Hidden;
+            continue;
+        }
         if !c.present() || (c.state == is::DEAD && c.timer == 0) {
             *visible = Visibility::Hidden;
             continue;

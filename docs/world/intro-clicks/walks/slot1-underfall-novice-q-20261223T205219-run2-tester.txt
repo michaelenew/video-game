@@ -1,0 +1,83 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Read help and started `underfall novice-q`. I woke among splintered boards with a sword, spear and hammer. Ahead were a huge grey column with water falling, and a roof overhead.
+   frame 22: Looked all round. Saw the brackenmaw 90 m off, the lakestilts, and green beams where loot lay.
+   frame 291: Walked to the wreck.
+   frame 353: Took a salve pot. The jerkin had already been taken.
+   frame 517: Swapped the jerkin for the mail coat (50%, but a slower dodge).
+   frame 1174: Took the second salve.
+   frame 1654: Watched the herd. `go c0` refused because the way was over ground I had not seen.
+   frame 1970: The brackenmaw lunged and a young lakestilt went down under it.
+   frame 2089-3289: The herd bolted. The brackenmaw dragged its kill and fed while I stood watching.
+   frame 3678: Walked up to it with the hammer. It wound up a pounce and an amber shape showed on the floor.
+   frame 3725: Dodged sideways. I was unhurt and it was left open.
+   frame 3769-4297: First blows (35, 146, 208). I then handed the fight to the `fight` bot. Crawlers and small four-legged things joined in.
+   frame 4801: The brackenmaw limped away to its den, bleeding, at 2308/7000.
+   frame 4861: Used a salve (783 to 1000).
+   frame 5092-6390: Followed its blood and drag marks through water and grass until I found it lying still, flank heaving.
+   frame 7590: Left it alive and watched for 20 s. I spotted green beams up a cliff.
+   frame 7670: Looked straight up and saw blue sky through a hole in the roof ("lid hole"), with steps up its side.
+   frame 8019: While I walked off, the brackenmaw got up behind me and pounced.
+   frame 8567: Fought it (again mostly through the bot) and it fell.
+   frame 8567-9167: Lakestilts came over, heads low over the fallen.
+   frame 11832: Walking toward the crag. "The hunt is won -- the world goes on".
+   frame 11986: My mail popped. "held nothing: you have a class now, and the wreck's pieces are not for it".
+   frame 14635: Walked toward the waterfall until the walk stalled.
+   frame 14720: Looked up at the falls: a white column with loose stones hanging in a curve up to the roof.
+   frame 17343: Swam to its foot.
+   frame 21067: Climbed. I was on a floating stone at y119.
+   frame 21127: Looked down on the stones and the water.
+   frame 23299: Climbed to y197, out into open sky, with a tower and a jagged mountain.
+   frame 26303: Walked to the mountain and found stairs around it.
+   frame 30337: Climbed 11 steps to y213.5. The next ledge was 8.2 m up, too high.
+   frame 30707-30849: Tried jump, spear, hammer, crouch and dodge up there. I heard the swings.
+   frame 38149-40621: Walked back to the lid hole.
+   frame 40940: Stood at its edge and looked down on the whole Underfall, with the lakestilts and the loot beams.
+
+2. The moments
+   Arrival:
+     Expected: a small starting room or a path.
+     Happened: a wreck on a shelf above an enormous cave with water, forest and a column of falling water. I looked all round before walking. Frames 0-22.
+   First sight:
+     Expected: the big thing to come at me.
+     Happened: the brackenmaw was 90 m off, minding the herd. I stopped and watched it hunt and feed for over 20 s of game time instead of going to it. Frames 1654-3289.
+   First fight:
+     Expected: to be flattened, with 1000 hp against 7000.
+     Happened: the amber shape warned me, I dodged, and then I hit it while it was open. My sword did far more than my hammer's first 35. It hit me for only 30 at a time through the mail. It was easier than I expected, especially once the bot was doing the swinging. Frames 3678-4801.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 1654: `go c0` would not move because the ground was unseen. I used `do approach` instead.
+   frame 7590-9383: I took the green beams on the cliff for new treasure. From the heights they sat at, I later worked out they were probably the wreck pieces I had left behind, but I did not check.
+   frame 11856: `go crag` said no jump from there landed anywhere nearer. Frames 11896-11986 were a screen full of the underside of a tree. I gave up on the crag.
+   frame 11986: Confused. It said I had a class now, but the line still said "novice" and `kit` still said Novice. I did not know what I had gained, and I had lost my armour and salve.
+   frame 14635: The walk to the waterfall stalled. I looked round and tried again.
+   frame 23363: `go -130 620` stopped at a 6 m face.
+   frame 26303-27628: Lost at the foot of the mountain. `climb mountain` said the steps ended at 0 steps while I could see stairs. I walked round and looked from several spots until a climb worked from another side (30337).
+   frame 30337-30849: Stuck under an 8.2 m face. A held jump did nothing I could see.
+   frame 31000-40621: Mildly bored on the long walk back over flat, empty ground.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40940: at the edge of the lid hole, looking down. It was something else: I had passed the time and frame minimums and decided this was a good place to end. The hunt had been won at 11832 and I was alive.
+   What I still wanted to do next: find a way past the 8 m ledge to the top of the mountain, go to the tall tower, visit the crag with the skeleton shape, and get close to the six-legged and two-legged creatures that came into view around frame 11832. Nothing in the game stopped the last three. I decided to stop.
+
+4. I wish I could ...
+   ... see what my "class" was and what it gave me (frame 11986, after the message).
+   ... ask where the stairs on the mountain begin, or have `climb` point me there (frames 26363-27188).
+   ... get the camera out from behind my own back when it covered what I was watching (frames 1970-3289 and 9167, beside the carcass).
+   ... see over or past the tree when I looked up at the crag (frame 11896).
+   ... do something with the fallen brackenmaw, such as inspect or take from it (frame 9167).
+
+5. It would be cool if ...
+   ... the win said what changed for me, not only that the wreck's pieces popped (frame 11986).
+   ... the herd did something more over the dead brackenmaw, since their coming over was one of my favourite things (frames 8567-9167).
+   ... there were something to find on the open ground up top, especially between the mountain and the hole (frames 31000-40621).
+
+6. Would I go on? Why, or why not?
+   Yes. The blood trail to a wounded animal (frames 4801-6390) and coming out of the cave into the sky by climbing the falls (frame 23299) made me want to see what else is out there. The tower and the mountain top are unreached. The long flat walks and the climbs that refused without showing me where to go would wear on me.
+
+7. Answers at pauses
+   The game did not ask a question at a pause.
+
+Notes on how I played: much of the fighting, walking and climbing was done with the game's bot verbs (`fight`, `go`, `climb`) rather than raw keys.

@@ -1,0 +1,4 @@
+start underfall dualmage; look 90 -10; wake -new
+do goto -6 120 5s
+do goto -6 120 5s
+watch 6s

@@ -263,7 +263,7 @@ fn follow(
     let size = TILE_M as f32;
     built.levels.retain(|t, _| st.tiles().contains_key(t));
     built.sizes.retain(|t, _| st.tiles().contains_key(t));
-    let atlas = atlas::valley();
+    let atlas = atlas::of(w.arena);
     // What wants placing, nearest first.
     struct Want {
         near: f32,
@@ -383,7 +383,9 @@ impl Splats {
                 let z = z0 + j as f32 * step;
                 let (normal, slope) = crate::land::ground_normal(atlas, x, z);
                 let (flow, kind) = crate::land::stroke_kind_at(atlas, x, z, slope);
-                let h = atlas.relief_at(fx(x), fx(z)).to_f32_for_render();
+                let h = atlas
+                    .relief_at(sim::atlas::lower_land(fx(x), fx(z)))
+                    .to_f32_for_render();
                 let way = look::strokes::way_on_ground([x, h, z], normal, flow, kind[0]);
                 [h, normal[0], normal[2], way[0], way[2], kind[0], kind[1]]
             })

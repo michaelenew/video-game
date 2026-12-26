@@ -102,8 +102,15 @@ fn hashed(class: Class, seed: u32, frames: u32) -> u64 {
 // least `air_drift_floor`, a lip is landed on, and a ledge is caught out of a
 // move's recovery (feel-log.md). Every scripted hunter jumps and steers.
 const PINNED: [(Class, u32, u64); 7] = [
-    (Class::Champion, 0x2545_F491, 0x2ac87545cef89d96),
-    (Class::Champion, 7, 0x9f615d4cb681ef56),
+    // **Every hunt but the Blood mage's moved 2026-12-23, deliberately**: "wounded
+    // animals commit harder" is a bonus on a move that fits, no longer a
+    // reason to throw one that does not (`Monster::appetite`, feel-log.md).
+    // The Reaver, Blood mage, Dual mage and Elementalist moved 2026-12-08,
+    // deliberately: their damage on a creature (`tuning::creature_worth`), and
+    // the Dual mage's hand throwing her majors with both bars full
+    // (feel-log.md, 2026-12-08). The Champion and the Bulwark did not.
+    (Class::Champion, 0x2545_F491, 0x9793fa937122ee00),
+    (Class::Champion, 7, 0xa05ac8d30c152084),
     // Moved 2026-10-01, deliberately: the class layer throws his shield to
     // close on a window five to eleven metres off, leaps to it and Slams out
     // of the leap (`hunt::class`, `Hands::throw_in`), where it had handed
@@ -114,7 +121,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-13, deliberately, with the Elementalist's: slopes, steps
     // and lips -- the steep-ground wall is the footing, and the arena's rim
     // is land, which the scripted hunt walks into. See feel-log.md.
-    (Class::Bulwark, 101, 0x1a5f219b1b6eb322),
+    (Class::Bulwark, 101, 0x399e1c1171cae7fc),
     // Moved 2026-10-01 by the class layer (`hunt::class`): the Dual mage's
     // hands are kept on the side that does not burn her, her finishers are
     // thrown into the windows the plan finds, and she goads her bars between
@@ -134,7 +141,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // annihilation where it was a second jump on a tier.
     // Moved 2026-11-08: Q and E on the press, the hop a push, the
     // annihilation a disengage, slipping past bodies.
-    (Class::DualMage, 2_222, 0xe68f402b7b25e0c8),
+    (Class::DualMage, 2_222, 0xe98371fbe384afde),
     // Added 2026-10-01 with the class layer, so that what it does with the
     // shadow, the fire and the pools is pinned as the plan's moves are.
     // Moved 2026-10-09, deliberately: her clicks in the air and off the
@@ -149,7 +156,9 @@ const PINNED: [(Class, u32, u64); 7] = [
     // holds the tally, the lotus is thrown to the crosshair with the shadow at
     // her heel, Gallows ends on a body under the crosshair (the promise card,
     // exploration 0040).
-    (Class::ShadowReaver, 31, 0xf34cc78683ad6591),
+    // Measured again 2026-12-23, hers alone: both of the changes above and the
+    // world line's (creatures, water, land) in one build.
+    (Class::ShadowReaver, 31, 0xb826affc189f53da),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.
@@ -162,7 +171,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // wind, a higher Updraft). Nobody else's moved.
     // And 2026-11-08: `Q` on a creature's back is her weak push, as on the
     // floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 59, 0x7331ab1f350b13ad),
+    (Class::Elementalist, 59, 0x46908c4cc90c4741),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks
     // (the class layer presses her scythe and her Grasp through the buttons
     // it learns), and creatures bleed. See feel-log.md. Again the same day
@@ -201,8 +210,18 @@ const PINNED: [(Class, u32, u64); 7] = [
     // (feel-log.md, 2026-11-06).
     // Moved again 2026-11-08, deliberately: a held click is the held move,
     // never the tap first, and does not repeat (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 83, 0x4dcde50257abd8e6),
+    (Class::BloodMage, 83, 0x9a8b502ea2bba999),
 ];
+
+// The Champion's two, the Reaver's and the Blood mage's moved 2026-12-23,
+// deliberately: a blow on a soft place while the animal is down no longer
+// counts toward putting it down again (`Monster::take_hit`). Forty hunts a
+// class against the Ridgeback, Mantis, Mireback and Hornback came out the
+// same to within one hunt (feel-log.md).
+
+// The same four again the same day, with no change to play: they are the hunts
+// it dies in, and a dead creature has a clock its fall is drawn by
+// (`Monster::died`), which is in `state_checksum`.
 
 #[test]
 fn the_scripted_ridgeback_hunt_is_bit_identical() {

@@ -1,0 +1,19 @@
+### slot 1: underfall bloodmage
+- **Played**: 38306 frames = 638 s of game time (10:38), 62 commands; began 22:24:54, ended 22:26:51 (log time).
+- **Started**: `start underfall bloodmage`
+- **First looked**: f3346 `look 0`; f3376 `look 90`; f4623 `look 180; step 40`; f4663 `look 270; step 40`
+- **First went**: f474 `do goto -10 116 30s`; f3496 `raw w 120`; f3642 `do approach c0 20s`; f5094 `do goto -10 180 20s`; f6191 `do goto -10 300 60s`
+- **Positions** (frame @x,z y): f0 @-21,24 y45; f1132 @-7,113 y-1; f1877 @-28,97 y1; f3346 @-28,104 y-0; f3773 @-24,134 y-1; f9125 @-229,513 y-1; f14038 @98,498 y-3; f38306 @40,77 y1
+- **Farthest from the start**: 1112 m at f23992; ended 81 m from the start at f38306 (turned back: it ended well inside its farthest point).
+- **Lures reached** (marker `^lure (reached|seen): `): f474 `lure seen: B1`; f474 `lure seen: B1.top`; f474 `lure seen: B3.1`; f474 `lure seen: B3.2`; f474 `lure seen: B3.3`; f474 `lure seen: B3.4`; f547 `lure seen: B3.5`; f666 `lure seen: B2.foot`; f840 `lure seen: B2.top`; f840 `lure seen: a blue shard`; f9095 `lure seen: A3 gallery`; f9095 `lure seen: B2.brink`; f14038 `lure seen: a ring of old rope-stone`; f14038 `lure seen: a bone whistle`; f14038 `lure seen: a green shard`; f14038 `lure seen: a knot of pale feathers`; f16014 `lure seen: a stone bowl`
+- **Stuck / refused**: f3346 `do attack m0 30s` -> error no_target: nothing in view or remembered to aim at -- turn to find it (`look`, `step`); `obs` lists what; f4493 `do auto c0 20s` -> woke: stuck t=4493 ran=720f hp=956/1000 why="stuck: not getting anywhere: lost sight of it"; f4583 `do auto near 30s` -> woke: stuck t=4583 ran=90f hp=956/1000 why="stuck: not getting anywhere: lost sight of it"; f23992 `do goto 700 900 90s` -> woke: stuck t=23992 ran=4206f hp=844/1000 why="stuck: no nearer the goal for 25s (best 54 m off, now 60 m)"; f38306 `do goto 0 0 120s` -> woke: stuck t=38306 ran=7114f hp=844/1000 foes=10 nearest=c8@55.7m why="stuck: no nearer the goal for 25s (bes
+- **Stalls** (within 4 m for 15 s or more): f2005-f3376 (23 s) at -26,101; f3642-f4703 (18 s) at -24,134
+- **Deaths / put back**: none
+- **Last reply** f38306 after `do goto 0 0 120s`: woke: stuck t=38306 ran=7114f hp=844/1000 foes=10 nearest=c8@55.7m why="stuck: no nearer the goal for 25s (best 73 m off
+- **What it said it wanted** (its words):
+  - - See a map or have a hint about where things are (I was walking blind toward (500,700)).
+  - - Tell what hit me. Spike self-damage and the f/e/r costs just read "from nowhere you can place".
+  - - Catch the lakestilt herd. I never killed one.
+- **Why it said it stopped** (section 3b):
+  - frame 38306: standing at (40,77) after a `goto 0 0` that ended "stuck". Reason: something else. My session clock reached 10:38, so I ended there.
+  - What I still wanted to do: reach the Brackenmaw's den and corpse, and try Coagulate and the f/e/r moves properly. I stopped only because I decided to.

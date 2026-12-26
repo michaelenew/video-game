@@ -1,0 +1,86 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_range as Elementalist. I was swimming in a huge roofed cavern with a brackenmaw (6999 hp) 23 m ahead.
+   frame 22: Turned all the way round (roof 130 m up, tall masses on most sides).
+   frame 142: Looked behind me and saw pillars, waterfalls, a tower and a spiral of floating debris.
+   frame 442: Tried to swim there ("go course swim"). The brackenmaw came alongside, winding up a snap.
+   frame 448-554: Dodged, then left-clicked: it went from 6999 to 6987.
+   frame 624: Right-clicked, took its snap (-130).
+   frame 756: Tried Q and E. A blow landed for 176.
+   frame 934: Tried F, R and middle click and took three more blows (540 hp). "get away" answered "cannot" because of the water.
+   frame 1120-1380: Swam to dry ground by hand.
+   frame 1434-1515: Saw a stepped crag and a big cone behind the brackenmaw, dodged, set off.
+   frame 3087 (seen in the walk's event list): "the brackenmaw limps away to its den".
+   frame 5470: The walk to the crag stalled 87 m short.
+   frame 7049: Walked to the "course", a column with floating stones round it.
+   frame 7089: Looked up and saw a hole in the roof with blue sky and stones hanging in it.
+   frame 7119-12425: Had the bot climb the stones, up to y 197, onto the surface.
+   frame 12449-12549: Looked round: plains, a tall ledged tower, a stepped mountain, a patch of green stumps and red logs, two spires.
+   frame 12609-12789: Walked to a blue cylinder that turned out to be me, seen from behind. Tried "take": nothing there.
+   frame 14629-15341: Aimed for the tower and walked past it.
+   frame 15736-17105: Tried to climb the tower. By hand I got onto a 3 m drum at its base (y 193, seen at frame 17206).
+   frame 17705: The climb command walked me back off it.
+   frame 19875-19995: Walked to the stepped mountain. Climb said the steps end and did 0 steps.
+   frame 20125-21184: Walked round its base looking for the first step.
+   frame 21238-21453: Tried air ball while jumping and looking down: it lifted me 6.5 m (y 196.5).
+   frame 21763-22323: Chained it to y 197.6 and tried to get up the mountain. Failed.
+   frame 24837-32711: Long walk to the lip of the hole and back across the plain. Looked down at the cavern (frame 27591).
+   frame 33467-33553: Fired cataclysm and fire pillar at nothing, to see them.
+   frame 33857-34332: Found the hole's edge by heading for the falling water and looked down at the water and stones.
+   frame 34442-35028: Jumped in. Watched the herd and the floor come up, and popped an air ball on the way down.
+   frame 35264: "fell -- you wake at -21,24, whole", 1000 hp.
+   frame 35318-35718: From a height saw the brackenmaw lying still, a herd with a LEADER, a red wooden structure and red stakes. Watched for 6 s.
+   frame 36307: Walked up to the lying brackenmaw.
+   frame 36347-36479: It was up and prowling. I used E and middle click (62 damage) and took a pounce (-150).
+   frame 36479-36683: "get away" said "cannot", so I backed off by hand with a dodge and updraft.
+   frame 36769-36851: Looked at the herd; tried crouch and the two side buttons (a "quake" state appeared).
+   frame 37213-37237: Walked into the field of red stakes by a blood sign and looked round one last time.
+
+2. The moments
+   Arrival:
+     Expected: a tutorial or a starting spot on land.
+     Happened: floating in deep water with a big creature ahead, under a rock ceiling (frame 0).
+   First sight:
+     Expected: more cave wall behind me.
+     Happened: pillars, waterfalls and floating stones (frame 142). I set off toward them at once.
+     The bigger one was looking up the column at a patch of blue sky (frame 7089). I stopped what I was doing and tried to climb it.
+   First fight:
+     Expected: to chip at it and learn my buttons.
+     Happened: it approached on its own; my hits did 12 and 10 at first, its hits did 130 and 100 (frames 442-934). I gave up and swam away at 540 hp. I never knew which of Q or E did the 176.
+   First death: did not die.
+     The nearest thing was jumping down the hole (frames 34332-35264). I expected to die or take heavy damage. I was put back, whole and healed from 540 to 1000.
+
+3. Where I was lost, bored or stuck
+   frame 934: Escape refused while in water. I turned and swam by hand.
+   frame 5470: Route to the crag stalled. I gave up on the crag and never reached it.
+   frame 14629-15341: The tower vanished from view because I had walked past it. Turning round found it.
+   frame 15736-17705: Tower climbing. "climb x z" kept saying "arrived, on top" at ground level, 0 m up. I jumped by hand and got only one stone up.
+   frame 19875-22323: The mountain. I could see ledges spiralling up it but could not find a first step or reach one. This was the longest stuck spell.
+   frame 24837-32711: The flat plain was dull. The walk stopped several times with "the way there is not all on ground you have seen", and I had to look round and say "go on".
+   frame 33365-33793: On lumpy stones near the hole, walks said "no nearer" or "a jump lands nowhere nearer". I moved by hand.
+   frame 36479: "get away" refused again with the brackenmaw 0.4 m from me.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37237: Standing in the field of red stakes in the cavern, 850 hp, after a last look round. I decided to stop: something else. I had passed the minimum time and had tried what I meant to try.
+   Still wanted: to reach the brackenmaw's den, to go up the crag or "mountain" with the steps, to get to the tree, and to see the LEADER close up. Nothing in the game forbade these; I just decided to stop.
+
+4. I wish I could ...
+   see at a glance where a climb starts (the mountain, frames 19875-22323)
+   climb by hand with some idea of whether a ledge is in reach (the tower, frames 16426-17056)
+   get a refusal to flee that still moved me somewhere, when something is on top of me (frames 934, 36479)
+   know what each button had just done; R, F and the side buttons are not in the kit list (frames 934, 36851)
+   know what the red stakes and the red structure are (frames 35358, 37237)
+
+5. It would be cool if ...
+   the red structure and the stakes had something to find or read in them (frame 35358)
+   the top of the tower, with the red thing on its ledge, held something (frame 15776)
+   the surface had something living or moving on it; the long walk across it was empty (frames 24837-32711)
+   the air ball updraft were hinted at; I found it by accident and it changed what I thought I could reach (frame 21453)
+
+6. Would I go on? Why, or why not?
+   Yes, for the cavern more than the surface. The view from the ledge after the fall (frame 35318) showed several places at once that I had not been: the crag, the tree, the herd with its leader. The brackenmaw also changed: it left, lay down hurt, then got up again. I would be less keen to do more of the tower and mountain climbing without a clearer way to tell what is reachable.
+
+7. Answers at pauses
+   The game did not ask anything.
+

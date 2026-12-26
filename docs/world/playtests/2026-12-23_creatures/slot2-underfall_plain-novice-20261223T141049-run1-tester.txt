@@ -1,0 +1,78 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_plain as a Novice, bare hands, standing in shallow water. Ahead was a huge cave with a waterfall column and a crag.
+   frame 22: Looked all round. Saw a lakestilt herd, the brackenmaw, several crawlers, and walls on every side under a roof 130 m up.
+   frame 62: Turned round and saw loot beams and a cliff. Walked toward them.
+   frame 662: The wagon and a salve pot showed up in obs. A message at frame f460 said the brackenmaw lunged at a young lakestilt.
+   frame 1070: Took the salve pot.
+   frame 1512: A crawler on the cliff wound up a drop over my head. I dodged back and it missed.
+   frame 1558-2438: Punched it with bare hands for 64 a hit, down to 11/331 by frame 1958. I never finished it. It hit me for 30 (frame 1743) and 36 (frame 2768).
+   frame 3575-4006: Another creature dropped from the wall, and a big six-legged one was nearby. I dodged and walked on.
+   frame 4065: Saw lakestilts with heads low over a dead young.
+   frame 4575: Looked up toward the wagon and saw a hole in the roof with blue sky. The wagon was 35 m above me, and `climb` could not get there from here.
+   frame 4823-4871: The brackenmaw wound up a pounce 3.9 m from me, with an amber patch on the floor. I dodged, it missed and read "recovering (open)". I jumped onto a 5 m ledge.
+   frame 6174: `climb` took me up to the wagon at y39.
+   frame 6353: Took the maul and boiled jerkin. Left the mail coat because it slows the dodge.
+   frame 6491: Looked out from the shelf over the whole cave.
+   frame 6572: Took the spear, which set the maul down.
+   frame 6836-7920: Walked the shelf east to x=100.
+   frame 13465: Travelled to "course": floating stone discs over water by the waterfall.
+   frame 15929: `climb` had carried me to y79 among the discs, with a long stair up a crag in view.
+   frame 19475: Climbed to y197, out of the cave. Sky, a ledged tower and mountains.
+   frame 22457-27697: Tried to get up a mountain with a square frame on top and a spiral of slabs. Walked round it, looked from below, tried jumping. The base face was 11 m and I never got on.
+   frame 29577-30111: Went to the ledged tower. Its base was too high for me too.
+   frame 30780-30934: Wandered a grove of green stumps with fallen logs, jumped onto a stump and swung the spear once.
+   frame 31820: From a rock by the hole, obs showed "a broken rock by the way out".
+   frame 32199: Reached it. It offered a first class. I chose Shadow Reaver at about frame 32200 (hp read 700/750).
+   frame 32260-32504: Tried the shadow, shuriken, Q and E on empty air.
+   frame 32564: Looked straight down the hole at the discs and water far below.
+   frame 33014: Jumped in and ended up hanging by my hands at y136.
+   frame 33260: Let go and landed on a wooden beam.
+   frame 33760-33920: Jumped again and fell into deep water, unhurt.
+   frame 34454-35956: Swam and walked toward the lakestilts, still over 200 m off when the bot gave up.
+   frame 36581-36641: Watched the herd, looked up at the roof hole, read the score and stopped.
+
+2. The moments
+   Arrival:
+     Expected: a tutorial room or something close up.
+     Happened: a cave with a 150 m falling stream and creatures near me. I turned round before going anywhere and found the loot behind me (frames 0-62).
+   First sight:
+     Expected: whatever was red would attack at once.
+     Happened: the crawlers and the herd just stood (frame 22). The brackenmaw took a young lakestilt off to one side (f460), and I kept walking toward my pot.
+   First fight:
+     Expected: a small crawler would die quickly to fists.
+     Happened: it dropped from the wall, I dodged, and then traded blows. My view went flat grey when I was pressed against the cliff (frames 1727-1743), so I could not see it. I left it at 11 hp (frame 1958) and lost 66 hp in all.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 2768: `goto` said "no way on" right after I was hit. I attacked again and it cleared.
+   frame 4575: could not see how to reach the wagon. `climb` from there moved 0 m. It worked after I got onto a ledge (frame 4941).
+   frame 4871: `get away` said there was nowhere further from the brackenmaw, so I ran and jumped by hand.
+   frame 22457-27697: this was the dull, stuck stretch. `climb mountain` repeatedly said no ground within 9 m, `go` hit "a face 11 m high", and one walk wandered for 1670 frames. I gave up and left.
+   frame 30047: `climb` to the tower reported "on top" with 0 m climbed, while I was still on the ground beside it.
+   frame 31018-31480: a blue cylinder kept appearing just ahead of me when I looked down (also frames 6491, 7920, 15993). obs never named it and I still don't know what it is.
+   frame 32200: "hit -234 from nowhere you can place, silently" as I changed class. It read like an attack. I think it was the lower hp cap, but the game did not say so.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36641: treading water near the foot of the course, looking up at the roof hole. It was something else: I had passed the ten minutes and 36000 frames and decided to stop.
+   What I still wanted to do next: use the Shadow Reaver on a real creature, get near the lakestilts, get onto the mountain with the frame on top, and see the other classes. Only my decision stopped me; the mountain also had the 11 m face.
+
+4. I wish I could ...
+   see what was biting me when my back or face was against the cliff (frame 1727)
+   be told where a climb starts, when I can see slabs spiralling up a mountain but no first step (frames 24005-25767)
+   have `climb` say it did not climb, instead of "on top" at ground level (frame 30047)
+   read what each class does in play before choosing, or take it back (frame 32199)
+   know why I lost 234 hp on changing class (frame 32200)
+
+5. It would be cool if ...
+   the mountain's first slab had something at its foot to draw the eye, like the loot beams did (frame 24724)
+   the square frame on the summit could be seen to be something from closer up (frame 21083)
+   there were something small and alive on the surface to try the new class on (frames 32260-32504 were all empty air)
+
+6. Would I go on? Why, or why not?
+   Yes. Climbing out of the cave into open sky (frame 19475) was the best part, and I stopped there to look all round. The broken rock at the way out (frame 32199) gave me a new kit I have barely tried, and the summit frame is still unreached. I would be less keen to go round that mountain base again.
+
+7. Answers at pauses
+   The game asked no questions at a pause.
+

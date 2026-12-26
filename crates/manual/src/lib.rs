@@ -110,7 +110,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run -p game --release -- --profile",
-                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
+                "A frame-cost readout every two seconds, to the terminal: frame time, how many entities there are and how many meshes are on screen, and -- where the driver can time its own work -- what each render pass cost the GPU and how many triangles and pixels it drew. Beside it, the knobs that let one build be measured at several render settings: --cascades <n> and --shadow-reach <m> set the sun's shadow cascades (Bevy's defaults are 4 to 150 m), --shadow-map <px> the shadow map's size (2048), --shadow-filter hard|gaussian how its edge is softened (gaussian, thirteen taps a pixel; hard is one), and --no-outline, --no-fxaa, --no-prepass and --no-wash (a painted look's screen pass) take a pass over the finished picture away, so its cost is what the frame time drops by. --casters no-giants takes the grown giants' wood out of the shadows and --casters moving everything that stands still, leaving the fighters and creatures, and --no-shadow-lookup lights the still world without reading the shadow map: together, what a baked shadow would save. In the valley the still world's shadow is drawn once rather than every frame (docs/design/architecture.md, The still world's shadow), and the readout counts how many times it has been drawn: a count that climbs while nothing moves is something asking for it every frame. --no-still puts the still world back in the cascades, for the before and after. On the Underfall (--underfall), --no-growth leaves its trees, bushes and reeds undrawn and --no-cover its grass, so what each costs is a difference of runs. On the roofed Underfall, --no-crystals leaves the crystals undrawn, --no-glow takes the light they give the ground (and the daylight over the roof) away, and --no-crystal-lights the pool of point lights they give the fighters, so the three costs are differences of runs. --no-growth-fade draws both forms of every plant whole (the near and the far, which otherwise hand over by the plant's own distance), to see the double drawing the fade removes. --no-vsync stops waiting for the screen, so a saving shows in the frame time rather than vanishing under the 16.7 ms a vsynced frame always takes. Twelve seconds in, and again a minute in, it lists the heaviest meshes in view and the heaviest casting shadows, with how many copies, how far away and what they hang off, which is what says where a pass's triangles come from. Every GPU pipeline is printed the moment it is asked for, with what it was specialised on: a pipeline is compiled the first time something needs it, and one asked for minutes into a fight is a hitch the warm-up (game::warm) missed. --sync-pipelines compiles every pipeline on the frame that asks for it, as a browser and macOS always do, so that hitch can be seen on any machine. --quit-after <s> leaves cleanly after that many seconds, so a build with bevy/trace_chrome writes its trace. scripts/profile.sh runs it headlessly under lavapipe. What was found with it is in docs/design/architecture.md under The frame budget.",
             ),
             e(
                 "cargo run -p game --release -- --pretty",
@@ -131,6 +131,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run -p game --release -- --box-creatures",
                 "Draw every creature as the boxes the simulation collides against, as they were before the Ridgeback's body was grown over its skeleton: one smooth skinned body from its parts, a hide painted by rule (a darker back, a paler belly, bands, armour plates), and its weak points left glowing on it. Its boxes are what you hit and stand on either way; F1 draws them.",
+            ),
+            e(
+                "cargo run -p game --release -- --underfall --box-brackenmaw",
+                "Draw the Brackenmaw as the boxes the simulation collides against, as it was before its body was grown (docs/world/creatures/brackenmaw.md; crates/game/src/brackenmaw.rs): to compare, and to measure what the body costs. --box-creatures does it for every creature, the herd's waders too.",
+            ),
+            e(
+                "cargo run -p game --release -- --underfall --box-bred",
+                "Draw the Underfall's bred creatures as the boxes the simulation collides against, those with a grown body too (crates/game/src/bredskin.rs): to compare, and to measure what the bodies cost.",
             ),
             e(
                 "cargo run -p manual",
@@ -165,7 +173,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "?p1=<class>&p2=<class>",
-                "Pick classes, the same names the flags take. Tab still cycles player one in game, except in a match against a friend.",
+                "Pick classes, the same names the flags take. What you choose is yours for that game.",
             ),
             e(
                 "?hunt or ?hunt=<creature>",
@@ -207,10 +215,29 @@ pub const SECTIONS: &[Section] = &[
         blurb: "Camera-relative: W is away from the camera, not along a world axis.",
         entries: &[
             e("Mouse", "Aim. Where you look is where you are pointed."),
-            e("Click / Esc", "Capture the mouse, and release it."),
+            e(
+                "The front screen",
+                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
+            ),
+            e(
+                "--picked, ?picked",
+                "The class was chosen already: a versus fight does not open with the twelve-second pick, nor hold one between rounds. The front screen's Versus starts a match this way; a room's link never does.",
+            ),
+            e(
+                "--front <screen>, ?front=<screen>",
+                "Open on a screen of it: hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+            ),
+            e(
+                "--hits <how>, ?hits=<how>",
+                "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair warms to amber for a moment for a hit. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
+            ),
+            e(
+                "Click / Esc",
+                "Capture the mouse, and release it. Esc stops the game and brings up its menu: Back to the game, Start again, Friends, Settings, Main menu, and in the valley Travel, to any cairn you have touched. Main menu ends the game you are in and goes back to the first screen, from anywhere. With somebody else in the game it goes on behind the menu.",
+            ),
             e(
                 "Esc menu",
-                "Esc steps out of the fight and brings up the menu; a click in the arena goes back. In it: Create a room, which makes a link for the fight you are practising, and a box to paste a friend's link and Join; while a room is active, its name, how meeting is going, the link with a Copy link button, and Leave. Save replay writes the fight so far -- every frame of it, from its start -- to a file (a download, in a browser) that cargo run -p hunt --bin replay judges. The creature list with your trophies and tempers is on the right, and only there while the menu is up.",
+                "Esc, then Friends: Make a room, which makes a link for the game you are in, and a box to paste a friend's link and Join; while a room is active, how meeting is going, its link with Copy the link, Ready to start, and Leave the room. Versus and Hunt on the front screen make a room for the fight chosen there: With friends. In dev mode there is also Everything else: replays, the training dummy, every stage and size, connection details.",
             ),
             e(
                 "Y",
@@ -220,6 +247,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "Space",
                 "Jump. Hold it to go higher; releasing is final. On the Champion, pressing a weapon inside the first few frames of a jump throws that weapon's takeoff instead of an aerial.",
+            ),
+            e(
+                "In water",
+                "Waist deep you wade at three quarters of a walk. Over your head you swim, a little over half a walk, and you still fight: clicks, abilities and a short dodge along the surface, as your class throws them in the air. No jump, no guard, and nothing that drives you up or needs a floor under it. Where your left click needs one -- the Reaver's and the Elementalist's -- it throws the Reaver's ground slash or the Air bolt instead. Swim at a bank or a low stone to climb out.",
             ),
             e(
                 "Shift + direction",
@@ -568,7 +599,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "V",
-                "Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
+                "Dev mode only (the front screen's More has the valley). Back to the valley: Hearth's square, with what you have beaten kept. From a hunt, a course or a versus match started any other way, this is how you get to the valley. Online, both players go together.",
             ),
             e(
                 "--versus, ?versus",
@@ -577,6 +608,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "--open, ?open",
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
+            ),
+            e(
+                "--underfall, ?underfall",
+                "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
             e(
                 "--arena mouth, ?arena=mouth",
@@ -591,7 +626,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "H",
-                "Hunt the Ridgeback, or go back to fighting each other. Restarts the match either way.",
+                "Dev mode only (the front screen's Hunts has every creature). Hunt the Ridgeback, or go back to fighting each other. Restarts the match either way.",
             ),
             e(
                 "Shift+H",
@@ -630,7 +665,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "N",
-                "The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only. The next jump course, in order of difficulty: the Stair and the Causeway (easy); the Spiral round a great pillar, the Falls over an arch and down a waterfall of stones, the Slalom between pillars and through a cave mouth, the Fork with its high and low roads, and the Waterfall -- the valley's basalt cliff, climbed up one side, behind the falling water and up the other (hard); the Spire and the Gulf (barely possible); then the Reach, a proving ground of marked distances for trying each class's mechanics. The hard courses and the Gulf have big jumps for the mechanics too; the course panel says where. From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena stair, ?arena=stair",
@@ -653,7 +688,7 @@ pub const SECTIONS: &[Section] = &[
         entries: &[
             e(
                 "Shift+N",
-                "The next versus stage: the Anvil, the Ziggurat, the Caldera and the Twin Isles (floating duel stages), then the Quarry, the Glacier, the Delta, the Gorge and the Henge (King of the Hill). The Esc menu lists them too. From anywhere else, the first. Online, both players go together.",
+                "Dev mode only (the front screen's Versus has them for everybody). The next versus stage: the Anvil, the Ziggurat, the Caldera and the Twin Isles (floating duel stages), then the Quarry, the Glacier, the Delta, the Gorge and the Henge (King of the Hill). From anywhere else, the first. Online, both players go together.",
             ),
             e(
                 "--arena anvil, ?arena=anvil",
@@ -700,11 +735,11 @@ pub const SECTIONS: &[Section] = &[
             e("4", "Dummy is a second player on the keys above."),
             e(
                 "5 6 7",
-                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are in the Esc menu's Training dummy section.",
+                "Dummy is a sparring bot -- easy, normal, hard. It sees late, aims imperfectly, and picks a new personality every time you press one. Beginner and expert are on the Versus screen.",
             ),
             e(
                 "Tab",
-                "Cycle your class, where you stand: nobody else's fight is touched, and against a person it changes on both games on the same frame. In a hunt, a course or the valley, any time. In versus, every round opens with fifteen seconds to choose -- move about and try your moves, nobody can be hurt -- and the classes are locked once the round starts.",
+                "Cycle your class, where classes are chosen: in the pick before a versus round, in the halls that teach them, in a room of friends, and in dev mode. Alone in any other game the class you came in with is yours to its end. In versus, every round opens with fifteen seconds to choose -- move about and try your moves, nobody can be hurt -- and the classes are locked once the round starts.",
             ),
             e(
                 "Enter",
@@ -712,7 +747,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "F8",
-                "Hide or show the class pickers beside each health bar. On by default. Clicking one cycles that player's class -- against a person, only your own -- and it needs a free cursor: press Esc, or open the Oven.",
+                "--dev only. Hide or show the class names over the health bars. In dev mode clicking a name cycles that player's class -- against a person, only your own -- and it needs a free cursor: press Esc, or open the Oven. Without --dev the name is a label and nothing is pressed.",
             ),
             e(
                 "B",
@@ -737,6 +772,52 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "G",
                 "--dev only. Play the double structure jump: two structures three frames apart and a jump nine frames after the first, which is the only shape that gets a third takeoff. It is a 50 ms double tap that nobody lands by hand, so this is how you watch one -- at speed, or paused and stepped through with [ and ].",
+            ),
+        ],
+    },
+    Section {
+        title: "The Novice",
+        in_browser: true,
+        blurb: "The Underfall as a Novice, with an expedition's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        entries: &[
+            e(
+                "--novice, ?novice",
+                "Start the Underfall as the Novice. Whatever can be taken stands under a golden column of light; the line over the tiles says what it is when you are beside it. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
+            ),
+            e(
+                "X",
+                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand.",
+            ),
+            e(
+                "Z",
+                "Use a salve: it mends once, and only when you are missing about half of what it mends. A weapon and armour wear out with use.",
+            ),
+        ],
+    },
+    Section {
+        title: "The morph",
+        in_browser: true,
+        blurb: "The Underfall with a caged morph in the wreck (docs/world/systems/morph-n.md). Parts lie under coloured columns of light; it eats only after you have fought.",
+        entries: &[
+            e(
+                "--morph, ?morph",
+                "Start the Underfall with a cage at the hulk. Parts stand under golden columns of light. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+            ),
+            e(
+                "X",
+                "With --morph, take the nearest part within reach into your bag.",
+            ),
+            e(
+                "Z",
+                "With --morph, feed the morph the first part in your bag, near the cage or with it at heel. The first meal frees it; after that it eats only when it is hungry, and says so when it is not. Hold Shift to let an egg start a grown morph over. (With --novice too, Z is the salve; feeding is F.)",
+            ),
+            e(
+                "--novice --morph, ?novice&morph",
+                "Both at once: the Novice's kit and the wreck, and the morph's cage and parts at the same hulk, in one text at the bottom left (the kit, then the morph, its bag and the cage, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph (Shift+F: yes, even an egg). A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
+            ),
+            e(
+                "F",
+                "With --novice --morph, feed the morph the first part in your bag (Shift+F: yes, let an egg start a grown morph over).",
             ),
         ],
     },
@@ -875,6 +956,18 @@ pub const SECTIONS: &[Section] = &[
                 "Every fight measured in the game's own units -- a reach (the movers' second-longest pointed reach) and a jump (their shortest full held jump): its size, its starts' distance from the point, how much of it is out of reach of the middle, its levels, where its structure is, and what in it moves you. With `-- --plan <arena>` it prints that place's plan from above as SVG. docs/design/fight-spaces.md.",
             ),
             e(
+                "cargo run --release -p hunt --bin opening",
+                "The Underfall's opening as a Novice meets it: map lists every bred kind's home by its distance from the wreck and the main way (with its mind, size and whether the ecology says it lives); density counts the kinds awake round a spot; stand keeps a bare-handed Novice still at the wreck (or --at x,z) for --wait seconds; walk takes it from the wake spot to the fall's apron along the main way (--via-wreck to call at the wreck). --no-maw leaves the Brackenmaw out, --no-relicts keeps the kinds the ecology says died out from waking, --near/--far set the wake and rest distances. docs/world/creatures/opening.md has what it found.",
+            ),
+            e(
+                "cargo run --release -p hunt --bin bredfight",
+                "The scripted hunter against one of the Underfall's bred creatures, by row of the baked table (--kind 3,8,10, the default three; --class, --novice for a Novice (bare hands) in that class's seat, --repeats, --limit). Prints how the fight ended and how long it took, the health each side lost, and what became of every move the creature began -- whether it could be answered on sight, whether the fighter was in its way, whether it landed. --m5 sets each creature's height against the five movers' jump and poke instead. docs/world/creatures/generator/fights.md has what it found.",
+            ),
+            e(
+                "cargo run --release -p hunt --bin waterfight",
+                "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. --edge puts the Brackenmaw at the edge of the deep and holds each fighter out over it, beside the same stand on dry ground; --trace <class> (--ground dry or deep, --seed) plays one Brackenmaw fight and writes a line a frame to the file $WF_TRACE names. docs/world/water-bodies/fighting-in-water.md has what it found.",
+            ),
+            e(
                 "cargo run -p sim --bin goad",
                 "The Dual mage's two bars, driven by named input scripts -- alternate, one-sided, finisher, idle, ascend -- in an empty arena and against a dummy. Prints when each tier is reached, when the band is left, how long the lower bar lasts outside it, what the burn cost, and whether she ascended. Name one script for it frame by frame.",
             ),
@@ -927,6 +1020,38 @@ pub const SECTIONS: &[Section] = &[
                 "Draw the sheets in docs/design/gallery/breed/ from `breedcheck -- boxes` dumps in <dir>/lines/: one row per lineage, the generations across, each body isometric on a gridded ground, a red frame where a major moved. Needs Pillow.",
             ),
             e(
+                "cargo run --release -p sim --bin generate",
+                "The creature generator: searches genomes for each place (a place is a few numbers -- light, water, cover, height, food, footing, magic) over a grid of size, diet and how it fights, scores each on fitting the place, plausibility and how it reads, keeps a varied dozen, and bakes them to crates/sim/src/breed/bred.rs. The same seed gives the same file; `--dry` prints without writing, `--rounds N` searches less. docs/world/creatures/generator/first-proof.md.",
+            ),
+            e(
+                "cargo run --release -p sim --bin ecology",
+                "The creature generator's ecology run: for each place, who eats whom (a web derived from the genes by rules with reasons: size, medium, reach, senses against hiding, armour, and the place's own food), how many of each kind there are once many seasons of births, hunting and starving have settled, which kinds die out and why, the mutants (crossed and mutated survivors that still pass the generator's gates) that take their place, and where each surviving kind dens and feeds on the real ground. Writes crates/sim/src/breed/ecology_baked.rs, which `homes` reads in place of the lattice, and the data and tables in docs/world/creatures/generator/ecology/. --dry runs and prints without writing. tests/ecology.rs fails if the committed table is not what it writes (the full check is #[ignore]d: it runs both places, about ten seconds in release). The report is docs/world/creatures/generator/ecology.md.",
+            ),
+            e(
+                "python3 scripts/ecology-sheet.py [datadir]",
+                "Draw the ecology run's pictures from its data (docs/world/creatures/generator/ecology/): for each place a food web (a node a kind, an arrow from eater to eaten, grey where it died out) and a top-down map with each kind's den and feeding ground. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/bred-sheet.py <dumps> <outdir>",
+                "Draw the generator's contact sheets (docs/world/creatures/generator/sheets/) from `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: one cell per baked creature with its grid cell, score and description, isometric box bodies at rest. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/bred-before-after.py . <before> <after> <rows> <out.png> [flat|at|at-flat|area]",
+                "Draw kinds of the baked table before and after a change to the builder, from two `breedcheck bred all` dumps: the side and the two three-quarter views of the boxes a blow is tested against. `flat` draws them black, `at` at the size they have on a screen at 15 m, `area` prints the area there is to hit. Needs Pillow and numpy.",
+            ),
+            e(
+                "python3 scripts/bred-silhouettes.py <dumps> <outdir> [prefix]",
+                "Draw one sheet a place of every baked creature's side silhouette, small, in a grid (docs/world/creatures/generator/sheets/silhouettes_underfall.png and silhouettes_wood.png; the optional prefix, `before_`, names the sheet of an earlier table): flat ink so only the outline reads, the plates a vocabulary round added (a sail, a frill) in teal, a letter under each for the new genes it carries (N long neck, L lean, S sail, F frill). Reads the same `breedcheck bred` dumps as bred-sheet.py. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-sheet.py <dumps> <outdir>",
+                "Draw the creature-magic sheet (docs/world/creatures/magic/sheet.png) from a `breedcheck bred underfall` dump in <dumps>: a row a school (stone, fire, air, light, dark, blood, shadow, shape), its colour down the left, and the look the design's choosing rule picks drawn on three real bodies (a four-legged walker, a long-necked browser, a many-legged trunk) as grey side-view boxes, with the fall to the next look where a body lacks the part, and a column of the school's other looks. Reuses bred-silhouettes.py's parse. Needs Pillow.",
+            ),
+            e(
+                "python3 scripts/magic-places.py <dumps> <outdir>",
+                "Draw one magic sheet a place (docs/world/creatures/magic/sheet_underfall.png and sheet_wood.png) from the `breedcheck bred underfall` and `breedcheck bred wood` dumps in <dumps>: every kind of the baked table that has a school, its built body in side view with the indicator parts its genes chose (the real `look.*` parts of the body) in its school's colour, grouped by school -- the place's own, then its neighbours, then the rare -- under the place's dominant, neighbour and rare shares counted off the table. Reuses bred-silhouettes.py's parse. Needs Pillow.",
+            ),
+            e(
                 "python3 scripts/sleeper/pose.py [out.png]",
                 "Draw the Sleeper -- the beast asleep in the mountains east of the High Plane -- standing and asleep, from six sides (scripts/sleeper/beast.py builds it: a skeleton with flesh, plates, horns and a club on it, meshed from a distance field). python3 scripts/sleeper/terrain.py lays the sleeping beast on the map: it writes crates/sim/src/valley/sleeper.bin, how far it raises the land, and sleeper_arch.txt, its horns as stone arches. cargo run --release -p look --example sleeper, then python3 scripts/sleeper/sheet.py, draws the beast, the shape made of it and the mountain with it in, side by side; python3 scripts/sleeper/vista.py draws the land with it from where a player stands -- the High Plane's edge, the Pinewood road, the Saddle -- in seconds. Needs numpy, Pillow, scipy and scikit-image (docs/design/valley.md, the Sleeper).",
             ),
@@ -951,8 +1076,8 @@ pub const SECTIONS: &[Section] = &[
                 "Play a scripted hunt and report on it: how much of what the creature throws can be answered on sight, how long the openings are, how varied its moves are, and how long anyone stays on its back.",
             ),
             e(
-                "cargo run -p hunt --bin fight -- --class <name> --repeats <n> --trace --seed <n> --hunters <1|2> --frames <n> --species <name> --temper <n> --gamble",
-                "The same, with a different class, several seeds, the play sequence printed move by move, or another creature (any with a hunter plan in crates/hunt/src/plans/), at a temper (0 to 3). Every class is played as itself (crates/hunt/src/class.rs), and THE CLASS -- or, with --repeats, the last line -- counts what it did: shadows sent and lotuses, pillars and shots, spikes and blinks, the Dual mage's hands and goads, the Bulwark's guards. --gamble plays the creature's second plan, the one that takes a risk the first will not (the Mireback's: let the tongue land once the toad is low, to be swallowed and hit the stomach), where it has one. Against the Mantis, MANTIS_PLAN=repeater, jumper or dodger plays one of the duellist's three ablations, MANTIS_HABIT=off turns its habit memory off for the run, and MANTIS_DEBUG=1 prints the hunt frame by frame. Against the Siegeshell, --hunters 2 is the pair it is tuned for: one on the legs and one climbing for the crown, the call between them read off where the climber stands; SIEGE_DEBUG=1 prints the hunt frame by frame.",
+                "cargo run -p hunt --bin fight -- --class <name> --repeats <n> --trace --seed <n> --hunters <1|2> --frames <n> --species <name> --temper <n> --gamble --hand --novice <gear>",
+                "The same, with a different class, several seeds, the play sequence printed move by move, or another creature (any with a hunter plan in crates/hunt/src/plans/), at a temper (0 to 3). Every class is played as itself (crates/hunt/src/class.rs), and THE CLASS -- or, with --repeats, the last line -- counts what it did: shadows sent and lotuses, pillars and shots, spikes and blinks, the Dual mage's hands and goads, the Bulwark's guards. --gamble plays the creature's second plan, the one that takes a risk the first will not (the Mireback's: let the tongue land once the toad is low, to be swallowed and hit the stomach), where it has one. --hand holds the hunters to what a person's hands could send. --novice puts the first hunter in a Novice's kit, bare-handed or in the gear named (spear, maul, jerkin, mail, comma separated). Against the Mantis, MANTIS_PLAN=repeater, jumper or dodger plays one of the duellist's three ablations, MANTIS_HABIT=off turns its habit memory off for the run, and MANTIS_DEBUG=1 prints the hunt frame by frame. Against the Siegeshell, --hunters 2 is the pair it is tuned for: one on the legs and one climbing for the crown, the call between them read off where the climber stands; SIEGE_DEBUG=1 prints the hunt frame by frame.",
             ),
             e(
                 "cargo run -p sound --example sheet",
@@ -986,8 +1111,32 @@ pub const SECTIONS: &[Section] = &[
                 "Render headlessly with Xvfb. No GPU needed.",
             ),
             e(
+                "./scripts/cargo.sh <cargo args>",
+                "Cargo, starting warm in a worktree and keeping time in target/build-times.log, with a BUILD ALERT for a build over ten minutes. --report totals today's.",
+            ),
+            e(
+                "./scripts/seed-target.sh",
+                "Give a git worktree the main checkout's compiled dependencies, or with --give the main checkout this worktree's. cargo.sh runs both.",
+            ),
+            e(
+                "./scripts/warm.sh",
+                "Compile, once and in the background, every outside library a gate, a picture or the play tool needs: what a new container does first. --state says how far it is; --wait waits for one already running.",
+            ),
+            e(
+                "./scripts/one-build.sh",
+                "Check that the tests ask for the same outside libraries as the game does, so none is compiled twice. The gate runs it.",
+            ),
+            e(
+                "./scripts/clean-targets.sh",
+                "List the build output that can go when the disk is low: idle worktrees' targets, incremental caches, old kept games. --go deletes them. CLEAN_IDLE_HOURS says how long is idle (24).",
+            ),
+            e(
+                "./scripts/game-bin.sh",
+                "Print a game built from exactly this source, building one only if no checkout has yet. The screenshot, reel and profile scripts use it.",
+            ),
+            e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
-                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands. Build the game first.",
+                "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
                 "./scripts/p2p-localhost.sh",
@@ -1010,8 +1159,24 @@ pub const SECTIONS: &[Section] = &[
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
             ),
             e(
+                "./scripts/gate.sh",
+                "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+            ),
+            e(
+                "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
+                "The whole test suite, as many test programs at once as there are cores, the longest first. Says the slowest programs; a program's output is printed only if it fails.",
+            ),
+            e(
+                "./scripts/versus-check.sh",
+                "Build versus and run exactly the tests that pin it bit for bit: class kits, combat, versus stages, determinism, the budgets and the sizes. One PASS or FAIL line; the first thing run on every merge of world work.",
+            ),
+            e(
                 "./scripts/setup-tools.sh web|shot|browser|all",
                 "Install, once, the tools a fresh machine lacks: wasm-bindgen for the web build, Xvfb and a software GPU for screenshots, Playwright for the smoke test. The one place those steps are written; start it in the background.",
+            ),
+            e(
+                "./scripts/bake-bred.sh [rows|all]",
+                "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
             ),
             e(
                 "scripts\\play-windows.cmd [args]",
@@ -1020,6 +1185,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "scripts/play-macos.command [args]",
                 "macOS, from nothing: double-click it. Installs Apple's Command Line Tools and Rust if missing, clones the game into ~/video-game (or pulls the latest), then hands over to the launcher in that version, which plays it in release mode, passing on its arguments. Inside a checkout it plays that checkout and leaves git alone.",
+            ),
+            e(
+                "./scripts/play.sh [--shots <dir>] [--log FILE] [command]",
+                "The game from a shell, as text: one process holds a world and answers short command lines (start, obs, eye, step, raw, do, watch, save). Builds the release binary if it is missing. docs/world/playbook/tools/play.md.",
             ),
             e("./scripts/dev.sh", "The game in full development mode."),
             e("./scripts/help.sh", "This text."),
@@ -1036,12 +1205,48 @@ pub const SECTIONS: &[Section] = &[
             ),
             e("DEBUG_OVERLAY=1", "Start with the F1 overlay on."),
             e(
+                "ARENA_CHECKOUT=<dir>",
+                "Read the models from, and bake into, this checkout rather than the one the program was built in. scripts/game-bin.sh sets it.",
+            ),
+            e(
                 "SHOT_FRAME=<n>",
                 "Run to exactly frame n and stop. Makes two captures comparable.",
             ),
             e(
+                "SHOT_IDLE=<path>",
+                "Save a picture on the first frame on which the scene round the camera has finished being built, then stop: the picture a player sees once the opening has lifted, whatever the machine's speed. SHOT_FRAME counts simulation frames and says nothing about how much of the scene is drawn yet.",
+            ),
+            e(
+                "SHOT_IDLE_EXTRA=<n>",
+                "With SHOT_IDLE, wait n more drawn frames after the scene is built (8 if not given), for the last pipelines to compile.",
+            ),
+            e(
+                "SHOT_OPEN=<path>",
+                "Save a picture of the first frame a player is shown after the opening's cover lifts, then stop.",
+            ),
+            e(
+                "SHOT_RENDER=<a>,<b>,...",
+                "Save a picture at each of those drawn frames, counted from launch, to see the scene being built. Names come from SHOT_OUT.",
+            ),
+            e(
+                "SHOT_OUT=<prefix>",
+                "With SHOT_RENDER, where the pictures go: <prefix>_0001.png and so on (target/shot if not given).",
+            ),
+            e(
+                "SHOT_BASE=1",
+                "Take the picture as the game was before the slope work of 2026-12-12: the softer stop near the climb limit, the one limit in every direction and the camera's rise on a slope are all switched off, for a before picture from the same build. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_SHARE=<s>",
+                "How much of the eye's distance the camera may rise by on a slope (0.15 is the game's own), for pictures of one value against another. A capture hook only.",
+            ),
+            e(
                 "SHOT_ALPHA=<a>",
                 "With SHOT_FRAME, draw the stopped frame a (0 to 1) of the way on from the one before it, the way a picture between two frames is drawn in play. Without it the share is wherever the clock stopped, usually 0.",
+            ),
+            e(
+                "SHOT_FILM=<from>,<to>,<step>",
+                "Stop on every step'th simulation frame from from to to in turn, hold each a few pictures with its number as the window's title, then go on, and exit after the last: whoever films reads the title and grabs the screen. A capture hook only, as SHOT_SLOW is.",
             ),
             e(
                 "SHOT_SLOW=<n>[,<from>]",
@@ -1092,12 +1297,76 @@ pub const SECTIONS: &[Section] = &[
                 "Put the camera at (x, y, z) looking at (tx, ty, tz), in metres in the place the world is in, whatever the fighter is doing -- a capture of something no fighter's camera frames, such as the Sleeper's horn arch: SHOT_EYE=560,300,470,690,240,370 SHOT_AT=700,0 with --arena pinewood --open. What is loaded follows the camera.",
             ),
             e(
+                "SHOT_LIT=<n>",
+                "Player one has lit the first n rests of the Underfall's climb, for a picture of what the climb shows from there. A capture hook only.",
+            ),
+            e(
                 "SHOT_CLIMB=up",
                 "Start a hunt with the creature at the proving ground's west platform, side on to the camera, already getting up it; SHOT_CLIMB=down has it on the platform, getting down. Pair it with SHOT_FRAME to land partway through, and DEMO=0.",
             ),
             e(
                 "SHOT_FALL=1",
                 "With SHOT_AT, leave player one in the air at that point and height, falling, rather than on whatever is under it -- a capture of a ledge being caught: SHOT_AT=20,6.55,10.4 SHOT_FALL=1 SHOT_FRAME=40 SHOT_YAW=-1.57 DEMO=0 with --arena range lands on the hang from the tower's north face. SHOT_FALL=2 does the same for player two (with SHOT_AT2), and SHOT_FALL=12 for both.",
+            ),
+            e(
+                "SHOT_BRACKEN=x,z[,degrees]",
+                "Stand the first creature (the Brackenmaw on --underfall) at that point of the place, in metres, facing that many degrees round from +x toward +z, for a picture of it where the Lip's rim hides it: SHOT_BRACKEN=-12,134,0 DEMO=0 SHOT_FRAME=40 --underfall puts it beside the herd, 110 m from the spawn. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_STONE=stamp|crack|hurl[,from]",
+                "Make the first awake stone creature that has that attack begin it toward player one on simulation frame from (default 40) and every 300 frames after, aimed as the brain aims one (a stamp up close, the others at the end of its reach): a picture of a stone attack's tell. Stand a fighter by the creature's home with SHOT_AT (it wakes when somebody is near) and land partway into the windup with SHOT_FRAME: SHOT_AT=-58,110,15 SHOT_YAW=3.1416 SHOT_STONE=stamp,40 SHOT_FRAME=70 DEMO=0 --underfall --novice. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_BRED_FREE=<frame>",
+                "With SHOT_BRED, stop holding the creatures from that frame on, so that a blow struck on one stays struck: for filming a fight with them. They stay where they were put and begin nothing.",
+            ),
+            e(
+                "SHOT_BRED=metres,apart,row,...",
+                "Stand up to four bred creatures, named by their row of the breeder's table, in a rank that many metres ahead of player one and apart from each other, turned three quarters to them, and hold them there; every other kind counts as slain. A sheet of them from the fighter's own camera: SHOT_BRED=9,3.8,4,5,6,7 SHOT_AT=-24,134,20 SHOT_FACE=90 SHOT_YAW=1.5708 DEMO=0 --underfall --novice. A capture hook only, as SHOT_STONE is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_BRED_MOVE=<move>,<frame>",
+                "With SHOT_BRED, hold the creatures that many frames into that move, if they have one, to see a windup or a strike: SHOT_BRED_MOVE=Gore,14. dead,<frame> holds them that many frames after death: the fall, or (600) the carcass lying. A capture hook only.",
+            ),
+            e(
+                "SHOT_BOXES=1",
+                "Draw the boxes a blow is tested against as lines over the bred creatures' grown bodies (crates/game/src/bredskin.rs), to see how near the drawn skin is to what is hit.",
+            ),
+            e(
+                "SHOT_HUNTER=degrees,metres,height",
+                "Put the camera round the dying hunter on the Underfall's wake ledge (crates/game/src/hunter.rs): that many degrees round, metres off and metres up. A capture hook only.",
+            ),
+            e(
+                "SHOT_NO_HUNTER=1",
+                "Leave the dying hunter and the lantern out, to measure what they cost.",
+            ),
+            e(
+                "SHOT_HURT=frame,percent[,frame,percent...]",
+                "From that simulation frame on, take every creature alive down to that much less than its full health: a picture of the health bars just struck (SHOT_FRAME two frames later, while the pale slice and the flash are up) or nearly dead (a large percent, and a later frame). SHOT_HURT=200,4 SHOT_FRAME=202 DEMO=0 with --hunt ridgeback. A capture hook only, as SHOT_AT is; nothing in the simulation reads it.",
+            ),
+            e(
+                "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
+                "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_MEAL=GIVE@120:16,FEED@300:16",
+                "In the valley with --dev, at those simulation frames give the bag a part of that creature (GIVE) and feed it to the morph (FEED), or its egg (EGG, HATCH): a capture of a meal without a person at the keys. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_TRAIL=40*-16,118,200",
+                "Lay the wounded hunter's trail for a picture, on the drawing side only: x,z,deg[,b|d] entries in map metres, several with semicolons between, deg from +x; blood and drag in turn unless said; n*x,z,deg is n marks walked on from there, four metres apart. They are drawn in place of the world's own marks. A capture hook only; the world is not written and the play tool does not name them.",
+            ),
+            e(
+                "SHOT_MORPH=NEAR@5:1,X@6,Z@20,FIGHT@30:60",
+                "With --morph, press X (take) and Z (feed; F is the same, for --novice --morph, where Z is SHOT_NOVICE's salve and X is either hook's take) at those updates (drawn frames, counted as SHOT_RENDER counts them), stand player one a metre off the nth part lying about (NEAR@5:1), three metres off the cage (CAGE@5), count n seconds of fighting to the morph's hunger without a fight (FIGHT@30:60), set player one's health (HURT@9:30), or put the Brackenmaw, awake, that many metres off (BEAST@60:16). SHOT_MORPH=NEAR@5:1,X@6,CAGE@8,Z@20 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_STRUCK=hit@90",
+                "Player one takes a blow on that simulation frame, for a picture of a fighter struck where nothing is there to strike them: hit, heavy, stagger or held, and several with commas between (hit@90,heavy@200). It sets the state alone: no knockback, no damage and no sound. A capture hook only; the simulation does not read it.",
+            ),
+            e(
+                "SHOT_SPLASHES=n,x,z[,age[,kind]]",
+                "Hold n splashes of one age (frames, default 8) on the water, three metres apart from that point of the map: a picture or a frame time with that many at once. kind 0 is a shot going in, 1 a shot run out under water, 2 a swimmer's dodge. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MOVE=<move>",
@@ -1132,6 +1401,10 @@ pub const SECTIONS: &[Section] = &[
                 "Take the camera off the fight and put it distance metres from that seat's fighter (0 is player one), angle degrees round from straight in front of them, looking at height metres above their feet -- how a character is looked at as a piece of art: SHOT_PORTRAIT=0,25,2.4,1.0 is the Shadow Reaver head to foot, 0,20,0.9,1.62 her face. Pair it with DEMO=0 and SHOT_FRAME, and --look brushed for the painted picture.",
             ),
             e(
+                "BODIES=0/4 cargo test --release -p game --bin game bodies_digest -- --ignored --nocapture",
+                "A line for every grown body: how many vertices, and one number for the whole of it at the detail the game draws. Run before and after a change to how a body is grown, and compare. BODIES=<share>/<shares> does one share of them, to run several side by side; left out, it does them all.",
+            ),
+            e(
                 "GROWN_OBJ=1 cargo test -p game --bin game grown_obj",
                 "Write the grown Ridgeback's mesh to target/grown.obj, to look at outside the game: what --grown-creatures draws, before the skin's detail. GROWN_OBJ=<species> (galewing, mantis, ...) writes that species' to target/grown_<species>.obj.",
             ),
@@ -1161,6 +1434,10 @@ pub const SECTIONS: &[Section] = &[
             ),
             e("SHOT_PITCH=<radians>", "Start the camera at a known pitch."),
             e("SHOT_YAW=<radians>", "Start the camera at a known bearing."),
+            e(
+                "SHOT_NOWATER=1",
+                "Turn off wading and swimming (every water depth walks as dry land), for a before picture of the water from the same build. A capture hook only.",
+            ),
             e(
                 "SHOT_DIST=<metres>",
                 "Pull the camera in for a capture. The arena default of eleven metres makes a pose unreadable.",

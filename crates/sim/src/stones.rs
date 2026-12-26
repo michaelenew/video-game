@@ -929,6 +929,67 @@ pub fn slide_to(players: &mut [Player; MAX_PLAYERS], index: usize, to: V3, arena
 // Stones against fighters
 // ---------------------------------------------------------------------------
 
+/// **[`resolve_body`] after the terrain's own answer `r`, and the stone gives
+/// way where the two cannot both be had.**
+///
+/// The rock pushes a body into the stone, the stone pushes it back into the
+/// rock, and a body between them went nowhere, whatever it pressed: a corner
+/// of the mountain and an Elementalist's own stone held her (2026-12-23). So
+/// where a stone moves a body sideways, the rock is asked again, and the
+/// stone after it, a few times. Wedged in a gap that narrows, each answer is a
+/// little further out than the last, and the stone holds. Where the two only
+/// hand her back and forth between the same two spots, she is let through the
+/// stone, and the rock's answer stands.
+pub fn resolve_against(
+    field: &Field,
+    arena: &Terrain,
+    r: arena::Resolved,
+    was_grounded: bool,
+) -> arena::Resolved {
+    /// The most times each is asked, and how near to agreeing is agreeing.
+    const ROUNDS: usize = 12;
+    const AGREED: Fx = Fx::ratio(1, 50);
+    /// Back where it was a round ago, but for the arithmetic: a millimetre.
+    const AGAIN: Fx = Fx::ratio(1, 1000);
+    /// How far aside she is tried, to see if she is held or only balanced.
+    const NUDGE: Fx = Fx::ratio(1, 20);
+    let first = resolve_body(field, r.pos, r.vel, r.grounded, was_grounded);
+    let moved = |a: V3, b: V3| V3::new(a.x.sub(b.x), Fx::ZERO, a.z.sub(b.z)).flat_len();
+    let mut at = first.pos;
+    if moved(at, r.pos).raw() == 0 {
+        return first;
+    }
+    for _ in 0..ROUNDS {
+        let rock = arena.resolve(at, V3::ZERO, first.grounded).pos;
+        if moved(rock, at).raw() <= AGREED.raw() {
+            return first;
+        }
+        let next = resolve_body(field, rock, V3::ZERO, first.grounded, first.grounded).pos;
+        if moved(rock, next).raw() <= AGREED.raw() {
+            return first;
+        }
+        if moved(next, at).raw() <= AGAIN.raw() {
+            // Held, or only balanced: between a flat wall and a round stone
+            // there is one spot where the two are square to each other, and a
+            // step aside slides her out of it. Nudged aside, a body that is
+            // held comes back.
+            let across = V3::new(rock.z.sub(at.z), Fx::ZERO, at.x.sub(rock.x)).normalized();
+            let slides = [across, across.scale(Fx::ONE.neg())]
+                .into_iter()
+                .any(|side| {
+                    let to = at.add(side.scale(NUDGE));
+                    let rock = arena.resolve(to, V3::ZERO, first.grounded).pos;
+                    let out =
+                        resolve_body(field, rock, V3::ZERO, first.grounded, first.grounded).pos;
+                    out.sub(at).dot(side) > NUDGE
+                });
+            return if slides { first } else { r };
+        }
+        at = next;
+    }
+    first
+}
+
 /// Push a fighter out of the stones, and tell them what they are standing on.
 ///
 /// The arena's least-penetration rule against a cylinder instead of a box. A
@@ -1060,6 +1121,7 @@ pub fn resolve_body(
         grounded,
         wall: false,
         wall_normal: V3::ZERO,
+        bank: V3::ZERO,
     }
 }
 

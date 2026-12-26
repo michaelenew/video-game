@@ -1,0 +1,514 @@
+//! **The Underfall's bred creatures in the exchange** (`crate::breed::world`):
+//! what the world hands the pool each frame, and how a creature's blow and a
+//! fighter's meet. A child of `state` so it reaches `apply_hit`, `hitbox` and
+//! the rest of the fighters' machinery rather than growing a second copy.
+
+use super::*;
+use crate::breed::senses::Subject;
+use crate::breed::world::{self, MAX_BALLS, Stepped};
+
+impl World {
+    /// **The dozen's frame**: the fighters as the creatures sense them, and the
+    /// pool stepped on them. Returns the blows the creatures have out.
+    /// `looks` is where each is looking, as the frame will have it.
+    pub(super) fn step_the_bred(
+        &mut self,
+        here: &Terrain,
+        looks: &[Input; MAX_PLAYERS],
+    ) -> Stepped {
+        if !self.bred.on {
+            return Stepped::NONE;
+        }
+        let mut fighters = [Subject::standing(V3::ZERO, V3::ZERO); MAX_PLAYERS];
+        let mut n = 0;
+        for p in self.players.iter().take(self.present()) {
+            if p.health <= 0 {
+                continue;
+            }
+            let mut s =
+                Subject::standing(p.pos, V3::new(p.vel.x, Fx::ZERO, p.vel.z).scale(crate::DT));
+            s.crouched = p.crouching;
+            s.grounded = p.grounded;
+            // **A stub, honestly**: the simulation has no scent of its own, so a
+            // fighter's trail is the one point it stands on. A nose finds it
+            // within its range, wherever the fighter is facing.
+            s.trail[0] = p.pos;
+            s.trail_len = 1;
+            fighters[n] = s;
+            n += 1;
+        }
+        let origin = self.map_origin();
+        let (now, arena) = (self.frame as i32, self.arena);
+        // Everybody in the fight, a fallen one too: they are still looking.
+        let here_is: [bool; MAX_PLAYERS] = std::array::from_fn(|i| self.is_present(i));
+        let World {
+            bred,
+            players,
+            effects,
+            monsters,
+            critters,
+            ..
+        } = self;
+        let scene = Scene {
+            // The screen's cone asks nothing of what stands in it.
+            stones: &[None; stones::MAX_STONES],
+            players,
+            effects,
+            quarry: monsters,
+            critters,
+            bred: aim::BredView::NONE,
+            arena: here,
+        };
+        // **Is a body that wide, there, on anybody's screen?** The cone of the
+        // screen, opened by as much as the body reaches either side of its
+        // middle.
+        // A fighter's eye is found the first time it is asked of, and once.
+        let screens: [std::cell::OnceCell<_>; MAX_PLAYERS] =
+            std::array::from_fn(|_| std::cell::OnceCell::new());
+        let seen = |at: V3, wide: Fx| {
+            (0..MAX_PLAYERS).filter(|&i| here_is[i]).any(|i| {
+                let away = crate::math::wide_len(at.sub(players[i].pos));
+                if away.sub(wide) > world::SEEN_FROM {
+                    return false;
+                }
+                let quarter = Fx::ratio(1, 4);
+                let half = t::SCREEN_HALF_VIEW.add(if away > wide {
+                    wide.div(away).mul(quarter)
+                } else {
+                    quarter
+                });
+                screens[i].get_or_init(|| aim::on_screen_all(i, looks[i], &scene))(at, half)
+            })
+        };
+        // **The place's own creatures** wake: the Underfall's rows in the
+        // Underfall, the Wood's in the Wood (`world::kinds_of`); anywhere
+        // else none do, and the ones already up rest as the fighters leave.
+        bred.step(
+            now,
+            &fighters[..n],
+            here,
+            origin,
+            world::kinds_of(arena),
+            &seen,
+        )
+    }
+
+    /// **Keep the Wood's creatures in a world of the valley**: the pool is on
+    /// and their bodies are built now, because a fighter may walk into the
+    /// Wood on any frame and no frame builds one. Called as a world of the
+    /// valley is built, and costs nothing once a thread is warm.
+    pub(super) fn keep_the_wood(&mut self) {
+        if !crate::underfall::is(self.arena) {
+            self.bred.on = true;
+            world::warm_wood();
+        }
+    }
+
+    /// **Both directions of the exchange with the dozen**, once everybody has
+    /// moved: what the creatures have out lands on the fighters it reaches, once
+    /// each a swing, through `apply_hit` as a creature's does; and what the
+    /// fighters have out lands on the creatures, melee only -- the volume
+    /// `hitbox` describes, against the body as balls.
+    pub(super) fn trade_with_the_bred(&mut self, blows: &Stepped) {
+        if !self.bred.on || !self.bred.stirring() {
+            return;
+        }
+
+        // An effect that cuts once a pass has been through them once: that
+        // lasts while its fighter has one out.
+        for i in 0..MAX_PLAYERS {
+            let out = self
+                .effects
+                .iter()
+                .flatten()
+                .any(|e| e.owner as usize == i && e.kind.once_a_pass());
+            if !out {
+                for l in self.bred.live.iter_mut() {
+                    l.seared &= !(1 << i);
+                }
+            }
+        }
+
+        // **A stamp's shiver** (`breed::stone`): the Elementalist's Quake in an
+        // animal's body. Anybody *moving* on the ground it is shivering is
+        // staggered, once, and does no harm; standing still is the answer.
+        // The slab comes up at the centre alone, below.
+        for shiver in blows.shivers.iter().flatten() {
+            let slot = shiver.slot;
+            for i in 0..MAX_PLAYERS {
+                let victim = self.players[i];
+                if self.bred.live[slot].struck >> i & 1 != 0
+                    || victim.health <= 0
+                    || victim.untouchable()
+                    || !victim.grounded
+                    || crate::math::wide_flat_dist(victim.pos, shiver.at).raw()
+                        > shiver.radius.add(t::body_radius()).raw()
+                    || victim.vel.flat_len().raw() <= t::quake_still_speed().raw()
+                {
+                    continue;
+                }
+                apply_hit(
+                    &mut self.players[i],
+                    Hit {
+                        damage: 0,
+                        hitstun: t::quake_stagger(),
+                        blockstun: t::quake_stagger(),
+                        knockback: Fx::ZERO,
+                        launch: Fx::ZERO,
+                        grabs: 0,
+                        by: QUARRY,
+                        dir: V3::ZERO,
+                        blocked: false,
+                        parried: false,
+                        interrupts: true,
+                    },
+                );
+                self.bred.live[slot].struck |= 1 << i;
+            }
+        }
+
+        // What the creatures have out.
+        for blow in blows.blows.iter().flatten() {
+            let slot = blow.slot;
+            for i in 0..MAX_PLAYERS {
+                if self.bred.live[slot].struck >> i & 1 != 0 {
+                    continue;
+                }
+                let victim = self.players[i];
+                if victim.health <= 0 || victim.untouchable() {
+                    continue;
+                }
+                if !blow
+                    .hit
+                    .iter()
+                    .any(|s| world::reaches(s, victim.pos, victim.hurt_height(), t::body_radius()))
+                {
+                    continue;
+                }
+                let at = self.bred.live[slot].pos();
+                let away =
+                    V3::new(victim.pos.x.sub(at.x), Fx::ZERO, victim.pos.z.sub(at.z)).normalized();
+                let facing_it =
+                    victim.facing.dot(away.scale(Fx::ONE.neg())).raw() >= t::guard_arc_cos().raw();
+                let guarding = victim.action.guarding() && facing_it;
+                let parried = matches!(victim.action, Action::Guard { held } if held < t::parry_window())
+                    && facing_it;
+                let stun = t::bred_stun() as u16;
+                let damage = self.soak_bred(blow, water_shots::middle(&victim));
+                apply_hit(
+                    &mut self.players[i],
+                    Hit {
+                        damage,
+                        hitstun: stun,
+                        blockstun: stun / 2,
+                        knockback: t::bred_knock(),
+                        launch: Fx::ZERO,
+                        grabs: 0,
+                        by: QUARRY,
+                        dir: away,
+                        blocked: guarding,
+                        parried,
+                        interrupts: true,
+                    },
+                );
+                freeze(
+                    &mut self.players[i],
+                    impact_freeze(t::creature_freeze(), guarding && !parried),
+                );
+                self.bred.live[slot].struck |= 1 << i;
+            }
+        }
+
+        // What the fighters have out.
+        for i in 0..MAX_PLAYERS {
+            let attacker = self.players[i];
+            let swing = hitbox(&attacker).filter(|_| attacker.health > 0);
+            if swing.is_none() || !attacker.hit_used {
+                for l in self.bred.live.iter_mut() {
+                    l.swung &= !(1 << i);
+                }
+            }
+            let Some(box_out) = swing else { continue };
+            let Some(kind) = attacker.action.attack_kind() else {
+                continue;
+            };
+            if bolt::throws_a_beam(&attacker, kind) || throws_a_cataclysm(&attacker, kind) {
+                continue;
+            }
+            let m = moves::get(attacker.class, kind);
+            let worth = Fx::from_int(
+                bulwark::slam_damage(&attacker, kind, m.damage) + strike_bonus(&attacker, kind),
+            )
+            .mul(preying(attacker.class, false))
+            .mul(grey_power(&attacker, &m))
+            .mul(blood_blow(&attacker, kind))
+            .mul(depth(&attacker))
+            .mul(if box_out.sweet {
+                t::orb_sweet()
+            } else {
+                Fx::ONE
+            })
+            .to_int();
+            let mut any = false;
+            for slot in 0..world::LIVE {
+                let l = self.bred.live[slot];
+                if !l.alive() || l.swung >> i & 1 != 0 {
+                    continue;
+                }
+                let touched = self.bred_swung_at(slot, &box_out);
+                if !touched {
+                    continue;
+                }
+                self.bred.live[slot].swung |= 1 << i;
+                let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
+                let worth = crate::water::worth(worth, share);
+                let dealt = self.bred.hurt(slot, worth);
+                confirm_chain(&mut self.players[i], dealt <= 0);
+                if dealt > 0 {
+                    // Her double duty: spill under what the blade struck.
+                    self.spill(
+                        i as u8,
+                        attacker.class,
+                        kind,
+                        floor_under(&self.terrain(), l.pos()),
+                        dealt,
+                    );
+                    feed_the_momentum(&mut self.players[i], Some(kind));
+                    self.players[i].kit.landed_blow();
+                    self.players[i].heal(m.leeched(dealt));
+                    dual::landed_a_hit(&mut self.players[i]);
+                }
+                any = true;
+            }
+            if any {
+                self.players[i].hit_used = true;
+            }
+        }
+    }
+}
+
+impl World {
+    /// Whether any of the dozen is out of its bed: the one question every
+    /// ability asks before it looks for a body that is not a monster's.
+    pub(super) fn bred_here(&self) -> bool {
+        self.bred.on && self.bred.stirring()
+    }
+
+    /// **Whether a fighter's swing volume touches the creature in `slot`**:
+    /// the volume `hitbox` describes, against the body as balls -- the one
+    /// rule a blow, a shadow's copy and a stone shield's strike all use.
+    pub(super) fn bred_swung_at(&self, slot: usize, box_out: &Hitbox) -> bool {
+        let l = self.bred.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        // The coarse sphere first: a creature's balls all lie inside it, so
+        // a volume that misses it misses every ball and the body is not posed.
+        let bound = world::bound_at(&l);
+        let at = world::stands(&l);
+        let reach = box_out.radius.add(bound);
+        let near = if box_out.flat {
+            crate::math::wide_flat_dist(box_out.flat_nearest(at), at)
+        } else {
+            crate::math::segment_gap(box_out.from, box_out.to, at, at)
+        };
+        if near.raw() > reach.raw() {
+            return false;
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n].iter().any(|(c, r)| {
+            if box_out.flat {
+                let near = box_out.flat_nearest(*c);
+                crate::math::wide_flat_dist(near, *c).raw() <= box_out.radius.add(*r).raw()
+            } else {
+                crate::math::segment_gap(box_out.from, box_out.to, *c, *c).raw()
+                    <= box_out.radius.add(*r).raw()
+            }
+        })
+    }
+
+    /// **Whether a shape an effect (or a body) reaches with touches the
+    /// creature in `slot`**, against its balls at the pose it has.
+    pub(super) fn bred_reached(&self, slot: usize, reach: EffectReach) -> bool {
+        let l = self.bred.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        // The coarse sphere first (see `bred_swung_at`).
+        let bound = world::bound_at(&l);
+        let at = world::stands(&l);
+        let near = match reach {
+            EffectReach::Column(a, radius) => {
+                let flat = crate::math::wide_flat_dist(a, at).raw() <= radius.add(bound).raw();
+                let high = a.y.add(t::body_height()).raw() >= at.y.sub(bound).raw()
+                    && a.y.raw() <= at.y.add(bound).raw();
+                flat && high
+            }
+            EffectReach::Line(a, b, radius) => {
+                crate::math::segment_gap(a, b, at, at).raw() <= radius.add(bound).raw()
+            }
+            EffectReach::Slab(a, b, radius, half) => {
+                let level = |v: V3| V3::new(v.x, at.y, v.z);
+                crate::math::segment_gap(level(a), level(b), at, at).raw()
+                    <= radius.add(bound).raw()
+                    && at.y.sub(b.y).abs().raw() <= half.add(bound).raw()
+            }
+        };
+        if !near {
+            return false;
+        }
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        balls[..n].iter().any(|(c, r)| match reach {
+            EffectReach::Column(at, radius) => {
+                crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()
+                    && at.y.add(t::body_height()).raw() >= c.y.sub(*r).raw()
+                    && at.y.raw() <= c.y.add(*r).raw()
+            }
+            EffectReach::Line(a, b, radius) => {
+                crate::math::segment_gap(a, b, *c, *c).raw() <= radius.add(*r).raw()
+            }
+            EffectReach::Slab(a, b, radius, half) => {
+                let level = |v: V3| V3::new(v.x, c.y, v.z);
+                crate::math::segment_gap(level(a), level(b), *c, *c).raw() <= radius.add(*r).raw()
+                    && c.y.sub(b.y).abs().raw() <= half.add(*r).raw()
+            }
+        })
+    }
+
+    /// **A fight with one of the Underfall's dozen**: the basin as it is, with
+    /// the Brackenmaw and the herd taken out of it, fighter one standing
+    /// `standoff` metres from where creature `kind` sleeps (on the open side of
+    /// it, facing it) and every other seat a little further round. What the
+    /// hunter fights (`crates/hunt/src/bred.rs`, which calls this). The play
+    /// tool does not start one: it starts the Underfall, and a creature wakes
+    /// when a fighter comes within reach of its home.
+    pub fn bred_hunt<const N: usize>(classes: [Class; N], kind: usize, standoff: i32) -> World {
+        assert!(
+            kind < world::KINDS,
+            "bred_hunt fights the Underfall's rows; row {kind} is the Wood's"
+        );
+        let mut w = World::hunt_in(classes, [None; MAX_MONSTERS], ArenaId::UNDERFALL);
+        w.monsters = [None; MAX_MONSTERS];
+        w.meadow = crate::meadow::Link::OFF;
+        w.bred.on = true;
+        // The others are not here: only this one wakes.
+        w.bred.slain = !(1u64 << kind) & ((1u64 << world::KINDS) - 1);
+        let ground = w.terrain();
+        let origin = w.map_origin();
+        let home = world::home_in(kind, origin, &ground);
+        // Out into the basin from it, toward the middle of the plain.
+        let middle = V3::new(
+            Fx::ZERO.sub(origin.x),
+            Fx::ZERO,
+            Fx::from_int(96).sub(origin.z),
+        );
+        let mut out = V3::new(middle.x.sub(home.x), Fx::ZERO, middle.z.sub(home.z)).normalized();
+        if out.flat_len().raw() == 0 {
+            out = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+        }
+        for (i, p) in w.players.iter_mut().enumerate().take(N.min(MAX_PLAYERS)) {
+            let back = Fx::from_int(standoff + 2 * i as i32);
+            let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));
+            let x = home.x.add(out.x.mul(back)).add(side.x);
+            let z = home.z.add(out.z.mul(back)).add(side.z);
+            let y = ground.floor_below(ground.over_the_lower(x, z));
+            p.pos = V3::new(x, y, z);
+            p.vel = V3::ZERO;
+            p.facing = V3::new(out.x.neg(), Fx::ZERO, out.z.neg());
+        }
+        w
+    }
+}
+
+impl World {
+    /// **The live dozen as a path meets them** (`aim::Scene::bred`): empty
+    /// when nothing of them stirs, so a scene built in any other place costs
+    /// what it did.
+    pub fn bred_view(&self) -> aim::BredView<'_> {
+        if !self.bred.on || !self.bred.stirring() {
+            return aim::BredView::NONE;
+        }
+        aim::BredView {
+            pool: Some(&self.bred),
+            now: self.frame as i32,
+            origin: self.map_origin(),
+        }
+    }
+}
+
+impl World {
+    /// The dozen as a scene wants them where `self` is borrowed mutably while
+    /// the scene is alive: a copy of the pool (empty when nothing stirs, so
+    /// nothing is copied), the frame and the map's origin.
+    pub(super) fn bred_copy(&self) -> (world::Pool, i32, V3) {
+        let pool = if self.bred.on && self.bred.stirring() {
+            self.bred
+        } else {
+            world::Pool::NONE
+        };
+        (pool, self.frame as i32, self.map_origin())
+    }
+}
+
+impl World {
+    /// **An effect landing on the dozen**: the shape it reaches with against
+    /// each live creature's body at the pose it has -- the balls a fighter's
+    /// blow is tested against (`world::balls`) -- once a creature for the
+    /// effects that cut once a pass, through the same door as a fighter's
+    /// (`Pool::hurt`). Returns what went in.
+    pub(super) fn gore_bred_by(
+        &mut self,
+        effect: &mut Effect,
+        reach: EffectReach,
+        share: Fx,
+    ) -> i32 {
+        if !self.bred.on || !self.bred.stirring() {
+            return 0;
+        }
+        let once = effect.kind.once_a_pass();
+        let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
+        let raw = Fx::from_int(effect.damage())
+            .mul(share)
+            .mul(preying(effect.class, false))
+            .to_int();
+        let mut total = 0;
+        for slot in 0..world::LIVE {
+            let l = self.bred.live[slot];
+            if !l.alive() || (once && l.seared >> owner & 1 != 0) {
+                continue;
+            }
+            let inside = self.bred_reached(slot, reach);
+            if !inside {
+                continue;
+            }
+            if once {
+                self.bred.live[slot].seared |= 1 << owner;
+            }
+            let from = match reach {
+                EffectReach::Column(at, _) => at,
+                EffectReach::Line(a, _, _) => a,
+                EffectReach::Slab(..) => effect.pos,
+            };
+            let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
+            let dealt = self.bred.hurt(slot, raw);
+            if dealt > 0 && effect.spills_nothing() {
+                self.credit(effect.owner, dealt);
+            }
+            if dealt > 0 && !effect.spills_nothing() {
+                let m = effect.source();
+                self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
+                self.spill(
+                    effect.owner,
+                    effect.class,
+                    effect.slot,
+                    floor_under(&self.terrain(), l.pos()),
+                    dealt.max(raw),
+                );
+            }
+            total += dealt;
+        }
+        total
+    }
+}

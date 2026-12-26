@@ -96,6 +96,11 @@ The owner's own words are in italics, with the day they were said.
 5. **Lean into the going.** *"They need to lean forward slightly while
    moving forward, and lean into their acceleration"* (10-22): `view::lean`,
    from the ankles, feet held (`animation.md`, "Leaning into the going").
+   *"Pull references for real people running and match that for
+   acceleration, steady state, and deceleration"* (12-25): the forward run,
+   its start and its stop are measured from motion capture, not read from
+   averages (`docs/world/look22/running/README.md`, with the tools to
+   measure the next one). A run lands on a bent knee and sinks.
 6. **Where two motion styles disagree, take the one that is easier to
    see.** *"Take their motion blur where it's easier to see and everything
    else from this thread"* (10-21, merging main).
@@ -156,7 +161,7 @@ way from fabric to flame.*
 2. **Turn it on**: add the class to `painted()` in
    `crates/game/src/brushwork.rs`, and to the `--painted-cast` line in the
    manual (`crates/manual/src/lib.rs`).
-3. **Film it** (`cargo build -p game`, then §5): a front and back
+3. **Film it** (§5): a front and back
    portrait; a close-up of its busiest colour boundary (P7); a close-up of
    its longest hem (P8); a turntable; a walk from the side. Always beside the
    unpainted model at the same moment, so what the strokes did is visible.
@@ -174,7 +179,6 @@ way from fabric to flame.*
 ## 5. The judging kit
 
 ```text
-cargo build -p game
 # a portrait: seat, degrees round from the front, metres away, height looked at
 ./scripts/reel.sh bm_front 91 1 1 DEMO=0 SHOT_PORTRAIT=0,0,2.6,1.0 -- --p1 blood --painted-cast
 # a close-up: 0.8 m, at the shoulder

@@ -30,6 +30,7 @@
 //! re-integrating it and landing somewhere near.
 
 use crate::DT;
+use crate::arena::Terrain;
 use crate::bits::{Bits, words_for};
 use crate::class::Class;
 use crate::fixed::Fx;
@@ -55,7 +56,13 @@ use crate::tuning as t;
 /// out at. It grew with the seats until they went to eight (2026-10-26),
 /// when it would have been half the snapshot for slots mostly empty. A slot
 /// is named in sixteen bits wherever it is kept (`state::Player::blinked`).
-pub const MAX_EFFECTS: usize = 32 * crate::state::POOLED_FOR;
+///
+/// **Twenty-four a fighter, ninety-six** (2026-12-16, the Systems fleet): the
+/// measured peak across every class and creature is 44
+/// (`hunt/tests/effects_headroom.rs`, `-- --ignored --nocapture`), so 96 leaves
+/// 52 and frees 2,816 B of `World` for the Novice's kit. `POOLED_FOR` is left
+/// alone: it also sizes debris, gusts and bolts.
+pub const MAX_EFFECTS: usize = 24 * crate::state::POOLED_FOR;
 
 /// The slot a [`EffectKind::Burst`] carries when it is **Apotheosis** -- the
 /// nova that bursts from the Dual mage the frame she ascends, which no move
@@ -1140,6 +1147,76 @@ impl Effect {
         }
     }
 
+    /// What water does to this one (`crate::water`, "a shot through
+    /// water"). **Every kind is named**: a new one does not compile until it
+    /// says.
+    pub fn water(&self) -> crate::water::Soak {
+        use crate::water::Soak;
+        match self.kind {
+            // Thrown, or delivered along a line.
+            EffectKind::Bloodletter
+            | EffectKind::Grasp
+            | EffectKind::Haemorrhage
+            | EffectKind::Nail
+            | EffectKind::GuillotineLotus
+            | EffectKind::LanceBurst
+            | EffectKind::Tether
+            | EffectKind::ShadowWhirl
+            | EffectKind::ShadowFan
+            | EffectKind::Crescent
+            | EffectKind::Javelin
+            | EffectKind::ScytheHead => Soak::Shot,
+            // Fire.
+            EffectKind::FirePillar
+            | EffectKind::FireTornado
+            | EffectKind::Embers
+            | EffectKind::FireRing
+            | EffectKind::FireCarpet
+            | EffectKind::Fountain => Soak::Fire,
+            // Judgement's columns and the storm's bolts come down from above;
+            // the other bursts go off round her.
+            EffectKind::Burst => {
+                if matches!(self.class, Class::DualMage)
+                    && matches!(
+                        self.slot,
+                        crate::moves::dual::JUDGEMENT | crate::moves::dual::STORM
+                    )
+                {
+                    Soak::Strike
+                } else {
+                    Soak::No
+                }
+            }
+            // Places on the floor, what rises out of it, blows in hand,
+            // air, and things that walk.
+            EffectKind::BlackSpike
+            | EffectKind::JudgementField
+            | EffectKind::Pool
+            | EffectKind::Rough
+            | EffectKind::Updraft
+            | EffectKind::Downdraft
+            | EffectKind::AirRing
+            | EffectKind::Quake
+            | EffectKind::AirBall
+            | EffectKind::Nova
+            | EffectKind::Stars
+            | EffectKind::Abyss
+            | EffectKind::Sigil
+            | EffectKind::ShadowBurst
+            | EffectKind::ShadowRing
+            | EffectKind::Shockwave
+            | EffectKind::Cuts
+            | EffectKind::Plague
+            | EffectKind::Heart
+            | EffectKind::Thrall
+            | EffectKind::Vines
+            | EffectKind::Cascade
+            | EffectKind::Surge
+            | EffectKind::Reaping
+            | EffectKind::Claw => Soak::No,
+        }
+    }
+
     /// The move that made this.
     pub fn source(&self) -> Move {
         crate::moves::get(self.class, self.slot)
@@ -1455,25 +1532,23 @@ impl Effect {
     /// How far a thrown one -- a crescent, a javelin -- has flown: its speed
     /// times its age, and never past its reach. A javelin that has flown its
     /// reach is resting where it stopped.
-    pub fn flown(&self) -> Fx {
+    pub fn flown(&self, arena: &Terrain) -> Fx {
         let speed = match self.kind {
             EffectKind::Javelin => t::javelin_speed(),
             _ => t::crescent_speed(),
         };
-        speed
-            .mul(Fx::from_int(self.age as i32))
-            .mul(crate::DT)
-            .min(self.reach)
+        let air = speed.mul(Fx::from_int(self.age as i32)).mul(crate::DT);
+        crate::water::flown(arena, self.pos, self.dir, air, self.reach)
     }
 
     /// Where a thrown one's head is this frame.
-    pub fn head(&self) -> V3 {
-        self.pos.add(self.dir.scale(self.flown()))
+    pub fn head(&self, arena: &Terrain) -> V3 {
+        self.pos.add(self.dir.scale(self.flown(arena)))
     }
 
     /// A javelin that has stopped and is waiting to be torn out.
-    pub fn at_rest(&self) -> bool {
-        self.flown().raw() >= self.reach.raw()
+    pub fn at_rest(&self, arena: &Terrain) -> bool {
+        self.flown(arena).raw() >= self.reach.raw()
     }
 
     /// The far end of the line the cuts hang on.
@@ -1672,10 +1747,10 @@ impl Effect {
     /// motion is not swept, and does not need to be: it moves less than a
     /// blade's own thickness in a frame, so a body it crosses is inside one
     /// end or the other on every frame of the crossing.
-    pub fn lotus_span(&self, blade: usize, centre: V3) -> (V3, V3) {
+    pub fn lotus_span(&self, blade: usize, centre: V3, arena: &Terrain) -> (V3, V3) {
         (
-            self.lotus_head(blade, centre, self.age.saturating_sub(1)),
-            self.lotus_at(blade, centre),
+            self.lotus_head(blade, centre, self.age.saturating_sub(1), arena),
+            self.lotus_at(blade, centre, arena),
         )
     }
 
@@ -1690,8 +1765,8 @@ impl Effect {
     /// it goes, so the twelve open like petals rather than as spokes of a
     /// wheel -- and they come home turning the other way, past where they
     /// started. See [`Effect::lotus_reach_and_turn`].
-    pub fn lotus_at(&self, blade: usize, centre: V3) -> V3 {
-        self.lotus_head(blade, centre, self.age)
+    pub fn lotus_at(&self, blade: usize, centre: V3, arena: &Terrain) -> V3 {
+        self.lotus_head(blade, centre, self.age, arena)
     }
 
     /// One blade's head at a given age. The shape of the flower, taking the age
@@ -1703,15 +1778,16 @@ impl Effect {
     /// plane. It used to arc up and back down over the eruption, which left the
     /// blade half buried in the floor at exactly the reach where it does the
     /// most work -- see `tuning::lotus_height`.
-    fn lotus_head(&self, blade: usize, centre: V3, age: u16) -> V3 {
+    fn lotus_head(&self, blade: usize, centre: V3, age: u16, arena: &Terrain) -> V3 {
         let (out, turned) = self.lotus_reach_and_turn(age);
         let bearing =
             Fx::ratio(blade.min(LOTUS_BLADES - 1) as i32, LOTUS_BLADES as i32).add(turned);
         let along = V3::from_turns(bearing);
-        let reach = t::lotus_radius().mul(out);
+        let hub = self.lotus_hub(centre);
+        let reach = crate::water::run(arena, hub, along, t::lotus_radius().mul(out)).dist;
         V3::new(
             centre.x.add(along.x.mul(reach)),
-            centre.y.add(t::lotus_height()),
+            hub.y,
             centre.z.add(along.z.mul(reach)),
         )
     }
@@ -1922,9 +1998,19 @@ impl Effect {
     /// Where thrown `blade` is this frame: out along its own line by
     /// how far through its flight it is. A function of age, like every other
     /// thrown thing here.
-    pub fn fan_blade_at(&self, blade: usize) -> V3 {
-        self.pos
-            .add(self.fan_dir(blade).scale(self.reach.mul(self.progress())))
+    pub fn fan_blade_at(&self, blade: usize, arena: &Terrain) -> V3 {
+        let dir = self.fan_dir(blade);
+        let end = self.pos.add(dir.scale(self.reach));
+        let far = if crate::water::under(arena, self.pos, end).raw() <= 0 {
+            self.reach.mul(self.progress())
+        } else {
+            // Under water: at the blade's own pace through its own water.
+            let air = t::thrown_speed()
+                .mul(Fx::from_int(self.age as i32))
+                .mul(crate::DT);
+            crate::water::flown(arena, self.pos, dir, air, self.reach)
+        };
+        self.pos.add(dir.scale(far))
     }
 
     /// Where the `i`th of the ring's drawn pieces sits, on its live radius.

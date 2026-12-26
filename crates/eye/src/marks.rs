@@ -1,0 +1,248 @@
+//! **What the game marks for the player**: the warnings on the floor under a
+//! blow that is coming, a species' own signs, what lies on the floor and
+//! hurts, the ground a Blood mage holds, the Reaver's shadow, the loot and its
+//! beams. Each is asked where the game asks it (`game::beast::signs`,
+//! `signs`, `ground`, `claimed`, `novice`), and drawn plainly.
+//!
+//! The raised stones are solid, and drawn with the solids (`scene::raised`).
+
+use sim::monster::Telegraph;
+use sim::sign::{Says, Shape};
+use sim::species::MarkLook;
+use sim::{Fx, V3, World};
+
+use crate::spells::{Brush, FIRE, STEEL, STONE, Skin};
+
+const COMING: Skin = (
+    "an amber warning on the floor, a blow coming",
+    [1.0, 0.72, 0.15],
+);
+const FILL: Skin = ("", [1.0, 0.50, 0.05]);
+const LIVE: Skin = ("a red mark on the floor, a blow landing", [1.0, 0.12, 0.08]);
+const SAFE: Skin = ("a green mark on the floor", [0.25, 0.95, 0.45]);
+const NO: Skin = ("a blue-grey mark on the floor", [0.45, 0.60, 0.85]);
+const STOPS: Skin = ("a white ring round something solid", [0.95, 0.95, 0.95]);
+const FAINT: Skin = ("a faint amber mark on the floor", [0.70, 0.55, 0.30]);
+const SMOKE: Skin = ("a grey cloud", [0.55, 0.55, 0.58]);
+const SLICK: Skin = ("a dark patch on the floor", [0.22, 0.16, 0.26]);
+const HELD: Skin = ("a dark red patch on the floor", [0.55, 0.04, 0.08]);
+const SHADOW: Skin = ("a shadowy figure, see-through grey", [0.20, 0.21, 0.30]);
+/// Over whatever can be taken, in the game's own colour (`look::beacon`).
+const TAKE_BEAM: Skin = (
+    "a thin golden beam standing on the ground",
+    look::beacon::TAKE,
+);
+
+const CURSE: Skin = (
+    "a dark mote turning round a body: it is cursed, one mote a layer",
+    [0.36, 0.10, 0.52],
+);
+const PIP: Skin = (
+    "a pale violet pip over a head: a Reaver's mark on it, ready to be spent",
+    [0.80, 0.62, 1.0],
+);
+
+/// **What a body carries** that the game shows on it: the Dual mage's curse, a
+/// ring of motes round the chest that turns faster the fuller it is
+/// (`game::main::curse_spot`), and the Reaver's marks, a ring of pips over the
+/// head (`pip_spot`). Nothing else is shown on a body there: a bleed is not.
+fn carried(b: &mut Brush, world: &World) {
+    let mut ring = |mid: V3, n: u8, round: f32, spin: f32, size: f32, skin: Skin| {
+        for k in 0..n {
+            let turn = f32::from(k) / f32::from(n) * std::f32::consts::TAU + spin;
+            let (x, z) = (turn.cos() * round, turn.sin() * round);
+            let at = mid.add(V3::new(crate::scene::fx(x), Fx::ZERO, crate::scene::fx(z)));
+            b.ball(at, crate::scene::fx(size), skin);
+        }
+    };
+    let mut body = |curse: u8, marks: u8, chest: V3, over: V3, round: f32| {
+        let n = sim::dual::stacks(curse);
+        let spin = world.frame as f32 * (0.03 + 0.012 * f32::from(n));
+        ring(chest, n, round, spin, 0.07 + 0.0125 * f32::from(n), CURSE);
+        ring(over, marks, 0.3, 0.0, 0.08, PIP);
+    };
+    let up = |v: V3, by: Fx| V3::new(v.x, v.y.add(by), v.z);
+    if let Some(m) = world.monster().filter(|m| m.alive()) {
+        let sp = m.sp();
+        let part = (0..sp.part_count())
+            .find(|p| sp.parts[*p].name.to_lowercase().contains("head"))
+            .unwrap_or(0);
+        let head = m.rig().part_to_world(part, V3::ZERO);
+        body(m.curse, m.marks, head, up(head, Fx::ratio(3, 2)), 1.3);
+    }
+    let tall = sim::tuning::body_height();
+    for (i, p) in world.players.iter().enumerate() {
+        if world.is_present(i) && p.health > 0 {
+            let chest = up(p.pos, tall.mul(Fx::ratio(3, 5)));
+            let over = up(p.pos, tall.add(Fx::ratio(7, 20)));
+            body(p.curse, p.marks, chest, over, 0.65);
+        }
+    }
+}
+
+/// Everything marked, onto the veil.
+pub(crate) fn draw(b: &mut Brush, world: &World) {
+    let terrain = world.terrain();
+    carried(b, world);
+
+    // The blows coming, in the order the game lists them: the creatures', the
+    // body that is not there, the pack's, the stone creatures'.
+    for m in world.monsters.iter().flatten().filter(|m| m.alive()) {
+        if let Some(t) = m.telegraph().filter(|t| !(t.live && m.hit_used)) {
+            blow(b, &t, &terrain);
+        }
+    }
+    if let Some(t) = world.apparition().and_then(|(m, _)| m.telegraph()) {
+        blow(b, &t, &terrain);
+    }
+    if world.pack.is_some() {
+        for i in 0..world.critters.len() {
+            let Some(c) = world.critters.get(i).filter(|c| c.alive()) else {
+                continue;
+            };
+            let t = sim::pack::telegraph(world.pack.as_ref(), &world.critters, i)
+                .filter(|t| !(t.live && c.has(sim::critter::flag::HIT_USED)));
+            if let Some(t) = t {
+                blow(b, &t, &terrain);
+            }
+        }
+    }
+    if world.bred.on {
+        for l in &world.bred.live {
+            let cue =
+                sim::breed::world::stone_cue(l, world.frame as i32, world.map_origin(), &terrain);
+            for t in cue.iter().flat_map(view::wild::stone_marks).flatten() {
+                blow(b, &t, &terrain);
+            }
+        }
+    }
+
+    // A species' own signs.
+    for s in world.signs().iter() {
+        let skin = match s.says {
+            Says::Coming => COMING,
+            Says::Live => LIVE,
+            Says::Clear => SAFE,
+            Says::No => NO,
+            Says::Stops => STOPS,
+            Says::Faint => FAINT,
+        };
+        let half = s.width.mul(Fx::ratio(1, 2));
+        match s.shape {
+            Shape::Strip => {
+                let at = V3::new(s.at.x, terrain.floor_below(s.at), s.at.z);
+                b.strip(at, s.along, s.length, half, skin);
+                if s.says == Says::Coming {
+                    b.strip(at, s.along, s.length.mul(s.progress), half, FILL);
+                }
+            }
+            Shape::Disc => b.floor_disc(on(&terrain, s.at), half, skin),
+            Shape::Ring => b.floor_ring(on(&terrain, s.at), half, skin),
+        }
+    }
+
+    // What lies on the floor or hangs over it.
+    for h in terrain.floor.iter() {
+        let skin = if h.decl.burns {
+            FIRE
+        } else if h.decl.blocks_sight {
+            SMOKE
+        } else {
+            SLICK
+        };
+        let mid = h.a.add(h.b).scale(Fx::ratio(1, 2));
+        let foot = V3::new(
+            mid.x,
+            mid.y
+                .max(terrain.relief_at(sim::atlas::lower_land(mid.x, mid.z))),
+            mid.z,
+        );
+        match h.decl.shape {
+            sim::hazard::Shape::Disc if h.decl.blocks_sight || h.height > Fx::ONE => {
+                b.column(foot, h.radius, Fx::ZERO, h.height, skin);
+            }
+            sim::hazard::Shape::Disc => b.floor_disc(foot, h.radius, skin),
+            sim::hazard::Shape::Strand => b.rod(h.a, h.b, h.radius, skin),
+        }
+    }
+    for m in world.marks().items.iter().flatten() {
+        let skin = match m.look {
+            MarkLook::Warning => COMING,
+            MarkLook::Kindling | MarkLook::Flame | MarkLook::Embers => FIRE,
+            MarkLook::Iron | MarkLook::Fin | MarkLook::Notch { .. } => STEEL,
+            MarkLook::Sand => STONE,
+            MarkLook::Heard | MarkLook::Feel => FAINT,
+        };
+        let at = on(&terrain, m.at);
+        if m.height > Fx::ZERO {
+            b.column(at, m.radius, Fx::ZERO, m.height, skin);
+        } else {
+            b.floor_disc(at, m.radius, skin);
+            if m.look == MarkLook::Warning {
+                b.floor_disc(at, m.radius.mul(m.progress), FILL);
+            }
+        }
+    }
+
+    // The ground a Blood mage holds.
+    for p in world.ground.iter().filter(|p| p.live()) {
+        b.floor_disc(p.at, p.radius(), HELD);
+    }
+
+    // The Reaver's second body.
+    for (i, p) in world.players.iter().enumerate() {
+        if let sim::class::Mechanic::Shadow(s) = p.mechanic
+            && world.is_present(i)
+        {
+            b.column(
+                s.pos,
+                sim::tuning::body_radius(),
+                Fx::ZERO,
+                sim::tuning::body_height(),
+                SHADOW,
+            );
+        }
+    }
+
+    // The wreck's pieces, each under its beam.
+    for (_, at) in sim::wreck::ground(world) {
+        b.column(
+            at,
+            Fx::ratio(3, 20),
+            Fx::ZERO,
+            Fx::from_int(BEAM),
+            TAKE_BEAM,
+        );
+        b.ball(
+            at.add(V3::new(Fx::ZERO, Fx::ratio(1, 5), Fx::ZERO)),
+            Fx::ratio(3, 10),
+            TAKE_BEAM,
+        );
+    }
+}
+
+/// How tall a beam stands over a piece, metres (`game::novice`).
+const BEAM: i32 = 16;
+
+fn on(terrain: &sim::arena::Terrain, at: V3) -> V3 {
+    V3::new(at.x, terrain.floor_below(at), at.z)
+}
+
+/// The floor under a blow: its footprint, what of it has filled, and the lane
+/// of one that travels.
+fn blow(b: &mut Brush, t: &Telegraph, terrain: &sim::arena::Terrain) {
+    let at = on(terrain, t.anchor);
+    let along = V3::new(t.along.x, Fx::ZERO, t.along.z).normalized();
+    let skin = if t.live { LIVE } else { COMING };
+    let travels = t.sweep > Fx::ratio(1, 20);
+    b.floor_disc(at, t.radius, skin);
+    if travels {
+        b.strip(at, along, t.sweep, t.radius, skin);
+    }
+    if !t.live {
+        b.floor_disc(at, t.radius.mul(t.progress), FILL);
+        if travels {
+            b.strip(at, along, t.sweep.mul(t.progress), t.radius, FILL);
+        }
+    }
+}

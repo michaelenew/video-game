@@ -1329,6 +1329,7 @@ fn own_hits(w: &mut World, m: &mut Monster, ground: &Terrain) {
         effects: &effects,
         quarry: &[None; crate::monster::MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: ground,
     };
     let mut struck = w.lore.word(word::STRUCK);
@@ -1349,6 +1350,18 @@ fn own_hits(w: &mut World, m: &mut Monster, ground: &Terrain) {
                         aim::standing_middle(p.pos, p.hurt_height()),
                         &scene,
                     )
+                    // Flung at once: water on the way costs more of its
+                    // reach (`crate::water`).
+                    && aim::soaked(
+                        aim::Path {
+                            from: spray_from,
+                            to: aim::standing_middle(p.pos, p.hurt_height()),
+                        },
+                        Knob::SpitLength.fx(),
+                        ground,
+                    )
+                    .to
+                        == aim::standing_middle(p.pos, p.hurt_height())
             }
             _ => {
                 // Over its own arena's floor, wherever the world's frame is.
@@ -1375,7 +1388,12 @@ fn own_hits(w: &mut World, m: &mut Monster, ground: &Terrain) {
         state::apply_hit(
             victim,
             Hit {
-                damage: a.damage,
+                damage: if kind == SPIT {
+                    let at = aim::standing_middle(p.pos, p.hurt_height());
+                    crate::water::worth(a.damage, crate::water::shot_from(ground, spray_from, at))
+                } else {
+                    a.damage
+                },
                 hitstun: if kind == LASH {
                     Knob::LashStagger.raw() as u16
                 } else {

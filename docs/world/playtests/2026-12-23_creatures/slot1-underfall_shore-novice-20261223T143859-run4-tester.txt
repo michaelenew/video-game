@@ -1,0 +1,79 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as a Novice. I had bare hands, a brackenmaw (6999 hp) 23 m ahead, lakestilts 135 m off and a huge grey cavern.
+   frame 52: Turned round and saw a giant pillar and waterfall with debris trailing down it.
+   frame 92: The brackenmaw had closed to 17.6 m. Thin coloured beams showed far ahead.
+   frame 381: Ran with "get away". The brackenmaw followed.
+   frame 445: Looked back into a pounce wind-up with an amber patch on the floor. Tried to dodge left.
+   frame 483: Hit, -90 (hp 910).
+   frame 525: Punched twice bare-handed. No blow registered.
+   frame 927: Ran for the landmark "course". Pounced again (820).
+   frames 1227-1751: Kept running. Dodged right from a pounce and still took -90 (730).
+   frames 2507-3999: The "go course" run wandered back north with the brackenmaw beside me, then toward the far wall until it dropped behind.
+   frames 4347-5266: Two more pounces (640, then 550). Tried to get onto a rock block and failed.
+   frames 5702-6677: Ran through a forest of dead posts, past big new creatures and into a lakestilt herd (370). The screen filled with flat brown and olive blocks. The caravan wreck and a salve showed up in obs.
+   frames 7167-7317: Took the salve and used it (370 -> 720).
+   frames 8622-10059: The wreck was on a 36 m cliff. "climb" took me up 16 steps. The brackenmaw "limps away to its den".
+   frames 10149-10474: Took the boiled jerkin and the guard's spear.
+   frames 10788-13621: Saw sky through the hole in the roof, and explored the ledge and green walls looking for a way up.
+   frame 14569: Back on the ground, found the brackenmaw "lying still, flank heaving", with blood and drag marks.
+   frames 14747-14830: Two swings missed.
+   frames 14922-17056: Speared it for 34 to 275 a blow. It hit back with stomps and rakes (hp down to 328). It "limps away" again at 16556.
+   frame 17176: The brackenmaw fell, with 2 blows left on the spear.
+   frames 17406-18065: Went to look at the orange dots and red scraps. A six-legged creature wound up a rush, and I dodged and left.
+   frames 19247-20202: Climbed back to the wreck for the maul, then the mail coat.
+   frames 20282-20342: The walking bot said "stuck" or "cannot" on the cliff top.
+   frames 20382-21872: Walked down the ledges by hand, picking up two salves. Used one and reached the ground at 1000 hp.
+   frame 27776: Walked to the waterfall and found floating stones.
+   frames 33274-33978: Climbed them to y 197 and came out into open sky.
+   frames 34573-35179: Visited a ring of green stumps and red beams, then looked up a tall rock tower. "climb" toward it stayed on flat ground.
+   frames 35179-37147: Swung the maul at air, crouched, jumped, and walked to a mountain with floating slabs spiralling up it.
+   frames 37147-38441: Tried to climb the mountain, walked round it and jumped at it. Could not get onto the first slab.
+
+2. The moments
+   Arrival:
+     Expected: a quiet start and a wreck behind me, as help describes for the Novice.
+     Happened: a brackenmaw was right in front of me, and obs said a piece on the ground "cannot be taken" (frame 0). Nothing was behind me but water and the pillar (frame 52).
+   First sight:
+     Expected: a plain arena.
+     Happened: a cavern with a roof 130 m up and a waterfall column with debris coming off it (frame 52). I made it my far goal and ended up climbing it (frames 27776-33978).
+   First fight:
+     Expected: that a side dodge would clear the amber patch.
+     Happened: I was hit anyway (-90, frame 483). My punches did nothing I could see (frame 525). From then on I ran.
+   First death: did not die. Lowest was 328 hp (frames 16489-19626).
+
+3. Where I was lost, bored or stuck
+   frame 525: "get away" said "cannot" with the beast 0.7 m off. I ran by holding keys instead.
+   frames 2507-3999: "go course" stopped with "unseen" after taking me somewhere I didn't mean to go. I looked round and chose a new point.
+   frames 4605-4735: Jumping at the rock block did nothing.
+   frames 12232-13621: Lost among the tall green walls on the cliff top, one of which filled the whole view (frame 12292). I went back to the wreck.
+   frames 14747-14830: My spear swings missed something 1.3 m away lying at my feet. "do attack" landed them.
+   frames 19441-19576: A blue beam 5 m ahead with no loot line, and walking into it didn't move me.
+   frames 20202-21232: "go", "go down" and "do goto" all refused on the cliff with "cannot" or "stuck". I stepped down by hand, 20-45 frames at a time.
+   frames 37147-38441: Could not find the bottom of the mountain staircase.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 38441: at the foot of the mountain on the surface, hp 1000, maul with 26 blows, one salve. This was something else: I decided to stop, having passed the 10 minutes and tried my last three things (maul swing, mountain climb, walking round it).
+   I still wanted to get up the mountain slabs and the rock tower with the brown ledge. In the game, the lowest slabs seemed too high from where I stood and "climb" found no step. I could have kept looking.
+
+4. I wish I could ...
+   - find the first step of a staircase I can see (mountain, frame 38231)
+   - get down from the cliff with the same ease "climb" got me up (frame 20282)
+   - tell what each coloured beam marks before walking to it (frames 92, 19441)
+   - know whether a lying beast is asleep, hurt or dying: it lay there at 6999/6999 (frame 14569)
+   - know what the orange dot swarms are (frames 14669, 17406)
+   - be told how to stop or dodge the pounce, since my dodges at frames 445 and 1713 both got hit
+
+5. It would be cool if ...
+   - the fallen brackenmaw left something behind, or the herds reacted to its death (frame 17176 passed quietly)
+   - the wreck told a little about the caravan
+   - a fresh player could see that the wreck is up on the cliff before being chased round the valley for minutes
+   - coming out onto the surface (frame 33978) got some moment of its own
+
+6. Would I go on? Why, or why not?
+   Yes. Killing the brackenmaw with 2 spear blows left (frame 17176) and coming up the waterfall into open sky (frame 33978) were both things I hadn't expected. The mountain and tower are unreached, and I never fought the maul against anything or met the big six- and two-legged creatures properly. What would put me off is more time wrestling with ledges, as at frames 20282-21232.
+
+7. Answers at pauses
+   The game asked no questions at any pause.
+

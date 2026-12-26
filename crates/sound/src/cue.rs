@@ -18,7 +18,8 @@
 //! frame.
 
 use crate::patch::{
-    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Rumble, Scrape, Step, Strike, Wet, Whoosh,
+    Crackle, FIGHTER, Growl, Gust, Material, Patch, Ring, Rumble, Scrape, Splash, SplashKind, Step,
+    Strike, Wet, Whoosh,
 };
 use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
@@ -104,8 +105,10 @@ fn edge(class: Class) -> f32 {
     }
 }
 
-/// A fighter's move, as the weight and edge of its blow.
-fn blow(class: Class, kind: u8) -> (f32, f32) {
+/// A fighter's move, as the weight and edge of its blow. **The one weight of a
+/// blow**: what is seen of a hit is scaled by the same number
+/// (`game::hitfx`).
+pub fn blow(class: Class, kind: u8) -> (f32, f32) {
     let m = sim::moves::get(class, kind);
     let freeze = m.hitstop as f32 / HEAVIEST_FREEZE;
     let damage = m.damage as f32 / 200.0;
@@ -133,6 +136,11 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     out.clear();
     let here = after.arena.get();
     let floor = |pos: V3| Material::of_floor(here.material_under(pos));
+
+    morph_meals(before, after, out);
+    // First, so a busy frame never drops them: a shot with no splash looks
+    // like one that failed.
+    water(before, after, out);
 
     // The round itself.
     if matches!(before.phase, Phase::Fighting) && matches!(after.phase, Phase::RoundOver { .. }) {
@@ -220,6 +228,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 }),
                 chest(now),
             );
+            swim_off(after, now, out);
         }
         // Leaving the floor, and coming back to it.
         if was.grounded && !now.grounded && now.vel.y.raw() > 0 {
@@ -314,6 +323,18 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         // A parry: the one chime.
         if now.parried == PARRY_FLOURISH && was.parried != PARRY_FLOURISH {
             out.push(Patch::Ring(Ring { pitch: 1760.0 }), chest(now));
+        }
+        // A first class taken (the rock at the top of the climb): a long soft
+        // rush and a low clear note.
+        if was.kit.is_novice() && now.kit.is_graduated() {
+            out.push(
+                Patch::Gust(Gust {
+                    frames: 50,
+                    weight: 0.6,
+                }),
+                chest(now),
+            );
+            out.push(Patch::Ring(Ring { pitch: 523.0 }), chest(now));
         }
         // Knocked out.
         if now.health <= 0 {
@@ -414,6 +435,51 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         }
         if !now.alive() {
             out.push(Patch::Growl(Growl { frames: 40, size }), head);
+            // And the body coming down.
+            out.push(
+                Patch::Step(Step {
+                    weight: 1.0,
+                    material: Material::of_floor(here.material_under(now.pos)),
+                    size,
+                    seed: after.frame as u8,
+                }),
+                now.pos,
+            );
+        }
+    }
+
+    // The bred: struck, and dying -- the same two sounds a creature makes, at
+    // its own size, so that a small one gone quiet is known to be dead and not
+    // fled.
+    for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
+        if !was.alive() || now.kind != was.kind || now.health >= was.health {
+            continue;
+        }
+        let size = sim::breed::world::size_of(now.kind as usize)
+            .0
+            .to_f32_for_render()
+            .max(0.3);
+        let died = !now.alive();
+        out.push(
+            Patch::Strike(Strike {
+                weight: if died { 0.7 } else { 0.35 },
+                sharp: 0.4,
+                material: Material::Hide,
+                size,
+            }),
+            now.pos(),
+        );
+        if died {
+            out.push(Patch::Growl(Growl { frames: 24, size }), now.pos());
+            out.push(
+                Patch::Step(Step {
+                    weight: 1.0,
+                    material: Material::of_floor(here.material_under(now.pos())),
+                    size,
+                    seed: after.frame as u8,
+                }),
+                now.pos(),
+            );
         }
     }
 
@@ -799,8 +865,287 @@ fn mechanic(was: &sim::state::Player, now: &sim::state::Player, out: &mut Cues) 
     }
 }
 
+// ---------------------------------------------------------------- the morph
+
+/// **A morph's meal**: a wet gulp, and a pleased grunt as long and as deep
+/// as the creature the part came off was big (`metres` long).
+pub fn meal(metres: f32) -> [Patch; 2] {
+    let metres = metres.clamp(0.0, 30.0);
+    [
+        Patch::Wet(Wet {
+            weight: (0.5 + metres / 12.0).min(1.0),
+        }),
+        Patch::Growl(Growl {
+            frames: (24.0 + metres * 3.0).min(70.0) as u16,
+            size: (0.6 + metres * 0.2).min(6.0),
+        }),
+    ]
+}
+
+/// **A morph turning a part down**: one short, high grunt and no gulp.
+pub fn balk() -> Patch {
+    Patch::Growl(Growl {
+        frames: 9,
+        size: 0.5,
+    })
+}
+
+/// How wide a creature's blow has to be, in metres, to go into water as a
+/// diving body does rather than as a shot.
+const BIG_BLOW: f32 = 0.8;
+
+/// **Shots going into water, and running out under it**: the simulation's two
+/// queries (`World::splashes`, `World::spent_in_water`), which answer nothing
+/// off the valley's map.
+fn water(before: &World, after: &World, out: &mut Cues) {
+    let splash = |kind, depth| {
+        Patch::Splash(Splash {
+            kind,
+            depth,
+            travel: [0.0; 2],
+        })
+    };
+    after.splashes(before, |at| out.push(splash(SplashKind::Shot, 0.0), at));
+    // A creature's blow: a big one goes in as a body does.
+    after.blows_in_water(before, |at, wide| {
+        let kind = if wide.to_f32_for_render() < BIG_BLOW {
+            SplashKind::Shot
+        } else {
+            SplashKind::Dive
+        };
+        out.push(splash(kind, 0.0), at);
+    });
+    after.spent_in_water(before, |at| {
+        let surface = after.terrain().water_surface_at(at);
+        let depth = surface.map_or(0.0, |s| s.sub(at.y).to_f32_for_render());
+        out.push(splash(SplashKind::Spent, depth.max(0.0)), at);
+    });
+}
+
+/// **A swimmer throwing itself along**, on the frame its dodge starts: a
+/// splash and a wake at the surface, bubbles if it is well under it. Only on
+/// the valley's map, where the water is.
+fn swim_off(world: &World, p: &sim::state::Player, out: &mut Cues) {
+    if !world.valley.on {
+        return;
+    }
+    let ground = world.terrain();
+    if !sim::water::afloat(p, &ground) {
+        return;
+    }
+    let Some(surface) = ground.water_surface_at(p.pos) else {
+        return;
+    };
+    // How far the feet are under where a swimmer's are held.
+    let sunk = surface.sub(p.pos.y).sub(sim::tuning::water_float());
+    let under = sunk.to_f32_for_render() > 0.6;
+    let (kind, at) = if under {
+        (SplashKind::Spent, chest(p))
+    } else {
+        (SplashKind::Dive, V3::new(p.pos.x, surface, p.pos.z))
+    };
+    let depth = surface.sub(at.y).to_f32_for_render().max(0.0);
+    out.push(
+        Patch::Splash(Splash {
+            kind,
+            depth,
+            travel: [p.vel.x.to_f32_for_render(), p.vel.z.to_f32_for_render()],
+        }),
+        at,
+    );
+}
+
+fn morph_meals(before: &World, after: &World, out: &mut Cues) {
+    for (i, (was, now)) in before.morphs.iter().zip(after.morphs.iter()).enumerate() {
+        if !was.has || !now.has || now.meals <= was.meals {
+            continue;
+        }
+        let ate = sim::morph_seat::bulk_of(sim::species::SpeciesId(now.last));
+        for patch in meal(ate.to_f32_for_render()) {
+            out.push(patch, after.players[i].pos);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the bed
+
+/// **How far a fall's roar reaches, metres from the nearest point of its
+/// column.** Past this it is silent. The Novice wakes on the Lip at (-21, 24),
+/// 562 m from the great fall's sheet (`rent::FALLS`, x -18..18, z 586); the
+/// reach is set so that is faint and not silent -- about 8% -- and the roar is
+/// a thing heard from the first moment.
+pub const ROAR_REACH: f32 = 700.0;
+
+/// Within this of the sheet the roar is at full: the foot of the fall.
+pub const ROAR_NEAR: f32 = 15.0;
+
+/// How the loudness falls between the foot and the reach: `(near / d)` to
+/// this power, which is gentler than a sound in the open (a half is nearer
+/// to what an enclosed pit does: the stone sends it on), then taken down to
+/// nothing over the last of the reach so it ends and does not clip.
+const ROAR_CARRY: f32 = 0.5;
+
+/// The roar is at its whole spectrum within this of the sheet, and only its
+/// rumble past [`ROAR_DULL`]: between, the mix moves with the log of the
+/// distance.
+pub const ROAR_BRIGHT: f32 = 40.0;
+pub const ROAR_DULL: f32 = 450.0;
+
+/// The widest fall there is, metres: what a fall's width is a share of when
+/// its loudness is worked out.
+const WIDEST: f32 = 36.0;
+
+/// **What the loop of a fall's roar should be doing this frame**: how loud
+/// (`gain`, 0..1) and how much of it is the whole roar rather than the far
+/// one (`bright`, 0..1). The game plays the near and far renderings of the
+/// loop at `gain * bright` and `gain * (1 - bright)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bed {
+    pub gain: f32,
+    pub bright: f32,
+}
+
+/// How loud a fall's roar is at `d` metres from its column, before its
+/// width: 1 at the foot, 0 at [`ROAR_REACH`], falling all the way between.
+pub fn roar_level(d: f32) -> f32 {
+    if d <= ROAR_NEAR {
+        return 1.0;
+    }
+    if d >= ROAR_REACH {
+        return 0.0;
+    }
+    let u = (d - ROAR_NEAR) / (ROAR_REACH - ROAR_NEAR);
+    (ROAR_NEAR / d).powf(ROAR_CARRY) * (1.0 - u * u * u)
+}
+
+/// How much of the whole roar is left at `d` metres: all of it near, the
+/// rumble alone far.
+pub fn roar_bright(d: f32) -> f32 {
+    if d <= ROAR_BRIGHT {
+        1.0
+    } else if d >= ROAR_DULL {
+        0.0
+    } else {
+        1.0 - (d / ROAR_BRIGHT).ln() / (ROAR_DULL / ROAR_BRIGHT).ln()
+    }
+}
+
+/// The nearest point of a sheet of falling water -- `x0..x1`, from the floor
+/// to the lid, at `z` -- to `at`.
+fn on_sheet(at: [f32; 3], x0: f32, x1: f32, z: f32) -> [f32; 3] {
+    [
+        at[0].clamp(x0, x1),
+        at[1].clamp(0.0, sim::underfall::layout::SHELF_TOP as f32),
+        z,
+    ]
+}
+
+/// How far `at` is from a point, metres.
+fn between(at: [f32; 3], to: [f32; 3]) -> f32 {
+    let d = [to[0] - at[0], to[1] - at[1], to[2] - at[2]];
+    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+}
+
+/// Each fall's nearest point to `at` and how loud it is from there, before
+/// the two are put together. `None` anywhere but the Underfall.
+fn falls(world: &World, at: [f32; 3]) -> Option<[([f32; 3], f32, f32); 2]> {
+    if !sim::underfall::is(world.arena) {
+        return None;
+    }
+    let mut out = [([0.0; 3], 0.0, 0.0); 2];
+    for (slot, f) in out.iter_mut().zip(sim::underfall::rent::FALLS) {
+        let width = (f.x[1] - f.x[0]) as f32;
+        let near = on_sheet(at, f.x[0] as f32, f.x[1] as f32, (f.tip + 2) as f32);
+        let d = between(at, near);
+        *slot = (
+            near,
+            roar_level(d) * (width / WIDEST).sqrt().min(1.0),
+            roar_bright(d),
+        );
+    }
+    Some(out)
+}
+
+/// **The roar's bed for this frame**: silent anywhere but the Underfall, and
+/// there the falls of its rent (`sim::underfall::rent::FALLS`) heard from
+/// `ears`, in the world's own frame. A pure function of the world shown and
+/// where the ears are: nothing is remembered, so a rollback cannot pop it.
+pub fn roar_bed(world: &World, ears: [f32; 3]) -> Bed {
+    let Some(falls) = falls(world, ears) else {
+        return Bed::default();
+    };
+    // The falls add as powers, each by how wide it is; what the mix is, is
+    // the louder one's.
+    let (mut power, mut bright) = (0.0f32, 0.0f32);
+    for (_, g, b) in falls {
+        power += g * g;
+        bright += g * g * b;
+    }
+    if power <= 0.0 {
+        return Bed::default();
+    }
+    Bed {
+        gain: power.sqrt().min(1.0),
+        bright: bright / power,
+    }
+}
+
+/// **Which way the roar is heard from**: the unit vector from `ears` toward
+/// the fall, in the world's frame. Each fall points at the nearest point of
+/// its sheet and counts by its power, so with two in earshot it is the mean
+/// of their directions, leaning to the louder. `None` where there is no roar
+/// (outside the Underfall, past the reach) or the ears are on every sheet. The
+/// game puts the sound a fixed short way off in this direction, so the mixer
+/// pans it and the loudness stays [`roar_bed`]'s.
+pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
+    let falls = falls(world, ears)?;
+    let mut sum = [0.0f32; 3];
+    for (near, g, _) in falls {
+        let d = between(ears, near);
+        if g <= 0.0 || d < 1e-3 {
+            continue;
+        }
+        for k in 0..3 {
+            sum[k] += g * g * (near[k] - ears[k]) / d;
+        }
+    }
+    let len = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]).sqrt();
+    (len > 1e-6).then(|| [sum[0] / len, sum[1] / len, sum[2] / len])
+}
+
 #[cfg(test)]
 mod tests {
+    /// Taking a first class is heard on the frame it happens, and not after.
+    #[test]
+    fn a_class_taken_is_heard_once() {
+        let mut before = underfall();
+        before.players[0].kit = sim::salvage::Carry::novice();
+        let mut after = before.clone();
+        after.players[0].kit = sim::salvage::Carry::GRADUATED;
+        let chime = |p: &Patch| matches!(p, Patch::Ring(r) if r.pitch == 523.0);
+        let mut out = Cues::default();
+        cues(&before, &after, &mut out);
+        assert!(has(&out, chime));
+        cues(&after, &after.clone(), &mut out);
+        assert!(!has(&out, chime));
+    }
+
+    /// The world's own morph eating is heard, once, on the frame it does.
+    #[test]
+    fn a_morphs_meal_is_heard() {
+        let mut before = sim::World::new();
+        before.wake_morph(0);
+        let mut after = before.clone();
+        after.morphs[0].meals = 1;
+        after.morphs[0].last = sim::species::SpeciesId::BRACKENMAW.0;
+        let mut out = super::Cues::default();
+        super::cues(&before, &after, &mut out);
+        assert!(out.iter().any(|c| matches!(c.patch, super::Patch::Wet(_))));
+        out.clear();
+        super::cues(&after, &after, &mut out);
+        assert!(out.is_empty());
+    }
+
     use super::*;
     use sim::Input;
 
@@ -876,6 +1221,36 @@ mod tests {
             );
         }
         assert!(landed);
+    }
+
+    #[test]
+    fn a_bred_creature_dying_is_heard_once_and_a_wounded_one_does_not_sound_dead() {
+        let mut before = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        // One of the pool's four, awake where the fighter stands.
+        let at = before.players[0].pos;
+        let l = &mut before.bred.live[0];
+        (l.kind, l.health) = (0, 100);
+        (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+        let heard = |a: &World, b: &World| {
+            let mut c = Cues::default();
+            cues(a, b, &mut c);
+            c.iter()
+                .filter(|c| matches!(c.patch, Patch::Growl(_)))
+                .count()
+        };
+        let mut hit = before.clone();
+        hit.bred.hurt(0, 40);
+        assert_eq!(heard(&before, &hit), 0, "wounded");
+        let mut dead = hit.clone();
+        dead.bred.hurt(0, 100);
+        assert_eq!(heard(&hit, &dead), 1, "killed");
+        assert_eq!(heard(&dead, &dead), 0, "and lying there");
     }
 
     #[test]
@@ -1003,6 +1378,99 @@ mod tests {
         assert!(!has(&c, |p| matches!(p, Patch::Step(_))), "{c:?}");
     }
 
+    /// How many of each splash an Elementalist's bolt makes, thrown from just
+    /// over the Underfall's lake (or the same throw on the proving ground) at a
+    /// point under the surface ahead of her.
+    fn throw_at_water(mut w: World) -> [usize; 2] {
+        let lake = |v: i32| sim::Fx::from_int(v);
+        let (x, z) = (lake(-30), lake(548));
+        let surface = w.terrain().water_surface_at(sim::atlas::lower_land(x, z));
+        let top = surface.unwrap_or(sim::Fx::ZERO);
+        // Feet just under the surface, so the hand is over it: a swimmer
+        // floating lower throws from under the water and crosses nothing.
+        let from = V3::new(x, top.sub(sim::Fx::ratio(1, 10)), z);
+        let to = V3::new(x.add(lake(6)), top.sub(lake(2)), z);
+        let d = to.sub(from);
+        let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        let mut count = [0; 2];
+        let mut out = Cues::default();
+        for frame in 0..200 {
+            let p = &mut w.players[0];
+            (p.pos, p.vel, p.grounded) = (from, V3::ZERO, false);
+            let pitch = sim::aim::look_onto(from, yaw, p.aloft, p.clear, to);
+            let press = if (1..4).contains(&frame) {
+                Input::LEFT
+            } else {
+                0
+            };
+            let before = w.clone();
+            w.advance([Input::looking_at(press, yaw, pitch), Input::default()]);
+            cues(&before, &w, &mut out);
+            for cue in out.iter() {
+                if let Patch::Splash(s) = cue.patch {
+                    count[usize::from(s.kind == SplashKind::Spent)] += 1;
+                }
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn a_shot_into_the_lake_splashes_once() {
+        let w = World::arrive(
+            [Class::Elementalist, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        assert_eq!(throw_at_water(w)[0], 1);
+    }
+
+    #[test]
+    fn a_swimmer_dodging_splashes_and_a_runner_does_not() {
+        let dives = |w: &mut World| {
+            let mut n = 0;
+            for frame in 0..40 {
+                let press = if frame == 5 {
+                    Input::SHIFT | Input::W
+                } else {
+                    0
+                };
+                for cue in step(w, [Input::new(press), Input::default()]).iter() {
+                    if let Patch::Splash(s) = cue.patch {
+                        assert_eq!(s.kind, SplashKind::Dive);
+                        assert!(s.travel != [0.0; 2]);
+                        n += 1;
+                    }
+                }
+            }
+            n
+        };
+        let mut w = World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            2,
+        );
+        let (x, z) = (sim::Fx::from_int(-30), sim::Fx::from_int(548));
+        let surface = w
+            .terrain()
+            .water_surface_at(sim::atlas::lower_land(x, z))
+            .expect("the lake");
+        w.players[0].pos = V3::new(x, surface.sub(sim::tuning::water_float()), z);
+        assert_eq!(dives(&mut w), 1);
+        assert_eq!(dives(&mut World::new()), 0);
+    }
+
+    #[test]
+    fn nothing_splashes_off_the_map() {
+        let w = World::with_classes([Class::Elementalist, Class::Champion]);
+        assert!(!w.valley.on);
+        assert_eq!(throw_at_water(w), [0, 0]);
+    }
+
     #[test]
     fn cues_never_exceed_their_room() {
         let mut out = Cues::default();
@@ -1010,5 +1478,131 @@ mod tests {
             out.push(Patch::Ring(Ring { pitch: 440.0 }), V3::ZERO);
         }
         assert_eq!(out.len(), MAX_CUES);
+    }
+    fn underfall() -> World {
+        World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::UNDERFALL,
+            None,
+            1,
+        )
+    }
+
+    /// Where the Novice wakes (`lip::SPAWN_X`, the Lip's spur), metres.
+    const WAKE: [f32; 3] = [-21.0, 45.0, 24.0];
+
+    #[test]
+    fn the_roar_rises_all_the_way_to_the_fall() {
+        let w = underfall();
+        let mut last = Bed::default();
+        // Walking the line from the wake spot at the great fall, 30 m west
+        // of its middle and clear of the small one.
+        for z in (24..=586).step_by(2) {
+            let b = roar_bed(&w, [-30.0, 2.0, z as f32]);
+            assert!(b.gain >= last.gain, "z {z}: {} after {}", b.gain, last.gain);
+            // (Past the small fall the blend of the two shifts a hair.)
+            assert!(b.bright >= last.bright - 0.02, "z {z}");
+            last = b;
+        }
+        assert!(
+            (last.gain - 1.0).abs() < 1e-6,
+            "full at the foot: {}",
+            last.gain
+        );
+        assert!(last.bright > 0.97, "{}", last.bright);
+    }
+
+    #[test]
+    fn the_roar_is_faint_at_the_wake_spot_and_not_silent() {
+        let b = roar_bed(&underfall(), WAKE);
+        assert!(b.gain > 0.04 && b.gain < 0.15, "{}", b.gain);
+        assert_eq!(b.bright, 0.0, "from the wake spot it is all rumble");
+        // Half way along it is louder, and has some of its hiss.
+        let half = roar_bed(&underfall(), [0.0, 2.0, 305.0]);
+        assert!(half.gain > b.gain * 1.5 && half.bright > 0.0 && half.bright < 0.5);
+    }
+
+    #[test]
+    fn the_roar_is_silent_past_its_reach_and_outside_the_underfall() {
+        let w = underfall();
+        // Reach is measured from the sheets (z 586 and 574, the small one 56 m
+        // east).
+        let past = roar_bed(&w, [0.0, 2.0, 574.0 - ROAR_REACH - 60.0]);
+        assert_eq!(past.gain, 0.0);
+        let behind = roar_bed(&w, [0.0, 2.0, 586.0 + ROAR_REACH + 1.0]);
+        assert_eq!(behind.gain, 0.0);
+        assert_eq!(behind.gain, 0.0);
+        // Any other place: a valley room, the training floor.
+        let valley = World::with_classes([Class::Champion; 2]);
+        assert_eq!(roar_bed(&valley, [0.0, 2.0, 580.0]), Bed::default());
+        let town = World::arrive(
+            [Class::Champion; 2],
+            sim::valley::Journey::default(),
+            sim::arena::ArenaId::CLIMB_FALLS,
+            None,
+            1,
+        );
+        assert_eq!(roar_bed(&town, [0.0, 2.0, 580.0]), Bed::default());
+    }
+
+    #[test]
+    fn the_far_mix_has_less_high_than_the_near() {
+        let w = underfall();
+        let near = roar_bed(&w, [0.0, 2.0, 560.0]);
+        let far = roar_bed(&w, [0.0, 2.0, 200.0]);
+        assert!(far.bright < near.bright);
+        // And the renderings it mixes are the same: the far one is duller.
+        let n = Patch::Roar(crate::patch::Roar {
+            width: 36.0,
+            far: false,
+        })
+        .render();
+        let f = Patch::Roar(crate::patch::Roar {
+            width: 36.0,
+            far: true,
+        })
+        .render();
+        assert!(crate::spectrum::centroid(&f) < crate::spectrum::centroid(&n));
+    }
+
+    #[test]
+    fn the_bed_reads_only_the_world_and_the_ears() {
+        // The same world and ears are the same bed, however many times it
+        // is asked, and a frame later is the same too: nothing is kept.
+        let mut w = underfall();
+        let a = roar_bed(&w, [3.0, 2.0, 400.0]);
+        w.frame += 100;
+        assert_eq!(a, roar_bed(&w, [3.0, 2.0, 400.0]));
+    }
+    #[test]
+    fn the_roar_points_at_the_nearest_of_the_fall() {
+        let w = underfall();
+        let unit = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        // From the wake spot: on along the map, a little east (the sheet's
+        // near end is at x -18, three metres from where she stands), level.
+        let h = roar_heading(&w, WAKE).expect("audible");
+        assert!((unit(h) - 1.0).abs() < 1e-5);
+        assert!(h[2] > 0.999 && h[0] > 0.0 && h[1].abs() < 1e-6, "{h:?}");
+        // Under the lid of a fall, to its side: straight across, and up is
+        // the lid's height only when below it (the sheet is 190 m tall).
+        let h = roar_heading(&w, [-50.0, 2.0, 586.0]).unwrap();
+        assert!(h[0] > 0.99 && h[2].abs() < 0.05, "{h:?}");
+        let h = roar_heading(&w, [0.0, 300.0, 400.0]).unwrap();
+        assert!(
+            h[1] < 0.0 && h[2] > 0.0,
+            "above the lid, the sheet is below"
+        );
+        // Two falls: both lie west of a point east of them, and it leans to
+        // the louder, the great one.
+        let h = roar_heading(&w, [100.0, 2.0, 580.0]).unwrap();
+        assert!(h[0] < -0.99, "{h:?}");
+        // Nothing past the reach, or in other places.
+        assert_eq!(roar_heading(&w, [0.0, 2.0, -400.0]), None);
+        // On the great sheet itself it points at what is left: the small fall.
+        let h = roar_heading(&w, [0.0, 2.0, 586.0]).unwrap();
+        assert!((unit(h) - 1.0).abs() < 1e-5 && h[0] > 0.9, "{h:?}");
+        let valley = World::with_classes([Class::Champion; 2]);
+        assert_eq!(roar_heading(&valley, [0.0, 2.0, 500.0]), None);
     }
 }

@@ -297,8 +297,34 @@ pub const fn answer(kind: MoveKind) -> Answer {
         Wallow => Answer::HitFirst,
         Shrug => Answer::LeaveBack,
         Shed => Answer::BackOff,
+        // From above: out from under it.
+        Drop => Answer::OffTheMark,
+        // A ball is not attacking: wait it out, or go round.
+        Curl => Answer::Hold,
+        // By the kind of magic: see [`answer_for`].
+        Conjure => Answer::Sidestep,
     }
 }
+
+/// How a move is answered **on this body**: [`answer`], except that a kind
+/// of magic is answered as what it does (generator C3) -- a slab that comes
+/// up where it was aimed is a mark to step off, a spray is cover to get
+/// behind, a gust or a flash is a range to be out of.
+pub fn answer_for(g: &Genome, kind: MoveKind) -> Answer {
+    use super::Magic::*;
+    if kind != MoveKind::Conjure {
+        return answer(kind);
+    }
+    match g.organ.magic {
+        Stone => Answer::OffTheMark,
+        Fire | Blood => Answer::Cover,
+        Air | Light | Dark => Answer::BackOff,
+        Shadow | None => Answer::Hold,
+    }
+}
+
+/// How tall the slab a stone gland raises is: no jump clears it.
+pub const SLAB_HEIGHT: Fx = fx(3, 2);
 
 /// Every move kind's motion, for this body.
 pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
@@ -1005,6 +1031,83 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             strikers = ["shell", "barrel", "shoulders", ""];
             delivery = Delivery::Area(fx(1, 2));
         }
+        Drop => {
+            // Hanging, the jaw opening and the legs gathered off the roof:
+            // then it lets go, mouth first, and comes down where you are.
+            c.jaw = fx(1, 2);
+            c.neck_reach = fx(-1, 5);
+            c.neck_pitch = fx(-1, 12);
+            for i in 0..STATIONS {
+                for side in 0..2 {
+                    swing_foot(&mut c, i, side, Fx::ZERO, fx(1, 3));
+                }
+            }
+            for foot in c.trunk.iter_mut().flatten() {
+                foot.lift = fx(1, 3);
+            }
+            s.jaw = Fx::ONE;
+            s.neck_reach = fx(2, 5);
+            s.surge = len.mul(fx(1, 2));
+            strikers = ["head", "jaw", "shoulders", "seg"];
+            delivery = Delivery::Area(fx(1, 3));
+        }
+        Curl => {
+            // Rolled up: head and tail drawn in, the legs tucked, the body
+            // sunk on its belly and drawn round on itself -- the plates are
+            // all there is to see.
+            c.curl = Fx::ONE;
+            c.lift = h.mul(fx(-1, 4));
+            c.neck_reach = fx(-1, 2);
+            c.tail_yaw = fx(1, 8);
+            for i in 0..STATIONS {
+                for side in 0..2 {
+                    swing_foot(&mut c, i, side, Fx::ZERO, fx(1, 2));
+                }
+            }
+            for foot in c.trunk.iter_mut().flatten() {
+                foot.lift = fx(1, 2);
+            }
+            s = c;
+            delivery = Delivery::None;
+        }
+        Conjure => {
+            // The gland swollen and the body hunched over it, the head
+            // low: the same gathering whatever it is gathering.
+            c.swell = fx(1, 8);
+            c.lift = h.mul(fx(-1, 14));
+            c.neck_pitch = fx(-1, 20);
+            s.swell = fx(-1, 40);
+            strikers = ["gland", "", "", ""];
+            let reach = super::build::organs::conjure_reach(g.organ.magic, len);
+            delivery = match g.organ.magic {
+                // The floor ahead is what it looks at.
+                super::Magic::Stone => {
+                    c.lift = h.mul(fx(-1, 8));
+                    c.neck_pitch = fx(1, 12);
+                    Delivery::Area(fx(1, 3))
+                }
+                super::Magic::Air => {
+                    c.swell = fx(1, 5);
+                    Delivery::Area(crate::tuning::breed_conjure_burst())
+                }
+                super::Magic::Light => {
+                    c.swell = fx(1, 5);
+                    Delivery::Area(crate::tuning::breed_conjure_burst())
+                }
+                super::Magic::Fire | super::Magic::Blood => {
+                    c.neck_pitch = fx(1, 8);
+                    s.neck_reach = fx(1, 4);
+                    Delivery::Thrown
+                }
+                // Drawn down into itself, then out where it was aimed.
+                super::Magic::Shadow => {
+                    c.lift = h.mul(fx(-1, 5));
+                    s.surge = reach;
+                    Delivery::None
+                }
+                super::Magic::Dark | super::Magic::None => Delivery::None,
+            };
+        }
         Shed => {
             // Risen tall, the plates lifting off it.
             c.swell = fx(1, 5);
@@ -1055,7 +1158,7 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
         struck: s,
         strikers,
         delivery,
-        answer: answer(kind),
+        answer: answer_for(g, kind),
         arc,
         aim_at: Fx::ZERO,
         from,
@@ -1253,6 +1356,13 @@ impl Cry {
 /// length, for the whole body to be the tell: a sixteenth.
 pub const BODY_TELL: Fx = fx(1, 16);
 
+/// **A school's indicator** (`organ::indicators`): a part that shows what a
+/// body is and weighs nothing, stands on nothing and is never what strikes, so
+/// no measure of the body's mass, clearance or kit counts it.
+pub fn decoration(name: &str) -> bool {
+    name.starts_with("look.")
+}
+
 /// The middle of the striking parts.
 fn centre_of(body: &Body, strikers: &Strikers) -> Option<V3> {
     let mut sum = V3::ZERO;
@@ -1386,6 +1496,7 @@ fn settle(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
             for (i, part) in body.parts().iter().enumerate() {
                 let bone = body.bones[part.shape.bone].name;
                 if part.shape.hollow
+                    || decoration(part.name)
                     || struck_by(part.name, &m.strikers)
                     || bone.ends_with(".foot")
                     || bone.ends_with(".lower")
@@ -1512,27 +1623,28 @@ fn makeable(g: &Genome, q: &Posture, spec: &MoveSpec, m: &Motion) -> bool {
         let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
         let (mut zlo, mut zhi) = (Fx::from_int(1000), Fx::from_int(-1000));
         for (i, part) in body.parts().iter().enumerate() {
-            if part.shape.hollow {
+            if part.shape.hollow || decoration(part.name) {
                 continue;
             }
             let bone = body.bones[part.shape.bone].name;
             let foot_end = bone.ends_with(".foot") || bone.ends_with(".lower");
+            let placed = body.placed(i);
             if !struck_by(part.name, &m.strikers)
                 && !foot_end
                 && !part.name.starts_with("tail")
-                && body.lowest(i) < floor
+                && placed.lowest() < floor
             {
                 return false;
             }
             let h = part.shape.max.sub(part.shape.min);
             let v = h.x.mul(h.y).mul(h.z).abs();
-            let c = body.centre(i);
+            let c = placed.centre;
             mass = mass.add(v);
             cx = cx.add(c.x.mul(v));
             cz = cz.add(c.z.mul(v));
             let dragged = q.drags && matches!(part.name, "rump" | "haunch" | "abdomen");
-            if (foot_end || dragged) && body.lowest(i) < fx(3, 20) {
-                for k in body.corners(i) {
+            if (foot_end || dragged) && placed.lowest() < fx(3, 20) {
+                for k in placed.corners() {
                     if k.y < fx(3, 10) {
                         lo = lo.min(k.x);
                         hi = hi.max(k.x);
@@ -1650,20 +1762,21 @@ fn weight_and_feet(body: &Body, drags: bool) -> Option<(Fx, Fx, Fx, Fx)> {
     let (mut mass, mut cx) = (Fx::ZERO, Fx::ZERO);
     let (mut lo, mut hi) = (Fx::from_int(1000), Fx::from_int(-1000));
     for (i, part) in body.parts().iter().enumerate() {
-        if part.shape.hollow {
+        if part.shape.hollow || decoration(part.name) {
             continue;
         }
         let h = part.shape.max.sub(part.shape.min);
         let v = h.x.mul(h.y).mul(h.z).abs();
-        cx = cx.add(body.centre(i).x.mul(v));
+        let placed = body.placed(i);
+        cx = cx.add(placed.centre.x.mul(v));
         mass = mass.add(v);
         let bone = body.bones[part.shape.bone].name;
         // A rear that drags is stood on as a foot is.
         let dragged = drags && matches!(part.name, "rump" | "haunch" | "abdomen");
         if (bone.ends_with(".foot") || bone.ends_with(".lower") || dragged)
-            && body.lowest(i) < fx(3, 20)
+            && placed.lowest() < fx(3, 20)
         {
-            for c in body.corners(i) {
+            for c in placed.corners() {
                 if c.y < fx(3, 10) {
                     lo = lo.min(c.x);
                     hi = hi.max(c.x);
@@ -1714,6 +1827,48 @@ fn steady(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
     }
 }
 
+/// **A blow goes no further than the plan's** (`build::flesh`): a muzzle
+/// ahead of the skull took every bite as much further as it is long. The box
+/// that strikes is the box that is drawn, so it is the neck that is thrown
+/// less -- or, for a head that is the front of the body, the body -- until
+/// what strikes ends where the plan's head did.
+fn no_further(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
+    if q.bare
+        || m.delivery != Delivery::Swept
+        || !m.strikers.contains(&"head")
+        || !build::flesh::worn_by(g)
+    {
+        return;
+    }
+    let plan = super::posture::bare(g);
+    let far = |q: &Posture, m: &Motion| {
+        let last = spec.startup + spec.active - 1;
+        hit_at(g, q, m, spec, last)
+            .iter()
+            .map(|s| s.at.x.add(s.radius))
+            .fold(Fx::MIN, Fx::max)
+    };
+    let most = far(&plan, m);
+    let neck = proportions(g).neck_len.max(fx(1, 20));
+    for _ in 0..4 {
+        let over = far(q, m).sub(most);
+        if over <= Fx::ZERO {
+            return;
+        }
+        if g.head == super::HeadKind::Merged {
+            m.struck.surge = m.struck.surge.sub(over);
+        } else {
+            // A neck is drawn in by half its length at most: the rest is the
+            // body's.
+            let before = m.struck.neck_reach;
+            let short = before.sub(over.div(neck)).max(before.min(fx(-1, 2)));
+            m.struck.neck_reach = short;
+            let left = over.sub(before.sub(short).mul(neck));
+            m.struck.surge = m.struck.surge.sub(left.max(Fx::ZERO));
+        }
+    }
+}
+
 /// The lowest point of the striking parts.
 fn lowest(body: &Body, strikers: &Strikers) -> Option<Fx> {
     let mut low: Option<Fx> = None;
@@ -1755,6 +1910,11 @@ pub fn aimed(m: &Motion, bearing: Fx, distance: Fx) -> Motion {
         let reach = m.struck.surge;
         out.cocked.surge = distance.min(reach);
         out.struck.surge = distance.min(reach);
+    }
+    // A blink goes as far as it was aimed, short of its own reach: the one
+    // conjured move that carries the body (the shadow's).
+    if m.kind == MoveKind::Conjure && m.struck.surge > Fx::ZERO && distance > Fx::ZERO {
+        out.struck.surge = distance.min(m.struck.surge);
     }
     out.cocked.yaw = out.cocked.yaw.add(b);
     out.struck.yaw = out.struck.yaw.add(b);
@@ -1930,6 +2090,16 @@ pub const MAX_SPHERES: usize = 48;
 pub struct Hit {
     pub spheres: [Sphere; MAX_SPHERES],
     pub count: usize,
+    /// Set for a thing thrown or spat, which water slows and fades
+    /// (`crate::water`).
+    pub thrown: Option<Thrown>,
+}
+
+/// Where a thrown hit left from, and whether it is fire.
+#[derive(Clone, Copy, Debug)]
+pub struct Thrown {
+    pub from: V3,
+    pub fire: bool,
 }
 
 impl Hit {
@@ -1940,6 +2110,7 @@ impl Hit {
             height: Fx::ZERO,
         }; MAX_SPHERES],
         count: 0,
+        thrown: None,
     };
 
     fn push(&mut self, at: V3, radius: Fx) {
@@ -1971,7 +2142,8 @@ pub fn struck_by(name: &str, strikers: &Strikers) -> bool {
 /// The striking parts of a body, each as spheres strung down its box.
 fn striking_spheres(body: &Body, strikers: &Strikers, out: &mut Hit) {
     for (i, part) in body.parts().iter().enumerate() {
-        if !struck_by(part.name, strikers) {
+        // A leg strikes with what swings, not with the hip it swings from.
+        if !struck_by(part.name, strikers) || build::flesh::is_root(part.name) {
             continue;
         }
         let half = part.shape.max.sub(part.shape.min).scale(fx(1, 2));
@@ -2003,6 +2175,15 @@ pub fn hit_at(g: &Genome, q: &Posture, m: &Motion, spec: &MoveSpec, frame: i32) 
     hit_on(g, &body, m, spec, frame)
 }
 
+/// Where a thrown move leaves from: the middle of the striking parts, in
+/// the body's frame.
+pub fn thrown_from(body: &Body, m: &Motion) -> V3 {
+    let mut parts = Hit::EMPTY;
+    striking_spheres(body, &m.strikers, &mut parts);
+    let sum = parts.iter().map(|s| s.at).fold(V3::ZERO, |a, b| a.add(b));
+    sum.scale(Fx::ratio(1, parts.count.max(1) as i32))
+}
+
 /// What a move hits at a frame, on a body already built for that frame.
 pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) -> Hit {
     let mut hit = Hit::EMPTY;
@@ -2019,6 +2200,15 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
             let at = super::actor::spin(V3::new(d.surge, Fx::ZERO, Fx::ZERO), d.yaw);
             hit.push(at, mark_radius(len));
             hit.spheres[hit.count - 1].height = ERUPT_HEIGHT;
+        }
+        // A slab: the ground ahead, where it was aimed, up to its reach,
+        // every strike frame -- what comes up comes up there.
+        Delivery::Area(_)
+            if m.kind == MoveKind::Conjure && g.organ.magic == super::Magic::Stone =>
+        {
+            let at = slab_at(m, spec, drive_at(g, m, spec, frame).yaw);
+            hit.push(at, mark_radius(len));
+            hit.spheres[hit.count - 1].height = SLAB_HEIGHT;
         }
         Delivery::Area(share) => {
             // On the last strike frame, where the parts came down.
@@ -2051,10 +2241,7 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
         Delivery::Thrown => {
             // A line from the striking parts out to the reach, spread
             // through the strike frames: a shot's flight is its strike.
-            let mut parts = Hit::EMPTY;
-            striking_spheres(body, &m.strikers, &mut parts);
-            let from = parts.iter().map(|s| s.at).fold(V3::ZERO, |a, b| a.add(b));
-            let from = from.scale(Fx::ratio(1, parts.count.max(1) as i32));
+            let from = thrown_from(body, m);
             // Along the way the move faces, from this frame's start of
             // its flight to its end, strung close enough that nothing
             // passes between: a shot is tested along its path, not where
@@ -2098,15 +2285,24 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
     hit
 }
 
-/// Every move this body has, with its motion -- and, when nothing in it
-/// threatens a range a fighter can stand at (bestiary §1.3), the move that
-/// covers it: a rush for mid and long, which runs through both, and a
-/// shoulder or a stomp up close.
-pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize) {
+/// Where a conjured slab comes up, in the body's frame: ahead, as far as it
+/// was aimed and its reach allows.
+pub fn slab_at(m: &Motion, spec: &MoveSpec, yaw: Fx) -> V3 {
+    let ahead = if m.aim_at > Fx::ZERO {
+        m.aim_at.min(spec.reach)
+    } else {
+        spec.reach
+    };
+    super::actor::spin(V3::new(ahead, Fx::ZERO, Fx::ZERO), yaw)
+}
+
+/// **The moves a body is given**, before any is settled into a motion: what its
+/// plan has, and one to cover a range nothing in it threatens. Whether they
+/// all found a slot is known here.
+pub(super) fn given(g: &Genome, q: &Posture, rest: &build::Body) -> build::MoveSet {
     let mut set = build::moves(g);
     let len = proportions(g).len;
-    let rest = build::body_in(g, q);
-    let (close, mid, long) = super::verdict::coverage(g, q, &rest, &set);
+    let (close, mid, long) = super::verdict::coverage(g, q, rest, &set);
     if !(mid && long) {
         set.push(build::spec_for(g, MoveKind::Rush, rush_length(len)));
     }
@@ -2118,12 +2314,34 @@ pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_
         };
         set.push(build::spec_for(g, kind, len.mul(fx(1, 3))));
     }
+    set
+}
+
+/// Every move this body has, with its motion -- and, when nothing in it
+/// threatens a range a fighter can stand at (bestiary §1.3), the move that
+/// covers it: a rush for mid and long, which runs through both, and a
+/// shoulder or a stomp up close.
+pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize) {
+    let (out, n, _) = kit_checked(g, q);
+    (out, n)
+}
+
+/// [`kit`], and whether the guard fired: a move the plan gave, or one the
+/// kit adds to cover a range, was dropped for want of a slot.
+pub fn kit_checked(
+    g: &Genome,
+    q: &Posture,
+) -> ([Option<(MoveSpec, Motion)>; build::MAX_MOVES], usize, bool) {
+    let len = proportions(g).len;
+    let rest = build::body_in(g, q);
+    let set = given(g, q, &rest);
     let mut out: [Option<(MoveSpec, Motion)>; build::MAX_MOVES] = [None; build::MAX_MOVES];
     let mut n = 0;
     for spec in set.iter() {
         let mut m = motion(g, q, spec.kind);
         steady(g, q, spec, &mut m);
         settle(g, q, spec, &mut m);
+        no_further(g, q, spec, &mut m);
         // **A move it could make, or none** (exploration 0035): a windup
         // that leaves the weight off the feet still standing, or puts
         // anything but what strikes into the floor, is not given to it --
@@ -2178,5 +2396,5 @@ pub fn kit(g: &Genome, q: &Posture) -> ([Option<(MoveSpec, Motion)>; build::MAX_
         used[k] = true;
         m.cry = Some(Cry::ALL[k]);
     }
-    (out, n)
+    (out, n, set.overflow)
 }

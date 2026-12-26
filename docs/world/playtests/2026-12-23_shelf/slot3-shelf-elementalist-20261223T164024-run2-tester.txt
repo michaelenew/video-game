@@ -1,0 +1,67 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf elementalist" on a high roof. I saw a tall tower, a trail of reddish slabs and green cylinders.
+   frame 316-860: Followed the slab trail to the tower and found stone steps spiralling up it, with a red thing high on its side.
+   frame 1550-2662: Climbed to y 200.9, then y 211.9. From there I saw two thin spires, a green grove, another trail and a long drop.
+   frame 2754: Jumped and pressed right mouse, which gave an "updraft" and lifted me.
+   frame 3338: Climbed down (-35 hp on a landing).
+   frame 4216-4688: Tried q, right after it middle mouse and e, then left mouse in the grove. Left mouse raises a stone pillar, 3 at most, and one raised under me lifted me (y 194.0 at frame 4606).
+   frame 4847: Jump plus updraft took me about 7 m up.
+   frame 5105-6471: Went back to the tower. Updraft plus a held jump got me past the end of the steps, to y 217.7.
+   frame 7005-7185: Missed a jump, saw myself in the air, and fell to the ground (-467 hp, down to 498).
+   frame 8256-8901: Walked past the spires and found a huge chasm with water far below, floating stone discs and the landmark "course".
+   frame 9516-16481: Worked down the stones from y 190 to the water (y -1.3). On the way I first got names of creatures (brackenmaw, lakestilt at frame 9738).
+   frame 16505-19891: Swam to the lakestilt herd. It bolted when I got close (frame 19769).
+   frame 19915-21115: Stood still and watched the herd settle and graze again.
+   frame 21155-32055: Crossed the cavern toward where the brackenmaw had been listed: waterfalls, pillars, shallows, red stalks.
+   frame 33485-33683: Reached small creatures listed only by shape ("a four-legged creature, about 0.6 m").
+   frame 34583-34727: Attacked one, b1. The bot spammed bolt with no damage, then my fire pillar hit for 175 and it died after cataclysm. It never attacked me.
+   frame 35854-36883: Went to the cliff, watched, and climbed to a ledge at y 27.
+   frame 36973-37453: Saw the brackenmaw below (7000 hp), creeping at the herd with its head to the ground.
+   frame 37847-38178: Told the bot to attack it. It walked me down into its face and I took a pounce and a rake, landing one hit for 208.
+   frame 39031: Fled back up to the ledge with 348 hp and stopped.
+
+2. The moments
+   Arrival:
+   Expected a tutorial or an enemy. Got a quiet, wide grey place with a tower and a trail, and I walked to the tower because of the red thing on it (frame 316).
+   First sight:
+   Expected to see creatures up close when the game named them. At frame 9738 the brackenmaw and lakestilts were listed at 420-460 m, too far to make out. My first real look was coloured upright blocks over the water at frame 19370-19731. I walked straight up to them and they ran (frame 19769).
+   First fight:
+   With b1 (frame 34583-34727) I expected it to fight back. It stood there and died, and I felt a bit sorry. The first real fight was the brackenmaw (frame 37847). I expected to hit it from the ledge. Instead the attack command took me down to it, the floor lit amber, and I dodged left and still lost 90. After the rake I gave up attacking and climbed away (frame 38178-39031).
+   First death:
+   Did not die. The closest was the fall at frame 7005-7185, from 965 hp to 498.
+
+3. Where I was lost, bored or stuck
+   frame 1072: "climb" said I had arrived but had not gained height. I went back and found the steps by hand (frame 1315-1550).
+   frame 2662: The steps ended. I tried looking up, updraft facing the wall, and walking the ledge.
+   frame 9516-13293: The walking bot kept stopping with "no nearer for 10s" on the way down. I kept resending, or changed the target to "tree" and then "waterfall".
+   frame 16545: "approach" said stuck in the water, so I swam by holding forward.
+   frame 21756-32055: The long crossing was the dullest stretch: holding forward over flat water with little to do.
+   frame 34583: The auto attack spammed bolt for 15 seconds at a small target and did nothing.
+   frame 37986: "get away" refused because it had seen no ground to jump to while the brackenmaw was right on me.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 39031: On the ledge at y 27 above the brackenmaw's ground, 348 hp. It was something else: I decided to stop, having passed the 10 minutes and the command count. I was not dead and the game had not ended. The last reply also carried a message that "the brackenmaw limps away to its den" (frame 38978). I did not see that happen.
+   What I still wanted to do next: reach the red thing and the top of the tower, follow the brackenmaw to its den and see why it was limping, and visit the "lid hole" and the "crag". Nothing in the game stopped me, though another fall on the tower might have killed me.
+
+4. I wish I could ...
+   ... use the updraft-and-catch move through the climb command; it said "a walk does not use the catch" while I was trying to get up the tower (frame 6501).
+   ... tell where the next handhold on the tower was; I was aiming by guesswork (frame 6501-7005).
+   ... see where a stone pillar would appear before raising it; I was trying to lift myself on the ledge and it went somewhere below (frame 6251-6323).
+   ... get some hp back; after the fall I was careful about heights for the rest of the game (frame 7185).
+   ... find out what the red thing and the red slab trails are (frame 316, 501).
+   ... have a faster way across the water (frame 21756-30525).
+
+5. It would be cool if ...
+   ... there were something at the top of the tower that showed the whole cavern below.
+   ... pillars could be stacked into a ladder.
+   ... the herd got used to me if I stood still long enough and let me walk among it (frame 21115).
+   ... the brackenmaw stalking the herd could be followed from the ledges, and warned off or helped (frame 36973-37453).
+
+6. Would I go on? Why, or why not?
+   Yes. The size of the place kept paying off: a tower, then a chasm, then a cavern underneath with its own animals. The brackenmaw creeping at a grazing herd (frame 37115-37442) was the thing I most wanted to see more of. I would not go on for the fighting yet, which at my one real try felt cramped with the camera looking almost straight down (frame 37986-38026).
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

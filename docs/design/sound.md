@@ -27,6 +27,7 @@ events, and each is described by numbers the simulation already has:
 | A telegraph | A rise exactly as long as the startup | `Move::startup`; a creature's `Attack::startup` |
 | A swing | A short fall, as long as the active frames | `Move::active` |
 | A growl | A pulse train through formants, climbing as it gathers | the creature's size (head height); its move's startup |
+| Into water | A shot through the surface: a slap that darkens, the gulp of the hole closing, drops coming back. A shot run out under it: a handful of rising bubbles, duller the deeper. A swimmer's dodge: a broader, softer slap | `World::splashes` and `World::spent_in_water`; the dodge's first frame while afloat; the depth under the surface |
 | A footfall, a landing | **Not a blow** (2026-10-08): a damped thud of the body's weight and the floor's texture -- a tick on stone, grit on rock, a swish through grass, a crunch in snow, a splash -- and never the floor's modes, because the ground does not ring. Wood alone knocks, once | the arena's `Material` under the foot; the speed or the fall speed; the body's size; which step it is, so two in a row differ |
 | A parry | A clean chime nothing else makes | — |
 | Stone coming up, breaking | Rumble under gravel; a stone's modes struck | a structure appearing, or gone |
@@ -99,6 +100,31 @@ as it is one. It starts with a light `Step` of the hand on to the face, and a
 wall jump is a hard `Step` of both feet and a short swing. What the face is
 made of is the solid there (`Terrain::material_of_face`), rock where the wall
 is the land's. Two rows of the sheet are it.
+
+**A bed is a loop whose loudness is a function** (2026-12-18). The Underfall's
+waterfall is the area's objective, and in eight blind playtests nobody headed
+for it: the game played no sound for it. `patch::Roar` is the first sound here
+that is not a one-shot -- a deep rumble (the plunge pool), a broad hiss and a
+soft spray, each swelling on its own cycle, twelve seconds that join their own
+start (the tail is folded over the head, equal-power, and every swell's cycle
+divides the loop). `far` is the same noise with the top taken off, so the
+game cross-fades between two renderings of one sound rather than filtering
+live. `cue::roar_bed(world, ears)` is the whole decision, every frame: silent
+anywhere but the Underfall, otherwise a `Bed { gain, bright }` from the
+distance to the nearest point of each fall's sheet (`rent::FALLS`, floor to
+lid): `ROAR_REACH` 700 m, full within `ROAR_NEAR` 15 m, `(15/d)^0.5` between
+(gentler than the open air: the pit is stone), the whole spectrum inside 40 m
+and rumble alone past 450 m. It remembers nothing, so a rollback cannot pop
+it. `game::sound::roar` keeps two looping players and sets their volumes
+(`gain * bright`, `gain * (1 - bright)`); the loop is rendered once (both renderings from one render, about 47 ms),
+when a world first has a fall in it. **It is heard from where the fall is**:
+the players are spatial sources 2 m from the ears toward `cue::roar_heading`,
+so the mixer pans and the distance adds nothing. Rodio 0.20 pans backwards
+(a source on the left is louder on the right: a test in `game::sound` asks
+the mixer), so the roar is placed at the mirror image across the listener's
+left-right axis; the one-shot cues are not, and are panned backwards. The Lip's spawn is 562 m from the great fall,
+where it is about 8% -- faint, not silent. Rows of the sheet: the roar, near
+and far, for the great fall and the small one.
 
 ## 4 · Under rollback
 

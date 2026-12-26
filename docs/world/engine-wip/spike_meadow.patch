@@ -1,0 +1,2204 @@
+diff --git a/crates/net/tests/meadow_spike.rs b/crates/net/tests/meadow_spike.rs
+new file mode 100644
+index 0000000..d5ea8ae
+--- /dev/null
++++ b/crates/net/tests/meadow_spike.rs
+@@ -0,0 +1,730 @@
++//! SPIKE (0039 Design 1, the Meadow): two real GGRS peers over an in-process
++//! socket with latency, jitter and input delay, a Meadow beside each, stepped
++//! only on confirmed frames and read back at C + 14.
++//!
++//!   cargo test --release -p net --test meadow_spike -- --nocapture --test-threads=1
++
++#[path = "../../sim/tests/meadow_script/mod.rs"]
++mod meadow_script;
++
++use ggrs::{
++    DesyncDetection, GgrsError, GgrsEvent, GgrsRequest, Message, NonBlockingSocket, P2PSession,
++    PlayerType, SessionBuilder, SessionState,
++};
++use meadow_script::*;
++use net::{NetInput, Peer, SessionConfig};
++use sim::meadow::{KIND_DEMOTE, KIND_PROMOTE, Meadow};
++use sim::{Input, World};
++use std::collections::VecDeque;
++use std::sync::{Arc, Mutex};
++
++// ---------------------------------------------------------------------------
++// An in-process network: latency in ticks, jitter (so reordering), loss.
++// ---------------------------------------------------------------------------
++
++struct Hub {
++    q: [VecDeque<(u64, Message)>; 2],
++    tick: u64,
++    rng: Rng,
++    lat: (u64, u64),
++    lose_one_in: u64,
++}
++
++struct Sock {
++    hub: Arc<Mutex<Hub>>,
++    me: usize,
++}
++
++impl NonBlockingSocket<Peer> for Sock {
++    fn send_to(&mut self, msg: &Message, _: &Peer) {
++        let mut h = self.hub.lock().unwrap();
++        if h.lose_one_in > 0 && h.rng.next() % h.lose_one_in == 0 {
++            return;
++        }
++        let (lo, hi) = h.lat;
++        let d = lo + h.rng.next() % (hi - lo + 1);
++        let at = h.tick + d;
++        h.q[1 - self.me].push_back((at, msg.clone()));
++    }
++    fn receive_all_messages(&mut self) -> Vec<(Peer, Message)> {
++        let mut h = self.hub.lock().unwrap();
++        let now = h.tick;
++        let mut out = Vec::new();
++        let mut keep = VecDeque::new();
++        while let Some((at, m)) = h.q[self.me].pop_front() {
++            if at <= now {
++                out.push((Peer::Line((1 - self.me) as u8), m));
++            } else {
++                keep.push_back((at, m));
++            }
++        }
++        h.q[self.me] = keep;
++        out
++    }
++}
++
++// ---------------------------------------------------------------------------
++// A peer: a world, its Meadow, and the ring of worlds the Meadow reads.
++// ---------------------------------------------------------------------------
++
++const RING: usize = 32;
++
++struct Pk {
++    me: usize,
++    sess: P2PSession<SessionConfig>,
++    world: World,
++    meadow: Meadow,
++    ring: Vec<World>,
++    sum: Vec<u64>,
++    /// The checksum of every frame at the moment it became final.
++    conf: Vec<u64>,
++    base: u32,
++    delay: u32,
++    reached: u32,
++    // counters
++    rollbacks: u32,
++    resim_frames: u32,
++    promotions: u32,
++    resim_promotions: u32,
++    demotions: u32,
++    max_lag: i32,
++    lag_hist: [u32; 16],
++    desyncs: u32,
++    pops: Vec<f64>,
++    placed: Vec<f64>,
++    moved: Vec<f64>,
++    /// Frames confirmed with reports in flight.
++    in_flight_confirms: u32,
++}
++
++fn session(me: usize, delay: usize, hub: &Arc<Mutex<Hub>>) -> P2PSession<SessionConfig> {
++    SessionBuilder::<SessionConfig>::new()
++        .with_num_players(2)
++        .with_input_delay(delay)
++        .with_max_prediction_window(net::MAX_ROLLBACK_FRAMES)
++        .with_desync_detection_mode(DesyncDetection::On { interval: 30 })
++        .add_player(PlayerType::Local, me)
++        .unwrap()
++        .add_player(PlayerType::Remote(Peer::Line((1 - me) as u8)), 1 - me)
++        .unwrap()
++        .start_p2p_session(Sock {
++            hub: hub.clone(),
++            me,
++        })
++        .unwrap()
++}
++
++impl Pk {
++    fn new(
++        me: usize,
++        delay: u32,
++        hub: &Arc<Mutex<Hub>>,
++        world: World,
++        meadow: Meadow,
++    ) -> Pk {
++        let base = world.frame;
++        let mut ring = vec![world.clone(); RING];
++        ring[base as usize % RING] = world.clone();
++        Pk {
++            me,
++            sess: session(me, delay as usize, hub),
++            world,
++            meadow,
++            ring: std::mem::take(&mut ring),
++            sum: vec![0; 64],
++            conf: Vec::new(),
++            base,
++            delay,
++            reached: base,
++            rollbacks: 0,
++            resim_frames: 0,
++            promotions: 0,
++            resim_promotions: 0,
++            demotions: 0,
++            max_lag: 0,
++            lag_hist: [0; 16],
++            desyncs: 0,
++            pops: Vec::new(),
++            placed: Vec::new(),
++            moved: Vec::new(),
++            in_flight_confirms: 0,
++        }
++    }
++
++    fn service(&mut self, sc: &Scenario, reqs: Vec<GgrsRequest<SessionConfig>>) {
++        for req in reqs {
++            match req {
++                GgrsRequest::SaveGameState { cell, frame } => {
++                    assert_eq!(self.world.frame, self.base + frame as u32);
++                    let s = self.world.checksum();
++                    self.sum[(self.world.frame % 64) as usize] = s;
++                    cell.save(frame, Some(self.world.clone()), Some(s as u128));
++                }
++                GgrsRequest::LoadGameState { cell, .. } => {
++                    self.world = cell.load().unwrap();
++                    self.rollbacks += 1;
++                }
++                GgrsRequest::AdvanceFrame { inputs } => {
++                    let i: [Input; 2] = [inputs[0].0.into(), inputs[1].0.into()];
++                    sc.warp(&mut self.world);
++                    let next = self.world.frame + 1;
++                    let resim = next <= self.reached;
++                    if resim {
++                        self.resim_frames += 1;
++                    }
++                    let (items, n) = self.meadow.tape.due(next);
++                    let mut before = [(0i32, 0i32); 16];
++                    for (k, r) in items[..n].iter().enumerate() {
++                        if r.kind == KIND_PROMOTE {
++                            before[k] = self.meadow.drawn(r.id as usize, self.world.frame);
++                        }
++                    }
++                    // `advance_fed`, in its two halves so the body can be looked
++                    // at as it is placed, before its first frame of brain.
++                    sim::meadow::apply(&mut self.world, &items[..n]);
++                    let mut placed = [(0i32, 0i32); 16];
++                    for (k, r) in items[..n].iter().enumerate() {
++                        if r.kind == KIND_PROMOTE {
++                            let c = &self.world.critters[r.id as usize];
++                            placed[k] = (
++                                ((c.pos.x.raw() as i64 * 100) >> 16) as i32,
++                                ((c.pos.z.raw() as i64 * 100) >> 16) as i32,
++                            );
++                            let g = self.meadow.drawn(r.id as usize, next);
++                            let d = (((placed[k].0 - g.0) as f64).powi(2)
++                                + ((placed[k].1 - g.1) as f64).powi(2))
++                            .sqrt()
++                                / 100.0;
++                            self.placed.push(d);
++                        }
++                    }
++                    self.world.advance_with(i, &[]);
++                    for (k, r) in items[..n].iter().enumerate() {
++                        match r.kind {
++                            KIND_PROMOTE => {
++                                self.promotions += 1;
++                                if resim {
++                                    self.resim_promotions += 1;
++                                }
++                                self.pops
++                                    .push(pop_m(before[k], &self.world.critters[r.id as usize]));
++                                self.moved
++                                    .push(pop_m(placed[k], &self.world.critters[r.id as usize]));
++                            }
++                            KIND_DEMOTE => self.demotions += 1,
++                            _ => {}
++                        }
++                    }
++                    self.reached = self.reached.max(self.world.frame);
++                    self.ring[self.world.frame as usize % RING] = self.world.clone();
++                }
++            }
++        }
++    }
++
++    /// Step the Meadow over every frame now final. `mutate` is the mutation
++    /// test: read the head world instead of the confirmed one.
++    fn confirm(&mut self, mutate: bool) {
++        let c = self.sess.confirmed_frame();
++        if c < 0 {
++            return;
++        }
++        let head = self.world.frame;
++        let lag = head as i32 - (self.base as i32 + c);
++        self.max_lag = self.max_lag.max(lag);
++        self.lag_hist[lag.clamp(0, 15) as usize] += 1;
++        let cw = (self.base + c as u32).min(head);
++        while self.meadow.through < cw {
++            let f = self.meadow.through + 1;
++            if mutate {
++                let w = self.world.clone();
++                self.meadow.confirm(f, &w, head);
++            } else {
++                assert_eq!(self.ring[f as usize % RING].frame, f, "ring slot is stale");
++                let w = &self.ring[f as usize % RING];
++                self.meadow.confirm(f, w, head);
++            }
++            let (_, n) = self.meadow.tape.due(f + 1);
++            if n > 0 {
++                self.in_flight_confirms += 1;
++            }
++        }
++        // Record the checksum of every final frame whose state GGRS saved.
++        let upto = cw.min(head.saturating_sub(1));
++        while (self.base + self.conf.len() as u32) < upto {
++            let f = self.base + self.conf.len() as u32;
++            // Final once confirmed; the sum slot holds its latest save.
++            self.conf.push(self.sum[(f % 64) as usize]);
++        }
++    }
++}
++
++struct Net {
++    delay: (u32, u32),
++    lat: (u64, u64),
++    lose_one_in: u64,
++    skip_percent: u64,
++    seed: u64,
++}
++
++struct Outcome {
++    mismatches: u32,
++    compared: usize,
++    vs_ref: u32,
++    pk: [PkStats; 2],
++    reference: Stats,
++    desync_events: u32,
++    stalled: bool,
++}
++
++#[derive(Default, Clone)]
++struct PkStats {
++    rollbacks: u32,
++    resim_frames: u32,
++    promotions: u32,
++    resim_promotions: u32,
++    demotions: u32,
++    max_lag: i32,
++    late: u32,
++    violations: u32,
++    overflow: u32,
++    in_flight: u32,
++    max_pop: f64,
++    max_placed: f64,
++    max_moved: f64,
++    lag_hist: [u32; 16],
++}
++
++fn stats(p: &Pk) -> PkStats {
++    PkStats {
++        rollbacks: p.rollbacks,
++        resim_frames: p.resim_frames,
++        promotions: p.promotions,
++        resim_promotions: p.resim_promotions,
++        demotions: p.demotions,
++        max_lag: p.max_lag,
++        late: p.meadow.late,
++        violations: p.meadow.violations,
++        overflow: p.meadow.tape.overflow,
++        in_flight: p.in_flight_confirms,
++        max_pop: p.pops.iter().cloned().fold(0.0, f64::max),
++        max_placed: p.placed.iter().cloned().fold(0.0, f64::max),
++        max_moved: p.moved.iter().cloned().fold(0.0, f64::max),
++        lag_hist: p.lag_hist,
++    }
++}
++
++fn scenario_for(seed: u64, frames: u32, w: &World) -> Scenario {
++    let mut sc = Scenario::new(seed, frames, w);
++    // What the wire does to an input is part of the script, and the first
++    // frames (before any delayed input lands) are the wire's blank.
++    for v in [&mut sc.seat0, &mut sc.seat1] {
++        for i in v.iter_mut() {
++            *i = Input::from(NetInput::from(*i));
++        }
++        for i in v.iter_mut().take(16) {
++            *i = Input::from(NetInput::default());
++        }
++    }
++    sc
++}
++
++/// Drive two peers until both have made `frames` frames and everything is
++/// confirmed. `start` is each peer's world and Meadow (a late joiner's differ).
++fn play(
++    sc: &Scenario,
++    net: &Net,
++    frames: u32,
++    starts: [(World, Meadow); 2],
++    delays: [u32; 2],
++    mutate: bool,
++    mut on_tick: impl FnMut(&mut [Pk; 2]),
++) -> ([Pk; 2], bool) {
++    let hub = Arc::new(Mutex::new(Hub {
++        q: [VecDeque::new(), VecDeque::new()],
++        tick: 0,
++        rng: Rng(0xfeed_f00d ^ net.seed),
++        lat: net.lat,
++        lose_one_in: net.lose_one_in,
++    }));
++    let [(w0, m0), (w1, m1)] = starts;
++    let mut ps = [
++        Pk::new(0, delays[0], &hub, w0, m0),
++        Pk::new(1, delays[1], &hub, w1, m1),
++    ];
++    let mut pace = Rng(0xabcd ^ net.seed);
++    let mut ticks = 0u64;
++    let mut idle_after = 0;
++    loop {
++        ticks += 1;
++        hub.lock().unwrap().tick = ticks;
++        let order = if ticks % 2 == 0 { [0, 1] } else { [1, 0] };
++        for &i in &order {
++            let p = &mut ps[i];
++            p.sess.poll_remote_clients();
++            for e in p.sess.events() {
++                if let GgrsEvent::DesyncDetected { .. } = e {
++                    p.desyncs += 1;
++                }
++            }
++            if p.sess.current_state() != SessionState::Running {
++                continue;
++            }
++            let behind = pace.next() % 100 < net.skip_percent;
++            let mut advanced = false;
++            if p.world.frame < p.base + frames && !behind {
++                let cf = p.sess.current_frame().max(0) as u32;
++                let f = p.base + cf + p.delay;
++                let inp = NetInput::from(sc.input(p.me, f));
++                p.sess.add_local_input(p.me, inp).unwrap();
++                match p.sess.advance_frame() {
++                    Ok(reqs) => {
++                        p.service(sc, reqs);
++                        advanced = true;
++                    }
++                    Err(GgrsError::PredictionThreshold) => {}
++                    Err(e) => panic!("ggrs: {e:?}"),
++                }
++            }
++            // Only after an advance: GGRS corrects a mispredicted frame
++            // inside `advance_frame`, and a frame is confirmed *and
++            // corrected* only once that has run (`ggrs_glue::may_advance`).
++            if advanced {
++                p.confirm(mutate);
++            }
++        }
++        on_tick(&mut ps);
++        let done = ps.iter().all(|p| p.world.frame >= p.base + frames);
++        if done {
++            idle_after += 1;
++            if idle_after > 400 {
++                break;
++            }
++        }
++        if ticks > (frames as u64) * 40 + 5_000 {
++            return (ps, true);
++        }
++    }
++    (ps, false)
++}
++
++fn net_for(seed: u64) -> (Net, [u32; 2]) {
++    let mut r = Rng(0x1234_5678 ^ seed.wrapping_mul(0x9e37_79b9));
++    for _ in 0..4 {
++        r.next();
++    }
++    let delay_a = (seed % 13) as u32;
++    let delay_b = (r.next() % 13) as u32;
++    let lo = r.next() % 3;
++    let hi = lo + 1 + seed % 7;
++    (
++        Net {
++            delay: (delay_a, delay_b),
++            lat: (lo, hi),
++            lose_one_in: if seed % 4 == 3 { 25 } else { 0 },
++            skip_percent: [0, 5, 12, 20][(seed % 4) as usize],
++            seed,
++        },
++        [delay_a, delay_b],
++    )
++}
++
++fn run_seed(seed: u64, frames: u32, animals: usize, mutate: bool) -> Outcome {
++    let (w, m) = world(animals);
++    let sc = scenario_for(seed, frames, &w);
++    let (net, delays) = net_for(seed);
++    let (rsums, _, _, rstats) = reference(&sc, frames, animals, |_, _| {});
++    let (ps, stalled) = play(
++        &sc,
++        &net,
++        frames,
++        [(w.clone(), m.clone()), (w, m)],
++        delays,
++        mutate,
++        |_| {},
++    );
++    let n = ps[0].conf.len().min(ps[1].conf.len());
++    let mut mismatches = 0;
++    let mut vs_ref = 0;
++    for f in 0..n {
++        if ps[0].conf[f] != ps[1].conf[f] {
++            mismatches += 1;
++        }
++        // conf[f] is the checksum at world frame f; rsums[k] is after k + 1.
++        if f >= 1 && f - 1 < rsums.len() && ps[0].conf[f] != rsums[f - 1] {
++            vs_ref += 1;
++        }
++    }
++    // The Meadows themselves, on the last frame both stepped.
++    let md = ps[0].meadow.through.min(ps[1].meadow.through);
++    let _ = md;
++    Outcome {
++        mismatches,
++        compared: n,
++        vs_ref,
++        pk: [stats(&ps[0]), stats(&ps[1])],
++        reference: rstats,
++        desync_events: ps[0].desyncs + ps[1].desyncs,
++        stalled,
++    }
++}
++
++fn many(seeds: u64, frames: u32, animals: usize, mutate: bool) -> Vec<Outcome> {
++    let mut out: Vec<Option<Outcome>> = (0..seeds).map(|_| None).collect();
++    let threads = 4;
++    std::thread::scope(|s| {
++        let chunks: Vec<_> = out.chunks_mut((seeds as usize).div_ceil(threads)).collect();
++        for (c, chunk) in chunks.into_iter().enumerate() {
++            let per = (seeds as usize).div_ceil(threads);
++            s.spawn(move || {
++                for (k, slot) in chunk.iter_mut().enumerate() {
++                    let seed = (c * per + k) as u64 + 1;
++                    *slot = Some(run_seed(seed, frames, animals, mutate));
++                }
++            });
++        }
++    });
++    out.into_iter().map(Option::unwrap).collect()
++}
++
++fn frames() -> u32 {
++    std::env::var("MEADOW_FRAMES")
++        .ok()
++        .and_then(|v| v.parse().ok())
++        .unwrap_or(20_000)
++}
++
++fn seeds() -> u64 {
++    std::env::var("MEADOW_SEEDS")
++        .ok()
++        .and_then(|v| v.parse().ok())
++        .unwrap_or(20)
++}
++
++fn report(label: &str, outs: &[Outcome]) {
++    println!("--- {label}");
++    let mut tot = [0u64; 9];
++    let mut lag = 0;
++    let mut hist = [0u64; 16];
++    let mut pop = 0f64;
++    let mut placed = 0f64;
++    let mut moved = 0f64;
++    for (i, o) in outs.iter().enumerate() {
++        println!(
++            "seed {:2}: compared {:5} mismatches {:5} vs_ref {:5} desync_ev {} rollbacks {:5}/{:5} promos {:3}/{:3} (resim {:3}) demos {:3} late {} viol {} ovf {} lag {} pop {:.2} stalled {}",
++            i + 1,
++            o.compared,
++            o.mismatches,
++            o.vs_ref,
++            o.desync_events,
++            o.pk[0].rollbacks,
++            o.pk[1].rollbacks,
++            o.pk[0].promotions,
++            o.pk[1].promotions,
++            o.pk[0].resim_promotions + o.pk[1].resim_promotions,
++            o.pk[0].demotions,
++            o.pk[0].late + o.pk[1].late,
++            o.pk[0].violations + o.pk[1].violations,
++            o.pk[0].overflow + o.pk[1].overflow,
++            o.pk[0].max_lag.max(o.pk[1].max_lag),
++            o.pk[0].max_pop.max(o.pk[1].max_pop),
++            o.stalled
++        );
++        tot[0] += o.mismatches as u64;
++        tot[1] += o.compared as u64;
++        tot[2] += o.vs_ref as u64;
++        tot[3] += (o.pk[0].resim_promotions + o.pk[1].resim_promotions) as u64;
++        tot[4] += (o.pk[0].promotions + o.pk[1].promotions) as u64;
++        tot[5] += (o.pk[0].rollbacks + o.pk[1].rollbacks) as u64;
++        tot[6] += (o.pk[0].late + o.pk[1].late + o.pk[0].violations + o.pk[1].violations) as u64;
++        tot[7] += o.desync_events as u64;
++        tot[8] += (o.pk[0].in_flight + o.pk[1].in_flight) as u64;
++        lag = lag.max(o.pk[0].max_lag).max(o.pk[1].max_lag);
++        for k in 0..16 {
++            hist[k] += (o.pk[0].lag_hist[k] + o.pk[1].lag_hist[k]) as u64;
++        }
++        pop = pop.max(o.pk[0].max_pop).max(o.pk[1].max_pop);
++        placed = placed.max(o.pk[0].max_placed).max(o.pk[1].max_placed);
++        moved = moved.max(o.pk[0].max_moved).max(o.pk[1].max_moved);
++    }
++    println!(
++        "TOTAL {label}: frames compared {} mismatches {} vs-reference mismatches {} desync events {} | promotions applied {} (inside a re-simulated frame: {}) rollbacks {} | late/violations {} | confirms with a report in flight {} | max head-confirmed lag {} | max pop (frame-before drawn vs body after its first brain frame) {:.3} m, max placement error (at the frame it appears, before its brain) {:.3} m, its own first frame of motion {:.3} m",
++        tot[1], tot[0], tot[2], tot[7], tot[4], tot[3], tot[5], tot[6], tot[8], lag, pop, placed, moved
++    );
++    println!("lag histogram (head - confirmed, frames 0..15): {:?}", hist);
++}
++
++#[test]
++fn two_peers_agree_over_twenty_seeds() {
++    let outs = many(seeds(), frames(), 10, false);
++    report("MEADOW", &outs);
++    let bad: u32 = outs.iter().map(|o| o.mismatches + o.vs_ref).sum();
++    let resim: u32 = outs
++        .iter()
++        .map(|o| o.pk[0].resim_promotions + o.pk[1].resim_promotions)
++        .sum();
++    assert_eq!(bad, 0, "the peers disagreed");
++    assert!(outs.iter().all(|o| !o.stalled));
++    assert_eq!(outs.iter().map(|o| o.desync_events).sum::<u32>(), 0);
++    assert!(
++        outs.iter().all(|o| o.pk.iter().all(|p| p.late == 0 && p.violations == 0 && p.overflow == 0)),
++        "a report was late, dropped or contradicted"
++    );
++    assert!(resim >= 100, "only {resim} promotions in a rollback window");
++}
++
++#[test]
++fn the_same_with_256_animals() {
++    let outs = many(4, frames().min(8_000), 256, false);
++    report("MEADOW-256", &outs);
++    assert_eq!(outs.iter().map(|o| o.mismatches + o.vs_ref).sum::<u32>(), 0);
++}
++
++/// The mutation: the Meadow steps on the head world. Agreement must fail.
++#[test]
++fn reading_the_head_world_breaks_agreement() {
++    let outs = many(seeds(), frames().min(20_000), 10, true);
++    report("MUTANT (head world)", &outs);
++    let broken = outs
++        .iter()
++        .filter(|o| {
++            o.mismatches + o.vs_ref > 0
++                || o.desync_events > 0
++                || o.pk.iter().any(|p| p.violations > 0 || p.late > 0)
++        })
++        .count();
++    println!("MUTANT: {broken} of {} seeds failed agreement", outs.len());
++    assert!(broken > 0, "the test is blind: the mutant still agrees");
++}
++
++// ---------------------------------------------------------------------------
++// Late join
++// ---------------------------------------------------------------------------
++
++/// **A peer joins late.** The continuing peers play on; at a confirmed frame
++/// with reports in flight, one of them sends the joiner two things: the
++/// world (`net::raw::world_bytes`, which the lobby already sends, and which
++/// carries `Link`) and **a new message, the Meadow's checkpoint**. The joiner
++/// starts from those, and a new session of the two plays on. It must agree
++/// with the peer who never left, frame for frame; the control gets the world
++/// but a Meadow rebuilt from nothing, and must not.
++#[test]
++fn a_late_joiner_ends_identical_to_a_continuing_peer() {
++    let mut told = Vec::new();
++    for seed in [3u64, 6, 9, 12, 15, 18] {
++        let frames = 9_000;
++        let (w, m) = world(10);
++        let sc = scenario_for(seed, frames + 4_000, &w);
++        let (net, delays) = net_for(seed);
++        let (rsums, _, _, _) = reference(&sc, frames + 4_000, 10, |_, _| {});
++        // Phase one: the continuing pair, and the checkpoint taken from A.
++        let mut taken: Option<(u32, Vec<u8>, Vec<u8>, u64, Meadow, World)> = None;
++        let (pair, _) = play(
++            &sc,
++            &net,
++            frames,
++            [(w.clone(), m.clone()), (w, m)],
++            delays,
++            false,
++            |ps| {
++                let a = &ps[0];
++                let j = a.meadow.through;
++                if taken.is_none() && j > 3_000 && j == a.world.frame.min(j) {
++                    let flying = (j + 1..=j + sim::meadow::LAG)
++                        .any(|f| a.meadow.tape.due(f).1 > 0);
++                    let live = a.meadow.animals[..10]
++                        .iter()
++                        .any(|r| r.tier == sim::meadow::tier::PROMOTING || r.tier == sim::meadow::tier::DEMOTING);
++                    if flying && live {
++                        let world = &a.ring[j as usize % RING];
++                        let mut bytes = Vec::new();
++                        a.meadow.checkpoint(&mut bytes);
++                        taken = Some((
++                            j,
++                            net::raw::world_bytes(world),
++                            bytes,
++                            a.meadow.digest(),
++                            a.meadow.clone(),
++                            world.clone(),
++                        ));
++                    }
++                }
++            },
++        );
++        let (j, world_bytes, meadow_bytes, digest, a_meadow, a_world) =
++            taken.expect("no frame with a hand-over in flight");
++        // The joiner builds its state from the two messages.
++        let joiner_world = net::raw::world_from(&world_bytes).unwrap();
++        let joiner_meadow = Meadow::from_checkpoint(&meadow_bytes).unwrap();
++        assert_eq!(joiner_meadow.digest(), digest, "the checkpoint did not carry the Meadow");
++        assert_eq!(joiner_world.checksum(), a_world.checksum());
++        // Phase two: A (continuing) and the joiner, a fresh session at frame j.
++        let k = 3_000;
++        let run_pair = |joiner: (World, Meadow)| {
++            let mut same_digest = (0u32, 0u32);
++            let (ps, stalled) = play(
++                &sc,
++                &net,
++                k,
++                [(a_world.clone(), a_meadow.clone()), joiner],
++                [0, 0],
++                false,
++                |ps| {
++                    if ps[0].meadow.through == ps[1].meadow.through {
++                        same_digest.0 += 1;
++                        if ps[0].meadow.digest() != ps[1].meadow.digest() {
++                            same_digest.1 += 1;
++                        }
++                    }
++                },
++            );
++            (ps, stalled, same_digest)
++        };
++        let check = |ps: &[Pk; 2]| {
++            let n = ps[0].conf.len().min(ps[1].conf.len());
++            let mut bad_pair = 0;
++            let mut bad_cont = 0;
++            let mut bad_ref = 0;
++            for i in 0..n {
++                let f = (j as usize) + i;
++                if ps[0].conf[i] != ps[1].conf[i] {
++                    bad_pair += 1;
++                }
++                // The continuing peer B of phase one, and the reference run.
++                if i >= 1 && f < pair[1].conf.len() && ps[1].conf[i] != pair[1].conf[f] {
++                    bad_cont += 1;
++                }
++                if i >= 1 && f >= 1 && f - 1 < rsums.len() && ps[1].conf[i] != rsums[f - 1] {
++                    bad_ref += 1;
++                }
++            }
++            (n, bad_pair, bad_cont, bad_ref)
++        };
++        let (ps, stalled, digests) = run_pair((joiner_world.clone(), joiner_meadow));
++        let (n, bad_pair, bad_cont, bad_ref) = check(&ps);
++        println!(
++            "seed {seed}: join at frame {j}; messages: world {} B + meadow checkpoint {} B; compared {n} frames: joiner vs A {bad_pair}, joiner vs continuing B {bad_cont}, joiner vs reference {bad_ref}; digests compared {} differing {}; violations {} late {} stalled {stalled}",
++            world_bytes.len(), meadow_bytes.len(), digests.0, digests.1,
++            ps[0].meadow.violations + ps[1].meadow.violations, ps[0].meadow.late + ps[1].meadow.late
++        );
++        assert_eq!(bad_pair + bad_cont + bad_ref, 0, "the joiner diverged");
++        assert_eq!(digests.1, 0);
++        assert!(n > 2_500 && !stalled);
++        // Control: the same world, but a Meadow rebuilt from the world alone.
++        let mut scratch = joiner_world.clone();
++        let mut naive = Meadow::adopt_herd(&mut scratch, 10);
++        naive.through = j;
++        let (ps, _, digests) = run_pair((joiner_world, naive));
++        let (_, bad_pair, bad_cont, bad_ref) = check(&ps);
++        let v = ps[0].meadow.violations + ps[1].meadow.violations;
++        println!(
++            "seed {seed}: CONTROL (world without the checkpoint): joiner vs A {bad_pair}, vs B {bad_cont}, vs reference {bad_ref}, digests differing {}, violations {v}",
++            digests.1
++        );
++        told.push(bad_pair + bad_cont + bad_ref + digests.1 + v);
++    }
++    assert!(
++        told.iter().any(|&t| t > 0),
++        "the control never diverged: the checkpoint is not shown to be needed"
++    );
++}
+diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
+index 22c279b..2fefad6 100644
+--- a/crates/sim/src/lib.rs
++++ b/crates/sim/src/lib.rs
+@@ -38,6 +38,7 @@ pub mod hazard;
+ pub mod input;
+ pub mod keep;
+ pub mod lore;
++pub mod meadow;
+ pub mod math;
+ pub mod monster;
+ pub mod moves;
+diff --git a/crates/sim/src/meadow.rs b/crates/sim/src/meadow.rs
+new file mode 100644
+index 0000000..ae58413
+--- /dev/null
++++ b/crates/sim/src/meadow.rs
+@@ -0,0 +1,662 @@
++//! **SPIKE (throwaway, never merged): exploration 0039, Design 1, the Meadow.**
++//!
++//! The middle tier of animals held *outside* the snapshot, stepped only when a
++//! frame is confirmed, in order, on the confirmed world; what it decides comes
++//! back into the world as [`Report`]s due `LAG` frames after the confirmed
++//! frame that made them, read off a fixed tape so a rollback re-reads the same
++//! bytes.
++//!
++//! What is in the snapshot: [`Link`], sixteen bytes (`on`, and `fed`, a fold of
++//! every report applied). What is not: everything else here.
++//!
++//! The stub's honesty is listed in the spike report; the short version is that
++//! the middle rule is a closed-form formation sway, not a wader's brain.
++
++use crate::critter::{Critter, Critters, is};
++use crate::fixed::{Fx, sin_turns};
++use crate::lore::Lore;
++use crate::math::V3;
++use crate::pack::{self, Pack};
++use crate::species::SpeciesId;
++use crate::state::{MAX_PLAYERS, World};
++
++/// Animals the Meadow holds.
++pub const MAX_ANIMALS: usize = 256;
++/// Animals with a body slot in the world (one species' critter slots): only
++/// these can be promoted.
++pub const SLOTS: usize = 32;
++/// The delivery lag: the 12-frame rollback window plus two.
++pub const LAG: u32 = 14;
++/// Promote inside this (map centimetres), demote outside the other.
++pub const NEAR_CM: i64 = 150 * 100;
++pub const FAR_CM: i64 = 210 * 100;
++/// Frames at rest before a body may be demoted (3 s).
++pub const REST: u16 = 3 * crate::TICK_HZ as u16;
++/// The report tape: keyed by due frame.
++pub const TAPE: usize = 64;
++/// Reports one due frame holds.
++pub const PER_DUE: usize = 16;
++
++pub mod tier {
++    pub const MID: u8 = 0;
++    pub const PROMOTING: u8 = 1;
++    pub const NEAR: u8 = 2;
++    pub const DEMOTING: u8 = 3;
++    pub const DEAD: u8 = 4;
++}
++
++/// What the snapshot holds of the Meadow.
++#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
++pub struct Link {
++    pub on: bool,
++    /// A fold of every report applied, so a Meadow that fed two peers
++    /// different things shows in the checksum.
++    pub fed: u64,
++}
++
++pub const KIND_PROMOTE: u8 = 1;
++pub const KIND_DEMOTE: u8 = 2;
++
++/// One thing the Meadow tells the world, due at a frame. 24 bytes of payload.
++#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
++pub struct Report {
++    pub due: u32,
++    pub kind: u8,
++    pub id: u16,
++    /// Map centimetres, already carried to the due frame.
++    pub x: i32,
++    pub z: i32,
++    pub yaw: u16,
++    pub hp: i16,
++}
++
++impl Report {
++    const NONE: Report = Report {
++        due: 0,
++        kind: 0,
++        id: 0,
++        x: 0,
++        z: 0,
++        yaw: 0,
++        hp: 0,
++    };
++}
++
++/// One animal. 24 bytes.
++#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
++#[repr(C)]
++pub struct Record {
++    pub x: i32,
++    pub z: i32,
++    pub vx: i16,
++    pub vz: i16,
++    pub yaw: u16,
++    pub hp: i16,
++    pub id: u16,
++    /// Frames of rest (near) or frames left to a hand-over (pending).
++    pub aux: u16,
++    pub kind: u8,
++    pub tier: u8,
++    /// Which herd's anchor it keeps.
++    pub herd: u16,
++}
++
++const _: () = assert!(std::mem::size_of::<Record>() == 24);
++
++#[derive(Clone, Copy)]
++struct Slot {
++    due: u32,
++    n: u8,
++    items: [Report; PER_DUE],
++}
++
++/// The tape of reports by due frame.
++#[derive(Clone)]
++pub struct Tape {
++    slots: [Slot; TAPE],
++    pub overflow: u32,
++}
++
++impl Tape {
++    pub const fn new() -> Tape {
++        Tape {
++            slots: [Slot {
++                due: u32::MAX,
++                n: 0,
++                items: [Report::NONE; PER_DUE],
++            }; TAPE],
++            overflow: 0,
++        }
++    }
++
++    fn push(&mut self, r: Report) {
++        let s = &mut self.slots[r.due as usize % TAPE];
++        if s.due != r.due {
++            s.due = r.due;
++            s.n = 0;
++        }
++        if (s.n as usize) < PER_DUE {
++            s.items[s.n as usize] = r;
++            s.n += 1;
++        } else {
++            self.overflow += 1;
++        }
++    }
++
++    /// The reports due at `frame` (the frame about to be made).
++    pub fn due(&self, frame: u32) -> ([Report; PER_DUE], usize) {
++        let s = &self.slots[frame as usize % TAPE];
++        if s.due == frame {
++            (s.items, s.n as usize)
++        } else {
++            ([Report::NONE; PER_DUE], 0)
++        }
++    }
++}
++
++impl Default for Tape {
++    fn default() -> Self {
++        Tape::new()
++    }
++}
++
++/// The Meadow: held by the session driver, beside `regions::Ledger`.
++#[derive(Clone)]
++pub struct Meadow {
++    pub animals: [Record; MAX_ANIMALS],
++    pub n: usize,
++    /// The last confirmed frame stepped.
++    pub through: u32,
++    pub tape: Tape,
++    pub homes: [(i32, i32); 17],
++    // Counters, not state: never hashed, never sent.
++    pub promoted: u32,
++    pub demoted: u32,
++    pub late: u32,
++    pub violations: u32,
++    pub tests: u64,
++}
++
++/// The offset an animal keeps in its herd's formation, map centimetres: rows
++/// of three, three metres apart.
++fn offset(id: usize) -> (i32, i32) {
++    let row = (id / 3) as i32 * 300;
++    let col = (id % 3) as i32 * 300 - 300;
++    (col, -row)
++}
++
++/// Where the formation says an animal is at `frame`: its herd's home, its
++/// place in the formation, and a slow sway round it. **A pure function of the
++/// record's own fields and the frame: it reads no fighter and no world.**
++fn target(id: u16, herd: u16, homes: &[(i32, i32); 17], frame: u32) -> (i32, i32) {
++    let (hx, hz) = homes[herd as usize % 17];
++    let (ox, oz) = offset(id as usize % 16);
++    // One sway for the herd, the way a flock moves: the anchor walks and the
++    // animals are offsets round it, so they keep their spacing.
++    let a = frame.wrapping_mul(29).wrapping_add(herd as u32 * 4999) & 0xFFFF;
++    let b = frame.wrapping_mul(17).wrapping_add(herd as u32 * 2711) & 0xFFFF;
++    let sx = sin_turns(Fx::from_raw(a as i32)).raw() as i64;
++    let sz = sin_turns(Fx::from_raw(b as i32)).raw() as i64;
++    (
++        hx + ox + ((sx * 1800) >> 16) as i32,
++        hz + oz + ((sz * 1800) >> 16) as i32,
++    )
++}
++
++/// **The middle step.** One animal, one frame. Signature takes no `World`,
++/// no fighter: the type is the guarantee (bestiary rule 2 of the note).
++fn step_mid(r: &mut Record, homes: &[(i32, i32); 17], frame: u32) {
++    if (frame.wrapping_add(r.id as u32)) & 3 != 0 {
++        return;
++    }
++    let (tx, tz) = target(r.id, r.herd, homes, frame);
++    r.vx = ((tx - r.x) / 4).clamp(-3000, 3000) as i16;
++    r.vz = ((tz - r.z) / 4).clamp(-3000, 3000) as i16;
++    r.x = tx;
++    r.z = tz;
++}
++
++/// The frame an animal's record was last stepped at, as of `frame`.
++fn stamp(id: u16, frame: u32) -> u32 {
++    frame - (frame.wrapping_add(id as u32) & 3)
++}
++
++/// **Where a middle animal is at `at`**, given its record as of `frame`: the
++/// one extrapolation, used by the report and by what is drawn.
++pub fn at(r: &Record, frame: u32, at: u32) -> (i32, i32) {
++    let d = at.wrapping_sub(stamp(r.id, frame)) as i32;
++    (r.x + r.vx as i32 * d, r.z + r.vz as i32 * d)
++}
++
++fn cm(v: Fx) -> i64 {
++    (v.raw() as i64 * 100) >> 16
++}
++
++impl Meadow {
++    /// An empty Meadow with the herd homes of the stub.
++    pub fn blank() -> Meadow {
++        let mut homes = [(0, 0); 17];
++        // Herd 0 is the Underfall's: its home on the lake's rim.
++        homes[0] = (
++            crate::underfall::HERD_HOME.0 * 100,
++            crate::underfall::HERD_HOME.1 * 100,
++        );
++        // The others stand well out of the walker's way.
++        for (k, h) in homes.iter_mut().enumerate().skip(1) {
++            let side = if k % 2 == 0 { 1 } else { -1 };
++            *h = (
++                side * (40_000 + 9_000 * (k as i32 / 2)),
++                12_000 + 7_000 * (k as i32 % 5),
++            );
++        }
++        Meadow {
++            animals: [Record::default(); MAX_ANIMALS],
++            n: 0,
++            through: 0,
++            tape: Tape::new(),
++            homes,
++            promoted: 0,
++            demoted: 0,
++            late: 0,
++            violations: 0,
++            tests: 0,
++        }
++    }
++
++    /// **Hand the Underfall's herd to the Meadow**: its ten waders become
++    /// records, the world loses its pack, critters and lore, and `n_total`
++    /// animals in all stand in the Meadow (the rest are stubs in far herds).
++    pub fn adopt_herd(w: &mut World, n_total: usize) -> Meadow {
++        let mut m = Meadow::blank();
++        let n_total = n_total.clamp(1, MAX_ANIMALS);
++        m.n = n_total;
++        let herd = w.critters.iter().filter(|c| c.present()).count();
++        let origin = w.map_origin();
++        for i in 0..n_total {
++            let r = &mut m.animals[i];
++            r.id = i as u16;
++            r.herd = (i / 16) as u16;
++            r.hp = 1;
++            if i < herd && i < w.critters.len() {
++                let c = w.critters[i];
++                let p = c.pos.add(origin);
++                r.x = cm(p.x) as i32;
++                r.z = cm(p.z) as i32;
++                r.hp = c.health;
++                r.kind = c.kind;
++                r.yaw = c.yaw;
++            } else {
++                let (x, z) = target(r.id, r.herd, &m.homes, 0);
++                r.x = x;
++                r.z = z;
++            }
++            r.tier = tier::MID;
++        }
++        w.pack = None;
++        w.critters = Critters::NONE;
++        w.lore = Lore::NONE;
++        w.meadow = Link { on: true, fed: 0 };
++        m
++    }
++
++    /// **Step the Meadow over one confirmed frame**, `frame`, from `w`, the
++    /// world as it stood at that frame once confirmed. `head` is the newest
++    /// frame this peer has made: a report due at or before the next frame it
++    /// will make would be late, and is counted.
++    ///
++    /// The hand-over decisions read the world (fighters, the near bodies);
++    /// [`step_mid`] reads nothing.
++    pub fn confirm(&mut self, frame: u32, w: &World, head: u32) {
++        debug_assert_eq!(frame, self.through + 1);
++        self.through = frame;
++        let origin = w.map_origin();
++        let mut fighters = [(0i64, 0i64); MAX_PLAYERS];
++        let mut nf = 0;
++        for (i, p) in w.players.iter().enumerate() {
++            if w.is_present(i) {
++                let q = p.pos.add(origin);
++                fighters[nf] = (cm(q.x), cm(q.z));
++                nf += 1;
++            }
++        }
++        let fighters = &fighters[..nf];
++        let nearest = |x: i64, z: i64| {
++            fighters
++                .iter()
++                .map(|&(fx, fz)| (fx - x).pow(2) + (fz - z).pow(2))
++                .min()
++                .unwrap_or(i64::MAX)
++        };
++        let homes = self.homes;
++        let slots = self.n.min(SLOTS);
++        for i in 0..slots {
++            let r = &mut self.animals[i];
++            match r.tier {
++                tier::MID => {
++                    step_mid(r, &homes, frame);
++                    if (frame.wrapping_add(r.id as u32)) & 3 == 0 {
++                        self.tests += 1;
++                        if nearest(r.x as i64, r.z as i64) < NEAR_CM * NEAR_CM {
++                            let (x, z) = at(r, frame, frame + LAG);
++                            let rep = Report {
++                                due: frame + LAG,
++                                kind: KIND_PROMOTE,
++                                id: r.id,
++                                x,
++                                z,
++                                yaw: r.yaw,
++                                hp: r.hp,
++                            };
++                            r.tier = tier::PROMOTING;
++                            r.aux = LAG as u16;
++                            self.promoted += 1;
++                            if rep.due <= head + 1 {
++                                self.late += 1;
++                            }
++                            self.tape.push(rep);
++                        }
++                    }
++                }
++                tier::PROMOTING => {
++                    step_mid(r, &homes, frame);
++                    r.aux -= 1;
++                    if r.aux == 0 {
++                        if w.critters[i].present() {
++                            r.tier = tier::NEAR;
++                            r.aux = 0;
++                        } else {
++                            r.tier = tier::MID;
++                            self.violations += 1;
++                        }
++                    }
++                }
++                tier::NEAR => {
++                    let c = &w.critters[i];
++                    if !c.present() || !c.alive() {
++                        r.tier = tier::DEAD;
++                        continue;
++                    }
++                    let still = c.state == is::PROWL && cm_len2(c.vel) < 25;
++                    r.aux = if still { r.aux.saturating_add(1) } else { 0 };
++                    if r.aux >= REST && c.health >= r.hp {
++                        let p = c.pos.add(origin);
++                        let (x, z) = (cm(p.x), cm(p.z));
++                        if nearest(x, z) > FAR_CM * FAR_CM {
++                            let rep = Report {
++                                due: frame + LAG,
++                                kind: KIND_DEMOTE,
++                                id: r.id,
++                                x: x as i32,
++                                z: z as i32,
++                                yaw: c.yaw,
++                                hp: c.health,
++                            };
++                            r.x = x as i32;
++                            r.z = z as i32;
++                            r.vx = 0;
++                            r.vz = 0;
++                            r.tier = tier::DEMOTING;
++                            r.aux = LAG as u16;
++                            self.demoted += 1;
++                            if rep.due <= head + 1 {
++                                self.late += 1;
++                            }
++                            self.tape.push(rep);
++                        }
++                    }
++                }
++                tier::DEMOTING => {
++                    r.aux -= 1;
++                    if r.aux == 0 {
++                        if w.critters[i].present() {
++                            self.violations += 1;
++                        }
++                        r.tier = tier::MID;
++                    }
++                }
++                _ => {}
++            }
++        }
++        // The animals that can never be promoted: stepped a quarter at a
++        // time, and asked the same distance question (which cannot matter).
++        let first = SLOTS + ((4 - ((frame as usize + SLOTS) & 3)) & 3);
++        let mut i = first;
++        while i < self.n {
++            let r = &mut self.animals[i];
++            step_mid(r, &homes, frame);
++            self.tests += 1;
++            if nearest(r.x as i64, r.z as i64) < NEAR_CM * NEAR_CM {
++                self.violations += 1;
++            }
++            i += 4;
++        }
++    }
++
++    /// **What is drawn** for animal `i` at head frame `g`: the confirmed
++    /// record carried forward.
++    pub fn drawn(&self, i: usize, g: u32) -> (i32, i32) {
++        at(&self.animals[i], self.through, g)
++    }
++
++    /// A hash of everything the Meadow holds that a peer must agree on.
++    pub fn digest(&self) -> u64 {
++        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
++        let mut put = |v: u64| {
++            h ^= v;
++            h = h.wrapping_mul(0x100_0000_01b3);
++        };
++        put(self.through as u64);
++        put(self.n as u64);
++        for r in &self.animals[..self.n] {
++            put(r.x as u32 as u64 | (r.z as u32 as u64) << 32);
++            put(r.vx as u16 as u64
++                | (r.vz as u16 as u64) << 16
++                | (r.yaw as u64) << 32
++                | (r.hp as u16 as u64) << 48);
++            put(r.id as u64
++                | (r.aux as u64) << 16
++                | (r.kind as u64) << 32
++                | (r.tier as u64) << 40
++                | (r.herd as u64) << 48);
++        }
++        for f in self.through + 1..=self.through + LAG {
++            let (items, n) = self.tape.due(f);
++            for r in &items[..n] {
++                put(report_word(r));
++            }
++        }
++        h
++    }
++
++    /// **The late-join message**: the Meadow as it stands, to a byte buffer.
++    /// Records, the frame, and the reports still in flight (the tape's next
++    /// `LAG` due frames).
++    pub fn checkpoint(&self, out: &mut Vec<u8>) {
++        out.clear();
++        out.extend_from_slice(&self.through.to_le_bytes());
++        out.extend_from_slice(&(self.n as u32).to_le_bytes());
++        for r in &self.animals[..self.n] {
++            out.extend_from_slice(&r.x.to_le_bytes());
++            out.extend_from_slice(&r.z.to_le_bytes());
++            out.extend_from_slice(&r.vx.to_le_bytes());
++            out.extend_from_slice(&r.vz.to_le_bytes());
++            out.extend_from_slice(&r.yaw.to_le_bytes());
++            out.extend_from_slice(&r.hp.to_le_bytes());
++            out.extend_from_slice(&r.id.to_le_bytes());
++            out.extend_from_slice(&r.aux.to_le_bytes());
++            out.push(r.kind);
++            out.push(r.tier);
++            out.extend_from_slice(&r.herd.to_le_bytes());
++        }
++        let mut flying = Vec::new();
++        for f in self.through + 1..=self.through + LAG {
++            let (items, n) = self.tape.due(f);
++            flying.extend_from_slice(&items[..n]);
++        }
++        out.extend_from_slice(&(flying.len() as u32).to_le_bytes());
++        for r in flying {
++            out.extend_from_slice(&r.due.to_le_bytes());
++            out.push(r.kind);
++            out.extend_from_slice(&r.id.to_le_bytes());
++            out.extend_from_slice(&r.x.to_le_bytes());
++            out.extend_from_slice(&r.z.to_le_bytes());
++            out.extend_from_slice(&r.yaw.to_le_bytes());
++            out.extend_from_slice(&r.hp.to_le_bytes());
++        }
++    }
++
++    /// The other end of [`Meadow::checkpoint`].
++    pub fn from_checkpoint(bytes: &[u8]) -> Option<Meadow> {
++        let mut m = Meadow::blank();
++        let mut at = 0usize;
++        let mut take = |n: usize| {
++            let s = bytes.get(at..at + n)?;
++            at += n;
++            Some(s)
++        };
++        m.through = u32::from_le_bytes(take(4)?.try_into().ok()?);
++        m.n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
++        for i in 0..m.n {
++            let r = &mut m.animals[i];
++            r.x = i32::from_le_bytes(take(4)?.try_into().ok()?);
++            r.z = i32::from_le_bytes(take(4)?.try_into().ok()?);
++            r.vx = i16::from_le_bytes(take(2)?.try_into().ok()?);
++            r.vz = i16::from_le_bytes(take(2)?.try_into().ok()?);
++            r.yaw = u16::from_le_bytes(take(2)?.try_into().ok()?);
++            r.hp = i16::from_le_bytes(take(2)?.try_into().ok()?);
++            r.id = u16::from_le_bytes(take(2)?.try_into().ok()?);
++            r.aux = u16::from_le_bytes(take(2)?.try_into().ok()?);
++            let kt = take(2)?;
++            r.kind = kt[0];
++            r.tier = kt[1];
++            r.herd = u16::from_le_bytes(take(2)?.try_into().ok()?);
++        }
++        let k = u32::from_le_bytes(take(4)?.try_into().ok()?);
++        for _ in 0..k {
++            let due = u32::from_le_bytes(take(4)?.try_into().ok()?);
++            let kind = take(1)?[0];
++            let id = u16::from_le_bytes(take(2)?.try_into().ok()?);
++            let x = i32::from_le_bytes(take(4)?.try_into().ok()?);
++            let z = i32::from_le_bytes(take(4)?.try_into().ok()?);
++            let yaw = u16::from_le_bytes(take(2)?.try_into().ok()?);
++            let hp = i16::from_le_bytes(take(2)?.try_into().ok()?);
++            m.tape.push(Report {
++                due,
++                kind,
++                id,
++                x,
++                z,
++                yaw,
++                hp,
++            });
++        }
++        Some(m)
++    }
++}
++
++fn report_word(r: &Report) -> u64 {
++    (r.due as u64)
++        ^ (r.kind as u64) << 32
++        ^ (r.id as u64) << 40
++        ^ (r.x as u32 as u64).rotate_left(7)
++        ^ (r.z as u32 as u64).rotate_left(23)
++        ^ (r.yaw as u64) << 48
++        ^ (r.hp as u16 as u64) << 16
++}
++
++/// Squared flat speed in raw units, small so a body at rest reads zero.
++fn cm_len2(v: V3) -> i64 {
++    let (x, z) = (v.x.raw() as i64 >> 10, v.z.raw() as i64 >> 10);
++    x * x + z * z
++}
++
++/// **The world's half**: take what is due this frame. Called before the
++/// frame's step; a pure function of the snapshot and the reports.
++pub fn apply(w: &mut World, reports: &[Report]) {
++    for r in reports {
++        w.meadow.fed = w.meadow.fed.rotate_left(5) ^ report_word(r);
++        let species = SpeciesId::LAKESTILTS;
++        let sp = species.get();
++        let Some(decl) = sp.pack else { continue };
++        let slot = r.id as usize;
++        if slot >= SLOTS {
++            continue;
++        }
++        match r.kind {
++            KIND_PROMOTE => {
++                let origin = w.map_origin();
++                // Exact division: centimetres to 16.16 metres.
++                let fx = |cm: i32| Fx::from_raw(((cm as i64) * 65536 / 100) as i32);
++                let (x, z) = (fx(r.x).sub(origin.x), fx(r.z).sub(origin.z));
++                let ground = w.terrain().ground_under(V3::new(x, Fx::ZERO, z));
++                if w.pack.is_none() {
++                    let (hx, hz) = crate::underfall::HERD_HOME;
++                    let (hx, hz) = (Fx::from_int(hx), Fx::from_int(hz));
++                    let home = V3::new(
++                        hx,
++                        w.terrain().ground_under(V3::new(hx, Fx::ZERO, hz)),
++                        hz,
++                    );
++                    w.pack = Some(Pack::new(species, home));
++                    w.critters = Critters {
++                        species,
++                        all: [Critter::EMPTY; crate::critter::MAX_CRITTERS],
++                    };
++                    w.lore = Lore::of(species);
++                }
++                // Its kind is its place in the muster table.
++                let mut n = 0usize;
++                let mut kind = 0u8;
++                'find: for (k, count) in decl.muster {
++                    for _ in 0..*count {
++                        if n == slot {
++                            kind = *k;
++                            break 'find;
++                        }
++                        n += 1;
++                    }
++                }
++                let mut c = Critter::new(sp, kind, V3::new(x, ground, z), r.yaw);
++                c.health = r.hp.max(1);
++                // The clock from the frame and the id, as `begin_hunt` does,
++                // so a herd does not move in unison.
++                c.clock = (w.frame.wrapping_add(r.id as u32 * 37)) as u16;
++                w.critters[slot] = c;
++                if let Some(p) = w.pack.as_mut() {
++                    p.mustered = p.mustered.saturating_add(1);
++                    if decl.leader == Some(kind) && p.leader == pack::NONE {
++                        p.leader = slot as u8;
++                        w.critters[slot].set(crate::critter::flag::LEADER, true);
++                    }
++                }
++            }
++            KIND_DEMOTE => {
++                if w.critters[slot].present() {
++                    w.critters[slot] = Critter::EMPTY;
++                    if let Some(p) = w.pack.as_mut() {
++                        p.mustered = p.mustered.saturating_sub(1);
++                        if p.leader as usize == slot {
++                            p.leader = pack::NONE;
++                        }
++                    }
++                }
++                if !w.critters.any() {
++                    w.pack = None;
++                    w.critters = Critters::NONE;
++                    w.lore = Lore::NONE;
++                }
++            }
++            _ => {}
++        }
++    }
++}
++
++impl World {
++    /// [`World::advance_with`], **fed the Meadow's reports due this frame**.
++    pub fn advance_fed<const N: usize>(&mut self, wire: [crate::Input; N], reports: &[Report]) {
++        if self.meadow.on {
++            apply(self, reports);
++        }
++        self.advance_with(wire, &[]);
++    }
++}
+diff --git a/crates/sim/src/state.rs b/crates/sim/src/state.rs
+index e3a3ed1..b2dc832 100644
+--- a/crates/sim/src/state.rs
++++ b/crates/sim/src/state.rs
+@@ -1842,6 +1842,8 @@ pub struct World {
+     /// something: a fight that has not hashes as it did before there was a
+     /// field.
+     pub crowd: crate::crowd::Field,
++    /// SPIKE (0039 Design 1): what the snapshot holds of the Meadow.
++    pub meadow: crate::meadow::Link,
+     /// Eggs and trophies on the floor of this place (`crate::keep`).
+     pub loose: crate::keep::Loose,
+     /// What each seat picked up this frame, or was given (`crate::keep`):
+@@ -1914,6 +1916,7 @@ impl World {
+             away: Fighters::EMPTY,
+             starting: Fighters::EMPTY,
+             crowd: crate::crowd::Field::NONE,
++            meadow: crate::meadow::Link { on: false, fed: 0 },
+             loose: [None; crate::keep::LOOSE],
+             picked: [None; MAX_PLAYERS],
+             hill: crate::versus::Koth::NONE,
+@@ -5223,6 +5226,10 @@ impl World {
+                 h.write_u32(r.time);
+             }
+         }
++        if self.meadow.on {
++            h.write_u32(0x4d45_4144);
++            h.write_u64(self.meadow.fed);
++        }
+         // The pack and its bodies, last, and only when there is one: a fight
+         // without small bodies hashes exactly as it did before there were any.
+         if let Some(p) = &self.pack {
+diff --git a/crates/sim/tests/knobs.rs b/crates/sim/tests/knobs.rs
+index cffe1de..1a7bada 100644
+--- a/crates/sim/tests/knobs.rs
++++ b/crates/sim/tests/knobs.rs
+@@ -132,6 +132,11 @@ const LEVEL_DATA: &[&str] = &[
+ /// Magnitudes that are deliberately not knobs. The reason is the point: an
+ /// entry without one is just a way to silence the test.
+ const EXEMPT: &[(&str, &str)] = &[
++    (
++        "pub const REST: u16 = 3 * crate::TICK_HZ as u16",
++        "SPIKE (0039 Meadow, never merged): the dwell before a body may be demoted, three \
++         seconds. If the design is chosen it becomes an Oven knob.",
++    ),
+     (
+         "pub const FALL_COST: i32 = 120",
+         "Level data, the opening's: what a fall off its island costs, judged with the \
+diff --git a/crates/sim/tests/meadow_burst.rs b/crates/sim/tests/meadow_burst.rs
+new file mode 100644
+index 0000000..9b4498b
+--- /dev/null
++++ b/crates/sim/tests/meadow_burst.rs
+@@ -0,0 +1,131 @@
++//! SPIKE: what one rollback burst costs, variants interleaved round by round
++//! so a slow stretch of the machine hits all of them alike.
++//!
++//!   cargo test --release -p sim --test meadow_burst -- --nocapture
++mod meadow_script;
++use meadow_script::*;
++use sim::World;
++use sim::meadow::Meadow;
++
++mod clock {
++    #[repr(C)]
++    struct Timespec {
++        tv_sec: i64,
++        tv_nsec: i64,
++    }
++    unsafe extern "C" {
++        fn clock_gettime(clock_id: i32, tp: *mut Timespec) -> i32;
++    }
++    pub fn now() -> u128 {
++        let mut t = Timespec { tv_sec: 0, tv_nsec: 0 };
++        // SAFETY: a valid, writable timespec; CLOCK_THREAD_CPUTIME_ID is 3 on Linux.
++        let r = unsafe { clock_gettime(3, &mut t) };
++        assert_eq!(r, 0);
++        t.tv_sec as u128 * 1_000_000_000 + t.tv_nsec as u128
++    }
++}
++
++struct Variant {
++    name: &'static str,
++    snap: World,
++    meadow: Option<Meadow>,
++    sim: Vec<f64>,
++    catch: Vec<f64>,
++}
++
++fn bring_to(w: &mut World, m: &mut Option<Meadow>, sc: &Scenario, start: u32) {
++    while w.frame < start {
++        sc.warp(w);
++        let inputs = [sc.input(0, w.frame), sc.input(1, w.frame)];
++        match m {
++            Some(m) => {
++                let (items, n) = m.tape.due(w.frame + 1);
++                w.advance_fed(inputs, &items[..n]);
++                m.confirm(w.frame, w, w.frame);
++            }
++            None => w.advance(inputs),
++        }
++    }
++}
++
++fn stats(v: &[f64]) -> (f64, f64, f64, f64) {
++    let mut v = v.to_vec();
++    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    (v[0], v[v.len() / 2], v[v.len() * 99 / 100], v[v.len() - 1])
++}
++
++#[test]
++fn what_a_rollback_burst_costs() {
++    let sc = {
++        let (w, _) = world(10);
++        Scenario::new(2, 6_000, &w)
++    };
++    for (name, start) in [
++        ("quiet, on the Lip", 100u32),
++        ("walker walking in (herd being promoted)", 330),
++        ("walker beside the herd (promoted)", 600),
++    ] {
++        let mut vs: Vec<Variant> = Vec::new();
++        for (vname, which) in [("no herd", 0), ("today (10 simulated)", 1), ("meadow, 10", 2), ("meadow, 256", 3)] {
++            let (mut w, mut m) = match which {
++                0 => (world_no_herd(), None),
++                1 => (world_today(), None),
++                2 => {
++                    let (w, m) = world(10);
++                    (w, Some(m))
++                }
++                _ => {
++                    let (w, m) = world(256);
++                    (w, Some(m))
++                }
++            };
++            bring_to(&mut w, &mut m, &sc, start);
++            vs.push(Variant { name: vname, snap: w, meadow: m, sim: Vec::new(), catch: Vec::new() });
++        }
++        for _round in 0..400 {
++            for v in vs.iter_mut() {
++                let mut w = v.snap.clone();
++                let mut m = v.meadow.clone();
++                let mut ring: Vec<World> = Vec::with_capacity(12);
++                let t0 = clock::now();
++                for _ in 0..12 {
++                    sc.warp(&mut w);
++                    let inputs = [sc.input(0, w.frame), sc.input(1, w.frame)];
++                    match &mut m {
++                        Some(m) => {
++                            let (items, n) = m.tape.due(w.frame + 1);
++                            w.advance_fed(inputs, &items[..n]);
++                        }
++                        None => w.advance(inputs),
++                    }
++                    std::hint::black_box(w.checksum());
++                    ring.push(w.clone());
++                }
++                let t1 = clock::now();
++                if let Some(m) = &mut m {
++                    for r in &ring {
++                        m.confirm(r.frame, r, r.frame);
++                    }
++                }
++                let t2 = clock::now();
++                v.sim.push((t1 - t0) as f64);
++                v.catch.push((t2 - t1) as f64);
++                std::hint::black_box(&ring);
++            }
++        }
++        println!("== burst, {name} (frame {start}), 400 rounds; us: min / median / p99 / max");
++        let base = stats(&vs[0].sim);
++        for v in &vs {
++            let s = stats(&v.sim);
++            let c = stats(&v.catch);
++            let tot: Vec<f64> = v.sim.iter().zip(&v.catch).map(|(a, b)| a + b).collect();
++            let t = stats(&tot);
++            println!(
++                "{:24} 12 frames {:7.1} / {:7.1} / {:7.1} / {:7.1}   meadow catch-up {:6.1} / {:6.1} / {:6.1} / {:6.1}   total - no-herd: min {:+7.1} median {:+7.1} p99 {:+7.1} max {:+7.1}",
++                v.name, s.0 / 1e3, s.1 / 1e3, s.2 / 1e3, s.3 / 1e3,
++                c.0 / 1e3, c.1 / 1e3, c.2 / 1e3, c.3 / 1e3,
++                (t.0 - base.0) / 1e3, (t.1 - base.1) / 1e3, (t.2 - base.2) / 1e3, (t.3 - base.3) / 1e3
++            );
++        }
++    }
++}
+diff --git a/crates/sim/tests/meadow_probe.rs b/crates/sim/tests/meadow_probe.rs
+new file mode 100644
+index 0000000..c14a7f5
+--- /dev/null
++++ b/crates/sim/tests/meadow_probe.rs
+@@ -0,0 +1,48 @@
++//! SPIKE diagnostic: why does a body move a metre on its first frame?
++mod meadow_script;
++use meadow_script::*;
++
++#[test]
++fn probe_the_first_frame_after_promotion() {
++    let (mut w, mut m) = world(10);
++    let sc = Scenario::new(11, 20_000, &w);
++    let mut shown = 0;
++    for _ in 0..20_000 {
++        sc.warp(&mut w);
++        let next = w.frame + 1;
++        let (items, n) = m.tape.due(next);
++        sim::meadow::apply(&mut w, &items[..n]);
++        let placed: Vec<_> = items[..n]
++            .iter()
++            .filter(|r| r.kind == sim::meadow::KIND_PROMOTE)
++            .map(|r| (r.id as usize, w.critters[r.id as usize]))
++            .collect();
++        w.advance_with([sc.input(0, w.frame), sc.input(1, w.frame)], &[]);
++        for (id, c0) in placed {
++            let c1 = w.critters[id];
++            let d = pop_m(
++                (
++                    ((c0.pos.x.raw() as i64 * 100) >> 16) as i32,
++                    ((c0.pos.z.raw() as i64 * 100) >> 16) as i32,
++                ),
++                &c1,
++            );
++            if d > 0.4 && shown < 8 {
++                shown += 1;
++                let p = w.pack.unwrap();
++                println!(
++                    "id {id} moved {d:.2} m in its first frame: state {} act {} flags {:#x} vel ({:.2},{:.2}) mood {} fighters at z {:.0}/{:.0}",
++                    c1.state,
++                    c1.act,
++                    c1.flags,
++                    c1.vel.x.raw() as f64 / 65536.0,
++                    c1.vel.z.raw() as f64 / 65536.0,
++                    p.mood,
++                    w.players[0].pos.z.raw() as f64 / 65536.0,
++                    w.players[1].pos.z.raw() as f64 / 65536.0
++                );
++            }
++        }
++        m.confirm(w.frame, &w, w.frame);
++    }
++}
+diff --git a/crates/sim/tests/meadow_script/mod.rs b/crates/sim/tests/meadow_script/mod.rs
+new file mode 100644
+index 0000000..6df6ca3
+--- /dev/null
++++ b/crates/sim/tests/meadow_script/mod.rs
+@@ -0,0 +1,216 @@
++//! SPIKE scaffolding shared by `meadow_spike.rs` (sim) and the net crate's
++//! `meadow_spike.rs`: the Underfall world with its herd in the Meadow, the
++//! scripted walker, and a no-network reference driver.
++#![allow(dead_code)]
++
++use sim::arena::ArenaId;
++use sim::meadow::Meadow;
++use sim::{Class, Fx, Input, V3, World};
++
++pub struct Rng(pub u64);
++impl Rng {
++    pub fn next(&mut self) -> u64 {
++        self.0 ^= self.0 << 13;
++        self.0 ^= self.0 >> 7;
++        self.0 ^= self.0 << 17;
++        self.0
++    }
++    pub fn range(&mut self, lo: i32, hi: i32) -> i32 {
++        lo + (self.next() % (hi - lo + 1) as u64) as i32
++    }
++}
++
++#[derive(Clone, Copy, Debug)]
++pub enum Warp {
++    Foot(i32, i32),
++    Lip,
++}
++
++pub struct Scenario {
++    pub seed: u64,
++    pub warps: Vec<(u32, Warp)>,
++    pub seat0: Vec<Input>,
++    pub seat1: Vec<Input>,
++    pub lip: V3,
++}
++
++/// The Underfall, two seats on the Lip, its herd handed to the Meadow of
++/// `animals` (10 are the herd; the rest are stubs in far herds).
++pub fn world(animals: usize) -> (World, Meadow) {
++    let mut w = world_today();
++    let m = Meadow::adopt_herd(&mut w, animals);
++    (w, m)
++}
++
++/// Today's world: the same, the herd simulated in full.
++pub fn world_today() -> World {
++    World::arrive(
++        [Class::Champion, Class::Champion],
++        sim::valley::Journey::default(),
++        ArenaId::UNDERFALL,
++        None,
++        2,
++    )
++}
++
++pub fn world_no_herd() -> World {
++    let mut w = world_today();
++    w.pack = None;
++    w.critters = sim::critter::Critters::NONE;
++    w.lore = sim::lore::Lore::NONE;
++    w
++}
++
++impl Scenario {
++    pub fn new(seed: u64, frames: u32, w: &World) -> Scenario {
++        let mut rng = Rng((0x9e37_79b9_7f4a_7c15 ^ seed.wrapping_mul(0x2545_f491_4f6c_dd1d)) | 1);
++        for _ in 0..8 {
++            rng.next();
++        }
++        let n = frames as usize + 64;
++        let mut seat0 = vec![Input::new(0); n];
++        let mut warps = Vec::new();
++        let mut t = 40 + rng.range(0, 200) as u32;
++        while (t as usize) < n {
++            // Down to the foot of the way, then a walk at the herd.
++            let x0 = rng.range(-8, 8);
++            warps.push((t, Warp::Foot(x0, 186)));
++            t += 2;
++            let (xt, zt) = (rng.range(-15, 15), 318);
++            let base =
++                sim::math::atan2_turns(Fx::from_int(zt - 186), Fx::from_int(xt - x0)).raw() as u16;
++            let walk = 700 + rng.range(0, 700) as u32;
++            let mut wobble = 0i32;
++            for k in 0..walk {
++                if k % 25 == 0 {
++                    wobble = rng.range(-1200, 1200);
++                }
++                let i = (t + k) as usize;
++                if i < n {
++                    seat0[i] = Input::looking_at(Input::W, (base as i32 + wobble) as u16, -1500);
++                }
++            }
++            t += walk + 300 + rng.range(0, 500) as u32;
++            // And back up to the Lip: far from the herd, at rest.
++            warps.push((t, Warp::Lip));
++            t += 600 + rng.range(0, 700) as u32;
++        }
++        let mut seat1 = vec![Input::new(0); n];
++        let clicks = 0x1ffu16
++            & !(Input::W | Input::A | Input::S | Input::D | Input::SPACE | Input::LEFT | Input::RIGHT);
++        let mut last = Input::new(0);
++        for (i, slot) in seat1.iter_mut().enumerate() {
++            if i % 3 == 0 {
++                let r = rng.next();
++                last = Input::aimed((r as u16) & clicks, (r >> 16) as u16);
++            }
++            *slot = last;
++        }
++        Scenario {
++            seed,
++            warps,
++            seat0,
++            seat1,
++            lip: w.players[0].pos,
++        }
++    }
++
++    /// What seat `seat` presses on world frame `f` (the frame about to be made).
++    pub fn input(&self, seat: usize, f: u32) -> Input {
++        let v = if seat == 0 { &self.seat0 } else { &self.seat1 };
++        v.get(f as usize).copied().unwrap_or(Input::new(0))
++    }
++
++    /// Deterministic scripted moves of the walker, keyed by the world's frame.
++    pub fn warp(&self, w: &mut World) {
++        if let Ok(i) = self.warps.binary_search_by_key(&w.frame, |e| e.0) {
++            let at = match self.warps[i].1 {
++                Warp::Lip => self.lip,
++                Warp::Foot(x, z) => {
++                    let (x, z) = (Fx::from_int(x), Fx::from_int(z));
++                    let y = w.terrain().floor_below(V3::new(x, Fx::from_int(1000), z));
++                    V3::new(x, y, z)
++                }
++            };
++            let p = &mut w.players[0];
++            p.pos = at;
++            p.vel = V3::ZERO;
++            p.grounded = true;
++            p.facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE);
++            p.fall_over = at.y;
++            p.ledge = sim::state::Ledge::NONE;
++            p.health = p.health.max(1000);
++        }
++    }
++}
++
++#[derive(Default, Debug, Clone)]
++pub struct Stats {
++    pub promoted: u32,
++    pub demoted: u32,
++    pub late: u32,
++    pub violations: u32,
++    pub overflow: u32,
++    pub applied_promotions: u32,
++    pub applied_demotions: u32,
++    pub max_pop_m: f64,
++    pub pops: Vec<f64>,
++}
++
++/// Flat distance in metres between a drawn middle position (map cm) and a
++/// critter.
++pub fn pop_m(drawn: (i32, i32), c: &sim::critter::Critter) -> f64 {
++    let (cx, cz) = (
++        ((c.pos.x.raw() as i64 * 100) >> 16) as i32,
++        ((c.pos.z.raw() as i64 * 100) >> 16) as i32,
++    );
++    (((cx - drawn.0) as f64).powi(2) + ((cz - drawn.1) as f64).powi(2)).sqrt() / 100.0
++}
++
++/// The no-network reference: confirmed == head. Returns the world's checksum
++/// after every frame, the final world and Meadow, and counters.
++pub fn reference(
++    sc: &Scenario,
++    frames: u32,
++    animals: usize,
++    mut on_frame: impl FnMut(&World, &Meadow),
++) -> (Vec<u64>, World, Meadow, Stats) {
++    let (mut w, mut m) = world(animals);
++    let mut sums = Vec::with_capacity(frames as usize);
++    let mut st = Stats::default();
++    for _ in 0..frames {
++        sc.warp(&mut w);
++        let next = w.frame + 1;
++        let (items, n) = m.tape.due(next);
++        // Where the middle animal was drawn the frame before.
++        let mut before = [(0i32, 0i32); 16];
++        for (k, r) in items[..n].iter().enumerate() {
++            if r.kind == sim::meadow::KIND_PROMOTE {
++                before[k] = m.drawn(r.id as usize, w.frame);
++            }
++        }
++        let inputs = [sc.input(0, w.frame), sc.input(1, w.frame)];
++        w.advance_fed(inputs, &items[..n]);
++        for (k, r) in items[..n].iter().enumerate() {
++            match r.kind {
++                sim::meadow::KIND_PROMOTE => {
++                    st.applied_promotions += 1;
++                    let d = pop_m(before[k], &w.critters[r.id as usize]);
++                    st.pops.push(d);
++                    st.max_pop_m = st.max_pop_m.max(d);
++                }
++                sim::meadow::KIND_DEMOTE => st.applied_demotions += 1,
++                _ => {}
++            }
++        }
++        sums.push(w.checksum());
++        m.confirm(w.frame, &w, w.frame);
++        on_frame(&w, &m);
++    }
++    st.promoted = m.promoted;
++    st.demoted = m.demoted;
++    st.late = m.late;
++    st.violations = m.violations;
++    st.overflow = m.tape.overflow;
++    (sums, w, m, st)
++}
+diff --git a/crates/sim/tests/meadow_spike.rs b/crates/sim/tests/meadow_spike.rs
+new file mode 100644
+index 0000000..8f3b197
+--- /dev/null
++++ b/crates/sim/tests/meadow_spike.rs
+@@ -0,0 +1,321 @@
++//! SPIKE (0039 Design 1): single-machine checks and the cost numbers.
++//!
++//!   cargo test --release -p sim --test meadow_spike -- --nocapture --test-threads=1
++mod meadow_script;
++use meadow_script::*;
++use sim::meadow::Meadow;
++use sim::{Input, World};
++
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::cell::Cell;
++
++thread_local! {
++    static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
++}
++
++struct Counting;
++
++unsafe impl GlobalAlloc for Counting {
++    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++        bump();
++        unsafe { System.alloc(layout) }
++    }
++    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
++        unsafe { System.dealloc(ptr, layout) }
++    }
++    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
++        bump();
++        unsafe { System.realloc(ptr, layout, new_size) }
++    }
++}
++
++fn bump() {
++    let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
++}
++
++#[global_allocator]
++static ALLOCATOR: Counting = Counting;
++
++fn allocations_during(body: impl FnOnce()) -> u64 {
++    let before = ALLOCATIONS.with(Cell::get);
++    body();
++    ALLOCATIONS.with(Cell::get) - before
++}
++
++/// Thread CPU time, as `budget.rs` counts it.
++mod clock {
++    #[repr(C)]
++    struct Timespec {
++        tv_sec: i64,
++        tv_nsec: i64,
++    }
++    unsafe extern "C" {
++        fn clock_gettime(clock_id: i32, tp: *mut Timespec) -> i32;
++    }
++    pub fn now() -> u128 {
++        let mut t = Timespec { tv_sec: 0, tv_nsec: 0 };
++        // SAFETY: a valid, writable timespec; CLOCK_THREAD_CPUTIME_ID is 3 on Linux.
++        let r = unsafe { clock_gettime(3, &mut t) };
++        assert_eq!(r, 0);
++        t.tv_sec as u128 * 1_000_000_000 + t.tv_nsec as u128
++    }
++}
++
++#[test]
++fn probe_the_walk() {
++    let (w, _) = world(10);
++    let sc = Scenario::new(1, 20_000, &w);
++    let (sums, w, m, st) = reference(&sc, 20_000, 10, |_, _| {});
++    println!(
++        "reference seed 1: promoted {} demoted {} late {} violations {} overflow {} applied {}/{} max pop {:.3} m",
++        st.promoted, st.demoted, st.late, st.violations, st.overflow, st.applied_promotions, st.applied_demotions, st.max_pop_m
++    );
++    println!(
++        "frame {} sums {} pack {} near {} through {}",
++        w.frame,
++        sums.len(),
++        w.pack.is_some(),
++        w.critters.iter().filter(|c| c.present()).count(),
++        m.through
++    );
++    assert_eq!(st.late + st.violations + st.overflow, 0);
++}
++
++/// The reference run is deterministic, and the pop at every promotion across
++/// 20 seeds is small.
++#[test]
++fn the_pop_at_promotion() {
++    let mut worst: f64 = 0.0;
++    let mut all = Vec::new();
++    let mut applied = 0;
++    for seed in 1..=20 {
++        let (w, _) = world(10);
++        let sc = Scenario::new(seed, 20_000, &w);
++        let (_, _, _, st) = reference(&sc, 20_000, 10, |_, _| {});
++        worst = worst.max(st.max_pop_m);
++        applied += st.applied_promotions;
++        all.extend(st.pops);
++    }
++    all.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    println!(
++        "pop at promotion: {} promotions over 20 seeds, median {:.3} m, p99 {:.3} m, max {:.3} m",
++        applied,
++        all[all.len() / 2],
++        all[all.len() * 99 / 100],
++        worst
++    );
++    assert!(worst <= 0.5, "a promotion popped {worst} m");
++}
++
++/// What the demotion does to what is drawn: the snap from where the body
++/// stood to where the formation puts it (unmeasured by the bar, printed).
++#[test]
++fn the_snap_at_demotion() {
++    let (w, _) = world(10);
++    let sc = Scenario::new(3, 20_000, &w);
++    let mut snaps: Vec<f64> = Vec::new();
++    let mut prev: Option<(World, Meadow)> = None;
++    let _ = reference(&sc, 20_000, 10, |w, m| {
++        if let Some((pw, _)) = &prev {
++            for i in 0..10 {
++                if pw.critters[i].present() && !w.critters[i].present() {
++                    // Drawn now by the Meadow, vs. the body a frame ago.
++                    let g = m.drawn(i, w.frame);
++                    snaps.push(pop_m(g, &pw.critters[i]));
++                }
++            }
++        }
++        prev = Some((w.clone(), m.clone()));
++    });
++    snaps.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    if !snaps.is_empty() {
++        println!(
++            "snap at demotion: {} demotions, median {:.1} m, max {:.1} m (it is >210 m from everyone)",
++            snaps.len(),
++            snaps[snaps.len() / 2],
++            snaps[snaps.len() - 1]
++        );
++    }
++}
++
++#[test]
++fn zero_allocations_over_ten_thousand_frames() {
++    let (mut w, mut m) = world(256);
++    let sc = Scenario::new(5, 10_000, &w);
++    // Warm up.
++    for _ in 0..60 {
++        let (items, n) = m.tape.due(w.frame + 1);
++        w.advance_fed([Input::new(0), Input::new(0)], &items[..n]);
++        m.confirm(w.frame, &w, w.frame);
++    }
++    let mut promoted = 0;
++    let n = allocations_during(|| {
++        for _ in 0..10_000 {
++            sc.warp(&mut w);
++            let (items, n) = m.tape.due(w.frame + 1);
++            let inputs = [sc.input(0, w.frame), sc.input(1, w.frame)];
++            w.advance_fed(inputs, &items[..n]);
++            m.confirm(w.frame, &w, w.frame);
++        }
++        promoted = m.promoted;
++    });
++    println!(
++        "allocations over 10,000 frames (256 animals, {} promotions, {} demotions, walker warped): {n}",
++        promoted, m.demoted
++    );
++    assert_eq!(n, 0);
++}
++
++#[test]
++fn bytes() {
++    let cap = 26_624usize;
++    let now = std::mem::size_of::<World>();
++    println!(
++        "size_of::<World>() = {now} B (cap {cap}); Link in the snapshot = {} B; Record = {} B; Meadow struct = {} B",
++        std::mem::size_of::<sim::meadow::Link>(),
++        std::mem::size_of::<sim::meadow::Record>(),
++        std::mem::size_of::<Meadow>()
++    );
++    for n in [10usize, 256] {
++        let (_, m) = world(n);
++        let mut out = Vec::new();
++        m.checkpoint(&mut out);
++        println!("checkpoint at rest, {n} animals: {} B", out.len());
++    }
++    assert!(now <= cap);
++}
++
++// ---------------------------------------------------------------------------
++// What it costs (release only is meaningful)
++// ---------------------------------------------------------------------------
++
++fn idle() -> [Input; 2] {
++    [Input::new(0), Input::new(0)]
++}
++
++fn med_min(mut v: Vec<f64>) -> (f64, f64) {
++    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    (v[0], v[v.len() / 2])
++}
++
++/// ns per frame: (advance, confirm), over `frames`, 7 repetitions.
++fn per_frame(build: &dyn Fn() -> (World, Option<Meadow>), frames: u32, sc: Option<&Scenario>) -> (Vec<f64>, Vec<f64>) {
++    let mut adv = Vec::new();
++    let mut conf = Vec::new();
++    for _ in 0..7 {
++        let (mut w, mut m) = build();
++        // warm
++        for _ in 0..30 {
++            step(&mut w, &mut m, None, &mut 0, &mut 0);
++        }
++        let (mut a, mut c) = (0u128, 0u128);
++        for _ in 0..frames {
++            step(&mut w, &mut m, sc, &mut a, &mut c);
++        }
++        adv.push(a as f64 / frames as f64);
++        conf.push(c as f64 / frames as f64);
++    }
++    (adv, conf)
++}
++
++fn step(w: &mut World, m: &mut Option<Meadow>, sc: Option<&Scenario>, a: &mut u128, c: &mut u128) {
++    if let Some(sc) = sc {
++        sc.warp(w);
++    }
++    let inputs = match sc {
++        Some(sc) => [sc.input(0, w.frame), sc.input(1, w.frame)],
++        None => idle(),
++    };
++    let t0 = clock::now();
++    match m {
++        Some(m) => {
++            let (items, n) = m.tape.due(w.frame + 1);
++            w.advance_fed(inputs, &items[..n]);
++        }
++        None => w.advance(inputs),
++    }
++    let t1 = clock::now();
++    if let Some(m) = m {
++        m.confirm(w.frame, w, w.frame);
++    }
++    let t2 = clock::now();
++    *a += t1 - t0;
++    *c += t2 - t1;
++}
++
++#[test]
++fn what_it_costs_per_advance() {
++    let frames = 1200;
++    let none = || (world_no_herd(), None);
++    let today = || (world_today(), None);
++    let m10 = || {
++        let (w, m) = world(10);
++        (w, Some(m))
++    };
++    let m256 = || {
++        let (w, m) = world(256);
++        (w, Some(m))
++    };
++    println!("== on the Lip, nobody near, idle (1200 frames x 7)");
++    let (n_adv, _) = per_frame(&none, frames, None);
++    let (t_adv, _) = per_frame(&today, frames, None);
++    let (a10, c10) = per_frame(&m10, frames, None);
++    let (a256, c256) = per_frame(&m256, frames, None);
++    let f = |v: &Vec<f64>| {
++        let (lo, md) = med_min(v.clone());
++        format!("min {:7.2} us  median {:7.2} us", lo / 1000.0, md / 1000.0)
++    };
++    println!("no herd           advance {}", f(&n_adv));
++    println!("today (10 full)   advance {}", f(&t_adv));
++    println!("meadow 10         advance {}", f(&a10));
++    println!("meadow 10         confirm {}", f(&c10));
++    println!("meadow 256        advance {}", f(&a256));
++    println!("meadow 256        confirm {}", f(&c256));
++    let (n_lo, n_md) = med_min(n_adv);
++    let (t_lo, t_md) = med_min(t_adv);
++    let (a10lo, a10md) = med_min(a10.clone());
++    let (c10lo, c10md) = med_min(c10);
++    let (a256lo, a256md) = med_min(a256);
++    let (c256lo, c256md) = med_min(c256);
++    println!(
++        "herd on the Lip: today - nothing = {:+.2} us (min) {:+.2} us (median)",
++        (t_lo - n_lo) / 1000.0,
++        (t_md - n_md) / 1000.0
++    );
++    println!(
++        "herd on the Lip: Meadow advance - nothing = {:+.2} us / {:+.2} us ; plus confirm = {:+.2} us / {:+.2} us ; Meadow total - today = {:+.2} us / {:+.2} us",
++        (a10lo - n_lo) / 1000.0,
++        (a10md - n_md) / 1000.0,
++        (a10lo + c10lo - n_lo) / 1000.0,
++        (a10md + c10md - n_md) / 1000.0,
++        (a10lo + c10lo - t_lo) / 1000.0,
++        (a10md + c10md - t_md) / 1000.0
++    );
++    println!(
++        "256 animals: Meadow advance+confirm - nothing = {:+.2} us (min) {:+.2} us (median)",
++        (a256lo + c256lo - n_lo) / 1000.0,
++        (a256md + c256md - n_md) / 1000.0
++    );
++
++    // The walker's script: promotions and demotions happen in the loop.
++    println!("== the scenario (walker warped to the foot, walking at the herd, back), 6000 frames x 7");
++    let sc = {
++        let (w, _) = world(10);
++        Scenario::new(2, 6_000, &w)
++    };
++    let (sn, _) = per_frame(&none, 6000, Some(&sc));
++    let (st, _) = per_frame(&today, 6000, Some(&sc));
++    let (s10a, s10c) = per_frame(&m10, 6000, Some(&sc));
++    let (s256a, s256c) = per_frame(&m256, 6000, Some(&sc));
++    let (snl, snm) = med_min(sn);
++    let (stl, stm) = med_min(st);
++    let (a, b) = (med_min(s10a), med_min(s10c));
++    let (c, d) = (med_min(s256a), med_min(s256c));
++    println!(
++        "no herd {:.2}/{:.2} us  today {:.2}/{:.2} us (+{:.2}/+{:.2})  meadow10 adv {:.2}/{:.2} conf {:.2}/{:.2} (total vs none +{:.2}/+{:.2})  meadow256 adv {:.2}/{:.2} conf {:.2}/{:.2} (total vs none +{:.2}/+{:.2})  [min/median]",
++        snl / 1e3, snm / 1e3, stl / 1e3, stm / 1e3, (stl - snl) / 1e3, (stm - snm) / 1e3,
++        a.0 / 1e3, a.1 / 1e3, b.0 / 1e3, b.1 / 1e3, (a.0 + b.0 - snl) / 1e3, (a.1 + b.1 - snm) / 1e3,
++        c.0 / 1e3, c.1 / 1e3, d.0 / 1e3, d.1 / 1e3, (c.0 + d.0 - snl) / 1e3, (c.1 + d.1 - snm) / 1e3
++    );
++}
++

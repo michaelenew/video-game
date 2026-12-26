@@ -588,6 +588,7 @@ pub fn frame(w: &mut World) {
         effects: &effects,
         quarry: &quarry,
         critters: &crowd,
+        bred: Default::default(),
         arena: &ground,
     };
     let mut sees = [false; MAX_MONSTERS];
@@ -1343,7 +1344,7 @@ fn fly(m: &mut Monster, ground: &crate::arena::Terrain, field: &crate::stones::F
         m.pos.y = ground_at(m.pos, ground, field).max(if perched(m) {
             m.pos.y
         } else {
-            ground.relief_at(m.pos.x, m.pos.z)
+            ground.relief_at(m.pos)
         });
         return;
     }

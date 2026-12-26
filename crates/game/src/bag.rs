@@ -101,11 +101,13 @@ impl Held {
                         self.morphs[i].eat_egg(g, s.0);
                     }
                 }
+                // Every part is eaten, whatever it came off: the
+                // simulation's one rule of a meal.
                 Item::Trophy(kind, s) => {
-                    if let Some(g) = archetypes::of_species(s) {
-                        self.morphs[i].eat(kind, g);
-                    }
+                    self.morphs[i].eat_part(kind, s, s);
                 }
+                // The Novice's wreck is taken with a word, never fed.
+                Item::Gear(_) => {}
             }
             self.fed_at[i] = Some(frame);
             self.eaten[i].push(item);
@@ -155,6 +157,11 @@ impl Keeping {
         if before.valley.on {
             h.picked = after.picked;
             for (i, (fed, input)) in h.fed.iter_mut().zip(inputs).enumerate() {
+                // A seat whose morph is in the world (`sim::morph_seat`) eats
+                // from the world's own bag: nothing here to keep.
+                if before.morphs[i].has {
+                    continue;
+                }
                 *fed = match input.travel.destination() {
                     // An egg eaten is an egg let go of, which the world
                     // decides: not while its creature hunts them for it.
@@ -245,6 +252,7 @@ mod tests {
             None,
             1,
         )
+        .developer(true)
     }
 
     fn inputs(travel: Travel) -> [Input; MAX_PLAYERS] {
@@ -277,6 +285,26 @@ mod tests {
         }
         assert!(k.pending.is_empty());
         assert_eq!(k.held().morphs[0].generation, before.generation + 1);
+    }
+
+    /// The owner, 2026-12-19: "I also fed it the brackenmaw trophy and
+    /// nothing happened". The brackenmaw is not in the bred cast, and its
+    /// claw was taken out of the bag and eaten as nothing.
+    #[test]
+    fn a_brackenmaw_claw_fed_changes_the_morph_and_shows() {
+        let claw = Item::Trophy(TrophyKind::Claw, SpeciesId::BRACKENMAW);
+        let mut k = Keeping::default();
+        let mut w = hearth();
+        advance(&mut k, &mut w, Travel::grant(claw));
+        let before = k.held().morphs[0];
+        advance(&mut k, &mut w, Travel::feed(claw));
+        let after = k.held().morphs[0];
+        assert!(after.swell() > before.swell(), "it swells");
+        assert_ne!(after.shown(), before.shown());
+        let d = crate::meal::diet(&w, &k, 0);
+        assert_eq!(d.meals, 1);
+        assert_eq!(d.last, Some(SpeciesId::BRACKENMAW));
+        assert_eq!(d.clawed, Some(SpeciesId::BRACKENMAW));
     }
 
     #[test]

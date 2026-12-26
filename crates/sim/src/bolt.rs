@@ -161,7 +161,7 @@ pub fn step(
         let step = t::fire_bolt_speed().mul(DT);
         let leg = Path {
             from: shot.pos,
-            to: shot.pos.add(shot.dir.scale(step)),
+            to: crate::water::leg(arena, shot.pos, shot.dir.scale(step)),
         };
         // A structure stops it, the same way a structure stops everything
         // else; a pillar does not, or a bolt could not leave the one that lit
@@ -175,6 +175,7 @@ pub fn step(
                 effects,
                 quarry: &*prey.herd,
                 critters: &crowd,
+                bred: prey.bred.view(),
                 arena,
             };
             aim::first_along(
@@ -190,14 +191,26 @@ pub fn step(
             )
         };
 
+        // Slower and fading under water, and burning less over it
+        // (`crate::water`): its own path walked back, plus this leg to where
+        // it met.
+        let worth = |at: V3| {
+            let wet = crate::water::crossed(arena, shot.pos, shot.dir, shot.travelled)
+                .add(crate::water::under(arena, shot.pos, at));
+            crate::water::worth(
+                crate::water::worth(t::fire_bolt_damage(), crate::water::shot_share(wet)),
+                crate::water::fire_at(arena, at),
+            )
+        };
+
         match met {
-            Some(Contact::Fighter { index, .. }) => {
+            Some(Contact::Fighter { index, dist }) => {
                 let victim = players[index];
                 let (guarding, parried) = guard_against(&victim, shot.pos, false);
                 apply_hit(
                     &mut players[index],
                     Hit {
-                        damage: t::fire_bolt_damage(),
+                        damage: worth(leg.at(dist)),
                         hitstun: t::fire_bolt_stagger(),
                         blockstun: t::fire_bolt_blockstun(),
                         knockback: t::fire_bolt_knockback(),
@@ -217,7 +230,9 @@ pub fn step(
                 continue;
             }
             Some(Contact::Quarry {
-                slot: which, part, ..
+                slot: which,
+                part,
+                dist,
             }) => {
                 if let Some(beast) = prey.herd[which].as_mut() {
                     let class = players
@@ -225,7 +240,7 @@ pub fn step(
                         .map_or(crate::Class::Elementalist, |p| p.class);
                     beast.take_blow(
                         part,
-                        t::fire_bolt_damage(),
+                        worth(leg.at(dist)),
                         &crate::monster::Blow {
                             from: shot.pos,
                             unblockable: false,
@@ -238,13 +253,18 @@ pub fn step(
                 *slot = None;
                 continue;
             }
-            Some(Contact::Critter { index, .. }) => {
+            Some(Contact::Bred { slot: which, dist }) => {
+                prey.bred.pool.hurt(which, worth(leg.at(dist)));
+                *slot = None;
+                continue;
+            }
+            Some(Contact::Critter { index, dist }) => {
                 let along = V3::new(shot.dir.x, Fx::ZERO, shot.dir.z).normalized();
                 pack::hurt(
                     prey.pack,
                     prey.critters,
                     index,
-                    t::fire_bolt_damage(),
+                    worth(leg.at(dist)),
                     along,
                     t::fire_bolt_knockback(),
                     Fx::ZERO,
@@ -267,7 +287,9 @@ pub fn step(
         }
 
         shot.pos = leg.to;
-        shot.travelled = shot.travelled.add(step);
+        shot.travelled = shot
+            .travelled
+            .add(crate::water::toll(arena, leg.from, leg.to, step));
         // Spent, or gone off the end of the world. A bolt aimed at the sky has
         // to expire on something, and its range is the honest answer.
         *slot = (shot.travelled.raw() < t::fire_bolt_range().raw() && arena.inside(shot.pos))

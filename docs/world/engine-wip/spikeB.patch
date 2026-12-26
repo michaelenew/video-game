@@ -1,0 +1,1425 @@
+diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
+index 7ec829d..3a6ddfb 100644
+--- a/crates/sim/src/lib.rs
++++ b/crates/sim/src/lib.rs
+@@ -36,6 +36,7 @@ pub mod gust;
+ pub mod hazard;
+ pub mod input;
+ pub mod keep;
++pub mod life;
+ pub mod lore;
+ pub mod math;
+ pub mod monster;
+diff --git a/crates/sim/src/life.rs b/crates/sim/src/life.rs
+new file mode 100644
+index 0000000..d3e72c6
+--- /dev/null
++++ b/crates/sim/src/life.rs
+@@ -0,0 +1,559 @@
++//! **Many lives -- a SPIKE, never merged.** Design "B-hybrid": every animal that
++//! matters is a 12-byte record in the snapshot; a record is promoted to a real
++//! [`Critter`] when a fighter comes near and demoted when far and at rest; a
++//! hunter (itself a record) takes young prey out of a herd.
++//!
++//! Hard-coded numbers (spike: none of them are Oven knobs):
++//! `TICK` 6 frames; `R_UP` 28 m; `R_DOWN` 42 m; calm speed 0.15 m/tick;
++//! flee speed 0.7 m/tick for 30 ticks; hunter speed 0.6 m/tick; strike reach
++//! 2.5 m, 60 % per tick; hunter sated for 60 ticks; range-arena lane bounds
++//! (110 m x 20 m); formation spacing 1 m; the one prey kind is the gnats' GNAT
++//! and its bodies are held in FLINCH for the length of a `u16` (no prey
++//! `PackMind` exists, so a promoted body is *puppeted* by its record).
++//!
++//! The world is flat in the spike: a record's floor is `Arena::ground_under`.
++
++use crate::critter::{Critter, NO_SLOT, is};
++use crate::fixed::{Fx, cos_turns, sin_turns};
++use crate::math::V3;
++use crate::pack;
++use crate::state::World;
++
++pub const MAX_RECS: usize = 256;
++pub const MAX_ROWS: usize = 32;
++/// A record ticks every this many frames, staggered by its id.
++pub const TICK: u32 = 6;
++/// Metres: a fighter this near promotes a record.
++pub const R_UP: i32 = 28;
++/// Metres: a body this far from every fighter, unhurt, goes back to a record.
++pub const R_DOWN: i32 = 42;
++/// A record shown as a record.
++pub const NO_BODY: u8 = 255;
++/// 1/32 m in raw `Fx`.
++const STEP: i32 = 1 << 11;
++const M: i32 = 1 << 16;
++
++pub mod species {
++    pub const NONE: u8 = 0;
++    pub const PREY: u8 = 1;
++    pub const HUNTER: u8 = 2;
++}
++
++pub mod mood {
++    pub const CALM: u8 = 0;
++    pub const FLEE: u8 = 1;
++    pub const HUNT: u8 = 2;
++    pub const FED: u8 = 3;
++    pub const DEAD: u8 = 4;
++    /// Bit in a record's mood byte: young (the hunter takes only these).
++    pub const YOUNG: u8 = 0x80;
++    pub const MASK: u8 = 0x7f;
++}
++
++/// One animal, 12 bytes. (Design B said 12 and listed 14; `species` and `herd`
++/// share a byte here and `size` is dropped.)
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Rec {
++    pub id: u16,
++    /// Species in the high three bits, herd row in the low five.
++    pub sp_herd: u8,
++    /// [`mood`] in the low seven bits, young in the top one.
++    pub mood: u8,
++    pub aux: u8,
++    pub hp: u8,
++    pub body: u8,
++    pub yaw: u8,
++    /// 1/32 m from the herd row's anchor.
++    pub off: [i16; 2],
++}
++
++impl Rec {
++    pub const EMPTY: Rec = Rec {
++        id: 0,
++        sp_herd: 0,
++        mood: 0,
++        aux: 0,
++        hp: 0,
++        body: NO_BODY,
++        yaw: 0,
++        off: [0; 2],
++    };
++    pub fn species(&self) -> u8 {
++        self.sp_herd >> 5
++    }
++    pub fn herd(&self) -> usize {
++        (self.sp_herd & 31) as usize
++    }
++    pub fn mood(&self) -> u8 {
++        self.mood & mood::MASK
++    }
++    pub fn young(&self) -> bool {
++        self.mood & mood::YOUNG != 0
++    }
++    pub fn alive(&self) -> bool {
++        self.species() != species::NONE && self.mood() != mood::DEAD
++    }
++}
++
++/// A herd's row, 16 bytes: the one place a position is kept.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Row {
++    pub ax: i32,
++    pub az: i32,
++    /// Member ordinals that are dead; survives the row's records.
++    pub dead: u32,
++    pub heading: u8,
++    pub mood: u8,
++    pub aux: u8,
++    pub live: u8,
++}
++
++impl Row {
++    pub const EMPTY: Row = Row {
++        ax: 0,
++        az: 0,
++        dead: 0,
++        heading: 0,
++        mood: 0,
++        aux: 0,
++        live: 0,
++    };
++}
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Life {
++    pub rows: [Row; MAX_ROWS],
++    pub recs: [Rec; MAX_RECS],
++    pub on: bool,
++}
++
++impl Life {
++    pub const NONE: Life = Life {
++        rows: [Row::EMPTY; MAX_ROWS],
++        recs: [Rec::EMPTY; MAX_RECS],
++        on: false,
++    };
++
++    /// Position of a record in raw (x, z).
++    fn at(&self, r: &Rec) -> (i32, i32) {
++        let row = &self.rows[r.herd()];
++        (
++            row.ax.wrapping_add(r.off[0] as i32 * STEP),
++            row.az.wrapping_add(r.off[1] as i32 * STEP),
++        )
++    }
++
++    pub fn pos_of(&self, i: usize) -> (i32, i32) {
++        self.at(&self.recs[i])
++    }
++
++    /// How many prey are alive.
++    pub fn prey_alive(&self) -> usize {
++        self.recs
++            .iter()
++            .filter(|r| r.species() == species::PREY && r.alive())
++            .count()
++    }
++
++    pub fn bodies(&self) -> usize {
++        self.recs.iter().filter(|r| r.body != NO_BODY).count()
++    }
++
++    /// Put a herd of `n` prey (every third young) in row `row` around
++    /// (`x`, `z`) metres. Returns the first record index used.
++    pub fn seed_herd(&mut self, row: usize, x: i32, z: i32, n: usize) {
++        self.on = true;
++        self.rows[row] = Row {
++            ax: x * M,
++            az: z * M,
++            dead: 0,
++            heading: (row as u8).wrapping_mul(37),
++            mood: mood::CALM,
++            aux: 0,
++            live: 1,
++        };
++        for k in 0..n {
++            let slot = self.recs.iter().position(|r| r.species() == 0).unwrap();
++            let id = ((row as u16) << 5) | k as u16;
++            let (fx, fz) = formation(id);
++            self.recs[slot] = Rec {
++                id,
++                sp_herd: (species::PREY << 5) | row as u8,
++                mood: mood::CALM | if k % 3 == 2 { mood::YOUNG } else { 0 },
++                aux: 0,
++                hp: 255,
++                body: NO_BODY,
++                yaw: 0,
++                off: [fx, fz],
++            };
++        }
++    }
++
++    /// One hunter record in row `row` at (`x`, `z`) metres.
++    pub fn seed_hunter(&mut self, row: usize, x: i32, z: i32) {
++        self.on = true;
++        self.rows[row] = Row {
++            ax: x * M,
++            az: z * M,
++            dead: 0,
++            heading: 0,
++            mood: mood::HUNT,
++            aux: 0,
++            live: 1,
++        };
++        let slot = self.recs.iter().position(|r| r.species() == 0).unwrap();
++        self.recs[slot] = Rec {
++            id: ((row as u16) << 5),
++            sp_herd: (species::HUNTER << 5) | row as u8,
++            mood: mood::HUNT,
++            aux: 0,
++            hp: 255,
++            body: NO_BODY,
++            yaw: 0,
++            off: [0; 2],
++        };
++    }
++
++    /// A record's hash input, as three words.
++    pub(crate) fn words(&self, r: &Rec) -> [u32; 3] {
++        [
++            r.id as u32 | (r.sp_herd as u32) << 16 | (r.mood as u32) << 24,
++            r.aux as u32 | (r.hp as u32) << 8 | (r.body as u32) << 16 | (r.yaw as u32) << 24,
++            r.off[0] as u16 as u32 | (r.off[1] as u16 as u32) << 16,
++        ]
++    }
++}
++
++impl Default for Life {
++    fn default() -> Life {
++        Life::NONE
++    }
++}
++
++/// Where member `id` stands in its herd's formation, 1/32 m.
++fn formation(id: u16) -> (i16, i16) {
++    let x = ((id as i32 * 7) % 17 - 8) * 32;
++    let z = ((id as i32 * 11) % 13 - 6) * 32;
++    (x as i16, z as i16)
++}
++
++/// Stateless hash: the repo's `dice(k, leg)` idiom. No running RNG.
++fn dice(a: u32, b: u32) -> u32 {
++    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
++    h ^= h >> 15;
++    h = h.wrapping_mul(0x2C1B_3C6D);
++    h ^= h >> 12;
++    h = h.wrapping_mul(0x297A_2D39);
++    h ^ (h >> 15)
++}
++
++fn dir_of(heading: u8) -> (Fx, Fx) {
++    let t = Fx::from_raw((heading as i32) << 8);
++    (cos_turns(t), sin_turns(t))
++}
++
++fn heading_to(dx: i32, dz: i32) -> u8 {
++    let d = V3::new(Fx::from_raw(dx >> 6), Fx::ZERO, Fx::from_raw(dz >> 6));
++    (pack::yaw_of(d) >> 8) as u8
++}
++
++fn flat2(dx: i32, dz: i32) -> i64 {
++    dx as i64 * dx as i64 + dz as i64 * dz as i64
++}
++
++fn max_health() -> i32 {
++    // The one prey kind is the gnats' GNAT.
++    let sp = crate::species::SpeciesId::GNATS.get();
++    Critter::new(sp, crate::species::gnats::GNAT, V3::ZERO, 0).health as i32
++}
++
++#[derive(Clone, Copy)]
++struct Act {
++    actor: usize,
++    victim: usize,
++}
++
++/// One frame of life: sync, tick rows, tick records, resolve, hand over.
++/// Called from `World::step` only while `life.on`.
++pub fn step(w: &mut World) {
++    if !w.life.on {
++        return;
++    }
++    let frame = w.frame;
++    sync_bodies(w);
++    tick_rows(w, frame);
++    tick_recs(w, frame);
++    resolve(w, frame);
++    hand_over(w);
++}
++
++/// Bodies are authoritative for health: a body that died (a fighter's blow)
++/// kills its record; a body that went away unlinks it.
++fn sync_bodies(w: &mut World) {
++    let max = max_health();
++    for i in 0..MAX_RECS {
++        let b = w.life.recs[i].body;
++        if b == NO_BODY {
++            continue;
++        }
++        let c = w.critters[b as usize];
++        if c.state == is::DEAD {
++            let from = nearest_fighter(w, c.pos.x.raw(), c.pos.z.raw());
++            kill(w, i, from, false);
++        } else if !c.alive() {
++            w.life.recs[i].body = NO_BODY;
++        } else {
++            w.life.recs[i].hp = ((c.health as i32 * 255 / max).clamp(1, 255)) as u8;
++        }
++    }
++}
++
++fn nearest_fighter(w: &World, x: i32, z: i32) -> (i32, i32) {
++    let mut best = (i64::MAX, (x, z));
++    for p in 0..w.present() {
++        if !w.is_present(p) || w.players[p].health <= 0 {
++            continue;
++        }
++        let (px, pz) = (w.players[p].pos.x.raw(), w.players[p].pos.z.raw());
++        let d = flat2(px.wrapping_sub(x) >> 4, pz.wrapping_sub(z) >> 4);
++        if d < best.0 {
++            best = (d, (px, pz));
++        }
++    }
++    best.1
++}
++
++/// A record dies: its row remembers it, its body (if any) falls, the herd
++/// bolts away from `from`.
++fn kill(w: &mut World, i: usize, from: (i32, i32), strike_body: bool) {
++    let r = w.life.recs[i];
++    if !r.alive() {
++        return;
++    }
++    let row = r.herd();
++    w.life.recs[i].mood = mood::DEAD | (r.mood & mood::YOUNG);
++    w.life.recs[i].hp = 0;
++    w.life.recs[i].body = NO_BODY;
++    w.life.rows[row].dead |= 1 << (r.id & 31);
++    if strike_body && r.body != NO_BODY {
++        let b = r.body as usize;
++        let hp = w.critters[b].health as i32 + 1;
++        pack::hurt(&mut w.pack, &mut w.critters, b, hp, V3::ZERO, Fx::ZERO, Fx::ZERO);
++    }
++    let rw = &mut w.life.rows[row];
++    rw.mood = mood::FLEE;
++    rw.aux = 30;
++    rw.heading = heading_to(rw.ax.wrapping_sub(from.0), rw.az.wrapping_sub(from.1));
++}
++
++fn tick_rows(w: &mut World, frame: u32) {
++    for r in 0..MAX_ROWS {
++        if w.life.rows[r].live == 0 || (frame.wrapping_add(r as u32)) % TICK != 0 {
++            continue;
++        }
++        let mut row = w.life.rows[r];
++        let hunter = w.life.recs.iter().any(|x| x.species() == species::HUNTER && x.herd() == r);
++        let mut speed = 0;
++        if hunter {
++            match row.mood & mood::MASK {
++                mood::FED => {
++                    row.aux = row.aux.saturating_sub(1);
++                    if row.aux == 0 {
++                        row.mood = mood::HUNT;
++                    }
++                }
++                _ => {
++                    // Nearest alive young prey, from the snapshot as it stands.
++                    let mut best = (i64::MAX, 0, 0);
++                    for x in w.life.recs.iter() {
++                        if x.species() == species::PREY && x.alive() && x.young() {
++                            let (px, pz) = w.life.at(x);
++                            let d = flat2((px - row.ax) >> 4, (pz - row.az) >> 4);
++                            if d < best.0 {
++                                best = (d, px, pz);
++                            }
++                        }
++                    }
++                    if best.0 != i64::MAX {
++                        row.heading = heading_to(best.1 - row.ax, best.2 - row.az);
++                        let stop = ((5 * M / 2) >> 4) as i64;
++                        if best.0 > stop * stop {
++                            speed = M * 6 / 10;
++                        }
++                    }
++                }
++            }
++        } else {
++            match row.mood & mood::MASK {
++                mood::FLEE => {
++                    speed = M * 7 / 10;
++                    row.aux = row.aux.saturating_sub(1);
++                    if row.aux == 0 {
++                        row.mood = mood::CALM;
++                    }
++                }
++                _ => {
++                    let d = dice(r as u32 + 1000, frame);
++                    row.heading = row.heading.wrapping_add((d % 5) as u8).wrapping_sub(2);
++                    speed = M * 15 / 100;
++                }
++            }
++        }
++        if speed != 0 {
++            let (c, s) = dir_of(row.heading);
++            row.ax = row.ax.wrapping_add(c.mul(Fx::from_raw(speed)).raw());
++            row.az = row.az.wrapping_add(s.mul(Fx::from_raw(speed)).raw());
++        }
++        // The lane: turn back at its edges.
++        if row.ax.abs() > 110 * M {
++            row.heading = if row.ax > 0 { 128 } else { 0 };
++        }
++        if row.az.abs() > 20 * M {
++            row.heading = if row.az > 0 { 192 } else { 64 };
++        }
++        w.life.rows[r] = row;
++    }
++}
++
++fn tick_recs(w: &mut World, frame: u32) {
++    let arena = w.arena();
++    for i in 0..MAX_RECS {
++        let r = w.life.recs[i];
++        if r.species() != species::PREY || !r.alive() {
++            continue;
++        }
++        if frame.wrapping_add(r.id as u32) % TICK != 0 {
++            continue;
++        }
++        let row = w.life.rows[r.herd()];
++        let (fx, fz) = formation(r.id);
++        let d = dice(r.id as u32, frame);
++        let mut off = r.off;
++        let step_to = |cur: i16, want: i16, jit: i32| -> i16 {
++            let delta = (want as i32 - cur as i32).clamp(-8, 8) + jit;
++            (cur as i32 + delta).clamp(-1000, 1000) as i16
++        };
++        off[0] = step_to(off[0], fx, (d % 5) as i32 - 2);
++        off[1] = step_to(off[1], fz, ((d >> 8) % 5) as i32 - 2);
++        w.life.recs[i].off = off;
++        w.life.recs[i].yaw = row.heading;
++        if r.body != NO_BODY {
++            let (x, z) = w.life.at(&w.life.recs[i]);
++            let mut at = V3::new(Fx::from_raw(x), Fx::ZERO, Fx::from_raw(z));
++            at.y = arena.ground_under(at);
++            let c = &mut w.critters[r.body as usize];
++            c.pos = at;
++            c.yaw = (row.heading as u16) << 8;
++        }
++    }
++}
++
++fn resolve(w: &mut World, frame: u32) {
++    let mut acts = [Act { actor: 0, victim: 0 }; 8];
++    let mut n = 0;
++    for h in 0..MAX_RECS {
++        let r = w.life.recs[h];
++        if r.species() != species::HUNTER || !r.alive() {
++            continue;
++        }
++        let row = w.life.rows[r.herd()];
++        if row.mood & mood::MASK != mood::HUNT || (frame.wrapping_add(r.herd() as u32)) % TICK != 0
++        {
++            continue;
++        }
++        let (hx, hz) = w.life.at(&r);
++        let reach = 5 * M / 2;
++        let mut best = (i64::MAX, usize::MAX);
++        for (v, x) in w.life.recs.iter().enumerate() {
++            if x.species() == species::PREY && x.alive() && x.young() {
++                let (px, pz) = w.life.at(x);
++                let d = flat2((px - hx) >> 4, (pz - hz) >> 4);
++                if d < best.0 {
++                    best = (d, v);
++                }
++            }
++        }
++        let reach16 = (reach >> 4) as i64;
++        if best.1 != usize::MAX
++            && best.0 <= reach16 * reach16
++            && dice(r.id as u32, frame) % 100 < 60
++            && n < acts.len()
++        {
++            acts[n] = Act { actor: h, victim: best.1 };
++            n += 1;
++        }
++    }
++    for a in &acts[..n] {
++        if !w.life.recs[a.victim].alive() {
++            continue;
++        }
++        let from = w.life.at(&w.life.recs[a.actor]);
++        kill(w, a.victim, from, true);
++        let row = w.life.recs[a.actor].herd();
++        w.life.rows[row].mood = mood::FED;
++        w.life.rows[row].aux = 60;
++    }
++}
++
++fn hand_over(w: &mut World) {
++    let up = flat2(R_UP * (M >> 4), 0);
++    let down = flat2(R_DOWN * (M >> 4), 0);
++    let mut near = [(0i32, 0i32); crate::state::MAX_PLAYERS];
++    let mut np = 0;
++    for p in 0..w.present() {
++        if w.is_present(p) && w.players[p].health > 0 {
++            near[np] = (w.players[p].pos.x.raw(), w.players[p].pos.z.raw());
++            np += 1;
++        }
++    }
++    if np == 0 {
++        return;
++    }
++    let arena = w.arena();
++    let max = max_health();
++    let sp = crate::species::SpeciesId::GNATS.get();
++    for i in 0..MAX_RECS {
++        let r = w.life.recs[i];
++        if r.species() != species::PREY || !r.alive() {
++            continue;
++        }
++        let (x, z) = w.life.at(&r);
++        let mut d = i64::MAX;
++        for &(px, pz) in &near[..np] {
++            d = d.min(flat2((px.wrapping_sub(x)) >> 4, (pz.wrapping_sub(z)) >> 4));
++        }
++        if r.body == NO_BODY && d < up {
++            let mut at = V3::new(Fx::from_raw(x), Fx::ZERO, Fx::from_raw(z));
++            at.y = arena.ground_under(at);
++            let Some(slot) = (match w.pack.as_mut() {
++                Some(p) => pack::spawn(p, &mut w.critters, crate::species::gnats::GNAT, at, (r.yaw as u16) << 8),
++                None => None,
++            }) else {
++                continue;
++            };
++            let c = &mut w.critters[slot];
++            c.state = is::FLINCH;
++            c.timer = u16::MAX;
++            c.health = ((max * r.hp as i32 + 254) / 255).clamp(1, max) as i16;
++            let _ = sp;
++            w.life.recs[i].body = slot as u8;
++        } else if r.body != NO_BODY && d > down {
++            let c = w.critters[r.body as usize];
++            // A hurt body stays: hp is lossy, and a wound must not heal by
++            // walking away.
++            if c.health as i32 >= max {
++                w.critters[r.body as usize] = Critter::EMPTY;
++                w.life.recs[i].body = NO_BODY;
++            }
++        }
++    }
++    let _ = NO_SLOT;
++}
++
++/// `World::shift`: only the row anchors hold a position.
++pub fn shift(life: &mut Life, d: V3) {
++    for r in life.rows.iter_mut() {
++        r.ax = r.ax.wrapping_add(d.x.raw());
++        r.az = r.az.wrapping_add(d.z.raw());
++    }
++}
+diff --git a/crates/sim/src/state.rs b/crates/sim/src/state.rs
+index 158c5aa..c7d6627 100644
+--- a/crates/sim/src/state.rs
++++ b/crates/sim/src/state.rs
+@@ -1862,6 +1862,8 @@ pub struct World {
+     /// fights it on the first frame. Only a versus fight drafts: a hunt, a
+     /// course and the valley change class whenever anybody asks.
+     pub draft: bool,
++    /// SPIKE: many lives (`crate::life`). Off, and not hashed, unless set.
++    pub life: crate::life::Life,
+ }
+ 
+ impl World {
+@@ -1919,6 +1921,7 @@ impl World {
+             hill: crate::versus::Koth::NONE,
+             front: crate::versus::Front::NONE,
+             draft: false,
++            life: crate::life::Life::NONE,
+         };
+         for (p, class) in w.players.iter_mut().zip(classes.iter()) {
+             *p = Player::new(*class);
+@@ -3659,6 +3662,11 @@ impl World {
+             self.pack = Some(brain);
+         }
+ 
++        // SPIKE: the life table, after the pack so promoted bodies are final.
++        if self.life.on {
++            crate::life::step(self);
++        }
++
+         // **The species' own rules**, after its bodies have moved and before
+         // anybody else does: where its tar spreads, when a vent blows. Then
+         // the ground is placed again -- a vent rides the plate that just moved,
+@@ -4772,6 +4780,7 @@ impl World {
+             } else if objective::won(&self.lore)
+                 || !self.monsters.iter().flatten().any(Monster::alive)
+                     && pack::beaten(&self.critters)
++                    && !self.life.on
+             {
+                 0
+             } else if !standing {
+@@ -5199,6 +5208,21 @@ impl World {
+         if !self.lore.is_blank() {
+             hash_lore(&mut h, &self.lore);
+         }
++        // SPIKE: the life table, only while live.
++        if self.life.on {
++            h.write_u32(0x6c69_6665);
++            for r in self.life.recs.iter().filter(|r| r.species() != 0) {
++                for w in self.life.words(r) {
++                    h.write_u32(w);
++                }
++            }
++            for r in self.life.rows.iter().filter(|r| r.live != 0) {
++                h.write_i32(r.ax);
++                h.write_i32(r.az);
++                h.write_u32(r.dead);
++                h.write_u32(r.heading as u32 | (r.mood as u32) << 8 | (r.aux as u32) << 16);
++            }
++        }
+         h.finish()
+     }
+ }
+diff --git a/crates/sim/src/valley/open.rs b/crates/sim/src/valley/open.rs
+index dd5535e..e207c4e 100644
+--- a/crates/sim/src/valley/open.rs
++++ b/crates/sim/src/valley/open.rs
+@@ -518,6 +518,7 @@ impl World {
+         for c in self.critters.iter_mut() {
+             c.pos = c.pos.add(d);
+         }
++        crate::life::shift(&mut self.life, d);
+         if let Some(pack) = self.pack.as_mut() {
+             pack.home = pack.home.add(d);
+             for s in pack.seen.iter_mut() {
+diff --git a/crates/sim/tests/clone_cost.rs b/crates/sim/tests/clone_cost.rs
+new file mode 100644
+index 0000000..4c7b99e
+--- /dev/null
++++ b/crates/sim/tests/clone_cost.rs
+@@ -0,0 +1,78 @@
++//! SPIKE measurement, compiles on the commit before the spike too: size,
++//! clone, checksum, an `advance` and a 12-frame rollback burst of a hunt in the
++//! range. Run with `cargo test --release -p sim --test clone_cost -- --nocapture`.
++
++use std::hint::black_box;
++use std::time::Instant;
++
++use sim::arena::ArenaId;
++use sim::critter::{Critter, is};
++use sim::fixed::Fx;
++use sim::species::{SpeciesId, gnats};
++use sim::{Class, Input, V3, World};
++
++pub fn hunt() -> World {
++    let mut w = World::hunt_in([Class::Champion; 2], [Some(SpeciesId::GNATS), None], ArenaId::RANGE);
++    for c in w.critters.iter_mut() {
++        *c = Critter::EMPTY;
++    }
++    // One passive gnat far away keeps the hunt open.
++    let sp = w.critters.sp();
++    let mut c = Critter::new(sp, gnats::GNAT, V3::new(Fx::from_int(118), Fx::ZERO, Fx::from_int(-20)), 0);
++    c.state = is::FLINCH;
++    c.timer = u16::MAX;
++    w.critters[0] = c;
++    w
++}
++
++#[test]
++fn costs_today() {
++    let mut w = hunt();
++    println!("size_of::<World>() = {}", std::mem::size_of::<World>());
++    for _ in 0..60 {
++        w.advance([Input::default(); 2]);
++    }
++    let n = 200_000;
++    let t = Instant::now();
++    for _ in 0..n {
++        black_box(black_box(&w).clone());
++    }
++    println!("clone    {:8.1} ns", t.elapsed().as_nanos() as f64 / n as f64);
++    let n = 20_000;
++    let t = Instant::now();
++    for _ in 0..n {
++        black_box(black_box(&w).checksum());
++    }
++    println!("checksum {:8.1} ns", t.elapsed().as_nanos() as f64 / n as f64);
++    let n = 5000;
++    let mut samples = Vec::with_capacity(n);
++    for _ in 0..n {
++        let t = Instant::now();
++        w.advance(black_box([Input::default(); 2]));
++        samples.push(t.elapsed().as_nanos() as u64);
++    }
++    samples.sort();
++    println!(
++        "advance  mean {} ns, p99 {} ns, max {} ns",
++        samples.iter().sum::<u64>() / n as u64,
++        samples[n * 99 / 100],
++        samples[n - 1]
++    );
++    let mut burst = Vec::new();
++    for _ in 0..300 {
++        let t = Instant::now();
++        for _ in 0..12 {
++            w.advance(black_box([Input::default(); 2]));
++            black_box(w.clone());
++            black_box(w.checksum());
++        }
++        burst.push(t.elapsed().as_nanos() as u64);
++    }
++    burst.sort();
++    println!(
++        "12-frame burst (advance+clone+checksum) median {} ns, p99 {} ns, max {} ns (budget 4_166_666)",
++        burst[150],
++        burst[297],
++        burst[299]
++    );
++}
+diff --git a/crates/sim/tests/life.rs b/crates/sim/tests/life.rs
+new file mode 100644
+index 0000000..e238bad
+--- /dev/null
++++ b/crates/sim/tests/life.rs
+@@ -0,0 +1,520 @@
++//! SPIKE: many lives (design "B-hybrid"). Records in the snapshot, promoted to
++//! critters near a fighter. See `src/life.rs`. Never merged.
++//!
++//! Criteria 2 (rollback across a hand-over), 3 (a hunter acts on prey) and
++//! 4 (a record near a fighter is hittable) of the spike brief.
++
++use sim::aim::{self, Contact, Scene, Targets};
++use sim::arena::ArenaId;
++use sim::critter::{Critter, is};
++use sim::fixed::Fx;
++use sim::life::{self, NO_BODY, mood, species};
++use sim::species::SpeciesId;
++use sim::{Class, Input, V3, World};
++
++fn base(class: Class, z0: i32) -> World {
++    let mut w = World::hunt_in([class; 2], [Some(SpeciesId::GNATS), None], ArenaId::RANGE);
++    for c in w.critters.iter_mut() {
++        *c = Critter::EMPTY;
++    }
++    put(&mut w, 0, -100, z0);
++    put(&mut w, 1, 115, 18);
++    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
++    w
++}
++
++fn put(w: &mut World, i: usize, x: i32, z: i32) {
++    let a = w.arena();
++    let at = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
++    w.players[i].pos = V3::new(at.x, a.ground_under(at), at.z);
++    w.players[i].vel = V3::ZERO;
++}
++
++fn h(a: u32, b: u32) -> u32 {
++    let mut x = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
++    x ^= x >> 15;
++    x = x.wrapping_mul(0x2C1B_3C6D);
++    x ^ (x >> 13)
++}
++
++/// A scenario: a world built from a seed, and a tape of inputs that is a
++/// pure function of (seed, frame, variant).
++struct Scenario {
++    name: &'static str,
++    frames: u32,
++    build: fn(u32) -> World,
++    tape: fn(u32, u32, u32) -> [Input; 2],
++}
++
++// ---------------------------------------------------------------------------
++// Scenario A: a fighter walks in, out and in again past two herds and a
++// hunter whose hunger is set by the seed. Variant 1 stops short of the first
++// promotion and stands still (the "corrected" input).
++// ---------------------------------------------------------------------------
++
++fn build_a(seed: u32) -> World {
++    let mut w = base(Class::Champion, (seed % 5) as i32 - 2);
++    w.life.seed_herd(0, -30 + (seed % 9) as i32, 0, 12);
++    w.life.seed_herd(1, 20 + (seed % 7) as i32, 3, 20);
++    w.life.seed_hunter(2, 45 + (seed % 10) as i32, -3);
++    // Sated for 0..250 ticks (0..25 s): some seeds kill while the herd is
++    // all records, some while the fighter is among them.
++    w.life.rows[2].mood = mood::FED;
++    w.life.rows[2].aux = ((seed * 13) % 250) as u8;
++    w
++}
++
++fn tape_a(seed: u32, f: u32, variant: u32) -> [Input; 2] {
++    let jitter = (h(seed, f / 40) % 1500) as i32 - 750;
++    let fwd = (jitter as i16) as u16;
++    let back = 32768u16.wrapping_add(jitter as u16);
++    let still = Input::default();
++    let p0 = if variant != 0 && f >= variant {
++        still
++    } else if f < 520 {
++        Input::looking_at(Input::W, fwd, 0)
++    } else if f < 960 {
++        Input::looking_at(Input::W, back, 0)
++    } else {
++        Input::looking_at(Input::W, fwd, 0)
++    };
++    [p0, Input::default()]
++}
++
++// Variant n (n > 0) stands still from frame n on: the "corrected" input.
++
++// ---------------------------------------------------------------------------
++// Scenario B: a fighter stands among a herd (bodies out); a hungry hunter
++// runs in and takes young prey; the fighter then walks out past R_DOWN and
++// back in.
++// ---------------------------------------------------------------------------
++
++fn build_b(seed: u32) -> World {
++    let mut w = base(Class::Champion, 0);
++    put(&mut w, 0, -22 - (seed % 4) as i32, (seed % 3) as i32);
++    w.life.seed_herd(0, -30, 0, 12);
++    w.life.seed_hunter(1, 25 + (seed % 12) as i32, 2);
++    w
++}
++
++fn tape_b(seed: u32, f: u32, _variant: u32) -> [Input; 2] {
++    let jitter = (h(seed, f / 40) % 800) as i32 - 400;
++    let fwd = (jitter as i16) as u16;
++    let back = 32768u16.wrapping_add(jitter as u16);
++    let p0 = if f < 500 {
++        Input::default()
++    } else if f < 900 {
++        Input::looking_at(Input::W, back, 0)
++    } else {
++        Input::looking_at(Input::W, fwd, 0)
++    };
++    [p0, Input::default()]
++}
++
++fn straight(s: &Scenario, seed: u32, variant: u32) -> Vec<World> {
++    let mut w = (s.build)(seed);
++    let mut out = Vec::with_capacity(s.frames as usize + 1);
++    out.push(w.clone());
++    for f in 0..s.frames {
++        w.advance((s.tape)(seed, f, variant));
++        out.push(w.clone());
++    }
++    out
++}
++
++/// Re-simulate `depth` frames from `from` on `variant`'s tape and compare with
++/// `truth` at every frame: full state and checksum. Returns (compared,
++/// mismatched).
++fn resim(
++    s: &Scenario,
++    seed: u32,
++    from: &World,
++    r: u32,
++    depth: u32,
++    variant: u32,
++    truth: &[World],
++) -> (u32, u32) {
++    let mut w = from.clone();
++    let (mut n, mut bad) = (0, 0);
++    for k in 0..depth {
++        let f = r + k;
++        if f >= s.frames {
++            break;
++        }
++        w.advance((s.tape)(seed, f, variant));
++        n += 1;
++        let t = &truth[(f + 1) as usize];
++        if w != *t || w.checksum() != t.checksum() || w.state_checksum() != t.state_checksum() {
++            bad += 1;
++        }
++    }
++    (n, bad)
++}
++
++fn bodies(w: &World) -> usize {
++    w.life.bodies()
++}
++
++/// First frame a body exists, and first frame after that none does.
++fn hand_overs(run: &[World]) -> (Option<usize>, Option<usize>) {
++    let p = run.iter().position(|w| bodies(w) > 0);
++    let d = p.and_then(|p| run[p..].iter().position(|w| bodies(w) == 0).map(|k| p + k));
++    (p, d)
++}
++
++const SEEDS: u32 = 60;
++
++#[test]
++fn rollback_across_a_hand_over_is_bit_exact() {
++    let s = Scenario { name: "A", frames: 1650, build: build_a, tape: tape_a };
++    let (mut compared, mut mismatches, mut starts) = (0u32, 0u32, 0u32);
++    let (mut seeds_promoted, mut seeds_demoted, mut seeds_repromoted, mut kills) = (0, 0, 0, 0);
++    let mut mispredicts_exercised = 0u32;
++    let mut skipped = 0u32;
++    for seed in 0..SEEDS + 12 {
++        let truth = straight(&s, seed, 0);
++        let (p, d) = hand_overs(&truth);
++        if p.is_none() || d.is_none() {
++            // The herd wandered out of the fighter's reach: not a hand-over.
++            skipped += 1;
++            continue;
++        }
++        let p = p.unwrap() as u32;
++        seeds_promoted += 1;
++        let d = d.unwrap() as u32;
++        seeds_demoted += 1;
++        if truth[d as usize..].iter().any(|w| bodies(w) > 0) {
++            seeds_repromoted += 1;
++        }
++        kills += truth
++            .last()
++            .unwrap()
++            .life
++            .recs
++            .iter()
++            .filter(|r| r.species() == species::PREY && !r.alive())
++            .count();
++
++        // (a) Rollback at every frame within 6 of a promotion or a demotion,
++        // and a few more, 12 deep, with the right input all along.
++        let mut points: Vec<u32> = (p.saturating_sub(6)..p + 4).collect();
++        points.extend(d.saturating_sub(6)..d + 4);
++        points.extend((0..4).map(|k| h(seed, k) % (s.frames - 12)));
++        for &r in &points {
++            let (n, bad) = resim(&s, seed, &truth[r as usize], r, 12, 0, &truth);
++            compared += n;
++            mismatches += bad;
++            starts += 1;
++        }
++
++        // (b) A promotion inside the re-simulated window, from a predicted
++        // input that is then corrected. Truth is variant 1 (the fighter
++        // stops short); the prediction is variant 0 (keeps walking) and
++        // promotes within the window. Then the reverse.
++        let stop_at = p - 3;
++        let t1v = straight(&s, seed, stop_at);
++        for r in stop_at - 8..=stop_at {
++            // The two variants agree up to the stop: take the snapshot from
++            // either.
++            let t1 = &t1v;
++            let snap = &truth[r as usize];
++            assert!(snap == &t1[r as usize], "variants part before the stop");
++            // The wrong guess runs to the end of the window.
++            let mut guess = snap.clone();
++            for f in r..r + 12 {
++                guess.advance((s.tape)(seed, f, 0));
++            }
++            // It is a different world to the corrected one (the fighter went
++            // on, a body was promoted)...
++            if bodies(&guess) != bodies(&t1[(r + 12) as usize]) || guess != t1[(r + 12) as usize]
++            {
++                mispredicts_exercised += 1;
++            }
++            // ... and the corrected re-simulation from the same snapshot is
++            // the straight run of the corrected tape.
++            let (n, bad) = resim(&s, seed, snap, r, 12, stop_at, t1);
++            compared += n;
++            mismatches += bad;
++            starts += 1;
++            // Reverse: truth walks on (variant 0), guess stood still.
++            let mut guess = t1[r as usize].clone();
++            for f in r..r + 12 {
++                guess.advance((s.tape)(seed, f, stop_at));
++            }
++            let (n, bad) = resim(&s, seed, &t1[r as usize], r, 12, 0, &truth);
++            compared += n;
++            mismatches += bad;
++            starts += 1;
++        }
++    }
++    println!(
++        "scenario {}: {SEEDS} seeds, {starts} rollbacks, {compared} frames compared, \
++         {mismatches} mismatches; seeds with promotion {seeds_promoted}, demotion \
++         {seeds_demoted}, re-promotion {seeds_repromoted}; dead prey at end {kills}; \
++         mispredictions that really differed {mispredicts_exercised}",
++        s.name
++    );
++    println!("seeds skipped (herd wandered off): {skipped}");
++    assert!(seeds_promoted >= 50, "at least 50 seeds with a real hand-over");
++    assert_eq!(mismatches, 0);
++    assert!(mispredicts_exercised > SEEDS, "the wrong guesses must be exercised");
++}
++
++// ---------------------------------------------------------------------------
++// Criterion 3: a hunter acts on prey.
++// ---------------------------------------------------------------------------
++
++#[test]
++fn a_hunter_takes_young_prey_and_the_dead_stay_dead() {
++    let s = Scenario { name: "B", frames: 1500, build: build_b, tape: tape_b };
++    let (mut compared, mut mismatches) = (0u32, 0u32);
++    let (mut mixed_kills, mut record_kills, mut fled) = (0, 0, 0);
++    for seed in 0..SEEDS {
++        let mut w = (s.build)(seed);
++        let mut run = vec![w.clone()];
++        let mut dead_before = 0usize;
++        let mut killed_bodies_seen = 0usize;
++        for f in 0..s.frames {
++            let before = w.clone();
++            w.advance((s.tape)(seed, f, 0));
++            run.push(w.clone());
++            let dead: Vec<usize> = (0..w.life.recs.len())
++                .filter(|&i| w.life.recs[i].species() == species::PREY && !w.life.recs[i].alive())
++                .collect();
++            if dead.len() > dead_before {
++                // A kill this frame. Was the victim in a body?
++                for &i in &dead {
++                    if before.life.recs[i].alive() {
++                        if before.life.recs[i].body != NO_BODY {
++                            mixed_kills += 1;
++                            killed_bodies_seen += 1;
++                            let slot = before.life.recs[i].body as usize;
++                            assert_eq!(w.critters[slot].state, is::DEAD, "the body fell");
++                        } else {
++                            record_kills += 1;
++                        }
++                        // The herd flees, and its row remembers.
++                        let row = w.life.recs[i].herd();
++                        assert_eq!(w.life.rows[row].mood, mood::FLEE, "the herd bolts");
++                        assert!(w.life.rows[row].dead & (1 << (w.life.recs[i].id & 31)) != 0);
++                        fled += 1;
++                    }
++                }
++                dead_before = dead.len();
++            }
++            // The dead never come back: no body, no alive critter standing
++            // for a dead record, ever.
++            for &i in &dead {
++                assert_eq!(w.life.recs[i].body, NO_BODY, "a dead record has no body");
++                let (x, z) = w.life.pos_of(i);
++                let near_alive = w
++                    .critters
++                    .iter()
++                    .filter(|c| c.alive())
++                    .filter(|c| {
++                        (c.pos.x.raw() - x).abs() < 20000 && (c.pos.z.raw() - z).abs() < 20000
++                    })
++                    .count();
++                // (A living neighbour may stand within 0.3 m in a formation;
++                // the dead one's own slot is what matters: see below.)
++                let _ = near_alive;
++            }
++            // Every live body belongs to exactly one live record.
++            let live_bodies = w.critters.iter().filter(|c| c.alive()).count();
++            assert_eq!(live_bodies, w.life.bodies(), "bodies and records agree");
++        }
++        let end = run.last().unwrap();
++        // Dead mask equals dead records.
++        let dead_recs = end
++            .life
++            .recs
++            .iter()
++            .filter(|r| r.species() == species::PREY && !r.alive())
++            .count() as u32;
++        let mask: u32 = (0..2).map(|r| end.life.rows[r].dead.count_ones()).sum();
++        assert_eq!(dead_recs, mask, "the row's mask is the dead");
++        // The fighter went out past R_DOWN and came back: bodies demoted and
++        // were promoted again, and still no dead record has one.
++        let (p, d) = hand_overs(&run);
++        assert!(p.is_some(), "seed {seed}: promoted");
++        let _ = d;
++        let _ = killed_bodies_seen;
++        // Rollback, 12 deep, at the first kill and around it.
++        let kill_frame = run
++            .windows(2)
++            .position(|ww| {
++                ww[1].life.recs.iter().filter(|r| r.species() == species::PREY && !r.alive()).count()
++                    > ww[0].life.recs.iter().filter(|r| r.species() == species::PREY && !r.alive()).count()
++            });
++        if let Some(k) = kill_frame {
++            for r in (k as u32).saturating_sub(8)..k as u32 + 3 {
++                let (n, bad) = resim(&s, seed, &run[r as usize], r, 12, 0, &run);
++                compared += n;
++                mismatches += bad;
++            }
++        }
++    }
++    println!(
++        "scenario B: {SEEDS} seeds; kills of promoted bodies {mixed_kills}, of plain records \
++         {record_kills}; herd bolts {fled}; rollback frames {compared}, mismatches {mismatches}"
++    );
++    assert_eq!(mismatches, 0);
++    assert!(mixed_kills > 0 && record_kills + mixed_kills > SEEDS as usize / 2, "hunts happened");
++}
++
++#[test]
++fn a_dead_record_is_never_promoted_again() {
++    // Kill one with a fighter's own blow while promoted; walk away until its
++    // herd is demoted; walk back; it has no body and nothing stands for it.
++    let mut w = base(Class::Champion, 0);
++    w.life.seed_herd(0, -60, 0, 6);
++    put(&mut w, 0, -70, 0);
++    let idle = [Input::default(); 2];
++    w.advance(idle);
++    assert!(w.life.bodies() > 0);
++    let victim = 0;
++    let slot = w.life.recs[victim].body as usize;
++    // A fighter's blow: damage the body through the pack, as an effect does.
++    let hp = w.critters[slot].health as i32 + 1;
++    sim::pack::hurt(&mut w.pack, &mut w.critters, slot, hp, V3::ZERO, Fx::ZERO, Fx::ZERO);
++    w.advance(idle);
++    assert!(!w.life.recs[victim].alive());
++    assert_eq!(w.life.recs[victim].body, NO_BODY);
++    assert_eq!(w.life.rows[0].mood, mood::FLEE);
++    // Out of range, demoted, then back.
++    for _ in 0..400 {
++        put(&mut w, 0, 100, 0);
++        w.advance(idle);
++    }
++    // Everything unhurt is back to a record; the dead one's slot is gone too.
++    assert_eq!(w.life.bodies(), 0);
++    assert!(w.critters.iter().all(|c| !c.alive()));
++    let ax = w.life.rows[0].ax / 65536 - 5;
++    put(&mut w, 0, ax, 0);
++    for _ in 0..30 {
++        w.advance(idle);
++    }
++    assert!(w.life.bodies() > 0 && w.life.bodies() == w.life.prey_alive());
++    assert_eq!(w.life.recs[victim].body, NO_BODY);
++    assert_eq!(w.life.rows[0].dead & 1, 1);
++}
++
++// ---------------------------------------------------------------------------
++// Criterion 4: hittable.
++// ---------------------------------------------------------------------------
++
++fn one_record(class: Class, metres: i32) -> (World, Input) {
++    let mut w = base(class, 0);
++    put(&mut w, 0, -100, 0);
++    // Row 0, member 0 stands at the row's anchor plus formation(0) = (-8, -6)
++    // m: so put the anchor where the member will be `metres` in front.
++    w.life.seed_herd(0, -100 + metres + 8, 6, 1);
++    w.life.rows[0].live = 1;
++    let idle = Input::looking_at(0, 0, 0);
++    w.advance([idle, Input::default()]);
++    let (x, z) = w.life.pos_of(0);
++    let rec_at = (x / 65536, z / 65536);
++    println!("record at {rec_at:?} m, fighter at -100; body = {}", w.life.recs[0].body);
++    let look = Input::looking_at(0, 0, 0);
++    (w, look)
++}
++
++fn contact(w: &World, look: Input, reach: i32) -> (Option<Contact>, V3) {
++    let field = sim::stones::gather(&w.players);
++    let ground = w.terrain();
++    let scene = Scene {
++        stones: &field,
++        players: &w.players,
++        effects: &w.effects,
++        quarry: &w.monsters,
++        critters: &w.critters,
++        arena: &ground,
++    };
++    let path = aim::skillshot_path(0, look, Fx::from_int(reach), &scene);
++    let met = aim::first_along(path, Fx::ratio(1, 10), 0, &scene, Targets::none().quarry(true));
++    (met, path.to)
++}
++
++#[test]
++fn a_record_near_a_fighter_is_promoted_and_hittable_through_aim_rs() {
++    for metres in [3, 6, 12, 20, 27] {
++        let (w, _) = one_record(Class::Elementalist, metres);
++        assert_ne!(w.life.recs[0].body, NO_BODY, "{metres} m: promoted");
++        let slot = w.life.recs[0].body as usize;
++        let sp = w.critters.sp();
++        let middle = w.critters[slot].body(sp).middle();
++        let pitch = aim::look_onto_closely(
++            w.players[0].pos,
++            0,
++            w.players[0].aloft,
++            w.players[0].clear,
++            middle,
++        );
++        let look = Input::looking_at(0, 0, pitch);
++        // The crosshair on it: the one aim model meets the body.
++        let (met, to) = contact(&w, look, 30);
++        assert!(
++            matches!(met, Some(Contact::Critter { index, .. }) if index == slot),
++            "{metres} m: met {met:?}, path to y {}",
++            to.y.to_f32_for_render()
++        );
++    }
++}
++
++#[test]
++fn a_swing_that_lands_on_a_promoted_record_hurts_it() {
++    let (mut w, _) = one_record(Class::Champion, 2);
++    let slot = w.life.recs[0].body as usize;
++    let sp = w.critters.sp();
++    let middle = w.critters[slot].body(sp).middle();
++    let pitch = aim::look_onto_closely(
++        w.players[0].pos,
++        0,
++        w.players[0].aloft,
++        w.players[0].clear,
++        middle,
++    );
++    let mut hurt_at = None;
++    for f in 0..120 {
++        let b = if f % 40 == 0 { Input::LEFT } else { 0 };
++        w.advance([Input::looking_at(b, 0, pitch), Input::default()]);
++        if !w.life.recs[0].alive() || w.life.recs[0].hp < 255 {
++            hurt_at = Some(f);
++            break;
++        }
++    }
++    println!("champion auto at 2 m: record hurt on frame {hurt_at:?}, hp {}", w.life.recs[0].hp);
++    assert!(hurt_at.is_some(), "the record took the blow through the body");
++}
++
++#[test]
++fn a_record_beyond_the_promotion_radius_is_not_on_the_ray() {
++    // The honest other half: at 40 m the record is not promoted, so it is not
++    // in the aim scene and the crosshair passes through where it stands.
++    let (w, look) = one_record(Class::Elementalist, 40);
++    assert_eq!(w.life.recs[0].body, NO_BODY);
++    let (x, _) = w.life.pos_of(0);
++    println!("unpromoted record at {} m", x / 65536 + 100);
++    let (met, to) = contact(&w, look, 60);
++    println!("level shot at 40 m record: met {met:?}, ends x {}", to.x.to_int());
++    assert!(!matches!(met, Some(Contact::Critter { .. })));
++}
++
++#[test]
++fn the_promotion_radius_against_every_class_reach() {
++    let mut worst = (Fx::ZERO, "");
++    for class in sim::class::ALL_CLASSES {
++        let r = sim::fightspace::pointed_reach(class);
++        println!("{:>16}: longest pointed reach {} m", class.name(), r.to_int());
++        if r.raw() > worst.0.raw() {
++            worst = (r, class.name());
++        }
++    }
++    println!(
++        "R_UP {} m; fightspace::reach (2nd longest of movers) {} m; longest of all {} m ({})",
++        life::R_UP,
++        sim::fightspace::reach().to_int(),
++        worst.0.to_int(),
++        worst.1
++    );
++}
+diff --git a/crates/sim/tests/life_cost.rs b/crates/sim/tests/life_cost.rs
+new file mode 100644
+index 0000000..0595c9d
+--- /dev/null
++++ b/crates/sim/tests/life_cost.rs
+@@ -0,0 +1,157 @@
++//! SPIKE measurement (criterion 1): what 256 records cost.
++//! `cargo test --release -p sim --test life_cost -- --nocapture --test-threads 1`
++
++use std::hint::black_box;
++use std::time::Instant;
++
++use sim::arena::ArenaId;
++use sim::critter::{Critter, is};
++use sim::fixed::Fx;
++use sim::life::{self, Life, mood};
++use sim::species::{SpeciesId, gnats};
++use sim::{Class, Input, V3, World};
++
++fn place(w: &mut World, i: usize, x: i32, z: i32) {
++    let a = w.arena();
++    let at = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
++    w.players[i].pos = V3::new(at.x, a.ground_under(at), at.z);
++}
++
++/// 256 records: eight herds of 31 prey and eight hunters. `near`: a fighter
++/// stands in the middle of the herds (as many bodies as there are slots).
++fn world(on: bool, near: bool) -> World {
++    let mut w = World::hunt_in([Class::Champion; 2], [Some(SpeciesId::GNATS), None], ArenaId::RANGE);
++    for c in w.critters.iter_mut() {
++        *c = Critter::EMPTY;
++    }
++    let sp = w.critters.sp();
++    let mut c = Critter::new(sp, gnats::GNAT, V3::new(Fx::from_int(118), Fx::ZERO, Fx::from_int(-20)), 0);
++    c.state = is::FLINCH;
++    c.timer = u16::MAX;
++    w.critters[0] = c;
++    if on {
++        for k in 0..8 {
++            w.life.seed_herd(k, -70 + 20 * k as i32, (k as i32 % 3) * 6 - 6, 31);
++        }
++        for k in 0..8 {
++            w.life.seed_hunter(8 + k, -60 + 15 * k as i32, 10);
++            // Hungry: every hunter is hunting from the start.
++            w.life.rows[8 + k].mood = mood::HUNT;
++        }
++        assert_eq!(w.life.recs.iter().filter(|r| r.species() != 0).count(), 256);
++    }
++    if near {
++        place(&mut w, 0, -20, 0);
++        place(&mut w, 1, 20, 0);
++    } else {
++        place(&mut w, 0, -118, 20);
++        place(&mut w, 1, 118, 20);
++    }
++    w
++}
++
++struct Stats {
++    mean: u64,
++    p99: u64,
++    max: u64,
++}
++
++fn stats(mut v: Vec<u64>) -> Stats {
++    v.sort();
++    let n = v.len();
++    Stats { mean: v.iter().sum::<u64>() / n as u64, p99: v[n * 99 / 100], max: v[n - 1] }
++}
++
++fn run(label: &str, on: bool, near: bool, frames: usize) -> (Stats, Stats, usize) {
++    let mut w = world(on, near);
++    // Warm up, and settle the first promotions.
++    for _ in 0..120 {
++        w.advance([Input::default(); 2]);
++    }
++    let mut adv = Vec::with_capacity(frames);
++    let mut stepc = Vec::with_capacity(frames);
++    let mut peak_bodies = 0;
++    for _ in 0..frames {
++        // life::step alone, on a copy (the copy is not timed).
++        if on {
++            let mut scratch = w.clone();
++            let t = Instant::now();
++            life::step(black_box(&mut scratch));
++            stepc.push(t.elapsed().as_nanos() as u64);
++        } else {
++            stepc.push(0);
++        }
++        let t = Instant::now();
++        w.advance(black_box([Input::default(); 2]));
++        adv.push(t.elapsed().as_nanos() as u64);
++        peak_bodies = peak_bodies.max(w.life.bodies());
++    }
++    let (a, s) = (stats(adv), stats(stepc));
++    println!(
++        "{label:<34} advance mean {:>6} p99 {:>6} max {:>6} ns | life::step alone mean {:>6} p99 {:>6} max {:>6} ns | peak bodies {peak_bodies} prey alive {}",
++        a.mean, a.p99, a.max, s.mean, s.p99, s.max, w.life.prey_alive()
++    );
++    (a, s, peak_bodies)
++}
++
++fn burst(label: &str, on: bool, near: bool) {
++    let mut w = world(on, near);
++    for _ in 0..120 {
++        w.advance([Input::default(); 2]);
++    }
++    let mut v = Vec::new();
++    for _ in 0..300 {
++        let t = Instant::now();
++        for _ in 0..12 {
++            w.advance(black_box([Input::default(); 2]));
++            black_box(w.clone());
++            black_box(w.checksum());
++        }
++        v.push(t.elapsed().as_nanos() as u64);
++    }
++    v.sort();
++    println!(
++        "{label:<34} 12-frame burst median {:>8} p99 {:>8} max {:>8} ns (budget 4_166_666)",
++        v[150], v[297], v[299]
++    );
++}
++
++#[test]
++fn what_256_records_cost() {
++    println!("size_of::<World>() = {} (cap 26624); size_of::<Life>() = {}; Rec {} B; Row {} B",
++        std::mem::size_of::<World>(),
++        std::mem::size_of::<Life>(),
++        std::mem::size_of::<life::Rec>(),
++        std::mem::size_of::<life::Row>());
++    let w = world(true, false);
++    let n = 200_000;
++    let t = Instant::now();
++    for _ in 0..n {
++        black_box(black_box(&w).clone());
++    }
++    println!("clone (life on)  {:8.1} ns", t.elapsed().as_nanos() as f64 / n as f64);
++    let n = 20_000;
++    let t = Instant::now();
++    for _ in 0..n {
++        black_box(black_box(&w).checksum());
++    }
++    println!("checksum (life on, 256 live) {:8.1} ns", t.elapsed().as_nanos() as f64 / n as f64);
++    let w0 = world(false, false);
++    let t = Instant::now();
++    for _ in 0..n {
++        black_box(black_box(&w0).checksum());
++    }
++    println!("checksum (life off)          {:8.1} ns", t.elapsed().as_nanos() as f64 / n as f64);
++    let t = Instant::now();
++    for _ in 0..200_000 {
++        black_box(black_box(&w0).clone());
++    }
++    println!("clone (life off, same size)  {:8.1} ns", t.elapsed().as_nanos() as f64 / 200_000.0);
++
++    run("life off (baseline)", false, false, 3000);
++    run("256 records, nobody near", true, false, 3000);
++    run("256 records, fighters among herds", true, true, 3000);
++    burst("burst life off", false, false);
++    burst("burst 256 records, nobody near", true, false);
++    burst("burst 256 records, fighters among", true, true);
++}

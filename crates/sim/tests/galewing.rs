@@ -420,6 +420,7 @@ fn what_is_drawn_through_the_windup_is_where_the_hit_lands() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     for at in lees {
@@ -552,7 +553,13 @@ fn both_wings_broken_it_never_leaves_the_ground_again() {
         }
         let m = beast(&w);
         assert!(!fight::aloft(&m), "it flew with both wings broken");
-        assert!(m.pos.y.raw() <= fight::ground_at(&w, m.pos).add(Fx::ONE).raw());
+        // Its hop, the grounded bird's one gap-closer, is up to where she
+        // stands: down at the plateau's foot it comes up twelve metres in one
+        // (seen first 2026-12-23, when a hurt one stopped swinging at nobody).
+        // It is not flight -- the line above holds through it.
+        if m.doing.attacking() != Some(gw::HOP) {
+            assert!(m.pos.y.raw() <= fight::ground_at(&w, m.pos).add(Fx::ONE).raw());
+        }
     }
 }
 
@@ -749,6 +756,7 @@ fn a_skillshot_aimed_at_the_circling_galewing_hits_it_inside_its_reach() {
         effects: &w.effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let reach = Fx::from_int(22);
@@ -862,6 +870,7 @@ fn a_swing_on_a_banked_back_is_level_with_the_back() {
             effects: &w.effects,
             quarry: &w.monsters,
             critters: &w.critters,
+            bred: Default::default(),
             arena: &ground,
         };
         let up = aim::underfoot_up(0, &scene);

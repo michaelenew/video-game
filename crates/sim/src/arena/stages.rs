@@ -77,6 +77,8 @@ const fn vent(x: i32, z: i32, r: i32, from: i32, top: i32) -> Vent {
 /// [`whole`] turns a half, and runs on the same clock.
 const fn pair(solid: Solid, travel: (i32, i32, i32), clock: (u16, u16, u16, u16)) -> [Drift; 2] {
     let one = Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid,
         travel: V3::new(cm(travel.0), cm(travel.1), cm(travel.2)),
         wait: clock.0,
@@ -86,6 +88,8 @@ const fn pair(solid: Solid, travel: (i32, i32, i32), clock: (u16, u16, u16, u16)
         phase: 0,
     };
     let other = Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid: turned(solid),
         travel: V3::new(cm(-travel.0), cm(travel.1), cm(-travel.2)),
         ..one

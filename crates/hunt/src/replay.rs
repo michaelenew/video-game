@@ -117,6 +117,17 @@ impl Stint {
     }
 }
 
+/// **Did a bred creature lose health between two frames?** Matched by kind,
+/// since the four awake move between slots as others wake and rest.
+fn bred_hurt(before: &sim::breed::world::Pool, after: &sim::breed::world::Pool) -> bool {
+    before.live.iter().any(|b| {
+        b.alive()
+            && after
+                .slot_of(b.kind as usize)
+                .is_some_and(|at| after.live[at].health < b.health)
+    }) || after.slain & !before.slain != 0
+}
+
 impl Hands {
     /// The stint of the class this fighter is now, started if it is new.
     fn stint(&mut self, class: Class) -> &mut Stint {
@@ -206,7 +217,10 @@ impl Hands {
                 .iter()
                 .zip(after.critters.all.iter())
                 .any(|(b, a)| a.health < b.health);
-            if hit_fighter || hit_creature || hit_critter {
+            // A bred creature of the Underfall hurt: a live one with less
+            // health than the same kind had, or one newly slain.
+            let hit_bred = bred_hurt(&before.bred, &after.bred);
+            if hit_fighter || hit_creature || hit_critter || hit_bred {
                 Stint::bump(&mut self.stint(was.class).landed, kind);
             }
         }
@@ -264,15 +278,18 @@ impl Trek {
                 if let Some(seam) = seam {
                     let origin = after.map_origin();
                     let seats = (after.seats as usize).clamp(1, MAX_PLAYERS);
-                    let together = sim::atlas::valley().placed(after.arena).is_some_and(|to| {
-                        after.players[..seats]
-                            .iter()
-                            .filter(|p| p.health > 0)
-                            .all(|p| {
-                                let f = p.pos.add(origin);
-                                to.holds(f.x, f.z)
-                            })
-                    });
+                    let together =
+                        sim::atlas::of(after.arena)
+                            .placed(after.arena)
+                            .is_some_and(|to| {
+                                after.players[..seats]
+                                    .iter()
+                                    .filter(|p| p.health > 0)
+                                    .all(|p| {
+                                        let f = p.pos.add(origin);
+                                        to.holds(f.x, f.z)
+                                    })
+                            });
                     last.out = Some((seam.says, together));
                 }
             }
@@ -659,5 +676,50 @@ impl Judgement {
             out.push_str(&self.motion.render());
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::arena::ArenaId;
+    use sim::breed::world::Live;
+    use sim::replay::Start;
+
+    /// **A blow on a bred creature is a blow landed** (the score's "landed"
+    /// column read nought for a fighter who was hurting them).
+    #[test]
+    fn a_blow_that_hurts_a_bred_creature_is_counted_as_landed() {
+        let w = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt: None,
+            arena: Some(ArenaId::UNDERFALL),
+            temper: 0,
+            seats: 1,
+            draft: false,
+            dev: false,
+        }
+        .tidied()
+        .world();
+        let mut before = w;
+        before.bred.live[0] = Live {
+            kind: 3,
+            health: 100,
+            ..Live::EMPTY
+        };
+        assert!(before.bred.live[0].alive());
+        before.players[0].action = Action::Active { kind: 1, left: 3 };
+        let mut after = before.clone();
+        // A frame later the creature has been struck.
+        after.bred.hurt(0, 40);
+        assert!(after.bred.live[0].health < before.bred.live[0].health);
+        let mut hands = Hands::default();
+        hands.observe(0, &before, Input::new(0), &after);
+        let landed: u32 = hands.stints[0].landed.iter().map(|(_, n)| n).sum();
+        assert!(landed >= 1, "landed {landed}");
+        // And a frame where nothing was struck is not one.
+        let mut hands = Hands::default();
+        hands.observe(0, &before, Input::new(0), &before);
+        assert!(hands.stints[0].landed.is_empty());
     }
 }

@@ -1,0 +1,84 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started underfall_hill as a Novice, facing a huge rounded hill with stone slabs stepping up it.
+   frame 26: looked round. There was a roof 110 m up, water, lakestilts and a brackenmaw far off.
+   frame 86: faced the other way and saw the whole cavern, with a hill-like mass and a green floor.
+   frame 176-331: walked down onto the green floor.
+   frame 475: looked at "lid hole" and saw daylight coming through a hole in the roof.
+   frame 535: looked back at the hill. A blue cylinder was in front of me, and I was not sure at first that it was me.
+   frame 537-1502: had the bot climb the slabs. It stopped at y 43.3.
+   frame 1502-2236: jumped up the rest of the steps by hand, to y 56.9.
+   frame 2316-2396: ran off the edge and took a 260 hit (hp 740).
+   frame 2586: the second landing took 645 more (hp 95).
+   frame 2626-2962: walked to a red plank. There was nothing to take, and "salves 0/2" meant I could not heal.
+   frame 3002: saw the waterfall column under the hole, with stones spiralling round it.
+   frame 3002-6721: the bot tried to get me there twice and stopped "slow" both times.
+   frame 6761-9085: aimed at it myself and held forward, mostly swimming.
+   frame 9125-14989: climbed the floating stones ("climb course"), from water level to y 187. Sky and mountains appeared.
+   frame 16316: reached the surface at y 201.
+   frame 16340-18094: went to a tall rock tower and found no way up it.
+   frame 18364-19788: walked into a grove of green drums and red beams. I was pinned at the edge until I jumped.
+   frame 20453: found the top of the waterfall.
+   frame 20533-20796: saw "a broken rock by the way out", walked to it, and was offered five classes.
+   frame 20797: took Elementalist.
+   frame 20837-21733: tried the buttons. Left mouse raises stones, and under my feet it lifts me about 2 m. Stacking them never got me higher for long.
+   frame 21757-23957: walked to a crooked, stepped mountain.
+   frame 24857-26521: tried to get up it and ended in a crevice between its blocks.
+   frame 26545-27950: stuck there.
+   frame 28230: got out by facing 270 and jumping forward.
+   frame 30732-31925: went back to the grove, cast at it (nothing visibly changed), then tried the tower again.
+   frame 33008-34810: stood at the rim looking down and watched for 20 s. Nothing moved in view.
+   frame 35091-36199: walked along the waterfall top and tried air ball and dodge there.
+   frame 36349: jumped into the chasm on purpose.
+   frame 36409: "fell -- you wake at -21,24, whole", with hp 1000.
+   frame 36593: had the whole cavern in view from a green ledge.
+   frame 37032: a brackenmaw was 23 m off, with a big orange six-legged thing and a small wreck nearby.
+   frame 37196-37505: fought the brackenmaw. I landed 208 and 48, took two hits of 100, and left it at 6744/7000.
+   frame 37528: tried "get away", which answered "cannot". Stopped there.
+
+2. The moments
+   Arrival:
+   frame 2: I expected a hill. I got grey slabs filling the view from 7 m and could not tell what I was looking at until I turned around (frame 86).
+   First sight:
+   frame 475: I expected only a cave ceiling. There was a bright hole in it, and it made me want to find a way up. At frame 3002 the waterfall and spiralling stones under it made me drop the hill and swim across the cavern.
+   frame 14989: the second one. I did not expect the climb to come out into open sky, and I kept climbing to get out onto it.
+   First fight:
+   frame 37196: I expected to die to something with 7000 hp. It wound up a pounce and I side-dodged and cast Cataclysm. That hit for 208 (frame 37260). Its rake and second rake each did only 100 (frames 37260-37402). It was less frightening than the fall had been. I could not see what my spells looked like.
+   First death: did not die.
+   frame 36409: I jumped off a drop of about 190 m expecting to die. The game put me back on a ledge with full hp, up from 95. That was a relief, and it also took the weight out of falling.
+
+3. Where I was lost, bored or stuck
+   frame 1502: the climb bot stopped and said ledges were within a jump or a catch. I jumped by hand.
+   frame 1962, 2056: "the way there is not all on ground you have seen". I looked round, then carried on by hand.
+   frame 4534, 6721: "go waterfall" got no nearer. Holding forward myself worked.
+   frame 18664-19064: 700 frames of forward with no movement and nothing saying why. A jump fixed it.
+   frame 23957: "go mountain" said arrived while 73 m short, and "climb mountain" climbed 0 m.
+   frame 27215-27950: the worst one. Forward, strafe, back, jump and dodge left my position exactly the same. "go" said the nearest higher ground was 10.9 m up, past my jump and catch. Stone stacking did not lift me out. A different heading with a jump freed me (frame 28230).
+   frame 23957-30732: I got a bit bored crossing the flat surface. It was long, empty and all one colour.
+   frame 17722-17834, 31651-31925: the tower's ledges looked climbable, but I found no first step.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37528: standing in shallow water in the cavern, 2 m from the brackenmaw as it wound up a rake, hp 800/1000. Which of these: something else. I had passed 10 minutes and 100 commands and decided to stop.
+   What I still wanted to do next: walk to the wreck by the brackenmaw, see the orange six-legged thing up close, climb the hill again with the Elementalist's longer jump, and reach the red thing at the top of the waterfall. Only my decision to stop prevented it.
+
+4. I wish I could ...
+   see my own spells, or what they changed (casting at the grove, frames 30882-30990)
+   find a salve after the fall (frames 2586-2962)
+   be told I was walking into something and not moving (frames 18664-19064, 27215-27621)
+   see where the first foothold on the tower was, if there is one (frames 16380, 31691)
+   make the raised stones last long enough to stack into a stair (frame 21733)
+   tell what the green drums and red beams are (frame 30882)
+   go down from the surface on purpose without jumping into nothing (frame 33431)
+
+5. It would be cool if ...
+   there were something alive on the surface; I saw nothing there between frames 16316 and 35000
+   the red shape at the top of the waterfall turned out to be a creature you could meet (frame 3002)
+   the blue cylinder looked like a person, so I knew at once it was me (frame 535)
+   the tower could be climbed for a look over the whole surface (frame 16380)
+
+6. Would I go on? Why, or why not?
+   Yes, a while longer. The cavern is the draw: from frame 36593 I could see places I had not been, and the fight had only started. I would not spend more time on the surface plain unless something was out there, and the pit at frames 27215-27950 nearly made me quit.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.

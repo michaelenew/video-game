@@ -1,0 +1,36 @@
+Skill, seeds 0-9, 15 minute cap, zz_foot (climb_runs.rs.txt). 2026-12-23.
+                     old75  v1-75  v2-75  v2-75mend  v2-50  v2-50mend
+reached top          0      0      2      3          0      0
+reached 50/95/140 m  6/0/0  10/3/2 8/3/2  9/5/3      0/0/0  0/0/0
+deaths               7      9      7      2          7      6
+median best m        54     79     86     93         31     31
+best m               91     143    197    197        46     46
+old at skill 50: one run only (died, best 18 m).
+v3 (commit 96f8264c, taken back): skill 50 seeds 0,2,3,5 same best heights as v2.
+
+The bottom 25 m, 2026-12-23 (after Engine's hold on the hill). Skill 50 to 50 m,
+seeds 0-9, 15 min. Skill 75 to the top, same code.
+                              today   trim      trim + wider
+skill 50 reached 50 m         0/10    1/10      1/10
+skill 50 reached lookout      8/10    lines below   lines below
+skill 50 deaths               7       6         5
+skill 75 reached top          2/10    (below)   -
+skill 75 reached 50/95/140 m  8/3/2
+skill 75 deaths               7
+"trim" is the sunk spray stone under line stone 6 cut back (96f8264c); "wider"
+is foot stones 6, 8, 9, 10 (radius 3.2, 3.3, 2.9, 3.55 m): foot_trim_wider.patch.txt.
+NEITHER IS TAKEN. The trim, at any amount, fails two tests of
+play/tests/water_stuck.rs (the round boulder, the cleft). Wider is no better.
+Killing falls at skill 50 today: slips off line stone 5 (33.9 m) onto the sunk
+spray stone (x -39.4..-35.4, z 572..577); one off line stone 6 onto
+course::SUNK (x -30..-27, z 570..573). With the trim the deaths are the foot's
+small falls adding up (last blows of 36 to 65 hp off stones 6 and 10).
+
+Later the same day, the moved foot (shape 2, course.rs UPPER), with the trim:
+skill 50 reached 50 m 4/10 (today 0/10), deaths 3 (today 7), seeds 0-9.
+Skill 75, seeds 0-9, same code: top 1/10 (today 2), 50/95/140 m 8/4/3 (today
+8/3/2), deaths 3 (today 7), median best 76 m (today 86).
+Full list on it: sim 204 passed; play 44 passed, 1 FAILED
+(placed::the_stones_start_stands_over_the_pool: `start underfall_stones` stands
+at foot stone 10's old place); net burst passed. Pictures from stones 2 to 6 of
+the arm, looking at the next: foot_moved.jpg.

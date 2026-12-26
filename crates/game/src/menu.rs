@@ -266,6 +266,16 @@ pub fn draw(
         });
 }
 
+/// Whether this player is ready, how many are, and of how many.
+pub fn ready(sim: &crate::Sim) -> (bool, usize, usize) {
+    let seats = 0..sim::state::MAX_PLAYERS;
+    let here = seats.clone().filter(|&i| sim.cur.is_present(i)).count();
+    let ready = seats
+        .filter(|&i| sim.cur.is_present(i) && sim.cur.starting.has(i))
+        .count();
+    (sim.cur.starting.has(sim.local_player()), ready, here)
+}
+
 /// **Start match**, in a room with people in it: everybody in the fight
 /// presses it, and the frame the last of them does the match starts, on every
 /// machine at once (`sim::state::World::ready`). Pressed again, taken back.
@@ -274,12 +284,7 @@ fn start_match(ui: &mut egui::Ui, sim: &mut crate::Sim) {
     if !sim.driver.online() {
         return;
     }
-    let seats = 0..sim::state::MAX_PLAYERS;
-    let here = seats.clone().filter(|&i| sim.cur.is_present(i)).count();
-    let ready = seats
-        .filter(|&i| sim.cur.is_present(i) && sim.cur.starting.has(i))
-        .count();
-    let mine = sim.cur.starting.has(sim.local_player());
+    let (mine, ready, here) = ready(sim);
     ui.horizontal(|ui| {
         if ui
             .button(if mine { "Not ready" } else { "Start match" })
@@ -551,7 +556,7 @@ fn dummy(ui: &mut egui::Ui, sim: &mut crate::Sim) {
                 }
             });
     });
-    if matches!(mode, crate::Dummy::Bot(_)) && sim.cur.hunting() {
+    if matches!(mode, crate::Dummy::Bot(_)) && sim.cur.creatures_here() {
         ui.label(
             egui::RichText::new("The sparring bot fights only in a duel; here it stands.").weak(),
         );

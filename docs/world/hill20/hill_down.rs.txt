@@ -1,0 +1,100 @@
+//! **The way down off the builder's hill** (`docs/world/hill20`): four blind
+//! walkers of four fell off it. Two broken outcrops run down it, one toward
+//! the north-east (the fall and the lake) and one toward the south-east (the
+//! trees and the wreck): broad shelves of rock bedded in the slope, each a
+//! drop a body takes for nothing and none a climb a Novice makes. Turned
+//! rock, level data only, in map centimetres.
+
+use crate::arena::Solid;
+use crate::atlas::Plan;
+
+use super::summit::{Boulder, Slab, boulder_solid, slab_solid};
+
+const fn shelf(x: i32, z: i32, foot: i32, top: i32, half: i32, wide: i32, yaw: i32) -> Slab {
+    Slab {
+        x,
+        z,
+        foot,
+        top,
+        half,
+        wide,
+        yaw,
+    }
+}
+
+const fn root(x: i32, z: i32, foot: i32, top: i32, low: i32, high: i32) -> Boulder {
+    Boulder {
+        x,
+        z,
+        foot,
+        top,
+        low,
+        high,
+    }
+}
+
+// BEGIN TABLE
+/// The chain toward the north-east, highest first.
+pub const NORTH_EAST: [Slab; 10] = [
+    shelf(-14001, 40486, 7162, 7257, 368, 298, 343),
+    shelf(-13301, 40079, 6336, 6438, 507, 430, 246),
+    shelf(-13148, 41038, 5366, 5681, 300, 355, 324),
+    shelf(-12584, 40447, 4659, 4919, 417, 429, 253),
+    shelf(-12334, 41346, 4005, 4228, 340, 369, 282),
+    shelf(-11952, 40385, 3284, 3447, 594, 364, 227),
+    shelf(-11798, 41589, 2377, 2599, 355, 312, 260),
+    shelf(-11460, 42397, 1554, 1845, 596, 350, 356),
+    shelf(-10910, 42799, 808, 1008, 476, 325, 337),
+    shelf(-10538, 43571, 89, 351, 527, 230, 422),
+];
+
+/// The chain toward the south-east, highest first.
+pub const SOUTH_EAST: [Slab; 8] = [
+    shelf(-13606, 39577, 6379, 6716, 504, 352, 230),
+    shelf(-13841, 38571, 5723, 6035, 306, 278, 151),
+    shelf(-13879, 37928, 5251, 5363, 527, 337, 120),
+    shelf(-14431, 37105, 4433, 4594, 435, 358, 94),
+    shelf(-15158, 36443, 3614, 3798, 540, 366, 59),
+    shelf(-14074, 36438, 2679, 2945, 361, 430, 77),
+    shelf(-14120, 35711, 1890, 2127, 545, 373, 85),
+    shelf(-14321, 34778, 1204, 1449, 422, 251, 125),
+];
+
+/// **The rock under and behind each shelf**, in the same order: a few stand
+/// up behind their shelf, the hill's bones showing.
+pub const ROOTS: [Boulder; 18] = [
+    root(-14073, 40409, 6652, 7187, 186, 297),
+    root(-13787, 40140, 5938, 6587, 280, 100),
+    root(-13184, 41021, 4786, 5391, 221, 295),
+    root(-12637, 40449, 3784, 4684, 239, 382),
+    root(-12753, 41258, 3728, 4288, 280, 100),
+    root(-12035, 40250, 2409, 3309, 217, 350),
+    root(-11851, 41537, 1846, 2402, 196, 270),
+    root(-11560, 42408, 1148, 1579, 247, 319),
+    root(-10984, 42735, 583, 833, 239, 323),
+    root(-10551, 43520, -136, 114, 130, 177),
+    root(-13997, 39706, 6216, 6776, 280, 100),
+    root(-13914, 38633, 5342, 5748, 166, 274),
+    root(-13870, 38004, 4376, 5276, 200, 284),
+    root(-14478, 37133, 3558, 4458, 193, 303),
+    root(-15267, 36509, 2818, 3639, 241, 349),
+    root(-14329, 36857, 2445, 3125, 280, 100),
+    root(-14237, 35736, 1592, 1915, 256, 365),
+    root(-14323, 34834, 979, 1229, 142, 202),
+];
+// END TABLE
+
+/// Every solid of the two outcrops.
+pub fn solids() -> Vec<Solid> {
+    NORTH_EAST
+        .iter()
+        .chain(&SOUTH_EAST)
+        .map(slab_solid)
+        .chain(ROOTS.iter().map(boulder_solid))
+        .collect()
+}
+
+/// **Put them on the plan**: one call from `super::plan`.
+pub fn put(plan: &mut Plan) {
+    plan.extras.extend(solids());
+}

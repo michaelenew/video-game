@@ -27,6 +27,9 @@ use crate::paint::Paint;
 /// edge.
 pub const WIDTH: f32 = 3.0;
 
+/// A paint with a window in it, and its ghost.
+type Pair = (Handle<Paint>, Handle<Paint>);
+
 /// The paints with a window in them, and their ghosts: every one of them is
 /// told where the window is each frame.
 #[derive(Resource, Default)]
@@ -36,6 +39,10 @@ pub struct Windows {
     white: Option<(Handle<Paint>, Handle<Paint>)>,
     /// Every windowed paint and ghost there is.
     painted: Vec<Handle<Paint>>,
+    /// Windowed paints asked for again and again (the growth's, each time
+    /// the valley is entered), made once and handed back, so `painted`
+    /// does not grow with every visit.
+    kept: Vec<(crate::paint::Sway, Pair)>,
 }
 
 impl Windows {
@@ -46,6 +53,23 @@ impl Windows {
         }
         let w = self.of(paints, Paint::white());
         self.white = Some(w.clone());
+        w
+    }
+
+    /// [`Windows::of`] for a paint that may be asked for more than once:
+    /// the same pair every time for the same sway. Only for paints that
+    /// differ by their sway alone (the growth's, white otherwise).
+    pub fn kept(
+        &mut self,
+        paints: &mut Assets<Paint>,
+        base: Paint,
+    ) -> (Handle<Paint>, Handle<Paint>) {
+        let sway = base.sway;
+        if let Some((_, w)) = self.kept.iter().find(|(k, _)| *k == sway) {
+            return w.clone();
+        }
+        let w = self.of(paints, base);
+        self.kept.push((sway, w.clone()));
         w
     }
 
@@ -66,11 +90,12 @@ impl Windows {
 
 /// **A ghost**, and the footprint of what it is the ghost of, flat, in the
 /// map's coordinates (the picture's off the valley): shown only while the
-/// line from the eye to the fighter passes within [`WIDTH`] of it.
+/// line from the eye to the fighter passes within `pad` of it, [`WIDTH`].
 #[derive(Component, Clone, Copy)]
 pub struct Ghost {
     pub lo: Vec2,
     pub hi: Vec2,
+    pub pad: f32,
 }
 
 impl Ghost {
@@ -79,6 +104,7 @@ impl Ghost {
         Ghost {
             lo: lo.xz(),
             hi: hi.xz(),
+            pad: WIDTH,
         }
     }
 
@@ -137,7 +163,7 @@ pub fn follow(
         (cut.truncate() + origin).xz(),
     );
     for (g, mut v) in &mut ghosts {
-        v.set_if_neq(if g.near(a, b, WIDTH) {
+        v.set_if_neq(if g.near(a, b, g.pad) {
             Visibility::Inherited
         } else {
             Visibility::Hidden

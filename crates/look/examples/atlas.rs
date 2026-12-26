@@ -48,8 +48,8 @@ fn main() {
         let k = place.map(|p| a.index_of(p.arena).unwrap_or(0));
         let mut best = place.map(|p| {
             (
-                f(a.relief_at(fx(x), fx(z))),
-                a.floor_at(fx(x), fx(z)),
+                f(a.relief_at(sim::atlas::lower_land(fx(x), fx(z)))),
+                a.floor_at(sim::atlas::lower_land(fx(x), fx(z))),
                 k.unwrap_or(0),
                 p,
             )

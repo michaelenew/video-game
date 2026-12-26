@@ -14,6 +14,10 @@
 //! sliders -- heavier and bigger is slower and harder, a quick tempo trims
 //! the startup -- and its appetite off the disposition.
 
+pub mod flesh;
+pub mod organs;
+pub mod trunk;
+
 use super::drive::{Drive, Wings};
 use super::plan::{Caps, assess};
 use super::{
@@ -63,8 +67,9 @@ pub fn length_m(size: Fx) -> Fx {
 // The body
 // ---------------------------------------------------------------------------
 
-/// The most legs a body has: two per station.
-pub const MAX_LEGS: usize = super::STATIONS * 2;
+/// The most legs a body has: two per station, or two per segment of a
+/// trunk -- the most the bone budget carries.
+pub const MAX_LEGS: usize = super::MAX_TRUNK * 2;
 
 /// A built body.
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +96,12 @@ pub struct Body {
     /// up), centred where the part sits. The game draws a part in its
     /// bone's rotated frame; this is that frame, written down.
     pub axes: [V3; MAX_PARTS],
+    /// **The guard**: something was dropped because a count was past its
+    /// cap -- a bone past [`MAX_BONES`], a part past [`MAX_PARTS`], a leg
+    /// past [`MAX_LEGS`]. A body that overflowed is missing pieces that the
+    /// genome asked for, and is never a creature to bake: `tests/breed.rs`
+    /// asserts it false for every archetype and every gene's extremes.
+    pub overflow: bool,
 }
 
 /// Vector arithmetic the builder needs and `V3` does not carry.
@@ -126,14 +137,55 @@ pub fn unit(a: V3) -> V3 {
 /// axis along `+x` the frame is (`-z`, `+y`): a box's (along, across, up)
 /// extents are its (x, z, y) ones. The sheet derives the same frame.
 pub fn frame(axis: V3) -> (V3, V3) {
-    let u = unit(axis);
     let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
-    let mut w = up.sub(u.scale(dot(u, up)));
-    if vlen(w) < fx(1, 100) {
-        let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
-        w = x.sub(u.scale(dot(u, x)));
+    let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    // Most boxes lie along `+x`, and their frame is worked out exactly: the
+    // general road below comes to the same, three square roots later.
+    if axis == x {
+        return (V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()), up);
     }
-    let w = unit(w);
+    // **Remembered**, as the land's samples are (`valley::land::Land::sample`):
+    // a part's frame is asked for where it is laid, where it is stood, for its
+    // lowest point and for its corners, in every pose of every move, and the
+    // limbs that are not moving have the axes they had. It is a function of
+    // the axis alone, so what is kept is what working it out gives.
+    const KEPT: usize = 256;
+    type Kept = Option<(V3, (V3, V3))>;
+    thread_local! {
+        static FRAMES: std::cell::RefCell<[Kept; KEPT]> =
+            const { std::cell::RefCell::new([None; KEPT]) };
+    }
+    let h = (axis.x.raw() as u32).wrapping_mul(0x9E37_79B1)
+        ^ (axis.y.raw() as u32).wrapping_mul(0x85EB_CA77)
+        ^ (axis.z.raw() as u32).wrapping_mul(0xC2B2_AE35);
+    let slot = ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> (32 - KEPT.trailing_zeros())) as usize;
+    if let Some((of, frame)) = FRAMES.with_borrow(|kept| kept[slot])
+        && of == axis
+    {
+        return frame;
+    }
+    let frame = frame_worked_out(axis);
+    FRAMES.with_borrow_mut(|kept| kept[slot] = Some((axis, frame)));
+    frame
+}
+
+/// [`frame`], worked out.
+fn frame_worked_out(axis: V3) -> (V3, V3) {
+    let up = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+    let x = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    let u = unit(axis);
+    let mut w = up.sub(u.scale(dot(u, up)));
+    let mut l = vlen(w);
+    if l < fx(1, 100) {
+        w = x.sub(u.scale(dot(u, x)));
+        l = vlen(w);
+    }
+    // `unit`, from the length already taken.
+    let w = if l < fx(1, 1000) {
+        x
+    } else {
+        w.scale(Fx::ONE.div(l))
+    };
     let v = cross(w, u);
     (v, w)
 }
@@ -165,51 +217,94 @@ impl Body {
     }
     /// A part's centre in the body's frame, metres.
     pub fn centre(&self, i: usize) -> V3 {
+        self.placed(i).centre
+    }
+
+    /// A part stood where it is: its [`frame`] and centre worked out once,
+    /// for a caller that asks the same part more than one thing.
+    pub fn placed(&self, i: usize) -> Placed {
         let p = &self.parts[i];
         let u = self.axes[i];
         let (v, w) = frame(u);
         let c = p.shape.min.add(p.shape.max).scale(fx(1, 2));
-        self.at(p.shape.bone)
-            .add(u.scale(c.x))
-            .add(v.scale(c.y))
-            .add(w.scale(c.z))
+        Placed {
+            centre: self
+                .at(p.shape.bone)
+                .add(u.scale(c.x))
+                .add(v.scale(c.y))
+                .add(w.scale(c.z)),
+            u,
+            v,
+            w,
+            half: p.shape.max.sub(p.shape.min).scale(fx(1, 2)),
+        }
     }
 
     /// A part's eight corners in the body's frame, metres.
     pub fn corners(&self, i: usize) -> [V3; 8] {
-        let p = &self.parts[i];
-        let u = self.axes[i];
-        let (v, w) = frame(u);
-        let h = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-        let c = self.centre(i);
-        let mut out = [c; 8];
-        for (k, corner) in out.iter_mut().enumerate() {
-            let sa = if k & 1 == 0 { h.x } else { h.x.neg() };
-            let sv = if k & 2 == 0 { h.y } else { h.y.neg() };
-            let sw = if k & 4 == 0 { h.z } else { h.z.neg() };
-            *corner = c.add(u.scale(sa)).add(v.scale(sv)).add(w.scale(sw));
-        }
-        out
+        self.placed(i).corners()
     }
 
     /// The highest point of any part, metres.
     pub fn top(&self) -> Fx {
         let mut top = Fx::ZERO;
         for i in 0..self.part_count {
-            for c in self.corners(i) {
-                top = top.max(c.y);
-            }
+            top = top.max(self.placed(i).heights().1);
         }
         top
     }
 
     /// The lowest point of one part, metres.
     pub fn lowest(&self, i: usize) -> Fx {
-        let mut low = Fx::from_int(1_000);
-        for c in self.corners(i) {
-            low = low.min(c.y);
+        self.placed(i).lowest()
+    }
+}
+
+/// One part's box in the body's frame ([`Body::placed`]).
+#[derive(Clone, Copy)]
+pub struct Placed {
+    pub centre: V3,
+    pub(super) u: V3,
+    pub(super) v: V3,
+    pub(super) w: V3,
+    pub(super) half: V3,
+}
+
+impl Placed {
+    pub fn corners(&self) -> [V3; 8] {
+        let h = self.half;
+        let mut out = [self.centre; 8];
+        for (k, corner) in out.iter_mut().enumerate() {
+            let sa = if k & 1 == 0 { h.x } else { h.x.neg() };
+            let sv = if k & 2 == 0 { h.y } else { h.y.neg() };
+            let sw = if k & 4 == 0 { h.z } else { h.z.neg() };
+            *corner = self
+                .centre
+                .add(self.u.scale(sa))
+                .add(self.v.scale(sv))
+                .add(self.w.scale(sw));
         }
-        low
+        out
+    }
+
+    /// The least and the most height of its corners. Each corner's height is
+    /// the centre's plus one of two steps on each of three axes, and a
+    /// saturating add never turns an order round, so the extremes are the
+    /// steps' own extremes and the eight corners are not built.
+    fn heights(&self) -> (Fx, Fx) {
+        let h = self.half;
+        let (mut low, mut high) = (self.centre.y, self.centre.y);
+        for (axis, half) in [(self.u.y, h.x), (self.v.y, h.y), (self.w.y, h.z)] {
+            let (a, b) = (axis.mul(half), axis.mul(half.neg()));
+            low = low.add(a.min(b));
+            high = high.add(a.max(b));
+        }
+        (low, high)
+    }
+
+    /// Its lowest point, metres.
+    pub fn lowest(&self) -> Fx {
+        self.heights().0.min(Fx::from_int(1_000))
     }
 }
 
@@ -244,6 +339,7 @@ impl Rig {
                 span: Fx::ZERO,
                 pitch: Fx::ZERO,
                 axes: [V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO); MAX_PARTS],
+                overflow: false,
             },
         }
     }
@@ -253,6 +349,8 @@ impl Rig {
         if i < MAX_BONES {
             self.body.bones[i] = bone(name, parent, rest, side);
             self.body.bone_count += 1;
+        } else {
+            self.body.overflow = true;
         }
         i.min(MAX_BONES - 1)
     }
@@ -262,6 +360,8 @@ impl Rig {
         if i < MAX_PARTS {
             self.body.parts[i] = part(name, bone, min, max, 0);
             self.body.part_count += 1;
+        } else {
+            self.body.overflow = true;
         }
         i.min(MAX_PARTS - 1)
     }
@@ -328,6 +428,8 @@ impl Rig {
                 side,
             };
             self.body.leg_count += 1;
+        } else {
+            self.body.overflow = true;
         }
     }
 }
@@ -452,6 +554,11 @@ pub fn proportions(g: &Genome) -> Proportions {
     };
     let head_half = len.mul(fx(1, 20)).add(half_w.mul(fx(1, 4)));
     let neck_len = match g.head {
+        // A long neck (vocabulary round): 0.30, 0.45 or 0.60 of the length,
+        // whatever the head kind, which only says how it is carried.
+        _ if g.form.neck > 0 && g.head != HeadKind::Merged => {
+            len.mul(fx(3, 20).mul(Fx::from_int(1 + g.form.neck.min(super::MAX_NECK) as i32)))
+        }
         HeadKind::Forward => len.mul(fx(3, 20)),
         HeadKind::Raised => len.mul(fx(1, 5)),
         HeadKind::Low => len.mul(fx(3, 20)),
@@ -632,7 +739,40 @@ impl WingLook {
     }
 }
 
+/// A genome's body as its plan alone lays it out, standing at rest, before
+/// any [`flesh`]: what the search tells two plans apart by. It is choosing
+/// between plans, and a row it has already baked is one of them.
+pub fn plan_body(g: &Genome) -> Body {
+    let q = super::posture::posture(g);
+    let d = super::locomotion::rest(g);
+    organs::attach(g, build_body(g, &q, &d))
+}
+
+/// A genome's body at rest with its [`flesh`] on, whether or not it wears any in
+/// the game: for asking what one would look like before it does.
+pub fn fleshed_body(g: &Genome) -> Body {
+    let q = super::posture::posture(g);
+    let mut r = Rig {
+        body: build_body(g, &q, &super::locomotion::rest(g)),
+    };
+    flesh::fill(g, &proportions(g), &mut r);
+    organs::attach(g, r.body)
+}
+
 fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+    let mut body = build_body(g, q, d);
+    if !q.bare && flesh::worn_by(g) {
+        let mut r = Rig { body };
+        flesh::fill(g, &proportions(g), &mut r);
+        body = r.body;
+    }
+    organs::attach(g, body)
+}
+
+fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
+    if g.form.trunk > 0 && trunk::template(g).is_some() {
+        return trunk::build(g, d, &proportions(g));
+    }
     let mut r = Rig::new();
     let flies = super::plan::assess(g).caps.flies;
     // In the air: off the floor by half its length, legs trailing.
@@ -641,7 +781,7 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let spread = d.wings != Wings::Folded && g.has_wings();
     let look = WingLook::of(g.minors.hide);
     let p = proportions(g);
-    let swell = Fx::ONE.add(d.swell).max(fx(1, 2));
+    let swell = Fx::ONE.add(d.swell).add(d.curl.mul(fx(1, 6))).max(fx(1, 2));
     let (len, torso, half_w, half_h) = (p.len, p.torso, p.half_w.mul(swell), p.half_h.mul(swell));
     let pitch = q.pitch.add(d.pitch);
     let along = v3(cos_turns(pitch), sin_turns(pitch), Fx::ZERO);
@@ -861,6 +1001,22 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             ),
         );
     }
+    if g.minors.back == Back::Sail {
+        // A fin: a thin plate standing over the spine two and a half
+        // half-depths over it, a third of the torso long: tall and
+        // narrow from the side.
+        r.along(
+            "sail",
+            root,
+            v3(torso.mul(fx(1, 4)), half_h.mul(fx(11, 5)), Fx::ZERO),
+            along,
+            v3(
+                torso.mul(fx(3, 20)),
+                half_h.mul(fx(13, 10)),
+                half_w.mul(fx(1, 8)).max(fx(1, 100)),
+            ),
+        );
+    }
     if p.shell {
         r.along(
             "shell",
@@ -898,33 +1054,57 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         let h = r.bone("head", n2, neck_dir.scale(head_half), 0);
         // The neck runs the whole way from the body to the head, in two
         // overlapping pieces: a stalk on a body stood up.
-        let stalk = if g.stance == Stance::Upright {
+        let stalk = if g.form.neck > 0 {
+            // A long neck is a column, nearly as thick as the head is deep
+            // (vocabulary round): a stalk read as a flagpole.
+            fx(9, 10)
+        } else if g.stance == Stance::Upright {
             fx(1, 3)
         } else {
             fx(3, 5)
         };
-        r.along(
-            "neck",
-            n,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
-        r.along(
-            "neck",
-            n2,
-            neck_dir.scale(neck_len.mul(fx(1, 4))),
-            neck_dir,
-            v3(
-                neck_len.mul(fx(3, 10)),
-                head_half.mul(stalk),
-                head_half.mul(stalk),
-            ),
-        );
+        // The bones are the joints: `n` is half a neck out from the thorax,
+        // `n2` a whole one, so a box a quarter of the neck ahead of its bone
+        // floats off the body (the long neck's bug). A long neck is drawn
+        // from the thorax to the head's centre instead -- one piece the first
+        // half and a second to the head -- and the necks of every body
+        // without the gene are as they were.
+        if g.form.neck > 0 {
+            let lap = head_half.mul(fx(1, 2));
+            let half = neck_len.mul(fx(1, 4));
+            r.along(
+                "neck",
+                n,
+                neck_dir.scale(half.neg()),
+                neck_dir,
+                v3(half.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+            // From half a neck out to the head's centre, hung on the second
+            // bone; `n2` is `far` less the half neck from its own start.
+            let far = neck_len.mul(fx(1, 2)).add(head_half);
+            let mid = far.mul(fx(1, 2));
+            r.along(
+                "neck",
+                n2,
+                neck_dir.scale(mid.sub(neck_len.mul(fx(1, 2)))),
+                neck_dir,
+                v3(mid.add(lap), head_half.mul(stalk), head_half.mul(stalk)),
+            );
+        } else {
+            for bone in [n, n2] {
+                r.along(
+                    "neck",
+                    bone,
+                    neck_dir.scale(neck_len.mul(fx(1, 4))),
+                    neck_dir,
+                    v3(
+                        neck_len.mul(fx(3, 10)),
+                        head_half.mul(stalk),
+                        head_half.mul(stalk),
+                    ),
+                );
+            }
+        }
         // Stood up, the neck is a stalk and the head wider than it
         // (exploration 0033). The head stays on the neck's line here, where
         // a bite is aimed by it; the growing carries it level
@@ -967,6 +1147,25 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                     head_half.mul(fx(3, 5)),
                     head_half.mul(fx(1, 2)),
                     head_half.mul(fx(1, 5)),
+                ),
+            );
+        }
+        Crown::Frill => {
+            // One flat plate behind the skull, standing across the neck's
+            // line and as wide as the torso: wide at the top from the front.
+            r.along(
+                "frill",
+                head,
+                neck_dir.scale(head_half.mul(fx(-4, 5))).add(v3(
+                    Fx::ZERO,
+                    head_half.mul(fx(5, 4)),
+                    Fx::ZERO,
+                )),
+                neck_dir,
+                v3(
+                    head_half.mul(fx(1, 3)),
+                    head_half.mul(fx(5, 2)),
+                    half_w.mul(fx(7, 5)).max(head_half.mul(fx(5, 2))),
                 ),
             );
         }
@@ -1599,7 +1798,26 @@ fn build(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             let up = r.segment(n0, hip, upper, girth);
             let lo = r.segment(n1, knee, lower, girth);
             // The foot sits on the floor: its box rises from the sole.
-            let foot_half = v3(girth.mul(fx(3, 2)), girth.mul(fx(1, 2)), girth);
+            let foot_half = match pair.tip {
+                // A fin is a blade: broad across, thin through.
+                Tip::Fin => v3(
+                    girth.mul(fx(3, 1)),
+                    girth.mul(fx(1, 4)),
+                    girth.mul(fx(5, 2)),
+                ),
+                // A sucker is a disc, a hook a thin curved claw.
+                Tip::Sucker => v3(
+                    girth.mul(fx(2, 1)),
+                    girth.mul(fx(1, 3)),
+                    girth.mul(fx(2, 1)),
+                ),
+                Tip::Hook => v3(
+                    girth.mul(fx(2, 1)),
+                    girth.mul(fx(1, 4)),
+                    girth.mul(fx(1, 3)),
+                ),
+                _ => v3(girth.mul(fx(3, 2)), girth.mul(fx(1, 2)), girth),
+            };
             r.boxed(
                 names[2],
                 foot_bone,
@@ -2082,6 +2300,15 @@ pub enum MoveKind {
     /// Up out of it, under where it was aimed: the floor churns there
     /// through the whole windup, and that is the tell.
     Erupt,
+    /// **Down from the roof onto you** (generator A4): a clinger hanging
+    /// from the ceiling lets go. Only played from a roof.
+    Drop,
+    /// **Curled into a ball** (generator A6): armoured outside, nothing
+    /// reaching out of it. A guard that is a shape.
+    Curl,
+    /// **A kind of magic, as an animal does it** (generator C3): which one
+    /// is [`super::organ::Magic`], in the genome.
+    Conjure,
     // the back and hide
     SpikeSpray,
     QuillFling,
@@ -2147,6 +2374,9 @@ impl MoveKind {
             Shoulder => (18, 60, Pace::Even),
             Rush => (32, 110, Pace::Heavy),
             Burrow => (36, 0, Pace::Heavy),
+            Drop => (30, 140, Pace::Heavy),
+            Curl => (12, 0, Pace::Quick),
+            Conjure => (30, 100, Pace::Even),
             Erupt => (44, 170, Pace::Heavy),
             SpikeSpray => (34, 60, Pace::Even),
             QuillFling => (20, 50, Pace::Quick),
@@ -2211,6 +2441,9 @@ impl MoveKind {
             Wallow => "wallow",
             Shrug => "shrug",
             Shed => "shed",
+            Drop => "drop",
+            Curl => "curl",
+            Conjure => "conjure",
         }
     }
 }
@@ -2236,6 +2469,9 @@ pub const MAX_MOVES: usize = 20;
 pub struct MoveSet {
     pub items: [Option<MoveSpec>; MAX_MOVES],
     pub count: usize,
+    /// **The guard**: a move the plan gave rose past [`MAX_MOVES`] and was
+    /// dropped. Asserted false by `tests/breed.rs`.
+    pub overflow: bool,
 }
 
 impl MoveSet {
@@ -2253,9 +2489,14 @@ impl MoveSet {
 
     /// Add a move, if it is not there and there is room.
     pub fn push(&mut self, spec: MoveSpec) {
-        if !self.has(spec.kind) && self.count < MAX_MOVES {
+        if self.has(spec.kind) {
+            return;
+        }
+        if self.count < MAX_MOVES {
             self.items[self.count] = Some(spec);
             self.count += 1;
+        } else {
+            self.overflow = true;
         }
     }
 }
@@ -2268,7 +2509,11 @@ struct Deriver<'a> {
 
 impl Deriver<'_> {
     fn add(&mut self, kind: MoveKind, reach: Fx) {
-        if self.set.has(kind) || self.set.count >= MAX_MOVES {
+        if self.set.has(kind) {
+            return;
+        }
+        if self.set.count >= MAX_MOVES {
+            self.set.overflow = true;
             return;
         }
         self.set.items[self.set.count] = Some(spec_for(self.g, kind, reach));
@@ -2293,11 +2538,27 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     // may be, and a small quick body's bite is slowed to it.
     // An answer that takes time to do -- a jump has to rise clear --
     // needs that much more tell.
-    let answer = super::strike::answer(kind);
+    let answer = super::strike::answer_for(g, kind);
+    // What a kind of magic does to a body: the shadow's blink and the dark's
+    // eye hit nothing, the air is a rap.
+    let damage = if kind == MoveKind::Conjure {
+        match g.organ.magic {
+            super::Magic::Shadow | super::Magic::Dark | super::Magic::None => 0,
+            super::Magic::Air => damage / 3,
+            _ => damage,
+        }
+    } else {
+        damage
+    };
     if damage > 0 && !answer.positional() {
         startup = startup.max(HUMAN_REACTION_FRAMES as i32 + super::strike::lead(answer));
     }
-    let active = (startup / 3).max(2);
+    // A ball stays a ball: the curl holds for six windups before it opens.
+    let active = if kind == MoveKind::Curl {
+        startup * 6
+    } else {
+        (startup / 3).max(2)
+    };
     // Every move holds still long enough after it to be punished
     // (§1.9): a third of its recovery, never under eight frames.
     let recovery = Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24);
@@ -2315,6 +2576,15 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     if matches!(kind, MoveKind::Guard | MoveKind::Parry) {
         weight = s.guard;
     }
+    // The one that teaches the dodge says so for a second, and it is felt.
+    let (startup, damage) = if kind == MoveKind::Conjure && super::homes::teaches(g) {
+        (
+            crate::tuning::teach_warning(),
+            crate::tuning::teach_damage(),
+        )
+    } else {
+        (startup, damage)
+    };
     MoveSpec {
         kind,
         startup,
@@ -2323,6 +2593,56 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         damage,
         reach,
         weight: super::unit(weight),
+    }
+}
+
+/// **What a genome costs against the caps** (the guard): the bones, parts,
+/// legs and moves it builds to, and whether any was dropped. Nothing is
+/// allocated. `tests/breed.rs` asserts [`Budget::overflow`] false for every
+/// archetype and every gene's extremes, so a generator can never bake a
+/// creature that silently lost a leg.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Budget {
+    pub bones: usize,
+    pub parts: usize,
+    pub legs: usize,
+    pub moves: usize,
+    pub overflow: bool,
+}
+
+/// The body at rest and the full kit, counted against the caps.
+pub fn budget(g: &Genome) -> Budget {
+    budget_in(g, &super::posture::posture(g))
+}
+
+/// [`budget`] for a posture already solved: the generator measures a
+/// candidate's budget and its reads from one posture, not two.
+pub fn budget_in(g: &Genome, q: &super::posture::Posture) -> Budget {
+    let q = *q;
+    let body = body_in(g, &q);
+    let (_, moves, kit_over) = super::strike::kit_checked(g, &q);
+    Budget {
+        bones: body.bone_count,
+        parts: body.part_count,
+        legs: body.leg_count,
+        moves,
+        overflow: body.overflow || kit_over,
+    }
+}
+
+/// **Does it all fit?** [`budget`]'s answer without working out a motion for
+/// each move, which is nearly all of what that costs: `moves` here is what it is
+/// given, before one it could not make is taken away.
+pub fn fits(g: &Genome) -> Budget {
+    let q = super::posture::posture(g);
+    let body = body_in(g, &q);
+    let set = super::strike::given(g, &q, &body);
+    Budget {
+        bones: body.bone_count,
+        parts: body.part_count,
+        legs: body.leg_count,
+        moves: set.iter().count(),
+        overflow: body.overflow || set.overflow,
     }
 }
 
@@ -2336,10 +2656,19 @@ pub fn moves(g: &Genome) -> MoveSet {
         set: MoveSet {
             items: [None; MAX_MOVES],
             count: 0,
+            overflow: false,
         },
     };
     let s = &g.sliders;
     let head_reach = len.mul(fx(1, 4));
+
+    // The organs (generator Pass C): a spit, and a kind of magic.
+    if g.organ.spit {
+        d.add(MoveKind::Spit, organs::spit_reach(len));
+    }
+    if g.organ.magic != super::Magic::None {
+        d.add(MoveKind::Conjure, organs::conjure_reach(g.organ.magic, len));
+    }
 
     // The jaw.
     match g.minors.jaw {
@@ -2454,7 +2783,10 @@ pub fn moves(g: &Genome) -> MoveSet {
     }
     if g.stance == Stance::Limbless {
         d.add(MoveKind::RiseBite, len.mul(fx(1, 2)));
-        d.add(MoveKind::BreachDive, len.mul(Fx::from_int(2)));
+        // A dive into the ground is for a body that goes under it.
+        if d.caps.burrows {
+            d.add(MoveKind::BreachDive, len.mul(Fx::from_int(2)));
+        }
         d.add(MoveKind::Spit, len);
         if g.segments.tail != Tail::None {
             d.add(MoveKind::Lash, len.mul(fx(1, 2)));
@@ -2463,6 +2795,12 @@ pub fn moves(g: &Genome) -> MoveSet {
     if d.caps.burrows {
         d.add(MoveKind::Burrow, Fx::ZERO);
         d.add(MoveKind::Erupt, len.mul(fx(3, 2)).max(Fx::from_int(4)));
+    }
+    if d.caps.clings {
+        d.add(MoveKind::Drop, len.mul(fx(3, 2)));
+    }
+    if d.caps.rolls {
+        d.add(MoveKind::Curl, Fx::ZERO);
     }
     if d.caps.mountable {
         d.add(MoveKind::Shake, Fx::ZERO);
@@ -2492,7 +2830,7 @@ pub fn moves(g: &Genome) -> MoveSet {
             }
         }
         Back::Burden => d.add(MoveKind::Shrug, len.mul(fx(1, 2))),
-        Back::Plain => {}
+        Back::Plain | Back::Sail => {}
     }
     if g.minors.hide == Hide::Shell {
         d.add(MoveKind::Shed, len.mul(fx(1, 2)));
@@ -2508,4 +2846,48 @@ pub fn moves(g: &Genome) -> MoveSet {
         d.add(MoveKind::Guard, Fx::ZERO);
     }
     d.set
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame remembered is the frame worked out, asked again, and asked
+    /// after thousands of others have been through the same places.
+    #[test]
+    fn a_frame_remembered_is_the_frame_worked_out() {
+        let axes: Vec<V3> = (0..60_000u32)
+            .map(|k| {
+                let turn = |k: u32| Fx::from_raw((k.wrapping_mul(0x9E37_79B1) >> 16) as i32);
+                let (yaw, pitch) = (turn(k), turn(k ^ 0x5555));
+                v3(
+                    cos_turns(pitch).mul(cos_turns(yaw)),
+                    sin_turns(pitch),
+                    cos_turns(pitch).mul(sin_turns(yaw)),
+                )
+            })
+            .chain([
+                V3::ZERO,
+                v3(Fx::ONE, Fx::ZERO, Fx::ZERO),
+                v3(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                v3(Fx::ZERO, Fx::ONE.neg(), Fx::ZERO),
+            ])
+            .collect();
+        for _ in 0..2 {
+            for pair in axes.windows(2) {
+                for a in [pair[0], pair[1], pair[0]] {
+                    let worked = if a == v3(Fx::ONE, Fx::ZERO, Fx::ZERO) {
+                        // Laid out by hand, as it always was.
+                        (
+                            v3(Fx::ZERO, Fx::ZERO, Fx::ONE.neg()),
+                            v3(Fx::ZERO, Fx::ONE, Fx::ZERO),
+                        )
+                    } else {
+                        frame_worked_out(a)
+                    };
+                    assert_eq!(frame(a), worked, "{a:?}");
+                }
+            }
+        }
+    }
 }

@@ -1,0 +1,18 @@
+start underfall champion
+do approach m0 40s
+do approach m0 60s
+do approach m0 40s
+do approach m0 40s
+do approach m0 40s
+do attack m0 10s
+do attack m0 10s; do attack m0 10s; do attack m0 10s; do attack m0 10s; do attack m0 10s; do attack m0 10s
+do dodge b; do attack m0 2s
+do dodge b; do attack m0 2s
+look 150 0; step 90
+look 330 0; step 300
+do attack m0 5s
+do goto -16.5 116.2 20s
+do goto -38.7 100.5 30s
+do goto -42 94 20s
+look 205 0; do goto -44 86 20s
+do attack m0 6s

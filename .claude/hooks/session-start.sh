@@ -14,4 +14,9 @@ cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}"
 mkdir -p target
 ./scripts/setup-tools.sh desktop > target/setup-tools-desktop.log 2>&1 \
   || echo "setup-tools.sh desktop failed; see target/setup-tools-desktop.log" >&2
+
+# Compile the outside libraries a new container has none of, and the blind
+# playtester's binary (rig/play-mcp.py) first of all: detached, low priority,
+# never waited for. `./scripts/warm.sh --state` says how far it is.
+nohup setsid nice -n 10 ./scripts/warm.sh > target/play-build.log 2>&1 < /dev/null &
 exit 0

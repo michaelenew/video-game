@@ -113,6 +113,10 @@ pub struct Anatomy {
     /// own end's radius, rather than flat: a bred body's limb segments meet
     /// joint to joint, and flat ends there read as pipes.
     pub capsules: bool,
+    /// A sinew is never fatter than the part it holds, so a thin limb is
+    /// drawn as thin as it is hit. The baked bred bodies only
+    /// ([`crate::bred::fleshed`]).
+    pub slim: bool,
     pub build: crate::species::Build,
     pub look: Look,
 }
@@ -135,6 +139,7 @@ impl Anatomy {
             roles: vec![None; parts.len()],
             shapes: vec![None; parts.len()],
             capsules: false,
+            slim: false,
             parts,
             rest,
             frames,
@@ -224,11 +229,9 @@ struct Lump {
     /// -1): what its contour is laid along.
     long: usize,
     root: f32,
-    /// The shape it is grown in (`crate::contour`), and which way is up and
-    /// forward for it, in the box's frame.
+    /// The shape it is grown in (`crate::contour`), and the plane across it.
     contour: crate::contour::Contour,
-    up: Vec3,
-    fwd: Vec3,
+    across: crate::contour::Across,
     /// Its bounds in the world, grown by the blend's reach.
     lo: Vec3,
     hi: Vec3,
@@ -249,12 +252,11 @@ impl Lump {
         let at = |q: Vec3| {
             crate::contour::distance(
                 &self.contour,
+                &self.across,
                 q,
                 self.half,
                 self.long,
                 self.root,
-                self.up,
-                self.fwd,
             )
         };
         let over = q[self.long].abs() - self.half[self.long];
@@ -285,8 +287,50 @@ impl Lump {
         d + depth * smoothstep(0.92, 0.7, end) * (groove - 0.25 * f * self.root.signum())
     }
 
+    /// **What [`distance`](Self::distance) is certainly no less than** at any
+    /// point within `r` of `p`, for a fraction of what it costs. Every way
+    /// that function ends is at least the distance across the part: past an
+    /// end it is that or more, and a capsule's end is that at the end's own
+    /// section. The rings take at most their depth and a quarter off it.
+    fn least(&self, p: Vec3, r: f32) -> f32 {
+        let q = self.to_local.transform_point3(p) - self.middle;
+        self.across.between(q, r).0 - self.groove() * 1.25
+    }
+
+    /// **What it is certainly no more than.** Beside the part it is the
+    /// distance across it or how far inside the ends the point is, whichever
+    /// is more; past an end nothing is said.
+    fn most(&self, p: Vec3, r: f32) -> Option<f32> {
+        let q = self.to_local.transform_point3(p) - self.middle;
+        let along = q[self.long].abs() - self.half[self.long] + r;
+        (along <= 0.0).then(|| self.across.between(q, r).1.max(along) + self.groove())
+    }
+
+    /// How deep its rings are, where it has any.
+    fn groove(&self) -> f32 {
+        if self.rings.0 > 0.0 {
+            self.rings.1.abs()
+        } else {
+            0.0
+        }
+    }
+
+    /// The most its armour can stand off it (`crate::carapace::thickness`).
+    fn armour(&self) -> f32 {
+        self.shell.map_or(0.0, |s| s.thick.abs() * 2.2)
+    }
+
     fn near(&self, p: Vec3) -> bool {
         p.cmpge(self.lo).all() && p.cmple(self.hi).all()
+    }
+
+    /// Whether any point within `r` of `p` is near it, and whether all are.
+    fn reaches(&self, p: Vec3, r: f32) -> bool {
+        (p + r).cmpge(self.lo).all() && (p - r).cmple(self.hi).all()
+    }
+
+    fn holds(&self, p: Vec3, r: f32) -> bool {
+        (p - r).cmpge(self.lo).all() && (p + r).cmple(self.hi).all()
     }
 }
 
@@ -360,6 +404,15 @@ impl Sinew {
 
     fn near(&self, p: Vec3) -> bool {
         p.cmpge(self.lo).all() && p.cmple(self.hi).all()
+    }
+
+    /// Whether any point within `r` of `p` is near it, and whether all are.
+    fn reaches(&self, p: Vec3, r: f32) -> bool {
+        (p + r).cmpge(self.lo).all() && (p - r).cmple(self.hi).all()
+    }
+
+    fn holds(&self, p: Vec3, r: f32) -> bool {
+        (p - r).cmpge(self.lo).all() && (p + r).cmple(self.hi).all()
     }
 }
 
@@ -563,6 +616,20 @@ fn longest(half: Vec3) -> usize {
 
 /// Grow `sp`'s body. `None` for a species with no part that makes one.
 pub fn grow(sp: &Anatomy) -> Option<Grown> {
+    grow_at(sp, CELLS)
+}
+
+/// [`grow`] at a grid of `cells` across the body's longest side: the detail
+/// the body is cut at. A herd of ten is drawn at a hundred and fifty, a
+/// creature that fills the screen at the full [`CELLS`] -- the cost of a body
+/// is its vertices, and a herd pays it ten times.
+pub fn grow_at(sp: &Anatomy, cells: f32) -> Option<Grown> {
+    grow_with(sp, cells, true)
+}
+
+/// [`grow_at`], with the grid worked out at every point (`skip` false) or
+/// only where the surface could be. The two grow the same body.
+pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
     let rest = sp.rest.clone();
     let indices: Vec<usize> = (0..sp.parts.len()).filter(|&i| in_body(sp, i)).collect();
     if indices.is_empty() {
@@ -744,6 +811,7 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
                 31 + i as u32 * 7,
             )
         };
+        let contour = contour_of(sp, i, &rest);
         lumps.push((
             i,
             Lump {
@@ -752,9 +820,8 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
                 half,
                 long,
                 root,
-                contour: contour_of(sp, i, &rest),
-                up: up_local,
-                fwd: fwd_local,
+                contour,
+                across: crate::contour::Across::new(&contour, half, long, up_local, fwd_local),
                 lo: plo - reach - Vec3::splat(build.armour * 2.0 + cap),
                 hi: phi + reach + Vec3::splat(build.armour * 2.0 + cap),
                 bone: s.bone,
@@ -825,6 +892,18 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
             .map(|(_, l)| l.half.min_element() * 2.0)
             .fold(f32::MAX, f32::min)
     };
+    // **A sinew is never fatter than the part it holds**, on a `slim` body:
+    // at least `blend` of the whole body swelled a thin
+    // limb to three times the box it is hit as. The floor is what the grid
+    // can still hold.
+    let grid = (hi - lo).max_element() / cells;
+    let least = |half: f32| {
+        if sp.slim {
+            blend.min(half.max(grid * 0.75))
+        } else {
+            blend
+        }
+    };
     let mut sinew = |a: Vec3, b: Vec3, radius: f32| {
         let r = Vec3::splat(radius + blend * 1.5);
         sinews.push(Sinew {
@@ -849,7 +928,7 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
             } else {
                 thin_parent
             }) * SINEW;
-            sinew(joint, parent, radius.max(blend));
+            sinew(joint, parent, radius.max(least(thin * 0.5)));
         }
         for (_, l) in lumps.iter().filter(|(_, l)| l.bone == b) {
             // The part's middle in its own frame -- which for a species is
@@ -858,7 +937,7 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
             sinew(
                 joint,
                 middle,
-                (l.half.min_element() * 2.0 * SINEW).max(blend),
+                (l.half.min_element() * 2.0 * SINEW).max(least(l.half.min_element())),
             );
         }
     }
@@ -1052,9 +1131,12 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
         lo = lo.min(c.lo);
         hi = hi.max(c.hi);
     }
-    let margin = Vec3::splat(blend * 2.0 + build.armour * 3.0 + 0.3);
+    // A slim body's grid is not mostly empty room: a small one's thin parts
+    // need the cells.
+    let room = if sp.slim { 0.08 } else { 0.3 };
+    let margin = Vec3::splat(blend * 2.0 + build.armour * 3.0 + room);
     let (lo, hi) = (lo - margin, hi + margin);
-    let cell = (hi - lo).max_element() / CELLS;
+    let cell = (hi - lo).max_element() / cells;
     let n = ((hi - lo) / cell).ceil().as_uvec3() + UVec3::ONE;
     let (nx, ny, nz) = (n.x as usize, n.y as usize, n.z as usize);
     let at = |i: usize, j: usize, k: usize| lo + Vec3::new(i as f32, j as f32, k as f32) * cell;
@@ -1093,6 +1175,9 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
             (h / wsum, g / wsum, o / wsum)
         }
     };
+    // How far what the boxes do not say joins the rest: metres, for a body
+    // of the cast's size, and no more than the parts' own on a slim one.
+    let joined = if sp.slim { blend.min(0.15) } else { 0.15 };
     let field = |p: Vec3| {
         let mut d = f32::MAX;
         let mut near: [(f32, usize); 8] = [(f32::MAX, 0); 8];
@@ -1119,7 +1204,7 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
         for s in extras.iter().chain(&crests) {
             if s.near(p) {
                 let e = s.distance(p);
-                d = if d == f32::MAX { e } else { smin(d, e, 0.15) };
+                d = if d == f32::MAX { e } else { smin(d, e, joined) };
             }
         }
         for s in &digits {
@@ -1130,6 +1215,54 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
         }
         if d == f32::MAX { cell * 4.0 } else { d }
     };
+    // **Which side of the surface every point within `r` of `p` is certainly
+    // on**: 1 outside, -1 inside, 0 not certain. The field's own steps, in
+    // its own order, on what each part's distance is certainly no less than
+    // (or no more than). `smin` rises with either of its distances, so each
+    // step keeps the order; and it is never more than the lesser of them, so
+    // a part that is near only some of the points is joined for the least
+    // and left out for the most. A millimetre is far more than the rounding.
+    let side = |p: Vec3, r: f32| -> f32 {
+        let join = |d: Option<f32>, e: f32, k: f32| Some(d.map_or(e, |d| smin(d, e, k)));
+        let joins = [
+            (&sinews, blend),
+            (&extras, joined),
+            (&crests, joined),
+            (&digits, 0.05),
+        ];
+        let mut least: Option<f32> = None;
+        let mut armour = 0.0f32;
+        for (_, l) in lumps.iter().filter(|(_, l)| l.reaches(p, r)) {
+            least = join(least, l.least(p, r), blend);
+            armour = armour.max(l.armour());
+        }
+        least = least.map(|d| d - armour);
+        for (of, k) in joins {
+            for s in of.iter().filter(|s| s.reaches(p, r)) {
+                least = join(least, s.distance(p) - r, k);
+            }
+        }
+        match least {
+            None => return 1.0,
+            Some(d) if d > 1e-3 => return 1.0,
+            _ => {}
+        }
+        let mut most: Option<f32> = None;
+        for (_, l) in lumps.iter().filter(|(_, l)| l.holds(p, r)) {
+            if let Some(d) = l.most(p, r) {
+                most = join(most, d, blend);
+            }
+        }
+        for (of, k) in joins {
+            for s in of.iter().filter(|s| s.holds(p, r)) {
+                most = join(most, s.distance(p) + r, k);
+            }
+        }
+        match most {
+            Some(d) if d < -1e-3 => -1.0,
+            _ => 0.0,
+        }
+    };
     // How much a point is a soft place's flesh.
     let softness = |p: Vec3| {
         crests
@@ -1138,11 +1271,51 @@ pub fn grow(sp: &Anatomy) -> Option<Grown> {
             .fold(0.0f32, f32::max)
     };
     let mut f = vec![0.0f32; nx * ny * nz];
+    let mut certain = vec![true; f.len()];
     let id = |i: usize, j: usize, k: usize| (k * ny + j) * nx + i;
+    // What is read off the grid is which side of the surface each point is,
+    // and, in a cell the surface crosses, the field at its corners. So a
+    // point whose side is certain holds only its side, unless a neighbour is
+    // on the other one.
+    if skip {
+        const BLOCK: usize = 6;
+        let reach = Vec3::splat((BLOCK - 1) as f32 * 0.5 * cell);
+        for (k0, j0, i0) in (0..nz).step_by(BLOCK).flat_map(|k| {
+            (0..ny)
+                .step_by(BLOCK)
+                .flat_map(move |j| (0..nx).step_by(BLOCK).map(move |i| (k, j, i)))
+        }) {
+            // A hair over, for the rounding of a point's own place.
+            let all = side(at(i0, j0, k0) + reach, reach.length() * 1.001);
+            for k in k0..(k0 + BLOCK).min(nz) {
+                for j in j0..(j0 + BLOCK).min(ny) {
+                    for i in i0..(i0 + BLOCK).min(nx) {
+                        let p = at(i, j, k);
+                        let one = if all == 0.0 { side(p, 0.0) } else { all };
+                        f[id(i, j, k)] = if one == 0.0 { field(p) } else { one };
+                        certain[id(i, j, k)] = one != 0.0;
+                    }
+                }
+            }
+        }
+    }
+    let inside: Vec<bool> = f.iter().map(|d| *d < 0.0).collect();
     for k in 0..nz {
         for j in 0..ny {
             for i in 0..nx {
-                f[id(i, j, k)] = field(at(i, j, k));
+                let v = id(i, j, k);
+                if !certain[v] {
+                    continue;
+                }
+                let alone = (k.saturating_sub(1)..=(k + 1).min(nz - 1)).all(|c| {
+                    (j.saturating_sub(1)..=(j + 1).min(ny - 1)).all(|b| {
+                        let row = id(i.saturating_sub(1), b, c)..=id((i + 1).min(nx - 1), b, c);
+                        inside[row].iter().all(|s| *s == inside[v])
+                    })
+                });
+                if !alone || !skip {
+                    f[v] = field(at(i, j, k));
+                }
             }
         }
     }

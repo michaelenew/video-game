@@ -31,6 +31,7 @@ use bevy::render::mesh::MeshVertexBufferLayoutRef;
 use bevy::render::render_resource::{
     AsBindGroup, CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError,
 };
+use sim::breed::world;
 use sim::monster::{Doing, MAX_MONSTERS, Monster};
 use sim::species::{self as kinds, SpeciesId};
 
@@ -342,7 +343,11 @@ pub fn paint_parts(
             *visible = hidden();
             continue;
         };
-        if *seen == Visibility::Hidden || !whole || crate::grown::covers(beast.sp(), of.0) {
+        if *seen == Visibility::Hidden
+            || !whole
+            || crate::grown::covers(beast.sp(), of.0)
+            || crate::brackenmaw::covers(limb.0, beast.species)
+        {
             *visible = hidden();
             continue;
         }
@@ -500,7 +505,8 @@ pub fn place(
             continue;
         }
         // **Drawn as the grown body** (`grown`): the part is the body there.
-        if crate::grown::covers(beast.sp(), index) {
+        if crate::grown::covers(beast.sp(), index) || crate::brackenmaw::covers(slot, beast.species)
+        {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -572,7 +578,7 @@ pub fn place(
             *visible = Visibility::Hidden;
             continue;
         }
-        if crate::grown::grows(beast.species) {
+        if crate::grown::grows(beast.species) || crate::brackenmaw::covers(slot, beast.species) {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -916,11 +922,34 @@ pub fn signs(
     // your heels is the point: the character's own body would hide it.
     let crowd = &sim.cur.critters;
     let ghost = sim.cur.apparition();
+    let terrain = sim.cur.terrain();
+    // What each stone creature is doing, once, for its two sets of markers.
+    let stones: [Option<sim::breed::stone::Cue>; world::LIVE] = std::array::from_fn(|i| {
+        sim.cur
+            .bred
+            .on
+            .then(|| {
+                world::stone_cue(
+                    &sim.cur.bred.live[i],
+                    sim.cur.frame as i32,
+                    sim.cur.map_origin(),
+                    &terrain,
+                )
+            })
+            .flatten()
+    });
     let coming: [Option<sim::monster::Telegraph>; SIGN_SLOTS] = std::array::from_fn(|slot| {
         // The last set: a body drawn that is not in the world marks the
         // floor its rear would, exactly as a real one does.
         if slot == SIGN_SLOTS - 1 {
             return ghost.and_then(|(m, _)| m.telegraph());
+        }
+        // **A stone creature's attack**, in two sets of markers a slot
+        // (`view::wild::stone_marks`): the same machinery, from the cue the
+        // hit is drawn from.
+        if (BRED_FIRST..BRED_FIRST + 2 * world::LIVE).contains(&slot) {
+            let (live, which) = ((slot - BRED_FIRST) / 2, (slot - BRED_FIRST) % 2);
+            return view::wild::stone_marks(&stones[live]?)[which];
         }
         if slot >= MAX_MONSTERS {
             let c = crowd.get(slot - MAX_MONSTERS)?;
@@ -938,7 +967,6 @@ pub fn signs(
             .filter(|t| !(t.live && beast.is_some_and(|b| b.hit_used)))
     });
 
-    let terrain = sim.cur.terrain();
     for (mark, of, mut transform, mut visible, mut material) in marks.iter_mut() {
         let Some(t) = coming[of.0] else {
             *visible = Visibility::Hidden;
@@ -1127,7 +1155,11 @@ pub fn signs(
 
 /// How many sets of floor markers there are: one per creature slot, then one
 /// per critter slot, then one for an apparition (`World::apparition`).
-const SIGN_SLOTS: usize = MAX_MONSTERS + sim::critter::MAX_CRITTERS + 1;
+const SIGN_SLOTS: usize = BRED_FIRST + 2 * world::LIVE + 1;
+
+/// Where the bred creatures' sets of markers begin: two a live slot, after
+/// the critters'.
+const BRED_FIRST: usize = MAX_MONSTERS + sim::critter::MAX_CRITTERS;
 
 /// Just off the floor, so the marker is not fighting it for the same depth.
 const FLOOR: f32 = 0.03;
@@ -1236,22 +1268,23 @@ pub struct Bodies {
 #[derive(Component)]
 pub struct Body;
 
-/// Grow every species that has a body, and give every slot the entities to
-/// draw one.
+/// Ask for every formed body, and give every slot the entities to draw one.
+/// The species' own bodies come from their files ([`install_models`]), or are
+/// grown if those do not ([`grow_stand_ins`]).
 pub fn setup_bodies(
     mut commands: Commands,
     server: Res<AssetServer>,
-    mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
-    mut binds: ResMut<Assets<bevy::render::mesh::skinning::SkinnedMeshInverseBindposes>>,
     mut brushes: ResMut<Assets<crate::brushwork::Brushwork>>,
 ) {
-    let mut species: Vec<Option<Species>> = (0..kinds::COUNT).map(|_| None).collect();
+    let species: Vec<Option<Species>> = (0..kinds::COUNT).map(|_| None).collect();
     let mut arriving = Arriving::default();
+    let mut any = false;
     for sp in kinds::all() {
         if !crate::grown::grows(sp.id) {
             continue;
         }
+        any = true;
         if let Some(file) = crate::grown::model_of(sp.id) {
             let mesh = server.load(
                 bevy::gltf::GltfAssetLabel::Primitive {
@@ -1269,28 +1302,9 @@ pub fn setup_bodies(
             );
             arriving.0.push((sp.id, mesh, material));
         }
-        let Some(grown) = crate::grown::grow(&crate::grown::Anatomy::of_species(sp)) else {
-            continue;
-        };
-        // The sinews join every part along the skeleton, so nothing should
-        // ever be cut off; a species that loses cells here has a gap worth
-        // looking at (`docs/design/exploration/0027_contours.md`).
-        if grown.dropped > 0 {
-            eprintln!(
-                "{}: {} cells of body not joined to the rest were dropped",
-                sp.name, grown.dropped
-            );
-        }
-        species[sp.id.0 as usize] = Some(Species::made(
-            sp,
-            grown,
-            &mut meshes,
-            &mut binds,
-            &mut skins,
-        ));
     }
     commands.insert_resource(arriving);
-    if species.iter().all(Option::is_none) {
+    if !any {
         commands.insert_resource(Bodies {
             species,
             slots: Vec::new(),
@@ -1300,8 +1314,10 @@ pub fn setup_bodies(
     let brush = brushes.add(crate::brushwork::creature_brush());
     let mut slots = Vec::new();
     for slot in 0..BODIES {
+        // A creature the fighters can strike has a slot of the health bars.
+        let of = || crate::hitfx::Of::new(crate::hitfx::Who::Monster(slot));
         let joints: Vec<Entity> = (0..sim::beast::MAX_BONES)
-            .map(|_| commands.spawn(Transform::default()).id())
+            .map(|_| commands.spawn((Transform::default(), of())).id())
             .collect();
         let hide = skins.add(crate::still::skin(StandardMaterial {
             base_color: if slot == 0 {
@@ -1321,6 +1337,7 @@ pub fn setup_bodies(
                 Visibility::Hidden,
                 Body,
                 bevy::render::view::NoFrustumCulling,
+                of(),
             ))
             .id();
         let strokes = commands
@@ -1342,6 +1359,71 @@ pub fn setup_bodies(
         });
     }
     commands.insert_resource(Bodies { species, slots });
+}
+
+/// **Grow a body for a species whose formed one has not come**, one a call
+/// (`crate::load`); true once every species that has a body has one. A file
+/// still on its way is waited for while there is patience: what is grown in
+/// its place is thrown away as soon as it lands.
+#[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are what it reads
+pub fn grow_stand_ins(
+    mut loading: ResMut<crate::load::Loading>,
+    server: Res<AssetServer>,
+    arriving: Res<Arriving>,
+    mut bodies: ResMut<Bodies>,
+    standard: Res<Assets<StandardMaterial>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
+    mut binds: ResMut<Assets<bevy::render::mesh::skinning::SkinnedMeshInverseBindposes>>,
+    mut failed: Local<Vec<SpeciesId>>,
+) -> bool {
+    let mut all = true;
+    for sp in kinds::all() {
+        if !crate::grown::grows(sp.id)
+            || bodies.species[sp.id.0 as usize].is_some()
+            || failed.contains(&sp.id)
+        {
+            continue;
+        }
+        if let Some((_, hide, material)) = arriving.0.iter().find(|a| a.0 == sp.id) {
+            // Arrived and not yet put in place, or worth waiting for.
+            if (meshes.contains(hide) && standard.contains(material))
+                || !(loading.out_of_patience() || server.load_state(hide).is_failed())
+            {
+                all = false;
+                continue;
+            }
+        }
+        if crate::grown::model_of(sp.id).is_some() {
+            crate::platform::log(&format!(
+                "load: {}'s model has not come; its body is grown",
+                sp.name
+            ));
+        }
+        let Some(grown) = crate::grown::grow(&crate::grown::Anatomy::of_species(sp)) else {
+            failed.push(sp.id);
+            continue;
+        };
+        // The sinews join every part along the skeleton, so nothing should
+        // ever be cut off; a species that loses cells here has a gap worth
+        // looking at (`docs/design/exploration/0027_contours.md`).
+        if grown.dropped > 0 {
+            eprintln!(
+                "{}: {} cells of body not joined to the rest were dropped",
+                sp.name, grown.dropped
+            );
+        }
+        bodies.species[sp.id.0 as usize] = Some(Species::made(
+            sp,
+            grown,
+            &mut meshes,
+            &mut binds,
+            &mut skins,
+        ));
+        loading.grew = true;
+        return false;
+    }
+    all
 }
 
 /// **Put a formed body in place once its file has arrived**: the species'

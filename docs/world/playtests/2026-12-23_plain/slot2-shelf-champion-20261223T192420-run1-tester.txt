@@ -1,0 +1,77 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Read help, ran `start shelf champion`. Saw a grey pillar on my left, rock masses and a mountain ahead, and a ledge.
+   frame 122: Walked back to the edge behind me and looked down: turquoise water, floating grey stones, a very long drop.
+   frame 312: Walked toward a red pole in the distance. A two-legged creature about 6 m tall (b28) was listed; only its red crest showed over a rock.
+   frame 738: Turned and saw a huge stone tower with a trail of flat reddish stones leading to it.
+   frame 1160-1619: Walked up to a 0.5 m critter (b11) and swung at it many times. It stayed at 275/275.
+   frame 2305: At the tower base, looked up and saw a red-brown block high on the side.
+   frame 2709: Climbed steps to y199 and saw a swarm of orange dots and rings of stones below.
+   frame 3092-3501: The swarm arrived, close up as red cubes. I fought it and killed it without losing health.
+   frame 4133-4555: Climbed the tower's ledges to y205.7, asked to climb further, and fell (-75, hp 925).
+   frame 4912-5251: A 1.2 m creature spat at me. I dodged once, was hit for 20 and 34, and killed it.
+   frame 6213: Found a red many-legged crawler about 5 m long beside a row of white arches like a giant ribcage.
+   frame 6583-7548: Fought the crawler. Took 94 and 206 (hp 571), ran out from its bellyflop windups, and killed it on the last 4 hp.
+   frame 7640-7748: Tried buttons. E dashed me forward, mmb switched me from sword to hammer.
+   frame 8106-8371: Went among the arches.
+   frame 8401: Saw the mountain with a stair path winding up to a small frame at the top.
+   frame 9480-10007: The climb bot took 0 steps twice. I walked round and found where the stairs start.
+   frame 11115-11345: Climbed to y210, then jumped two more steps by hand to y213.5.
+   frame 11779-11985: Jumped and pressed E while looking up. I flew off the mountain and landed for -362 (hp 209).
+   frame 15877-17968: Long walk to "lid hole", which turned out to be a vast round pit.
+   frame 18020: Looked down into it: a whole landscape far below with cliffs, forest and water.
+   frame 18839-19164: Attacked a 2 m four-legged creature (515 hp) with the hammer. Dodged its rush and killed it unhurt.
+   frame 21381: Walked back across the plain with the spire, tower and mountain on the skyline.
+   frame 23855-25718: Looked over the rim at floating discs and planks and had the bot go down them to "course".
+   frame 25838: Swimming at the bottom, in a huge cavern under a rock roof. hp still 209.
+   frame 28987: Swam to a crag and walked a forest with grass and bushes.
+   frame 31090-31804: Approached a herd of lakestilts. They bolted, then went back to head-down.
+   frame 34161-35125: Walked in among them. Dodged one jab, took another (-40, hp 169), a charge missed, and I got away.
+   frame 38750: Climbed the crag to y84, 30 steps.
+   frame 38914-39214: Tried jump plus attack up there, went airborne, and landed unhurt.
+   frame 39268: Looked out over the cavern: waterfall, forests, and floating stones leading up to a hole in the roof.
+
+2. The moments
+   Arrival:
+   I expected a fighting arena. I got an open green shelf with a tall pillar, a drop behind me and no creature in view (frame 0). I turned round to see what was behind (frame 72).
+   First sight:
+   I expected rocks ahead and nothing much behind. Behind was a drop with water and floating stones (frame 122). Ahead there was a tower (frame 738) that I walked straight to instead of following the red pole.
+   First fight:
+   I expected the tiny critter to die in one hit. Nothing registered (frames 1259-1619). The first real fight was the swarm: I expected to be overwhelmed, and it died to four hits without touching me (frames 3196-3501).
+   First death:
+   Did not die. The closest was the fall after E mid-jump: I expected to get up to the next ledge, and lost 362 (frame 11985). After that I was careful around drops and did not attack the lakestilts.
+
+3. Where I was lost, bored or stuck
+   frames 1259-1619: The critter took no damage however often I swung. I gave up and left it.
+   frames 2883-3068: The climb bot said "arrived, on top" but had walked me down to the ground and up 0 m.
+   frames 4370-4555: I could not see where the next tower ledge was, and the bot's attempt dropped me.
+   frames 8401 and 9480: The climb bot took 0 steps at the mountain. I had to walk round to find the stairs.
+   frames 11345-11739: Stuck at y213.5. The next slabs were visible overhead but about 8 m up. I looked in many directions, jumped, then tried E, which flung me off.
+   frames 9736 and 18839: Some looks showed only sky or only flat green, and I learned nothing from them.
+   frames 15877-23825: The long walks over flat green were the dull part, especially 15877-15901, when the route was refused because I had not seen the ground.
+   frame 34161: Up close the lakestilts looked like coloured blocks floating in the air. I could not read what was leg or body.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 39268: Standing on top of the crag looking over the cavern, hp 169. Something else: I had passed the 10 minutes and 100 commands asked for, and decided to stop. I was not dead and the game had not ended.
+   What I still wanted to do next: go and see the brackenmaw (listed 346 m away at frame 39268), get a real look at the 6 m two-legged creature, climb the floating stones back up, and reach the frame on top of the mountain and the red block on the tower. Nothing in the game stopped me from trying; my low health would have made a fight or a fall risky.
+
+4. I wish I could ...
+   wish I could heal (after the fall, frame 11985, wanting to go on fighting).
+   wish I could see where the next climbable ledge is from where I stand (frames 4370 and 11345, climbing the tower and mountain).
+   wish I knew what E, R, F, Q and mmb do before pressing them (frames 7640-7748 and 11779).
+   wish I could tell why my sword did nothing to the small critter (frame 1619).
+   wish I could aim the dash and see where it would put me (frame 11779, trying to reach an overhead slab).
+
+5. It would be cool if ...
+   It would be cool if the red block on the tower and the frame on the mountain had something waiting at them.
+   It would be cool if the hammer could break or move things like the arches.
+   It would be cool if I could ride or climb on a lakestilt after walking between its legs.
+   It would be cool if a warning showed when a drop next to me would hurt.
+
+6. Would I go on? Why, or why not?
+   Yes. The pit turned out to hold a second world (frames 18020, 25838, 39268), and I have not met the brackenmaw. The long flat walks on the surface are what would put me off, and I would want a way to heal.
+
+7. Answers at pauses
+   None. The game did not ask me a question at any pause.
+

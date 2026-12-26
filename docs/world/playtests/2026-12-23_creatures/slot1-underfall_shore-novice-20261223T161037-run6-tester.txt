@@ -1,0 +1,76 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started underfall_shore as a Novice. Roofed green cavern with water and trees. obs listed "m0 brackenmaw d23.3 ahead" but I could not pick it out in the picture. Text said I held no kit and a piece on the ground could not be taken.
+   frame 22: Turned all the way round. 130 m roof, walls, a herd of "lakestilt" about 135 m off, thin amber, blue and green beams far off.
+   frame 42: Looked up at "lid hole". A hole in the roof with blue sky and water falling through it.
+   frame 72: Looked behind me. A huge waterfall with bits tumbling beside it.
+   frame 297: Stepped sideways and saw the brackenmaw clearly, a long red many-legged thing 9 m away.
+   frame 326: It wound up a pounce, amber patch under me. Dodged right.
+   frame 428: Punched it (128, then 32 at frame 1118), dodged its rake, backed into the water.
+   frame 1016: Tried to walk west toward what I thought were the beams. It was the wrong way.
+   frame 2069-9494: The maw followed me into the forest against the wall. Took my first hit (-90, frame 3342). Got stuck among trees more than once; saw the maw up on the cliff face (frame 9199).
+   frame 11118: Turned toward the beams properly and waded across.
+   frame 12127: Reached the shore under the cliff; a creaking caravan wagon and a salve were listed.
+   frame 12266: Picked up the salve.
+   frame 13541: Pounce hit (-90); used the salve back to 1000 (frame 13601).
+   frame 16029: Ended up 18 m up on ledges; the maw was gone from view. Took a second salve (frame 16192).
+   frame 16962: Climbed to the wagon at 39 m: jerkin, maul, mail coat, spear.
+   frame 17199: "the brackenmaw limps away to its den".
+   frame 17569: Took jerkin and maul. Looked at the mail coat (frame 17653) and left it because it slows the dodge.
+   frame 17693: Looked out over the whole cavern from the ledge: waterfall, forest, a strange curled rock shape.
+   frame 19485-23473: Long walk and swim to the foot of the falls.
+   frame 23527-23677: Looked up at rocks and slabs overhead, tried to climb and jump, wedged in a crevice.
+   frame 26788: Walked to the crag and got to 37 m up, with a wide view.
+   frame 31399: A small four-legged thing started hurling a slab at me.
+   frame 31963: Killed it with the maul.
+   frame 32293-32893: Crouch-walked toward the herd; a 4 m six-legged thing rushed me.
+   frame 33689: Killed it after a long trade of blows. Used my last salve (frame 33749).
+   frame 33751-33854: A swarm stung me.
+   frame 34115-34580: "the herd bolts away from you". The lakestilts are enormous, I was among their legs, and at one point the whole screen was red from being inside one.
+   frame 34750: Noticed "sign drag" and "sign blood" marks and followed them.
+   frame 35268: Found the brackenmaw "lying still, flank heaving".
+   frame 35508: Watched it for a few seconds.
+   frame 35602: Hit it anyway (42). It got up and raked me.
+   frame 36430-36953: Ran; ended up between a legless crawler and the maw.
+   frame 37059: Hit the maw for 126 and the maul's head flew off. Stopped there.
+
+2. The moments
+   Arrival (frame 0): I expected to be told where I was or what to do. I got a beautiful cave and a list of names, so I picked my own goals by looking: the hole in the roof, the falls, the beams (frames 22-72).
+   First sight (frames 0 and 297): Being told a 6999 hp brackenmaw was 23 m ahead, I expected to see something big. I could not find it until I moved sideways and looked down at frame 297. After that I stopped and watched it before doing anything.
+   First fight (frames 326-486): I expected to be flattened with bare hands. The amber patch gave me time, one dodge cleared the pounce, and my punch took 128. It did not follow far into the water then (frame 576), so I felt I could risk it again.
+   First death: did not die. Lowest was 569/1000 at frame 37059.
+
+3. Where I was lost, bored or stuck
+   frame 1016-2069: walked the wrong way. I misread the look angles and took west for the direction of the beams. I only worked it out around frame 9494.
+   frame 2069-5172: 30 seconds of walking in the trees by the wall with no progress. Tried dodging out and a different target.
+   frame 5541-9169: another 60 seconds of the walk bot for very little ground.
+   frame 2733, 9524, 26812-26872: camera buried in leaves or behind a rock ridge; I could not see myself or anything.
+   frame 16059-16222: the view toward the wagon was flat grey wall. Tried the climb command, which worked.
+   frame 19485-23473: a bit bored; a long swim with nothing happening.
+   frame 23527: climb answered "done" without moving. Frame 23677: jumped into a crevice between rocks; backed out.
+   frame 34580: screen solid red inside a lakestilt; dodged and backed out.
+   frame 0 versus 12266: the opening line said a piece on the ground cannot be taken, yet I could take pieces. I nearly did not try.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37059: in the shallows, bare-handed, 569 hp, no salves, with the brackenmaw on top of me (flinching) and a crawler beside me. Something else: I had passed the 10 minutes and 36000 frames and had over a hundred commands, and the maul breaking was a natural place to end. Not dead, game not over.
+   What I still wanted to do next: go back up for the spear, reach the lid hole or find a climb up the falls, see the brackenmaw's den, and walk to the curled rock shape. Nothing in the game prevented it; I decided to stop.
+
+4. I wish I could ...
+   see the direction of a landmark as a compass heading, when trying to walk to the beams (frame 1016)
+   see the brackenmaw stand out from the ground when it is listed as ahead, when looking for it (frames 0-222)
+   have the camera move clear of trees and rocks, when trying to look from the crag (frame 26812)
+   know what the beams meant before walking to them, when choosing where to go (frame 22)
+   tell what the floating red cubes were, when looking around after the kill (frame 33815)
+   take something from the creatures I killed, after the "bright steel-grey" glint (frames 31963, 33689)
+
+5. It would be cool if ...
+   the slabs and boulders hanging by the falls were a climbable route to the hole in the roof (I saw them at frame 23527 and could not find a way on)
+   a resting brackenmaw could be left, watched or approached quietly with some result of its own (frame 35268)
+   the herd could be walked among calmly, because their legs towering overhead was a great thing to stumble into (frame 34462)
+
+6. Would I go on? Yes. The place is big and each new vantage showed somewhere else to go (frames 17693, 26788), and finding the wagon up a climb and then following blood marks to the maw (frames 16962, 35268) both came from my own curiosity. What would put me off is the walking through forest and along walls (frames 2069-9169), where a lot of time passed with little to do.
+
+7. Answers at pauses
+   The game did not ask any questions.
+

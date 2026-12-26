@@ -82,6 +82,44 @@ fn a_query_finds_every_box_that_overlaps_it_in_order_and_once() {
     }
 }
 
+/// **A query is handed what overlaps it, not what shares a tile with it**
+/// (2026-12-21): a tile under a great tree holds hundreds of boxes, a body's
+/// query overlaps a handful, and reading the rest to turn them away was most
+/// of a frame at the tree's foot (`tests/budget.rs`). So the answer is
+/// exactly the boxes that overlap -- in x and z, and in height when it is
+/// asked -- and, asked so, only those that hold the camera off.
+#[test]
+fn a_query_is_handed_exactly_what_overlaps_it() {
+    let atlas = scattered(1000);
+    let mut dice = Dice(0xA11CE);
+    for _ in 0..2000 {
+        let (x, z) = (dice.roll(1300) - 650, dice.roll(1300) - 650);
+        let (w, d) = (dice.roll(40), dice.roll(40));
+        let lo = (Fx::from_int(x), Fx::from_int(z));
+        let hi = (Fx::from_int(x + w), Fx::from_int(z + d));
+        let found: Vec<u32> = atlas.near(lo, hi).collect();
+        assert_eq!(found, brute(&atlas, lo, hi), "({lo:?}, {hi:?})");
+        // And within a height: the boxes' tops are one to eight metres.
+        let (y0, y1) = (dice.roll(9), dice.roll(9));
+        let (y0, y1) = (Fx::from_int(y0.min(y1)), Fx::from_int(y0.max(y1)));
+        let found: Vec<u32> = atlas.near_between(lo, hi, (y0, y1)).collect();
+        let want: Vec<u32> = brute(&atlas, lo, hi)
+            .into_iter()
+            .filter(|&i| {
+                let s = &atlas.solids[i as usize];
+                s.min.y.raw() <= y1.raw() && s.max.y.raw() >= y0.raw()
+            })
+            .collect();
+        assert_eq!(found, want, "({lo:?}, {hi:?}) between {y0:?} and {y1:?}");
+        let held: Vec<u32> = atlas.near_between(lo, hi, (y0, y1)).held().collect();
+        let want: Vec<u32> = want
+            .into_iter()
+            .filter(|&i| atlas.holds_the_camera(i as usize))
+            .collect();
+        assert_eq!(held, want, "held, ({lo:?}, {hi:?})");
+    }
+}
+
 #[test]
 fn a_query_wider_than_the_tiles_it_may_merge_still_finds_everything() {
     let atlas = scattered(300);
@@ -304,4 +342,49 @@ fn a_map_too_wide_for_fixed_point_is_refused() {
         void: Fx::from_int(-100),
         ..Plan::default()
     });
+}
+
+/// **A ceiling is looked for among what could be one**: `seen_above` hands
+/// back every solid `seen_around` does whose underside is over the height --
+/// nothing the ceiling search would have used is turned away -- and no more
+/// than those whose top is over it. Read at the foot of the Great Tree, where
+/// the tiles hold the trunk's whole stack.
+#[test]
+fn a_ceiling_is_looked_for_among_everything_that_could_be_one() {
+    let atlas = atlas::valley();
+    let wood = Terrain::placed(atlas, ArenaId::WOOD.get());
+    let mut dice = Dice(0xCE11);
+    for _ in 0..400 {
+        // Round the foot of the tree and out across the Wood.
+        let at = V3::new(
+            Fx::from_int(dice.roll(120) - 60),
+            Fx::ZERO,
+            Fx::from_int(dice.roll(120) - 60),
+        );
+        let above = Fx::from_int(dice.roll(30));
+        let key = |s: &Solid| (s.min.x.raw(), s.min.y.raw(), s.min.z.raw(), s.max.y.raw());
+        let all: Vec<_> = wood
+            .seen_around(at, Fx::from_int(16))
+            .map(|s| key(&s))
+            .collect();
+        let above_it: Vec<_> = wood
+            .seen_above(at, Fx::from_int(16), above)
+            .map(|s| key(&s))
+            .collect();
+        for k in &all {
+            if k.1 > above.raw() {
+                assert!(
+                    above_it.contains(k),
+                    "a ceiling at {at:?} over {above:?} was turned away"
+                );
+            }
+        }
+        for k in &above_it {
+            assert!(
+                all.contains(k),
+                "{k:?} is not one the camera is held off by"
+            );
+            assert!(k.3 >= above.raw(), "{k:?} is wholly below {above:?}");
+        }
+    }
 }

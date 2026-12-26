@@ -201,6 +201,43 @@ impl Kind {
     }
 }
 
+/// **The live bred creatures, as a path meets them**: the pool and what a
+/// body needs to be posed from it -- the frame and the map's origin. Cheap to
+/// carry (a reference and four words); a body is posed only for a path that
+/// comes within its coarse bound.
+#[derive(Clone, Copy)]
+pub struct BredView<'a> {
+    pub pool: Option<&'a crate::breed::world::Pool>,
+    pub now: i32,
+    pub origin: V3,
+}
+
+impl<'a> BredView<'a> {
+    /// A view of `pool` at frame `now`; empty when nothing of it stirs.
+    pub fn of(pool: &'a crate::breed::world::Pool, now: i32, origin: V3) -> BredView<'a> {
+        if !pool.on || !pool.stirring() {
+            return BredView::NONE;
+        }
+        BredView {
+            pool: Some(pool),
+            now,
+            origin,
+        }
+    }
+
+    pub const NONE: BredView<'static> = BredView {
+        pool: None,
+        now: 0,
+        origin: V3::ZERO,
+    };
+}
+
+impl Default for BredView<'_> {
+    fn default() -> Self {
+        BredView::NONE
+    }
+}
+
 /// Everything a ray can meet.
 ///
 /// One bundle rather than an argument each, because "what can be aimed at" is a
@@ -214,10 +251,27 @@ pub struct Scene<'a> {
     pub quarry: &'a Herd,
     /// Every small body (`crate::critter`). All empty outside a pack fight.
     pub critters: &'a Critters,
+    /// The Underfall's bred creatures, live (`crate::breed::world`): a body
+    /// a path runs into as it runs into a creature's part. Empty anywhere
+    /// else, and `Default` is that.
+    pub bred: BredView<'a>,
     /// Where the fight is, as it stands this frame: the arena's solids and
     /// the ones the fight has raised are terrain to every ray here, and the
     /// floor hazards are what [`sight_clear`] sees through or not.
     pub arena: &'a Terrain,
+}
+
+impl Scene<'_> {
+    /// Is there anything in this fight that may be shorter than a fighter: a
+    /// pack's small body, or one of the Underfall's? What a standing swing
+    /// asks before it looks for one to stoop to ([`swing_stands`]).
+    pub fn has_small_bodies(&self) -> bool {
+        self.critters.any()
+            || self
+                .bred
+                .pool
+                .is_some_and(|p| p.live.iter().any(|l| l.alive()))
+    }
 }
 
 /// Where a fighter standing at `pos` casts from: the height abilities leave at.
@@ -274,8 +328,213 @@ pub fn stands_at(who: usize, look: Input, scene: &Scene) -> Stand {
     let eye = crate::camera::eye_under(caster.pos, look, caster.aloft, caster.clear, scene.arena);
     let dir = look.look_dir();
     let near = near_clip(eye, dir, origin(caster.pos));
-    let limit = nearest_terrain(eye, dir, near, Fx::MAX, scene, false).map_or(Fx::MAX, |(d, _)| d);
+    // Terrain only ever takes bodies off the ray, so it is asked no further
+    // than the farthest one: with none on it, not at all. A line of no end is
+    // a query of every box on the map.
+    let Some(past) = farthest_body(who, eye, dir, near, scene) else {
+        return Stand::fighter();
+    };
+    let limit = nearest_within(eye, dir, near, past, scene);
     stands_along(who, eye, dir, near, limit, scene)
+}
+
+/// How far along the ray the farthest thing [`stands_along`] could count may
+/// be, whatever stands in the way. `None` if the ray meets none.
+fn farthest_body(who: usize, eye: V3, dir: V3, near: Fx, scene: &Scene) -> Option<Fx> {
+    let mut far: Option<Fx> = None;
+    let mut keep = |hit: Option<Fx>| {
+        if let Some(d) = hit
+            && d.raw() >= near.raw()
+            && far.is_none_or(|b| d.raw() > b.raw())
+        {
+            far = Some(d);
+        }
+    };
+    for (i, p) in scene.players.iter().enumerate() {
+        if i != who && p.health > 0 {
+            keep(crate::math::ray_hits_cylinder(
+                eye,
+                dir,
+                p.pos,
+                t::body_radius(),
+                t::body_height(),
+            ));
+        }
+    }
+    if scene.critters.any() {
+        let sp = scene.critters.sp();
+        for c in scene.critters.iter().filter(|c| c.alive()) {
+            let body = c.body(sp);
+            keep(crate::math::ray_hits_box(
+                body.to_local(eye),
+                body.dir_to_local(dir),
+                body.min(),
+                body.max(),
+            ));
+        }
+    }
+    // A bred body is met within a distance that depends a hair on how long
+    // the line is, so it is asked for with a metre to spare and, if the ray
+    // passes that close, counted as anywhere in its range.
+    let reach = t::bred_far();
+    for slot in 0..crate::breed::world::LIVE {
+        if bred_along(scene, slot, eye, dir, reach, Fx::ONE).is_some() {
+            keep(Some(reach.max(near)));
+        }
+    }
+    far
+}
+
+/// The limit [`stands_along`] is given: how far to the first terrain, if that
+/// is within `past`, and no limit if it is not. Only the distance of
+/// [`nearest_terrain`], asked a stretch of the line at a time: one query of a
+/// long slanting line covers so many tiles that it walks every box on the
+/// map. Everything is still measured from the eye, the floor's walk is cut at
+/// a whole metre so it takes the same steps as a longer one, and a box met
+/// within a stretch is found by that stretch's query.
+fn nearest_within(eye: V3, dir: V3, near: Fx, past: Fx, scene: &Scene) -> Fx {
+    let past = Fx::from_int(past.raw().saturating_add(Fx::ONE.raw() - 1) >> 16);
+    let mut best = Fx::MAX;
+    let mut keep = |hit: Option<Fx>| {
+        if let Some(d) = hit
+            && d.raw() >= near.raw()
+            && d.raw() <= past.raw()
+        {
+            best = best.min(d);
+        }
+        best
+    };
+    keep(floor_hit(eye, dir, scene.arena, past));
+    for (index, slot) in scene.stones.iter().enumerate() {
+        if let Some(stone) = slot
+            && !is_structure(scene, index)
+        {
+            keep(stone_hit(eye, dir, stone));
+        }
+    }
+    let mut from = Fx::ZERO;
+    loop {
+        let to = from.add(Fx::from_int(STRETCH)).min(past);
+        let start = eye.add(dir.scale(from));
+        for solid in scene.arena.along(start, dir, to.sub(from), Fx::ONE) {
+            keep(crate::math::ray_hits_solid(eye, dir, &solid, Fx::ZERO));
+        }
+        let found = keep(None);
+        if found.raw() <= to.raw() || to.raw() >= past.raw() {
+            return found;
+        }
+        from = to;
+    }
+}
+
+/// How many metres of a line [`nearest_within`] asks for at once: a couple of
+/// the map's tiles.
+const STRETCH: i32 = 32;
+
+/// **What a standing swing is swung at**, for [`stoop`]: [`stands_at`], unless
+/// the crosshair's ray went over everything the swing can reach.
+///
+/// The camera is a boom over the shoulder, so at one or two metres its ray
+/// passes *through* a knee-high body only at a steep look (about -57 to -75
+/// degrees); from level to the dead zone's edge it goes over the creature's
+/// back and lands on the floor behind, `stands_at` finds a fighter's height,
+/// and the swing flies over the gnawer. A player looking level at a small
+/// thing in front of them must hit it, so:
+///
+/// - if the ray passed through a body **inside the swing's reach**, that body
+///   is what is pointed at, as before (a look over a gnawer at a Big One's
+///   head stays level);
+/// - otherwise the body the swing would meet is the **nearest body in reach
+///   along the facing**, within `tuning::swing_band` of its line (fighters
+///   count, so a fighter nearer than a gnawer means no stoop; a short body
+///   behind a taller nearer one is not the one met);
+/// - a ray that found a body *beyond* reach is not pointing at anything in
+///   reach, so the nearest one in reach wins over it; with none in reach the
+///   answer is `stands_at`'s, unchanged.
+///
+/// Where only fighters stand every candidate is a fighter and the answer is a
+/// fighter's height, so a fight between fighters is what it was. Creature
+/// parts are not bodies here, as in `stands_at`. Flat distances only: no ray.
+pub fn swing_stands(
+    who: usize,
+    look: Input,
+    pos: V3,
+    facing: V3,
+    reach: Fx,
+    scene: &Scene,
+) -> Stand {
+    let seen = stands_at(who, look, scene);
+    let flat = facing.flat_len();
+    if look.pitch_turns().raw() > 0 || flat.raw() <= 0 || reach.raw() <= 0 {
+        return seen;
+    }
+    let (fx, fz) = (facing.x.div(flat), facing.z.div(flat));
+    let band = t::swing_band();
+    // Forward distance to a body at `at` of half-size `r`, if the swing's
+    // line (reach long, `band` to each side) takes it.
+    let ahead = |at: V3, r: Fx, wide: bool| -> Option<Fx> {
+        let d = at.sub(pos);
+        let along = d.x.mul(fx).add(d.z.mul(fz));
+        let across = d.x.mul(fz).sub(d.z.mul(fx)).abs();
+        let ok = along.add(r).raw() > 0
+            && along.sub(r).raw() <= reach.raw()
+            && (!wide || across.raw() <= band.add(r).raw());
+        ok.then_some(along)
+    };
+    if let Some(at) = seen.at {
+        if ahead(at, t::body_radius(), false).is_some() {
+            return seen;
+        }
+    }
+    let mut best: Option<(Fx, Stand)> = None;
+    let mut keep = |along: Option<Fx>, stand: Stand| {
+        if let Some(a) = along {
+            if best.is_none_or(|(b, _)| a.raw() < b.raw()) {
+                best = Some((a, stand));
+            }
+        }
+    };
+    for (i, p) in scene.players.iter().enumerate() {
+        if i != who && p.health > 0 {
+            keep(
+                ahead(p.pos, t::body_radius(), true),
+                Stand {
+                    height: t::body_height(),
+                    at: Some(p.pos),
+                },
+            );
+        }
+    }
+    if scene.critters.any() {
+        let sp = scene.critters.sp();
+        for c in scene.critters.iter().filter(|c| c.alive()) {
+            let body = c.body(sp);
+            keep(
+                ahead(body.foot, body.half_len.max(body.half_wid), true),
+                Stand {
+                    height: body.height,
+                    at: Some(body.foot),
+                },
+            );
+        }
+    }
+    for slot in 0..crate::breed::world::LIVE {
+        let Some(pool) = scene.bred.pool else { break };
+        let l = &pool.live[slot];
+        if !l.alive() {
+            continue;
+        }
+        let (_, h) = crate::breed::world::size_of(l.kind as usize);
+        let at = crate::breed::world::stands(l);
+        keep(
+            ahead(at, crate::breed::world::bound_at(l), true),
+            Stand {
+                height: h,
+                at: Some(at),
+            },
+        );
+    }
+    best.map_or(seen, |(_, s)| s)
 }
 
 /// What [`stands_at`] found: how tall the thing standing there is, and where
@@ -342,6 +601,24 @@ fn stands_along(who: usize, eye: V3, dir: V3, near: Fx, limit: Fx, scene: &Scene
                 },
             );
         }
+    }
+    // **The dozen**: a body of its own height, standing where it is.
+    let far = limit.min(t::bred_far());
+    for slot in 0..crate::breed::world::LIVE {
+        let Some(hit) = bred_along(scene, slot, eye, dir, far, Fx::ZERO) else {
+            continue;
+        };
+        let l = &scene
+            .bred
+            .pool
+            .map_or(&crate::breed::world::Live::EMPTY, |p| &p.live[slot]);
+        keep(
+            Some(hit),
+            Stand {
+                height: crate::breed::world::size_of(l.kind as usize).1,
+                at: Some(l.pos()),
+            },
+        );
     }
     last.map_or(Stand::fighter(), |(_, s)| s)
 }
@@ -832,6 +1109,31 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
             // one: on a floor with relief (`arena::relief`) the ground behind
             // a body is not at the body's height, and half a body up from
             // *that* is a shot over a critter's back or under its chin.
+            // **A body in the water is not standing on what is under it.** The
+            // ray goes on through a diver to the bed metres beyond, and a shot
+            // at that spot raised to the body's height passes over the body: a
+            // small one two metres off was missed with the crosshair on it
+            // (2026-12-23). So the place meant is the ray's own, beside the
+            // body's middle. Only where the bed the ray met is under water and
+            // the body clear of it; everywhere else the rule is the floor's.
+            if let Some(feet) = stand.at
+                && feet.y.sub(seen.at.y).raw() > Fx::ratio(1, 2).raw()
+                && scene
+                    .arena
+                    .water_surface_at(seen.at)
+                    .is_some_and(|top| seen.at.y.raw() < top.raw())
+            {
+                let middle = feet.add(V3::new(
+                    Fx::ZERO,
+                    stand.height.mul(Fx::ratio(1, 2)),
+                    Fx::ZERO,
+                ));
+                let along = middle.sub(eye).dot(dir);
+                return Path {
+                    from,
+                    to: eye.add(dir.scale(along)),
+                };
+            }
             let ground = match stand.at {
                 Some(feet) => V3::new(seen.at.x, feet.y, seen.at.z),
                 None => seen.at,
@@ -844,6 +1146,39 @@ pub fn skillshot_path(who: usize, look: Input, reach: Fx, scene: &Scene) -> Path
         Met::Solid | Met::Reach => seen.at,
     };
     Path { from, to }
+}
+
+/// **A line delivered at once, through water** (`crate::water`): the same line,
+/// ended where its `reach` runs out, a metre under water costing more of it
+/// than a metre of air. What the crosshair picked is untouched -- water is
+/// not on its ray -- and a line with no water on it, or with reach to spare,
+/// is the line it was. A line already longer than `reach` (a shot from behind
+/// her, the slack of the range sphere) has its own length to spend.
+pub fn soaked(path: Path, reach: Fx, arena: &Terrain) -> Path {
+    let len = path.length();
+    let budget = reach.max(len);
+    if len.raw() <= 0 || crate::water::spent(arena, path.from, path.to).raw() <= budget.raw() {
+        return path;
+    }
+    let dir = path.dir();
+    let got = crate::water::run(arena, path.from, dir, budget);
+    Path {
+        from: path.from,
+        to: path.from.add(dir.scale(got.dist)),
+    }
+}
+
+/// [`soaked`] for a thing kept as a line from `from` along the unit `dir`
+/// for `reach`: how far of that it gets, on a move that reaches `most`.
+pub fn soaked_reach(from: V3, dir: V3, reach: Fx, most: Fx, arena: &Terrain) -> Fx {
+    let to = from.add(dir.scale(reach));
+    let budget = most.max(reach);
+    if crate::water::under(arena, from, to).raw() <= 0
+        || crate::water::spent(arena, from, to).raw() <= budget.raw()
+    {
+        return reach;
+    }
+    crate::water::run(arena, from, dir, budget).dist.min(reach)
 }
 
 /// **Where the thing hung over her head is**: the Dual mage's disk and her
@@ -886,7 +1221,7 @@ pub fn behind_path(who: usize, look: Input, reach: Fx, side: Fx, scene: &Scene) 
 /// the bolt's line -- from `from` to `near` -- no further than `reach` from
 /// it, with nothing solid between `from` and it, and not one of `spent`. The
 /// answer is that body's bit -- fighters first, then creatures, then
-/// critters, in slot order -- and the point the bolt meets it at: a fighter's
+/// critters, then the dozen's, in slot order -- and the point the bolt meets it at: a fighter's
 /// or a critter's middle, a creature's surface nearest the line.
 ///
 /// **The line, not its end** (2026-10-14, from play: it never struck the
@@ -907,7 +1242,7 @@ pub fn chain_next(
     near: V3,
     reach: Fx,
     owner: usize,
-    spent: u32,
+    spent: u64,
     fighters: bool,
     scene: &Scene,
 ) -> Option<(u32, V3)> {
@@ -953,6 +1288,41 @@ pub fn chain_next(
             }
             let bit = (MAX_PLAYERS + crate::monster::MAX_MONSTERS + index) as u32;
             consider(bit, c.body(sp).middle());
+        }
+    }
+    // **The dozen's creatures** (bits after the critters'): the body's ball
+    // nearest the line, the same volumes a blow and a shot are tested against.
+    if let Some(pool) = scene.bred.pool {
+        let bit0 =
+            (MAX_PLAYERS + crate::monster::MAX_MONSTERS + crate::critter::MAX_CRITTERS) as u32;
+        for (slot, l) in pool.live.iter().enumerate() {
+            if !l.alive() {
+                continue;
+            }
+            // The coarse sphere first: no ball is nearer the line than the
+            // sphere that holds them all, so a body beyond `reach` of it
+            // by that sphere is never posed.
+            let bound = crate::breed::world::bound_at(l);
+            let at = crate::breed::world::stands(l);
+            if crate::math::segment_gap(from, near, at, at)
+                .raw()
+                .saturating_sub(bound.raw())
+                > reach.raw()
+            {
+                continue;
+            }
+            let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
+            let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+            let mut near_ball: Option<(V3, Fx)> = None;
+            for (c, _) in &balls[..n] {
+                let d = crate::math::segment_gap(from, near, *c, *c);
+                if near_ball.is_none_or(|(_, b)| d.raw() < b.raw()) {
+                    near_ball = Some((*c, d));
+                }
+            }
+            if let Some((c, _)) = near_ball {
+                consider(bit0 + slot as u32, c);
+            }
         }
     }
     best.map(|(bit, at, _)| (bit, at))
@@ -1062,6 +1432,48 @@ pub fn swing_path(
         from,
         to: from.add(dir.scale(reach)),
     }
+}
+
+/// **A swimmer's swing** ([`swing_path`], afloat), and how far below the
+/// shoulder it meets what it was thrown at, zero or less, as [`stoop`] says it
+/// standing.
+///
+/// **The surface is a floor two swimmers share.** Afloat she counts as in the
+/// air, and the air's swing follows the camera down exactly; but the camera is
+/// above and behind her, so the crosshair on a body a couple of metres off in
+/// the water is a look sixty or seventy degrees down, and the swing went into
+/// the deep under it (2026-12-23: a level look landed and an aimed one did
+/// not). So she has the standing rule's dead zone, and what is in reach of her
+/// is met at **its own middle**, wherever in the water that is: a floor puts a
+/// short body's feet at hers, and the water does not. Looking up is as it was.
+pub fn swing_afloat(
+    pos: V3,
+    facing: V3,
+    look: Input,
+    reach: Fx,
+    hand: Hand,
+    stands: Stand,
+) -> (Path, Fx) {
+    let from = hand_origin(pos, facing, hand);
+    let level = swing_tilt(pos, look, true, reach, Stand::fighter());
+    let met = stands
+        .at
+        .filter(|_| look.pitch_turns().raw() <= 0)
+        .and_then(|feet| {
+            let run = crate::math::wide_flat_len(feet.sub(pos));
+            // In reach, or its near side is.
+            let near = run.raw() <= reach.add(t::body_height()).raw();
+            let drop = feet.y.add(stands.height.mul(Fx::ratio(1, 2))).sub(from.y);
+            near.then_some((run.clamp(Fx::ratio(1, 2), reach.max(Fx::ONE)), drop))
+        });
+    let (tilt, drop) = match met {
+        Some((run, drop)) => (crate::math::atan2_turns(drop, run), drop.min(Fx::ZERO)),
+        None => (level, Fx::ZERO),
+    };
+    let flat = cos_turns(tilt);
+    let dir = V3::new(facing.x.mul(flat), sin_turns(tilt), facing.z.mul(flat));
+    let to = from.add(dir.scale(reach));
+    (Path { from, to }, drop)
 }
 
 /// How far a swing tilts, given where the camera is looking.
@@ -1505,10 +1917,10 @@ fn short_of_the_land(from: V3, to: V3, scene: &Scene) -> V3 {
     let mut along = step.min(span);
     loop {
         let at = from.add(dir.scale(along));
-        let ground = scene.arena.relief_at(at.x, at.z);
-        if scene.arena.downhill(at.x, at.z).is_some()
-            || ground.raw() > from.y.add(arena::SKIN).raw()
-        {
+        // At the height of the feet that are walking it.
+        let feet = V3::new(at.x, from.y, at.z);
+        let ground = scene.arena.relief_at(feet);
+        if scene.arena.downhill(feet).is_some() || ground.raw() > from.y.add(arena::SKIN).raw() {
             let back = along.sub(t::body_radius()).max(Fx::ZERO);
             let flat = from.add(dir.scale(back));
             return V3::new(flat.x, to.y, flat.z);
@@ -1620,16 +2032,25 @@ pub fn sight_clear(a: V3, b: V3, scene: &Scene) -> bool {
 /// the character's own. Found by the Gnawers' report, whose every bite on a
 /// hunter backed against a wall counted as begun off screen.
 pub fn in_view(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
-    if !on_screen(who, look, at, half_angle, scene) {
-        return false;
-    }
-    let p = &scene.players[who];
+    in_view_all(who, look, half_angle, scene)(at)
+}
+
+/// [`in_view`], to be asked of every point of one look: the eye, which is most
+/// of what asking costs, is found once.
+pub fn in_view_all<'a>(
+    who: usize,
+    look: Input,
+    half_angle: Fx,
+    scene: &'a Scene,
+) -> impl Fn(V3) -> bool + 'a {
+    let on_screen = on_screen_all(who, look, scene);
     // And nothing hides it **from the character's own chest**: the camera
     // the renderer draws is pulled in off any wall behind the fighter, so
     // what stands between the character and the point is what can hide it.
     // From the eye this function places, a fighter with their back to a
     // wall had the wall between the camera and everything in front of them.
-    sight_clear(origin(p.pos), at, scene)
+    let chest = origin(scene.players[who].pos);
+    move |at| on_screen(at, half_angle) && sight_clear(chest, at, scene)
 }
 
 /// **Is that point inside this fighter's screen at all**: [`in_view`]'s
@@ -1638,14 +2059,23 @@ pub fn in_view(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -
 /// lane on the plateau is on the screen of a fighter on a ledge above it,
 /// with the ledge between them.
 pub fn on_screen(who: usize, look: Input, at: V3, half_angle: Fx, scene: &Scene) -> bool {
+    on_screen_all(who, look, scene)(at, half_angle)
+}
+
+/// [`on_screen`], to be asked of every point of one look, each with its own
+/// half angle: the eye is found once.
+pub fn on_screen_all(who: usize, look: Input, scene: &Scene) -> impl Fn(V3, Fx) -> bool + use<> {
     let p = &scene.players[who];
     let eye = crate::camera::eye_under(p.pos, look, p.aloft, p.clear, scene.arena);
-    let to = at.sub(eye);
-    if crate::math::wide_len(to).raw() <= 0 {
-        return true;
+    let along = look.look_dir();
+    move |at, half_angle| {
+        let to = at.sub(eye);
+        if crate::math::wide_len(to).raw() <= 0 {
+            return true;
+        }
+        let dir = crate::math::wide_normalized(to);
+        dir.dot(along).raw() >= cos_turns(half_angle).raw()
     }
-    let dir = crate::math::wide_normalized(to);
-    dir.dot(look.look_dir()).raw() >= cos_turns(half_angle).raw()
 }
 
 /// **[`in_view`] as a creature remembers it**: a fighter who stood at `pos`
@@ -1699,21 +2129,17 @@ pub fn in_view_of(eye: V3, look: V3, at: V3, half_angle: Fx, scene: &Scene) -> b
 /// or above it, so the floor is never *between* two of them.
 fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
     let span = b.sub(a);
-    // Wide: a line across the valley is longer than 16.16 can square, and
-    // below a hundred metres these are `len` and `normalized` exactly.
     let reach = crate::math::wide_len(span);
     if reach.raw() <= 0 {
         return true;
     }
     let dir = crate::math::wide_normalized(span);
+    if !solids_clear(a, b, dir, reach, scene.arena) {
+        return false;
+    }
     // Short of the far end, so a line that arrives exactly on the surface the
     // other body is standing on has not been stopped by it.
     let stopped = |hit: Option<Fx>| hit.is_some_and(|d| d.raw() < reach.raw());
-    for solid in scene.arena.along(a, dir, reach, Fx::ONE) {
-        if stopped(crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)) {
-            return false;
-        }
-    }
     for stone in scene.stones.iter().flatten() {
         if stopped(crate::math::ray_hits_cylinder(
             a,
@@ -1725,8 +2151,103 @@ fn nothing_between(a: V3, b: V3, scene: &Scene) -> bool {
             return false;
         }
     }
+    land_clear(a, dir, reach, scene.arena)
+}
+
+/// The terrain's half of [`nothing_between`]: the ground's solids and the
+/// rise of the land, with no structures and no bodies on it. What a body
+/// that is not in a fight -- a bred creature stepped by `breed::actor` on a
+/// [`Terrain`] and nothing else -- asks of a line.
+fn terrain_between(a: V3, b: V3, terrain: &Terrain) -> bool {
+    let span = b.sub(a);
+    let reach = crate::math::wide_len(span);
+    if reach.raw() <= 0 {
+        return true;
+    }
+    let dir = crate::math::wide_normalized(span);
+    solids_clear(a, b, dir, reach, terrain) && land_clear(a, dir, reach, terrain)
+}
+
+/// Does a line of `reach` along `dir` from `a` stop short of every solid
+/// near it? Wide: a line across the valley is longer than 16.16 can square,
+/// and below a hundred metres these are `len` and `normalized` exactly.
+fn solids_clear(a: V3, b: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+    // Coarse first: the tiles along a line hold every tree beside it, and a
+    // conic or a turn is asked only of those whose box the line's box meets.
+    let (lo, hi) = crate::math::segment_box(a, b, SIGHT_SKIN);
+    // A long line is asked for a length at a time. One query round the whole
+    // of it covers more tiles than the atlas will walk, and it hands back
+    // every box on the map. Which lengths a box turns up in does not matter:
+    // the answer is only whether any stops the line.
+    let mut start = Fx::ZERO;
+    loop {
+        let length = reach.sub(start).min(SIGHT_LENGTH);
+        let from = a.add(dir.scale(start));
+        for solid in terrain.along(from, dir, length, Fx::ONE) {
+            if !crate::math::solid_in_box(&solid, lo, hi) {
+                continue;
+            }
+            if crate::math::ray_hits_solid(a, dir, &solid, Fx::ZERO)
+                .is_some_and(|d| d.raw() < reach.raw())
+            {
+                return false;
+            }
+        }
+        start = start.add(length);
+        if start.raw() >= reach.raw() {
+            return true;
+        }
+    }
+}
+
+/// How much of a sight line [`solids_clear`] asks the ground about at once.
+const SIGHT_LENGTH: Fx = Fx::from_int(64);
+
+/// **[`sight_clear`] on the terrain alone**: nothing solid between them, the
+/// land does not rise between them, no floor hazard that blocks sight. The
+/// question a bred creature asks from its head with no fight about it
+/// (`breed::place::Place::clear`, generator B1): the same lines the scene's
+/// version asks, minus the structures and the bodies a scene carries.
+pub fn terrain_sight(a: V3, b: V3, terrain: &Terrain) -> bool {
+    terrain_between(a, b, terrain)
+        && !terrain
+            .floor
+            .sight_blockers()
+            .any(|h| crate::math::segment_meets_column(a, b, h.a, h.radius, h.height))
+}
+
+/// **Is the line over the land all the way?** The floor is never a thing
+/// between two bodies standing on it, but a rise of land is: from the Lip
+/// the basin below is hidden by the edge. The line is sampled every
+/// [`LAND_STEP`] metres (wider on a very long line, so never more than
+/// [`LAND_SAMPLES`] looks), and stopped where it runs under the land's height
+/// by more than the skin; the first and last metre are the bodies' own
+/// footing and are not asked.
+fn land_clear(a: V3, dir: V3, reach: Fx, terrain: &Terrain) -> bool {
+    let step = Fx::from_int(LAND_STEP).max(Fx::from_raw(reach.raw() / LAND_SAMPLES));
+    let end = reach.sub(Fx::ONE);
+    let mut d = Fx::ONE;
+    while d.raw() < end.raw() {
+        let p = a.add(dir.scale(d));
+        if p.y.raw() < terrain.relief_at(p).raw() - LAND_SKIN.raw() {
+            return false;
+        }
+        d = d.add(step);
+    }
     true
 }
+
+/// How far past a line's ends its box is grown for the coarse test: the
+/// normalised direction is a hair short or long of the segment it came from.
+const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4);
+
+/// Metres between looks along a line over the land.
+const LAND_STEP: i32 = 4;
+/// The most looks one line takes.
+const LAND_SAMPLES: i32 = 64;
+/// How far under the land a line may run before it is stopped: a body's feet
+/// are in the ground by a skin.
+const LAND_SKIN: Fx = Fx::from_raw(65536 / 4);
 
 /// Where the class mechanic is standing.
 ///
@@ -1854,6 +2375,12 @@ pub fn planted_ahead(
     )
 }
 
+/// **How far along a line from `from` it meets the floor**, of whichever land
+/// the line is over at each point of it, within `reach`.
+pub fn floor_on_line(from: V3, dir: V3, reach: Fx, terrain: &Terrain) -> Option<Fx> {
+    floor_hit(from, dir, terrain, reach)
+}
+
 /// **How far along a path it meets the floor**, if it does within the path:
 /// the open ground under it, which [`first_along`] does not count as
 /// something a thing runs into. What the Dual mage's Flare asks so a burst
@@ -1974,7 +2501,10 @@ pub fn shadowstep_to(
     let body = met.filter(|c| {
         matches!(
             c,
-            Contact::Fighter { .. } | Contact::Quarry { .. } | Contact::Critter { .. }
+            Contact::Fighter { .. }
+                | Contact::Quarry { .. }
+                | Contact::Critter { .. }
+                | Contact::Bred { .. }
         ) && (c.dist().raw() <= reach.raw() || (cursed(*c) && c.dist().raw() <= cursed_reach.raw()))
     });
     // Behind a fighter or a critter; against a creature, whose far side may
@@ -2340,6 +2870,12 @@ pub enum Contact {
         index: usize,
         dist: Fx,
     },
+    /// One of the Underfall's bred creatures: which slot of `World::bred`.
+    /// Asked for by [`Targets::quarry`], with the creatures.
+    Bred {
+        slot: usize,
+        dist: Fx,
+    },
 }
 
 impl Contact {
@@ -2350,6 +2886,7 @@ impl Contact {
             | Contact::Fire { dist, .. }
             | Contact::Quarry { dist, .. }
             | Contact::Critter { dist, .. }
+            | Contact::Bred { dist, .. }
             | Contact::Terrain { dist } => dist,
         }
     }
@@ -2483,6 +3020,7 @@ fn same_thing(a: Contact, b: Contact) -> bool {
         (Contact::Stone { index: x, .. }, Contact::Stone { index: y, .. })
         | (Contact::Fighter { index: x, .. }, Contact::Fighter { index: y, .. })
         | (Contact::Critter { index: x, .. }, Contact::Critter { index: y, .. })
+        | (Contact::Bred { slot: x, .. }, Contact::Bred { slot: y, .. })
         | (Contact::Fire { effect: x, .. }, Contact::Fire { effect: y, .. }) => x == y,
         (
             Contact::Quarry {
@@ -2494,6 +3032,32 @@ fn same_thing(a: Contact, b: Contact) -> bool {
         ) => x == y && px == py,
         _ => false,
     }
+}
+
+/// **How far along a ray the dozen's creature in `slot` is first met**, `girth`
+/// thick: a coarse sphere first, then the body's own balls at the pose it has
+/// this frame (`breed::world::balls`) -- the same volumes a fighter's swing is
+/// tested against, so a shot and a blow agree about where a creature is.
+fn bred_along(scene: &Scene, slot: usize, from: V3, dir: V3, limit: Fx, girth: Fx) -> Option<Fx> {
+    let pool = scene.bred.pool?;
+    let l = &pool.live[slot];
+    if !l.alive() {
+        return None;
+    }
+    let bound = crate::breed::world::bound_at(l).add(girth);
+    let at = crate::breed::world::stands(l);
+    crate::math::ray_hits_capsule(from, dir, limit, at, at, bound)?;
+    let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
+    let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+    let mut nearest: Option<Fx> = None;
+    for (c, r) in &balls[..n] {
+        if let Some(dist) = crate::math::ray_hits_capsule(from, dir, limit, *c, *c, r.add(girth))
+            && nearest.is_none_or(|b| dist.raw() < b.raw())
+        {
+            nearest = Some(dist);
+        }
+    }
+    nearest
 }
 
 /// What [`first_along`] and [`every_along`] both walk: every meeting of the
@@ -2634,6 +3198,13 @@ fn each_along(
                 ) {
                     keep(Contact::Critter { index, dist });
                 }
+            }
+        }
+    }
+    if targets.quarry {
+        for slot in 0..crate::breed::world::LIVE {
+            if let Some(dist) = bred_along(scene, slot, from, dir, limit, girth) {
+                keep(Contact::Bred { slot, dist });
             }
         }
     }
@@ -2934,7 +3505,12 @@ fn floor_hit(from: V3, dir: V3, arena: &Terrain, limit: Fx) -> Option<Fx> {
     } else {
         across
     };
-    crate::math::ray_hits_heightfield(from, dir, far, &|x, z| arena.relief_at(x, z))
+    // Each step asks from its own height (`atlas::Upper`), and never higher
+    // than the ray began: one from under the upper land that rises through
+    // the dividing height does not meet that land from below.
+    crate::math::ray_hits_heightfield(from, dir, far, &|p| {
+        arena.relief_at(V3::new(p.x, p.y.min(from.y), p.z))
+    })
 }
 
 /// A stone: an upright cylinder standing on its base, with both end caps.

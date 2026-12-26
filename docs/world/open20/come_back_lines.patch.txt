@@ -1,0 +1,141 @@
+diff --git a/crates/sim/src/underfall/orders.rs b/crates/sim/src/underfall/orders.rs
+index b0faf280..2db473c2 100644
+--- a/crates/sim/src/underfall/orders.rs
++++ b/crates/sim/src/underfall/orders.rs
+@@ -85,3 +85,20 @@ pub fn due(w: &World, seat: usize) -> Option<usize> {
+     }
+     LINES.iter().rposition(|l| w.frame >= l.from)
+ }
++
++/// **What the hunter says to a player who comes back** (a draft: the words are
++/// the owner's to settle), once each: before they have a weapon, and after.
++pub const BACK: [&str; 2] = ["No. Down there. Arm yourself.", "Good. Now the fall. Go."];
++/// How long each stays up, in frames.
++pub const BACK_FOR: u32 = 240;
++/// How near the hunter is back beside them, and how far is gone, in metres.
++pub const BESIDE: i32 = 5;
++pub const GONE: i32 = 12;
++
++/// How far a seat stands from the hunter, by the furthest of the three axes
++/// (up counts double: a drop below is gone).
++pub fn off(w: &World, seat: usize) -> Fx {
++    let gap = w.players[seat].pos.sub(hunter(w));
++    let up = gap.y.abs();
++    gap.x.abs().max(gap.z.abs()).max(up.add(up))
++}
+diff --git a/crates/sim/src/wreck.rs b/crates/sim/src/wreck.rs
+index c5d47deb..f1306908 100644
+--- a/crates/sim/src/wreck.rs
++++ b/crates/sim/src/wreck.rs
+@@ -37,6 +37,11 @@ pub struct Camp {
+     /// (`underfall::orders`): a line is never said twice, whatever the
+     /// world's frame does.
+     heard: usize,
++    /// Has the player gone from the hunter since they last spoke together, and
++    /// which of `orders::BACK` were said, the last of them when.
++    gone: bool,
++    back: [bool; 2],
++    last_back: Option<(usize, u32)>,
+ }
+ 
+ /// Why a salve will not be taken (the world would refuse it).
+@@ -120,23 +125,57 @@ impl Camp {
+             words: vec![Travel::NOVICE],
+             wagon: w.wagon_at(0),
+             heard: 0,
++            gone: false,
++            back: [false; 2],
++            last_back: None,
+         }
+     }
+ 
+     /// **The hunter's line that begins now**, if one does: once each, in
+     /// order, to a Novice near enough to hear.
+     pub fn hear(&mut self, w: &World) -> Option<&'static str> {
+-        let i = orders::due(w, 0).filter(|&i| i >= self.heard)?;
++        let Some(i) = orders::due(w, 0) else {
++            return self.hear_back(w);
++        };
++        if i < self.heard {
++            return None;
++        }
+         self.heard = i + 1;
+         Some(orders::LINES[i].says)
+     }
+ 
++    /// The word for a player who went and came back, once the orders are said.
++    fn hear_back(&mut self, w: &World) -> Option<&'static str> {
++        if !crate::underfall::is(w.arena) || w.frame < orders::QUIET || w.players[0].health <= 0 {
++            return None;
++        }
++        let off = orders::off(w, 0);
++        self.gone |= off > crate::Fx::from_int(orders::GONE);
++        if !self.gone || off > crate::Fx::from_int(orders::BESIDE) {
++            return None;
++        }
++        self.gone = false;
++        let i = usize::from(w.players[0].kit.weapon().is_some());
++        if self.back[i] {
++            return None;
++        }
++        self.back[i] = true;
++        self.last_back = Some((i, w.frame));
++        Some(orders::BACK[i])
++    }
++
+     /// The line being said, for the words on the screen: the last one heard,
+     /// while it is still due.
+     pub fn saying(&self, w: &World) -> Option<&'static str> {
+         orders::due(w, 0)
+             .filter(|&i| i + 1 == self.heard)
+             .map(|i| orders::LINES[i].says)
++            .or_else(|| {
++                let (i, from) = self.last_back?;
++                (from..from + orders::BACK_FOR)
++                    .contains(&w.frame)
++                    .then_some(orders::BACK[i])
++            })
+     }
+ 
+     /// The word this frame carries, if one is queued.
+diff --git a/crates/sim/tests/underfall_orders.rs b/crates/sim/tests/underfall_orders.rs
+index 828e5499..ae0fba04 100644
+--- a/crates/sim/tests/underfall_orders.rs
++++ b/crates/sim/tests/underfall_orders.rs
+@@ -121,3 +121,36 @@ fn a_runner_hears_the_way_out() {
+     assert!(said.contains(&LINES[2].says), "{said:?}");
+     assert!(LINES[1].says.contains("waterfall") && LINES[2].says.contains("Arm yourself"));
+ }
++
++/// **Coming back** (a draft): one word before the player is armed and one
++/// after, once each, and only once they have been away.
++#[test]
++fn a_player_who_comes_back_is_sent_off_again() {
++    let mut w = world();
++    let mut camp = Camp::wake(&w);
++    let here = w.players[0].pos;
++    let away = here.add(V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
++    let novice = sim::salvage::Carry::novice();
++    w.players[0].kit = novice;
++    w.frame = QUIET;
++    assert_eq!(camp.hear(&w), None, "never left");
++    let go = |w: &mut World, camp: &mut Camp| {
++        w.frame += 1;
++        w.players[0].pos = away;
++        assert_eq!(camp.hear(w), None);
++        w.frame += 1;
++        w.players[0].pos = here;
++        camp.hear(w)
++    };
++    assert_eq!(go(&mut w, &mut camp), Some(orders::BACK[0]));
++    assert_eq!(camp.saying(&w), Some(orders::BACK[0]));
++    assert_eq!(go(&mut w, &mut camp), None, "said twice");
++    let mut kit = novice;
++    kit.take(sim::salvage::Piece::Weapon(sim::salvage::Weapon::Maul))
++        .expect("a maul");
++    w.players[0].kit = kit;
++    assert_eq!(go(&mut w, &mut camp), Some(orders::BACK[1]));
++    w.frame += orders::BACK_FOR;
++    assert_eq!(camp.saying(&w), None);
++    assert_eq!(go(&mut w, &mut camp), None, "said twice");
++}

@@ -222,8 +222,11 @@ palette's slider from a terminal, for a first set of numbers without a window.
 [aiming.md](aiming.md) §"Small bodies" has it in full. In short: `aim::stands_at`
 is the height of the last body the crosshair's ray passed through (bodies still
 never stop it); a ground-aimed skillshot goes to the middle of that body, and a
-standing swing pointed at it dips by `aim::stoop` -- to meet it at the same share
-of its height a level swing meets a fighter at. Critters are on `first_along`'s
+standing swing dips by `aim::stoop` -- to meet it at the same share of its height
+a level swing meets a fighter at. The swing's body is `aim::swing_stands`: the
+one the ray names if it is in reach, else the nearest in reach along the facing,
+so a level look at a gnawer one or two metres off hits it (the ray only passes
+through it at -57 to -75 degrees there). Critters are on `first_along`'s
 list. Zero change where only fighters stand.
 
 **`cargo run -p sim --bin critcheck`** is the instrument: a critter at 1, 2, 3
@@ -262,7 +265,7 @@ The queen (1.1 m) is touched by everything wherever a fighter is.
   kind in its `Look` (`critters`).
 - **The overlay** (F1) draws each body's box (orange while it holds a token),
   each windup and bite from `Critter::telegraph`, every ring place, and the den.
-- **The HUD's quarry bar** is what is left of the pack when there is no monster.
+- **A health bar over each body** (`view::bars`, architecture.md §Creature health bars).
 - **The fight report** (`crates/hunt`) has a THE PACK section whenever there is
   one: kills (and whether the leader), spawns, blows landed on critters, hits
   and damage taken from them, the most attacking at once, the share of the fight

@@ -1,0 +1,14 @@
+dualmage: 313 frames (5.2 s), build e251e70, 25 m over the takeoff
+  frame   1  y +  0.3  vy   17.7  space                  
+  frame  15  y +  2.7  vy    3.5  right click            Lance
+  frame  16  y +  2.7  vy    2.2                         Light auto
+  frame  24  y +  2.9  vy   11.9  S                      
+  frame  41  y +  4.9  vy    2.4  middle                 Flurry dash
+  frame  90  y +  9.9  vy   47.9  space                  
+  frame 104  y + 12.4  vy   -0.6  shift+A                air dodge
+  frame 122  y + 10.6  vy  -10.6  middle                 Flurry dash
+  frame 190  y + 18.5  vy   -6.2  middle                 Flurry dash
+  frame 241  y + 11.6  vy   17.7  space                  
+  frame 246  y + 12.9  vy    7.8  middle                 Flurry dash
+  frame 278  y + 12.0  vy  -10.4  D                      
+  frame 312  y + 24.7  vy   17.7  space                  

@@ -58,6 +58,51 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // **The Underfall's jump course up the fall** (`underfall/course.rs`,
+    // `docs/world/course8/README.md`): where each stone stands, how far a
+    // gap is, how high a bobbing one travels -- the plan's knobs in level
+    // units, sized against the real jumps measured by
+    // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
+    "course.rs",
+    // **The one-minute climb** (`underfall/seam.rs`): where its rests and
+    // slabs stand, how big and how high, in centimetres of the map -- level
+    // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
+    "seam.rs",
+    // Where the caravan's wreck lies in the Underfall, and the metres a
+    // blow is counted within: level data, walked to by `play`.
+    "wreck.rs",
+    // **The top of the climb** (`underfall/summit.rs`, round 14): where the
+    // spur, the rim rocks and the mountain stand on the lid --
+    // level data in map centimetres, judged by `tests/underfall_summit.rs`.
+    "summit.rs",
+    // **The one giant trunk a player sees** (`underfall/root.rs`): its swells,
+    // roots and boughs, map centimetres read by the drawing too, judged by
+    // `tests/underfall_root.rs` and `tests/underfall_trunks.rs`.
+    "root.rs",
+    // **The Shelf's top** (`src/shelf/`, `docs/world/shelf-r2/`): where the
+    // mountain and its stair, the ridge, the mat, the peg and the worn way lie on the lid, in map centimetres; level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/shelf.rs`.
+    "kit.rs",
+    "peak.rs",
+    "tumble.rs",
+    "mat.rs",
+    "peg.rs",
+    "way.rs",
+    // **The Shelf's open ground** (`src/shelf/open/`, `docs/world/shelf-r4/`):
+    // throwaway lures, each where it lies on the lid, its shape in map
+    // centimetres, and the animals' homes with the ring each walks; level
+    // data, judged by `tests/shelf.rs` and by the blind walks.
+    "bones.rs",
+    "fauna.rs",
+    "grow.rs",
+    "hole.rs",
+    "marks.rs",
+    "nest.rs",
+    // The run (`open/run.rs`): the scores of its two scenes, times and
+    // points on the lid; judged by `tests/shelf_run.rs`.
+    "run.rs",
+    "seep.rs",
+    "thicket.rs",
     // **Creature data, crossbred** (`src/breed/`): the eleven creatures as
     // genomes are species tables in another notation, judged the way the
     // species tables are -- by `tests/breed.rs` rebuilding the cast from
@@ -69,6 +114,21 @@ const LEVEL_DATA: &[&str] = &[
     // become Oven knobs with the first egg in the game; until then the
     // generations in `tests/breed.rs` are what they are judged by.
     "archetypes.rs",
+    // **The limits of the minds** (`mind.rs`, generator Pass B): the widest
+    // a swarm spreads, the largest body that is drawn many times, the
+    // shortest and longest leash a guard keeps -- what a gene may say, as
+    // `MAX_TRUNK` is what a trunk may, judged by `tests/breed.rs` building
+    // every extreme of them within the caps. How a mind *behaves* is the
+    // Oven's, every distance and share of it.
+    "mind.rs",
+    // **What an organ may be** (`organ.rs`, `build/organs.rs`, generator
+    // Pass C): the dimmest a glow burns, and the least a slab, a spray, a
+    // blink or a burst reaches -- the shape of an animal's cast, judged by
+    // `tests/breed.rs` building every extreme of it within the caps. How far
+    // it reaches in its own lengths, and everything it does to the light,
+    // is the Oven's (`breed_conjure_*`, `breed_drink*`, `breed_lure_*`).
+    "organ.rs",
+    "organs.rs",
     "build.rs",
     "cross.rs",
     "plan.rs",
@@ -80,12 +140,107 @@ const LEVEL_DATA: &[&str] = &[
     // bends a body is its shape; the bestiary contract its judge measures
     // against is `HUMAN_REACTION_FRAMES`, already a tuning constant.
     "drive.rs",
+    // **A trunk** (`build/trunk.rs`, generator A1): the body of a chain of
+    // leg-bearing segments is creature data like `build.rs`'s -- how many
+    // spacings a leg is long, how far out a foot stands -- an animal's
+    // shape judged by `tests/breed.rs` building every length of it within
+    // the bone budget and walking it.
+    // **The generator** (`habitat.rs`, `search.rs`, `shape.rs`, `bred.rs`, and the
+    // `generate` bin, `docs/world/creatures/generator/first-proof.md`): a
+    // place's eight numbers, the score's weights and thresholds, the
+    // search's rounds and rates, and the baked table of genomes are
+    // creature and place data of an offline tool, judged by
+    // `tests/generate.rs` and by looking at the contact sheets. Nothing
+    // in a fight reads them; the baked table is only read back to be drawn.
+    "habitat.rs",
+    "search.rs",
+    // `shape.rs` (round 2): the weights of the body-shape distance and the
+    // proportions of the slab, judged by `tests/generate.rs` and the sheets.
+    "shape.rs",
+    "bred.rs",
+    // **The ecology run** (`ecology*.rs`, the `ecology` bin,
+    // `docs/world/creatures/generator/ecology.md`): the food web's rules, the
+    // population model's rates and the baked placement are creature and place
+    // data of an offline tool, judged by `tests/ecology.rs` and by the report.
+    // Nothing in a frame reads them but `homes`, which reads the baked homes.
+    "ecology.rs",
+    "ecology_place.rs",
+    "ecology_bake.rs",
+    "ecology_baked.rs",
+    "generate.rs",
+    "trunk.rs",
     "locomotion.rs",
     "strike.rs",
     "verdict.rs",
     "land.rs",
     "dragon.rs",
     "layout.rs",
+    // The Underfall's rent: one outline of points, level data like its
+    // layout, judged by `tests/rent.rs`.
+    "rent.rs",
+    // The Underfall's roof and the table of crystals on it (`roof.rs`: where
+    // the near roof, the rent's infill and the back wall stand, in metres;
+    // `crystals.rs`: the cell, patch and clearance of a rule that places
+    // clusters on the ceiling -- level data of a place and not a feel
+    // number; judged by `tests/roof.rs`).
+    "roof.rs",
+    // The way up beside the great fall (`spray.rs`): where a crag, its
+    // ledges and a field of stones stand, and the rule that places them --
+    // level data, walked by `tests/fall_way.rs`.
+    "spray.rs",
+    "crystals.rs",
+    // The Underfall's Lip edge (`lip.rs`: one outline of points the
+    // collision is tiled to, judged by `tests/lip.rs`) and its shore's
+    // cover (`cover.rs`: one table of boulders, leaning slabs, reeds and
+    // logs, judged by `tests/shore.rs` seeing the herd and the fallen body
+    // from each named spot).
+    "lip.rs",
+    "cover.rs",
+    // The Underfall's way down (`ledge.rs`: one outline a rock, the
+    // collision tiled to it, judged by `tests/underfall_rocks.rs`).
+    "ledge.rs",
+    // The skyline walls over it (`crag.rs`: one outline each, the collision
+    // tiled to it within a tolerance in centimetres, level data and not a
+    // feel number; judged by `tests/underfall_crag.rs`).
+    "crag.rs",
+    // What grows and lies on the Underfall's ground (`growth.rs`: habitat
+    // rules, hashes, sizes and clearances in centimetres, level data of a
+    // place and not a feel number; judged by `tests/growth.rs`).
+    "growth.rs",
+    // The Underfall's tree columns (`columns.rs`: which trees, how far apart
+    // the branches, sized to a Novice's jump; judged by `tests/underfall_columns.rs`).
+    "columns.rs",
+    // The Underfall's stops (`stops.rs`: where the sign stands go, the
+    // cluster rule and its reach, in centimetres; level data of a place and
+    // not a feel number; judged by `tests/underfall_stops.rs`).
+    "stops.rs",
+    // The wreck on the Underfall's plain (`wreck.rs`: where the hulk stands,
+    // how high its steps are and where its pieces lie, level data sized to a
+    // Novice's jump and not a feel number; judged by `tests/wreck.rs`).
+    "wreck.rs",
+    // The cart's trail (`underfall/cart_trail.rs`: where its pieces stand, in
+    // centimetres, and what each is sized to; level data sized to a Novice's
+    // sight and not a feel number; judged by `tests/underfall_trail.rs`).
+    "cart_trail.rs",
+    // What stands on the Underfall's crossing besides land (`underfall/crossing.rs`,
+    // round 9: the floating islands' reach and bob, the overhangs' headroom;
+    // level data sized to a Novice's jump and not a feel number; judged by
+    // `tests/underfall_land.rs`).
+    "crossing.rs",
+    // The way back up to the wreck from the plain (`underfall/scramble.rs`,
+    // round 10): where each boulder stands and how high, sized to a Novice's
+    // tier (rise 3.0 m, run 4.5 m) and not a feel number; judged by
+    // `tests/underfall_scramble.rs`.
+    "scramble.rs",
+    // The dying hunter's orders on the wake ledge (`underfall/orders.rs`):
+    // where they lie, when each line is said and how far off it is heard;
+    // level data and reading time, not a feel number; judged by
+    // `tests/underfall_orders.rs`.
+    "orders.rs",
+    // The roof's geology (`underfall/geology.rs`): where its cracks, folds,
+    // roots and great crystals are; level data, drawn only, judged from
+    // pictures and by its own tests.
+    "geology.rs",
     "rim.rs",
     "hearth.rs",
     "waterfall.rs",
@@ -132,6 +287,250 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "const SIDES: i32 = 16",
+        "how many sides of a rest a faller's way back is looked for round (`catch`): a sampling count, and what the side bits of `Player::drawn_way` hold",
+    ),
+    (
+        "const WAYS: i32 = 16",
+        "how finely a bred creature looks round itself for a way past a rock: a sampling count, budgeted",
+    ),
+    (
+        "const SHORE: i32 = 3",
+        "how many of those looks are still nearer to where it is going, along a shore: the geometry of a sixteenth turn",
+    ),
+    (
+        "const WADES: i32 = 3",
+        "how many points of a way the water is asked at: a sampling count, budgeted",
+    ),
+    (
+        "const BEAT: i32 = 32",
+        "the unit of a three-bit clock in the snapshot (`breed::girth::Round`): its packing",
+    ),
+    (
+        "pub const SLACK: Fx = Fx::from_raw(65536 / 50)",
+        "two centimetres: what the push out of a rock is worked out to, not a distance anybody feels",
+    ),
+    (
+        "const WELL_IN: Fx = Fx::from_raw(",
+        "how deep in a rock counts as lost in it, for the way out of last resort between rock and water",
+    ),
+    (
+        "const AFLOAT_A_FRAME: Fx = Fx::ratio(1, 30)",
+        "How finely one camera's rule is blended into another's, in `camera`: half a second from the walker's to the swimmer's, so that neither cuts. Where the eye ends up is the Oven's `EyeOverWater`.",
+    ),
+    (
+        "pub const NEVER: u16 = u16::MAX",
+        "A mark, not a time, in `glide`: the clock of a pod that is not on the map. How long a taken one is gone is the Oven's `GlideRegrow`.",
+    ),
+    (
+        "roll(Fx::from_int(",
+        "The dice of a test in `arena` (`a_resolve_that_asks_first`), which throws bodies at the ground at random to compare two ways of resolving them. It is not compiled into the game.",
+    ),
+    (
+        "const FEEL_ALONG: Fx = Fx::ratio(1, 10)",
+        "How finely a clear spot is looked for, in `arena`: ten centimetres at a time out from a rock face, up to the Oven's `LedgeLean`. The resolution of a search, not a size: how far she may hang out is the knob.",
+    ),
+    (
+        "pub const SEEN_FROM: Fx = Fx::from_int(600)",
+        "What the pictures draw, in `breed::world`: how far off a bred creature is drawn and so counts as seen when one is put back to rest. Past the length of the Underfall and into the valley's fog; a smaller number is a creature that pops, not a different feel (`tests/no_pops.rs`).",
+    ),
+    (
+        "const AS_IT_LAY: (Fx, Fx)",
+        "A tolerance, in `breed::world`: how near its resting place and heading a creature stands for the resting body drawn in its place to look the same. Tuning it could only make the change of one for the other show (`tests/no_pops.rs`).",
+    ),
+    (
+        "const NEARER_BY: Fx",
+        "A dead band, in `breed::world`: how much nearer a sleeper has to be than an awake creature to take its slot, so two at one distance do not swap every frame. It decides no fight and is not felt.",
+    ),
+    (
+        "const LETS_GO: Fx",
+        "What is seen, in `breed::actor`: how fast a climber that has run out of wall comes down it, which was all in one frame. It carries no blow and nothing waits on it; a drop onto prey is a move, with its own frames.",
+    ),
+    (
+        "let quarter = Fx::ratio(1, 4);",
+        "Geometry, in `state::bred`: a quarter turn, the most a body as wide as it is far off reaches either side of its middle as an eye sees it. What opens the screen's cone by a body's width.",
+    ),
+    (
+        "pub const FAR_FROM_INTENT: i32 = 100",
+        "Level data, in `breed::marks`: the least metres between an animal's mark and the Underfall's one sign of intent (the builder's spiral), a floor `tests/marks.rs` holds so unrelated interests are not put together (lead brief, signs of intent). The marks are static and drawn, never read by a frame; a different number is a different layout, not a different feel.",
+    ),
+    (
+        "const SET_BACK: i32 = 2",
+        "Level data, in `breed::marks`: how far behind its home, in metres, a den's mouth is placed, so a woken creature stands at the mouth rather than in its heap. A static placement on the map, read by the renderer and the marks test only, like the homes' own coordinates.",
+    ),
+    (
+        "pub const MIN_SPACING: i32 = 10",
+        "Level data, like the homes' own coordinates in `breed::homes`: the least metres between any two of the Underfall's creatures' homes, which the three tables of points were laid out to and `tests/bred_world.rs` measures pair by pair. A different number is a different layout, not a different feel.",
+    ),
+    (
+        "const STEP: Fx = fx(1, 1)",
+        "Geometry of the model, in `breed::swarm`: how far above the swarm's middle a member's floor is looked for (`Place::top`), so a bank or a step a member stands on is found, and what stands higher is kept off as a wall. Not a feel number; how far a swarm spreads is its gene.",
+    ),
+    (
+        "const SAME_WAY: Fx = fx(1, 64)",
+        "A tolerance, in `breed::swarm`: two faces whose ways from the swarm differ by less than this are one face met twice along a rush. It saves work and is not felt.",
+    ),
+    (
+        "const HALF: Fx = fx(1, 2)",
+        "Half of `breed::swarm`'s own STEP above: the band over which a solid goes from stood on to kept off, so no member jumps as the middle steps up.",
+    ),
+    (
+        "const GOLDEN: Fx = Fx::from_raw(25_033)",
+        "A mathematical constant, not a tuning value: the golden angle (the fraction of a turn, 0.381966, that spaces a spiral's members so none lines up behind another), in `breed::swarm`. How far a swarm spreads is its gene and how fast it wanders is the Oven's.",
+    ),
+    (
+        "const MOST_SALVES: i32 = 7",
+        "What three bits hold: the Novice's kit packs the salves held into three bits of a byte, and the Oven's carry knob is capped below it (six). A storage width, not a feel number.",
+    ),
+    (
+        "let above = self.players[from].pos.y.add(Fx::from_int(4))",
+        "Where the wreck's floor is asked from: four metres over the Novice's feet, so the Lip's floor is found and not the one under it. Level data, as the wreck's own coordinates are.",
+    ),
+    (
+        "const MARCH: Fx = Fx::ONE",
+        "A sampling resolution, not a feel number: metres between looks for water along a shot's line (`water::march`). Where a level surface is crossed the share under is read off the two ends, so changing it changes only whether a puddle narrower than it is seen.",
+    ),
+    (
+        "const MARCHES: i32 = 128",
+        "A bound on work, not a feel number: the most stretches `water::march` cuts one line into, several times the longest reach in the game.",
+    ),
+    (
+        "const LAND_STEP: i32 = 4",
+        "A sampling resolution, not a feel number: metres between looks at the land along a line of sight (`aim::land_clear`). Changing it changes only whether a ridge narrower than it is seen.",
+    ),
+    (
+        "const LAND_SAMPLES: i32 = 64",
+        "A cost cap on the same: the most looks one line takes, so a line across the valley costs what a short one does, within a factor.",
+    ),
+    (
+        "const LAND_SKIN: Fx = Fx::from_raw(65536 / 4)",
+        "A body's feet are in the ground by a skin; a line this far under the land is on its footing, not behind a rise. Geometry of the model, as the stand skin is.",
+    ),
+    (
+        "const STRETCH: i32 = 32",
+        "A cost constant, not a tuning value: how many metres of the crosshair's line `aim::nearest_within` asks the map for at once. Every length gives the same answer; it only sets how many tiles one query covers.",
+    ),
+    (
+        "const SIGHT_SKIN: Fx = Fx::from_raw(65536 / 4)",
+        "Arithmetic margin, not a feel number: how far past a line's ends its box is grown for the coarse test of the solids beside it (`aim::solids_clear`), so the normalised direction's rounding can never let a solid the full test would stop slip by. `tests/sight_box.rs` holds it.",
+    ),
+    (
+        "const SIGHT_LENGTH: Fx = Fx::from_int(64)",
+        "A cost knob, not a feel number: how much of a long sight line is asked of the atlas at a time (`aim::solids_clear`), short enough that the query walks tiles rather than handing back every box. Changing it changes no answer.",
+    ),
+    (
+        "pub const NONE: i32 = 0",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const STALK: i32 = 1",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const RUSH: i32 = 2",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const STRIKE: i32 = 3",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const DRAG: i32 = 4",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const FEED: i32 = 5",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const BLUFF: i32 = 6",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const PHASE: i32 = 0xF",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const ALERTED: i32 = 1 << 9",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const WITNESSED: i32 = 1 << 15",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const PRETEND: i32 = 1 << 18",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const CLUMSY: i32 = 1 << 10",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FROZEN: i32 = 1 << 11",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const APPLIED: i32 = 1 << 12",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const KILLED: i32 = 1 << 13",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const BUMPED: i32 = 1 << 14",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const CREPT: i32 = 1 << 19",
+        "A flag bit in the Brackenmaw take's packed state word (`Monster::own[3]`): this creep is spent and it lies flat. An identifier and not a tuning value; the creep is `Knob::CreepLen` and the lying `Knob::CreepRest`.",
+    ),
+    (
+        "const CREEP_MASK: i32 = 0x7FF",
+        "The width of the creep counter's field in the Brackenmaw take's packed state word: eleven bits, a layout and not a tuning value.",
+    ),
+    (
+        "pub const HOME: i32 = 7",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const REST: i32 = 8",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "pub const FALLEN: i32 = 9",
+        "A name in the Brackenmaw take's packed state word (`Monster::own[3]`): a phase number or a flag bit, an identifier and not a tuning value.",
+    ),
+    (
+        "const FAN_FLAT: i32 = 380",
+        "A pose, like every row of `LOW` beside it: how far the fan is turned (thousandths of a turn) to lie along the back at full depth. How far it stands up out of that is `Knob::FinUp`.",
+    ),
+    (
+        "pub const SURFACE: i32 = 0",
+        "A datum, not a tuning value: the lake's surface is `y` 0 by the Underfall's layout (`underfall::layout`), which the shallows' floor is measured under.",
+    ),
+    (
+        "const STUNG: i32 = 1 << 1",
+        "A flag bit in the Brackenmaw's `Monster::own[0]`: it has flinched since a blow of its own last came out, and does not flinch again until one has. An identifier and not a tuning value; the flinch is the row's own knobs.",
+    ),
+    (
+        "const BROKE: i32 = 1 << 21",
+        "A flag bit in the Brackenmaw's `Monster::own[1]`: it has broken off hurt once and goes home again, never to turn on a second flight. An identifier and not a tuning value; the line it breaks at is `Knob::BreakOff`.",
+    ),
+    (
+        "const LOST_MASK: i32 = 0x1FF",
+        "The width of the lost-fighter counter's field in the Brackenmaw's `Monster::own[1]`: nine bits, a layout and not a tuning value. How long is `Knob::LostFrames`.",
+    ),
+    (
+        "const CREEP_PER_METRE: i32 = 240",
+        "A unit conversion, not a tuning value: a frame's speed shifted down 14 bits, summed, is 240 to the metre (`speed / 60` a frame, times 4). The length of a creep is `Knob::CreepLen`.",
+    ),
+    (
+        "const FIRST: i32 = 1 << 20",
+        "A flag bit in the Brackenmaw's `Monster::own[1]` word: its next take is the first, begun already under way. An identifier and not a tuning value; the distance it is begun at is `Knob::FirstOut`.",
+    ),
     (
         "pub const FALL_COST: i32 = 120",
         "Level data, the opening's: what a fall off its island costs, judged with the \
@@ -202,6 +601,12 @@ const EXEMPT: &[(&str, &str)] = &[
          standard deviation of the square root of a third, so subtracting two and scaling by \
          the square root of three is what makes `breed::Rng::normal` a bell of the given \
          width. The width itself is the caller's, `cross::Rates::mutation_sigma`.",
+    ),
+    (
+        "pub const LAIN: u16 = 600",
+        "Presentation: where a dead creature's clock (`Monster::died`, `breed::world::Live::died`) \
+         stops counting, so that a body that lies there hashes the same every frame. No rule reads \
+         it; it only has to be longer than the longest fall.",
     ),
     (
         "pub const FORGED_MAX: u16 = (1 << FORGED_BITS) - 1",
@@ -468,6 +873,16 @@ const EXEMPT: &[(&str, &str)] = &[
          every place still able to see every other.",
     ),
     (
+        "const LOWER_LAND: Fx = Fx::from_int(-MAX_SPAN_M)",
+        "Not a size: a height under every land, to ask about the lower one from \
+         (`atlas::lower_land`).",
+    ),
+    (
+        "let mut y = Fx::from_int(1000)",
+        "Not a size: a height over everything, to drop a spawn onto the floor from \
+         (`Terrain::over_the_lower`).",
+    ),
+    (
         "const RESOLVE_REACH: Fx = Fx::from_int(2)",
         "How far round a body the map's tiles are read for the resolve: a search radius, \
          not a size. It has to exceed the furthest one box's push can carry a body in a \
@@ -603,6 +1018,21 @@ const EXEMPT: &[(&str, &str)] = &[
          Numerically motivated, not felt.",
     ),
     (
+        "const NUDGE: Fx = Fx::ratio(1, 20)",
+        "The step aside that tells a body held between a stone and the rock from one \
+         balanced there (`stones::resolve_against`). A probe, never a movement.",
+    ),
+    (
+        "const AGAIN: Fx = Fx::ratio(1, 1000)",
+        "When a repeated collision answer is the same answer again \
+         (`stones::resolve_against`). An epsilon, like the skin.",
+    ),
+    (
+        "const AGREED: Fx = Fx::ratio(1, 50)",
+        "How near two collision answers are to being the same answer \
+         (`stones::resolve_against`). An epsilon, like the skin.",
+    ),
+    (
         "const ALONG: i32 = 12",
         "How finely the rest of the Dual mage's ball's flight is sampled when asking a \
          creature which part it carries through to. A discretisation of a continuous test, \
@@ -681,6 +1111,28 @@ const EXEMPT: &[(&str, &str)] = &[
         "A degeneracy guard, not a distance: straight up or down there is no horizontal \
          'sideways' for a cone to open into, and this is how near vertical counts as vertical. \
          Any small value does; nothing about the game feels different for a different one.",
+    ),
+    (
+        "const OFF: Fx = Fx::ratio(1, 16)",
+        "The dead band of a turn on the spot, in `breed::herd`: how far off the way he goes a \
+         herd's body may stand before it turns. Nobody sees that body: a herd keeps its members' \
+         places whichever way it faces, and the band only keeps the lane from swinging about.",
+    ),
+    (
+        "const ROUND: Fx = Fx::ratio(1, 64)",
+        "The other edge of the same dead band: how near the way he goes that turn ends.",
+    ),
+    (
+        "const SETTLES: i32 = 40",
+        "What is left of the eight bits a herd's clock has (`breed::herd::Note`) when its three \
+         beats, which are knobs, have had their most: the frames its lane opens again over, \
+         so that nobody jumps. A longer one does not fit the record.",
+    ),
+    (
+        "const STILL: Fx = Fx::ratio(1, 60)",
+        "A degeneracy guard, in `breed::herd`: under a metre a second a fighter is standing, and \
+         the way he goes is nothing to open a lane along. The slowest walk there is, guarding, \
+         is twice that.",
     ),
 ];
 

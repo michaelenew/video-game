@@ -180,6 +180,8 @@ const GLACIER_VENTS: [Vent; 6] = [
 
 const fn moving(solid: Solid, travel: (i32, i32, i32), clock: (u16, u16, u16, u16)) -> Drift {
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid,
         travel: V3::new(
             super::super::cm(travel.0),

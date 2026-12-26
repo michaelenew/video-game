@@ -1,0 +1,78 @@
+REPORT
+
+1. What I did, in order
+   frame 3: Started underfall_deep as a Dual mage. I was swimming under a huge roof, with a six-legged creature, a legless crawler and a small many-legged one about 22 m off, and a swarm of orange dots.
+   frame 355: Looked up and saw a hole in the roof with blue sky, and stones and brown planks hanging in an arc under it. The blue post in front of me turned out, later, to be my own body.
+   frame 405: Looked behind me: a long cavern, water, and lakestilts about 285 m off.
+   frame 925: Swam toward "course" with the travel bot.
+   frame 1346: A legless crawler sat 2.3 m from me. It did nothing.
+   frame 1410: Used Storm (lmb) on it while swimming; its hp stayed 589.
+   frame 1460: Used Lance (rmb); no damage either.
+   frame 1744: Reached dry ground.
+   frame 1798: Tried Storm and then Judgement (frame 1856) at nothing. I saw no effect in the pictures.
+   frame 2918: Walked to the course, a pillar with slabs and dish-shaped ledges round it.
+   frame 6568: Sent the climb bot up it. When it handed back I was at height 110 m among floating steps.
+   frame 8752: The climb ended at height 197 m, out in the open air above the Underfall.
+   frame 8796: Saw a bare stone plain, hills on the horizon and two spires.
+   frame 13347: Walked to the rim of the great hole and looked down it. Heard growls (frames 13327 to 13557) but saw nothing.
+   frame 15644: Walked east toward the green hills.
+   frame 19236: Stood on a hill looking over endless grey and green hills. No creatures in sight.
+   frame 23085: Walked back and saw a terraced mountain with a frame like a gate on top.
+   frame 27692: Reached the foot of the mountain.
+   frames 28334 to 29085: Tried to climb it from three spots and never got off the ground.
+   frame 29345: Tried the flurry dash, a dodge, a jump and Abyss on open ground.
+   frame 30566: Saw a tall tower with ledges jutting out of it.
+   frame 31630: Tried to climb the tower; the bot reported "on top" with 0.0 m climbed.
+   frame 32045: Found a grove of green stumps and reddish logs below the spires, and looked down on it from above (frame 32336).
+   frame 37667: Ran off the rim of the hole on purpose.
+   frame 38387: Came down slowly and landed on a green ledge at height 45 m with full hp.
+   frame 38441: Saw the whole Underfall from there, with the Brackenmaw facing a herd of lakestilts.
+   frame 39432: A young lakestilt went down under the Brackenmaw.
+   frame 39682: My first hit on it had just landed (6790 to 6740 hp).
+   frame 39883: It snapped me for 130.
+   frame 40224: After a few more hits and blows taken, its pounce took me to 537 hp (it was at 6445 of 7000).
+   frame 40496: Backed off to dry ground.
+   frame 40603: A message said my own magic was draining me because dark and light were out of balance.
+   frame 40634: Stopped, at 471 hp.
+
+2. The moments
+   Arrival:
+   I expected to start on my feet somewhere. I was afloat in a flooded cavern with creatures near (frame 3). The first thing that held me was looking up at the sky hole and the hanging debris (frame 355).
+   First sight:
+   I expected the three near creatures to come at me. They mostly stood or walked, and the crawler 2.3 m away ignored me even when I attacked it (frames 1346 to 1460). The sight that stayed with me was the view from the ledge (frame 38441): the herd, the Brackenmaw with its head down, the falling water and the stair winding up a mountain. I stopped to watch for 6 seconds (frame 38801) before going down.
+   First fight:
+   I expected my spells to hit whatever I pointed at. The early tries in water did nothing (frames 1410, 1460). The first real fight was the Brackenmaw (from about frame 39600). My hits took about 40 to 100 off 7000, and crawlers joined in. I gave up and ran (frames 40224 to 40496).
+   First death: did not die
+
+3. Where I was lost, bored or stuck
+   frame 1856 and 1910: "go waterfall" was refused because the ground had not all been seen, even just after turning round. I walked to coordinates instead.
+   frames 10836, 11496, 16738: The same refusal on a flat, empty plain.
+   frames 12565 to 19256: The surface was the dullest stretch. Long walks over plain stone with nothing to meet.
+   frame 16738: My view was filled by one green slope and I could not tell where I was. I drove by hand and overshot (frame 17102).
+   frames 27692 to 29085: Stuck at the mountain. I tried climbing from three sides, walking round it and looking for a first step (a slab on the ground at frame 29125). The ledges were visible above and I found no way onto them.
+   frames 36626 to 37457: A long walk back to the hole, only to get somewhere.
+   frame 40193: "get away" said there was nowhere further on ground I had seen.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40634: On the shore of the deep Underfall at 471 hp, with a big red six-legged creature, two crawlers and the Brackenmaw near, and the drain ticking. This was "something else": I decided to stop, having passed the 10 minutes and 36000 frames.
+   What I still wanted to do next: get to the gate on top of the mountain, climb the winding stair I saw inside the cavern (frame 38441), find out what the orange dots are, and use lmb hits to stop the drain. Only my decision to stop kept me from these, except the mountain, where I could not find the way up.
+
+4. I wish I could ...
+   see my spells do something when I cast them (frames 1798 to 1856, testing Storm and Judgement)
+   know what the orange dots around the creatures were (frames 3, 1524, 39358)
+   be shown where the climb starts on a mountain I can see ledges on (frames 28334 to 29085)
+   travel to a place I can plainly see without being told I had not seen the ground (frames 10836, 16738)
+   see my light and dark levels before they started hurting me (frame 40603, after using Abyss)
+   tell what was growling when I could see nothing (frames 13327 to 13557)
+
+5. It would be cool if ...
+   there was something to find on the surface: a creature, a ruin, or anything at the end of a long walk (frames 8752 to 36626)
+   the fall through the hole had wind and a clearer view downward, since it turned out to be the best entrance (frames 37667 to 38387)
+   the gate on the mountain top led somewhere (frame 27692)
+
+6. Would I go on? Why, or why not?
+   Yes, but down in the cavern rather than up top. The herd and the Brackenmaw behave like animals with their own business (frames 38618 to 39551), and the view from the ledge showed several places I never reached. I would not walk the surface again unless something was there.
+
+7. Answers at pauses
+   The game asked no questions at a pause.
+

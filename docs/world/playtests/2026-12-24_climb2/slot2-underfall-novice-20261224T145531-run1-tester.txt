@@ -1,0 +1,84 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started `underfall novice`. I woke among boards beside a hurt man in a long coat. A wrecked wagon was off to the right, a waterfall far ahead, a brackenmaw at 90 m and lakestilts beyond it.
+   frame 22: Looked all round. There was a rock roof overhead, and thin coloured beams had appeared near the wagon.
+   frame 562: Walked to the wagon and found a jerkin, a spear and a maul.
+   frame 574: Took the jerkin and the spear (45 blows).
+   frame 644-748: Walked past the mail coat and left it, since it slows the dodge.
+   frame 2529: Asked to walk back to the hurt man. I ended up 9 m lower, stopped `stuck`, with the brackenmaw 59 m off.
+   frame 2857: Took a salve pot. The green beams turned out to be salves.
+   frame 3635-3828: Watched the brackenmaw creep on the herd, rush, snap, and the herd bolt. Its hp went from 7000 to 6790; I did not see why.
+   frame 4034: Took a second salve (2/2).
+   frame 4104: Looked up at the "lid hole" and saw blue sky through the roof.
+   frame 4307-5345: Tried to hop up some stone steps by the cliff. Six misses.
+   frame 6250: The brackenmaw pounced at me and I dodged sideways.
+   frame 6344-6358: Speared it for 120 and 162.
+   frame 6400: Its rake hit me for 45.
+   frame 6551: Dodged its stomp.
+   frame 6585: Ran away from it.
+   frame 11985: Walked to the waterfall, about 500 m.
+   frame 12015-12112: Looked up and saw stepping stones floating up through a shaft to the sky.
+   frame 12239-12421: Jumped onto the first stone, then caught the next by my hands and pulled up.
+   frame 12539: Ran off a stone into the water.
+   frame 13571: Reached a big floating disc.
+   frame 13808, 14237: Fell in the water twice more.
+   frame 15143-15203: Caught a pillar by my hands and pulled up, height 7.4.
+   frame 15233-15703: Looked in all directions for the next stone and did not find one I could reach.
+   frame 15860: Jumped off into the water.
+   frame 17580-17900: Swam to an enormous tree with branches high overhead and got onto its root briefly.
+   frame 21074-21403: Swam up to lakestilts. Up close they were flat coloured blocks. Swung at one.
+   frame 25280: Saw a mountain with a stair spiralling round it.
+   frame 27400 (about): Lakestilts jabbed me twice, 30 each.
+   frame 27626: One charged me for 75.
+   frame 27666: Used a salve, 820 to 1000.
+   frame 27729: Killed a young lakestilt. I had been aiming at a different one.
+   frame 28469: Caught the first stair step and pulled up.
+   frame 28601-28923: Hopped up step after step to height 20.8.
+   frame 29577: Chained four hops without looking, ran off the edge, dropped 19 m and lost 96.
+   frame 30683-32448: Climbed again, turning with the curve, to height 45.8.
+   frame 32472-35252: Looked out over the forest and lake and watched for a while.
+   frame 35644: Hopped without looking properly, fell 20 m and caught a lower step by my hands, unhurt.
+   frame 36208: Pulled up and stood looking out.
+
+2. The moments
+   Arrival:
+   frame 0: I expected a tutorial room. I got a huge cave with a hurt man at my feet and a voice telling me to arm myself. I went to the wagon first.
+   First sight:
+   frame 4104: I expected only more rock overhead. There was a round opening with blue sky, and I turned to it and held the look. At frame 12112 I saw stones hanging under it, which made me go and try to climb them.
+   First fight:
+   frame 6250: I expected the brackenmaw to keep ignoring me, as it had for minutes. An amber patch appeared under my feet. I dodged, hit it twice, took one rake, and after the stomp I ran because it still had 6508 hp and I had about 43 blows.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 2529: The walk command wandered to a lower level and gave up. I never got back to the hurt man.
+   frame 4307-5345: Hops kept going straight up into the wall. I kept moving the aim down and left until I gave up on those steps.
+   frame 12539, 13808, 14237: A run-up on a small stone ran me off the edge before the jump. Shorter run-ups sometimes fixed it.
+   frame 15233-15703: Lost. From the pillar I could see stones high above but not which one came next. I looked at about eight headings, then jumped off.
+   frame 21865, 22182, 25881: The walk command stopped in shallow water against the tree (`cannot`, `slow`). I steered by hand.
+   frame 17580-20740: The long swim was dull.
+   frame 28601-31469: `hop` kept saying "missed" when I had landed on the next step, which was the thing I wanted.
+   frame 21254-27666: Lakestilts 1-6 m away were drawn as solid coloured pillars, some hanging with no legs, and the text still called them "far". I could not tell which was which or what they were doing except by the amber patches.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36208: Standing on a stair step on the mountain at height 27, looking over the forest, 874 hp, one salve, 40 spear blows. Something else: I had passed the time and command minimum and decided to stop.
+   I still wanted to find where the stair ends (it goes on past height 46), work out the second half of the waterfall climb, and go to the far salve, mail and maul beams. Nothing in the game stopped me.
+
+4. I wish I could ...
+   frame 15233: see which stone is the next one to jump to (I was looking for the way up the fall).
+   frame 3008: see where a jump would land before making it (I was trying to get onto the steps).
+   frame 562: put the hurt man somewhere safe or speak to him (I had just been told he was alive).
+   frame 27400: see the lakestilts' legs and heads up close (I wanted to know what was jabbing me).
+   frame 32448: mark a spot on the stair to return to after a fall (I was climbing back up from the bottom).
+
+5. It would be cool if ...
+   the stair had something at the top that shows the whole cave, including the shaft to the sky.
+   the herd and the brackenmaw could be used against each other (I watched the hunt at frame 3635-3828 and wanted to join in from above).
+   the senior hunter reacted when you got partway up the waterfall.
+
+6. Would I go on? Why, or why not?
+   Yes. The sky hole, the stones under it and the spiral stair all gave me something visible to reach, and the hop-and-grab felt good when it worked (frames 15203, 28469). I would be less keen if the water mishaps and blocky lakestilts continued.
+
+7. Answers at pauses
+   The game never asked a question at a pause.
+

@@ -68,6 +68,7 @@ fn with_scene<T>(w: &World, ask: impl FnOnce(&aim::Scene) -> T) -> T {
         effects: &effects,
         quarry: &w.monsters,
         critters: &sim::critter::Critters::NONE,
+        bred: Default::default(),
         arena: &w.terrain(),
     })
 }
@@ -1100,7 +1101,7 @@ fn the_blades_erupt_at_the_shadow_rather_than_on_the_caster() {
     );
     // Every blade is around the shadow rather than around her.
     for blade in 0..sim::effects::LOTUS_BLADES {
-        let at = flower.lotus_at(blade, flower.pos);
+        let at = flower.lotus_at(blade, flower.pos, &dry());
         assert!(
             at.sub(stood).flat_len().raw() > Fx::ONE.raw(),
             "blade {blade} came out on the caster's own body"
@@ -1316,4 +1317,9 @@ fn the_left_hand_is_on_the_body_s_left() {
         ),
         V3::ZERO
     );
+}
+
+/// Ground with no water on it, for a thrown thing to be asked about.
+fn dry() -> sim::arena::Terrain {
+    sim::World::new().terrain()
 }

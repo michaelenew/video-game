@@ -1,0 +1,536 @@
+diff --git a/crates/sim/src/underfall/layout.rs b/crates/sim/src/underfall/layout.rs
+index 0440913c..eb8f3d88 100644
+--- a/crates/sim/src/underfall/layout.rs
++++ b/crates/sim/src/underfall/layout.rs
+@@ -1018,6 +1018,9 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
+     (out, unseen)
+ }
+ 
++/// A row of the lid: `z` from and to, and `x` spans, in cm.
++type Row = (i32, i32, Vec<(i32, i32)>);
++
+ /// **The Shelf: a lid of land**, its underside [`SHELF_UNDER`] over the lake
+ /// and its top [`SHELF_TOP`], from a ragged near rim ([`super::rent::FRONT`])
+ /// to [`SHELF_END_Z`], cut away over the rent's outline. Boxes that tile what
+@@ -1025,6 +1028,16 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
+ /// Lip's face, slices across the rent's own reach (each leaves the rent's
+ /// spans between its boxes), and the lid beyond.
+ pub fn lid() -> Vec<Solid> {
++    let mut out = lid_boxes();
++    // All but the last, which the renderer knows by where it ends
++    // (`game::forms`, the lid's carrier).
++    let last = out.len() - 1;
++    super::roof::lap(&mut out[..last]);
++    out
++}
++
++/// [`lid`] before its boxes are lapped over each other ([`super::roof::lap`]).
++pub(super) fn lid_boxes() -> Vec<Solid> {
+     use super::rent::{self, Z_FAR, Z_NEAR};
+     let mut out = Vec::new();
+     let b = |x0: i32, x1: i32, z0: i32, z1: i32| {
+@@ -1045,7 +1058,6 @@ pub fn lid() -> Vec<Solid> {
+     }
+     // The rent's reach: a slice at a time, the lid on either side of what the
+     // outline leaves open, a slice that is the same as the last joined to it.
+-    let mut run: Option<(i32, i32, rent::Spans)> = None;
+     //
+     // **The lid's outer sides are boxes of their own**, out from
+     // `LID_INNER` and in chunks, so that the middle of each is over the land
+@@ -1071,31 +1083,65 @@ pub fn lid() -> Vec<Solid> {
+             }
+         }
+     }
+-    let flush = |out: &mut Vec<Solid>, run: Option<(i32, i32, rent::Spans)>| {
+-        if let Some((z0, z1, s)) = run {
+-            let mut from = -LID_INNER;
+-            for &(a, c) in &s.x[..s.n] {
+-                out.push(b(from, a, z0, z1));
+-                from = c;
++    // Rows in centimetres: the lid between `from` and `to` on either side of
++    // what is open, a row that leaves the same boxes as the last joined to it.
++    let tile = |out: &mut Vec<Solid>, from: i32, to: i32, rows: Vec<Row>| {
++        let mut run: Option<Row> = None;
++        let mut flush = |run: Option<Row>| {
++            if let Some((z0, z1, lid)) = run {
++                for (a, c) in lid {
++                    out.push(Solid::cm(
++                        [a, SHELF_UNDER * 100, z0],
++                        [c, SHELF_TOP * 100, z1],
++                        Material::Rock,
++                    ));
++                }
++            }
++        };
++        for (z0, z1, open) in rows {
++            let lid = super::roof::less(from, to, open);
++            match run {
++                Some((first, _, ref prev)) if *prev == lid => run = Some((first, z1, lid)),
++                _ => {
++                    flush(run.take());
++                    run = Some((z0, z1, lid));
++                }
+             }
+-            out.push(b(from, LID_INNER, z0, z1));
+         }
++        flush(run.take());
+     };
++    let open_at = |z_cm: i32| {
++        let s = rent::spans(z_cm / 100);
++        s.x[..s.n]
++            .iter()
++            .map(|&(a, c)| (a * 100, c * 100))
++            .collect::<Vec<_>>()
++    };
++    let (wx0, wx1) = (rent::TORN_X.0 * 100, rent::TORN_X.1 * 100);
++    let mut rows = Vec::new();
+     let mut z = Z_NEAR;
+     while z < Z_FAR {
+         let z1 = (z + SLICE).min(Z_FAR);
+-        let s = rent::spans(z + (z1 - z) / 2);
+-        let same = |r: &rent::Spans| r.n == s.n && r.x[..r.n] == s.x[..s.n];
+-        match run {
+-            Some((z0, _, ref r)) if same(r) => run = Some((z0, z1, s)),
+-            _ => {
+-                flush(&mut out, run.take());
+-                run = Some((z, z1, s));
+-            }
++        let mut open = open_at((z + (z1 - z) / 2) * 100);
++        // Round the fall's hole the torn rows below have the ground.
++        if z >= rent::TORN_Z {
++            open.push((wx0, wx1));
+         }
++        rows.push((z * 100, z1 * 100, open));
+         z = z1;
+     }
+-    flush(&mut out, run.take());
++    tile(&mut out, -LID_INNER * 100, LID_INNER * 100, rows);
++    // **The torn rim of the fall's hole**, cut finely to its own line: the
++    // lid outside both the rent and the hole (the rent's part of the rows is
++    // `super::roof::infill`'s).
++    let rows = rent::torn_rows()
++        .into_iter()
++        .map(|(z0, z1, mut holes)| {
++            holes.extend(rent::rent_of_row(z0 + (z1 - z0) / 2, &holes));
++            (z0, z1, holes)
++        })
++        .collect();
++    tile(&mut out, wx0, wx1, rows);
+     // Beyond the rent, to the lid's end, where the falls leave.
+     out.push(b(-SHELF_HALF, SHELF_HALF, Z_FAR, SHELF_END_Z));
+     out
+diff --git a/crates/sim/src/underfall/rent.rs b/crates/sim/src/underfall/rent.rs
+index 3b3fc5e3..50042a69 100644
+--- a/crates/sim/src/underfall/rent.rs
++++ b/crates/sim/src/underfall/rent.rs
+@@ -295,6 +295,110 @@ pub fn open_to_sky(x: i32, z: i32) -> bool {
+         || new_hole_back(x).is_some_and(|b| z > b && z < front_z(x))
+ }
+ 
++/// **The hole's rim as it is solid**: [`FALL_HOLE`] torn, a point every two
++/// or three metres standing out over the hole or bitten back into the lid, in
++/// `(x, z)` **centimetres**. A table, as [`FRONT`] is; made once from the
++/// outline and then kept by hand. By the broken rocks, the spur and the exit
++/// stone it goes no more than 30 cm into the lid.
++#[rustfmt::skip]
++pub const FALL_TORN: &[(i32, i32)] = &[
++    (700, 58400), (425, 58400), (88, 58351), (-284, 58400), (-507, 58329),
++    (-707, 58400), (-1035, 58390), (-1196, 58176), (-1502, 58253), (-1696, 58098),
++    (-1859, 57988), (-1893, 57622), (-2137, 57353), (-2104, 57116), (-2421, 56804),
++    (-2488, 56511), (-2463, 56274), (-2568, 56113), (-2567, 55739), (-2692, 55494),
++    (-2670, 55103), (-2804, 54935), (-2765, 54807), (-2782, 54556), (-2573, 54261),
++    (-2562, 53772), (-2820, 53620), (-2818, 53320), (-3077, 53240), (-3187, 52907),
++    (-3429, 52835), (-3468, 52499), (-3741, 52350), (-3811, 52194), (-3759, 52037),
++    (-3518, 51799), (-3518, 51527), (-3212, 51399), (-3224, 51139), (-2984, 50837),
++    (-2757, 50647), (-2435, 50606), (-2242, 50428), (-1913, 50379), (-1629, 50103),
++    (-1298, 50134), (-1202, 49976), (-871, 49899), (-497, 50002), (-170, 49867),
++    (7, 49926), (358, 49777), (550, 49885), (799, 49804), (1081, 49832),
++    (1246, 50028), (1484, 49935), (1638, 50185), (1985, 50153), (2205, 50337),
++    (2471, 50318), (2574, 50407), (2719, 50618), (2588, 50822), (2836, 51094),
++    (2760, 51406), (2955, 51618), (2993, 51997), (2864, 52356), (2607, 52593),
++    (2646, 52866), (2386, 53002), (2395, 53331), (2168, 53610), (2361, 53820),
++    (2254, 54137), (2490, 54355), (2419, 54653), (2601, 54900), (2667, 55115),
++    (2508, 55318), (2610, 55604), (2388, 55896), (2503, 56075), (2366, 56326),
++    (2385, 56792), (2270, 57102), (2073, 57232), (2035, 57556), (1765, 57805),
++    (1711, 58136), (1505, 58212), (1252, 58192), (1017, 58382),
++];
++
++/// The part of the roof tiled finely to [`FALL_TORN`]: from this `z` to
++/// [`Z_FAR`], between these two `x` (metres).
++pub const TORN_Z: i32 = 495;
++pub const TORN_X: (i32, i32) = (-46, 36);
++
++/// The depths of the rows the rim is cut in, in turn, in centimetres:
++/// uneven, so the steps left along a slant are not one size. **Whole metres**:
++/// a seam between two rows is then where every other seam of the roof is, off
++/// the half metres a point is asked about (`tests/roof.rs`). The order keeps a
++/// seam off `z` 582, where the lit crystal at the notch is asked for its
++/// ground (`tests/underfall_course.rs`).
++const ROWS: [i32; 9] = [200, 100, 200, 300, 100, 200, 100, 200, 200];
++
++/// The rent's own spans, in centimetres, for a torn row: those of the lid's
++/// slice the row's middle `z_cm` is in, so that a row is a new box only where
++/// the torn rim moves it. **Where the rent's edge is the hole's** (the notch
++/// at the great fall: an end of each within [`SNAP`]) the rent ends on the
++/// torn line, so the rim there is the lid's alone, with no sliver of infill
++/// along it.
++pub fn rent_of_row(z_cm: i32, holes: &[(i32, i32)]) -> Vec<(i32, i32)> {
++    let deep = super::layout::SLICE;
++    let from = Z_NEAR + (z_cm / 100 - Z_NEAR).div_euclid(deep) * deep;
++    let s = spans(from + ((from + deep).min(Z_FAR) - from) / 2);
++    let snap = |end: i32, to: Option<i32>| to.filter(|t| (t - end).abs() <= SNAP).unwrap_or(end);
++    s.x[..s.n]
++        .iter()
++        .map(|&(a, c)| {
++            let (a, c) = (a * 100, c * 100);
++            let west = holes.iter().map(|h| h.0).min_by_key(|h| (h - a).abs());
++            let east = holes.iter().map(|h| h.1).min_by_key(|h| (h - c).abs());
++            (snap(a, west), snap(c, east))
++        })
++        .collect()
++}
++
++/// How near, in centimetres, a rent's end and a hole's are one edge.
++const SNAP: i32 = 450;
++
++/// **A row of the torn rim**: `z` from and to, and the hole's `x` spans in it,
++/// west to east, all in centimetres. The ends are about a quarter
++/// of a metre apart, so no box cut to them is thinner than 24 cm, and rock narrower than a metre
++/// between two spans is left out (a rim to hang from with nowhere to stand).
++pub fn torn_rows() -> Vec<(i32, i32, Vec<(i32, i32)>)> {
++    let mut out = Vec::new();
++    let mut z = TORN_Z * 100;
++    for deep in ROWS.iter().cycle() {
++        if z >= Z_FAR * 100 {
++            break;
++        }
++        let z1 = (z + deep).min(Z_FAR * 100);
++        let s = spans_in(FALL_TORN, z + (z1 - z) / 2);
++        // About a quarter of a metre apart, and a centimetre off the exact
++        // quarters: an end on one is where a test of the drawing samples
++        // (`game::forms::summit`), a hair to either side of it.
++        let quarter = |v: i32| {
++            let m = v.div_euclid(100) * 100;
++            [m, m + 26, m + 51, m + 75, m + 100]
++                .into_iter()
++                .min_by_key(|e| (e - v).abs())
++                .unwrap_or(m)
++        };
++        let mut v: Vec<(i32, i32)> = Vec::new();
++        for &(a, c) in &s.x[..s.n] {
++            let (a, c) = (quarter(a), quarter(c));
++            match v.last_mut() {
++                Some(l) if a - l.1 < 100 => l.1 = l.1.max(c),
++                _ if c > a => v.push((a, c)),
++                _ => {}
++            }
++        }
++        out.push((z, z1, v));
++        z = z1;
++    }
++    out
++}
++
+ /// The most intervals a scanline of the rent can have.
+ pub const MAX_SPANS: usize = 6;
+ 
+diff --git a/crates/sim/src/underfall/roof.rs b/crates/sim/src/underfall/roof.rs
+index 36d2bd78..2b0f6215 100644
+--- a/crates/sim/src/underfall/roof.rs
++++ b/crates/sim/src/underfall/roof.rs
+@@ -30,6 +30,7 @@ use super::layout::{SHELF_TOP, SHELF_UNDER, SLICE};
+ use super::rent::{self, Z_FAR, Z_NEAR};
+ use crate::arena::{Material, Solid};
+ use crate::atlas::Plan;
++use crate::fixed::Fx;
+ 
+ /// Where the near roof starts, in `z`: the mountain behind the Lip is over
+ /// 170 m from here back, above the roof's top.
+@@ -52,6 +53,77 @@ pub const WALL_JAG: [i32; 10] = [0, 6, 2, 9, 4, 0, 7, 3, 8, 1];
+ /// Where the wall's chunks end in `x`: the land is over 160 m by +-760.
+ pub const WALL_X: [i32; 11] = [-800, -600, -450, -300, -150, 0, 150, 300, 450, 600, 800];
+ 
++/// **The roof's boxes overlap by two centimetres where two meet.** A box
++/// covers the points strictly inside it (`Solid::covers_at`), so where two
++/// only met, a point exactly on the seam had no ground under it, and a body
++/// put there fell through the roof. A box reaches past a side of itself only
++/// where **the whole of that side** is met by rock, so the outline round a
++/// hole is where it was. Two and not one: the drawing's own test
++/// (`game::forms::summit`) reads a point within 1 mm divided by the overlap
++/// of a sliver as inside it, 10 cm for one centimetre.
++///
++/// `boxes` are some of the roof's, out of the lid's, [`near_boxes`] and
++/// [`infill_boxes`]; what they meet is looked for in all three.
++pub(super) fn lap(boxes: &mut [Solid]) {
++    let by = Fx::ratio(1, 50);
++    let mut all = super::layout::lid_boxes();
++    all.extend(near_boxes());
++    all.extend(infill_boxes());
++    for s in boxes {
++        let was = *s;
++        let (x, z) = ((was.min.x, was.max.x), (was.min.z, was.max.z));
++        let met = |side: (Fx, Fx), on: &dyn Fn(&Solid) -> Option<(Fx, Fx)>| {
++            covered(side, all.iter().filter_map(on).collect())
++        };
++        let mut east = met(z, &|o| (o.min.x == x.1).then_some((o.min.z, o.max.z)));
++        let mut west = met(z, &|o| (o.max.x == x.0).then_some((o.min.z, o.max.z)));
++        let mut south = met(x, &|o| (o.min.z == z.1).then_some((o.min.x, o.max.x)));
++        let mut north = met(x, &|o| (o.max.z == z.0).then_some((o.min.x, o.max.x)));
++        // Grown two ways it gains the corner between them as well, which
++        // neither side's neighbour need cover: give one of the two up there.
++        let half = Fx::from_raw(by.raw() / 2);
++        let rock = |px: Fx, pz: Fx| all.iter().any(|o| o.over(px, pz, Fx::ZERO));
++        let (e, w) = (x.1.add(half), x.0.sub(half));
++        let (so, no) = (z.1.add(half), z.0.sub(half));
++        if west && north && !rock(w, no) {
++            north = false;
++        }
++        if east && north && !rock(e, no) {
++            north = false;
++        }
++        if west && south && !rock(w, so) {
++            west = false;
++        }
++        if east && south && !rock(e, so) {
++            south = false;
++        }
++        if east {
++            s.max.x = s.max.x.add(by);
++        }
++        if west {
++            s.min.x = s.min.x.sub(by);
++        }
++        if south {
++            s.max.z = s.max.z.add(by);
++        }
++        if north {
++            s.min.z = s.min.z.sub(by);
++        }
++    }
++}
++
++/// Is the whole of `from..to` in the `spans`?
++fn covered((from, to): (Fx, Fx), mut spans: Vec<(Fx, Fx)>) -> bool {
++    spans.sort_unstable_by_key(|s| s.0.raw());
++    let mut at = from;
++    for (a, c) in spans {
++        if a.raw() <= at.raw() && c.raw() > at.raw() {
++            at = c;
++        }
++    }
++    at.raw() >= to.raw()
++}
++
+ /// A roof box, in whole metres. Its underside is 30 cm under the lid's, so
+ /// that where it meets the lid's mesh the two are not one plane.
+ fn slab(x0: i32, x1: i32, z0: i32, z1: i32) -> Solid {
+@@ -66,6 +138,13 @@ fn slab(x0: i32, x1: i32, z0: i32, z1: i32) -> Solid {
+ /// as the lid's own are (`layout::lid`), so the two meet along the rim; in
+ /// the new hole's reach, only back to its back edge.
+ pub fn near() -> Vec<Solid> {
++    let mut out = near_boxes();
++    lap(&mut out);
++    out
++}
++
++/// [`near`] before [`lap`].
++fn near_boxes() -> Vec<Solid> {
+     let mut out = Vec::new();
+     let (hx0, hx1) = rent::NEW_HOLE_X;
+     for w in rent::FRONT.windows(2) {
+@@ -107,51 +186,99 @@ pub fn near() -> Vec<Solid> {
+ /// A run of equal slices: `z` from, `z` to, and the spans filled.
+ type Run = (i32, i32, Vec<(i32, i32)>);
+ 
++/// What is left of `from..to` once the `holes` are cut from it (the holes in
++/// any order).
++pub(super) fn less(from: i32, to: i32, mut holes: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
++    holes.sort_unstable();
++    let mut out = Vec::new();
++    let mut at = from;
++    for (a, c) in holes {
++        if a > at && at < to {
++            out.push((at, a.min(to)));
++        }
++        at = at.max(c);
++    }
++    if at < to {
++        out.push((at, to));
++    }
++    out
++}
++
+ /// **The rent, filled but for the fall's hole**: slices across it, as the
+-/// lid's are, each the rent's spans less the hole's.
++/// lid's are; and round the hole, the rows of its torn rim
++/// ([`rent::torn_rows`]).
+ pub fn infill() -> Vec<Solid> {
++    let mut out = infill_boxes();
++    lap(&mut out);
++    out
++}
++
++/// [`infill`] before [`lap`].
++fn infill_boxes() -> Vec<Solid> {
+     let mut out = Vec::new();
+-    let mut run: Option<Run> = None;
+-    let flush = |out: &mut Vec<Solid>, run: Option<Run>| {
+-        if let Some((z0, z1, v)) = run {
+-            for (a, c) in v {
+-                out.push(slab(a, c, z0, z1));
+-            }
+-        }
++    // Centimetres throughout.
++    let (wx0, wx1) = (rent::TORN_X.0 * 100, rent::TORN_X.1 * 100);
++    let spans = |z_cm: i32| {
++        let r = rent::spans(z_cm / 100);
++        r.x[..r.n]
++            .iter()
++            .map(|&(a, c)| (a * 100, c * 100))
++            .collect::<Vec<_>>()
+     };
++    let mut rows = Vec::new();
+     let mut z = Z_NEAR;
+     while z < Z_FAR {
+         let z1 = (z + SLICE).min(Z_FAR);
+-        let mid = z + (z1 - z) / 2;
+-        let r = rent::spans(mid);
+-        let h = rent::spans_in(rent::FALL_HOLE, mid);
+-        let mut v: Vec<(i32, i32)> = Vec::new();
+-        for &(a, c) in &r.x[..r.n] {
+-            let mut from = a;
+-            for &(ha, hc) in &h.x[..h.n] {
+-                if hc <= from || ha >= c {
+-                    continue;
+-                }
+-                if ha > from {
+-                    v.push((from, ha));
+-                }
+-                from = from.max(hc);
++        let mut v = Vec::new();
++        for (a, c) in spans((z + (z1 - z) / 2) * 100) {
++            // The torn rows have the ground between the window's sides.
++            if z >= rent::TORN_Z {
++                v.extend(less(a, c, vec![(wx0, wx1)]));
++            } else {
++                v.push((a, c));
+             }
+-            if from < c {
+-                v.push((from, c));
++        }
++        rows.push((z * 100, z1 * 100, v));
++        z = z1;
++    }
++    join(&mut out, rows);
++    let mut rows = Vec::new();
++    for (z0, z1, holes) in rent::torn_rows() {
++        let mut v = Vec::new();
++        for (a, c) in rent::rent_of_row(z0 + (z1 - z0) / 2, &holes) {
++            v.extend(less(a.max(wx0), c.min(wx1), holes.clone()));
++        }
++        rows.push((z0, z1, v));
++    }
++    join(&mut out, rows);
++    out
++}
++
++/// Boxes for rows in centimetres, a row that is the same as the last joined
++/// to it.
++fn join(out: &mut Vec<Solid>, rows: Vec<Run>) {
++    let mut run: Option<Run> = None;
++    let mut flush = |run: Option<Run>| {
++        if let Some((z0, z1, v)) = run {
++            for (a, c) in v {
++                out.push(Solid::cm(
++                    [a, SHELF_UNDER * 100 - 30, z0],
++                    [c, SHELF_TOP * 100, z1],
++                    Material::Rock,
++                ));
+             }
+         }
++    };
++    for (z0, z1, v) in rows {
+         match run {
+-            Some((z0, _, ref prev)) if *prev == v => run = Some((z0, z1, v)),
++            Some((from, _, ref prev)) if *prev == v => run = Some((from, z1, v)),
+             _ => {
+-                flush(&mut out, run.take());
+-                run = Some((z, z1, v));
++                flush(run.take());
++                run = Some((z0, z1, v));
+             }
+         }
+-        z = z1;
+     }
+-    flush(&mut out, run.take());
+-    out
++    flush(run.take());
+ }
+ 
+ /// **The back wall**: floor to roof across the flat ground behind the pool,
+diff --git a/crates/sim/tests/roof.rs b/crates/sim/tests/roof.rs
+index 43034264..1659716e 100644
+--- a/crates/sim/tests/roof.rs
++++ b/crates/sim/tests/roof.rs
+@@ -206,3 +206,61 @@ fn the_crystals_are_dense_in_places_and_bare_in_others() {
+     );
+     assert!(table.iter().any(|c| c.over_water) && table.iter().any(|c| !c.over_water));
+ }
++
++/// **A point exactly on a seam has ground under it.** The roof is boxes, and
++/// a box covers only what is strictly inside it: wherever a point has rock a
++/// couple of centimetres to all four sides of it, it has rock under it too.
++/// Asked at every `x` and `z` any box of the roof starts or ends at, and half
++/// way between each two, round the fall's hole and everywhere else.
++#[test]
++fn no_seam_of_the_roof_drops_a_body() {
++    let mut boxes = layout::lid();
++    boxes.extend(roof::near());
++    boxes.extend(roof::infill());
++    let lines = |of: fn(&sim::arena::Solid) -> [Fx; 2]| {
++        let mut v: Vec<i32> = boxes.iter().flat_map(of).map(|e| e.raw()).collect();
++        v.sort_unstable();
++        v.dedup();
++        let mids: Vec<i32> = v.windows(2).map(|w| w[0] + (w[1] - w[0]) / 2).collect();
++        v.extend(mids);
++        v
++    };
++    let xs = lines(|s| [s.min.x, s.max.x]);
++    let zs = lines(|s| [s.min.z, s.max.z]);
++    let near = Fx::ratio(3, 100).raw();
++    let (mut asked, mut dropped) = (0u32, Vec::new());
++    for &z in &zs {
++        // The boxes whose z is anywhere by this line.
++        let row: Vec<_> = boxes
++            .iter()
++            .filter(|s| s.min.z.raw() <= z + near && s.max.z.raw() >= z - near)
++            .collect();
++        let covered = |x: i32, z: i32| {
++            row.iter()
++                .any(|s| s.over(Fx::from_raw(x), Fx::from_raw(z), Fx::ZERO))
++        };
++        for &x in &xs {
++            let round = [(-1, -1), (-1, 1), (1, -1), (1, 1)];
++            if !round
++                .iter()
++                .all(|&(a, b)| covered(x + a * near, z + b * near))
++            {
++                continue;
++            }
++            asked += 1;
++            if !covered(x, z) {
++                dropped.push((
++                    Fx::from_raw(x).to_f32_for_render(),
++                    Fx::from_raw(z).to_f32_for_render(),
++                ));
++            }
++        }
++    }
++    assert!(asked > 50_000, "{asked} points asked");
++    assert!(
++        dropped.is_empty(),
++        "{} points drop through, the first {:?}",
++        dropped.len(),
++        &dropped[..dropped.len().min(12)]
++    );
++}

@@ -29,7 +29,9 @@ use sim::{Input, TICK_HZ, World};
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::time::Instant;
+
+#[path = "clock/frame_clock.rs"]
+mod frame_clock;
 
 // ---------------------------------------------------------------------------
 // The budgets
@@ -91,6 +93,14 @@ const FRAMES: u32 = 600;
 /// is the closest thing to the true cost that a wall clock can offer.
 const REPEATS: usize = 3;
 
+/// How many of the dearest readings are taken again, and how many times: see
+/// [`a_frame_of_simulation_fits_its_budget`]. About two seconds.
+const RETIMED: usize = 5;
+const RETIMES: usize = 8;
+
+/// What [`yardstick_ns`] reads on the container the budget table was made on.
+const YARDSTICK_NS: u128 = 1_000_000;
+
 // ---------------------------------------------------------------------------
 // Counting what a frame allocates
 // ---------------------------------------------------------------------------
@@ -148,32 +158,62 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
 ///
 /// Every class, alone in the arena and in a hunt, because the creature roughly
 /// triples the work and is the case a versus-only measurement would miss.
+///
+/// **Measured twice.** The minimum of three quick runs is only the true cost
+/// if one of the three found the machine quiet, and on a shared host a slow
+/// spell outlasts all three: the same build read 212 to 349 us (2026-12-23).
+/// So the dearest [`RETIMED`] of the first pass are timed again,
+/// [`RETIMES`] more times each and by turns, which spreads each one's runs
+/// over seconds. It can only bring a reading down towards what the code
+/// costs, never under it.
+///
+/// It prints the machine's own speed beside the answer ([`yardstick_ns`]): a
+/// host that is slow all through is not something a minimum removes, and
+/// without it a slow day looks like a slow change.
 #[test]
 fn a_frame_of_simulation_fits_its_budget() {
     let script = input_script(FRAMES);
-    let mut worst: Option<(String, u128)> = None;
+    let time = |class: Class, build: fn(Class) -> World| {
+        let mut world = build(class);
+        let started = frame_clock::now();
+        for inputs in &script {
+            world.advance(*inputs);
+        }
+        // Kept so the optimiser cannot decide the whole match was
+        // pointless and delete the thing being measured.
+        std::hint::black_box(world.checksum());
+        started.elapsed_ns() / script.len() as u128
+    };
 
+    let mut yard = yardstick_ns();
+    let mut read = Vec::new();
     for class in ALL_CLASSES {
         for (scenario, build) in scenarios() {
-            let mut best = u128::MAX;
-            for _ in 0..REPEATS {
-                let mut world = build(class);
-                let started = Instant::now();
-                for inputs in &script {
-                    world.advance(*inputs);
-                }
-                // Kept so the optimiser cannot decide the whole match was
-                // pointless and delete the thing being measured.
-                std::hint::black_box(world.checksum());
-                best = best.min(started.elapsed().as_nanos() / script.len() as u128);
-            }
-            if worst.as_ref().is_none_or(|(_, ns)| best > *ns) {
-                worst = Some((format!("{class:?} in a {scenario}"), best));
-            }
+            let best = (0..REPEATS).map(|_| time(class, build)).min();
+            read.push((best.unwrap_or(u128::MAX), class, scenario, build));
         }
     }
+    let dearest_first = |a: &(u128, Class, &str, _), b: &(u128, Class, &str, _)| b.0.cmp(&a.0);
+    read.sort_by(dearest_first);
+    for _ in 0..RETIMES {
+        for (best, class, _, build) in read.iter_mut().take(RETIMED) {
+            *best = (*best).min(time(*class, *build));
+        }
+        yard = yard.min(yardstick_ns());
+    }
+    read.sort_by(dearest_first);
 
-    let (where_, ns) = worst.expect("there is at least one class to measure");
+    for (ns, class, scenario, _) in read.iter().take(RETIMED) {
+        println!("  {ns:>7} ns  {class:?} in {scenario}");
+    }
+    println!(
+        "  this machine: the yardstick took {yard} ns, {}% of the {YARDSTICK_NS} it takes where \
+         docs/world/budgets/frame.md was measured",
+        yard * 100 / YARDSTICK_NS
+    );
+    let (ns, class, scenario, _) = read[0];
+    let where_ = format!("{class:?} in {scenario}");
+    println!("worst frame, thread CPU time: {ns} ns ({where_}); budget {ADVANCE_BUDGET_NS} ns");
     assert!(
         ns <= ADVANCE_BUDGET_NS,
         "a simulation frame costs {ns} ns ({where_}), over the {ADVANCE_BUDGET_NS} ns budget.\n\
@@ -181,6 +221,19 @@ fn a_frame_of_simulation_fits_its_budget() {
          rollback re-simulates inside one -- so this is not a frame being slightly slow, it is a \
          rollback no longer fitting in the time it has."
     );
+}
+
+/// A fixed piece of work that is not the simulation's: the machine's speed,
+/// for reading a budget number by. Nothing is judged by it.
+fn yardstick_ns() -> u128 {
+    let started = frame_clock::now();
+    let mut table = [1u64; 4096];
+    for i in 0..1_000_000usize {
+        let k = (table[i & 4095] as usize ^ i.wrapping_mul(0x9E37)) & 4095;
+        table[k] = table[k].wrapping_mul(0x2545_f491_4f6c_dd1d) / 7 + i as u64;
+    }
+    std::hint::black_box(&table);
+    started.elapsed_ns()
 }
 
 /// A frame of simulation never goes to the heap.
@@ -307,7 +360,7 @@ type Scenario = (&'static str, fn(Class) -> World);
 /// world holds, are twice that. The last is the same in the range: the biggest
 /// arena and the most solids any arena has, which is what every collision,
 /// floor and aiming query walks.
-fn scenarios() -> [Scenario; 22] {
+fn scenarios() -> [Scenario; 23] {
     [
         // The valley, one map of eighteen places: the Saddle, with every
         // other place's boxes in tiles around it, and a creature's room in it.
@@ -359,6 +412,10 @@ fn scenarios() -> [Scenario; 22] {
             w
         }),
         ("hunt", |c| World::hunt([c; 2])),
+        // The Brackenmaw, which looks for its fighters down a line of sight.
+        ("the brackenmaw", |c| {
+            World::hunt_of([c; 2], SpeciesId::BRACKENMAW)
+        }),
         ("two creatures", |c| {
             World::hunt_with([c; 2], [Some(SpeciesId::RIDGEBACK); MAX_MONSTERS])
         }),
@@ -816,4 +873,423 @@ fn input_script(frames: u32) -> Vec<[Input; 2]> {
             })
         })
         .collect()
+}
+
+/// **Every frame at the great tree's foot, one by one** (ignored: a reading,
+/// not a guard). [`a_frame_of_simulation_fits_its_budget`] keeps the best of
+/// three 600-frame *averages*, so a single frame several times the mean is
+/// invisible to it -- and at the foot of the Great Tree single frames reach
+/// 300-630 us on the line itself, past [`ADVANCE_BUDGET_NS`] (the creature
+/// lead's round-3 report, 2026-12-19; docs/world/backlog.md). This prints the
+/// mean, the quantiles and a histogram of every frame, every class, three
+/// passes: run it on two checkouts, interleaved, to compare them.
+///
+/// `cargo test --release -p sim --test budget every_frame_at_the_great_tree -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn every_frame_at_the_great_tree() {
+    let script = input_script(FRAMES);
+    let mut all: Vec<u128> = Vec::new();
+    // Each frame is the same work every pass, so the quickest of its passes
+    // is the frame without the machine's noise: the worst of those is the
+    // worst frame that is the simulation's own.
+    let mut quickest = vec![u128::MAX; script.len()];
+    let mut worst_quickest = (0u128, 0usize, 0usize);
+    for class in ALL_CLASSES {
+        quickest.fill(u128::MAX);
+        for _ in 0..REPEATS {
+            let mut w = standing_at(class, sim::arena::ArenaId::WOOD, (0, -33500));
+            for (frame, inputs) in script.iter().enumerate() {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                let ns = t.elapsed_ns();
+                all.push(ns);
+                quickest[frame] = quickest[frame].min(ns);
+            }
+            std::hint::black_box(w.checksum());
+        }
+        for (frame, ns) in quickest.iter().enumerate() {
+            if *ns > worst_quickest.0 {
+                worst_quickest = (*ns, class as usize, frame);
+            }
+        }
+    }
+    println!(
+        "worst frame by its quickest pass: {}us (class {}, frame {})",
+        worst_quickest.0 / 1000,
+        worst_quickest.1,
+        worst_quickest.2
+    );
+    all.sort_unstable();
+    let n = all.len();
+    let at = |num: usize, den: usize| all[(n - 1) * num / den] / 1000;
+    println!(
+        "every frame at the great tree's foot: n={n} mean={}us p50={} p90={} p99={} p99.9={} max={}; budget {}us",
+        all.iter().sum::<u128>() / n as u128 / 1000,
+        at(1, 2),
+        at(9, 10),
+        at(99, 100),
+        at(999, 1000),
+        at(1, 1),
+        ADVANCE_BUDGET_NS / 1000,
+    );
+    let mut line = String::from("bins (us):");
+    let mut lo = 0;
+    for hi in [50u128, 100, 150, 200, 300, 500, 1000, u128::MAX] {
+        let count = all
+            .iter()
+            .filter(|&&x| x / 1000 >= lo && x / 1000 < hi)
+            .count();
+        if hi == u128::MAX {
+            line += &format!(" [{lo},inf):{count}");
+        } else {
+            line += &format!(" [{lo},{hi}):{count}");
+        }
+        lo = hi;
+    }
+    println!("{line}");
+}
+
+// ---------------------------------------------------------------------------
+// The sweep: every frame, everywhere
+// ---------------------------------------------------------------------------
+
+/// One thing to time: a name, the world it starts from and what is pressed.
+struct Case {
+    name: String,
+    world: World,
+    script: Vec<[Input; 2]>,
+}
+
+/// Running and jumping: forward most of the time, turning slowly, a jump
+/// (held) every second or so, and now and then an attack or the special.
+fn running_script(frames: u32) -> Vec<[Input; 2]> {
+    (0..frames)
+        .map(|f| {
+            let mut bits = Input::W;
+            if f % 70 < 24 {
+                bits |= Input::SPACE;
+            }
+            match f % 150 {
+                40..=47 => bits |= Input::LEFT,
+                90..=97 => bits |= Input::SHIFT,
+                120..=127 => bits |= Input::SPECIAL,
+                _ => {}
+            }
+            let aim = (f * 90) as u16;
+            [
+                Input::looking_at(bits, aim, -1200),
+                Input::looking_at(0, 0, 0),
+            ]
+        })
+        .collect()
+}
+
+/// Fighters of one class on the Underfall or the valley, stood at a map point
+/// (centimetres), at `y` if given and on the floor under it if not.
+fn stood_at(c: Class, place: sim::arena::ArenaId, x: i32, z: i32, y: Option<i32>) -> World {
+    let mut w = World::arrive([c; 2], sim::valley::Journey::default(), place, None, 1);
+    let o = w.map_origin();
+    let ground = w.terrain();
+    let x = sim::arena::cm(x).sub(o.x);
+    let z = sim::arena::cm(z).sub(o.z);
+    let y = match y {
+        Some(y) => sim::arena::cm(y).sub(o.y),
+        None => ground.floor_below(sim::V3::new(x, sim::Fx::from_int(300), z)),
+    };
+    w.players[0].pos = sim::V3::new(x, y, z);
+    w
+}
+
+fn sweep_cases() -> Vec<Case> {
+    use sim::arena::ArenaId;
+    use sim::class::MOVERS;
+    let mut out = Vec::new();
+    let flail = input_script(FRAMES);
+    let run = running_script(FRAMES);
+    for class in ALL_CLASSES {
+        for (scenario, build) in scenarios() {
+            out.push(Case {
+                name: format!("{scenario} / {class:?}"),
+                world: build(class),
+                script: flail.clone(),
+            });
+        }
+    }
+    // The real places, each mover, running and flailing.
+    let course = sim::underfall::course::course();
+    let stand = |sort: sim::underfall::course::Sort| {
+        course
+            .stands
+            .iter()
+            .find(|s| s.sort == sort)
+            .map(|s| (s.at.0, s.at.1, s.top + 100))
+    };
+    use sim::underfall::course::{LID_TOP, Sort};
+    let mut spots: Vec<(&str, ArenaId, i32, i32, Option<i32>)> = vec![
+        (
+            "lip rail",
+            ArenaId::UNDERFALL,
+            -1900,
+            100 * sim::underfall::lip::edge_z(-19),
+            Some(100),
+        ),
+        ("herd", ArenaId::UNDERFALL, 0, 11500, None),
+        ("lake swimming", ArenaId::UNDERFALL, 0, 42000, Some(-50)),
+        ("lid", ArenaId::UNDERFALL, -1500, 58500, Some(LID_TOP + 100)),
+        ("basin floor", ArenaId::UNDERFALL, 0, 10000, None),
+        ("great tree", ArenaId::WOOD, 0, -33500, None),
+    ];
+    for (name, sort) in [
+        ("course lookout", Sort::Lookout),
+        ("course boulder", Sort::Boulder),
+        ("course spire", Sort::Spire),
+        ("course rest", Sort::Rest),
+        ("course shelf", Sort::Shelf),
+        ("course root", Sort::Root),
+    ] {
+        match stand(sort) {
+            Some((x, z, y)) => spots.push((name, ArenaId::UNDERFALL, x, z, Some(y))),
+            None => println!("no stand for {name}"),
+        }
+    }
+    for class in MOVERS {
+        // The wake spot, where the world puts you.
+        let wake = World::arrive(
+            [class; 2],
+            sim::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        for (script, how) in [(&run, "run"), (&flail, "flail")] {
+            out.push(Case {
+                name: format!("wake spot, {how} / {class:?}"),
+                world: wake.clone(),
+                script: script.clone(),
+            });
+            for &(name, place, x, z, y) in &spots {
+                let mut world = stood_at(class, place, x, z, y);
+                if name == "herd" {
+                    sim::underfall::stock_whole(&mut world);
+                }
+                out.push(Case {
+                    name: format!("{name}, {how} / {class:?}"),
+                    world,
+                    script: script.clone(),
+                });
+            }
+        }
+    }
+    // Every bred creature's home: the four nearest wake round the fighter.
+    for (place, arena) in [("underfall", ArenaId::UNDERFALL), ("wood", ArenaId::WOOD)] {
+        for k in sim::breed::world::kinds_of(arena) {
+            let (x, z) = sim::breed::homes::home(k);
+            let class = MOVERS[k % MOVERS.len()];
+            out.push(Case {
+                name: format!("home {k} ({place}) / {class:?}"),
+                world: stood_at(class, arena, x * 100 + 800, z * 100, None),
+                script: if k % 2 == 0 {
+                    run.clone()
+                } else {
+                    flail.clone()
+                },
+            });
+        }
+    }
+    // A swing with the other fighter far off along the crosshair, on the
+    // map's diagonal: the longest line a swing asks about.
+    for (i, class) in MOVERS.into_iter().enumerate() {
+        for far in [60, 150] {
+            let mut world = stood_at(class, ArenaId::UNDERFALL, -3000, 10000, None);
+            let mut both = World::arrive(
+                [class; 2],
+                sim::valley::Journey::default(),
+                ArenaId::UNDERFALL,
+                None,
+                2,
+            );
+            std::mem::swap(&mut world, &mut both);
+            world.players[0].pos = both.players[0].pos;
+            let d = sim::Fx::from_int(far * 7 / 10);
+            let at = both.players[0].pos;
+            let to = sim::V3::new(at.x.add(d), at.y.add(sim::Fx::from_int(40)), at.z.add(d));
+            let floor = world.terrain().floor_below(to);
+            world.players[1].pos = sim::V3::new(to.x, floor, to.z);
+            let aim = Input::QUARTER_TURN / 2 + i as u16;
+            let script = (0..FRAMES)
+                .map(|f| {
+                    let bits = if f % 50 < 6 { Input::LEFT } else { 0 };
+                    [
+                        Input::looking_at(bits, aim, -300),
+                        Input::looking_at(0, 0, 0),
+                    ]
+                })
+                .collect();
+            out.push(Case {
+                name: format!("swing with a body {far} m off / {class:?}"),
+                world,
+                script,
+            });
+        }
+    }
+    // Every place on the map, and out of every one of its seams.
+    for (i, place) in sim::valley::all().enumerate() {
+        let class = MOVERS[i % MOVERS.len()];
+        let name = place.arena.get().name;
+        out.push(Case {
+            name: format!("tour of {name} / {class:?}"),
+            world: World::arrive(
+                [class; 2],
+                sim::valley::Journey::default(),
+                place.arena,
+                Some(0),
+                2,
+            ),
+            script: run.clone(),
+        });
+        for (s, seam) in place.seams.iter().enumerate() {
+            let class = MOVERS[(i + s) % MOVERS.len()];
+            let mut world = World::arrive(
+                [class; 2],
+                sim::valley::Journey::default(),
+                place.arena,
+                None,
+                1,
+            );
+            let mid = seam.zone.middle();
+            let floor = world
+                .terrain()
+                .ground_under(sim::V3::new(mid.x, seam.zone.max.y, mid.z));
+            world.players[0].pos = sim::V3::new(mid.x, floor, mid.z);
+            let aim = sim::math::atan2_turns(mid.z, mid.x).raw() as u16;
+            let script = (0..FRAMES)
+                .map(|f| {
+                    let jump = if f % 90 < 20 { Input::SPACE } else { 0 };
+                    [
+                        Input::looking_at(Input::W | jump, aim, -1500),
+                        Input::looking_at(0, 0, 0),
+                    ]
+                })
+                .collect();
+            out.push(Case {
+                name: format!("crossing from {name} by seam {s} / {class:?}"),
+                world,
+                script,
+            });
+        }
+    }
+    out
+}
+
+/// The one call a profiler is told to count (`valgrind --tool=callgrind
+/// --collect-atstart=no --toggle-collect='*the_profiled_frame*'`).
+#[inline(never)]
+fn the_profiled_frame(w: &mut World, inputs: [Input; 2]) {
+    w.advance(inputs);
+    std::hint::black_box(w);
+}
+
+/// **Every frame of every case, timed one by one** (ignored: a reading, not a
+/// guard -- docs/world/budgets/frame.md). Each case is run [`SWEEP_RUNS`]
+/// times with the same inputs and each frame takes its quickest run, so what
+/// is left is the code's cost and not the machine's.
+///
+/// `cargo test --release -p sim --test budget every_frame_everywhere -- --ignored --nocapture`
+///
+/// `SWEEP_SUMS=file` writes every case's per-frame `World::checksum`;
+/// `SWEEP_ONLY=text` runs only the cases whose name holds it; `SWEEP_FRAME=n`
+/// runs the first such case once, to frame `n`, and calls
+/// [`the_profiled_frame`] for it.
+#[test]
+#[ignore]
+fn every_frame_everywhere() {
+    const SWEEP_RUNS: usize = 5;
+    let only = std::env::var("SWEEP_ONLY").ok();
+    let one = std::env::var("SWEEP_FRAME")
+        .ok()
+        .and_then(|n| n.parse::<usize>().ok());
+    let mut cases = sweep_cases();
+    if let Some(only) = &only {
+        cases.retain(|c| c.name.contains(only.as_str()));
+    }
+    if let Some(n) = one {
+        let case = &cases[0];
+        let mut w = case.world.clone();
+        for inputs in &case.script[..n] {
+            w.advance(*inputs);
+        }
+        the_profiled_frame(&mut w, case.script[n]);
+        println!("profiled {} frame {n}", case.name);
+        return;
+    }
+    let mut sums = String::new();
+    let mut all: Vec<u128> = Vec::new();
+    let mut rows = Vec::new();
+    for case in &cases {
+        let mut quickest = vec![u128::MAX; case.script.len()];
+        let mut first_sums = Vec::new();
+        let mut cold = 0;
+        for run in 0..SWEEP_RUNS {
+            let mut w = case.world.clone();
+            for (frame, inputs) in case.script.iter().enumerate() {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                let ns = t.elapsed_ns();
+                quickest[frame] = quickest[frame].min(ns);
+                if run == 0 {
+                    cold = cold.max(ns);
+                    first_sums.push(w.checksum());
+                } else {
+                    assert_eq!(
+                        first_sums[frame],
+                        w.checksum(),
+                        "{}: frame {frame} differs between runs",
+                        case.name
+                    );
+                }
+            }
+        }
+        for (frame, sum) in first_sums.iter().enumerate() {
+            sums += &format!("{}\t{frame}\t{sum:016x}\n", case.name);
+        }
+        let (at, worst) = quickest
+            .iter()
+            .copied()
+            .enumerate()
+            .max_by_key(|&(_, ns)| ns)
+            .unwrap();
+        let mean = quickest.iter().sum::<u128>() / quickest.len() as u128;
+        all.extend_from_slice(&quickest);
+        quickest.sort_unstable();
+        let p99 = quickest[(quickest.len() - 1) * 99 / 100];
+        rows.push((worst, mean, p99, at, cold, case.name.clone()));
+    }
+    if let Ok(path) = std::env::var("SWEEP_SUMS") {
+        std::fs::write(path, sums).unwrap();
+    }
+    rows.sort_by_key(|r| std::cmp::Reverse(r.0));
+    println!("worst_us mean_us p99_us frame cold_us case");
+    for (worst, mean, p99, at, cold, name) in &rows {
+        println!(
+            "{:.0} {:.0} {:.0} {at} {:.0} {name}",
+            *worst as f64 / 1000.0,
+            *mean as f64 / 1000.0,
+            *p99 as f64 / 1000.0,
+            *cold as f64 / 1000.0
+        );
+    }
+    all.sort_unstable();
+    let n = all.len();
+    let at = |num: usize, den: usize| all[(n - 1) * num / den] / 1000;
+    println!(
+        "ALL cases={} frames={n} mean={}us p99={} p99.9={} max={}; over 250us: {}; over 347us: {}",
+        rows.len(),
+        all.iter().sum::<u128>() / n as u128 / 1000,
+        at(99, 100),
+        at(999, 1000),
+        at(1, 1),
+        all.iter().filter(|&&x| x > 250_000).count(),
+        all.iter().filter(|&&x| x > ADVANCE_BUDGET_NS).count(),
+    );
 }

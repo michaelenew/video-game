@@ -223,8 +223,13 @@ pub fn follow(
         wash.up = up.extend(0.0);
         wash.back = back.extend(0.0);
         if let Projection::Perspective(p) = projection {
-            // Past this along a ray is the sky's dome (`sky::RADIUS`, 480 m).
-            wash.lens = Vec4::new((p.fov * 0.5).tan(), p.aspect_ratio, p.near, 450.0);
+            // Past this along a ray is the sky's dome (480 m for a near sky).
+            // A far sky's is further out (the fog's end is the sky's reach).
+            let sky_from = match fog.map(|f| &f.falloff) {
+                Some(FogFalloff::Linear { end, .. }) => look::sky::sky_from(*end),
+                _ => look::sky::sky_from(0.0),
+            };
+            wash.lens = Vec4::new((p.fov * 0.5).tan(), p.aspect_ratio, p.near, sky_from);
         }
         wash.sun = Vec4::ZERO;
         if let Ok(light) = sun.single() {
@@ -402,14 +407,14 @@ impl FromWorld for WashPipeline {
         });
         let sheet = {
             let image = Image::from_buffer(
-                include_bytes!("paper.jpg"),
+                &crate::platform::sheet(crate::platform::Sheet::Paper),
                 bevy::image::ImageType::Extension("jpg"),
                 bevy::image::CompressedImageFormats::NONE,
                 false,
                 bevy::image::ImageSampler::Default,
                 bevy::asset::RenderAssetUsages::RENDER_WORLD,
             )
-            .expect("the paper scan is a jpeg compiled into the game");
+            .expect("the paper scan is a jpeg");
             let texture = device.create_texture_with_data(
                 world.resource::<RenderQueue>(),
                 &image.texture_descriptor,

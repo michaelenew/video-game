@@ -4,6 +4,13 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+# `tests/*.rs` here read the sources and the models and nothing else, and are
+# built as `manual`'s and `view`'s (their Cargo.toml): a package with integration tests has
+# its binary built for them, and the game's is the longest step in the
+# workspace's test build (194 s of it, 2026-12-22). A test that needs the
+# crate goes inside it, as `#[cfg(test)]`. The names do not move:
+# `cargo test -p manual --test one_platform`.
+autotests = false
 
 [dependencies]
 # The hub re-runs the animation solver on every edit, so a change can be seen
@@ -22,6 +29,7 @@ manual = { path = "../manual" }
 net = { path = "../net" }
 regions = { path = "../regions" }
 sim = { path = "../sim" }
+tend = { path = "../tend" }
 view = { path = "../view" }
 # Squeezes the characters' textures into the GPU's own compressed formats as
 # they load (`src/squeeze.rs`): pure Rust, so the browser build has it too.
@@ -63,11 +71,18 @@ js-sys = "0.3"
 # The build script bakes the brush strokes (`look::strokes`) into a PNG the
 # game compiles in: the one place a dependency on an image encoder is paid.
 [build-dependencies]
-look = { path = "../look" }
+strokes = { path = "../strokes" }
 png = "0.18"
 
 # The shader checks (`still.rs`): naga is what wgpu compiles WGSL with, at
 # the version wgpu already pulls in, so a module that imports nothing can be
 # validated in a test instead of vanishing silently from the picture.
 [dev-dependencies]
+# Asks the two fonts which characters they have (`typeface.rs`). **Without its
+# default features**: what a library is built with is part of which library it
+# is, so a word more here than the game asks for compiles the text half of the
+# engine a second time for the tests (scripts/one-build.sh).
+ttf-parser = { version = "0.21", default-features = false, features = ["std"] }
+# The mixer's own panning, asked which side a source on the left comes out of.
+rodio = { version = "0.20", default-features = false }
 naga = { version = "24", features = ["wgsl-in"] }

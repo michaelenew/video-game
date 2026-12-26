@@ -1,0 +1,245 @@
+//! **The way down off the builder's hill** (`sim::underfall::hill_down`,
+//! `docs/world/hill18`): four blind walkers of four fell off it trying to get
+//! down. The measure: a Novice (the Champion's body) stands on the summit or
+//! on a tread of the front way, holds forward in a straight line for twenty
+//! seconds, and the health its falls cost is added up.
+//!
+//! **What it does not promise**: the walk is not free in every line. About
+//! two in five from the summit toward the east still cost 150 or more.
+//! `the_walks_off` prints the whole table.
+
+use sim::arena::ArenaId;
+use sim::underfall::hill_down::SHELVES;
+use sim::underfall::summit::Slab;
+use sim::underfall::{layout, spray};
+use sim::{Class, Fx, Input, V3, World, valley};
+
+fn cm(v: i32) -> Fx {
+    sim::arena::cm(v)
+}
+fn m(v: Fx) -> f32 {
+    v.to_f32_for_render()
+}
+fn world() -> World {
+    World::arrive(
+        [Class::Champion; 2],
+        valley::Journey::default(),
+        ArenaId::UNDERFALL,
+        None,
+        1,
+    )
+}
+
+/// The health the falls of one straight walk cost: from a map point (cm),
+/// forward held for twenty seconds along `k` sixteenths of a turn from `+x`
+/// toward `+z`. Health is put back each frame, so a walk that kills is
+/// counted whole.
+fn walk(base: &World, from: (i32, i32, i32), k: i32) -> i32 {
+    let mut w = base.clone();
+    let at = V3::new(cm(from.0), cm(from.1), cm(from.2)).sub(w.map_origin());
+    let p = &mut w.players[0];
+    p.pos = at;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    p.fall_over = at.y;
+    p.ledge = sim::state::Ledge::NONE;
+    p.action = sim::state::Action::Free;
+    let look = (k * 4096) as u16;
+    let mut total = 0;
+    for _ in 0..1200 {
+        let was = w.players[0];
+        let low = w.terrain().lowest();
+        w.players[0].health = 1000;
+        w.advance([Input::looking_at(Input::W, look, 0), Input::new(0)]);
+        total += sim::state::landing_damage_over(&was, &w.players[0], low);
+    }
+    total
+}
+
+/// Places to stand on the summit: a lattice over its cap.
+fn summit() -> Vec<(i32, i32, i32)> {
+    let land = layout::land();
+    let mut out = Vec::new();
+    for ix in 0..8 {
+        for iz in 0..8 {
+            let (x, z) = (-16400 + ix * 350, 38600 + iz * 350);
+            let y = (m(land.height(cm(x), cm(z))) * 100.0) as i32;
+            if y >= 8000 {
+                out.push((x, y + 5, z));
+            }
+        }
+    }
+    out
+}
+
+fn treads() -> Vec<(i32, i32, i32)> {
+    spray::WAYS[0]
+        .treads
+        .iter()
+        .map(|t| {
+            let (x, z) = (t.stand.0, t.stand.1);
+            ((x.0 + x.1) / 2, t.top, (z.0 + z.1) / 2)
+        })
+        .collect()
+}
+
+/// The walks toward the east half: from `-z` round through `+x` to `+z`.
+const EAST: [i32; 9] = [12, 13, 14, 15, 0, 1, 2, 3, 4];
+
+fn costs(base: &World, from: &[(i32, i32, i32)], ks: &[i32]) -> Vec<i32> {
+    from.iter()
+        .flat_map(|&at| ks.iter().map(move |&k| walk(base, at, k)))
+        .collect()
+}
+
+/// Before the shelves: from the summit toward the east 14 of 108 walks cost
+/// under 150 and 29 killed; from the front way's treads 53 of 189 and 6.
+/// Measured with them: 61 and none, 165 and none.
+#[test]
+fn walking_off_toward_the_east_is_seldom_a_long_fall() {
+    let base = world();
+    for (what, from, floor) in [("summit", summit(), 58), ("treads", treads(), 160)] {
+        let c = costs(&base, &from, &EAST);
+        let cheap = c.iter().filter(|d| **d < 150).count();
+        let dead = c.iter().filter(|d| **d >= 1000).count();
+        println!("{what}: {cheap} of {} under 150, {dead} dead", c.len());
+        assert_eq!(dead, 0, "{what}: a walk east kills");
+        assert!(cheap >= floor, "{what}: {cheap} under 150, wanted {floor}");
+    }
+}
+
+/// The whole table: `-- --ignored --nocapture the_walks_off`.
+#[test]
+#[ignore = "prints the table of walks off the hill"]
+fn the_walks_off() {
+    let base = world();
+    let all: [i32; 16] = std::array::from_fn(|k| k as i32);
+    for (what, from) in [("summit", summit()), ("treads", treads())] {
+        for at in &from {
+            let c = costs(&base, &[*at], &all);
+            println!(
+                "ROW {what} ({}, {}, {}) | {}",
+                at.0 / 100,
+                at.1 / 100,
+                at.2 / 100,
+                c.iter().map(|d| format!("{d:5}")).collect::<String>()
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// No new way up
+// ---------------------------------------------------------------------------
+
+/// The most a jump and the hands get a Novice up, metres (6.25 measured), and
+/// across.
+const UP: f32 = 6.4;
+const ACROSS: f32 = 5.0;
+
+fn points(s: &Slab) -> Vec<(f32, f32)> {
+    let a = s.yaw as f32 / 1000.0 * std::f32::consts::TAU;
+    let (ux, uz) = (a.cos(), a.sin());
+    let (half, wide) = (s.half as f32 / 100.0, s.wide as f32 / 100.0);
+    let (nh, nw) = ((2.0 * half).ceil() as i32, (2.0 * wide).ceil() as i32);
+    (0..=nh)
+        .flat_map(|i| (0..=nw).map(move |j| (i, j)))
+        .map(|(i, j)| {
+            let u = -half + 2.0 * half * i as f32 / nh as f32;
+            let v = -wide + 2.0 * wide * j as f32 / nw as f32;
+            (
+                s.x as f32 / 100.0 + ux * u - uz * v,
+                s.z as f32 / 100.0 + uz * u + ux * v,
+            )
+        })
+        .collect()
+}
+
+/// **No shelf is a step on a new way up**: by the rectangles and the land, what
+/// a shelf can be climbed to from (the walkable ground or a tread, then other
+/// shelves) is never more than 9 m under what it can be climbed from it to
+/// (three treads of the ways). A shelf nothing below reaches is only fallen
+/// onto.
+#[test]
+fn no_shelf_is_a_new_way_up() {
+    let land = layout::land();
+    let h = |x: f32, z: f32| m(land.height(cm((x * 100.0) as i32), cm((z * 100.0) as i32)));
+    let n = SHELVES.len();
+    let pts: Vec<_> = SHELVES.iter().map(points).collect();
+    let top: Vec<f32> = SHELVES.iter().map(|s| s.top as f32 / 100.0).collect();
+    let (mut from, mut to) = (vec![f32::MAX; n], vec![f32::MIN; n]);
+    for i in 0..n {
+        for way in spray::WAYS.iter() {
+            for t in way.treads {
+                let y = t.top as f32 / 100.0;
+                let near = pts[i].iter().any(|p| {
+                    let d = |v: f32, r: (i32, i32)| {
+                        (r.0 as f32 / 100.0 - v)
+                            .max(v - r.1 as f32 / 100.0)
+                            .max(0.0)
+                    };
+                    d(p.0, t.x).hypot(d(p.1, t.z)) <= ACROSS
+                });
+                if near && (y - top[i]).abs() <= UP {
+                    if top[i] - y > 0.05 {
+                        from[i] = from[i].min(y);
+                    }
+                    if y - top[i] > 0.05 {
+                        to[i] = to[i].max(y);
+                    }
+                }
+            }
+        }
+        for &(px, pz) in pts[i].iter().step_by(3) {
+            for k in 0..8 {
+                let a = k as f32 * std::f32::consts::TAU / 8.0;
+                let (x, z) = (px + 2.5 * a.cos(), pz + 2.5 * a.sin());
+                let g = h(x, z);
+                let slope = (h(x + 0.5, z) - h(x - 0.5, z)).hypot(h(x, z + 0.5) - h(x, z - 0.5));
+                if slope >= 1.1 {
+                    continue;
+                }
+                if top[i] - g > 0.6 && top[i] - g < UP && g < 68.0 {
+                    from[i] = from[i].min(g);
+                }
+                if g - top[i] > 0.6 && g - top[i] < UP {
+                    to[i] = to[i].max(if g > 68.0 { 84.0 } else { g });
+                }
+            }
+        }
+    }
+    let climbs: Vec<(usize, usize)> = (0..n)
+        .flat_map(|i| (0..n).map(move |j| (i, j)))
+        .filter(|&(i, j)| {
+            let rise = top[j] - top[i];
+            rise > 0.05
+                && rise <= UP
+                && pts[i].iter().any(|a| {
+                    pts[j]
+                        .iter()
+                        .any(|b| (a.0 - b.0).hypot(a.1 - b.1) < ACROSS)
+                })
+        })
+        .collect();
+    loop {
+        let mut moved = false;
+        for &(i, j) in &climbs {
+            if from[i] < from[j] {
+                from[j] = from[i];
+                moved = true;
+            }
+            if to[j] > to[i] {
+                to[i] = to[j];
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    let steps: Vec<String> = (0..n)
+        .filter(|&i| from[i] < f32::MAX && to[i] - from[i] > 9.0)
+        .map(|i| format!("shelf {i}: from {} to {}", from[i], to[i]))
+        .collect();
+    assert!(steps.is_empty(), "{steps:#?}");
+}

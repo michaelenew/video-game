@@ -2690,6 +2690,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "eye"
+version = "0.1.0"
+dependencies = [
+ "look",
+ "png",
+ "sim",
+ "view",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2893,9 +2903,13 @@ dependencies = [
  "net",
  "png",
  "regions",
+ "rodio",
  "sim",
  "sound",
+ "strokes",
+ "tend",
  "texpresso",
+ "ttf-parser 0.21.1",
  "view",
  "wasm-bindgen",
  "web-sys",
@@ -4533,6 +4547,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
+name = "play"
+version = "0.1.0"
+dependencies = [
+ "eye",
+ "hunt",
+ "regions",
+ "sim",
+ "sound",
+ "tend",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5610,6 +5636,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
 
 [[package]]
+name = "strokes"
+version = "0.1.0"
+
+[[package]]
 name = "strum"
 version = "0.26.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5706,6 +5736,13 @@ dependencies = [
  "grid",
  "serde",
  "slotmap",
+]
+
+[[package]]
+name = "tend"
+version = "0.1.0"
+dependencies = [
+ "sim",
 ]
 
 [[package]]

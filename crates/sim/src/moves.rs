@@ -10,6 +10,7 @@
 use crate::class::Class;
 use crate::fixed::Fx;
 use crate::math::V3;
+use crate::state::{SLOT_COMMITTED, SLOT_MECHANIC, SLOT_POKE, SLOT_SPECIAL};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Move {
@@ -533,7 +534,7 @@ impl Move {
 ///
 /// Storage is packed to these counts, so a class that does not have a slot does
 /// not have knobs for one either -- see [`slots`] and [`bound`].
-const NAMES: [&[&str]; 6] = [
+pub(crate) const NAMES: [&[&str]; 6] = [
     // Bulwark -- committed, not slow. Wins by denying space.
     //   Bash: fast poke, slightly minus on block so it is not a free mash.
     //   Slam: the overhead. Heavily punishable if read, heavily rewarding if not.
@@ -1601,6 +1602,80 @@ pub mod elementalist {
     // `gust::Gale::thrown_by`. A third predicate saying the same thing in a
     // third shape is not a declaration, it is a second answer waiting to
     // disagree with the first.
+}
+
+/// **What one button is**, for the words on its tile: the move a standing
+/// tap of it throws (`None` for an instant with no frames, as Raise is, or a
+/// guard), the name, and at most two words for what it does. Kept here, beside
+/// each class's `keys`, and held to what the buttons throw by
+/// `state::tests::a_tile_names_what_its_button_throws`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Click {
+    pub kind: Option<u8>,
+    pub name: &'static str,
+    pub does: &'static str,
+}
+
+const fn thrown(class: Class, kind: u8, does: &'static str) -> Click {
+    Click {
+        kind: Some(kind),
+        name: NAMES[class as usize][kind as usize],
+        does,
+    }
+}
+
+const fn instant(name: &'static str, does: &'static str) -> Click {
+    Click {
+        kind: None,
+        name,
+        does,
+    }
+}
+
+/// The three clicks as the mouse lies under the hand: left, middle, right.
+pub const fn clicks(class: Class) -> [Click; 3] {
+    use Class as C;
+    match class {
+        C::Champion => [
+            thrown(class, champion::SWORD, "wide cut"),
+            thrown(class, champion::HAMMER, "heavy slam"),
+            thrown(class, champion::SPEAR, "long thrust"),
+        ],
+        C::ShadowReaver => [
+            thrown(class, reaver::REAVE, "dash cut"),
+            thrown(class, reaver::SHURIKEN, "thrown blades"),
+            thrown(class, SLOT_MECHANIC, "places shadow"),
+        ],
+        C::Elementalist => [
+            instant("Raise", "stone pillar"),
+            thrown(class, SLOT_SPECIAL, "burning ground"),
+            thrown(class, elementalist::AIR_BALL, "rolling wind"),
+        ],
+        C::BloodMage => [
+            thrown(class, blood::REND, "quick rake"),
+            thrown(class, blood::BLACK_SPIKE, "raises spikes"),
+            thrown(class, blood::SWEEP, "scythe sweep"),
+        ],
+        C::DualMage => [
+            thrown(class, dual::DARK_AUTO, "on them"),
+            thrown(class, dual::CHAIN, "on self"),
+            thrown(class, dual::LIGHT_AUTO, "on ground"),
+        ],
+        C::Bulwark => [
+            thrown(class, SLOT_POKE, "quick poke"),
+            thrown(class, SLOT_COMMITTED, "spends weight"),
+            instant("Guard", "block, parry"),
+        ],
+    }
+}
+
+/// The mechanic key's tile, for the one class that must be told when its key
+/// is ready: the Champion's Rush.
+pub const fn key_click(class: Class) -> Option<Click> {
+    match class {
+        Class::Champion => Some(instant("Rush", "fast dash")),
+        _ => None,
+    }
 }
 
 /// How many moves a class has.

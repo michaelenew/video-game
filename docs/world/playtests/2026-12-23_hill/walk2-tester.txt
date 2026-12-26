@@ -1,0 +1,83 @@
+REPORT
+
+1. What I did, in order
+   frame 2: Started underfall_hill Novice. I was on a ledge inside a huge grey cave.
+   frame 66: Looked left and down. There was a huge cone-shaped mass standing in turquoise water, with tiny red things (lakestilts) at its foot.
+   frame 126: Looked the other way. I saw a waterfall (landmark), a tall pillar, rock stacks, and a blue post in front of me.
+   frame 166: Walked. The blue post stayed 8 m ahead, so I worked out that it was me.
+   frame 392: Tried to climb the crag. The steps ran out.
+   frame 586: Jumped by hand and ended up "hanging-by-the-hands".
+   frame 676-830: Tried w, jump+w and turning to get up. Still hanging.
+   frame 960: Pressed s and crouch and was back on the ledge.
+   frame 1162-1222: Told the bot to go to the waterfall and then the course. It could not find a way down.
+   frame 1332-1512: Walked forward off the stairs, fell about 33 m and took -606 (hp 394).
+   frame 1828: A four-legged red creature (b24) came into view.
+   frame 2218: Watched it. It only stood there.
+   frame 2632: Walked up and hit it for 64.
+   frame 2718: It hit me for -72 (hp 322).
+   frame 3318-3348: Let "auto" run. I ended up 50 m away with b24 still standing where it was.
+   frame 3412: Saw blue sky through a hole in the roof, and a field of wooden posts.
+   frame 4035-4896: Found a tiny two-legged creature (b21) by a wooden frame and watched it. It did nothing.
+   frame 5260: Killed b21. It never hit back that I saw.
+   frame 5320: Saw a big red six-legged thing, a small bug, and a field of orange dots.
+   frame 6080: Climbed two platforms of a wooden "tree".
+   frame 6210: Jumped for more and landed 6 m from the 5 m six-legged creature.
+   frame 6345: Walked away from it.
+   frame 6732: Watched a 5 m many-legged crawler and the lakestilt herd grazing.
+   frame 10532: Arrived near the waterfall among stepping stones.
+   frame 16070-16807: Told the bot to climb. It took me from y 2 to y 197, out of the cave into open sky. I did not see the climbing itself, only the start and end.
+   frame 16861: A rock tower, a mountain, a flat stone plain and a grove of green stumps.
+   frame 18591-19625: Went to the foot of the tower. I found no way up it.
+   frame 21383: The mountain has a stair of slabs spiralling to a frame like a gate on the summit.
+   frame 22061-25623: Tried from several sides to reach the lowest slab, including by hand. Never got on.
+   frame 28751: Looked up at two needle spires.
+   frame 29222: Stood in running water at the rim and looked down the shaft to the cave floor.
+   frame 29402-29494: Tried rmb, q, e, f, r, mmb, lmb and crouch.
+   frame 30342-30482: Walked and jumped among the green stumps.
+   frame 31351: Climbed a rubble field.
+   frame 35552: While watching at the rim, a new line appeared: "a broken rock by the way out".
+   frame 36007: Went to it. It offered five classes.
+   frame 36007-36148: Took Elementalist and tried fire pillar and Cataclysm. I heard them but saw nothing in my two pictures.
+   frame 36358-36958: Walked and jumped into the shaft and watched the whole cave floor come up.
+   frame 37048: "fell -- you wake at -21,24, whole", hp back to 1000.
+
+2. The moments
+   Arrival: I expected a tutorial spot or the wreck that help mentions for a Novice. I got a silent grey ledge with no wreck, no loot and no goal, and a view saying something was 589 m off (frame 2).
+   First sight: I expected more cave wall when I turned. There was a lake and a mass that rose out of the view, so I turned again and again and then walked down toward it (frame 66, frame 126).
+   First fight: I expected something standing still with 677 hp to be dangerous. It gave me 64 damage for free, hit me once for 72, and did not follow when I left (frame 2632-3348).
+   First death: did not die. The nearest thing was the drop back down the shaft: I expected to die, and woke whole instead (frame 36958-37048). The frame 1512 fall was the real shock, because I walked off stairs that I thought were stairs all the way down.
+
+3. Where I was lost, bored or stuck
+   frame 586-830: Hanging by my hands. w, jump+w and looking at the wall did nothing. Only s and crouch got me down, and I never found how to pull up.
+   frame 1000: The camera sat inside the crag and half the screen was blank rock.
+   frame 1162-1222: The bot said "cannot" on the start stairs, with no way down that I could see. This is why I walked off and fell.
+   frame 3318-10532: Long flat green floor. The creatures mostly stood still, and the walk to the waterfall (frame 6732-10532) was just waiting.
+   frame 5196: "held bare hands" was on screen while I was hitting things with a "sword". I still do not know what I was holding.
+   frame 18561: On top, the ground filled the lower half as one flat grey and I could not tell water, drop and floor apart.
+   frame 19625-25623: Stuck under the mountain stair. The messages said 5.3 m or 11 m up, I can reach 6.2 m, and I never found the bottom step.
+   frame 28721-33034: Long walks over blank stone. At frame 32524 the bot went the wrong way and gave up as "slow".
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37048: Standing at hp 1000 as an Elementalist on a green ledge where the fall had put me. It was something else: I had passed both minimums (36000 frames, 10:00 session, over a hundred commands) and decided to stop.
+   What I still wanted to do next: use the new spells on a creature, get onto the mountain stair and reach the gate, and go through the roof hole. Nothing in the game stopped the first. The second I had failed at so far. I simply decided to stop.
+
+4. I wish I could ...
+   pull myself up from a hang (hanging on the crag, frame 586-830).
+   see where a stair or drop goes before stepping off (getting down from the start, frame 1332).
+   tell what heals me and where to find it (at hp 322 with "salves 0/2", frame 3318).
+   find the foot of the slab stair (looking for it around the mountain, frame 21383-25623).
+   see my own spells (trying mmb and e on empty ground, frame 36148).
+   know what the gate on the summit is (seen from the plain, frame 24347).
+
+5. It would be cool if ...
+   the gate on the mountain top did something when reached (frame 21383).
+   the standing creatures did more while I watched; the grazing herd was the most alive thing (frame 4335, frame 6732).
+   the broken rock had shown up as something visible earlier. I only learned of it from one text line very late (frame 35552).
+   a fall down the shaft could be steered to a splash or a chosen landing (frame 36358-36958).
+
+6. Would I go on? Why, or why not?
+   Yes, for a while. The climb out into the sky (frame 16807), the look back down the shaft (frame 29222) and the rock offering classes (frame 36007) each made me want the next thing, and I have not yet fought as an Elementalist. What would put me off is the long empty walks and not knowing why I cannot climb something.
+
+7. Answers at pauses
+   The game did not ask anything at a pause.
+

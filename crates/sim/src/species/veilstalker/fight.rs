@@ -1676,9 +1676,15 @@ pub fn quills_in_flight(w: &World) -> impl Iterator<Item = Quill> + '_ {
     let slope = Fx::from_raw(w.lore.int(word::QUILL_SLOPE));
     let flown = w.frame.wrapping_sub(w.lore.word(word::QUILL_FRAME)) as i32;
     let speed = Knob::QuillSpeed.fx().mul(DT);
+    // Slower under water, and shorter (`crate::water`): the map's alone holds
+    // any.
+    let ground = w.valley.on.then(|| w.terrain());
     let along = move |t: i32, i: usize| {
         let d = speed.mul(Fx::from_int(t.max(0)));
         let dir = V3::from_turns(middle.add(quill_bearing(i)));
+        let d = ground.as_ref().map_or(d, |g| {
+            crate::water::coast(g, V3::new(from.x, height, from.z), dir, d).dist
+        });
         V3::new(
             from.x.add(dir.x.mul(d)),
             height.add(slope.mul(d)),
@@ -1732,6 +1738,7 @@ fn quills(w: &mut World, m: &mut Monster, slot: usize, den: &crate::arena::Den) 
         effects: &effects,
         quarry: &[None; MAX_MONSTERS],
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let reach = Knob::QuillReach.fx();
@@ -1776,10 +1783,12 @@ fn quills(w: &mut World, m: &mut Monster, slot: usize, den: &crate::arena::Den) 
             let facing_it = p.facing.dot(dir.scale(Fx::ONE.neg())).raw()
                 >= crate::tuning::guard_arc_cos().raw();
             let guarding = !a.unblockable && p.action.guarding() && facing_it;
+            let left = V3::new(from.x, q.at.y, from.z);
+            let share = crate::water::shot_from(&ground, left, q.at);
             state::apply_hit(
                 &mut w.players[i],
                 Hit {
-                    damage: a.damage,
+                    damage: crate::water::worth(a.damage, share),
                     hitstun: a.hitstun,
                     blockstun: a.blockstun,
                     knockback: a.knockback,
@@ -2120,10 +2129,10 @@ fn trail(w: &mut World, m: &Monster, now: u32, den: &crate::arena::Den) {
         let floor = ground.ground_under(at);
         let skin = crate::arena::SKIN;
         // The floor itself -- the relief under this foot, not a trunk's top.
-        let plain = ground.relief_at(at.x, at.z);
+        let plain = ground.relief_at(at);
         let on_floor =
             floor.sub(plain).raw() <= skin.raw() && m.pos.y.raw() <= floor.add(skin).raw();
-        if !on_floor || !ground.floor_at(at.x, at.z).takes_prints() {
+        if !on_floor || !ground.floor_at(at).takes_prints() {
             return;
         }
         w.lore.set_word(
@@ -2378,6 +2387,7 @@ fn sense(w: &mut World, m: &Monster, slot: usize) {
         effects: &effects,
         quarry: &herd,
         critters: &critters,
+        bred: Default::default(),
         arena: &ground,
     };
     let cone = Knob::ViewCone.fx();
@@ -2419,12 +2429,9 @@ fn sense(w: &mut World, m: &Monster, slot: usize) {
         if inside(m.pos) {
             bits |= view::IN_SMOKE;
         }
-        if !ground.floor_at(m.pos.x, m.pos.z).takes_prints()
+        if !ground.floor_at(m.pos).takes_prints()
             || ground.ground_under(m.pos).raw()
-                > ground
-                    .relief_at(m.pos.x, m.pos.z)
-                    .add(crate::arena::SKIN)
-                    .raw()
+                > ground.relief_at(m.pos).add(crate::arena::SKIN).raw()
         {
             bits |= view::BARE;
         }
@@ -2534,7 +2541,11 @@ fn ghost_place(m: &Monster, at: V3, yaw: Fx, scene: &Scene) -> Option<V3> {
     let range = math::half(Knob::MimicFrom.fx().add(Knob::MimicTo.fx()));
     let spot = at.add(V3::from_turns(yaw.add(off)).scale(range));
     // On the floor itself -- the relief under it, not on a trunk.
-    let spot = V3::new(spot.x, scene.arena.relief_at(spot.x, spot.z), spot.z);
+    let spot = V3::new(
+        spot.x,
+        scene.arena.relief_at(V3::new(spot.x, at.y, spot.z)),
+        spot.z,
+    );
     let mid = spot.add(V3::new(Fx::ZERO, Knob::MiddleHeight.fx(), Fx::ZERO));
     let inside = scene.arena.inside(spot) && scene.arena.ground_under(spot).raw() <= spot.y.raw();
     (inside && aim::in_view_from(at, Fx::ZERO, yaw, mid, cone, scene)).then_some(spot)

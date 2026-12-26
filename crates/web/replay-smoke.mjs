@@ -32,10 +32,18 @@ page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text
 page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
 const logs = [];
 page.on('console', (m) => logs.push(m.text()));
-await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
-// Let it fight for a while: a tape of nothing proves little.
+// A page that asks for nothing opens on the front screen, where there is no
+// fight to save; one that names a board is in the game at once.
+await page.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil: 'load', timeout: 120_000 });
+// Let it fight for a while: a tape of nothing proves little. Nothing is
+// simulated behind the opening's cover, and the page answers while it is up,
+// so the while starts when the cover lifts.
+const lifted = Date.now() + 240_000;
+while (Date.now() < lifted && !logs.some((l) => l.includes('cover lifts'))) await page.waitForTimeout(1_000);
 await page.waitForTimeout(20_000);
-await page.locator('canvas').focus();
+// A software renderer compiles its shaders on the page's own thread, and the
+// page answers nothing until it has: 47 s on four cores (2026-12-22).
+await page.locator('canvas').focus({ timeout: 180_000 });
 const download = page.waitForEvent('download', { timeout: 30_000 });
 await page.keyboard.press('KeyY');
 const file = `${prefix}.replay`;

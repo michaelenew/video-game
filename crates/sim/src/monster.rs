@@ -648,6 +648,11 @@ pub struct Brain {
     /// solid on its line. See `species::MoveDecl`. Zero, and never read, for a
     /// move with neither flag, so it is only hashed when it is not.
     pub aim: [i16; 2],
+    /// **How high the floor under that mark is**, in centimetres, for a
+    /// species that sets it as the move commits and reads it back in
+    /// `FightDecl::lob_height` (the Brackenmaw's pounce, on ground that rises
+    /// and falls). Nought, and not hashed, for one that does not.
+    pub aim_up: i16,
     /// **How far the volume of a travelling move in progress may fly** before
     /// a solid stops it, centimetres: the spray against a rock. `None`, as
     /// for every move that does not travel or meets nothing.
@@ -672,6 +677,7 @@ impl Default for Brain {
             rng: 0x2545_F491,
             grace: 0,
             aim: [0; 2],
+            aim_up: 0,
             stop: None,
         }
     }
@@ -762,6 +768,10 @@ pub struct Monster {
     /// zero for a species with no such hooks, and only hashed when not zero.
     /// The Mireback's coat and its throat sac's poise.
     pub own: [i32; 4],
+    /// **How its chase ends** ([`crate::pursuit`]): three clocks, run by a
+    /// species that asks it (the Brackenmaw's frame hook) and nought for one
+    /// that does not. Only hashed when something is running.
+    pub pursuit: crate::pursuit::Pursuit,
 }
 
 impl Monster {
@@ -795,6 +805,7 @@ impl Monster {
             curse: 0,
             curse_clock: 0,
             own: [0; 4],
+            pursuit: crate::pursuit::Pursuit::NONE,
         }
     }
 
@@ -908,11 +919,27 @@ impl Monster {
     }
 }
 
+/// Where the death clock stops, frames: long after the longest fall.
+pub const LAIN: u16 = 600;
+
 // ---------------------------------------------------------------------------
 // The pose
 // ---------------------------------------------------------------------------
 
 impl Monster {
+    /// It dies, now: its death clock starts ([`Monster::died`]).
+    fn die(&mut self) {
+        self.doing = Doing::Dead;
+        self.brain.think_left = 0;
+    }
+
+    /// **How many frames ago it died**, up to [`LAIN`], where the clock stops;
+    /// `None` for a living one. Kept in the brain's pause between moves, which
+    /// a dead creature has no use for, so the snapshot is no bigger.
+    pub fn died(&self) -> Option<u16> {
+        (self.doing == Doing::Dead).then_some(self.brain.think_left)
+    }
+
     /// What the creature looks like this frame.
     ///
     /// A baked clip, chosen by what it is doing and read at the phase it is at,
@@ -961,7 +988,21 @@ impl Monster {
         }
         let stock = sp.stock;
         match self.doing {
-            Doing::Dead => beast::sample(sp, stock.dead, Fx::ONE),
+            // Down over as long as a stumble takes, slowly and then all at
+            // once, and it lies there.
+            Doing::Dead => {
+                let span = Fx::from_int(sp.stumble_frames().max(1) as i32);
+                let gone = Fx::from_int(self.died().unwrap_or(LAIN) as i32)
+                    .div(span)
+                    .min(Fx::ONE);
+                let dead = beast::sample(sp, stock.dead, Fx::ONE);
+                if gone >= Fx::ONE {
+                    dead
+                } else {
+                    beast::sample(sp, stock.idle, Fx::from_raw(self.beat as i32))
+                        .blend(&dead, gone.mul(gone))
+                }
+            }
             Doing::Toppled { left } => {
                 beast::sample(sp, stock.topple, through(left, sp.topple_frames()))
             }
@@ -1786,17 +1827,23 @@ impl Monster {
     }
 
     /// The brain's aim point, on the floor. See [`Brain::aim`].
+    ///
+    /// **Of the places its sixteen bits could mean, the one nearest the
+    /// body**: they come round every 655 m, and a creature aims at nothing
+    /// half that far off. They were held at 327 m, which the Underfall runs
+    /// past: from there on the Brackenmaw's pounce and its mark on the floor
+    /// lay tens of metres behind it (2026-12-23).
     pub fn aimed_at(&self) -> V3 {
         V3::new(
-            crate::lore::from_cm(self.brain.aim[0]),
+            crate::lore::near_cm(self.brain.aim[0], self.pos.x),
             Fx::ZERO,
-            crate::lore::from_cm(self.brain.aim[1]),
+            crate::lore::near_cm(self.brain.aim[1], self.pos.z),
         )
     }
 
     /// Set the brain's aim point. See [`Brain::aim`].
     pub fn aim_at(&mut self, at: V3) {
-        self.brain.aim = [crate::lore::to_cm(at.x), crate::lore::to_cm(at.z)];
+        self.brain.aim = [crate::lore::round_cm(at.x), crate::lore::round_cm(at.z)];
     }
 
     /// How far a travelling volume that starts `start` metres ahead of the
@@ -2020,6 +2067,12 @@ impl Monster {
             self.brain.grace = 0;
             return (0, guarded);
         }
+        // What the class's damage is worth on a creature (the creature band).
+        let raw = if blow.who == crate::state::NOBODY {
+            raw
+        } else {
+            t::creature_worth(blow.class, raw)
+        };
         (self.take_hit(part, raw), guarded)
     }
 
@@ -2050,12 +2103,15 @@ impl Monster {
         let dealt = worth.to_int().max(0);
         self.health = (self.health - dealt).max(0);
         self.strain += dealt;
-        if self.sp().is_weak_point(part) {
+        // Not while it is down: a topple empties the pool, and the next one is
+        // earned from when it is up (2026-12-23). Counted, a fighter who went on
+        // hitting the soft place it had opened put it over again as it rose.
+        if self.sp().is_weak_point(part) && !matches!(self.doing, Doing::Toppled { .. }) {
             self.poise += dealt;
         }
 
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            self.die();
             return dealt;
         }
 
@@ -2109,7 +2165,8 @@ impl Monster {
             self.doing,
             Doing::Active { .. } | Doing::Toppled { .. } | Doing::Stumble { .. }
         );
-        if dealt >= self.sp().flinch_threshold() && interruptible {
+        let braced = self.sp().fight.braced.is_some_and(|f| f(self));
+        if dealt >= self.sp().flinch_threshold() && interruptible && !braced {
             self.doing = Doing::Flinch {
                 left: self.sp().flinch_frames(),
             };
@@ -2127,7 +2184,9 @@ impl Monster {
             return;
         }
         self.strain += strain.max(0);
-        self.poise += poise.max(0);
+        if !matches!(self.doing, Doing::Toppled { .. }) {
+            self.poise += poise.max(0);
+        }
     }
 
     /// **Damage that weighs nothing** (exploration 0015): health taken with
@@ -2141,7 +2200,7 @@ impl Monster {
         let dealt = damage.min(self.health);
         self.health -= dealt;
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            self.die();
         }
         dealt
     }
@@ -2277,6 +2336,19 @@ impl Monster {
         x
     }
 
+    /// **Will it look round this frame?** What [`Monster::glance`] is about to
+    /// do with its `senses`, asked first: on every other frame they are not
+    /// read, so `World::senses` does not work them out. Whatever keeps
+    /// [`Monster::step_with`] from reaching a glance belongs here too; saying
+    /// yes to a frame with none is only slower, saying no to one with a glance
+    /// would have it see everybody.
+    pub fn glances_now(&self) -> bool {
+        self.health > 0
+            && self.frozen == 0
+            && self.sp().fight.sight.is_none()
+            && self.brain.glance_left == 0
+    }
+
     /// Take a look, if one is due.
     ///
     /// Between glances the creature is working from stale information. That is
@@ -2329,6 +2401,7 @@ impl Monster {
         };
         let Some(mut pick) = nearest(false).or_else(|| nearest(true)) else {
             if let Some(h) = senses.heard {
+                self.pursuit.sensed();
                 self.brain.seen = h.at;
                 self.brain.seen_vel = V3::ZERO;
                 self.brain.seen_stunned = false;
@@ -2355,6 +2428,7 @@ impl Monster {
             }
         }
         self.brain.target = pick as u8;
+        self.pursuit.sensed();
         self.brain.seen = quarry[pick].pos;
         self.brain.seen_vel = quarry[pick].vel;
         self.brain.seen_stunned = quarry[pick].stunned;
@@ -2414,8 +2488,13 @@ impl Monster {
             score += Fx::from_int(self.sp().combo_appetite()).mul(fit).to_int();
         }
 
-        // Wounded animals commit harder, and they commit to bigger swings.
-        score += (self.sp().hurt_aggression() * self.missing() * m.damage) / 10_000;
+        // Wounded animals commit harder, and they commit to bigger swings --
+        // of the moves that fit. Scaled as the two above are: added whatever
+        // the range, it had a creature that had lost a hundredth of its health
+        // standing off and swinging at nobody rather than coming on
+        // (2026-12-23, `hunt/tests/wounded_closes.rs`).
+        let hurt = (self.sp().hurt_aggression() * self.missing() * m.damage) / 10_000;
+        score += Fx::from_int(hurt).mul(fit).to_int();
 
         if self.brain.last_move == kind && self.brain.repeat_left > 0 {
             let span = self.sp().variety_frames().max(1) as i32;
@@ -2771,13 +2850,18 @@ impl Monster {
                 // an arc that ends beside you. Backing off is not scaled: that
                 // is what it does when you are too close, whichever way it is
                 // pointed.
-                if want.raw() > 0 {
+                let want = if want.raw() > 0 {
                     let ahead = V3::from_turns(self.yaw)
                         .dot(crate::math::wide_normalized(to))
                         .max(Fx::ZERO);
                     want.mul(ahead)
                 } else {
                     want
+                };
+                // Afloat it is slower (a move that travels is not).
+                match self.swim() {
+                    Some(s) if self.floating(arena) => want.mul(s.pace),
+                    _ => want,
                 }
             }
             _ => Fx::ZERO,
@@ -2790,7 +2874,19 @@ impl Monster {
         // reads as a buck, so it threw braced riders off the barrel. Within
         // its braking distance of the wall it brakes instead: speed squared
         // over twice the braking rate.
+        //
+        // **And short of its mark**, a move that carries it to one
+        // (`FightDecl::pulls_up`): the same braking, so it lands as far off
+        // on an open shore as it does with a wall behind her.
+        let mark = match (self.doing, self.sp().fight.pulls_up) {
+            (Doing::Active { kind, .. }, Some(f)) => f(self, kind),
+            _ => None,
+        };
         let room = self.room_ahead(bounds);
+        let room = match mark {
+            Some(short) => room.min(self.room_to_aim(short)),
+            None => room,
+        };
         let stopping = self
             .speed
             .mul(self.speed)
@@ -2857,7 +2953,7 @@ impl Monster {
             // (`arena::relief`). Not on a solid -- a creature that does not
             // climb does not stand on those (review.md `MACH-3`); one that
             // does keeps its own footing (`keep_footing`).
-            self.pos.y = arena.relief_at(self.pos.x, self.pos.z);
+            self.pos.y = arena.relief_at(self.pos);
         }
     }
 
@@ -2968,7 +3064,12 @@ impl Monster {
         lore: &crate::lore::Lore,
     ) {
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            if self.doing == Doing::Dead {
+                // The death clock, which stops (`Monster::died`).
+                self.brain.think_left = (self.brain.think_left + 1).min(LAIN);
+            } else {
+                self.die();
+            }
             self.speed = Fx::ZERO;
             self.yaw_rate = Fx::ZERO;
             return;
@@ -3031,28 +3132,39 @@ impl Monster {
             _ => None,
         };
         let (prowl, pace) = if homing {
-            let to = crate::valley::roam::way_toward(
+            let to = crate::valley::roam::detour_as(
                 arena,
                 self.pos,
                 den.middle(),
                 self.yaw,
                 self.roam_radius(),
-            );
+                self.swim(),
+            )
+            .unwrap_or(den.middle());
             (Some(to), Some(crate::tuning::roam_home_pace()))
         } else if travel && self.doing.free() {
-            let to = crate::valley::roam::way_toward(
+            let to = crate::valley::roam::detour_as(
                 arena,
                 self.pos,
                 self.brain.seen,
                 self.yaw,
                 self.roam_radius(),
-            );
+                self.swim(),
+            )
+            .unwrap_or(self.brain.seen);
             (Some(to), Some(crate::tuning::roam_pace()))
         } else if out && self.doing.free() {
             // Close, and something in the way: round it, and its own brain
             // has the say again on the other side.
             let goal = prowl.unwrap_or(self.brain.seen);
-            match crate::valley::roam::detour(arena, self.pos, goal, self.yaw, self.roam_radius()) {
+            match crate::valley::roam::detour_as(
+                arena,
+                self.pos,
+                goal,
+                self.yaw,
+                self.roam_radius(),
+                self.swim(),
+            ) {
                 Some(to) => (Some(to), Some(crate::tuning::roam_pace())),
                 None => (prowl, None),
             }
@@ -3064,7 +3176,7 @@ impl Monster {
             // to (`keep_footing`).
             let goal = prowl.unwrap_or(self.brain.seen);
             let r = crate::climb::footprint(self.sp());
-            match crate::valley::roam::detour(arena, self.pos, goal, self.yaw, r) {
+            match crate::valley::roam::detour_as(arena, self.pos, goal, self.yaw, r, self.swim()) {
                 Some(to) => (Some(to), None),
                 None => (prowl, None),
             }
@@ -3086,9 +3198,9 @@ impl Monster {
         if out && self.pos != was && self.climber() {
             // A creature that keeps its own footing is only refused land too
             // steep to climb: its height is its footing's.
-            let from = V3::new(was.x, arena.relief_at(was.x, was.z), was.z);
+            let from = V3::new(was.x, arena.relief_at(was), was.z);
             if !self.doing.climbing()
-                && crate::valley::roam::ground_step(arena, from, self.pos).is_none()
+                && crate::valley::roam::ground_step_as(arena, from, self.pos, self.swim()).is_none()
             {
                 self.pos = V3::new(was.x, self.pos.y, was.z);
                 self.speed = Fx::ZERO;
@@ -3098,8 +3210,8 @@ impl Monster {
                 let (at, _) = arena.fence(self.pos, self.roam_radius(), crate::tuning::roam_step());
                 self.pos = V3::new(at.x, self.pos.y, at.z);
             }
-            let from = V3::new(was.x, arena.relief_at(was.x, was.z), was.z);
-            match crate::valley::roam::ground_step(arena, from, self.pos) {
+            let from = V3::new(was.x, arena.relief_at(was), was.z);
+            match crate::valley::roam::ground_step_as(arena, from, self.pos, self.swim()) {
                 Some(y) => self.pos.y = y,
                 None => {
                     self.pos = was;
@@ -3107,6 +3219,22 @@ impl Monster {
                 }
             }
         }
+    }
+
+    /// How it swims, for a species that does (`FightDecl::swims`).
+    pub fn swim(&self) -> Option<crate::valley::roam::Swim> {
+        self.sp().fight.swims.map(|f| f(self))
+    }
+
+    /// Is it off the bed here, held at its draught?
+    pub fn floating(&self, arena: &Terrain) -> bool {
+        crate::valley::roam::held_to(arena, self.pos, self.swim()) > arena.relief_at(self.pos)
+    }
+
+    /// The height of the ground under `at` as its feet have it: the land, or
+    /// afloat its draught under the surface.
+    fn land_at(&self, arena: &Terrain, at: V3) -> Fx {
+        crate::valley::roam::held_to(arena, at, self.swim())
     }
 
     /// How wide it is to the ground it walks over out of its bounds: its
@@ -3178,7 +3306,7 @@ impl Monster {
     /// Where it would come to stand at the end of getting up.
     fn broad_top(&self, arena: &Terrain, at: V3, ceiling: Fx) -> Fx {
         let inset = crate::math::half(crate::climb::footprint(self.sp())).neg();
-        let land = arena.relief_at(at.x, at.z);
+        let land = self.land_at(arena, at);
         arena
             .around(at, Fx::ZERO)
             .filter(|s| s.max.y.raw() <= ceiling.raw() && s.max.y.raw() > land.raw())
@@ -3193,11 +3321,11 @@ impl Monster {
         let b = crate::climb::build(sp);
         let inset = crate::math::half(crate::climb::footprint(sp)).neg();
         let forward = V3::from_turns(self.yaw);
-        let mut floor = arena.relief_at(self.pos.x, self.pos.z);
+        let mut floor = self.land_at(arena, self.pos);
         let mut on_top = false;
         for x in [b.rear, Fx::ZERO, b.front] {
             let at = self.pos.add(forward.scale(x));
-            let land = arena.relief_at(at.x, at.z);
+            let land = self.land_at(arena, at);
             for s in arena.around(at, Fx::ZERO) {
                 let top = s.max.y;
                 if top.raw() > ceiling.raw()
@@ -3276,11 +3404,15 @@ impl Monster {
         }
 
         // An edge: standing on a top, and the floor ahead well under its feet.
-        let below = arena.floor_below(V3::new(ahead.x, self.pos.y.add(step), ahead.z));
+        let below = arena
+            .floor_below(V3::new(ahead.x, self.pos.y.add(step), ahead.z))
+            .max(self.land_at(arena, ahead));
         let drop = self.pos.y.sub(below);
         let forward_of = self.pos.sub(was).dot(forward).raw() > 0;
         if on_top && drop.raw() > step.raw() && forward_of {
-            let landing = arena.floor_below(V3::new(land.x, self.pos.y.add(step), land.z));
+            let landing = arena
+                .floor_below(V3::new(land.x, self.pos.y.add(step), land.z))
+                .max(self.land_at(arena, land));
             if free
                 && drop.raw() <= crate::climb::drop_reach(sp).raw()
                 && landing.sub(below).abs().raw() <= step.raw()
@@ -3296,8 +3428,16 @@ impl Monster {
 
         // To the floor under its legs: up a step no faster than it walks,
         // down at a fall.
-        let up = sp.walk().max(Fx::ONE).mul(DT);
-        let down = sp.gallop().add(sp.gallop()).mul(DT);
+        let (up, down) = if self.floating(arena) {
+            // It rises and sinks at the water's own pace.
+            let buoy = crate::tuning::water_buoy().mul(DT);
+            (buoy, buoy)
+        } else {
+            (
+                sp.walk().max(Fx::ONE).mul(DT),
+                sp.gallop().add(sp.gallop()).mul(DT),
+            )
+        };
         let y = self.pos.y;
         self.pos.y = if floor.raw() > y.raw() {
             y.add(up).min(floor)
@@ -3326,7 +3466,7 @@ impl Monster {
     /// a solid there no higher over the land than it gets up. Where a lobbed
     /// body leaves from and comes down on -- the Mireback's flop.
     pub fn floor_at(&self, arena: &Terrain, at: V3) -> Fx {
-        let land = arena.relief_at(at.x, at.z);
+        let land = arena.relief_at(at);
         if !self.climber() {
             return land;
         }
@@ -3344,7 +3484,7 @@ impl Monster {
             return;
         }
         let reach = crate::climb::reach(self.sp());
-        let floor = arena.relief_at(self.pos.x, self.pos.z);
+        let floor = arena.relief_at(self.pos);
         self.pos.y = self.footing(arena, floor.add(reach)).0;
     }
 
@@ -3388,6 +3528,8 @@ impl Monster {
     /// the body is, so a rock it has turned to face is in the lane.
     fn spare_the_lane(&mut self, arena: &Terrain) {
         if !self.sp().fight.collides {
+            self.brain.stop = None;
+            self.soak_the_lane(arena);
             return;
         }
         let kind = match self.doing {
@@ -3416,6 +3558,35 @@ impl Monster {
         // by its radius, and below nothing when it starts in the rock.
         self.brain.stop = (room.raw() < reach.raw())
             .then(|| crate::lore::to_cm(room.sub(start).sub(m.hit_radius)));
+        self.soak_the_lane(arena);
+    }
+
+    /// **A spray over water is slower and falls short** (`crate::water`): the
+    /// frames it is out cover less of its lane, held in [`Brain::stop`] as a
+    /// rock in the way is, so the hit volume and the telegraph read the one
+    /// distance. Where there is no water nothing is written.
+    fn soak_the_lane(&mut self, arena: &Terrain) {
+        let Doing::Active { kind, left } = self.doing else {
+            return;
+        };
+        let m = self.sp().attack(kind);
+        if m.travel.raw() <= 0
+            || crate::water::of_creature(self.species, kind) != crate::water::Soak::Shot
+        {
+            return;
+        }
+        let air = m
+            .travel
+            .mul(Fx::from_int(
+                m.active.saturating_sub(left).saturating_sub(1) as i32,
+            ))
+            .mul(DT);
+        let from = V3::new(self.pos.x, self.pos.y.add(thrown_over(&m)), self.pos.z);
+        let run = crate::water::coast(arena, from, V3::from_turns(self.yaw), air);
+        if run.wet.raw() > 0 {
+            let cm = crate::lore::to_cm(run.dist);
+            self.brain.stop = Some(self.brain.stop.map_or(cm, |s| s.min(cm)));
+        }
     }
 
     /// **Walk into the arena's solids**, for a species that `collides`: pushed
@@ -3495,7 +3666,7 @@ impl Monster {
         self.health -= dealt;
         self.strain += dealt;
         if self.health <= 0 {
-            self.doing = Doing::Dead;
+            self.die();
         }
         dealt
     }

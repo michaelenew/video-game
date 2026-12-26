@@ -35,9 +35,81 @@ const SHADER: Handle<Shader> = weak_handle!("7c1e5a2b-9d44-4f3e-8b6a-2e0f5c7d9a1
 const PREPASS: Handle<Shader> = weak_handle!("3e8d1f6a-2c57-4b09-a7e4-9f1b6c3d5e82");
 /// The window itself, which both of the paint's passes import.
 const CUT: Handle<Shader> = weak_handle!("b5c2e7d9-4a13-4f68-8d2e-6a9c1f4b7e30");
+/// The vertex stage of ground cover (`cover.wgsl`): sway by the simulation's
+/// frame and growing in and out of the ground by distance. Both of the paint's
+/// passes use it, so the depth the prepass leaves is the depth the colour draws.
+const COVER: Handle<Shader> = weak_handle!("d4a7f1c3-8e25-4b60-9c1d-5a3e7b2f6d98");
 /// The brush strokes, baked (`look::strokes`, drawn by `build.rs`): a sheet
 /// per rigidity and angle, as a texture array every paint reads.
 const STROKES: Handle<Image> = weak_handle!("a1f3c9e2-5b7d-4c80-9e41-3d6f8a2b7c15");
+
+/// **The crystals' light on the world** (`look::crystal`, `crate::crystal`):
+/// the field baked from the Underfall's roof, a texture every paint reads
+/// where [`Paint::glow`] says there is one.
+pub const GLOW: Handle<Image> = weak_handle!("5b9e2d74-1c6a-4e83-a0f7-8d3c6e1b4a29");
+
+/// **Ground cover's vertex stage** (`crate::cover`): which band of it a paint
+/// draws. Blades are drawn from both sides and lit as the ground they stand
+/// on (`PAINT_BLADES`), and each band fades by its own stretch of distance.
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Sway {
+    /// Not cover: the standard vertex stage.
+    #[default]
+    None,
+    /// Real blades, shrinking into the ground from 20 to 32 m.
+    Near,
+    /// Cards, growing in from 13 m and shrinking out from 92 to 118 m (not
+    /// drawn: `cover::MID_BAND`).
+    Mid,
+    /// **The growth table's plants, a form each** (`crate::growth`): the near
+    /// form of a tree sinks into the ground between 90 and 110 m, its far form
+    /// rises out of it; the low growth's forms do the same between 28 and 36 m.
+    /// Solid forms, lit as any other (no `PAINT_BLADES`, one-sided).
+    TreeNear,
+    TreeFar,
+    LowNear,
+    LowFar,
+}
+
+impl Sway {
+    /// Is this the growth's, rather than the cover's?
+    pub fn is_growth(self) -> bool {
+        matches!(
+            self,
+            Sway::TreeNear | Sway::TreeFar | Sway::LowNear | Sway::LowFar
+        )
+    }
+}
+
+pub use press::{PRESSED, Press};
+
+/// Its own module for the allowance: what `ShaderType` derives defines a
+/// check it never calls.
+mod press {
+    #![allow(dead_code)]
+    use bevy::prelude::*;
+    use bevy::render::render_resource::ShaderType;
+
+    /// The most places the grass is pressed at once.
+    pub const PRESSED: usize = 32;
+
+    /// Places the grass is pressed: `x`, `z` (the place's metres), radius and
+    /// strength each, the box round them all, and how many there are.
+    #[derive(ShaderType, Reflect, Debug, Clone, Copy, PartialEq)]
+    pub struct Press {
+        pub bounds: Vec4,
+        pub count: UVec4,
+        pub at: [Vec4; PRESSED],
+    }
+
+    impl Press {
+        pub const NONE: Press = Press {
+            bounds: Vec4::ZERO,
+            count: UVec4::ZERO,
+            at: [Vec4::ZERO; PRESSED],
+        };
+    }
+}
 
 /// A flat-lit material: its colour times the vertex colour, lit by the
 /// scene's lights and nothing else.
@@ -61,6 +133,12 @@ pub struct Paint {
     /// `still::tell`.
     #[uniform(0)]
     pub shade: crate::still::Shade,
+    /// **The crystals' glow**: the map point the picture's origin is
+    /// (`xy`) and whether the place has any (`w`, 0 or 1), kept up by
+    /// `crystal::tell`; a place with none reads nothing, and is drawn as it
+    /// was.
+    #[uniform(0)]
+    pub glow: Vec4,
     /// The baked brush strokes ([`STROKES`]); the same for every paint.
     #[texture(1, dimension = "2d_array")]
     #[sampler(2)]
@@ -77,6 +155,14 @@ pub struct Paint {
     pub map_a: Handle<Image>,
     #[texture(6)]
     pub map_b: Handle<Image>,
+    /// The crystal field ([`GLOW`]); the same for every paint.
+    #[texture(7)]
+    #[sampler(8)]
+    pub glow_map: Handle<Image>,
+    /// **Where the grass is pressed down** (`crate::thread`), read by the
+    /// ground cover's vertex stage alone (`cover.wgsl`).
+    #[uniform(0)]
+    pub press: Press,
     /// Which [`Paint::shade`] this was last told (`still::Maps`).
     pub stamp: u32,
     /// Drawn from both sides: the land's tiles, whose skirts face out
@@ -89,6 +175,9 @@ pub struct Paint {
     /// **Only the window, see-through** ([`Paint::ghost`]): drawn blended,
     /// over the hole a [`Paint::window`] cuts.
     pub ghost: bool,
+    /// **Ground cover**: swayed by the frame and faded by distance in the
+    /// vertex stage ([`Sway`]).
+    pub sway: Sway,
 }
 
 impl Default for Paint {
@@ -104,6 +193,8 @@ impl Paint {
             color: Vec4::ONE,
             cut: Vec4::ZERO,
             shade: crate::still::Shade::NONE,
+            glow: Vec4::ZERO,
+            glow_map: GLOW,
             strokes: STROKES,
             splats: crate::splats::TARGET,
             splats_odd: crate::splats::TARGET_ODD,
@@ -113,6 +204,8 @@ impl Paint {
             two_sided: false,
             windowed: false,
             ghost: false,
+            sway: Sway::None,
+            press: Press::NONE,
         }
     }
 
@@ -155,6 +248,8 @@ impl Paint {
             color: Vec4::new(c.red, c.green, c.blue, 1.0),
             cut: Vec4::ZERO,
             shade: crate::still::Shade::NONE,
+            glow: Vec4::ZERO,
+            glow_map: GLOW,
             strokes: STROKES,
             splats: crate::splats::TARGET,
             splats_odd: crate::splats::TARGET_ODD,
@@ -164,6 +259,8 @@ impl Paint {
             two_sided: false,
             windowed: false,
             ghost: false,
+            sway: Sway::None,
+            press: Press::NONE,
         }
     }
 }
@@ -174,6 +271,7 @@ pub struct PaintKey {
     two_sided: bool,
     windowed: bool,
     ghost: bool,
+    sway: Sway,
 }
 
 impl From<&Paint> for PaintKey {
@@ -182,6 +280,7 @@ impl From<&Paint> for PaintKey {
             two_sided: p.two_sided,
             windowed: p.windowed,
             ghost: p.ghost,
+            sway: p.sway,
         }
     }
 }
@@ -215,7 +314,36 @@ impl Material for Paint {
         _layout: &MeshVertexBufferLayoutRef,
         key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        if key.bind_group_data.two_sided {
+        let sway = key.bind_group_data.sway;
+        if sway != Sway::None {
+            // **Ground cover**: the vertex stage that sways and fades it, in
+            // the depth prepass too; a blade seen from either side.
+            descriptor.vertex.shader = COVER;
+            let defs: &[&'static str] = match sway {
+                Sway::Near => &["COVER_NEAR"],
+                Sway::Mid => &["COVER_MID"],
+                Sway::TreeNear => &["GROWTH", "GROWTH_TREE_NEAR"],
+                Sway::TreeFar => &["GROWTH", "GROWTH_TREE_FAR"],
+                Sway::LowNear => &["GROWTH", "GROWTH_LOW_NEAR"],
+                _ => &["GROWTH", "GROWTH_LOW_FAR"],
+            };
+            for d in defs {
+                descriptor.vertex.shader_defs.push((*d).into());
+            }
+            // `--no-growth-fade` (a dev flag): both forms whole, to see the
+            // double drawing the fade removes.
+            if sway.is_growth() && crate::platform::flag("--no-growth-fade") {
+                descriptor.vertex.shader_defs.push("GROWTH_NO_FADE".into());
+            }
+            if !sway.is_growth() {
+                descriptor.primitive.cull_mode = None;
+            } else if key.bind_group_data.windowed || key.bind_group_data.ghost {
+                // A windowed plant culls its back faces as any window does
+                // (below): the far side of a crown stands in the depth
+                // otherwise, and the hole is the sky.
+                descriptor.primitive.cull_mode = Some(bevy::render::render_resource::Face::Back);
+            }
+        } else if key.bind_group_data.two_sided {
             descriptor.primitive.cull_mode = None;
         } else if key.bind_group_data.windowed || key.bind_group_data.ghost {
             // Bevy's prepass draws both faces unless the material says
@@ -235,6 +363,10 @@ impl Material for Paint {
             if key.bind_group_data.ghost {
                 fragment.shader_defs.push("PAINT_GHOST".into());
             }
+            if sway != Sway::None && !sway.is_growth() {
+                // Lit as the ground it stands on, from either side.
+                fragment.shader_defs.push("PAINT_BLADES".into());
+            }
         }
         Ok(())
     }
@@ -246,6 +378,8 @@ impl Material for Paint {
 pub struct Materials<'a> {
     pub standard: &'a mut Assets<StandardMaterial>,
     pub paint: &'a mut Assets<Paint>,
+    /// Light in air: the Underfall's shaft and glints (`crate::lightwell`).
+    pub lights: &'a mut Assets<crate::lightwell::Light>,
 }
 
 pub struct PaintPlugin;
@@ -255,6 +389,10 @@ impl Plugin for PaintPlugin {
         app.world_mut().resource_mut::<Assets<Shader>>().insert(
             SHADER.id(),
             Shader::from_wgsl(include_str!("paint.wgsl"), "game/src/paint.wgsl"),
+        );
+        app.world_mut().resource_mut::<Assets<Shader>>().insert(
+            COVER.id(),
+            Shader::from_wgsl(include_str!("cover.wgsl"), "game/src/cover.wgsl"),
         );
         app.world_mut().resource_mut::<Assets<Shader>>().insert(
             PREPASS.id(),
@@ -270,7 +408,42 @@ impl Plugin for PaintPlugin {
         app.world_mut()
             .resource_mut::<Assets<Image>>()
             .insert(STROKES.id(), strokes_image());
-        app.add_plugins(MaterialPlugin::<Paint>::default());
+        app.world_mut()
+            .resource_mut::<Assets<Image>>()
+            .insert(GLOW.id(), crate::crystal::glow_image());
+        app.add_plugins(MaterialPlugin::<Paint>::default())
+            .add_systems(PostUpdate, both_sides);
+    }
+}
+
+/// **Drawn from both sides**: a mesh whose thin folds are looked into, the
+/// great trunk's (`forms::stem`). Each of its faces is sent once, and neither
+/// side of it is culled.
+#[derive(Component)]
+pub struct BothSides;
+
+/// Give what was spawned [`BothSides`] its paint's two-sided twin, made once
+/// for each paint.
+fn both_sides(
+    mut paints: ResMut<Assets<Paint>>,
+    mut made: Local<Option<(AssetId<Paint>, Handle<Paint>)>>,
+    mut added: Query<&mut MeshMaterial3d<Paint>, Added<BothSides>>,
+) {
+    for mut material in &mut added {
+        let from = material.0.id();
+        if made.as_ref().is_none_or(|(of, _)| *of != from) {
+            let Some(paint) = paints.get(from) else {
+                continue;
+            };
+            let twin = Paint {
+                two_sided: true,
+                ..paint.clone()
+            };
+            *made = Some((from, paints.add(twin)));
+        }
+        if let Some((_, twin)) = made.as_ref() {
+            material.0 = twin.clone();
+        }
     }
 }
 
@@ -302,7 +475,7 @@ fn baked_strokes() -> Image {
     use bevy::image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
     use bevy::render::render_asset::RenderAssetUsages;
     let mut image = Image::from_buffer(
-        include_bytes!(concat!(env!("OUT_DIR"), "/strokes.png")),
+        &crate::platform::sheet(crate::platform::Sheet::Strokes),
         bevy::image::ImageType::Extension("png"),
         bevy::image::CompressedImageFormats::NONE,
         false,

@@ -331,7 +331,7 @@ pub fn step(
         let step = shot.gale.speed().mul(DT);
         let leg = Path {
             from: shot.pos,
-            to: shot.pos.add(shot.dir.scale(step)),
+            to: crate::water::leg(arena, shot.pos, shot.dir.scale(step)),
         };
         // Its size as it is on this leg. A disc that is still growing is
         // tested at the size it has, which is what makes standing close to her
@@ -346,6 +346,7 @@ pub fn step(
             effects,
             quarry: &*prey.herd,
             critters: &crowd,
+            bred: prey.bred.view(),
             arena,
         };
         if shot.gale.ignites()
@@ -393,6 +394,24 @@ pub fn step(
             });
         };
 
+        // Under water it is slower and it fades; the fire it carries, and
+        // the ember that is nothing but fire, burn less over it
+        // (`crate::water`).
+        let worth = |at: V3| {
+            let wet = crate::water::crossed(arena, shot.pos, shot.dir, shot.travelled)
+                .add(crate::water::under(arena, shot.pos, at));
+            let fire = crate::water::fire_at(arena, at);
+            let air = force(m.damage, shot.swell());
+            let carried = shot.worth(m.damage) - air;
+            let air = crate::water::worth(air, crate::water::shot_share(wet));
+            let whole = air + crate::water::worth(carried, fire);
+            if shot.gale == Gale::Ember {
+                crate::water::worth(whole, fire)
+            } else {
+                whole
+            }
+        };
+
         match met {
             Some(Contact::Fighter { index, dist }) => {
                 let victim = players[index];
@@ -400,7 +419,7 @@ pub fn step(
                 apply_hit(
                     &mut players[index],
                     Hit {
-                        damage: shot.worth(m.damage),
+                        damage: worth(leg.at(dist)),
                         // Frame data, not force: how long a hit holds you is
                         // the thing a player learns, and a stun that changed
                         // with distance could not be learnt.
@@ -436,7 +455,7 @@ pub fn step(
                         .map_or(crate::Class::Elementalist, |p| p.class);
                     beast.take_blow(
                         part,
-                        shot.worth(m.damage),
+                        worth(leg.at(dist)),
                         &crate::monster::Blow {
                             from: shot.pos,
                             unblockable: m.unblockable,
@@ -452,13 +471,21 @@ pub fn step(
                 *slot = None;
                 continue;
             }
+            Some(Contact::Bred { slot: which, dist }) => {
+                prey.bred.pool.hurt(which, worth(leg.at(dist)));
+                if burst_radius.is_some() {
+                    burst_at(leg.at(dist), None);
+                }
+                *slot = None;
+                continue;
+            }
             Some(Contact::Critter { index, dist }) => {
                 let along = V3::new(shot.dir.x, Fx::ZERO, shot.dir.z).normalized();
                 pack::hurt(
                     prey.pack,
                     prey.critters,
                     index,
-                    shot.worth(m.damage),
+                    worth(leg.at(dist)),
                     along,
                     m.knockback.mul(swell),
                     Fx::ZERO,
@@ -513,7 +540,9 @@ pub fn step(
         }
 
         shot.pos = leg.to;
-        shot.travelled = shot.travelled.add(step);
+        shot.travelled = shot
+            .travelled
+            .add(crate::water::toll(arena, leg.from, leg.to, step));
         // Spent, or gone off the end of the world. A shot aimed at the sky has
         // to expire on something, and its range is the honest answer -- and
         // for the ember, the range *is* the destination: the range sphere the

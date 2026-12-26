@@ -41,6 +41,8 @@ pub mod galewing;
 
 pub mod siegeshell;
 
+pub mod brackenmaw;
+
 /// Make a hunter: which fighter it drives, the hunt's seed, and how high its
 /// class jumps.
 pub type MakePlan = fn(who: usize, seed: u32, hop: Fx) -> Box<dyn Plan + Send + Sync>;
@@ -109,6 +111,7 @@ pub fn card(id: SpeciesId) -> Option<&'static Card> {
         SpeciesId::GALEWING => Some(&galewing::CARD),
         SpeciesId::SIEGESHELL => Some(&siegeshell::CARD),
         SpeciesId::WARDEN => Some(&ridgeback::WARDEN),
+        SpeciesId::BRACKENMAW => Some(&brackenmaw::CARD),
         _ => None,
     }
 }

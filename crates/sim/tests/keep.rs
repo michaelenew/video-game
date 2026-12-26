@@ -129,7 +129,11 @@ fn beaten_it_drops_trophies_and_the_morph_eats_them() {
             "{:?}",
             w.picked[0]
         );
-        w.advance(idle());
+        // A pickup is that frame's alone: stood well clear, the next frame
+        // hands nothing over. (The kill's own part lies where the body fell,
+        // a reach from each trophy, so standing still would take it.)
+        let clear = V3::new(t.x.add(Fx::from_int(20)), t.y, t.z);
+        step_onto(&mut w, clear);
         assert_eq!(w.picked[0], None, "a pickup is that frame's alone");
     }
     assert!(
@@ -198,7 +202,8 @@ fn an_item_rides_the_wire_by_what_it_is() {
 #[test]
 fn a_dev_grant_carries_an_egg_and_hands_over_a_trophy() {
     use sim::breed::cross::TrophyKind;
-    let mut w = World::arrive(CLASSES, valley::Journey::default(), valley::START, None, 1);
+    let mut w =
+        World::arrive(CLASSES, valley::Journey::default(), valley::START, None, 1).developer(true);
     let feather = Item::Trophy(TrophyKind::Feather, SpeciesId::MANTIS);
     w.advance([Input::new(0).travelling(Travel::grant(feather))]);
     assert_eq!(w.picked[0], Some(feather));

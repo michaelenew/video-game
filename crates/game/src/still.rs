@@ -87,7 +87,7 @@ fn map(which: usize) -> Handle<Image> {
 const SHADE_SHADER: Handle<Shader> = weak_handle!("c5a83e17-2d6f-4b9a-8e14-6f3c9b2d7a05");
 const SKIN_SHADER: Handle<Shader> = weak_handle!("e2f7b4a9-6c1d-4e38-9a52-8d4f1c7e3b60");
 
-pub use shade::{Detail, Shade};
+pub use shade::{Detail, Dye, Shade};
 
 /// The uniform on its own, because `ShaderType`'s derive writes a layout
 /// check per field beside it that nothing calls.
@@ -117,10 +117,28 @@ mod shade {
     /// crust's fissures glow (`ember`). Read off the rest-pose position and
     /// the region a grown body carries in its texture coordinates
     /// (`grown::grow`); off for everything else.
+    /// `on.z` is a fill added in proportion to the surface's own colour
+    /// after the lighting (nought for everything that does not ask): what
+    /// the Brackenmaw's hide needs in the Underfall's shade
+    /// (`look::brackenmaw::FILL`).
     #[derive(ShaderType, Reflect, Clone, Copy, Debug, Default, PartialEq)]
     pub struct Detail {
         pub ember: Vec4,
         pub on: Vec4,
+    }
+
+    /// **A re-dyed cloth** (the dying hunter, `hunter`): where `light.w` is
+    /// not nought, a texel's colour is replaced by one between `dark` and
+    /// `light` (both linear) by how bright it was, `dark.w` being the
+    /// brightness dyed fully `light`; and `stain` (linear) is laid where the
+    /// mesh's vertex alpha is below one.
+    #[derive(ShaderType, Reflect, Clone, Copy, Debug, Default, PartialEq)]
+    pub struct Dye {
+        pub light: Vec4,
+        pub dark: Vec4,
+        pub stain: Vec4,
+        /// What a brown texel (her leather) is dyed toward instead.
+        pub leather: Vec4,
     }
 
     impl Shade {
@@ -151,6 +169,10 @@ pub struct Shaded {
     pub map_b: Handle<Image>,
     #[uniform(103)]
     pub detail: Detail,
+    /// In `detail`'s buffer, not one of its own: a browser's shader stage
+    /// has about a dozen, and Bevy's own take most of them.
+    #[uniform(103)]
+    pub dye: Dye,
 }
 
 impl Default for Shaded {
@@ -160,6 +182,7 @@ impl Default for Shaded {
             map_a: MAP_A,
             map_b: MAP_B,
             detail: Detail::default(),
+            dye: Dye::default(),
         }
     }
 }
@@ -214,6 +237,19 @@ pub struct Maps {
     /// climbs while nothing moves is something asking for a redraw every
     /// frame.
     pub finished: u32,
+    /// Whether this build draws a map at all (`bakes_shadows`).
+    baked: bool,
+}
+
+impl Maps {
+    /// Whether the map being read is up to date: drawn, nothing being
+    /// redrawn and nothing waiting to be. True where no map is drawn. The
+    /// opening's cover waits on it (`crate::opening`): the map is sixteen
+    /// frames of tiles, and a picture before it is finished is one with
+    /// the shadows missing.
+    pub fn is_current(&self) -> bool {
+        !self.baked || (self.read.is_some() && self.drawing.is_none() && !self.stale)
+    }
 }
 
 pub struct StillPlugin;
@@ -237,7 +273,10 @@ impl Plugin for StillPlugin {
             images.insert(map(which).id(), map_image(drawn));
         }
         app.add_plugins(MaterialPlugin::<SkinMaterial>::default())
-            .init_resource::<Maps>();
+            .insert_resource(Maps {
+                baked: drawn,
+                ..default()
+            });
         if !drawn {
             return;
         }
@@ -417,6 +456,14 @@ fn axes(sun: Vec3) -> (Quat, Vec3, Vec3) {
     (turn, turn * Vec3::X, turn * Vec3::Y)
 }
 
+/// The sun: where it points, and whether it casts a shadow to map.
+type Suns<'w, 's> = Query<
+    'w,
+    's,
+    (&'static Transform, &'static DirectionalLight),
+    (With<crate::arenas::Sun>, Without<MapCamera>),
+>;
+
 /// **Draw the next tile, or start a map, or finish one.** In the map's own
 /// coordinates throughout, so the world's frame moving under the fighters
 /// does not count as the camera walking.
@@ -425,7 +472,7 @@ fn draw(
     stream: Res<crate::stream::Stream>,
     mut maps: ResMut<Maps>,
     // Neither has a parent, so its transform is where it is.
-    suns: Query<&Transform, (With<crate::arenas::Sun>, Without<MapCamera>)>,
+    suns: Suns,
     eyes: Query<&Transform, (With<crate::MainCamera>, Without<MapCamera>)>,
     mut camera: Query<(&mut Camera, &mut Transform), With<MapCamera>>,
 ) {
@@ -433,13 +480,20 @@ fn draw(
         return;
     };
     let origin = origin_of(&sim, &stream);
-    let (Some(origin), Ok(sun), Ok(eye)) = (origin, suns.single(), eyes.single()) else {
+    // A sun that is off (a roofed place's, `crate::cave`) casts no shadow to map.
+    let sun = suns
+        .single()
+        .ok()
+        .filter(|(_, l)| l.shadows_enabled)
+        .map(|(t, _)| t);
+    let (Some(origin), Some(sun), Ok(eye)) = (origin, sun, eyes.single()) else {
         // Nothing put down yet: nothing to draw, and nothing to read.
         *maps = Maps {
             told: maps.told,
             stamp: maps.stamp,
             target: maps.target,
             finished: maps.finished,
+            baked: maps.baked,
             ..default()
         };
         cam.is_active = false;
@@ -455,7 +509,8 @@ fn draw(
         maps.drawing = None;
         maps.finished += 1;
     }
-    if maps.drawing.is_none() {
+    // Nor of a first view still being built, behind the cover.
+    if maps.drawing.is_none() && (!sim.cur.valley.on || stream.is_opened()) {
         let wanted = match maps.read {
             None => true,
             Some(r) => {

@@ -2103,7 +2103,7 @@ fn the_flower_is_flat() {
     let want = sim::tuning::lotus_height();
     for age in 0..=life {
         for blade in 0..sim::effects::LOTUS_BLADES {
-            let y = flower(age).lotus_at(blade, sim::V3::ZERO).y;
+            let y = flower(age).lotus_at(blade, sim::V3::ZERO, &dry()).y;
             assert_eq!(
                 y.raw(),
                 want.raw(),
@@ -2159,10 +2159,10 @@ fn the_blades_spiral_out_rather_than_running_straight() {
     // be rotating.
     let erupt = sim::tuning::lotus_erupt();
     let mut last_reach = -1.0;
-    let mut last_bearing = bearing(flower(0).lotus_at(0, sim::V3::ZERO));
+    let mut last_bearing = bearing(flower(0).lotus_at(0, sim::V3::ZERO, &dry()));
     let mut turned = 0.0;
     for age in 1..=erupt {
-        let at = flower(age).lotus_at(0, sim::V3::ZERO);
+        let at = flower(age).lotus_at(0, sim::V3::ZERO, &dry());
         let (r, b) = (reach(at), bearing(at));
         assert!(
             r > last_reach,
@@ -2189,10 +2189,10 @@ fn the_way_home_turns_the_other_way_and_past_where_it_started() {
     let erupt = sim::tuning::lotus_erupt();
     let life = EffectKind::GuillotineLotus.life();
 
-    let opened_on = bearing(flower(0).lotus_at(0, centre));
-    let out_to = bearing(flower(erupt).lotus_at(0, centre));
+    let opened_on = bearing(flower(0).lotus_at(0, centre, &dry()));
+    let out_to = bearing(flower(erupt).lotus_at(0, centre, &dry()));
     // The last frame with any reach left to measure a bearing from.
-    let home = bearing(flower(life - 1).lotus_at(0, centre));
+    let home = bearing(flower(life - 1).lotus_at(0, centre, &dry()));
 
     let went = out_to - opened_on;
     let came = home - out_to;
@@ -2227,11 +2227,11 @@ fn the_way_home_sweeps_floor_the_way_out_never_touched() {
     let centre = sim::V3::ZERO;
     let erupt = sim::tuning::lotus_erupt();
     let life = EffectKind::GuillotineLotus.life();
-    let full = reach(flower(erupt).lotus_at(0, centre));
+    let full = reach(flower(erupt).lotus_at(0, centre, &dry()));
 
     let mut checked = 0;
     for age in 1..erupt {
-        let out = flower(age).lotus_at(0, centre);
+        let out = flower(age).lotus_at(0, centre, &dry());
         let r = reach(out);
         // Skip the ends, where both passes are necessarily near the centre.
         if r < full * 0.25 || r > full * 0.9 {
@@ -2239,7 +2239,7 @@ fn the_way_home_sweeps_floor_the_way_out_never_touched() {
         }
         // The return frame that is at about this same distance out.
         let back = (erupt..life)
-            .map(|a| flower(a).lotus_at(0, centre))
+            .map(|a| flower(a).lotus_at(0, centre, &dry()))
             .min_by(|x, y| {
                 (reach(*x) - r)
                     .abs()
@@ -2421,4 +2421,9 @@ fn the_flower_can_be_jumped() {
         "a fighter in the air above the flower was cut anyway -- the blades are \
          still behaving like balls in the vertical"
     );
+}
+
+/// Ground with no water on it, for a thrown thing to be asked about.
+fn dry() -> sim::arena::Terrain {
+    sim::World::new().terrain()
 }

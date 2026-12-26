@@ -212,6 +212,7 @@ fn scene_of(w: &World, ground: &Terrain, f: impl FnOnce(&Scene)) {
         effects: &effects,
         quarry: &w.monsters,
         critters: &w.critters,
+        bred: Default::default(),
         arena: ground,
     };
     f(&scene);
@@ -327,4 +328,36 @@ fn a_charge_into_a_solid_calls_the_species_hook() {
     let q = [Quarry::default(); 2];
     m.step_in(&q, &Senses::ALL, &ground);
     assert!(matches!(m.doing, Doing::Flinch { .. }), "{:?}", m.doing);
+}
+
+/// **Its senses are worked out on the frames it looks, and on no other**
+/// (`Monster::glances_now`): what it says before a frame is what the frame
+/// did. Said wrongly the other way, a creature would see through walls.
+#[test]
+fn it_says_when_it_will_look() {
+    for species in [SpeciesId::BRACKENMAW, SpeciesId::SANDMAW, SpeciesId::PAIR] {
+        let mut w = World::hunt_of([Class::Champion; 2], species);
+        let (mut looked, mut not) = (0, 0);
+        for f in 0..900u32 {
+            // Struck now and then, so that it is held still by a blow.
+            if f % 50 == 0 {
+                for m in w.monsters.iter_mut().flatten() {
+                    m.frozen = 5;
+                }
+            }
+            let before = w.monsters;
+            w.advance([Input::default(); 2]);
+            for (was, now) in before.iter().zip(&w.monsters) {
+                let (Some(was), Some(now)) = (was, now) else {
+                    continue;
+                };
+                // A look starts the count again; no look runs it down or
+                // leaves it.
+                let did = now.brain.glance_left > was.brain.glance_left;
+                assert_eq!(was.glances_now(), did, "{species:?}, frame {f}");
+                if did { looked += 1 } else { not += 1 }
+            }
+        }
+        assert!(looked > 10 && not > looked, "{species:?}: {looked}, {not}");
+    }
 }

@@ -9,19 +9,33 @@
 
 pub mod arms;
 pub mod baked;
+pub mod bars;
+pub mod brackenmaw;
+pub mod bred;
 pub mod camcheck;
 pub mod camera;
 pub mod clips;
 pub mod dodge;
+pub mod hits;
+pub mod hud;
+pub mod hunter;
 pub mod ik;
 pub mod interp;
 pub mod lean;
+pub mod ledge;
 pub mod math;
+pub mod opening;
 pub mod play;
 pub mod pose;
 pub mod scythe;
 pub mod skeleton;
+pub mod splash;
+pub mod swim;
+pub mod thread;
 pub mod trail;
+pub mod wade;
+pub mod waders;
+pub mod wild;
 pub mod wings;
 
 pub use camera::{CameraRig, Framing, Surroundings};

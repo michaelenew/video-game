@@ -75,6 +75,13 @@ pub struct Contour {
     /// tail's three segments thinning to one point -- as the share of the
     /// chain's length it starts and ends at. `(0, 1)` for a part on its own.
     pub span: (f32, f32),
+    /// How round the cross-section is made, overriding the kind's own
+    /// ([`Contour::roundness`]); `None` leaves it to the kind.
+    pub round: Option<f32>,
+    /// How far the part's two ends are drawn in toward a point, 0 leaving
+    /// the profile as the kind has it and 1 closing each end to nothing: a
+    /// trunk that is an egg rather than a can.
+    pub ends: f32,
 }
 
 impl Contour {
@@ -86,6 +93,17 @@ impl Contour {
             fat: 0.5,
             muscle: 0.5,
             span: (0.0, 1.0),
+            round: None,
+            ends: 0.0,
+        }
+    }
+
+    /// A trunk drawn round in section and drawn in at both ends.
+    pub const fn rounded(self, round: f32, ends: f32) -> Contour {
+        Contour {
+            round: Some(round),
+            ends,
+            ..self
         }
     }
 
@@ -127,6 +145,8 @@ impl Contour {
             fat: self.fat + (other.fat - self.fat) * t,
             muscle: self.muscle + (other.muscle - self.muscle) * t,
             span: self.span,
+            round: self.round,
+            ends: self.ends,
         }
     }
 
@@ -147,7 +167,10 @@ impl Contour {
     /// cross-section, multiplied; kept apart so the ends can be rounded off
     /// the profile alone.
     pub fn surface(&self, t: f32, theta: f32) -> (f32, f32) {
-        // Where along the chain this point is.
+        // Where along the part itself this point is (what `ends` is measured
+        // on: a trunk is drawn in at *its* ends, not at its chain's), and
+        // where along the chain.
+        let own = t;
         let t = self.span.0 + (self.span.1 - self.span.0) * t;
         let w = self.weights();
         let (mut r, mut s) = (0.0, 0.0);
@@ -159,12 +182,56 @@ impl Contour {
             r += wk * radius(kind, t, self);
             s += wk * section(kind, t, theta, self);
         }
+        if self.ends > 0.0 {
+            // Drawn in toward a point at both ends, as an egg is.
+            let u = (own * 2.0 - 1.0).abs();
+            r *= 1.0 - self.ends * (1.0 - (1.0 - u * u).max(0.0).sqrt());
+        }
         (r, s)
+    }
+
+    /// **What [`surface`](Self::surface)'s two numbers multiply to, at the
+    /// least and at the most**, wherever on the part it is asked: each kind's
+    /// terms taken at their own extremes, so a point can be told to be well
+    /// off a part without working the part out there. **A change to
+    /// [`radius`] or [`section`] changes these**;
+    /// `a_surface_stays_inside_its_bounds` holds it. A dial outside 0 to 1
+    /// is bounded by nothing, and nothing is skipped for it.
+    pub fn bounds(&self) -> (f32, f32) {
+        let unit = |x: f32| (0.0..=1.0).contains(&x);
+        if ![self.fat, self.muscle, self.ends, self.span.0, self.span.1]
+            .into_iter()
+            .all(unit)
+        {
+            return (f32::NEG_INFINITY, f32::INFINITY);
+        }
+        let (m, lean) = (self.muscle, 1.0 - self.fat);
+        let (mut r, mut s) = ((0.0, 0.0), (0.0, 0.0));
+        for (k, wk) in self.weights().into_iter().enumerate() {
+            // (radius least, most), (section least, most).
+            let (kr, ks) = match KIND_LIST[k] {
+                Kind::Column => ((0.95, 1.14 + 0.10 * m), (1.0 - 0.05 * m, 1.0 + 0.18 * m)),
+                Kind::Taper => ((0.5, 1.1 + 0.18 * m), (0.9, 1.0 + 0.06 * m)),
+                Kind::Barrel => ((1.0, 1.06), (1.0, 1.105 + 0.035 * lean)),
+                Kind::Whip => ((0.014, 1.0), (1.0, 1.0)),
+                Kind::Keel => ((0.25, 1.1), (0.92, 1.3)),
+                Kind::Wing => ((0.9, 1.0), (1.0, 1.6)),
+                Kind::Wedge => ((0.68, 1.0), (0.95, 1.06)),
+                Kind::Stalk => ((0.3, 1.3), (1.0, 1.25)),
+            };
+            r = (r.0 + wk * kr.0, r.1 + wk * kr.1);
+            s = (s.0 + wk * ks.0, s.1 + wk * ks.1);
+        }
+        // The ends only draw it in, and the last share is for rounding.
+        (r.0 * (1.0 - self.ends) * s.0 * 0.999, r.1 * s.1 * 1.001)
     }
 
     /// How round the cross-section is made, 0 keeping the box's own aspect
     /// and 1 a circle: a tail is round whatever its box, a wing never is.
     pub fn roundness(&self) -> f32 {
+        if let Some(r) = self.round {
+            return r;
+        }
         let w = self.weights();
         let mut r = 0.0;
         for (k, &wk) in w.iter().enumerate() {
@@ -224,7 +291,9 @@ fn radius(kind: Kind, t: f32, c: &Contour) -> f32 {
         // Thinning to a point.
         Kind::Whip => (1.0 - 0.82 * t).max(0.02) * (1.0 - 0.3 * smooth(0.0, 0.08, 1.0 - t)),
         // Fusiform: narrow at both ends.
-        Kind::Keel => 0.25 + 0.85 * (PI * t).sin().powf(0.6),
+        // The sine of a rounded pi is a hair below nothing at the far end,
+        // and a power of that is not a number.
+        Kind::Keel => 0.25 + 0.85 * (PI * t).sin().max(0.0).powf(0.6),
         // A wing keeps its planform.
         Kind::Wing => 1.0 - 0.1 * t,
         // Narrowing to the muzzle.
@@ -246,9 +315,9 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         // between them, fading toward the foot.
         Kind::Column => {
             let along = bell(t, 0.3, 0.45);
-            let front = (theta.cos()).max(0.0).powf(1.5);
-            let back = down.powf(1.5);
-            let groove = (2.0 * theta).sin().abs().powf(4.0);
+            let front = three_halves((theta.cos()).max(0.0));
+            let back = three_halves(down);
+            let groove = (2.0 * theta).sin().abs().powi(4);
             1.0 + m * along * (0.10 * front + 0.08 * back - 0.05 * groove)
         }
         // A rounder top, and below the knee a cannon flatter across than
@@ -261,9 +330,9 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         // flank where the fat is thin: hoops a little proud of the hide,
         // between the shoulder and the haunch.
         Kind::Barrel => {
-            let spine = 0.035 * up.max(0.0).powf(8.0);
-            let belly = 0.07 * down.powf(2.0) * (PI * t).sin();
-            let flank = side.powf(2.0) * (1.0 - up.max(0.0).powf(2.0));
+            let spine = 0.035 * up.max(0.0).powi(8);
+            let belly = 0.07 * down.powi(2) * (PI * t).sin();
+            let flank = side.powi(2) * (1.0 - up.max(0.0).powi(2));
             let ribs = lean
                 * 0.035
                 * (2.0 * PI * RIBS * t).sin().max(0.0).powf(0.7)
@@ -273,17 +342,21 @@ fn section(kind: Kind, t: f32, theta: f32, c: &Contour) -> f32 {
         }
         Kind::Whip => 1.0,
         // Deeper than wide, keeled below.
-        Kind::Keel => 1.0 + 0.3 * down.powf(2.0) - 0.08 * side,
+        Kind::Keel => 1.0 + 0.3 * down.powi(2) - 0.08 * side,
         // A flat plate with a thickened leading edge (toward `up`, which for
         // a wing laid flat is forward).
-        Kind::Wing => 1.0 + 0.6 * up.max(0.0).powf(4.0),
+        Kind::Wing => 1.0 + 0.6 * up.max(0.0).powi(4),
         // A brow over the eyes, a flatter jaw.
-        Kind::Wedge => {
-            1.0 + 0.06 * up.max(0.0).powf(3.0) * bell(t, 0.3, 0.25) - 0.05 * down.powf(2.0)
-        }
+        Kind::Wedge => 1.0 + 0.06 * up.max(0.0).powi(3) * bell(t, 0.3, 0.25) - 0.05 * down.powi(2),
         // Flattened front to back where it flares, a shield's edge.
         Kind::Stalk => 1.0 + 0.25 * side * bell(t, 0.86, 0.16),
     }
+}
+
+/// `x` to the power one and a half, by a product and a root: `powf` was the
+/// dearest thing in growing a body (`docs/world/budgets/page.md`).
+fn three_halves(x: f32) -> f32 {
+    x * x.sqrt()
 }
 
 /// How many ribs cross a barrel.
@@ -299,55 +372,14 @@ const RIBS: f32 = 9.0;
 /// frame: what the cross-section's `theta` is measured from. For a part
 /// whose long axis is up (a leg), forward takes up's place, so its bellies
 /// sit front and back.
-pub fn distance(
-    c: &Contour,
-    p: Vec3,
-    half: Vec3,
-    long: usize,
-    root: f32,
-    up: Vec3,
-    fwd: Vec3,
-) -> f32 {
-    let (a1, a2) = ((long + 1) % 3, (long + 2) % 3);
+pub fn distance(c: &Contour, across: &Across, p: Vec3, half: Vec3, long: usize, root: f32) -> f32 {
     // Along: 0 at the joint end, 1 at the far end.
     let t = (p[long] / half[long] * -root).clamp(-1.0, 1.0) * 0.5 + 0.5;
-    // Round: the box's own ellipse, pulled toward a circle by the kind.
-    let round = c.roundness();
-    let mean = (half[a1] + half[a2]) * 0.5;
-    let (h1, h2) = (
-        half[a1] + (mean - half[a1]) * round,
-        half[a2] + (mean - half[a2]) * round,
-    );
-    // Up across the part: the world's up projected off the long axis, or,
-    // where the part stands up, the creature's forward.
-    let mut axis = Vec3::ZERO;
-    axis[long] = 1.0;
-    let mut u_dir = up - axis * up.dot(axis);
-    if u_dir.length_squared() < 0.3 {
-        u_dir = fwd - axis * fwd.dot(axis);
-    }
-    let u_dir = u_dir.normalize_or(Vec3::ZERO);
-    let s_dir = axis.cross(u_dir);
-    let across = Vec3::new(
-        if a1 == 0 || a2 == 0 { p.x } else { 0.0 },
-        if a1 == 1 || a2 == 1 { p.y } else { 0.0 },
-        if a1 == 2 || a2 == 2 { p.z } else { 0.0 },
-    );
-    let (u, s) = (across.dot(u_dir), across.dot(s_dir));
-    // The box's ellipse along those directions.
-    let hu = (u_dir[a1].powi(2) * h1 * h1 + u_dir[a2].powi(2) * h2 * h2)
-        .sqrt()
-        .max(1e-4);
-    let hs = (s_dir[a1].powi(2) * h1 * h1 + s_dir[a2].powi(2) * h2 * h2)
-        .sqrt()
-        .max(1e-4);
+    let (u, s) = across.of(p);
     let theta = s.atan2(u);
     let (r, sec) = c.surface(t, theta);
     let want = r * sec;
-    // Where the surface is along this ray, in the box's own ellipse.
-    let rho = ((u / hu).powi(2) + (s / hs).powi(2)).sqrt();
-    let scale = (hu * hs).sqrt();
-    let across = (rho - want) * scale;
+    let across = (across.rho(u, s) - want) * across.scale;
     // Along the axis, past the ends: a flat cap, rounded by the profile
     // itself where the kind narrows.
     let over = (p[long].abs() - half[long]).max(0.0);
@@ -359,9 +391,151 @@ pub fn distance(
     }
 }
 
+/// **The plane across a contoured part**: which ways are up and side in it
+/// and how far the box's ellipse reaches along each. The same for every
+/// point, so it is worked out once a part.
+#[derive(Clone, Copy, Debug)]
+pub struct Across {
+    long: usize,
+    u_dir: Vec3,
+    s_dir: Vec3,
+    hu: f32,
+    hs: f32,
+    /// What a share of the ellipse is in metres.
+    scale: f32,
+    /// What [`Contour::surface`]'s two numbers multiply to, at the least and
+    /// at the most ([`Contour::bounds`]).
+    bounds: (f32, f32),
+}
+
+impl Across {
+    pub fn new(c: &Contour, half: Vec3, long: usize, up: Vec3, fwd: Vec3) -> Across {
+        let (a1, a2) = ((long + 1) % 3, (long + 2) % 3);
+        // Round: the box's own ellipse, pulled toward a circle by the kind.
+        let round = c.roundness();
+        let mean = (half[a1] + half[a2]) * 0.5;
+        let (h1, h2) = (
+            half[a1] + (mean - half[a1]) * round,
+            half[a2] + (mean - half[a2]) * round,
+        );
+        // Up across the part: the world's up projected off the long axis, or,
+        // where the part stands up, the creature's forward.
+        let mut axis = Vec3::ZERO;
+        axis[long] = 1.0;
+        let mut u_dir = up - axis * up.dot(axis);
+        if u_dir.length_squared() < 0.3 {
+            u_dir = fwd - axis * fwd.dot(axis);
+        }
+        let u_dir = u_dir.normalize_or(Vec3::ZERO);
+        let s_dir = axis.cross(u_dir);
+        // The box's ellipse along those directions.
+        let hu = (u_dir[a1].powi(2) * h1 * h1 + u_dir[a2].powi(2) * h2 * h2)
+            .sqrt()
+            .max(1e-4);
+        let hs = (s_dir[a1].powi(2) * h1 * h1 + s_dir[a2].powi(2) * h2 * h2)
+            .sqrt()
+            .max(1e-4);
+        Across {
+            long,
+            u_dir,
+            s_dir,
+            hu,
+            hs,
+            scale: (hu * hs).sqrt(),
+            bounds: c.bounds(),
+        }
+    }
+
+    /// How far up and to the side of the part's middle line `p` is.
+    fn of(&self, p: Vec3) -> (f32, f32) {
+        let mut across = p;
+        across[self.long] = 0.0;
+        (across.dot(self.u_dir), across.dot(self.s_dir))
+    }
+
+    /// Where that is along its ray, in the box's own ellipse.
+    fn rho(&self, u: f32, s: f32) -> f32 {
+        ((u / self.hu).powi(2) + (s / self.hs).powi(2)).sqrt()
+    }
+
+    /// Two numbers the distance across the part is certainly between at
+    /// every point within `r` of `p`, without asking what its surface is
+    /// there: across the ellipse's narrow way is the fastest it changes.
+    pub fn between(&self, p: Vec3, r: f32) -> (f32, f32) {
+        let (u, s) = self.of(p);
+        let rho = self.rho(u, s);
+        let r = r / self.hu.min(self.hs);
+        (
+            (rho - r - self.bounds.1) * self.scale,
+            (rho + r - self.bounds.0) * self.scale,
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a grown body skips is skipped on these bounds.
+    #[test]
+    fn a_surface_stays_inside_its_bounds() {
+        let mut seen = 0;
+        let mut ask = |c: Contour| {
+            let (lo, hi) = c.bounds();
+            assert!(lo >= 0.0 && hi < 3.0, "{c:?}: {lo} {hi}");
+            for i in 0..=60 {
+                for j in 0..=72 {
+                    let theta = (j as f32 / 36.0 - 1.0) * PI;
+                    let (r, s) = c.surface(i as f32 / 60.0, theta);
+                    assert!(
+                        lo <= r * s && r * s <= hi,
+                        "{c:?}: {} not in {lo} {hi}",
+                        r * s
+                    );
+                    seen += 1;
+                }
+            }
+        };
+        for a in KIND_LIST {
+            for b in KIND_LIST {
+                for (fat, muscle) in [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0), (0.5, 0.4)] {
+                    for (mix, ends) in [(0.0, 0.0), (0.4, 0.0), (0.4, 1.0), (0.7, 0.3)] {
+                        let c = Contour::of(a).between(Contour::of(b), mix);
+                        ask(c.fat(fat).muscle(muscle).rounded(0.5, ends));
+                        ask(c.fat(fat).muscle(muscle).span(0.3, 0.9));
+                    }
+                }
+            }
+        }
+        assert!(seen > 1_000_000);
+    }
+
+    /// A radius that is not a number reads to the distance field as a flat
+    /// plane across the part's whole bounds.
+    #[test]
+    fn every_profile_is_a_number_and_not_below_nothing_over_the_whole_span() {
+        for a in KIND_LIST {
+            for b in KIND_LIST {
+                for mix in [0.0, 0.5] {
+                    let c = Contour::of(a).between(Contour::of(b), mix);
+                    for span in [(0.0, 1.0), (0.0, 0.3), (0.3, 1.0), (0.7, 1.0)] {
+                        let c = c.span(span.0, span.1);
+                        for c in [c, c.rounded(1.0, 1.0)] {
+                            for t in [0.0, 1.0e-6, 0.25, 0.5, 0.75, 1.0 - 1.0e-6, 1.0] {
+                                for j in 0..=8 {
+                                    let (r, s) = c.surface(t, (j as f32 / 4.0 - 1.0) * PI);
+                                    assert!(
+                                        r.is_finite() && s.is_finite() && r >= 0.0 && s >= 0.0,
+                                        "{c:?} at {t}: {r} {s}"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_contour_between_two_kinds_is_between_their_surfaces() {
@@ -406,9 +580,10 @@ mod tests {
     fn the_distance_is_signed_the_right_way_round() {
         let c = Contour::of(Kind::Column);
         let half = Vec3::new(0.3, 1.0, 0.3);
-        assert!(distance(&c, Vec3::ZERO, half, 1, 1.0, Vec3::Y, Vec3::X) < 0.0);
-        assert!(distance(&c, Vec3::new(0.6, 0.0, 0.0), half, 1, 1.0, Vec3::Y, Vec3::X) > 0.0);
-        assert!(distance(&c, Vec3::new(0.0, 1.5, 0.0), half, 1, 1.0, Vec3::Y, Vec3::X) > 0.0);
+        let across = Across::new(&c, half, 1, Vec3::Y, Vec3::X);
+        assert!(distance(&c, &across, Vec3::ZERO, half, 1, 1.0) < 0.0);
+        assert!(distance(&c, &across, Vec3::new(0.6, 0.0, 0.0), half, 1, 1.0) > 0.0);
+        assert!(distance(&c, &across, Vec3::new(0.0, 1.5, 0.0), half, 1, 1.0) > 0.0);
     }
 
     /// A sheet of every kind's side profile and middle cross-section, to look
@@ -421,6 +596,7 @@ mod tests {
         for (k, kind) in KIND_LIST.iter().enumerate() {
             let c = Contour::of(*kind).fat(0.1).muscle(1.0);
             let half = Vec3::new(1.0, 0.35, 0.35);
+            let across = Across::new(&c, half, 0, Vec3::Y, Vec3::X);
             for j in 0..h {
                 for i in 0..w {
                     // Side view: x along, y up.
@@ -429,7 +605,7 @@ mod tests {
                         (0.5 - j as f32 / h as f32) * 1.4,
                         0.0,
                     );
-                    if distance(&c, p, half, 0, -1.0, Vec3::Y, Vec3::X) < 0.0 {
+                    if distance(&c, &across, p, half, 0, -1.0) < 0.0 {
                         img[j * w * cols + k * w + i] = 40;
                     }
                     // Cross-section at the middle: z side, y up.
@@ -438,7 +614,7 @@ mod tests {
                         (0.5 - j as f32 / h as f32) * 1.4,
                         (i as f32 / w as f32 - 0.5) * 1.4,
                     );
-                    if distance(&c, q, half, 0, -1.0, Vec3::Y, Vec3::X) < 0.0 {
+                    if distance(&c, &across, q, half, 0, -1.0) < 0.0 {
                         img[(h + j) * w * cols + k * w + i] = 40;
                     }
                 }

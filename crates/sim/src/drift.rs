@@ -41,7 +41,26 @@ use crate::math::V3;
 use crate::state::Player;
 use crate::tuning as t;
 
-/// **A box that moves** between two stops on a fixed clock.
+/// **What says where a drift is.**
+///
+/// Every ferry, lift and wall is [`Kind::Clock`]: its place is a function of
+/// the frame number and nothing else. A [`Kind::Ridden`] one **is not**: it
+/// reads [`World::lifts`], which is in the snapshot, and rises while it is
+/// ridden (`crate::catch`). Ask the world where it is
+/// ([`World::drift_box`]), never [`Drift::at`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Clock,
+    /// Which of [`World::lifts`] is its, and its cruising speed up in
+    /// centimetres a second. `travel` is the whole rise; its clock fields are
+    /// nought.
+    Ridden {
+        slot: u8,
+        speed: u16,
+    },
+}
+
+/// **A box that moves** between two stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Drift {
     /// The box at its first stop.
@@ -56,6 +75,11 @@ pub struct Drift {
     pub back: u16,
     /// How far into its cycle it is at frame zero, in frames.
     pub phase: u16,
+    /// What moves it.
+    pub kind: Kind,
+    /// Whether a body that leaves it keeps its speed (every clocked one), or
+    /// none (the climb's slabs, which would throw a jumper thirty metres).
+    pub hands_speed: bool,
 }
 
 /// How far from a fighter, sideways, a drift is raised into the terrain:
@@ -102,7 +126,8 @@ impl Drift {
         self.travel.scale(self.share(frame))
     }
 
-    /// The box on a frame.
+    /// The box on a frame. Not for a [`Kind::Ridden`] one, whose place is the
+    /// world's to say ([`World::drift_box`]).
     pub fn at(&self, frame: u32) -> Solid {
         moved(self.solid, self.offset(frame))
     }
@@ -146,13 +171,26 @@ impl Drift {
     }
 
     /// Is any of its sweep within `reach` of `at`, sideways?
+    ///
+    /// Asked of every drift on the map, for every fighter, three times a
+    /// frame, so it is four comparisons and builds no box; and asked in the
+    /// coordinates the drift is written in, with the body moved into them,
+    /// so that only a drift somebody is near is ever [`Drift::moved`].
+    #[inline]
     pub fn near(&self, at: V3, reach: Fx) -> bool {
-        let s = self.swept();
-        at.x.raw() > s.min.x.sub(reach).raw()
-            && at.x.raw() < s.max.x.add(reach).raw()
-            && at.z.raw() > s.min.z.sub(reach).raw()
-            && at.z.raw() < s.max.z.add(reach).raw()
+        let within = |at: Fx, lo: Fx, hi: Fx, go: Fx| {
+            at.raw() > lo.add(go.min(Fx::ZERO)).sub(reach).raw()
+                && at.raw() < hi.add(go.max(Fx::ZERO)).add(reach).raw()
+        };
+        let s = &self.solid;
+        within(at.x, s.min.x, s.max.x, self.travel.x)
+            && within(at.z, s.min.z, s.max.z, self.travel.z)
     }
+}
+
+/// A drift's box, `off` from its first stop.
+pub(crate) fn lifted(d: &Drift, off: V3) -> Solid {
+    moved(d.solid, off)
 }
 
 /// A box moved by `d`.
@@ -225,6 +263,7 @@ pub fn carry(p: &mut Player, d: V3) {
 // ---------------------------------------------------------------------------
 
 use crate::arena::Terrain;
+use crate::catch::Lifts;
 use crate::state::{MAX_PLAYERS, World};
 
 /// What carrying did to each body this frame: the drift it held, by its
@@ -246,14 +285,14 @@ impl World {
     /// anywhere else none.
     fn drift_list(&self) -> (&'static [Drift], V3) {
         if self.valley.on {
-            (&crate::atlas::valley().drifts, self.map_origin())
+            (&crate::atlas::of(self.arena).drifts, self.map_origin())
         } else {
             (crate::versus::drifts(self.arena), V3::ZERO)
         }
     }
 
     /// The seats that are played, by index.
-    fn drift_seats(&self) -> core::ops::Range<usize> {
+    pub(crate) fn drift_seats(&self) -> core::ops::Range<usize> {
         0..(self.seats as usize).clamp(1, MAX_PLAYERS)
     }
 
@@ -261,13 +300,17 @@ impl World {
     /// this frame.
     pub(crate) fn raise_drifts(&self, ground: &mut Terrain) {
         let reach = near_reach();
-        for d in self.drifts() {
+        let (list, o) = self.drift_list();
+        for d in list {
             if self
                 .drift_seats()
-                .any(|i| d.near(self.players[i].pos, reach))
+                .any(|i| d.near(self.players[i].pos.add(o), reach))
             {
-                let on_its_way = d.step(self.frame) != V3::ZERO;
-                ground.raise_moving(d.at(self.frame), on_its_way);
+                let d = d.moved(V3::ZERO.sub(o));
+                // A ridden one is solid from the side always: it starts
+                // under whoever steps on it.
+                let on_its_way = !d.ridden() && d.step(self.frame) != V3::ZERO;
+                ground.raise_moving(self.drift_box(&d), on_its_way);
             }
         }
     }
@@ -275,23 +318,37 @@ impl World {
     /// **Move every body holding on to a drift with it**, from where it was
     /// last frame to where it is this one: before anybody steps, so a body's
     /// own step starts from where the drift took it.
-    pub(crate) fn carry_riders(&mut self) -> Carried {
+    pub(crate) fn carry_riders(&mut self, before: &Lifts) -> Carried {
         let mut carried: Carried = [None; MAX_PLAYERS];
         let frame = self.frame;
+        let self_lifts = self.lifts;
         let reach = near_reach();
         let seats = self.drift_seats();
         let (list, o) = self.drift_list();
-        for (k, d) in list.iter().map(|d| d.moved(V3::ZERO.sub(o))).enumerate() {
-            let was = d.at(frame.wrapping_sub(1));
-            let step = d.step(frame);
+        for (k, d) in list.iter().enumerate() {
             for i in seats.clone() {
                 let p = &mut self.players[i];
-                if carried[i].is_some() || !d.near(p.pos, reach) {
+                if carried[i].is_some() || !d.near(p.pos.add(o), reach) {
                     continue;
                 }
+                // Where it was last frame, and how it has moved since.
+                let (was, step) = if d.ridden() {
+                    let d = d.moved(V3::ZERO.sub(o));
+                    let was = lifted(&d, d.ridden_offset(before));
+                    let now = lifted(&d, d.ridden_offset(&self_lifts));
+                    (was, now.min.sub(was.min))
+                } else {
+                    let was = d.moved(V3::ZERO.sub(o)).at(frame.wrapping_sub(1));
+                    (was, d.step(frame))
+                };
                 if attached(p, &was).is_some() {
                     carry(p, step);
-                    carried[i] = Some((k, d.velocity(frame)));
+                    let kept = if d.hands_speed {
+                        step.scale(Fx::from_int(crate::TICK_HZ as i32))
+                    } else {
+                        V3::ZERO
+                    };
+                    carried[i] = Some((k, kept));
                 }
             }
         }
@@ -311,27 +368,27 @@ impl World {
     pub(crate) fn let_riders_go(&mut self, carried: Carried) {
         let frame = self.frame;
         let (list, o) = self.drift_list();
-        let o = V3::ZERO.sub(o);
         let seats = self.drift_seats();
         for i in seats {
             let held = carried[i];
             if let Some((k, v)) = held
                 && let Some(d) = list.get(k)
             {
+                let now = self.drift_box(&d.moved(V3::ZERO.sub(o)));
                 let p = &mut self.players[i];
-                let now = d.moved(o).at(frame);
                 if attached(p, &now).is_none() && !p.grounded && !p.aboard() {
                     p.vel = p.vel.add(v);
                 }
             }
             let reach = near_reach();
             for (k, d) in list.iter().enumerate() {
-                let d = d.moved(o);
                 let p = &mut self.players[i];
-                if held.is_some_and(|(c, _)| c == k) || !d.near(p.pos, reach) {
+                if held.is_some_and(|(c, _)| c == k) || !d.near(p.pos.add(o), reach) {
                     continue;
                 }
-                if attached(p, &d.at(frame)) == Some(Hold::Against) {
+                let d = d.moved(V3::ZERO.sub(o));
+                // One that hands on no speed gives none to a kick either.
+                if d.hands_speed && attached(p, &d.at(frame)) == Some(Hold::Against) {
                     p.vel.y = p.vel.y.sub(d.velocity(frame).y);
                     break;
                 }

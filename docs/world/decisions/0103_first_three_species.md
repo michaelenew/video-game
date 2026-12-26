@@ -1,0 +1,9 @@
+# 0103 · The first three species: the Brackenmaw, the Lakestilts, the Motes
+
+**Options.** Two sets written apart: trio 1 (Motes, Fenstilts, Brackenmaw -- a hunter with a withered left foreleg) and trio 2 (Motes, Lakestilts, Fernstalker -- a hunter that moves only when the sentinel wader looks away).
+
+**Evidence.** Blind readers (drafts/blind-trio-reader-1.md, -2.md): both would stop and watch trio 2's scene (the sentinel, the freeze when watched, the more alive herd); both would rather fight trio 1's hunter ("stay on its withered left" is visible and usable at once); one found trio 2's fixed nine-second nod mechanical. Critic (drafts/critique-trios.md): the Brackenmaw's secret carries into the fight, the Fernstalker's only gates the stalk and its gaze-pin lets a player stall it forever; Brackenmaw has only ~8 real attacks of 19 (one in its fed fight); trio 2's waders give the herd teeth but break the slice (a full-creature sentinel, 13 bodies); both put the wader's head at 5.2+ m, out of reach of a 3.9 m jump; trio 1's lights fit the brainless call (0101).
+
+**Call.** One hunter, the **Brackenmaw**: trio 1's body, secret and fight, with trio 2's stalk-and-freeze (it moves while the sentinel's head is down, freezes when it lifts -- on an irregular rhythm, no gaze-pin), and trio 2's Rake, Frond Flash, Shake-off, Rear-up Stomp, Guard Sweep and part-break consequences, until it has 15+ real attacks across its moods and the fed fight has several. The waders are the **Lakestilts** as small bodies, crowns 3-4 m, defence Stamp / Jab / Shove-back, the sentinel a small body too. The lights are trio 1's **Motes**, brainless, with trio 2's still-on-the-Lip lesson. Every move gets the bestiary's answer column and each class a paragraph (M4).
+
+**Would change it.** Blind readers of the merged pages finding the scene or the fight duller than the parts they came from.

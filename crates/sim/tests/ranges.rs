@@ -60,7 +60,7 @@ fn walked_in(r: &Range) -> World {
         let mid = sim::valley::sight::herd_middle(r, 0);
         let back = cm(ranges::WAKE - 500);
         let (x, z) = (mid.x, mid.z.sub(back));
-        let y = sim::atlas::valley().relief_at(x, z);
+        let y = sim::atlas::valley().relief_at(sim::atlas::lower_land(x, z));
         standing(r, (x, y.add(Fx::ratio(1, 2)), z))
     } else {
         let (x, z) = (cm(r.at.0), cm(r.at.1 - r.half + 250));
@@ -660,11 +660,20 @@ fn every_roaming_herd_walks_open_ground() {
                         bad.push(format!("{where_}: out of its territory"));
                         break;
                     }
-                    if land.sample(fx, fz).water.is_some() {
+                    // In none of the water the loop was laid clear of
+                    // (`Sample::channel`), and where the water has since
+                    // reached up a bank over it (2026-12-22), no deeper than
+                    // a herd walks into (`water_roam_deep`): it wades.
+                    let here = land.sample(fx, fz);
+                    if here.channel.is_some()
+                        || here.water.is_some_and(|w| {
+                            w.sub(here.height).raw() > sim::tuning::water_roam_deep().raw()
+                        })
+                    {
                         bad.push(format!("{where_}: in water"));
                         break;
                     }
-                    let y = atlas.relief_at(fx, fz);
+                    let y = atlas.relief_at(sim::atlas::lower_land(fx, fz));
                     if let Some(l) = last
                         && y.sub(l).abs().raw() > sim::tuning::terrain_steepest().raw()
                     {
@@ -750,7 +759,7 @@ fn a_roaming_herd_wakes_when_you_come_near_and_sleeps_when_you_go() {
         None,
         1,
     );
-    let land = |x: Fx, z: Fx| sim::atlas::valley().relief_at(x, z);
+    let land = |x: Fx, z: Fx| sim::atlas::valley().relief_at(sim::atlas::lower_land(x, z));
     let put = |w: &mut World, x: Fx, z: Fx| {
         let o = w.map_origin();
         w.players[0].pos = V3::new(x, land(x, z).add(Fx::ratio(1, 2)), z).sub(o);
@@ -842,7 +851,7 @@ fn a_beaten_roaming_herd_rests_and_comes_back() {
     w.critters = sim::critter::Critters::NONE;
     let near = |w: &mut World| {
         let mid = sim::valley::sight::herd_middle(r, w.frame);
-        let y = sim::atlas::valley().relief_at(mid.x, mid.z);
+        let y = sim::atlas::valley().relief_at(sim::atlas::lower_land(mid.x, mid.z));
         let o = w.map_origin();
         w.players[0].pos = V3::new(mid.x, y.add(Fx::ONE), mid.z).sub(o);
         w.advance([Input::new(0), Input::new(0)]);

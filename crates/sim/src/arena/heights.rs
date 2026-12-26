@@ -538,6 +538,8 @@ const fn edge_of(s: &Stone, way: Way) -> (i32, i32) {
 /// away, on a clock of (wait, go, stay, back) frames, `phase` into it.
 fn moving(solid: Solid, travel: (i32, i32, i32), clock: (u16, u16, u16, u16), phase: u16) -> Drift {
     Drift {
+        kind: crate::drift::Kind::Clock,
+        hands_speed: true,
         solid,
         travel: V3::new(cm(travel.0), cm(travel.1), cm(travel.2)),
         wait: clock.0,

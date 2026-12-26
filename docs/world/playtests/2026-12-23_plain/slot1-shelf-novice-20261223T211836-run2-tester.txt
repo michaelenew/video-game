@@ -1,0 +1,69 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started "shelf novice". I was on a high green roof with a grey spire at my left, rock masses and a far mountain ahead, and a dark drop beside me.
+   frame 22: Turned all the way round. Saw a many-legged crawler about 50 m off and heard falling water behind me.
+   frame 381: Walked toward the "broken rock by the way out". A 6 m two-legged creature came into view.
+   frame 1079: Walked to the foot of the tall spire.
+   frame 1139-1179: Looked over the edge into a very deep pit, with water and trees far below.
+   frame 1493: Followed brown slabs across the ground. The crawler wound up a rush and I dodged it.
+   frame 1625-3200: Punched the crawler to death (64 a hit), dodging its rush, tailspear and inflate. No damage taken.
+   frame 3865: Looked up a 44 m rock tower and saw a red-brown block on a ledge.
+   frame 5539-6341: Found stone steps round the back of the tower and climbed them by hand. I hung by my hands at 6052, then got up to y196.
+   frame 6777: Fell off the ledge to the ground, with no damage.
+   frame 7521-7629: Walked into an orange swarm and punched it (249/313). It wound up a rush at 7671 and I left.
+   frame 7962-8611: Killed a small four-legged spitter in the reeds. Took 34 and 20 damage.
+   frame 10149-13264: Walked toward three thin coloured light beams. Passed a pond and large creatures, and dodged a "crack" attack at 13312.
+   frame 13710: Heard "the caravan's wagon, a wheel creaking" and tried to walk there.
+   frame 13710-16057: Was refused several times ("a drop of 154-189 m lies across the way") and circled the huge hole looking for a way round.
+   frame 16227: Stood at the lip and saw a forest and water far below.
+   frame 16257-16977: Jumped in. I fell past a waterfall cavern, saw loot listed and a "brackenmaw", and was put back whole at -21,24.
+   frame 17465-18001: Took the spear, mail coat and two salves from the wreck.
+   frame 18840-22119: Watched the brackenmaw stalk the lakestilt herd. It killed a young one (19600), dragged it off, fed (20246) and prowled again (22046).
+   frame 22587: Walked in among the lakestilts. One warned me with a jab circle and the herd bolted.
+   frame 22685-26685: Fought the brackenmaw from 7000 hp. It limped away bleeding (24929), the spear splintered (25596) and the mail popped (25865). I finished it with bare hands (26685). Used salves at 23517 and 24497.
+   frame 27523: Tried to get back up to the wreck from the lower shelf and got stuck.
+   frame 27879: Took another salve.
+   frame 28524-30624: Set off across the forest and water toward the waterfall. At 30624: "the hunt is won -- the world goes on".
+   frame 30900-31062: Told "you have a class now". Pressed q, e, rmb and mmb; I saw "uproot" and "spear" states and heard swings, but could not see what they did.
+   frame 34357: Reached the foot of the waterfall.
+   frame 38082-40118: Climbed the floating stones up the fall, out onto the roof at y197, with the tower in view again.
+
+2. The moments
+   Arrival: (frame 0) I expected a fight or a task. I got a quiet, wide landscape and nothing telling me what to do, so I picked landmarks and walked to them.
+   First sight: (frame 16227) I expected a black pit, since the edge had looked black from most angles. Through the bottom of it was a whole lit country with water and trees. I changed plans and jumped in.
+   First fight: (frame 1493-3200) With bare hands I expected to be flattened. The windup warnings left enough time to dodge, the "open" moment after was easy to punish, and I won unhurt. It felt fair and a little repetitive.
+   First death: did not die. The nearest thing was the jump (frame 16257): I expected to die or be hurt, and got "fell -- you wake at -21,24, whole" (about frame 16885), with hp back to full and right beside the wreck.
+
+3. Where I was lost, bored or stuck
+   frame 3979 and 5736: "climb" reported "arrived, on top" while I was still on the ground (0.0 m up). I walked round the tower to find the steps myself.
+   frame 9 000-13 000: The walk toward the beams was long, flat and empty green. This was the dullest part.
+   frame 13710-16057: Lost over how to reach the wreck. I tried goto from four sides and looked down from several edges. My own answer was to jump.
+   frame 17067-17465: "take" refused until I stood almost on each item.
+   frame 27523-27984: Stuck on the lower ledges. goto and go said there was no way up, so I walked down to the water instead.
+   frame 30900: "you have a class now", but "kit" still said Novice with nothing bound, so I did not know what I had gained.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 40118: Standing on the top stone of the climb out of the fall, back on the roof. Something else: I had passed the minimum length, the big fight was won and the climb out made a natural end. I decided to stop.
+   What I still wanted to do next: find out what my new class moves do, climb higher on the tower to the red-brown block, and go to the far leaning mountain. Nothing in the game stopped me.
+
+4. I wish I could ...
+   ... see what class I had become and what q, e, rmb and mmb do (frame 30900, pressing them blind).
+   ... be told that the wreck was down in the hole and not across it (frame 13710, trying to walk to it).
+   ... take the maul as well, after the spear splintered with the brackenmaw at 850 hp (frame 25596).
+   ... keep punching through a warning without the fight handing control back every few seconds (frames 24 000-26 000).
+   ... tell how high a ledge is before jumping at it (frame 6341, on the tower).
+   ... know what the red-brown block on the tower is (frame 3865).
+
+5. It would be cool if ...
+   the lakestilts came to treat me differently after I killed the thing that hunted them.
+   the orange swarm did something when I walked among it beyond one rush.
+   the spear or mail showed visible damage before breaking, not only a line of text.
+   there was something to find at the top of the tower.
+
+6. Would I go on? Why, or why not?
+   Yes. The drop into the lower world and watching the brackenmaw hunt were the best parts, because things happened there whether or not I did anything. I would go back to try the new moves and see what lives near the far mountain. I would not want more long walks across the flat roof.
+
+7. Answers at pauses
+   The game asked no questions.
+

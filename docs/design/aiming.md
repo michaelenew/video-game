@@ -290,6 +290,16 @@ forty degrees who looks at the wing root at their feet swings along the back,
 not into one wing and over the other. The Ridgeback's shake gets it too.
 `a_swing_on_a_banked_back_is_level_with_the_back`.
 
+**Afloat, as if standing** -- added 2026-12-23. A swimmer is not on her feet,
+so her swing took the camera's pitch exactly, and the look down at something
+beside her in the water is steep: it went into the deep under it. Swimming in a
+fight, `aim::swing_afloat` gives the swing the standing dead zone and meets the
+body in reach at its own middle, above her or below. A skillshot had the same
+fault: with a body in the water under the crosshair the ray went on to the lake
+bed behind it. Where that bed is under water and well below the body, the shot
+goes to the ray's own point beside the body's middle instead.
+`a_swimmer_hits_what_the_crosshair_is_on` (`crates/play/tests/water.rs`).
+
 **Which arm it comes out of** — added 2026-09-13. A swing also takes a `hand`,
 and it moves *where the swing starts* and nothing else: a one-armed move leaves
 from that shoulder rather than from the middle of the chest, at the same height
@@ -701,9 +711,21 @@ height is whatever stands there.**
   fighter at -- and `swing_path` tilts the line by the angle that drop makes over
   the distance to the body (or the swing's reach, if shorter). Only standing,
   only looking down, never shallower than the dead zone's own answer, and zero
-  where only fighters stand. **It reads the crosshair, not the pack**: a swing
-  that looked for the nearest short body and ducked for it would be aim assist.
-  Point over a gnawer at the Big One's head and it swings level.
+  where only fighters stand. **What it dips to is `aim::swing_stands`**
+  (2026-12-18), not `stands_at` alone: a blind walker's first complaint was
+  looking below -50 degrees to fight, because the boom camera's ray passes
+  through a knee-high body at 1-2.5 m only at about -57 to -75 degrees
+  (`crates/play/tests/close_aim.rs`) and over its back from level to the dead
+  zone's edge. So the crosshair still wins where it names a body in reach (point
+  over a gnawer at the Big One's head and it swings level), but where the ray
+  names nothing in the swing's reach -- it went over everything, or through a body
+  beyond reach -- the swing is at **the nearest body in reach along its own
+  facing**, within `swing_band` (0.6 m) of the line past the body's half-width.
+  Fighters are candidates too, so a fighter nearer than the gnawer means no stoop,
+  and a short body behind a nearer one is not the one met. Flat distances only: no
+  ray, nothing new in `math.rs`. This is a deliberate step toward the thing the
+  paragraph used to forbid, scoped to what the swing's own line covers; the
+  crosshair no longer has to be on a short body for a swing to meet it.
 
   The Gnawers' document proposed the *middle* of the body for the swing too. The
   instrument (`critcheck`) said otherwise: a swing leaves the hand at cast height,
@@ -772,6 +794,14 @@ wherever its caster is standing this frame rather than to the spot it left, so a
 mage who walks while it is in the air has it curve after her and land in her
 hand. The outward leg never moves: the throw was aimed, and re-aiming an ability
 that is already out is the thing this document is about. See `Effect::home`.
+
+**Water is on the path, never on the crosshair's ray** (2026-12-22). What is
+pointed at is still the first solid thing. What flies or is delivered along a
+line is then slower under water, spends its reach as much faster there
+(`aim::soaked`), and fades toward a least share of its damage with no hard
+stop. One question underneath, how much of a line is under water
+(`water::under`), so no move has a rule of its own. The rules and the list of
+moves: [`shots-proposal.md`](../world/water-bodies/shots-proposal.md).
 
 ## Aiming with time
 

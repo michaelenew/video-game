@@ -1,0 +1,1958 @@
+diff --git a/crates/net/tests/budget.rs b/crates/net/tests/budget.rs
+index 3c52582..7a10699 100644
+--- a/crates/net/tests/budget.rs
++++ b/crates/net/tests/budget.rs
+@@ -84,6 +84,11 @@ fn the_worst_rollback_fits_inside_one_frame() {
+     }
+ 
+     let (where_, ns) = worst.expect("there is at least one scenario to measure");
++    println!(
++        "NETBUDGET worst burst {ns} ns ({where_}); budget {BURST_BUDGET_NS} ns; margin {:.2}x; World {} B",
++        BURST_BUDGET_NS as f64 / ns as f64,
++        std::mem::size_of::<World>()
++    );
+     assert!(
+         ns <= BURST_BUDGET_NS,
+         "the worst rollback costs {ns} ns ({where_}), over the {BURST_BUDGET_NS} ns budget -- \
+diff --git a/crates/net/tests/burst_bench.rs b/crates/net/tests/burst_bench.rs
+new file mode 100644
+index 0000000..6c9a1de
+--- /dev/null
++++ b/crates/net/tests/burst_bench.rs
+@@ -0,0 +1,50 @@
++//! Bar 7: the twelve-frame rollback burst, before and after the bigger World.
++//! `cargo test --release -p net --test burst_bench -- --nocapture`
++//! Identical in the base tree and the spike tree (no `life` in it).
++
++mod burst_common;
++use burst_common::seven;
++
++use sim::arena::ArenaId;
++use sim::replay::Start;
++use sim::state::MAX_PLAYERS;
++use sim::{Class, World};
++
++fn underfall() -> World {
++    Start {
++        classes: [Class::Champion; MAX_PLAYERS],
++        hunt: None,
++        arena: Some(ArenaId::UNDERFALL),
++        temper: 0,
++        seats: 1,
++        draft: false,
++    }
++    .tidied()
++    .world()
++}
++
++#[test]
++fn the_burst_before_and_after() {
++    let step = |w: &mut World, i: [sim::Input; 2]| w.advance(i);
++    seven(
++        "Underfall, herd of 10 as a Pack, random input",
++        &underfall,
++        &step,
++        120,
++        200,
++    );
++    seven(
++        "Shadow Reaver hunt (net budget's worst)",
++        &|| World::hunt([Class::ShadowReaver; MAX_PLAYERS]),
++        &step,
++        120,
++        200,
++    );
++    seven(
++        "versus, Bulwark pair",
++        &|| World::with_classes([Class::Bulwark; MAX_PLAYERS]),
++        &step,
++        120,
++        200,
++    );
++}
+diff --git a/crates/net/tests/burst_common/mod.rs b/crates/net/tests/burst_common/mod.rs
+new file mode 100644
+index 0000000..ee7cb85
+--- /dev/null
++++ b/crates/net/tests/burst_common/mod.rs
+@@ -0,0 +1,138 @@
++//! The rollback burst, measured the way `net::handle_requests_kept` makes it:
++//! a load (a clone of the saved world), then for each of twelve frames the
++//! ledger's `before` clone and tape record, the advance, and the save (a
++//! checksum and a clone). Thread CPU time. Spike scaffolding.
++#![allow(dead_code)]
++
++use sim::state::MAX_PLAYERS;
++use sim::{Input, World};
++
++pub mod frame_clock {
++    #[repr(C)]
++    struct Timespec {
++        tv_sec: i64,
++        tv_nsec: i64,
++    }
++    unsafe extern "C" {
++        fn clock_gettime(clock_id: i32, tp: *mut Timespec) -> i32;
++    }
++    pub fn now() -> u128 {
++        let mut t = Timespec {
++            tv_sec: 0,
++            tv_nsec: 0,
++        };
++        // SAFETY: valid timespec; CLOCK_THREAD_CPUTIME_ID is 3 on Linux.
++        let r = unsafe { clock_gettime(3, &mut t) };
++        assert_eq!(r, 0);
++        t.tv_sec as u128 * 1_000_000_000 + t.tv_nsec as u128
++    }
++}
++
++pub fn inputs(frames: usize, seed: u64) -> Vec<[Input; MAX_PLAYERS]> {
++    let mut rng = seed;
++    let mut next = move || {
++        rng ^= rng << 13;
++        rng ^= rng >> 7;
++        rng ^= rng << 17;
++        rng
++    };
++    (0..frames)
++        .map(|_| {
++            std::array::from_fn(|_| {
++                let r = next();
++                Input {
++                    bits: (r & 0x1ff) as u16,
++                    aim: (r >> 16) as u16,
++                    pitch: ((r >> 32) as i16) / 8,
++                    travel: Default::default(),
++                    tune: Default::default(),
++                }
++            })
++        })
++        .collect()
++}
++
++pub struct Burst {
++    pub mean_ns: f64,
++    pub worst_ns: f64,
++}
++
++/// `bursts` bursts of twelve frames from a world warmed for `warm` frames:
++/// each starts from the loaded save, as a rollback does, and the world goes on
++/// from where the burst ended, so the scenario moves.
++pub fn burst(
++    mut w: World,
++    mut step: impl FnMut(&mut World, [Input; 2]),
++    warm: usize,
++    bursts: usize,
++) -> Burst {
++    let script = inputs(warm + bursts * 12, 0x2545_f491_4f6c_dd1d);
++    for k in 0..warm {
++        step(&mut w, [script[k][0], script[k][1]]);
++    }
++    let mut ledger = regions::Ledger::new(&w, 0, false);
++    let mut saves: Vec<Option<World>> = (0..12).map(|_| None).collect();
++    // Warm the save slots so the timed clones overwrite rather than allocate.
++    for s in saves.iter_mut() {
++        *s = Some(w.clone());
++    }
++    let mut total = 0u128;
++    let mut worst = 0u128;
++    let mut at = warm;
++    for _ in 0..bursts {
++        let started = frame_clock::now();
++        // Load.
++        let mut cur = saves[11].as_ref().unwrap().clone();
++        for k in 0..12 {
++            let ins = script[at + k];
++            let before = cur.clone();
++            ledger.record(&before, ins);
++            step(&mut cur, [ins[0], ins[1]]);
++            let sum = cur.checksum();
++            std::hint::black_box(sum);
++            saves[k] = Some(cur.clone());
++        }
++        let took = frame_clock::now() - started;
++        total += took;
++        worst = worst.max(took);
++        std::hint::black_box(&cur);
++        at += 12;
++        w = cur;
++    }
++    std::hint::black_box(&w);
++    Burst {
++        mean_ns: total as f64 / bursts as f64,
++        worst_ns: worst as f64,
++    }
++}
++
++/// Seven repeats; the minimum and the median of each of the mean and the
++/// worst burst.
++pub fn seven(
++    label: &str,
++    build: &dyn Fn() -> World,
++    step: &dyn Fn(&mut World, [Input; 2]),
++    warm: usize,
++    bursts: usize,
++) {
++    let mut means = Vec::new();
++    let mut worsts = Vec::new();
++    for _ in 0..7 {
++        let b = burst(build(), |w, i| step(w, i), warm, bursts);
++        means.push(b.mean_ns);
++        worsts.push(b.worst_ns);
++    }
++    means.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    worsts.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    let budget = 1_000_000_000.0 / 60.0 / 4.0;
++    println!(
++        "BURST {label:46} World {:6} B | mean burst min {:8.1} us median {:8.1} us | slowest burst min {:8.1} us median {:8.1} us | budget {:.0} us (a quarter frame), worst-median margin {:.1}x",
++        std::mem::size_of::<World>(),
++        means[0] / 1000.0,
++        means[3] / 1000.0,
++        worsts[0] / 1000.0,
++        worsts[3] / 1000.0,
++        budget / 1000.0,
++        budget / worsts[3]
++    );
++}
+diff --git a/crates/net/tests/life_spike.rs b/crates/net/tests/life_spike.rs
+new file mode 100644
+index 0000000..1f87c14
+--- /dev/null
++++ b/crates/net/tests/life_spike.rs
+@@ -0,0 +1,590 @@
++//! SPIKE of 0039 design 2: the middle tier as records inside the snapshot,
++//! under two real GGRS peers on an in-memory wire with latency, jitter, input
++//! delay and stalls. Throwaway.
++//!
++//! `LIFE_SEEDS` (default 20) and `LIFE_FRAMES` (default 20000) size the run.
++//! `LIFE_MUTATION=1` reports a result without asserting it (for the mutation
++//! builds: `--features sim/life_mutate_fighter`, `sim/life_mutate_hidden`).
++//!
++//! Each seed: two peers play the Underfall with the herd as records and 246 stub
++//! records; fighter 0 walks Lip -> herd -> Lip (`sim::lifewalk`), nudged by both
++//! seats' random inputs so a wrong guess moves the moment of promotion.
++//! Checked: both peers' checksum of every confirmed frame (the last word on it)
++//! equal each other and a no-network reference run; GGRS's own desync detection
++//! silent; a late joiner fed a peer's confirmed snapshot (at a promotion and at
++//! a demotion) as bytes the way `lobby::send_world` does it stays identical.
++
++mod burst_common;
++
++use ggrs::{
++    DesyncDetection, GgrsError, GgrsEvent, GgrsRequest, Message, NonBlockingSocket, P2PSession,
++    PlayerType, SessionBuilder, SessionState,
++};
++use net::{NetInput, Peer, SessionConfig, raw};
++use sim::arena::ArenaId;
++use sim::replay::Start;
++use sim::state::MAX_PLAYERS;
++use sim::{Class, Input, World};
++use std::collections::VecDeque;
++use std::sync::{Arc, Mutex};
++
++fn underfall() -> World {
++    let mut w = Start {
++        classes: [Class::Champion; MAX_PLAYERS],
++        hunt: None,
++        arena: Some(ArenaId::UNDERFALL),
++        temper: 0,
++        seats: 1,
++        draft: false,
++    }
++    .tidied()
++    .world();
++    w.life_install(15, 246);
++    w
++}
++
++fn mix(a: u64, b: u64, c: u64) -> u64 {
++    let mut x = a.wrapping_mul(0x9e37_79b9_7f4a_7c15)
++        ^ b.wrapping_mul(0xbf58_476d_1ce4_e5b9)
++        ^ c.wrapping_mul(0x94d0_49bb_1331_11eb);
++    x ^= x >> 31;
++    x = x.wrapping_mul(0xd6e8_feb8_6659_fd93);
++    x ^ (x >> 32)
++}
++
++/// What seat `seat` presses on its `k`th local call.
++fn press(seed: u64, seat: usize, k: u32) -> Input {
++    Input::new((mix(seed, seat as u64, k as u64) & 0x1ff) as u16)
++}
++
++struct Wire {
++    q: [VecDeque<(u64, Message)>; 2],
++    now: u64,
++    last: [u64; 2],
++}
++
++struct End {
++    wire: Arc<Mutex<Wire>>,
++    me: usize,
++    lat: (u64, u64),
++    rng: u64,
++}
++
++impl NonBlockingSocket<Peer> for End {
++    fn send_to(&mut self, msg: &Message, _: &Peer) {
++        self.rng = mix(self.rng, 1, 2);
++        let mut w = self.wire.lock().unwrap();
++        let to = 1 - self.me;
++        let lat = self.lat.0 + self.rng % (self.lat.1 - self.lat.0 + 1);
++        let at = (w.now + lat).max(w.last[to]);
++        w.last[to] = at;
++        w.q[to].push_back((at, msg.clone()));
++    }
++    fn receive_all_messages(&mut self) -> Vec<(Peer, Message)> {
++        let mut w = self.wire.lock().unwrap();
++        let now = w.now;
++        let mut out = Vec::new();
++        while w.q[self.me].front().is_some_and(|(at, _)| *at <= now) {
++            let (_, m) = w.q[self.me].pop_front().unwrap();
++            out.push((Peer::Line(0), m));
++        }
++        out
++    }
++}
++
++#[derive(Default, Clone, Debug)]
++struct Stats {
++    loads: u64,
++    load_depth: u64,
++    max_depth: u32,
++    advances: u64,
++    promo_executed: u64,
++    promo_in_window: u64,
++    demo_executed: u64,
++    demo_in_window: u64,
++    desync_events: u64,
++    stalls: u64,
++}
++
++const RING: usize = 64;
++
++struct Side {
++    sess: P2PSession<SessionConfig>,
++    world: World,
++    handle: usize,
++    k: u32,
++    stall: u64,
++    rng: u64,
++    sums: Vec<u64>,
++    near: Vec<bool>,
++    ins: Vec<[Input; 2]>,
++    ring: Vec<World>,
++    stats: Stats,
++}
++
++impl Side {
++    fn service(&mut self, requests: Vec<GgrsRequest<SessionConfig>>) {
++        let mut replaying = false;
++        for r in requests {
++            match r {
++                GgrsRequest::SaveGameState { cell, frame } => {
++                    let sum = self.world.checksum();
++                    cell.save(frame, Some(self.world.clone()), Some(sum as u128));
++                }
++                GgrsRequest::LoadGameState { cell, frame } => {
++                    let depth = self.world.frame.saturating_sub(frame as u32);
++                    self.stats.loads += 1;
++                    self.stats.load_depth += depth as u64;
++                    self.stats.max_depth = self.stats.max_depth.max(depth);
++                    self.world = cell.load().expect("empty cell");
++                    replaying = true;
++                }
++                GgrsRequest::AdvanceFrame { inputs } => {
++                    let ins = [Input::from(inputs[0].0), Input::from(inputs[1].0)];
++                    let was = self.world.life.rows[0].near();
++                    self.world.advance_walked(ins);
++                    let near = self.world.life.rows[0].near();
++                    self.stats.advances += 1;
++                    if near && !was {
++                        self.stats.promo_executed += 1;
++                        self.stats.promo_in_window += replaying as u64;
++                    }
++                    if was && !near {
++                        self.stats.demo_executed += 1;
++                        self.stats.demo_in_window += replaying as u64;
++                    }
++                    let f = self.world.frame as usize;
++                    if f >= self.sums.len() {
++                        self.sums.resize(f + 1, 0);
++                        self.near.resize(f + 1, false);
++                        self.ins.resize(f + 1, [Input::default(); 2]);
++                    }
++                    self.sums[f] = self.world.checksum();
++                    self.near[f] = near;
++                    self.ins[f] = ins;
++                    self.ring[f % RING] = self.world.clone();
++                }
++            }
++        }
++    }
++}
++
++struct Outcome {
++    seed: u64,
++    delay: usize,
++    lat: (u64, u64),
++    frames: u32,
++    compared: u32,
++    peer_mismatch: u32,
++    ref_mismatch: u32,
++    desync_events: u64,
++    stats: [Stats; 2],
++    final_promotions: [u32; 2],
++    joins: Vec<(String, u32, bool, bool, u32)>,
++    ticks: u64,
++}
++
++fn run(seed: u64, frames: u32) -> Outcome {
++    let delay = (mix(seed, 100, 0) % 13) as usize; // 0..=12
++    let lo = mix(seed, 101, 0) % 3;
++    let hi = lo + mix(seed, 102, 0) % 4;
++    let stall_pct = 5 + mix(seed, 103, 0) % 20;
++    let wire = Arc::new(Mutex::new(Wire {
++        q: [VecDeque::new(), VecDeque::new()],
++        now: 0,
++        last: [0; 2],
++    }));
++    let make = |me: usize| -> Side {
++        let socket = End {
++            wire: wire.clone(),
++            me,
++            lat: (lo, hi),
++            rng: mix(seed, 200 + me as u64, 0),
++        };
++        let sess = SessionBuilder::<SessionConfig>::new()
++            .with_num_players(2)
++            .with_input_delay(delay)
++            .with_max_prediction_window(net::MAX_ROLLBACK_FRAMES)
++            .with_desync_detection_mode(DesyncDetection::On { interval: 4 })
++            .add_player(PlayerType::Local, me)
++            .unwrap()
++            .add_player(PlayerType::Remote(Peer::Line(0)), 1 - me)
++            .unwrap()
++            .start_p2p_session(socket)
++            .unwrap();
++        let world = underfall();
++        Side {
++            sess,
++            ring: vec![world.clone(); RING],
++            world,
++            handle: me,
++            k: 0,
++            stall: 0,
++            rng: mix(seed, 300 + me as u64, 0),
++            sums: vec![0; frames as usize + 64],
++            near: vec![false; frames as usize + 64],
++            ins: vec![[Input::default(); 2]; frames as usize + 64],
++            stats: Stats::default(),
++        }
++    };
++    let mut sides = [make(0), make(1)];
++    let mut ticks = 0u64;
++    let mut joins: Vec<(String, u32, bool, bool, u32)> = Vec::new();
++    let mut scanned = [0u32; 2];
++    let mut want = [(4u32, true), (4u32, false)]; // the 4th promotion and the 4th demotion
++    let mut seen = [0u32; 2];
++    let mut joiners: Vec<(String, u32, World)> = Vec::new();
++    let _ = &mut want;
++    while sides.iter().any(|s| s.world.frame < frames) {
++        ticks += 1;
++        assert!(ticks < frames as u64 * 40, "the run is stuck");
++        wire.lock().unwrap().now += 1;
++        for me in 0..2 {
++            let s = &mut sides[me];
++            s.sess.poll_remote_clients();
++            for e in s.sess.events() {
++                if let GgrsEvent::DesyncDetected { .. } = e {
++                    s.stats.desync_events += 1;
++                }
++            }
++            if s.sess.current_state() != SessionState::Running {
++                continue;
++            }
++            if s.world.frame >= frames {
++                continue;
++            }
++            // A stall: the machine is busy for a few ticks.
++            if s.stall > 0 {
++                s.stall -= 1;
++                continue;
++            }
++            s.rng = mix(s.rng, 7, 7);
++            if s.rng % 100 < stall_pct / 4 {
++                s.stall = 1 + (s.rng >> 8) % 6;
++                s.stats.stalls += 1;
++                continue;
++            }
++            let input = press(seed, s.handle, s.sess.current_frame().max(0) as u32);
++            s.sess
++                .add_local_input(s.handle, NetInput::from(input))
++                .unwrap();
++            match s.sess.advance_frame() {
++                Ok(reqs) => {
++                    s.k += 1;
++                    s.service(reqs);
++                }
++                Err(GgrsError::PredictionThreshold) => {
++                    // add_local_input is taken again next tick.
++                }
++                Err(e) => panic!("seed {seed}: {e:?}"),
++            }
++        }
++        // Late joiners: the 4th confirmed promotion and the 4th confirmed
++        // demotion of peer 0, as a snapshot in bytes.
++        let conf = sides[0].sess.confirmed_frame();
++        if conf > 0 {
++            // A frame is confirmed once its inputs are all in; the peer corrects
++            // a wrong guess at its next advance, so look a window further back.
++            let conf = (conf as u32).min(sides[0].world.frame).saturating_sub(14);
++            while scanned[0] + 1 <= conf {
++                let f = scanned[0] + 1;
++                scanned[0] = f;
++                let (p, n) = (sides[0].near[f as usize - 1], sides[0].near[f as usize]);
++                for (slot, edge) in [(0usize, n && !p), (1usize, p && !n)] {
++                    if edge {
++                        seen[slot] += 1;
++                        if seen[slot] == 4 && sides[0].world.frame < f + RING as u32 - 1 {
++                            let snap = sides[0].ring[f as usize % RING].clone();
++                            assert_eq!(snap.frame, f, "ring slot is stale");
++                            joiners.push((
++                                if slot == 0 { "promotion" } else { "demotion" }.to_string(),
++                                f,
++                                snap,
++                            ));
++                        }
++                    }
++                }
++            }
++        }
++    }
++    // Let the last frames confirm: a few more ticks with no new frames.
++    for _ in 0..200 {
++        wire.lock().unwrap().now += 1;
++        for s in sides.iter_mut() {
++            s.sess.poll_remote_clients();
++            for e in s.sess.events() {
++                if let GgrsEvent::DesyncDetected { .. } = e {
++                    s.stats.desync_events += 1;
++                }
++            }
++        }
++    }
++    let conf =
++        [0, 1].map(|i| (sides[i].sess.confirmed_frame().max(0) as u32).min(sides[i].world.frame));
++    // Frames within a prediction window of the tip may still hold a guess a
++    // peer has not yet had its next advance to correct.
++    let upto = conf[0]
++        .min(conf[1])
++        .min(sides[0].world.frame.saturating_sub(14))
++        .min(sides[1].world.frame.saturating_sub(14));
++    // The reference run: no network, the inputs GGRS applies.
++    let mut reference = underfall();
++    let mut ref_sums = vec![0u64; upto as usize + 1];
++    for g in 0..upto {
++        let pick = |seat: usize| {
++            if g as usize >= delay {
++                Input::from(NetInput::from(press(seed, seat, g - delay as u32)))
++            } else {
++                Input::from(NetInput::default())
++            }
++        };
++        reference.advance_walked([pick(0), pick(1)]);
++        ref_sums[g as usize + 1] = reference.checksum();
++    }
++    {
++        // Diagnostic: replay peer 0's own confirmed input log straight.
++        let mut w = underfall();
++        let mut bad = None;
++        let mut input_diff = None;
++        for f in 1..=upto as usize {
++            w.advance_walked(sides[0].ins[f]);
++            if bad.is_none() && w.checksum() != sides[0].sums[f] {
++                bad = Some(f);
++            }
++            let g = f as u32 - 1;
++            let pick = |seat: usize| {
++                if g as usize >= delay {
++                    Input::from(NetInput::from(press(seed, seat, g - delay as u32)))
++                } else {
++                    Input::from(NetInput::default())
++                }
++            };
++            if input_diff.is_none() && sides[0].ins[f] != [pick(0), pick(1)] {
++                input_diff = Some(f);
++            }
++        }
++        eprintln!(
++            "seed {seed}: straight replay of the peer's own input log first differs at {bad:?}; log differs from the press schedule first at {input_diff:?}"
++        );
++    }
++    let (mut peer_mismatch, mut ref_mismatch) = (0, 0);
++    for f in 1..=upto as usize {
++        if sides[0].sums[f] != sides[1].sums[f] {
++            peer_mismatch += 1;
++        }
++        if sides[0].sums[f] != ref_sums[f] || sides[1].sums[f] != ref_sums[f] {
++            if ref_mismatch == 0 {
++                eprintln!(
++                    "seed {seed}: first reference mismatch at frame {f}: a {:x} b {:x} ref {:x}; delay {delay}",
++                    sides[0].sums[f], sides[1].sums[f], ref_sums[f]
++                );
++            }
++            ref_mismatch += 1;
++        }
++    }
++    // The joiners.
++    for (kind, c, snap) in joiners {
++        let bytes = raw::world_bytes(&snap);
++        let mut j = raw::world_from(&bytes).unwrap();
++        let same_at_join =
++            j == snap && j.checksum() == sides[0].sums[c as usize] && j.life == snap.life;
++        let mut same_after = true;
++        let mut first_bad = 0;
++        for f in c + 1..=upto {
++            j.advance_walked(sides[0].ins[f as usize]);
++            if j.checksum() != sides[0].sums[f as usize] {
++                same_after = false;
++                first_bad = f;
++                break;
++            }
++        }
++        joins.push((kind, c, same_at_join, same_after, first_bad));
++    }
++    let mut final_promotions = [0u32; 2];
++    for i in 0..2 {
++        for f in 2..=upto as usize {
++            if sides[i].near[f] && !sides[i].near[f - 1] {
++                final_promotions[i] += 1;
++            }
++        }
++    }
++    Outcome {
++        seed,
++        delay,
++        lat: (lo, hi),
++        frames,
++        compared: upto,
++        peer_mismatch,
++        ref_mismatch,
++        desync_events: sides[0].stats.desync_events + sides[1].stats.desync_events,
++        stats: [sides[0].stats.clone(), sides[1].stats.clone()],
++        final_promotions,
++        joins,
++        ticks,
++    }
++}
++
++fn env(name: &str, default: u64) -> u64 {
++    std::env::var(name)
++        .ok()
++        .and_then(|v| v.parse().ok())
++        .unwrap_or(default)
++}
++
++#[test]
++fn two_peers_agree_through_every_promotion() {
++    let seeds = env("LIFE_SEEDS", 20);
++    let frames = env("LIFE_FRAMES", 20_000) as u32;
++    let mutation = env("LIFE_MUTATION", 0) != 0;
++    let next = std::sync::atomic::AtomicU64::new(0);
++    let outs: Mutex<Vec<Outcome>> = Mutex::new(Vec::new());
++    let started = std::time::Instant::now();
++    std::thread::scope(|sc| {
++        for _ in 0..env("LIFE_THREADS", 4) {
++            sc.spawn(|| {
++                loop {
++                    let s = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
++                    if s >= seeds {
++                        break;
++                    }
++                    let o = run(0x5eed_0000 + s, frames);
++                    outs.lock().unwrap().push(o);
++                }
++            });
++        }
++    });
++    let mut outs = outs.into_inner().unwrap();
++    outs.sort_by_key(|o| o.seed);
++    let (mut pm, mut rm, mut de, mut compared) = (0, 0, 0, 0u64);
++    let (mut promo_exec, mut promo_win, mut promo_final, mut demo_win, mut loads, mut depth) =
++        (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
++    let mut maxd = 0;
++    let (mut join_ok, mut join_n) = (0, 0);
++    for o in &outs {
++        pm += o.peer_mismatch;
++        rm += o.ref_mismatch;
++        de += o.desync_events;
++        compared += o.compared as u64;
++        for i in 0..2 {
++            promo_exec += o.stats[i].promo_executed;
++            promo_win += o.stats[i].promo_in_window;
++            demo_win += o.stats[i].demo_in_window;
++            loads += o.stats[i].loads;
++            depth += o.stats[i].load_depth;
++            maxd = maxd.max(o.stats[i].max_depth);
++            promo_final += o.final_promotions[i] as u64;
++        }
++        for j in &o.joins {
++            join_n += 1;
++            join_ok += (j.2 && j.3) as u32;
++        }
++        println!(
++            "seed {:#x} delay {} lat {}..{} frames {} compared {} peer-mismatch {} ref-mismatch {} ggrs-desync-events {} | promo exec {}/{} (in window {}/{}), final {}/{} | rollbacks {}/{} max depth {}/{} | joins {:?}",
++            o.seed,
++            o.delay,
++            o.lat.0,
++            o.lat.1,
++            o.frames,
++            o.compared,
++            o.peer_mismatch,
++            o.ref_mismatch,
++            o.desync_events,
++            o.stats[0].promo_executed,
++            o.stats[1].promo_executed,
++            o.stats[0].promo_in_window,
++            o.stats[1].promo_in_window,
++            o.final_promotions[0],
++            o.final_promotions[1],
++            o.stats[0].loads,
++            o.stats[1].loads,
++            o.stats[0].max_depth,
++            o.stats[1].max_depth,
++            o.joins
++                .iter()
++                .map(|j| format!("{}@{} at-join {} after {}", j.0, j.1, j.2, j.3))
++                .collect::<Vec<_>>()
++        );
++    }
++    println!(
++        "SUMMARY seeds {seeds} frames {frames}: confirmed frames compared {compared}; peer-vs-peer mismatches {pm}; peer-vs-reference mismatches {rm}; GGRS desync events {de}; promotions executed {promo_exec}, of them inside a rollback window {promo_win} (demotions inside a window {demo_win}), distinct promotions on the final timelines {promo_final}; rollbacks {loads}, mean depth {:.2}, max depth {maxd}; late joins {join_ok}/{join_n} identical; wall {:.1}s",
++        depth as f64 / loads.max(1) as f64,
++        started.elapsed().as_secs_f64()
++    );
++    if mutation {
++        println!("MUTATION RESULT: mismatches {}", pm + rm + de as u32);
++        return;
++    }
++    assert_eq!(pm + rm, 0, "checksums differ");
++    assert_eq!(de, 0, "GGRS saw a desync");
++    assert!(
++        promo_win >= 100,
++        "only {promo_win} promotions inside a rollback window"
++    );
++    assert_eq!(join_ok, join_n);
++    assert!(join_n >= seeds as u32, "{join_n} joins");
++}
++
++/// Bar 7, the spike's own scenarios: the same burst with the herd as records.
++#[test]
++fn the_burst_with_records() {
++    let walked = |w: &mut World, i: [Input; 2]| w.advance_walked(i);
++    let plain = |w: &mut World, i: [Input; 2]| w.advance(i);
++    let herd_only = || {
++        let mut f = Start {
++            classes: [Class::Champion; MAX_PLAYERS],
++            hunt: None,
++            arena: Some(ArenaId::UNDERFALL),
++            temper: 0,
++            seats: 1,
++            draft: false,
++        }
++        .tidied()
++        .world();
++        f.life_install(0, 0);
++        f
++    };
++    let none = || {
++        let mut f = Start {
++            classes: [Class::Champion; MAX_PLAYERS],
++            hunt: None,
++            arena: Some(ArenaId::UNDERFALL),
++            temper: 0,
++            seats: 1,
++            draft: false,
++        }
++        .tidied()
++        .world();
++        f.pack = None;
++        f.critters = sim::critter::Critters::NONE;
++        f.lore = sim::lore::Lore::NONE;
++        f
++    };
++    burst_common::seven(
++        "Underfall, no herd at all, random input",
++        &none,
++        &plain,
++        120,
++        200,
++    );
++    burst_common::seven(
++        "Underfall, 10 records + 1 row, random input",
++        &herd_only,
++        &plain,
++        120,
++        200,
++    );
++    burst_common::seven(
++        "Underfall, 256 records + 16 rows, random input",
++        &underfall,
++        &plain,
++        120,
++        200,
++    );
++    burst_common::seven(
++        "Underfall, 256 records, the walk (promotions)",
++        &underfall,
++        &walked,
++        0,
++        200,
++    );
++}
+diff --git a/crates/sim/Cargo.toml b/crates/sim/Cargo.toml
+index 6b7e164..a4f2eba 100644
+--- a/crates/sim/Cargo.toml
++++ b/crates/sim/Cargo.toml
+@@ -12,3 +12,9 @@ license.workspace = true
+ # (state, inputs) and owns all of its own math. Adding a dependency here needs
+ # a very good reason and a determinism argument.
+ [dependencies]
++
++[features]
++# Spike of exploration 0039, design 2: throwaway switches.
++life_small = []
++life_mutate_fighter = []
++life_mutate_hidden = []
+diff --git a/crates/sim/src/lib.rs b/crates/sim/src/lib.rs
+index 22c279b..2aedaa6 100644
+--- a/crates/sim/src/lib.rs
++++ b/crates/sim/src/lib.rs
+@@ -37,6 +37,8 @@ pub mod gust;
+ pub mod hazard;
+ pub mod input;
+ pub mod keep;
++pub mod life;
++pub mod lifewalk;
+ pub mod lore;
+ pub mod math;
+ pub mod monster;
+diff --git a/crates/sim/src/life.rs b/crates/sim/src/life.rs
+new file mode 100644
+index 0000000..13d475a
+--- /dev/null
++++ b/crates/sim/src/life.rs
+@@ -0,0 +1,550 @@
++//! **SPIKE of exploration 0039, Design 2: the middle tier as records inside the
++//! saved state.** Throwaway. Not merged.
++//!
++//! A middle animal is a 12-byte [`Rec`]; a herd has a 16-byte [`Row`]. Both are
++//! cells of the `World` (`World::life`), so a rollback restores them, the
++//! checksum covers them, a late joiner is sent them with the rest of the
++//! snapshot. A record ticks every [`PERIOD`] frames, staggered by its id; a row
++//! likewise by its index; **a tick reads the frame number, its own record, its
++//! row and (rows only) the terrain, and nothing else**: `tick_rec` and
++//! `tick_row` take no `World` and no players.
++//!
++//! The one thing that does read the fighters is the *tier decision*
++//! ([`World::life_step`], rule 1 of the note): a herd row within [`NEAR`] metres
++//! of a fighter becomes bodies (a `Pack` and its `Critters`), and goes back
++//! to records [`FAR`] metres out, once its bodies have been at rest for
++//! [`CALM_TICKS`] ticks.
++
++use crate::fixed::Fx;
++use crate::math::{V3, atan2_turns};
++use crate::state::{Fnv, World};
++
++#[cfg(not(feature = "life_small"))]
++pub const MAX_RECS: usize = 256;
++#[cfg(not(feature = "life_small"))]
++pub const MAX_ROWS: usize = 16;
++#[cfg(feature = "life_small")]
++pub const MAX_RECS: usize = 12;
++#[cfg(feature = "life_small")]
++pub const MAX_ROWS: usize = 2;
++
++/// Frames between one record's ticks (and one row's).
++pub const PERIOD: u32 = 16;
++/// Promote to bodies inside this many metres of a fighter.
++pub const NEAR: i64 = 150;
++/// Demote to records beyond this many metres from every fighter ...
++pub const FAR: i64 = 210;
++/// ... once its bodies have been at rest this many row-ticks (12 x 16 = 192
++/// frames, a little over 3 s).
++pub const CALM_TICKS: u8 = 12;
++
++/// No body: the record is the animal.
++pub const NO_BODY: u8 = 255;
++
++pub mod flag {
++    /// The row is in use.
++    pub const LIVE: u8 = 1;
++    /// The row's animals are bodies (a `Pack` and `Critters`) at the moment.
++    pub const NEAR: u8 = 2;
++    /// The row can become bodies at all (a herd that has a pack to be).
++    pub const HERD: u8 = 4;
++}
++
++/// One middle animal: **12 bytes**. Where it stands is `row.anchor + off`.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Rec {
++    /// Its place in the table (also its stagger).
++    pub id: u16,
++    /// From its row's anchor, in 1/32 m.
++    pub off: [i16; 2],
++    pub row: u8,
++    /// The critter kind (adult, young) by index.
++    pub kind: u8,
++    /// 0 graze, 1 walk.
++    pub mood: u8,
++    /// 256 turns.
++    pub yaw: u8,
++    /// Health as a fraction of its kind's, in 1/255.
++    pub hp: u8,
++    /// The critter slot while the row is near, else [`NO_BODY`].
++    pub body: u8,
++}
++
++impl Rec {
++    pub const NONE: Rec = Rec {
++        id: 0,
++        off: [0; 2],
++        row: 0,
++        kind: 0,
++        mood: 0,
++        yaw: 0,
++        hp: 255,
++        body: NO_BODY,
++    };
++}
++
++/// One herd: **16 bytes**. The anchor is where the herd is; the home is where
++/// it wanders about (whole metres).
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Row {
++    /// In 1/256 m, in the world's frame.
++    pub ax: i32,
++    pub az: i32,
++    /// Ground height under the anchor, 1/32 m.
++    pub y: i16,
++    /// Home, whole metres in the world's frame.
++    pub hx: i16,
++    pub hz: i16,
++    pub species: u8,
++    /// [`flag`] bits in the low three; calm ticks in the high four.
++    pub flags: u8,
++}
++
++impl Row {
++    pub const NONE: Row = Row {
++        ax: 0,
++        az: 0,
++        y: 0,
++        hx: 0,
++        hz: 0,
++        species: 0,
++        flags: 0,
++    };
++    pub const fn live(&self) -> bool {
++        self.flags & flag::LIVE != 0
++    }
++    pub const fn near(&self) -> bool {
++        self.flags & flag::NEAR != 0
++    }
++    pub const fn herd(&self) -> bool {
++        self.flags & flag::HERD != 0
++    }
++    pub const fn calm(&self) -> u8 {
++        self.flags >> 4
++    }
++    fn set_calm(&mut self, n: u8) {
++        self.flags = (self.flags & 0x0f) | (n.min(15) << 4);
++    }
++    pub fn anchor(&self) -> V3 {
++        V3::new(
++            Fx::from_raw(self.ax << 8),
++            Fx::from_raw((self.y as i32) << 11),
++            Fx::from_raw(self.az << 8),
++        )
++    }
++}
++
++/// The middle tier. In the snapshot.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub struct Life {
++    pub rows: [Row; MAX_ROWS],
++    pub recs: [Rec; MAX_RECS],
++    pub nrows: u8,
++    pub nrecs: u16,
++}
++
++impl Life {
++    pub const NONE: Life = Life {
++        rows: [Row::NONE; MAX_ROWS],
++        recs: [Rec::NONE; MAX_RECS],
++        nrows: 0,
++        nrecs: 0,
++    };
++
++    pub const fn live(&self) -> bool {
++        self.nrows != 0
++    }
++
++    /// Is there a herd that is the place's own, as records or as bodies?
++    pub fn has_herd(&self) -> bool {
++        self.rows[..self.nrows as usize].iter().any(Row::herd)
++    }
++
++    /// Where record `i` stands (the drawn place: anchor + offset, the row's
++    /// ground).
++    pub fn pos(&self, i: usize) -> V3 {
++        let r = &self.recs[i];
++        let row = &self.rows[r.row as usize];
++        V3::new(
++            Fx::from_raw((row.ax << 8) + ((r.off[0] as i32) << 11)),
++            Fx::from_raw((row.y as i32) << 11),
++            Fx::from_raw((row.az << 8) + ((r.off[1] as i32) << 11)),
++        )
++    }
++
++    /// Hash what is set, and nothing when nothing is.
++    pub(crate) fn hash(&self, h: &mut Fnv) {
++        if !self.live() {
++            return;
++        }
++        h.write_u32(0x6c69_6665);
++        h.write_u32(self.nrows as u32 | (self.nrecs as u32) << 8);
++        for r in &self.rows[..self.nrows as usize] {
++            h.write_u32(r.ax as u32);
++            h.write_u32(r.az as u32);
++            h.write_u32((r.y as u16 as u32) | (r.hx as u16 as u32) << 16);
++            h.write_u32((r.hz as u16 as u32) | (r.species as u32) << 16 | (r.flags as u32) << 24);
++        }
++        for r in &self.recs[..self.nrecs as usize] {
++            h.write_u32(r.id as u32 | (r.off[0] as u16 as u32) << 16);
++            h.write_u32(r.off[1] as u16 as u32 | (r.row as u32) << 16 | (r.kind as u32) << 24);
++            h.write_u32(
++                r.mood as u32 | (r.yaw as u32) << 8 | (r.hp as u32) << 16 | (r.body as u32) << 24,
++            );
++        }
++    }
++
++    /// Frame-of-reference shift (whole-metre homes round; spike only).
++    pub(crate) fn shift(&mut self, d: V3) {
++        for r in self.rows[..self.nrows as usize].iter_mut() {
++            r.ax = r.ax.wrapping_add(d.x.raw() >> 8);
++            r.az = r.az.wrapping_add(d.z.raw() >> 8);
++            r.y = r.y.wrapping_add((d.y.raw() >> 11) as i16);
++            r.hx = r.hx.wrapping_add(d.x.to_int() as i16);
++            r.hz = r.hz.wrapping_add(d.z.to_int() as i16);
++        }
++    }
++}
++
++#[cfg(feature = "life_mutate_hidden")]
++pub static HIDDEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++
++/// A deterministic hash of two numbers (no generator to drift).
++const fn dice(a: u32, b: u32) -> u32 {
++    let mut x = a.wrapping_mul(0x9e37_79b1) ^ b.wrapping_mul(0x85eb_ca6b) ^ 0x27d4_eb2f;
++    x ^= x >> 15;
++    x = x.wrapping_mul(0x2c1b_3c6d);
++    x ^= x >> 12;
++    x = x.wrapping_mul(0x297a_2d39);
++    x ^ (x >> 15)
++}
++
++/// Step `(x, z)` toward `(tx, tz)` by at most `max`, in the same unit.
++fn toward(x: i32, z: i32, tx: i32, tz: i32, max: i32) -> (i32, i32, bool) {
++    let (dx, dz) = ((tx - x) as i64, (tz - z) as i64);
++    let d2 = dx * dx + dz * dz;
++    if d2 == 0 {
++        return (x, z, false);
++    }
++    let d = crate::fixed::floor_sqrt(d2 as u64) as i64;
++    if d <= max as i64 {
++        return (tx, tz, true);
++    }
++    (
++        x + (dx * max as i64 / d) as i32,
++        z + (dz * max as i64 / d) as i32,
++        true,
++    )
++}
++
++/// **A herd's tick**: the anchor walks to this leg's point round its home.
++/// Reads the frame, the row and the ground height `ground` the caller asked
++/// the terrain for. No fighter.
++fn tick_row(row: &mut Row, k: usize, frame: u32, ground: impl FnOnce(Fx, Fx) -> Fx) {
++    let leg = frame / 1200;
++    let d = dice(0x5000 + k as u32, leg);
++    let tx = row.hx as i32 * 256 + ((d & 255) as i32 - 128) * 28;
++    let tz = row.hz as i32 * 256 + (((d >> 8) & 255) as i32 - 128) * 28;
++    let (x, z, _) = toward(row.ax, row.az, tx, tz, 24);
++    row.ax = x;
++    row.az = z;
++    let g = ground(Fx::from_raw(x << 8), Fx::from_raw(z << 8));
++    row.y = (g.raw() >> 11).clamp(i16::MIN as i32, i16::MAX as i32) as i16;
++}
++
++/// **A record's tick**: toward its place in the formation, plus this leg's
++/// wobble. Reads the frame, itself and its row.
++fn tick_rec(
++    r: &mut Rec,
++    _row: &Row,
++    frame: u32,
++    #[cfg(feature = "life_mutate_fighter")] peek: [i32; 2],
++) {
++    let leg = frame / 400;
++    let d = dice(r.id as u32, leg);
++    // A loose grid three metres apart (the pack keeps bodies a metre off one
++    // another, so a body promoted from here is not pushed), a metre of wobble.
++    let id = r.id as i32;
++    #[allow(unused_mut)]
++    let mut tx = (id % 3 - 1) * 96 + ((d & 31) as i32 - 16) * 2;
++    #[allow(unused_mut)]
++    let mut tz = ((id / 3) % 6 - 3) * 96 + (((d >> 8) & 31) as i32 - 16) * 2;
++    #[cfg(feature = "life_mutate_fighter")]
++    {
++        // The mutation: an animal leans toward the fighter, wherever it is.
++        let (px, pz) = (peek[0] - _row.ax / 8, peek[1] - _row.az / 8);
++        tx += (px / 64).clamp(-200, 200);
++        tz += (pz / 64).clamp(-200, 200);
++    }
++    #[cfg(feature = "life_mutate_hidden")]
++    {
++        use std::sync::atomic::Ordering;
++        if HIDDEN.fetch_add(1, Ordering::Relaxed) % 7 == 0 {
++            tx += 1;
++        }
++    }
++    let (x, z, moved) = toward(r.off[0] as i32, r.off[1] as i32, tx, tz, 6);
++    r.off = [x as i16, z as i16];
++    r.mood = ((d >> 16) & 3 != 0) as u8 ^ 1;
++    if moved {
++        let t = atan2_turns(Fx::from_int(tz - z), Fx::from_int(tx - x));
++        r.yaw = (t.raw() >> 8) as u8;
++    }
++}
++
++impl World {
++    /// **The middle tier's frame.** Called once a frame after the pack's.
++    pub(crate) fn life_step(&mut self) {
++        let frame = self.frame;
++        let n = self.life.nrows as usize;
++        // 1. Tier decisions: the only place a fighter is read.
++        for k in 0..n {
++            let row = self.life.rows[k];
++            if !row.live() || !row.herd() {
++                continue;
++            }
++            if !row.near() {
++                if self.pack.is_none() && self.nearest_sq(&row) < NEAR * NEAR {
++                    self.life_promote(k);
++                }
++            } else if (frame + k as u32) % PERIOD == 0 {
++                if self.nearest_sq(&row) > FAR * FAR && self.herd_at_rest() {
++                    let c = row.calm() + 1;
++                    self.life.rows[k].set_calm(c);
++                    if c >= CALM_TICKS {
++                        self.life_demote(k);
++                    }
++                } else {
++                    self.life.rows[k].set_calm(0);
++                }
++            }
++        }
++        // 2. Ticks: rows, then records, each on its own stagger. No fighter.
++        #[cfg(feature = "life_mutate_fighter")]
++        let peek = {
++            let p = self.players[0].pos;
++            [p.x.raw() >> 11, p.z.raw() >> 11]
++        };
++        for k in 0..n {
++            if (frame + k as u32) % PERIOD != 0 {
++                continue;
++            }
++            let mut row = self.life.rows[k];
++            if !row.live() || row.near() {
++                continue;
++            }
++            let t = self.terrain();
++            tick_row(&mut row, k, frame, |x, z| {
++                t.ground_under(V3::new(x, Fx::ZERO, z))
++            });
++            self.life.rows[k] = row;
++        }
++        let first = (PERIOD - frame % PERIOD) % PERIOD;
++        let mut i = first as usize;
++        let total = self.life.nrecs as usize;
++        while i < total {
++            let rec = &mut self.life.recs[i];
++            let row = self.life.rows[rec.row as usize];
++            if !(row.near() && rec.body != NO_BODY) {
++                tick_rec(
++                    rec,
++                    &row,
++                    frame,
++                    #[cfg(feature = "life_mutate_fighter")]
++                    peek,
++                );
++            }
++            i += PERIOD as usize;
++        }
++    }
++
++    /// Squared metres from the row's anchor to the nearest fighter, in 3-D.
++    fn nearest_sq(&self, row: &Row) -> i64 {
++        let a = row.anchor();
++        let mut best = i64::MAX;
++        for i in 0..self.present() {
++            if !self.is_present(i) {
++                continue;
++            }
++            let p = self.players[i].pos;
++            // metres, with a 1/16 m grain, in i64: no overflow
++            let dx = ((p.x.raw() - a.x.raw()) >> 12) as i64;
++            let dy = ((p.y.raw() - a.y.raw()) >> 12) as i64;
++            let dz = ((p.z.raw() - a.z.raw()) >> 12) as i64;
++            best = best.min((dx * dx + dy * dy + dz * dz) >> 8);
++        }
++        best
++    }
++
++    /// Every body unhurt, unprovoked and not mid-move; the pack calm.
++    fn herd_at_rest(&self) -> bool {
++        let Some(p) = &self.pack else { return true };
++        let sp = p.species.get();
++        self.critters.iter().filter(|c| c.present()).all(|c| {
++            let full = crate::critter::stat(sp, c.kind, crate::critter::CritterField::Health)
++                .clamp(1, i16::MAX as i32) as i16;
++            c.state == crate::critter::is::PROWL
++                && c.health >= full
++                && !c.has(crate::critter::flag::AIRBORNE)
++        })
++    }
++
++    /// Records to bodies: the herd's pack mustered, then each body put where
++    /// its record stands.
++    fn life_promote(&mut self, k: usize) {
++        let row = self.life.rows[k];
++        let species = crate::species::SpeciesId(row.species as _);
++        let t = self.terrain();
++        let home = V3::new(
++            Fx::from_int(row.hx as i32),
++            row.anchor().y,
++            Fx::from_int(row.hz as i32),
++        );
++        let facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE.neg());
++        let Some(mut pack) = crate::pack::muster(species, home, facing, &mut self.critters) else {
++            return;
++        };
++        pack.home = home;
++        self.pack = Some(pack);
++        self.lore = crate::lore::Lore::of(species);
++        let sp = species.get();
++        let mut slot = 0usize;
++        for i in 0..self.life.nrecs as usize {
++            if self.life.recs[i].row as usize != k {
++                continue;
++            }
++            if slot >= crate::critter::MAX_CRITTERS || !self.critters[slot].present() {
++                break;
++            }
++            let at = self.life.pos(i);
++            let y = t.ground_under(V3::new(at.x, Fx::ZERO, at.z));
++            let rec = &mut self.life.recs[i];
++            let c = &mut self.critters[slot];
++            c.pos = V3::new(at.x, y, at.z);
++            c.yaw = (rec.yaw as u16) << 8;
++            c.kind = rec.kind;
++            let full = crate::critter::stat(sp, rec.kind, crate::critter::CritterField::Health)
++                .clamp(1, i16::MAX as i32);
++            c.health = if rec.hp == 255 {
++                full as i16
++            } else {
++                (full * rec.hp as i32 / 255).max(1) as i16
++            };
++            c.clock = (self.frame.wrapping_add(rec.id as u32 * 37)) as u16;
++            rec.body = slot as u8;
++            slot += 1;
++        }
++        let row = &mut self.life.rows[k];
++        row.flags |= flag::NEAR;
++        row.set_calm(0);
++    }
++
++    /// Bodies to records: the centroid is the new anchor, each body a
++    /// quantised offset from it.
++    fn life_demote(&mut self, k: usize) {
++        let Some(pack) = self.pack else { return };
++        let sp = pack.species.get();
++        let (mut sx, mut sz, mut sy, mut n) = (0i64, 0i64, 0i64, 0i64);
++        for c in self.critters.iter().filter(|c| c.present()) {
++            sx += c.pos.x.raw() as i64;
++            sz += c.pos.z.raw() as i64;
++            sy += c.pos.y.raw() as i64;
++            n += 1;
++        }
++        if n == 0 {
++            return;
++        }
++        let ax = ((sx / n) >> 8) as i32;
++        let az = ((sz / n) >> 8) as i32;
++        let y = (((sy / n) >> 11) as i32).clamp(i16::MIN as i32, i16::MAX as i32) as i16;
++        let (cx, cz) = (ax << 8, az << 8);
++        for i in 0..self.life.nrecs as usize {
++            let rec = &mut self.life.recs[i];
++            if rec.row as usize != k || rec.body == NO_BODY {
++                continue;
++            }
++            let c = &self.critters[rec.body as usize];
++            rec.off = [
++                ((c.pos.x.raw() - cx) >> 11).clamp(-32768, 32767) as i16,
++                ((c.pos.z.raw() - cz) >> 11).clamp(-32768, 32767) as i16,
++            ];
++            rec.yaw = (c.yaw >> 8) as u8;
++            rec.kind = c.kind;
++            let full = crate::critter::stat(sp, c.kind, crate::critter::CritterField::Health)
++                .clamp(1, i16::MAX as i32);
++            rec.hp = (c.health as i32 * 255 / full).clamp(1, 255) as u8;
++            rec.body = NO_BODY;
++        }
++        let row = &mut self.life.rows[k];
++        row.ax = ax;
++        row.az = az;
++        row.y = y;
++        row.flags &= !flag::NEAR;
++        row.set_calm(0);
++        self.pack = None;
++        self.critters = crate::critter::Critters::NONE;
++        self.lore = crate::lore::Lore::NONE;
++    }
++
++    /// **Spike set-up**: put the herd the world has (a `Pack` of bodies) into
++    /// the middle tier as row 0 and its records, then `stub_rows` further
++    /// rows of stub animals, `stub_recs` records in all, spread over them.
++    pub fn life_install(&mut self, stub_rows: usize, stub_recs: usize) {
++        let Some(pack) = self.pack else { return };
++        let mut n = 0usize;
++        for c in self.critters.iter().filter(|c| c.present()) {
++            self.life.recs[n] = Rec {
++                id: n as u16,
++                kind: c.kind,
++                ..Rec::NONE
++            };
++            self.life.recs[n].body = n as u8;
++            n += 1;
++        }
++        self.life.rows[0] = Row {
++            ax: 0,
++            az: 0,
++            y: 0,
++            hx: (pack.home.x.to_int()) as i16,
++            hz: (pack.home.z.to_int()) as i16,
++            species: pack.species.0 as u8,
++            flags: flag::LIVE | flag::HERD | flag::NEAR,
++        };
++        self.life.nrows = 1;
++        self.life.nrecs = n as u16;
++        self.life_demote(0);
++        let t = self.terrain();
++        let per = stub_recs / stub_rows.max(1);
++        let extra = stub_recs % stub_rows.max(1);
++        for r in 0..stub_rows {
++            let k = r + 1;
++            let hx = (dice(k as u32, 1) % 240) as i32 - 120;
++            let hz = 200 + (dice(k as u32, 2) % 200) as i32;
++            let g = t.ground_under(V3::new(Fx::from_int(hx), Fx::ZERO, Fx::from_int(hz)));
++            self.life.rows[k] = Row {
++                ax: hx * 256,
++                az: hz * 256,
++                y: (g.raw() >> 11) as i16,
++                hx: hx as i16,
++                hz: hz as i16,
++                species: pack.species.0 as u8,
++                flags: flag::LIVE,
++            };
++            let count = per + usize::from(r < extra);
++            for _ in 0..count {
++                let i = self.life.nrecs as usize;
++                if i >= MAX_RECS {
++                    break;
++                }
++                self.life.recs[i] = Rec {
++                    id: i as u16,
++                    row: k as u8,
++                    kind: (i % 2) as u8,
++                    ..Rec::NONE
++                };
++                self.life.nrecs += 1;
++            }
++            self.life.nrows += 1;
++        }
++    }
++}
+diff --git a/crates/sim/src/lifewalk.rs b/crates/sim/src/lifewalk.rs
+new file mode 100644
+index 0000000..548d504
+--- /dev/null
++++ b/crates/sim/src/lifewalk.rs
+@@ -0,0 +1,47 @@
++//! **The scripted fighter** (spike scaffolding for 0039 design 2): a fighter
++//! pinned along the Lip-to-herd-and-back walk as a pure function of the frame.
++
++use crate::fixed::Fx;
++use crate::input::Input;
++use crate::math::V3;
++use crate::state::World;
++
++/// One round trip of the scripted walk, in frames: a rest on the Lip, the walk
++/// down to the herd, a stand beside it, the walk back.
++pub const CYCLE: u32 = 120 + 700 + 60 + 700;
++
++/// **Where the scripted fighter is at `frame`**: the Lip's rail (map z 22,
++/// 120 m up) to a point 127 m from the herd's home in a straight line (through
++/// the rock: the fighter is kinematic here), and back.
++pub fn walk(frame: u32) -> V3 {
++    let t = frame % CYCLE;
++    let (lip_y, lip_z, herd_y, herd_z) = (120i32, 22i32, 0i32, 225i32);
++    let k = if t < 120 {
++        0
++    } else if t < 820 {
++        ((t - 120) * 1000 / 700) as i32
++    } else if t < 880 {
++        1000
++    } else {
++        (1000 - ((t - 880) * 1000 / 700) as i32).max(0)
++    };
++    let y = lip_y + (herd_y - lip_y) * k / 1000;
++    let z = lip_z * 256 + (herd_z - lip_z) * 256 * k / 1000;
++    V3::new(Fx::ZERO, Fx::from_int(y), Fx::from_raw(z << 8))
++}
++
++impl World {
++    /// **One frame with the scripted fighter pinned**: fighter 0 stands where
++    /// `walk(frame)` says, nudged along z by up to 7 m by the low bits of both
++    /// seats' inputs, so a wrongly guessed input of the other peer moves it,
++    /// and with it the moment a herd is promoted. Then `advance`.
++    pub fn advance_walked(&mut self, inputs: [Input; 2]) {
++        let f = self.frame.wrapping_add(1);
++        let mut p = walk(f);
++        let jit = (inputs[0].bits & 7) as i32 + (inputs[1].bits & 7) as i32 - 7;
++        p.z = p.z.add(Fx::from_int(jit));
++        self.players[0].pos = p;
++        self.players[0].vel = V3::ZERO;
++        self.advance(inputs);
++    }
++}
+diff --git a/crates/sim/src/state.rs b/crates/sim/src/state.rs
+index e3a3ed1..c694173 100644
+--- a/crates/sim/src/state.rs
++++ b/crates/sim/src/state.rs
+@@ -1862,6 +1862,8 @@ pub struct World {
+     /// fights it on the first frame. Only a versus fight drafts: a hunt, a
+     /// course and the valley change class whenever anybody asks.
+     pub draft: bool,
++    /// **The middle tier** (spike of exploration 0039, design 2).
++    pub life: crate::life::Life,
+ }
+ 
+ impl World {
+@@ -1919,6 +1921,7 @@ impl World {
+             hill: crate::versus::Koth::NONE,
+             front: crate::versus::Front::NONE,
+             draft: false,
++            life: crate::life::Life::NONE,
+         };
+         for (p, class) in w.players.iter_mut().zip(classes.iter()) {
+             *p = Player::new(*class);
+@@ -2808,7 +2811,7 @@ impl World {
+     /// the blows that land on a creature read. Not whether a hunt is on
+     /// ([`World::hunting`]).
+     pub fn creatures_here(&self) -> bool {
+-        self.monsters.iter().any(Option::is_some) || self.pack.is_some()
++        self.monsters.iter().any(Option::is_some) || self.pack.is_some() || self.life.has_herd()
+     }
+ 
+     /// **A pack that lives here and is not a hunt**: the Underfall's herd of
+@@ -2816,7 +2819,7 @@ impl World {
+     /// Nothing is stored: it is read off the arena. The one place that says
+     /// so is [`World::place_keeps_a_herd`], so a per-place flag can replace it.
+     pub fn resident(&self) -> bool {
+-        self.pack.is_some()
++        (self.pack.is_some() || self.life.has_herd())
+             && self.monsters.iter().all(Option::is_none)
+             && self.place_keeps_a_herd()
+     }
+@@ -3700,6 +3703,12 @@ impl World {
+             self.pack = Some(brain);
+         }
+ 
++        // **The middle tier** (spike): tier decisions, then the records' and
++        // rows' own ticks. One branch when there is none.
++        if self.life.live() {
++            self.life_step();
++        }
++
+         // **The species' own rules**, after its bodies have moved and before
+         // anybody else does: where its tar spreads, when a vent blows. Then
+         // the ground is placed again -- a vent rides the plate that just moved,
+@@ -5240,6 +5249,7 @@ impl World {
+         if !self.lore.is_blank() {
+             hash_lore(&mut h, &self.lore);
+         }
++        self.life.hash(&mut h);
+         h.finish()
+     }
+ }
+diff --git a/crates/sim/src/valley/open.rs b/crates/sim/src/valley/open.rs
+index ca328cf..2c167b4 100644
+--- a/crates/sim/src/valley/open.rs
++++ b/crates/sim/src/valley/open.rs
+@@ -531,6 +531,7 @@ impl World {
+                 s.pos = s.pos.add(d);
+             }
+         }
++        self.life.shift(d);
+         crate::hazard::shift(&mut self.lore, d);
+         crate::noise::shift(&mut self.lore, d);
+         // And what only the species knows is a point.
+diff --git a/crates/sim/tests/budget.rs b/crates/sim/tests/budget.rs
+index 709d274..408f671 100644
+--- a/crates/sim/tests/budget.rs
++++ b/crates/sim/tests/budget.rs
+@@ -139,7 +139,8 @@ const ADVANCE_BUDGET_NS: u128 = FRAME_NS / 48;
+ /// KiB. **Twenty-six for eight fighter slots** (2026-10-26, the owner's
+ /// call: exploration 0029, eight to a fight): 2,608 bytes of four more
+ /// fighters, the pools they fill held at four fighters' worth.
+-const SNAPSHOT_CAP: usize = 26 * 1024;
++// SPIKE (0039 design 2): raised from 26 KiB (26,624 B) to 29 KiB (29,696 B) for 256 records.
++const SNAPSHOT_CAP: usize = 29 * 1024;
+ 
+ /// Frames per timed run. Ten seconds of play, so a move's whole lifecycle --
+ /// startup, active, recovery, and whatever it leaves on the field -- is inside
+diff --git a/crates/sim/tests/critters.rs b/crates/sim/tests/critters.rs
+index 95d5be1..046f944 100644
+--- a/crates/sim/tests/critters.rs
++++ b/crates/sim/tests/critters.rs
+@@ -61,7 +61,7 @@ fn a_critter_is_sixty_bytes_and_a_full_pack_fits_the_snapshot() {
+     // fighters struck is as wide as the slots.
+     assert_eq!(std::mem::size_of::<Critter>(), 60);
+     let world = std::mem::size_of::<World>();
+-    assert!(world <= 26 * 1024, "a World is {world} bytes");
++    assert!(world <= 29 * 1024, "a World is {world} bytes");
+     // Every slot full: the Gnawers' coop pack is ten, the most there is.
+     let mut w = gnats(Class::Champion);
+     for i in 0..MAX_CRITTERS {
+diff --git a/crates/sim/tests/essence.rs b/crates/sim/tests/essence.rs
+index ae847a0..a52cae6 100644
+--- a/crates/sim/tests/essence.rs
++++ b/crates/sim/tests/essence.rs
+@@ -325,6 +325,6 @@ fn a_pool_is_an_effect_and_the_world_still_fits_its_budget() {
+     // The plan's measured criterion: nothing allocates and the snapshot is
+     // under its cap. `budget.rs` holds both; this only says which change is
+     // being asked about.
+-    assert!(std::mem::size_of::<World>() <= 26 * 1024);
++    assert!(std::mem::size_of::<World>() <= 29 * 1024);
+     assert_eq!(EffectKind::Pool.name(), "essence pool");
+ }
+diff --git a/crates/sim/tests/gnawers.rs b/crates/sim/tests/gnawers.rs
+index 4a709b1..0aad48b 100644
+--- a/crates/sim/tests/gnawers.rs
++++ b/crates/sim/tests/gnawers.rs
+@@ -95,7 +95,7 @@ fn connected(before: &World, after: &World, act: u8) -> usize {
+ #[test]
+ fn a_full_pack_fits_the_snapshot() {
+     let world = std::mem::size_of::<World>();
+-    assert!(world <= 26 * 1024, "a World is {world} bytes");
++    assert!(world <= 29 * 1024, "a World is {world} bytes");
+     // Six and the Big One, in the Commons, from the den.
+     let w = hunt(Class::Champion);
+     let p = w.pack.expect("a pack");
+diff --git a/crates/sim/tests/life_spike.rs b/crates/sim/tests/life_spike.rs
+new file mode 100644
+index 0000000..411de27
+--- /dev/null
++++ b/crates/sim/tests/life_spike.rs
+@@ -0,0 +1,366 @@
++//! SPIKE of 0039 design 2 (records inside the snapshot). Throwaway.
++//! Run: `cargo test --release -p sim --test life_spike -- --nocapture --test-threads=1`
++use sim::arena::ArenaId;
++use sim::replay::Start;
++use sim::state::MAX_PLAYERS;
++use sim::{Class, Fx, Input, V3, World};
++
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::cell::Cell;
++
++thread_local! { static ALLOCATIONS: Cell<u64> = const { Cell::new(0) }; }
++struct Counting;
++unsafe impl GlobalAlloc for Counting {
++    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
++        bump();
++        unsafe { System.alloc(l) }
++    }
++    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
++        unsafe { System.dealloc(p, l) }
++    }
++    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
++        bump();
++        unsafe { System.realloc(p, l, n) }
++    }
++}
++fn bump() {
++    let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
++}
++#[global_allocator]
++static ALLOCATOR: Counting = Counting;
++fn allocations_during(body: impl FnOnce()) -> u64 {
++    let before = ALLOCATIONS.with(Cell::get);
++    body();
++    ALLOCATIONS.with(Cell::get) - before
++}
++
++mod frame_clock {
++    #[repr(C)]
++    struct Timespec {
++        tv_sec: i64,
++        tv_nsec: i64,
++    }
++    unsafe extern "C" {
++        fn clock_gettime(clock_id: i32, tp: *mut Timespec) -> i32;
++    }
++    pub struct Stamp(u128);
++    pub fn now() -> Stamp {
++        let mut t = Timespec {
++            tv_sec: 0,
++            tv_nsec: 0,
++        };
++        // SAFETY: valid timespec; CLOCK_THREAD_CPUTIME_ID is 3 on Linux.
++        let r = unsafe { clock_gettime(3, &mut t) };
++        assert_eq!(r, 0);
++        Stamp(t.tv_sec as u128 * 1_000_000_000 + t.tv_nsec as u128)
++    }
++    impl Stamp {
++        pub fn elapsed_ns(&self) -> u128 {
++            now().0 - self.0
++        }
++    }
++}
++
++fn underfall() -> World {
++    Start {
++        classes: [Class::Champion; MAX_PLAYERS],
++        hunt: None,
++        arena: Some(ArenaId::UNDERFALL),
++        temper: 0,
++        seats: 1,
++        draft: false,
++    }
++    .tidied()
++    .world()
++}
++fn no_herd() -> World {
++    let mut w = underfall();
++    w.pack = None;
++    w.critters = sim::critter::Critters::NONE;
++    w.lore = sim::lore::Lore::NONE;
++    w
++}
++/// The herd as records (10) and no stubs.
++fn herd_records() -> World {
++    let mut w = underfall();
++    w.life_install(0, 0);
++    w
++}
++/// The herd as records and 246 stub records in 15 rows: 256 in all.
++fn records_256() -> World {
++    let mut w = underfall();
++    w.life_install(15, 246);
++    w
++}
++fn idle() -> [Input; 2] {
++    [Input::new(0), Input::new(0)]
++}
++fn m(v: Fx) -> f64 {
++    v.raw() as f64 / 65536.0
++}
++
++fn rng(seed: u64) -> impl FnMut() -> u64 {
++    let mut s = seed | 1;
++    move || {
++        s ^= s << 13;
++        s ^= s >> 7;
++        s ^= s << 17;
++        s
++    }
++}
++
++fn dist3(a: V3, b: V3) -> (f64, f64) {
++    let h = m(a.x.sub(b.x)).hypot(m(a.z.sub(b.z)));
++    (h, h.hypot(m(a.y.sub(b.y))))
++}
++
++/// Where herd animal `i` is drawn: its body if the row is near, else its record.
++fn drawn(w: &World, i: usize) -> V3 {
++    let rec = w.life.recs[i];
++    if rec.body != sim::life::NO_BODY {
++        w.critters[rec.body as usize].pos
++    } else {
++        w.life.pos(i)
++    }
++}
++
++#[test]
++fn sizes() {
++    use sim::life::{Life, Rec, Row};
++    println!(
++        "SIZES  Rec {} B  Row {} B  Life {} B  World {} B  (MAX_RECS {} MAX_ROWS {})",
++        std::mem::size_of::<Rec>(),
++        std::mem::size_of::<Row>(),
++        std::mem::size_of::<Life>(),
++        std::mem::size_of::<World>(),
++        sim::life::MAX_RECS,
++        sim::life::MAX_ROWS
++    );
++    assert_eq!(std::mem::size_of::<Rec>(), 12);
++    assert_eq!(std::mem::size_of::<Row>(), 16);
++}
++
++/// Bar 6, the pop, and the invariants of the hand-over, over many round trips.
++#[test]
++fn the_pop_and_the_hand_over() {
++    let mut w = records_256();
++    let mut promotions = 0;
++    let mut demotions = 0;
++    let (mut pop_h, mut pop_3, mut seam_h) = (0f64, 0f64, 0f64);
++    let mut tick_step = 0f64;
++    let mut prev: [V3; 10] = std::array::from_fn(|i| drawn(&w, i));
++    let mut before_prev = prev;
++    let mut was_near = false;
++    let mut last_event: Option<(u32, bool)> = None;
++    let mut worst_events: Vec<(u32, bool, f64, f64)> = Vec::new();
++    // positions at the end of frame f-1 (`before`), f (`prev`)
++    let mut pending: Option<(bool, [V3; 10], u32)> = None;
++    for _ in 0..20_000 {
++        let hurt_before = w.critters.iter().any(|c| c.present() && c.health <= 0);
++        assert!(!hurt_before);
++        let was_pack = w.pack;
++        let crit_before = w.critters;
++        w.advance_walked(idle());
++        let near = w.life.rows[0].near();
++        let now: [V3; 10] = std::array::from_fn(|i| drawn(&w, i));
++        if near != was_near {
++            if near {
++                promotions += 1;
++            } else {
++                demotions += 1;
++                // **No hurt body is ever demoted**: every body the frame
++                // before was at full health and in the prowl.
++                let sp = was_pack.unwrap().species.get();
++                for c in crit_before.iter().filter(|c| c.present()) {
++                    let full =
++                        sim::critter::stat(sp, c.kind, sim::critter::CritterField::Health) as i16;
++                    assert!(
++                        c.health >= full && c.state == sim::critter::is::PROWL,
++                        "a hurt body was demoted"
++                    );
++                }
++            }
++            // seam within the frame: record/body at the event frame vs. the
++            // frame before.
++            let seam: f64 = (0..10)
++                .map(|i| dist3(now[i], prev[i]).0)
++                .fold(0.0, f64::max);
++            seam_h = seam_h.max(seam);
++            pending = Some((near, before_prev, w.frame));
++            last_event = Some((w.frame, near));
++            let _ = last_event;
++        } else if let Some((kind, before, f)) = pending.take() {
++            // one frame after the event: compare with the frame *before* it.
++            let ph: f64 = (0..10)
++                .map(|i| dist3(now[i], before[i]).0)
++                .fold(0.0, f64::max);
++            let p3: f64 = (0..10)
++                .map(|i| dist3(now[i], before[i]).1)
++                .fold(0.0, f64::max);
++            pop_h = pop_h.max(ph);
++            pop_3 = pop_3.max(p3);
++            worst_events.push((f, kind, ph, p3));
++        } else {
++            // an ordinary frame: how far a record moves in one frame.
++            let s: f64 = (0..10)
++                .map(|i| dist3(now[i], prev[i]).0)
++                .fold(0.0, f64::max);
++            tick_step = tick_step.max(s);
++        }
++        before_prev = prev;
++        prev = now;
++        was_near = near;
++    }
++    println!(
++        "POP  promotions {promotions}  demotions {demotions}  max seam in the event frame {seam_h:.3} m  max (frame after - frame before) horizontal {pop_h:.3} m, 3-D {pop_3:.3} m  (ordinary max per-frame step {tick_step:.3} m)"
++    );
++    for e in worst_events.iter().take(6) {
++        println!(
++            "   event frame {} {} horiz {:.3} m 3d {:.3} m",
++            e.0,
++            if e.1 { "promote" } else { "demote" },
++            e.2,
++            e.3
++        );
++    }
++    assert!(promotions >= 10 && demotions >= 10);
++    assert!(pop_3 <= 0.5, "the pop {pop_3} m");
++}
++
++/// Bar 5: no allocation in 10,000 frames of the walk (256 records, promotions
++/// and demotions inside).
++#[test]
++fn zero_allocations_over_10000_frames() {
++    let mut w = records_256();
++    for _ in 0..60 {
++        w.advance_walked(idle());
++    }
++    let mut promos = 0;
++    let n = allocations_during(|| {
++        for _ in 0..10_000 {
++            let was = w.life.rows[0].near();
++            w.advance_walked(idle());
++            promos += (w.life.rows[0].near() && !was) as u32;
++            let c = w.clone();
++            std::hint::black_box(&c);
++        }
++    });
++    println!(
++        "ALLOC  {n} allocations over 10,000 frames (with a snapshot clone each), {promos} promotions inside"
++    );
++    assert_eq!(n, 0);
++    assert!(promos >= 3);
++}
++
++/// A middle tick reads no fighter: two worlds that differ only in where the
++/// fighter stands (both far from the herd) hold the same records.
++#[test]
++fn a_middle_tick_ignores_the_fighters() {
++    let run = |x: i32, z: i32| {
++        let mut w = records_256();
++        for _ in 0..1500 {
++            w.players[0].pos = V3::new(Fx::from_int(x), Fx::from_int(120), Fx::from_int(z));
++            w.players[0].vel = V3::ZERO;
++            w.advance(idle());
++        }
++        assert!(!w.life.rows[0].near());
++        w.life
++    };
++    let (a, b) = (run(-100, 22), run(100, -40));
++    assert!(a == b, "the records depend on where the fighter stood");
++    println!("PURITY  two fighters 280 m apart, same records after 1500 frames: yes");
++}
++
++#[test]
++fn deterministic_and_a_frame_of_reference_moves_it_exactly() {
++    let run = || {
++        let mut w = records_256();
++        for _ in 0..3000 {
++            w.advance_walked(idle());
++        }
++        w
++    };
++    let (a, b) = (run(), run());
++    assert_eq!(a.checksum(), b.checksum());
++    // a change of frame: shift by whole metres moves anchors and homes alike.
++    let mut s = a.clone();
++    let d = V3::new(Fx::from_int(7), Fx::ZERO, Fx::from_int(-5));
++    s.shift(d);
++    for k in 0..s.life.nrows as usize {
++        let (x, y) = (a.life.rows[k], s.life.rows[k]);
++        assert_eq!(y.ax - x.ax, 7 * 256);
++        assert_eq!(y.az - x.az, -5 * 256);
++        assert_eq!(y.hx - x.hx, 7);
++        assert_eq!(y.hz - x.hz, -5);
++    }
++    for i in 0..a.life.nrecs as usize {
++        assert_eq!(
++            a.life.recs[i], s.life.recs[i],
++            "records are offsets: they do not move"
++        );
++    }
++}
++
++// ---------------------------------------------------------------------------
++// Cost (bar 4). Release only is meaningful.
++// ---------------------------------------------------------------------------
++
++fn per_step(build: &dyn Fn() -> World, frames: usize, walked: bool) -> f64 {
++    let mut w = build();
++    let started = frame_clock::now();
++    for _ in 0..frames {
++        if walked {
++            w.advance_walked(idle());
++        } else {
++            w.advance(idle());
++        }
++    }
++    std::hint::black_box(w.checksum());
++    started.elapsed_ns() as f64 / frames as f64
++}
++
++fn seven(build: &dyn Fn() -> World, frames: usize, walked: bool) -> (f64, f64) {
++    let mut v: Vec<f64> = (0..7).map(|_| per_step(build, frames, walked)).collect();
++    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
++    (v[0], v[3])
++}
++
++#[test]
++fn what_it_costs() {
++    let frames = 1500;
++    // Interleave the scenarios so a slow stretch of the machine hits them all.
++    let rows: [(&str, &dyn Fn() -> World); 4] = [
++        ("no herd", &no_herd),
++        ("today: herd of 10 as a Pack", &underfall),
++        ("10 records + 1 row", &herd_records),
++        ("256 records + 16 rows", &records_256),
++    ];
++    let mut out = Vec::new();
++    for (name, build) in rows {
++        let (min, med) = seven(build, frames, false);
++        out.push((name, min, med));
++    }
++    println!(
++        "COST on the Lip, {frames} idle frames per run, min / median of 7 (thread CPU time, ns per advance):"
++    );
++    let base = out[0];
++    let today = out[1];
++    for (name, min, med) in &out {
++        println!(
++            "   {name:32} min {:8.0}  median {:8.0}   vs no herd: min {:+7.0} median {:+7.0}   vs today: min {:+7.0} median {:+7.0}",
++            min,
++            med,
++            min - base.1,
++            med - base.2,
++            min - today.1,
++            med - today.2
++        );
++    }
++    // And with the walk, promotions and demotions inside the mean.
++    let (wmin, wmed) = seven(&records_256, 6320, true);
++    let (tmin, tmed) = seven(&underfall, 6320, true);
++    println!(
++        "COST walking the round trip 4 times (6320 frames): 256 records min {wmin:.0} median {wmed:.0};  today's pack herd min {tmin:.0} median {tmed:.0}"
++    );
++    let _ = rng(1);
++}
+diff --git a/crates/sim/tests/lore.rs b/crates/sim/tests/lore.rs
+index cac0911..8abfba7 100644
+--- a/crates/sim/tests/lore.rs
++++ b/crates/sim/tests/lore.rs
+@@ -12,7 +12,8 @@ use sim::species::{self, SpeciesId, sentinel};
+ use sim::{Class, Input, World};
+ 
+ /// The snapshot's cap: see `tests/budget.rs`.
+-const SNAPSHOT_CAP: usize = 26 * 1024;
++// SPIKE (0039 design 2): raised from 26 KiB (26,624 B) to 29 KiB (29,696 B) for 256 records.
++const SNAPSHOT_CAP: usize = 29 * 1024;
+ 
+ #[test]
+ fn every_species_layout_fits_the_region() {

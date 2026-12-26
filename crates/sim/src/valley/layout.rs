@@ -625,7 +625,7 @@ fn clear(land: &Land, x: Fx, z: Fx, crags: &[Crag], keep: Fx) -> bool {
         return false;
     }
     let s = land.sample(x, z);
-    if s.water.is_some() || s.path.raw() < keep.raw() {
+    if s.channel.is_some() || s.path.raw() < keep.raw() {
         return false;
     }
     if land.steepness(x, z).raw() > Fx::ratio(7, 10).raw() {
@@ -919,6 +919,7 @@ pub fn plan() -> Plan {
     let first = plan.extras.len();
     plan.extras.extend(wood_boxes);
     plan.hidden.push(first..plan.extras.len());
+    plan.cut_away.push(first..plan.extras.len());
     plan.extras.extend(wood_cairns);
     plan.trees = grown;
     // The Spire, on its plaza under the town's south wall.
