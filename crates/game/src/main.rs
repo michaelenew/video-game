@@ -9499,6 +9499,14 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     let Scripted(hunter, tail, _) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
+        // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
+        // the ground breaking under him.
+        if w.frame < env_num("SHOT_STAND").unwrap_or(0) {
+            // Looking back along the line, the way it comes.
+            let way = sim::heave::along(w.heave.line.max(1), w.heave.head()).1;
+            let turns = sim::math::atan2_turns(way.z.neg(), way.x.neg());
+            return SimInput::looking_at(0, turns.raw() as u16, 0);
+        }
         let plan =
             tail.get_or_insert_with(|| hunt::quarry::QuarryPlan::new(0, w.players[0].class, 0));
         plan.watch(w);
