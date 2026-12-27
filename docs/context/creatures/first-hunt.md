@@ -38,5 +38,4 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 - Surface table: `breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`; 24 open-country bodies
   S00 to S23 with a threat score; `PLACES` not grown; no Underfall row moved. Stand tool takes `S00`..`S23`.
 - Judge animals only from their GROWN SKIN: rule at the top of `contact-sheet-how.md` on the branch.
-- One-line entries with commands and traps: `docs/world/creatures/generator/index-entries.md` on the branch.
 - Merging the line into this branch is a real merge with a rebuild (the line changes `wild.rs`, `bredskin.rs`, `bars.rs`, `tuned.rs`).
