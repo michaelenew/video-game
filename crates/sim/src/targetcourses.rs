@@ -354,99 +354,105 @@ pub static COURSES: [Course; 22] = [
         name: "Dark",
         class: Class::DualMage,
         line: "Left click: dark. It hops you the way you are walking: do not stop.",
-        start: (-2300, 0),
+        start: (-2700, -1000),
         face: (0, 0),
-        // The script (hunt, course_plans/dual): never walk -- hop after every
-        // auto, dark and light by turns, a jump between each pair; dark takes
-        // A on the floor, B and C from the air, D on the way down.
+        // The script (hunt, course_plans/dual): hops by dark and light by
+        // turns, zigzag across the yard; two legs from a jump, high up, the
+        // chain ridden on the fourth, the last on the ground.
         targets: &[
-            one(&[DARK], -1530, 80, 0),
-            one(&[DARK], -520, 420, 0),
-            one(&[DARK], 490, 500, 0),
-            one(&[DARK], 2060, 30, 0),
+            one(&[DARK], -2000, 530, -260),
+            one(&[DARK], -1300, 640, 470),
+            one(&[DARK], -650, 280, -100),
+            one(&[DARK], 0, 20, 40),
+            one(&[DARK], 1420, 90, 150),
+            one(&[DARK], 1740, 90, 570),
         ],
         sections: &[],
-        measured: 192,
+        measured: 346,
     },
     Course {
         slug: "light",
         name: "Light",
         class: Class::DualMage,
         line: "Right click: light. Two that land fill the bar; then hold it for the lance.",
-        start: (-2300, 0),
+        start: (-2700, 900),
         face: (0, 0),
-        // The script: light on A, a hop, light on B -- the bar is full; hold
-        // the lance down the yard through C, D and E; hop on, light on F, G, H.
+        // The script (hunt, course_plans/dual): two lights from a jump fill
+        // the bar; turn; the lance held back across the yard; hops on the
+        // floor, turn again, and the last on the way down.
         targets: &[
-            one(&[LIGHT], -1530, 80, 0),
-            one(&[LIGHT], -740, 50, 0),
-            Target {
-                wave: 1,
-                ..one(&[LANCED], -400, 40, 0)
-            },
-            Target {
-                wave: 1,
-                ..one(&[LANCED], -100, 40, 0)
-            },
-            Target {
-                wave: 1,
-                ..one(&[LANCED], 200, 40, 0)
-            },
-            Target {
-                wave: 1,
-                ..one(&[LIGHT], -20, 270, 0)
-            },
-            Target {
-                wave: 1,
-                ..one(&[LIGHT], 1360, 90, 0)
-            },
-            Target {
-                wave: 1,
-                ..one(&[LIGHT], 2140, 90, 0)
-            },
+            one(&[LIGHT], -2020, 530, 190),
+            one(&[LIGHT], -1350, 410, -20),
+            one(&[LANCED], -300, 310, 0),
+            one(&[LANCED], 0, 310, -320),
+            one(&[LIGHT], 260, 80, -430),
+            one(&[LIGHT], 390, 80, -740),
+            one(&[LIGHT], 1150, 630, 220),
+            one(&[LIGHT], 2030, 130, 300),
         ],
         sections: &[],
-        measured: 308,
+        measured: 345,
     },
     Course {
         slug: "chain",
         name: "The chain",
         class: Class::DualMage,
         line: "Middle click: the chain. Hold it, and ride it to the far one.",
-        start: (-2300, 0),
+        start: (-2700, -400),
         face: (0, 0),
-        // The script: chain A, ride the held chain through B to its end, hop
-        // on, chain C, ride through D, jump and chain E.
+        // The script (hunt, course_plans/dual): ride the held chain, turn,
+        // hop and throw a chain back across, ride again: four rides and three
+        // chains zigzagging down the yard, the last ride climbing.
         targets: &[
-            one(&[CHAINED], -1830, 70, 0),
-            one(&[RIDDEN], -1300, 70, 0),
-            one(&[CHAINED], 190, 110, 0),
-            one(&[RIDDEN], 600, 70, 0),
-            one(&[CHAINED], 1480, 260, 0),
+            one(&[RIDDEN], -2040, 160, 270),
+            one(&[CHAINED], -1470, 140, -180),
+            one(&[RIDDEN], -900, 130, 640),
+            one(&[CHAINED], -500, 140, 10),
+            one(&[RIDDEN], 0, 140, 930),
+            one(&[CHAINED], 520, 140, 360),
+            one(&[RIDDEN], 610, 420, 800),
         ],
         sections: &[],
-        measured: 275,
+        measured: 420,
     },
     Course {
         slug: "both_hands",
         name: "Both hands",
         class: Class::DualMage,
         line: "Left, then right, by turns: her two bars stay level by themselves.",
-        start: (-2300, 0),
+        start: (-2700, -700),
         face: (0, 0),
-        // The script: dark then light on each post as she hops past it,
-        // jumping from post to post down the yard.
+        // The script (hunt, course_plans/dual): a jump to each post, dark then
+        // light into it, and a turn across the yard to the next, posts high
+        // and low.
         targets: &[
-            both(&[DARK, LIGHT], -1470, 0),
             Target {
-                at: [-620, 120, 0],
+                at: [-2000, 470, 20],
                 ..both(&[DARK, LIGHT], 0, 0)
             },
-            both(&[DARK, LIGHT], 870, 0),
-            both(&[DARK, LIGHT], 2080, 0),
+            Target {
+                at: [-1400, 340, -200],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [-810, 30, -89],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [-7, 480, -632],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [760, 180, -95],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [1320, 60, -160],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
         ],
         sections: &[],
-        measured: 207,
+        measured: 357,
     },
     Course {
         slug: "stone",

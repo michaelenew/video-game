@@ -49,77 +49,103 @@ const L: u16 = Input::W | Input::LEFT;
 const R: u16 = Input::W | Input::RIGHT;
 const UP: u16 = Input::W | Input::SPACE;
 
-/// **Dark**: dark and light by turns, a jump between each pair.
-const DARK: [super::Step; 16] = [
-    super::Step(20, 0, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(30, L, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(30, R, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(30, 0, AHEAD),
-];
+// Headings off the yard's length, looked at from far off: fifty degrees
+// toward the far side and toward the near one.
+const FAR: [i32; 3] = [13000, 100, 15500];
+const NEAR: [i32; 3] = [13000, 100, -15500];
+// The far heading, looked up: a ride that climbs.
+const HIGH: [i32; 3] = [13000, 9000, 15500];
 
+const DARK: [super::Step; 17] = [
+    super::Step(20, 0, FAR),
+    super::Step(14, UP, FAR),
+    super::Step(24, L, FAR),
+    super::Step(24, R, FAR),
+    super::Step(24, L, FAR),
+    super::Step(14, UP, NEAR),
+    super::Step(24, R, NEAR),
+    super::Step(24, L, NEAR),
+    super::Step(14, UP, FAR),
+    super::Step(24, R, FAR),
+    super::Step(24, L, FAR),
+    super::Step(60, MH, NEAR),
+    super::Step(14, UP, FAR),
+    super::Step(24, L, FAR),
+    super::Step(24, R, FAR),
+    super::Step(24, L, FAR),
+    super::Step(30, 0, FAR),
+];
 /// **Light**: two strikes of light to fill the bar, hopping; the lance held
 /// down the yard; and hops on after it.
-const LIGHT: [super::Step; 14] = [
-    super::Step(20, 0, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(26, R, AHEAD),
-    super::Step(60, Input::RIGHT, [500, 80, 0]),
-    super::Step(20, UP, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(30, L, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(30, R, AHEAD),
-    super::Step(20, 0, AHEAD),
+const LIGHT: [super::Step; 18] = [
+    super::Step(20, 0, NEAR),
+    super::Step(14, UP, NEAR),
+    super::Step(24, R, NEAR),
+    super::Step(24, L, NEAR),
+    super::Step(14, UP, FAR),
+    super::Step(24, R, FAR),
+    super::Step(24, L, FAR),
+    super::Step(32, RH, NEAR),
+    super::Step(30, W, NEAR),
+    super::Step(14, UP, NEAR),
+    super::Step(24, R, NEAR),
+    super::Step(24, L, NEAR),
+    super::Step(14, UP, FAR),
+    super::Step(24, R, FAR),
+    super::Step(24, L, FAR),
+    super::Step(24, L, NEAR),
+    super::Step(24, R, NEAR),
+    super::Step(30, 0, NEAR),
 ];
 
 const M: u16 = Input::W | Input::MIDDLE;
+// The holds: no walking in them.
+const MH: u16 = Input::MIDDLE;
+const LH: u16 = Input::LEFT;
+const RH: u16 = Input::RIGHT;
+const W: u16 = Input::W;
 
 /// **The chain**: chain one from a hop, ride the chain down the yard, hop on,
 /// chain the next, ride again, and one last chain.
-const CHAIN: [super::Step; 11] = [
-    super::Step(20, 0, AHEAD),
-    super::Step(34, M, [-1400, 100, 0]),
-    super::Step(60, Input::MIDDLE, [-900, 80, 0]),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(34, M, [1100, 100, 0]),
-    super::Step(60, Input::MIDDLE, [1100, 80, 0]),
-    super::Step(14, UP, AHEAD),
-    super::Step(34, M, [2500, 100, 0]),
-    super::Step(30, 0, AHEAD),
+const CHAIN: [super::Step; 15] = [
+    super::Step(20, 0, FAR),
+    super::Step(60, MH, FAR),
+    super::Step(14, UP, NEAR),
+    super::Step(24, L, NEAR),
+    super::Step(34, M, NEAR),
+    super::Step(60, MH, FAR),
+    super::Step(14, UP, NEAR),
+    super::Step(24, L, NEAR),
+    super::Step(34, M, NEAR),
+    super::Step(60, MH, FAR),
+    super::Step(14, UP, NEAR),
+    super::Step(24, L, NEAR),
+    super::Step(34, M, NEAR),
+    super::Step(60, MH, HIGH),
+    super::Step(30, 0, FAR),
 ];
 
 /// **Both hands**: the two strikes by turns, one on top of the other, post
 /// after post, a jump between.
-const BOTH: [super::Step; 13] = [
-    super::Step(20, 0, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(24, R, AHEAD),
-    super::Step(24, L, AHEAD),
-    super::Step(30, 0, AHEAD),
+const BOTH: [super::Step; 20] = [
+    super::Step(20, 0, [-2000, 100, 0]),
+    super::Step(14, UP, [-2000, 100, 0]),
+    super::Step(24, L, [-2000, 380, 0]),
+    super::Step(24, R, [-2000, 380, 0]),
+    super::Step(14, UP, [-1413, 370, -348]),
+    super::Step(24, L, [-1413, 370, -348]),
+    super::Step(24, R, [-1413, 370, -348]),
+    super::Step(14, UP, [-810, 100, -89]),
+    super::Step(24, L, [-810, 100, -89]),
+    super::Step(24, R, [-810, 100, -89]),
+    super::Step(14, UP, [-116, 450, -544]),
+    super::Step(24, L, [-116, 450, -544]),
+    super::Step(24, R, [-116, 450, -544]),
+    super::Step(14, UP, [760, 250, -95]),
+    super::Step(24, L, [760, 250, -95]),
+    super::Step(24, R, [760, 250, -95]),
+    super::Step(14, UP, [1637, 250, -683]),
+    super::Step(24, L, [1637, 250, -683]),
+    super::Step(24, R, [1637, 250, -683]),
+    super::Step(30, 0, [3000, 100, 0]),
 ];
