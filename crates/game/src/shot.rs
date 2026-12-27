@@ -138,6 +138,10 @@ impl Plugin for ShotPlugin {
                 sim::oven::set_scalar(knob, n);
             }
         }
+        // `SHOT_COLLAR=0` is the frill swept back into fans (the before picture).
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_COLLAR") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredCollar, n);
+        }
         if let Some(n) = platform::env_parsed::<i32>("SHOT_STAND_LEN") {
             sim::oven::set_scalar(sim::oven::Scalar::BredStandLength, n);
         }

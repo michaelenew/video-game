@@ -1204,6 +1204,9 @@ mod tests {
         if let Some(list) = crate::platform::env("BAKE_STAND") {
             let len = crate::platform::env_parsed::<i32>("BAKE_STAND_LEN").unwrap_or_default();
             sim::oven::set_scalar(sim::oven::Scalar::BredStandLength, len);
+            if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_COLLAR") {
+                sim::oven::set_scalar(sim::oven::Scalar::BredCollar, n);
+            }
             let kind = sim::breed::homes::FIRST_HUNT;
             for pick in list.split(',').filter_map(|k| k.trim().parse::<i32>().ok()) {
                 sim::oven::set_scalar(sim::oven::Scalar::BredStand, pick);

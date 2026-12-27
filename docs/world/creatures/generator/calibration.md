@@ -45,7 +45,28 @@ for); whether the generator has since been changed to produce it (and the commit
   into two ear-like fans swept back.
 - **Judgment:** "the 33:5 seed looks better with the frill all the way around. It reads more triceratops. You can
   add a heavier head."
-- **Hand change:** to be filled in by whoever makes it: the frill's shape and the head's size, as numbers.
+- **Hand change (numbers, stand path, 33:5 at 5 m):**
+  - *Frill before:* the flesh rule (`flesh::frill`) replaced the plan's disc (half-extents 0.13 along x 0.95 wide 0.95 tall,
+    a 1.9 m disc) with two boxes leaned back `BredFrillLean` 0.04 turns (14 degrees): a plate half 0.10 x 0.76 x 0.53
+    (wide = plan width x `BredFrillWide` 0.80, tall = plan height x `BredFrillTall` 0.83, never more than
+    `BredFrillCap` 2.66 x the trunk's half-width) and a root half 0.13 x 0.38 x 0.33. Seen from the side and front these
+    read as two swept ear-like fans.
+  - *Frill after:* the plan's disc is kept whole (0.13 x 0.95 x 0.95), all the way round the head. Rule
+    `flesh::collared(g)`: `Crown::Frill`, and flesh by the gene (`menace.flesh`) or on the stand path, and not one of the
+    24 FLESHED rows (they are identical); knob `BredCollar` (new, 1 = on, 0 = the fans; default 1).
+  - *Head before:* head box half 0.38 long x 0.30 wide x 0.30 tall (0.76 x 0.61 x 0.61 m), muzzle half 0.35 x 0.18.
+    *After:* head half 0.57 x 0.46 x 0.46 (1.14 x 0.92 x 0.92 m) by new knob `BredHeadHeavy` 1.5 (default 1.5, range 1 to 2),
+    applied to the skull's `Cut::head` when collared; muzzle half 0.52 x 0.27, jaw half 0.64 (follow it). Chosen
+    to land on the 0.9 m the coordinator asked for (0.9 to 1.0 m); only 1.5 was tried, so it is a guess, not a fit.
+  - *Seen:* `seed_33_5_frill_head_before.jpg` and `seed_33_5_frill_head_after.jpg` (grown skin + flesh, side, front,
+    three-quarter, fighter beside).
 - **Reading:** a frill reads best as a full collar round the head (a ceratopsian's), not as fans; a hunter of
-  this size wants a head heavier than the 0.6 m the genome gave it. Evidence for how the flesh rule treats a
-  frill, and for a head-mass term tied to body size and diet.
+  this size wants a head heavier than the 0.6 m the genome gave it. For it to come out unaided: the flesh rule
+  would have to keep a `Crown::Frill` disc whole when the body is large and the frill is wide against the head (the
+  fans were a rule written for the 24 rows, where the frill hid the body from in front), and the genome would need a
+  head-mass value tied to body length and diet (a 5 m hunter's head is about 0.9 m, 18 % of its length; the genome
+  gave 0.6 m, 12 %). Evidence for a head-to-body ratio gene (or a flesh term) and for a `collar` branch of the frill
+  rule.
+- **Generator since changed to produce it:** yes, as a rule behind a knob, for frilled bodies that wear flesh by the
+  gene or on the stand path (`flesh::collared`, `BredCollar`, `BredHeadHeavy`); the 24 rows are unchanged. The head
+  weight is a constant multiplier for every collared body, not yet a function of size or diet (commit: the coordinator adds).

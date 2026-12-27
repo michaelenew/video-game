@@ -57,6 +57,23 @@ pub fn worn_by(g: &Genome) -> bool {
         || stood_row(g)
 }
 
+/// **A collar**: a frill all the way round the head, on a head heavier than the
+/// plan's (the owner, 2026-12-27: 33:5 "looks better with the frill all the way
+/// around. It reads more triceratops. You can add a heavier head."). A rule for
+/// any frilled body that wears flesh by the gene or on the stand path, and
+/// never for the 24 fleshed rows, which stay as they were.
+fn collared(g: &Genome) -> bool {
+    tuning::bred_collar()
+        && g.minors.crown == crate::breed::Crown::Frill
+        && (g.menace.flesh || stood_row(g))
+        && !FLESHED.iter().any(|&k| {
+            let mut row = TABLE[k].genome;
+            row.sliders.size = g.sliders.size;
+            row.menace.flesh = g.menace.flesh;
+            row == *g
+        })
+}
+
 /// DEV, the stand tool only (`breed::stand`, `SHOT_STAND`): **flesh by rule for
 /// any genome**. The pass reads everything from the genome (`Cut::of`); only
 /// this gate is the table's, so a stood body -- a fresh seed or a row at another
@@ -289,7 +306,11 @@ fn by(k: Fx, share: Fx) -> Fx {
 /// Reshape a built body.
 pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     let one = Fx::ONE;
-    let c = Cut::of(g, p);
+    let mut c = Cut::of(g, p);
+    let collar = collared(g);
+    if collar {
+        c.head = c.head.mul(tuning::bred_head_heavy());
+    }
     if g.has_wings() {
         wings(r);
     }
@@ -376,7 +397,8 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     if let Some(up) = c.up {
         look_ahead(r, i, up);
     }
-    if let Some(k) = plate {
+    // A collar keeps the plan's disc whole; only the rest are swept back.
+    if let Some(k) = plate.filter(|_| !collar) {
         frill(p, r, i, k);
     }
     // The skull, then its muzzle and its jaw.

@@ -5633,6 +5633,16 @@ pub fn bred_frill_cap() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFrillCap))
 }
 
+/// Whether a frilled body keeps its frill whole.
+pub fn bred_collar() -> bool {
+    oven::scalar(Scalar::BredCollar) != 0
+}
+
+/// How many times its plan's size a collared head is.
+pub fn bred_head_heavy() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadHeavy))
+}
+
 /// How far back a frill leans, in turns.
 pub fn bred_frill_lean() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFrillLean))

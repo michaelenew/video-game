@@ -62,7 +62,7 @@ done
 args=()
 for b in "$@"; do
   tag="PAINTED BOXES"
-  [ -f "crates/game/assets/bred/stand/$(printf %02d "$(pick_of "$b")")_${LEN}.bred" ] && tag="GROWN SKIN"
+  [ -f "crates/game/assets/bred/stand/$(printf %02d "$(pick_of "$b")")_${LEN}.bred" ] && tag="GROWN SKIN + FLESH"
   note=""
   case " ${SWARM:-} " in *" $b "*) note=" swarm: drawn as one tiny body" ;; esac
   args+=(-label "$b  [$tag]$note" "$TMP/$b.png")
