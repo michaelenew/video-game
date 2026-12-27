@@ -454,7 +454,7 @@ impl CameraRig {
         let stood = sim::V3::new(fx_of(self.focus[0]), fx_of(feet), fx_of(self.focus[2]));
         // Held under a cave's vault exactly as the aimed-from eye is, so the
         // two stay one point there too.
-        let eye = sim::camera::eye_under(
+        let eye = sim::camera::eye_for_drawing(
             stood,
             look,
             fx_of(around.aloft),
