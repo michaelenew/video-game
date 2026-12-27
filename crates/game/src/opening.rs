@@ -45,6 +45,8 @@ pub struct Hold {
     blank: bool,
     /// How long the first view took to build, in milliseconds.
     pub built_ms: f32,
+    /// The cover is up for a creature whose file was not in yet.
+    fetching: bool,
     frames: u32,
     /// Frames on end with everything the view needs there.
     settled: u32,
@@ -156,6 +158,7 @@ fn hold(
     maps: Res<crate::still::Maps>,
     idle: Res<PipelinesIdle>,
     loading: Res<crate::load::Loading>,
+    bodies: Option<Res<crate::beast::Bodies>>,
     mut words: Query<&mut Text, With<Words>>,
     rigs: Res<crate::models::Rigs>,
     hunter: Res<crate::hunter::Hunter>,
@@ -165,7 +168,19 @@ fn hold(
     eye: Query<Entity, With<crate::MainCamera>>,
     mut commands: Commands,
 ) {
-    let wanted = sim.cur.valley.on && !hold.lifted;
+    // A place come to before its creature's file, a hunt as much as the
+    // valley: the cover goes up, and stays until the creature is there.
+    let lacks = bodies.is_some_and(|b| crate::beast::lacks_bodies(&sim.cur, &b));
+    if lacks && !hold.fetching && !(loading.given_up() && loading.done()) {
+        *hold = Hold {
+            camera_driven: hold.camera_driven,
+            fetching: true,
+            ..Hold::default()
+        };
+    }
+    // Only the valley is streamed: a fight alone has no view to wait for.
+    let streamed = !sim.cur.valley.on || st.is_opened();
+    let wanted = (sim.cur.valley.on || hold.fetching) && !hold.lifted;
     let mut held = wanted;
     if wanted && hold.began.is_none() {
         hold.began = Some(real.elapsed_secs());
@@ -173,9 +188,9 @@ fn hold(
     if wanted {
         let (places, boxes, tiles) = st.loaded();
         let pieces = loading.pieces as usize + places + boxes + tiles;
-        let said = if !loading.bodies_grown() {
+        let said = if lacks || !loading.bodies_grown() {
             format!("Growing the creatures: {pieces} built")
-        } else if !st.is_opened() {
+        } else if !streamed {
             format!("Building the valley: {pieces} pieces")
         } else {
             format!("Almost there: {pieces} pieces built")
@@ -186,7 +201,7 @@ fn hold(
             }
         }
     }
-    if wanted && st.is_opened() && loading.done() {
+    if wanted && streamed && loading.done() {
         hold.frames += 1;
         hold.waited += real.delta_secs();
         let w = &sim.cur;
@@ -199,6 +214,7 @@ fn hold(
         let idle = idle.0.load(Ordering::Relaxed);
         if lifts(hold.settled, idle, hold.waited) {
             hold.lifted = true;
+            hold.fetching = false;
             held = false;
             crate::platform::log(&format!(
                 "opening: cover lifts {} frames after the view was built, held {:.0} ms{}",
@@ -212,7 +228,7 @@ fn hold(
             ));
         }
     }
-    if !sim.cur.valley.on {
+    if !sim.cur.valley.on && !hold.fetching {
         // A world with no map to stream has nothing to wait for; the next
         // valley is opened afresh.
         hold.lifted = false;
@@ -224,7 +240,7 @@ fn hold(
     hold.held = held;
     // The world is drawn again once all of it is there, so that the settled
     // frames before the cover lifts draw it, shadows and all.
-    let blank = held && !(st.is_opened() && loading.done());
+    let blank = held && !(streamed && loading.done());
     if blank != hold.blank {
         hold.blank = blank;
         for eye in &eye {

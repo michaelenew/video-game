@@ -1444,15 +1444,7 @@ impl Hands {
     fn on_top(&self, w: &World, me: &Player, at: V3) -> bool {
         let stones = sim::stones::gather(&w.players);
         let ground = w.terrain();
-        let scene = sim::aim::Scene {
-            stones: &stones,
-            players: &w.players,
-            effects: &w.effects,
-            quarry: &w.monsters,
-            critters: &w.critters,
-            bred: w.bred_view(),
-            arena: &ground,
-        };
+        let scene = w.scene(&stones, &ground);
         let look = self.look(me, at, 0);
         sim::aim::sight(self.who, look, SIGHT_REACH, &scene).aboard
     }

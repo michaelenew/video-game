@@ -20,7 +20,7 @@
 //! fire and cut are obeyed, the flying fly, and each far end is read off the
 //! creature it is in, to be pulled on next frame.
 
-use crate::aim::{self, Contact, Scene};
+use crate::aim::{self, Contact};
 use crate::arena::Terrain;
 use crate::breed::quarry;
 use crate::cart::{Cart, FarEnd, Iron, IronState, line};
@@ -338,15 +338,7 @@ impl World {
     /// Where an iron of engine `k` would go, aimed by `seat`.
     fn iron_aim(&self, k: usize, seat: usize, look: Input, ground: &Terrain) -> aim::Path {
         let field = stones::gather(&self.players);
-        let scene = Scene {
-            stones: &field,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: ground,
-        };
+        let scene = self.scene(&field, ground);
         aim::iron_path(
             seat,
             look,
@@ -411,15 +403,7 @@ impl World {
         let owner = iron.slot;
         let met = {
             let field = stones::gather(&self.players);
-            let scene = Scene {
-                stones: &field,
-                players: &self.players,
-                effects: &self.effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: ground,
-            };
+            let scene = self.scene(&field, ground);
             aim::iron_meets(leg, t::cart_iron_girth(), owner, &scene)
         };
         let Some(met) = met else {

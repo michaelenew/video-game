@@ -767,15 +767,7 @@ fn a_path_runs_into_a_bred_creature_and_a_shot_hurts_it() {
         let path = Path { from, to: mid };
         let ground = w.terrain();
         let stones = sim::stones::gather(&w.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &w.players,
-            effects: &w.effects,
-            quarry: &w.monsters,
-            critters: &w.critters,
-            bred: w.bred_view(),
-            arena: &ground,
-        };
+        let scene = w.scene(&stones, &ground);
         let met = aim::first_along(path, Fx::ZERO, 0, &scene, Targets::none().quarry(true));
         assert!(
             matches!(met, Some(Contact::Bred { slot: s, .. }) if s == slot),
@@ -835,15 +827,7 @@ fn what_a_path_costs_against_the_dozen() {
     };
     let ground = w.terrain();
     let stones = sim::stones::gather(&w.players);
-    let scene = aim::Scene {
-        stones: &stones,
-        players: &w.players,
-        effects: &w.effects,
-        quarry: &w.monsters,
-        critters: &w.critters,
-        bred: w.bred_view(),
-        arena: &ground,
-    };
+    let scene = w.scene(&stones, &ground);
     let time = |from: V3, to: V3| {
         let path = Path { from, to };
         let n = 2000;
