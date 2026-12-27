@@ -42,7 +42,9 @@ pub fn script(slug: &str) -> Option<&'static [Step]> {
 
 /// The script of a part of the gauntlet, the Reaver's hard course.
 pub fn gauntlet(slug: &str, section: u8) -> Option<&'static [Step]> {
-    (slug == "gauntlet").then(|| reaver::parts(section)).flatten()
+    (slug == "gauntlet")
+        .then(|| reaver::parts(section))
+        .flatten()
 }
 
 /// This frame of a script.
