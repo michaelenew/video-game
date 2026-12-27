@@ -3154,3 +3154,14 @@ Picture rebuilds 7 to 44 s where 91 to 150; the page rebuilds in 20 to 25 s
 where 376 to 512, a quick page load 8 min 29 s. The quick page is not the
 published build: --full before main. --full not run since; the gate does not
 use the quicker build yet.
+
+## 2026-12-27 00:10Z: the camp under the wall
+
+Merged Underfall 04680caee (offer at 2c5ad497a; after it pictures and status
+only), which held the line 5edae49f exactly, so taken on its gate: PASS 992 s,
+3,926 passed; quick page exit 0 in 882 s; --full NOT run. The courses now
+stand in a camp at the foot of a city wall with one shut gate; the bowl's
+ridges set you back. With it: Systems' Lever mend e86f33dc, Look's drawing
+a80e2ddf. Course by link usable after 55 s on a machine with no graphics card.
+Wrong, as Underfall names it: things nearly black seen from the far end,
+pink fence posts, outlines through canvas, the morph in the yard. Not played.
