@@ -53,6 +53,20 @@ pub fn worn_by(g: &Genome) -> bool {
         && FLESHED
             .iter()
             .any(|&k| TABLE[k].genome.sliders.size == g.sliders.size && TABLE[k].genome == *g)
+        || stood_row(g)
+}
+
+/// DEV, the stand tool only (`breed::stand`, `SHOT_STAND`): **flesh by rule for
+/// any genome**. The pass reads everything from the genome (`Cut::of`); only
+/// this gate is the table's, so a stood body -- a fresh seed or a row at another
+/// length -- is fleshed as the rows are. Off unless a stand knob is set, so the
+/// world and the search never see it.
+fn stood_row(g: &Genome) -> bool {
+    let _ = g;
+    tuning::bred_flesh()
+        && (tuning::bred_stand() != 0
+            || (0..3).any(|i| tuning::bred_stand_slot(i) != 0)
+            || tuning::bred_stand_length() != 0)
 }
 
 /// The mass where a leg meets the trunk, by station and side.
