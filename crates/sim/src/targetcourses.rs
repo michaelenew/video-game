@@ -165,7 +165,7 @@ const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
 }
 
-pub static COURSES: [Course; 25] = [
+pub static COURSES: [Course; 26] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -881,5 +881,47 @@ pub static COURSES: [Course; 25] = [
             },
         ],
         measured: 680,
+    },
+    Course {
+        slug: "tower",
+        name: "The tower",
+        class: Class::ShadowReaver,
+        line: "Use Space and the left button together to drive up onto the low top.",
+        start: (-1000, -100),
+        face: (100, -400),
+        targets: &[
+            // The drive, up onto the three metre top.
+            of_wave(&[DRIVE], 300, 580, -900, 0),
+            // On it: the tumble, the whirl in the air, then off the edge and
+            // the dive.
+            of_wave(&[TUMBLED], 430, 300, -1100, 1),
+            of_wave(&[WHIRLED], 430, 480, -1100, 1),
+            of_wave(&[DIVE], 750, 0, -1040, 1),
+            // Across the floor: a blade thrown, the shadow sent and the dash
+            // to it, then the drive up onto the five metre top.
+            of_wave(&[THROWN], 1400, 40, -800, 2),
+            of_wave(&[DRIVE], 1650, 660, -710, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (100, -400),
+                line: "Use Space and the left button together to drive up onto the low top.",
+                fails: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (900, -900),
+                line: "Tumble with Space and the middle button, whirl your shadow with the right button in the air, then step off and dive with the left button. If you take too long you go back to the start of this part.",
+                fails: &[Fail::Slow(300)],
+            },
+            Section {
+                at: (750, -1040),
+                face: (1900, -700),
+                line: "Throw a blade, send your shadow and dash to it, then drive up onto the high top. If you take too long you go back to the start of this part.",
+                fails: &[Fail::Slow(300)],
+            },
+        ],
+        measured: 438,
     },
 ];

@@ -37,6 +37,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "tumble" => Some(&BLADES),
         "shadow" => Some(&SHADOW),
         "mark_and_cut" => Some(&MARKS),
+        "tower" => Some(&TOWER),
         _ => None,
     }
 }
@@ -194,4 +195,28 @@ const GAUNTLET_THREE: [super::Step; 17] = [
     super::Step(36, 0, [1650, 500, -650]),
     super::Step(50, In::SPACE | In::LEFT, [1650, 500, -650]),
     super::Step(60, 0, [1650, 500, -650]),
+];
+
+const TOWER: [super::Step; 21] = [
+    super::Step(20, 0, [100, 0, -400]),
+    super::Step(90, In::W, [300, 0, -550]),
+    super::Step(4, 0, [300, 300, -900]),
+    super::Step(40, In::SPACE | In::LEFT, [300, 300, -900]),
+    super::Step(40, 0, [300, 100, -900]),
+    super::Step(2, In::SPACE | In::MIDDLE, [900, 300, -900]),
+    super::Step(16, 0, [900, 300, -900]),
+    super::Step(2, In::RIGHT, [900, 100, -900]),
+    super::Step(40, 0, [900, 100, -900]),
+    super::Step(30, In::W, [900, 100, -1000]),
+    super::Step(2, In::LEFT, [760, 0, -1040]),
+    super::Step(40, 0, [760, 0, -1040]),
+    super::Step(2, In::MIDDLE, [1400, 0, -800]),
+    super::Step(20, 0, [1400, 0, -800]),
+    super::Step(30, In::W, [1500, 0, -750]),
+    super::Step(30, In::RIGHT, [1550, 0, -750]),
+    super::Step(7, In::SHIFT | In::W, [1550, 100, -750]),
+    super::Step(30, 0, [1900, 500, -700]),
+    super::Step(40, In::SPACE | In::LEFT, [1900, 500, -700]),
+    super::Step(60, In::W, [1900, 100, -700]),
+    super::Step(30, 0, [1900, 100, -700]),
 ];
