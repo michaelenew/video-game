@@ -136,6 +136,7 @@ const RACED: Mark = Mark::of(Click::Left, Use::Held);
 const FLAME: Mark = Mark::of(Click::Middle, Use::Any);
 const CARPET: Mark = Mark::of(Click::Middle, Use::Air);
 const WIND: Mark = Mark::of(Click::Right, Use::Any);
+const UPDRAFTED: Mark = Mark::of(Click::Right, Use::Takeoff);
 const GALE: Mark = Mark::of(Click::Right, Use::Air);
 const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
 
@@ -802,11 +803,11 @@ pub static COURSES: [Course; 24] = [
             // The pillar, and the updraft up onto the low top.
             of_wave(&[FLAME], -270, 40, 0, 0),
             of_wave(&[FLAME], -190, 40, -80, 0),
-            of_wave(&[WIND], 320, 40, -620, 0),
+            of_wave(&[UPDRAFTED], 320, 40, -620, 0),
             // On the top: a ball. Then the updraft across, a gale from the top
             // of it.
             of_wave(&[WIND], 470, 300, -900, 1),
-            of_wave(&[WIND], 570, 700, -870, 1),
+            of_wave(&[UPDRAFTED], 570, 700, -870, 1),
             of_wave(&[GALE], 1440, 610, -760, 1),
             // On the five metre top: a pillar; then down, a ball, and one to
             // leave be.
@@ -824,8 +825,8 @@ pub static COURSES: [Course; 24] = [
             Section {
                 at: (300, -900),
                 face: (1900, -700),
-                line: "Fly across the gap to the high top and throw a gale at the top. If you take too long you go back to the start of this part.",
-                fails: &[Fail::Slow(240)],
+                line: "Fly across the gap to the high top and throw a gale at the top. If you touch the ground or take too long you go back to the start of this part.",
+                fails: &[Fail::Below(250), Fail::Slow(240)],
             },
             Section {
                 at: (1900, -700),
