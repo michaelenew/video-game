@@ -7350,6 +7350,21 @@ pub fn first_hunt_health() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntHealth))
 }
 
+/// The quarry's size slider (the generator's `sliders.size`).
+pub fn first_hunt_size() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntSize))
+}
+
+/// The quarry's mass slider.
+pub fn first_hunt_mass() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntMass))
+}
+
+/// The quarry's gland glow.
+pub fn first_hunt_glow() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntGlow))
+}
+
 /// The frames it stands spent after each flash, over its pause.
 pub fn first_hunt_rest() -> i32 {
     oven::scalar(Scalar::FirstHuntRest)

@@ -46,7 +46,7 @@
 //! hit it, and its other abilities (effects, bolts, gusts) do not yet.
 
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use super::actor::{Act, Actor, Surface};
 use super::brain::{Brain, Choice, LEAN, Lean};
@@ -126,7 +126,7 @@ pub fn drawn_in(arena: crate::arena::ArenaId) -> std::ops::Range<usize> {
 /// the first hunt's animal ([`homes::FIRST_HUNT`]), which is no row. What
 /// indexes anything baked or painted a row.
 pub const fn row_of(kind: usize) -> usize {
-    if kind == homes::FIRST_HUNT {
+    if homes::is_first_hunt_kind(kind) {
         homes::TEACHER
     } else {
         kind
@@ -135,8 +135,10 @@ pub const fn row_of(kind: usize) -> usize {
 
 /// How many derived halves there are: the rows, the quarry's tail and the
 /// first hunt's animal.
-const DERIVED: usize = ALL + 2;
+const DERIVED: usize = ALL + 5;
 const _: () = assert!(homes::FIRST_HUNT == ALL + 1);
+const _: () = assert!(homes::FIRST_SMALL[0] == ALL + 2 && homes::FIRST_SMALL[2] == ALL + 4);
+const _: () = assert!(homes::FIRST_SMALL[2] + 1 == DERIVED);
 
 /// **How the first small hunt stands** in a world ([`Pool::first_hunt`]). Its
 /// animal has no bit of [`Pool::slain`] (they are all rows'), so its death is
@@ -484,6 +486,10 @@ pub struct Pool {
     /// [`homes::FIRST_HUNT`] may wake in this world of the valley, and whether
     /// it has been killed.
     pub first_hunt: FirstHunt,
+    /// **Which of the first hunt's three small ones are dead**, a bit each
+    /// ([`homes::FIRST_SMALL`]); cleared by `begin_first_hunt`. Hashed only
+    /// when set.
+    pub first_small: u8,
 }
 
 impl Pool {
@@ -494,12 +500,14 @@ impl Pool {
         carcasses: [Carcass::NONE; CARCASSES],
         on: false,
         first_hunt: FirstHunt::Off,
+        first_small: 0,
     };
 
     /// Whether anything of it need be hashed: a place that has woken nobody
     /// and lost nobody hashes as it did before there were any.
     pub fn stirring(&self) -> bool {
         self.first_hunt != FirstHunt::Off
+            || self.first_small != 0
             || self.slain != 0
             || self.wounds != [0; 2]
             || self.live.iter().any(Live::here)
@@ -509,6 +517,8 @@ impl Pool {
     pub fn is_slain(&self, kind: usize) -> bool {
         if kind == homes::FIRST_HUNT {
             self.first_hunt == FirstHunt::Won
+        } else if let Some(i) = homes::first_small_index(kind) {
+            self.first_small >> i & 1 != 0
         } else {
             kind < ALL && self.slain >> kind & 1 != 0
         }
@@ -518,7 +528,12 @@ impl Pool {
     /// and tells of the creatures goes over these.
     pub fn drawn(&self, arena: crate::arena::ArenaId) -> impl Iterator<Item = usize> + use<> {
         let first = self.first_hunt != FirstHunt::Off && !crate::underfall::is(arena);
-        drawn_in(arena).chain(first.then_some(homes::FIRST_HUNT))
+        drawn_in(arena).chain(
+            first
+                .then_some(homes::FIRST_HUNT)
+                .into_iter()
+                .chain(first.then_some(homes::FIRST_SMALL).into_iter().flatten()),
+        )
     }
 
     /// **Which of the ones a scene is about are dead and done with**
@@ -734,7 +749,7 @@ impl Pool {
         let gone = !self.on
             || self.is_slain(kind)
             || (kind < KINDS && RELICTS >> kind & 1 != 0)
-            || (kind == homes::FIRST_HUNT && self.first_hunt == FirstHunt::Off);
+            || (homes::is_first_hunt_kind(kind) && self.first_hunt == FirstHunt::Off);
         (!gone && self.slot_of(kind).is_none()).then(|| {
             born(
                 kind,
@@ -857,6 +872,9 @@ impl Pool {
         if self.first_hunt != FirstHunt::Off {
             put(0xF1257 | (self.first_hunt as u64) << 32);
         }
+        if self.first_small != 0 {
+            put(0xF1258 | (self.first_small as u64) << 32);
+        }
         // A pool nobody has hurt and sent to rest hashes as it did.
         if self.wounds != [0; 2] {
             put(self.wounds[0]);
@@ -963,15 +981,25 @@ struct Posed {
 impl Kind {
     fn build(kind: usize, edits: u32) -> Kind {
         crate::lazy::note();
-        let genome = genome_of(kind);
+        // The quarry's is made from the knobs as it is built (a change of
+        // them builds it again); the rest are fixed.
+        let big;
+        let genome = if kind == homes::FIRST_HUNT {
+            big = quarry_genome();
+            &big
+        } else {
+            genome_of(kind)
+        };
         let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
         let mut actor = actor;
-        if kind == homes::FIRST_HUNT {
+        if homes::is_first_hunt_kind(kind) {
             // **One attack**: its flash. The body and everything else are the
-            // teacher's.
+            // teacher's. The small ones keep none: `flash` is false for them.
+            let quarry = kind == homes::FIRST_HUNT;
             let mut n = 0;
             for k in 0..actor.kit_len {
-                let flash = actor.kit[k].is_some_and(|(s, _)| s.kind == build::MoveKind::Conjure);
+                let flash =
+                    quarry && actor.kit[k].is_some_and(|(s, _)| s.kind == build::MoveKind::Conjure);
                 if flash {
                     actor.kit.swap(n, k);
                     n += 1;
@@ -1110,7 +1138,10 @@ pub fn warm_wood() {
     warm_rows(KINDS..ALL);
     // And the first hunt's animal, which a world of the valley may be asked
     // for on any frame (`World::begin_first_hunt`).
-    with_kind(homes::FIRST_HUNT, |_| ());
+    for kind in homes::FIRST_HUNT..=homes::FIRST_SMALL[2] {
+        with_kind(kind, |_| ());
+    }
+    genome_of(homes::FIRST_HUNT);
 }
 
 fn warm_rows(rows: std::ops::Range<usize>) {
@@ -1203,7 +1234,23 @@ pub fn genome_of(kind: usize) -> &'static Genome {
     if kind == quarry::QUARRY {
         return &quarry::GENOME;
     }
+    if kind == homes::FIRST_HUNT {
+        static BIG: OnceLock<Genome> = OnceLock::new();
+        return crate::lazy::table(&BIG, quarry_genome);
+    }
     &TABLE[row_of(kind)].genome
+}
+
+/// **The first hunt's quarry's body**: the cavern teacher's (row
+/// [`homes::TEACHER`], itself untouched), bigger, heavier and with a brighter
+/// gland, from [`tuning::first_hunt_size`], [`tuning::first_hunt_mass`] and
+/// [`tuning::first_hunt_glow`].
+fn quarry_genome() -> Genome {
+    let mut g = TABLE[homes::TEACHER].genome;
+    g.sliders.size = tuning::first_hunt_size();
+    g.sliders.mass = tuning::first_hunt_mass();
+    g.organ.glow = tuning::first_hunt_glow();
+    g
 }
 
 /// A move of a kit.
@@ -1560,8 +1607,8 @@ fn lost_of(l: &Live) -> u8 {
 fn heading(kind: usize, lid: bool) -> Fx {
     // The first hunt's animal looks at the town's valley gate, where its
     // hunter comes from.
-    if kind == homes::FIRST_HUNT {
-        let (x, z) = homes::FIRST_HUNT_MARK;
+    if homes::is_first_hunt_kind(kind) {
+        let (x, z) = homes::home(kind);
         let (gx, gz) = homes::FIRST_HUNT_GATE;
         return crate::math::atan2_turns(Fx::from_int(gz - z), Fx::from_int(gx - x));
     }
@@ -2230,14 +2277,14 @@ impl Pool {
             // nobody on their feet within `first_hunt_left` of its mark, so
             // that one knocked out and stood up at the gate meets it fresh.
             // It walks home, and rests like any other once it is far behind.
-            if l.kind as usize == homes::FIRST_HUNT && l.alive() {
+            if homes::is_first_hunt_kind(l.kind as usize) && l.alive() {
                 let mark = home_flat(homes::FIRST_HUNT, map_origin);
                 let reach = tuning::first_hunt_left();
                 if !fighters
                     .iter()
                     .any(|f| crate::math::wide_flat_dist(f.at, mark) <= reach)
                 {
-                    self.live[slot].health = health_of(homes::FIRST_HUNT) as i16;
+                    self.live[slot].health = health_of(l.kind as usize) as i16;
                     *home = send(&self.live[slot], true);
                 }
             }
@@ -2257,7 +2304,7 @@ impl Pool {
         let mut reach: [Option<(Fx, bool)>; DERIVED] = [None; DERIVED];
         for (kind, r) in reach.iter_mut().enumerate() {
             let here = kinds.contains(&kind)
-                || (kind == homes::FIRST_HUNT && self.first_hunt != FirstHunt::Off);
+                || (homes::is_first_hunt_kind(kind) && self.first_hunt != FirstHunt::Off);
             if !here || self.is_slain(kind) || (kind < KINDS && RELICTS >> kind & 1 != 0) {
                 continue;
             }
@@ -2399,6 +2446,8 @@ impl Pool {
             let kind = l.kind as usize;
             if kind == homes::FIRST_HUNT {
                 self.first_hunt = FirstHunt::Won;
+            } else if let Some(i) = homes::first_small_index(kind) {
+                self.first_small |= 1 << i;
             } else {
                 self.slain |= 1u64 << kind;
                 if run::FOES >> kind & 1 != 0 {

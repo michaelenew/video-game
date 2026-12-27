@@ -642,7 +642,10 @@ impl World {
         }
         self.keep_the_wood();
         self.bred.first_hunt = world::FirstHunt::Laid;
-        self.bred.forget(homes::FIRST_HUNT, self.map_origin());
+        self.bred.first_small = 0;
+        for kind in homes::FIRST_HUNT..=homes::FIRST_SMALL[2] {
+            self.bred.forget(kind, self.map_origin());
+        }
         if self.hunting() && self.den_id() == crate::valley::ranges::SOUTH_BANK {
             self.calm();
         }

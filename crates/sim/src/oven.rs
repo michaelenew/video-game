@@ -1887,6 +1887,9 @@ scalars! {
     TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
     TeachFrom,        "Bred creatures", "The one that teaches the dodge: it opens with its flash at anybody this near (m)", Fixed, 0, fx(30,1);
     FirstHuntHealth,  "Bred creatures", "The first small hunt's animal: its health, in times the teacher's", Fixed, fx(1,2), fx(6,1);
+    FirstHuntSize,    "Bred creatures", "The first small hunt's quarry: its size slider (0.56 is about 5 m long, the teacher's 2.1 m)", Fixed, fx(1,5), fx(4,5);
+    FirstHuntMass,    "Bred creatures", "The first small hunt's quarry: its mass slider, how heavy its plates read", Fixed, fx(1,5), fx(1,1);
+    FirstHuntGlow,    "Bred creatures", "The first small hunt's quarry: how bright its gland burns", Fixed, fx(1,5), fx(1,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
     QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);

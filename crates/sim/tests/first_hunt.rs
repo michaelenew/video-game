@@ -5,7 +5,7 @@
 
 use sim::breed::actor::Actor;
 use sim::breed::build::MoveKind;
-use sim::breed::homes::{self, FIRST_HUNT, FIRST_HUNT_MARK, TEACHER, TEACHER_HOME};
+use sim::breed::homes::{self, FIRST_HUNT, FIRST_HUNT_MARK, FIRST_SMALL, TEACHER, TEACHER_HOME};
 use sim::breed::world::{self, FirstHunt};
 use sim::class::MOVERS;
 use sim::valley::ranges::{self, Temperament};
@@ -61,7 +61,144 @@ fn its_one_attack_is_the_teachers_flash() {
     assert_eq!(flash.kind, MoveKind::Conjure);
     assert_eq!(flash.startup, tuning::teach_warning());
     assert_eq!(flash.damage, tuning::teach_damage());
-    assert_eq!(world::genome_of(FIRST_HUNT), world::genome_of(TEACHER));
+    // The teacher's body: the same shape, only bigger, heavier and brighter.
+    let (q, t) = (world::genome_of(FIRST_HUNT), world::genome_of(TEACHER));
+    assert_eq!((q.stance, q.head, q.minors), (t.stance, t.head, t.minors));
+    assert!(q.sliders.size > t.sliders.size && q.sliders.mass > t.sliders.mass);
+    assert!(q.organ.glow > t.organ.glow);
+    for small in FIRST_SMALL {
+        assert_eq!(world::genome_of(small), t);
+    }
+}
+
+/// **The quarry is the big one and the small ones are the teacher's size.**
+#[test]
+fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
+    let m = |v: Fx| f(v);
+    let (len, high) = world::size_of(FIRST_HUNT);
+    assert!((4.5..=5.5).contains(&m(len)), "{} m long", m(len));
+    assert!((2.8..=3.6).contains(&m(high)), "{} m high", m(high));
+    let (tl, th) = world::size_of(TEACHER);
+    for small in FIRST_SMALL {
+        let (l, h) = world::size_of(small);
+        assert_eq!((l, h), (tl, th));
+        assert!((1.9..=2.3).contains(&m(l)), "{} m long", m(l));
+        assert_eq!(world::health_of(small), world::health_of(TEACHER));
+        let (moves, n) = world::moves_of(small);
+        assert_eq!(n, 0, "{moves:?}");
+        assert!(moves.iter().all(Option::is_none));
+    }
+}
+
+/// **Three small ones lie 12 to 25 m from the quarry's mark**, apart from one
+/// another, and wake only where the hunt is laid.
+#[test]
+fn three_small_ones_lie_near_the_mark_and_only_where_laid() {
+    let (mx, mz) = mark();
+    let mut seen = Vec::new();
+    for small in FIRST_SMALL {
+        let (x, z) = homes::home(small);
+        let d = ((x as f32 - mx).powi(2) + (z as f32 - mz).powi(2)).sqrt();
+        assert!((12.0..=25.0).contains(&d), "{small} is {d} m off");
+        assert!(homes::is_first_hunt_kind(small));
+        assert!(!seen.contains(&(x, z)));
+        seen.push((x, z));
+    }
+    assert!(homes::is_first_hunt_kind(FIRST_HUNT) && !homes::is_first_hunt_kind(TEACHER));
+    // Standing among them, all four are awake (the pool's limit).
+    let mut w = World::first_hunt(PAIR).seated(1);
+    let (x, z) = homes::home(FIRST_SMALL[1]);
+    stand(&mut w, x as f32, z as f32);
+    idle(&mut w, 2);
+    let awake: Vec<_> = w
+        .bred
+        .live
+        .iter()
+        .filter(|l| l.here())
+        .map(|l| l.kind as usize)
+        .collect();
+    assert!(FIRST_SMALL.iter().all(|k| awake.contains(k)), "{awake:?}");
+    // And in a valley that did not ask, none of them is anywhere.
+    let mut plain = World::arrive(
+        PAIR,
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::MOUTH,
+        Some(0),
+        1,
+    );
+    stand(&mut plain, x as f32, z as f32);
+    idle(&mut plain, 30);
+    assert!(plain.bred.live.iter().all(|l| !l.here()));
+}
+
+/// **Killing a small one does not end the hunt; killing the quarry does**, and
+/// laying the hunt again brings the small ones back.
+#[test]
+fn a_small_one_dying_is_not_the_hunt_won() {
+    let mut w = World::first_hunt(PAIR).seated(1);
+    let (x, z) = homes::home(FIRST_SMALL[0]);
+    stand(&mut w, x as f32, z as f32);
+    idle(&mut w, 2);
+    let slot = w.bred.slot_of(FIRST_SMALL[0]).expect("awake");
+    w.bred.hurt(slot, 100_000);
+    assert!(w.bred.is_slain(FIRST_SMALL[0]));
+    assert!(!w.bred.is_slain(FIRST_SMALL[1]) && !w.bred.is_slain(FIRST_HUNT));
+    assert!(!w.first_hunt_won() && w.bred.slain == 0);
+    idle(&mut w, 120);
+    assert!(!w.first_hunt_won());
+    // The quarry, on its mark, does.
+    let (mx, mz) = mark();
+    stand(&mut w, mx, mz + 6.0);
+    idle(&mut w, 2);
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    w.bred.hurt(slot, 100_000);
+    assert!(w.first_hunt_won() && w.bred.is_slain(FIRST_SMALL[0]));
+    // Laid again: all of it is back.
+    w.begin_first_hunt();
+    assert!(!w.first_hunt_won() && w.bred.first_small == 0);
+    assert!(FIRST_SMALL.iter().all(|&k| !w.bred.is_slain(k)));
+}
+
+/// **What the small ones do** when a fighter comes near: printed, and bounded
+/// (they hurt nobody, and do not leave their meadow).
+#[test]
+fn the_small_ones_are_harmless() {
+    let mut w = World::first_hunt(PAIR).seated(1);
+    let (x, z) = homes::home(FIRST_SMALL[0]);
+    stand(&mut w, x as f32 + 5.0, z as f32);
+    idle(&mut w, 2);
+    let start: Vec<_> = FIRST_SMALL
+        .iter()
+        .map(|&k| {
+            w.bred.live[w.bred.slot_of(k).expect("awake")]
+                .pos()
+                .add(w.map_origin())
+        })
+        .collect();
+    let health = w.players[0].health;
+    for k in 0..1200 {
+        stand(&mut w, x as f32 + 5.0, z as f32);
+        w.players[0].health = health;
+        idle(&mut w, 1);
+        for (i, &kind) in FIRST_SMALL.iter().enumerate() {
+            let l = w.bred.live[w.bred.slot_of(kind).expect("awake")];
+            let at = l.pos().add(w.map_origin());
+            if k % 300 == 0 {
+                println!(
+                    "frame {k} small {i}: act {} at ({:.1}, {:.1}) moved {:.1} m from its start",
+                    l.act,
+                    f(at.x),
+                    f(at.z),
+                    f(at.sub(start[i]).flat_len())
+                );
+            }
+            assert!(
+                f(at.sub(start[i]).flat_len()) < 40.0,
+                "small {i} wandered off"
+            );
+        }
+    }
+    assert_eq!(w.players[0].health, health);
 }
 
 /// **The cavern's own row 30 is what it was**: the whole kit its genes build,
@@ -81,9 +218,12 @@ fn the_caverns_teacher_is_unchanged_and_shares_no_death() {
         .add(tuning::bred_health_length().mul(length))
         .to_int();
     assert_eq!(world::health_of(TEACHER), health);
-    let more = Fx::from_int(health)
-        .mul(tuning::first_hunt_health())
+    // Its own, bigger body's length, times the knob.
+    let big = sim::breed::build::proportions(world::genome_of(FIRST_HUNT)).len;
+    let more = tuning::bred_health()
+        .add(tuning::bred_health_length().mul(big))
         .to_int();
+    let more = Fx::from_int(more).mul(tuning::first_hunt_health()).to_int();
     assert_eq!(world::health_of(FIRST_HUNT), more);
     assert_eq!(homes::home(TEACHER), TEACHER_HOME);
 
@@ -215,7 +355,7 @@ fn nothing_else_hostile_is_within_45_m() {
         assert!(!w.hunting(), "a hunt began at step {k}");
         assert!(w.monsters.iter().all(Option::is_none) && w.pack.is_none());
         for l in w.bred.live.iter().filter(|l| l.here()) {
-            assert_eq!(l.kind as usize, FIRST_HUNT);
+            assert!(homes::is_first_hunt_kind(l.kind as usize), "{}", l.kind);
         }
     }
 }

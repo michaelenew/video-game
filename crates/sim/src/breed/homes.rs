@@ -30,6 +30,34 @@ use super::world::{ALL, KINDS};
 /// [`ALL`]).
 pub const FIRST_HUNT: usize = ALL + 1;
 
+/// **The three small ones that live near the first hunt's quarry**: the
+/// teacher's own body at its own size (the quarry is the bigger, badder
+/// version of it), with no attacks at all, so they are no danger to anybody.
+/// Numbered right after [`FIRST_HUNT`], laid and woken only where it is
+/// ([`super::world::Pool::first_hunt`]). Their deaths are kept apart from the
+/// quarry's ([`super::world::Pool::first_small`]).
+pub const FIRST_SMALL: [usize; 3] = [FIRST_HUNT + 1, FIRST_HUNT + 2, FIRST_HUNT + 3];
+
+/// **Where each of the small ones lies**, metres from [`FIRST_HUNT_MARK`]
+/// (`x`, `z`): a loose group 17 to 20 m west of the quarry, between it and the
+/// gate, on the meadow's flat.
+pub const FIRST_SMALL_OFFSET: [(i32, i32); 3] = [(-17, 6), (-19, -3), (-15, -12)];
+
+/// Is this kind the first hunt's quarry or one of its small ones? Every kind
+/// that is the teacher's body and no row of [`TABLE`].
+pub const fn is_first_hunt_kind(kind: usize) -> bool {
+    kind >= FIRST_HUNT && kind <= FIRST_HUNT + 3
+}
+
+/// Which of the small ones a kind is, if it is one.
+pub const fn first_small_index(kind: usize) -> Option<usize> {
+    if kind > FIRST_HUNT && kind <= FIRST_HUNT + 3 {
+        Some(kind - FIRST_HUNT - 1)
+    } else {
+        None
+    }
+}
+
 /// **Where the first hunt's animal lies**, metres of the valley map (`x`, `z`):
 /// the flat of the South Bank meadow over the shallow river (x 40 to 80, z
 /// -34 to -60; east of that the ground climbs the valley wall), seen
@@ -317,6 +345,10 @@ pub fn home(kind: usize) -> (i32, i32) {
     if kind == FIRST_HUNT {
         return FIRST_HUNT_MARK;
     }
+    if let Some(i) = first_small_index(kind) {
+        let (dx, dz) = FIRST_SMALL_OFFSET[i];
+        return (FIRST_HUNT_MARK.0 + dx, FIRST_HUNT_MARK.1 + dz);
+    }
     match SETTLED.iter().find(|s| s.0 == kind) {
         Some(s) => s.1,
         None => super::ecology_baked::PLACED[kind].home,
@@ -375,9 +407,15 @@ pub const TEACHER: usize = 30;
 pub const TEACHER_HOME: (i32, i32) = (56, 94);
 
 /// Whether this is the teacher's body and no other's.
+/// The first hunt's quarry is: its body is the teacher's, bigger, heavier and
+/// brighter, so those three genes are not asked about.
 pub fn teaches(g: &super::Genome) -> bool {
     let t = &super::bred::TABLE[TEACHER].genome;
-    t.sliders.size == g.sliders.size && t == g
+    let mut same = *g;
+    same.sliders.size = t.sliders.size;
+    same.sliders.mass = t.sliders.mass;
+    same.organ.glow = t.organ.glow;
+    same == *t
 }
 
 /// Where the first hunt's hunter comes from, metres of the valley map: just
