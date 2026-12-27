@@ -164,7 +164,7 @@ const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
 }
 
-pub static COURSES: [Course; 23] = [
+pub static COURSES: [Course; 24] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -787,5 +787,53 @@ pub static COURSES: [Course; 23] = [
             },
         ],
         measured: 640,
+    },
+    // **The Elementalist's fifth**: a place only her updraft crosses. The
+    // yard's three metre top, and the five metre top 12 m past it, with the
+    // floor between them the drop.
+    Course {
+        slug: "ride",
+        name: "The ride",
+        class: Class::Elementalist,
+        line: "Press Space and the right button together to fly up and across the gap.",
+        start: (-1000, -100),
+        face: (0, 0),
+        targets: &[
+            // The pillar, and the updraft up onto the low top.
+            of_wave(&[FLAME], -270, 40, 0, 0),
+            of_wave(&[FLAME], -190, 40, -80, 0),
+            of_wave(&[WIND], 320, 40, -620, 0),
+            // On the top: a ball. Then the updraft across, a gale from the top
+            // of it.
+            of_wave(&[WIND], 470, 300, -900, 1),
+            of_wave(&[WIND], 570, 700, -870, 1),
+            of_wave(&[GALE], 1440, 610, -760, 1),
+            // On the five metre top: a pillar; then down, a ball, and one to
+            // leave be.
+            of_wave(&[FLAME], 1900, 500, -700, 2),
+            of_wave(&[WIND], 2720, 40, 320, 2),
+            of_wave(&[Mark::WRONG], 2580, 40, 560, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (-300, 0),
+                line: "Light a pillar with the middle button, then fly up onto the low top.",
+                fails: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Fly across the gap to the high top and throw a gale at the top. If you take too long you go back to the start of this part.",
+                fails: &[Fail::Slow(240)],
+            },
+            Section {
+                at: (1900, -700),
+                face: (2700, 300),
+                line: "Light a pillar on the high top, jump down and roll a ball. Leave the crossed one alone. If you take too long you go back to the start of this part.",
+                fails: &[Fail::Slow(200)],
+            },
+        ],
+        measured: 684,
     },
 ];
