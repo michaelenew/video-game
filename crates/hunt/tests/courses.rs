@@ -16,6 +16,14 @@ fn the_good_runner_finishes_every_course_the_same_every_time() {
             .unwrap_or_else(|| panic!("{} was not finished", c.slug));
         assert_eq!(Some(time), two.time, "{}", c.slug);
         assert!(time < c.hunter(), "{}: {time} frames", c.slug);
+        // The good time is the gold one: the script's own run earns it.
+        assert_eq!(
+            c.medal(time),
+            Some(sim::targets::Medal::Gold),
+            "{}: {time} frames against {} measured",
+            c.slug,
+            c.measured
+        );
         // The table's time is a measurement: measure again if a move moved.
         assert!(
             time.abs_diff(c.measured) * 10 <= c.measured,

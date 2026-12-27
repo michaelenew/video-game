@@ -46,7 +46,7 @@ use crate::pack::{self, Pack};
 use crate::species::SpeciesId;
 use crate::state::{MAX_PLAYERS, NOBODY, Phase, Player, SLOT_COMMITTED, SLOT_SPECIAL, World};
 use crate::stones::{self, Phase as Stands};
-use crate::targetcourses::{COURSES, HUNTER_PERCENT};
+use crate::targetcourses::{COURSES, HUNTER_PERCENT, SILVER_PERCENT};
 use crate::tuning as t;
 
 /// The species the targets' pack is filed under: the dev pack, none of whose
@@ -303,6 +303,24 @@ impl Target {
     }
 }
 
+/// What a finishing time earns.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Medal {
+    Gold,
+    Silver,
+    Bronze,
+}
+
+impl Medal {
+    pub fn name(self) -> &'static str {
+        match self {
+            Medal::Gold => "gold",
+            Medal::Silver => "silver",
+            Medal::Bronze => "bronze",
+        }
+    }
+}
+
 /// **What fails a section.** The wrong one ([`Mark::WRONG`]) needs no entry.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fail {
@@ -365,18 +383,39 @@ pub struct Course {
 
 impl Course {
     /// **The hunter's time**, in frames: the good player's, slower by
-    /// [`HUNTER_PERCENT`], so that a second or third try beats it.
+    /// [`HUNTER_PERCENT`], so that a second or third try beats it. It is the
+    /// bronze medal's.
     pub fn hunter(&self) -> u32 {
         self.measured * HUNTER_PERCENT / 100
+    }
+
+    /// **The medal times**, in frames: gold the good player's own, silver and
+    /// bronze slower by [`SILVER_PERCENT`] and [`HUNTER_PERCENT`].
+    pub fn medal_times(&self) -> [u32; 3] {
+        [
+            self.measured,
+            self.measured * SILVER_PERCENT / 100,
+            self.hunter(),
+        ]
+    }
+
+    /// **The medal a finishing time earns**: the best one whose time it is at
+    /// or under, or none.
+    pub fn medal(&self, time: u32) -> Option<Medal> {
+        let [gold, silver, bronze] = self.medal_times();
+        match time {
+            t if t <= gold => Some(Medal::Gold),
+            t if t <= silver => Some(Medal::Silver),
+            t if t <= bronze => Some(Medal::Bronze),
+            _ => None,
+        }
     }
 
     /// Where a failure in wave `wave` stands the runner, and which way: its
     /// section's checkpoint, or the last one before it, or the start.
     pub fn checkpoint(&self, wave: u8) -> (V3, V3) {
-        let (at, face) = self
-            .sections
-            .iter()
-            .take(wave as usize + 1)
+        let reached = (wave as usize + 1).min(self.sections.len());
+        let (at, face) = self.sections[..reached]
             .last()
             .map_or((self.start, self.face), |s| (s.at, s.face));
         let at = V3::new(cm(at.0), Fx::ZERO, cm(at.1));
