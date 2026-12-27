@@ -407,16 +407,16 @@ pub static COURSES: [Course; 22] = [
         // hop and throw a chain back across, ride again: four rides and three
         // chains zigzagging down the yard, the last ride climbing.
         targets: &[
-            one(&[RIDDEN], -2040, 160, 270),
-            one(&[CHAINED], -1470, 140, -180),
+            one(&[RIDDEN], -2150, 130, 150),
+            one(&[CHAINED], -900, 150, -780),
             one(&[RIDDEN], -900, 130, 640),
-            one(&[CHAINED], -500, 140, 10),
-            one(&[RIDDEN], 0, 140, 930),
-            one(&[CHAINED], 520, 140, 360),
-            one(&[RIDDEN], 610, 420, 800),
+            one(&[CHAINED], -200, 140, -330),
+            one(&[RIDDEN], 50, 150, 950),
+            one(&[CHAINED], 950, 150, -250),
+            one(&[RIDDEN], 900, 420, 1000),
         ],
         sections: &[],
-        measured: 420,
+        measured: 423,
     },
     Course {
         slug: "both_hands",
