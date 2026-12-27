@@ -1,8 +1,25 @@
 # Working in this repository
 
-Read [`docs/design/README.md`](docs/design/README.md) first — it is the map. The
-design documents are the specification; the code is meant to match them, and
-when it does not, one of the two is wrong and both get fixed.
+**Start at [`docs/context/README.md`](docs/context/README.md): the context
+index.** It is one line and a pointer for everything that is built, every
+open stream of work and its state, and what the owner wants, each page going
+one level deeper. This project is far too large to hold in one head, and the
+cost of not looking is asking for work that is already done.
+
+- **Before you search for, design or build anything, look it up there**, and
+  point others at what exists rather than asking them to find it.
+- **Keep it true in the same commit** (the owner, 2026-12-27: "everything
+  needs to keep it up to date"): anything you build, finish, pause or drop
+  changes its line on the subject page; a stream changing state changes
+  `docs/context/streams.md`; direction from the owner about what or how we
+  build goes into `docs/context/intent.md` with the date and their words. A
+  new tool, generator or test others will want gets a line with its command
+  and its traps.
+- An offer that should have touched the index and did not is sent back.
+
+Then read [`docs/design/README.md`](docs/design/README.md) — it is the map of
+the design. The design documents are the specification; the code is meant to
+match them, and when it does not, one of the two is wrong and both get fixed.
 
 ## Building a place, a creature or anything broad: the standards
 

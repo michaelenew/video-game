@@ -1,0 +1,84 @@
+# Creatures: animals, monsters and everything that makes them
+
+There is a working **creature generator**: genomes in, bodies, moves, brains, homes and boxes out, baked to a table of
+66 rows that is stocked in the Underfall (33 kinds) and the Great Wood (31). On top of it are a flesh pass (24 rows),
+grown skins (9 kinds), an ecology, and magic schools (stone is the only one with its own attacks and drawing).
+Separately there are hand-built monsters (11 fights) plus the Underfall's Brackenmaw and Lakestilts.
+**Before asking anyone to shape, draw or judge a creature, read this page: the tool probably exists.**
+
+## The owner's direction (binding on any creature work)
+
+- **Build the thing that builds the thing.** If a generated creature is not good enough, change the generator (a gene,
+  rule or knob every output can use), never hand-shape one animal. 2026-12-17 ([lead-brief](../world/lead-brief.md),
+  "creatures come from a generator"), repeated 2026-12-27 (coordinator, recorded in docs/context/intent.md).
+- **Animals are judged only with the grown skin,** in daylight, with a fighter for scale. Never from box or silhouette
+  sheets. 2026-12-27 (coordinator, recorded in docs/context/intent.md; written into the repo only on branch `claude/world-first-hunt`).
+- **Animals follow the classes' rules of magic** ("nature, but the animals participate in the same rules"), 2026-12-12;
+  magic is part of the body plan and clustered by place, 2026-12-19 ([lead-brief](../world/lead-brief.md)).
+- **The existing valley and its eleven creatures are proof of mechanics, not this world's content**
+  ([lead-brief](../world/lead-brief.md)).
+- **A standing pool of animals** of a few kinds per place that refills, several of each, social kinds grouped, some not
+  hostile; drops are for armour, weapons, guild standing and the morph. 2026-12-24 (coordinator, recorded in docs/context/intent.md). OWED.
+- **Every creature is built to** [monster-design.md](../design/monster-design.md) (M1-M6); report them by ID.
+
+## What exists (one line each; follow the link for code and commands)
+
+| Thing | State | Where |
+| --- | --- | --- |
+| Generator: genome, builder, posture, shape, crossing, search, verdict | BUILT | [generator](creatures/generator.md) |
+| The baked table `bred::TABLE`, 66 rows (33 Underfall, 31 Wood, 2 stand-ins) | BUILT, out of date with the search (below) | `crates/sim/src/breed/bred.rs` |
+| Bred creatures in the world: pool, four awake, homes, brains, swarms, chases, wounds | BUILT | [generator](creatures/generator.md#in-the-world) |
+| Ecology: food web, head counts, dens and feeding grounds | BUILT, rates are guesses | [ecology.md](../world/creatures/generator/ecology.md) |
+| Flesh pass: muscle, haunches, bellies, necks, muzzles on the hit boxes | BUILT, 24 of the rows | [drawing](creatures/drawing.md#flesh) |
+| Grown skins (one smooth body over the boxes) | BUILT for rows 3, 4, 7, 17, 24, 25, 26, 29, 31; others draw as boxes | [drawing](creatures/drawing.md#grown-skin) |
+| Coats and colour from genes | BUILT | `crates/look/src/brood.rs`, [drawing](creatures/drawing.md) |
+| Sheet and picture tools | BUILT | [drawing](creatures/drawing.md#sheet-and-picture-tools) |
+| Stand any body in daylight with its grown skin | ON BRANCH claude/world-first-hunt | `scripts/stand-line-up.sh` there |
+| Magic schools on bodies (8), place themes | BUILT as genes and parts; only stone attacks and is drawn | [design.md](../world/creatures/magic/design.md), [stone.md](../world/creatures/magic/stone.md) |
+| Herds on the Shelf, a two-hunter "run", a scavenging swarm, a dodge-teaching animal (row 30) | BUILT 2026-12-24 | [creatures log](../world/status/creatures.md) |
+| Den mouths as marks animals leave | BUILT (dens only) | [marks.md](../world/creatures/marks.md) |
+| The quarry's tail (a huge line animal: plates, roll, ride) | BUILT behind `--quarry`; a player never meets it | [design](../world/creatures/quarry/design.md), `breed/quarry.rs` |
+| Morph (a companion bred from what you feed it) | BUILT, `--morph`; Systems' stream | `breed/morph.rs`, [exploration 0022](../design/exploration/0022_crossbreeding.md) |
+| Hand-built monsters, Brackenmaw, Lakestilts, the sculpted models | BUILT | [hand-built](creatures/hand-built.md) |
+
+## Known faults and traps
+
+- **The committed `bred.rs` and the nine skin files no longer match what the current generator and bake write**
+  (reported; not re-run for this page). The test `the_committed_table_is_what_the_search_writes`
+  (`crates/sim/tests/generate.rs`) is `#[ignore]`d and fails, so the gate does not see it. Nobody has re-baked; it is
+  **the owner's call**. Do not re-run `generate` or `bake-bred.sh` in passing.
+- **Flesh is a rule, but gated by a hand list.** `Cut::of(g, p)` and `fill` in `breed/build/flesh.rs` flesh ANY genome
+  from its stance, diet, jaw, neck, mass and speed; only the gate `worn_by` limits it to the 24 `FLESHED` rows on an
+  exact match (size included). So a fresh seed, a cross, or a row rescaled for a sheet is built as plain tubes. Eyes,
+  claws and teeth are a second rule, `game::bred::anatomy_of`, which shows once the head has a muzzle. A `Genome.flesh`
+  gene that lifts the gate (off by default) is being built ON BRANCH `claude/world-first-hunt` (2026-12-27).
+- **Skins are per row too** (`BAKED` in `crates/game/src/bredskin.rs`); any other body draws as painted boxes, so a
+  picture of a new genome on the working line does not show what an animal could look like.
+- **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
+- "The Underfall's dozen" in older documents is now all 33 Underfall kinds; four are awake at once.
+- `CLAUDE.md` says the pool is 448 bytes; the leads' log last records 496 B (the tests cap it at 512).
+
+## Open streams
+
+- **First small hunt** (one animal, one attack, after the target courses): ON BRANCH claude/world-first-hunt
+  (2026-12-27). Plan only for the hunt itself; holds the stand tool, a parked `Menace` gene and 33:5 grown pictures.
+  An earlier attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
+- **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
+  built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).
+  [design](../world/creatures/quarry/design.md), [creatures log](../world/status/creatures.md) head entry.
+- **The pool that refills:** OWED, planned, waits for the owner's go-ahead ([pool-plan.md](../world/creatures/pool-plan.md)).
+- **Drops from animals:** proposal, waits for the owner ([drops-proposal.md](../world/creatures/drops-proposal.md)).
+- **Other magic schools** (fire, air, light, dark, blood, shadow, shape): genes only, attacks and drawing OWED.
+- **More skins and fuller bodies:** rows without skins; row 30's skin; [fuller bodies](../world/creatures/fuller-bodies-proposal.md),
+  [flesh numbers](../world/creatures/notes/flesh/numbers.md) (the outline floor that keeps some rows thin).
+- **Day and night** for animals: looked into, not built ([day-and-night.md](../world/creatures/day-and-night.md)).
+- **The owner's backlog** on creatures (pop and crowd, body variety, water creatures, marks, who built the spiral):
+  [backlog.md](../world/backlog.md). Item state not verified one by one.
+
+## Leads' logs and research
+
+- [creatures.md](../world/status/creatures.md): the creature lead's log; newest entries are at the bottom (and line 3).
+- [look.md](../world/status/look.md): skins and coats. "Thirteen pass; ten look as their boxes do" is its offer 17.
+- [coordinator.md](../world/status/coordinator.md): long; grep it.
+- `docs/world/creatures/`: one page per animal and per question; `notes/` holds measurements and spikes,
+  `drafts/` blind-reader drafts, `generator/` and `magic/` the generator's documents.
