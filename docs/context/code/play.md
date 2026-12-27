@@ -43,4 +43,4 @@ Also `--start`, `--hands`, `--lure-log` (`src/main.rs`). The full command list i
 | `morph.rs`, `morph_egg.rs`, `novice_morph.rs`, `feed_reach.rs`, `named_take.rs`, `take_piece.rs`, `take_reasons.rs`, `take_after_death.rs` | Taking, feeding and the morph work and say why not. |
 | `sight.rs`, `strip.rs`, `walk.rs`, `shelf.rs` | Picture modes, the review strip, the `underfall_walk` and `shelf` starts. |
 
-`crates/play/shots/` is run output and is not committed.
+The folder `shots` under `crates/play/` is run output: it is not committed and exists only after a run.
