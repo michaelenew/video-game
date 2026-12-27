@@ -1065,7 +1065,7 @@ fn courses(
                         let course = sim::targets::course(n);
                         let here = running.is_some_and(|now| now.number == n);
                         ui.allocate_ui_with_layout(
-                            egui::vec2(205.0 * k, 46.0 * k),
+                            egui::vec2(205.0 * k, 62.0 * k),
                             egui::Layout::top_down(egui::Align::Min),
                             |ui| {
                                 ui.set_min_width(205.0 * k);
@@ -1074,12 +1074,12 @@ fn courses(
                                     asked.open = Some(Pick::Course(n));
                                 }
                                 let best = records.best(course).map_or("--".to_string(), clock);
+                                // Two short lines: all three times will not fit one.
+                                let [gold, silver, bronze] = course.medal_times();
+                                note(ui, &format!("best {best}   gold {}", clock(gold)), small);
                                 note(
                                     ui,
-                                    &format!(
-                                        "best {best}   {}",
-                                        crate::course_hud::medal_line(course)
-                                    ),
+                                    &format!("silver {}   bronze {}", clock(silver), clock(bronze)),
                                     small,
                                 );
                             },
