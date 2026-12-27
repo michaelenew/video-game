@@ -34,7 +34,7 @@ pub struct Step(pub u16, pub u16, pub [i32; 3]);
 /// The script a course is run by, written for it: the good runner plays it,
 /// and the course's targets stand where it strikes.
 pub fn script(slug: &str) -> Option<&'static [Step]> {
-    reaver::script(slug)
+    reaver::script(slug).or_else(|| dual::script(slug))
 }
 
 /// This frame of a script.
@@ -47,10 +47,12 @@ pub fn play(script: &[Step], frame: u32, w: &World, who: usize) -> Input {
             // A click is two frames; anything else is held for the step.
             let click =
                 sim::input::Input::LEFT | sim::input::Input::RIGHT | sim::input::Input::MIDDLE;
-            if left >= 2 {
+            // One with no walking in it is a hold: a lance, a ride.
+            if left >= 2 && (now.1 & Input::W != 0 || w.players[who].class != Class::DualMage) {
                 now.1 &= !(click | Input::SHIFT);
             }
-            if left >= 3 {
+            // Her jumps are full ones: space stays down for its step.
+            if left >= 3 && w.players[who].class != Class::DualMage {
                 now.1 &= !Input::SPACE;
             }
             break;

@@ -352,16 +352,17 @@ pub static COURSES: [Course; 22] = [
         line: "Left click: dark. It hops you the way you are walking: do not stop.",
         start: (-2300, 0),
         face: (0, 0),
+        // The script (hunt, course_plans/dual): never walk -- hop after every
+        // auto, dark and light by turns, a jump between each pair; dark takes
+        // A on the floor, B and C from the air, D on the way down.
         targets: &[
-            one(&[DARK], -1700, 40, -150),
-            one(&[DARK], -1250, 40, 250),
-            one(&[DARK], -800, 40, -200),
-            one(&[DARK], -350, 40, 200),
-            one(&[DARK], 100, 260, -100),
-            one(&[DARK], 600, 40, 100),
+            one(&[DARK], -1530, 80, 0),
+            one(&[DARK], -520, 420, 0),
+            one(&[DARK], 490, 500, 0),
+            one(&[DARK], 2060, 30, 0),
         ],
         sections: &[],
-        measured: 300,
+        measured: 192,
     },
     Course {
         slug: "light",
@@ -370,24 +371,38 @@ pub static COURSES: [Course; 22] = [
         line: "Right click: light. Two that land fill the bar; then hold it for the lance.",
         start: (-2300, 0),
         face: (0, 0),
+        // The script: light on A, a hop, light on B -- the bar is full; hold
+        // the lance down the yard through C, D and E; hop on, light on F, G, H.
         targets: &[
-            one(&[LIGHT], -1600, 40, 350),
-            one(&[LIGHT], -1000, 40, -400),
+            one(&[LIGHT], -1530, 80, 0),
+            one(&[LIGHT], -740, 50, 0),
             Target {
                 wave: 1,
-                ..one(&[LANCED], -300, 40, 100)
+                ..one(&[LANCED], -400, 40, 0)
             },
             Target {
                 wave: 1,
-                ..one(&[LANCED], -50, 40, 100)
+                ..one(&[LANCED], -100, 40, 0)
             },
             Target {
                 wave: 1,
-                ..one(&[LANCED], 200, 40, 100)
+                ..one(&[LANCED], 200, 40, 0)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LIGHT], -20, 270, 0)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LIGHT], 1360, 90, 0)
+            },
+            Target {
+                wave: 1,
+                ..one(&[LIGHT], 2140, 90, 0)
             },
         ],
         sections: &[],
-        measured: 168,
+        measured: 308,
     },
     Course {
         slug: "chain",
@@ -396,15 +411,17 @@ pub static COURSES: [Course; 22] = [
         line: "Middle click: the chain. Hold it, and ride it to the far one.",
         start: (-2300, 0),
         face: (0, 0),
+        // The script: chain A, ride the held chain through B to its end, hop
+        // on, chain C, ride through D, jump and chain E.
         targets: &[
-            one(&[CHAINED], -1500, 40, 0),
-            one(&[CHAINED], -1000, 40, 300),
-            one(&[RIDDEN], -100, 40, -200),
-            one(&[CHAINED], 200, 250, 200),
-            one(&[RIDDEN], 1100, 40, 100),
+            one(&[CHAINED], -1830, 70, 0),
+            one(&[RIDDEN], -1300, 70, 0),
+            one(&[CHAINED], 190, 110, 0),
+            one(&[RIDDEN], 600, 70, 0),
+            one(&[CHAINED], 1480, 260, 0),
         ],
         sections: &[],
-        measured: 300,
+        measured: 275,
     },
     Course {
         slug: "both_hands",
@@ -413,14 +430,19 @@ pub static COURSES: [Course; 22] = [
         line: "Left, then right, by turns: her two bars stay level by themselves.",
         start: (-2300, 0),
         face: (0, 0),
+        // The script: dark then light on each post as she hops past it,
+        // jumping from post to post down the yard.
         targets: &[
-            both(&[DARK, LIGHT], -1700, -150),
-            both(&[LIGHT, DARK], -1100, 250),
-            both(&[DARK, LIGHT], -500, -200),
-            both(&[LIGHT, DARK], 100, 150),
+            both(&[DARK, LIGHT], -1470, 0),
+            Target {
+                at: [-620, 120, 0],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            both(&[DARK, LIGHT], 870, 0),
+            both(&[DARK, LIGHT], 2080, 0),
         ],
         sections: &[],
-        measured: 318,
+        measured: 207,
     },
     Course {
         slug: "stone",
