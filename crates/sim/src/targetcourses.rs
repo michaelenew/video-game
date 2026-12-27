@@ -502,6 +502,7 @@ pub static COURSES: [Course; 22] = [
             one(&[FLAME], -1750, 40, 60),
             one(&[CARPET], -1300, 160, 10),
             one(&[CARPET], -1050, 100, 10),
+            one(&[FLAME], -760, 40, 510),
         ],
         sections: &[],
         measured: 160,
