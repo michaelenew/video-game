@@ -5,7 +5,7 @@ use sim::class::{Mechanic, Shadow};
 use sim::critter::{Critter, is};
 use sim::input::{CourseWord, Input, Travel};
 use sim::state::{Action, Player, World};
-use sim::targets::{self, Mark, PROBE};
+use sim::targets::{self, Click, Mark, PROBE, Use};
 use sim::{Class, Fx, V3};
 
 /// A yard with nothing in it but one straw target `metres` ahead of a fighter
@@ -126,7 +126,8 @@ fn before(number: usize, i: usize, metres: Fx) -> World {
     let at = w.critters[i].pos;
     w.players[0].pos = V3::new(at.x.sub(metres), Fx::ZERO, at.z);
     w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
-    idle(&mut w, 2);
+    // Long enough up to be answered back.
+    idle(&mut w, 30);
     w
 }
 
@@ -148,41 +149,42 @@ const SPEAR: u8 = sim::moves::champion::SPEAR_GROUND;
 #[test]
 fn a_marked_target_breaks_to_its_click_alone() {
     let near = Fx::ratio(15, 10);
-    let mut w = before(0, 0, near);
-    once(&mut w, HAMMER, 0);
-    assert!(w.critters[0].alive(), "a hammer broke a sword target");
-    assert_eq!(w.critters[0].health, 1);
-    let mut w = before(0, 0, near);
-    let middle = w.critters[0].body(w.critters.sp()).middle();
+    // The sword course's third stands on the floor.
+    let mut w = before(0, 2, near);
+    once(&mut w, HAMMER, 2);
+    assert!(w.critters[2].alive(), "a hammer broke a sword target");
+    assert_eq!(w.critters[2].health, 1);
+    let mut w = before(0, 2, near);
+    let middle = w.critters[2].body(w.critters.sp()).middle();
     let look = Input::looking_at(0, 0, pitch_to(&w, middle));
     w.press(0, HAMMER, look);
     let shook = (0..60).any(|_| {
         w.advance([look]);
-        sim::targets::shaking(&w.critters[0]) > 0
+        sim::targets::shaking(&w.critters[2]) > 0
     });
     assert!(shook, "a wrong blow is answered");
-    let mut w = before(0, 0, near);
-    once(&mut w, SWORD, 0);
-    assert_eq!(w.critters[0].state, is::DEAD);
+    let mut w = before(0, 2, near);
+    once(&mut w, SWORD, 2);
+    assert_eq!(w.critters[2].state, is::DEAD);
 }
 
 /// The marks say which use of a click counts.
 #[test]
 fn a_use_is_told_apart() {
     use sim::moves::champion as c;
-    use sim::targets::{Click, Use, mark_of};
+    use sim::targets::mark_of;
     let air = Mark::of(Click::Left, Use::Air);
-    assert!(air.takes(mark_of(Class::Champion, c::AIR_SWORD)));
-    assert!(!air.takes(mark_of(Class::Champion, c::SWORD_GROUND)));
-    assert!(!air.takes(mark_of(Class::Champion, c::CRESCENT)));
+    assert!(air.takes(mark_of(Class::Champion, c::AIR_SWORD), false));
+    assert!(!air.takes(mark_of(Class::Champion, c::SWORD_GROUND), false));
+    assert!(!air.takes(mark_of(Class::Champion, c::CRESCENT), false));
     let held = Mark::of(Click::Middle, Use::Held);
-    assert!(held.takes(mark_of(Class::Champion, c::SHOCKWAVE)));
-    assert!(held.takes(mark_of(Class::Champion, c::METEOR)));
-    assert!(!held.takes(mark_of(Class::Champion, c::HAMMER_GROUND)));
+    assert!(held.takes(mark_of(Class::Champion, c::SHOCKWAVE), false));
+    assert!(held.takes(mark_of(Class::Champion, c::METEOR), false));
+    assert!(!held.takes(mark_of(Class::Champion, c::HAMMER_GROUND), false));
     let up = Mark::of(Click::Right, Use::Takeoff);
-    assert!(up.takes(mark_of(Class::Champion, c::POLE_DRIVE)));
-    assert!(!up.takes(mark_of(Class::Champion, c::AIR_SPEAR)));
-    assert!(Mark::STRAW.takes(None));
+    assert!(up.takes(mark_of(Class::Champion, c::POLE_DRIVE), false));
+    assert!(!up.takes(mark_of(Class::Champion, c::AIR_SPEAR), false));
+    assert!(Mark::STRAW.takes(None, false));
 }
 
 /// A heavy one counts blows; a mending one is whole again if left; one in
@@ -190,24 +192,29 @@ fn a_use_is_told_apart() {
 #[test]
 fn heavy_mending_and_in_order() {
     let near = Fx::ratio(15, 10);
-    // Heavy: the hammer course's first.
-    let mut w = before(1, 0, near);
-    once(&mut w, HAMMER, 0);
-    assert_eq!(w.critters[0].health, 2);
+    // Heavy: the trial's second of the second section takes two hammers.
+    let heavy = targets::course(sim::targets::named("trial").unwrap())
+        .targets
+        .iter()
+        .position(|t| t.marks == [Mark::of(Click::Middle, Use::Any); 2])
+        .unwrap();
+    let mut w = before(sim::targets::named("trial").unwrap(), heavy, near);
+    once(&mut w, HAMMER, heavy);
+    assert_eq!(w.critters[heavy].health, 1);
     idle(&mut w, 300);
-    assert_eq!(w.critters[0].health, 2, "a heavy one does not mend");
+    assert_eq!(w.critters[heavy].health, 1, "a heavy one does not mend");
     // Mending: the last course's first.
     let mut w = before(3, 0, near);
     once(&mut w, SWORD, 0);
     idle(&mut w, 200);
     assert_eq!(w.critters[0].health, 3, "whole again");
-    // In order: spear, then hammer, then sword.
-    let mut w = before(3, 2, near);
-    once(&mut w, HAMMER, 2);
-    assert_eq!(w.critters[2].health, 3);
-    let mut w = before(3, 2, near);
-    once(&mut w, SPEAR, 2);
-    assert_eq!(w.critters[2].health, 2);
+    // In order: sword, sword, then hammer.
+    let mut w = before(3, 0, near);
+    once(&mut w, HAMMER, 0);
+    assert_eq!(w.critters[0].health, 3);
+    let mut w = before(3, 0, near);
+    once(&mut w, SWORD, 0);
+    assert_eq!(w.critters[0].health, 2);
 }
 
 /// The clock starts on the first press, not on looking about; the restart is
@@ -219,7 +226,7 @@ fn the_clock_and_the_restart() {
         w.advance([Input::aimed(0, k * 200)]);
     }
     let s = w.standing_course().unwrap();
-    assert!(!s.started && s.clock == 0 && s.left == 6);
+    assert!(!s.started && s.clock == 0 && s.left == 5);
     for _ in 0..30 {
         w.advance([Input::aimed(Input::W | Input::SPACE, 0)]);
     }
@@ -234,7 +241,7 @@ fn the_clock_and_the_restart() {
     ask.travel = Travel::course(CourseWord::Again);
     w.advance([ask]);
     let s = w.standing_course().unwrap();
-    assert!(!s.started && s.clock == 0 && s.left == 6);
+    assert!(!s.started && s.clock == 0 && s.left == 5);
     let p = w.players[0];
     assert_eq!(p.health, p.full_health());
     assert_eq!(p.action, Action::Free);
@@ -251,7 +258,8 @@ fn the_clock_and_the_restart() {
     assert_eq!(word(&mut w, Travel::RESTART), 0);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Next)), 1);
     assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 0);
-    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), 3);
+    let last = sim::targetcourses::COURSES.len() - 1;
+    assert_eq!(word(&mut w, Travel::course(CourseWord::Previous)), last);
 }
 
 /// A second person is a watcher: their blows do not count, nobody is hurt,
@@ -277,4 +285,148 @@ fn a_watcher_counts_for_nothing() {
     take.travel = Travel::RESTART;
     w.advance([Input::default(), take]);
     assert_eq!(w.standing_course().unwrap().runner, 0);
+}
+
+/// The hard course: a section left too long sends the runner back to its
+/// checkpoint with its targets whole, the clock running on.
+#[test]
+fn a_slow_section_sends_you_back() {
+    let mut w = before(sim::targets::named("trial").unwrap(), 0, Fx::ratio(15, 10));
+    w.advance([Input::new(Input::CROUCH)]);
+    once(&mut w, SWORD, 0);
+    let (left, all) = w.section_time().expect("it runs out");
+    assert!(left < all);
+    let clock = w.standing_course().unwrap().clock;
+    idle(&mut w, all);
+    let s = w.standing_course().unwrap();
+    assert_eq!(s.failures, 1);
+    assert_eq!(s.failed.map(|f| f.0), Some(sim::targets::Why::Slow));
+    assert!(s.clock > clock);
+    assert_eq!(w.critters[0].health, 3);
+    let (mark, _) = s.course.checkpoint(0);
+    assert_eq!((w.players[0].pos.x, w.players[0].pos.z), (mark.x, mark.z));
+}
+
+/// A Dual mage's strike on a target fills that force's bar, so that a course
+/// can ask for her lance: she has nothing else there to build it on.
+#[test]
+fn a_target_fills_the_dual_mages_bar() {
+    let light = |w: &World| match w.players[0].mechanic {
+        Mechanic::Meter { light, .. } => light,
+        _ => panic!("no bars"),
+    };
+    let mut w = probe(Class::DualMage, 2, 0);
+    idle(&mut w, 2);
+    assert_eq!(light(&w), Fx::ZERO);
+    once(&mut w, sim::moves::dual::LIGHT_AUTO, 0);
+    assert!(light(&w).raw() > 0, "the bar did not fill");
+}
+
+/// One blow breaks a section's last good target and the crossed one with it:
+/// the section has failed. The runner is back at its checkpoint and its
+/// targets are whole, not on to the next.
+#[test]
+fn the_last_target_and_the_crossed_one_at_once_fail_that_section() {
+    let number = sim::targets::named("trial").unwrap();
+    let mut w = World::yard([Class::Champion], number);
+    let course = w.standing_course().unwrap().course;
+    for (k, c) in w.critters.iter_mut().enumerate() {
+        if course.targets.get(k).is_some_and(|t| t.wave == 0) {
+            c.state = is::DEAD;
+        }
+    }
+    // Something pressed, so that the run is under way.
+    w.advance([Input::new(Input::CROUCH)]);
+    idle(&mut w, 40);
+    assert_eq!(w.standing_course().unwrap().section, 1);
+    // Of the second section, one spear target left, the crossed one behind it
+    // on the same line.
+    let wave = |t: &sim::targets::Target| t.wave == 1;
+    let wrong = course
+        .targets
+        .iter()
+        .position(|t| wave(t) && t.wrong())
+        .unwrap();
+    let last = course
+        .targets
+        .iter()
+        .position(|t| wave(t) && !t.wrong() && t.marks == [Mark::of(Click::Right, Use::Any)])
+        .unwrap();
+    for (k, c) in w.critters.iter_mut().enumerate() {
+        if course.targets.get(k).is_some_and(wave) && k != last && k != wrong {
+            c.state = is::DEAD;
+        }
+    }
+    let at = w.critters[last].pos;
+    w.critters[wrong].pos = V3::new(at.x.add(Fx::ratio(9, 10)), at.y, at.z);
+    w.players[0].pos = V3::new(at.x.sub(Fx::ratio(15, 10)), Fx::ZERO, at.z);
+    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    once(&mut w, SPEAR, last);
+    let s = w.standing_course().unwrap();
+    assert_eq!(s.failures, 1);
+    assert_eq!(s.failed.map(|f| f.0), Some(sim::targets::Why::Wrong));
+    assert_eq!(s.section, 1);
+    let (mark, _) = s.course.checkpoint(1);
+    assert_eq!((w.players[0].pos.x, w.players[0].pos.z), (mark.x, mark.z));
+    for (k, t) in course.targets.iter().enumerate().filter(|(_, t)| wave(t)) {
+        assert!(w.critters[k].alive(), "target {k} is not standing");
+        assert_eq!(w.critters[k].health, t.blows as i16);
+    }
+}
+
+/// A section's clock is its own: one cleared by the blows of a frame starts
+/// the next at nought, with nothing of the last one's time on it.
+#[test]
+fn a_cleared_section_leaves_no_time_behind() {
+    let number = sim::targets::named("trial").unwrap();
+    let course = targets::course(number);
+    let mut w = World::yard([Class::Champion], number);
+    let at = w.critters[0].pos;
+    w.players[0].pos = V3::new(at.x.sub(Fx::ratio(15, 10)), Fx::ZERO, at.z);
+    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    idle(&mut w, 30);
+    once(&mut w, SWORD, 0);
+    let (left, all) = w.section_time().unwrap();
+    assert!(left < all, "the first blow starts the clock");
+    // The first section's targets all go at once, as a last blow takes them.
+    for (k, t) in course.targets.iter().enumerate() {
+        if t.wave == 0 {
+            w.critters[k].state = is::DEAD;
+        }
+    }
+    idle(&mut w, 2);
+    assert_eq!(w.standing_course().unwrap().section, 1);
+    let (left, all) = w.section_time().unwrap();
+    assert_eq!(left, all);
+}
+
+/// A drop that a section keeps a line against sends you back to its
+/// checkpoint, on the top, with its targets whole.
+#[test]
+fn a_fall_sends_you_back_to_the_checkpoint() {
+    let number = sim::targets::named("crossing").unwrap();
+    let course = targets::course(number);
+    let mut w = World::yard([Class::Champion], number);
+    // On the top when the section before it is cleared.
+    w.players[0].pos = V3::new(Fx::from_int(3), Fx::from_int(3), Fx::from_int(-9));
+    for (k, t) in course.targets.iter().enumerate() {
+        if t.wave == 0 {
+            w.critters[k].state = is::DEAD;
+        }
+    }
+    idle(&mut w, 2);
+    assert_eq!(w.standing_course().unwrap().section, 1);
+    assert_eq!(w.standing_course().unwrap().failures, 0);
+    // On the floor, a metre or two from where the top is.
+    w.players[0].pos = V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(-9));
+    idle(&mut w, 2);
+    let s = w.standing_course().unwrap();
+    assert_eq!(s.failures, 1);
+    assert_eq!(s.failed.map(|f| f.0), Some(sim::targets::Why::Fell));
+    assert_eq!(s.section, 1);
+    let p = w.players[0];
+    assert_eq!((p.pos.x, p.pos.z), (Fx::from_int(3), Fx::from_int(-9)));
+    assert!(p.pos.y.raw() >= Fx::from_int(3).raw(), "back on the top");
+    let (left, all) = (w.critters[3].health, course.targets[3].blows as i16);
+    assert_eq!(left, all);
 }

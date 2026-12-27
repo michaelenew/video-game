@@ -50,6 +50,7 @@ mod coat;
 mod contour;
 mod country;
 mod course_hud;
+mod course_signs;
 mod cover;
 mod critters;
 mod crosshair;
@@ -627,6 +628,7 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(targets::TargetsPlugin)
         .add_plugins(course_hud::CourseHudPlugin)
+        .add_plugins(course_signs::CourseSignsPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)

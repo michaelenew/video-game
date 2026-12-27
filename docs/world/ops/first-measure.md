@@ -83,6 +83,11 @@ All on the rig's machine, one build at a time.
 | 6 Picture builds keep half-done work | 91 to 150 s | 7 to 13 s for a number or a line, 44 s for a new function in the game | 1.4 GB a checkout; the first build 161 s; under 6 GB free it builds the old way |
 | 2 A quick page build | 376 to 512 s | 20 to 25 s for a number or a line; the first 266 s, outside libraries included | 2.2 GB a checkout; the page checked is not the published one (58 MB, not 48) |
 
+| 5 The lock held only while building | a short test waited for a whole gate (45 min once) | a short test, started 25 s into a gate, was done in 183 s, 182 of them its wait for the gate's build; the gate PASSed in 818 s (747 s alone before) | Two jobs at once slow each other; a gate's frame budgets wait for any build to end and run alone |
+| 3 The gate leaves out the tests of `play` unless `crates/play` or `crates/eye` changed | 747 to 818 s | 586 s (3711 tests, play's 219 left out); `./scripts/test-all.py -p play` alone: 138 s | **Coverage dropped at the lead**: a change to the world that breaks the testers' tool is found at the integrator's. Lint still covers it; `GATE_PLAY=1` runs them |
+| 4 Several places in one start of the game: `./scripts/places.sh` | a start and a picture each: 20 to 35 s a picture and 30 to 40 s a start (Look); 3 to 4 min a picture of a small change | three places in one start: 195 s with the build of the game (1 min 56 s); the pictures themselves are about 40 render frames apart | Looking only: a picture after the first is drawn after the ones before it. A fresh start's picture and the second place's were the same in the one place I compared (the training yard's lane, turned a quarter); hand-over pictures are still taken from a fresh start |
+| versus-check (measured only) | not measured | 69 s whole: build 17 s, 51 tests 52 s, the three budgets 17 s | none to mend |
+
 With 1 and 2 together the whole page load took **8 min 29 s**: 32 s of building and 476 s of checks.
 
 ## Not known

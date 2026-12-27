@@ -1171,6 +1171,10 @@ pub const SECTIONS: &[Section] = &[
                 "Render headlessly with Xvfb. No GPU needed.",
             ),
             e(
+                "./scripts/places.sh <prefix> '<x,z[,y][@yaw,pitch];...>' [game arguments]",
+                "Pictures of several places in one start of the game (SHOT_PLACES), to look at: <prefix>_place1.png, _place2.png, ... A picture after the first is drawn after the ones before it, so a hand-over picture is taken from a start of its own.",
+            ),
+            e(
                 "./scripts/cargo.sh <cargo args>",
                 "Cargo, starting warm in a worktree and keeping time in target/build-times.log, with a BUILD ALERT for a build over ten minutes. --report totals today's.",
             ),
@@ -1287,6 +1291,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_RENDER=<a>,<b>,...",
                 "Save a picture at each of those drawn frames, counted from launch, to see the scene being built. Names come from SHOT_OUT.",
+            ),
+            e(
+                "SHOT_PLACES=<x,z[,y][@yaw,pitch];...>",
+                "Stand player one on each place in turn, as SHOT_AT does (@yaw,pitch in radians turns the look there), wait SHOT_PLACE_FRAMES drawn frames, save <SHOT_OUT>_place1.png, _place2.png, ..., then stop. Use DEMO=0. Pictures after the first are not a fresh start's. See scripts/places.sh.",
+            ),
+            e(
+                "SHOT_PLACE_FRAMES=<n>",
+                "With SHOT_PLACES, the drawn frames to wait on each place before the picture (40 if not given).",
             ),
             e(
                 "SHOT_OUT=<prefix>",

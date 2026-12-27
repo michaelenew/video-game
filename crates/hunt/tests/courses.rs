@@ -16,6 +16,14 @@ fn the_good_runner_finishes_every_course_the_same_every_time() {
             .unwrap_or_else(|| panic!("{} was not finished", c.slug));
         assert_eq!(Some(time), two.time, "{}", c.slug);
         assert!(time < c.hunter(), "{}: {time} frames", c.slug);
+        // The good time is the gold one: the script's own run earns it.
+        assert_eq!(
+            c.medal(time),
+            Some(sim::targets::Medal::Gold),
+            "{}: {time} frames against {} measured",
+            c.slug,
+            c.measured
+        );
         // The table's time is a measurement: measure again if a move moved.
         assert!(
             time.abs_diff(c.measured) * 10 <= c.measured,
@@ -44,11 +52,24 @@ fn a_recording_plays_back_to_the_same_time() {
 
 #[test]
 fn a_beginner_finishes_too_and_slower() {
-    for (n, c) in COURSES.iter().enumerate() {
+    // Not the hard ones, the ones in sections: a first try is meant to be
+    // sent back, again and again.
+    for (n, c) in COURSES
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.sections.is_empty())
+    {
         let new = run(n, Skill::Beginner, 60 * 120);
-        let time = new
-            .time
-            .unwrap_or_else(|| panic!("{} was not finished", c.slug));
+        // The Champion's walker has no takeoff and no spear jump: what only
+        // they reach, he need not finish.
+        let Some(time) = new.time else {
+            assert!(
+                c.class == sim::Class::Champion,
+                "{} was not finished",
+                c.slug
+            );
+            continue;
+        };
         assert!(
             time > c.hunter(),
             "{}: a first try beats the hunter",

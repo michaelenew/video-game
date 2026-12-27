@@ -532,6 +532,15 @@ press buttons, meet in rooms or save a replay, and the page is a quick build
 published page and draws every step, and is what runs before anything goes to
 main; the last lines say which form ran.
 
+**Several places in one start**: `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...'
+[game arguments]` (`SHOT_PLACES`): to look at; a hand-over picture is taken from a start of its own.
+
+**Never read a speed off a quick build.** The picture build (`game-bin.sh`) and the
+quick page keep the compiler's half-done work, which runs the simulation at about
+half speed (2026-12-27: all the tests, 554 s whole and 978 s so). `profile.sh`
+asks for the whole build (`GAME_BIN_EXACT=1`); a reading of the page's speed is
+of `--full`'s page.
+
 ## Building: warm, small, and one at a time
 
 A cold build of Bevy is 20 to 30 minutes, and four cores are shared by every
@@ -552,7 +561,10 @@ session on the machine. So:
   and then through `./scripts/game-bin.sh`, which reuses a binary built from
   the same source; its header lists what needs no rebuild (the models,
   flags, `SHOT_*`). The screenshot, reel and profile scripts use it.
-- **One cargo at a time.** Two share the cores and both look slow.
+- **One cargo at a time, and `cargo.sh` sees to it** (2026-12-27): a build waits
+  for the one before it, on the main checkout's `target/.building`, and lets go
+  before a test or program runs; a gate waits for another gate. Put no `flock` of
+  your own in front of it, and a short test no longer waits for a whole gate.
 - **A build over 10 minutes is reported.** `cargo.sh` ends with a `BUILD
   ALERT` line: send it on the same turn. `./scripts/cargo.sh --report` gives
   today's build time for a report.
@@ -564,7 +576,9 @@ session on the machine. So:
 ./scripts/gate.sh
 ```
 
-`gate.sh` is format, every test, lint, the browser build's type-check and the
+`gate.sh` is format, every test (but the testers' tool's, `crates/play`, unless this
+change touches `crates/play`, `eye`, `tend`, `hunt`, `regions` or `sound`, or `GATE_PLAY=1`: whoever merges runs
+`./scripts/test-all.py -p play`), lint, the browser build's type-check and the
 frame budgets, once each; its last line is PASS or FAIL. While working, run the
 tests of what you touched: `./scripts/test-all.py -p sim --only combat,feel`.
 **A test that takes a minute is a cost every session pays**: the runner prints

@@ -633,11 +633,15 @@ struct Lip {
     /// The river's end, to look from.
     from: Vec2,
     surface: f32,
+    /// Where the torn edge lay at each `x` asked of, by its bits: finding it is
+    /// a walk of up to two hundred steps, and the land's grid asks the same
+    /// `x` for every row it has.
+    torn: std::cell::RefCell<std::collections::HashMap<u32, f32>>,
 }
 
 impl Lip {
     /// Where the torn edge lies at `x`, coming from upstream.
-    fn edge(from: Vec2, x: f32) -> f32 {
+    fn walk(from: Vec2, x: f32) -> f32 {
         let mut z = from.y + 6.0;
         while edge_off(x, z) > 0.0 && z > from.y - 14.0 {
             z -= 0.1;
@@ -645,12 +649,21 @@ impl Lip {
         z + 0.1
     }
 
+    /// [`Lip::walk`], remembered.
+    fn edge(&self, x: f32) -> f32 {
+        *self
+            .torn
+            .borrow_mut()
+            .entry(x.to_bits())
+            .or_insert_with(|| Self::walk(self.from, x))
+    }
+
     /// The smoothed line at `x`: never far short of the torn edge, and with
     /// none of its teeth.
     fn z(&self, x: f32) -> f32 {
         let most = |x: f32| {
             (-2..=2)
-                .map(|k| Self::edge(self.from, x + k as f32))
+                .map(|k| self.edge(x + k as f32))
                 .fold(f32::MIN, f32::max)
         };
         (-2..=2).map(|k| most(x + k as f32)).sum::<f32>() / 5.0
@@ -661,7 +674,7 @@ impl Lip {
         let (mut west, mut east) = (f32::MAX, f32::MIN);
         let mut x = last.at.x - 22.0;
         while x <= last.at.x + 22.0 {
-            let p = Vec2::new(x, Self::edge(last.at, x) + 0.4);
+            let p = Vec2::new(x, Self::walk(last.at, x) + 0.4);
             if land.water(p).is_some_and(|s| s - land.ground(p) > 0.0) {
                 (west, east) = (west.min(x), east.max(x));
             }
@@ -672,6 +685,7 @@ impl Lip {
             east,
             from: last.at,
             surface: last.surface,
+            torn: Default::default(),
         })
     }
 }
@@ -1246,4 +1260,50 @@ pub fn spawn_camp(
 
 fn info_once(triangles: usize) {
     eprintln!("river: {triangles} triangles");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lip as it was, before it remembered where the torn edge lies.
+    fn z_as_it_was(from: Vec2, x: f32) -> f32 {
+        let most = |x: f32| {
+            (-2..=2)
+                .map(|k| Lip::walk(from, x + k as f32))
+                .fold(f32::MIN, f32::max)
+        };
+        (-2..=2).map(|k| most(x + k as f32)).sum::<f32>() / 5.0
+    }
+
+    #[test]
+    fn the_lip_remembers_the_torn_edge_without_changing_where_it_is() {
+        let from = course().last().expect("a river").at;
+        let lip = Lip {
+            west: from.x - 22.0,
+            east: from.x + 22.0,
+            from,
+            surface: 0.0,
+            torn: Default::default(),
+        };
+        let xs: Vec<f32> = (0..160).map(|s| from.x - 20.0 + s as f32 * 0.25).collect();
+        // A grid's worth of x, each asked a row of times.
+        let once = std::time::Instant::now();
+        let was: Vec<f32> = (0..8)
+            .flat_map(|_| xs.iter().map(|x| z_as_it_was(from, *x)))
+            .collect();
+        let was_took = once.elapsed();
+        let once = std::time::Instant::now();
+        let now: Vec<f32> = (0..8).flat_map(|_| xs.iter().map(|x| lip.z(*x))).collect();
+        println!(
+            "{} asks: as it was {was_took:?}, now {:?}",
+            now.len(),
+            once.elapsed()
+        );
+        assert!(
+            was.iter()
+                .zip(&now)
+                .all(|(a, b)| a.to_bits() == b.to_bits())
+        );
+    }
 }

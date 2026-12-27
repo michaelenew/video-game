@@ -26,6 +26,13 @@ pub const LIT_GAIN: f32 = 3.0;
 pub const UNLIT: [f32; 3] = [0.13, 0.10, 0.13];
 /// The heavy ring of a blow held to its end.
 pub const RING: [f32; 3] = [0.90, 0.90, 0.95];
+/// A flame, its heart, and the ticks of a blow on the beat.
+pub const FLAME: [f32; 3] = [1.00, 0.42, 0.04];
+pub const HEART: [f32; 3] = [1.00, 0.88, 0.30];
+pub const GOLD: [f32; 3] = [1.00, 0.76, 0.16];
+/// The one not to be struck: charred planks, and their bare ends.
+pub const CHAR: [f32; 3] = [0.16, 0.13, 0.12];
+pub const BARE: [f32; 3] = [0.95, 0.93, 0.88];
 /// Timber, a heavy one's pale barrel and the dark iron round it, straw and its
 /// binding, a mending one's coil (and its middle turn), a balloon's paper, a
 /// hung one's shadow.
@@ -101,6 +108,111 @@ fn stadium(w: f32, lo: f32, hi: f32) -> Vec<[f32; 2]> {
 /// heavy ring all round for one held to its end. Never further than a half
 /// from the middle.
 pub fn face(click: usize, takeoff: bool, held: bool) -> Vec<Shape> {
+    let mut out = plain(click, takeoff, held);
+    if takeoff {
+        let s = fit(click, held);
+        for (colour, by) in [(INK, 0.03), (LIT, 0.0)] {
+            out.push(Shape {
+                colour,
+                at: vec![
+                    [(-0.25 - by) * s, (0.17 - by * 0.6) * s],
+                    [(0.25 + by) * s, (0.17 - by * 0.6) * s],
+                    [0.0, (0.41 + by) * s],
+                ],
+            });
+        }
+    }
+    out
+}
+
+/// **A button's face with a flame over the mouse**: that click, burning (the
+/// Elementalist's wind blown through her fire).
+pub fn burning(click: usize) -> Vec<Shape> {
+    // A tongue with a lick to each side, seen whole from its middle.
+    const TONGUE: [[f32; 2]; 11] = [
+        [-0.06, 0.40],
+        [-0.14, 0.20],
+        [-0.29, 0.34],
+        [-0.27, 0.05],
+        [-0.17, -0.22],
+        [0.00, -0.30],
+        [0.17, -0.22],
+        [0.27, 0.05],
+        [0.25, 0.42],
+        [0.10, 0.30],
+        [0.00, 0.60],
+    ];
+    let mut out = plain(click, true, false);
+    let s = fit(click, false);
+    for (colour, size, up) in [
+        (INK, 0.42, 0.24),
+        (FLAME, 0.34, 0.238),
+        (HEART, 0.18, 0.205),
+    ] {
+        out.push(Shape {
+            colour,
+            at: TONGUE
+                .iter()
+                .map(|p| [p[0] * size * s, (up + p[1] * size) * s])
+                .collect(),
+        });
+    }
+    out
+}
+
+/// **A button's face in a ring of gold ticks**: that click, on the beat.
+pub fn on_beat(click: usize) -> Vec<Shape> {
+    const TICKS: usize = 12;
+    let mut out = vec![Shape {
+        colour: INK,
+        at: edge(0, 0.5),
+    }];
+    for i in 0..TICKS {
+        let (s, c) = (TAU * i as f32 / TICKS as f32).sin_cos();
+        let at = [(0.395, -0.04), (0.485, -0.05), (0.485, 0.05), (0.395, 0.04)]
+            .map(|(r, a)| [c * r - s * a, s * r + c * a]);
+        out.push(Shape {
+            colour: GOLD,
+            at: at.to_vec(),
+        });
+    }
+    out.extend(plain(click, false, false).into_iter().map(|s| Shape {
+        colour: s.colour,
+        at: s.at.iter().map(|p| p.map(|v| v * 0.76)).collect(),
+    }));
+    out
+}
+
+/// **The one not to be struck**: two charred planks crossed, their ends bare.
+/// The only cross among round boards, and no mouse on it.
+pub fn wrong() -> Vec<Shape> {
+    let mut out = Vec::new();
+    for turn in [1.0f32, -1.0] {
+        let mut plank = |colour, wide: f32, from: f32, to: f32| {
+            let d = std::f32::consts::FRAC_1_SQRT_2;
+            let at = [(-wide, from), (wide, from), (wide, to), (-wide, to)]
+                .map(|(a, l)| [d * (l * turn + a), d * (l - a * turn)]);
+            out.push(Shape {
+                colour,
+                at: at.to_vec(),
+            });
+        };
+        plank(INK, 0.115, -0.485, 0.485);
+        plank(CHAR, 0.09, -0.46, 0.46);
+        plank(BARE, 0.09, -0.46, -0.33);
+        plank(BARE, 0.09, 0.33, 0.46);
+    }
+    out
+}
+
+/// How large a mouse goes on a button's board: the star's and the hexagon's
+/// flats are nearer the middle than a circle's.
+fn fit(click: usize, held: bool) -> f32 {
+    [1.0, 0.98, 0.93][click.min(CLICKS - 1)] * if held { 0.40 } else { 0.5 } / 0.5
+}
+
+/// The board and the mouse, lower and smaller if something goes `over` it.
+fn plain(click: usize, over: bool, held: bool) -> Vec<Shape> {
     let click = click.min(CLICKS - 1);
     let mut out = Vec::new();
     let mut add = |colour, at| out.push(Shape { colour, at });
@@ -112,10 +224,9 @@ pub fn face(click: usize, takeoff: bool, held: bool) -> Vec<Shape> {
     }
     add(INK, edge(click, board + if held { 0.035 } else { 0.0 }));
     add(BOARD[click], edge(click, board - 0.03));
-    // The mouse: as large as fits, or lower and smaller under an arrow. The
-    // star's and the hexagon's flats are nearer the middle than a circle's.
-    let fit = [1.0, 0.98, 0.93][click] * board / 0.5;
-    let (k, mid) = if takeoff {
+    // The mouse: as large as fits, or lower and smaller under an arrow.
+    let fit = fit(click, held);
+    let (k, mid) = if over {
         (0.70 * fit, -0.11 * fit)
     } else {
         (fit, 0.0)
@@ -144,19 +255,6 @@ pub fn face(click: usize, takeoff: bool, held: bool) -> Vec<Shape> {
     };
     add(INK, stadium(w + 0.026 * k, lo - 0.026 * k, hi + 0.026 * k));
     add(if click == 1 { LIT } else { UNLIT }, stadium(w, lo, hi));
-    if takeoff {
-        let s = fit;
-        for (colour, by) in [(INK, 0.03), (LIT, 0.0)] {
-            add(
-                colour,
-                vec![
-                    [(-0.25 - by) * s, (0.17 - by * 0.6) * s],
-                    [(0.25 + by) * s, (0.17 - by * 0.6) * s],
-                    [0.0, (0.41 + by) * s],
-                ],
-            );
-        }
-    }
     out
 }
 
@@ -176,6 +274,30 @@ pub fn half(shapes: &[Shape], side: usize) -> Vec<Shape> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Nothing drawn reaches past what is struck, and every shape runs the way
+    /// round that is seen: a face is drawn from the front only.
+    #[test]
+    fn the_three_later_marks_stay_on_their_board() {
+        let far = |shapes: Vec<Shape>| {
+            for s in &shapes {
+                let round: f32 = (0..s.at.len())
+                    .map(|i| (s.at[i], s.at[(i + 1) % s.at.len()]))
+                    .map(|(a, b)| a[0] * b[1] - a[1] * b[0])
+                    .sum();
+                assert!(round > 0.0, "{:?} is seen from behind", s.colour);
+            }
+            shapes
+                .iter()
+                .flat_map(|s| &s.at)
+                .map(|p| p[0].hypot(p[1]))
+                .fold(0.0, f32::max)
+        };
+        for c in 0..CLICKS {
+            assert!(far(burning(c)) <= 0.501 && far(on_beat(c)) <= 0.501, "{c}");
+        }
+        assert!(far(wrong()) <= 0.501);
+    }
 
     #[test]
     fn the_three_boards_differ_in_edge_and_in_lightness() {

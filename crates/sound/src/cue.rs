@@ -178,6 +178,17 @@ fn targets(before: &World, after: &World, out: &mut Cues) {
             );
         }
     }
+    // Sent back to the checkpoint: two soft notes falling, and nothing
+    // harsh in them.
+    if before
+        .standing_course()
+        .is_some_and(|s| now.failures > s.failures)
+    {
+        let at = after.players[now.runner].pos;
+        for pitch in [392.0, 262.0] {
+            out.push(Patch::Ring(Ring { pitch }), at);
+        }
+    }
     let was = before.standing_course().and_then(|s| s.time);
     if was.is_none() && now.time.is_some() {
         let at = after.players[now.runner].pos;

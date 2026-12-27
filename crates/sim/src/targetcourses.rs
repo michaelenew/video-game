@@ -3,10 +3,13 @@
 //! centimetres, in the yard (`arena::yard`).
 
 use crate::class::Class;
-use crate::targets::{Click, Course, Mark, Target, Use};
+use crate::targets::{Click, Course, Fail, Mark, Section, Target, Use};
 
-/// **The hunter's time** is the good scripted player's, this many hundredths
-/// of it: slower, so that a second or third human try beats it.
+/// **The medals** are the good scripted player's time and these many hundredths
+/// of it: gold is the time itself, silver this, bronze the next (which is also
+/// the hunter's time, shown to beat), so that a second or third human try
+/// earns one.
+pub const SILVER_PERCENT: u32 = 125;
 pub const HUNTER_PERCENT: u32 = 150;
 
 const SWORD: Mark = Mark::of(Click::Left, Use::Any);
@@ -14,7 +17,6 @@ const SWORD_AIR: Mark = Mark::of(Click::Left, Use::Air);
 const HAMMER: Mark = Mark::of(Click::Middle, Use::Any);
 const HAMMER_HELD: Mark = Mark::of(Click::Middle, Use::Held);
 const SPEAR: Mark = Mark::of(Click::Right, Use::Any);
-const SPEAR_UP: Mark = Mark::of(Click::Right, Use::Takeoff);
 
 /// A plain target: one blow of `mark`.
 const fn one(mark: &'static [Mark], x: i32, y: i32, z: i32) -> Target {
@@ -23,17 +25,6 @@ const fn one(mark: &'static [Mark], x: i32, y: i32, z: i32) -> Target {
         size: [80, 120],
         marks: mark,
         blows: 1,
-        mend: 0,
-        wave: 0,
-    }
-}
-
-const fn heavy(x: i32, z: i32) -> Target {
-    Target {
-        at: [x, 0, z],
-        size: [120, 150],
-        marks: &[HAMMER],
-        blows: 3,
         mend: 0,
         wave: 0,
     }
@@ -65,79 +56,730 @@ const fn mending(x: i32, z: i32) -> Target {
 /// Frames a mending one waits for the next blow.
 const MEND: u16 = 80;
 
-pub static COURSES: [Course; 4] = [
+const SWORD_BEAT: Mark = Mark::of(Click::Left, Use::Beat);
+const SPEAR_BEAT: Mark = Mark::of(Click::Right, Use::Beat);
+
+/// A post that takes its marks in turn, a blow each, in wave `wave`.
+const fn in_turn(marks: &'static [Mark], x: i32, z: i32, wave: u8) -> Target {
+    Target {
+        at: [x, 40, z],
+        size: [110, 150],
+        marks,
+        blows: marks.len() as u8,
+        mend: 0,
+        wave,
+    }
+}
+
+/// A plain target of the hard course, in wave `wave`.
+const fn of_wave(mark: &'static [Mark], x: i32, y: i32, z: i32, wave: u8) -> Target {
+    Target {
+        wave,
+        ..one(mark, x, y, z)
+    }
+}
+
+const BLADE: Mark = Mark::of(Click::Left, Use::Any);
+const DIVE: Mark = Mark::of(Click::Left, Use::Air);
+const DRIVE: Mark = Mark::of(Click::Left, Use::Takeoff);
+const THROWN: Mark = Mark::of(Click::Middle, Use::Any);
+const THROWN_AIR: Mark = Mark::of(Click::Middle, Use::Air);
+const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
+const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
+
+/// A tall one: seen over a wall.
+const fn post(marks: &'static [Mark], x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 40, z],
+        size: [90, 250],
+        marks,
+        blows: 1,
+        mend: 0,
+        wave: 0,
+    }
+}
+
+/// One blade, one blade, the cut.
+const fn marked(x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks: &[THROWN, THROWN, BLADE],
+        blows: 3,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+const DARK: Mark = Mark::of(Click::Left, Use::Any);
+const CHAINED: Mark = Mark::of(Click::Middle, Use::Tap);
+const RIDDEN: Mark = Mark::of(Click::Middle, Use::Held);
+const LIGHT: Mark = Mark::of(Click::Right, Use::Tap);
+const LANCED: Mark = Mark::of(Click::Right, Use::Held);
+
+/// One strike of each, in the order given.
+const fn both(marks: &'static [Mark], x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks,
+        blows: 2,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+const STONE: Mark = Mark::of(Click::Left, Use::Any);
+const RACED: Mark = Mark::of(Click::Left, Use::Held);
+const FLAME: Mark = Mark::of(Click::Middle, Use::Any);
+const CARPET: Mark = Mark::of(Click::Middle, Use::Air);
+const WIND: Mark = Mark::of(Click::Right, Use::Any);
+const GALE: Mark = Mark::of(Click::Right, Use::Air);
+const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
+
+const RAKE: Mark = Mark::of(Click::Left, Use::Tap);
+const CLAWED: Mark = Mark::of(Click::Left, Use::Held);
+const SPIKE: Mark = Mark::of(Click::Middle, Use::Tap);
+const RISEN: Mark = Mark::of(Click::Middle, Use::Takeoff);
+const SWEPT: Mark = Mark::of(Click::Right, Use::Tap);
+const CAST_OUT: Mark = Mark::of(Click::Right, Use::Held);
+const REAPED: Mark = Mark::of(Click::Right, Use::Takeoff);
+
+/// The scythe, then the spike out of what it bled.
+const fn bled(x: i32, z: i32) -> Target {
+    Target {
+        at: [x, 30, z],
+        size: [110, 150],
+        marks: &[SWEPT, SPIKE],
+        blows: 2,
+        mend: 150,
+        wave: 0,
+    }
+}
+
+/// Wave `wave` of a target.
+const fn then_in(wave: u8, target: Target) -> Target {
+    Target { wave, ..target }
+}
+
+pub static COURSES: [Course; 23] = [
     Course {
         slug: "sword",
         name: "The sword",
         class: Class::Champion,
-        line: "Left click: the sword. Jump for the high ones.",
-        start: (-2500, 0),
+        line: "Jump, cut, cut, hold the third. Spear jump, cut. Jump, cut.",
+        start: (-2700, 0),
         face: (0, 0),
+        // The route, one way down the yard, on the clicks alone.
         targets: &[
-            one(&[SWORD], -1500, 0, -300),
-            one(&[SWORD], -1150, 0, 250),
-            one(&[SWORD_AIR], -1000, 320, -350),
-            one(&[SWORD], -800, 0, -250),
-            one(&[SWORD_AIR], -650, 340, 150),
-            one(&[SWORD], -950, 0, 550),
+            // Walk in, jump, cut: A, high.
+            one(&[SWORD], -1950, 430, 270),
+            // Cut again on the way down: B.
+            one(&[SWORD], -1520, 130, 430),
+            // The third, held: the blade's run through C.
+            one(&[SWORD], -700, 0, -200),
+            // The spear jump from the run's end, and a cut at the top: D.
+            one(&[SWORD], 550, 750, -280),
+            // Land, jump, cut: E.
+            one(&[SWORD], 1790, 430, -320),
         ],
-        measured: 274,
+        sections: &[],
+        measured: 285,
     },
     Course {
         slug: "hammer",
         name: "The hammer",
         class: Class::Champion,
-        line: "Middle click: the hammer. Hold it to break all the small ones.",
-        start: (-2500, 0),
+        line: "Jump and hammer, hammer, hold the third. Spear jump, hammer. Hammer, then hold.",
+        start: (-2700, 0),
         face: (0, 0),
+        // The route: five legs on the clicks, turning each way.
         targets: &[
-            heavy(-1600, -550),
-            heavy(-800, 500),
-            heavy(100, -350),
-            stud(900, -150),
-            stud(1150, 100),
-            stud(950, 250),
-            stud(1200, -200),
+            // Jump, hammer: A, high.
+            one(&[HAMMER], -1970, 420, 330),
+            // Land, hammer: B.
+            one(&[HAMMER], -1660, 0, 480),
+            // Hold the third: the leap turns north onto C.
+            one(&[HAMMER], -360, 0, -250),
+            // The spear jump, turning back; the hammer at the top: D.
+            one(&[HAMMER], 1250, 700, 100),
+            // Land, turn, hammer: E, in the middle of the ring to come.
+            one(&[HAMMER], 2130, 0, 110),
+            // Held: one slam takes all eight.
+            stud(2430, 110),
+            stud(2342, 322),
+            stud(2130, 410),
+            stud(1918, 322),
+            stud(1830, 110),
+            stud(1918, -102),
+            stud(2130, -190),
+            stud(2342, -102),
         ],
-        measured: 547,
+        sections: &[],
+        measured: 442,
     },
     Course {
         slug: "spear",
         name: "The spear",
         class: Class::Champion,
-        line: "Right click: the spear. Space and right click, for the high one.",
-        start: (-2500, 0),
+        line: "Jab, lunge, hold the third. Spear jump, spear. Jab.",
+        start: (-2700, 0),
         face: (0, 0),
+        // The route: five legs on the clicks, turning each way.
         targets: &[
-            one(&[SPEAR], -1800, 40, 0),
-            one(&[SPEAR], -1680, 40, 0),
-            one(&[SPEAR], -1560, 40, 0),
-            one(&[SPEAR_UP], -200, 550, -350),
-            one(&[SPEAR], 2100, 0, 250),
+            // Walk in, jab: A.
+            one(&[SPEAR], -2110, 40, 290),
+            // The lunge, the second blow: B.
+            one(&[SPEAR], -1650, 40, 490),
+            // Hold the third, aimed past C: the spear is thrown, he follows it.
+            one(&[SPEAR], -100, 40, -440),
+            // The spear jump, turning back; the spear at the top: D.
+            one(&[SPEAR], 960, 650, -200),
+            // Land, turn, jab: E.
+            one(&[SPEAR], 2240, 40, -120),
         ],
-        measured: 217,
+        sections: &[],
+        measured: 315,
     },
     Course {
         slug: "together",
         name: "All three",
         class: Class::Champion,
-        line: "Sword, sword, hammer, without stopping. Then the order shown.",
+        line: "Sword, sword, hammer. Spear jump, cut. Jab, lunge, hold. Spear jump, hammer.",
+        start: (-2700, 0),
+        face: (0, 0),
+        // The route: all three weapons, turning each way, clicks only.
+        targets: &[
+            // Walk in: sword, sword, hammer, and the post breaks on the third.
+            mending(-2140, 270),
+            // The spear jump from the post, a cut at the top: B.
+            one(&[SWORD], -1260, 790, 0),
+            // Land and jab: C.
+            one(&[SPEAR], -210, 40, -50),
+            // The lunge, the second blow: D.
+            one(&[SPEAR], 120, 40, 140),
+            // Hold the third, aimed past E: the spear is thrown, he follows it.
+            one(&[SPEAR], 1600, 40, 300),
+            // Turn, the spear jump again, the hammer at the top: F.
+            one(&[HAMMER], 2750, 800, -940),
+        ],
+        sections: &[],
+        measured: 441,
+    },
+    Course {
+        slug: "reave",
+        name: "The cut",
+        class: Class::ShadowReaver,
+        line: "Left click: a cut that carries you. Jump first to dive; Space with it to drive up.",
         start: (-2500, 0),
         face: (0, 0),
+        // The script (hunt, course_plans/reaver): cut A; shadow ahead, dash,
+        // jump out and dive on B; cut C; drive up to D; off it whirl the
+        // shadow ahead, dash, and cut E; shadow ahead again, dash, cut F.
+        // Bent, leg group by leg group, so she turns across the yard.
         targets: &[
-            mending(-1700, -200),
-            mending(-750, 450),
-            Target {
-                at: [0, 0, -300],
-                size: [110, 150],
-                marks: &[SPEAR, HAMMER, SWORD],
-                blows: 3,
-                mend: 0,
-                wave: 0,
-            },
-            mending(850, 150),
-            one(&[SPEAR], 2100, 0, -300),
+            one(&[BLADE], -2247, 40, -212),
+            one(&[DIVE], -1305, 0, 681),
+            one(&[BLADE], -1060, 40, 887),
+            one(&[DRIVE], -711, 480, 479),
+            one(&[BLADE], 426, 40, -476),
+            one(&[BLADE], 1307, 40, 366),
         ],
-        measured: 402,
+        sections: &[],
+        measured: 378,
+    },
+    Course {
+        slug: "tumble",
+        name: "The blades",
+        class: Class::ShadowReaver,
+        line: "Middle click throws. Space and middle click tumbles: up to the high ones.",
+        start: (-2500, -900),
+        face: (0, 0),
+        // The script: throw at A; shadow ahead, dash, jump out and fan B;
+        // land, tumble and cut down C; throw at D; shadow ahead, dash, throw
+        // at E.
+        // Bent, leg group by leg group, so she turns across the yard.
+        targets: &[
+            one(&[THROWN], -1461, 40, -1500),
+            one(&[THROWN_AIR], -747, 120, -45),
+            one(&[TUMBLED], 393, 0, 171),
+            one(&[THROWN], 1519, 40, 1122),
+            one(&[THROWN], 2049, 40, 1404),
+        ],
+        sections: &[],
+        measured: 311,
+    },
+    Course {
+        slug: "shadow",
+        name: "The shadow",
+        class: Class::ShadowReaver,
+        line: "Right click sends your shadow: it cuts when you cut. Jump and right click: it whirls.",
+        start: (-2500, -800),
+        face: (0, 0),
+        // The script: jump and whirl A; dash to the shadow, jump out and dive
+        // B; send it on and cut: C by her, D by the shadow; dash to it, cut E;
+        // and once more: send, cut, dash, cut.
+        // Bent, leg group by leg group, so she turns across the yard.
+        targets: &[
+            one(&[WHIRLED], -1787, 150, -301),
+            one(&[DIVE], -616, 0, 519),
+            one(&[BLADE], -346, 40, 318),
+            one(&[BLADE], 326, 40, -152),
+            one(&[BLADE], 416, 40, -215),
+            one(&[BLADE], 613, 40, 60),
+            one(&[BLADE], 1186, 40, 462),
+            one(&[BLADE], 1375, 40, 594),
+        ],
+        sections: &[],
+        measured: 366,
+    },
+    Course {
+        slug: "mark_and_cut",
+        name: "Mark, then cut",
+        class: Class::ShadowReaver,
+        line: "Two blades (middle click), then the cut (left click). Do not stop.",
+        start: (-2500, 400),
+        face: (0, 0),
+        // The script: two blades at A, shadow ahead, dash, cut A; the same on
+        // to B and to C; one last throw at D.
+        // Bent, leg group by leg group, so she turns across the yard.
+        targets: &[
+            marked(-1550, -397),
+            marked(-700, 406),
+            marked(143, -403),
+            one(&[THROWN], 1037, 40, 439),
+        ],
+        sections: &[],
+        measured: 411,
+    },
+    Course {
+        slug: "dark",
+        name: "Dark",
+        class: Class::DualMage,
+        line: "Left click: dark. It hops you the way you are walking: do not stop.",
+        start: (-2700, -1000),
+        face: (0, 0),
+        // The script (hunt, course_plans/dual): hops by dark and light by
+        // turns, zigzag across the yard; two legs from a jump, high up, the
+        // chain ridden on the fourth, the last on the ground.
+        targets: &[
+            one(&[DARK], -2000, 530, -260),
+            one(&[DARK], -1300, 640, 470),
+            one(&[DARK], -650, 280, -100),
+            one(&[DARK], 0, 20, 40),
+            one(&[DARK], 1420, 90, 150),
+            one(&[DARK], 1740, 90, 570),
+        ],
+        sections: &[],
+        measured: 346,
+    },
+    Course {
+        slug: "light",
+        name: "Light",
+        class: Class::DualMage,
+        line: "Right click: light. Two that land fill the bar; then hold it for the lance.",
+        start: (-2700, 900),
+        face: (0, 0),
+        // The script (hunt, course_plans/dual): two lights from a jump fill
+        // the bar; turn; the lance held back across the yard; hops on the
+        // floor, turn again, and the last on the way down.
+        targets: &[
+            one(&[LIGHT], -2020, 530, 190),
+            one(&[LIGHT], -1350, 410, -20),
+            one(&[LANCED], -300, 310, 0),
+            one(&[LANCED], 0, 310, -320),
+            one(&[LIGHT], 260, 80, -430),
+            one(&[LIGHT], 390, 80, -740),
+            one(&[LIGHT], 1150, 630, 220),
+            one(&[LIGHT], 2030, 130, 300),
+        ],
+        sections: &[],
+        measured: 345,
+    },
+    Course {
+        slug: "chain",
+        name: "The chain",
+        class: Class::DualMage,
+        line: "Middle click: the chain. Hold it, and ride it to the far one.",
+        start: (-2700, -400),
+        face: (0, 0),
+        // The script (hunt, course_plans/dual): ride the held chain, turn,
+        // hop and throw a chain back across, ride again: four rides and three
+        // chains zigzagging down the yard, the last ride climbing.
+        targets: &[
+            one(&[RIDDEN], -2150, 130, 150),
+            one(&[CHAINED], -900, 150, -780),
+            one(&[RIDDEN], -900, 130, 640),
+            one(&[CHAINED], -200, 140, -330),
+            one(&[RIDDEN], 50, 150, 950),
+            one(&[CHAINED], 950, 150, -250),
+            one(&[RIDDEN], 900, 420, 1000),
+        ],
+        sections: &[],
+        measured: 423,
+    },
+    Course {
+        slug: "both_hands",
+        name: "Both hands",
+        class: Class::DualMage,
+        line: "Left, then right, by turns: her two bars stay level by themselves.",
+        start: (-2700, -700),
+        face: (0, 0),
+        // The script (hunt, course_plans/dual): a jump to each post, dark then
+        // light into it, and a turn across the yard to the next, posts high
+        // and low.
+        targets: &[
+            Target {
+                at: [-2000, 470, 20],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [-1400, 340, -200],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [-810, 30, -89],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [-7, 480, -632],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [760, 180, -95],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+            Target {
+                at: [1320, 60, -160],
+                ..both(&[DARK, LIGHT], 0, 0)
+            },
+        ],
+        sections: &[],
+        measured: 357,
+    },
+    Course {
+        slug: "stone",
+        name: "Stone",
+        class: Class::Elementalist,
+        line: "Left click the floor under it. Hold, and the stone races where you look.",
+        start: (-2300, 0),
+        face: (0, 0),
+        // The script (hunt, course_plans/elementalist): a stone under A; earth
+        // jump through B and fall on C; a crack raced down the row D E F; on,
+        // and a last stone run into G.
+        targets: &[
+            one(&[STONE], -2100, 40, -300),
+            one(&[STONE], -2121, 150, 176),
+            one(&[STONE], -2045, 0, 240),
+            one(&[RACED], -1215, 40, -260),
+            one(&[RACED], -978, 40, -445),
+            one(&[RACED], -758, 40, -618),
+            one(&[STONE], -296, 40, 852),
+        ],
+        sections: &[],
+        measured: 375,
+    },
+    Course {
+        slug: "fire",
+        name: "Fire",
+        class: Class::Elementalist,
+        line: "Middle click: fire where you look. Jump first for a carpet of it.",
+        start: (-2300, 0),
+        face: (0, 0),
+        // The script (hunt, course_plans/elementalist): a pillar; the updraft
+        // across the yard with a carpet thrown on the way down; the fountain
+        // hop; the second updraft, back across with another carpet; the next
+        // pillar where she comes down. The table lists the far end first.
+        targets: &[
+            one(&[FLAME], 100, 40, -970),
+            one(&[FLAME], 30, 40, -1040),
+            one(&[CARPET], 280, 330, -370),
+            one(&[CARPET], 380, 330, -340),
+            one(&[FLAME], 690, 40, 80),
+            one(&[CARPET], -120, 330, 220),
+            one(&[CARPET], 40, 330, 240),
+            one(&[FLAME], -1710, 40, -120),
+            one(&[FLAME], -1640, 40, -190),
+        ],
+        sections: &[],
+        measured: 538,
+    },
+    Course {
+        slug: "wind",
+        name: "Wind",
+        class: Class::Elementalist,
+        line: "Right click rolls a ball of wind: hold to grow it. In the air, a gale.",
+        start: (-2300, 0),
+        face: (0, 0),
+        // The script (hunt, course_plans/elementalist): a ball rolled north
+        // east, a ball rolled south east, the updraft over the yard and the
+        // gale from the top of it, and a last ball into the far corner.
+        targets: &[
+            one(&[WIND], -1360, 40, 370),
+            one(&[WIND], -880, 40, 280),
+            one(&[WIND], -330, 40, -130),
+            one(&[WIND], 500, 40, 250),
+            one(&[WIND], -430, 440, 80),
+            one(&[GALE], 1300, 450, -80),
+            one(&[WIND], 2340, 40, -380),
+            one(&[WIND], 2710, 40, -800),
+        ],
+        sections: &[],
+        measured: 474,
+    },
+    Course {
+        slug: "wildfire",
+        name: "Wind through fire",
+        class: Class::Elementalist,
+        line: "Light a fire (middle), then blow through it (right): these want burning wind.",
+        start: (-2300, 0),
+        face: (0, 0),
+        // The script (hunt, course_plans/elementalist): a pillar and a ball
+        // rolled through it; the updraft over the yard, with a gale thrown
+        // back down through the pillar from the top, the ball still rolling
+        // on east; the updraft again and a gale across; the next pillar where
+        // she lands, and a ball through it. The table lists the far end first.
+        targets: &[
+            one(&[WIND], 2200, 40, 260),
+            one(&[WIND], 2650, 40, 300),
+            one(&[GALE], 1580, 340, -1020),
+            one(&[BURNING], 2200, 40, -1000),
+            one(&[BURNING], 2650, 40, -1000),
+            one(&[BURNING], -1450, 40, -120),
+            one(&[BURNING], -1000, 40, -120),
+            one(&[BURNING], -500, 40, -120),
+            one(&[BURNING], -2050, 40, -250),
+        ],
+        sections: &[],
+        measured: 558,
+    },
+    Course {
+        slug: "claw",
+        name: "The red hand",
+        class: Class::BloodMage,
+        line: "Left click: rake. Hold it: the longer, the further the claw lands.",
+        start: (-2300, 0),
+        face: (0, 0),
+        // The script (hunt, course_plans/blood): two rakes on the way across
+        // the near end, a claw held and thrown ahead; a rake from a jump, on
+        // over the middle, another jump and rake, the second claw lobbed to
+        // the far end and a last rake on the way to it.
+        targets: &[
+            one(&[RAKE], -1850, 40, -600),
+            one(&[RAKE], -1520, 40, -500),
+            one(&[CLAWED], -210, 40, -400),
+            one(&[RAKE], -420, 60, -150),
+            one(&[RAKE], 0, 40, -120),
+            one(&[RAKE], 530, 100, 270),
+            one(&[CLAWED], 1800, 40, -410),
+            one(&[RAKE], 1340, 40, -200),
+        ],
+        sections: &[],
+        measured: 573,
+    },
+    Course {
+        slug: "spike",
+        name: "The spike",
+        class: Class::BloodMage,
+        line: "Middle click raises a spike. Space and middle click throws you up on one.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            one(&[SPIKE], -1310, 0, -770),
+            one(&[RISEN], -1410, 0, -670),
+            one(&[SPIKE], 210, 0, 1010),
+            one(&[RISEN], -240, 0, 560),
+            one(&[SPIKE], 1510, 0, -910),
+            one(&[RISEN], 1050, 0, -380),
+        ],
+        sections: &[],
+        measured: 555,
+    },
+    Course {
+        slug: "scythe",
+        name: "The scythe",
+        class: Class::BloodMage,
+        line: "Right click sweeps; hold it to throw the blade. Space with it reaps upward.",
+        start: (-2300, 0),
+        face: (0, 0),
+        // The script (hunt, course_plans/blood): three sweeps as she crosses
+        // the near end, a turn north and the scythe cast; south east, and the
+        // rising reap; north east and a cast again; then across to the far
+        // end and the last rising reap. The table lists the far end first.
+        targets: &[
+            one(&[REAPED], 1350, 200, -230),
+            one(&[CAST_OUT], 380, 100, -30),
+            one(&[REAPED], -260, 150, -60),
+            one(&[CAST_OUT], -1090, 100, 540),
+            one(&[SWEPT], -1720, 40, -250),
+            one(&[SWEPT], -1400, 40, -390),
+            one(&[SWEPT], -1330, 40, -120),
+        ],
+        sections: &[],
+        measured: 590,
+    },
+    Course {
+        slug: "bleed_and_spike",
+        name: "Bleed, then spike",
+        class: Class::BloodMage,
+        line: "Sweep it (right click) so the floor bleeds, then the spike out of it (middle).",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            bled(340, 240),
+            bled(-410, -140),
+            bled(-1060, 400),
+            bled(-1670, -240),
+        ],
+        sections: &[],
+        measured: 546,
+    },
+    // **The hard one**: the beat, the right weapon for each thing, and no
+    // stopping. Each section runs out from its first blow, and sends you back
+    // to where it began.
+    Course {
+        slug: "trial",
+        name: "The trial",
+        class: Class::Champion,
+        line: "Each part runs out from its first blow. Keep hitting.",
+        start: (-2700, 0),
+        face: (0, 0),
+        // The route, three parts, five turns, on the clicks alone.
+        targets: &[
+            // Walk in: sword, then twice on the beat.
+            in_turn(&[SWORD, SWORD_BEAT, SWORD_BEAT], -2110, 0, 0),
+            // Turn, jump across: hammer, then sword and spear on the beat.
+            in_turn(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -990, 560, 0),
+            // The spear jump, turning back: the sword at the top.
+            of_wave(&[SWORD_AIR], -140, 800, 60, 1),
+            // Land, turn: two hammers.
+            in_turn(&[HAMMER, HAMMER], 1140, -200, 1),
+            // Turn, hop: one thrust through both, and not the crossed one.
+            of_wave(&[SPEAR], 1880, 40, -270, 1),
+            of_wave(&[SPEAR], 2000, 40, -280, 1),
+            of_wave(&[Mark::WRONG], 1940, 40, -100, 1),
+            // Turn hard, jump across: spear, hammer, sword on the beat.
+            in_turn(&[SPEAR, HAMMER, SWORD_BEAT], 2210, 750, 2),
+            // Held: one slam for all five.
+            of_wave(&[HAMMER_HELD], 2470, 0, 750, 2),
+            of_wave(&[HAMMER_HELD], 2340, 0, 975, 2),
+            of_wave(&[HAMMER_HELD], 2080, 0, 975, 2),
+            of_wave(&[HAMMER_HELD], 2340, 0, 525, 2),
+            of_wave(&[HAMMER_HELD], 2080, 0, 525, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2700, 0),
+                face: (-2110, 0),
+                line: "The beat: press again as the bar reaches the gold.",
+                fails: &[Fail::Slow(360)],
+            },
+            Section {
+                at: (-990, 550),
+                face: (-140, 60),
+                line: "The right weapon for each. Leave the crossed one.",
+                fails: &[Fail::Slow(350)],
+            },
+            Section {
+                at: (1770, -260),
+                face: (2210, 750),
+                line: "Three in one go, then one slam for all five.",
+                fails: &[Fail::Slow(220)],
+            },
+        ],
+        measured: 870,
+    },
+    // **The Reaver's hard one**: the cut, the dive and the drive one out of
+    // another; the shadow sent where she cannot go; blades marked and the cut
+    // that cashes them.
+    Course {
+        slug: "gauntlet",
+        name: "The gauntlet",
+        class: Class::ShadowReaver,
+        line: "Each part runs out from its first blow. Keep hitting.",
+        start: (-2300, 0),
+        face: (0, 0),
+        targets: &[
+            // Cuts out of each other: two on the floor, a dive, a drive.
+            one(&[BLADE], -1750, 40, -150),
+            one(&[BLADE], -1350, 40, 200),
+            one(&[DIVE], -950, 0, -100),
+            one(&[DRIVE], -600, 320, 100),
+            // The shadow's: two behind the wall, one to whirl, and beside it
+            // one that must not be cut.
+            then_in(1, post(&[BLADE], -340, -600)),
+            then_in(1, post(&[BLADE], -340, -850)),
+            then_in(1, one(&[WHIRLED], -100, 150, -330)),
+            then_in(1, one(&[Mark::WRONG], -100, 40, -60)),
+            // Mark, mark, cut: twice, and up to a high one with the tumble.
+            then_in(2, marked(450, 150)),
+            then_in(2, marked(850, -250)),
+            then_in(2, one(&[TUMBLED], 1250, 350, 0)),
+        ],
+        sections: &[
+            Section {
+                at: (-2300, 0),
+                face: (-1750, -150),
+                line: "Cut, cut, dive, drive: each one carries you to the next.",
+                fails: &[Fail::Slow(270)],
+            },
+            Section {
+                at: (-900, -200),
+                face: (-340, -700),
+                line: "Send your shadow behind the wall. Leave the crossed one.",
+                fails: &[Fail::Slow(330)],
+            },
+            Section {
+                at: (100, 0),
+                face: (450, 150),
+                line: "Two blades, then the cut. Then tumble up.",
+                fails: &[Fail::Slow(390)],
+            },
+        ],
+        measured: 539,
+    },
+    // **The Champion's fifth**: a place only his own movement crosses. The
+    // yard's own tops, 12 m apart, with the floor between them the drop.
+    Course {
+        slug: "crossing",
+        name: "The crossing",
+        class: Class::Champion,
+        line: "Jump up. Spear jump across the gap: the floor sends you back.",
+        start: (-2700, 0),
+        face: (0, 0),
+        targets: &[
+            // On the floor, then a high one, then up the three metre top.
+            one(&[SWORD], -1750, 0, -200),
+            one(&[SWORD_AIR], -1220, 250, -650),
+            one(&[HAMMER], 420, 300, -900),
+            // Across: on the five metre top.
+            of_wave(&[SPEAR], 1900, 500, -700, 1),
+            // Down the far side: one to hammer, a crossed one beside it, one
+            // to cut at the end.
+            of_wave(&[HAMMER], 2300, 0, 100, 2),
+            of_wave(&[Mark::WRONG], 2420, 0, -100, 2),
+            of_wave(&[SWORD], 2900, 0, -200, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2700, 0),
+                face: (-1750, -200),
+                line: "Cut, cut, then up on the low top.",
+                fails: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Only the spear jump crosses. The floor sends you back.",
+                fails: &[Fail::Below(150)],
+            },
+            Section {
+                at: (1900, -700),
+                face: (2300, 100),
+                line: "Down the far side. Leave the crossed one.",
+                fails: &[Fail::Slow(420)],
+            },
+        ],
+        measured: 640,
     },
 ];
