@@ -117,8 +117,10 @@ pub struct Runner {
     /// Where it is looking, and at which target it last was.
     aim: u16,
     at: usize,
-    /// Frames into a course played from a script.
+    /// Frames into a script, and the part and failure count it began in: a
+    /// new part, or a send-back, starts that part's script again.
     played: u16,
+    part: (u8, u16),
 }
 
 /// Where target `i` is aimed at: its middle.
@@ -173,6 +175,7 @@ impl Runner {
             aim: 0,
             at: usize::MAX,
             played: 0,
+            part: (0, 0),
         }
     }
 
@@ -235,6 +238,11 @@ impl Runner {
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
+        // **The Champion's walker makes the blows a target asks for** (tap,
+        // held, in the air) and moves by walking and jumping only: no takeoff
+        // (a jump and a click as one move), no run-through of a held third,
+        // no spear jump.
+        let walker = !good && class == Class::Champion;
         if mark.using == Use::Beat {
             // When to press is found by trying: the beat is a stretch of it.
             for button in buttons {
@@ -300,7 +308,7 @@ impl Runner {
                     hold: HELD,
                     ..plain
                 });
-                for at in [10, 24] {
+                for at in [10, 24].into_iter().filter(|_| !walker) {
                     out.push(Gesture {
                         hold: HELD,
                         at,
@@ -309,7 +317,7 @@ impl Runner {
                     });
                 }
             }
-            if matches!(mark.using, Use::Takeoff | Use::Any) {
+            if matches!(mark.using, Use::Takeoff | Use::Any) && !walker {
                 out.push(Gesture {
                     jump: true,
                     ..plain
@@ -324,7 +332,7 @@ impl Runner {
                 }
             }
             if matches!(mark.using, Use::Air | Use::Any) {
-                for at in [10, 18, 26] {
+                for at in [10, 18, 26].into_iter().filter(|&at| !walker || at > 14) {
                     out.push(Gesture {
                         jump: true,
                         at,
@@ -340,7 +348,9 @@ impl Runner {
                 });
             }
         }
-        out.extend(crate::course_plans::gestures(class, mark));
+        if !walker {
+            out.extend(crate::course_plans::gestures(class, mark));
+        }
         out
     }
 
@@ -420,8 +430,18 @@ impl Runner {
             return Input::default();
         }
         if self.skill == Skill::Good
-            && let Some(script) = crate::course_plans::champion::script(now.course.slug)
+            && let Some(script) =
+                crate::course_plans::champion::script(now.course.slug, now.section)
         {
+            let part = if now.course.sections.is_empty() {
+                (0, 0)
+            } else {
+                (now.section, now.failures)
+            };
+            if self.part != part {
+                self.part = part;
+                self.played = 0;
+            }
             let f = self.played;
             self.played += 1;
             return script.input(f, &mut self.aim);

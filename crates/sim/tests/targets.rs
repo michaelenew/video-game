@@ -373,3 +373,29 @@ fn the_last_target_and_the_crossed_one_at_once_fail_that_section() {
         assert_eq!(w.critters[k].health, t.blows as i16);
     }
 }
+
+/// A section's clock is its own: one cleared by the blows of a frame starts
+/// the next at nought, with nothing of the last one's time on it.
+#[test]
+fn a_cleared_section_leaves_no_time_behind() {
+    let number = sim::targets::named("trial").unwrap();
+    let course = targets::course(number);
+    let mut w = World::yard([Class::Champion], number);
+    let at = w.critters[0].pos;
+    w.players[0].pos = V3::new(at.x.sub(Fx::ratio(15, 10)), Fx::ZERO, at.z);
+    w.players[0].facing = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    idle(&mut w, 30);
+    once(&mut w, SWORD, 0);
+    let (left, all) = w.section_time().unwrap();
+    assert!(left < all, "the first blow starts the clock");
+    // The first section's targets all go at once, as a last blow takes them.
+    for (k, t) in course.targets.iter().enumerate() {
+        if t.wave == 0 {
+            w.critters[k].state = is::DEAD;
+        }
+    }
+    idle(&mut w, 2);
+    assert_eq!(w.standing_course().unwrap().section, 1);
+    let (left, all) = w.section_time().unwrap();
+    assert_eq!(left, all);
+}
