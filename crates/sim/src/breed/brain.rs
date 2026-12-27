@@ -116,6 +116,10 @@ pub struct Brain {
     extent: Extent,
     last: Option<usize>,
     rest_until: i32,
+    /// Frames it rests after a move over and above [`Brain::commit`]'s pause:
+    /// the first hunt's animal, standing spent for its hunter. Nought for every
+    /// other, and part of what was built, not of the state.
+    spent: i32,
     /// Which moves it has thrown, by kit index: its variety.
     pub thrown: [u32; build::MAX_MOVES],
     /// What it senses and decides by (generator Pass B).
@@ -220,6 +224,7 @@ impl Brain {
             extent,
             last: None,
             rest_until: 0,
+            spent: 0,
             thrown: [0; build::MAX_MOVES],
         }
     }
@@ -555,6 +560,11 @@ impl Brain {
             share: Fx::ZERO,
             turn: round(off),
         })
+    }
+
+    /// Stand spent for this many frames more after every move.
+    pub fn rests_after(&mut self, frames: i32) {
+        self.spent = frames.max(0);
     }
 
     /// A blow of its landed: the one thing that gives a chase more time.
@@ -1188,7 +1198,7 @@ impl Brain {
         let pause = Fx::from_int(crate::tuning::breed_pause())
             .mul(Fx::ONE.sub(aggression))
             .to_int();
-        self.rest_until = now + super::strike::frames(&spec) + pause;
+        self.rest_until = now + super::strike::frames(&spec) + pause + self.spent;
         Choice::Strike {
             index: k,
             bearing: aim,

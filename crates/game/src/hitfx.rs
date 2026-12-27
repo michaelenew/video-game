@@ -421,7 +421,11 @@ fn jolt(
         return;
     }
     let w = &sim.cur;
-    let rows = sim::breed::world::drawn_in(w.arena);
+    // The place's rows, a slot each in the order `wild` gives them.
+    let rows: [usize; sim::breed::world::MOST_DRAWN] = {
+        let mut drawn = w.bred.drawn(w.arena);
+        std::array::from_fn(|_| drawn.next().unwrap_or(usize::MAX))
+    };
     let monster = |slot: usize| (slot < MAX_MONSTERS).then_some(slot);
     for (mut tf, limb, knuckle, bit, piece, eye, mite, mut of, plain, skin) in &mut parts {
         let slot = if let Some(l) = limb {
@@ -439,8 +443,8 @@ fn jolt(
             })
         } else {
             let kind = piece
-                .map(|p| rows.start + p.0)
-                .or(eye.map(|e| rows.start + e.0))
+                .map(|p| rows[p.0])
+                .or(eye.map(|e| rows[e.0]))
                 .or(mite.map(|m| usize::from(m.1)));
             kind.and_then(|k| w.bred.slot_of(k)).map(|i| BRED_AT + i)
         };

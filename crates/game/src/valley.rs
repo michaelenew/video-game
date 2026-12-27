@@ -359,6 +359,14 @@ pub fn text(w: &sim::World, me: usize) -> String {
         Kind::Ring => format!("The {name} -- fight each other here."),
         Kind::Reach => format!("The {name}"),
         Kind::Room(s) if w.hunting() => format!("The {name} -- {}", s.get().name),
+        // The South Bank while the first small hunt is laid there: its herd
+        // is away, and nothing has been beaten.
+        Kind::Room(_)
+            if place.arena == sim::valley::ranges::SOUTH_BANK
+                && w.bred.first_hunt != sim::breed::world::FirstHunt::Off =>
+        {
+            format!("The {name}")
+        }
         Kind::Room(_) => format!("The {name} -- quiet now. Walk out the way you came."),
         Kind::Hall => format!("The {name} -- V takes you back to Hearth."),
     };

@@ -12057,3 +12057,47 @@ line left than it needs to pull up in from a full run (13 m). Held by
 `an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
 Not done: what an iron is worth to a crew once it has pulled up there; its wind
 does not tire while it stands.
+
+## 2026-12-26 — The quarry's tail: its sound
+
+**Changed** The tail was heard only when struck or dying. Each warning is now
+heard for exactly as long as it lasts, the roll, the slam and the sweep each in
+its own character (first third: centroid about 470, 1100 and 4900 Hz), a
+roll's crossing and the
+landings tumble, the run ploughs for as long as it runs, and a plate cracking
+and coming off are heard (`sound.md`, `cue::quarry_tail`).
+**Why** A roll gathering behind a player was silent, so it was a hit from
+nowhere.
+**Tried and dropped** One rising creak for all three, told apart only by
+length: a player learns which it was when it is over, and the three want
+different answers. A roll's gathering mostly under 250 Hz: the thuds of a
+fight sit there. The ride's plough was left as it was: its root is 50 to 84 m
+from the riders, and in the mix it is still louder than everything else in two
+tenths of a second out of three.
+**Verdict** open: not heard by anybody. Judged by spectrograms and levels
+only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
+loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
+three fighters the file passes full scale, mostly from the three blows landing
+on one frame, which did so before.
+
+## 2026-12-26 — The first small hunt: one animal, one attack
+
+**Changed** a new kind with the cavern teacher's body, alone on the South Bank:
+its flash and nothing else (58 frames of warning, 120 of 1000, both as the
+teacher's), 2.5 times the teacher's health, 420 frames standing spent after
+each flash, and whole again once nobody stands within 35 m of its mark.
+
+**Why** the first hunt after the courses should take a beginner about a minute
+and should not be lost. With the flash alone and no rest after it, the flashes
+follow each other almost without a pause, and at 1x, 2x and 4x health the
+scripted beginner did not win nine in ten as every class. The rest
+is what bought that; the warning was not moved.
+
+**Tried and left** twice the health, a guess for a player holding one button
+(the lesson changed the same day: the player has the whole class). 1x health
+with no rest: Champion 17, Reaver 11 of 24. The animal at a stand-in mark of
+(110, -45), which is 17 m up the valley wall: no fighter could walk to it.
+
+**Verdict** open. Only scripts have fought it. The thing to watch in a person
+is whether seven seconds of a dull, still animal reads as their chance or as a
+broken game.

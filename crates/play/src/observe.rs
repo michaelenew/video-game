@@ -626,7 +626,7 @@ impl Session {
             let (origin, ground) = (w.map_origin(), w.terrain());
             let high = sim::breed::world::on_the_lid(w);
             let dead = self.bred_dead();
-            for kind in sim::breed::world::drawn_in(w.arena) {
+            for kind in w.bred.drawn(w.arena) {
                 let Some(l) = w.bred.body_of(kind, w.frame as i32, origin, &ground, high) else {
                     continue;
                 };
@@ -1634,7 +1634,7 @@ impl Session {
                     eye::id_of_critter(w, self.meadow(), i) == id && c.state == cs::DEAD
                 })
             }
-            Ent::Bred(kind) => w.bred.slain >> kind & 1 != 0,
+            Ent::Bred(kind) => w.bred.is_slain(kind),
             _ => false,
         }
     }
@@ -1769,7 +1769,7 @@ impl Session {
             if !lb.alive() {
                 continue;
             }
-            let fell = w.bred.slain >> kind & 1 != 0 && before.bred.slain >> kind & 1 == 0;
+            let fell = w.bred.is_slain(kind) && !before.bred.is_slain(kind);
             let (left, pos) = match w.bred.slot_of(kind) {
                 Some(s) if w.bred.live[s].alive() => {
                     (i32::from(w.bred.live[s].health), w.bred.live[s].pos())
@@ -2145,7 +2145,7 @@ impl Session {
             if !lb.alive() || slain.contains(&Ent::Bred(kind)) {
                 continue;
             }
-            let fell = after.bred.slain >> kind & 1 != 0 && before.bred.slain >> kind & 1 == 0;
+            let fell = after.bred.is_slain(kind) && !before.bred.is_slain(kind);
             if fell && self.visible(lb.pos()) && flat(lb.pos()) < 60.0 {
                 evs.push(Ev {
                     kind: Kind::Kill,
