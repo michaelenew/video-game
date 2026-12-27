@@ -53,6 +53,8 @@ struct Shown {
     name: String,
     inputs: &'static [Glyph],
     until: Until,
+    /// Where it stands in the part's order.
+    key: u8,
 }
 
 /// What the part standing shows now: its own entries whose targets stand, then
@@ -83,6 +85,7 @@ fn shown(sim: &Sim) -> Vec<Shown> {
             name: h.name.to_string(),
             inputs: h.inputs,
             until: h.until,
+            key: h.before,
         })
         .collect();
     for (i, target) in course.targets.iter().enumerate() {
@@ -94,14 +97,18 @@ fn shown(sim: &Sim) -> Vec<Shown> {
             continue;
         };
         let one = Shown {
-            name: format!("{}{}", needs.name, needs.how),
+            name: needs.name.to_string(),
             inputs: needs.inputs,
             until: Until::Broken(i as u8),
+            key: i as u8,
         };
         if !out.contains(&one) {
             out.push(one);
         }
     }
+    // One at a time, the next thing to do first: a blow's at its target's
+    // place in the table, a movement's before the target it is for.
+    out.sort_by_key(|one| one.key);
     out
 }
 
@@ -139,6 +146,7 @@ fn update(
         }
         now.retain(|one| !done.1.contains(&one.until));
     }
+    now.truncate(1);
     // Centred, just above the row of move tiles.
     if let Ok(window) = screen.single() {
         let up = Val::Px((tiles::clear(window.width(), window.height()) + GAP).round());
@@ -175,7 +183,7 @@ fn update(
                 for (k, glyph) in one.inputs.iter().enumerate() {
                     match glyph {
                         Glyph::Then => {
-                            word(row, ",", typeface::CREAM, 15.0 * GROW);
+                            word(row, "then", typeface::CREAM, 15.0 * GROW);
                             after_then = true;
                             continue;
                         }

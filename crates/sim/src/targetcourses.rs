@@ -167,7 +167,33 @@ const fn then_in(wave: u8, target: Target) -> Target {
 /// **The hints of a course that has no parts**, by its slug: the moves it needs
 /// that no target's mark says (`targets::Hint`).
 pub fn bare_hints(slug: &str) -> &'static [Hint] {
+    /// The Reaver's: the shadow sent, then the dash to it, done when she has
+    /// arrived where it waits.
+    const fn dash(x: i32, z: i32) -> Hint {
+        Hint {
+            name: "Send your shadow, then dash to it",
+            inputs: &[
+                Glyph::Click(Click::Right),
+                Glyph::Then,
+                Glyph::Key("Shift"),
+                Glyph::Key("W"),
+            ],
+            until: Until::Reached {
+                at: (x, z),
+                within: 300,
+            },
+            before: 0,
+        }
+    }
+    static REAVE: [Hint; 1] = [dash(-1620, 420)];
+    static TUMBLE: [Hint; 1] = [dash(-1690, -500)];
+    static SHADOW: [Hint; 1] = [dash(-1790, -300)];
+    static MARKS: [Hint; 1] = [dash(-1810, -180)];
     match slug {
+        "reave" => &REAVE,
+        "tumble" => &TUMBLE,
+        "shadow" => &SHADOW,
+        "mark_and_cut" => &MARKS,
         _ => &[],
     }
 }
@@ -688,19 +714,20 @@ pub static COURSES: [Course; 23] = [
             Section {
                 at: (-990, 550),
                 face: (-140, 60),
-                line: "Break each target with the weapon it shows. Hit the crossed one and you go back to the start.",
+                line: "Break each target with the weapon it shows, and do not touch the crossed one. If you do, you go back to the start of this part.",
                 fails: &[Fail::Slow(350)],
                 hints: &[Hint {
                     name: "Spear jump",
                     inputs: &[
                         Glyph::Key("Space"),
                         Glyph::Click(Click::Right),
-                        Glyph::Key("W"),
+                        Glyph::Tap("W"),
                     ],
                     until: Until::Reached {
                         at: (710, -400),
                         within: 300,
                     },
+                    before: 2,
                 }],
             },
             Section {
@@ -762,6 +789,7 @@ pub static COURSES: [Course; 23] = [
                         at: (-1290, 780),
                         within: 300,
                     },
+                    before: 1,
                 }],
             },
             Section {
@@ -781,6 +809,7 @@ pub static COURSES: [Course; 23] = [
                         at: (-440, -180),
                         within: 150,
                     },
+                    before: 4,
                 }],
             },
             Section {
@@ -800,6 +829,7 @@ pub static COURSES: [Course; 23] = [
                         at: (360, 230),
                         within: 150,
                     },
+                    before: 8,
                 }],
             },
         ],
@@ -851,6 +881,7 @@ pub static COURSES: [Course; 23] = [
                         at: (1900, -700),
                         within: 400,
                     },
+                    before: 3,
                 }],
             },
             Section {

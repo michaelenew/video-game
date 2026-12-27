@@ -377,59 +377,103 @@ pub struct Hint {
     pub name: &'static str,
     pub inputs: &'static [Glyph],
     pub until: Until,
+    /// The target of the course's table it comes before: hints are shown one
+    /// at a time, in this order, a blow's own at its target's place.
+    pub before: u8,
 }
 
 /// **What a blow needs that a plain click does not**, read from the target's
-/// own mark: the move's name out of the class's move table, and its inputs.
+/// own mark: a plain instruction for it, and its inputs.
 #[derive(Clone, Copy, Debug)]
 pub struct Needs {
     pub name: &'static str,
     pub inputs: &'static [Glyph],
-    /// What more it takes, in words: "on the beat".
-    pub how: &'static str,
 }
 
 impl Mark {
     /// What this mark asks of a `class`: none for a click tapped or any use,
-    /// which the move tiles already show.
+    /// which the move tiles already show, and none where the class has no
+    /// move that answers it.
     pub fn needs(self, class: Class) -> Option<Needs> {
         use self::Click::{Left, Middle, Right};
         use Glyph::{Hold, Key, Then};
         let click = self.click?;
-        // Which slot's move answers it; a beat is the tapped move again.
+        // A beat is the tapped move again.
         let asked = if self.using == Use::Beat {
             Use::Tap
         } else {
             self.using
         };
-        let name = (0..moves::slots(class) as u8)
-            .find(|&slot| mark_of(class, slot) == Some((click, asked)))
-            .map(|slot| moves::get(class, slot).name)?;
-        let (inputs, how): (&'static [Glyph], &'static str) = match (self.using, click) {
-            (Use::Air, Left) => (&[Key("Space"), Then, Glyph::Click(Left)], ""),
-            (Use::Air, Middle) => (&[Key("Space"), Then, Glyph::Click(Middle)], ""),
-            (Use::Air, Right) => (&[Key("Space"), Then, Glyph::Click(Right)], ""),
-            (Use::Takeoff, Left) => (&[Key("Space"), Glyph::Click(Left)], ""),
-            (Use::Takeoff, Middle) => (&[Key("Space"), Glyph::Click(Middle)], ""),
-            (Use::Takeoff, Right) => (&[Key("Space"), Glyph::Click(Right)], ""),
-            (Use::Held, Left) => (&[Hold(Left)], ""),
-            (Use::Held, Middle) => (&[Hold(Middle)], ""),
-            (Use::Held, Right) => (&[Hold(Right)], ""),
+        (0..moves::slots(class) as u8)
+            .find(|&slot| mark_of(class, slot) == Some((click, asked)))?;
+        let champion = class == Class::Champion;
+        let (name, inputs): (&'static str, &'static [Glyph]) = match (self.using, click) {
+            (Use::Air, Left) => (
+                if champion {
+                    "Jump, then cut in the air"
+                } else {
+                    "Jump, then attack in the air"
+                },
+                &[Key("Space"), Then, Glyph::Click(Left)],
+            ),
+            (Use::Air, Middle) => (
+                if champion {
+                    "Jump, then slam in the air"
+                } else {
+                    "Jump, then attack in the air"
+                },
+                &[Key("Space"), Then, Glyph::Click(Middle)],
+            ),
+            (Use::Air, Right) => (
+                if champion {
+                    "Jump, then thrust in the air"
+                } else {
+                    "Jump, then attack in the air"
+                },
+                &[Key("Space"), Then, Glyph::Click(Right)],
+            ),
+            (Use::Takeoff, Left) => ("Attack as you jump", &[Key("Space"), Glyph::Click(Left)]),
+            (Use::Takeoff, Middle) => ("Attack as you jump", &[Key("Space"), Glyph::Click(Middle)]),
+            (Use::Takeoff, Right) => ("Attack as you jump", &[Key("Space"), Glyph::Click(Right)]),
+            (Use::Held, Left) => (
+                if champion {
+                    "Hold the sword"
+                } else {
+                    "Hold the attack"
+                },
+                &[Hold(Left)],
+            ),
+            (Use::Held, Middle) => (
+                if champion {
+                    "Hold the hammer"
+                } else {
+                    "Hold the attack"
+                },
+                &[Hold(Middle)],
+            ),
+            (Use::Held, Right) => (
+                if champion {
+                    "Hold the spear"
+                } else {
+                    "Hold the attack"
+                },
+                &[Hold(Right)],
+            ),
             (Use::Beat, Left) => (
+                "Press again on the beat",
                 &[Glyph::Click(Left), Then, Glyph::Click(Left)],
-                " on the beat",
             ),
             (Use::Beat, Middle) => (
+                "Press again on the beat",
                 &[Glyph::Click(Middle), Then, Glyph::Click(Middle)],
-                " on the beat",
             ),
             (Use::Beat, Right) => (
+                "Press again on the beat",
                 &[Glyph::Click(Right), Then, Glyph::Click(Right)],
-                " on the beat",
             ),
             _ => return None,
         };
-        Some(Needs { name, inputs, how })
+        Some(Needs { name, inputs })
     }
 }
 

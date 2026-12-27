@@ -90,7 +90,7 @@ fn setup(mut commands: Commands) {
                 Node {
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::FlexEnd,
-                    max_width: Val::Px(330.0),
+                    max_width: Val::Px(390.0),
                     padding: UiRect::axes(Val::Px(14.0), Val::Px(4.0)),
                     ..default()
                 },

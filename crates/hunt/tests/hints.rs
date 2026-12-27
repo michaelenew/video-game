@@ -16,7 +16,9 @@ fn presses(slug: &str, class: sim::Class, section: u8) -> Vec<u16> {
         let mut aim = 0;
         return (0..900).map(|f| script.input(f, &mut aim).bits).collect();
     }
-    let steps = gauntlet(slug, section).expect("a script for the part");
+    let steps = gauntlet(slug, section)
+        .or_else(|| hunt::course_plans::script(slug))
+        .expect("a script for the part");
     steps
         .iter()
         .flat_map(|s| std::iter::repeat_n(s.1, s.0 as usize))
@@ -35,9 +37,9 @@ fn groups(inputs: &[Glyph]) -> Vec<u16> {
 fn every_hint_is_something_the_good_script_presses_in_that_part() {
     let mut held = 0;
     for c in COURSES.iter() {
-        for (k, part) in c.sections.iter().enumerate() {
+        for k in 0..c.sections.len().max(1) {
             let down = presses(c.slug, c.class, k as u8);
-            for hint in part.hints {
+            for hint in c.hints(k as u8) {
                 for group in groups(hint.inputs) {
                     assert!(
                         down.iter().any(|bits| bits & group == group),
@@ -77,8 +79,8 @@ fn the_good_run_reaches_where_every_movement_hint_is_done() {
             }
             w.advance([*input]);
         }
-        for (k, part) in c.sections.iter().enumerate() {
-            for hint in part.hints {
+        for k in 0..c.sections.len().max(1) {
+            for hint in c.hints(k as u8) {
                 let Until::Reached { at, within } = hint.until else {
                     continue;
                 };
