@@ -5,6 +5,9 @@ prototype: 2026-10-29
 replanned: 2026-11-02
 ---
 
+> **SUPERSEDED (2026-12-23):** you are a recruit, not a prisoner; see [the plan](plans/world-engagement.md) §2g
+> and [direction](../world/first-hour/direction.md). The blockout below is still in the game (`--hunt warden`).
+
 # The opening — a prison, a climb, and the first fight
 
 How a new player meets the game: where they wake, the way out to the first

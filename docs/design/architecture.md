@@ -5,7 +5,7 @@ decided: 2026-09-10
 
 # Architecture
 
-Rust. Three crates. The simulation is a pure function and knows nothing about
+Rust, one workspace (every crate is listed in [`docs/context/engine.md`](../context/engine.md)). The simulation is a pure function and knows nothing about
 rendering or networking.
 
 ```

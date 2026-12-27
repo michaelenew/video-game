@@ -8,6 +8,8 @@ the line.
 
 ## From the 2026-12-19 play-through
 
+The prisoner premise quoted in item 3 is dropped (2026-12-23: a recruit), and the cutscene is paused (2026-12-26).
+
 1. **Bred creatures pop, do nothing, and crowd** (Creature). "generated creatures just
    kind of pop into and out of existence, don't do or take damage, and there are too
    many of them. I assume it's just because it's still under development". Note: the

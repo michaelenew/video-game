@@ -1,0 +1,80 @@
+# Tests for combat, classes and the engine
+
+One line each; files are `crates/sim/tests/<name>.rs`. Summaries are from each file's header or
+test names; none was run for this page. Run a few with `./scripts/test-all.py -p sim --only
+<name>,<name>`. Tests of places, water and creatures are in
+[sim-world/tests-places](../sim-world/tests-places.md) and
+[sim-world/tests-creatures](../sim-world/tests-creatures.md). Back to [sim-combat](../sim-combat.md).
+
+## The rules that hold the engine
+
+| Test | Holds |
+| --- | --- |
+| `determinism` | Same inputs, same world |
+| `no_floats` | No floating point in the simulation |
+| `budget` | A frame and a rollback burst fit their time, no allocation, snapshot 26 KiB or less |
+| `one_aim` | Only `aim.rs` decides aim, only `math.rs` intersects |
+| `knobs` | Every magnitude is in the Oven, with listed exemptions |
+| `oven` | The live store and its bake; `tuned.rs` matches what the Oven would write |
+| `match_edits` | Knobs changed in a match are the same game on every machine |
+| `feel` | Relationships that must survive tuning (punishable on block, risk scales with reward) |
+| `sqrt` | The fast `Fx::sqrt` equals the long one |
+| `curve` | The first shaped curve |
+| `seats` | Every per-fighter packed mask works for every seat |
+| `four` | One to four fighters in a fight |
+| `recast` | Changing class works as a request on the wire |
+| `grant` | A dev grant is heard only in a developer's world |
+| `replay_dev` | A replay's start line carries the developer flag |
+| `groups` | Two groups' worlds merge and split |
+| `zz_sizes` | Prints the size of the snapshot's parts |
+
+## Combat in general
+
+| Test | Holds |
+| --- | --- |
+| `combat` | Core combat rules |
+| `abilities` | The ability word and the abilities it presses |
+| `impact` | Impact freeze holds both bodies |
+| `aiming` | Where abilities go |
+| `search` | Every number the movement search claims is a run that happens |
+| `knockback` | Knockback between fighters ([stun.md](../../../design/stun.md)) |
+| `lockout` | No same ability twice running |
+| `effects` | What the classes leave behind |
+| `wall_jump` | Wall slide and wall jump |
+| `corner` | Clipping a ledge's corner is not a second jump |
+| `off_the_ledge` | Fighting from a height, Updraft tilt, landing on a lip |
+| `eye_bubble` | The camera goes back to third person looking up off the ground |
+| `air_camera` | Aiming while airborne |
+| `sight_over_the_lip` | The Underfall herd is seen from the Lip (`aim::in_view`) |
+
+## By class
+
+| Class | Test | Holds |
+| --- | --- | --- |
+| Champion | `champion_rework` | The Rush and the Beat |
+| Reaver | `reaver` | The shadow |
+| | `reaver_clicks` | The three-click kit |
+| | `reaver_setups` | Full tally, Plunge stagger, Gallows carry |
+| Elementalist | `beam` | Her auto as a line |
+| | `cataclysm` | Cataclysm on `E` |
+| | `elementalist_air` | Feet off the floor |
+| | `elementalist_clicks` | Three-click kit |
+| | `elementalist_v2` | The v2 kit |
+| | `elementalist_playtest`, `elementalist_qol` | What play reported, held as properties |
+| | `stones` | Her structures as solid things |
+| Blood mage | `blood_mage` | Clicks, stains, thralls, grey |
+| | `essence` | Essence pools and the drink |
+| | `grey` | Grey health is reclaimable and a weapon |
+| | `blink` | The spike on a pool |
+| | `territory` | Her ground, swim, hearts, thralls |
+| | `world_bleeds` | The Cast, leash and wrench |
+| | `haemorrhage` | The bleed and its trail |
+| Dual mage | `dual_mage` | Two bars and the hill between |
+| | `dual_spells` | The spellbook |
+| Bulwark | `bulwark` | The shield's stored weight |
+| | `bulwark_clicks` | Three-click kit |
+| | `thrown_shield` | Thrown shield against creatures |
+
+`tests/data`, `tests/fixtures/envelope.txt`, `tests/pilot/`, `tests/meadow_script/` and
+`tests/clock/` hold shared test inputs and helpers. `bred_abilities` (every ability reaches the bred
+creatures) is listed with the creature tests.

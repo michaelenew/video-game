@@ -46,8 +46,8 @@ Consequences:
 - Session start never waits for a build. Each server answers `initialize` at once and
   launches the game on the first tool call, one game process per server process
   (`start <scenario>` also resets that slot's world, and only that slot's).
-  The cloud session-start hook starts `cargo build --release -p play` in the
-  background (log `target/play-build.log`). If `target/release/play` is still missing
+  The cloud session-start hook starts `scripts/warm.sh` in the background, which
+  builds `play` first (log `target/play-build.log`). If `target/release/play` is still missing
   at a tool call, the server starts that build if none runs and waits up to ~40 s; if
   not ready it replies (not an error) `[rig: the game is still being built -- send the
   same command again in a minute]`, and the tester sends it again. Set `PLAY_BIN` to

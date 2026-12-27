@@ -1,5 +1,8 @@
 # Systems brief 01 — a first cut of the Novice and of looting
 
+> **SUPERSEDED IN PART (2026-12-23):** the player is a recruit, not a prisoner
+> ([direction](../first-hour/direction.md)). The Novice and looting built from this are in the game.
+
 Written by the Systems lead, 2026-12-16. For workers. Short on purpose: you
 invent the design; the lead reads only played evidence.
 

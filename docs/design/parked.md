@@ -14,6 +14,9 @@ toward unlocking parts of the character as weapons that change the clicks, and a
 whose ceiling comes early -- is in [intent.md](intent.md) §4, with how it meets the two
 conclusions below.
 
+**2026-12-20:** bigger abilities over the three clicks, and how equipment gates them, are
+[exploration/0041](exploration/0041_the_ability_layer.md).
+
 ## Why parked
 
 The classes are the product. Until the six of them exist and play well, a build system has

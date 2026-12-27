@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: built -- on three clicks since 2026-10-12, the Lever 2026-12-26; unplayed
 decided: 2026-09-09
 revised: 2026-09-23 — v2's tally and cash-in built
 sources: docs/archive/combat-design/shadow-reaver-skills.md, docs/archive/combat-design/class-builds.md

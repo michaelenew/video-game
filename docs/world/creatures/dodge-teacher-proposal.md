@@ -1,6 +1,6 @@
 # An early animal that teaches the dodge: a proposal (2026-12-24)
 
-**Nothing here is built. It waits for the owner's word**, who has never pressed the dodge, and lost little by it
+**Built 2026-12-24** (the owner said yes). As proposed, it waited for the owner's word, who has never pressed the dodge, and lost little by it
 ([hunts-2026-12-24-people.md](hunts-2026-12-24-people.md)): a regular Champion takes 74 of 1000 from one animal dodging, 84 walking aside.
 
 ## The proposal

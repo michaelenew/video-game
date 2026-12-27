@@ -1,6 +1,6 @@
 //! **A pod's glide** (`sim::glide`): taken by jumping into it, flown toward
 //! the look, let go by a jump, ended by water, ground and blows, and grown back.
-//! The pods are not on the map yet (`glide::LAID`); each test hangs them.
+//! The pods are on the map (`glide::LAID`); each test hangs them afresh.
 
 use sim::arena::ArenaId;
 use sim::class::MOVERS;

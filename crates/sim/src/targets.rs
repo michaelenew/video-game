@@ -17,7 +17,7 @@
 //! what fails it. [`World::section_failed`] is the one place "has it failed,
 //! and why" is asked. Failing stands the runner on the section's checkpoint in
 //! that frame, fresh, its targets whole; the clock runs on. See
-//! `docs/world/first-hour/courses-method.md`.
+//! `docs/context/first-hour/courses.md`.
 //!
 //! **What a course keeps**, all of it in the snapshot and none of it new
 //! bytes: which course and who is running it in the pack's memo, the clock in

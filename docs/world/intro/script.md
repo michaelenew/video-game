@@ -1,6 +1,6 @@
 # The intro: script and key elements
 
-Fourth draft, 2026-12-25, after the owner's notes. The storyboard beside it is of the third draft and is out of date for scene 2. Nothing here is built.
+Fourth draft, 2026-12-25, after the owner's notes. The storyboard beside it is of the third draft and is out of date for scene 2. Parts are built behind developer switches, and the scene is PAUSED (2026-12-26): [what exists](../../context/first-hour/intro-scene.md).
 It covers the three missing pieces: the cutscene and attack, the thing moving
 under the Underfall, and the class choice at the top of the waterfall. It keeps
 the four lines the senior hunter already says in the pit

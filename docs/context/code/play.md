@@ -1,0 +1,46 @@
+# Code: `crates/play` (the game as text, for blind testers)
+
+A process holding a `World`: one short command line in, a few lines (and optionally a picture) out.
+Time passes only when asked. BUILT. Testers reach it through `rig/play-mcp.py`; rules for running
+them: [operations](../operations.md). Recipe: [play.md](../../world/playbook/tools/play.md). Paths under `crates/play/`.
+
+Run: `./scripts/play.sh [--log s.txt] [--shots dir] [--sight scene|picture|both|round|text] ['start hunt <species> <arena> [class]']`.
+Also `--start`, `--hands`, `--lure-log` (`src/main.rs`). The full command list is `HELP` in `src/lib.rs`.
+`GATE_PLAY=1` forces its tests in the gate; whoever merges runs `./scripts/test-all.py -p play`.
+
+## Source (`src/`)
+
+| File | Lines | What it holds |
+| --- | --- | --- |
+| `lib.rs` | 2,660 | `Session`, scenarios (`Scenario`), commands, `HELP`, event kinds (`Kind`), tape saving. |
+| `observe.rs` | 2,510 | What the fighter sees and hears; only what is on screen. |
+| `intent.rs` | 670 | The reflex layer behind `do attack/goto/...`. |
+| `bot.rs` | 2,000 | `go`, `climb`, `get away`, `fight`: the tester says what, the bot moves. |
+| `path.rs`, `reach.rs`, `jump.rs` | 1,730, 620, 110 | Route over ledges and gaps; refuse an unreachable goal at once; measured jump sizes. |
+| `seen.rs` | 360 | Ground, landmarks and creatures that have been on screen; the bot uses only these. |
+| `hop.rs`, `hand.rs` | 630, 230 | The tester's own single jump with a report; the `skill <0-100>` clumsiness knob. |
+| `loot_c.rs`, `morph.rs` | 720, 530 | The Novice with the wreck's loot; the morph (`start underfall novice [morph]`). |
+| `seam.rs` | 210 | `climb course` on the Underfall's one-minute climb. |
+| `strip.rs` | 640 | Numbered picture per reply, notes, forks back to a picture. |
+| `passing.rs`, `round.rs`, `lures.rs` | 1,150, 370, 160 | What was passed on a long walk; `look round`; lure reports to the side log only. |
+
+## Examples (`cargo run --release -p play --example <name>`)
+
+`cost` (what the tool costs), `meals`, `skill_course` / `skill_falls` (course success by skill),
+`course_dump`, `peek` (where the Brackenmaw was in a log), `grid`, `sides12` / `sides12_scan`,
+`shots10` / `shots11` (pictures from the Novice's camera for dated rounds).
+
+## Tests (`tests/`, one rule each)
+
+| Files | What they enforce |
+| --- | --- |
+| `session.rs`, `goes_on.rs` | A session tapes and replays to the same end; only what is in view is listed; the open place continues after a kill or death. |
+| `intents.rs`, `goto.rs`, `goto_early.rs`, `far_goal.rs`, `west_way.rs`, `walk_back_up.rs`, `way_down.rs`, `crag_down.rs` | Bot verbs arrive, or refuse at once with a plain reason; ways up and down stay walkable. |
+| `climb_seam.rs`, `step_up.rs`, `hop.rs`, `skill.rs`, `time_cap.rs`, `stuck.rs` | The climb and jumps work from the tool; seeded skill repeats; nobody is left hanging mid-leap. |
+| `water.rs`, `wading.rs`, `water_stuck.rs`, `rig_faults.rs`, `placed.rs` | No walking the lake bed; swimmers get out; the water starts put the tester where said. |
+| `attack_look.rs`, `close_aim.rs`, `retreat.rs`, `fight_words.rs`, `bred.rs`, `stone_words.rs`, `seen.rs`, `meadow.rs`, `mites_on_a_kill.rs` | Fighting and creatures are told in plain words, as the screen shows them. |
+| `landmarks.rs`, `look_at.rs`, `round.rs`, `passing.rs`, `lures.rs`, `unseen_things.rs`, `eye_unnamed.rs`, `wake_new_off.rs` | Nothing off screen or named is leaked; lures never reach a reply. |
+| `morph.rs`, `morph_egg.rs`, `novice_morph.rs`, `feed_reach.rs`, `named_take.rs`, `take_piece.rs`, `take_reasons.rs`, `take_after_death.rs` | Taking, feeding and the morph work and say why not. |
+| `sight.rs`, `strip.rs`, `walk.rs`, `shelf.rs` | Picture modes, the review strip, the `underfall_walk` and `shelf` starts. |
+
+`crates/play/shots/` is run output and is not committed.
