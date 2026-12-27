@@ -40,6 +40,11 @@ pub fn script(slug: &str) -> Option<&'static [Step]> {
         .or_else(|| blood::script(slug))
 }
 
+/// The script of a part of the gauntlet, the Reaver's hard course.
+pub fn gauntlet(slug: &str, section: u8) -> Option<&'static [Step]> {
+    (slug == "gauntlet").then(|| reaver::parts(section)).flatten()
+}
+
 /// This frame of a script.
 pub fn play(script: &[Step], frame: u32, w: &World, who: usize) -> Input {
     let mut left = frame;

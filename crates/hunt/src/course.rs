@@ -442,6 +442,18 @@ impl Runner {
             self.played += 1;
             return script.input(f, &mut self.aim);
         }
+        // The gauntlet's parts: each its own script, again after a send-back.
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::gauntlet(now.course.slug, now.section)
+        {
+            if self.part != (now.section, now.failures) {
+                self.part = (now.section, now.failures);
+                self.played = 0;
+            }
+            let input = crate::course_plans::play(script, self.played as u32, w, self.who);
+            self.played += 1;
+            return input;
+        }
         // The good runner of a course with a script plays the script.
         if self.skill == Skill::Good
             && let Some(script) = crate::course_plans::script(now.course.slug)
