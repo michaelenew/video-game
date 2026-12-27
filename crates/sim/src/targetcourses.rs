@@ -14,7 +14,6 @@ const SWORD_AIR: Mark = Mark::of(Click::Left, Use::Air);
 const HAMMER: Mark = Mark::of(Click::Middle, Use::Any);
 const HAMMER_HELD: Mark = Mark::of(Click::Middle, Use::Held);
 const SPEAR: Mark = Mark::of(Click::Right, Use::Any);
-const SPEAR_UP: Mark = Mark::of(Click::Right, Use::Takeoff);
 
 /// A plain target: one blow of `mark`.
 const fn one(mark: &'static [Mark], x: i32, y: i32, z: i32) -> Target {
@@ -176,24 +175,24 @@ pub static COURSES: [Course; 22] = [
         slug: "sword",
         name: "The sword",
         class: Class::Champion,
-        line: "Rush, cut, cut, hold the third. Spear jump, cut. Rush.",
+        line: "Jump, cut, cut, hold the third. Spear jump, cut. Jump, cut.",
         start: (-2700, 0),
         face: (0, 0),
-        // The route, one way down the yard.
+        // The route, one way down the yard, on the clicks alone.
         targets: &[
-            // Rush, hop out of it, cut: A, high.
-            one(&[SWORD], -1280, 430, 220),
+            // Walk in, jump, cut: A, high.
+            one(&[SWORD], -1950, 430, 270),
             // Cut again on the way down: B.
-            one(&[SWORD], -670, 130, 340),
-            // The third, held: the blade's run through C gives the Rush back.
-            one(&[SWORD], 150, 0, -270),
+            one(&[SWORD], -1520, 130, 430),
+            // The third, held: the blade's run through C.
+            one(&[SWORD], -700, 0, -200),
             // The spear jump from the run's end, and a cut at the top: D.
-            one(&[SWORD], 1210, 750, 30),
-            // Land, Rush, cut: E.
-            one(&[SWORD], 2500, 0, 230),
+            one(&[SWORD], 550, 750, -280),
+            // Land, jump, cut: E.
+            one(&[SWORD], 1790, 430, -320),
         ],
         sections: &[],
-        measured: 242,
+        measured: 285,
     },
     Course {
         slug: "hammer",
@@ -227,45 +226,50 @@ pub static COURSES: [Course; 22] = [
         slug: "spear",
         name: "The spear",
         class: Class::Champion,
-        line: "Right click: the spear. Space and right click, for the high one.",
-        start: (-2700, 0),
+        line: "Jab, lunge. Vault the wall. Spear jump. Rush in.",
+        start: (-2700, -800),
         face: (0, 0),
-        // The route, one way, over both walls.
+        // The route, one way down the north side, over the wall.
         targets: &[
-            one(&[SPEAR], -1700, 40, -600),
-            one(&[SPEAR_UP], -900, 550, -750),
-            one(&[SPEAR], 100, 40, -750),
-            one(&[SPEAR_UP], 400, 550, 750),
-            one(&[SPEAR], 1600, 40, 800),
-            one(&[SPEAR_UP], 2500, 550, -200),
+            // Rush, jab; then the lunge, the second blow: A takes both.
+            Target {
+                at: [-1720, 40, -800],
+                size: [80, 120],
+                marks: &[SPEAR, SPEAR],
+                blows: 2,
+                mend: 0,
+                wave: 0,
+            },
+            // Rush, the pole in the floor, over the wall: the spear at the top.
+            one(&[SPEAR], -380, 610, -700),
+            // Land, the spear jump, the spear at the top again.
+            one(&[SPEAR], 1800, 650, -700),
+            // Land, Rush, stab.
+            one(&[SPEAR], 2870, 40, 200),
         ],
         sections: &[],
-        measured: 217,
+        measured: 322,
     },
     Course {
         slug: "together",
         name: "All three",
         class: Class::Champion,
-        line: "Sword, sword, hammer, without stopping. Then the order shown.",
-        start: (-2700, 0),
+        line: "Sword, sword, hammer. Spear jump, cut. Vault, spear. Rush, hammer.",
+        start: (-2700, 800),
         face: (0, 0),
         // The route, one way: every move in one line.
         targets: &[
-            mending(-1600, -500),
-            Target {
-                at: [-400, 0, 500],
-                size: [110, 150],
-                marks: &[SPEAR, HAMMER, SWORD],
-                blows: 3,
-                mend: 0,
-                wave: 0,
-            },
-            mending(700, -400),
-            one(&[SPEAR_UP], 1700, 550, 400),
-            one(&[SPEAR], 2700, 40, -300),
+            // Rush; sword, sword, hammer: the post breaks on the third.
+            mending(-1700, 800),
+            // The spear jump from the post, over the low top: the sword.
+            one(&[SWORD], -1050, 790, 270),
+            // Rush, the pole in the floor: the spear at the top.
+            one(&[SPEAR], 900, 670, 0),
+            // Land, Rush, hammer.
+            one(&[HAMMER], 2710, 40, 470),
         ],
         sections: &[],
-        measured: 402,
+        measured: 325,
     },
     Course {
         slug: "reave",

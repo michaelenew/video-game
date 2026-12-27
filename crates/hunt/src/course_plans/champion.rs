@@ -76,6 +76,8 @@ pub fn script(slug: &str) -> Option<&'static Script> {
     match slug {
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
+        "spear" => Some(&SPEAR),
+        "together" => Some(&TOGETHER),
         _ => None,
     }
 }
@@ -83,18 +85,17 @@ pub fn script(slug: &str) -> Option<&'static Script> {
 static SWORD: Script = Script {
     press: &[
         (0, 400, W),
-        (0, 2, E),
-        (6, 14, SPACE),
-        (22, 2, L),
-        (48, 2, L),
-        (84, 40, L),
-        (146, 14, SPACE),
-        (146, 2, R),
-        (176, 2, L),
-        (232, 2, E),
-        (236, 2, L),
+        (36, 14, SPACE),
+        (52, 2, L),
+        (78, 2, L),
+        (114, 40, L),
+        (176, 14, SPACE),
+        (176, 2, R),
+        (206, 2, L),
+        (262, 14, SPACE),
+        (278, 2, L),
     ],
-    look: &[(0, 25, 0), (60, -35, 0), (140, 40, 0), (225, -55, 0)],
+    look: &[(0, 20, 0), (90, -35, 0), (170, 10, 0), (250, -20, 0)],
 };
 
 static HAMMER: Script = Script {
@@ -117,4 +118,52 @@ static HAMMER: Script = Script {
         (518, 40, M),
     ],
     look: &[(0, 0, 0)],
+};
+
+static SPEAR: Script = Script {
+    press: &[
+        (0, 20, W),
+        (0, 2, E),
+        (16, 2, R),
+        (48, 2, R),
+        (96, 2, E),
+        (99, 2, R),
+        (96, 96, W),
+        (128, 2, R),
+        (214, 14, SPACE),
+        (214, 2, R),
+        (214, 90, W),
+        (246, 2, R),
+        (308, 2, E),
+        (312, 2, R),
+    ],
+    look: &[(0, 0, 0), (97, 0, -10000), (102, 0, 0), (296, 70, 0)],
+};
+
+static TOGETHER: Script = Script {
+    press: &[
+        (0, 20, W),
+        (0, 2, E),
+        (18, 2, L),
+        (52, 2, L),
+        (90, 2, M),
+        (122, 14, SPACE),
+        (122, 2, R),
+        (122, 80, W),
+        (156, 2, L),
+        (204, 2, E),
+        (207, 2, R),
+        (204, 96, W),
+        (236, 2, R),
+        (290, 24, W),
+        (290, 2, E),
+        (304, 2, M),
+    ],
+    look: &[
+        (0, 0, 0),
+        (112, -35, 0),
+        (200, 35, 0),
+        (205, 35, -10000),
+        (210, 35, 0),
+    ],
 };
