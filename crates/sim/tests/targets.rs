@@ -192,12 +192,17 @@ fn a_use_is_told_apart() {
 #[test]
 fn heavy_mending_and_in_order() {
     let near = Fx::ratio(15, 10);
-    // Heavy: the hammer course's first.
-    let mut w = before(1, 0, near);
-    once(&mut w, HAMMER, 0);
-    assert_eq!(w.critters[0].health, 2);
+    // Heavy: the trial's second of the second section takes two hammers.
+    let heavy = targets::course(sim::targets::named("trial").unwrap())
+        .targets
+        .iter()
+        .position(|t| t.marks == [Mark::of(Click::Middle, Use::Any); 2])
+        .unwrap();
+    let mut w = before(sim::targets::named("trial").unwrap(), heavy, near);
+    once(&mut w, HAMMER, heavy);
+    assert_eq!(w.critters[heavy].health, 1);
     idle(&mut w, 300);
-    assert_eq!(w.critters[0].health, 2, "a heavy one does not mend");
+    assert_eq!(w.critters[heavy].health, 1, "a heavy one does not mend");
     // Mending: the last course's first.
     let mut w = before(3, 0, near);
     once(&mut w, SWORD, 0);

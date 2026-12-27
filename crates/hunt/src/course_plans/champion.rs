@@ -19,11 +19,13 @@ pub const E: u16 = Input::MECHANIC;
 const TURN: i32 = 1400;
 
 /// What the walker tries beyond the plain presses: the spear jump and then
-/// the sword at the top of it, for a cut's target no jump reaches.
+/// the sword or the hammer at the top of it, for a target no jump reaches.
 pub fn gestures(mark: Mark) -> Vec<Gesture> {
-    if mark.click != Some(Click::Left) {
-        return Vec::new();
-    }
+    let button = match mark.click {
+        Some(Click::Left) => L,
+        Some(Click::Middle) => M,
+        _ => return Vec::new(),
+    };
     [24, 30, 36]
         .into_iter()
         .map(|at| Gesture {
@@ -36,7 +38,7 @@ pub fn gestures(mark: Mark) -> Vec<Gesture> {
             walk: false,
             floor: false,
             through: false,
-            then: Some(Then { at, button: L }),
+            then: Some(Then { at, button }),
         })
         .collect()
 }
@@ -136,28 +138,26 @@ static SPEAR: Script = Script {
 
 static TOGETHER: Script = Script {
     press: &[
-        (0, 20, W),
-        (0, 2, E),
-        (18, 2, L),
-        (52, 2, L),
-        (90, 2, M),
-        (122, 14, SPACE),
-        (122, 2, R),
-        (122, 80, W),
-        (156, 2, L),
-        (204, 2, E),
-        (207, 2, R),
-        (204, 96, W),
-        (236, 2, R),
-        (290, 24, W),
-        (290, 2, E),
-        (304, 2, M),
+        (0, 38, W),
+        (36, 2, L),
+        (70, 2, L),
+        (108, 2, M),
+        (142, 600, W),
+        (142, 14, SPACE),
+        (142, 2, R),
+        (176, 2, L),
+        (232, 2, R),
+        (266, 2, R),
+        (302, 40, R),
+        (382, 14, SPACE),
+        (382, 2, R),
+        (416, 2, M),
     ],
     look: &[
-        (0, 0, 0),
-        (112, -35, 0),
-        (200, 35, 0),
-        (205, 35, -10000),
-        (210, 35, 0),
+        (0, 25, 0),
+        (134, -15, 0),
+        (220, 30, 0),
+        (294, 6, -2000),
+        (368, -55, 0),
     ],
 };
