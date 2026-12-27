@@ -3181,3 +3181,13 @@ comparison fights match on every frame. The blow step waits for the numbers.
 ## 2026-12-27 06:40Z: the courses are on the line
 
 Merged since the last entry, each on its lead's gate with the line held: Rig's profile fix, the build lock, play out of the lead's gate, several places in one start, tend/hunt/regions/sound count as play; Engine's river lip; my course dictionary. Then Systems' courses, ae430ff1e (fast-forward): every class's four basic courses made script first, the Champion's fifth with a fall that sends you back, the trial, medals drawn as discs, the Rush out of the runner. Lead's gate: full run 3,936 passed and 1 failed (a number not in the Oven, exempted with a reason), second run PASS in 254 s; quick page test every step ok. Mine on the merged line: `test-all.py -p play` PASS, 219 passed, 278 s. Not run: the page test in `--full` form. Nobody has played a course by hand. The numbers branch and the first hunt (claude/world-first-hunt) are not on the line.
+
+## 2026-12-27 (later) — merges, and the context index
+
+- Merged to the line this day: numbers (8f632c44e); Engine's blows cleanup (893c43cb9); close camera rounds one and
+  two (c307ad233, 35f5a7c18); Systems' hints and course wording (11761ca8f, gated as a join: PASS 1455 s); the
+  Champion's weapon fade near the lens (6eb894f70). Play tests PASS 219 after each.
+- The owner, 2026-12-27: this thread grew past what one context holds and built work was being asked for again. The
+  answer is **`docs/context/README.md`, the context index**: what is built, what is open, what the owner wants, one
+  line and a pointer each. From now on the state of streams lives in `docs/context/streams.md` and the owner's
+  direction in `docs/context/intent.md`; this log stays as the dated history.

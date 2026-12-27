@@ -1,0 +1,78 @@
+# The creature generator
+
+A genome is discrete genes (stance, head, body segments, up to four limb pairs) plus sliders, plus `Form`, `Mind` and
+`Organ` (body forms, senses and behaviour, glows and magic). Everything below is integer, deterministic and in
+`crates/sim/src/breed/`. Back to [creatures](../creatures.md). State: BUILT (2026-12-17 to 2026-12-24).
+
+## Code map
+
+| Job | File (`crates/sim/src/breed/`) |
+| --- | --- |
+| The genome | `mod.rs` `Genome` |
+| Body boxes from a genome | `build.rs` (`build_body`), `posture.rs`, `plan.rs` (repair so a cross stands up) |
+| Motion and moves | `locomotion.rs` (gaits), `strike.rs` (moves and hits), `drive.rs`, `actor.rs` (stepped through time) |
+| Crossing, trophies, mutation | `cross.rs` (`breed`, `graft`, `mutate`) |
+| Hand-written genomes | `archetypes.rs`: `CAST` (the 11 monsters as genomes), `EXAMPLES` (23, one per gene), `LAKESTILT`, `BRACKENMAW` stand-ins |
+| Judging | `habitat.rs` (`fit`, `plausible`, `reads`), `shape.rs` (silhouette and twins), `verdict.rs` (is each move readable and answerable) |
+| Search that bakes the table | `search.rs` (`CONFIG`, `run`, `emit`) |
+| Brain, senses, temperament | `brain.rs`, `senses.rs`, `mind.rs`; chase rules in `crates/sim/src/pursuit.rs` |
+| Organs, magic, stone attacks | `organ.rs`, `stone.rs` |
+| Special bodies | `swarm.rs`, `herd.rs`, `climb.rs`, `rear.rs`, `girth.rs` (kept out of rock), `marks.rs`, `quarry.rs`, `morph.rs` |
+
+## Commands
+
+- `cargo run --release -p sim --bin generate`: run the search and rewrite `bred.rs`. **Do not run casually** (see the
+  stale-table fault on the main page).
+- `cargo run -p sim --bin breedcheck` (modes after `--`): none or `cast`; `bred [underfall|wood|all]` (the table as
+  boxes, for the sheet scripts); `boxes <egg> <donor> <trophy> <every> <seed> <gens>` (lineages); `feathers`, `mantis`,
+  `drift`, `herd`; `moves [name]`, `film <name>`, `strides <name>`, `blows`, `gaits`, `kit`; `--flesh-off`.
+  Read the header of `crates/sim/src/bin/breedcheck.rs`.
+- `cargo run --release -p sim --bin ecology`: re-run the food web and dens (`ecology_baked.rs`); pictures with
+  `python3 scripts/ecology-sheet.py`.
+- `cargo run --release -p hunt --bin bredfight -- --kind 10`: the scripted hunter against table rows (`--by <level>`,
+  `--class`, `--crowd`, `--reach`). `--bin opening` measures what attacks a beginner on the Underfall.
+- Tests: `crates/sim/tests/{breed,generate,bred_world,bred_wood,bred_abilities,schools,stone,ecology,flesh}.rs`.
+
+## In the world
+
+- A creature is a small `Live` record in the snapshot plus a derived body outside it; read the CLAUDE.md section on
+  bred creatures before touching `world.rs` (a newly read field must be loaded in `load`, a new position goes in
+  `Pool::shift`, the pool's ceiling is 512 bytes).
+- `world.rs`: `LIVE` = 4 awake, `KINDS` (Underfall) and `WOOD_KINDS`, wake and rest by distance, resting bodies drawn
+  at home, slain stays slain (one bit a kind), wounds outlast rest.
+- `homes.rs`: one home a kind, by haunt read off the genes (shallows, wall foot, floor; grove, burrow, clearing, wild).
+  The Underfall's homes are overridden by the ecology's dens (`ecology_baked.rs`).
+- The Underfall is stocked by `crate::underfall::stock` (`crates/sim/src/underfall/mod.rs`): bred pool, the
+  Lakestilts' herd through the Meadow, and the Brackenmaw.
+- Documents: [into-the-world.md](../../world/creatures/generator/into-the-world.md),
+  [teeming.md](../../world/creatures/generator/teeming.md) and [afford.md](../../world/creatures/generator/afford.md)
+  (what many animals cost), [fights.md](../../world/creatures/generator/fights.md),
+  [opening.md](../../world/creatures/opening.md), [den-rule.md](../../world/creatures/den-rule.md),
+  [hunts by skill level](../../world/creatures/hunts-2026-12-24-people.md) (fine for a beginner, easy for a practised player).
+
+## Habitat and place
+
+- **Where it is:** `habitat.rs` `Habitat`, eight numbers a place (light, water, cover, height, food and where it is,
+  roof, footing) plus `PlaceMagic`. Two places only: `UNDERFALL` and `GREAT_WOOD` (`PLACES`), each with a `Want` list
+  of cells to fill. The numbers come from [places.md](../../world/creatures/generator/places.md).
+- **How the Underfall got cave animals:** dark (light 10), wet, roofed at 135 m, carcass and fall-thrown food, stone as
+  the dominant school with light and dark at the edges. The search scores how senses, medium, grip and mouth suit
+  those numbers; homes and ecology dens then place the winners.
+- **Where it is not:** the builder, the flesh pass and the skin never read a place, so no body is shaped by a cave
+  except by selection. Light in play is one gloom everywhere (the roof holes and crystals are not modelled). Coats only
+  keep clear of the floor's and the lake's colours. **There is no habitat for open daylight country** (the hunters'
+  camp); a new place needs a new `Habitat`, its wants, home tables and a bake.
+
+## Vocabulary and history
+
+- [vocabulary-today.md](../../world/creatures/generator/vocabulary-today.md) (2026-12-17, predates the added genes),
+  [cut-round-1.md](../../world/creatures/generator/cut-round-1.md), [candidates.md](../../world/creatures/generator/candidates.md)
+  (ideas), [vocabulary-for-forty.md](../../world/creatures/generator/vocabulary-for-forty.md) (built: long neck, lean,
+  sail and frill).
+- [first-proof.md](../../world/creatures/generator/first-proof.md): four rounds of the search and what it could not do.
+- Design: explorations [0022](../../design/exploration/0022_crossbreeding.md) (genome),
+  [0032](../../design/exploration/0032_growing_crossbreeds.md),
+  [0033](../../design/exploration/0033_hand_edited_crossbreeds.md),
+  [0035](../../design/exploration/0035_bred_as_the_game_breeds.md) (growing and breeding plausibly).
+- Stale comment: the header of `world.rs` says only melee hurts a bred creature; later work reached the other
+  abilities (`tests/bred_abilities.rs`).

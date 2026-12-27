@@ -1,0 +1,69 @@
+# Work streams: who holds what, and its state
+
+One entry per stream of work: what it is, its state, where its record is, and what is owed. This is
+the page that goes out of date fastest. **Change it the same turn a stream's state changes** (an
+offer merged, a stream paused, a question answered). Last brought up to date: 2026-12-27.
+
+The working line is the branch `claude/world-engagement-plan-x5amk6`. `main` is behind it (last
+merge 2026-12-26). Each lead works on its own branch and offers a whole commit; the coordinator
+checks and merges. Each lead keeps its own log under
+[`docs/world/status/`](../world/status/); read the log's last entries before waking a lead.
+
+## Active on 2026-12-27
+
+| Stream | Held by | State | Record |
+| --- | --- | --- | --- |
+| **First hunt and the creature generator** | First hunt lead, branch `claude/world-first-hunt` (not merged) | The owner picked seed 33:5 as the quarry's starting body. Being built: body detail ("flesh") by rule for any genome; then habitat for open country; then threat traits. The tool that stands any animal in daylight with its grown skin is on the branch. | [creatures](creatures.md); `docs/world/first-hour/first-hunt/` on the branch |
+| **Close camera** | Engine lead, branch `claude/world-engine` | Merged: parts of an animal between camera and fighter are drawn away; the Champion's weapon fades near the lens. Open: in the trial's second part the fighter leaves the screen beside a low stack; the fade for the other classes' weapons; the steep downward view against a big body is unmeasured. | [engine](engine.md); [`status/engine.md`](../world/status/engine.md) |
+| **Courses: fifth course per class, hints** | Systems lead, branch `claude/world-systems-fifths` (not merged) | Four basic courses per class, medals, hints and wording are on the line. Fifth courses for four classes are filmed on the branch. Open: a hint shows before its target is next; the hint bar overlaps the fighter in three courses (awaiting the owner's choice of position). | [first-hour](first-hour.md); [`status/systems.md`](../world/status/systems.md) |
+
+## Parked (lead idle; work on the line unless said)
+
+| Stream | State | Record |
+| --- | --- | --- |
+| **Underfall** (the opening place) | Built and playable; load time was cut. Idle. | [places](places.md); [`status/underfall.md`](../world/status/underfall.md) |
+| **Shelf** (the tier above) | Early; idle. | [`status/shelf.md`](../world/status/shelf.md) |
+| **Look** (art, creature skin, attack looks) | Idle. Did the grown skin and the "fuller bodies" pass of 2026-12-24. | [look-and-sound](look-and-sound.md); [`status/look.md`](../world/status/look.md) |
+| **Creatures** (the generator's design) | Idle; owns the generator's documents. | [creatures](creatures.md); [`status/creatures.md`](../world/status/creatures.md) |
+| **Rig** (blind playtests, build and operations) | Idle. Owed: a screenshot tool install fix, worktree cleanup, a warm-up measure. | [operations](operations.md); [`status/rig.md`](../world/status/rig.md) |
+| **Intro scene** (cutscene, the thing under the ground) | PAUSED by the owner 2026-12-26; parts are on the line behind developer switches. | [first-hour](first-hour.md); [`docs/world/intro/script.md`](../world/intro/script.md) |
+
+Parked leads have not been told the rules of 2026-12-27 (smallest good change; plain sentences;
+build the generator, not the instance; animals judged with full skin). Tell them when they wake;
+point them at [intent](intent.md).
+
+## On hold by the owner's word
+
+- The Champion's early-press cost; the Elementalist's "!" numbers; the damage table.
+- Any new place for damage numbers.
+- A gathering system; a character screen; monster training.
+
+## Waiting on the owner
+
+- Where the hint bar sits (lower middle with overlap, above the fighter, or off the middle).
+- Whether to re-bake the generator's committed table and the nine saved skins, which no longer
+  match what the current code writes (see [creatures](creatures.md)).
+- Whether the damage numbers now look right; the look of the medal discs; the Dual mage's fifth
+  course as it stands; older small items listed at the end of
+  [`status/coordinator.md`](../world/status/coordinator.md).
+
+## Known faults nobody is on
+
+- **The playable hour is not joined up:** the class choice is paused on `claude/world-systems-choice`, nothing carries
+  the player from it to the camp, and the chosen class is not saved; nothing is planned after the first hunt
+  ([roadmap](roadmap.md)).
+- The refilling pool of animals agreed 2026-12-24 was never started ([roadmap](roadmap.md)).
+- Documents that still describe Hearth as the start, or say built things are unbuilt, are listed in
+  [documents](documents.md); `CLAUDE.md` still says "the Underfall's dozen" (it is 33 kinds) and 18 valley places
+  (the atlas says 37).
+
+- The committed animal table and saved skins have drifted from the generator (above).
+- `main`'s published page lacks the courses, camp, numbers and hints. The full page test has not
+  been run on the line since the last merge to `main`.
+- Many old `claude/world-systems-*` branches remain on the remote; only `-fifths` is live.
+
+## Keeping this page true
+
+Whoever merges an offer, pauses a stream, or receives a ruling edits this page in the same commit.
+A lead that changes what its stream has built updates its subject page ([creatures](creatures.md),
+[places](places.md), and so on) in the commit it offers.

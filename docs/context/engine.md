@@ -1,0 +1,90 @@
+# Context: the machinery (engine, camera, aiming, tuning, browser, performance)
+
+The game is one Rust workspace: a simulation with no floating point and no dependencies, and
+presentation layers on top of it. Rollback netcode, replays, the browser build, the camera and a
+running-game tuning editor are all **built**. The load-bearing rules are in
+[CLAUDE.md](../../CLAUDE.md); the specification is [docs/design](../design/README.md). The engine
+seat's own dated log is [status/engine.md](../world/status/engine.md).
+
+Deeper pages: [camera](engine/camera.md) · [open, owed and parked engine work](engine/open-work.md).
+Unless dated otherwise, states are as of 2026-12-27.
+
+## The crates (`crates/`)
+
+| Crate | What it is |
+| --- | --- |
+| `sim` | The deterministic simulation: `state` (the `World`), classes, creatures, terrain, valley, Underfall, aim, the Oven. |
+| `view` | Presentation logic with no engine: camera, interpolation, posing, effects geometry. Unit-testable. |
+| `game` | The Bevy app: renderer, HUD, menus, online driver. Desktop and browser from one source. |
+| `net` | Rollback sessions (GGRS), rooms and lobbies, meeting peers, groups and regions. It knows no gameplay. |
+| `look` | Colour, skies, palettes and brush strokes, with no engine. `cargo run -p look --example skies`. |
+| `sound` | Every sound derived from simulation numbers, nothing recorded. `cargo run -p sound --example sheet`. |
+| `anim` | Offline animation factory: solves motion and bakes tables the game reads. See [animation.md](../design/animation.md). |
+| `hunt` | Scripted players and the report on a fight or course; also judges replays. |
+| `play` | The game as lines of text on stdin and stdout, for agent testers. See [operations](operations.md). |
+| `eye` | A small software renderer from a fighter's camera, for `play`'s pictures. It is not the game's picture. |
+| `tend` | Reader of the morph (the creature in the wreck) shared by `play` and `game`. |
+| `regions` | Books of confirmed frames for an open world; the sim never reads them. [regions.md](../design/regions.md). |
+| `strokes` | `look/src/strokes.rs` compiled again as a build-time crate, to keep builds fast. |
+| `manual` | The one list of keys, flags and environment variables: `cargo run -p manual` (or `./scripts/help.sh`). |
+| `web` | Raw WebAssembly bindings for the sandbox, plus the page build and page test scripts. |
+
+## Determinism, snapshot, netcode
+
+- **No floats, dependencies, I/O or allocation in `sim`** (BUILT). Fixed point is `Fx` (16.16). `crates/sim/tests/{no_floats,determinism,budget}.rs`; why: [architecture.md](../design/architecture.md).
+- **The `World` snapshot is capped at 26 KiB (26,624 bytes)** (`SNAPSHOT_CAP`, `crates/sim/tests/budget.rs`); last recorded 26,064 (2026-12-26). Little room is left. Sizes: test `zz_sizes`.
+- **Every saved field must be listed** as compared, moved, both or neither (`crates/sim/src/state/fields.rs`, held by `tests/snapshot_fields.rs`). A new position goes into `shift`.
+- **One shared "a blow lands" and "what a ray meets"** (`crates/sim/src/state/strikes.rs`: `World::takes`, `pay_for_a_blow`, `World::scene`). Lingering effects: one method per class under `state/lasting/`.
+- **Rollback netcode** (BUILT): `crates/net` (`ggrs_glue.rs`, `lobby.rs` rooms you come and go from, `drop_in.rs`, `meet.rs`/`mqtt.rs`/`seal.rs` browser rooms, `direct.rs` UDP, `group.rs`, `region.rs`). Two local clients: `./scripts/p2p-localhost.sh [--headless]`.
+- **Rooms rework** (NOT BUILT, exploration 2026-12-23): [0045](../design/exploration/0045_rooms_you_come_and_go_from.md); it says two friends in an Underfall room never meet. Whether that still holds is not verified.
+- **Meadow**, far herds kept outside the snapshot and stepped on confirmed frames (BUILT, `crates/sim/src/meadow.rs`; group and region sessions refuse it). Design [0039](../design/exploration/0039_many_lives.md).
+
+## Frame budgets and performance
+
+- **A sim frame must fit 347 µs** (a 48th of 16.7 ms), one rollback burst a quarter of a frame, and no allocation. `{sim,net,view}/tests/budget.rs`. A missed clock test is reported as TIMING and fails nothing ([decision 0004](../world/decisions/0004_an_honest_timing_gate.md)).
+- **Tables built on first use go through `sim::lazy`** and are asked for while loading; `crates/sim/tests/cold_start.rs` counts what a frame builds.
+- **Every new material type must be on the warm-up list** or it hitches mid-fight (BUILT: `crates/game/src/warm.rs`, `tests/warm.rs`; see it with `--sync-pipelines`).
+- **Profile a frame:** `./scripts/profile.sh [log] [seconds] [game args]` (needs `setup-tools.sh shot`), or `--profile` in the game, with flags listed in `crates/manual`. Never read speed off a quick build.
+- **Measured budgets and past costs:** [frame.md](../world/budgets/frame.md) (sim), [page.md](../world/budgets/page.md) (size and load), [build.md](../world/budgets/build.md) (compile and test time). Renderer costs: [architecture.md §The frame budget](../design/architecture.md).
+- **Load time:** page cover lifts in 70 s on a machine with no graphics card (2026-12-27); no time on a real card exists. Proposal for the owner, not built: [load-at-build-time.md](../world/engine-wip/load-at-build-time.md).
+
+## Camera (BUILT) -- details in [engine/camera.md](engine/camera.md)
+
+- `crates/view/src/camera.rs` (boom camera; `unobstructed_fraction`, `inside_geometry`, `lets_the_arm_through`); the simulation's eye is `crates/sim/src/camera.rs` (`eye`, `eye_under`).
+- 2026-12-27: the arm goes through a nearby creature, and one's own Champion weapon thins near the lens. An arm floor was tried and reverted the same day.
+
+## Aiming (BUILT, one model)
+
+- All aiming is in `crates/sim/src/aim.rs`, all ray-against-shape work in `crates/sim/src/math.rs`; `tests/one_aim.rs` enforces it. Do not write a second one. [aiming.md](../design/aiming.md), and the table in CLAUDE.md.
+- Which kind each move uses: `Move::aim()`, shown by `cargo run -p sim --bin frametable`.
+
+## Tuning: the Oven (BUILT)
+
+- Every feel number is a knob (`crates/sim/src/oven.rs`), edited live with F7, baked into `crates/sim/src/tuned.rs` and species files with `cargo run -p sim --bin bake_tuning`. `tests/{knobs,oven}.rs`.
+- Feel relationships: `crates/sim/tests/feel.rs`; record what was tried in [feel-log.md](../design/feel-log.md).
+
+## Measuring tools that already exist (`cargo run -p sim --bin <name>`)
+
+| Name | Measures |
+| --- | --- |
+| `frametable` | Every move's frame data and aim kind. |
+| `envelope` | What each class can do with its feet. |
+| `fightspace` | Whether a fight space is sized in the classes' moves. |
+| `courses` | Every hop of every jump course, per class. |
+| `critcheck`, `beastcheck` | Can every move touch something short; what a creature measures. |
+| `breedcheck`, `generate`, `ecology` | The creature builder, the generator's search, where each kind lives. |
+| `essence`, `goad`, `tally`, `weight`, `elemental` | One instrument per class kit. |
+
+Also: examples `blow_trace`, `who_it_hits`, `kitcheck` (`crates/sim/examples`); `camcheck`, `slopescan`, `stepcost` (`crates/view/examples`); `fight`, `duel`, `hand`, `replay` (`cargo run -p hunt --bin ...`).
+
+## Browser build (BUILT and published)
+
+- `./crates/web/build-game.sh` (`--quick` for a fast unpublished build); test with `./scripts/web-smoke.sh [--full]`; reasoning [web.md](../design/web.md). Pages publishes `main`.
+- The browser differs from the desktop only in `crates/game/src/{platform,online,bake,hub}.rs` (`tests/one_platform.rs`).
+- Known limits, per [web.md](../design/web.md): some networks cannot connect (no relay server), a hidden tab drops the match, and it says rooms by link are two players (may be out of date; not verified).
+- Frame-data sandbox, a single HTML file: `./crates/web/build-sandbox.sh`.
+
+## Replays (BUILT, 2026-10-08)
+
+- The last fight's inputs are always taped; `Y` or the Esc menu saves, `--record` saves every round. Judge one with `cargo run -p hunt --bin replay -- <file> [--trace]`.
+- Code `crates/sim/src/replay.rs`; spec [replays.md](../design/replays.md). Limits: a replay needs the same build tuning; the broken-ground scene did not play back (2026-12-26, not re-checked).

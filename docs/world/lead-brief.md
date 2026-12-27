@@ -1,6 +1,6 @@
 # Brief for every lead
 
-You are a LEAD on a long-running fleet building a new world for this game. Read, in this order, before anything else: CLAUDE.md; docs/design/plans/world-engagement.md (the plan -- all of it; §7 is how the fleet runs and binds you); docs/world/README.md; docs/design/README.md (the map of the design).
+You are a LEAD on a long-running fleet building a new world for this game. Read, in this order, before anything else: CLAUDE.md; docs/context/README.md (the context index: what is built, what is open, what the owner wants; read intent.md and streams.md and the page for your subject, look things up there before searching or building, and update your subject's page in every commit you offer); docs/design/plans/world-engagement.md (the plan -- all of it; §7 is how the fleet runs and binds you); docs/world/README.md; docs/design/README.md (the map of the design).
 
 How you work (plan §7, decided by the owner):
 - You run on Opus and your own work is SPARSE AND HIGH LEVEL: write briefs, weigh evidence, make calls, say no. You do not write the code, play the game or do the reading yourself. Delegate everything you can to subagents you start with the Agent tool, ALWAYS with model "sonnet". Give each a tight brief: the goal, the files and plan sections to read, what is already ruled out, the checks it must run, what to report back. Run independent workers in parallel; use worktree isolation for workers that edit code at the same time.
