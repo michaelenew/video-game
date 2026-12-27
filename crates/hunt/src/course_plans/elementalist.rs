@@ -84,41 +84,64 @@ const RT: u16 = Input::RIGHT;
 
 /// Fire: a pillar ahead, the fountain off the floor further on, and a
 /// carpet from the air.
-const FIRE: [super::Step; 7] = [
+const FIRE: [super::Step; 18] = [
     super::Step(20, 0, AHEAD),
-    super::Step(2, MID, [-2000, 0, -200]),
-    super::Step(40, 0, [-2000, 0, -200]),
-    super::Step(48, W, AHEAD),
-    super::Step(20, UP | MID, AHEAD),
-    super::Step(30, W, AHEAD),
-    super::Step(80, W | MID, [100, 0, 100]),
+    super::Step(2, MID, [-1750, 0, -110]),
+    super::Step(50, 0, [-1750, 0, -110]),
+    super::Step(60, W, [-1700, 100, 450]),
+    super::Step(20, UP | MID, [-500, 100, 300]),
+    super::Step(30, W, [-500, 100, 300]),
+    super::Step(2, W | MID, [-500, 0, 300]),
+    super::Step(75, W, [-700, 100, -700]),
+    super::Step(80, W, [-100, 100, -800]),
+    super::Step(60, W, [600, 100, 300]),
+    super::Step(30, W, [1200, 100, 300]),
+    super::Step(2, MID, [1200, 0, 350]),
+    super::Step(50, 0, [1200, 0, 350]),
+    super::Step(40, W, [1500, 100, -300]),
+    super::Step(20, UP | MID, [2000, 100, -700]),
+    super::Step(30, W, [2000, 100, -700]),
+    super::Step(2, W | MID, [2000, 0, -700]),
+    super::Step(60, 0, [2000, 0, -700]),
 ];
 
 /// Wind: a small ball rolled, a grown one, the updraft off the floor and a
 /// gale from the air.
-const WIND: [super::Step; 11] = [
+const WIND: [super::Step; 13] = [
     super::Step(20, 0, AHEAD),
-    super::Step(2, RT, [-1600, 0, 0]),
-    super::Step(36, 0, [-1600, 0, 0]),
-    super::Step(36, W, AHEAD),
-    super::Step(40, RT, [-800, 0, 200]),
-    super::Step(40, 0, AHEAD),
-    super::Step(30, W, AHEAD),
-    super::Step(6, UP, AHEAD),
-    super::Step(36, UP | RT, AHEAD),
-    super::Step(30, W | RT, [800, 100, 0]),
-    super::Step(120, W, AHEAD),
+    super::Step(50, RT, [-500, 0, 700]),
+    super::Step(70, W, [-500, 0, 700]),
+    super::Step(50, RT, [700, 0, -900]),
+    super::Step(70, W, [700, 0, -900]),
+    super::Step(40, W, [1000, 100, 300]),
+    super::Step(6, UP, [1300, 100, 400]),
+    super::Step(36, UP | RT, [1300, 100, 400]),
+    super::Step(24, W, [2000, 100, -500]),
+    super::Step(2, W | RT, [2000, 100, -500]),
+    super::Step(70, W, [2000, 100, -500]),
+    super::Step(40, RT, [2800, 0, -900]),
+    super::Step(60, W, [2800, 0, -900]),
 ];
 
 /// Wind through fire: a pillar, a ball rolled through it, and a gale after it
 /// from a jump.
-const WILDFIRE: [super::Step; 8] = [
+const WILDFIRE: [super::Step; 18] = [
     super::Step(20, 0, AHEAD),
-    super::Step(2, MID, [-1600, 0, 0]),
-    super::Step(56, 0, AHEAD),
-    super::Step(2, RT, [-1500, 0, 0]),
-    super::Step(60, 0, AHEAD),
-    super::Step(14, UP, AHEAD),
-    super::Step(40, W | RT, [-300, 100, 0]),
-    super::Step(120, 0, AHEAD),
+    super::Step(2, MID, [-1750, 0, -110]),
+    super::Step(50, 0, [-1750, 0, -110]),
+    super::Step(50, RT, [-1700, 0, -110]),
+    super::Step(30, 0, [1500, 0, -110]),
+    super::Step(40, W, [-1000, 100, 700]),
+    super::Step(6, UP, [-300, 100, 300]),
+    super::Step(36, UP | RT, [-300, 100, 300]),
+    super::Step(50, W, [300, 100, -300]),
+    super::Step(153, W, [900, 100, -900]),
+    super::Step(2, MID, [2000, 0, -1000]),
+    super::Step(50, 0, [2000, 0, -1000]),
+    super::Step(30, RT, [2000, 0, -1000]),
+    super::Step(20, 0, [3000, 0, -1000]),
+    super::Step(6, UP, [2400, 100, -900]),
+    super::Step(36, UP | RT, [2400, 100, -900]),
+    super::Step(2, W | RT, [2000, 0, -1000]),
+    super::Step(60, W, [2000, 0, -1000]),
 ];

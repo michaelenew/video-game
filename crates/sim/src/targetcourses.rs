@@ -495,16 +495,21 @@ pub static COURSES: [Course; 23] = [
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/elementalist): a pillar, the
-        // fountain off the floor, and a carpet from the top of the next jump.
+        // fountain hop and a carpet over it; across the yard while the
+        // pillar burns; the next pillar, fountain and carpet on the far side.
+        // The table lists the far side first.
         targets: &[
-            one(&[FLAME], -2100, 40, -300),
-            one(&[FLAME], -1850, 40, -350),
-            one(&[FLAME], -1750, 40, 60),
-            one(&[CARPET], -1300, 160, 10),
-            one(&[CARPET], -1050, 100, 10),
+            one(&[FLAME], 1230, 40, 360),
+            one(&[FLAME], 1300, 40, 430),
+            one(&[FLAME], 1050, 40, -130),
+            one(&[CARPET], 1420, 230, -360),
+            one(&[FLAME], -1710, 40, -120),
+            one(&[FLAME], -1640, 40, -190),
+            one(&[FLAME], -1680, 40, 410),
+            one(&[CARPET], -1250, 230, 370),
         ],
         sections: &[],
-        measured: 160,
+        measured: 571,
     },
     Course {
         slug: "wind",
@@ -513,19 +518,21 @@ pub static COURSES: [Course; 23] = [
         line: "Right click rolls a ball of wind: hold to grow it. In the air, a gale.",
         start: (-2300, 0),
         face: (0, 0),
-        // The script (hunt, course_plans/elementalist): a ball, a grown ball,
-        // the updraft off the floor and a gale from the top of it.
+        // The script (hunt, course_plans/elementalist): a ball rolled north
+        // east, a ball rolled south east, the updraft over the yard and the
+        // gale from the top of it, and a last ball into the far corner.
         targets: &[
-            one(&[WIND], -1400, 40, 0),
-            one(&[WIND], -1000, 40, 0),
-            one(&[WIND], -1250, 380, 0),
-            one(&[GALE], -50, 550, 0),
-            one(&[WIND], 100, 40, -80),
-            one(&[WIND], 900, 40, -220),
-            one(&[WIND], 1700, 40, -340),
+            one(&[WIND], -1360, 40, 370),
+            one(&[WIND], -880, 40, 280),
+            one(&[WIND], -330, 40, -130),
+            one(&[WIND], 500, 40, 250),
+            one(&[WIND], -430, 440, 80),
+            one(&[GALE], 1300, 450, -80),
+            one(&[WIND], 2340, 40, -380),
+            one(&[WIND], 2710, 40, -800),
         ],
         sections: &[],
-        measured: 261,
+        measured: 474,
     },
     Course {
         slug: "wildfire",
@@ -534,16 +541,19 @@ pub static COURSES: [Course; 23] = [
         line: "Light a fire (middle), then blow through it (right): these want burning wind.",
         start: (-2300, 0),
         face: (0, 0),
-        // The script (hunt, course_plans/elementalist): a pillar, a ball
-        // rolled through it, and a gale after it from a jump.
+        // The script (hunt, course_plans/elementalist): a pillar and a ball
+        // rolled through it; the updraft across the yard; the next pillar
+        // with a ball through it; and the gale down onto it from the top.
         targets: &[
-            one(&[BURNING], -1450, 150, 0),
-            one(&[BURNING], -1150, 40, 0),
-            one(&[BURNING], -800, 40, 0),
-            one(&[BURNING], -400, 40, 0),
+            one(&[BURNING], -1450, 40, -120),
+            one(&[BURNING], -1000, 40, -120),
+            one(&[BURNING], -500, 40, -120),
+            one(&[BURNING], 1930, 40, -1000),
+            one(&[BURNING], 2350, 40, -990),
+            one(&[BURNING], 2560, 40, -1000),
         ],
         sections: &[],
-        measured: 167,
+        measured: 572,
     },
     Course {
         slug: "claw",
