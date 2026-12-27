@@ -532,6 +532,9 @@ press buttons, meet in rooms or save a replay, and the page is a quick build
 published page and draws every step, and is what runs before anything goes to
 main; the last lines say which form ran.
 
+**Several places in one start**: `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...'
+[game arguments]` (`SHOT_PLACES`): to look at; a hand-over picture is taken from a start of its own.
+
 **Never read a speed off a quick build.** The picture build (`game-bin.sh`) and the
 quick page keep the compiler's half-done work, which runs the simulation at about
 half speed (2026-12-27: all the tests, 554 s whole and 978 s so). `profile.sh`
@@ -574,7 +577,7 @@ session on the machine. So:
 ```
 
 `gate.sh` is format, every test (but the testers' tool's, `crates/play`, unless this
-change touches `crates/play` or `crates/eye`, or `GATE_PLAY=1`: whoever merges runs
+change touches `crates/play`, `eye`, `tend`, `hunt`, `regions` or `sound`, or `GATE_PLAY=1`: whoever merges runs
 `./scripts/test-all.py -p play`), lint, the browser build's type-check and the
 frame budgets, once each; its last line is PASS or FAIL. While working, run the
 tests of what you touched: `./scripts/test-all.py -p sim --only combat,feel`.

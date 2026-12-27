@@ -20,7 +20,7 @@
 #
 # The testers' tool, `play`, is two fifths of all test time and the line's
 # integrator runs it again on every merge, so a gate leaves its tests out
-# unless this change touches crates/play or crates/eye (against the line it was
+# unless this change touches what it is made of: crates/play, eye, tend, hunt, regions or sound (against the line it was
 # last merged with), or GATE_PLAY=1. Lint still covers it. A change to the world
 # that breaks `play` is found at the integrator's: `./scripts/test-all.py -p play`
 # is the one command for that (2026-12-27; docs/world/ops/first-measure.md).
@@ -44,11 +44,12 @@ fi
 start=$SECONDS
 fails=()
 workspace=(--workspace)
+play_depends=(crates/play crates/eye crates/tend crates/hunt crates/regions crates/sound) # what `play` is built from
 line=origin/claude/world-engagement-plan-x5amk6
 if [ "${GATE_PLAY:-0}" != 1 ] && base=$(git merge-base HEAD "$line" 2>/dev/null) &&
-  [ -z "$(git diff --name-only "$base" -- crates/play crates/eye; git status --porcelain -- crates/play crates/eye)" ]; then
+  [ -z "$(git diff --name-only "$base" -- "${play_depends[@]}"; git status --porcelain -- "${play_depends[@]}")" ]; then
   workspace=(--workspace --exclude play)
-  echo "gate: the tests of play are left out: nothing in crates/play or crates/eye changed since $(git rev-parse --short "$base") (GATE_PLAY=1 runs them)"
+  echo "gate: the tests of play are left out: nothing it is made of (play, eye, tend, hunt, regions, sound) changed since $(git rev-parse --short "$base") (GATE_PLAY=1 runs them)"
 fi
 
 step() { # step <name> <log> <command...>
