@@ -1056,3 +1056,36 @@ fn square(axis: V3, v: V3) -> Option<V3> {
 fn fx3(v: sim::V3) -> V3 {
     [crate::fx(v.x), crate::fx(v.y), crate::fx(v.z)]
 }
+
+/// How near the eye may come to the nearest piece of one's own weapon (metres,
+/// from the piece's surface) before it begins to thin, and how near before it
+/// is gone. Between them it is smooth, so stepping off a wall is no pop.
+pub const LENS_FAR: f32 = 1.0;
+pub const LENS_NEAR: f32 = 0.3;
+
+/// **How solid one's own weapon is, for the eye this near it**: one far off,
+/// nothing at the lens, a smooth step between. With a wall behind him the
+/// camera sits at his shoulder and a thrust would otherwise fill the picture.
+pub fn lens_alpha(nearest: f32) -> f32 {
+    let x = ((nearest - LENS_NEAR) / (LENS_FAR - LENS_NEAR)).clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+#[cfg(test)]
+mod lens_tests {
+    use super::*;
+
+    #[test]
+    fn gone_at_the_lens_whole_far_off_and_smooth_between() {
+        assert_eq!(lens_alpha(0.0), 0.0);
+        assert_eq!(lens_alpha(LENS_NEAR), 0.0);
+        assert_eq!(lens_alpha(LENS_FAR), 1.0);
+        assert_eq!(lens_alpha(5.0), 1.0);
+        let mut last = 0.0;
+        for i in 0..=100 {
+            let a = lens_alpha(LENS_NEAR + (LENS_FAR - LENS_NEAR) * i as f32 / 100.0);
+            assert!(a >= last && a - last < 0.05, "a step of {}", a - last);
+            last = a;
+        }
+    }
+}

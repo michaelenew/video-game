@@ -606,31 +606,6 @@ impl CameraRig {
         for axis in offset.iter_mut() {
             *axis *= clear;
         }
-        // **A wall close behind does not take the camera onto the fighter's
-        // back** (the owner's close-range camera, the trial's low top): where
-        // the arm is cut short of [`ARM_FLOOR`], the eye rises instead, to the
-        // height that keeps it a floor's length from them, and no higher than
-        // clears whatever is over it -- a roof or a vault -- so it is never put
-        // through one.
-        let flat = offset[0].hypot(offset[2]);
-        let now = flat.hypot(offset[1]);
-        if clear < 0.999 && sky < 0.1 && now < ARM_FLOOR {
-            let mut rise = (ARM_FLOOR * ARM_FLOOR - flat * flat).max(0.0).sqrt();
-            while rise > offset[1] + 0.05
-                && inside_geometry(
-                    [
-                        self.focus[0] + offset[0],
-                        self.focus[1] + rise,
-                        self.focus[2] + offset[2],
-                    ],
-                    PADDING,
-                    &around.arena,
-                )
-            {
-                rise -= 0.2;
-            }
-            offset[1] = offset[1].max(rise);
-        }
         if walled > 1e-3 {
             let at = |v: f32| fx_of(v);
             let under = still
@@ -819,11 +794,6 @@ pub fn lets_the_arm_through(beast: &sim::Monster, fighter: [f32; 3]) -> bool {
 /// a solid you are already inside cannot block you, so the two cannot disagree
 /// about where "inside" starts.
 const PADDING: f32 = 0.45;
-
-/// How short the arm may be cut by what is behind the fighter before the eye
-/// rises instead of closing, metres: far enough that their body and their
-/// weapon are not the whole of the frame.
-pub const ARM_FLOOR: f32 = 2.5;
 
 fn unobstructed_fraction(
     focus: [f32; 3],
