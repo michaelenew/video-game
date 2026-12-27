@@ -129,6 +129,17 @@ pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
 }
 
 /// Seconds and hundredths.
+/// The three medal times, as the record is shown.
+pub fn medal_line(course: &sim::targets::Course) -> String {
+    let [gold, silver, bronze] = course.medal_times();
+    format!(
+        "gold {}  silver {}  bronze {}",
+        clock(gold),
+        clock(silver),
+        clock(bronze)
+    )
+}
+
 pub fn clock(frames: u32) -> String {
     let cs = frames as u64 * 100 / sim::TICK_HZ as u64;
     format!("{}.{:02}", cs / 100, cs % 100)
@@ -206,15 +217,14 @@ fn update(
             Line::Verdict => (
                 match (finish, s.time) {
                     (Some(f), Some(t)) => {
-                        let hunter = if t <= s.course.hunter() {
-                            "you beat the hunter"
-                        } else {
-                            "the hunter was faster"
-                        };
+                        let medal = s
+                            .course
+                            .medal(t)
+                            .map_or("no medal", sim::targets::Medal::name);
                         if f.is_best() {
-                            format!("NEW BEST -- {hunter}")
+                            format!("NEW BEST -- {medal}")
                         } else {
-                            hunter.to_string()
+                            medal.to_string()
                         }
                     }
                     _ => String::new(),
@@ -240,10 +250,7 @@ fn update(
                     0 => left,
                     n => format!("{left}    sent back {n}"),
                 };
-                (
-                    format!("{mine}    hunter {}{left}", clock(s.course.hunter())),
-                    INK,
-                )
+                (format!("{mine}    {}{left}", medal_line(s.course)), INK)
             }
             Line::Teaching if wanted.is_some() && s.time.is_none() => {
                 (wanted.clone().unwrap_or_default(), WRONG)

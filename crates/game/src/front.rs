@@ -1076,7 +1076,10 @@ fn courses(
                                 let best = records.best(course).map_or("--".to_string(), clock);
                                 note(
                                     ui,
-                                    &format!("best {best}   hunter {}", clock(course.hunter())),
+                                    &format!(
+                                        "best {best}   {}",
+                                        crate::course_hud::medal_line(course)
+                                    ),
                                     small,
                                 );
                             },

@@ -5,8 +5,11 @@
 use crate::class::Class;
 use crate::targets::{Click, Course, Fail, Mark, Section, Target, Use};
 
-/// **The hunter's time** is the good scripted player's, this many hundredths
-/// of it: slower, so that a second or third human try beats it.
+/// **The medals** are the good scripted player's time and these many hundredths
+/// of it: gold is the time itself, silver this, bronze the next (which is also
+/// the hunter's time, shown to beat), so that a second or third human try
+/// earns one.
+pub const SILVER_PERCENT: u32 = 125;
 pub const HUNTER_PERCENT: u32 = 150;
 
 const SWORD: Mark = Mark::of(Click::Left, Use::Any);
@@ -22,17 +25,6 @@ const fn one(mark: &'static [Mark], x: i32, y: i32, z: i32) -> Target {
         size: [80, 120],
         marks: mark,
         blows: 1,
-        mend: 0,
-        wave: 0,
-    }
-}
-
-const fn heavy(x: i32, z: i32) -> Target {
-    Target {
-        at: [x, 0, z],
-        size: [120, 150],
-        marks: &[HAMMER],
-        blows: 3,
         mend: 0,
         wave: 0,
     }
@@ -427,7 +419,7 @@ pub static COURSES: [Course; 23] = [
             both(&[LIGHT, DARK], 100, 150),
         ],
         sections: &[],
-        measured: 318,
+        measured: 308,
     },
     Course {
         slug: "stone",
@@ -445,7 +437,7 @@ pub static COURSES: [Course; 23] = [
             one(&[STONE], 300, 40, 150),
         ],
         sections: &[],
-        measured: 299,
+        measured: 305,
     },
     Course {
         slug: "fire",
