@@ -35,6 +35,16 @@
 //!   never stopped, so the camera and effects move between saved frames as
 //!   they do in play.
 //!
+//! - `SHOT_PLACES='x,z[,y][@yaw,pitch];x,z...' SHOT_OUT=target/p` pictures
+//!   **several places in one start of the game** (2026-12-27): it stands player
+//!   one at each in turn, as `SHOT_AT` does (and `@yaw,pitch`, radians, turns the
+//!   look there), waits `SHOT_PLACE_FRAMES` render frames (default 40, for the
+//!   land to stream in and the camera to settle), saves `target/p_place1.png`,
+//!   `target/p_place2.png`, ..., and exits. Use `DEMO=0`. **Not a fresh start's
+//!   picture**: the second place is drawn after the first (what is drawn, the
+//!   time of day), so a hand-over picture is taken from a start of its own.
+//!   `scripts/places.sh` runs it.
+//!
 //! All are for a scripted run; neither does anything unless asked for.
 
 use bevy::diagnostic::FrameCount;
@@ -58,6 +68,24 @@ struct Rig {
     filmed: Option<u32>,
     rec: Option<(u32, u32, u32)>,
     recorded: Option<u32>,
+    /// `SHOT_PLACES`: where to stand, and the look there if one was given.
+    places: Vec<(String, Option<(f32, f32)>)>,
+    place_every: u32,
+}
+
+/// `x,z[,y][@yaw,pitch;...]` -> the places, each a `SHOT_AT` spec and its look.
+fn places_of(list: &str) -> Vec<(String, Option<(f32, f32)>)> {
+    list.split(';')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| match p.split_once('@') {
+            Some((at, look)) => {
+                let mut n = look.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
+                (at.to_string(), n.next().zip(n.next()))
+            }
+            None => (p.to_string(), None),
+        })
+        .collect()
 }
 
 pub struct ShotPlugin;
@@ -105,6 +133,12 @@ impl Plugin for ShotPlugin {
                 .filter_map(|n| n.trim().parse().ok())
                 .collect();
         }
+        if let Some(list) = platform::env("SHOT_PLACES") {
+            rig.places = places_of(&list);
+            rig.place_every = platform::env_parsed("SHOT_PLACE_FRAMES")
+                .unwrap_or(40)
+                .max(2);
+        }
         if let Some(spec) = platform::env("SHOT_FILM") {
             let mut n = spec.split(',').map(|x| x.trim().parse::<u32>().ok());
             if let (Some(Some(from)), Some(Some(to))) = (n.next(), n.next()) {
@@ -128,6 +162,7 @@ impl Plugin for ShotPlugin {
             && rig.open.is_none()
             && rig.film.is_none()
             && rig.rec.is_none()
+            && rig.places.is_empty()
         {
             return;
         }
@@ -148,6 +183,7 @@ fn take(
     st: Res<stream::Stream>,
     hold: Res<crate::opening::Hold>,
     mut sim: ResMut<crate::Sim>,
+    mut look: ResMut<crate::Look>,
     mut exit: EventWriter<AppExit>,
 ) {
     let n = count.0;
@@ -192,6 +228,33 @@ fn take(
         }
         if frame >= to {
             rig.quit_at = Some(n + 40);
+        }
+    }
+    // Several places in one start: stood on the first at render frame 1, and a
+    // picture `place_every` frames on; the next place the frame after that, so
+    // the picture never holds a place half-moved to.
+    if !rig.places.is_empty() {
+        let every = rig.place_every;
+        let k = (n.saturating_sub(1) / every) as usize;
+        if n >= 1 && (n - 1) % every == 0 && k < rig.places.len() {
+            let (spec, at) = rig.places[k].clone();
+            crate::shot_at_seat(&mut sim.cur, 0, &spec);
+            if let Some((yaw, pitch)) = at {
+                (look.yaw, look.pitch) = (yaw, pitch);
+            }
+        }
+        if n >= every && n % every == 0 {
+            let k = (n / every) as usize;
+            if k <= rig.places.len() {
+                let path = format!("{}_place{k}.png", rig.out);
+                platform::log(&format!("shot: place {k} at render frame {n}"));
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(save_to_disk(path));
+                if k == rig.places.len() {
+                    rig.quit_at = Some(n + 20);
+                }
+            }
         }
     }
     if rig.frames.contains(&n) {
