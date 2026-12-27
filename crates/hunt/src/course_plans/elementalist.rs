@@ -84,7 +84,7 @@ const RT: u16 = Input::RIGHT;
 
 /// Fire: a pillar ahead, the fountain off the floor further on, and a
 /// carpet from the air.
-const FIRE: [super::Step; 11] = [
+const FIRE: [super::Step; 7] = [
     super::Step(20, 0, AHEAD),
     super::Step(2, MID, [-2000, 0, -200]),
     super::Step(40, 0, [-2000, 0, -200]),
@@ -92,10 +92,6 @@ const FIRE: [super::Step; 11] = [
     super::Step(20, UP | MID, AHEAD),
     super::Step(30, W, AHEAD),
     super::Step(80, W | MID, [100, 0, 100]),
-    super::Step(40, 0, AHEAD),
-    super::Step(40, W, [-1000, 0, 1400]),
-    super::Step(20, UP | MID, [3000, 100, 2000]),
-    super::Step(60, 0, AHEAD),
 ];
 
 /// Wind: a small ball rolled, a grown one, the updraft off the floor and a

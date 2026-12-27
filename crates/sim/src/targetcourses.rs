@@ -485,7 +485,7 @@ pub static COURSES: [Course; 23] = [
             one(&[STONE], -296, 40, 852),
         ],
         sections: &[],
-        measured: 380,
+        measured: 375,
     },
     Course {
         slug: "fire",
@@ -502,7 +502,6 @@ pub static COURSES: [Course; 23] = [
             one(&[FLAME], -1750, 40, 60),
             one(&[CARPET], -1300, 160, 10),
             one(&[CARPET], -1050, 100, 10),
-            one(&[FLAME], -760, 40, 510),
         ],
         sections: &[],
         measured: 160,
