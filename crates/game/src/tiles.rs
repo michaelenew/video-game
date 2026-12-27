@@ -33,6 +33,22 @@ const MOUSE: Vec2 = Vec2::new(17.0, 24.0);
 /// **A mouse, drawn from boxes**: its body, the two buttons across the top and
 /// the wheel between them. One button is filled.
 fn mouse(tile: &mut ChildSpawnerCommands, i: usize) {
+    drawn(tile, Some(i), None, 1.0);
+}
+
+/// The same mouse, drawn for what is not a tile (`course_hint`): with the
+/// button `lit` (`L`, `M` or `R`) filled, and nothing of the tiles' to update.
+pub fn mouse_lit(tile: &mut ChildSpawnerCommands, lit: &'static str, grow: f32) {
+    drawn(tile, None, Some(lit), grow);
+}
+
+fn drawn(
+    tile: &mut ChildSpawnerCommands,
+    tile_of: Option<usize>,
+    lit: Option<&'static str>,
+    grow: f32,
+) {
+    let i = tile_of.unwrap_or(0);
     let part = |left: f32, top: f32, wide: f32, tall: f32| Node {
         position_type: PositionType::Absolute,
         left: Val::Percent(left),
@@ -41,18 +57,20 @@ fn mouse(tile: &mut ChildSpawnerCommands, i: usize) {
         height: Val::Percent(tall),
         ..default()
     };
-    tile.spawn((
+    let mut body = tile.spawn((
         Node {
-            width: Val::Px(MOUSE.x),
-            height: Val::Px(MOUSE.y),
+            width: Val::Px(MOUSE.x * grow),
+            height: Val::Px(MOUSE.y * grow),
             border: UiRect::all(Val::Px(1.0)),
             ..default()
         },
         BorderColor(typeface::CREAM),
         BorderRadius::all(Val::Percent(48.0)),
-        Mouse(i),
-    ))
-    .with_children(|body| {
+    ));
+    if tile_of.is_some() {
+        body.insert(Mouse(i));
+    }
+    body.with_children(|body| {
         // The buttons' lower edge, and the seam between them.
         body.spawn((
             part(0.0, 45.0, 100.0, 5.0),
@@ -74,7 +92,15 @@ fn mouse(tile: &mut ChildSpawnerCommands, i: usize) {
             ),
             ("M", part(33.0, 10.0, 34.0, 30.0), BorderRadius::all(round)),
         ] {
-            body.spawn((node, radius, BackgroundColor(Color::NONE), Button(i, which)));
+            let fill = if lit == Some(which) {
+                typeface::GOLD
+            } else {
+                Color::NONE
+            };
+            let mut button = body.spawn((node, radius, BackgroundColor(fill)));
+            if tile_of.is_some() {
+                button.insert(Button(i, which));
+            }
         }
     });
 }
@@ -83,8 +109,8 @@ fn mouse(tile: &mut ChildSpawnerCommands, i: usize) {
 #[derive(Component)]
 pub struct Word(usize, usize);
 
-const GROUND: Color = Color::srgba(0.04, 0.05, 0.07, 0.72);
-const EDGE: Color = Color::srgba(0.85, 0.72, 0.47, 0.8);
+pub(crate) const GROUND: Color = Color::srgba(0.04, 0.05, 0.07, 0.72);
+pub(crate) const EDGE: Color = Color::srgba(0.85, 0.72, 0.47, 0.8);
 /// How faint a tile's words are while its move is held back.
 const DIM: f32 = 0.35;
 /// Each word's size at 1280 x 760, and the smallest it is let go.

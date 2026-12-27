@@ -1047,11 +1047,15 @@ fn courses(
         }
         None => note(
             ui,
-            "Break every target in the training yard, as fast as you can. The clock starts on your first move.",
+            "Break every target in the training yard as fast as you can. The clock starts when you first move.",
             17.0 * k,
         ),
     }
-    note(ui, "First version: more to come", 14.0 * k);
+    note(
+        ui,
+        "This is a first version, and more courses are coming.",
+        14.0 * k,
+    );
     let room = (ui.available_height() - 52.0 * k).max(80.0);
     egui::ScrollArea::both()
         .max_height(room)

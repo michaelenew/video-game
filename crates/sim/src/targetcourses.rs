@@ -3,7 +3,7 @@
 //! centimetres, in the yard (`arena::yard`).
 
 use crate::class::Class;
-use crate::targets::{Click, Course, Fail, Mark, Section, Target, Use};
+use crate::targets::{Click, Course, Fail, Glyph, Hint, Mark, Section, Target, Until, Use};
 
 /// **The medals** are the good scripted player's time and these many hundredths
 /// of it: gold is the time itself, silver this, bronze the next (which is also
@@ -165,12 +165,46 @@ const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
 }
 
+/// **The hints of a course that has no parts**, by its slug: the moves it needs
+/// that no target's mark says (`targets::Hint`).
+pub fn bare_hints(slug: &str) -> &'static [Hint] {
+    /// The Reaver's: the shadow sent, then the dash to it, done when she has
+    /// arrived where it waits.
+    const fn dash(x: i32, z: i32) -> Hint {
+        Hint {
+            name: "Send your shadow, then dash to it",
+            inputs: &[
+                Glyph::Click(Click::Right),
+                Glyph::Then,
+                Glyph::Key("Shift"),
+                Glyph::Key("W"),
+            ],
+            until: Until::Reached {
+                at: (x, z),
+                within: 300,
+            },
+            before: 0,
+        }
+    }
+    static REAVE: [Hint; 1] = [dash(-1620, 420)];
+    static TUMBLE: [Hint; 1] = [dash(-1690, -500)];
+    static SHADOW: [Hint; 1] = [dash(-1790, -300)];
+    static MARKS: [Hint; 1] = [dash(-1810, -180)];
+    match slug {
+        "reave" => &REAVE,
+        "tumble" => &TUMBLE,
+        "shadow" => &SHADOW,
+        "mark_and_cut" => &MARKS,
+        _ => &[],
+    }
+}
+
 pub static COURSES: [Course; 27] = [
     Course {
         slug: "sword",
         name: "The sword",
         class: Class::Champion,
-        line: "Jump, cut, cut, hold the third. Spear jump, cut. Jump, cut.",
+        line: "Break every target with the sword. Jump to reach the high ones, and hold the third cut to run on.",
         start: (-2700, 0),
         face: (0, 0),
         // The route, one way down the yard, on the clicks alone.
@@ -193,7 +227,7 @@ pub static COURSES: [Course; 27] = [
         slug: "hammer",
         name: "The hammer",
         class: Class::Champion,
-        line: "Jump and hammer, hammer, hold the third. Spear jump, hammer. Hammer, then hold.",
+        line: "Break every target with the hammer. Hold the third blow to leap on, and hold it at the ring.",
         start: (-2700, 0),
         face: (0, 0),
         // The route: five legs on the clicks, turning each way.
@@ -225,7 +259,7 @@ pub static COURSES: [Course; 27] = [
         slug: "spear",
         name: "The spear",
         class: Class::Champion,
-        line: "Jab, lunge, hold the third. Spear jump, spear. Jab.",
+        line: "Break every target with the spear. Hold the third thrust to run after it. Spear jump to the high one.",
         start: (-2700, 0),
         face: (0, 0),
         // The route: five legs on the clicks, turning each way.
@@ -248,7 +282,7 @@ pub static COURSES: [Course; 27] = [
         slug: "together",
         name: "All three",
         class: Class::Champion,
-        line: "Sword, sword, hammer. Spear jump, cut. Jab, lunge, hold. Spear jump, hammer.",
+        line: "Break every target. Start with sword, sword, hammer on the first post, then use the spear.",
         start: (-2700, 0),
         face: (0, 0),
         // The route: all three weapons, turning each way, clicks only.
@@ -273,7 +307,7 @@ pub static COURSES: [Course; 27] = [
         slug: "reave",
         name: "The cut",
         class: Class::ShadowReaver,
-        line: "Left click: a cut that carries you. Jump first to dive; Space with it to drive up.",
+        line: "Cut each target with the left button. Jump and cut to dive, or press Space with the cut to drive up.",
         start: (-2500, 0),
         face: (0, 0),
         // The script (hunt, course_plans/reaver): cut A; shadow ahead, dash,
@@ -295,7 +329,7 @@ pub static COURSES: [Course; 27] = [
         slug: "tumble",
         name: "The blades",
         class: Class::ShadowReaver,
-        line: "Middle click throws. Space and middle click tumbles: up to the high ones.",
+        line: "Throw blades with the middle button. Press Space with it to tumble up to the high targets.",
         start: (-2500, -900),
         face: (0, 0),
         // The script: throw at A; shadow ahead, dash, jump out and fan B;
@@ -316,7 +350,7 @@ pub static COURSES: [Course; 27] = [
         slug: "shadow",
         name: "The shadow",
         class: Class::ShadowReaver,
-        line: "Right click sends your shadow: it cuts when you cut. Jump and right click: it whirls.",
+        line: "Send your shadow with the right button and it cuts when you cut. Jump, then press it to whirl.",
         start: (-2500, -800),
         face: (0, 0),
         // The script: jump and whirl A; dash to the shadow, jump out and dive
@@ -340,7 +374,7 @@ pub static COURSES: [Course; 27] = [
         slug: "mark_and_cut",
         name: "Mark, then cut",
         class: Class::ShadowReaver,
-        line: "Two blades (middle click), then the cut (left click). Do not stop.",
+        line: "Throw two blades with the middle button, then cut with the left, before the target mends.",
         start: (-2500, 400),
         face: (0, 0),
         // The script: two blades at A, shadow ahead, dash, cut A; the same on
@@ -359,7 +393,7 @@ pub static COURSES: [Course; 27] = [
         slug: "dark",
         name: "Dark",
         class: Class::DualMage,
-        line: "Left click: dark. It hops you the way you are walking: do not stop.",
+        line: "Throw a dark strike with the left button. Each one hops you the way you are walking.",
         start: (-2700, -1000),
         face: (0, 0),
         // The script (hunt, course_plans/dual): hops by dark and light by
@@ -380,7 +414,7 @@ pub static COURSES: [Course; 27] = [
         slug: "light",
         name: "Light",
         class: Class::DualMage,
-        line: "Right click: light. Two that land fill the bar; then hold it for the lance.",
+        line: "Throw a light strike with the right button. When two have landed, hold it to throw the lance.",
         start: (-2700, 900),
         face: (0, 0),
         // The script (hunt, course_plans/dual): two lights from a jump fill
@@ -403,7 +437,7 @@ pub static COURSES: [Course; 27] = [
         slug: "chain",
         name: "The chain",
         class: Class::DualMage,
-        line: "Middle click: the chain. Hold it, and ride it to the far one.",
+        line: "Fire the chain with the middle button, and hold it to ride the chain to the far target.",
         start: (-2700, -400),
         face: (0, 0),
         // The script (hunt, course_plans/dual): ride the held chain, turn,
@@ -425,7 +459,7 @@ pub static COURSES: [Course; 27] = [
         slug: "both_hands",
         name: "Both hands",
         class: Class::DualMage,
-        line: "Left, then right, by turns: her two bars stay level by themselves.",
+        line: "Use the left and right buttons in turns, so that your two bars stay level.",
         start: (-2700, -700),
         face: (0, 0),
         // The script (hunt, course_plans/dual): a jump to each post, dark then
@@ -464,7 +498,7 @@ pub static COURSES: [Course; 27] = [
         slug: "stone",
         name: "Stone",
         class: Class::Elementalist,
-        line: "Left click the floor under it. Hold, and the stone races where you look.",
+        line: "Click the floor under a target to raise a stone. Hold the button to race the stone where you look.",
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/elementalist): a stone under A; earth
@@ -486,7 +520,7 @@ pub static COURSES: [Course; 27] = [
         slug: "fire",
         name: "Fire",
         class: Class::Elementalist,
-        line: "Middle click: fire where you look. Jump first for a carpet of it.",
+        line: "Fire where you look with the middle button. Jump first to lay a carpet of fire.",
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/elementalist): a pillar; the updraft
@@ -511,7 +545,7 @@ pub static COURSES: [Course; 27] = [
         slug: "wind",
         name: "Wind",
         class: Class::Elementalist,
-        line: "Right click rolls a ball of wind: hold to grow it. In the air, a gale.",
+        line: "Roll a wind ball with the right button, and hold to grow it. Press it in the air for a gale.",
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/elementalist): a ball rolled north
@@ -534,7 +568,7 @@ pub static COURSES: [Course; 27] = [
         slug: "wildfire",
         name: "Wind through fire",
         class: Class::Elementalist,
-        line: "Light a fire (middle), then blow through it (right): these want burning wind.",
+        line: "Light a fire with the middle button, then blow wind through it with the right to break these.",
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/elementalist): a pillar and a ball
@@ -560,7 +594,7 @@ pub static COURSES: [Course; 27] = [
         slug: "claw",
         name: "The red hand",
         class: Class::BloodMage,
-        line: "Left click: rake. Hold it: the longer, the further the claw lands.",
+        line: "Rake with the left button. Hold it for longer to land the claw further away.",
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/blood): two rakes on the way across
@@ -584,7 +618,7 @@ pub static COURSES: [Course; 27] = [
         slug: "spike",
         name: "The spike",
         class: Class::BloodMage,
-        line: "Middle click raises a spike. Space and middle click throws you up on one.",
+        line: "Raise a spike with the middle button. Press Space with it to be thrown up on a spike.",
         start: (-2300, 0),
         face: (0, 0),
         targets: &[
@@ -602,7 +636,7 @@ pub static COURSES: [Course; 27] = [
         slug: "scythe",
         name: "The scythe",
         class: Class::BloodMage,
-        line: "Right click sweeps; hold it to throw the blade. Space with it reaps upward.",
+        line: "Sweep with the right button, or hold it to throw the blade. Press Space with it to reap upward.",
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/blood): three sweeps as she crosses
@@ -625,7 +659,7 @@ pub static COURSES: [Course; 27] = [
         slug: "bleed_and_spike",
         name: "Bleed, then spike",
         class: Class::BloodMage,
-        line: "Sweep it (right click) so the floor bleeds, then the spike out of it (middle).",
+        line: "Sweep with the right button so the floor bleeds, then raise a spike from it with the middle.",
         start: (-2300, 0),
         face: (0, 0),
         targets: &[
@@ -644,7 +678,7 @@ pub static COURSES: [Course; 27] = [
         slug: "trial",
         name: "The trial",
         class: Class::Champion,
-        line: "Each part runs out from its first blow. Keep hitting.",
+        line: "Each part has a time limit from your first blow. If it runs out, you go back to the part's start.",
         start: (-2700, 0),
         face: (0, 0),
         // The route, three parts, five turns, on the clicks alone.
@@ -674,20 +708,35 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (-2700, 0),
                 face: (-2110, 0),
-                line: "The beat: press again as the bar reaches the gold.",
+                line: "Press the button again as the bar reaches the gold mark.",
                 fails: &[Fail::Slow(360)],
+                hints: &[],
             },
             Section {
                 at: (-990, 550),
                 face: (-140, 60),
-                line: "The right weapon for each. Leave the crossed one.",
+                line: "Break each target with the weapon it shows, and do not touch the crossed one. If you do, you go back to the start of this part.",
                 fails: &[Fail::Slow(350)],
+                hints: &[Hint {
+                    name: "Spear jump",
+                    inputs: &[
+                        Glyph::Key("Space"),
+                        Glyph::Click(Click::Right),
+                        Glyph::Tap("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (710, -400),
+                        within: 300,
+                    },
+                    before: 2,
+                }],
             },
             Section {
                 at: (1770, -260),
                 face: (2210, 750),
-                line: "Three in one go, then one slam for all five.",
+                line: "Break the post with three blows in a row, then hold the hammer for one slam on all five.",
                 fails: &[Fail::Slow(220)],
+                hints: &[],
             },
         ],
         measured: 870,
@@ -699,7 +748,7 @@ pub static COURSES: [Course; 27] = [
         slug: "gauntlet",
         name: "The gauntlet",
         class: Class::ShadowReaver,
-        line: "Each part runs out from its first blow. Keep hitting.",
+        line: "Each part has a time limit from your first blow. If it runs out, you go back to the part's start.",
         start: (-2300, 0),
         face: (-2030, -240),
         // The script (hunt, course_plans/reaver), three parts, one way across
@@ -727,20 +776,62 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (-2300, 0),
                 face: (-2030, -240),
-                line: "Cut, dive, cut, drive: each one carries you to the next.",
+                line: "Cut, dive, cut and drive up in turn. Each blow carries you to the next target.",
                 fails: &[Fail::Slow(340)],
+                hints: &[Hint {
+                    name: "Send your shadow, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (-1290, 780),
+                        within: 300,
+                    },
+                    before: 1,
+                }],
             },
             Section {
                 at: (-590, 390),
                 face: (-450, -150),
-                line: "Send your shadow to the one you mean: its burst takes what is near it.",
+                line: "Send your shadow next to the right target, then dash. The dash also breaks a crossed target near it.",
                 fails: &[Fail::Slow(280)],
+                hints: &[Hint {
+                    name: "Send your shadow, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (-440, -180),
+                        within: 150,
+                    },
+                    before: 4,
+                }],
             },
             Section {
                 at: (-440, -180),
                 face: (500, 290),
-                line: "Throw, throw, cut. Then dive, and drive up.",
+                line: "Break the post with a throw, a throw and a cut. Then dive on the next target and drive up.",
                 fails: &[Fail::Slow(430)],
+                hints: &[Hint {
+                    name: "Send your shadow, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (360, 230),
+                        within: 150,
+                    },
+                    before: 8,
+                }],
             },
         ],
         measured: 818,
@@ -751,7 +842,7 @@ pub static COURSES: [Course; 27] = [
         slug: "crossing",
         name: "The crossing",
         class: Class::Champion,
-        line: "Jump up. Spear jump across the gap: the floor sends you back.",
+        line: "Jump onto the low top, then spear jump across the gap. If you touch the ground you go back.",
         start: (-2700, 0),
         face: (0, 0),
         targets: &[
@@ -771,20 +862,35 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (-2700, 0),
                 face: (-1750, -200),
-                line: "Cut, cut, then up on the low top.",
+                line: "Cut the two targets, then jump up onto the low top.",
                 fails: &[],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (1900, -700),
-                line: "Only the spear jump crosses. The floor sends you back.",
+                line: "Use a spear jump to cross the gap. If you touch the ground you go back to the start of this part.",
                 fails: &[Fail::Below(150)],
+                hints: &[Hint {
+                    name: "Spear jump",
+                    inputs: &[
+                        Glyph::Key("Space"),
+                        Glyph::Click(Click::Right),
+                        Glyph::Tap("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (1900, -700),
+                        within: 400,
+                    },
+                    before: 3,
+                }],
             },
             Section {
                 at: (1900, -700),
                 face: (2300, 100),
-                line: "Down the far side. Leave the crossed one.",
+                line: "Break the two targets below. If you hit the crossed one, you go back to the start of this part.",
                 fails: &[Fail::Slow(420)],
+                hints: &[],
             },
         ],
         measured: 640,
@@ -821,18 +927,21 @@ pub static COURSES: [Course; 27] = [
                 face: (-300, 0),
                 line: "Light a pillar with the middle button, then fly up onto the low top.",
                 fails: &[],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (1900, -700),
                 line: "Fly across the gap to the high top and throw a gale at the top. If you touch the ground or take too long you go back to the start of this part.",
                 fails: &[Fail::Below(250), Fail::Slow(240)],
+                hints: &[],
             },
             Section {
                 at: (1900, -700),
                 face: (2700, 300),
                 line: "Light a pillar on the high top, jump down and roll a ball. Leave the crossed one alone. If you take too long you go back to the start of this part.",
                 fails: &[Fail::Slow(200)],
+                hints: &[],
             },
         ],
         measured: 684,
@@ -866,18 +975,21 @@ pub static COURSES: [Course; 27] = [
                 face: (100, -400),
                 line: "Raise a spike with the middle button, then use Space and the middle button to rise up onto the low top.",
                 fails: &[],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (450, -900),
                 line: "Sweep the top so it bleeds, then raise a spike from it. If you touch the ground or take too long you go back to the start of this part.",
                 fails: &[Fail::Below(250), Fail::Slow(330)],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (1100, -300),
                 line: "Jump down, sweep, rise with Space and the right button, then hold the right button to throw the scythe. If you take too long you go back to the start of this part.",
                 fails: &[Fail::Slow(420)],
+                hints: &[],
             },
         ],
         measured: 680,
@@ -908,18 +1020,21 @@ pub static COURSES: [Course; 27] = [
                 face: (100, -400),
                 line: "Use Space and the left button together to drive up onto the low top.",
                 fails: &[],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (900, -900),
                 line: "Tumble with Space and the middle button, whirl your shadow with the right button in the air, then step off and dive with the left button. If you take too long you go back to the start of this part.",
                 fails: &[Fail::Slow(300)],
+                hints: &[],
             },
             Section {
                 at: (750, -1040),
                 face: (1900, -700),
                 line: "Throw a blade, send your shadow and dash to it, then drive up onto the high top. If you take too long you go back to the start of this part.",
                 fails: &[Fail::Slow(300)],
+                hints: &[],
             },
         ],
         measured: 438,
@@ -951,18 +1066,21 @@ pub static COURSES: [Course; 27] = [
                 face: (300, -500),
                 line: "Jump and alternate the left and right buttons to hop up onto the low top.",
                 fails: &[],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (1900, -700),
                 line: "Jump, hold the middle button to ride the chain across the gap, then hop up the high top. If you touch the ground or take too long you go back to the start of this part.",
                 fails: &[Fail::Below(60), Fail::Slow(330)],
+                hints: &[],
             },
             Section {
                 at: (1900, -700),
                 face: (2500, -300),
                 line: "Hop down, hit the light and dark targets and hold the right button for the lance. If you take too long you go back to the start of this part.",
                 fails: &[Fail::Slow(330)],
+                hints: &[],
             },
         ],
         measured: 639,
