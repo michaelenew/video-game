@@ -92,7 +92,7 @@ const BLADES: [super::Step; 16] = [
 
 /// **The shadow**: jump and whirl ahead, dash to it, jump out and dive,
 /// send it on and cut (it cuts too), dash to it, cut.
-const SHADOW: [super::Step; 14] = [
+const SHADOW: [super::Step; 20] = [
     super::Step(20, 0, AHEAD),
     super::Step(8, In::SPACE, AHEAD),
     super::Step(36, In::RIGHT, [-1600, 0, 0]),
@@ -104,6 +104,12 @@ const SHADOW: [super::Step; 14] = [
     super::Step(30, In::RIGHT, [1500, 0, 0]),
     super::Step(30, In::LEFT, AHEAD),
     super::Step(7, In::SHIFT | In::W, [1500, 100, 0]),
+    super::Step(20, 0, AHEAD),
+    super::Step(30, In::LEFT, AHEAD),
+    super::Step(20, 0, AHEAD),
+    super::Step(30, In::RIGHT, [2600, 0, 0]),
+    super::Step(30, In::LEFT, AHEAD),
+    super::Step(7, In::SHIFT | In::W, [2600, 100, 0]),
     super::Step(20, 0, AHEAD),
     super::Step(30, In::LEFT, AHEAD),
     super::Step(20, 0, AHEAD),

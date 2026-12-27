@@ -323,16 +323,20 @@ pub static COURSES: [Course; 22] = [
         start: (-2500, 0),
         face: (0, 0),
         // The script: jump and whirl A; dash to the shadow, jump out and dive
-        // B; send it on and cut: C by her, D by the shadow; dash to it, cut E.
+        // B; send it on and cut: C by her, D by the shadow; dash to it, cut E;
+        // and once more: send, cut, dash, cut.
         targets: &[
             one(&[WHIRLED], -1630, 40, 0),
             one(&[DIVE], -200, 0, 0),
             one(&[BLADE], 130, 40, 0),
             one(&[BLADE], 950, 40, 0),
             one(&[BLADE], 1060, 40, 0),
+            one(&[BLADE], 1300, 40, 0),
+            one(&[BLADE], 2000, 40, 0),
+            one(&[BLADE], 2230, 40, 0),
         ],
         sections: &[],
-        measured: 229,
+        measured: 366,
     },
     Course {
         slug: "mark_and_cut",
