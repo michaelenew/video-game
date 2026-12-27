@@ -895,7 +895,7 @@ impl World {
                 };
                 (s.at, s.radius(), s.standing_height(), slot)
             });
-        // A ball twice the size it was raised at has been held.
+        // A ball half again the size it was raised at has been held.
         let grown = t::air_ball_radius_tap().mul(Fx::ratio(3, 2));
         let balls = self
             .effects
