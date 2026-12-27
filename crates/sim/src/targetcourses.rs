@@ -230,29 +230,24 @@ pub static COURSES: [Course; 22] = [
         slug: "spear",
         name: "The spear",
         class: Class::Champion,
-        line: "Jab, lunge. Vault the wall. Spear jump. Rush in.",
-        start: (-2700, -800),
+        line: "Jab, lunge, hold the third. Spear jump, spear. Jab.",
+        start: (-2700, 0),
         face: (0, 0),
-        // The route, one way down the north side, over the wall.
+        // The route: five legs on the clicks, turning each way.
         targets: &[
-            // Rush, jab; then the lunge, the second blow: A takes both.
-            Target {
-                at: [-1720, 40, -800],
-                size: [80, 120],
-                marks: &[SPEAR, SPEAR],
-                blows: 2,
-                mend: 0,
-                wave: 0,
-            },
-            // Rush, the pole in the floor, over the wall: the spear at the top.
-            one(&[SPEAR], -380, 610, -700),
-            // Land, the spear jump, the spear at the top again.
-            one(&[SPEAR], 1800, 650, -700),
-            // Land, Rush, stab.
-            one(&[SPEAR], 2870, 40, 200),
+            // Walk in, jab: A.
+            one(&[SPEAR], -2110, 40, 290),
+            // The lunge, the second blow: B.
+            one(&[SPEAR], -1650, 40, 490),
+            // Hold the third, aimed past C: the spear is thrown, he follows it.
+            one(&[SPEAR], -100, 40, -440),
+            // The spear jump, turning back; the spear at the top: D.
+            one(&[SPEAR], 960, 650, -200),
+            // Land, turn, jab: E.
+            one(&[SPEAR], 2240, 40, -120),
         ],
         sections: &[],
-        measured: 322,
+        measured: 315,
     },
     Course {
         slug: "together",
