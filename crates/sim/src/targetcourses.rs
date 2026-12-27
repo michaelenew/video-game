@@ -284,13 +284,14 @@ pub static COURSES: [Course; 22] = [
         // The script (hunt, course_plans/reaver): cut A; shadow ahead, dash,
         // jump out and dive on B; cut C; drive up to D; off it whirl the
         // shadow ahead, dash, and cut E; shadow ahead again, dash, cut F.
+        // Bent, leg group by leg group, so she turns across the yard.
         targets: &[
-            one(&[BLADE], -2170, 40, 0),
-            one(&[DIVE], -940, 0, 0),
-            one(&[BLADE], -620, 40, 0),
-            one(&[DRIVE], -165, 480, 0),
-            one(&[BLADE], 1320, 40, 0),
-            one(&[BLADE], 2470, 40, 0),
+            one(&[BLADE], -2247, 40, -212),
+            one(&[DIVE], -1305, 0, 681),
+            one(&[BLADE], -1060, 40, 887),
+            one(&[DRIVE], -711, 480, 479),
+            one(&[BLADE], 426, 40, -476),
+            one(&[BLADE], 1307, 40, 366),
         ],
         sections: &[],
         measured: 378,
@@ -300,17 +301,18 @@ pub static COURSES: [Course; 22] = [
         name: "The blades",
         class: Class::ShadowReaver,
         line: "Middle click throws. Space and middle click tumbles: up to the high ones.",
-        start: (-2500, 0),
+        start: (-2500, -900),
         face: (0, 0),
         // The script: throw at A; shadow ahead, dash, jump out and fan B;
         // land, tumble and cut down C; throw at D; shadow ahead, dash, throw
         // at E.
+        // Bent, leg group by leg group, so she turns across the yard.
         targets: &[
-            one(&[THROWN], -1300, 40, 0),
-            one(&[THROWN_AIR], -550, 120, 0),
-            one(&[TUMBLED], 750, 0, 0),
-            one(&[THROWN], 2000, 40, 0),
-            one(&[THROWN], 2600, 40, 0),
+            one(&[THROWN], -1461, 40, -1500),
+            one(&[THROWN_AIR], -747, 120, -45),
+            one(&[TUMBLED], 393, 0, 171),
+            one(&[THROWN], 1519, 40, 1122),
+            one(&[THROWN], 2049, 40, 1404),
         ],
         sections: &[],
         measured: 310,
@@ -320,20 +322,21 @@ pub static COURSES: [Course; 22] = [
         name: "The shadow",
         class: Class::ShadowReaver,
         line: "Right click sends your shadow: it cuts when you cut. Jump and right click: it whirls.",
-        start: (-2500, 0),
+        start: (-2500, -800),
         face: (0, 0),
         // The script: jump and whirl A; dash to the shadow, jump out and dive
         // B; send it on and cut: C by her, D by the shadow; dash to it, cut E;
         // and once more: send, cut, dash, cut.
+        // Bent, leg group by leg group, so she turns across the yard.
         targets: &[
-            one(&[WHIRLED], -1630, 40, 0),
-            one(&[DIVE], -200, 0, 0),
-            one(&[BLADE], 130, 40, 0),
-            one(&[BLADE], 950, 40, 0),
-            one(&[BLADE], 1060, 40, 0),
-            one(&[BLADE], 1300, 40, 0),
-            one(&[BLADE], 2000, 40, 0),
-            one(&[BLADE], 2230, 40, 0),
+            one(&[WHIRLED], -1787, 150, -301),
+            one(&[DIVE], -616, 0, 519),
+            one(&[BLADE], -346, 40, 318),
+            one(&[BLADE], 326, 40, -152),
+            one(&[BLADE], 416, 40, -215),
+            one(&[BLADE], 613, 40, 60),
+            one(&[BLADE], 1186, 40, 462),
+            one(&[BLADE], 1375, 40, 594),
         ],
         sections: &[],
         measured: 366,
@@ -343,15 +346,16 @@ pub static COURSES: [Course; 22] = [
         name: "Mark, then cut",
         class: Class::ShadowReaver,
         line: "Two blades (middle click), then the cut (left click). Do not stop.",
-        start: (-2500, 0),
+        start: (-2500, 400),
         face: (0, 0),
         // The script: two blades at A, shadow ahead, dash, cut A; the same on
         // to B and to C; one last throw at D.
+        // Bent, leg group by leg group, so she turns across the yard.
         targets: &[
-            marked(-1260, 0),
-            marked(-150, 0),
-            marked(950, 0),
-            one(&[THROWN], 2100, 40, 0),
+            marked(-1550, -397),
+            marked(-700, 406),
+            marked(143, -403),
+            one(&[THROWN], 1037, 40, 439),
         ],
         sections: &[],
         measured: 411,
@@ -681,7 +685,7 @@ pub static COURSES: [Course; 22] = [
             // one that must not be cut.
             then_in(1, post(&[BLADE], -340, -600)),
             then_in(1, post(&[BLADE], -340, -850)),
-            then_in(1, one(&[WHIRLED], -100, 40, -330)),
+            then_in(1, one(&[WHIRLED], -100, 150, -330)),
             then_in(1, one(&[Mark::WRONG], -100, 40, -60)),
             // Mark, mark, cut: twice, and up to a high one with the tumble.
             then_in(2, marked(450, 150)),
