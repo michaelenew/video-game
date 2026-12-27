@@ -225,6 +225,9 @@ fn keepable(g: &Genome) -> bool {
         && g.head != HeadKind::Merged
         && legs(g).0 >= 2
         && g.menace.flesh
+        // No biped on a box torso, no club-ended pipe of a tail.
+        && g.stance != Stance::Upright
+        && g.minors.tail_tip != super::TailTip::Club
         // No plank of a trunk, no block on the back: the skin grows neither.
         && g.menace.narrow <= MOST_NARROW
         && g.menace.hump <= MOST_NARROW

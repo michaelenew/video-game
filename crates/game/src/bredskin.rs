@@ -576,6 +576,11 @@ fn rest_matrix(f: &Frame) -> Mat4 {
 /// fighter. A grown body is one mesh, so while this holds it gives way to its
 /// boxes, which are drawn away a piece at a time.
 pub(crate) fn arm_through(l: &Live, boom: &crate::beast::Boom) -> bool {
+    // A body stood for a picture (`scripts/stand-line-up.sh`) is drawn grown
+    // whatever the arm does: the picture is of the skin.
+    if sim::tuning::bred_stand() != 0 {
+        return false;
+    }
     let bound = world::bound_at(l).to_f32_for_render();
     let p = world::stands(l);
     let at = Vec3::new(

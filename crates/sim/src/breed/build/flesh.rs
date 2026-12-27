@@ -456,7 +456,7 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     // front of the muzzle (decoration, never hit).
     if heavy && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw) {
         let len = h.z.mul(tuning::bred_fang());
-        let w = h.x.mul(fx(1, 8));
+        let w = h.x.mul(fx(1, 6));
         let bottom = at.z.sub(m.z);
         for side in [fx(-1, 1), fx(1, 1)] {
             let x = at.x.add(m.x.mul(fx(7, 10)));
@@ -545,24 +545,30 @@ fn collar_plate(r: &mut Rig, head: usize, plate: usize) {
     let h = half(&r.body.parts[plate]);
     let skull = half(&r.body.parts[head]);
     let u = r.body.axes[head];
-    let (_, up) = super::frame(u);
+    // Stood up in the WORLD's up, not the head's own: a head held up on a raised
+    // neck has its own up swung back, and a collar placed by it lay behind the
+    // head at the head's height (measured: its top 0.16 m over the head's). Its
+    // middle is a head's half-height over the skull's, as the 6 m body whose
+    // collar read from the side has it (0.9).
+    let world_up = v3(Fx::ZERO, Fx::ONE, Fx::ZERO);
+    let level = v3(u.x, Fx::ZERO, u.z);
+    let fwd = if level.len() > fx(1, 100) {
+        level.normalized()
+    } else {
+        u
+    };
     let lean = tuning::bred_collar_lean();
-    let thin = u
+    let thin = fwd
         .scale(crate::fixed::cos_turns(lean))
-        .add(up.scale(crate::fixed::sin_turns(lean)));
+        .add(world_up.scale(crate::fixed::sin_turns(lean)));
     let (_, rise) = super::frame(thin);
-    let from = u
+    let _ = rise;
+    let from = fwd
         .scale(skull.x.mul(fx(-9, 10)))
-        .add(up.scale(skull.z.mul(fx(-1, 4))));
+        .add(world_up.scale(skull.z.mul(tuning::bred_collar_rise())));
     let bone = r.body.parts[plate].shape.bone;
     let tall = h.z;
-    let top = r.along(
-        "frill",
-        bone,
-        from.add(rise.scale(tall.mul(fx(1, 2)))),
-        thin,
-        v3(h.x.mul(fx(2, 1)), tall, h.y),
-    );
+    let top = r.along("frill", bone, from, thin, v3(h.x.mul(fx(2, 1)), tall, h.y));
     r.body.parts.swap(top, plate);
     r.body.axes.swap(top, plate);
     r.body.part_count = top;

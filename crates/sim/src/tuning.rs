@@ -5637,6 +5637,11 @@ pub fn bred_collar_lean() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarLean))
 }
 
+/// How many skull half-heights over the skull a collar's middle stands.
+pub fn bred_collar_rise() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarRise))
+}
+
 /// How many times deeper again a collared head is.
 pub fn bred_head_deep() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredHeadDeep))
