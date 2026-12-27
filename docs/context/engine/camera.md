@@ -30,8 +30,11 @@ Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `
 
 - 2026-12-27: a solid under head height beside the fighter no longer pulls the arm in (the trial's second part, where the Champion left the screen). ON BRANCH `claude/world-engine` e49800c15, offered; before/after `docs/world/pictures/camera_low_top_beside_trial_before_top_after_bottom.jpg`.
 
+- 2026-12-27: looking up standing keeps a third-person arm (the floor, not an angle, shortens it): `crates/sim/src/camera.rs` `room`, `kept_off`, `kept_out`; the aimed and the drawn eye are the same eye. ON BRANCH, offered. Pictures `docs/world/pictures/camera_looking_up_*.jpg`.
+
 ## Traps and what is open
 
+- Looking up: the aimed eye (sim) is let out of the head wherever the floor allows, so **moving the handover knob or the bubble moves where shots go**; every upward look on the ground aims from a different eye than before 2026-12-27 and the movement search's fixtures were refound for it.
 - **An arm floor (keep 2.5 m and rise over the wall) was built and reverted** on 2026-12-27: it lost the fighter below the picture. Do not rebuild it.
 - With a tall wall behind, the camera still sits at the shoulder; only the Champion's weapon thins (OWED: the same for the model classes' weapons, about 60 to 80 lines, ink material per seat; no close-weapon case found for them yet).
 - **Do not slide the eye sideways round an obstacle:** the drawn eye would part from the aimed one and the crosshair would stop meaning where a shot goes. Rise or lengthen along the same arm line only.

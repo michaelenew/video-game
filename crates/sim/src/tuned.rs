@@ -4281,6 +4281,7 @@ pub const VIEW: &[(&str, i32)] = &[
     ("AloftCurveY1", 0), // camera.airborne_framing,_curve:_leaves_lift = 0
     ("AloftCurveY2", 65536), // camera.airborne_framing,_curve:_arrives_lift = 1
     ("SmoothHandover", 50), // camera.smooth,_handover_(%) = 50
+    ("EyeStanding", 19661), // camera.eye_bubble,_kept_off_the_floor_standing_(m) = 0.3
     ("LookUpLimit", 85), // camera.look_up_limit = 85
     ("Sphere", 602931), // camera.sphere_radius_(m) = 9.2
     ("EyeRiseShare", 9830), // camera.eye_bubble,_rise_at_most_this_share_of_the_eye's_distance = 0.15

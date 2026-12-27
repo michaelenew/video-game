@@ -392,6 +392,21 @@ pub fn aloft_step(now: Fx, target: Fx) -> Fx {
     next.clamp(Fx::ZERO, Fx::ONE)
 }
 
+/// **The sphere the zones ask for** at this aim angle, held where it was left
+/// in the air (`aloft`), and before the floor's bubble has let it out.
+fn zoned(pitch: Fx, aloft: Fx) -> Ball {
+    let z = edges()
+        .iter()
+        .position(|(_, hi)| pitch.raw() <= hi.raw())
+        .unwrap_or(EYES);
+    let standing = ball_of(z, pitch);
+    let dropped = hold(&standing).mul(aloft.clamp(Fx::ZERO, Fx::ONE));
+    Ball {
+        centre: standing.centre.sub(dropped),
+        ..standing
+    }
+}
+
 /// The sphere the eye rides at this aim angle and this far off the ground.
 ///
 /// Whichever zone the angle is in, with that zone's ramp eased at both ends so
@@ -419,16 +434,7 @@ pub fn ball(pitch: Fx, aloft: Fx, clear: Fx) -> Ball {
 fn ball_and_lift(pitch: Fx, aloft: Fx, clear: Fx, water: Fx) -> (Ball, Fx) {
     let (down, up) = limits();
     let pitch = pitch.clamp(down.neg(), up);
-    let z = edges()
-        .iter()
-        .position(|(_, hi)| pitch.raw() <= hi.raw())
-        .unwrap_or(EYES);
-    let standing = ball_of(z, pitch);
-    let dropped = hold(&standing).mul(aloft.clamp(Fx::ZERO, Fx::ONE));
-    let held = Ball {
-        centre: standing.centre.sub(dropped),
-        ..standing
-    };
+    let held = zoned(pitch, aloft);
     // The rise is a thing of the ground: in the air the eye is on the head
     // and the crosshair on the fighter, as it always was.
     let ground = Fx::ONE.sub(aloft.clamp(Fx::ZERO, Fx::ONE));
@@ -460,14 +466,30 @@ fn elevation(ball: &Ball, pitch: Fx) -> (Fx, Fx) {
     (cos_e, sin_e)
 }
 
+/// How far the eye is kept off the floor under it, by how high the feet are
+/// off that floor: `Eye bubble, kept off the floor standing` on the ground,
+/// growing to `Eye bubble` as they leave it.
+fn kept_off(clear: Fx) -> Fx {
+    let full = metres(V::EyeBubble);
+    let standing = metres(V::EyeStanding).min(full);
+    if clear.raw() >= full.raw() || full.raw() <= 0 {
+        return full;
+    }
+    standing.add(full.sub(standing).mul(clear.max(Fx::ZERO).div(full)))
+}
+
 /// The room the eye has under the sphere's centre before it comes within the
-/// bubble of the floor, in metres -- and **never more than the fighter's own
-/// height off that floor**, so that with their feet on something it is at most
-/// nothing whatever the knobs say. That is the whole of the promise that
-/// standing on the ground the camera is exactly the one it always was.
+/// bubble of the floor, in metres: how high the centre is over the floor under
+/// the fighter's feet, less how far the eye is kept off it.
+///
+/// **Standing too** (2026-12-27, the owner: "the camera never is inside the
+/// floor, but it is still possible to look up"). It used to be capped at the
+/// feet's own height off the floor -- nothing standing -- so looking up shrank
+/// the camera onto the head at ten degrees whatever the floor was doing. Now
+/// the arm is shortened only as far as keeps the eye off the floor, and it is
+/// the head's height that is the room.
 fn room(centre: Fx, clear: Fx) -> Fx {
-    let bubble = metres(V::EyeBubble);
-    clear.min(clear.add(centre).sub(bubble))
+    clear.add(centre).sub(kept_off(clear))
 }
 
 /// How far into its pull-back the bubble is, nought to one: the soft edge.
@@ -591,7 +613,7 @@ fn let_out_lifted(ball: &Ball, pitch: Fx, clear: Fx, ground: Fx, water: Fx) -> (
 pub fn let_out_share(pitch: Fx, aloft: Fx, clear: Fx) -> Fx {
     let (down, up) = limits();
     let pitch = pitch.clamp(down.neg(), up);
-    let inside = ball(pitch, aloft, Fx::ZERO);
+    let inside = zoned(pitch, aloft);
     let sphere = metres(V::Sphere);
     let span = sphere.sub(inside.radius);
     if span.raw() <= 0 {
@@ -848,6 +870,65 @@ fn eye_with(pos: V3, look: Input, aloft: Fx, clear: Fx, water: Fx) -> V3 {
     )
 }
 
+/// **The eye the zones alone would put there**, before the floor's bubble has
+/// let the camera out of the head: what the bubble is measured against.
+pub fn eye_in_the_zones(pos: V3, look: Input, aloft: Fx) -> V3 {
+    let (down, up) = limits();
+    let pitch = look.pitch_turns().clamp(down.neg(), up);
+    let ball = zoned(pitch, aloft);
+    let (cos_e, sin_e) = elevation(&ball, pitch);
+    let along = V3::from_turns(look.aim_turns());
+    let back = ball.radius.mul(cos_e);
+    V3::new(
+        pos.x.sub(along.x.mul(back)),
+        pos.y.add(ball.centre).add(ball.radius.mul(sin_e)),
+        pos.z.sub(along.z.mul(back)),
+    )
+}
+
+/// Is this point in a solid, or under the land by less than the eye is kept
+/// off it? The arm's test, and nobody's else.
+fn in_the_ground(p: V3, arena: &crate::arena::Terrain) -> bool {
+    if arena.on_map() && p.y.raw() < arena.relief_at(p).add(metres(V::EyeStanding)).raw() {
+        return true;
+    }
+    let by = V3::new(Fx::ONE, Fx::ONE, Fx::ONE);
+    arena.near(p.sub(by), p.add(by)).any(|s| {
+        p.y.raw() > s.min.y.sub(FACE).raw()
+            && p.y.raw() < s.max.y.add(FACE).raw()
+            && s.covers_at(p.x, p.z, p.y.clamp(s.min.y, s.max.y), FACE)
+    })
+}
+
+/// How far off a face of a solid counts as in it: a point on the face is.
+const FACE: Fx = Fx::from_raw(1311);
+
+/// **The eye brought back along its arm** from `at` toward `from` (where the
+/// zones had it) until it is out of the ground and of every solid, and not
+/// otherwise moved. A bisection: the
+/// arm is a few metres, and eight halvings are a centimetre.
+fn kept_out(at: V3, from: V3, arena: &crate::arena::Terrain) -> V3 {
+    if !in_the_ground(at, arena) {
+        return at;
+    }
+    // Where the zones' own eye was in it already (a bank behind, looking
+    // level), the arm is no longer than it ever was: nothing is let out into it.
+    if in_the_ground(from, arena) {
+        return from;
+    }
+    let along = at.sub(from);
+    let (mut free, mut held) = (Fx::ZERO, Fx::ONE);
+    for _ in 0..8 {
+        let mid = Fx::from_raw((free.raw() + held.raw()) / 2);
+        if in_the_ground(from.add(along.scale(mid)), arena) {
+            held = mid;
+        } else {
+            free = mid;
+        }
+    }
+    from.add(along.scale(free))
+}
+
 /// [`eye`], kept under the arena's ceiling.
 ///
 /// **The aiming ray starts here**, so an eye that rose through a cave's vault
@@ -880,6 +961,16 @@ pub fn eye_under(
         .map_or(t::water_float(), |s| s.sub(pos.y));
     let mut at = lifted_over(eye_with(pos, look, aloft, clear, water), pos, over);
     let head = pos.y.add(t::body_height());
+    // **Never in the floor or a solid, by what was let out** (2026-12-27): the
+    // arm let out of the head looking up comes back along its own line toward
+    // the eye the zones would have put there, only as far as it must to be
+    // out of whatever it is in. Looking level or down nothing was let out and
+    // nothing is moved.
+    at = kept_out(
+        at,
+        lifted_over(eye_in_the_zones(pos, look, aloft), pos, over),
+        arena,
+    );
     // **Nor under water**: in the air over a lake the floor the sphere is let
     // out over is the bed. (A swimmer's is over it already, and this holds it
     // there as she comes to her line.) Not asked standing, where the bubble
