@@ -23,19 +23,19 @@ impl Plugin for CourseHintPlugin {
 #[derive(Component)]
 struct Card;
 
-/// Where it hangs, under the course's panel at 1280 x 760 (px).
-const TOP: f32 = 232.0;
-const RIGHT: f32 = 14.0;
+/// The gap between the hint and the row of tiles under it (px).
+const GAP: f32 = 8.0;
 
 fn setup(mut commands: Commands) {
     commands.spawn((
         Card,
         Node {
             position_type: PositionType::Absolute,
-            top: Val::Px(TOP),
-            right: Val::Px(RIGHT),
+            bottom: Val::Px(120.0),
+            left: Val::Px(0.0),
+            width: Val::Percent(100.0),
             flex_direction: FlexDirection::Column,
-            align_items: AlignItems::FlexEnd,
+            align_items: AlignItems::Center,
             row_gap: Val::Px(5.0),
             display: Display::None,
             ..default()
@@ -109,6 +109,7 @@ fn update(
     sim: Res<Sim>,
     front: Res<crate::front::Front>,
     mut commands: Commands,
+    screen: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut card: Query<(Entity, &mut Node), With<Card>>,
     mut was: Local<Vec<Shown>>,
     mut done: Local<(u32, Vec<Until>)>,
@@ -137,6 +138,13 @@ fn update(
             }
         }
         now.retain(|one| !done.1.contains(&one.until));
+    }
+    // Centred, just above the row of move tiles.
+    if let Ok(window) = screen.single() {
+        let up = Val::Px((tiles::clear(window.width(), window.height()) + GAP).round());
+        if node.bottom != up {
+            node.bottom = up;
+        }
     }
     node.display = if now.is_empty() {
         Display::None

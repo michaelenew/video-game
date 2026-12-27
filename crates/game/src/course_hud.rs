@@ -168,34 +168,38 @@ fn setup(mut commands: Commands) {
 /// What to do about what sent you back.
 pub fn sent_back(why: Why) -> &'static str {
     match why {
-        Why::Slow => "Too slow: keep the blows coming.",
-        Why::Wrong => "Not that one: leave the crossed one standing.",
-        Why::Fell => "You fell: only the spear jump crosses.",
+        Why::Slow => {
+            "You ran out of time for this part. Keep hitting, and do not stop between blows."
+        }
+        Why::Wrong => "You hit the crossed target. Break only the others, and leave it standing.",
+        Why::Fell => "You touched the ground. Use a spear jump to cross the gap.",
     }
 }
 
 /// What a mark asks for, in words. Nothing for straw, which refuses nobody.
 pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
     let champion = class == sim::Class::Champion;
-    let button = match (mark.click?, champion) {
-        (Click::Left, true) => "left click, the sword",
-        (Click::Middle, true) => "middle click, the hammer",
-        (Click::Right, true) => "right click, the spear",
-        (Click::Left, false) => "left click",
-        (Click::Middle, false) => "middle click",
-        (Click::Right, false) => "right click",
+    let (button, with) = match (mark.click?, champion) {
+        (Click::Left, true) => ("left", " with the sword"),
+        (Click::Middle, true) => ("middle", " with the hammer"),
+        (Click::Right, true) => ("right", " with the spear"),
+        (Click::Left, false) => ("left", ""),
+        (Click::Middle, false) => ("middle", ""),
+        (Click::Right, false) => ("right", ""),
     };
-    let how = match mark.using {
-        Use::Any => "",
-        Use::Tap => ", tapped",
-        Use::Held => ", held",
-        Use::Air => ", in the air",
-        Use::Takeoff => ", with Space, off the floor",
-        Use::Beat => ", on the beat: as the bar reaches the gold",
-        Use::Never => "",
-        Use::Lit => ", on fire: wind through a flame",
-    };
-    Some(format!("That one wants {button}{how}."))
+    Some(match mark.using {
+        Use::Any | Use::Never => format!("Use the {button} button to hit that target{with}."),
+        Use::Tap => format!("Tap the {button} button to hit that target{with}."),
+        Use::Held => format!("Hold the {button} button to hit that target{with}."),
+        Use::Air => format!("Press the {button} button in the air to hit that target{with}."),
+        Use::Takeoff => format!("Press Space with the {button} button to hit that target{with}."),
+        Use::Beat => format!(
+            "Press the {button} button again as the bar reaches the gold to hit that target{with}."
+        ),
+        Use::Lit => {
+            format!("Blow wind through a flame with the {button} button to hit that target.")
+        }
+    })
 }
 
 /// Seconds and hundredths.
@@ -318,14 +322,14 @@ fn update(
             Line::Verdict => (
                 match (finish, s.time) {
                     (Some(f), Some(t)) => {
-                        let medal = s
-                            .course
-                            .medal(t)
-                            .map_or("no medal", sim::targets::Medal::name);
+                        let medal = s.course.medal(t).map_or_else(
+                            || "no medal".to_string(),
+                            |m| format!("{} medal", m.name()),
+                        );
                         if f.is_best() {
-                            format!("NEW BEST -- {medal}")
+                            format!("New best time, {medal}.")
                         } else {
-                            medal.to_string()
+                            format!("{}{}.", medal[..1].to_uppercase(), &medal[1..])
                         }
                     }
                     _ => String::new(),
@@ -360,7 +364,7 @@ fn update(
                 if s.time.is_some() {
                     String::new()
                 } else if watching {
-                    "You are watching. Z takes the next turn.".to_string()
+                    "You are watching. Press Z to take the next turn.".to_string()
                 } else {
                     s.course.says(s.section).to_string()
                 },
