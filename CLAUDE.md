@@ -532,6 +532,12 @@ press buttons, meet in rooms or save a replay, and the page is a quick build
 published page and draws every step, and is what runs before anything goes to
 main; the last lines say which form ran.
 
+**Never read a speed off a quick build.** The picture build (`game-bin.sh`) and the
+quick page keep the compiler's half-done work, which runs the simulation at about
+half speed (2026-12-27: all the tests, 554 s whole and 978 s so). `profile.sh`
+asks for the whole build (`GAME_BIN_EXACT=1`); a reading of the page's speed is
+of `--full`'s page.
+
 ## Building: warm, small, and one at a time
 
 A cold build of Bevy is 20 to 30 minutes, and four cores are shared by every
