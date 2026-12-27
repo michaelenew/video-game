@@ -8,6 +8,7 @@ use sim::targets::{Click, Mark};
 
 use crate::course::{Gesture, Then};
 
+pub const W: u16 = Input::W;
 pub const L: u16 = Input::LEFT;
 pub const M: u16 = Input::MIDDLE;
 pub const R: u16 = Input::RIGHT;
@@ -40,8 +41,7 @@ pub fn gestures(mark: Mark) -> Vec<Gesture> {
         .collect()
 }
 
-/// A route: what is pressed and where he looks, by frame. He holds forward
-/// throughout.
+/// A route: what is pressed and where he looks, by frame.
 pub struct Script {
     /// (frame, frames held, buttons)
     pub press: &'static [(u16, u16, u16)],
@@ -52,7 +52,7 @@ pub struct Script {
 impl Script {
     /// The input on frame `f`, from a look at `aim`.
     pub fn input(&self, f: u16, aim: &mut u16) -> Input {
-        let mut bits = Input::W;
+        let mut bits = 0;
         for &(at, len, b) in self.press {
             if f >= at && f < at + len {
                 bits |= b;
@@ -75,12 +75,14 @@ impl Script {
 pub fn script(slug: &str) -> Option<&'static Script> {
     match slug {
         "sword" => Some(&SWORD),
+        "hammer" => Some(&HAMMER),
         _ => None,
     }
 }
 
 static SWORD: Script = Script {
     press: &[
+        (0, 400, W),
         (0, 2, E),
         (6, 14, SPACE),
         (22, 2, L),
@@ -93,4 +95,26 @@ static SWORD: Script = Script {
         (236, 2, L),
     ],
     look: &[(0, 25, 0), (60, -35, 0), (140, 40, 0), (225, -55, 0)],
+};
+
+static HAMMER: Script = Script {
+    press: &[
+        (0, 20, W),
+        (0, 2, E),
+        (18, 2, M),
+        (64, 2, M),
+        (116, 2, M),
+        (156, 30, W),
+        (156, 2, E),
+        (188, 2, M),
+        (234, 2, M),
+        (286, 2, M),
+        (326, 30, W),
+        (326, 2, E),
+        (358, 2, M),
+        (404, 2, M),
+        (456, 2, M),
+        (518, 40, M),
+    ],
+    look: &[(0, 0, 0)],
 };

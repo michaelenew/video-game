@@ -199,25 +199,29 @@ pub static COURSES: [Course; 22] = [
         slug: "hammer",
         name: "The hammer",
         class: Class::Champion,
-        line: "Middle click: the hammer. Hold it to break all the small ones.",
+        line: "Rush, three hammer blows, each post. Then hold it for the ring.",
         start: (-2700, 0),
         face: (0, 0),
-        // The route, one way: a post, a post, and the ring.
+        // The route, one way down the yard: a string on each post.
         targets: &[
-            heavy(-1700, -500),
-            heavy(-400, 600),
-            heavy(1500, -100),
-            stud(1800, -100),
-            stud(1712, 112),
-            stud(1500, 200),
-            stud(1288, 112),
-            stud(1200, -100),
-            stud(1288, -312),
-            stud(1500, -400),
-            stud(1712, -312),
+            // Rush, three blows of the string; the third gives the Rush back.
+            heavy(-1730, 0),
+            // Rush, three blows.
+            heavy(-540, 0),
+            // Rush, three blows: it stands in the middle of the ring to come.
+            heavy(650, 0),
+            // Held: one slam takes all eight.
+            stud(950, 0),
+            stud(862, 212),
+            stud(650, 300),
+            stud(438, 212),
+            stud(350, 0),
+            stud(438, -212),
+            stud(650, -300),
+            stud(862, -212),
         ],
         sections: &[],
-        measured: 421,
+        measured: 550,
     },
     Course {
         slug: "spear",
