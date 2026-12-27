@@ -76,6 +76,7 @@ pub fn script(slug: &str) -> Option<&'static Script> {
     match slug {
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
+        "spear" => Some(&SPEAR),
         _ => None,
     }
 }
@@ -117,4 +118,24 @@ static HAMMER: Script = Script {
         (518, 40, M),
     ],
     look: &[(0, 0, 0)],
+};
+
+static SPEAR: Script = Script {
+    press: &[
+        (0, 20, W),
+        (0, 2, E),
+        (16, 2, R),
+        (48, 2, R),
+        (96, 2, E),
+        (99, 2, R),
+        (96, 96, W),
+        (128, 2, R),
+        (214, 14, SPACE),
+        (214, 2, R),
+        (214, 90, W),
+        (246, 2, R),
+        (308, 2, E),
+        (312, 2, R),
+    ],
+    look: &[(0, 0, 0), (97, 0, -10000), (102, 0, 0), (296, 70, 0)],
 };
