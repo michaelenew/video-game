@@ -1,0 +1,96 @@
+//! **The Champion's planned routes.** Each of the four gentle courses was laid
+//! out round one fast script of his own moves, one way through the yard: the
+//! script was written first, run, and the targets put where its blows land
+//! (`sim::targetcourses`). The good runner plays the script.
+
+use sim::input::Input;
+use sim::targets::{Click, Mark};
+
+use crate::course::{Gesture, Then};
+
+pub const L: u16 = Input::LEFT;
+pub const M: u16 = Input::MIDDLE;
+pub const R: u16 = Input::RIGHT;
+pub const SPACE: u16 = Input::SPACE;
+pub const E: u16 = Input::MECHANIC;
+
+/// The fastest the look turns, the wire's units a frame.
+const TURN: i32 = 1400;
+
+/// What the walker tries beyond the plain presses: the spear jump and then
+/// the sword at the top of it, for a cut's target no jump reaches.
+pub fn gestures(mark: Mark) -> Vec<Gesture> {
+    if mark.click != Some(Click::Left) {
+        return Vec::new();
+    }
+    [24, 30, 36]
+        .into_iter()
+        .map(|at| Gesture {
+            lead: false,
+            jump: true,
+            rush: false,
+            button: R,
+            at: 0,
+            hold: 2,
+            walk: false,
+            floor: false,
+            through: false,
+            then: Some(Then { at, button: L }),
+        })
+        .collect()
+}
+
+/// A route: what is pressed and where he looks, by frame. He holds forward
+/// throughout.
+pub struct Script {
+    /// (frame, frames held, buttons)
+    pub press: &'static [(u16, u16, u16)],
+    /// (frame, heading in degrees off the yard's length, pitch)
+    pub look: &'static [(u16, i16, i16)],
+}
+
+impl Script {
+    /// The input on frame `f`, from a look at `aim`.
+    pub fn input(&self, f: u16, aim: &mut u16) -> Input {
+        let mut bits = Input::W;
+        for &(at, len, b) in self.press {
+            if f >= at && f < at + len {
+                bits |= b;
+            }
+        }
+        let (mut yaw, mut pitch) = (0, 0);
+        for &(at, y, p) in self.look {
+            if f >= at {
+                (yaw, pitch) = (y, p);
+            }
+        }
+        let want = (yaw as i32 * 65536 / 360) as u16;
+        let off = want.wrapping_sub(*aim) as i16 as i32;
+        *aim = aim.wrapping_add(off.clamp(-TURN, TURN) as u16);
+        Input::looking_at(bits, *aim, pitch)
+    }
+}
+
+/// The routes, by the course's slug.
+pub fn script(slug: &str) -> Option<&'static Script> {
+    match slug {
+        "sword" => Some(&SWORD),
+        _ => None,
+    }
+}
+
+static SWORD: Script = Script {
+    press: &[
+        (0, 2, E),
+        (6, 14, SPACE),
+        (22, 2, L),
+        (48, 2, L),
+        (84, 40, L),
+        (146, 14, SPACE),
+        (146, 2, R),
+        (176, 2, L),
+        (232, 2, E),
+        (236, 2, L),
+    ],
+    look: &[(0, 25, 0), (60, -35, 0), (140, 40, 0), (225, -55, 0)],
+};
