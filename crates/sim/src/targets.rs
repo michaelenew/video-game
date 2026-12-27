@@ -919,13 +919,16 @@ impl World {
         let Some(after) = self.standing_course() else {
             return;
         };
-        if after.section != now.section {
+        // Against the section the run was last in, not the one `now` saw:
+        // the blow that cleared it has already landed by then.
+        let cleared = after.section.min(targets.len() as u8);
+        if cleared != self.course[now.runner].reached {
             // Done: on to the next, its clocks at nought.
             if let Some(pack) = self.pack.as_mut() {
                 pack.memo[MEMO_FIRST] = 0;
                 pack.memo[MEMO_BLOW] = 0;
             }
-            self.course[now.runner].reached = after.section.min(targets.len() as u8);
+            self.course[now.runner].reached = cleared;
         } else {
             let begun = targets
                 .iter()

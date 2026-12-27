@@ -574,48 +574,52 @@ pub static COURSES: [Course; 22] = [
         name: "The trial",
         class: Class::Champion,
         line: "Each part runs out from its first blow. Keep hitting.",
-        start: (-2500, 0),
+        start: (-2700, 0),
         face: (0, 0),
+        // The route, three parts, five turns, on the clicks alone.
         targets: &[
-            // The beat: two posts, the second a dash from the first.
-            in_turn(&[SWORD, SWORD_BEAT, SWORD_BEAT], -1900, -150, 0),
-            in_turn(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -1400, 250, 0),
-            // The right weapon for each: a high one, a heavy one, a pair to
-            // thread, and one that must be left standing beside them.
-            of_wave(&[SWORD_AIR], -800, 320, -200, 1),
-            in_turn(&[HAMMER, HAMMER], -500, 200, 1),
-            of_wave(&[SPEAR], -200, 70, -100, 1),
-            of_wave(&[SPEAR], -80, 70, -100, 1),
-            of_wave(&[Mark::WRONG], -140, 70, 60, 1),
-            // All of it: a post in three, then one held slam for the ring.
-            in_turn(&[SPEAR, HAMMER, SWORD_BEAT], 500, 0, 2),
-            of_wave(&[HAMMER_HELD], 800, 0, 0, 2),
-            of_wave(&[HAMMER_HELD], 650, 0, 260, 2),
-            of_wave(&[HAMMER_HELD], 650, 0, -260, 2),
-            of_wave(&[HAMMER_HELD], 350, 0, 260, 2),
-            of_wave(&[HAMMER_HELD], 350, 0, -260, 2),
+            // Walk in: sword, then twice on the beat.
+            in_turn(&[SWORD, SWORD_BEAT, SWORD_BEAT], -2110, 0, 0),
+            // Turn, jump across: hammer, then sword and spear on the beat.
+            in_turn(&[HAMMER, SWORD_BEAT, SPEAR_BEAT], -990, 560, 0),
+            // The spear jump, turning back: the sword at the top.
+            of_wave(&[SWORD_AIR], -140, 800, 60, 1),
+            // Land, turn: two hammers.
+            in_turn(&[HAMMER, HAMMER], 1140, -200, 1),
+            // Turn, hop: one thrust through both, and not the crossed one.
+            of_wave(&[SPEAR], 1880, 40, -270, 1),
+            of_wave(&[SPEAR], 2000, 40, -280, 1),
+            of_wave(&[Mark::WRONG], 1940, 40, -100, 1),
+            // Turn hard, jump across: spear, hammer, sword on the beat.
+            in_turn(&[SPEAR, HAMMER, SWORD_BEAT], 2210, 750, 2),
+            // Held: one slam for all five.
+            of_wave(&[HAMMER_HELD], 2470, 0, 750, 2),
+            of_wave(&[HAMMER_HELD], 2340, 0, 975, 2),
+            of_wave(&[HAMMER_HELD], 2080, 0, 975, 2),
+            of_wave(&[HAMMER_HELD], 2340, 0, 525, 2),
+            of_wave(&[HAMMER_HELD], 2080, 0, 525, 2),
         ],
         sections: &[
             Section {
-                at: (-2500, 0),
-                face: (-1900, -150),
+                at: (-2700, 0),
+                face: (-2110, 0),
                 line: "The beat: press again as the bar reaches the gold.",
-                fails: &[Fail::Slow(480)],
+                fails: &[Fail::Slow(360)],
             },
             Section {
-                at: (-1200, 0),
-                face: (-500, 0),
+                at: (-990, 550),
+                face: (-140, 60),
                 line: "The right weapon for each. Leave the crossed one.",
-                fails: &[Fail::Slow(390)],
+                fails: &[Fail::Slow(350)],
             },
             Section {
-                at: (50, 0),
-                face: (500, 0),
+                at: (1770, -260),
+                face: (2210, 750),
                 line: "Three in one go, then one slam for all five.",
-                fails: &[Fail::Slow(300)],
+                fails: &[Fail::Slow(220)],
             },
         ],
-        measured: 953,
+        measured: 870,
     },
     // **The Reaver's hard one**: the cut, the dive and the drive one out of
     // another; the shadow sent where she cannot go; blades marked and the cut
@@ -664,6 +668,6 @@ pub static COURSES: [Course; 22] = [
                 fails: &[Fail::Slow(390)],
             },
         ],
-        measured: 652,
+        measured: 539,
     },
 ];

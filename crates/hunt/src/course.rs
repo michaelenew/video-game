@@ -117,8 +117,10 @@ pub struct Runner {
     /// Where it is looking, and at which target it last was.
     aim: u16,
     at: usize,
-    /// Frames into a course played from a script.
+    /// Frames into a script, and the part and failure count it began in: a
+    /// new part, or a send-back, starts that part's script again.
     played: u16,
+    part: (u8, u16),
     /// The way there, if it is being crossed by the class's movement.
     trip: Option<crate::course_plans::Trip>,
 }
@@ -175,6 +177,7 @@ impl Runner {
             aim: 0,
             at: usize::MAX,
             played: 0,
+            part: (0, 0),
             trip: None,
         }
     }
@@ -430,8 +433,18 @@ impl Runner {
             return Input::default();
         }
         if self.skill == Skill::Good
-            && let Some(script) = crate::course_plans::champion::script(now.course.slug)
+            && let Some(script) =
+                crate::course_plans::champion::script(now.course.slug, now.section)
         {
+            let part = if now.course.sections.is_empty() {
+                (0, 0)
+            } else {
+                (now.section, now.failures)
+            };
+            if self.part != part {
+                self.part = part;
+                self.played = 0;
+            }
             let f = self.played;
             self.played += 1;
             return script.input(f, &mut self.aim);

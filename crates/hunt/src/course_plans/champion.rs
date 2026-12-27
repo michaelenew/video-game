@@ -74,8 +74,9 @@ impl Script {
 }
 
 /// The routes, by the course's slug.
-pub fn script(slug: &str) -> Option<&'static Script> {
+pub fn script(slug: &str, section: u8) -> Option<&'static Script> {
     match slug {
+        "trial" => TRIAL.get(section as usize),
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
         "spear" => Some(&SPEAR),
@@ -161,3 +162,46 @@ static TOGETHER: Script = Script {
         (368, -55, 0),
     ],
 };
+
+/// The trial's, a script a part, each from where its send-back puts him.
+static TRIAL: [Script; 3] = [
+    Script {
+        press: &[
+            (0, 34, W),
+            (36, 2, L),
+            (60, 2, L),
+            (80, 2, L),
+            (120, 90, W),
+            (140, 14, SPACE),
+            (210, 2, M),
+            (252, 2, L),
+            (272, 2, R),
+        ],
+        look: &[(0, 0, 0), (100, 30, 0)],
+    },
+    Script {
+        press: &[
+            (40, 14, SPACE),
+            (40, 140, W),
+            (40, 2, R),
+            (76, 2, L),
+            (170, 2, M),
+            (216, 2, M),
+            (250, 14, SPACE),
+            (250, 80, W),
+            (300, 2, R),
+        ],
+        look: &[(0, -30, 0), (130, 25, 0), (240, -10, 0)],
+    },
+    Script {
+        press: &[
+            (30, 80, W),
+            (44, 14, SPACE),
+            (122, 2, R),
+            (160, 2, M),
+            (196, 2, L),
+            (246, 40, M),
+        ],
+        look: &[(0, 66, 0)],
+    },
+];
