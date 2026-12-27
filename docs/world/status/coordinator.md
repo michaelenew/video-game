@@ -3177,3 +3177,7 @@ cover lifts in 70.0 s against 76.5 s on a machine with no graphics card.
 Cleanup: one table of saved fields, one list of what a ray can meet, shared
 hit questions, each lingering effect a method in its class's file; 108
 comparison fights match on every frame. The blow step waits for the numbers.
+
+## 2026-12-27 06:40Z: the courses are on the line
+
+Merged since the last entry, each on its lead's gate with the line held: Rig's profile fix, the build lock, play out of the lead's gate, several places in one start, tend/hunt/regions/sound count as play; Engine's river lip; my course dictionary. Then Systems' courses, ae430ff1e (fast-forward): every class's four basic courses made script first, the Champion's fifth with a fall that sends you back, the trial, medals drawn as discs, the Rush out of the runner. Lead's gate: full run 3,936 passed and 1 failed (a number not in the Oven, exempted with a reason), second run PASS in 254 s; quick page test every step ok. Mine on the merged line: `test-all.py -p play` PASS, 219 passed, 278 s. Not run: the page test in `--full` form. Nobody has played a course by hand. The numbers branch and the first hunt (claude/world-first-hunt) are not on the line.
