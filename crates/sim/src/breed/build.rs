@@ -2714,7 +2714,15 @@ pub fn moves(g: &Genome) -> MoveSet {
         d.add(MoveKind::Spit, organs::spit_reach(len));
     }
     if g.organ.magic != super::Magic::None {
-        d.add(MoveKind::Conjure, organs::conjure_reach(g.organ.magic, len));
+        // The first hunt's quarry (the teacher's body in the shield) has a
+        // flash of a reach of its own, not one that grows with its length: a
+        // first fight is stepped out of at a class's working distance.
+        let reach = if g.minors.back == Back::Shield && super::homes::teaches(g) {
+            crate::tuning::first_hunt_reach()
+        } else {
+            organs::conjure_reach(g.organ.magic, len)
+        };
+        d.add(MoveKind::Conjure, reach);
     }
 
     // The jaw.

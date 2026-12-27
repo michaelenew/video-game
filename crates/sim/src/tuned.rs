@@ -1069,6 +1069,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("HerdLeapLong", 262144), // herds.and_one_bound_is_half_this_(m) = 4
     ("ShadowAimSlack", 32768), // reaver.shadow_turns_to_a_body_this_far_past_reach = 0.5
     ("QuarryStops", 75), // the_quarry's_tail.both_lines_cut,_it_pulls_up_over = 75
+    ("FirstHuntReach", 327680), // bred_creatures.the_first_small_hunt's_quarry:_how_far_its_flash_reaches_(m) = 5
     ("ZipBodyRise", 196608), // blood_mage.zip,_onto_a_body_she_keeps_at_most_this_rise_(m/s) = 3
     ("MorphClimbPerMetre", 10), // morph.getting_up,_frames_a_metre = 10
     ("HeaveCrownGap", 10485), // heave.crown,_the_part_that_drops_in_(share_of_half_width) = 0.16

@@ -153,8 +153,10 @@ pub enum FirstHunt {
     Won,
 }
 
-/// The most bodies there are to draw in one place: a row each.
-pub const MOST_DRAWN: usize = if KINDS > WOOD_KINDS {
+/// The most bodies there are to draw in one place: a row each, and the first
+/// hunt's quarry and its three small ones past them ([`Pool::drawn`]). Short of
+/// those four, the last of them were never drawn while their health bars were.
+pub const MOST_DRAWN: usize = 4 + if KINDS > WOOD_KINDS {
     KINDS
 } else {
     WOOD_KINDS

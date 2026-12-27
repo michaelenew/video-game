@@ -7375,6 +7375,11 @@ pub fn first_hunt_brow() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntBrow))
 }
 
+/// How far the quarry's flash reaches, metres.
+pub fn first_hunt_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntReach))
+}
+
 /// The quarry's mass slider.
 pub fn first_hunt_mass() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntMass))

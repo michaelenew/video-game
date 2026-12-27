@@ -536,3 +536,30 @@ fn only_the_quarry_wears_the_shield_and_brow() {
         assert_eq!(count(kind, "crest"), 0, "{kind}");
     }
 }
+
+/// **The quarry's flash is as wide as its own knob says**, told and struck
+/// alike (the ring the game draws reads the same cue), not as its body is long.
+#[test]
+fn its_flash_reaches_its_own_knob() {
+    let mut w = met(Class::Champion, 6.0);
+    let want = tuning::first_hunt_reach();
+    let mut live = 0;
+    for _ in 0..1500 {
+        w.players[0].health = 1000;
+        idle(&mut w, 1);
+        let Some(l) = animal(&w) else { continue };
+        let g = w.terrain();
+        let Some(c) = world::light_cue(&l, w.frame as i32, w.map_origin(), &g) else {
+            continue;
+        };
+        if c.live {
+            let out = world::blow_out(&l, w.frame as i32, w.map_origin(), &g);
+            let widest = out.iter().map(|s| s.radius).fold(Fx::ZERO, Fx::max);
+            assert_eq!(widest, want);
+            assert_eq!(c.burst.1, want);
+            live += 1;
+        }
+    }
+    assert!(live > 0, "it never flashed");
+    assert_eq!(world::moves_of(FIRST_HUNT).0[0].expect("flash").reach, want);
+}
