@@ -307,7 +307,7 @@ pub static COURSES: [Course; 23] = [
             one(&[THROWN], 2049, 40, 1404),
         ],
         sections: &[],
-        measured: 310,
+        measured: 311,
     },
     Course {
         slug: "shadow",
@@ -486,22 +486,23 @@ pub static COURSES: [Course; 23] = [
         line: "Middle click: fire where you look. Jump first for a carpet of it.",
         start: (-2300, 0),
         face: (0, 0),
-        // The script (hunt, course_plans/elementalist): a pillar, the
-        // fountain hop and a carpet over it; across the yard while the
-        // pillar burns; the next pillar, fountain and carpet on the far side.
-        // The table lists the far side first.
+        // The script (hunt, course_plans/elementalist): a pillar; the updraft
+        // across the yard with a carpet thrown on the way down; the fountain
+        // hop; the second updraft, back across with another carpet; the next
+        // pillar where she comes down. The table lists the far end first.
         targets: &[
-            one(&[FLAME], 1230, 40, 360),
-            one(&[FLAME], 1300, 40, 430),
-            one(&[FLAME], 1050, 40, -130),
-            one(&[CARPET], 1420, 230, -360),
+            one(&[FLAME], 100, 40, -970),
+            one(&[FLAME], 30, 40, -1040),
+            one(&[CARPET], 280, 330, -370),
+            one(&[CARPET], 380, 330, -340),
+            one(&[FLAME], 690, 40, 80),
+            one(&[CARPET], -120, 330, 220),
+            one(&[CARPET], 40, 330, 240),
             one(&[FLAME], -1710, 40, -120),
             one(&[FLAME], -1640, 40, -190),
-            one(&[FLAME], -1680, 40, 410),
-            one(&[CARPET], -1250, 230, 370),
         ],
         sections: &[],
-        measured: 571,
+        measured: 538,
     },
     Course {
         slug: "wind",
@@ -534,18 +535,23 @@ pub static COURSES: [Course; 23] = [
         start: (-2300, 0),
         face: (0, 0),
         // The script (hunt, course_plans/elementalist): a pillar and a ball
-        // rolled through it; the updraft across the yard; the next pillar
-        // with a ball through it; and the gale down onto it from the top.
+        // rolled through it; the updraft over the yard, with a gale thrown
+        // back down through the pillar from the top, the ball still rolling
+        // on east; the updraft again and a gale across; the next pillar where
+        // she lands, and a ball through it. The table lists the far end first.
         targets: &[
+            one(&[WIND], 2200, 40, 260),
+            one(&[WIND], 2650, 40, 300),
+            one(&[GALE], 1580, 340, -1020),
+            one(&[BURNING], 2200, 40, -1000),
+            one(&[BURNING], 2650, 40, -1000),
             one(&[BURNING], -1450, 40, -120),
             one(&[BURNING], -1000, 40, -120),
             one(&[BURNING], -500, 40, -120),
-            one(&[BURNING], 1930, 40, -1000),
-            one(&[BURNING], 2350, 40, -990),
-            one(&[BURNING], 2560, 40, -1000),
+            one(&[BURNING], -2050, 40, -250),
         ],
         sections: &[],
-        measured: 572,
+        measured: 558,
     },
     Course {
         slug: "claw",
