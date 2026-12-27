@@ -165,7 +165,7 @@ const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
 }
 
-pub static COURSES: [Course; 24] = [
+pub static COURSES: [Course; 25] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -836,5 +836,50 @@ pub static COURSES: [Course; 24] = [
             },
         ],
         measured: 684,
+    },
+    Course {
+        slug: "climb",
+        name: "The climb",
+        class: Class::BloodMage,
+        line: "Raise a spike with the middle button, then use Space and the middle button to rise up onto the low top.",
+        start: (-1000, -100),
+        face: (100, -400),
+        targets: &[
+            // A spike, and the rising spike out of its pool, up onto the top.
+            of_wave(&[SPIKE], 290, 0, -670, 0),
+            of_wave(&[RISEN], 150, 0, -620, 0),
+            of_wave(&[SWEPT], 400, 300, -800, 0),
+            // On the top: the floor bled, the spike out of it.
+            Target {
+                at: [440, 300, -870],
+                wave: 1,
+                ..bled(0, 0)
+            },
+            // Down and across: a sweep, a rising reap, and the scythe cast.
+            of_wave(&[SWEPT], 1160, 40, -270, 2),
+            of_wave(&[REAPED], 1480, 40, -140, 2),
+            of_wave(&[CAST_OUT], 1960, 100, 0, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (100, -400),
+                line: "Raise a spike with the middle button, then use Space and the middle button to rise up onto the low top.",
+                fails: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (450, -900),
+                line: "Sweep the top so it bleeds, then raise a spike from it. If you touch the ground or take too long you go back to the start of this part.",
+                fails: &[Fail::Below(250), Fail::Slow(330)],
+            },
+            Section {
+                at: (300, -900),
+                face: (1100, -300),
+                line: "Jump down, sweep, rise with Space and the right button, then hold the right button to throw the scythe. If you take too long you go back to the start of this part.",
+                fails: &[Fail::Slow(420)],
+            },
+        ],
+        measured: 680,
     },
 ];

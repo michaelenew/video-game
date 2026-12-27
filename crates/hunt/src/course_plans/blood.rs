@@ -33,6 +33,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "spike" => Some(&SPIKE),
         "scythe" => Some(&SCYTHE),
         "bleed_and_spike" => Some(&BLEED),
+        "climb" => Some(&CLIMB),
         _ => None,
     }
 }
@@ -133,4 +134,28 @@ const BLEED: [super::Step; 22] = [
     super::Step(2, M, [340, 0, 240]),
     super::Step(40, W, [340, 0, 240]),
     super::Step(30, 0, [1250, 0, 800]),
+];
+
+const CLIMB: [super::Step; 21] = [
+    super::Step(20, 0, [100, 0, -300]),
+    super::Step(70, W, [100, 0, -400]),
+    super::Step(2, M, [250, 0, -640]),
+    super::Step(70, 0, [250, 0, -640]),
+    super::Step(50, W, [250, 0, -640]),
+    super::Step(20, UP | M, [300, 100, -900]),
+    super::Step(80, W, [300, 100, -900]),
+    super::Step(2, R, [450, 0, -900]),
+    super::Step(36, 0, [450, 0, -900]),
+    super::Step(2, R, [450, 0, -900]),
+    super::Step(36, 0, [450, 0, -900]),
+    super::Step(2, M, [430, 0, -900]),
+    super::Step(70, 0, [430, 0, -900]),
+    super::Step(60, W, [1100, 100, -700]),
+    super::Step(40, W, [1100, 100, -300]),
+    super::Step(2, R, [1100, 0, -300]),
+    super::Step(40, W, [1500, 100, -100]),
+    super::Step(20, UP | R, [1800, 0, -100]),
+    super::Step(60, W, [1900, 100, 100]),
+    super::Step(40, RH, [2400, 0, 200]),
+    super::Step(40, 0, [2400, 0, 200]),
 ];
