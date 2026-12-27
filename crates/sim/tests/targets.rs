@@ -149,22 +149,23 @@ const SPEAR: u8 = sim::moves::champion::SPEAR_GROUND;
 #[test]
 fn a_marked_target_breaks_to_its_click_alone() {
     let near = Fx::ratio(15, 10);
-    let mut w = before(0, 0, near);
-    once(&mut w, HAMMER, 0);
-    assert!(w.critters[0].alive(), "a hammer broke a sword target");
-    assert_eq!(w.critters[0].health, 1);
-    let mut w = before(0, 0, near);
-    let middle = w.critters[0].body(w.critters.sp()).middle();
+    // The sword course's third stands on the floor.
+    let mut w = before(0, 2, near);
+    once(&mut w, HAMMER, 2);
+    assert!(w.critters[2].alive(), "a hammer broke a sword target");
+    assert_eq!(w.critters[2].health, 1);
+    let mut w = before(0, 2, near);
+    let middle = w.critters[2].body(w.critters.sp()).middle();
     let look = Input::looking_at(0, 0, pitch_to(&w, middle));
     w.press(0, HAMMER, look);
     let shook = (0..60).any(|_| {
         w.advance([look]);
-        sim::targets::shaking(&w.critters[0]) > 0
+        sim::targets::shaking(&w.critters[2]) > 0
     });
     assert!(shook, "a wrong blow is answered");
-    let mut w = before(0, 0, near);
-    once(&mut w, SWORD, 0);
-    assert_eq!(w.critters[0].state, is::DEAD);
+    let mut w = before(0, 2, near);
+    once(&mut w, SWORD, 2);
+    assert_eq!(w.critters[2].state, is::DEAD);
 }
 
 /// The marks say which use of a click counts.
@@ -202,13 +203,13 @@ fn heavy_mending_and_in_order() {
     once(&mut w, SWORD, 0);
     idle(&mut w, 200);
     assert_eq!(w.critters[0].health, 3, "whole again");
-    // In order: spear, then hammer, then sword.
-    let mut w = before(3, 2, near);
-    once(&mut w, HAMMER, 2);
-    assert_eq!(w.critters[2].health, 3);
-    let mut w = before(3, 2, near);
-    once(&mut w, SPEAR, 2);
-    assert_eq!(w.critters[2].health, 2);
+    // In order: sword, sword, then hammer.
+    let mut w = before(3, 0, near);
+    once(&mut w, HAMMER, 0);
+    assert_eq!(w.critters[0].health, 3);
+    let mut w = before(3, 0, near);
+    once(&mut w, SWORD, 0);
+    assert_eq!(w.critters[0].health, 2);
 }
 
 /// The clock starts on the first press, not on looking about; the restart is
@@ -220,7 +221,7 @@ fn the_clock_and_the_restart() {
         w.advance([Input::aimed(0, k * 200)]);
     }
     let s = w.standing_course().unwrap();
-    assert!(!s.started && s.clock == 0 && s.left == 6);
+    assert!(!s.started && s.clock == 0 && s.left == 5);
     for _ in 0..30 {
         w.advance([Input::aimed(Input::W | Input::SPACE, 0)]);
     }
@@ -235,7 +236,7 @@ fn the_clock_and_the_restart() {
     ask.travel = Travel::course(CourseWord::Again);
     w.advance([ask]);
     let s = w.standing_course().unwrap();
-    assert!(!s.started && s.clock == 0 && s.left == 6);
+    assert!(!s.started && s.clock == 0 && s.left == 5);
     let p = w.players[0];
     assert_eq!(p.health, p.full_health());
     assert_eq!(p.action, Action::Free);
