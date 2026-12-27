@@ -10,8 +10,10 @@
 # flag, draws the plain page and the painted look, and loads the rest with the
 # drawing itself skipped (`crates/web/drawing.mjs`): what they check is buttons,
 # rooms and replays, and here a picture takes most of a second. They leave no
-# pictures. `--full` (or WEB_FULL=1) draws every step, half an hour more: it is
-# the form to run before anything goes to main.
+# pictures. It is also built quickly (`build-game.sh --quick`), so it is not
+# byte for byte what is published. `--full` (or WEB_FULL=1) builds the page as
+# it is published and draws every step, half an hour more: it is the form to
+# run before anything goes to main.
 #
 # Then the page saves a replay with Y and the harness judges it
 # (`crates/web/replay-smoke.mjs`, then `cargo run -p hunt --bin replay`).
@@ -41,9 +43,11 @@ if [ "${1:-}" = --full ]; then
 fi
 OUT="${1:-target/web-smoke.png}"
 if [ "$FULL" = 1 ]; then
-  FORM="FULL: every step drawn"
+  FORM="FULL: the page as it is published, every step drawn"
+  quick=""
 else
-  FORM="QUICK: drawing skipped in the replay, front menu, room, menu and diagnosis steps; run --full before main"
+  quick=" quick"
+  FORM="QUICK: a quick build, and drawing skipped in the replay, front menu, room, menu and diagnosis steps; run --full before main"
   # No picture of an older run to be taken for this one's.
   rm -f "${OUT%.png}"-front-*.png "${OUT%.png}"-room-*.png "${OUT%.png}"-menu-*.png "${OUT%.png}-diag.png"
   export WEB_DRAW=0
@@ -65,7 +69,7 @@ SERVER=
 finish() {
   status=$?
   [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true
-  now=$(./crates/web/build-game.sh --from)
+  now="$(./crates/web/build-game.sh --from)$quick"
   if [ "$(built_from)" != "$now" ]; then
     echo "web-smoke: FAIL: the page is not of the source as it stands, $now" >&2
     [ "$status" != 0 ] || status=1
@@ -77,9 +81,9 @@ finish() {
 }
 trap finish EXIT
 
-if [ ! -f target/web/game_bg.wasm ] || [ "${WEB_REBUILD:-0}" = 1 ] || [ "$(built_from)" != "$(./crates/web/build-game.sh --from)" ]; then
+if [ ! -f target/web/game_bg.wasm ] || [ "${WEB_REBUILD:-0}" = 1 ] || [ "$(built_from)" != "$(./crates/web/build-game.sh --from)$quick" ]; then
   echo "web-smoke: building the page: the one here is from $(built_from)"
-  step "the page built" ./crates/web/build-game.sh
+  step "the page built" ./crates/web/build-game.sh ${quick:+--quick}
 fi
 # And the module says so itself: the commit is baked into it.
 if ! grep -aq "$(built_from | cut -c1-7)" target/web/game_bg.wasm; then
