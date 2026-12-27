@@ -43,7 +43,7 @@ described here is as of 2026-12-27.
 
 ## The first hunt
 
-- Current outline (2026-12-27, waiting on the owner): `docs/world/first-hour/first-hunt/outline.md` on `origin/claude/world-first-hunt`. One squat plated flashing animal in a meadow past the west saddle, about three minutes; eight open questions.
+- Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md` on `origin/claude/world-first-hunt`, a meadow past the west saddle, about three minutes. Its quarry is SUPERSEDED: the hand-shaped squat animal was the wrong method; the owner picked generated seed 33:5 as the starting body (see [creatures](creatures.md), [streams](streams.md)).
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.
 - Earlier attempt, SUPERSEDED as to its site: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs` on `origin/claude/world-creatures`. Its body and single warned flash are worth keeping; measure the fights again.
 - The older Underfall hunt (the Brackenmaw) is playable. Blind walks on it: [2026-12-23_hunt](../world/playtests/2026-12-23_hunt/README.md), [2026-12-24_hunt1](../world/playtests/2026-12-24_hunt1/README.md).

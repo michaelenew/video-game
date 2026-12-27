@@ -1,21 +1,44 @@
 # Working in this repository
 
-**Start at [`docs/context/README.md`](docs/context/README.md): the context
-index.** It is one line and a pointer for everything that is built, every
-open stream of work and its state, and what the owner wants, each page going
-one level deeper. This project is far too large to hold in one head, and the
-cost of not looking is asking for work that is already done.
+## The context index: read it first, keep it true in every commit
 
-- **Before you search for, design or build anything, look it up there**, and
-  point others at what exists rather than asking them to find it.
-- **Keep it true in the same commit** (the owner, 2026-12-27: "everything
-  needs to keep it up to date"): anything you build, finish, pause or drop
-  changes its line on the subject page; a stream changing state changes
-  `docs/context/streams.md`; direction from the owner about what or how we
-  build goes into `docs/context/intent.md` with the date and their words. A
-  new tool, generator or test others will want gets a line with its command
-  and its traps.
-- An offer that should have touched the index and did not is sent back.
+**Start at [`docs/context/README.md`](docs/context/README.md).** It is the one
+shared statement of what is true about this project: what is built and where,
+every open stream of work and its state, what the owner wants in their own
+words, what is planned, and what used to be true. One line and a pointer per
+thing, each page one level deeper. The project is far too large to hold in one
+head, and the cost of not looking is asking for work that is already done. It
+is written so that any agent can take any seat, the coordinator's included
+([`docs/context/coordinating.md`](docs/context/coordinating.md)).
+
+**Every agent that works in this repository does these, unasked** (the owner,
+2026-12-27: "self-perpetuating by any agent that touches this repo"):
+
+1. **Before you search for, design or build anything, look it up there**, and
+   point others at what exists rather than asking them to find it.
+2. **Before each commit, update the index in that same commit:**
+   - you built, finished, changed, paused or removed something others will use
+     (a feature, tool, generator, test, place, creature, flag): its line on
+     the subject page, with its state;
+   - you learned something that would have saved time (a trap, "this already
+     exists", "this document is stale"): one line where the next reader looks;
+   - the owner gave direction on what or how we build:
+     `docs/context/intent.md`, with the date and their words;
+   - a stream started, paused, merged or finished, or a question for the
+     owner was raised or settled: `docs/context/streams.md`;
+   - something was agreed for later or dropped: `docs/context/roadmap.md`.
+3. **The index says what is true now:** change the line, do not append a
+   second. One or two lines, a state, a pointer.
+4. **A git conflict inside `docs/context/` means two threads diverged on a
+   truth.** Never keep both sides and never take one unread: find which is
+   true now, write that, and say in your report what had diverged.
+5. Run `python3 scripts/check-context.py` (the gate runs it): it fails on a
+   pointer that leads nowhere.
+
+The whole procedure, with how to write an entry, is
+[`docs/context/MAINTAINING.md`](docs/context/MAINTAINING.md). A change that
+should have touched the index and did not is sent back. (The blind
+playtesters are the one exception: they read nothing.)
 
 Then read [`docs/design/README.md`](docs/design/README.md) — it is the map of
 the design. The design documents are the specification; the code is meant to

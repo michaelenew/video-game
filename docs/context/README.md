@@ -9,14 +9,25 @@ Read only as deep as the work in hand needs.
 something, find it here. If it is built, point at it. If it is not here and you find it exists,
 add the line.
 
-## Read these two first, every time
+## Read these first, every time
 
 | Page | What it answers |
 | --- | --- |
 | [intent.md](intent.md) | What the owner wants and how they want it built, in their words, newest ruling winning. |
 | [streams.md](streams.md) | Which streams of work are open, who holds each, their state, what waits on the owner. |
+| [MAINTAINING.md](MAINTAINING.md) | How every agent keeps this index true: what to edit before each commit, how to write an entry, what to do when git reports a conflict here. |
 
-## Then the subject you are working on
+## If you are coordinating
+
+| Page | One line |
+| --- | --- |
+| [coordinating.md](coordinating.md) | How to take the coordinator's seat from nothing: what to read, what the seat decides, how leads and workers are used, how to talk to the owner. |
+| [roadmap.md](roadmap.md) | What comes next: agreed and ordered, owed, proposed, floated but not decided, parked. |
+| [history.md](history.md) | What was built when, how the owner's intent changed, and what used to be true and no longer is. |
+| [documents.md](documents.md) | Every document in the repository with its state: current, partly stale, superseded, history; and the ones known to mislead. |
+| [operations.md](operations.md) | How work is run and checked: every script, the checks before a push and before `main`, the blind-playtest rig, the leads and their branches. |
+
+## The subject you are working on
 
 | Page | One line |
 | --- | --- |
@@ -26,7 +37,7 @@ add the line.
 | [classes.md](classes.md) | The five classes and combat: kits, clicks and abilities, aiming, feel, the bots that play them. |
 | [look-and-sound.md](look-and-sound.md) | How things look and sound: colour and sky, the painted look, characters, animation, hit effects, sound, screenshots. |
 | [engine.md](engine.md) | The machinery: the crates, the deterministic simulation, the camera, budgets, the browser build. |
-| [operations.md](operations.md) | How work is run and checked: every script, the checks before a push, the blind-playtest rig, the leads and their branches. |
+| [code/README.md](code/README.md) | The code map: every crate and module, what it holds, the items to search for, every flag and tool, which test enforces which rule. |
 
 ## The other maps (older, still true for what they cover)
 
@@ -37,20 +48,9 @@ add the line.
 
 ## How this index is kept true
 
-It is only worth having if it matches the repository. So:
-
-1. **A change that builds, finishes, pauses or drops something updates its line here in the same
-   commit.** That means the subject page, and [streams.md](streams.md) if a stream's state changed.
-2. **Direction from the owner goes into [intent.md](intent.md) the same turn,** with the date and
-   their words.
-3. **A new tool, generator, test or document that others will want gets a line** on its subject
-   page, with the command that runs it and any known trap.
-4. **Each entry is one or two lines:** what it is, its state, a pointer (a document, or a file and
-   the name of the item). Detail belongs in the document pointed to, or in a deeper page under
-   `docs/context/<subject>/`.
-5. **States:** BUILT (on the working line), ON BRANCH `name`, PAUSED, OWED, SCRAP, SUPERSEDED BY.
-6. **When you find the index wrong, fix it then,** and say so in your report.
-
-Whoever merges work checks that the offer touched this index where it should have. A lead's offer
-that builds something a player or another agent will use, and does not update its line here, is
-sent back.
+**[MAINTAINING.md](MAINTAINING.md) is the whole procedure; read it once.** In short: every change
+that builds, finishes, pauses or drops something, every piece of direction from the owner, and
+every lesson that would have saved time, edits its line here **in the same commit**. The index says
+what is true now, in one or two lines with a state and a pointer. `python3 scripts/check-context.py`
+(run by `./scripts/gate.sh`) fails when a pointer leads nowhere. When git reports a conflict in
+this folder, two threads have diverged on a truth: settle which is true, never keep both.
