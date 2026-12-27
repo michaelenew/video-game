@@ -4,11 +4,13 @@
 
 use bevy::prelude::*;
 use sim::atlas::Atlas;
+
+use crate::country::Country;
 use sim::underfall::bowl;
 
 /// The nearest a point comes to a line of `(x, z, half)` points, centimetres
 /// on the map: how far outside its edge (negative inside), metres.
-fn outside(at: Vec2, line: impl Iterator<Item = (i32, i32, i32)>) -> f32 {
+pub(crate) fn outside(at: Vec2, line: impl Iterator<Item = (i32, i32, i32)>) -> f32 {
     let mut best = f32::MAX;
     let mut last: Option<(Vec2, f32)> = None;
     for (x, z, half) in line {
@@ -35,13 +37,8 @@ fn bank(at: Vec2) -> f32 {
 
 /// The tables say where the river runs; the land says where its water
 /// stops, which on a low bank is further out. Near the river, ask it.
-fn shore(atlas: &Atlas, at: Vec2, table: f32) -> f32 {
-    let Some(land) = atlas
-        .upper
-        .as_ref()
-        .map(|u| &u.land)
-        .filter(|_| table < 25.0)
-    else {
+pub(crate) fn shore(land: Option<&sim::valley::land::Land>, at: Vec2, table: f32) -> f32 {
+    let Some(land) = land.filter(|_| table < 25.0) else {
         return table;
     };
     let wet = |r: f32| {
@@ -63,7 +60,7 @@ fn shore(atlas: &Atlas, at: Vec2, table: f32) -> f32 {
 
 /// Smooth value noise, about 0..1, cells `scale` metres across, keyed to the
 /// map so tiles agree.
-fn noise(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
+pub(crate) fn noise(x: f32, z: f32, scale: f32, salt: u32) -> f32 {
     crate::land::patches(x, z, scale, salt)
 }
 
@@ -95,7 +92,7 @@ pub(crate) fn patch(x: f32, z: f32) -> (Vec2, f32) {
 
 /// The stones worn into the trail: one to a cell of a metre and more, where
 /// there is one at all. How far into it a point is.
-fn stone(x: f32, z: f32) -> f32 {
+pub(crate) fn stone(x: f32, z: f32) -> f32 {
     const CELL: f32 = 1.3;
     let (i, j) = ((x / CELL).floor() as i32, (z / CELL).floor() as i32);
     let h = |salt| crate::shapes::hash01(i as u32, j as u32, salt);
@@ -111,10 +108,10 @@ fn stone(x: f32, z: f32) -> f32 {
 /// them.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Lie {
-    bank: f32,
-    ford: f32,
-    under: f32,
-    wet: f32,
+    pub(crate) bank: f32,
+    pub(crate) ford: f32,
+    pub(crate) under: f32,
+    pub(crate) wet: f32,
 }
 
 fn fx(v: f32) -> sim::Fx {
@@ -148,6 +145,16 @@ impl Lie {
     }
 }
 
+/// A wall's foot: how far the ground stands over a point a few strides off.
+pub(crate) fn foot(height: &dyn Fn(f32, f32) -> f32, x: f32, z: f32) -> f32 {
+    const OFF: f32 = 10.0;
+    let up = height(x, z);
+    [(OFF, 0.0), (-OFF, 0.0), (0.0, OFF), (0.0, -OFF)]
+        .into_iter()
+        .map(|(dx, dz)| height(x + dx, z + dz) - up)
+        .fold(0.0, f32::max)
+}
+
 pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
     let at = Vec2::new(x, z);
     let height = |x: f32, z: f32| crate::storey::upper_height(atlas, x, z);
@@ -155,20 +162,14 @@ pub(crate) fn lie(atlas: &Atlas, x: f32, z: f32) -> Lie {
         .upper
         .as_ref()
         .is_some_and(|u| u.land.sample(fx(x), fx(z)).water.is_some());
-    // A wall's foot: what stands over this a few strides off.
-    const OFF: f32 = 10.0;
-    let up = height(x, z);
-    let under = [(OFF, 0.0), (-OFF, 0.0), (0.0, OFF), (0.0, -OFF)]
-        .into_iter()
-        .map(|(dx, dz)| height(x + dx, z + dz) - up)
-        .fold(0.0, f32::max);
+    let under = foot(&height, x, z);
     let ford = crate::river::tables()
         .1
         .into_iter()
         .map(|(w, _)| outside(at, w.iter().map(|&(x, z, ..)| (x, z, 0))))
         .fold(f32::MAX, f32::min);
     Lie {
-        bank: shore(atlas, at, bank(at)),
+        bank: shore(atlas.upper.as_ref().map(|u| &u.land), at, bank(at)),
         ford,
         under,
         wet: wet as i32 as f32,
@@ -341,11 +342,19 @@ pub fn stand(x: f32, up: f32, z: f32, n: Vec3, grain: f32) -> Vec2 {
     out.normalize_or_zero() * far
 }
 
-/// **Facet a tile of the bowl's ground**: every face its own vertices, one
+/// **Facet a tile of a country's ground**: every face its own vertices, one
 /// colour and a flat normal. A face with an edge of the ground's kinds across
 /// it, or on the trail, is cut into small ones first, lying in it. `x0`, `z0`
 /// are the mesh's corner on the map, `grain` the metres between its vertices.
-pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells: usize) {
+pub fn facet(
+    country: Country,
+    atlas: &Atlas,
+    mesh: &mut Mesh,
+    x0: f32,
+    z0: f32,
+    grain: f32,
+    cells: usize,
+) {
     // The land as it lies, before the walls are stood out from it: what kind
     // of ground a face is, is asked of this.
     let (Some(lies_at), Some(leans)) = (
@@ -371,9 +380,9 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 p[1]
             } else {
                 p[1] + crate::land::SKIRT
-            } - crate::storey::FLOOR;
+            } - country.floor();
             let (x, z) = (x0 + p[0], z0 + p[2]);
-            let out = stand(x, up, z, Vec3::from(*n), grain);
+            let out = stand(x, up, z, Vec3::from(*n), grain) * country.relief(Vec3::from(*n));
             // And slid along the wall by its own amount, so the mesh's
             // rows do not show as rows.
             let along = Vec2::new(-n[2], n[0]).normalize_or_zero();
@@ -414,7 +423,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
     } else {
         1
     };
-    let sun = Vec3::from(look::skies::BOWL_SUN).normalize();
+    let sun = country.sun().normalize();
     let mut lies: std::collections::HashMap<(u32, u32), Lie> = Default::default();
     let mut out_p: Vec<[f32; 3]> = Vec::with_capacity(positions.len());
     let mut out_n: Vec<[f32; 3]> = Vec::with_capacity(positions.len());
@@ -439,7 +448,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
         let at = corners.map(|c| {
             *lies
                 .entry((c.x.to_bits(), c.z.to_bits()))
-                .or_insert_with(|| lie(atlas, x0 + c.x, z0 + c.z))
+                .or_insert_with(|| country.lie(atlas, x0 + c.x, z0 + c.z))
         });
         // A point of the face by its weights on the corners.
         let point = |w: Vec3| corners[0] * w.x + corners[1] * w.y + corners[2] * w.z;
@@ -454,17 +463,17 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
         };
         let kind_at = |w: Vec3| {
             let c = point(w);
-            kind(x0 + c.x, z0 + c.z, slope, lie_at(w))
+            country.kind(atlas, x0 + c.x, z0 + c.z, slope, lie_at(w))
         };
         // The walls' beds are level: a face with one of their lines across
         // it is cut, so the line is straight whatever the mesh does.
         let banded = corners.map(|c| {
-            let level = look::bowl::level(c.y - crate::storey::FLOOR, x0 + c.x, z0 + c.z);
+            let level = look::bowl::level(c.y - country.floor(), x0 + c.x, z0 + c.z);
             (look::bowl::great(level).1, look::bowl::line(level))
         });
         let n_cut = if skirt {
             1
-        } else if slope > look::bowl::ROCK_AT + 0.15 {
+        } else if slope > country.rock_at() + 0.15 {
             if banded[0] == banded[1] && banded[1] == banded[2] {
                 1
             } else {
@@ -474,10 +483,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             1
         } else {
             let mid = point(Vec3::splat(1.0 / 3.0));
-            let trail = outside(
-                Vec2::new(x0 + mid.x, z0 + mid.z),
-                bowl::TRAIL.iter().map(|&(x, z)| (x, z, 0)),
-            );
+            let trail = country.trail_off(x0 + mid.x, z0 + mid.z);
             let h = 0.5;
             let ask = [
                 Vec3::X,
@@ -489,7 +495,7 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 Vec3::splat(1.0 / 3.0),
             ];
             let first = kind_at(ask[0]);
-            let lip = crate::bowl_holes::edge_off(x0 + mid.x, z0 + mid.z).abs() < grain * 1.5;
+            let lip = country.edge_off(x0 + mid.x, z0 + mid.z).abs() < grain * 1.5;
             if trail < 4.5 || lip || ask[1..].iter().any(|&w| kind_at(w) != first) {
                 cut
             } else {
@@ -509,13 +515,13 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             let mid = point(centre);
             let (x, z) = (x0 + mid.x, z0 + mid.z);
             // No tile's skirt by a hole, which would hang green down the drop.
-            if skirt && crate::bowl_holes::edge_off(x, z) < 3.0 {
+            if skirt && country.edge_off(x, z) < 3.0 {
                 return;
             }
             let own =
                 crate::shapes::hash01(k as u32 + sub * 7919, x0 as i32 as u32, z0 as i32 as u32);
             let (site, mine) = patch(x, z);
-            let what = if skirt && steep > look::bowl::ROCK_AT {
+            let what = if skirt && steep > country.rock_at() {
                 look::bowl::Kind::Rock
             } else if skirt {
                 look::bowl::Kind::Meadow
@@ -523,9 +529,9 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                 kind_at(centre)
             };
             let rgb = if what == look::bowl::Kind::Rock {
-                let up = mid.y - crate::storey::FLOOR;
+                let up = mid.y - country.floor();
                 let level = look::bowl::level(up, x, z);
-                look::bowl::rock(&look::bowl::Face {
+                country.rock(look::bowl::rock(&look::bowl::Face {
                     lies: n[0][1],
                     away: (0.45 - Vec3::from(n[0]).dot(sun)).clamp(0.0, 1.0),
                     level,
@@ -536,15 +542,15 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
                     mid: noise(site.x, site.y, 13.0, 67),
                     own: mine,
                     face: own,
-                })
+                }))
             } else if what == look::bowl::Kind::Torn {
                 // One trodden-up earth: its clods are real ones
                 // (`bowl_holes`), not the mesh's triangles.
-                look::bowl::torn(crate::bowl_holes::edge_off(x, z))
+                look::bowl::torn(country.edge_off(x, z))
             } else {
                 look::bowl::ground(what, mine, own)
             };
-            let soak = crate::river::soak(Vec2::new(x, z));
+            let soak = country.soak(x, z);
             let rock = what == look::bowl::Kind::Rock;
             let rgb = look::bowl::soaked(rgb, if rock { 0.55 * soak } else { soak });
             let c = look::tint::linear(rgb);
@@ -563,7 +569,10 @@ pub fn facet(atlas: &Atlas, mesh: &mut Mesh, x0: f32, z0: f32, grain: f32, cells
             };
             let flat = w.map(at);
             let across = (flat[1] - flat[0]).perp_dot(flat[2] - flat[0]);
-            match crate::bowl_holes::on_ground(flat).filter(|_| !skirt && across.abs() > 1e-6) {
+            match country
+                .on_ground(flat)
+                .filter(|_| !skirt && across.abs() > 1e-6)
+            {
                 None => face(w),
                 Some(left) => {
                     for t in left {

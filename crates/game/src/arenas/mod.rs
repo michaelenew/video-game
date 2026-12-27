@@ -180,6 +180,8 @@ pub fn sun(id: ArenaId) -> Vec3 {
         // fall's foot (z 422..434) inside. (Lid 230..285 lit z 366..626; the
         // old sun, from the basin side, threw it onto the shore meadow.)
         ArenaId::UNDERFALL => Vec3::new(0.0, 14.0, -12.6),
+        // The hunters' camp: over the runner's right shoulder.
+        ArenaId::YARD => Vec3::from(look::skies::CAMP_SUN),
         _ => Vec3::new(6.0, 14.0, 5.0),
     }
 }
@@ -451,6 +453,16 @@ pub fn dress(
             &mut materials,
             &look::palette::Palette::under(&day),
             day.horizon,
+            Scenery,
+        );
+    }
+    if arena.id == ArenaId::YARD {
+        let o = sim.cur.map_origin();
+        crate::river::spawn_camp(
+            &mut commands,
+            &mut meshes,
+            sim::atlas::of(arena.id),
+            Vec3::new(fx(o.x), fx(o.y), fx(o.z)),
             Scenery,
         );
     }
@@ -993,7 +1005,17 @@ pub fn solid_mesh(
             ));
         }
     }
+    // The camp's things are drawn as what they are, from its own tables.
+    if let Some(mesh) = crate::camp_things::mesh(look.id, solid, &look.palette) {
+        let at = |v: sim::V3| Vec3::new(fx(v.x), fx(v.y), fx(v.z));
+        let mid = (at(solid.min) + at(solid.max)) * 0.5 - offset;
+        return mesh.map(|mut m| {
+            crate::camp_things::lift_shade(look.id, solid, &mut m);
+            (m, None, mid)
+        });
+    }
     let mut got = painted_mesh(solid, offset, hangs, look, near)?;
+    crate::camp_things::lift_shade(look.id, solid, &mut got.0);
     if look.day && matches!(solid.material, Material::Rock | Material::Stone) {
         crate::bowl_ground::greyed(&mut got.0);
         if let Some(relief) = &mut got.1 {
