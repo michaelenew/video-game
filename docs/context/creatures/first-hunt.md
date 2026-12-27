@@ -29,19 +29,14 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   each, on the South Bank (there: `docs/world/creatures/first-hunt.md`, `first-hunt/wip.patch.txt`, `crates/sim/tests/first_hunt.rs`). Only scripts fought it; its figures
   predate class changes. Its site (Hearth and the valley) is ruled out; the camp is the place.
 
-## Added 2026-12-27 evening (the worker's tree on claude/world-first-hunt)
+## State on this branch now
 
-- The quarry as a hand-built flasher (rounds 1-6: size/mass/leg knobs, a flash reach knob `FirstHuntReach` 5.0 m, plates, a
-  low horned tusked head, tapered horn/tusk/spine parts, a drawn slump during the rest) was the WRONG method (the owner:
-  build the generator, not one animal). It still exists on the branch as scaffolding; the taper (`look::brood::taper`) and
-  the per-genome coat (`look::brood::coat_of_genome`) are worth keeping.
-- **Flesh by rule**: a prototype on the stand path fleshes any genome (a fresh seed gets head, muzzle, eyes, neck); the gene
-  `Genome.flesh` (off by default) and a surface table with a threat score (`docs/world/creatures/generator/surface.md`) are being built.
-- Judge animals only from their GROWN SKIN: the rule is at the top of `contact-sheet-how.md` on the branch; box sheets
-  (`breedcheck truescale`) are for debugging only.
-- Merge note: the line's own changes to `wild.rs`, `bredskin.rs`, `bars.rs` and `tuned.rs` mean merging the line into this
-  branch is a real merge with a rebuild, not documents only.
-- **Built later the same evening on the branch:** the flesh gene `Genome.menace.flesh` (off by default; the 24 FLESHED rows are
-  identical), and a separate **surface table** (`breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`,
-  24 open-country bodies S00 to S23 with a threat score; `PLACES` NOT grown, no Underfall row moved; the stand tool takes `S00`..`S23`).
-  One-line entries with commands and traps: `docs/world/creatures/generator/index-entries.md` on the branch.
+- Quarry scaffolding (SCRAP, to delete when a generated quarry is picked): the `FirstHunt*` Oven knobs, the plated and horned
+  quarry boxes, the drawn slump (`view::wild::spent`, `crates/view/tests/first_hunt_spent.rs`), `FirstHuntReach` (flash reach, 5.0 m).
+  Worth keeping: the taper for pointed parts (`look::brood::taper`) and the per-genome coat (`look::brood::coat_of_genome`).
+- Flesh by rule: `Genome.menace.flesh` (off by default; the 24 FLESHED rows are identical); the stand path fleshes any body.
+- Surface table: `breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`; 24 open-country bodies
+  S00 to S23 with a threat score; `PLACES` not grown; no Underfall row moved. Stand tool takes `S00`..`S23`.
+- Judge animals only from their GROWN SKIN: rule at the top of `contact-sheet-how.md` on the branch.
+- One-line entries with commands and traps: `docs/world/creatures/generator/index-entries.md` on the branch.
+- Merging the line into this branch is a real merge with a rebuild (the line changes `wild.rs`, `bredskin.rs`, `bars.rs`, `tuned.rs`).
