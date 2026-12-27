@@ -13,12 +13,13 @@ Check any level with `cargo run -p view --example camcheck -- <arena> "x,z,from;
 | Arm passing through a creature | `lets_the_arm_through`, `CLOSE` = 6 m; the parts in the way are hidden in `crates/game/src/beast.rs` |
 | Back to steep land | `room_under_steep` (map only) |
 | The simulation's eye, used by aim | `crates/sim/src/camera.rs`: `eye`, `eye_under` (held under a cave roof) |
+| A low top is looked over, not walked into (under 1.7 m over the feet, `LOW_TOP`) | same file: `unobstructed_fraction` (two marches), `inside_geometry(.., ignoring_under)` |
 | Own weapon fading near the lens | `crates/view/src/arms.rs` `lens_alpha`; applied in `place_champion_arms`, `crates/game/src/main.rs` |
 | Own body fading | `fade_own_body`, `crates/game/src/main.rs` |
 | The quarry's tail drawn see-through | `crates/view/src/through.rs` |
 
 Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `carried_eye.rs`,
-`eye_over_water.rs`, `behind_a_plate.rs`, `camera_knobs.rs`, `camcheck.rs`.
+`eye_over_water.rs`, `behind_a_plate.rs`, `camera_knobs.rs`, `camcheck.rs`, `camera_by_a_wall.rs` (fighter beside every box of the yard; `cargo run -p view --example camera_by_a_wall -- 0.8` prints the numbers).
 
 ## Built, by date
 
@@ -27,9 +28,14 @@ Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `
 - 2026-12-27: the arm goes through a creature the fighter is close to, pieces near the arm are not drawn, a grown body gives way to its boxes.
 - 2026-12-27: the Champion's weapon thins within 1 m of the eye. Pictures: `docs/world/pictures/camera_*.jpg`.
 
+- 2026-12-27: a solid under head height beside the fighter no longer pulls the arm in (the trial's second part, where the Champion left the screen). ON BRANCH `claude/world-engine` e49800c15, offered; before/after `docs/world/pictures/camera_low_top_beside_trial_before_top_after_bottom.jpg`.
+
 ## Traps and what is open
 
 - **An arm floor (keep 2.5 m and rise over the wall) was built and reverted** on 2026-12-27: it lost the fighter below the picture. Do not rebuild it.
-- With a wall behind, the camera still sits at the shoulder; only the Champion's weapon thins. Other classes' weapons were not verified.
+- With a tall wall behind, the camera still sits at the shoulder; only the Champion's weapon thins (OWED: the same for the model classes' weapons, about 60 to 80 lines, ink material per seat; no close-weapon case found for them yet).
+- **Do not slide the eye sideways round an obstacle:** the drawn eye would part from the aimed one and the crosshair would stop meaning where a shot goes. Rise or lengthen along the same arm line only.
+- The eye can end inside a floating platform slab (15 of 327 stands at the yard's far edge, 4 before the low-top mend): platforms are cut away, not held off (`Terrain::seen_around`). Not mended.
+- Not measured: where the fighter stands on screen facing a 5 m body at sword reach (reported low, under the move tiles).
 - For generated animals, the eye could end inside the body or the body between eye and fighter; measure with `cargo run --release -p view --example camera_by_a_body -- <kind> [metres]`. How much of this remains after the box drawing is not verified.
 - Listed as next on 2026-12-26 and not done: the camera squeezes in when looking across the broken-ground slot.
