@@ -571,6 +571,26 @@ fn rest_matrix(f: &Frame) -> Mat4 {
     )
 }
 
+/// **Does the camera's arm run through this body, or close by it**: within
+/// the body's reach and the cut-away's of the line from the eye to the
+/// fighter. A grown body is one mesh, so while this holds it gives way to its
+/// boxes, which are drawn away a piece at a time.
+pub(crate) fn arm_through(l: &Live, boom: &crate::beast::Boom) -> bool {
+    let bound = world::bound_at(l).to_f32_for_render();
+    let p = world::stands(l);
+    let at = Vec3::new(
+        p.x.to_f32_for_render(),
+        p.y.to_f32_for_render(),
+        p.z.to_f32_for_render(),
+    );
+    let arm = boom.to - boom.eye;
+    if arm.length_squared() < 1e-4 {
+        return false;
+    }
+    let along = ((at - boom.eye).dot(arm) / arm.length_squared()).clamp(0.0, 1.0);
+    (boom.eye + arm * along).distance(at) < bound + crate::beast::ARM_CLEAR
+}
+
 fn transform_of(j: &Joint) -> Transform {
     Transform {
         translation: Vec3::from(j.at),
@@ -591,6 +611,7 @@ pub(crate) fn place(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut bodies: Query<(&mut Visibility, &mut MeshMaterial3d<SkinMaterial>)>,
+    boom: Res<crate::beast::Boom>,
     mut lines: Gizmos,
     stricken: Res<crate::hitfx::Stricken>,
     storey: Res<crate::storey::Storey>,
@@ -689,7 +710,11 @@ pub(crate) fn place(
             }
         }
         for (g, body) in kind.bodies.iter_mut().enumerate() {
-            let on = here && g == herd.lod[own];
+            // **Not while the camera's arm runs through it**: its boxes are
+            // drawn instead (`wild::place`), which can be cut away a part at a
+            // time, where this one mesh cannot.
+            let through = live.as_ref().is_some_and(|l| arm_through(l, &boom));
+            let on = here && g == herd.lod[own] && !through;
             let Ok((mut visible, mut material)) = bodies.get_mut(body.entity) else {
                 continue;
             };

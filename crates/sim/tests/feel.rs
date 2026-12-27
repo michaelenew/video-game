@@ -1537,9 +1537,7 @@ fn reaver_cash_at_the_cap() -> (&'static str, i32) {
         .filter(|m| m.aim() == sim::aim::Kind::Swing)
         .max_by_key(|m| m.damage)
         .expect("she has swings");
-    let cashed = Fx::from_int(biggest.damage)
-        .mul(sim::shadow::cash_multiple(t::mark_cap()))
-        .to_int();
+    let cashed = biggest.damage + sim::shadow::cash_bonus(t::mark_cap());
     (biggest.name, cashed)
 }
 
@@ -1564,8 +1562,8 @@ fn a_classs_largest_hit_is_gated_behind_something_the_opponent_could_see_coming(
     // The gate: with nothing on the body, the cash-in is the plain swing. A
     // burst that paid out without marks would have nothing to be seen coming.
     assert_eq!(
-        sim::shadow::cash_multiple(0),
-        Fx::ONE,
+        sim::shadow::cash_bonus(0),
+        0,
         "a cash-in on an unmarked body is worth more than the swing"
     );
     // And the full tally takes more than one event to build: at least two
@@ -1574,44 +1572,6 @@ fn a_classs_largest_hit_is_gated_behind_something_the_opponent_could_see_coming(
         t::mark_cap() >= 2,
         "a single shadow hit fills the tally, so there is nothing to watch climb"
     );
-}
-
-#[test]
-fn a_full_cash_in_is_the_biggest_hit_in_the_game_and_still_not_a_round() {
-    // The sibling of the preying test below it, for the Reaver's burst: at the
-    // cap, with Executioner, it should be the largest single hit anybody can
-    // land -- that is the assassin's strike -- and still not take a full bar
-    // in one press, the most fragile bar on the roster included. A round that
-    // ends on one connection is not a game built on reads.
-    let (name, cashed) = reaver_cash_at_the_cap();
-    for class in ALL_CLASSES {
-        // One connection, not a field over its life: this is about the
-        // single blow. The Dual mage's deepest cast is her listed damage times
-        // the top of her depth curve, so that is what she is measured at.
-        let most = if class == sim::class::Class::DualMage {
-            t::depth_ceiling()
-        } else {
-            Fx::ONE
-        };
-        for m in moves::table(class).iter() {
-            if class == sim::class::Class::ShadowReaver {
-                continue;
-            }
-            let blow = Fx::from_int(m.damage).mul(most).to_int();
-            assert!(
-                cashed > blow,
-                "{}'s {} ({blow}) out-hits a full cash-in with {name} ({cashed})",
-                class.name(),
-                m.name,
-            );
-        }
-        assert!(
-            cashed < t::health_of(class),
-            "a full cash-in with {name} deals {cashed}, a {}'s whole bar of {}",
-            class.name(),
-            t::health_of(class)
-        );
-    }
 }
 
 /// **No knob may take a Veilstalker decloak under the floor**

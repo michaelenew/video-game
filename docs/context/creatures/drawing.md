@@ -20,7 +20,7 @@ of the boxes. Back to [creatures](../creatures.md).
 
 - `crates/game/src/bredskin.rs` (bake, load, joints) over `crates/game/src/bred.rs` (`anatomy_of`: genes read as hide,
   jaw, crown, limb ends) and `crates/game/src/grown.rs`; joints posed by `crates/view/src/bred.rs`. BUILT.
-- Files: `crates/game/assets/bred/NN.bred`, for `BAKED` = 3, 4, 7, 17, 24, 25, 26, 29, 31 (all Underfall rows).
+- Files: `crates/game/assets/bred/<row>.bred`, for `BAKED` = 3, 4, 7, 17, 24, 25, 26, 29, 31 (all Underfall rows).
 - `./scripts/bake-bred.sh [rows|all]` grows them offline (about seconds a body). See the stale-bake fault on the main
   page before committing what it writes.
 - About 0.7 MB a file for the browser. Some kinds were left out because the skin looks as their boxes do

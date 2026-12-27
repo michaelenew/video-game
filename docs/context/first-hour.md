@@ -8,10 +8,10 @@ described here is as of 2026-12-27.
 
 ## Read these first
 
-- [first-hour/direction.md](../world/first-hour/direction.md): the owner's current words (2026-12-26): courses instead of one click at a time, the camp, what is paused. It supersedes the older text below it in the same file.
-- [first-hour/plan.md](../world/first-hour/plan.md): the ten-minute walk-through from the top of the fall to the hunt. A plan; its "you never fail a course" is superseded by courses that send you back.
+- [first-hour/direction.md](../world/first-hour/direction.md): the owner's current words (2026-12-26): courses, the camp, what is paused. Read its newest section first.
+- [first-hour/plan.md](../world/first-hour/plan.md): a lead's plan of the ten-minute walk from the top of the fall to the hunt.
 - [plans/world-engagement.md](../design/plans/world-engagement.md): the accepted world plan (2026-12-06). Section 2g holds the opening premise and every dated ruling up to 2026-12-23. Sections 1 to 3 give the rules Q1-Q6 and the creature standard C1-C8.
-- Premise in one line: you are a low-level recruit of a hunting party, fallen into a roofed pit (the Underfall), and the only way out is up the waterfall. The recruit replaced the escaped prisoner on 2026-12-23.
+- Premise in one line: you are a low-level recruit of a hunting party, fallen into a roofed pit (the Underfall), and the only way out is up the waterfall.
 
 ## Deeper pages
 
@@ -33,8 +33,8 @@ described here is as of 2026-12-27.
 ## The Novice, looting, growth
 
 - The Novice (bare kit, one click, takes weapons, armour and salve from the wreck): BUILT. `crates/sim/src/salvage.rs`, `crates/game/src/novice.rs`; flag `--novice`; `X` takes, `Z` mends.
-- The morph (a companion that eats monster parts and lends a virtue): BUILT, flag `--morph`. `crates/sim/src/morph_seat.rs`, `crates/game/src/tended.rs`. Walkers ran out of parts before the loop closed; kills now drop parts.
-- Loot design: equipment that changes your clicks plus a carried mend; no survival subsystem (provisional, [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md)). Seat log: [status/systems.md](../world/status/systems.md) (its "Running" section is old, 2026-12-16 to 25).
+- The morph (a companion that eats monster parts and lends a virtue): BUILT, flag `--morph`. `crates/sim/src/morph_seat.rs`, `crates/game/src/tended.rs`. Kills drop parts.
+- Loot design: equipment that changes your clicks plus a carried mend; no survival subsystem (provisional, [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md)). Seat log: [status/systems.md](../world/status/systems.md) (its "Running" section is not current).
 - Loot beacons are one gold colour (2026-12-24): [loot](../world/loot/README.md), `crates/look/src/beacon.rs`.
 - Gathering plants or stones: NOT DECIDED, build nothing. The owner leans to kills giving armour, weapons, enchantments, guild standing and morph food (2026-12-24, from coordinator, recorded in docs/context/intent.md).
 - Animals that come back: OWED. A killed bred kind stays dead today; the owner wants a standing pool that refills, some not hostile (2026-12-24, from coordinator, recorded in docs/context/intent.md).
@@ -43,17 +43,17 @@ described here is as of 2026-12-27.
 
 ## The first hunt
 
-- Current outline (2026-12-27, waiting on the owner): `docs/world/first-hour/first-hunt/outline.md` on `origin/claude/world-first-hunt`. One squat plated flashing animal in a meadow past the west saddle, about three minutes; eight open questions.
+- Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md` on `origin/claude/world-first-hunt`, a meadow past the west saddle, about three minutes. The quarry's starting body is generated seed 33:5, not the outline's hand-shaped animal (see [creatures](creatures.md), [streams](streams.md)).
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.
-- Earlier attempt, SUPERSEDED as to its site: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs` on `origin/claude/world-creatures`. Its body and single warned flash are worth keeping; measure the fights again.
+- ON BRANCH `origin/claude/world-creatures`, parked: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs`. Its body and single warned flash are worth keeping; its site is ruled out.
 - The older Underfall hunt (the Brackenmaw) is playable. Blind walks on it: [2026-12-23_hunt](../world/playtests/2026-12-23_hunt/README.md), [2026-12-24_hunt1](../world/playtests/2026-12-24_hunt1/README.md).
 
 ## Hit feedback: numbers, bars, reactions (BUILT, on by default)
 
-- Switch `--hits both|body|stream|rise|off`, default `both`: `crates/game/src/hits.rs` (`Trial`). The module note in `crates/view/src/hits.rs` still says "off without it"; that is stale.
+- Switch `--hits both|body|stream|rise|off`, default `both`: `crates/game/src/hits.rs` (`Trial`).
 - Damage numbers (one stream per body, on the body, size by distance) and the running total (one per player, top of their screen): `crates/view/src/hits.rs`, `crates/game/src/hits.rs`.
 - The struck body's reaction (pale flash, rock, one streak, two rings) and the crosshair warming: `crates/look/src/hit.rs`, `crates/game/src/hitfx.rs`, `flash.rs`, `crosshair.rs`. Fighters and creatures use one path.
-- "!" numbers: BUILT for the Champion's true link and the Reaver's fifth mark (`crates/view/src/hits.rs`, `SPECIAL`). Other causes are proposed only; the list and the owner's refusals: [numbers/special-hits.md](../world/numbers/special-hits.md). The Elementalist's combined hits are asked for and not built.
+- "!" numbers: BUILT for the Champion's true link and the Reaver's fifth mark (`crates/view/src/hits.rs`, `SPECIAL`). Other causes are proposed only; the list and the owner's refusals: [numbers/special-hits.md](../world/numbers/special-hits.md). The Elementalist's combined hits are on hold ([streams](streams.md)).
 - Owner's rules: a "!" needs a cause the player notices unaided; no new place for numbers without asking; nothing thrown by a generic hit; lines follow the blade and fade: [hits](../world/hits/README.md) (also holds the mock-ups and films).
 - Creature health bars (every creature): BUILT. `crates/view/src/bars.rs`, `crates/game/src/bars.rs`; pictures and known faults in [bars](../world/bars/README.md).
 
@@ -64,20 +64,20 @@ described here is as of 2026-12-27.
 - Front door (Story, Courses, Hunt, Versus, Join a friend, Explore, Settings; Esc menu with "Main menu"): BUILT 2026-12-25, `crates/game/src/front.rs`. Plan and open questions: [front-door](../world/front-door/README.md).
 - Known gaps: the Story is not saved, so Main menu ends it; Versus asks five things on one screen; the title is still a placeholder. Only course best times and trophies are kept (`records.rs`, `trophies.rs`).
 - Characters: a player will build several and pick one; no class switching in play outside dev mode; no character screen yet (owner, 2026-12-24).
-- Class tutorial halls (a ten-room checklist per class): BUILT, `crates/sim/src/tutorial/`, `crates/game/src/tutorial.rs`, [tutorials.md](../design/tutorials.md). No longer the new player's path.
-- What happens when you lose a fight: three proposals, none chosen: [lost-fight](../world/lost-fight/README.md). Only the words "the ... stands" were removed.
+- Class tutorial halls (a ten-room checklist per class): BUILT, `crates/sim/src/tutorial/`, `crates/game/src/tutorial.rs`, [tutorials.md](../design/tutorials.md). Not on the new player's path.
+- What happens when you lose a fight: three proposals, none chosen: [lost-fight](../world/lost-fight/README.md).
 
 ## What blind play has taught (machine testers, not people)
 
 - Index of rounds: [docs/world/playtests/](../world/playtests); how to drive a walk: [playbook/tools/play.md](../world/playbook/tools/play.md) (`scripts/play.sh`).
 - With the hunter's orders, 3 of 3 walkers knew to go to the waterfall: [2026-12-24_hunter](../world/playtests/2026-12-24_hunter/README.md).
 - The climb by hand is where walkers stall: [round14-underfall](../world/playtests/round14-underfall/README.md), then `2026-12-24_climb` to `_climb6`.
-- Given all three clicks at once, walkers leaned on one and went straight at the biggest creature; machines cannot say whether it overwhelms: [intro-clicks/results.md](../world/intro-clicks/results.md). The one-click-at-a-time idea is SUPERSEDED BY the courses.
+- Given all three clicks at once, walkers leaned on one and went straight at the biggest creature; machines cannot say whether it overwhelms: [intro-clicks/results.md](../world/intro-clicks/results.md). Courses are the plan instead of one click at a time.
 - Creature density on the opening walk: [creatures/opening.md](../world/creatures/opening.md) (measured 2026-12-22; `cargo run --release -p hunt --bin opening -- map|density|stand|walk`).
 - The owner's own play found ledge grabs failing: [2026-12-23_owner](../world/playtests/2026-12-23_owner/README.md). Rule since: every ledge can be grabbed.
 
-## Older and superseded, do not build from
+## Do not build from
 
-- [docs/design/opening.md](../design/opening.md) (prison, climb, first fight): SUPERSEDED BY the plan's section 2g and first-hour/direction.md.
+- [docs/design/opening.md](../design/opening.md) (prison, climb, first fight): the premise is dropped.
 - Anything set in Hearth or on the valley's map: SCRAP for the first hour (owner, 2026-12-26: the valley is parts to take from).
 - [docs/design/courses.md](../design/courses.md) is about JUMP courses (`crates/sim/src/course.rs`), a different thing from the challenge courses (`crates/sim/src/targets.rs`).

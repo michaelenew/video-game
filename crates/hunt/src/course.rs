@@ -45,19 +45,38 @@ const REHEARSE: u16 = 110;
 /// How long a button is held to its end.
 const HELD: u16 = 40;
 
+/// A second press inside one gesture, for a blow that takes two.
+#[derive(Clone, Copy, Debug)]
+pub struct Then {
+    pub at: u16,
+    pub button: u16,
+}
+
 /// One thing to do with the hands: jump or not, which button and when, for
 /// how long, and whether to keep walking.
 #[derive(Clone, Copy, Debug)]
-struct Gesture {
-    jump: bool,
-    rush: bool,
-    button: u16,
-    at: u16,
-    hold: u16,
-    walk: bool,
+pub struct Gesture {
+    pub jump: bool,
+    pub rush: bool,
+    pub button: u16,
+    pub at: u16,
+    pub hold: u16,
+    pub walk: bool,
+    /// The first press is aimed at the floor under the target.
+    pub floor: bool,
+    /// Aimed at the farthest one standing, to take everything on the way.
+    pub through: bool,
+    pub then: Option<Then>,
+    /// A press first, on nothing that matters: what a beat is kept from.
+    pub lead: bool,
 }
 
 impl Gesture {
+    /// The last frame any button of it is down.
+    fn ends(&self) -> u16 {
+        self.then.map_or(0, |t| t.at + 2).max(self.at + self.hold)
+    }
+
     fn bits(&self, f: u16) -> u16 {
         let mut bits = 0;
         if self.jump && f < 14 {
@@ -66,11 +85,17 @@ impl Gesture {
         if self.rush && f < 2 {
             bits |= Input::MECHANIC;
         }
-        if f >= self.at && f < self.at + self.hold {
+        if (self.lead && f < 2) || (f >= self.at && f < self.at + self.hold) {
             bits |= self.button;
         }
         if self.walk && f < self.at {
             bits |= Input::W;
+        }
+        if let Some(t) = self.then
+            && f >= t.at
+            && f < t.at + 2
+        {
+            bits |= t.button;
         }
         bits
     }
@@ -92,6 +117,10 @@ pub struct Runner {
     /// Where it is looking, and at which target it last was.
     aim: u16,
     at: usize,
+    /// Frames into a script, and the part and failure count it began in: a
+    /// new part, or a send-back, starts that part's script again.
+    played: u16,
+    part: (u8, u16),
 }
 
 /// Where target `i` is aimed at: its middle.
@@ -101,8 +130,12 @@ fn middle(w: &World, i: usize) -> V3 {
 
 /// The look that puts the crosshair on target `i` from where the runner is.
 fn look_at(w: &World, who: usize, i: usize) -> (u16, i16) {
+    look(w, who, middle(w, i))
+}
+
+/// The look that puts the crosshair on `to`.
+pub(crate) fn look(w: &World, who: usize, to: V3) -> (u16, i16) {
     let p = &w.players[who];
-    let to = middle(w, i);
     let d = to.sub(p.pos);
     let aim = crate::turns_to_aim(sim::math::atan2_turns(d.z, d.x));
     let pitch = sim::aim::look_onto(p.pos, aim, p.aloft, p.clear, to);
@@ -141,6 +174,8 @@ impl Runner {
             hop: 0,
             aim: 0,
             at: usize::MAX,
+            played: 0,
+            part: (0, 0),
         }
     }
 
@@ -156,8 +191,15 @@ impl Runner {
     /// takes them as the table lists them.
     fn choose(&self, w: &World) -> Option<usize> {
         let p = &w.players[self.who];
+        let now = w.standing_course()?;
         let up: Vec<usize> = (0..w.critters.len())
             .filter(|&i| w.critters[i].alive())
+            .filter(|&i| {
+                now.course
+                    .targets
+                    .get(w.critters[i].role as usize)
+                    .is_none_or(|t| !t.wrong())
+            })
             .collect();
         match self.skill {
             Skill::Beginner => up.first().copied(),
@@ -189,13 +231,53 @@ impl Runner {
     }
 
     /// The gestures that might answer a mark, the plainest first.
-    fn gestures(&self, mark: Mark) -> Vec<Gesture> {
+    fn gestures(&self, class: Class, mark: Mark) -> Vec<Gesture> {
         let mut out = Vec::new();
         let buttons: Vec<u16> = match mark.click {
             Some(c) => vec![BUTTONS[c as usize]],
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
+        // **Every class's walker makes the blows a target asks for** (tap,
+        // held, in the air) and moves by walking and jumping only: no takeoff
+        // (a jump and a click as one move), no run-through of a held third,
+        // no spear jump, no dash, no class gesture.
+        let walker = !good;
+        if mark.using == Use::Beat {
+            // When to press is found by trying: the beat is a stretch of it.
+            for button in buttons {
+                for at in (0..56).step_by(2) {
+                    out.push(Gesture {
+                        jump: false,
+                        rush: false,
+                        button,
+                        at,
+                        hold: 2,
+                        walk: false,
+                        floor: false,
+                        through: false,
+                        then: None,
+                        lead: false,
+                    });
+                }
+                // With no string running: throw one, then the beat of it.
+                for at in (16..72).step_by(2) {
+                    out.push(Gesture {
+                        jump: false,
+                        rush: false,
+                        button,
+                        at,
+                        hold: 2,
+                        walk: false,
+                        floor: false,
+                        through: false,
+                        then: None,
+                        lead: true,
+                    });
+                }
+            }
+            return out;
+        }
         for button in buttons {
             let plain = Gesture {
                 jump: false,
@@ -204,6 +286,10 @@ impl Runner {
                 at: 0,
                 hold: 2,
                 walk: false,
+                floor: false,
+                through: false,
+                then: None,
+                lead: false,
             };
             if matches!(mark.using, Use::Any | Use::Tap) {
                 out.push(plain);
@@ -222,7 +308,7 @@ impl Runner {
                     hold: HELD,
                     ..plain
                 });
-                for at in [10, 24] {
+                for at in [10, 24].into_iter().filter(|_| !walker) {
                     out.push(Gesture {
                         hold: HELD,
                         at,
@@ -231,7 +317,7 @@ impl Runner {
                     });
                 }
             }
-            if matches!(mark.using, Use::Takeoff | Use::Any) {
+            if matches!(mark.using, Use::Takeoff | Use::Any) && !walker {
                 out.push(Gesture {
                     jump: true,
                     ..plain
@@ -246,7 +332,7 @@ impl Runner {
                 }
             }
             if matches!(mark.using, Use::Air | Use::Any) {
-                for at in [10, 18, 26] {
+                for at in [10, 18, 26].into_iter().filter(|&at| !walker || at > 14) {
                     out.push(Gesture {
                         jump: true,
                         at,
@@ -254,13 +340,9 @@ impl Runner {
                     });
                 }
             }
-            if good && matches!(mark.using, Use::Any | Use::Tap) {
-                out.push(Gesture {
-                    rush: true,
-                    at: 6,
-                    ..plain
-                });
-            }
+        }
+        if !walker {
+            out.extend(crate::course_plans::gestures(class, mark));
         }
         out
     }
@@ -275,6 +357,8 @@ impl Runner {
             frame: 0,
             mine: false,
         };
+        let failures = |w: &World| w.standing_course().map_or(0, |s| s.failures);
+        let failed_before = failures(&w);
         for f in 0..REHEARSE {
             let input = self.press(&w, g, i, f);
             self.step(&mut w, input);
@@ -288,11 +372,18 @@ impl Runner {
             let idle = matches!(p.action, Action::Free)
                 && p.grounded
                 && w.effects.iter().all(Option::is_none);
-            if idle && f > g.at + g.hold + 4 {
+            // A lance is still on its way with her hands free.
+            let slow = p.class == Class::DualMage && f < g.ends() + 60;
+            if idle && !slow && f > g.ends() + 4 {
+                break;
+            }
+            // A gesture that fails the section is no good.
+            if failures(&w) > failed_before {
+                found.mine = false;
                 break;
             }
             // Found, and nothing more coming soon.
-            if found.mine && f > found.frame + 30 {
+            if found.mine && f > found.frame + 40 {
                 break;
             }
         }
@@ -300,7 +391,20 @@ impl Runner {
     }
 
     fn press(&self, w: &World, g: Gesture, i: usize, f: u16) -> Input {
-        let (aim, pitch) = look_at(w, self.who, i);
+        let i = if g.through {
+            let from = w.players[self.who].pos;
+            (0..w.critters.len())
+                .filter(|&k| w.critters[k].alive())
+                .max_by_key(|&k| w.critters[k].pos.sub(from).flat_len().raw())
+                .unwrap_or(i)
+        } else {
+            i
+        };
+        let mut to = middle(w, i);
+        if g.floor && g.then.is_none_or(|t| f < t.at) {
+            to.y = w.terrain().ground_under(w.critters[i].pos);
+        }
+        let (aim, pitch) = look(w, self.who, to);
         Input::looking_at(g.bits(f), aim, pitch)
     }
 
@@ -318,14 +422,54 @@ impl Runner {
         if now.time.is_some() {
             return Input::default();
         }
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::champion::script(
+                now.course.slug,
+                now.section,
+                now.failures > 0,
+            )
+        {
+            let part = if now.course.sections.is_empty() {
+                (0, 0)
+            } else {
+                (now.section, now.failures)
+            };
+            if self.part != part {
+                self.part = part;
+                self.played = 0;
+            }
+            let f = self.played;
+            self.played += 1;
+            return script.input(f, &mut self.aim);
+        }
+        // The gauntlet's parts: each its own script, again after a send-back.
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::gauntlet(now.course.slug, now.section)
+        {
+            if self.part != (now.section, now.failures) {
+                self.part = (now.section, now.failures);
+                self.played = 0;
+            }
+            let input = crate::course_plans::play(script, self.played as u32, w, self.who);
+            self.played += 1;
+            return input;
+        }
+        // The good runner of a course with a script plays the script.
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::script(now.course.slug)
+        {
+            let input = crate::course_plans::play(script, self.played as u32, w, self.who);
+            self.played += 1;
+            return input;
+        }
         if let Some((g, i, f)) = self.doing {
             let done = !w.critters[i].alive() && f >= g.at + 2;
             let p = &w.players[self.who];
-            let over = f > g.at + g.hold + 2 && matches!(p.action, Action::Free) && p.grounded;
+            let over = f > g.ends() + 2 && matches!(p.action, Action::Free) && p.grounded;
             // A blow landed: the next can be thrown out of this one.
             // And a beginner who sees one closing up again presses on.
             let hurry = self.skill == Skill::Good || self.mending(w, i);
-            let next = hurry && f > g.at + g.hold && w.players[self.who].hit_used;
+            let next = hurry && f > g.ends() && w.players[self.who].hit_used;
             if done || over || next || f >= REHEARSE {
                 self.doing = None;
             } else {
@@ -367,7 +511,7 @@ impl Runner {
         if far.raw() < Fx::from_int(14).raw() && w.frame.is_multiple_of(3) {
             let mark = self.mark_of(w, i);
             let mut best: Option<(i32, Gesture)> = None;
-            for g in self.gestures(mark) {
+            for g in self.gestures(now.course.class, mark) {
                 let found = self.rehearse(w, g, i);
                 if !found.mine {
                     continue;
@@ -421,14 +565,6 @@ impl Runner {
                     Input::D
                 };
             }
-        }
-        if self.skill == Skill::Good
-            && self.stuck == 0
-            && now.course.class == Class::Champion
-            && far.raw() > Fx::from_int(9).raw()
-            && w.frame.is_multiple_of(8)
-        {
-            bits |= Input::MECHANIC;
         }
         Input::looking_at(bits, aim, pitch)
     }

@@ -19,6 +19,9 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
   ([lead-brief](../world/lead-brief.md)).
 - **A standing pool of animals** of a few kinds per place that refills, several of each, social kinds grouped, some not
   hostile; drops are for armour, weapons, guild standing and the morph. 2026-12-24 (coordinator, recorded in docs/context/intent.md). OWED.
+- **The aim is that the generator reaches the quality of the hand-written creatures.** Every judgment of a generated
+  animal by the owner, and every hand tuning, is recorded as a calibration entry in
+  [calibration.md](../world/creatures/generator/calibration.md), "to be used later to calibrate" (2026-12-27).
 - **Every creature is built to** [monster-design.md](../design/monster-design.md) (M1-M6); report them by ID.
 
 ## What exists (one line each; follow the link for code and commands)
@@ -55,14 +58,14 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 - **Skins are per row too** (`BAKED` in `crates/game/src/bredskin.rs`); any other body draws as painted boxes, so a
   picture of a new genome on the working line does not show what an animal could look like.
 - **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
-- "The Underfall's dozen" in older documents is now all 33 Underfall kinds; four are awake at once.
-- `CLAUDE.md` says the pool is 448 bytes; the leads' log last records 496 B (the tests cap it at 512).
+- All 33 Underfall kinds are stocked; four are awake at once.
+- The bred pool's size is not measured: about 512 B by hand from the structs, and the tests cap it at 512, so there may be no room for another field.
 
 ## Open streams
 
 - **First small hunt** (one animal, one attack, after the target courses): ON BRANCH claude/world-first-hunt
   (2026-12-27). Plan only for the hunt itself; holds the stand tool, a parked `Menace` gene and 33:5 grown pictures.
-  An earlier attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
+  A second attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
 - **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
   built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).
   [design](../world/creatures/quarry/design.md), [creatures log](../world/status/creatures.md) head entry.

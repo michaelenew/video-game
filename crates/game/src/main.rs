@@ -49,7 +49,9 @@ mod climblight;
 mod coat;
 mod contour;
 mod country;
+mod course_hint;
 mod course_hud;
+mod course_signs;
 mod cover;
 mod critters;
 mod crosshair;
@@ -639,6 +641,8 @@ fn assemble(app: &mut App) {
         .add_plugins(warm::WarmPlugin)
         .add_plugins(targets::TargetsPlugin)
         .add_plugins(course_hud::CourseHudPlugin)
+        .add_plugins(course_hint::CourseHintPlugin)
+        .add_plugins(course_signs::CourseSignsPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)
@@ -3360,6 +3364,12 @@ struct ArmsMesh {
     piece: usize,
 }
 
+/// Each seat's four materials for the Champion's weapon (`Stuff`'s order),
+/// kept so that [`place_champion_arms`] can thin the local fighter's as the
+/// camera comes close to it.
+#[derive(Resource)]
+struct ArmsStuff(Vec<[Handle<StandardMaterial>; 4]>);
+
 /// The [`ArmsMesh::weapon`] of a drop of the Champion's liquid.
 const BEAD: u8 = u8::MAX;
 
@@ -4329,15 +4339,22 @@ fn setup(
     let stuffs = [Stuff::Edge, Stuff::Gold, Stuff::Deep, Stuff::Liquid];
     // Chased, all of it (`fx::gilt_texture`): worked metal, not yellow.
     let chased = images.add(fx::gilt_texture());
-    let stuff_handles: [Handle<StandardMaterial>; 4] = std::array::from_fn(|i| {
-        materials.add(StandardMaterial {
-            base_color_texture: Some(chased.clone()),
-            ..stuff(stuffs[i])
+    // **One set a seat**, so that fading the weapon the camera is close to
+    // (`fade_own_arms`) leaves the other fighter's solid.
+    let per_seat: Vec<[Handle<StandardMaterial>; 4]> = (0..MAX_PLAYERS)
+        .map(|_| {
+            std::array::from_fn(|i| {
+                materials.add(StandardMaterial {
+                    base_color_texture: Some(chased.clone()),
+                    ..stuff(stuffs[i])
+                })
+            })
         })
-    });
+        .collect();
     let forged_blade = meshes.add(fx::blade());
     let forged_point = meshes.add(fx::point());
     for owner in 0..MAX_PLAYERS {
+        let stuff_handles = &per_seat[owner];
         for weapon in 0..view::arms::WEAPONS {
             for piece in 0..view::arms::PIECES {
                 let (shape, made_of) = view::arms::MAKE[weapon][piece];
@@ -4417,6 +4434,7 @@ fn setup(
         ..default()
     });
     commands.insert_resource(ArmsLook { glow, flare });
+    commands.insert_resource(ArmsStuff(per_seat));
     // Fire rises, wind streams, the beam pours out of her hand.
     flowing.0.extend([
         (look.fire.clone(), Vec2::new(0.05, 0.9)),
@@ -5347,6 +5365,9 @@ fn place_champion_arms(
     inside: Res<InsideOwnHead>,
     hands: Res<Hands>,
     torsos: Res<Torsos>,
+    boom: Res<beast::Boom>,
+    stuff: Res<ArmsStuff>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     mut meshes: Query<(&ArmsMesh, &mut Transform, &mut Visibility)>,
 ) {
     let mut placed: [Option<view::arms::Arms>; MAX_PLAYERS] = [None; MAX_PLAYERS];
@@ -5359,6 +5380,57 @@ fn place_champion_arms(
                 *out = Some(view::arms::pieces(arms, which as u8));
             }
         }
+    }
+    // **One's own weapon thins as the eye comes close to it**: with a wall
+    // behind him the camera is at his shoulder, and a spear thrust fills the
+    // picture. Whatever the eye is nearest to sets how much of all of it goes,
+    // so the weapon fades whole; no other fighter's is touched.
+    let me = sim.local_player();
+    let mut alpha = 1.0f32;
+    if let Some(arms) = placed[me].as_ref() {
+        let eye = boom.eye;
+        let mut nearest = f32::MAX;
+        let mut each = |piece: view::arms::Piece| {
+            if !piece.shown {
+                return;
+            }
+            let (at, along) = (Vec3::from(piece.centre), Vec3::from(piece.along));
+            let half = along * (piece.size[1] * 0.5);
+            // The distance from the eye to the piece's spine, less its girth.
+            let (a, b) = (at - half, at + half);
+            let ab = b - a;
+            let t = ((eye - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+            let girth = piece.size[0].max(piece.size[2]) * 0.5;
+            nearest = nearest.min((eye - (a + ab * t)).length() - girth);
+        };
+        for weapon in pieces[me].iter().flatten() {
+            for piece in weapon.iter() {
+                each(*piece);
+            }
+        }
+        for bead in arms.beads.iter() {
+            each(*bead);
+        }
+        alpha = view::arms::lens_alpha(nearest);
+    }
+    for material in stuff.0[me.min(stuff.0.len() - 1)].iter() {
+        // Looked at before it is taken mutably, as `fade_own_body` does: a
+        // `get_mut` that writes nothing still has the GPU rebuild it.
+        let Some(m) = materials.get(material) else {
+            continue;
+        };
+        if (m.base_color.alpha() - alpha).abs() < 0.001 {
+            continue;
+        }
+        let Some(m) = materials.get_mut(material) else {
+            continue;
+        };
+        m.base_color.set_alpha(alpha);
+        m.alpha_mode = if alpha >= 1.0 {
+            AlphaMode::Opaque
+        } else {
+            AlphaMode::Blend
+        };
     }
     for (tag, mut tf, mut vis) in meshes.iter_mut() {
         let Some(arms) = placed[tag.owner].as_ref() else {

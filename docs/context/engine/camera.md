@@ -20,16 +20,16 @@ Check any level with `cargo run -p view --example camcheck -- <arena> "x,z,from;
 Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `carried_eye.rs`,
 `eye_over_water.rs`, `behind_a_plate.rs`, `camera_knobs.rs`, `camcheck.rs`.
 
-## Built, by date
+## What the rig does in hard spots (BUILT)
 
-- 2026-12-12: going up steep ground, the camera rises and the limit is a band ([feel-log.md](../../design/feel-log.md)).
-- 2026-12-24: water (the swimmer's camera), the eye kept out of rock, and the arm comes in with its back to steep land.
-- 2026-12-27: the arm goes through a creature the fighter is close to, pieces near the arm are not drawn, a grown body gives way to its boxes.
-- 2026-12-27: the Champion's weapon thins within 1 m of the eye. Pictures: `docs/world/pictures/camera_*.jpg`.
+- Going up steep ground the camera rises and its limit is a band ([feel-log.md](../../design/feel-log.md)).
+- In water it follows the swimmer; the eye is kept out of rock; the arm comes in with its back to steep land.
+- The arm goes through a creature the fighter is close to, pieces near the arm are not drawn, and a grown body gives way to its boxes.
+- The Champion's weapon thins within 1 m of the eye. Pictures: `docs/world/pictures/camera_*.jpg`.
 
 ## Traps and what is open
 
-- **An arm floor (keep 2.5 m and rise over the wall) was built and reverted** on 2026-12-27: it lost the fighter below the picture. Do not rebuild it.
+- Trap: do not give the arm a minimum length that rises over walls (tried: the fighter drops below the picture).
 - With a wall behind, the camera still sits at the shoulder; only the Champion's weapon thins. Other classes' weapons were not verified.
 - For generated animals, the eye could end inside the body or the body between eye and fighter; measure with `cargo run --release -p view --example camera_by_a_body -- <kind> [metres]`. How much of this remains after the box drawing is not verified.
-- Listed as next on 2026-12-26 and not done: the camera squeezes in when looking across the broken-ground slot.
+- OWED: the camera squeezes in when looking across the broken-ground slot.

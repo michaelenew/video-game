@@ -466,7 +466,7 @@ scalars! {
     ShadowEchoAttending, "Reaver", "Shadow damage, attending (%)",           Percent, 0,       100;
     MarkCap,          "Reaver",    "Marks, most a body can carry",           Int,    1,        12;
     MarkFade,         "Reaver",    "Marks, one fades every",                 Frames, 1,        600;
-    MarkWorth,        "Reaver",    "Cash-in, damage per mark (x)",           Fixed,  0,        fx(2,1);
+    MarkWorth,        "Reaver",    "Cash-in, damage a mark adds",            Int,    0,        900;
     CashStagger,      "Reaver",    "Cash-in, stagger at a full tally",       Frames, 0,        120;
     // **Health per class**, as a multiple of `MaxHealth`. Shared with the
     // Bulwark's v2, which sets its own; weight is the most legible difference a
@@ -766,7 +766,8 @@ scalars! {
     DashFlip,             "Shadow Reaver", "Dash jump, flip lasts", Frames, 1, 60;
     ThrownSpread,         "Shadow Reaver", "Thrown blades, fan spread (turns)", Fixed, 0, fx(1,8);
     ThrownSpeed,          "Shadow Reaver", "Thrown blades, fly at (m/s)", Fixed, fx(1,1), fx(80,1);
-    MarkCurve,            "Shadow Reaver", "Cash-in, extra per mark squared (x)", Fixed, 0, fx(1,1);
+    MarkFifth,            "Shadow Reaver", "Cash-in, damage the fifth mark adds", Int, 0, 900;
+    MarkGap,              "Shadow Reaver", "Cash-in, frames between one mark going off and the next", Frames, 1, 5;
     // **The Bulwark on three clicks**, 2026-10-10: the ram, the bounce, the
     // battery spent on height, the sail and the step. See
     // `docs/design/exploration/0012_bulwark_on_three_clicks.md`.
@@ -1775,7 +1776,6 @@ scalars! {
     MarkFullHold,         "Shadow Reaver", "Marks, a full tally holds for",                   Frames, 1, 900;
     PlungeStagger,        "Shadow Reaver", "Plunge, stagger on any hit",                      Frames, 0, 90;
     PlungeCatch,          "Shadow Reaver", "Plunge, stagger added on one caught mid-attack",  Frames, 0, 90;
-    GallowsPays,          "Shadow Reaver", "Gallows, share of the cash-in it pays (%)",       Percent, 0, 100;
     GallowsKeeps,         "Shadow Reaver", "Gallows, share of the marks it leaves (%)",       Percent, 0, 100;
     SentenceFor,          "Shadow Reaver", "Sentence, runs for",                              Frames, 1, 900;
     SentenceEcho,         "Shadow Reaver", "Sentence, echoes this share of what she dealt (%)", Percent, 0, 200;

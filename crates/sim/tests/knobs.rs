@@ -1238,6 +1238,12 @@ const EXEMPT: &[(&str, &str)] = &[
          so that nobody jumps. A longer one does not fit the record.",
     ),
     (
+        "let grown = t::air_ball_radius_tap().mul(Fx::ratio(3, 2))",
+        "Which button a course target takes an Air ball to have been pressed with: one grown \
+         half again past its tapped radius was held. It names what the player did for a \
+         target's answer (`targets`) and moves nothing in the fight.",
+    ),
+    (
         "const STILL: Fx = Fx::ratio(1, 60)",
         "A degeneracy guard, in `breed::herd`: under a metre a second a fighter is standing, and \
          the way he goes is nothing to open a lane along. The slowest walk there is, guarding, \

@@ -1,5 +1,7 @@
 # The Underfall's dozen, fought: the first hunts
 
+> Measured on 2026-12-17 on the first twelve rows. The Underfall now has 33 kinds, four awake at once.
+
 2026-12-17. The first time the bred creatures were in a running `World`: the Underfall's baked dozen
 (`bred::TABLE` rows 0 to 11) asleep at their homes, woken by a fighter, sensing, deciding, striking and struck, drawn
 as boxes, and fought by the scripted hunter. This is what the hunter found. **Nothing was tuned to make a fight come

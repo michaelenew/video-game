@@ -24,7 +24,7 @@ A brief that needs a word not here asks for the word first.
 | **Interest** | What the owner saw in the Champion's sword course and missed in the Dual mage's ("The champion has some turns and interest", 27 Dec). Coordinator's reading: at least two turns, at least one change of height, and no two legs in a row crossed by the same move. | Decoration. More targets. |
 | **Spaced out** | Legs long enough that walking them is clearly the slow way ("space the targets out more, so that a basic route of walking is clearly inferior", 26 Dec). Coordinator's measure: the walker takes at least twice the good time. | Far apart for its own sake. |
 | **Good time** | The time of the script, run by the scripted player. | A human's best. |
-| **Walker's time** | The same targets, broken by a scripted player who only walks, jumps and taps. | |
+| **Walker's time** | The same targets, broken by a scripted player who makes the blows each target asks for (tap, held, in the air) and moves only by walking and jumping: no takeoff (a jump and a click as one move), no run-through of a held third, no spear jump (27 Dec, the coordinator's reading). Where he cannot reach a target, he does not finish. | |
 | **Hunter's time** | The time shown on screen to beat: the good time × 150%. | The good time. |
 | **Length** | A basic course's good time is 5 to 10 s (coordinator's number; under 5 s is too short to be a course). | |
 | **Target** | A board that breaks when struck by the click it shows. "No new kinds" means no new rule for what breaks one without asking. | |

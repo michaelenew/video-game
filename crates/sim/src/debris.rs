@@ -248,7 +248,7 @@ pub fn step(
                     pack::By::of(
                         piece.owner,
                         players[piece.owner as usize % players.len()].class,
-                        crate::state::SLOT_SPECIAL,
+                        crate::targets::SHARD,
                     ),
                 );
                 *slot = None;

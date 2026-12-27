@@ -44,7 +44,7 @@ use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
 use crate::water;
-use strikes::{EffectReach, FighterReach};
+use strikes::{EffectReach, FighterReach, Owes};
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -6465,6 +6465,24 @@ fn strike_bonus(p: &Player, kind: u8) -> i32 {
         .mul(t::strike_worth())
         .to_int()
         .max(0)
+}
+
+/// **Is what this effect strikes with on fire**, where its slot does not
+/// say? Wind that has caught, and the burst a burning Gale leaves where it
+/// lands (its embers carry the Gale's slot and nobody else's do).
+fn set_alight(effect: &Effect) -> u8 {
+    let wind = matches!(
+        effect.kind,
+        EffectKind::AirBall | EffectKind::Updraft | EffectKind::Downdraft
+    ) && effect.lit();
+    let burst = effect.kind == EffectKind::Embers
+        && effect.class == Class::Elementalist
+        && effect.slot == moves::elementalist::GALE;
+    if wind || burst {
+        crate::targets::LIT
+    } else {
+        0
+    }
 }
 
 /// Where the dozen's creatures are in a shadow's record of whom its return
@@ -15001,6 +15019,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
     h.write_u32(m.rooted as u32);
     h.write_u32(m.marks as u32);
     h.write_u32(m.mark_clock as u32);
+    // Only while marks are going off.
+    if m.cashed_for != 0 {
+        h.write_u32(u32::from(m.cashed) | u32::from(m.cashed_for) << 8);
+    }
     // A bleed on a creature, since 2026-10-09: only when there is
     // one, so a hunt nobody bled hashes as it always did.
     if m.bleeding != 0 {
@@ -16022,19 +16044,9 @@ fn cash_the_tally(
         return false;
     }
     // **Each finisher cashes differently** (2026-12-15, 0040). The Reave and
-    // the Plunge spend the lot for the burst. Gallows pays a share of the
-    // bonus and leaves some of the tally on him: the drive up carries it.
+    // the Plunge spend the lot. Gallows leaves some of the tally on him: the
+    // drive up carries it. A spent mark adds the same whichever spent it.
     let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
-    let multiple = if gallows {
-        Fx::ONE.add(
-            shadow::cash_multiple(marks)
-                .sub(Fx::ONE)
-                .mul(t::gallows_pays()),
-        )
-    } else {
-        shadow::cash_multiple(marks)
-    };
-    hit.damage = Fx::from_int(hit.damage).mul(multiple).to_int();
     let kept = if gallows {
         (marks as i32 * t::gallows_keeps() / 100) as u8
     } else {
@@ -16043,7 +16055,7 @@ fn cash_the_tally(
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
-    players[defender].cashed = marks - kept;
+    players[defender].cashed = shadow::cashed(marks - kept, attacker);
     players[defender].cashed_for = shadow::PICTURE_FOR;
     shadow::full_tally(marks)
 }
@@ -16352,6 +16364,25 @@ impl World {
             // tail because it is the same kind of thing: a count on the victim
             // that whatever set it refreshes, and that runs down otherwise.
             shadow::fade_mark(p, cashed);
+        }
+        self.marks_go_off();
+    }
+
+    /// **A spent mark going off**: her damage, on the body it was spent on,
+    /// on a fighter and on a creature. Nothing else of a blow: it was spent,
+    /// so no guard stops it.
+    fn marks_go_off(&mut self) {
+        for p in self.players.iter_mut() {
+            if let Some(mark) = shadow::going_off(p.cashed, p.cashed_for) {
+                p.wound(shadow::mark_adds(mark));
+            }
+        }
+        for beast in self.monsters.iter_mut().flatten() {
+            beast.cashed_for = beast.cashed_for.saturating_sub(1);
+            if let Some(mark) = shadow::going_off(beast.cashed, beast.cashed_for) {
+                let adds = shadow::mark_adds(mark);
+                beast.take_extra(t::creature_worth(Class::ShadowReaver, adds));
+            }
         }
     }
 
@@ -16936,24 +16967,21 @@ impl World {
             away,
             Fx::ZERO,
             Fx::ZERO,
-            pack::By::of(effect.owner, effect.class, effect.slot),
+            pack::By::of(effect.owner, effect.class, effect.slot | set_alight(effect)),
         );
-        if dealt > 0 && effect.spills_nothing() {
-            self.credit(effect.owner, dealt);
-        }
-        if dealt > 0 && !effect.spills_nothing() {
-            let m = effect.source();
-            self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
-            // A small body bleeds what the blow was worth, not the little
-            // it had left to lose.
-            self.spill(
-                effect.owner,
-                effect.class,
-                effect.slot,
-                floor_under(&self.terrain(), body.pos),
-                dealt.max(raw),
-            );
-        }
+        // A small body bleeds what the blow was worth, not the little it had
+        // left to lose.
+        self.pay_for_a_blow(
+            effect,
+            Owes {
+                dealt,
+                raw,
+                from,
+                at: body.pos,
+                drinks: true,
+                opens: dealt > 0,
+            },
+        );
         dealt
     }
 
@@ -17075,18 +17103,17 @@ impl World {
         // **Every hit on a creature leaves a stain** (2026-10-12), sized by
         // what the blow was worth rather than by what its hide let through:
         // a hit on a plate still opens it.
-        if dealt > 0 && effect.spills_nothing() {
-            self.credit(effect.owner, dealt);
-        }
-        if (dealt > 0 || (raw > 0 && !guarded.turned())) && !effect.spills_nothing() {
-            self.spill(
-                effect.owner,
-                effect.class,
-                effect.slot,
-                floor_under(&self.terrain(), at),
-                dealt.max(raw),
-            );
-        }
+        self.pay_for_a_blow(
+            effect,
+            Owes {
+                dealt,
+                raw,
+                from: at,
+                at,
+                drinks: false,
+                opens: dealt > 0 || (raw > 0 && !guarded.turned()),
+            },
+        );
         dealt
     }
 }
@@ -20979,7 +21006,15 @@ impl World {
         if effect.lit() && effect.reach.raw() > 0 {
             stones::light_touching(&mut self.players, effect.pos, radius, tall);
             if effect.ticks_now() {
-                self.burn_in_column(effect.owner, effect.pos, radius, tall, t::wind_fire_burn());
+                let slot = effect.slot | crate::targets::LIT;
+                self.burn_in_column(
+                    effect.owner,
+                    slot,
+                    effect.pos,
+                    radius,
+                    tall,
+                    t::wind_fire_burn(),
+                );
             }
         }
     }
@@ -21008,7 +21043,15 @@ impl World {
     /// **Burn everything standing in a column** but its owner -- fighters,
     /// creatures and critters -- for `damage`, as fire under a body does
     /// (no stun, no shove). Burning wind's bite.
-    fn burn_in_column(&mut self, owner: u8, foot: V3, radius: Fx, height: Fx, damage: i32) {
+    fn burn_in_column(
+        &mut self,
+        owner: u8,
+        slot: u8,
+        foot: V3,
+        radius: Fx,
+        height: Fx,
+        damage: i32,
+    ) {
         let column = crate::effects::Pillar {
             radius,
             bottom: Fx::ZERO,
@@ -21044,7 +21087,7 @@ impl World {
                     pack::By::of(
                         owner,
                         self.players[owner as usize % MAX_PLAYERS].class,
-                        SLOT_SPECIAL,
+                        slot,
                     ),
                 );
             }
@@ -21441,6 +21484,17 @@ impl World {
         }
     }
 
+    /// **A blow that reaches a course's target fills a Dual mage's bar**, as
+    /// one on a fighter or a creature does: her lance is paid for out of bars
+    /// built by landing, and a course has nothing else to land on. Targets
+    /// only, so a pack's bodies fill nothing, as before.
+    fn a_target_fills_her_bar(&mut self, who: usize, c: usize, kind: u8) {
+        if self.critters[c].has(critter::flag::TARGET) && self.players[who].class == Class::DualMage
+        {
+            landed_by_the_mage(&mut self.players[who], kind);
+        }
+    }
+
     /// Both directions of the exchange with the pack's small bodies.
     ///
     /// **A fighter's swing is tested against every critter's box by
@@ -21667,7 +21721,20 @@ impl World {
                     dir,
                     m.knockback.abs(),
                     m.launch.max(Fx::ZERO),
-                    pack::By::of(i as u8, attacker.class, kind),
+                    // A held Strike is the pillar's slot, and says so.
+                    pack::By::of(
+                        i as u8,
+                        attacker.class,
+                        if strike_bonus(&attacker, kind) > 0 {
+                            kind | crate::targets::HELD
+                        } else {
+                            kind
+                        },
+                    )
+                    .on_beat(matches!(
+                        attacker.mechanic,
+                        Mechanic::Forms { fury, .. } if fury.true_link
+                    )),
                 );
                 // A target that did not take the blow lost nothing to it.
                 let dealt = if counted { before.min(worth).max(0) } else { 0 };
@@ -21675,6 +21742,7 @@ impl World {
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
                 confirm_chain(&mut self.players[i], dealt <= 0);
+                self.a_target_fills_her_bar(i, c, kind);
                 if dealt > 0 {
                     feed_the_momentum(&mut self.players[i], Some(kind));
                     // A Novice's weapon wears by the blows that land.
@@ -21848,23 +21916,11 @@ impl World {
             let finisher = attacker.class == Class::ShadowReaver && moves::reaver::cashes(kind);
             let full = finisher && shadow::full_tally(beast.marks);
             let gallows = finisher && kind == moves::reaver::GALLOWS;
-            let cash = if gallows {
-                Fx::ONE.add(
-                    shadow::cash_multiple(beast.marks)
-                        .sub(Fx::ONE)
-                        .mul(t::gallows_pays()),
-                )
-            } else if finisher {
-                shadow::cash_multiple(beast.marks)
-            } else {
-                Fx::ONE
-            };
             let sweet = reave_sweet(&attacker, kind, &box_out, |c, r| {
                 beast.part_struck(c, r, attacker.hurt_height()).is_some()
             });
             let raw = Fx::from_int(bulwark::slam_damage(&attacker, kind, m.damage))
                 .mul(preying(attacker.class, beast.disabled()))
-                .mul(cash)
                 .mul(sweet)
                 .mul(true_link_mul(&attacker))
                 .mul(Fx::ONE.add(spent_share_of(&attacker, kind)))
@@ -21913,12 +21969,19 @@ impl World {
             // turned spends nothing.
             if finisher && !guarded.turned() {
                 let had = beast.spend_marks();
-                if gallows {
-                    // Gallows carries what it did not spend, as on a fighter.
-                    let kept = (had as i32 * t::gallows_keeps() / 100) as u8;
-                    for _ in 0..kept {
-                        beast.mark();
-                    }
+                // Gallows carries what it did not spend, as on a fighter.
+                let kept = if gallows {
+                    (had as i32 * t::gallows_keeps() / 100) as u8
+                } else {
+                    0
+                };
+                for _ in 0..kept {
+                    beast.mark();
+                }
+                // What was spent goes off from here, as on a fighter.
+                if had > kept {
+                    beast.cashed = shadow::cashed(had - kept, i);
+                    beast.cashed_for = shadow::PICTURE_FOR;
                 }
                 // On the creature, the Reaping is round the place the blow
                 // met, outside the part it met: a leg, a flank, the whole

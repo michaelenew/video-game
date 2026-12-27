@@ -281,3 +281,8 @@ Order: snapshot, touch, blows (once Systems' numbers change is on the line), lin
 - A hunt entered before its animal's file is in goes under the cover until it is, for up to 20 s; then the old stand-in is grown.
 - Then, by size: textures squeezed at build time (3.3 s on the page), the river (1.5), the holes' edges (1.2), fewer drawing programs.
 - Set aside: the cover over any start (`docs/world/engine-wip/cover-any-start.patch`). A course went 59 to 47 s, but the pit went 79 to 99 s, and it was more than was asked.
+
+### Blows, first step (2026-12-27, branch `blows`)
+- What an effect owes whoever threw it once it lands on a body that is not a fighter (credit, the drink from a pool, the stain) was written three times, for a small animal, a bred one and a creature. It is `World::pay_for_a_blow` in `state/strikes.rs` now; a creature does not drink, and a hit on a plate it turned still opens it, as before. 108 comparison fights identical.
+- Left alone on purpose: the Blood mage's own moves, which each spill and credit in their own way (`state/bleeds.rs`, `thorns.rs`), and the fighter's melee path. Each reads differently for a reason, and a shared record there would hide it.
+- Not built, and why: one `Body` type for every kind of body. The four kinds are hurt by different rules (a creature's parts and hide, a small body's box, a bred body's balls, a fighter's guard); the common question is "does this shape touch it", which `EffectReach` and `World::takes` already answer, and the common follow-up is now one function.

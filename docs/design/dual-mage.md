@@ -6,6 +6,9 @@ formerly: Statera
 supersedes: docs/archive/combat-design/statera-skills.md (resource system), docs/archive/combat-design/class-builds.md (Statera section); dual-mage-v2.md is folded in
 ---
 
+> The text under the dated notes predates 2026-11-04; what her hands do now is in
+> [kits/dual-mage.md](kits/dual-mage.md), which wins where the two differ.
+
 # Dual mage
 
 Formerly **Statera**. Renamed to pair with the Blood mage — two casters named for what they

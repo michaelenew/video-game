@@ -6,10 +6,10 @@ resumes: the film is camera work over a real in-game scene, and the fight could 
 
 ## Documents
 
-- [intro/script.md](../../world/intro/script.md): fourth draft of the script, who is in it, what the player should understand. Its note "Nothing here is built" is out of date for the pieces below.
+- [intro/script.md](../../world/intro/script.md): fourth draft of the script, who is in it, what the player should understand.
 - [intro/staging.md](../../world/intro/staging.md): every position and time the film stages.
 - [intro/systems-plan.md](../../world/intro/systems-plan.md): the plan for running it as a real fight, with snapshot bytes and build order.
-- [intro/storyboard.html](../../world/intro/storyboard.html): third draft; out of date for scene 2.
+- [intro/storyboard.html](../../world/intro/storyboard.html): third draft; the script supersedes its scene 2.
 - [creatures/quarry/design.md](../../world/creatures/quarry/design.md): the burrowing quarry as a bred creature.
 - [exploration 0046](../../design/exploration/0046_ground_that_breaks.md): the design for ground that breaks.
 

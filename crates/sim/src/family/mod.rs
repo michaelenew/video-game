@@ -1,6 +1,7 @@
-//! **Body families** (the body-route-2 spike, 2026-12-06): one hand-made
-//! skeleton and gait, from which many species are cut by a small table of
-//! proportions. Nothing here is registered: no `SpeciesId`, no `COUNT`.
+//! **Body families**: one hand-made skeleton and gait, from which many species
+//! are cut by a small table of proportions. In use: the Brackenmaw is a cut of
+//! [`hound`], and the Lakestilts are drawn from the wader cut. The wader here
+//! is not registered itself: no `SpeciesId`, no `COUNT`.
 //!
 //! A family is the same machinery a species table is -- [`Bone`]s, [`Part`]s,
 //! [`Leg`]s, a [`Pose`] per frame, a [`Species`] the [`Rig`] builds from --

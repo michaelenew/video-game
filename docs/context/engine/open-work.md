@@ -12,7 +12,7 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 
 ## Core cleanup and load (2026-12-26 to 27)
 
-- BUILT: field lists, shared blow and ray questions, lingering effects per class. One `Body` type for all bodies was deliberately not built.
+- BUILT: field lists, shared blow and ray questions, lingering effects per class. There is deliberately no single `Body` type for all bodies.
 - OWED, by size of saving: textures compressed at build time, the river, the holes' edges, fewer drawing programs.
 - Set aside: covering every start (`docs/world/engine-wip/cover-any-start.patch`).
 - With the owner: Quake and Tremor never hurt a creature; Cataclysm hurts only a creature.

@@ -32,11 +32,11 @@ nothing ahead.
 | `first-hunt` | 28 | The first hunt animal: two fleshed generated rows, grown-skin pictures. | ON BRANCH |
 | `creatures` | 11 | First small hunt as parked (one animal over the river, one attack). | ON BRANCH, parked |
 | `picture` | 55 | Look's status and three more course-target marks, plus older history. | Partly ON BRANCH; rest not verified |
-| `systems-special` | 12 | Parked damage-number extras. | SUPERSEDED, unbuilt |
+| `systems-special` | 12 | Parked damage-number extras. | Unmerged; not wanted as it is |
 | `systems-scene` | 8 | The intro's in-game scene (`sim/src/scene.rs`). | ON BRANCH, PAUSED |
 | `systems-choice` | 4 | Class choice at the camp. | ON BRANCH, PAUSED |
 | `systems-firsthour` | 4 | First-hour plan and how courses are built. | State not verified |
-| `systems-courses`, `-courses-four`, `-recordings`, `-taste-films` | 13, 9, 14, 1 | Earlier courses work and recordings. | Courses reached the line; leftovers not verified |
+| `systems-courses`, `-courses-four`, `-recordings`, `-taste-films` | 13, 9, 14, 1 | Earlier courses work and recordings. | The courses are on the line; leftovers not verified |
 | `shelf` | 5 | A patch moving the bones on the bowl, status. | ON BRANCH |
 | `systems-clicks` | 2 | Trial of click lessons. | Marked not for merging |
 | `systems-oneclick` | 1 | A class with only some of its clicks. | Stopped part way |

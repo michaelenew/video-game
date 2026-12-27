@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: built -- on three clicks since 2026-10-09, her ability 2026-12-26; unplayed
 decided: 2026-09-09
 sources: docs/archive/combat-design/elementalist-skills.md, docs/archive/combat-design/class-builds.md
 ---

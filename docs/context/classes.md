@@ -18,8 +18,8 @@ it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.
 - **No waste** (the owner): no move that is another move made bigger; [intent](../design/intent.md) §1.
 - **Abilities are big, easy to fire, and strategic**; execution skill lives in the clicks
   ([0041](../design/exploration/0041_the_ability_layer.md)).
-- **What the game is for**: [design/intent.md](../design/intent.md). The design map, which lags the
-  code on the newest work: [design/README.md](../design/README.md).
+- **What the game is for**: [design/intent.md](../design/intent.md). The design map:
+  [design/README.md](../design/README.md).
 
 ## Rules of combat (the specification)
 
@@ -108,15 +108,14 @@ creatures (measured 2026-10-01, before most kit rewrites, so re-measure before a
 
 The owner, 2026-12-26: you get all your clicks at once, then timed courses of targets; best times and
 medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
-[plan.md](../world/first-hour/plan.md) (its "nothing is built" line is out of date).
+[plan.md](../world/first-hour/plan.md).
 
 - **BUILT 2026-12-27**: four basic courses for each of the five classes, the Champion's "trial" and
   "crossing", the Reaver's "gauntlet", on-screen hints, medals. None played by hand. `--course sword`;
   `crates/sim/src/targetcourses.rs` (tables), `crates/sim/src/targets.rs` (rules),
   `crates/game/src/targets.rs`; films in `docs/world/first-hour/courses/`.
 - **Script first**: write the fast run, then put targets where its blows land; never search orders.
-  Words and exemplar: the dictionary above. `targets.rs` names a `courses-method.md` that is only on
-  branch `claude/world-systems-courses`.
+  Words and exemplar: the dictionary above. [first-hour/courses.md](first-hour/courses.md).
 - **ON BRANCH `claude/world-systems-fifths`** (2026-12-27): a fifth course for the Reaver, Dual mage,
   Blood mage and Elementalist.
 - **PAUSED, ON BRANCH `claude/world-systems-choice`**: choosing your class by walking up to a hunter at

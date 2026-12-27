@@ -5,6 +5,7 @@
 
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
+use look::hit::SPECIAL_NUMBER;
 use view::hits::Show;
 
 /// What the switch asked for: read once, as the game starts. The second is
@@ -72,7 +73,7 @@ fn cut(ctx: &egui::Context) {
     ctx.fonts(|f| {
         for size in CUTS {
             let face = crate::front::words(size);
-            f.layout_no_wrap("0123456789".into(), face, egui::Color32::WHITE);
+            f.layout_no_wrap("0123456789!".into(), face, egui::Color32::WHITE);
         }
     });
 }
@@ -118,10 +119,10 @@ fn stamp(
     put(egui::Vec2::ZERO, ink(colour, fade));
 }
 
-/// A fighter's shoulder, under his crown, and how far clear of his middle a
-/// total stands beside him, metres.
-const SHOULDER: f32 = 0.35;
-const BESIDE: f32 = 0.6;
+/// The top of the run's number, pixels down the screen: at the top middle,
+/// and under the score where a match has one.
+const TOP: f32 = 14.0;
+const UNDER_SCORE: f32 = 62.0;
 
 #[allow(clippy::too_many_arguments)] // a Bevy system
 pub fn draw(
@@ -133,7 +134,6 @@ pub fn draw(
     hub: Res<crate::hub::Hub>,
     opening: Res<crate::opening::Hold>,
     front: Res<crate::front::Front>,
-    bars: Res<crate::bars::Bars>,
     panels: Query<
         (&ComputedNode, &GlobalTransform, &InheritedVisibility),
         With<crate::vitals::Panel>,
@@ -145,7 +145,7 @@ pub fn draw(
     let alpha = sim.clock.alpha();
     if coach.hits.numbers(alpha).next().is_none()
         && coach.hits.rising(alpha).next().is_none()
-        && coach.hits.totals().next().is_none()
+        && coach.hits.run().is_none()
     {
         return;
     }
@@ -183,21 +183,15 @@ pub fn draw(
         ];
     }
     // A number at pixels on this screen, `tall` pixels at 760.
-    let write = |x: f32, y: f32, amount: i32, tall: f32, c: [u8; 3], fade: f32, held: bool| {
+    let write = |x: f32, y: f32, text: String, tall: f32, c: [u8; 3], fade: f32| {
         if tall < 2.0 {
             return;
         }
-        let text = amount.to_string();
         let px = tall * k;
         let half = [text.len() as f32 * px * 0.27, px * 0.45];
         // On the screen, whatever part of the body is.
         let x = x.clamp(half[0], size.x - half[0]);
-        // A total is where its bar puts it: the bar has already kept clear.
-        let [x, y] = if held {
-            view::hits::keep_off([x, y.max(half[1])], half, floor, &taken)
-        } else {
-            [x, y]
-        };
+        let [x, y] = view::hits::keep_off([x, y.max(half[1])], half, floor, &taken);
         stamp(&painter, egui::pos2(x, y), text, px, c, fade);
     };
     let see = |from: Vec3| {
@@ -205,7 +199,18 @@ pub fn draw(
             .then(|| camera.world_to_viewport(&at, from).ok())
             .flatten()
     };
-    let ink = |heavy| if heavy { HEAVY } else { CREAM };
+    let ink = |special, heavy| match (special, heavy) {
+        (true, _) => SPECIAL_NUMBER,
+        (false, true) => HEAVY,
+        (false, false) => CREAM,
+    };
+    let said = |amount: i32, special| {
+        if special {
+            format!("{amount}!")
+        } else {
+            amount.to_string()
+        }
+    };
     if trial.1 {
         for n in coach.hits.rising(alpha) {
             if let Some(p) = see(Vec3::from_array(n.at) + at.right() * n.beside) {
@@ -213,41 +218,14 @@ pub fn draw(
                 write(
                     x,
                     p.y + n.off[1] * k,
-                    n.amount,
+                    said(n.amount, n.special),
                     n.size,
-                    ink(n.heavy),
+                    ink(n.special, n.heavy),
                     n.alpha,
-                    true,
                 );
             }
         }
     } else {
-        // The totals first: a blow's own number passes over them.
-        for t in coach.hits.totals() {
-            let crown = Vec3::from_array(t.crown);
-            let (Some(p), Some(q)) = (see(crown), see(crown + Vec3::Y)) else {
-                continue;
-            };
-            // As big as its body allows, as a number is.
-            let tall = t.size(p.distance(q) / k);
-            // Over the creature's bar, always: the bars leave the room
-            // (`bars::draw`), and nothing else moves it. A fighter has no bar,
-            // and over his head is where the crosshair lives: beside him at
-            // the shoulder, to the left, the numbers going right.
-            let [x, y] = match bars.stood(t.slot) {
-                Some(bar) => view::bars::over(&bar, tall * k, k),
-                None if t.slot >= view::hits::FIGHTERS_AT => {
-                    let Some(shoulder) = see(crown - Vec3::Y * SHOULDER) else {
-                        continue;
-                    };
-                    let half = t.amount.to_string().len() as f32 * tall * k * 0.27;
-                    let body = p.distance(q) * BESIDE;
-                    [shoulder.x - body - half, shoulder.y]
-                }
-                None => [p.x, p.y - (24.0 + tall * 0.5) * k],
-            };
-            write(x, y, t.amount, tall, YELLOW, t.alpha, false);
-        }
         for n in coach.hits.numbers(alpha) {
             let from = Vec3::from_array(n.at);
             let (Some(p), Some(q)) = (see(from), see(from + Vec3::Y)) else {
@@ -258,19 +236,37 @@ pub fn draw(
             // **Room for the whole hop**: a body taller than the screen starts
             // its numbers lower, not all flattened along the top edge.
             let low = p.y.max((n.rise(metre) + 70.0) * k);
-            // The stream is never left of its creature\'s bar, over whose
-            // middle the total stands.
-            let base = bars.stood(n.slot).map_or(p.x, |b| p.x.max(b.x + b.w * 0.5));
             write(
-                base + dx * k,
+                p.x + dx * k,
                 low + dy * k,
-                n.amount,
+                said(n.amount, n.special),
                 n.size(metre),
-                if n.killed { KILL } else { ink(n.heavy) },
+                if n.killed {
+                    KILL
+                } else {
+                    ink(n.special, n.heavy)
+                },
                 n.alpha,
-                true,
             );
         }
+    }
+    // The one total: the watched player's own, at the top middle.
+    if let Some(run) = coach.hits.run() {
+        let top = if crate::hud::versus(&sim.cur) {
+            UNDER_SCORE
+        } else {
+            TOP
+        };
+        let at = egui::pos2(size.x * 0.5, top + view::hits::TOTAL_SIZE * 0.5 * k);
+        let tall = view::hits::TOTAL_SIZE * k;
+        stamp(
+            &painter,
+            at,
+            run.amount.to_string(),
+            tall,
+            YELLOW,
+            run.alpha,
+        );
     }
 }
 

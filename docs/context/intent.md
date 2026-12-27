@@ -20,6 +20,14 @@ to the fuller record. Read the section that bears on the work in hand before bri
   something, look it up in this index. (2026-12-27: the reason this index exists.)
 - **Animals are judged with their full skin.** "Animal proposals are judged with full skin."
   (2026-12-27.) Box or skeleton pictures are for debugging only. See [creatures](creatures.md).
+- **Generated animals are to reach the quality of the hand-written ones,** so every judgment and every hand
+  tuning of one is recorded for calibration (2026-12-27):
+  [`calibration.md`](../world/creatures/generator/calibration.md).
+- **The index states the current state only.** "The index is not a history"; what is stale in the repository is
+  cleaned up, not catalogued (2026-12-27). [MAINTAINING.md](MAINTAINING.md).
+- **The camera pulls in as the eye nears the floor, not at an angle** (2026-12-27): "it doesn't pull in at 0 degrees
+  but as the camera itself gets close to the floor. The intent is that the camera never is inside the floor, but it
+  is still possible to look up." ON BRANCH `claude/world-engine`: [engine/camera.md](engine/camera.md).
 - **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
   then adjusted. See [places](places.md).
 - **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn
@@ -94,6 +102,16 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **Water rulings, the columns as giant trees, crystals on the ceiling:** plan §2g.
 
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
+
+- **THE CURRENT GOAL (2026-12-27): the first hunt and the training courses, then playtest.** "let's get the first
+  hunt and the first few training courses done ... then I think we can reasonably turn it loose for playtest to see
+  how it lands, so we've got the intro to the classes and the first of the core cycle of the hunts in place."
+- **The challenge courses are the class tutorials** (2026-12-27): "The challenge courses will become the actual class
+  tutorials, with an incentive to practice of getting gold on all of them." They teach "the main class mechanics (so
+  shadow reaver jump out of dash, structure jump, third attack holds for champion, dash to scythe, and dual mage
+  jump out of chain and its holds) and the general fine points of each of the classes (so long vs short clicks,
+  jump vs not attacks, and so on)" ("Dash to scythe is the blood mage"), and "all the concepts from the old tutorials covered at some point in one of
+  the challenge courses."
 
 - **Order of play (2026-12-26):** the pit, class choice at the top of the waterfall, you appear at
   the kingdom with no journey, challenge courses, one small fast first hunt. The intro scene is

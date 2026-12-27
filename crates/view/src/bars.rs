@@ -497,15 +497,6 @@ fn ceiling(x: f32, k: f32) -> f32 {
         .fold(MARGIN * k, |y, corner| y.max(corner[1] * k))
 }
 
-/// **The middle of a total `size` pixels high over this bar**, on a screen
-/// whose scale is `k`: always over it, never under.
-pub fn over(bar: &Bar, size: f32, k: f32) -> [f32; 2] {
-    [
-        bar.x + bar.w * 0.5,
-        bar.y - crate::hits::TOTAL_GAP * k - size * 0.5,
-    ]
-}
-
 /// Put the bars on a screen `size` pixels wide and tall. Those struck or
 /// hurt are placed first, then the nearest; a thin bar that would lie on one
 /// already placed is left out, and a full one is stacked above it.

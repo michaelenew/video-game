@@ -1,5 +1,5 @@
 ---
-status: exploration — diagnosis measured, plan proposed; NET-1 and NET-2 answered 2026-10-26 (peer-to-peer only; tens in a world, eight to a fight); step 1, the load harness, next
+status: exploration — diagnosis measured, plan proposed; NET-1 and NET-2 answered 2026-10-26 (peer-to-peer only; tens in a world, eight to a fight); step 1, the load harness, built (`cargo run -p net --bin load`, §9)
 started: 2026-10-25
 ---
 
@@ -197,7 +197,7 @@ harness can show.
 - **NET-2: tens of players in a world, eight in a fight.** Eight is the size
   every per-region budget is set for: a region's rollback must fit eight
   fighters and its fight, and the harness measures up to it.
-- **Next: the load harness** (§7, step 1).
+- **The load harness** (§7, step 1) is built; §9 is its first run.
 
 ## 9 · The load harness, first run (2026-10-26)
 

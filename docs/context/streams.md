@@ -49,10 +49,14 @@ point them at [intent](intent.md).
 
 ## Known faults nobody is on
 
+- **The playable hour is not joined up:** the class choice is paused on `claude/world-systems-choice`, nothing carries
+  the player from it to the camp, and the chosen class is not saved; nothing is planned after the first hunt
+  ([roadmap](roadmap.md)).
+- The refilling pool of animals agreed 2026-12-24 was never started ([roadmap](roadmap.md)).
 - The committed animal table and saved skins have drifted from the generator (above).
 - `main`'s published page lacks the courses, camp, numbers and hints. The full page test has not
   been run on the line since the last merge to `main`.
-- Many old `claude/world-systems-*` branches remain on the remote; only `-fifths` is live.
+- Of the `claude/world-systems-*` branches on the remote, only `-fifths` is live.
 
 ## Keeping this page true
 
