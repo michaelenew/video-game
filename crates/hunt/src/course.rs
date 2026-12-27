@@ -238,11 +238,11 @@ impl Runner {
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
-        // **The Champion's walker makes the blows a target asks for** (tap,
+        // **Every class's walker makes the blows a target asks for** (tap,
         // held, in the air) and moves by walking and jumping only: no takeoff
         // (a jump and a click as one move), no run-through of a held third,
-        // no spear jump.
-        let walker = !good && class == Class::Champion;
+        // no spear jump, no dash, no class gesture.
+        let walker = !good;
         if mark.using == Use::Beat {
             // When to press is found by trying: the beat is a stretch of it.
             for button in buttons {
@@ -441,6 +441,18 @@ impl Runner {
             let f = self.played;
             self.played += 1;
             return script.input(f, &mut self.aim);
+        }
+        // The gauntlet's parts: each its own script, again after a send-back.
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::gauntlet(now.course.slug, now.section)
+        {
+            if self.part != (now.section, now.failures) {
+                self.part = (now.section, now.failures);
+                self.played = 0;
+            }
+            let input = crate::course_plans::play(script, self.played as u32, w, self.who);
+            self.played += 1;
+            return input;
         }
         // The good runner of a course with a script plays the script.
         if self.skill == Skill::Good
