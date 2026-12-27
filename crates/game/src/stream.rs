@@ -1009,11 +1009,16 @@ pub fn stream(
         );
     }
 
-    // The bowl's trees, its own table by the same means.
-    if storey.bowl() && atlas.upper.is_some() {
-        let layers = st
-            .bowl_growth
-            .get_or_insert_with(|| crate::growth::Layers::bowl(crate::bowl_trees::table(atlas)));
+    // The bowl's trees, its own table by the same means; and the camp's.
+    let camp = crate::country::Country::of(atlas, false) == Some(crate::country::Country::Camp);
+    if storey.bowl() && atlas.upper.is_some() || camp {
+        let layers = st.bowl_growth.get_or_insert_with(|| {
+            if camp {
+                crate::growth::Layers::camp(crate::bowl_trees::camp(atlas))
+            } else {
+                crate::growth::Layers::bowl(crate::bowl_trees::table(atlas))
+            }
+        });
         behind |= crate::growth::update(
             &mut commands,
             &mut meshes,
@@ -1029,6 +1034,7 @@ pub fn stream(
     }
 
     if !storey.bowl()
+        && !camp
         && let Some(mut layers) = st.bowl_growth.take()
     {
         layers.clear(&mut commands);
@@ -1053,13 +1059,21 @@ pub fn stream(
     } else if let Some(mut layers) = st.rim_growth.take() {
         layers.clear(&mut commands);
     }
-    if storey.bowl() && atlas.upper.is_some() {
+    // The camp's grass comes after its first picture, near ones first, on the
+    // stream's own time, so that the opening does not wait for it.
+    let after = st.opened && !hold.held();
+    let grass = match storey.bowl() && atlas.upper.is_some() {
+        true => Some(crate::country::Country::Bowl),
+        false => Some(crate::country::Country::Camp).filter(|_| camp && after),
+    };
+    if let Some(country) = grass {
         behind |= crate::bowl_grass::tiles(
             &mut commands,
             &mut meshes,
             &mut materials,
             &mut st.bowl_grass,
             atlas,
+            country,
             root,
             at,
             &started,
@@ -1095,6 +1109,11 @@ pub fn stream(
         );
     }
 
+    // The camp has its grass still to come once the cover lifts.
+    if camp && st.opened && !after {
+        behind = true;
+    }
+
     // More to build: work the set out again next frame rather than waiting
     // for the camera to move.
     if behind {
@@ -1104,6 +1123,11 @@ pub fn stream(
         cost::WARM.store(true, std::sync::atomic::Ordering::Relaxed);
         if !st.opened {
             st.opened = true;
+            // Another pass, for the camp's grass to follow the first view.
+            if camp {
+                st.at = None;
+                st.settled = false;
+            }
             commands.entity(root).insert(Visibility::Inherited);
             let ms = st
                 .opening_began
@@ -1466,15 +1490,17 @@ fn land_tiles(
     let to_fx = |v: f32| sim::Fx::from_raw((v * 65536.0) as i32);
     let (x0, z0) = block_of(atlas.tile_at(to_fx(at.x - reach), to_fx(at.z - reach)));
     let (x1, z1) = block_of(atlas.tile_at(to_fx(at.x + reach), to_fx(at.z + reach)));
-    // The bowl's walls are drawn finer than their distance asks.
-    let bowl = upper;
+    // The bowl's walls, and the camp's, are drawn finer than their distance
+    // asks.
+    let country = crate::country::Country::of(atlas, upper);
     let cells_for = |walls: &mut HashMap<(i32, i32), bool>, t: (i32, i32), d: f32| {
         let cells = crate::land::cells_at(d);
-        let wall = bowl
-            && d < crate::land::WALL_FINE
-            && *walls
-                .entry(t)
-                .or_insert_with(|| crate::land::walled(atlas, t));
+        let wall = country.is_some_and(|c| {
+            d < crate::land::WALL_FINE
+                && *walls
+                    .entry(t)
+                    .or_insert_with(|| crate::land::walled(c, atlas, t))
+        });
         if !wall {
             cells
         } else if d < 60.0 {
@@ -1851,7 +1877,9 @@ fn box_look(st: &mut Stream, atlas: &Atlas, i: u32) -> Option<(PlaceLook, Vec3, 
     // Only a form that is drawn differently near and far is ever
     // rebuilt for it.
     let (drawn, lift) = as_drawn(atlas, s);
-    let lod = crate::forms::form_of(look.id, &drawn, hangs) == crate::forms::Form::Masonry
+    // The camp's are its own meshes, the same near and far.
+    let lod = !sim::harrow::is(look.id)
+        && crate::forms::form_of(look.id, &drawn, hangs) == crate::forms::Form::Masonry
         || (look.id == ArenaId::UNDERFALL && crate::forms::stone::kind_of(&drawn).is_some());
     let offset = v3(place.at) - Vec3::Y * lift;
     Some((look, offset, hangs, lod))
@@ -1870,7 +1898,7 @@ impl BoxKit<'_, '_, '_, '_> {
             None => self.root,
         };
         // A tree's trunk is drawn as a tree.
-        if crate::land::is_tree(s) {
+        if crate::land::is_tree(s) && !crate::camp_things::mast(look.id, s) {
             let palette = look.palette;
             let e = st.trees.spawn(
                 self.commands,
@@ -1945,9 +1973,17 @@ impl BoxKit<'_, '_, '_, '_> {
 }
 
 /// A trunk of the bowl's table: drawn as a tree, with its crown, by
-/// `crate::bowl_trees`, and not as a box.
+/// `crate::bowl_trees`, and not as a box. And a trunk of the camp's, known by
+/// its taper, which its barrels have not.
 fn bowl_trunk(atlas: &Atlas, i: usize) -> bool {
     let s = &atlas.solids[i];
+    if let sim::arena::Shape::Round { bottom, top, .. } = s.shape
+        && s.material == sim::arena::Material::Wood
+        && bottom != top
+        && crate::country::Country::of(atlas, false) == Some(crate::country::Country::Camp)
+    {
+        return true;
+    }
     s.material == sim::arena::Material::Wood
         && matches!(s.shape, sim::arena::Shape::Round { .. })
         && atlas.upper.is_some()

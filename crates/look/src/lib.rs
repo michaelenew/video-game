@@ -22,6 +22,7 @@ pub mod bowl;
 pub mod brackenmaw;
 pub mod brood;
 mod brood_coats;
+pub mod camp;
 pub mod cave;
 pub mod class;
 pub mod climb;

@@ -71,6 +71,12 @@ fn wanted(arena: sim::arena::ArenaId) -> bool {
     !sim::targets::is_yard(arena)
 }
 
+/// May any of the creatures whose body is a file wake in this place of a map,
+/// on any frame? The valley's; not the Underfall's, nor a yard's.
+pub fn may_wake_any(arena: sim::arena::ArenaId) -> bool {
+    wanted(arena) && !sim::underfall::is(arena)
+}
+
 impl Loading {
     /// Whether there is nothing left to build that the world in hand wants.
     pub fn done(&self) -> bool {
@@ -136,9 +142,7 @@ fn creatures(world: &mut World) {
                 Screen::Hunts | Screen::More | Screen::Friends | Screen::Everything
             )
         });
-    if !world.resource::<Loading>().asked
-        && (leads_to_one || wanted(arena) && !sim::underfall::is(arena))
-    {
+    if !world.resource::<Loading>().asked && (leads_to_one || may_wake_any(arena)) {
         run(world, crate::beast::ask_for_models);
         world.resource_mut::<Loading>().asked = true;
     }
@@ -247,6 +251,14 @@ mod tests {
         l.look(false);
         l.look(true);
         assert!(l.done());
+    }
+
+    #[test]
+    fn neither_a_course_nor_the_underfall_waits_for_a_creatures_file() {
+        use sim::arena::ArenaId;
+        assert!(!may_wake_any(ArenaId::YARD), "it is on a map of its own");
+        assert!(!may_wake_any(sim::underfall::START));
+        assert!(may_wake_any(ArenaId::HEARTH));
     }
 
     #[test]

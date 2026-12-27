@@ -1365,7 +1365,7 @@ pub fn ask_for_models(server: Res<AssetServer>, mut arriving: ResMut<Arriving>) 
 fn shows(w: &sim::World, id: SpeciesId) -> bool {
     crate::grown::model_of(id).is_some()
         && if w.valley.on {
-            !sim::underfall::is(w.arena)
+            crate::load::may_wake_any(w.arena)
         } else {
             w.monsters.iter().flatten().any(|m| m.species == id)
         }

@@ -102,7 +102,8 @@ impl World {
     /// Wood on any frame and no frame builds one. Called as a world of the
     /// valley is built, and costs nothing once a thread is warm.
     pub(super) fn keep_the_wood(&mut self) {
-        if !crate::underfall::is(self.arena) {
+        // Nothing of the Wood's lives at the hunters' camp.
+        if !crate::underfall::is(self.arena) && !crate::harrow::is(self.arena) {
             self.bred.on = true;
             world::warm_wood();
         }
