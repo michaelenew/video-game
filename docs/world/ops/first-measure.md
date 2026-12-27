@@ -83,6 +83,8 @@ All on the rig's machine, one build at a time.
 | 6 Picture builds keep half-done work | 91 to 150 s | 7 to 13 s for a number or a line, 44 s for a new function in the game | 1.4 GB a checkout; the first build 161 s; under 6 GB free it builds the old way |
 | 2 A quick page build | 376 to 512 s | 20 to 25 s for a number or a line; the first 266 s, outside libraries included | 2.2 GB a checkout; the page checked is not the published one (58 MB, not 48) |
 
+| 5 The lock held only while building | a short test waited for a whole gate (45 min once) | a short test, started 25 s into a gate, was done in 183 s, 182 of them its wait for the gate's build; the gate PASSed in 818 s (747 s alone before) | Two jobs at once slow each other; a gate's frame budgets wait for any build to end and run alone |
+
 With 1 and 2 together the whole page load took **8 min 29 s**: 32 s of building and 476 s of checks.
 
 ## Not known

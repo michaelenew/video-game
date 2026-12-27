@@ -558,7 +558,10 @@ session on the machine. So:
   and then through `./scripts/game-bin.sh`, which reuses a binary built from
   the same source; its header lists what needs no rebuild (the models,
   flags, `SHOT_*`). The screenshot, reel and profile scripts use it.
-- **One cargo at a time.** Two share the cores and both look slow.
+- **One cargo at a time, and `cargo.sh` sees to it** (2026-12-27): a build waits
+  for the one before it, on the main checkout's `target/.building`, and lets go
+  before a test or program runs; a gate waits for another gate. Put no `flock` of
+  your own in front of it, and a short test no longer waits for a whole gate.
 - **A build over 10 minutes is reported.** `cargo.sh` ends with a `BUILD
   ALERT` line: send it on the same turn. `./scripts/cargo.sh --report` gives
   today's build time for a report.
