@@ -586,7 +586,7 @@ impl CameraRig {
             for (slot, b) in beasts.iter().enumerate().take(blockers.len()) {
                 blockers[slot] = b
                     .as_ref()
-                    .filter(|b| !b.sp().fight.camera_passes && !inside_it(b));
+                    .filter(|b| !lets_the_arm_through(b, self.focus) && !inside_it(b));
             }
         }
         let want = lerp(
@@ -768,6 +768,28 @@ fn room_under_steep(
 /// Marches the segment rather than solving it analytically: the arena is a
 /// handful of boxes and this runs once a frame on the render side, where exact
 /// determinism does not matter.
+/// **How near a creature has to be for the arm to go through it**, metres
+/// from its body to the fighter. A fighter at sword reach of a body five
+/// metres long has it beside them or round them, and an arm that stopped at
+/// its flank went to nothing, which put the eye on the fighter's back and the
+/// screen full of plates. Farther than this the creature is level geometry as
+/// ever; nearer, the camera keeps its place behind the fighter and the part of
+/// the body between the eye and them is drawn away (`game::beast::place`).
+pub const CLOSE: f32 = 6.0;
+
+/// Does the camera's arm go through this creature, for a fighter whose middle
+/// is at `fighter`? A species that says so (`FightDecl::camera_passes`), or any
+/// creature close to them ([`CLOSE`]). The rig and the drawing both ask this,
+/// so the arm is let through exactly where the part it runs through is
+/// drawn away.
+pub fn lets_the_arm_through(beast: &sim::Monster, fighter: [f32; 3]) -> bool {
+    beast.sp().fight.camera_passes
+        || beast.contains(
+            sim::V3::new(fx_of(fighter[0]), fx_of(fighter[1]), fx_of(fighter[2])),
+            fx_of(CLOSE),
+        )
+}
+
 /// How far outside a solid the camera is held. Shared with the rule that says
 /// a solid you are already inside cannot block you, so the two cannot disagree
 /// about where "inside" starts.

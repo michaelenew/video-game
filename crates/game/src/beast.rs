@@ -528,7 +528,9 @@ pub fn place(
         // the arm is not pulled in by (`FightDecl::camera_passes`): a part
         // between the eye and the fighter is not drawn, rather than filling
         // the screen.
-        if beast.sp().fight.camera_passes && boom.crosses(origin, x, y, fx3(size)) {
+        if view::camera::lets_the_arm_through(&beast, boom.to.to_array())
+            && boom.crosses(origin, x, y, fx3(size))
+        {
             *visible = Visibility::Hidden;
             continue;
         }
