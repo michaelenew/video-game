@@ -27,6 +27,8 @@ nobody has played one by hand. 23 courses on the line; four more on a branch.
 - Hints (BUILT on the line): a movement hint is a `Section.hints` entry (`Hint`, `Until`); a blow's hint is read from its target's mark with no entry. The bar shows one hint at a time, the one for the next target in the table's order (`Course::next_target`) and none if that target needs none; `crates/sim/tests/targets.rs` (`a_hint_is_for_a_target_that_can_be_next`) holds every hint to a target that can be the next. Words: "+" means together, "then" one after the other. Open: where the bar sits (it overlaps the fighter in some frames; awaiting the owner).
 - Films and stills of every run: [docs/world/first-hour/courses/](../../world/first-hour/courses).
 
+- What the old class tutorials taught that no course teaches yet, per class, and the owner's five named mechanics against the courses: [course-coverage.md](course-coverage.md).
+
 ## Run and measure
 
 - Play one: `cargo run --release -p game -- --course sword` (web `?course=sword`), or "Courses" on the main menu.
