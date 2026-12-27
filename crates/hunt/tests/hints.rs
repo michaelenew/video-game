@@ -38,7 +38,6 @@ fn every_hint_is_something_the_good_script_presses_in_that_part() {
         for (k, part) in c.sections.iter().enumerate() {
             let down = presses(c.slug, c.class, k as u8);
             for hint in part.hints {
-                assert!((hint.target as usize) < c.targets.len(), "{}", c.slug);
                 for group in groups(hint.inputs) {
                     assert!(
                         down.iter().any(|bits| bits & group == group),
@@ -53,4 +52,49 @@ fn every_hint_is_something_the_good_script_presses_in_that_part() {
     }
     assert!(held > 0, "no hint was held to a script");
     let _ = Input::W;
+}
+
+/// **The good run reaches where each movement hint ends**: in that part, the
+/// runner's feet come within the hint's reach of its point, which is when the
+/// game takes the hint down.
+#[test]
+fn the_good_run_reaches_where_every_movement_hint_is_done() {
+    use sim::targets::Until;
+    for (n, c) in COURSES.iter().enumerate() {
+        let ran = hunt::course::run(n, hunt::course::Skill::Good, 60 * 90);
+        let mut w = sim::World::yard([c.class], n);
+        let mut reached: Vec<(u8, Vec<(i32, i32)>)> = Vec::new();
+        for input in &ran.inputs {
+            let part = w.standing_course().map_or(0, |s| s.section);
+            let p = w.players[0].pos;
+            let at = (
+                (p.x.raw() as i64 * 100 / 65536) as i32,
+                (p.z.raw() as i64 * 100 / 65536) as i32,
+            );
+            match reached.last_mut() {
+                Some((k, feet)) if *k == part => feet.push(at),
+                _ => reached.push((part, vec![at])),
+            }
+            w.advance([*input]);
+        }
+        for (k, part) in c.sections.iter().enumerate() {
+            for hint in part.hints {
+                let Until::Reached { at, within } = hint.until else {
+                    continue;
+                };
+                let near = reached.iter().any(|(p, feet)| {
+                    *p as usize == k
+                        && feet.iter().any(|f| {
+                            let (dx, dz) = ((f.0 - at.0) as i64, (f.1 - at.1) as i64);
+                            dx * dx + dz * dz <= (within as i64).pow(2)
+                        })
+                });
+                assert!(
+                    near,
+                    "{} part {k}: the good run never reaches \"{}\"'s end",
+                    c.slug, hint.name
+                );
+            }
+        }
+    }
 }

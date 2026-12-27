@@ -3,7 +3,7 @@
 //! centimetres, in the yard (`arena::yard`).
 
 use crate::class::Class;
-use crate::targets::{Click, Course, Fail, Glyph, Hint, Mark, Section, Target, Use};
+use crate::targets::{Click, Course, Fail, Glyph, Hint, Mark, Section, Target, Until, Use};
 
 /// **The medals** are the good scripted player's time and these many hundredths
 /// of it: gold is the time itself, silver this, bronze the next (which is also
@@ -697,7 +697,10 @@ pub static COURSES: [Course; 23] = [
                         Glyph::Click(Click::Right),
                         Glyph::Key("W"),
                     ],
-                    target: 2,
+                    until: Until::Reached {
+                        at: (710, -400),
+                        within: 300,
+                    },
                 }],
             },
             Section {
@@ -755,7 +758,10 @@ pub static COURSES: [Course; 23] = [
                         Glyph::Key("Shift"),
                         Glyph::Key("W"),
                     ],
-                    target: 1,
+                    until: Until::Reached {
+                        at: (-1290, 780),
+                        within: 300,
+                    },
                 }],
             },
             Section {
@@ -771,7 +777,10 @@ pub static COURSES: [Course; 23] = [
                         Glyph::Key("Shift"),
                         Glyph::Key("W"),
                     ],
-                    target: 4,
+                    until: Until::Reached {
+                        at: (-440, -180),
+                        within: 150,
+                    },
                 }],
             },
             Section {
@@ -787,7 +796,10 @@ pub static COURSES: [Course; 23] = [
                         Glyph::Key("Shift"),
                         Glyph::Key("W"),
                     ],
-                    target: 8,
+                    until: Until::Reached {
+                        at: (360, 230),
+                        within: 150,
+                    },
                 }],
             },
         ],
@@ -835,7 +847,10 @@ pub static COURSES: [Course; 23] = [
                         Glyph::Click(Click::Right),
                         Glyph::Tap("W"),
                     ],
-                    target: 3,
+                    until: Until::Reached {
+                        at: (1900, -700),
+                        within: 400,
+                    },
                 }],
             },
             Section {

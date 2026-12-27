@@ -33,16 +33,21 @@ const MOUSE: Vec2 = Vec2::new(17.0, 24.0);
 /// **A mouse, drawn from boxes**: its body, the two buttons across the top and
 /// the wheel between them. One button is filled.
 fn mouse(tile: &mut ChildSpawnerCommands, i: usize) {
-    drawn(tile, Some(i), None);
+    drawn(tile, Some(i), None, 1.0);
 }
 
 /// The same mouse, drawn for what is not a tile (`course_hint`): with the
 /// button `lit` (`L`, `M` or `R`) filled, and nothing of the tiles' to update.
-pub fn mouse_lit(tile: &mut ChildSpawnerCommands, lit: &'static str) {
-    drawn(tile, None, Some(lit));
+pub fn mouse_lit(tile: &mut ChildSpawnerCommands, lit: &'static str, grow: f32) {
+    drawn(tile, None, Some(lit), grow);
 }
 
-fn drawn(tile: &mut ChildSpawnerCommands, tile_of: Option<usize>, lit: Option<&'static str>) {
+fn drawn(
+    tile: &mut ChildSpawnerCommands,
+    tile_of: Option<usize>,
+    lit: Option<&'static str>,
+    grow: f32,
+) {
     let i = tile_of.unwrap_or(0);
     let part = |left: f32, top: f32, wide: f32, tall: f32| Node {
         position_type: PositionType::Absolute,
@@ -54,8 +59,8 @@ fn drawn(tile: &mut ChildSpawnerCommands, tile_of: Option<usize>, lit: Option<&'
     };
     let mut body = tile.spawn((
         Node {
-            width: Val::Px(MOUSE.x),
-            height: Val::Px(MOUSE.y),
+            width: Val::Px(MOUSE.x * grow),
+            height: Val::Px(MOUSE.y * grow),
             border: UiRect::all(Val::Px(1.0)),
             ..default()
         },

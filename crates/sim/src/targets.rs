@@ -357,15 +357,26 @@ impl Glyph {
     }
 }
 
+/// **When a hint is done**, and goes: the move has been made once.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Until {
+    /// The runner's feet have been within `within` centimetres of this floor
+    /// point (x, z), at any height: the jump has landed on the far side, the
+    /// dash has arrived. `hunt`'s test holds it to the good run.
+    Reached { at: (i32, i32), within: i32 },
+    /// This target of the course's table is broken: a blow's own end.
+    Broken(u8),
+}
+
 /// **A move a part needs that no target's mark says** (the spear jump's
-/// forward, the Reaver's dash to her shadow): its name and its inputs, and the
-/// target in the course's table that doing it is for -- it goes when that one
-/// is broken. `hunt`'s test holds each to the good script's presses.
+/// forward, the Reaver's dash to her shadow): its name and its inputs, and
+/// when it is done. `hunt`'s test holds each to the good script's presses and
+/// to the good run's reaching it.
 #[derive(Clone, Copy, Debug)]
 pub struct Hint {
     pub name: &'static str,
     pub inputs: &'static [Glyph],
-    pub target: u8,
+    pub until: Until,
 }
 
 /// **What a blow needs that a plain click does not**, read from the target's
