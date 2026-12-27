@@ -1227,6 +1227,10 @@ pub const SECTIONS: &[Section] = &[
                 "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
             ),
             e(
+                "python3 scripts/check-context.py",
+                "Checks the context index, docs/context: every link and every path it names leads somewhere, no page is orphaned or over length. The gate runs it; one PASS or FAIL line.",
+            ),
+            e(
                 "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
                 "The whole test suite, as many test programs at once as there are cores, the longest first. Says the slowest programs; a program's output is printed only if it fails.",
             ),
