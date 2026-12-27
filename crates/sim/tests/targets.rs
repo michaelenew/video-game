@@ -399,3 +399,34 @@ fn a_cleared_section_leaves_no_time_behind() {
     let (left, all) = w.section_time().unwrap();
     assert_eq!(left, all);
 }
+
+/// A drop that a section keeps a line against sends you back to its
+/// checkpoint, on the top, with its targets whole.
+#[test]
+fn a_fall_sends_you_back_to_the_checkpoint() {
+    let number = sim::targets::named("crossing").unwrap();
+    let course = targets::course(number);
+    let mut w = World::yard([Class::Champion], number);
+    // On the top when the section before it is cleared.
+    w.players[0].pos = V3::new(Fx::from_int(3), Fx::from_int(3), Fx::from_int(-9));
+    for (k, t) in course.targets.iter().enumerate() {
+        if t.wave == 0 {
+            w.critters[k].state = is::DEAD;
+        }
+    }
+    idle(&mut w, 2);
+    assert_eq!(w.standing_course().unwrap().section, 1);
+    assert_eq!(w.standing_course().unwrap().failures, 0);
+    // On the floor, a metre or two from where the top is.
+    w.players[0].pos = V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(-9));
+    idle(&mut w, 2);
+    let s = w.standing_course().unwrap();
+    assert_eq!(s.failures, 1);
+    assert_eq!(s.failed.map(|f| f.0), Some(sim::targets::Why::Fell));
+    assert_eq!(s.section, 1);
+    let p = w.players[0];
+    assert_eq!((p.pos.x, p.pos.z), (Fx::from_int(3), Fx::from_int(-9)));
+    assert!(p.pos.y.raw() >= Fx::from_int(3).raw(), "back on the top");
+    let (left, all) = (w.critters[3].health, course.targets[3].blows as i16);
+    assert_eq!(left, all);
+}

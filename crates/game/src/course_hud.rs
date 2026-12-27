@@ -100,6 +100,7 @@ pub fn sent_back(why: Why) -> &'static str {
     match why {
         Why::Slow => "Too slow: keep the blows coming.",
         Why::Wrong => "Not that one: leave the crossed one standing.",
+        Why::Fell => "You fell: only the spear jump crosses.",
     }
 }
 

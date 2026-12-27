@@ -13,7 +13,6 @@ pub const L: u16 = Input::LEFT;
 pub const M: u16 = Input::MIDDLE;
 pub const R: u16 = Input::RIGHT;
 pub const SPACE: u16 = Input::SPACE;
-pub const E: u16 = Input::MECHANIC;
 
 /// The fastest the look turns, the wire's units a frame.
 const TURN: i32 = 1400;
@@ -74,9 +73,14 @@ impl Script {
 }
 
 /// The routes, by the course's slug.
-pub fn script(slug: &str, section: u8) -> Option<&'static Script> {
+///
+/// `again` is a part begun by a send-back, from where it puts him, free of
+/// the blow before it; the crossing's second part has a script for each.
+pub fn script(slug: &str, section: u8, again: bool) -> Option<&'static Script> {
     match slug {
         "trial" => TRIAL.get(section as usize),
+        "crossing" if again && section == 1 => Some(&CROSSING_AGAIN),
+        "crossing" => CROSSING.get(section as usize),
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
         "spear" => Some(&SPEAR),
@@ -205,3 +209,45 @@ static TRIAL: [Script; 3] = [
         look: &[(0, 66, 0)],
     },
 ];
+
+/// The crossing's, a script a part.
+static CROSSING: [Script; 3] = [
+    Script {
+        press: &[
+            (0, 400, W),
+            (62, 2, L),
+            (98, 14, SPACE),
+            (128, 2, L),
+            (186, 14, SPACE),
+            (270, 14, SPACE),
+            (310, 2, M),
+        ],
+        look: &[(0, -7, 0), (74, -43, 0), (142, -3, 0)],
+    },
+    Script {
+        press: &[
+            (0, 40, W),
+            (40, 4, W),
+            (40, 14, SPACE),
+            (40, 2, R),
+            (124, 2, R),
+        ],
+        look: &[(0, 7, 0)],
+    },
+    Script {
+        press: &[(20, 60, W), (80, 2, M), (118, 80, W), (164, 2, L)],
+        look: &[(0, 58, 0), (112, -9, 0)],
+    },
+];
+
+/// The crossing's gap again: from the top's checkpoint, with no blow to wait out.
+static CROSSING_AGAIN: Script = Script {
+    press: &[
+        (0, 16, W),
+        (16, 14, SPACE),
+        (16, 2, R),
+        (16, 4, W),
+        (100, 2, R),
+    ],
+    look: &[(0, 7, 0)],
+};

@@ -340,13 +340,6 @@ impl Runner {
                     });
                 }
             }
-            if good && matches!(mark.using, Use::Any | Use::Tap) {
-                out.push(Gesture {
-                    rush: true,
-                    at: 6,
-                    ..plain
-                });
-            }
         }
         if !walker {
             out.extend(crate::course_plans::gestures(class, mark));
@@ -430,8 +423,11 @@ impl Runner {
             return Input::default();
         }
         if self.skill == Skill::Good
-            && let Some(script) =
-                crate::course_plans::champion::script(now.course.slug, now.section)
+            && let Some(script) = crate::course_plans::champion::script(
+                now.course.slug,
+                now.section,
+                now.failures > 0,
+            )
         {
             let part = if now.course.sections.is_empty() {
                 (0, 0)
@@ -557,14 +553,6 @@ impl Runner {
                     Input::D
                 };
             }
-        }
-        if self.skill == Skill::Good
-            && self.stuck == 0
-            && now.course.class == Class::Champion
-            && far.raw() > Fx::from_int(9).raw()
-            && w.frame.is_multiple_of(8)
-        {
-            bits |= Input::MECHANIC;
         }
         Input::looking_at(bits, aim, pitch)
     }
