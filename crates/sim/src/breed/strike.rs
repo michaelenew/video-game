@@ -1360,8 +1360,8 @@ pub const BODY_TELL: Fx = fx(1, 16);
 /// body is and weighs nothing, stands on nothing and is never what strikes, so
 /// no measure of the body's mass, clearance or kit counts it.
 pub fn decoration(name: &str) -> bool {
-    // The first hunt's quarry's horns, tusks and spines only dress it.
-    name.starts_with("look.") || matches!(name, "horn" | "tusk" | "spine")
+    // The menace pass's horns, tusks, spines and beak only dress a body.
+    name.starts_with("look.") || matches!(name, "horn" | "tusk" | "spine" | "beak" | "claw")
 }
 
 /// The middle of the striking parts.
@@ -2236,7 +2236,7 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
                     // The first hunt's quarry's flash is as wide as its own
                     // knob says, not as its body is long.
                     let radius = if m.kind == MoveKind::Conjure
-                        && g.minors.back == super::Back::Shield
+                        && g.menace != super::Menace::NONE
                         && super::homes::teaches(g)
                     {
                         spec.reach

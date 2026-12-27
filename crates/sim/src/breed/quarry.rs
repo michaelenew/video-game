@@ -63,6 +63,7 @@ pub const GENOME: Genome = Genome {
     },
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// Is this record the quarry's?

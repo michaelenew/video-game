@@ -7365,54 +7365,14 @@ pub fn first_hunt_girth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntGirth))
 }
 
-/// How deep the quarry's laid plates stand.
-pub fn first_hunt_plates() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntPlates))
-}
-
-/// How heavy the quarry's brow is.
-pub fn first_hunt_brow() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntBrow))
-}
-
 /// How far the quarry's flash reaches, metres.
 pub fn first_hunt_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntReach))
 }
 
-/// The quarry's head size.
-pub fn first_hunt_head() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntHead))
-}
-
-/// The quarry's neck length.
-pub fn first_hunt_neck() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntNeck))
-}
-
-/// How far down the quarry carries its neck, turns.
-pub fn first_hunt_drop() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntDrop))
-}
-
 /// The quarry's pitch slider.
 pub fn first_hunt_pitch() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntPitch))
-}
-
-/// The quarry's trunk's breadth, times a low body's.
-pub fn first_hunt_width() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntWidth))
-}
-
-/// The quarry's trunk's length, times a low body's.
-pub fn first_hunt_trunk() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntTrunk))
-}
-
-/// How high the quarry stands at the shoulder over the hip.
-pub fn first_hunt_hump() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntHump))
 }
 
 /// The quarry's fore legs' length, times its hind's.

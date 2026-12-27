@@ -1890,16 +1890,8 @@ scalars! {
     FirstHuntSize,    "Bred creatures", "The first small hunt's quarry: its size slider (0.56 is about 5 m long, the teacher's 2.1 m)", Fixed, fx(1,5), fx(4,5);
     FirstHuntLegs,    "Bred creatures", "The first small hunt's quarry: its legs' length, in times the teacher's (shorter legs, the same height on a longer trunk)", Fixed, fx(1,5), fx(2,1);
     FirstHuntGirth,   "Bred creatures", "The first small hunt's quarry: its legs' girth, in times the teacher's", Fixed, fx(1,2), fx(3,1);
-    FirstHuntPlates,  "Bred creatures", "The first small hunt's quarry: how deep its three laid plates stand, in times a plate's own depth", Fixed, fx(1,5), fx(3,1);
-    FirstHuntBrow,    "Bred creatures", "The first small hunt's quarry: how heavy its brow is, in times a third of its head's depth", Fixed, fx(1,5), fx(3,1);
     FirstHuntReach,   "Bred creatures", "The first small hunt's quarry: how far its flash reaches (m)", Fixed, fx(2,1), fx(12,1);
-    FirstHuntHead,    "Bred creatures", "The first small hunt's quarry: its head's size, in times the teacher's proportion", Fixed, fx(1,1), fx(4,1);
-    FirstHuntNeck,    "Bred creatures", "The first small hunt's quarry: its neck's length, in times the teacher's proportion", Fixed, fx(1,2), fx(3,1);
-    FirstHuntDrop,    "Bred creatures", "The first small hunt's quarry: how far its neck is carried down (turns)", Fixed, 0, fx(1,4);
     FirstHuntPitch,   "Bred creatures", "The first small hunt's quarry: its pitch slider, the hump over its shoulders", Fixed, 0, fx(1,1);
-    FirstHuntWidth,   "Bred creatures", "The first small hunt's quarry: its trunk's breadth, in times a low body's", Fixed, fx(1,5), fx(1,1);
-    FirstHuntTrunk,   "Bred creatures", "The first small hunt's quarry: its trunk's length, in times a low body's", Fixed, fx(1,1), fx(3,1);
-    FirstHuntHump,    "Bred creatures", "The first small hunt's quarry: how high its shoulders stand over its hips (the share of the body's depth it is raised)", Fixed, 0, fx(4,1);
     FirstHuntForeLegs, "Bred creatures", "The first small hunt's quarry: its fore legs' length, in times its hind's", Fixed, fx(1,2), fx(4,1);
     FirstHuntForeGirth, "Bred creatures", "The first small hunt's quarry: its fore legs' girth, in times its hind's", Fixed, fx(1,2), fx(4,1);
     FirstHuntShape,   "Bred creatures", "The first small hunt's quarry: 0 the plated flasher, 1 to 5 an option from the generator's table (a picture's hook: SHOT_SHAPE)", Int, 0, 9;

@@ -35,7 +35,7 @@ use crate::tint::{self, Lch, mix};
 use sim::beast::MAX_PARTS;
 use sim::breed::homes::{self, Haunt};
 use sim::breed::world::{self, ALL, KINDS, PartBox, genome_of};
-use sim::breed::{Back, Eyes, Genome, Hide, Jaw, Magic, TailTip, Tip};
+use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, Menace, TailTip, Tip};
 
 /// The least Oklab distance, on screen, from a body colour to the floor the
 /// kind lives on.
@@ -112,8 +112,8 @@ impl Part {
             "jaw" => Part::Jaw,
             "tail tip" => Part::Tip,
             "horns" | "crest" | "frill" => Part::Crown,
-            "shell" | "ridge" | "spine" => Part::Armour,
-            "horn" | "tusk" => Part::Bone,
+            "shell" | "ridge" => Part::Armour,
+            "horn" | "tusk" | "spine" | "beak" | "claw" => Part::Bone,
             "sacs" => Part::Sac,
             "sail" => Part::Wing,
             "lamp" => Part::Lamp,
@@ -1098,7 +1098,7 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
             // The first hunt's quarry (the shield) wears its light panel dark
             // at rest, so its horns and tusks are the brightest things on it:
             // the gland's warning glow is drawn by the game, not painted.
-            let own = if g.minors.back == Back::Shield {
+            let own = if g.menace != Menace::NONE {
                 mix(coat.crease, own, 0.1)
             } else {
                 own
@@ -1120,7 +1120,7 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
         Some((m, Worn::Colour)) => {
             c = school(m);
             // The first hunt's quarry wears it dark at rest, as its light panel.
-            if g.minors.back == Back::Shield {
+            if g.menace != Menace::NONE {
                 c = mix(coat.crease, c, 0.1);
             }
         }
@@ -1173,7 +1173,7 @@ pub fn taper(p: [f32; 3]) -> [f32; 3] {
 
 /// Whether a part is drawn to a point (by its name).
 pub fn pointed(name: &str) -> bool {
-    matches!(name, "horn" | "tusk" | "spine")
+    matches!(name, "horn" | "tusk" | "spine" | "beak" | "claw")
 }
 
 /// The colour of an eye: one of three, so the renderer can hold a material

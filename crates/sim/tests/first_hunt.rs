@@ -518,10 +518,11 @@ fn its_death_is_said_once_and_stays() {
     assert_eq!(again.health as i32, world::health_of(FIRST_HUNT));
 }
 
-/// **The quarry's shield and brow are its own**: three laid plates and a heavy
-/// brow, and no other body (the teacher's, the small ones') has them.
+/// **The quarry's menace is its own**: a jaw, four horns, two tusks and six
+/// spines, and no other body (the teacher's, the small ones', every baked row)
+/// has any of them: the menace pass is off for all of them.
 #[test]
-fn only_the_quarry_wears_the_shield_and_brow() {
+fn only_the_quarry_wears_the_menace() {
     let count = |kind: usize, name: &str| {
         let g = world::genome_of(kind);
         let mut a = Actor::new(g, V3::ZERO, Fx::ZERO);
@@ -529,19 +530,24 @@ fn only_the_quarry_wears_the_shield_and_brow() {
         assert!(body.part_count <= sim::beast::MAX_PARTS);
         body.parts().iter().filter(|p| p.name == name).count()
     };
-    assert_eq!(count(FIRST_HUNT, "shell"), 3);
-    assert_eq!(count(FIRST_HUNT, "crest"), 1);
-    // Two horns to a side and two tusks, six spines along the ridge, a jaw.
     assert_eq!(count(FIRST_HUNT, "horn"), 4);
     assert_eq!(count(FIRST_HUNT, "tusk"), 2);
     assert_eq!(count(FIRST_HUNT, "spine"), 6);
     assert_eq!(count(FIRST_HUNT, "jaw"), 1);
+    assert_ne!(
+        world::genome_of(FIRST_HUNT).menace,
+        sim::breed::Menace::NONE
+    );
     for kind in [TEACHER, FIRST_SMALL[0], FIRST_SMALL[1], FIRST_SMALL[2]] {
-        assert_eq!(count(kind, "shell"), 0, "{kind}");
-        assert_eq!(count(kind, "crest"), 0, "{kind}");
-        for name in ["horns", "ridge", "jaw", "horn", "tusk", "spine"] {
+        assert_eq!(
+            world::genome_of(kind).menace,
+            sim::breed::Menace::NONE,
+            "{kind}"
+        );
+        for name in ["horn", "tusk", "spine", "beak", "claw"] {
             assert_eq!(count(kind, name), 0, "{kind} {name}");
         }
+        assert_eq!(count(kind, "jaw"), 0, "{kind}");
     }
 }
 

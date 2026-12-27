@@ -58,7 +58,7 @@ use super::quarry;
 use super::senses::{Subject, Surroundings};
 use super::stone;
 use super::strike::{self, Beat, Hit};
-use super::{Genome, fx};
+use super::{Genome, Menace, fx};
 use crate::beast::MAX_PARTS;
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
@@ -1276,9 +1276,24 @@ fn quarry_genome() -> Genome {
     g.sliders.mass = tuning::first_hunt_mass();
     g.organ.glow = tuning::first_hunt_glow();
     g.sliders.pitch = tuning::first_hunt_pitch();
-    // Longer, not taller: shorter and stouter legs on the longer trunk; and
-    // the plates a ridge of spines over the back, and a maw for a mouth.
-    g.minors.back = super::Back::Shield;
+    // The menace pass: a deep narrow trunk with a hump, a long heavy head
+    // carried low with a jaw, horns rising up and forward, tusks, spines.
+    g.menace = Menace {
+        narrow: 2,
+        hump: 1,
+        carry: 3,
+        long_head: 2,
+        jaw: 2,
+        horns: 2,
+        horn_len: 2,
+        horn_rise: 2,
+        horn_out: 2,
+        tusks: 3,
+        tusk_curve: 2,
+        spines: 6,
+        spine_height: 2,
+        beak: 0,
+    };
     g.minors.jaw = super::Jaw::Maw;
     for (i, pair) in g.limbs.iter_mut().enumerate() {
         let Some(pair) = pair else { continue };

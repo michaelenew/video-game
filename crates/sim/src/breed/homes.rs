@@ -419,7 +419,7 @@ pub fn teaches(g: &super::Genome) -> bool {
     same.sliders.mass = t.sliders.mass;
     same.sliders.pitch = t.sliders.pitch;
     same.organ.glow = t.organ.glow;
-    same.minors.back = t.minors.back;
+    same.menace = t.menace;
     same.minors.jaw = t.minors.jaw;
     for (a, b) in same.limbs.iter_mut().zip(t.limbs.iter()) {
         if let (Some(a), Some(b)) = (a.as_mut(), b) {
