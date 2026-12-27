@@ -1899,6 +1899,10 @@ scalars! {
     FirstHuntPitch,   "Bred creatures", "The first small hunt's quarry: its pitch slider, the hump over its shoulders", Fixed, 0, fx(1,1);
     FirstHuntWidth,   "Bred creatures", "The first small hunt's quarry: its trunk's breadth, in times a low body's", Fixed, fx(1,5), fx(1,1);
     FirstHuntTrunk,   "Bred creatures", "The first small hunt's quarry: its trunk's length, in times a low body's", Fixed, fx(1,1), fx(3,1);
+    FirstHuntHump,    "Bred creatures", "The first small hunt's quarry: how high its shoulders stand over its hips (the share of the body's depth it is raised)", Fixed, 0, fx(4,1);
+    FirstHuntForeLegs, "Bred creatures", "The first small hunt's quarry: its fore legs' length, in times its hind's", Fixed, fx(1,2), fx(4,1);
+    FirstHuntForeGirth, "Bred creatures", "The first small hunt's quarry: its fore legs' girth, in times its hind's", Fixed, fx(1,2), fx(4,1);
+    FirstHuntShape,   "Bred creatures", "The first small hunt's quarry: 0 the plated flasher, 1 to 5 an option from the generator's table (a picture's hook: SHOT_SHAPE)", Int, 0, 9;
     FirstHuntMass,    "Bred creatures", "The first small hunt's quarry: its mass slider, how heavy its plates read", Fixed, fx(1,5), fx(1,1);
     FirstHuntGlow,    "Bred creatures", "The first small hunt's quarry: how bright its gland burns", Fixed, fx(1,5), fx(1,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;

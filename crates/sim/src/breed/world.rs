@@ -994,7 +994,11 @@ impl Kind {
         };
         let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
         let mut actor = actor;
-        if homes::is_first_hunt_kind(kind) {
+        if kind == homes::FIRST_HUNT && tuning::first_hunt_shape() > 0 {
+            // An option for the quarry: one move of the body's own, the first.
+            actor.kit[1..].fill(None);
+            actor.kit_len = actor.kit_len.min(1);
+        } else if homes::is_first_hunt_kind(kind) {
             // **One attack**: its flash. The body and everything else are the
             // teacher's. The small ones keep none: `flash` is false for them.
             let quarry = kind == homes::FIRST_HUNT;
@@ -1248,6 +1252,25 @@ pub fn genome_of(kind: usize) -> &'static Genome {
 /// gland, from [`tuning::first_hunt_size`], [`tuning::first_hunt_mass`] and
 /// [`tuning::first_hunt_glow`].
 fn quarry_genome() -> Genome {
+    // **Options for the quarry** (`Oven FirstHuntShape`, 0 = the plated
+    // flasher below): another animal of the generator's table, as it is, at
+    // the size given (`None` keeps its own).
+    let shape = tuning::first_hunt_shape();
+    if shape > 0 {
+        const SHAPES: [(usize, Option<i32>); 5] = [
+            (61, None),
+            (29, Some(36746)),
+            (28, None),
+            (65, None),
+            (39, Some(36746)),
+        ];
+        let (row, size) = SHAPES[(shape as usize - 1).min(SHAPES.len() - 1)];
+        let mut g = TABLE[row].genome;
+        if let Some(raw) = size {
+            g.sliders.size = Fx::from_raw(raw);
+        }
+        return g;
+    }
     let mut g = TABLE[homes::TEACHER].genome;
     g.sliders.size = tuning::first_hunt_size();
     g.sliders.mass = tuning::first_hunt_mass();
@@ -1257,9 +1280,19 @@ fn quarry_genome() -> Genome {
     // the plates a ridge of spines over the back, and a maw for a mouth.
     g.minors.back = super::Back::Shield;
     g.minors.jaw = super::Jaw::Maw;
-    for pair in g.limbs.iter_mut().flatten() {
-        pair.length = pair.length.mul(tuning::first_hunt_legs());
-        pair.girth = pair.girth.mul(tuning::first_hunt_girth());
+    for (i, pair) in g.limbs.iter_mut().enumerate() {
+        let Some(pair) = pair else { continue };
+        // The fore pair (the first station) longer and stouter than the hind.
+        let (long, stout) = if i == 0 {
+            (
+                tuning::first_hunt_fore_legs(),
+                tuning::first_hunt_fore_girth(),
+            )
+        } else {
+            (Fx::ONE, Fx::ONE)
+        };
+        pair.length = pair.length.mul(tuning::first_hunt_legs()).mul(long);
+        pair.girth = pair.girth.mul(tuning::first_hunt_girth()).mul(stout);
     }
     g
 }

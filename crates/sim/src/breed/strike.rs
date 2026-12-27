@@ -1360,7 +1360,8 @@ pub const BODY_TELL: Fx = fx(1, 16);
 /// body is and weighs nothing, stands on nothing and is never what strikes, so
 /// no measure of the body's mass, clearance or kit counts it.
 pub fn decoration(name: &str) -> bool {
-    name.starts_with("look.")
+    // The first hunt's quarry's horns, tusks and spines only dress it.
+    name.starts_with("look.") || matches!(name, "horn" | "tusk" | "spine")
 }
 
 /// The middle of the striking parts.

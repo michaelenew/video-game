@@ -259,7 +259,7 @@ pub fn setup(
     }
     commands.insert_resource(Coats {
         coats,
-        skins: (0..ALL).map(|_| None).collect(),
+        skins: (0..SKINS).map(|_| None).collect(),
         plain,
         cube,
         alive,
@@ -269,6 +269,20 @@ pub fn setup(
         irises,
         pupil,
     });
+}
+
+/// How many skins there are: a kind's own, and the first hunt's quarry's, which
+/// has a body that is not its row's.
+const SKINS: usize = sim::breed::homes::FIRST_HUNT + 1;
+
+/// Which skin a body wears: its row's, but for the first hunt's quarry, whose
+/// body (its size, its plates, horns and spines) is its own.
+fn skin_kind(kind: usize) -> usize {
+    if kind == sim::breed::homes::FIRST_HUNT {
+        kind
+    } else {
+        world::row_of(kind).min(ALL - 1)
+    }
 }
 
 /// The colour of a point, linear, as a vertex carries it.
@@ -420,6 +434,13 @@ impl KindSkin {
             }
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, at.clone());
         }
+        // A horn, a tusk or a spine is drawn to a point, inside its box.
+        if brood::pointed(name) {
+            for p in &mut at {
+                *p = Vec3::from(brood::taper(p.to_array()));
+            }
+            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, at.clone());
+        }
         let school = self.school;
         let colours: Vec<[f32; 4]> = at
             .iter()
@@ -478,7 +499,10 @@ fn paint_some(
 ) -> Option<usize> {
     let kind = order.find(|&k| !skins[k].as_ref().is_some_and(KindSkin::done))?;
     let Some(skin) = skins[kind].as_mut() else {
-        skins[kind] = Some(KindSkin::begin(kind, coats[kind]));
+        skins[kind] = Some(KindSkin::begin(
+            kind,
+            coats[world::row_of(kind).min(ALL - 1)],
+        ));
         return Some(0);
     };
     let mut painted = 0;
@@ -796,7 +820,7 @@ pub fn place(
         .live
         .iter()
         .filter(|l| l.here())
-        .map(|l| world::row_of(l.kind as usize).min(ALL - 1));
+        .map(|l| skin_kind(l.kind as usize));
     let kinds = world::kinds_of(w.arena);
     // The Underfall's kinds are the table's first rows, the Wood's after them.
     let warm = if kinds.start == 0 {
@@ -809,7 +833,7 @@ pub fn place(
         .iter()
         .flatten()
         .filter(|l| {
-            !coats.skins[world::row_of(l.kind as usize)]
+            !coats.skins[skin_kind(l.kind as usize)]
                 .as_ref()
                 .is_some_and(KindSkin::done)
         })
@@ -817,11 +841,19 @@ pub fn place(
             let off = |l: &Live| v(l.pos()).distance(eye);
             off(a).total_cmp(&off(b))
         })
-        .map(|l| world::row_of(l.kind as usize));
+        .map(|l| skin_kind(l.kind as usize));
+    // The first hunt's quarry has a body of its own, painted when it is laid.
+    let laid = w.bred.first_hunt != sim::breed::world::FirstHunt::Off;
     paint_some(
         coats.coats,
         &mut coats.skins,
-        painting_order(awake.chain(nearest), kinds, warm),
+        painting_order(
+            awake
+                .chain(nearest)
+                .chain(laid.then_some(sim::breed::homes::FIRST_HUNT)),
+            kinds,
+            warm,
+        ),
         &mut meshes,
     );
     // What each slot's stone indicator is doing: swelling and warming
@@ -845,7 +877,7 @@ pub fn place(
     let mut moved = [false; MOST_DRAWN];
     for (body, live) in shown.iter().enumerate() {
         let now = live.map(|l| {
-            let painted = coats.skins[world::row_of(l.kind as usize).min(ALL - 1)]
+            let painted = coats.skins[skin_kind(l.kind as usize)]
                 .as_ref()
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
@@ -910,13 +942,14 @@ pub fn place(
             continue;
         }
         let kind = world::row_of(live.kind as usize).min(ALL - 1);
+        let skin_at = skin_kind(live.kind as usize);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
         if herd.draws(kind) && !b.name.starts_with("look.stone.") {
             *visible = Visibility::Hidden;
             continue;
         }
-        let skin = coats.skins[kind].as_ref();
+        let skin = coats.skins[skin_at].as_ref();
         // A stone look is the stone's, and swells through a stone windup.
         let stone = live.alive() && b.name.starts_with("look.stone.");
         let swell = match slot {
@@ -959,7 +992,7 @@ pub fn place(
         let kind = shown[body].map_or(0, |l| world::row_of(l.kind as usize).min(ALL - 1));
         let seen = shown[body]
             .filter(|l| l.alive() && world::swarm_of(l).is_none())
-            .and_then(|l| coats.skins[world::row_of(l.kind as usize).min(ALL - 1)].as_ref())
+            .and_then(|l| coats.skins[skin_kind(l.kind as usize)].as_ref())
             .and_then(|skin| Some((skin, skin.head.filter(|&h| h < boxes[body].1)?)));
         let Some((skin, head)) = seen.filter(|(s, _)| !pupil || s.eye.pupil) else {
             *visible = Visibility::Hidden;

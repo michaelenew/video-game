@@ -102,6 +102,11 @@ impl Plugin for ShotPlugin {
             sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
             sim::oven::set_view(sim::oven::ViewKnob::EyeRiseShare, 0);
         }
+        // `SHOT_SHAPE=n` makes the first hunt's quarry option `n` (the Oven's
+        // `FirstHuntShape`), for pictures of one body against another.
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_SHAPE") {
+            sim::oven::set_scalar(sim::oven::Scalar::FirstHuntShape, n);
+        }
         // `SHOT_NOWATER=1` is the build before the water (2026-12-20): no
         // slowing and no swimming, whatever the depth, for a before picture
         // from the same tree.

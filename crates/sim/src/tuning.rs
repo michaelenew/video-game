@@ -7410,6 +7410,26 @@ pub fn first_hunt_trunk() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntTrunk))
 }
 
+/// How high the quarry stands at the shoulder over the hip.
+pub fn first_hunt_hump() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntHump))
+}
+
+/// The quarry's fore legs' length, times its hind's.
+pub fn first_hunt_fore_legs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntForeLegs))
+}
+
+/// The quarry's fore legs' girth, times its hind's.
+pub fn first_hunt_fore_girth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntForeGirth))
+}
+
+/// Which option the quarry is: 0 the plated flasher.
+pub fn first_hunt_shape() -> i32 {
+    oven::scalar(Scalar::FirstHuntShape)
+}
+
 /// The quarry's mass slider.
 pub fn first_hunt_mass() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntMass))

@@ -16,6 +16,10 @@
 //!                                            # every generation's body as side-view boxes, for a sheet
 //! cargo run -p sim --bin breedcheck -- bred [underfall|wood|all]
 //!                                            # every creature of the generator's baked table (`breed::bred`) as boxes, for `scripts/bred-sheet.py`
+//! cargo run --release -p sim --bin breedcheck -- truescale table
+//! cargo run --release -p sim --bin breedcheck -- truescale <seed> <rounds> <take> [length m]
+//!                                            # the Underfall's kinds, or fresh bodies of the search from a new seed, each brought to one length
+//!                                            # (by its size slider only) and dumped in `bred`'s format, for `scripts/bred-truescale.py`
 //! ```
 
 use sim::breed::archetypes::{self, CAST, GALEWING, MANTIS, RIDGEBACK};
@@ -647,6 +651,94 @@ fn bred(args: &[String]) {
     }
 }
 
+/// **A genome brought to a length by its size slider alone**: the size whose
+/// body is `length` metres long (bisected: the length only grows with it).
+fn at_length(g: &Genome, length: Fx) -> Genome {
+    let mut g = *g;
+    let (mut lo, mut hi) = (0i32, 65536i32);
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2;
+        if build::length_m(Fx::from_raw(mid)) < length {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    g.sliders.size = Fx::from_raw(hi);
+    g
+}
+
+/// One genome as `bred` prints it, under a place's name and an index.
+fn dump_one(place: &str, i: usize, cell: &str, name: &str, desc: &str, g: &Genome) {
+    let body = build::body(g);
+    let a = plan::assess(g);
+    let z = format!("0{}00", '.');
+    println!(
+        "creature {place} {i} {cell} | {name} | fit {z} plausible {z} reads {z} total {z} | {desc} | {} {}",
+        body.length.raw(),
+        body.top().raw()
+    );
+    println!(
+        "gen 0 {:?} {:.2} {} {} | {}",
+        g.stance,
+        f(a.plausibility),
+        a.tier,
+        verdict(g)
+            .split('[')
+            .nth(1)
+            .unwrap_or("")
+            .trim_end_matches(']'),
+        describe(g)
+    );
+    print_boxes(&body);
+}
+
+/// `truescale table` or `truescale <seed> <rounds> <take> [length]`.
+fn truescale(args: &[String]) {
+    use sim::breed::bred::TABLE;
+    use sim::breed::search::{self, Config};
+    let target =
+        |a: Option<&String>| Fx::from_int(a.and_then(|s| s.parse::<i32>().ok()).unwrap_or(5));
+    if args.first().map(String::as_str) == Some("table") {
+        let len = target(args.get(1));
+        for (i, e) in TABLE.iter().enumerate() {
+            if e.place != 0 || !e.name.is_empty() {
+                continue;
+            }
+            let g = at_length(&e.genome, len);
+            dump_one("underfall", i, &e.cell.name(), "", &e.description, &g);
+        }
+        return;
+    }
+    let seed: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let rounds: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(4000);
+    let take: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(5);
+    let len = target(args.get(3));
+    let out = search::run_on(&Config { seed, rounds }, 4);
+    let mut seen: Vec<String> = Vec::new();
+    let mut n = 0;
+    for e in out.entries.iter().filter(|e| e.name.is_empty()) {
+        // Only plain duplicates (the same description) are dropped.
+        if seen.contains(&e.description) {
+            continue;
+        }
+        seen.push(e.description.clone());
+        if n >= take {
+            break;
+        }
+        let g = at_length(&e.genome, len);
+        dump_one(
+            &format!("fresh{seed}"),
+            n,
+            &e.cell.name(),
+            "",
+            &e.description,
+            &g,
+        );
+        n += 1;
+    }
+}
+
 /// Every move of a cast member (or all of them), measured against the
 /// bestiary contract: its tell, how much and how early the silhouette
 /// moves, the lane and range its hit reaches, its answer, and the kit's
@@ -931,6 +1023,7 @@ fn main() {
         Some("herd") => herd(seed),
         Some("boxes") => boxes(&args[1..]),
         Some("bred") => bred(&args[1..]),
+        Some("truescale") => truescale(&args[1..]),
         Some("kit") => kit(),
         Some("blows") => blows(),
         Some("gaits") => gaits(),

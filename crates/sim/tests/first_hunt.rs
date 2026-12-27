@@ -81,7 +81,7 @@ fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
     let m = |v: Fx| f(v);
     let (len, high) = world::size_of(FIRST_HUNT);
     assert!((5.7..=6.2).contains(&m(len)), "{} m long", m(len));
-    assert!((3.0..=3.9).contains(&m(high)), "{} m high", m(high));
+    assert!((3.0..=4.2).contains(&m(high)), "{} m high", m(high));
     let (tl, th) = world::size_of(TEACHER);
     for small in FIRST_SMALL {
         let (l, h) = world::size_of(small);
@@ -532,13 +532,14 @@ fn only_the_quarry_wears_the_shield_and_brow() {
     assert_eq!(count(FIRST_HUNT, "shell"), 3);
     assert_eq!(count(FIRST_HUNT, "crest"), 1);
     // Two horns to a side and two tusks, six spines along the ridge, a jaw.
-    assert_eq!(count(FIRST_HUNT, "horns"), 6);
-    assert_eq!(count(FIRST_HUNT, "ridge"), 6);
+    assert_eq!(count(FIRST_HUNT, "horn"), 4);
+    assert_eq!(count(FIRST_HUNT, "tusk"), 2);
+    assert_eq!(count(FIRST_HUNT, "spine"), 6);
     assert_eq!(count(FIRST_HUNT, "jaw"), 1);
     for kind in [TEACHER, FIRST_SMALL[0], FIRST_SMALL[1], FIRST_SMALL[2]] {
         assert_eq!(count(kind, "shell"), 0, "{kind}");
         assert_eq!(count(kind, "crest"), 0, "{kind}");
-        for name in ["horns", "ridge", "jaw"] {
+        for name in ["horns", "ridge", "jaw", "horn", "tusk", "spine"] {
             assert_eq!(count(kind, name), 0, "{kind} {name}");
         }
     }

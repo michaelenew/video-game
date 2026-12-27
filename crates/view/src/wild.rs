@@ -347,7 +347,7 @@ fn limb(name: &str) -> bool {
 
 /// A box of the head and what it wears.
 fn headed(name: &str) -> bool {
-    ["head", "horns", "jaw", "frill", "crest"]
+    ["head", "horn", "tusk", "jaw", "frill", "crest"]
         .iter()
         .any(|h| name.starts_with(h))
 }
@@ -790,7 +790,8 @@ pub fn spent(l: &world::Live, boxes: &mut [world::PartBox]) {
         let hung = b.name.starts_with("neck")
             || b.name.starts_with("head")
             || b.name == "crest"
-            || b.name == "horns"
+            || b.name.starts_with("horn")
+            || b.name == "tusk"
             || b.name == "jaw"
             || b.name == "look.light.halo";
         let mut to = centre;
