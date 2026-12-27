@@ -19,6 +19,9 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
   ([lead-brief](../world/lead-brief.md)).
 - **A standing pool of animals** of a few kinds per place that refills, several of each, social kinds grouped, some not
   hostile; drops are for armour, weapons, guild standing and the morph. 2026-12-24 (coordinator, recorded in docs/context/intent.md). OWED.
+- **The aim is that the generator reaches the quality of the hand-written creatures.** Every judgment of a generated
+  animal by the owner, and every hand tuning, is recorded as a calibration entry in
+  [calibration.md](../world/creatures/generator/calibration.md), "to be used later to calibrate" (2026-12-27).
 - **Every creature is built to** [monster-design.md](../design/monster-design.md) (M1-M6); report them by ID.
 
 ## What exists (one line each; follow the link for code and commands)

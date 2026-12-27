@@ -20,6 +20,11 @@ to the fuller record. Read the section that bears on the work in hand before bri
   something, look it up in this index. (2026-12-27: the reason this index exists.)
 - **Animals are judged with their full skin.** "Animal proposals are judged with full skin."
   (2026-12-27.) Box or skeleton pictures are for debugging only. See [creatures](creatures.md).
+- **Generated animals are to reach the quality of the hand-written ones,** so every judgment and every hand
+  tuning of one is recorded for calibration (2026-12-27):
+  [`calibration.md`](../world/creatures/generator/calibration.md).
+- **The index states the current state only.** "The index is not a history"; what is stale in the repository is
+  cleaned up, not catalogued (2026-12-27). [MAINTAINING.md](MAINTAINING.md).
 - **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
   then adjusted. See [places](places.md).
 - **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn
