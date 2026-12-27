@@ -932,14 +932,26 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (300, -900),
                 face: (1900, -700),
-                line: "Fly across the gap to the high top and throw a gale at the top. If you touch the ground or take too long you go back to the start of this part.",
+                line: "Fly across the gap and throw a gale at the top. If you fall or are too slow, you go back to the start of this part.",
                 fails: &[Fail::Below(250), Fail::Slow(240)],
-                hints: &[],
+                hints: &[Hint {
+                    name: "Run, then jump with the updraft",
+                    inputs: &[
+                        Glyph::Key("W"),
+                        Glyph::Key("Space"),
+                        Glyph::Click(Click::Right),
+                    ],
+                    until: Until::Reached {
+                        at: (1900, -700),
+                        within: 300,
+                    },
+                    before: 4,
+                }],
             },
             Section {
                 at: (1900, -700),
                 face: (2700, 300),
-                line: "Light a pillar on the high top, jump down and roll a ball. Leave the crossed one alone. If you take too long you go back to the start of this part.",
+                line: "Light a pillar, jump down and roll a ball. Leave the crossed one. If you are too slow, you go back to the start of this part.",
                 fails: &[Fail::Slow(200)],
                 hints: &[],
             },
@@ -980,14 +992,14 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (300, -900),
                 face: (450, -900),
-                line: "Sweep the top so it bleeds, then raise a spike from it. If you touch the ground or take too long you go back to the start of this part.",
+                line: "Sweep the top so it bleeds, then raise a spike from it. If you fall or are too slow, you go back to the start of this part.",
                 fails: &[Fail::Below(250), Fail::Slow(330)],
                 hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (1100, -300),
-                line: "Jump down, sweep, rise with Space and the right button, then hold the right button to throw the scythe. If you take too long you go back to the start of this part.",
+                line: "Sweep, rise with Space and the right button, then hold it to cast. If you are too slow, you go back to the start of this part.",
                 fails: &[Fail::Slow(420)],
                 hints: &[],
             },
@@ -1025,16 +1037,29 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (300, -900),
                 face: (900, -900),
-                line: "Tumble with Space and the middle button, whirl your shadow with the right button in the air, then step off and dive with the left button. If you take too long you go back to the start of this part.",
+                line: "Tumble, whirl in the air, then step off and dive. If you are too slow, you go back to the start of this part.",
                 fails: &[Fail::Slow(300)],
                 hints: &[],
             },
             Section {
                 at: (750, -1040),
                 face: (1900, -700),
-                line: "Throw a blade, send your shadow and dash to it, then drive up onto the high top. If you take too long you go back to the start of this part.",
+                line: "Throw a blade, dash to your shadow, then drive up the high top. If you are too slow, you go back to the start of this part.",
                 fails: &[Fail::Slow(300)],
-                hints: &[],
+                hints: &[Hint {
+                    name: "Send your shadow, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (1610, -730),
+                        within: 300,
+                    },
+                    before: 5,
+                }],
             },
         ],
         measured: 438,
@@ -1066,19 +1091,54 @@ pub static COURSES: [Course; 27] = [
                 face: (300, -500),
                 line: "Jump and alternate the left and right buttons to hop up onto the low top.",
                 fails: &[],
-                hints: &[],
+                hints: &[Hint {
+                    name: "Hop with the buttons in turn",
+                    inputs: &[
+                        Glyph::Click(Click::Left),
+                        Glyph::Then,
+                        Glyph::Click(Click::Right),
+                    ],
+                    until: Until::Reached {
+                        at: (300, -900),
+                        within: 300,
+                    },
+                    before: 0,
+                }],
             },
             Section {
                 at: (300, -900),
                 face: (1900, -700),
-                line: "Jump, hold the middle button to ride the chain across the gap, then hop up the high top. If you touch the ground or take too long you go back to the start of this part.",
+                line: "Ride the chain across the gap, then hop up the high top. If you fall or are too slow, you go back to the start of this part.",
                 fails: &[Fail::Below(60), Fail::Slow(330)],
-                hints: &[],
+                hints: &[
+                    Hint {
+                        name: "Jump, then ride the chain",
+                        inputs: &[Glyph::Key("Space"), Glyph::Then, Glyph::Hold(Click::Middle)],
+                        until: Until::Reached {
+                            at: (1640, -720),
+                            within: 300,
+                        },
+                        before: 3,
+                    },
+                    Hint {
+                        name: "Hop with the buttons in turn",
+                        inputs: &[
+                            Glyph::Click(Click::Left),
+                            Glyph::Then,
+                            Glyph::Click(Click::Right),
+                        ],
+                        until: Until::Reached {
+                            at: (1900, -700),
+                            within: 300,
+                        },
+                        before: 4,
+                    },
+                ],
             },
             Section {
                 at: (1900, -700),
                 face: (2500, -300),
-                line: "Hop down, hit the light and dark targets and hold the right button for the lance. If you take too long you go back to the start of this part.",
+                line: "Hop down, then light, dark and the lance. If you are too slow, you go back to the start of this part.",
                 fails: &[Fail::Slow(330)],
                 hints: &[],
             },
