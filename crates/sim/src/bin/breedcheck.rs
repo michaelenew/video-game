@@ -693,6 +693,52 @@ fn dump_one(place: &str, i: usize, cell: &str, name: &str, desc: &str, g: &Genom
     print_boxes(&body);
 }
 
+/// **The scaffold file of the 18 fresh bodies** (`breed/stand.rs`):
+/// seeds 11, 22 and 33, six each, as `truescale <seed> 3000 6 5` dumps them,
+/// each at 5 m by its size slider. Printed to stdout.
+fn picks_file(metres: i32) {
+    use sim::breed::search::{self, Config};
+    println!("//! **SCAFFOLDING, to be deleted**: the generator's fresh bodies for the dev");
+    println!("//! knobs `BredStand` (`docs/world/first-hour/first-hunt`): seeds 11, 22 and 33,");
+    println!("//! six each as `breedcheck truescale <seed> 3000 6 5` makes them, each brought to");
+    println!("//! five metres by its size slider alone. Written by `breedcheck truescale picks`.");
+    println!();
+    println!("use super::{{");
+    println!(
+        "    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,"
+    );
+    println!(
+        "    Magic, Medium, Menace, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance,"
+    );
+    println!("    Swarm, Tail, TailTip, Tip,");
+    println!("}};");
+    println!("use crate::fixed::Fx;");
+    println!();
+    println!("#[rustfmt::skip]");
+    println!("pub const FRESH: [Genome; 18] = [");
+    for seed in [11u64, 22, 33] {
+        let out = search::run_on(&Config { seed, rounds: 3000 }, 4);
+        let mut seen: Vec<String> = Vec::new();
+        let mut n = 0;
+        for e in out.entries.iter().filter(|e| e.name.is_empty()) {
+            if seen.contains(&e.description) {
+                continue;
+            }
+            seen.push(e.description.clone());
+            if n >= 6 {
+                break;
+            }
+            println!("    // F{seed}.{n} {}", e.description);
+            let g = at_length(&e.genome, Fx::from_int(metres));
+            let text = search::source(&g, "    ");
+            let text = text.trim_end().to_string();
+            println!("{text},");
+            n += 1;
+        }
+    }
+    println!("];");
+}
+
 /// `truescale table` or `truescale <seed> <rounds> <take> [length]`.
 fn truescale(args: &[String]) {
     use sim::breed::bred::TABLE;
@@ -708,6 +754,11 @@ fn truescale(args: &[String]) {
             let g = at_length(&e.genome, len);
             dump_one("underfall", i, &e.cell.name(), "", &e.description, &g);
         }
+        return;
+    }
+    if args.first().map(String::as_str) == Some("picks") {
+        // The length the bodies are written at, metres (the dev stand's default).
+        picks_file(args.get(1).and_then(|s| s.parse().ok()).unwrap_or_default());
         return;
     }
     let seed: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(1);

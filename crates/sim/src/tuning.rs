@@ -7385,9 +7385,23 @@ pub fn first_hunt_fore_girth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntForeGirth))
 }
 
-/// Which option the quarry is: 0 the plated flasher.
-pub fn first_hunt_shape() -> i32 {
-    oven::scalar(Scalar::FirstHuntShape)
+/// DEV: the length a stood body is brought to, metres, 0 its own.
+pub fn bred_stand_length() -> i32 {
+    oven::scalar(Scalar::BredStandLength)
+}
+
+/// SCAFFOLDING: the pick the quarry shows (`stand`), 0 none.
+pub fn bred_stand() -> i32 {
+    oven::scalar(Scalar::BredStand)
+}
+
+/// SCAFFOLDING: the pick the `i`th small one shows.
+pub fn bred_stand_slot(i: usize) -> i32 {
+    oven::scalar(match i {
+        0 => Scalar::BredStand1,
+        1 => Scalar::BredStand2,
+        _ => Scalar::BredStand3,
+    })
 }
 
 /// The quarry's mass slider.

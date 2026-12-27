@@ -70,6 +70,10 @@ const LEVEL_DATA: &[&str] = &[
     "targetcourses.rs",
     // The yard they are run in is an arena table like any other.
     "yard.rs",
+    // **The dev stand's table** (`breed/stand.rs`, `scripts/stand-line-up.sh`): eighteen
+    // genomes the generator bred, written by `breedcheck truescale picks` as data -- genes
+    // of bodies, not tuning numbers; every one of them is judged by looking at its picture.
+    "stand.rs",
     // **The one-minute climb** (`underfall/seam.rs`): where its rests and
     // slabs stand, how big and how high, in centimetres of the map -- level
     // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.

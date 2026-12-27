@@ -90,6 +90,7 @@ pub mod rear;
 pub mod search;
 pub mod senses;
 pub mod shape;
+pub mod stand;
 pub mod stone;
 pub mod strike;
 pub mod swarm;

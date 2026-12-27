@@ -344,6 +344,20 @@ pub fn coats() -> &'static [Coat] {
     crate::brood_coats::COATS
 }
 
+/// **A coat for a body that is no row of the table** (the dev picks of
+/// `breed::stand`): a body colour from the genome's own fingerprint,
+/// mid-light and well coloured, dressed in its hide as the rows' are. The rows'
+/// coats are shared out over the roster (`work_out_coats`); a lone body has no
+/// neighbours to be told apart from, so its colour is simply its own.
+pub fn coat_of_genome(g: &Genome) -> Coat {
+    // The fingerprint's bits spread (a multiply and the high end), so near genomes differ.
+    let f = g.fingerprint().wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 24;
+    let hue = (f % 36) as f32 / 36.0;
+    let light = 0.42 + ((f >> 8) % 5) as f32 * 0.06;
+    let chroma = 0.06 + ((f >> 16) % 4) as f32 * 0.01;
+    Coat::dressed(g.minors.hide, Lch::new(light, chroma, hue))
+}
+
 /// **The coats worked out**, shared out over the roster: each kind takes the body
 /// colour that is furthest from those of the kinds it lives near, for both a
 /// whole and a red-green colour-blind eye, clear of its floor and of its own

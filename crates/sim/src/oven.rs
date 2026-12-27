@@ -1894,7 +1894,11 @@ scalars! {
     FirstHuntPitch,   "Bred creatures", "The first small hunt's quarry: its pitch slider, the hump over its shoulders", Fixed, 0, fx(1,1);
     FirstHuntForeLegs, "Bred creatures", "The first small hunt's quarry: its fore legs' length, in times its hind's", Fixed, fx(1,2), fx(4,1);
     FirstHuntForeGirth, "Bred creatures", "The first small hunt's quarry: its fore legs' girth, in times its hind's", Fixed, fx(1,2), fx(4,1);
-    FirstHuntShape,   "Bred creatures", "The first small hunt's quarry: 0 the plated flasher, 1 to 5 an option from the generator's table (a picture's hook: SHOT_SHAPE)", Int, 0, 9;
+    BredStand,        "Bred creatures", "DEV: stand a body of the generator's in the quarry's place (1 to 33 the Underfall's rows, 34 to 51 the fresh bodies, six to a seed; SHOT_STAND=U12 or 11:3), still, for pictures", Int, 0, 51;
+    BredStand1,       "Bred creatures", "DEV: the first small one's body, as BredStand (SHOT_STAND1)", Int, 0, 51;
+    BredStand2,       "Bred creatures", "DEV: the second small one's body (SHOT_STAND2)", Int, 0, 51;
+    BredStand3,       "Bred creatures", "DEV: the third small one's body (SHOT_STAND3)", Int, 0, 51;
+    BredStandLength,  "Bred creatures", "DEV: a stood body is brought to this many metres by its size slider alone (0 its own; SHOT_STAND_LEN)", Int, 0, 30;
     FirstHuntMass,    "Bred creatures", "The first small hunt's quarry: its mass slider, how heavy its plates read", Fixed, fx(1,5), fx(1,1);
     FirstHuntGlow,    "Bred creatures", "The first small hunt's quarry: how bright its gland burns", Fixed, fx(1,5), fx(1,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;

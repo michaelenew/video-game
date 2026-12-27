@@ -56,6 +56,7 @@ use super::homes;
 use super::place::Place;
 use super::quarry;
 use super::senses::{Subject, Surroundings};
+use super::stand;
 use super::stone;
 use super::strike::{self, Beat, Hit};
 use super::{Genome, Menace, fx};
@@ -994,8 +995,8 @@ impl Kind {
         };
         let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
         let mut actor = actor;
-        if kind == homes::FIRST_HUNT && tuning::first_hunt_shape() > 0 {
-            // An option for the quarry: one move of the body's own, the first.
+        if kind == homes::FIRST_HUNT && stand::pick_of(kind) > 0 {
+            // A pick for the quarry: one move of the body's own, the first.
             actor.kit[1..].fill(None);
             actor.kit_len = actor.kit_len.min(1);
         } else if homes::is_first_hunt_kind(kind) {
@@ -1240,9 +1241,21 @@ pub fn genome_of(kind: usize) -> &'static Genome {
     if kind == quarry::QUARRY {
         return &quarry::GENOME;
     }
+    // A dev pick (`BredStand`) first: the cache below is built before a
+    // picture's hook has set the knob.
+    if homes::is_first_hunt_kind(kind)
+        && let Some(g) = stand::genome_for(kind)
+    {
+        return g;
+    }
     if kind == homes::FIRST_HUNT {
         static BIG: OnceLock<Genome> = OnceLock::new();
         return crate::lazy::table(&BIG, quarry_genome);
+    }
+    if homes::is_first_hunt_kind(kind)
+        && let Some(g) = stand::genome_for(kind)
+    {
+        return g;
     }
     &TABLE[row_of(kind)].genome
 }
@@ -1252,24 +1265,9 @@ pub fn genome_of(kind: usize) -> &'static Genome {
 /// gland, from [`tuning::first_hunt_size`], [`tuning::first_hunt_mass`] and
 /// [`tuning::first_hunt_glow`].
 fn quarry_genome() -> Genome {
-    // **Options for the quarry** (`Oven FirstHuntShape`, 0 = the plated
-    // flasher below): another animal of the generator's table, as it is, at
-    // the size given (`None` keeps its own).
-    let shape = tuning::first_hunt_shape();
-    if shape > 0 {
-        const SHAPES: [(usize, Option<i32>); 5] = [
-            (61, None),
-            (29, Some(36746)),
-            (28, None),
-            (65, None),
-            (39, Some(36746)),
-        ];
-        let (row, size) = SHAPES[(shape as usize - 1).min(SHAPES.len() - 1)];
-        let mut g = TABLE[row].genome;
-        if let Some(raw) = size {
-            g.sliders.size = Fx::from_raw(raw);
-        }
-        return g;
+    // A pick (the dev knob `BredStand`): another body of the generator's.
+    if let Some(g) = stand::genome_for(homes::FIRST_HUNT) {
+        return *g;
     }
     let mut g = TABLE[homes::TEACHER].genome;
     g.sliders.size = tuning::first_hunt_size();

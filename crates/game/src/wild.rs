@@ -273,12 +273,15 @@ pub fn setup(
 
 /// How many skins there are: a kind's own, and the first hunt's quarry's, which
 /// has a body that is not its row's.
-const SKINS: usize = sim::breed::homes::FIRST_HUNT + 1;
+const SKINS: usize = sim::breed::homes::FIRST_SMALL[2] + 1;
 
 /// Which skin a body wears: its row's, but for the first hunt's quarry, whose
 /// body (its size, its plates, horns and spines) is its own.
 fn skin_kind(kind: usize) -> usize {
-    if kind == sim::breed::homes::FIRST_HUNT {
+    // (A small one shows its own body only for a dev pick, `BredStand1..3`.)
+    if kind == sim::breed::homes::FIRST_HUNT
+        || (sim::breed::homes::is_first_hunt_kind(kind) && sim::breed::stand::pick_of(kind) > 0)
+    {
         kind
     } else {
         world::row_of(kind).min(ALL - 1)
@@ -499,10 +502,15 @@ fn paint_some(
 ) -> Option<usize> {
     let kind = order.find(|&k| !skins[k].as_ref().is_some_and(KindSkin::done))?;
     let Some(skin) = skins[kind].as_mut() else {
-        skins[kind] = Some(KindSkin::begin(
-            kind,
-            coats[world::row_of(kind).min(ALL - 1)],
-        ));
+        let coat = if sim::breed::homes::is_first_hunt_kind(kind)
+            && sim::breed::stand::pick_of(kind) > 0
+        {
+            // A dev pick has a coat of its own genome's, not its row's.
+            brood::coat_of_genome(world::genome_of(kind))
+        } else {
+            coats[world::row_of(kind).min(ALL - 1)]
+        };
+        skins[kind] = Some(KindSkin::begin(kind, coat));
         return Some(0);
     };
     let mut painted = 0;
@@ -848,9 +856,14 @@ pub fn place(
         coats.coats,
         &mut coats.skins,
         painting_order(
-            awake
-                .chain(nearest)
-                .chain(laid.then_some(sim::breed::homes::FIRST_HUNT)),
+            awake.chain(nearest).chain(
+                (sim::breed::homes::FIRST_HUNT..=sim::breed::homes::FIRST_SMALL[2]).filter(
+                    move |&k| {
+                        laid && (k == sim::breed::homes::FIRST_HUNT
+                            || sim::breed::stand::pick_of(k) > 0)
+                    },
+                ),
+            ),
             kinds,
             warm,
         ),
