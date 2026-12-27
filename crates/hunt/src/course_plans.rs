@@ -2,6 +2,7 @@
 //! each class in a file of its own.
 
 mod blood;
+pub mod champion;
 mod dual;
 mod elementalist;
 mod reaver;
@@ -18,6 +19,7 @@ pub fn gestures(class: Class, mark: Mark) -> Vec<Gesture> {
         Class::DualMage => dual::gestures(mark),
         Class::BloodMage => blood::gestures(mark),
         Class::Elementalist => elementalist::gestures(mark),
+        Class::Champion => champion::gestures(mark),
         _ => Vec::new(),
     }
 }

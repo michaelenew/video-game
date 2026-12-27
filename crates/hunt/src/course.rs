@@ -117,6 +117,8 @@ pub struct Runner {
     /// Where it is looking, and at which target it last was.
     aim: u16,
     at: usize,
+    /// Frames into a course played from a script.
+    played: u16,
 }
 
 /// Where target `i` is aimed at: its middle.
@@ -130,7 +132,7 @@ fn look_at(w: &World, who: usize, i: usize) -> (u16, i16) {
 }
 
 /// The look that puts the crosshair on `to`.
-fn look(w: &World, who: usize, to: V3) -> (u16, i16) {
+pub(crate) fn look(w: &World, who: usize, to: V3) -> (u16, i16) {
     let p = &w.players[who];
     let d = to.sub(p.pos);
     let aim = crate::turns_to_aim(sim::math::atan2_turns(d.z, d.x));
@@ -170,6 +172,7 @@ impl Runner {
             hop: 0,
             aim: 0,
             at: usize::MAX,
+            played: 0,
         }
     }
 
@@ -415,6 +418,13 @@ impl Runner {
         };
         if now.time.is_some() {
             return Input::default();
+        }
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::champion::script(now.course.slug)
+        {
+            let f = self.played;
+            self.played += 1;
+            return script.input(f, &mut self.aim);
         }
         if let Some((g, i, f)) = self.doing {
             let done = !w.critters[i].alive() && f >= g.at + 2;
