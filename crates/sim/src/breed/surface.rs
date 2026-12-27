@@ -96,9 +96,13 @@ pub fn threat(g: &Genome) -> Fx {
         .add(step(m.long_head, 3).mul(fx(1, 5)))
         .add(step(m.carry, 3).mul(fx(1, 5)))
         .add(step(m.jaw, 3).mul(fx(1, 5)));
-    // A frill wider than the head hid one.
-    if g.minors.crown == Crown::Frill && m.horns == 0 {
-        head = head.sub(fx(1, 3));
+    // A frill is not marked down: a collar stands behind the skull
+    // (`flesh::collared`) and the face shows in front of it (the owner,
+    // 2026-12-27: "more triceratops").
+    // A neck as long as a giraffe's reads as a grazer; a sail on the back is a
+    // slab from the side (the owner's sheet, 2026-12-27).
+    if g.form.neck > 0 {
+        head = head.sub(fx(1, 4));
     }
     let head = head.clamp(Fx::ZERO, one());
     // Weapons: horns, tusks, a beak, spines, claws.
@@ -107,19 +111,32 @@ pub fn threat(g: &Genome) -> Fx {
         .iter()
         .flatten()
         .any(|p| matches!(p.tip, Tip::Claw | Tip::Talon));
-    let weapons = step(m.horns, 2)
-        .mul(fx(2, 5))
-        .add(step(m.tusks, 3).mul(fx(1, 4)))
-        .add(step(m.beak, 3).mul(fx(1, 10)))
-        .add(step(m.spines, 8).mul(fx(1, 10)))
-        .add(if tip { fx(1, 6) } else { Fx::ZERO })
-        .min(one());
+    // One kind of weapon is a weapon; each further kind costs a little, so
+    // the table is not all horns, tusks and spines.
+    let kinds = [
+        step(m.horns, 1),
+        step(m.tusks, 2),
+        step(m.beak, 2),
+        step(m.spines, 4),
+        if tip { one() } else { Fx::ZERO },
+    ];
+    let best = kinds.iter().fold(Fx::ZERO, |a, b| a.max(*b));
+    let carried = kinds.iter().filter(|k| **k > Fx::ZERO).count() as i32;
+    let weapons = best
+        .sub(Fx::ratio((carried - 1).max(0), 6))
+        .clamp(Fx::ZERO, one());
     // Build: deep and narrow, a hump, heavy.
     let build = step(m.narrow, 3)
         .mul(fx(2, 5))
         .add(step(m.hump, 3).mul(fx(1, 4)))
         .add(g.sliders.mass.mul(fx(7, 20)))
-        .min(one());
+        .min(one())
+        .sub(if g.minors.back == super::Back::Sail {
+            fx(1, 5)
+        } else {
+            Fx::ZERO
+        })
+        .max(Fx::ZERO);
     // Size: a hunter fills the screen.
     let size = match Band::of(g) {
         Band::Tiny => Fx::ZERO,
@@ -174,8 +191,17 @@ pub struct Found {
     pub description: String,
 }
 
-fn build_of(g: &Genome) -> (Stance, i32, HeadKind) {
-    (g.stance, legs(g).0, g.head)
+/// What a body is for variety: stance, walking pairs, head kind, tail, and which
+/// weapons it carries.
+fn build_of(g: &Genome) -> (Stance, i32, HeadKind, super::Tail, [bool; 4]) {
+    let m = &g.menace;
+    (
+        g.stance,
+        legs(g).0,
+        g.head,
+        g.segments.tail,
+        [m.horns > 0, m.tusks > 0, m.spines > 0, m.beak > 0],
+    )
 }
 
 /// Whether a body may be kept at all: a body, a head, walking, not a slab.

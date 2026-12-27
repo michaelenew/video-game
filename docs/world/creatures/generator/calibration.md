@@ -67,6 +67,23 @@ for); whether the generator has since been changed to produce it (and the commit
   head-mass value tied to body length and diet (a 5 m hunter's head is about 0.9 m, 18 % of its length; the genome
   gave 0.6 m, 12 %). Evidence for a head-to-body ratio gene (or a flesh term) and for a `collar` branch of the frill
   rule.
+- **Generator-side reading, surface score:** the surface search's threat term `head` marked a frill wider than the head
+  down by 1/3 (written because a frill had hidden 33:5's head). The owner's judgment reversed it: that term is now
+  nought for a frill (a collar stands behind the skull and the face shows), so the 24 surface bodies may carry one.
+  First time a judgment changed a score term.
 - **Generator since changed to produce it:** yes, as a rule behind a knob, for frilled bodies that wear flesh by the
   gene or on the stand path (`flesh::collared`, `BredCollar`, `BredHeadHeavy`); the 24 rows are unchanged. The head
   weight is a constant multiplier for every collared body, not yet a function of size or diet (commit: the coordinator adds).
+
+### 2026-12-27 · the surface table's weapons saturated (generator-side finding, before the owner saw it)
+- **Bodies:** the first 24 of `bred_surface.rs`.
+- **Seen as:** the table's genes, not yet a picture: horns on 21 of 24, tusks 18, spines 16, a beak 12, two or more
+  weapon kinds on 21.
+- **Judgment:** the coordinator's: variety of body type is wanted (lizards, crocodilians, moles), not a table of the same armed beast.
+- **Hand change:** the `weapons` term in `surface::threat` was a sum of every weapon kind; it is now the best single
+  kind minus 1/6 for each further kind, and the table's variety key (at most four of one) includes tail and the weapon
+  set. After: horns 15, tusks 9, spines 5, a beak 4, two or more kinds 9.
+- **Reading:** a threat score that adds weapons rewards loading every gene; a score that saturates at one kind lets
+  the other terms (head, legs, build) pick between bodies. Still open: nearly all 24 are four-legged, hooved, long
+  tailed and large, because the search has no sprawling, low or digging body to find; that is a vocabulary gap
+  (stance, limb tips, spine flexion), not a score one.
