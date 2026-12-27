@@ -263,19 +263,19 @@ pub static COURSES: [Course; 22] = [
         line: "Left click: a cut that carries you. Jump first to dive; Space with it to drive up.",
         start: (-2500, 0),
         face: (0, 0),
-        // The route: cut A, the cut's own dash on to B; send the shadow on,
-        // dash to it, jump out of the dash and dive onto C; drive up to D;
-        // shadow dash back the other side, cut E, cut on to F.
+        // The script (hunt, course_plans/reaver): cut A; shadow ahead, dash,
+        // jump out and dive on B; cut C; drive up to D; off it whirl the
+        // shadow ahead, dash, and cut E; shadow ahead again, dash, cut F.
         targets: &[
-            one(&[BLADE], -1900, 40, -100),
-            one(&[BLADE], -1500, 40, 300),
-            one(&[DIVE], 800, 0, 100),
-            one(&[DRIVE], 1400, 320, -200),
-            one(&[BLADE], -600, 40, -900),
-            one(&[BLADE], -1700, 40, -800),
+            one(&[BLADE], -2170, 40, 0),
+            one(&[DIVE], -940, 0, 0),
+            one(&[BLADE], -620, 40, 0),
+            one(&[DRIVE], -165, 480, 0),
+            one(&[BLADE], 1320, 40, 0),
+            one(&[BLADE], 2470, 40, 0),
         ],
         sections: &[],
-        measured: 459,
+        measured: 378,
     },
     Course {
         slug: "tumble",
@@ -294,7 +294,7 @@ pub static COURSES: [Course; 22] = [
             one(&[TUMBLED], -2200, 350, -200),
         ],
         sections: &[],
-        measured: 438,
+        measured: 478,
     },
     Course {
         slug: "shadow",
@@ -314,7 +314,7 @@ pub static COURSES: [Course; 22] = [
             one(&[WHIRLED], -600, 40, 900),
         ],
         sections: &[],
-        measured: 384,
+        measured: 468,
     },
     Course {
         slug: "mark_and_cut",
@@ -332,7 +332,7 @@ pub static COURSES: [Course; 22] = [
             marked(1500, 200),
         ],
         sections: &[],
-        measured: 481,
+        measured: 521,
     },
     Course {
         slug: "dark",

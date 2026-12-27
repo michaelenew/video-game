@@ -7,7 +7,7 @@ mod elementalist;
 mod reaver;
 
 use sim::input::Input;
-use sim::state::{Action, World};
+use sim::state::World;
 use sim::targets::Mark;
 use sim::{Class, Fx, V3};
 
@@ -24,69 +24,41 @@ pub fn gestures(class: Class, mark: Mark) -> Vec<Gesture> {
     }
 }
 
-/// The courses with a planned route, written beside their targets
-/// (`sim::targetcourses`): the good runner takes them in the table's order
-/// and crosses the long gaps as the route says.
-pub fn routed(slug: &str) -> bool {
-    matches!(slug, "reave" | "tumble" | "shadow" | "mark_and_cut")
-}
-
-/// **A long gap, crossed**: which target, how long it has been going, and
-/// what the class's movement keeps between frames.
+/// **One leg of a script**: for so many frames, these buttons down and the
+/// crosshair on this point (centimetres).
 #[derive(Clone, Copy, Debug)]
-pub struct Trip {
-    target: usize,
-    frame: u16,
-    mark: u16,
+pub struct Step(pub u16, pub u16, pub [i32; 3]);
+
+/// The script a course is run by, written for it: the good runner plays it,
+/// and the course's targets stand where it strikes.
+pub fn script(slug: &str) -> Option<&'static [Step]> {
+    reaver::script(slug)
 }
 
-impl Trip {
-    /// A way to target `i`, if it is far enough to want one and the runner is
-    /// free to start.
-    pub fn to(w: &World, who: usize, i: usize) -> Option<Trip> {
-        let p = &w.players[who];
-        let near = match p.class {
-            Class::ShadowReaver => 12,
-            Class::DualMage => 8,
-            _ => return None,
-        };
-        let ready = match p.mechanic {
-            sim::class::Mechanic::Shadow(s) => {
-                (matches!(s.doing, sim::class::Ghost::Attending) && s.rest == 0)
-                    || reaver::on_the_way(w, who, i)
+/// This frame of a script.
+pub fn play(script: &[Step], frame: u32, w: &World, who: usize) -> Input {
+    let mut left = frame;
+    let mut now = Step(0, 0, [0, 100, 0]);
+    for step in script {
+        now = *step;
+        if left < step.0 as u32 {
+            // A click is two frames; anything else is held for the step.
+            let click =
+                sim::input::Input::LEFT | sim::input::Input::RIGHT | sim::input::Input::MIDDLE;
+            if left >= 2 {
+                now.1 &= !(click | Input::SHIFT);
             }
-            _ => true,
-        };
-        (ready
-            && p.grounded
-            && matches!(p.action, Action::Free)
-            && gap(w, who, i).raw() > Fx::from_int(near).raw())
-        .then_some(Trip {
-            target: i,
-            frame: 0,
-            mark: 0,
-        })
-    }
-
-    /// This frame's input, or `None` when the crossing is over.
-    pub fn step(&mut self, w: &World, who: usize) -> Option<Input> {
-        if !w.critters[self.target].alive() {
-            return None;
+            if left >= 3 {
+                now.1 &= !Input::SPACE;
+            }
+            break;
         }
-        let input = match w.players[who].class {
-            Class::ShadowReaver => reaver::travel(self, w, who),
-            Class::DualMage => dual::travel(self, w, who),
-            _ => None,
-        };
-        self.frame += 1;
-        input
+        left -= step.0 as u32;
+        now.1 = 0;
     }
-}
-
-/// How far target `i` is, along the floor.
-fn gap(w: &World, who: usize, i: usize) -> Fx {
-    let to = w.critters[i].pos.sub(w.players[who].pos);
-    V3::new(to.x, Fx::ZERO, to.z).flat_len()
+    let [x, y, z] = now.2;
+    let cm = |v: i32| Fx::ratio(v, 100);
+    looking(w, who, now.1, V3::new(cm(x), cm(y), cm(z)))
 }
 
 /// The look that puts the crosshair on `to`, with `bits` held.
