@@ -477,12 +477,12 @@ pub static COURSES: [Course; 22] = [
         // and a last stone run into G.
         targets: &[
             one(&[STONE], -2100, 40, -300),
-            one(&[STONE], -2050, 150, 20),
-            one(&[STONE], -1950, 0, 20),
-            one(&[RACED], -900, 40, 80),
-            one(&[RACED], -600, 40, 90),
-            one(&[RACED], -320, 40, 100),
-            one(&[STONE], -100, 40, -190),
+            one(&[STONE], -2121, 150, 176),
+            one(&[STONE], -2045, 0, 240),
+            one(&[RACED], -1215, 40, -260),
+            one(&[RACED], -978, 40, -445),
+            one(&[RACED], -758, 40, -618),
+            one(&[STONE], -296, 40, 852),
         ],
         sections: &[],
         measured: 380,

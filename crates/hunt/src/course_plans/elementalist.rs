@@ -66,17 +66,17 @@ const W: u16 = Input::W;
 const UP: u16 = Input::W | Input::SPACE;
 
 const STONE: [super::Step; 11] = [
-    super::Step(20, 0, AHEAD),
+    super::Step(20, 0, [3000, 100, 0]),
     super::Step(30, Input::LEFT, [-2100, 0, -300]),
-    super::Step(36, W, [3000, 100, 300]),
-    super::Step(6, UP, [3000, 100, 300]),
-    super::Step(30, UP | Input::LEFT, [3000, 100, 300]),
-    super::Step(30, W, [3000, 100, 300]),
-    super::Step(40, Input::LEFT, [-600, 0, 100]),
-    super::Step(70, Input::LEFT, [1500, 0, 200]),
-    super::Step(90, W, [3000, 100, -600]),
-    super::Step(30, Input::LEFT, [400, 0, -200]),
-    super::Step(40, 0, AHEAD),
+    super::Step(36, W, [1567, 100, 3637]),
+    super::Step(6, UP, [1567, 100, 3637]),
+    super::Step(30, UP | Input::LEFT, [1567, 100, 3637]),
+    super::Step(30, W, [1567, 100, 3637]),
+    super::Step(40, Input::LEFT, [-972, 0, -438]),
+    super::Step(70, Input::LEFT, [701, 0, -1711]),
+    super::Step(90, W, [2687, 100, 1791]),
+    super::Step(30, Input::LEFT, [162, 0, 1055]),
+    super::Step(40, 0, [2434, 100, 2335]),
 ];
 
 const MID: u16 = Input::MIDDLE;
