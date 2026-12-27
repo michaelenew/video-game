@@ -248,8 +248,10 @@ impl Runner {
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
-        // **The Champion's walker only walks, jumps and taps** (the
-        // dictionary): no takeoff, no held click, no spear jump.
+        // **The Champion's walker makes the blows a target asks for** (tap,
+        // held, in the air) and moves by walking and jumping only: no takeoff
+        // (a jump and a click as one move), no run-through of a held third,
+        // no spear jump.
         let walker = !good && class == Class::Champion;
         if mark.using == Use::Beat {
             // When to press is found by trying: the beat is a stretch of it.
@@ -311,12 +313,12 @@ impl Runner {
             }
             // The held ones only where one is asked: finding what a
             // finisher reaches is left for a person to beat the time with.
-            if matches!(mark.using, Use::Held) && !walker {
+            if matches!(mark.using, Use::Held) {
                 out.push(Gesture {
                     hold: HELD,
                     ..plain
                 });
-                for at in [10, 24] {
+                for at in [10, 24].into_iter().filter(|_| !walker) {
                     out.push(Gesture {
                         hold: HELD,
                         at,
@@ -340,7 +342,7 @@ impl Runner {
                 }
             }
             if matches!(mark.using, Use::Air | Use::Any) {
-                for at in [10, 18, 26] {
+                for at in [10, 18, 26].into_iter().filter(|&at| !walker || at > 14) {
                     out.push(Gesture {
                         jump: true,
                         at,
