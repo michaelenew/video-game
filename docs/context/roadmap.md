@@ -35,6 +35,11 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 
 ## 3. Owed: agreed or asked for by the owner, no order
 
+- **The creature moves under the earth as the player crosses the Underfall** (the owner, 2026-12-27; NOT BUILT in
+  the Underfall): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
+  through carved new hills into the terrain". The parts exist behind developer switches for the paused intro
+  (`--quarry`, `--heave`: [first-hour/intro-scene.md](first-hour/intro-scene.md)); nothing places them in the
+  Underfall, and what is built cracks ground into plates along a fixed line, it does not raise a new hill.
 - **The ground over the Underfall is a wood of giant trees** (the owner, 2026-12-27; backlog, not started): "we need
   to add the giant trees that are promised by the giant trunk sections, and the area should be wooded given all the
   roots that show below." [places/underfall.md](places/underfall.md).
