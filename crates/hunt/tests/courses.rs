@@ -72,3 +72,22 @@ fn a_beginner_finishes_too_and_slower() {
         );
     }
 }
+
+#[test]
+fn a_runner_allowed_a_click_plus_something_finishes_every_basic_course() {
+    // Walk, jump, any blow a target asks for (held, in the air, by takeoff),
+    // what a class's clicks carry her by and the Reaver's dash to her shadow;
+    // no ability (`course::gestures` never presses one). Not the hard ones.
+    for (n, c) in COURSES
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.sections.is_empty())
+    {
+        let able = run(n, Skill::Able, 60 * 120);
+        assert!(
+            able.time.is_some(),
+            "{} was not finished by the able runner",
+            c.slug
+        );
+    }
+}

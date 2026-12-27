@@ -27,7 +27,12 @@ use sim::{Class, Fx, V3};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Skill {
     Good,
+    /// The timing walker: walks, jumps and taps, and nothing of the class's own.
     Beginner,
+    /// **Test only**: a beginner allowed what a click plus something gives
+    /// (takeoffs, held and air blows, the class's runs and the Reaver's dash)
+    /// and no ability: every basic course is one it finishes.
+    Able,
 }
 
 /// The mouse buttons, as the clicks lie: left, middle, right.
@@ -202,7 +207,7 @@ impl Runner {
             })
             .collect();
         match self.skill {
-            Skill::Beginner => up.first().copied(),
+            Skill::Beginner | Skill::Able => up.first().copied(),
             Skill::Good => up.into_iter().min_by_key(|&i| {
                 let c = &w.critters[i];
                 let flat = V3::new(c.pos.x.sub(p.pos.x), Fx::ZERO, c.pos.z.sub(p.pos.z));
@@ -242,7 +247,7 @@ impl Runner {
         // held, in the air) and moves by walking and jumping only: no takeoff
         // (a jump and a click as one move), no run-through of a held third,
         // no spear jump, no dash, no class gesture.
-        let walker = !good;
+        let walker = self.skill == Skill::Beginner;
         if mark.using == Use::Beat {
             // When to press is found by trying: the beat is a stretch of it.
             for button in buttons {
@@ -486,12 +491,12 @@ impl Runner {
             self.at = i;
             self.wait = match self.skill {
                 Skill::Good => GOOD_LOOK,
-                Skill::Beginner => NEW_LOOK.0 + self.roll(NEW_LOOK.1 as u32) as u16,
+                Skill::Beginner | Skill::Able => NEW_LOOK.0 + self.roll(NEW_LOOK.1 as u32) as u16,
             };
         }
         let turn = match self.skill {
             Skill::Good => GOOD_TURN,
-            Skill::Beginner => NEW_TURN,
+            Skill::Beginner | Skill::Able => NEW_TURN,
         };
         let off = want.wrapping_sub(self.aim) as i16 as i32;
         self.aim = self.aim.wrapping_add(off.clamp(-turn, turn) as u16);
@@ -520,13 +525,13 @@ impl Runner {
                 if best.is_none_or(|(b, _)| score > b) {
                     best = Some((score, g));
                 }
-                if self.skill == Skill::Beginner {
+                if self.skill != Skill::Good {
                     break;
                 }
             }
             if let Some((_, mut g)) = best {
                 self.gestures += 1;
-                if self.skill == Skill::Beginner && self.gestures % 3 == 2 {
+                if self.skill != Skill::Good && self.gestures % 3 == 2 {
                     let k = BUTTONS.iter().position(|&b| b == g.button).unwrap_or(0);
                     g.button = BUTTONS[(k + 1 + self.roll(2) as usize) % 3];
                 }
