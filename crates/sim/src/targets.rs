@@ -308,6 +308,9 @@ impl Target {
 pub enum Fail {
     /// Not all broken within this many frames of the section's first blow.
     Slow(u16),
+    /// His feet are lower than this many centimetres while the section
+    /// stands: a drop that sends him back to its checkpoint.
+    Below(u16),
 }
 
 /// Why a section failed.
@@ -315,10 +318,11 @@ pub enum Fail {
 pub enum Why {
     Slow = 1,
     Wrong,
+    Fell,
 }
 
 impl Why {
-    const ALL: [Why; 2] = [Why::Slow, Why::Wrong];
+    const ALL: [Why; 3] = [Why::Slow, Why::Wrong, Why::Fell];
 
     fn of(code: i32) -> Option<Why> {
         Why::ALL.into_iter().find(|w| *w as i32 == code)
@@ -701,7 +705,10 @@ impl World {
         section
             .fails
             .iter()
-            .map(|&Fail::Slow(n)| ((n as u32).saturating_sub(gone), n as u32))
+            .filter_map(|f| match *f {
+                Fail::Slow(n) => Some(((n as u32).saturating_sub(gone), n as u32)),
+                Fail::Below(_) => None,
+            })
             .min()
     }
 
@@ -715,6 +722,15 @@ impl World {
         let memo = self.pack.as_ref()?.memo;
         if let Some(why) = Why::of(memo[MEMO_BLOW]) {
             return Some((why, Some(memo[MEMO_BLOW_AT] as usize)));
+        }
+        // A drop: his feet below the line the section keeps.
+        let section = now.course.sections.get(now.section as usize)?;
+        let fell = section.fails.iter().any(|f| match *f {
+            Fail::Below(h) => self.players[now.runner].pos.y.raw() < cm(h as i32).raw(),
+            Fail::Slow(_) => false,
+        });
+        if fell {
+            return Some((Why::Fell, None));
         }
         let out = self.section_time().is_some_and(|(left, _)| left == 0);
         (out && memo[MEMO_FIRST] > 0).then_some((Why::Slow, None))

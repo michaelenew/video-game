@@ -170,7 +170,7 @@ const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
 }
 
-pub static COURSES: [Course; 22] = [
+pub static COURSES: [Course; 23] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -669,5 +669,49 @@ pub static COURSES: [Course; 22] = [
             },
         ],
         measured: 539,
+    },
+    // **The Champion's fifth**: a place only his own movement crosses. The
+    // yard's own tops, 12 m apart, with the floor between them the drop.
+    Course {
+        slug: "crossing",
+        name: "The crossing",
+        class: Class::Champion,
+        line: "Jump up. Spear jump across the gap: the floor sends you back.",
+        start: (-2700, 0),
+        face: (0, 0),
+        targets: &[
+            // On the floor, then a high one, then up the three metre top.
+            one(&[SWORD], -1750, 0, -200),
+            one(&[SWORD_AIR], -1220, 250, -650),
+            one(&[HAMMER], 420, 300, -900),
+            // Across: on the five metre top.
+            of_wave(&[SPEAR], 1900, 500, -700, 1),
+            // Down the far side: one to hammer, a crossed one beside it, one
+            // to cut at the end.
+            of_wave(&[HAMMER], 2300, 0, 100, 2),
+            of_wave(&[Mark::WRONG], 2420, 0, -100, 2),
+            of_wave(&[SWORD], 2900, 0, -200, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2700, 0),
+                face: (-1750, -200),
+                line: "Cut, cut, then up on the low top.",
+                fails: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Only the spear jump crosses. The floor sends you back.",
+                fails: &[Fail::Below(150)],
+            },
+            Section {
+                at: (1900, -700),
+                face: (2300, 100),
+                line: "Down the far side. Leave the crossed one.",
+                fails: &[Fail::Slow(420)],
+            },
+        ],
+        measured: 640,
     },
 ];

@@ -13,7 +13,6 @@ pub const L: u16 = Input::LEFT;
 pub const M: u16 = Input::MIDDLE;
 pub const R: u16 = Input::RIGHT;
 pub const SPACE: u16 = Input::SPACE;
-pub const E: u16 = Input::MECHANIC;
 
 /// The fastest the look turns, the wire's units a frame.
 const TURN: i32 = 1400;
@@ -77,6 +76,7 @@ impl Script {
 pub fn script(slug: &str, section: u8) -> Option<&'static Script> {
     match slug {
         "trial" => TRIAL.get(section as usize),
+        "crossing" => CROSSING.get(section as usize),
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
         "spear" => Some(&SPEAR),
@@ -203,5 +203,35 @@ static TRIAL: [Script; 3] = [
             (246, 40, M),
         ],
         look: &[(0, 66, 0)],
+    },
+];
+
+/// The crossing's, a script a part.
+static CROSSING: [Script; 3] = [
+    Script {
+        press: &[
+            (0, 400, W),
+            (62, 2, L),
+            (98, 14, SPACE),
+            (128, 2, L),
+            (186, 14, SPACE),
+            (270, 14, SPACE),
+            (310, 2, M),
+        ],
+        look: &[(0, -7, 0), (74, -43, 0), (142, -3, 0)],
+    },
+    Script {
+        press: &[
+            (0, 40, W),
+            (40, 4, W),
+            (40, 14, SPACE),
+            (40, 2, R),
+            (124, 2, R),
+        ],
+        look: &[(0, 7, 0)],
+    },
+    Script {
+        press: &[(20, 60, W), (80, 2, M), (118, 80, W), (164, 2, L)],
+        look: &[(0, 58, 0), (112, -9, 0)],
     },
 ];
