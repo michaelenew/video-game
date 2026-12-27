@@ -67,7 +67,7 @@ const UP: u16 = Input::W | Input::SPACE;
 
 const STONE: [super::Step; 11] = [
     super::Step(20, 0, AHEAD),
-    super::Step(30, Input::LEFT, [-1700, 0, -300]),
+    super::Step(30, Input::LEFT, [-2100, 0, -300]),
     super::Step(36, W, [3000, 100, 300]),
     super::Step(6, UP, [3000, 100, 300]),
     super::Step(30, UP | Input::LEFT, [3000, 100, 300]),

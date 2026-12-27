@@ -476,7 +476,7 @@ pub static COURSES: [Course; 22] = [
         // jump through B and fall on C; a crack raced down the row D E F; on,
         // and a last stone run into G.
         targets: &[
-            one(&[STONE], -1700, 40, -300),
+            one(&[STONE], -2100, 40, -300),
             one(&[STONE], -2050, 150, 20),
             one(&[STONE], -1950, 0, 20),
             one(&[RACED], -900, 40, 80),
@@ -485,7 +485,7 @@ pub static COURSES: [Course; 22] = [
             one(&[STONE], -100, 40, -190),
         ],
         sections: &[],
-        measured: 384,
+        measured: 380,
     },
     Course {
         slug: "fire",
