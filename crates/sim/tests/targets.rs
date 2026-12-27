@@ -430,3 +430,43 @@ fn a_fall_sends_you_back_to_the_checkpoint() {
     let (left, all) = (w.critters[3].health, course.targets[3].blows as i16);
     assert_eq!(left, all);
 }
+
+/// **The bar shows the next target's hint and no later one's.** `next_target`
+/// is the first target of the part that stands, in the table's order, and not
+/// the crossed one; and every hint is for a target that can be the next one
+/// (one of its own part's, not crossed), or it would never show.
+#[test]
+fn a_hint_is_for_a_target_that_can_be_next() {
+    use sim::targetcourses::COURSES;
+    for course in COURSES.iter() {
+        let parts = course.sections.len().max(1);
+        for part in 0..parts {
+            let part = part as u8;
+            // Break the part's targets one at a time, in the table's order.
+            let mine: Vec<usize> = (0..course.targets.len())
+                .filter(|&i| course.targets[i].wave == part && !course.targets[i].wrong())
+                .collect();
+            let mut broken = vec![false; course.targets.len()];
+            for &i in &mine {
+                let next = course.next_target(part, |j| !broken[j]);
+                assert_eq!(next, Some(i), "{} part {part}: next", course.slug);
+                broken[i] = true;
+            }
+            assert_eq!(
+                course.next_target(part, |j| !broken[j]),
+                None,
+                "{} part {part}: none left",
+                course.slug
+            );
+            for hint in course.hints(part) {
+                assert!(
+                    mine.contains(&(hint.before as usize)),
+                    "{} part {part}: the hint {:?} is before target {}, which is never the next one",
+                    course.slug,
+                    hint.name,
+                    hint.before
+                );
+            }
+        }
+    }
+}

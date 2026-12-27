@@ -579,6 +579,16 @@ impl Course {
         }
     }
 
+    /// **The target a hint is for**: the first of part `part`'s targets, in the
+    /// table's order, that still stands and is not the crossed one. The bar
+    /// shows only the hint for this one -- never a later target's -- and none
+    /// if it needs none.
+    pub fn next_target(&self, part: u8, stands: impl Fn(usize) -> bool) -> Option<usize> {
+        let in_part = |t: &Target| t.wave == part && !t.wrong();
+        let mut at = self.targets.iter().enumerate();
+        at.find(|(i, t)| in_part(t) && stands(*i)).map(|(i, _)| i)
+    }
+
     /// Where a failure in wave `wave` stands the runner, and which way: its
     /// section's checkpoint, or the last one before it, or the start.
     pub fn checkpoint(&self, wave: u8) -> (V3, V3) {

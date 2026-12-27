@@ -109,6 +109,9 @@ fn shown(sim: &Sim) -> Vec<Shown> {
     // One at a time, the next thing to do first: a blow's at its target's
     // place in the table, a movement's before the target it is for.
     out.sort_by_key(|one| one.key);
+    // Only the next target's: the bar never skips ahead to a later one's.
+    let next = course.next_target(part, stands);
+    out.retain(|one| Some(one.key as usize) == next);
     out
 }
 
