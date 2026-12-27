@@ -73,9 +73,13 @@ impl Script {
 }
 
 /// The routes, by the course's slug.
-pub fn script(slug: &str, section: u8) -> Option<&'static Script> {
+///
+/// `again` is a part begun by a send-back, from where it puts him, free of
+/// the blow before it; the crossing's second part has a script for each.
+pub fn script(slug: &str, section: u8, again: bool) -> Option<&'static Script> {
     match slug {
         "trial" => TRIAL.get(section as usize),
+        "crossing" if again && section == 1 => Some(&CROSSING_AGAIN),
         "crossing" => CROSSING.get(section as usize),
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
@@ -235,3 +239,15 @@ static CROSSING: [Script; 3] = [
         look: &[(0, 58, 0), (112, -9, 0)],
     },
 ];
+
+/// The crossing's gap again: from the top's checkpoint, with no blow to wait out.
+static CROSSING_AGAIN: Script = Script {
+    press: &[
+        (0, 16, W),
+        (16, 14, SPACE),
+        (16, 2, R),
+        (16, 4, W),
+        (100, 2, R),
+    ],
+    look: &[(0, 7, 0)],
+};

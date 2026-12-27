@@ -433,8 +433,11 @@ impl Runner {
             return Input::default();
         }
         if self.skill == Skill::Good
-            && let Some(script) =
-                crate::course_plans::champion::script(now.course.slug, now.section)
+            && let Some(script) = crate::course_plans::champion::script(
+                now.course.slug,
+                now.section,
+                now.failures > 0,
+            )
         {
             let part = if now.course.sections.is_empty() {
                 (0, 0)
