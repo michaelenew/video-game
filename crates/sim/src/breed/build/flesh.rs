@@ -57,6 +57,24 @@ pub fn worn_by(g: &Genome) -> bool {
         || stood_row(g)
 }
 
+/// **A hunter's head is heavy**: a body that wears flesh by the gene and bites
+/// (teeth, fangs, a maw) has the heavier head, the thicker neck and chest and
+/// the fangs a collared one has. The head's weight is a constant here; it
+/// should be a function of the body's size and diet (calibration.md).
+fn hunter(g: &Genome) -> bool {
+    g.menace.flesh && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw) && !listed(g)
+}
+
+/// One of the 24 fleshed rows, at any size, with the gene or without it.
+fn listed(g: &Genome) -> bool {
+    FLESHED.iter().any(|&k| {
+        let mut row = TABLE[k].genome;
+        row.sliders.size = g.sliders.size;
+        row.menace.flesh = g.menace.flesh;
+        row == *g
+    })
+}
+
 /// **A collar**: a frill all the way round the head, on a head heavier than the
 /// plan's (the owner, 2026-12-27: 33:5 "looks better with the frill all the way
 /// around. It reads more triceratops. You can add a heavier head."). A rule for
@@ -66,12 +84,7 @@ fn collared(g: &Genome) -> bool {
     tuning::bred_collar()
         && g.minors.crown == crate::breed::Crown::Frill
         && (g.menace.flesh || stood_row(g))
-        && !FLESHED.iter().any(|&k| {
-            let mut row = TABLE[k].genome;
-            row.sliders.size = g.sliders.size;
-            row.menace.flesh = g.menace.flesh;
-            row == *g
-        })
+        && !listed(g)
 }
 
 /// DEV, the stand tool only (`breed::stand`, `SHOT_STAND`): **flesh by rule for
@@ -308,7 +321,8 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     let one = Fx::ONE;
     let mut c = Cut::of(g, p);
     let collar = collared(g);
-    if collar {
+    let heavy = collar || hunter(g);
+    if heavy {
         // A heavier head on a thicker neck and a deeper chest.
         let body = tuning::bred_collar_body();
         c.head = c.head.mul(tuning::bred_head_heavy());
@@ -411,7 +425,7 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
         }
     }
     // The skull, then its muzzle and its jaw.
-    let deep = if collar {
+    let deep = if heavy {
         tuning::bred_head_deep()
     } else {
         Fx::ONE
@@ -440,7 +454,7 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     r.body.axes[n] = r.body.axes[i];
     // **A hunter's teeth** show on a collared head: two fangs hanging from the
     // front of the muzzle (decoration, never hit).
-    if collar && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw) {
+    if heavy && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw) {
         let len = h.z.mul(tuning::bred_fang());
         let w = h.x.mul(fx(1, 8));
         let bottom = at.z.sub(m.z);

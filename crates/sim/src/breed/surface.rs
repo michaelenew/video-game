@@ -45,6 +45,8 @@ const W_SIZE: i32 = 2;
 pub const THREAT_FLOOR: Fx = fx(1, 4);
 /// How much of the score the threat is: a half.
 const THREAT_SHARE: Fx = fx(1, 2);
+/// The most `narrow` and `hump` a kept body has: past one a trunk is a plank.
+const MOST_NARROW: u8 = 1;
 /// Bodies kept, and how many of one build (stance, pairs, head kind) may be.
 pub const KEEP: usize = 24;
 const PER_BUILD: usize = 4;
@@ -193,6 +195,17 @@ pub struct Found {
 
 /// What a body is for variety: stance, walking pairs, head kind, tail, and which
 /// weapons it carries.
+/// A cell and a stance (level, upright or low-slung) hold a slot each, so a
+/// low sprawler is not lost to a tall four-legged body of the same cell.
+fn slot(cell: Cell, g: &Genome) -> usize {
+    cell.index() * 3
+        + match g.stance {
+            Stance::Upright => 1,
+            Stance::Lowslung => 2,
+            _ => 0,
+        }
+}
+
 fn build_of(g: &Genome) -> (Stance, i32, HeadKind, super::Tail, [bool; 4]) {
     let m = &g.menace;
     (
@@ -212,6 +225,12 @@ fn keepable(g: &Genome) -> bool {
         && g.head != HeadKind::Merged
         && legs(g).0 >= 2
         && g.menace.flesh
+        // No plank of a trunk, no block on the back: the skin grows neither.
+        && g.menace.narrow <= MOST_NARROW
+        && g.menace.hump <= MOST_NARROW
+        && g.menace.spine_height <= 2
+        && !matches!(g.minors.back, super::Back::Sail | super::Back::Burden)
+        && !matches!(g.minors.crown, Crown::Crest | Crown::Feelers)
         && !g.form.ball
         && g.form.medium != super::Medium::Water
         && g.organ.primary() == super::School::None
@@ -228,7 +247,7 @@ pub fn search(cfg: &Config) -> Vec<Found> {
     }
     let weights = search::seed_weights(&seeds);
     let mut rng = Rng::new(cfg.seed);
-    let mut best: Vec<Option<Found>> = vec![None; habitat::CELLS];
+    let mut best: Vec<Option<Found>> = vec![None; habitat::CELLS * 3];
     let mut parents: Vec<Genome> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     let mut offer = |g: &Genome, best: &mut Vec<Option<Found>>, parents: &mut Vec<Genome>| {
@@ -236,7 +255,7 @@ pub fn search(cfg: &Config) -> Vec<Found> {
             return;
         }
         let (cell, plausible) = habitat::glance(g);
-        let held = best[cell.index()].as_ref().map(|f| f.total);
+        let held = best[slot(cell, g)].as_ref().map(|f| f.total);
         if ceiling(g, habitat::fit(g, &SURFACE), plausible) <= held.unwrap_or(Fx::ZERO) {
             return;
         }
@@ -247,7 +266,7 @@ pub fn search(cfg: &Config) -> Vec<Found> {
         let Some(j) = habitat::judge(g) else { return };
         let tot = total(g, &j);
         if held.is_none_or(|h| tot > h) {
-            best[cell.index()] = Some(Found {
+            best[slot(cell, g)] = Some(Found {
                 genome: *g,
                 cell,
                 threat: t,
@@ -289,16 +308,30 @@ pub fn search(cfg: &Config) -> Vec<Found> {
     let mut all: Vec<Found> = best.into_iter().flatten().collect();
     all.sort_by(|a, b| (b.total, a.genome.fingerprint()).cmp(&(a.total, b.genome.fingerprint())));
     let mut out: Vec<Found> = Vec::new();
-    for f in all {
-        if out.len() >= KEEP {
-            break;
-        }
-        let same = out
-            .iter()
-            .filter(|o| build_of(&o.genome) == build_of(&f.genome))
-            .count();
-        if same < PER_BUILD {
-            out.push(f);
+    // Two passes: level bodies at most half the table, then the rest fill it.
+    for level_cap in [KEEP / 2, KEEP] {
+        for f in &all {
+            if out.len() >= KEEP {
+                break;
+            }
+            let level = out
+                .iter()
+                .filter(|o| o.genome.stance == Stance::Level)
+                .count();
+            if out
+                .iter()
+                .any(|o| o.genome.fingerprint() == f.genome.fingerprint())
+                || (f.genome.stance == Stance::Level && level >= level_cap)
+            {
+                continue;
+            }
+            let same = out
+                .iter()
+                .filter(|o| build_of(&o.genome) == build_of(&f.genome))
+                .count();
+            if same < PER_BUILD {
+                out.push(f.clone());
+            }
         }
     }
     out
