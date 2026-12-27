@@ -5,7 +5,7 @@
 //! how you did.
 
 use bevy::prelude::*;
-use sim::targets::{Click, Mark, Use, Why};
+use sim::targets::{Click, Mark, Medal, Use, Why};
 
 use crate::records::Records;
 use crate::{Sim, typeface};
@@ -21,6 +21,21 @@ const SOFT: Color = Color::srgb(0.80, 0.85, 0.93);
 /// The line that answers a wrong blow.
 const WRONG: Color = Color::srgb(1.0, 0.55, 0.45);
 const WON: Color = Color::srgb(1.0, 0.82, 0.25);
+/// **A medal's metal**, rim, face and shine, as the disc is drawn here and in
+/// the courses' list. Nothing in the palette crate is a metal: three are
+/// picked, a yellow, a cool grey and an orange brown, so that they tell apart
+/// at the list's small size.
+pub fn metal(medal: Medal) -> [[u8; 3]; 3] {
+    match medal {
+        Medal::Gold => [[176, 124, 16], [244, 196, 48], [255, 236, 150]],
+        Medal::Silver => [[110, 118, 130], [198, 206, 216], [244, 247, 252]],
+        Medal::Bronze => [[110, 60, 26], [192, 118, 58], [232, 170, 112]],
+    }
+}
+
+/// The disc beside the finish time: how tall the digits are.
+const DISC: f32 = 46.0;
+
 /// What stands behind the words, so they read on a bright sky.
 const BACK: Color = Color::srgba(0.03, 0.05, 0.09, 0.55);
 
@@ -30,12 +45,21 @@ impl Plugin for CourseHudPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Records::load())
             .add_systems(Startup, setup)
-            .add_systems(Update, update);
+            .add_systems(Update, (update, disc));
     }
 }
 
 #[derive(Component)]
 struct Panel;
+
+/// The medal disc by the clock, and its parts: rim (the disc itself), face
+/// and shine.
+#[derive(Component, Clone, Copy, PartialEq)]
+enum Disc {
+    Rim,
+    Face,
+    Shine,
+}
 
 #[derive(Component, Clone, Copy, PartialEq)]
 enum Line {
@@ -82,14 +106,60 @@ fn setup(mut commands: Commands) {
                     (Line::Teaching, 18.0, WON),
                     (Line::Keys, 13.0, SOFT),
                 ] {
-                    card.spawn((
+                    let text = (
                         line,
                         Text::new(""),
                         typeface::reading(size),
                         typeface::SHADOW,
                         TextColor(colour),
                         TextLayout::new_with_justify(JustifyText::Right),
-                    ));
+                    );
+                    if line != Line::Clock {
+                        card.spawn(text);
+                        continue;
+                    }
+                    // The clock, with the medal's disc to its left.
+                    card.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(12.0),
+                        ..default()
+                    })
+                    .with_children(|row| {
+                        row.spawn((
+                            Disc::Rim,
+                            Node {
+                                width: Val::Px(DISC),
+                                height: Val::Px(DISC),
+                                display: Display::None,
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            BorderRadius::MAX,
+                        ))
+                        .with_children(|rim| {
+                            let part = |kind, inset: f32, size: f32| {
+                                (
+                                    kind,
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: Val::Px(inset),
+                                        top: Val::Px(inset),
+                                        width: Val::Px(size),
+                                        height: Val::Px(size),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::NONE),
+                                    BorderRadius::MAX,
+                                )
+                            };
+                            // The face inside the rim, and a highlight on
+                            // its upper left.
+                            rim.spawn(part(Disc::Face, DISC * 0.12, DISC * 0.76));
+                            rim.spawn(part(Disc::Shine, DISC * 0.22, DISC * 0.30));
+                        });
+                        row.spawn(text);
+                    });
                 }
             });
         });
@@ -143,6 +213,37 @@ pub fn medal_line(course: &sim::targets::Course) -> String {
 pub fn clock(frames: u32) -> String {
     let cs = frames as u64 * 100 / sim::TICK_HZ as u64;
     format!("{}.{:02}", cs / 100, cs % 100)
+}
+
+/// Colour the disc by the medal the finish earned; none when it earned none.
+fn disc(
+    sim: Res<Sim>,
+    records: Res<Records>,
+    mut discs: Query<(&Disc, &mut Node, &mut BackgroundColor)>,
+) {
+    let earned = sim.cur.standing_course().and_then(|s| {
+        let t = s.time?;
+        records.finish?;
+        s.course.medal(t)
+    });
+    for (part, mut node, mut fill) in &mut discs {
+        if *part == Disc::Rim {
+            node.display = if earned.is_some() {
+                Display::Flex
+            } else {
+                Display::None
+            };
+        }
+        let Some(medal) = earned else { continue };
+        let [rim, face, shine] = metal(medal);
+        let [r, g, b] = match part {
+            Disc::Rim => rim,
+            Disc::Face => face,
+            Disc::Shine => shine,
+        };
+        let alpha = if *part == Disc::Shine { 150 } else { 255 };
+        fill.0 = Color::srgba_u8(r, g, b, alpha);
+    }
 }
 
 fn update(
@@ -279,6 +380,8 @@ fn update(
         } else {
             Display::Flex
         };
+        // As the rest of the HUD sets its words: `--` is the printer's dash.
+        let words = typeface::set(&words);
         if text.0 != words {
             text.0 = words;
         }

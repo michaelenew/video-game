@@ -1070,9 +1070,35 @@ fn courses(
                             |ui| {
                                 ui.set_min_width(205.0 * k);
                                 ui.spacing_mut().item_spacing.y = 0.0;
-                                if choice(ui, course.name, 23.0 * k, here).clicked() {
-                                    asked.open = Some(Pick::Course(n));
-                                }
+                                let held = records.best(course).and_then(|best| course.medal(best));
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 5.0 * k;
+                                    // The place of the disc is kept, drawn
+                                    // only where there is a medal held.
+                                    let (room, _) = ui.allocate_exact_size(
+                                        egui::vec2(18.0 * k, 30.0 * k),
+                                        egui::Sense::hover(),
+                                    );
+                                    if let Some(medal) = held {
+                                        let [rim, face, shine] = crate::course_hud::metal(medal)
+                                            .map(|[r, g, b]| egui::Color32::from_rgb(r, g, b));
+                                        let (at, r) = (
+                                            room.center() + egui::vec2(0.0, 5.0 * k),
+                                            room.width() * 0.5,
+                                        );
+                                        let paint = ui.painter();
+                                        paint.circle_filled(at, r, rim);
+                                        paint.circle_filled(at, r * 0.76, face);
+                                        paint.circle_filled(
+                                            at - egui::vec2(r * 0.26, r * 0.26),
+                                            r * 0.28,
+                                            shine.gamma_multiply(0.6),
+                                        );
+                                    }
+                                    if choice(ui, course.name, 23.0 * k, here).clicked() {
+                                        asked.open = Some(Pick::Course(n));
+                                    }
+                                });
                                 let best = records.best(course).map_or("--".to_string(), clock);
                                 // Two short lines: all three times will not fit one.
                                 let [gold, silver, bronze] = course.medal_times();
