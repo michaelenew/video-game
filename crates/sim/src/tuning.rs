@@ -7365,6 +7365,16 @@ pub fn first_hunt_girth() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntGirth))
 }
 
+/// How deep the quarry's laid plates stand.
+pub fn first_hunt_plates() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntPlates))
+}
+
+/// How heavy the quarry's brow is.
+pub fn first_hunt_brow() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntBrow))
+}
+
 /// The quarry's mass slider.
 pub fn first_hunt_mass() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntMass))

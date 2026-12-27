@@ -984,7 +984,7 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         );
         r.rest_on_floor(rump);
     }
-    if g.minors.back == Back::Ridge {
+    if matches!(g.minors.back, Back::Ridge | Back::Shield) {
         r.along(
             "ridge",
             root,
@@ -1000,6 +1000,31 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                 half_w.mul(fx(1, 4)),
             ),
         );
+    }
+    if g.minors.back == Back::Shield {
+        // **Three plates laid one over the next**, from the shoulders to the
+        // hips, each broader and deeper than the one before and stepped down
+        // from it, overlapping by a third: armour over the back, not a slab.
+        let stand = crate::tuning::first_hunt_plates();
+        let plates: [(&'static str, i32, i32, i32, i32); 3] = [
+            // name, along (of torso, tenths), height (tenths of half_h), thick, wide
+            ("shell", 5, 13, 3, 9),
+            ("shell", 0, 12, 4, 11),
+            ("shell", -5, 11, 5, 13),
+        ];
+        for (name, at, up, deep, wide) in plates {
+            r.along(
+                name,
+                root,
+                v3(torso.mul(fx(at, 10)), half_h.mul(fx(up, 10)), Fx::ZERO),
+                along,
+                v3(
+                    torso.mul(fx(3, 10)),
+                    half_h.mul(fx(deep, 10)).mul(stand),
+                    half_w.mul(fx(wide, 10)),
+                ),
+            );
+        }
     }
     if g.minors.back == Back::Sail {
         // A fin: a thin plate standing over the spine two and a half
@@ -1127,6 +1152,28 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         );
         h
     };
+    if g.minors.back == Back::Shield {
+        // The heavy brow of the shield's bearer: a bar across the front of
+        // the head, over the eyes, a little wider than the head is deep.
+        let axis = if g.head == HeadKind::Merged {
+            along
+        } else {
+            neck_dir
+        };
+        r.along(
+            "crest",
+            head,
+            v3(head_half.mul(fx(2, 5)), head_half.mul(fx(3, 4)), Fx::ZERO),
+            axis,
+            v3(
+                head_half.mul(fx(3, 5)),
+                head_half
+                    .mul(fx(1, 4))
+                    .mul(crate::tuning::first_hunt_brow()),
+                head_half.mul(fx(9, 10)),
+            ),
+        );
+    }
     match g.minors.crown {
         Crown::Horns => {
             r.along(
@@ -2830,7 +2877,7 @@ pub fn moves(g: &Genome) -> MoveSet {
             }
         }
         Back::Burden => d.add(MoveKind::Shrug, len.mul(fx(1, 2))),
-        Back::Plain | Back::Sail => {}
+        Back::Plain | Back::Sail | Back::Shield => {}
     }
     if g.minors.hide == Hide::Shell {
         d.add(MoveKind::Shed, len.mul(fx(1, 2)));

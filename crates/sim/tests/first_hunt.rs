@@ -517,3 +517,22 @@ fn its_death_is_said_once_and_stays() {
     let again = animal(&w).expect("awake again");
     assert_eq!(again.health as i32, world::health_of(FIRST_HUNT));
 }
+
+/// **The quarry's shield and brow are its own**: three laid plates and a heavy
+/// brow, and no other body (the teacher's, the small ones') has them.
+#[test]
+fn only_the_quarry_wears_the_shield_and_brow() {
+    let count = |kind: usize, name: &str| {
+        let g = world::genome_of(kind);
+        let mut a = Actor::new(g, V3::ZERO, Fx::ZERO);
+        let body = a.body();
+        assert!(body.part_count <= sim::beast::MAX_PARTS);
+        body.parts().iter().filter(|p| p.name == name).count()
+    };
+    assert_eq!(count(FIRST_HUNT, "shell"), 3);
+    assert_eq!(count(FIRST_HUNT, "crest"), 1);
+    for kind in [TEACHER, FIRST_SMALL[0], FIRST_SMALL[1], FIRST_SMALL[2]] {
+        assert_eq!(count(kind, "shell"), 0, "{kind}");
+        assert_eq!(count(kind, "crest"), 0, "{kind}");
+    }
+}

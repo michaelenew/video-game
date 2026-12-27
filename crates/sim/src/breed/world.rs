@@ -1252,7 +1252,7 @@ fn quarry_genome() -> Genome {
     g.organ.glow = tuning::first_hunt_glow();
     // Longer, not taller: shorter and stouter legs on the longer trunk; and
     // the plates a ridge of spines over the back, and a maw for a mouth.
-    g.minors.back = super::Back::Ridge;
+    g.minors.back = super::Back::Shield;
     g.minors.jaw = super::Jaw::Maw;
     for pair in g.limbs.iter_mut().flatten() {
         pair.length = pair.length.mul(tuning::first_hunt_legs());
@@ -3094,6 +3094,35 @@ pub fn light_spent(l: &Live) -> bool {
             && matches!(k.actor.kit.get(l.brain.last as usize), Some(Some((s, _)))
                 if s.kind == super::build::MoveKind::Conjure
                     && (l.act != 3 || i32::from(l.act_a) >= s.startup + s.active))
+    })
+}
+
+/// **The first hunt's quarry resting from its flash**: what draws and sounds
+/// it reads.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Spent {
+    /// Frames since the flash was over; `u16::MAX` once its recovery is done.
+    pub since: u16,
+    /// Frames of rest it has left.
+    pub left: u16,
+}
+
+/// Is this the first hunt's quarry, spent: from the frame its flash is over
+/// until its rest is. Read off the record alone, so a rollback reads the same.
+/// `None` for every other creature (the small ones never flash).
+pub fn spent_cue(l: &Live) -> Option<Spent> {
+    if l.kind as usize != homes::FIRST_HUNT || !light_spent(l) {
+        return None;
+    }
+    let since = if l.act == 3 {
+        let spec = moves_of(homes::FIRST_HUNT).0[l.index as usize]?;
+        (i32::from(l.act_a) - spec.startup - spec.active).clamp(0, u16::MAX as i32) as u16
+    } else {
+        u16::MAX
+    };
+    Some(Spent {
+        since,
+        left: l.brain.rest,
     })
 }
 

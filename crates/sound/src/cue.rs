@@ -540,6 +540,28 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         }
     }
 
+    // The first hunt's animal going slack after its flash: a long breath out
+    // and its weight coming down.
+    for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
+        use sim::breed::world::spent_cue;
+        if spent_cue(now).is_none() || spent_cue(was).is_some() {
+            continue;
+        }
+        let size = sim::breed::world::size_of(now.kind as usize)
+            .0
+            .to_f32_for_render();
+        out.push(Patch::Growl(Growl { frames: 40, size }), now.pos());
+        out.push(
+            Patch::Step(Step {
+                weight: 0.8,
+                material: Material::of_floor(here.material_under(now.pos())),
+                size,
+                seed: after.frame as u8,
+            }),
+            now.pos(),
+        );
+    }
+
     // Small bodies.
     let sp = after.critters.species.get();
     for (was, now) in before.critters.all.iter().zip(after.critters.all.iter()) {

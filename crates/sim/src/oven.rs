@@ -1890,6 +1890,8 @@ scalars! {
     FirstHuntSize,    "Bred creatures", "The first small hunt's quarry: its size slider (0.56 is about 5 m long, the teacher's 2.1 m)", Fixed, fx(1,5), fx(4,5);
     FirstHuntLegs,    "Bred creatures", "The first small hunt's quarry: its legs' length, in times the teacher's (shorter legs, the same height on a longer trunk)", Fixed, fx(1,5), fx(2,1);
     FirstHuntGirth,   "Bred creatures", "The first small hunt's quarry: its legs' girth, in times the teacher's", Fixed, fx(1,2), fx(3,1);
+    FirstHuntPlates,  "Bred creatures", "The first small hunt's quarry: how deep its three laid plates stand, in times a plate's own depth", Fixed, fx(1,5), fx(3,1);
+    FirstHuntBrow,    "Bred creatures", "The first small hunt's quarry: how heavy its brow is, in times a third of its head's depth", Fixed, fx(1,5), fx(3,1);
     FirstHuntMass,    "Bred creatures", "The first small hunt's quarry: its mass slider, how heavy its plates read", Fixed, fx(1,5), fx(1,1);
     FirstHuntGlow,    "Bred creatures", "The first small hunt's quarry: how bright its gland burns", Fixed, fx(1,5), fx(1,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;

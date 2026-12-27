@@ -456,6 +456,11 @@ pub enum Back {
     /// spine -- tall and narrow in the side view. Not in [`Back::ALL`], as
     /// [`Crown::Frill`] is not ([`Back::EVERY`] has it).
     Sail,
+    /// **A shield** (the first hunt's quarry only): the ridge of spines, and
+    /// over the shoulders and back three plates laid one over the next, each
+    /// broader than the last toward the hips, and a heavy brow on the head.
+    /// In neither [`Back::ALL`] nor [`Back::EVERY`]: no lineage rolls it.
+    Shield,
 }
 
 impl Back {

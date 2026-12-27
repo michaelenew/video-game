@@ -867,6 +867,7 @@ pub fn place(
         *n = live.map_or(0, |l| {
             let n = world::boxes(&l, w.frame as i32, origin, into);
             view::wild::fall(&l, &ground, &mut into[..n]);
+            view::wild::spent(&l, &mut into[..n]);
             crate::flash::swell_gland(w, &l, &mut into[..n]);
             n
         });
