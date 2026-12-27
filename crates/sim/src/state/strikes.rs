@@ -96,4 +96,55 @@ impl World {
             beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
         }
     }
+
+    /// **What a blow that landed on a body owes the one who threw it**: the
+    /// credit for it, or, for a blow that opens a body, the drink from a pool
+    /// under it and the stain it leaves. One answer for every body an effect
+    /// reaches that is not a fighter.
+    ///
+    /// `dealt` is what the body lost and `raw` what the blow was worth before
+    /// its hide; `from` is where the blow came from and `at` where the body
+    /// stands. A **creature does not drink** from a pool as a small body does
+    /// (`drinks`), and **a hit on a plate it turned still opens it**: `opens`
+    /// is whether the blow stains.
+    pub(super) fn pay_for_a_blow(&mut self, effect: &Effect, owes: Owes) {
+        let Owes {
+            dealt,
+            raw,
+            from,
+            at,
+            drinks,
+            opens,
+        } = owes;
+        if dealt > 0 && effect.spills_nothing() {
+            self.credit(effect.owner, dealt);
+        }
+        if effect.spills_nothing() {
+            return;
+        }
+        if drinks && dealt > 0 {
+            let m = effect.source();
+            self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
+        }
+        if opens {
+            self.spill(
+                effect.owner,
+                effect.class,
+                effect.slot,
+                floor_under(&self.terrain(), at),
+                dealt.max(raw),
+            );
+        }
+    }
+}
+
+/// What [`World::pay_for_a_blow`] is told of a blow.
+#[derive(Clone, Copy)]
+pub(super) struct Owes {
+    pub dealt: i32,
+    pub raw: i32,
+    pub from: V3,
+    pub at: V3,
+    pub drinks: bool,
+    pub opens: bool,
 }
