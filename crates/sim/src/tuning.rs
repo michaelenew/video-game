@@ -7355,6 +7355,16 @@ pub fn first_hunt_size() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntSize))
 }
 
+/// The quarry's legs' length, in times the teacher's.
+pub fn first_hunt_legs() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntLegs))
+}
+
+/// The quarry's legs' girth, in times the teacher's.
+pub fn first_hunt_girth() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntGirth))
+}
+
 /// The quarry's mass slider.
 pub fn first_hunt_mass() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntMass))

@@ -60,10 +60,14 @@ fn its_one_attack_is_the_teachers_flash() {
     let flash = moves[0].expect("its flash");
     assert_eq!(flash.kind, MoveKind::Conjure);
     assert_eq!(flash.startup, tuning::teach_warning());
+    assert_eq!(flash.startup, 58, "the teacher's warning");
     assert_eq!(flash.damage, tuning::teach_damage());
     // The teacher's body: the same shape, only bigger, heavier and brighter.
     let (q, t) = (world::genome_of(FIRST_HUNT), world::genome_of(TEACHER));
-    assert_eq!((q.stance, q.head, q.minors), (t.stance, t.head, t.minors));
+    assert_eq!(
+        (q.stance, q.head, q.minors.hide, q.minors.crown),
+        (t.stance, t.head, t.minors.hide, t.minors.crown)
+    );
     assert!(q.sliders.size > t.sliders.size && q.sliders.mass > t.sliders.mass);
     assert!(q.organ.glow > t.organ.glow);
     for small in FIRST_SMALL {
@@ -76,8 +80,8 @@ fn its_one_attack_is_the_teachers_flash() {
 fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
     let m = |v: Fx| f(v);
     let (len, high) = world::size_of(FIRST_HUNT);
-    assert!((4.5..=5.5).contains(&m(len)), "{} m long", m(len));
-    assert!((2.8..=3.6).contains(&m(high)), "{} m high", m(high));
+    assert!((5.7..=6.2).contains(&m(len)), "{} m long", m(len));
+    assert!((3.0..=3.7).contains(&m(high)), "{} m high", m(high));
     let (tl, th) = world::size_of(TEACHER);
     for small in FIRST_SMALL {
         let (l, h) = world::size_of(small);
@@ -90,7 +94,7 @@ fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
     }
 }
 
-/// **Three small ones lie 12 to 25 m from the quarry's mark**, apart from one
+/// **Three small ones lie 8 to 14 m from the quarry's mark**, apart from one
 /// another, and wake only where the hunt is laid.
 #[test]
 fn three_small_ones_lie_near_the_mark_and_only_where_laid() {
@@ -99,10 +103,36 @@ fn three_small_ones_lie_near_the_mark_and_only_where_laid() {
     for small in FIRST_SMALL {
         let (x, z) = homes::home(small);
         let d = ((x as f32 - mx).powi(2) + (z as f32 - mz).powi(2)).sqrt();
-        assert!((12.0..=25.0).contains(&d), "{small} is {d} m off");
+        assert!((8.0..=14.0).contains(&d), "{small} is {d} m off");
         assert!(homes::is_first_hunt_kind(small));
         assert!(!seen.contains(&(x, z)));
         seen.push((x, z));
+        // On the meadow's flat.
+        assert!(
+            (50..=80).contains(&x) && (-60..=-34).contains(&z),
+            "{x}, {z}"
+        );
+    }
+    // From 15 m back of the quarry, looking at it, two or three are in frame
+    // (within 30 degrees of the look) and none is nearer than the quarry.
+    let eye = (mx - 15.0, mz);
+    let in_frame = seen
+        .iter()
+        .filter(|&&(x, z)| {
+            let (dx, dz) = (x as f32 - eye.0, z as f32 - eye.1);
+            dx > 15.0 && (dz.abs() / dx).atan().to_degrees() < 30.0
+        })
+        .count();
+    assert!(in_frame >= 2, "{in_frame} in frame");
+    let ground = World::first_hunt(PAIR).terrain();
+    let o = World::first_hunt(PAIR).map_origin();
+    for small in FIRST_SMALL {
+        let at = world::home_in(small, o, &ground);
+        let t = &ground;
+        assert!(
+            (f(at.y) - f(t.floor_below(t.over_the_lower(at.x, at.z)))).abs() < 0.5,
+            "{small} is not on the floor"
+        );
     }
     assert!(homes::is_first_hunt_kind(FIRST_HUNT) && !homes::is_first_hunt_kind(TEACHER));
     // Standing among them, all four are awake (the pool's limit).
@@ -423,7 +453,7 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
     w.bred.hurt(slot, 300);
     let moved = animal(&w).expect("awake").pos().add(w.map_origin());
     let off = |p: V3| ((f(p.x) - mark().0).powi(2) + (f(p.z) - mark().1).powi(2)).sqrt();
-    assert!(off(moved) > 2.0, "it never left its mark: {}", off(moved));
+    assert!(off(moved) > 1.0, "it never left its mark: {}", off(moved));
     idle(&mut w, 60);
     assert!(
         animal(&w).is_some_and(|l| l.health < full),

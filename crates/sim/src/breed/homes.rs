@@ -39,9 +39,11 @@ pub const FIRST_HUNT: usize = ALL + 1;
 pub const FIRST_SMALL: [usize; 3] = [FIRST_HUNT + 1, FIRST_HUNT + 2, FIRST_HUNT + 3];
 
 /// **Where each of the small ones lies**, metres from [`FIRST_HUNT_MARK`]
-/// (`x`, `z`): a loose group 17 to 20 m west of the quarry, between it and the
-/// gate, on the meadow's flat.
-pub const FIRST_SMALL_OFFSET: [(i32, i32); 3] = [(-17, 6), (-19, -3), (-15, -12)];
+/// (`x`, `z`): a loose group 11 to 13 m round the quarry, beside it and
+/// behind it as seen from the gate's side (the hunter comes from the west and
+/// looks east), so that two or three are in frame from 15 m back of it. All on
+/// the meadow's flat (x 40 to 80, z -34 to -60).
+pub const FIRST_SMALL_OFFSET: [(i32, i32); 3] = [(9, 7), (7, -9), (3, -12)];
 
 /// Is this kind the first hunt's quarry or one of its small ones? Every kind
 /// that is the teacher's body and no row of [`TABLE`].
@@ -408,13 +410,22 @@ pub const TEACHER_HOME: (i32, i32) = (56, 94);
 
 /// Whether this is the teacher's body and no other's.
 /// The first hunt's quarry is: its body is the teacher's, bigger, heavier and
-/// brighter, so those three genes are not asked about.
+/// brighter, longer, with a ridge for its back, a maw and stout short legs, so
+/// those genes are not asked about.
 pub fn teaches(g: &super::Genome) -> bool {
     let t = &super::bred::TABLE[TEACHER].genome;
     let mut same = *g;
     same.sliders.size = t.sliders.size;
     same.sliders.mass = t.sliders.mass;
     same.organ.glow = t.organ.glow;
+    same.minors.back = t.minors.back;
+    same.minors.jaw = t.minors.jaw;
+    for (a, b) in same.limbs.iter_mut().zip(t.limbs.iter()) {
+        if let (Some(a), Some(b)) = (a.as_mut(), b) {
+            a.length = b.length;
+            a.girth = b.girth;
+        }
+    }
     same == *t
 }
 
