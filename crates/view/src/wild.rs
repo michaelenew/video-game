@@ -790,6 +790,8 @@ pub fn spent(l: &world::Live, boxes: &mut [world::PartBox]) {
         let hung = b.name.starts_with("neck")
             || b.name.starts_with("head")
             || b.name == "crest"
+            || b.name == "horns"
+            || b.name == "jaw"
             || b.name == "look.light.halo";
         let mut to = centre;
         if leg {

@@ -1893,6 +1893,12 @@ scalars! {
     FirstHuntPlates,  "Bred creatures", "The first small hunt's quarry: how deep its three laid plates stand, in times a plate's own depth", Fixed, fx(1,5), fx(3,1);
     FirstHuntBrow,    "Bred creatures", "The first small hunt's quarry: how heavy its brow is, in times a third of its head's depth", Fixed, fx(1,5), fx(3,1);
     FirstHuntReach,   "Bred creatures", "The first small hunt's quarry: how far its flash reaches (m)", Fixed, fx(2,1), fx(12,1);
+    FirstHuntHead,    "Bred creatures", "The first small hunt's quarry: its head's size, in times the teacher's proportion", Fixed, fx(1,1), fx(4,1);
+    FirstHuntNeck,    "Bred creatures", "The first small hunt's quarry: its neck's length, in times the teacher's proportion", Fixed, fx(1,2), fx(3,1);
+    FirstHuntDrop,    "Bred creatures", "The first small hunt's quarry: how far its neck is carried down (turns)", Fixed, 0, fx(1,4);
+    FirstHuntPitch,   "Bred creatures", "The first small hunt's quarry: its pitch slider, the hump over its shoulders", Fixed, 0, fx(1,1);
+    FirstHuntWidth,   "Bred creatures", "The first small hunt's quarry: its trunk's breadth, in times a low body's", Fixed, fx(1,5), fx(1,1);
+    FirstHuntTrunk,   "Bred creatures", "The first small hunt's quarry: its trunk's length, in times a low body's", Fixed, fx(1,1), fx(3,1);
     FirstHuntMass,    "Bred creatures", "The first small hunt's quarry: its mass slider, how heavy its plates read", Fixed, fx(1,5), fx(1,1);
     FirstHuntGlow,    "Bred creatures", "The first small hunt's quarry: how bright its gland burns", Fixed, fx(1,5), fx(1,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;

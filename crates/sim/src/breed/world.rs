@@ -1252,6 +1252,7 @@ fn quarry_genome() -> Genome {
     g.sliders.size = tuning::first_hunt_size();
     g.sliders.mass = tuning::first_hunt_mass();
     g.organ.glow = tuning::first_hunt_glow();
+    g.sliders.pitch = tuning::first_hunt_pitch();
     // Longer, not taller: shorter and stouter legs on the longer trunk; and
     // the plates a ridge of spines over the back, and a maw for a mouth.
     g.minors.back = super::Back::Shield;

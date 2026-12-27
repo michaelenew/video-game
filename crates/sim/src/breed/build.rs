@@ -523,6 +523,12 @@ pub fn proportions(g: &Genome) -> Proportions {
     } else {
         half_w.mul(fx(9, 10))
     };
+    // The first hunt's quarry is a wedge, not a pancake: a low body is
+    // wide, and this one is as deep as it was and narrower by a knob.
+    let shield = g.minors.back == Back::Shield;
+    if shield {
+        half_w = half_w.mul(crate::tuning::first_hunt_width());
+    }
     let tail_th = half_w.mul(fx(9, 40));
     // A flier's body carries its wings: a bird's breast is broad.
     if g.has_wings() && g.stance != Stance::Lowslung {
@@ -538,6 +544,11 @@ pub fn proportions(g: &Genome) -> Proportions {
         Stance::Upright => len.mul(fx(1, 4)),
         Stance::Lowslung => len.mul(fx(9, 20)),
         Stance::Limbless => len.mul(fx(1, 16)),
+    };
+    let torso = if shield {
+        torso.mul(crate::tuning::first_hunt_trunk())
+    } else {
+        torso
     };
     let sixth = torso.mul(fx(1, 6));
     let front = if g.segments.thorax {
@@ -984,7 +995,7 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         );
         r.rest_on_floor(rump);
     }
-    if matches!(g.minors.back, Back::Ridge | Back::Shield) {
+    if g.minors.back == Back::Ridge {
         r.along(
             "ridge",
             root,
@@ -1002,27 +1013,53 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         );
     }
     if g.minors.back == Back::Shield {
-        // **Three plates laid one over the next**, from the shoulders to the
-        // hips, each broader and deeper than the one before and stepped down
-        // from it, overlapping by a third: armour over the back, not a slab.
+        // **Plates laid one over the next, a hump over the shoulders, and
+        // spines along the ridge**: the three plates step down from high,
+        // deep shoulders to low hips, each broader than the last, so the back
+        // slopes away like a boar's; the spines lean back along it. Placed on
+        // the pitched body, not the level one.
         let stand = crate::tuning::first_hunt_plates();
+        let on_body = |x: Fx, y: Fx| {
+            v3(
+                x.mul(cos_turns(pitch)).sub(y.mul(sin_turns(pitch))),
+                x.mul(sin_turns(pitch)).add(y.mul(cos_turns(pitch))),
+                Fx::ZERO,
+            )
+        };
         let plates: [(&'static str, i32, i32, i32, i32); 3] = [
             // name, along (of torso, tenths), height (tenths of half_h), thick, wide
-            ("shell", 5, 13, 3, 9),
-            ("shell", 0, 12, 4, 11),
-            ("shell", -5, 11, 5, 13),
+            ("shell", 6, 14, 5, 9),
+            ("shell", 1, 11, 4, 11),
+            ("shell", -4, 6, 3, 13),
         ];
         for (name, at, up, deep, wide) in plates {
             r.along(
                 name,
                 root,
-                v3(torso.mul(fx(at, 10)), half_h.mul(fx(up, 10)), Fx::ZERO),
+                on_body(torso.mul(fx(at, 10)), half_h.mul(fx(up, 10))),
                 along,
                 v3(
                     torso.mul(fx(3, 10)),
                     half_h.mul(fx(deep, 10)).mul(stand),
                     half_w.mul(fx(wide, 10)),
                 ),
+            );
+        }
+        // Six spines, tall at the shoulders and short at the rump.
+        for k in 0..6 {
+            let theta = pitch.add(fx(3, 10));
+            let dir = v3(cos_turns(theta), sin_turns(theta), Fx::ZERO);
+            let len = half_h.mul(fx(20 - 2 * k, 100));
+            let base = on_body(
+                torso.mul(fx(6, 10).sub(fx(22 * k, 100))),
+                half_h.mul(fx(200 - 20 * k, 100)),
+            );
+            r.along(
+                "ridge",
+                root,
+                base.add(dir.scale(len)),
+                dir,
+                v3(len, half_h.mul(fx(1, 12)), half_h.mul(fx(1, 12))),
             );
         }
     }
@@ -1053,10 +1090,27 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     }
 
     // The head, on a neck raised as the posture says.
-    let head_half = p.head_half;
+    // The first hunt's quarry carries a long heavy head low and forward on
+    // a longer neck.
+    let bearer = g.minors.back == Back::Shield;
+    let head_half = if bearer {
+        p.head_half.mul(crate::tuning::first_hunt_head())
+    } else {
+        p.head_half
+    };
     let neck_len = p.neck_len.mul(Fx::ONE.add(d.neck_reach).max(fx(1, 4)));
+    let neck_len = if bearer {
+        neck_len.mul(crate::tuning::first_hunt_neck())
+    } else {
+        neck_len
+    };
     let neck_yaw = d.neck_yaw;
     let neck_pitch = pitch.add(q.neck_rise).add(d.neck_pitch);
+    let neck_pitch = if bearer {
+        neck_pitch.sub(crate::tuning::first_hunt_drop())
+    } else {
+        neck_pitch
+    };
     let neck_dir = v3(
         cos_turns(neck_pitch).mul(cos_turns(neck_yaw)),
         sin_turns(neck_pitch),
@@ -1145,13 +1199,72 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             V3::ZERO,
             neck_dir,
             v3(
-                head_half,
+                // Longer than it is tall, for the bearer.
+                if bearer {
+                    head_half.mul(fx(3, 2))
+                } else {
+                    head_half
+                },
                 head_half.mul(fx(4, 5)),
                 head_half.mul(fx(4, 5)).mul(wide),
             ),
         );
         h
     };
+    if bearer {
+        // **Horns, wider than the head** (two to a side, sweeping forward and
+        // out) **and two tusks forward and down**: what that end is for.
+        let dirp = |pitch: Fx, yaw: Fx| {
+            v3(
+                cos_turns(pitch).mul(cos_turns(yaw)),
+                sin_turns(pitch),
+                cos_turns(pitch).mul(sin_turns(yaw)),
+            )
+        };
+        for side in [1, -1] {
+            for (out, rise, base, long) in
+                [(fx(1, 8), fx(1, 40), 9, 22), (fx(1, 5), fx(1, 16), 12, 16)]
+            {
+                let axis = dirp(
+                    neck_pitch.add(rise),
+                    neck_yaw.add(out.mul(Fx::from_int(side))),
+                );
+                let at = v3(
+                    head_half.mul(fx(1, 5)),
+                    head_half.mul(fx(7, 10)),
+                    head_half.mul(fx(side * base, 10)),
+                );
+                r.along(
+                    "horns",
+                    head,
+                    at.add(axis.scale(head_half.mul(fx(long, 20)))),
+                    axis,
+                    v3(
+                        head_half.mul(fx(long, 20)),
+                        head_half.mul(fx(1, 4)),
+                        head_half.mul(fx(1, 4)),
+                    ),
+                );
+            }
+            let tusk = dirp(neck_pitch.sub(fx(1, 22)), neck_yaw);
+            let at = v3(
+                head_half.mul(fx(11, 10)),
+                head_half.mul(fx(1, 10)),
+                head_half.mul(fx(side * 5, 10)),
+            );
+            r.along(
+                "horns",
+                head,
+                at.add(tusk.scale(head_half.mul(fx(11, 10)))),
+                tusk,
+                v3(
+                    head_half.mul(fx(11, 10)),
+                    head_half.mul(fx(1, 6)),
+                    head_half.mul(fx(1, 6)),
+                ),
+            );
+        }
+    }
     if g.minors.back == Back::Shield {
         // The heavy brow of the shield's bearer: a bar across the front of
         // the head, over the eyes, a little wider than the head is deep.
@@ -1237,11 +1350,19 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                 Fx::ZERO,
             )),
             jaw_dir,
-            v3(
-                head_half.mul(fx(3, 5)),
-                head_half.mul(fx(1, 4)),
-                head_half.mul(fx(3, 5)),
-            ),
+            if bearer {
+                v3(
+                    head_half.mul(fx(9, 10)),
+                    head_half.mul(fx(2, 5)),
+                    head_half.mul(fx(3, 5)),
+                )
+            } else {
+                v3(
+                    head_half.mul(fx(3, 5)),
+                    head_half.mul(fx(1, 4)),
+                    head_half.mul(fx(3, 5)),
+                )
+            },
         );
     }
 

@@ -417,6 +417,7 @@ pub fn teaches(g: &super::Genome) -> bool {
     let mut same = *g;
     same.sliders.size = t.sliders.size;
     same.sliders.mass = t.sliders.mass;
+    same.sliders.pitch = t.sliders.pitch;
     same.organ.glow = t.organ.glow;
     same.minors.back = t.minors.back;
     same.minors.jaw = t.minors.jaw;
