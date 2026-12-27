@@ -25,6 +25,9 @@ to the fuller record. Read the section that bears on the work in hand before bri
   [`calibration.md`](../world/creatures/generator/calibration.md).
 - **The index states the current state only.** "The index is not a history"; what is stale in the repository is
   cleaned up, not catalogued (2026-12-27). [MAINTAINING.md](MAINTAINING.md).
+- **The camera pulls in as the eye nears the floor, not at an angle** (2026-12-27): "it doesn't pull in at 0 degrees
+  but as the camera itself gets close to the floor. The intent is that the camera never is inside the floor, but it
+  is still possible to look up." ON BRANCH `claude/world-engine`: [engine/camera.md](engine/camera.md).
 - **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
   then adjusted. See [places](places.md).
 - **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn
