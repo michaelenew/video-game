@@ -18,6 +18,13 @@
 # (scripts/cargo.sh), so a short test need not wait for a gate to end. The
 # budgets keep the turn while they run: nothing is built beside them.
 #
+# The testers' tool, `play`, is two fifths of all test time and the line's
+# integrator runs it again on every merge, so a gate leaves its tests out
+# unless this change touches what it is made of: crates/play, eye, tend, hunt, regions or sound (against the line it was
+# last merged with), or GATE_PLAY=1. Lint still covers it. A change to the world
+# that breaks `play` is found at the integrator's: `./scripts/test-all.py -p play`
+# is the one command for that (2026-12-27; docs/world/ops/first-measure.md).
+#
 # A missed frame budget is reported on its own line and fails nothing, as in
 # versus-check (docs/world/decisions/0004_an_honest_timing_gate.md); rerun
 # `./scripts/test-all.py --timed` with nothing else running to judge it.
@@ -36,6 +43,14 @@ if command -v flock >/dev/null; then
 fi
 start=$SECONDS
 fails=()
+workspace=(--workspace)
+play_depends=(crates/play crates/eye crates/tend crates/hunt crates/regions crates/sound) # what `play` is built from
+line=origin/claude/world-engagement-plan-x5amk6
+if [ "${GATE_PLAY:-0}" != 1 ] && base=$(git merge-base HEAD "$line" 2>/dev/null) &&
+  [ -z "$(git diff --name-only "$base" -- "${play_depends[@]}"; git status --porcelain -- "${play_depends[@]}")" ]; then
+  workspace=(--workspace --exclude play)
+  echo "gate: the tests of play are left out: nothing it is made of (play, eye, tend, hunt, regions, sound) changed since $(git rev-parse --short "$base") (GATE_PLAY=1 runs them)"
+fi
 
 step() { # step <name> <log> <command...>
   local name="$1" log="$2" from=$SECONDS
@@ -66,14 +81,14 @@ beside=$!
 # run again (scripts/test-all.py, --changed). GATE_ALL=1 runs every one.
 unchanged=(--changed)
 [ "${GATE_ALL:-0}" = 1 ] && unchanged=()
-step tests target/gate-tests.log nice -n 10 ./scripts/test-all.py --not-timed ${unchanged[@]+"${unchanged[@]}"} || fails+=(tests)
+step tests target/gate-tests.log nice -n 10 ./scripts/test-all.py --not-timed "${workspace[@]}" ${unchanged[@]+"${unchanged[@]}"} || fails+=(tests)
 tail -n 16 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
 wait "$beside" || fails+=("lint or browser check")
 budgets() {
   if command -v flock >/dev/null; then
-    CARGO_NO_WAIT=1 flock -o "$main/target/.building" ./scripts/test-all.py --timed --workspace
+    CARGO_NO_WAIT=1 flock -o "$main/target/.building" ./scripts/test-all.py --timed "${workspace[@]}"
   else
-    ./scripts/test-all.py --timed --workspace
+    ./scripts/test-all.py --timed "${workspace[@]}"
   fi
 }
 if step "frame budgets" target/gate-timing.log budgets; then

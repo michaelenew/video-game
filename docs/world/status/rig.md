@@ -25,6 +25,7 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
+**OPERATIONAL EFFICIENCY, 2026-12-27 (all on the line but the last): 1 page load 33 to 45 min -> 13 (quick) / 35 (--full); 6 picture builds 91-150 s -> 7-13 s; 2 quick page build 376-512 s -> 20-25 s (whole quick load 8 min 29 s); 5 the lock in cargo.sh, held for builds only; 3 the gate leaves out `play` (747-818 s -> 586 s); 4 `scripts/places.sh`, several places in one start; versus-check measured 69 s. Last, offered: tend, hunt, regions and sound count as play. Faults found and mended: the quick picture build ran the simulation at half speed (profile.sh now builds whole). Table: docs/world/ops/first-measure.md.**
 **STANDING JOB from 2026-12-26 21:04Z (the owner, by the coordinator): how long everything that runs often takes.** Measure:
 docs/world/ops/first-measure.md. `python3 rig/ops/times.py` reads a machine's own logs; `rig/ops/behind.sh` says which leads are
 behind the line. Mends, in the agreed order: **1 the page load in two forms (on the line: 33 to 45 min -> 13)**; 6 picture builds that keep
