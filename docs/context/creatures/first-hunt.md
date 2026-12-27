@@ -23,6 +23,6 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 
 ## Branch claude/world-creatures (parked 2026-12-26)
 
-- The first attempt: one animal with the teacher's body (row 30), its flash only, 2.5x health, 420 frames spent after
+- One animal with the teacher's body (row 30), its flash only, 2.5x health, 420 frames spent after
   each, on the South Bank (there: `docs/world/creatures/first-hunt.md`, `first-hunt/wip.patch.txt`, `crates/sim/tests/first_hunt.rs`). Only scripts fought it; its figures
   predate class changes. Its site (Hearth and the valley) is ruled out; the camp is the place.

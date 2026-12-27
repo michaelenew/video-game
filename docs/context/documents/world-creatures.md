@@ -1,7 +1,7 @@
 # `docs/world/creatures/`: animals, the generator, magic
 
 What is built in code is on [creatures](../creatures.md); this lists the papers. Dates are 2026.
-Many say "nothing here is built": for the proposals below that was true when written.
+The proposals below are choices for the owner unless the row says built.
 
 ## Hand-designed Underfall animals
 

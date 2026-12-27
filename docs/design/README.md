@@ -7,6 +7,11 @@ Everything currently decided, proposed, or parked, in one place. This supersedes
 jumps should feel, and what is still open about progression and story -- is
 [intent](intent.md); every other document serves it.
 
+**Where a run starts, and what is newest** (2026-12-27): a run with no settings opens the front
+screen, and Play is a recruit in the Underfall. The valley is under the front screen's More and is
+a parts bin for new work (2026-12-26). The Underfall, the generated creatures and the work now open
+are indexed in [`docs/context/`](../context/README.md).
+
 **Start here:** [combat kernel](combat-kernel.md) → [controls](controls.md) →
 [ability spec](ability-spec.md) → a class kit. For implementation, see
 [architecture](architecture.md); before touching anything that is *pointed at
@@ -167,7 +172,7 @@ function of the frame, so it is seen without being simulated.
 
 **Every class has a tutorial hall** ([tutorials.md](tutorials.md), 2026-10-23): `--tutorial reaver` (`?tutorial=reaver`) or the Esc menu's Tutorials row. A premise room, a room per click and one for the keys -- each move tried once, a box ticked and a count kept, a word on whether it landed -- then the advanced rooms, one technique each. The dummy follows you room to room; Tab walks you into the next class's hall.
 
-**The game starts in the valley** ([valley.md](valley.md)): Hearth's square, with every creature a room off the climb, behind its tier's waystone -- one map you walk, since 2026-10-09 ([atlas.md](atlas.md)). `--versus` starts the proving ground instead, and `--open` lights every waystone.
+**The valley** ([valley.md](valley.md)) is under the front screen's More, and `--valley` starts in it: Hearth's square, with every creature a room off the climb, behind its tier's waystone -- one map you walk ([atlas.md](atlas.md)). `--open` lights every waystone. It is not where new work goes (2026-12-26).
 
 **Fighting each other has places of its own** ([versus.md](versus.md), 2026-10-21): four floating duel stages where knocking someone off the edge wins the round, and five King of the Hill maps -- a capture point held until the other side takes it, the side that holds it longest winning. `Shift+N` and the Esc menu step through them; `--arena anvil` (or `ziggurat`, `caldera`, `twin_isles`, `quarry`, `glacier`, `delta`, `gorge`, `henge`) starts on one. **Since 2026-11-02 they are built to [fight-spaces.md](fight-spaces.md)**: the hill maps are five reaches long with three levels and something that moves you, the floating stages are islands spread over two reaches, with a recovery updraft. **A five-point map** (2026-11-03, versus.md §1, §3a): the Kilnworks, 238 m of brick works with five points in a row; a side takes only the next point along its line, respawns a point behind its front, and wins by owning all five. **Every versus round opens with a fifteen-second pick** (2026-10-22): choose and try a class with nobody able to hurt anybody, `Enter` when ready, and the classes are locked for the round. Anywhere else a class change recasts only the player who asked, where they stand -- it never resets anybody ([versus.md](versus.md) §1).
 
@@ -204,18 +209,18 @@ and the trophy list. The range (`--arena range`) is the dev arena with one of ev
 | [critters.md](critters.md) | Small bodies and packs: the 48-byte critter (a box on its feet), the pack brain (glance, ring, tokens, leader, morale, spawning, a monster's pack, standing on a creature), the aim change that makes a knee-high body hittable, `critcheck`, and **the recipe for a pack creature** | **Built 2026-10-01** (bestiary P3, A1, A2); the Ridgeback and versus pinned bit for bit |
 | [hazards.md](hazards.md) | The hunt's shared machinery: the lore (one region of the snapshot each fight lays out), floor hazards, perception and hearing, the one fall rule, defended things, creatures against solids, the eye under a ceiling, lengths across the valley, the dev sentinel, and **the recipe for a creature's share of it** | **Built 2026-10-01** (bestiary P4, P5, P6's falls, P7, A5); the Ridgeback and versus pinned bit for bit |
 | [versus.md](versus.md) | **Versus modes**: floating duel stages with a ring-out pit, and King of the Hill -- the point, the lock, captures, both sides' clocks, overtime, respawns, sides that cannot hurt their own; the seven stages and what each is built to have | **Built 2026-10-21**, unplayed |
-| [fight-spaces.md](fight-spaces.md) | **Room to fight**: a place measured in the game's own units -- a reach (25 m) and a jump (3.9 m) -- and the rules a fight space is built to: an "away" past a reach, three rings round the objective each with something in it, levels a jump and a half apart, every level two ways up, every structure a verb, something that moves you; `--bin fightspace` measures every fight | **Proposed 2026-11-02**; the hill maps and floating stages rebuilt to it, unplayed |
+| [fight-spaces.md](fight-spaces.md) | **Room to fight**: a place measured in the game's own units -- a reach (25 m) and a jump (3.9 m) -- and the rules a fight space is built to: an "away" past a reach, three rings round the objective each with something in it, levels a jump and a half apart, every level two ways up, every structure a verb, something that moves you; `--bin fightspace` measures every fight | **In force** (2026-11-02): the hill maps and floating stages are built to it, unplayed |
 | [arenas.md](arenas.md) | An arena is a table: bounds, solids (ceilings included), floor materials, spawns; the picker (`--hunt <creature>`, `--arena`, `H` / `Shift+H` on the wire); **the recipe for adding one** | **Built 2026-10-01** (bestiary P2, world W0); the proving ground pinned bit for bit |
 | [creatures/](creatures/) | One design per creature: [Gnawers](creatures/gnawers.md) (**built 2026-10-01**: `--hunt gnawers`, the Commons; §13 is where it landed), [Hornback herd](creatures/hornback.md) (**built 2026-10-01**: `--hunt hornback`, the low meadow, and `--hunt hornback-escort`, the crossing; §13 is where it landed), [Sandmaw](creatures/sandmaw.md) (**built 2026-10-01**: `--hunt sandmaw`, the Pan; §13 is where it landed), [Mireback](creatures/mireback.md) (**built 2026-10-01**: `--hunt mireback`, the Mire; §13 is where it landed), [The Pair](creatures/the-pair.md) (**built 2026-10-01**: `--hunt pair`, the Den; §13 is where it landed), [Broodmother](creatures/broodmother.md) (**built 2026-10-01**: `--hunt broodmother`, the Hollows; §13 is where it landed), [Galewing](creatures/galewing.md) (**built 2026-10-01**: `--hunt galewing`, the Cliffs; §13 is where it landed), [Veilstalker](creatures/veilstalker.md) (**built 2026-10-01**: `--hunt veilstalker`, the Ashwood; §13 is where it landed), [Mantis](creatures/mantis.md) (**built 2026-10-01**: `--hunt mantis`, the Shrine; §13 is where it landed), [Siegeshell](creatures/siegeshell.md) (**built 2026-10-01**: `--hunt siegeshell`, the Last Valley; §13 is where it landed) | All ten built: the Gnawers, the Hornback herd, the Mireback, the Sandmaw, the Pair, the Broodmother, the Galewing, the Veilstalker, the Mantis and the Siegeshell |
 | [level-design.md](level-design.md) | **The standard every place is built to** (L1-L13): a run-up and freedom before a boss, the goal seen early, room for the camera, walls that are land or thick enough to hold it, clear starts, whole kits, scale against the whole kit, nothing a picture of something, judged from the fighter's camera, an optional climb pays, height reached with the moves everyone has, a thing in the way is a step or a barrier that holds | **Standard 2026-11-02**, L11-L12 2026-11-03, L13 2026-11-04 |
 | [monster-design.md](monster-design.md) | **The standard every creature is built to** (M1-M6): whole before it is in play, the bestiary's contract, one line and a number for the fight, real damage for every class, sized against the whole kit, the hunter's report first | **Standard 2026-11-02** |
 | [delivery.md](delivery.md) | **How broad work is built and handed over** (D1-D6): plan, rough and playable, polish; a small whole over a large half; the play check (`view::camcheck`, `tests/spawns.rs`); load it first; the report, naming the principles followed | **Standard 2026-11-02** |
-| [opening.md](opening.md) | **The opening**: a prison cell instead of the town square, a run-up through open ground, and the first fight, where the monster owns the floor and you own everything above it; brought down from its back, not its feet; scale against the whole kit; the first blockout and the standards it broke | **Built 2026-11-03, rough** (`--hunt warden`, the Esc menu's World section; [map](gallery/opening/plan.svg), [pictures](gallery/opening/README.md)): the cell, the cut, the yard, the ravine and causeway, the keep with its gate and steps to the rampart; the Warden sleeps in it until you come in, a creature on the Ridgeback's body at 1.5x with its own hide and floor moves. Walked by every mover, camera-checked, hunter-measured; unplayed |
+| [opening.md](opening.md) | **The opening**: a prison cell instead of the town square, a run-up through open ground, and the first fight, where the monster owns the floor and you own everything above it; brought down from its back, not its feet; scale against the whole kit; the first blockout and the standards it broke | **SUPERSEDED** (2026-12-23) by [the plan](plans/world-engagement.md) §2g and [direction](../world/first-hour/direction.md): you are a recruit, not a prisoner. Its blockout is still in the game (`--hunt warden`, the Esc menu's World section; [map](gallery/opening/plan.svg), [pictures](gallery/opening/README.md)): the cell, the cut, the yard, the ravine and causeway, the keep with its gate and steps to the rampart; the Warden sleeps in it until you come in, a creature on the Ridgeback's body at 1.5x with its own hide and floor moves. Walked by every mover, camera-checked, hunter-measured; unplayed |
 | [tutorials.md](tutorials.md) | **Tutorial halls**: one per class on offer -- the premise, every click in order (floor, hold, air, takeoff), the keys, then advanced rooms one technique each; area-triggered rooms, a checklist with a count for practice, Hit or missed; how a task is read off two frames and the proxies chosen | **Built 2026-10-23**, unplayed |
 | [courses.md](courses.md) | **Jump courses**: nine hand-authored floating-island courses to play (two easy; the Spiral, the Falls, the Slalom, the Fork and the Waterfall -- the valley's basalt cliff, also on its road -- hard; the Spire and the Gulf barely possible -- every tier an unplayed guess; `--arena falls`, `N` steps through them), big jumps in them for the class mechanics, the Reach (a proving ground of marked distances, `--arena reach`), the corner-clip fix, and the round-two/three measuring tools kept but not used as design inputs | **Built 2026-10-03, hand-authored 2026-10-04, big jumps and the Reach 2026-10-04, the Waterfall 2026-10-10**; for play |
 | [world.md](world.md) | For now: separate arenas picked from the dev harness, with trophies and tempered rematches. Later: a valley of places joined by trails | **Decided in part, 2026-09-30**; W0 (the picker), W1 (trophies) and W2 (tempers) built 2026-10-01; the valley built 2026-10-08, as [valley.md](valley.md) |
 | [atlas.md](atlas.md) | **One map, read a tile at a time**: places laid out on one map with their doorways cut, square tiles so a query reads only what is near it (no 64-box cap on the map), the world running in the coordinates of the place it is in and moving with the fighters, rooms whose hunts start when you walk in, and distance loading in the renderer | **Built 2026-10-09**, unplayed; every doorway walked by a test, SyncTest clean across a crossing |
-| [valley.md](valley.md) | **The valley**: where the game starts now. Hearth, its Ring for fighting each other, and five reaches climbing to the Saddle, the creatures' arenas as rooms off them; seams you walk into together, waystones lit by what the pair has beaten, cairns, no dying and no friendly fire outside the Ring, climbs by ledge and wall jump (no vines since 2026-10-16), the routes to the High Plane at the Sky Road's difficulty and two past it -- the Crown and the High Line -- sized to need a class's tools (2026-10-20, §3), updrafts, and the replay's report of a pair's run | **Built 2026-10-08**, unplayed |
+| [valley.md](valley.md) | **The valley** (under the front screen's More; not where new work goes, 2026-12-26): Hearth, its Ring for fighting each other, and five reaches climbing to the Saddle, the creatures' arenas as rooms off them; seams you walk into together, waystones lit by what the pair has beaten, cairns, no dying and no friendly fire outside the Ring, climbs by ledge and wall jump (no vines since 2026-10-16), the routes to the High Plane at the Sky Road's difficulty and two past it -- the Crown and the High Line -- sized to need a class's tools (2026-10-20, §3), updrafts, and the replay's report of a pair's run | **Built 2026-10-08**, unplayed |
 | [architecture.md](architecture.md) | Rust workspace, determinism, rollback | Decided |
 | [web.md](web.md) | The browser build: what a page cannot do, and what it does instead; playing a friend from a link (rooms on public brokers, WebRTC, the three seams in `net::meet`), sealed rooms, and a desktop joining a page's room | Decided; rooms built 2026-10-03, sealed and open to desktops 2026-10-05 |
 | [animation.md](animation.md) | The skeleton, authoring clips, the hub | Decided |
@@ -279,7 +284,7 @@ character progression.
 
 ## 6 · Implementation
 
-Rust, eight crates, simulation as a pure function. See
+Rust, one workspace, simulation as a pure function. See
 [architecture.md](architecture.md). All six classes have their mechanic and at
 least three exemplar moves -- nineteen on the Champion, seven on the
 Elementalist, six on the Dual mage, five on the Blood mage and four on the
@@ -297,6 +302,13 @@ crates/anim   Animation factory: recipes, the solver, contact sheets. See animat
 crates/hunt   A scripted hunter (a plan per creature, a class layer for every class) and the report that judges it; the sparring bot.
 crates/manual Every command, key and flag. No dependencies, so help is instant.
 crates/web    The browser: the playable page, and the frame-data tool.
+crates/look   Colour, skies, palettes and brush strokes, with no engine.
+crates/sound  Every sound, derived from the simulation's numbers.
+crates/strokes  look's brush compiled again, to keep builds fast.
+crates/play   The game as lines of text, for agent testers.
+crates/eye    A small software renderer for play's pictures.
+crates/tend   The morph, as play and game read it.
+crates/regions  Per-region checksum books for an open world.
 ```
 
 **Requires Rust 1.85+** (Bevy 0.16's MSRV). `rustup update` if Cargo complains about
@@ -388,6 +400,9 @@ decision, and belongs in a test.
 
 ## 8 · Next
 
+The current order of work is [`docs/context/roadmap.md`](../context/roadmap.md); what follows is
+what the kits and the hand-built cast still owe.
+
 1. **Review the bestiary, and play it.** Eleven creatures, their arenas, trophies and tempers
    are built and nobody has played them: [review.md](review.md) is the way through, one command
    per fight and every open question by ID. Answering the `C` items (decisions made on your
@@ -408,8 +423,5 @@ decision, and belongs in a test.
    4-frame parry window is findable by a human. **It has a chime now** ([sound.md](sound.md),
    2026-10-08): the whole voice is derived and nobody has heard it, and sound.md §7 is the
    listening list, the parry first.
-5. **Walk the valley with a friend** ([valley.md](valley.md)): built 2026-10-08 and where the
-   game now starts. Record the run (`Y`) and send it; the replay's report says how long each
-   reach took and where you fell. `--open` lights every waystone for a walk without the fights.
-6. Fill out the kits beyond three moves per class.
-7. **Arena size and shape** for versus.
+5. Fill out the kits beyond three moves per class.
+6. **Arena size and shape** for versus.

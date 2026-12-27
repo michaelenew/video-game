@@ -3,6 +3,9 @@ status: proposed; cast accepted 2026-09-30
 proposed: 2026-09-30
 ---
 
+> This is the contract and the hand-built cast. Generated creatures, which the new world uses, are in
+> [`docs/context/creatures.md`](../context/creatures.md).
+
 # The bestiary — ten creatures after the Ridgeback
 
 The Ridgeback proved one monster fight can be good, and [monsters.md](monsters.md)

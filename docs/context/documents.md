@@ -2,13 +2,14 @@
 
 The repository holds several hundred Markdown documents. Specifications (`docs/design/`), a paper
 trail of the world build (`docs/world/`), the 2016-2019 archive (`docs/archive/`) and a few README
-files. Many were true when written and are not now. This page says which to read; the pages under
+files. Some are superseded or are records of one work round. This page says which to read; the pages under
 [documents/](documents/design.md) give one line for every document or folder.
 
 **How the states were judged** (2026-12-27): from each document's own front matter and dates, the
 context pages ([intent](intent.md), [streams](streams.md) and the subject pages), and spot checks
 of the code. No document was checked line by line. "State not verified" means exactly that.
-**States:** CURRENT, PARTLY STALE (what part), SUPERSEDED BY, HISTORY. Dates are 2026.
+**States:** CURRENT, SUPERSEDED (wholly or in part), HISTORY (a record of its date, not current truth),
+STALE (what is wrong; owed a clean-up). Dates are 2026.
 
 ## The full catalogue
 
@@ -25,7 +26,7 @@ of the code. No document was checked line by line. "State not verified" means ex
 
 | # | Document | Why, and what to watch for |
 | --- | --- | --- |
-| 1 | [CLAUDE.md](../../CLAUDE.md) | The load-bearing rules, each with its test. A few counts in it lag (below). |
+| 1 | [CLAUDE.md](../../CLAUDE.md) | The load-bearing rules, each with its test. |
 | 2 | [context/README.md](README.md), with [intent](intent.md) and [streams](streams.md) | What the owner wants now and which work is open. |
 | 3 | [plans/world-engagement.md](../design/plans/world-engagement.md) | The accepted world plan. §2g and the dated sections after it hold the owner's rulings; later beats earlier. §3 is the creature standard. |
 | 4 | [first-hour/direction.md](../world/first-hour/direction.md) | What the new player's first hour is (12-26). |
@@ -38,29 +39,14 @@ of the code. No document was checked line by line. "State not verified" means ex
 
 Then the kit, creature or place page for the work in hand.
 
-## Documents known to mislead
+## Traps in the documents
 
-| Document | What it says | What is true |
-| --- | --- | --- |
-| [design/README.md](../design/README.md) | The game starts in the valley, in Hearth; `opening.md` is listed as the opening; "eight crates". | A run with no settings opens the front screen, and Play is a recruit in the Underfall (`crates/game/src/front.rs`). The valley is scrap as a base (12-26). `crates/` holds fifteen. The map barely mentions the Underfall or the bred creatures. |
-| [design/valley.md](../design/valley.md) | "The valley is where the game starts"; a run starts in Hearth. | Same as above. The valley is under the front screen's More. It is a parts bin (12-26). |
-| `crates/manual/src/lib.rs` (about line 578, the valley's blurb) | "A run starts in Hearth". | The same file, about line 224, says the front screen's Play is a recruit in the Underfall. |
-| [design/opening.md](../design/opening.md) | You wake in a prison cell; climb; first fight. | SUPERSEDED BY plan §2g and first-hour/direction. You are a recruit, not a prisoner (12-23). |
-| [lead-brief.md](../world/lead-brief.md) | Early sections: pace rules of 12-06; the player wakes a prisoner (12-15 section). | Later dated sections override. Recruit, not prisoner (its own 12-23 section). Fleet pacing: take [intent](intent.md) §7. |
-| [backlog.md](../world/backlog.md), [lures-brief.md](../world/lures-brief.md), [systems/brief-01](../world/systems/brief-01-novice-and-looting.md) | The prisoner premise. | Dropped 12-23. |
-| [first-hour/plan.md](../world/first-hour/plan.md) | "Nothing of it is built"; you never fail a course. | Courses, camp and hints are BUILT (12-27), and courses do send you back. |
-| [first-hour/harrow/README.md](../world/first-hour/harrow/README.md) | "Nothing is built". | The camp is built (`crates/sim/src/harrow/`, 12-27). |
-| [intro/script.md](../world/intro/script.md) | "Nothing here is built". | Parts are built behind developer switches; the scene is PAUSED. See [intro-scene](first-hour/intro-scene.md). |
-| [front-door/README.md](../world/front-door/README.md) | A plan; "nothing is built". | Built 12-24 and 12-25 ([front-door/built](../world/front-door/built/README.md)). |
-| CLAUDE.md and [atlas.md](../design/atlas.md) | The valley is eighteen places (CLAUDE.md); 37 places (atlas.md). | Count not verified. A test comment (`crates/sim/tests/budget.rs`, about line 378) also says eighteen. |
-| CLAUDE.md "The Underfall's dozen"; [generator/fights.md](../world/creatures/generator/fights.md) | A dozen bred kinds. | 33 Underfall kinds, four awake at once. CLAUDE.md's 448 bytes for the pool is last logged as 496 (cap 512). |
-| [exploration/SUMMARY.md](../design/exploration/SUMMARY.md) | 0005 (sound) "Next: the sound crate"; 0046 "prototype only". | Sound was built 10-08 ([sound.md](../design/sound.md)). 0046's own head says steps 1 to 4 are drawn, behind `--heave`. |
-| [exploration/](../design/exploration/SUMMARY.md) numbering | A number names one note. | 0005, 0016 and 0039 are each used twice, 0015 three times. Cite by file name. |
-| [decisions/](../world/decisions/) numbering | The same. | 0001, 0002 and 0003 are each used several times. |
-| [docs/world/README.md](../world/README.md) | Status files are "short, current". | They are long logs; only the newest entries are current. |
-| [design/web.md](../design/web.md) "Rooms are two players" | | May be out of date (rooms take drop-ins in `crates/net`); not verified. |
-| [rig/README.md](../../rig/README.md) | The session hook builds only `play`. | The hook now runs `warm.sh`. |
-| [review.md](../design/review.md) `CLASS-*` findings, [gallery](../design/gallery/README.md) | How classes fare against creatures; pictures. | Measured and taken 10-01, before most kit rewrites; re-measure. |
+| Document | The trap |
+| --- | --- |
+| [exploration/](../design/exploration/SUMMARY.md) numbering | 0005, 0016 and 0039 are each used twice, 0015 three times. Cite by file name. |
+| [decisions/](../world/decisions/) numbering | 0001, 0002 and 0003 are each used several times. |
+| [lead-brief.md](../world/lead-brief.md) | Later dated sections override earlier ones. For pace, take [intent](intent.md) §7. |
+| [review.md](../design/review.md) numbers, [gallery](../design/gallery/README.md) pictures | Measured and taken 10-01, before most kit rewrites: measure again. |
 
 ## Rules of thumb
 

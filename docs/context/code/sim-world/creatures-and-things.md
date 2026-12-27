@@ -24,7 +24,7 @@ Specification: [species.md](../../../design/species.md), one page each in `docs/
 | `monster.rs`, `beast.rs` | 3,740 / 690 | The body, moves, mind and riding; bones and parts | [monsters.md](../../../design/monsters.md) |
 | `climb.rs` | 720 | Creatures getting up and down ledges as a move | module header |
 | `critter.rs`, `pack.rs` | 890 / 1,810 | Small bodies (48 bytes, `MAX_CRITTERS`) and one brain for a pack | [critters.md](../../../design/critters.md) |
-| `family/` | 1,100 | One hand-made skeleton, many species by a table of proportions. IN USE: the Brackenmaw is a cut of `family/hound.rs` and the Lakestilts are drawn from the wader cut (the header still calls it a spike) | [decision 0106](../../../world/decisions/0106_bodies_by_family.md) |
+| `family/` | 1,100 | One hand-made skeleton, many species by a table of proportions. IN USE: the Brackenmaw is a cut of `family/hound.rs` and the Lakestilts are drawn from the wader cut | [decision 0106](../../../world/decisions/0106_bodies_by_family.md) |
 | `meadow.rs` | 1,010 | Far animals as 32-byte records outside the snapshot; `UNDERFALL` herds | [exploration 0039](../../../design/exploration/0039_many_lives.md) |
 | `perception.rs`, `noise.rs` | 140 / 290 | What a glance may see and hear | [bestiary.md](../../../design/bestiary.md) |
 | `pursuit.rs` | 170 | How a chase ends, for every creature | module header |

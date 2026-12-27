@@ -1,5 +1,7 @@
 # Getting the bred creatures into the world: what exists
 
+> The "Landed" parts say what is in the game; the map above them was written before the build.
+
 2026-12-17. Read-only map for the next slice: the Underfall's baked dozen spawned in the `World`, drawn, and fought by a
 test hunter (at least three of them). Every number below was measured on this head with `--release`, or read from the
 file cited. Estimates are marked **est.** Probe programs that measured sizes and times live outside the repo, in

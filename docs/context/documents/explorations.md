@@ -39,7 +39,7 @@ where one and a specification differ, the specification wins. Their own index is
 | [0026](../../design/exploration/0026_gear_tiers.md) | Four gear tiers | Silhouette, then material, then light. | Art samples only |
 | [0027](../../design/exploration/0027_contours.md) | Parts shaped like what they are | Contoured cylinders grown on bones. | Built (Ridgeback); owner not satisfied, see 0030 |
 | [0028](../../design/exploration/0028_distant_detail.md) | Memory and cost of far things | Levels of detail from the skeleton. | Built |
-| [0029](../../design/exploration/0029_networking_at_scale.md) | Networking for a world | Three tiers by distance; peer to peer only, eight to a fight. | Plan (10-25); how far built not verified |
+| [0029](../../design/exploration/0029_networking_at_scale.md) | Networking for a world | Three tiers by distance; peer to peer only, eight to a fight. | Plan (10-25); the load harness is built, the rest not verified |
 | [0030](../../design/exploration/0030_a_target_body.md) | What should the grown body aim at? | A hand-formed Ridgeback target. | Built as art (10-23) |
 | [0031](../../design/exploration/0031_two_more_targets.md) | Two more targets | Galewing and Mantis; parts taught by rule. | Built 10-24 |
 | [0032](../../design/exploration/0032_growing_crossbreeds.md) | Grow crossbred skeletons | How growing works and where it fails. | Built 10-24 |
@@ -50,7 +50,7 @@ where one and a specification differ, the specification wins. Their own index is
 | [0037](../../design/exploration/0037_dual_mage_the_razor_edge.md) | Dual mage's v1 | Her magic is aimed at her. | Built 11-04; see dated notes in dual-mage.md |
 | [0038](../../design/exploration/0038_blood_mage_the_world_bleeds.md) | Blood mage's v1 | Whatever she cuts bleeds and grows. | Slice 1 built 11-04, reworked from play to 11-07 (kit); later slices not verified |
 | [0039 advancement](../../design/exploration/0039_class_advancement.md) | Novice, then subclasses (12-15) | Ideas and the owner's first answers. | Not built |
-| [0039 lives](../../design/exploration/0039_many_lives.md) | Far animals cheaply (12-07) | Two designs, a spike to choose. | Note says not built; the Meadow was later built (decision 0007) |
+| [0039 lives](../../design/exploration/0039_many_lives.md) | Far animals cheaply (12-07) | Two designs, a spike to choose. | The Meadow is built (decision 0007) |
 | [0040](../../design/exploration/0040_reaver_setups_and_cash_ins.md) | Reaver as setup assassin (12-15) | Full tally bursts; the Sentence. | Built |
 | [0041](../../design/exploration/0041_the_ability_layer.md) | Bigger abilities over the clicks (12-20) | Each priced in a currency. | Layer not built; one ability a class exists (12-26) |
 | [0042](../../design/exploration/0042_ability_concepts/README.md) | Three abilities a class, with art (12-22) | Concepts; late means big. | Not built, nothing decided |

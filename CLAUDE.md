@@ -214,7 +214,7 @@ The full specification is [`docs/design/aiming.md`](docs/design/aiming.md).
 
 ## The valley is one map: ask the terrain, never walk a table
 
-Since 2026-10-09 the valley is one map of eighteen places
+Since 2026-10-09 the valley is one map of some forty places
 ([`docs/design/atlas.md`](docs/design/atlas.md)), indexed in 16 m tiles by
 [`crates/sim/src/atlas.rs`](crates/sim/src/atlas.rs). **Any question about
 the ground goes through `arena::Terrain`** -- `World::terrain()`, or
@@ -304,10 +304,10 @@ promises (`Stage::ways`) is walked by every mover in `tests/versus.rs`.
 
 ## Bred creatures are two halves: a record in the snapshot, a body outside it
 
-The Underfall's dozen (`crates/sim/src/breed/world.rs`,
+The bred creatures, the Underfall's 33 kinds and the Great Wood's (`crates/sim/src/breed/world.rs`,
 [`docs/world/creatures/generator/into-the-world.md`](docs/world/creatures/generator/into-the-world.md))
-are in the `World` as **four `Live` records and a bit per kind that has died (a
-`u64`) -- 448 bytes, `World::bred`, under the engine lead's 512 B ceiling** -- and
+are in the `World` as **four `Live` records, a bit per kind that has died, their
+wounds and two carcasses -- `World::bred`, at most the engine lead's 512 B ceiling** -- and
 a dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
 has no position to shift. **The four awake are the four nearest a fighter**
 (`Pool::tend`); a swarm is one record drawn as many (`world::swarm_of`). The derived half (the `Actor`, 31 KB, and the lean

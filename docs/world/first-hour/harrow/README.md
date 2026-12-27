@@ -1,6 +1,6 @@
 # The hunters' camp under Harrowgate's wall: the plan (2026-12-26)
 
-For the owner's words: "a camp outside city walls so we don't have to build an entire city, but not hearth, and not the valley." Nothing is built. The
+For the owner's words: "a camp outside city walls so we don't have to build an entire city, but not hearth, and not the valley." **The camp is built** (`crates/sim/src/harrow/`, 2026-12-27); this is the plan it was built from. The
 pictures are a stand-in drawn by `sketch.py`: shapes and sizes, not looks.
 
 ![Arriving by the road; the start line; from the fire; back from the far end](eyes.jpg)

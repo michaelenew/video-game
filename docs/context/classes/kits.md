@@ -31,7 +31,7 @@ Abilities are pressed by a developer's `0` (or `X` in `SHOT_PRESS`), by no playe
 - **Read**: [kits/shadow-reaver.md](../../design/kits/shadow-reaver.md),
   [0014 marks and throws](../../design/exploration/0014_shadow_reaver_marks_and_throws.md).
   [shadow-reaver-v2.md](../../design/shadow-reaver-v2.md) and its
-  [plan](../../design/plans/shadow-reaver-v2.md) are the older shape (leash, carry): history.
+  [plan](../../design/plans/shadow-reaver-v2.md) describe a leash and carry that the game does not have.
 - **Known gap (REAVER-5, the owner's to rule)**: her dash, whirl and dodge still cross 50-75 m gaps
   in the lab search, so movement sections are not yet harder for her.
 - **Code**: `moves::reaver`; `crates/sim/src/shadow.rs`; `aim::lever_to`. Model `art/reaver/`.
@@ -60,7 +60,7 @@ Abilities are pressed by a developer's `0` (or `X` in `SHOT_PRESS`), by no playe
   [0038](../../design/exploration/0038_blood_mage_the_world_bleeds.md),
   [0021](../../design/exploration/0021_blood_mage_territory.md).
   [blood-mage.md](../../design/blood-mage.md) and [plans/blood-mage-v1.md](../../design/plans/blood-mage-v1.md)
-  are v1, superseded.
+  are v1: do not build from them.
 - **Code**: `moves::blood`; `crates/sim/src/ground.rs`, `state/bleeds.rs`, `thorns.rs`,
   `state/thorns.rs`; drawn by `crates/game/src/claimed.rs`. Move rows were retuned, not renamed, so
   some row names are older than what they now do (see kit §"Territory"). Model `art/blood_mage/`.

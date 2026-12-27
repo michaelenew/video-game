@@ -3,6 +3,8 @@ status: the review guide for the bestiary as built
 written: 2026-10-01
 ---
 
+> The numbers here were measured on 2026-10-01, before most kit rewrites: measure again before acting.
+
 # Reviewing the bestiary — a guide
 
 Ten creatures and the Ridgeback, their arenas, and a rudimentary world (an

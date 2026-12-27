@@ -1,8 +1,8 @@
 # The accepted world plan: what it promises that is not built
 
 Back to [roadmap](../roadmap.md). Source: [world-engagement.md](../../design/plans/world-engagement.md)
-(accepted 2026-12-06), with the owner's dated rulings. Its premise, order of work and seat rules have
-been overtaken in places: the newest word is in [intent.md](../intent.md) and
+(accepted 2026-12-06), with the owner's dated rulings. Where its premise, order of work or seat rules
+differ from newer words, take [intent.md](../intent.md) and
 [direction.md](../../world/first-hour/direction.md). The plan's phases (§8) were never formally
 closed; treat their exit tests as not run.
 
@@ -25,10 +25,10 @@ closed; treat their exit tests as not run.
 | Phase | What it promised | State |
 | --- | --- | --- |
 | 0 · The rig | Play tool, exam, report, the owner's first 20-minute calibration | Play tool BUILT ([operations.md](../operations.md)); a calibration against the owner is not recorded (state not verified). |
-| 1 · First ten minutes of the Underfall | A far, middle and near question; a hunt to watch | BUILT and since redesigned (roofed pit, climb, recruit). |
+| 1 · First ten minutes of the Underfall | A far, middle and near question; a hunt to watch | BUILT, as a roofed pit, a climb and a recruit. |
 | 2 · Many lives and floors | See above | PARTLY. |
 | S0, S1 · The Shelf's premise, the ride up | "The Moorings" chosen; the Strider ridden to the Stem | S0 done; the ride and the Strider are not built; the Shelf is PAUSED. |
-| 3 · Underfall's first hour | A camp, a whole district, about ten species, a skyfall | Not built as written; replaced by the first-hour order (roadmap §2). |
+| 3 · Underfall's first hour | A camp, a whole district, about ten species, a skyfall | Not built; the order in roadmap §2 stands instead. |
 | 4, S2 · Both tiers whole | About thirty animals a tier, three great ones | OWED in the plan; not scheduled. |
 | 5 · Polish pass | Both tiers start to end | OWED in the plan. |
 | 6 · The next tier and the way down | Designed from scratch | Not to be begun before phase 5. |
@@ -52,6 +52,6 @@ closed; treat their exit tests as not run.
 ## Older "for later" lists
 
 - [world.md](../../design/world.md) §7-8 (the valley's plan, 2026-09): no open terrain, no story, no
-  economy, creatures not meeting. Largely overtaken by the newer plan.
+  economy, creatures not meeting. The world plan above wins where they differ.
 - [regions.md](../../design/regions.md): region netcode is built and tested, but the game's session is
   still GGRS. Carrying creatures and effects in outcomes is the next step it names.

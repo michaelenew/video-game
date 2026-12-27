@@ -8,12 +8,12 @@ are on [world-creatures.md](world-creatures.md). Dates are 2026.
 
 | File | What it is | State |
 | --- | --- | --- |
-| [README](../../world/README.md) (12-06) | What the folders are for. | PARTLY STALE: status files are long, not short |
-| [lead-brief](../../world/lead-brief.md) (12-06 to 12-27) | What every lead reads; dated standing rules. | CURRENT in its later sections; early pace and premise superseded |
-| [backlog](../../world/backlog.md) (from 12-19) | Owner's requests that are not the current job. | PARTLY STALE: prisoner cutscene wording; item states not verified |
+| [README](../../world/README.md) | What the folders are for. | CURRENT |
+| [lead-brief](../../world/lead-brief.md) (12-06 to 12-27) | What every lead reads; dated standing rules. | CURRENT; later sections override earlier |
+| [backlog](../../world/backlog.md) (from 12-19) | Owner's requests that are not the current job. | CURRENT; item states not verified |
 | [wishes](../../world/wishes.md) (to 12-08) | Testers' "I wish I could". | HISTORY |
-| [for-the-owner](../../world/for-the-owner.md) (12-06) | Old questions to the owner. | HISTORY; current ones are in [streams](../streams.md) |
-| [lures](../../world/lures.md), [lures-brief](../../world/lures-brief.md) (12-16) | Round 1 of pulls on the Underfall and the standing brief. | HISTORY as results; the method stands. Brief has the prisoner premise |
+| [for-the-owner](../../world/for-the-owner.md) (12-06) | Questions to the owner as of 12-06. | HISTORY; current ones are in [streams](../streams.md) |
+| [lures](../../world/lures.md), [lures-brief](../../world/lures-brief.md) (12-16) | Round 1 of pulls on the Underfall and the standing brief. | HISTORY as results; the method stands. Banner: its prisoner premise is superseded |
 | [lures3-ideas](../../world/lures3-ideas.md), [-h1](../../world/lures3-ideas-h1.md), [lures3-trials](../../world/lures3-trials.md), [stops4](../../world/stops4-ideas-h.md), [stops6](../../world/stops6-ideas-h.md), [up4](../../world/up4-ideas-h.md), [fall-lures-a](../../world/fall-lures-a.md), [-b](../../world/fall-lures-b.md) (12-16 to 12-18) | Idea lists and trials for stops and lures. | HISTORY |
 | [marks7](../../world/marks7.md) (12-18) | Landmarks in view. | HISTORY |
 | [novice-one-way](../../world/novice-one-way.md) (12-16) | Where the Novice could not get back from. | HISTORY |
@@ -25,7 +25,7 @@ are on [world-creatures.md](world-creatures.md). Dates are 2026.
 
 | Folder | What it is | State |
 | --- | --- | --- |
-| [first-hour/](../../world/first-hour/direction.md) | `direction.md` (owner's words, 12-26), `plan.md`, `harrow/` (the camp), `courses/dictionary.md` (12-27) and course films. | direction and dictionary CURRENT; plan and harrow say "nothing built" and are PARTLY STALE |
+| [first-hour/](../../world/first-hour/direction.md) | `direction.md` (owner's words, 12-26), `plan.md`, `harrow/` (the camp), `courses/dictionary.md` (12-27) and course films. | CURRENT |
 | [status/](../../world/status/coordinator.md) | A log each for coordinator, underfall, engine, systems, rig (to 12-27), creatures, look (12-26), shelf (12-23), and `attack-look.md` (12-21, mended). | Newest entries CURRENT; heads often old |
 | [decisions/](../../world/decisions/) | Numbered calls with evidence (12-06 to 12-16). | HISTORY of calls; later rulings overturn some |
 | [numbers/special-hits](../../world/numbers/special-hits.md) (12-26) | What a "!" damage number marks. | CURRENT |
@@ -33,7 +33,7 @@ are on [world-creatures.md](world-creatures.md). Dates are 2026.
 | [hud/](../../world/hud/README.md), [bars/](../../world/bars/README.md), [loot/](../../world/loot/README.md), [voice/](../../world/voice/README.md) (12-23/24) | Tiles, creature health bars, loot beacons, hunter's lines on screen, with faults. | CURRENT as features; faults not re-checked |
 | [front-door/](../../world/front-door/README.md) | Plan, `today/` (12-23), `built/` (12-24), `menu25/` (12-25). | Plan and `today/` HISTORY; built and menu25 CURRENT |
 | [lost-fight/](../../world/lost-fight/README.md) (12-23) | Three proposals for losing a fight. | Proposal, none chosen |
-| [intro/](../../world/intro/script.md) (12-25/26) | Script, staging, Systems' plan, two briefs. | PAUSED; script's "nothing is built" is stale |
+| [intro/](../../world/intro/script.md) (12-25/26) | Script, staging, Systems' plan, two briefs. | PAUSED |
 | [intro-clicks/](../../world/intro-clicks/results.md) | Bringing in one click at a time, with walks. | SUPERSEDED BY the challenge courses |
 | [systems/](../../world/systems/offer-14.md) (12-16 to 12-24) | Briefs, cuts, fourteen offers and blind walks for the Novice, looting, morph, HUD, hits. | HISTORY; offers say what was built and left |
 | [budgets/](../../world/budgets/page.md) | Build time, frame cost, page size and load. | CURRENT as measurements of their date (12-24 to 12-26) |

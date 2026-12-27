@@ -575,7 +575,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The valley",
         in_browser: true,
-        blurb: "A run starts in Hearth, the walled town at the valley's mouth: walk out of its gates into a world of places joined together, a climb from the river to the Saddle with every creature in a room off the way, and the Ring in town for fighting each other. docs/design/valley.md has the whole map.",
+        blurb: "Reached from the front screen's More. It starts in Hearth, the walled town at the valley's mouth: walk out of its gates into a world of places joined together, a climb from the river to the Saddle with every creature in a room off the way, and the Ring in town for fighting each other. docs/design/valley.md has the whole map.",
         entries: &[
             e(
                 "Walk into a way out",

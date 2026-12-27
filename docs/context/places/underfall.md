@@ -3,8 +3,8 @@
 One map: a roofed pit (the old tunnels of something enormous) with two holes to the sky, and on top of its roof a walled
 bowl 190 m up. The player wakes beside the wrecked caravan and has one objective, to cross the pit, climb the great fall
 and get out into the bowl. It is BUILT and playable with `--underfall`. Its lead is idle: "nothing more is to be built
-unasked" (2026-12-27). The full log is [status/underfall.md](../../world/status/underfall.md) (about 800 lines; the newest
-"offered" notes are at the top, older history is appended at the bottom, so read by date).
+unasked" (2026-12-27). The full log is [status/underfall.md](../../world/status/underfall.md) (about 800 lines, not in date
+order: read by date).
 
 ## Rulings that shape it (newest last; do not undo)
 
@@ -30,7 +30,7 @@ unasked" (2026-12-27). The full log is [status/underfall.md](../../world/status/
 | The wreck, the cart's trail, a dying hunter's orders | `wreck.rs`, `cart_trail.rs`, `orders.rs` | BUILT |
 | First class taken at a broken rock; top of the climb | `step_up.rs`, `summit.rs` | BUILT |
 | The bowl (land, ridges, river, saddle, cart's lane, camp point, `past_the_edge` ring) | `bowl.rs`, edge rule in `../edge.rs` | BUILT |
-| Lure cue table | `lures.rs` | empty on purpose: all lures were cut |
+| Lure cue table | `lures.rs` | empty on purpose: there are no lures |
 
 ## Tests and checks
 
@@ -42,21 +42,21 @@ unasked" (2026-12-27). The full log is [status/underfall.md](../../world/status/
 ## Open faults and unfinished work (as last written; re-check before acting)
 
 - Bowl (2026-12-26, [bowl33](../../world/bowl33/README.md)): west floor nearly flat; south-west slope has black undersides; bones read as grey posts; Dual mage can chain over the ridges; a step costs 60-65 us at the camp. Nobody new has walked it.
-- Climb: blind walkers mostly did not get up (2026-12-24); medium scripted skill struggled with the long version. Walks of the newest layout were still owed.
+- Climb: blind walkers mostly do not get up, and medium scripted skill struggles with the long version (2026-12-24). Walks of the newest layout are owed.
 - Tree root walls look climbable and are not; letting go of pod A over the trunk's side can kill ([trunk25](../../world/trunk25/README.md)).
-- Lures: 0 of 24 stops chosen by walkers, 0 of 4 headed for the fall unprompted (2026-12-16 to 12-18). The fall has since got a course, orders and lights; re-measure before claiming it is solved.
-- Waterfall sound was missing when last noted (12-18); state not verified.
+- Pull toward the fall: unmeasured with the course, orders and lights in place. Measure before claiming it is solved ([lures.md](../../world/lures.md)).
+- Waterfall sound: state not verified.
 - Partly built patches from stopped workers: `docs/world/wip27/`, `docs/world/engine-wip/`, `*.patch.txt` in the round folders. Treat as ideas, not as code that applies.
 
 ## The bowl's story in one paragraph
 
 Built 2026-12-26 for the intro's attack (a huge animal comes in over the saddle; the cart falls down the second hole) and
-as where the player climbs out. The plan is [bowl30](../../world/bowl30/README.md) (numbers superseded by `bowl.rs`), how
+as where the player climbs out. The plan is [bowl30](../../world/bowl30/README.md) (`bowl.rs` holds the numbers), how
 to move its mounds is [bowl32](../../world/bowl32/README.md). The intro scene itself is PAUSED (owner, 2026-12-26):
 `--heave`, `--quarry`, `--cart`, `--introfilm`, and [docs/world/intro/](../../world/intro/script.md).
 
 ## Load time (2026-12-26/27)
 
-- On a machine with no graphics card the page's cover lifted in about 82 s, of which about 29 s was our own work; mends brought it to 70 s. No time from a real graphics card exists. See [status/engine.md](../../world/status/engine.md) "The core cleanup and the Underfall's load".
+- On a machine with no graphics card the page's cover lifts in about 70 s (2026-12-27). No time from a real graphics card exists. See [status/engine.md](../../world/status/engine.md) "The core cleanup and the Underfall's load".
 - A table built on first use freezes a frame: build it through `sim::lazy` where loading already happens (`tests/cold_start.rs`).
 - Page size work (2026-12-24): [budgets/page.md](../../world/budgets/page.md); frame budgets: [budgets/frame.md](../../world/budgets/frame.md).

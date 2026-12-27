@@ -1,5 +1,7 @@
 # For the owner
 
+> The newest entry is 2026-12-06. What waits on the owner now is in [streams](../context/streams.md).
+
 Newest first. Each entry: the question or the thing to play, and the call that stands if there is no answer.
 
 ## 2026-12-06 · Shelf lead · The tier above: "the Moorings" (recommended)

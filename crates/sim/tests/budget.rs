@@ -375,7 +375,7 @@ fn scenarios() -> [Scenario; 24] {
         // Ground that breaks (`sim::heave`): the burrower's head still
         // going, and the fighters on what it has broken.
         ("broken ground", broken_ground),
-        // The valley, one map of eighteen places: the Saddle, with every
+        // The valley, one map of all its places: the Saddle, with every
         // other place's boxes in tiles around it, and a creature's room in it.
         ("the valley's saddle", |c| {
             World::arrive(
