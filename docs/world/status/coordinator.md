@@ -3165,3 +3165,15 @@ ridges set you back. With it: Systems' Lever mend e86f33dc, Look's drawing
 a80e2ddf. Course by link usable after 55 s on a machine with no graphics card.
 Wrong, as Underfall names it: things nearly black seen from the far end,
 pink fence posts, outlines through canvas, the morph in the yard. Not played.
+
+## 2026-12-27 01:00Z: the load's first mends and the core cleanup
+
+Merged Engine 6213da22e, which held the line 07ca47c8c exactly, so taken on
+its gate: PASS 1,058 s, 3,919 passed (8 unchanged programs left out), budgets
+ok; quick page exit 0, a course opened from the menu with no 20 s wait;
+--full NOT run. Load: coats from a table, plants laid with less repeated
+work, three big animals' files fetched only where they can show; the page's
+cover lifts in 70.0 s against 76.5 s on a machine with no graphics card.
+Cleanup: one table of saved fields, one list of what a ray can meet, shared
+hit questions, each lingering effect a method in its class's file; 108
+comparison fights match on every frame. The blow step waits for the numbers.
