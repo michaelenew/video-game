@@ -20,7 +20,7 @@ Ask these five questions of your change. Each "yes" is an edit to the index **in
 | --- | --- |
 | build, finish, change, pause or remove something a person or an agent will use (a feature, a tool, a generator, a test, a place, a creature, a flag)? | its line on the subject page, with its STATE; add the line if there is none |
 | learn something that would have saved you time (a trap, a limit, "this already exists", "this document is stale")? | one line where the next reader will look first |
-| receive direction from the owner about what or how we build? | [intent.md](intent.md): date, their words; change any line it replaces; add a row to [history.md](history.md) "Reversals" if it reverses something |
+| receive direction from the owner about what or how we build? | [intent.md](intent.md): date, their words; change any line it replaces, and fix or mark the documents it makes stale |
 | start, pause, merge or finish a stream of work, or raise or settle a question for the owner? | [streams.md](streams.md) |
 | agree something for later, or drop something planned? | [roadmap.md](roadmap.md) |
 
@@ -35,12 +35,13 @@ page links to, or a page over its length. `./scripts/gate.sh` runs it too.
 - **One or two lines:** what the thing is in plain words; its STATE; a pointer. Add the command
   that runs it and its known trap if it has them.
 - **STATE** is one of: BUILT (on the working line or `main`), ON BRANCH `name`, PAUSED, OWED,
-  PROPOSED, NOT DECIDED, SCRAP, SUPERSEDED BY `thing`. Add a date when you know it.
+  PROPOSED, NOT DECIDED, SCRAP, STALE (what is wrong; owed a clean-up). Add a date when you know it.
 - **A pointer** is a relative markdown link to a document, or a backticked repository path with the
   name of the item (`crates/sim/src/aim.rs` `grounded_path`). Name the item, since line numbers drift.
 - **Say what you did not verify** ("state not verified") rather than guess.
-- **Change the line; do not append a second one.** The index states what is true now. What used to
-  be true belongs in [history.md](history.md).
+- **Change the line; do not append a second one.** The index states what is true now and nothing
+  else. It is not a history: `git log -- docs/context` is the history of the project from
+  2026-12-27 on, so the old line is simply replaced.
 - Full sentences, plain words. No session ids, model names or personal details.
 
 ## How the index is shaped
@@ -61,6 +62,21 @@ Two threads changed the same truth. **Do not keep both sides, and do not pick on
    [intent.md](intent.md). If it is a difference of intent that the documents cannot settle, ask the
    owner, and until they answer write the line as NOT DECIDED with both readings.
 4. Say in your report that the threads had diverged, on what, and how it was settled.
+
+## The index is the current state, and stale things get cleaned up
+
+The owner (2026-12-27): "The index should be about current state. If current state is outdated the
+index can point to that, but the intent needs to be to clean up the current state. The index is not
+a history."
+
+- Do not record what used to be true, who changed their mind, or how something came to be. Record
+  what is true now.
+- When the repository itself is out of date (a document that describes a dropped premise, a comment
+  that names a file that is gone, a count that is wrong), the index may say so in one line marked
+  STALE with what is wrong, on [documents.md](documents.md) or the subject page. That line is a debt:
+  whoever next works in that area fixes the document or code and deletes the line. Fix it yourself
+  when it is small.
+- Never leave a stale document standing because the index warns about it.
 
 ## When you find the index wrong
 

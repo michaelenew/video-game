@@ -15,8 +15,8 @@ to do it. It assumes you have no memory of the project. Everything you need is u
 
 When two documents disagree, the order of trust is: the owner's latest message, then
 [intent.md](intent.md), then [streams.md](streams.md), then the subject pages, then the design
-documents, then older logs. [documents.md](documents.md) says which documents are known to mislead.
-[history.md](history.md) says what used to be true and no longer is.
+documents, then older logs. [documents.md](documents.md) lists the documents that are stale and
+owed a clean-up; when one misleads you, fix the document, not only your reading of it.
 
 ## 2. What the seat is for
 
@@ -56,8 +56,8 @@ at once is the owner's latest word in [intent.md](intent.md) §7.
 ## 5. The index is part of every task
 
 - Direction from the owner goes into [intent.md](intent.md) in the same turn, with the date and
-  their words. If it reverses something, change the old line and add a row to
-  [history.md](history.md) "Reversals".
+  their words. If it reverses something, change the old line; do not keep the old belief
+  beside it. Git keeps what the index used to say.
 - A stream starting, pausing, merging or finishing changes [streams.md](streams.md) in that commit.
 - Anything built or found goes on its subject page. Anything agreed for later goes on
   [roadmap.md](roadmap.md).
