@@ -751,6 +751,9 @@ pub struct Monster {
     /// open question in `docs/design/shadow-reaver-v2.md`.
     pub marks: u8,
     pub mark_clock: u16,
+    /// Her marks going off, as on a fighter (`state::Player::cashed`).
+    pub cashed: u8,
+    pub cashed_for: u8,
     /// **A bleed**, as a fighter carries one (`state::Player::bleeding`):
     /// frames left, and whose. The Blood mage's Haemorrhage opens one on a
     /// creature since 2026-10-09 -- the creature bleeds.
@@ -800,6 +803,8 @@ impl Monster {
             rooted: 0,
             marks: 0,
             mark_clock: 0,
+            cashed: 0,
+            cashed_for: 0,
             bleeding: 0,
             bled_by: 0,
             curse: 0,

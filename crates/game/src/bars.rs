@@ -31,12 +31,6 @@ struct Sight {
 
 #[derive(Resource)]
 pub struct Bars {
-    /// Where each was painted this picture, by slot: what a running total
-    /// stands over (`crate::hits`).
-    laid: Option<[Option<Bar>; SLOTS]>,
-    /// The last bar each slot had: a total outlives the bar of what it
-    /// killed, and stays where it was.
-    last: [Option<Bar>; SLOTS],
     memory: bars::Memory,
     sight: [Sight; SLOTS],
     drawn: u32,
@@ -47,8 +41,6 @@ pub struct Bars {
 impl Default for Bars {
     fn default() -> Bars {
         Bars {
-            laid: None,
-            last: [None; SLOTS],
             memory: bars::Memory::default(),
             sight: [Sight::default(); SLOTS],
             drawn: 0,
@@ -134,18 +126,6 @@ fn own_box(
     })
 }
 
-impl Bars {
-    /// The bar painted for this slot in this picture, if one was.
-    pub fn laid(&self, slot: usize) -> Option<Bar> {
-        self.laid.as_ref()?.get(slot).copied().flatten()
-    }
-
-    /// The bar this slot has, or the last it had.
-    pub fn stood(&self, slot: usize) -> Option<Bar> {
-        self.laid(slot).or_else(|| *self.last.get(slot)?)
-    }
-}
-
 /// Place and paint every bar, after the camera has been put.
 #[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 pub fn draw(
@@ -161,7 +141,6 @@ pub fn draw(
 ) {
     let memory = &mut *memory;
     memory.drawn = memory.drawn.wrapping_add(1);
-    memory.laid = None;
     let creatures = bars::collect(&sim.prev, &sim.cur, sim.clock.alpha());
     let fills = memory.memory.update(sim.cur.frame, &creatures);
     if hub.open
@@ -214,11 +193,9 @@ pub fn draw(
 
     let slim = trial.0.numbers();
     let sizes = if slim { bars::SLIM } else { bars::SIZES };
-    // Room for a total over every bar while the numbers are on, and no bar
-    // on the player's own fighter.
-    let room = if slim { view::hits::TOTAL_ROOM } else { 0.0 };
+    // No bar on the player's own fighter.
     let laid = bars::layout_clear(
-        room,
+        0.0,
         sizes,
         size.to_array(),
         &creatures,
@@ -228,10 +205,6 @@ pub fn draw(
         &mut memory.steady,
         sim.cur.frame,
     );
-    memory.laid = Some(laid);
-    for (last, bar) in memory.last.iter_mut().zip(laid) {
-        *last = bar.or(*last);
-    }
     if laid.iter().all(Option::is_none) {
         return;
     }

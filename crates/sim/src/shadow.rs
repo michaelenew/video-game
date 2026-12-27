@@ -988,19 +988,46 @@ pub fn echo_of(victim: &mut Player) -> i32 {
     echo
 }
 
-/// What a finisher that spends `marks` is worth, as a multiple of itself:
-/// one, plus `mark_worth` a mark, plus `mark_curve` for each mark squared.
-///
-/// **Each mark is worth more than the one before** (2026-10-12, from play:
-/// "consuming 4 to 5 stacks should get relatively more damage than going 3
-/// to 4"): the square is what makes holding off for the last mark the play,
-/// and the poke-into-assassinate combo a thing to master rather than a
-/// thing to spam.
-pub fn cash_multiple(marks: u8) -> Fx {
-    let m = Fx::from_int(marks as i32);
-    Fx::ONE
-        .add(t::mark_worth().mul(m))
-        .add(t::mark_curve().mul(m).mul(m))
+/// **What the mark `n` of a cash-in adds**, counted from one: a small fixed
+/// number, the same whatever spends it, and more for the fifth (2026-12-26,
+/// the owner: "Go with 14, truly small"). No share of the blow.
+pub fn mark_adds(n: u8) -> i32 {
+    if full_tally(n) {
+        t::mark_fifth()
+    } else {
+        t::mark_worth()
+    }
+}
+
+/// **A body's `cashed`**: how many marks the cash-in spent, in the low half,
+/// and whose it is, in the high, so that it costs the snapshot nothing.
+pub fn cashed(spent: u8, by: usize) -> u8 {
+    spent.min(15) | (by as u8) << 4
+}
+
+/// How many marks were spent, and the Reaver's seat.
+pub fn spent(cashed: u8) -> u8 {
+    cashed & 15
+}
+
+pub fn cashed_by(cashed: u8) -> u8 {
+    cashed >> 4
+}
+
+/// **The spent mark that goes off on this frame**, counted from one: one
+/// every `tuning::mark_gap` frames after a cash-in, while its `cashed_for`
+/// runs down from [`PICTURE_FOR`].
+pub fn going_off(cashed: u8, cashed_for: u8) -> Option<u8> {
+    let gap = t::mark_gap();
+    let since = PICTURE_FOR.saturating_sub(cashed_for);
+    (cashed_for > 0 && since > 0 && since % gap == 0)
+        .then(|| since / gap)
+        .filter(|mark| *mark <= spent(cashed))
+}
+
+/// What a cash-in of `marks` comes to, over its finisher's own damage.
+pub fn cash_bonus(marks: u8) -> i32 {
+    (1..=marks).map(mark_adds).sum()
 }
 
 /// Is this a full tally -- the one that also staggers?

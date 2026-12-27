@@ -342,7 +342,7 @@ fn a_packs_bars_stay_with_their_animals() {
         lo: [610.0, 400.0],
         hi: [670.0, 600.0],
     };
-    let room = view::hits::TOTAL_ROOM;
+    let room = 40.0;
     let mut steady = bars::Steady::default();
     let mut lay = |c: &Creatures, frame| {
         let fills = Memory::default().update(1, c);

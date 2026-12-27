@@ -93,7 +93,7 @@ fields!(crate::monster::Monster {
         pos brain;
     compared:
         species temper yaw yaw_rate speed health poise strain breaks doing hit_used frozen
-        stride beat slowed slow_mul rooted marks mark_clock bleeding bled_by curse
+        stride beat slowed slow_mul rooted marks mark_clock cashed cashed_for bleeding bled_by curse
         curse_clock own pursuit;
 });
 

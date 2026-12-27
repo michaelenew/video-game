@@ -25,6 +25,10 @@ pub const FIGHTER_PALE: [f32; 2] = [0.4, 0.6];
 pub const FIGHTER_TINT: f32 = 1.0;
 pub const FIGHTER_GLOW: f32 = 5.0;
 
+/// A "!" number: an electric blue-white, away from a light blow's cream, a
+/// heavy one's orange and a kill's red.
+pub const SPECIAL_NUMBER: [u8; 3] = [96, 232, 255];
+
 /// The six kinds of blow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
