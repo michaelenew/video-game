@@ -31,6 +31,8 @@
 
 pub mod bred;
 pub mod class;
+pub mod course;
+pub mod course_plans;
 pub mod duel;
 pub mod hand;
 pub mod link;

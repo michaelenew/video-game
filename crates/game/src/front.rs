@@ -39,6 +39,9 @@ const TITLE: &str = "Arena";
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Landing,
+    /// Every class's challenge courses (`sim::targets`), and in one the way
+    /// round them.
+    Courses,
     Hunts,
     Versus,
     /// The valley, and the halls that teach a class.
@@ -73,6 +76,22 @@ pub enum Pick {
     Stage(sim::arena::ArenaId, Class, hunt::Level),
     Valley,
     Hall(Class),
+    /// Challenge course by number (`sim::targetcourses`).
+    Course(usize),
+}
+
+/// The classes that have courses on this build, in the rotation's order, each
+/// with its courses' numbers in the order they are run.
+pub fn courses_by_class() -> impl Iterator<Item = (Class, Vec<usize>)> {
+    sim::class::ROTATION.into_iter().filter_map(|class| {
+        let own: Vec<usize> = sim::targetcourses::COURSES
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.class == class)
+            .map(|(n, _)| n)
+            .collect();
+        (!own.is_empty()).then_some((class, own))
+    })
 }
 
 /// **A choice, as the settings a link is made of.**
@@ -98,6 +117,11 @@ pub fn settings_for(pick: Pick) -> Options {
         // Nothing said is the valley's town, as it always was.
         Pick::Valley => {}
         Pick::Hall(c) => o.set("tutorial", &class(c)),
+        Pick::Course(n) => {
+            let course = sim::targets::course(n);
+            o.set("course", course.slug);
+            o.set("p1", &class(course.class));
+        }
     }
     o
 }
@@ -150,6 +174,9 @@ pub struct Front {
     copied: f32,
     /// Where each choice was last said to be ([`say`]).
     said: Vec<Spot>,
+    /// A challenge course is what is being played: Escape leads to the
+    /// courses.
+    on_course: bool,
 }
 
 /// A choice on the screen: its words and its middle.
@@ -162,6 +189,7 @@ impl Default for Front {
         Front {
             stack: if lands(opts) {
                 match opts.value("--front") {
+                    Some("courses") => vec![Screen::Landing, Screen::Courses],
                     Some("hunts") => vec![Screen::Landing, Screen::Hunts],
                     Some("versus") => vec![Screen::Landing, Screen::Versus],
                     Some("more") => vec![Screen::Landing, Screen::More],
@@ -189,6 +217,7 @@ impl Default for Front {
             refused: None,
             copied: 0.0,
             said: Vec::new(),
+            on_course: false,
         }
     }
 }
@@ -243,7 +272,11 @@ impl Front {
         if self.up() {
             self.back();
         } else {
-            self.stack.push(Screen::Paused);
+            self.stack.push(if self.on_course {
+                Screen::Courses
+            } else {
+                Screen::Paused
+            });
         }
     }
 
@@ -457,6 +490,8 @@ struct Asked {
     part: bool,
     ready: bool,
     travel: Option<u8>,
+    /// A course's key, sent into a game with friends in it.
+    word: Option<sim::input::Travel>,
     quit: bool,
     dev: bool,
 }
@@ -470,6 +505,7 @@ pub fn draw(
     mut look: ResMut<crate::Look>,
     mut settings: ResMut<crate::settings::Settings>,
     trophies: Res<crate::trophies::Trophies>,
+    records: Res<crate::records::Records>,
     mut show: ResMut<crate::debug::ShowDebug>,
     time: Res<Time<Real>>,
     opening: Res<crate::opening::Hold>,
@@ -481,6 +517,7 @@ pub fn draw(
     {
         front.carried_off();
     }
+    front.on_course = front.playing && sim.cur.standing_course().is_some();
     sim.held = front.stops() && !company(&sim);
     menu.open = front.screen() == Some(Screen::Everything);
     let Some(ctx) = contexts.try_ctx_mut() else {
@@ -514,7 +551,8 @@ pub fn draw(
     let k = (all.height() / 760.0).clamp(0.45, 1.8);
     let mut asked = Asked::default();
     let narrow = all.width() < 700.0 * k;
-    let column = if narrow {
+    // The courses are a table of five classes: the whole width is theirs.
+    let column = if narrow || screen == Screen::Courses {
         all.width()
     } else {
         (all.width() * 0.62).max(560.0 * k).min(all.width())
@@ -562,6 +600,7 @@ pub fn draw(
                     &mut front,
                     &mut settings,
                     &trophies,
+                    &records,
                     &sim,
                     &cairns,
                     &mut asked,
@@ -618,6 +657,11 @@ pub fn draw(
     if asked.ready {
         sim.travel = sim::input::Travel::START;
     }
+    if let Some(word) = asked.word {
+        sim.travel = word;
+        front.stack.clear();
+        front.take_mouse = true;
+    }
     if let Some(cairn) = asked.travel {
         sim.travel = sim::input::Travel::cairn(cairn);
         front.stack.clear();
@@ -641,6 +685,7 @@ fn screen_of(
     front: &mut Front,
     settings: &mut crate::settings::Settings,
     trophies: &crate::trophies::Trophies,
+    records: &crate::records::Records,
     sim: &crate::Sim,
     cairns: &crate::cairns::Cairns,
     asked: &mut Asked,
@@ -666,6 +711,11 @@ fn screen_of(
             );
             ui.add_space(8.0 * k);
             for (name, what, to) in [
+                (
+                    "Courses",
+                    "Break the targets in the training yard, against a clock.",
+                    Screen::Courses,
+                ),
                 ("Hunt", "Pick a creature and fight it.", Screen::Hunts),
                 ("Versus", "Fight a friend, or the computer.", Screen::Versus),
                 (
@@ -695,6 +745,7 @@ fn screen_of(
             });
             return;
         }
+        Screen::Courses => courses(ui, front, records, sim, k, asked),
         Screen::Hunts => {
             heading(ui, "Hunt", 46.0 * k);
             let room = (ui.available_height() - 255.0 * k).max(80.0);
@@ -941,9 +992,144 @@ fn screen_of(
             }
         }
     }
+    // Over a course, "Back to the course" is at the top already.
+    if screen == Screen::Courses && front.on_course {
+        return;
+    }
     ui.add_space(10.0 * k);
     if choice(ui, "Back", 24.0 * k, false).clicked() {
         asked.back = true;
+    }
+}
+
+/// **The courses**: every class's, in order, each with your best and the
+/// hunter's time. Over a course being run, the ways round it come first.
+fn courses(
+    ui: &mut egui::Ui,
+    front: &Front,
+    records: &crate::records::Records,
+    sim: &crate::Sim,
+    k: f32,
+    asked: &mut Asked,
+) {
+    use crate::course_hud::clock;
+    use sim::input::{CourseWord, Travel};
+    let small = 15.0 * k;
+    heading(ui, "Courses", 40.0 * k);
+    let running = front.on_course.then(|| sim.cur.standing_course()).flatten();
+    match &running {
+        Some(now) => {
+            ui.horizontal_wrapped(|ui| {
+                if choice(ui, "Back to the course", 28.0 * k, false).clicked() {
+                    asked.back = true;
+                }
+                let all = sim::targetcourses::COURSES.len();
+                for (name, word, to) in [
+                    ("Again", CourseWord::Again, now.number),
+                    ("Next", CourseWord::Next, (now.number + 1) % all),
+                    (
+                        "Previous",
+                        CourseWord::Previous,
+                        (now.number + all - 1) % all,
+                    ),
+                ] {
+                    if choice(ui, name, 28.0 * k, false).clicked() {
+                        // Alone the course is opened afresh; with friends the
+                        // word goes on the wire, and the room stays.
+                        if company(sim) {
+                            asked.word = Some(Travel::course(word));
+                        } else {
+                            asked.open = Some(Pick::Course(to));
+                        }
+                    }
+                }
+            });
+        }
+        None => note(
+            ui,
+            "Break every target in the training yard as fast as you can. The clock starts when you first move.",
+            17.0 * k,
+        ),
+    }
+    note(
+        ui,
+        "This is a first version, and more courses are coming.",
+        14.0 * k,
+    );
+    let room = (ui.available_height() - 52.0 * k).max(80.0);
+    egui::ScrollArea::both()
+        .max_height(room)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for (class, own) in courses_by_class() {
+                ui.add_space(4.0 * k);
+                heading(ui, class.name(), 21.0 * k);
+                ui.horizontal_top(|ui| {
+                    for n in own {
+                        let course = sim::targets::course(n);
+                        let here = running.is_some_and(|now| now.number == n);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(205.0 * k, 62.0 * k),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.set_min_width(205.0 * k);
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                let held = records.best(course).and_then(|best| course.medal(best));
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 5.0 * k;
+                                    // The place of the disc is kept, drawn
+                                    // only where there is a medal held.
+                                    let (room, _) = ui.allocate_exact_size(
+                                        egui::vec2(18.0 * k, 30.0 * k),
+                                        egui::Sense::hover(),
+                                    );
+                                    if let Some(medal) = held {
+                                        let [rim, face, shine] = crate::course_hud::metal(medal)
+                                            .map(|[r, g, b]| egui::Color32::from_rgb(r, g, b));
+                                        let (at, r) = (
+                                            room.center() + egui::vec2(0.0, 5.0 * k),
+                                            room.width() * 0.5,
+                                        );
+                                        let paint = ui.painter();
+                                        paint.circle_filled(at, r, rim);
+                                        paint.circle_filled(at, r * 0.76, face);
+                                        paint.circle_filled(
+                                            at - egui::vec2(r * 0.26, r * 0.26),
+                                            r * 0.28,
+                                            shine.gamma_multiply(0.6),
+                                        );
+                                    }
+                                    if choice(ui, course.name, 23.0 * k, here).clicked() {
+                                        asked.open = Some(Pick::Course(n));
+                                    }
+                                });
+                                let best = records.best(course).map_or("--".to_string(), clock);
+                                // Two short lines: all three times will not fit one.
+                                let [gold, silver, bronze] = course.medal_times();
+                                note(ui, &format!("best {best}   gold {}", clock(gold)), small);
+                                note(
+                                    ui,
+                                    &format!("silver {}   bronze {}", clock(silver), clock(bronze)),
+                                    small,
+                                );
+                            },
+                        );
+                    }
+                });
+            }
+        });
+    if running.is_some() {
+        ui.horizontal_wrapped(|ui| {
+            for (name, to) in [
+                ("Friends", Screen::Friends),
+                ("Settings", Screen::Settings),
+                ("Main menu", Screen::Sure(Ends::Leave)),
+            ] {
+                if choice(ui, name, 24.0 * k, false).clicked() {
+                    asked.go = Some(to);
+                }
+            }
+        });
     }
 }
 
@@ -1171,6 +1357,38 @@ mod tests {
         assert_eq!(f.screen(), Some(Screen::Paused), "asked, and not left");
         f.escape();
         assert!(!f.up() && f.takes_mouse() && !f.takes_mouse());
+    }
+
+    /// Escape over a course leads to the courses, and again back into it.
+    #[test]
+    fn escape_on_a_course_is_the_courses() {
+        let mut f = front(&[], true);
+        f.on_course = true;
+        f.escape();
+        assert_eq!(f.screen(), Some(Screen::Courses));
+        f.go(Screen::Sure(Ends::Leave));
+        f.escape();
+        assert_eq!(f.screen(), Some(Screen::Courses));
+        f.escape();
+        assert!(!f.up() && f.takes_mouse());
+    }
+
+    /// Every course is on the page once, under its class, and has a name of
+    /// its own for a link to ask for.
+    #[test]
+    fn every_course_is_listed_and_named_once() {
+        use crate::{Dummy, start_world};
+        let listed: usize = courses_by_class().map(|(_, own)| own.len()).sum();
+        assert_eq!(listed, sim::targetcourses::COURSES.len());
+        for (class, own) in courses_by_class() {
+            for n in own {
+                let course = sim::targets::course(n);
+                assert_eq!(sim::targets::named(course.slug), Some(n), "{}", course.slug);
+                let w = start_world(&settings_for(Pick::Course(n)), Dummy::Idle);
+                let now = w.standing_course().expect("the yard");
+                assert_eq!((now.number, w.players[0].class), (n, class));
+            }
+        }
     }
 
     /// A room made from a menu is waited in over its game: back is the

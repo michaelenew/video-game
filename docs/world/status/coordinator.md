@@ -3073,3 +3073,121 @@ The owner: "You can pr and merge this to main. It's much better than the current
 ## 2026-12-26 16:50 UTC — The bowl merged
 
 - **Underfall 11a88f70 merged** (with 1b326d4f, pictures and notes only): the place above the pit on the same map, 190 m up: ridges, the river from the north-west spring down the fall's hole, the climb coming out beside it, the trail over the east saddle, the cart's lane 324 by 40 m, the second hole over the wreck; Look's drawing of it (day above, the true pit through both holes). Also in it: surfaces drawn on their facing side only, everywhere; the intro film's code behind `--introfilm`. My gate of it joined with Creature's 2b884b7b on the line: PASS, 1,105 s, 3,878 passed. The lead's page: built from 11a88f70, opened in the pit and on the bowl, 0 errors, replay bit for bit. I looked at six of its pictures. Still wrong: the south-west slope (black undersides), the west floor nearly flat, bones like grey posts, no fighter's shadow on the page, the Dual mage can chain over the ridges, the quarrel no longer seen from the mountain's foot (test set to 0 of 20 by Creature), nobody new walked it.
+
+## 2026-12-26 17:10 UTC — The line is on main again; the intro's scene is paused
+
+- The owner: "Merge the working line to main". Pull request 252 merged 7bcccc61 as `c9a5ce0c`; main had nothing the line lacked.
+- The owner paused the intro's scene and set the next goal: the game up to the class choice, a gradual tutorial at the kingdom (no journey: you appear there), one small fast hunt, then the second click. Their words and my reading: `docs/world/first-hour/direction.md`.
+- Leads: Systems and Underfall work on it, two workers each. Engine, Creature and Look save what is in flight, offer what is finished and green, and park. Rig holds for walks of the new stretch.
+
+## 2026-12-26 17:20 UTC — Challenge courses, not one click at a time
+
+- The owner changed the lesson: all clicks at once, then timed courses of targets (one a click, then combinations), best times kept; many courses a class. Their words: `docs/world/first-hour/direction.md`. Systems stops the one-click class and the Dual mage's one-hand mend; Creature's first-hunt animal is to be measured again with the whole class.
+
+## 2026-12-26 17:55 UTC — The Lever merged; the five abilities are on the line
+
+- **Systems b805269b merged** (offer 21, the Shadow Reaver's Lever). The lead's gate on a head holding the line 7bcccc61: PASS, 960 s, 3,717 passed (8 programs left out as unchanged); page built from it, exit 0, town 0.383; versus-check PASS. The line had gained documents only since, so its gate stands. No new bytes, no recorded fight re-made. Not played by hand; the films predate the tail's new skin. A merge's leftover, `crates/game/src/hud.rs.orig`, removed with this.
+- The owner the same hours: the lesson is challenge courses, not one click at a time (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
+
+## 2026-12-26 19:05 UTC — The fighter's shadow on the page; where the courses stand
+
+- **Look 7a206f22 merged** (offer 42): on the page a fighter's shadow is at their feet again (the one shadow map covered 150 m; now 70, fading over the last 21). The lead's gate on a head holding the line: PASS, 736 s, 3,887 passed; page built from it, exit 0. The line had gained documents only. Wrong: nothing beyond 70 m casts a shadow on the page; the page's frame time before and after not measured.
+- The owner, since 17:20Z: courses first, the intro's scene paused behind them; a course has sections, checkpoints and things that send you back; the courses stand at a hunters' camp under a city's wall, not Hearth and not the valley, which is scrap (`docs/world/first-hour/direction.md`); the "!" number (`docs/world/numbers/special-hits.md`).
+- In my gate: Engine 09be2afc0 (the trench and the towed cart) joined with this line.
+
+## 2026-12-26 19:30 UTC — The trench and the towed cart merged
+
+- **Engine 09be2afc0 merged**: while the tail is out and moving its hole is dragged into a trench (8 m wide, 2.25 m deep, a ramp at its end, every mover out in 2.5 s); the cart lies on broken ground and whoever is lashed stays aboard. My gate of it joined to the line bda80d3c: PASS, 1,079 s, 3,892 passed. The lead's page: every step passed on its build, not in one run (the two-tab menu step ran into its own 18-minute limit, now 30). World 26,064 B when last measured. Not ridden by hand. This is finished intro work brought home; the intro's scene stays paused and Engine is parked.
+
+## 2026-12-26 22:15Z: the courses' first taste, and a course builds no creature
+
+Merged Engine bfb192f6b, which is Systems 3c0f4659 (the first taste: "Courses"
+on the front screen, four Champion courses in the stand-in yard, a clock, a
+best time, a hunter's time) plus one file, load.rs. It held the line's head
+b6e7c048, so no gate of mine. Systems on 3c0f4659: gate PASS 756 s, 3,706
+passed (42 unchanged programs left out); web-smoke exit 0; versus-check PASS.
+Engine on bfb192f6b: gate PASS 1,128 s, 3,906 passed; the course and the menu
+opened on the page, the full web-smoke NOT run there.
+
+Not right: nobody has played it by hand; no opening time on a graphics card
+(without one: 47 s by link, the menu up after 84 s, then 24 s to a course);
+the hammer course is to be re-laid (the owner: last cluster in a ring, more
+targets); the yard is the stand-in in the valley, not the camp under the wall.
+
+The owner, same evening: small changes had taken hours ("every prompt is
+interpreted with maximal freedom"). From now: the smallest change that does
+the ask, pictures before full checks, every offer lists its files and why.
+Rig owns how long builds and checks take; Engine cleans the core (audit:
+snapshot lists, shapes touching bodies, a blow landing, lingering things) and
+cuts the Underfall's load time.
+
+## 2026-12-26 22:50Z: the page load has a quick form
+
+Merged Rig b7d420e96 (held the line 19c1a66d; Rig's gate PASS 759 s, 3,907
+passed). web-smoke.sh without a flag is QUICK (the plain page and the painted
+look are drawn; button, room and replay steps skip drawing): 13 min 10 s whole
+against 33 to 45. `--full` draws everything and is what runs before anything
+goes to main; --full was NOT run after the change. Quick does not see a
+drawing fault that shows only in a room, behind a menu or after a replay.
+Rig now owns how long builds and checks take (the owner: "Someone needs to be
+responsible for operational efficiency ... 42 minutes is not acceptable").
+
+## 2026-12-26 23:25Z: the targets show what breaks them
+
+Merged Look 774807fe (offer 43): each course target shows the mouse with the
+asked button lit, a shape and colour a button; bands on a heavy one, a coil
+under a mending one, a balloon over a hung one. Three files; no rule of a
+target changed. My gate on the join with c096fb1c: PASS in 1,056 s, 3,909
+passed, budgets ok, no build alert. Look's page load (the long form) was on
+the older line, exit 0; a course opened by link fails that script only
+because it waits for a cover the stand-in yard never raises.
+Faults Look names: small faces at 20 m read by colour more than by the lit
+button; the left click's orange is hard to see on the stand-in's orange floor.
+
+## 2026-12-26 23:35Z: quicker picture and page builds
+
+Merged Rig f7ab3dc5d (two commits; scripts, one build profile in Cargo.toml,
+pages; no game code). Rig's gate at c096fb1c: PASS 815 s, 3,907 passed. The
+line had moved by Look's targets (three drawing files); the join merged clean
+and I did NOT gate it: the manifest parses and a sim test builds and runs.
+Picture rebuilds 7 to 44 s where 91 to 150; the page rebuilds in 20 to 25 s
+where 376 to 512, a quick page load 8 min 29 s. The quick page is not the
+published build: --full before main. --full not run since; the gate does not
+use the quicker build yet.
+
+## 2026-12-27 00:10Z: the camp under the wall
+
+Merged Underfall 04680caee (offer at 2c5ad497a; after it pictures and status
+only), which held the line 5edae49f exactly, so taken on its gate: PASS 992 s,
+3,926 passed; quick page exit 0 in 882 s; --full NOT run. The courses now
+stand in a camp at the foot of a city wall with one shut gate; the bowl's
+ridges set you back. With it: Systems' Lever mend e86f33dc, Look's drawing
+a80e2ddf. Course by link usable after 55 s on a machine with no graphics card.
+Wrong, as Underfall names it: things nearly black seen from the far end,
+pink fence posts, outlines through canvas, the morph in the yard. Not played.
+
+## 2026-12-27 01:00Z: the load's first mends and the core cleanup
+
+Merged Engine 6213da22e, which held the line 07ca47c8c exactly, so taken on
+its gate: PASS 1,058 s, 3,919 passed (8 unchanged programs left out), budgets
+ok; quick page exit 0, a course opened from the menu with no 20 s wait;
+--full NOT run. Load: coats from a table, plants laid with less repeated
+work, three big animals' files fetched only where they can show; the page's
+cover lifts in 70.0 s against 76.5 s on a machine with no graphics card.
+Cleanup: one table of saved fields, one list of what a ray can meet, shared
+hit questions, each lingering effect a method in its class's file; 108
+comparison fights match on every frame. The blow step waits for the numbers.
+
+## 2026-12-27 06:40Z: the courses are on the line
+
+Merged since the last entry, each on its lead's gate with the line held: Rig's profile fix, the build lock, play out of the lead's gate, several places in one start, tend/hunt/regions/sound count as play; Engine's river lip; my course dictionary. Then Systems' courses, ae430ff1e (fast-forward): every class's four basic courses made script first, the Champion's fifth with a fall that sends you back, the trial, medals drawn as discs, the Rush out of the runner. Lead's gate: full run 3,936 passed and 1 failed (a number not in the Oven, exempted with a reason), second run PASS in 254 s; quick page test every step ok. Mine on the merged line: `test-all.py -p play` PASS, 219 passed, 278 s. Not run: the page test in `--full` form. Nobody has played a course by hand. The numbers branch and the first hunt (claude/world-first-hunt) are not on the line.
+
+## 2026-12-27 (later) — merges, and the context index
+
+- Merged to the line this day: numbers (8f632c44e); Engine's blows cleanup (893c43cb9); close camera rounds one and
+  two (c307ad233, 35f5a7c18); Systems' hints and course wording (11761ca8f, gated as a join: PASS 1455 s); the
+  Champion's weapon fade near the lens (6eb894f70). Play tests PASS 219 after each.
+- The owner, 2026-12-27: this thread grew past what one context holds and built work was being asked for again. The
+  answer is **`docs/context/README.md`, the context index**: what is built, what is open, what the owner wants, one
+  line and a pointer each. From now on the state of streams lives in `docs/context/streams.md` and the owner's
+  direction in `docs/context/intent.md`; this log stays as the dated history.

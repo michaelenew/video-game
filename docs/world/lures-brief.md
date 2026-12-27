@@ -1,5 +1,8 @@
 # Ideator brief: lures on the Underfall (standing; one copy for every ideator)
 
+> **SUPERSEDED IN PART (2026-12-23):** the player is a recruit, not a prisoner
+> ([direction](first-hour/direction.md)). The method for lures stands.
+
 You invent, build cheap and get played. The lead picks from your table and
 playtest evidence; the lead does not want hypotheses, only results.
 

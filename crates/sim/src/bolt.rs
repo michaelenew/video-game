@@ -270,6 +270,11 @@ pub fn step(
                     along,
                     t::fire_bolt_knockback(),
                     Fx::ZERO,
+                    pack::By::of(
+                        shot.owner,
+                        players[shot.owner as usize % players.len()].class,
+                        crate::state::SLOT_SPECIAL,
+                    ),
                 );
                 *slot = None;
                 continue;

@@ -64,6 +64,12 @@ const LEVEL_DATA: &[&str] = &[
     // units, sized against the real jumps measured by
     // `tests/underfall_reach.rs` and walked by `tests/underfall_course.rs`.
     "course.rs",
+    // **The challenge courses** (`targetcourses.rs`): where each target
+    // stands, how big, what breaks it and in which wave -- level data, run by
+    // `tests/targets.rs` and `hunt`'s players.
+    "targetcourses.rs",
+    // The yard they are run in is an arena table like any other.
+    "yard.rs",
     // **The one-minute climb** (`underfall/seam.rs`): where its rests and
     // slabs stand, how big and how high, in centimetres of the map -- level
     // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
@@ -207,6 +213,16 @@ const LEVEL_DATA: &[&str] = &[
     // tiled to it within a tolerance in centimetres, level data and not a
     // feel number; judged by `tests/underfall_crag.rs`).
     "crag.rs",
+    // **The hunters' camp's edge and wall** (`edge.rs`, `harrow/wall.rs`):
+    // how far over a landing point its footing is looked for, and where the
+    // city's wall stands, how thick, how deep its gate is set and how near
+    // its face the edge runs -- level data in centimetres, judged by
+    // `tests/harrow.rs` and `tests/bowl_edge.rs`.
+    "edge.rs",
+    "wall.rs",
+    // The yard's fence (`harrow/fence.rs`): where it runs, its height and its
+    // posts -- level data, as the yard is.
+    "fence.rs",
     // What grows and lies on the Underfall's ground (`growth.rs`: habitat
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).
@@ -1211,6 +1227,12 @@ const EXEMPT: &[(&str, &str)] = &[
         "What is left of the eight bits a herd's clock has (`breed::herd::Note`) when its three \
          beats, which are knobs, have had their most: the frames its lane opens again over, \
          so that nobody jumps. A longer one does not fit the record.",
+    ),
+    (
+        "let grown = t::air_ball_radius_tap().mul(Fx::ratio(3, 2))",
+        "Which button a course target takes an Air ball to have been pressed with: one grown \
+         half again past its tapped radius was held. It names what the player did for a \
+         target's answer (`targets`) and moves nothing in the fight.",
     ),
     (
         "const STILL: Fx = Fx::ratio(1, 60)",

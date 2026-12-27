@@ -38,6 +38,9 @@ mod bred;
 mod bredskin;
 mod brushwork;
 mod cairns;
+mod camp_grass;
+mod camp_things;
+mod camp_wall;
 mod carapace;
 mod cart;
 mod cave;
@@ -45,6 +48,10 @@ mod claimed;
 mod climblight;
 mod coat;
 mod contour;
+mod country;
+mod course_hint;
+mod course_hud;
+mod course_signs;
 mod cover;
 mod critters;
 mod crosshair;
@@ -84,6 +91,7 @@ mod introfilm;
 mod introland; // introland
 mod keep;
 mod land;
+mod lever;
 mod lightwell;
 mod load;
 mod marks;
@@ -103,6 +111,7 @@ mod pod_stopgap;
 mod pretty;
 mod profile;
 mod quarry;
+mod records;
 mod river;
 mod scale;
 mod scrape;
@@ -122,6 +131,7 @@ mod still;
 mod storey;
 mod stream;
 mod swing;
+mod targets;
 mod tended;
 mod thorns;
 mod thread;
@@ -330,6 +340,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         w.players[1].health = 0;
         // Nor lying beside player one in the picture.
         w.players[1].pos.x = sim::Fx::from_int(300);
+        // `SHOT_CRACK=9`: that plate is cracked already, for a picture of the
+        // Lever going into it.
+        if let Some(n) = platform::env_parsed::<usize>("SHOT_CRACK") {
+            w.crack_quarry(n);
+        }
         // `--cart` as well: the cart where player one stood, facing the
         // tail, open, its engines manned by player one.
         if opts.flag("--cart") {
@@ -344,6 +359,11 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         // With `--quarry`, the quarry's tail goes along it, one player alone
         // with it unless another is asked for (`--p2`).
         if opts.flag("--quarry") {
+            // `--ride`: up at once with the cart fast to it, the ride along
+            // the line with everybody lashed (`World::quarry_ride_on_the_line`).
+            if opts.flag("--ride") {
+                return World::quarry_ride_on_the_line(sim::class::MOVERS);
+            }
             let mut w = World::quarry_on_the_line([one, two]).seated(2);
             if opts.value("--p2").is_none() {
                 w.players[1].health = 0;
@@ -370,6 +390,19 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         )
         .drafting(drafting);
         return seated(w, dummy);
+    }
+    // `--course <name>` (`?course=sword`): a challenge course
+    // (`sim::targets`), as its class, in the yard.
+    if opts.flag("--course") {
+        let number = opts
+            .value("--course")
+            .and_then(sim::targets::named)
+            .unwrap_or(0);
+        let w = World::yard(chosen_classes(opts), number);
+        return match chosen_players(opts) {
+            n if n > 2 => w.seated(n),
+            _ => seated(w, dummy),
+        };
     }
     // Seated as the start is built, the way its tape's line rebuilds it:
     // seated after, a room for three or four started from a world no line
@@ -589,10 +622,15 @@ fn assemble(app: &mut App) {
         .add_plugins(twinlance::TwinLancePlugin)
         .add_plugins(vise::VisePlugin)
         .add_plugins(thorns::ThornsPlugin)
+        .add_plugins(lever::LeverPlugin)
         .add_plugins(lightwell::LightPlugin)
         .add_plugins(greatfall::GreatFallPlugin)
         .add_plugins(river::RiverPlugin)
         .add_plugins(warm::WarmPlugin)
+        .add_plugins(targets::TargetsPlugin)
+        .add_plugins(course_hud::CourseHudPlugin)
+        .add_plugins(course_hint::CourseHintPlugin)
+        .add_plugins(course_signs::CourseSignsPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
         .add_plugins(earth::EarthPlugin)
@@ -1183,7 +1221,11 @@ impl Default for Sim {
         // world with a player's.
         // The menu walks from a versus stage into the valley on a frame: its
         // map is asked for now, where the run is loading anyway (`sim::lazy`).
-        sim::lazy::load_valley();
+        // A link straight to a challenge course asks for no map: there is
+        // none under it.
+        if !opts.flag("--course") {
+            sim::lazy::load_valley();
+        }
         let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
@@ -2910,6 +2952,15 @@ impl Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
         // The quarry lies toward +z of whoever hunts it.
         let ahead = match () {
+            // Down the line, at what tows them.
+            _ if opts.flag("--heave") && opts.flag("--ride") => -0.42,
+            // Down the course, from its start mark.
+            _ if opts.flag("--course") => {
+                let number = opts.value("--course").and_then(sim::targets::named);
+                let ahead = sim::targets::course(number.unwrap_or(0)).facing();
+                let ahead = fx3(ahead);
+                ahead.z.atan2(ahead.x)
+            }
             _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
@@ -3300,6 +3351,12 @@ struct ArmsMesh {
     weapon: u8,
     piece: usize,
 }
+
+/// Each seat's four materials for the Champion's weapon (`Stuff`'s order),
+/// kept so that [`place_champion_arms`] can thin the local fighter's as the
+/// camera comes close to it.
+#[derive(Resource)]
+struct ArmsStuff(Vec<[Handle<StandardMaterial>; 4]>);
 
 /// The [`ArmsMesh::weapon`] of a drop of the Champion's liquid.
 const BEAD: u8 = u8::MAX;
@@ -4270,15 +4327,22 @@ fn setup(
     let stuffs = [Stuff::Edge, Stuff::Gold, Stuff::Deep, Stuff::Liquid];
     // Chased, all of it (`fx::gilt_texture`): worked metal, not yellow.
     let chased = images.add(fx::gilt_texture());
-    let stuff_handles: [Handle<StandardMaterial>; 4] = std::array::from_fn(|i| {
-        materials.add(StandardMaterial {
-            base_color_texture: Some(chased.clone()),
-            ..stuff(stuffs[i])
+    // **One set a seat**, so that fading the weapon the camera is close to
+    // (`fade_own_arms`) leaves the other fighter's solid.
+    let per_seat: Vec<[Handle<StandardMaterial>; 4]> = (0..MAX_PLAYERS)
+        .map(|_| {
+            std::array::from_fn(|i| {
+                materials.add(StandardMaterial {
+                    base_color_texture: Some(chased.clone()),
+                    ..stuff(stuffs[i])
+                })
+            })
         })
-    });
+        .collect();
     let forged_blade = meshes.add(fx::blade());
     let forged_point = meshes.add(fx::point());
     for owner in 0..MAX_PLAYERS {
+        let stuff_handles = &per_seat[owner];
         for weapon in 0..view::arms::WEAPONS {
             for piece in 0..view::arms::PIECES {
                 let (shape, made_of) = view::arms::MAKE[weapon][piece];
@@ -4358,6 +4422,7 @@ fn setup(
         ..default()
     });
     commands.insert_resource(ArmsLook { glow, flare });
+    commands.insert_resource(ArmsStuff(per_seat));
     // Fire rises, wind streams, the beam pours out of her hand.
     flowing.0.extend([
         (look.fire.clone(), Vec2::new(0.05, 0.9)),
@@ -4401,7 +4466,13 @@ fn fade_own_body(
     let me = sim.local_player();
     // The rig has already worked out how much of the body to take away and
     // why -- coming up on the crosshair, or the eye simply being close to it.
-    let alpha = (1.0 - inside.0).clamp(0.0, 1.0);
+    // **Solid through the Lever**: it stands her on the crosshair on purpose,
+    // and her weight on the blade is what there is to see.
+    let alpha = if sim::state::levering(&sim.cur.players[me]) {
+        1.0
+    } else {
+        (1.0 - inside.0).clamp(0.0, 1.0)
+    };
     let mine = parts
         .iter()
         .filter(|(part, _)| part.owner == me)
@@ -5282,6 +5353,9 @@ fn place_champion_arms(
     inside: Res<InsideOwnHead>,
     hands: Res<Hands>,
     torsos: Res<Torsos>,
+    boom: Res<beast::Boom>,
+    stuff: Res<ArmsStuff>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     mut meshes: Query<(&ArmsMesh, &mut Transform, &mut Visibility)>,
 ) {
     let mut placed: [Option<view::arms::Arms>; MAX_PLAYERS] = [None; MAX_PLAYERS];
@@ -5294,6 +5368,57 @@ fn place_champion_arms(
                 *out = Some(view::arms::pieces(arms, which as u8));
             }
         }
+    }
+    // **One's own weapon thins as the eye comes close to it**: with a wall
+    // behind him the camera is at his shoulder, and a spear thrust fills the
+    // picture. Whatever the eye is nearest to sets how much of all of it goes,
+    // so the weapon fades whole; no other fighter's is touched.
+    let me = sim.local_player();
+    let mut alpha = 1.0f32;
+    if let Some(arms) = placed[me].as_ref() {
+        let eye = boom.eye;
+        let mut nearest = f32::MAX;
+        let mut each = |piece: view::arms::Piece| {
+            if !piece.shown {
+                return;
+            }
+            let (at, along) = (Vec3::from(piece.centre), Vec3::from(piece.along));
+            let half = along * (piece.size[1] * 0.5);
+            // The distance from the eye to the piece's spine, less its girth.
+            let (a, b) = (at - half, at + half);
+            let ab = b - a;
+            let t = ((eye - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+            let girth = piece.size[0].max(piece.size[2]) * 0.5;
+            nearest = nearest.min((eye - (a + ab * t)).length() - girth);
+        };
+        for weapon in pieces[me].iter().flatten() {
+            for piece in weapon.iter() {
+                each(*piece);
+            }
+        }
+        for bead in arms.beads.iter() {
+            each(*bead);
+        }
+        alpha = view::arms::lens_alpha(nearest);
+    }
+    for material in stuff.0[me.min(stuff.0.len() - 1)].iter() {
+        // Looked at before it is taken mutably, as `fade_own_body` does: a
+        // `get_mut` that writes nothing still has the GPU rebuild it.
+        let Some(m) = materials.get(material) else {
+            continue;
+        };
+        if (m.base_color.alpha() - alpha).abs() < 0.001 {
+            continue;
+        }
+        let Some(m) = materials.get_mut(material) else {
+            continue;
+        };
+        m.base_color.set_alpha(alpha);
+        m.alpha_mode = if alpha >= 1.0 {
+            AlphaMode::Opaque
+        } else {
+            AlphaMode::Blend
+        };
     }
     for (tag, mut tf, mut vis) in meshes.iter_mut() {
         let Some(arms) = placed[tag.owner].as_ref() else {
@@ -8952,6 +9077,32 @@ fn tick_sim(
     // the replay records.
     if keys.just_pressed(KeyCode::Backspace) {
         sim.travel = sim::input::Travel::RESTART;
+    }
+    // **A challenge course's keys** (`sim::targets`): `Z` again from the
+    // start mark, `X` the next course, `Shift+X` the one before. All three
+    // are free of every class. The look turns down the course with it.
+    if let Some(course) = sim.cur.standing_course() {
+        use sim::input::{CourseWord, Travel};
+        let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+        let word = if keys.just_pressed(KeyCode::KeyZ) {
+            Some(CourseWord::Again)
+        } else if keys.just_pressed(KeyCode::KeyX) {
+            Some(if shift {
+                CourseWord::Previous
+            } else {
+                CourseWord::Next
+            })
+        } else {
+            None
+        };
+        if let Some(word) = word {
+            sim.travel = Travel::course(word);
+        }
+        if word.is_some() || keys.just_pressed(KeyCode::Backspace) {
+            let ahead = fx3(course.course.facing());
+            look.yaw = ahead.z.atan2(ahead.x);
+            look.pitch = view::camera::Zones::tuned().start_pitch();
+        }
     }
     // The picker. `H` swaps between hunting the Ridgeback and fighting each
     // other; `Shift+H` steps to the next creature there is, in its own arena.

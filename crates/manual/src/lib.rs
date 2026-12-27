@@ -221,7 +221,7 @@ pub const SECTIONS: &[Section] = &[
             e("Mouse", "Aim. Where you look is where you are pointed."),
             e(
                 "The front screen",
-                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
+                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Courses (every class's challenge courses, each with your best time and the hunter's; one click starts one), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
             ),
             e(
                 "--picked, ?picked",
@@ -229,7 +229,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: courses, hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
                 "--hits <how>, ?hits=<how>",
@@ -396,7 +396,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Left click",
-                "The finishers -- the only moves that cash the marks, and each mark is worth more than the last: five of them is four times the hit. On the floor, the Reave: a short dash forward and a cut, and the tip of the blade at the end of the dash is a sweet spot that hits half again as hard. In the air, the Plunge: you stop and dive where you point, never more than forty-five degrees off straight down, and a ring of shadow runs out from where you land. Space and left click is the Gallows, from the floor or the air: a drive up, about seven metres -- at forty-five degrees if you are looking level or down, straight where you point if you are looking higher -- that cuts at the top for the biggest hit you have, and the longest recovery.",
+                "The finishers -- the only moves that cash the marks, and the marks go off one after another, a small hit each, the fifth a bigger one. On the floor, the Reave: a short dash forward and a cut, and the tip of the blade at the end of the dash is a sweet spot that hits half again as hard. In the air, the Plunge: you stop and dive where you point, never more than forty-five degrees off straight down, and a ring of shadow runs out from where you land. Space and left click is the Gallows, from the floor or the air: a drive up, about seven metres -- at forty-five degrees if you are looking level or down, straight where you point if you are looking higher -- that cuts at the top for the biggest hit you have, and the longest recovery.",
             ),
             e(
                 "Middle click",
@@ -575,7 +575,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The valley",
         in_browser: true,
-        blurb: "A run starts in Hearth, the walled town at the valley's mouth: walk out of its gates into a world of places joined together, a climb from the river to the Saddle with every creature in a room off the way, and the Ring in town for fighting each other. docs/design/valley.md has the whole map.",
+        blurb: "Reached from the front screen's More. It starts in Hearth, the walled town at the valley's mouth: walk out of its gates into a world of places joined together, a climb from the river to the Saddle with every creature in a room off the way, and the Ring in town for fighting each other. docs/design/valley.md has the whole map.",
         entries: &[
             e(
                 "Walk into a way out",
@@ -635,7 +635,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--ride, ?ride",
-                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast.",
+                "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
                 "--underfall, ?underfall",
@@ -710,6 +710,30 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "The panel on the right",
                 "Every course, the one you are in, the last checkpoint you reached, the clock from leaving the start, and how often you fell. The clock stops at the finish: the nest on the last island.",
+            ),
+        ],
+    },
+    Section {
+        title: "Challenge courses",
+        in_browser: true,
+        blurb: "Break the targets against a clock, in the training yard. Four for the Champion so far: the sword, the hammer, the spear, and all three together. A target wears a face for each blow left, the big one next: each is the mouse with the asked button lit, on a vermilion round board (left click), a yellow six-cornered one (middle) or a blue star (right). A heavy ring round a face means hold the button, an arrow up on it means leaving the floor, and one hung in the air is struck from the air. A straw figure takes anything. The later blows are small faces over it, the nearest on the left; a heavy one wears one face on a barrel, and its blows left are the iron bands round it. A mending one stands on a green coil that sinks as its time to close up again runs out. The hunter's time on the screen is the one to beat.",
+        entries: &[
+            e(
+                "--course sword, ?course=sword",
+                "Start a course by name: sword, hammer, spear or together, as its class. The front screen's Courses lists them all. The clock starts on your first step, jump or attack and stops on the last target.",
+            ),
+            e(
+                "Courses, on the front screen",
+                "The training yard's courses, a first version with more to come. A class a row, its courses in order, your best beside each and the hunter's. A click starts it. Esc on a course brings the same page back, with Back to the course, Again, Next, Previous, Settings and Main menu.",
+            ),
+            e(
+                "Z",
+                "Again, at once, from anywhere: back on the start mark, fresh, every target whole, the clock at nought. Backspace does the same. A second person online is a watcher whose blows do not count, and takes a turn with Z when no run is under way.",
+            ),
+            e("X, Shift+X", "The next course, and the one before."),
+            e(
+                "Best times",
+                "Kept for each class and course: a file beside the settings on a desktop, the browser's own store on the page.",
             ),
         ],
     },
@@ -1147,6 +1171,10 @@ pub const SECTIONS: &[Section] = &[
                 "Render headlessly with Xvfb. No GPU needed.",
             ),
             e(
+                "./scripts/places.sh <prefix> '<x,z[,y][@yaw,pitch];...>' [game arguments]",
+                "Pictures of several places in one start of the game (SHOT_PLACES), to look at: <prefix>_place1.png, _place2.png, ... A picture after the first is drawn after the ones before it, so a hand-over picture is taken from a start of its own.",
+            ),
+            e(
                 "./scripts/cargo.sh <cargo args>",
                 "Cargo, starting warm in a worktree and keeping time in target/build-times.log, with a BUILD ALERT for a build over ten minutes. --report totals today's.",
             ),
@@ -1197,6 +1225,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/gate.sh",
                 "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+            ),
+            e(
+                "python3 scripts/check-context.py",
+                "Checks the context index, docs/context: every link and every path it names leads somewhere, no page is orphaned or over length. The gate runs it; one PASS or FAIL line.",
             ),
             e(
                 "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
@@ -1263,6 +1295,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_RENDER=<a>,<b>,...",
                 "Save a picture at each of those drawn frames, counted from launch, to see the scene being built. Names come from SHOT_OUT.",
+            ),
+            e(
+                "SHOT_PLACES=<x,z[,y][@yaw,pitch];...>",
+                "Stand player one on each place in turn, as SHOT_AT does (@yaw,pitch in radians turns the look there), wait SHOT_PLACE_FRAMES drawn frames, save <SHOT_OUT>_place1.png, _place2.png, ..., then stop. Use DEMO=0. Pictures after the first are not a fresh start's. See scripts/places.sh.",
+            ),
+            e(
+                "SHOT_PLACE_FRAMES=<n>",
+                "With SHOT_PLACES, the drawn frames to wait on each place before the picture (40 if not given).",
             ),
             e(
                 "SHOT_OUT=<prefix>",
@@ -1363,6 +1403,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_AIM_PLATE=<n>",
                 "With SHOT_PRESS against the quarry, player one keeps the crosshair on plate n, or on the socket under it once it is off. A capture hook only.",
+            ),
+            e(
+                "SHOT_CRACK=<n>",
+                "With --quarry, plate n is cracked from the start, for a picture of the Reaver's Lever going into it. A capture hook only.",
             ),
             e(
                 "SHOT_STRIP=2,3,4",

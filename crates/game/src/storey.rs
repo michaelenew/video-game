@@ -115,8 +115,12 @@ impl Storey {
         )
     }
 
-    /// What fills the shadows: the palette's own, but in the bowl.
+    /// What fills the shadows: the palette's own, but in the bowl, and in the
+    /// camp under the wall, which has the bowl's day.
     pub fn shade(self, arena: sim::arena::ArenaId, sky_shade: [f32; 3]) -> [f32; 3] {
+        if sim::harrow::is(arena) {
+            return look::skies::BOWL_SHADE;
+        }
         let here = crate::cave::shade(look::cave::roofed(arena), sky_shade);
         match self.day {
             0 => crate::cave::shade(self.roofed(arena), sky_shade),

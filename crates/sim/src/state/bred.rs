@@ -102,7 +102,8 @@ impl World {
     /// Wood on any frame and no frame builds one. Called as a world of the
     /// valley is built, and costs nothing once a thread is warm.
     pub(super) fn keep_the_wood(&mut self) {
-        if !crate::underfall::is(self.arena) {
+        // Nothing of the Wood's lives at the hunters' camp.
+        if !crate::underfall::is(self.arena) && !crate::harrow::is(self.arena) {
             self.bred.on = true;
             world::warm_wood();
         }
@@ -453,18 +454,53 @@ impl World {
     /// its lane with two plates off, the cart open behind it with an iron
     /// fast in each socket, and everybody lashed to the mast.
     pub fn quarry_ride<const N: usize>(classes: [Class; N], seed: u32) -> World {
-        use crate::breed::quarry;
-        use crate::cart::{FarEnd, Iron, IronState};
         let mut w = World::quarry_hunt(classes, 30, seed);
-        let ground = w.terrain();
-        let on =
-            |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
         // At the head of the lane's near straight, and the cart where its
         // end is.
         let z = t::quarry_ring().neg();
+        let ground = w.terrain();
+        let root = V3::new(Fx::from_int(-30), Fx::from_int(1000), z);
         let l = &mut w.bred.live[0];
-        let root = on(Fx::from_int(-30), z);
-        (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
+        l.x = root.x.raw();
+        l.y = ground.floor_below(root).raw();
+        l.z = root.z.raw();
+        w.fasten_the_ride(V3::new(Fx::from_int(-78), Fx::ZERO, z), Fx::ZERO, N);
+        w
+    }
+
+    /// **The same along the trial line** ([`World::quarry_on_the_line`]): up
+    /// some way along it, where it came to a while ago, and about to drag the
+    /// cart on from there, and the hole it stands in after it.
+    pub fn quarry_ride_on_the_line<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::quarry_on_the_line(classes);
+        let line = crate::heave::RANGE_LINE;
+        let origin = w.map_origin();
+        let (at, tow) = (Fx::from_int(76), Fx::from_int(44));
+        w.heave = crate::heave::Heave::long_come(line, at, w.frame);
+        // Dragged here already, so the cart stands in the slot.
+        let ago = w.frame.wrapping_sub(1 << 11);
+        w.heave.open(Fx::ONE, ago);
+        w.heave.open(at, ago);
+        let ground = w.terrain();
+        let seats = w.seats as usize;
+        w.bred.live[0] = crate::breed::quarry::born_on(line, at, 1, seats, origin, |p| {
+            ground.still_at(ground.over_the_lower(p.x, p.z))
+        });
+        let (behind, way) = crate::heave::along(line, at.sub(tow));
+        let heading = crate::math::atan2_turns(way.z, way.x);
+        w.fasten_the_ride(behind.sub(origin), heading, N);
+        w
+    }
+
+    /// The tail stood up where it is with two plates off, the cart open at
+    /// `cart` (its x and z) with an iron fast in each socket, and `seats`
+    /// lashed to its mast.
+    fn fasten_the_ride(&mut self, cart: V3, heading: Fx, seats: usize) {
+        use crate::breed::quarry;
+        use crate::cart::{FarEnd, Iron, IronState};
+        let w = self;
+        let ground = w.terrain();
+        let l = &mut w.bred.live[0];
         let mut tail = quarry::Tail::of(l);
         tail.stand_toward(Fx::ratio(1, 2));
         let sockets = [6, 8];
@@ -473,7 +509,8 @@ impl World {
         }
         tail.keep(l);
         let l = *l;
-        w.put_cart(on(Fx::from_int(-78), z), Fx::ZERO);
+        let floor = ground.floor_below(ground.over_the_lower(cart.x, cart.z));
+        w.put_cart(V3::new(cart.x, floor, cart.z), heading);
         w.cart.opening = true;
         w.cart.open = t::cart_open_frames() as u16;
         for (k, n) in sockets.into_iter().enumerate() {
@@ -494,8 +531,7 @@ impl World {
                 ..Iron::default()
             };
         }
-        w.cart.lashed = ((1u32 << N.min(MAX_PLAYERS)) - 1) as u8;
-        w
+        w.cart.lashed = ((1u32 << seats.min(MAX_PLAYERS)) - 1) as u8;
     }
 
     /// Is this a hunt of the quarry's tail?
@@ -560,6 +596,22 @@ impl World {
 }
 
 impl World {
+    /// **Everything a ray can meet, as the world stands.** The stones are
+    /// `stones::gather`'s and the ground is `World::terrain`'s, which the
+    /// caller holds. The one place a kind of thing is put on the ray's list:
+    /// a scene built by hand is one that means to leave something out.
+    pub fn scene<'a>(&'a self, stones: &'a Field, ground: &'a Terrain) -> Scene<'a> {
+        Scene {
+            stones,
+            players: &self.players,
+            effects: &self.effects,
+            quarry: &self.monsters,
+            critters: &self.critters,
+            bred: self.bred_view(),
+            arena: ground,
+        }
+    }
+
     /// **The live dozen as a path meets them** (`aim::Scene::bred`): empty
     /// when nothing of them stirs, so a scene built in any other place costs
     /// what it did.
@@ -630,20 +682,17 @@ impl World {
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
             let dealt = self.bred.hurt_at(slot, raw, from);
-            if dealt > 0 && effect.spills_nothing() {
-                self.credit(effect.owner, dealt);
-            }
-            if dealt > 0 && !effect.spills_nothing() {
-                let m = effect.source();
-                self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
-                self.spill(
-                    effect.owner,
-                    effect.class,
-                    effect.slot,
-                    floor_under(&self.terrain(), l.pos()),
-                    dealt.max(raw),
-                );
-            }
+            self.pay_for_a_blow(
+                effect,
+                Owes {
+                    dealt,
+                    raw,
+                    from,
+                    at: l.pos(),
+                    drinks: true,
+                    opens: dealt > 0,
+                },
+            );
             total += dealt;
         }
         total

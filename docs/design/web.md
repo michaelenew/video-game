@@ -105,7 +105,7 @@ the town 0.16 bright against the desktop's 0.44, from the first page on
 the sun that is kept, and the ambient is lent what the fill gave a floor, so a
 shadow is about as deep as on the desktop; under a roof, where the sun is out,
 the fill is kept. It asks the lights and not the place. **Look at a page's
-light on the desktop** with `--one-light --no-still --cascades 1`. Nothing of
+light on the desktop** with `--one-light --no-still`. Nothing of
 it runs where both lights are drawn (`platform::draws_two_suns`).
 
 `smoke.mjs` measures the road and fails under 0.3. That check is there because
@@ -118,7 +118,9 @@ before `game::still`: with software
 drawing, the only kind measured, a frame of the town went from 414 to 595 ms
 and of the Great Wood from 715 to 1039 (2026-12-23, one run each, the same two
 pictures). **On a real graphics card it is not known.** Not as the desktop: no
-outlines, and the fighter's own shadow at their feet is not seen on the page.
+outlines, and one shadow map for everything where the desktop has four, so its
+shadows are softer. It reaches 70 m and fades out toward the end; over Bevy's
+150 m the fighter's own was smeared until it could not be seen.
 
 **The page was silent, and is not now.** A browser opens a page's sound stopped
 until the player clicks, and nothing started it again. The page
@@ -563,7 +565,8 @@ with the mouse facing the way your fighter stands.
 - **The brokers still see who is talking.** A sealed room hides what the notes
   say, not that two network addresses connected to a broker at the same time.
   And the link is the key: whoever has it can join.
-- **Rooms are two players.** A third visitor waits until one of the two leaves.
+- **A room holds what its link says** (`players=`, up to four): people come and go, and one past the
+  size is told it is full ([versus.md](versus.md) §6).
 - **A desktop and a browser on one home network: expected to work, not yet
   seen to.** Chrome hides a page's local address behind a `.local` name that a
   desktop cannot look up, so the connection rests on the page reaching the

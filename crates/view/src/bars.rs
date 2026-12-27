@@ -256,7 +256,8 @@ pub fn collect(prev: &World, cur: &World, alpha: f32) -> Creatures {
         let sp = cur.critters.sp();
         for slot in 0..MAX_CRITTERS {
             let c = &cur.critters[slot];
-            if !c.alive() {
+            // A course's target says what is left on its own face.
+            if !c.alive() || c.has(sim::critter::flag::TARGET) {
                 continue;
             }
             let body = c.body(sp);
@@ -491,15 +492,6 @@ fn ceiling(x: f32, k: f32) -> f32 {
         .into_iter()
         .filter(|corner| x < corner[0] * k)
         .fold(MARGIN * k, |y, corner| y.max(corner[1] * k))
-}
-
-/// **The middle of a total `size` pixels high over this bar**, on a screen
-/// whose scale is `k`: always over it, never under.
-pub fn over(bar: &Bar, size: f32, k: f32) -> [f32; 2] {
-    [
-        bar.x + bar.w * 0.5,
-        bar.y - crate::hits::TOTAL_GAP * k - size * 0.5,
-    ]
 }
 
 /// Put the bars on a screen `size` pixels wide and tall. Those struck or

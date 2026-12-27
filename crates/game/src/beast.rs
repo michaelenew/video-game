@@ -387,39 +387,38 @@ pub struct Boom {
     pub to: Vec3,
 }
 
+/// **How near the camera's arm may pass a part before it is drawn away**,
+/// metres from its box, at its widest: a body beside the fighter keeps its
+/// plates round the thin line of the arm, and it is the whole of the fighter in
+/// frame that is wanted, not a hole just wide enough for the line.
+pub const ARM_CLEAR: f32 = 1.5;
+
 impl Boom {
-    /// Does the arm run through a box centred at `at`, with axes `x` and `y`
-    /// (one unit of the part's own frame each) and extents `size`?
-    pub fn crosses(&self, at: Vec3, x: Vec3, y: Vec3, size: Vec3) -> bool {
-        if self.eye == self.to {
+    /// **Is a box in the way of the fighter**: centred at `at`, with axes `x` and
+    /// `y` and extents `size`, is any of it within [`ARM_CLEAR`] of the arm from
+    /// the eye to the fighter. The width of the cut **comes in to nothing at the
+    /// fighter** (half a metre at them, the full width three metres out), so a
+    /// part beside them, or ahead of them where a blow lands, is never taken:
+    /// the struck plate stands there.
+    pub fn cuts(&self, at: Vec3, x: Vec3, y: Vec3, size: Vec3) -> bool {
+        let line = self.to - self.eye;
+        let long = line.length();
+        if long < 1e-3 {
             return false;
         }
+        // Stop a fighter's half width short of them.
+        let end = (long - 0.45).max(0.0);
         let (x, y) = (x.normalize_or_zero(), y.normalize_or_zero());
         let z = x.cross(y);
-        let local = |p: Vec3| {
-            let d = p - at;
-            Vec3::new(d.dot(x), d.dot(y), d.dot(z))
-        };
-        let (a, b) = (local(self.eye), local(self.to));
         let half = size * 0.5;
-        let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
-        for axis in 0..3 {
-            let (from, along) = (a[axis], b[axis] - a[axis]);
-            if along.abs() < 1e-6 {
-                if from.abs() > half[axis] {
-                    return false;
-                }
-                continue;
-            }
-            let t0 = (-half[axis] - from) / along;
-            let t1 = (half[axis] - from) / along;
-            lo = lo.max(t0.min(t1));
-            hi = hi.min(t0.max(t1));
-            if lo > hi {
-                return false;
-            }
-        }
-        true
+        (0..=24).any(|step| {
+            let along = end * step as f32 / 24.0;
+            let p = self.eye + line * (along / long) - at;
+            let local = Vec3::new(p.dot(x), p.dot(y), p.dot(z));
+            let off = (local.abs() - half).max(Vec3::ZERO).length();
+            let wide = (0.3 + 0.5 * (long - along)).min(ARM_CLEAR);
+            off < wide
+        })
     }
 }
 
@@ -528,7 +527,9 @@ pub fn place(
         // the arm is not pulled in by (`FightDecl::camera_passes`): a part
         // between the eye and the fighter is not drawn, rather than filling
         // the screen.
-        if beast.sp().fight.camera_passes && boom.crosses(origin, x, y, fx3(size)) {
+        if view::camera::lets_the_arm_through(&beast, boom.to.to_array())
+            && boom.cuts(origin, x, y, fx3(size))
+        {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -1268,43 +1269,17 @@ pub struct Bodies {
 #[derive(Component)]
 pub struct Body;
 
-/// Ask for every formed body, and give every slot the entities to draw one.
-/// The species' own bodies come from their files ([`install_models`]), or are
+/// Give every slot the entities to draw a formed body. The species' own bodies
+/// come from their files ([`ask_for_models`], [`install_models`]), or are
 /// grown if those do not ([`grow_stand_ins`]).
 pub fn setup_bodies(
     mut commands: Commands,
-    server: Res<AssetServer>,
     mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
     mut brushes: ResMut<Assets<crate::brushwork::Brushwork>>,
 ) {
     let species: Vec<Option<Species>> = (0..kinds::COUNT).map(|_| None).collect();
-    let mut arriving = Arriving::default();
-    let mut any = false;
-    for sp in kinds::all() {
-        if !crate::grown::grows(sp.id) {
-            continue;
-        }
-        any = true;
-        if let Some(file) = crate::grown::model_of(sp.id) {
-            let mesh = server.load(
-                bevy::gltf::GltfAssetLabel::Primitive {
-                    mesh: 0,
-                    primitive: 0,
-                }
-                .from_asset(file),
-            );
-            let material = server.load(
-                bevy::gltf::GltfAssetLabel::Material {
-                    index: 0,
-                    is_scale_inverted: false,
-                }
-                .from_asset(file),
-            );
-            arriving.0.push((sp.id, mesh, material));
-        }
-    }
-    commands.insert_resource(arriving);
-    if !any {
+    commands.insert_resource(Arriving::default());
+    if !kinds::all().any(|sp| crate::grown::grows(sp.id)) {
         commands.insert_resource(Bodies {
             species,
             slots: Vec::new(),
@@ -1361,15 +1336,58 @@ pub fn setup_bodies(
     commands.insert_resource(Bodies { species, slots });
 }
 
+/// **Ask for the creatures' files** (`crate::load` says when): a few tens of
+/// megabytes that a start which can show none of them has no use for.
+pub fn ask_for_models(server: Res<AssetServer>, mut arriving: ResMut<Arriving>) -> bool {
+    for sp in kinds::all() {
+        if let Some(file) = crate::grown::model_of(sp.id) {
+            let mesh = server.load(
+                bevy::gltf::GltfAssetLabel::Primitive {
+                    mesh: 0,
+                    primitive: 0,
+                }
+                .from_asset(file),
+            );
+            let material = server.load(
+                bevy::gltf::GltfAssetLabel::Material {
+                    index: 0,
+                    is_scale_inverted: false,
+                }
+                .from_asset(file),
+            );
+            arriving.0.push((sp.id, mesh, material));
+        }
+    }
+    true
+}
+
+/// Can this world show a creature whose body is a file? In the valley any of
+/// them may wake on any frame; alone, only those it is fighting.
+fn shows(w: &sim::World, id: SpeciesId) -> bool {
+    crate::grown::model_of(id).is_some()
+        && if w.valley.on {
+            crate::load::may_wake_any(w.arena)
+        } else {
+            w.monsters.iter().flatten().any(|m| m.species == id)
+        }
+}
+
+/// Is there a creature this world can show that has no body yet?
+pub fn lacks_bodies(w: &sim::World, bodies: &Bodies) -> bool {
+    kinds::all().any(|sp| shows(w, sp.id) && bodies.species[sp.id.0 as usize].is_none())
+}
+
 /// **Grow a body for a species whose formed one has not come**, one a call
 /// (`crate::load`); true once every species that has a body has one. A file
-/// still on its way is waited for while there is patience: what is grown in
-/// its place is thrown away as soon as it lands.
+/// still on its way is waited for while there is patience, under the cover:
+/// what is grown in its place is thrown away as soon as it lands. A file's
+/// species that the world in hand cannot show is left alone.
 #[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are what it reads
 pub fn grow_stand_ins(
     mut loading: ResMut<crate::load::Loading>,
     server: Res<AssetServer>,
     arriving: Res<Arriving>,
+    sim: Res<crate::Sim>,
     mut bodies: ResMut<Bodies>,
     standard: Res<Assets<StandardMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -1385,16 +1403,18 @@ pub fn grow_stand_ins(
         {
             continue;
         }
-        if let Some((_, hide, material)) = arriving.0.iter().find(|a| a.0 == sp.id) {
+        if crate::grown::model_of(sp.id).is_some() {
+            if !shows(&sim.cur, sp.id) {
+                continue;
+            }
             // Arrived and not yet put in place, or worth waiting for.
-            if (meshes.contains(hide) && standard.contains(material))
-                || !(loading.out_of_patience() || server.load_state(hide).is_failed())
+            if let Some((_, hide, material)) = arriving.0.iter().find(|a| a.0 == sp.id)
+                && !server.load_state(hide).is_failed()
+                && ((meshes.contains(hide) && standard.contains(material)) || !loading.given_up())
             {
                 all = false;
                 continue;
             }
-        }
-        if crate::grown::model_of(sp.id).is_some() {
             crate::platform::log(&format!(
                 "load: {}'s model has not come; its body is grown",
                 sp.name
@@ -1650,5 +1670,48 @@ pub fn pose_bodies(
                 };
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod arm_tests {
+    use super::*;
+
+    fn boom() -> Boom {
+        // From eye 9 m behind to a fighter at the origin, along +x.
+        Boom {
+            eye: Vec3::new(-9.0, 2.0, 0.0),
+            to: Vec3::new(0.0, 0.9, 0.0),
+        }
+    }
+
+    fn plate(at: Vec3) -> bool {
+        boom().cuts(at, Vec3::X, Vec3::Y, Vec3::new(2.0, 1.0, 2.0))
+    }
+
+    #[test]
+    fn a_part_the_arm_runs_through_is_cut_away() {
+        assert!(plate(Vec3::new(-5.0, 1.5, 0.0)));
+    }
+
+    #[test]
+    fn a_part_two_metres_beside_the_arm_out_in_the_open_is_not() {
+        assert!(!plate(Vec3::new(-6.0, 1.5, 4.5)));
+    }
+
+    #[test]
+    fn a_part_beyond_the_fighter_where_a_blow_lands_is_never_taken() {
+        // Ahead of them, at sword reach, and right beside them.
+        assert!(!plate(Vec3::new(3.0, 0.9, 0.0)));
+        assert!(!plate(Vec3::new(0.0, 0.9, 2.2)));
+    }
+
+    #[test]
+    fn the_cut_narrows_to_the_fighter() {
+        // The same lateral gap: cut a few metres back, kept beside them.
+        let a_few_back = Vec3::new(-4.0, 0.9, 2.4);
+        let beside = Vec3::new(-0.4, 0.9, 2.4);
+        assert!(plate(a_few_back));
+        assert!(!plate(beside));
     }
 }

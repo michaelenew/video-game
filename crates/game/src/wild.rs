@@ -114,7 +114,7 @@ pub struct Coats {
     /// The skin of a body darkened round its gathering light, a slot each.
     pub(crate) dim: [Handle<SkinMaterial>; LIVE],
     /// Every kind's colours, shared out over the roster once.
-    coats: Vec<Coat>,
+    coats: &'static [Coat],
     /// A kind's skin, begun once its place keeps its creatures.
     skins: Vec<Option<KindSkin>>,
     /// A kind's flank, on the plain box, for what is not painted yet.
@@ -737,6 +737,8 @@ pub fn place(
     mut coats: ResMut<Coats>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkinMaterial>>,
+    boom: Res<crate::beast::Boom>,
+    mut cut: Local<Vec<bool>>,
     mut worn: Local<[Option<StoneTell>; LIVE]>,
     mut kept: Local<Bodies>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
@@ -819,7 +821,7 @@ pub fn place(
         })
         .map(|l| l.kind as usize);
     paint_some(
-        &coats.coats,
+        coats.coats,
         &mut coats.skins,
         painting_order(awake.chain(nearest), kinds, warm),
         &mut meshes,
@@ -850,7 +852,10 @@ pub fn place(
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
-            let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
+            let grown = (herd.draws(l.kind as usize) && !crate::bredskin::arm_through(&l, &boom))
+                as usize
+                * 2
+                * MAX_PARTS;
             (
                 l,
                 origin,
@@ -885,11 +890,37 @@ pub fn place(
             }
         }
     }
+    cut.resize(MOST_DRAWN * MAX_PARTS, false);
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Piece(body, part) = *piece;
+        let at = body * MAX_PARTS + part;
+        // **Drawn away where the camera's arm runs through it**, so a body
+        // beside the fighter does not fill the screen between the eye and them
+        // (the owner's close-range camera). Not the gland, which is the
+        // flash's warning, and not a part this frame did not put anywhere
+        // unless the arm has moved on it.
+        let through = |t: &Transform| {
+            boom.cuts(
+                t.translation,
+                t.rotation * Vec3::X,
+                t.rotation * Vec3::Y,
+                t.scale,
+            ) && !boxes[body].0[part.min(MAX_PARTS - 1)]
+                .name
+                .starts_with("gland")
+        };
         if !moved[body] {
+            // Not put anywhere afresh: only the arm can have changed.
+            if cut[at] && !through(&transform) {
+                *visible = Visibility::Inherited;
+                cut[at] = false;
+            } else if !cut[at] && *visible == Visibility::Inherited && through(&transform) {
+                *visible = Visibility::Hidden;
+                cut[at] = true;
+            }
             continue;
         }
+        cut[at] = false;
         let Some(live) = shown[body].as_ref().filter(|_| part < boxes[body].1) else {
             if *visible != Visibility::Hidden {
                 *visible = Visibility::Hidden;
@@ -911,7 +942,10 @@ pub fn place(
         let kind = (live.kind as usize).min(ALL - 1);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
-        if herd.draws(kind) && !b.name.starts_with("look.stone.") {
+        if herd.draws(kind)
+            && !crate::bredskin::arm_through(live, &boom)
+            && !b.name.starts_with("look.stone.")
+        {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -948,6 +982,10 @@ pub fn place(
             coats.plain[kind].clone()
         };
         *visible = Visibility::Inherited;
+        if through(&transform) {
+            *visible = Visibility::Hidden;
+            cut[at] = true;
+        }
     }
     // Two eyes on the head of each creature that stands as one body.
     for (eye, mut transform, mut visible, mut material) in eyes.iter_mut() {
@@ -1075,7 +1113,7 @@ mod tests {
         let order = || std::iter::once(awake).chain(0..3);
         let mut frames = 0;
         let coats = brood::coats();
-        while let Some(painted) = paint_some(&coats, &mut skins, order(), &mut meshes) {
+        while let Some(painted) = paint_some(coats, &mut skins, order(), &mut meshes) {
             assert!(painted < VERTICES_A_FRAME + 6 * 17 * 17);
             let others = skins.iter().take(3).any(Option::is_some);
             assert!(!others || skins[awake].as_ref().is_some_and(KindSkin::done));
@@ -1097,7 +1135,7 @@ mod tests {
         let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
         let order = || painting_order([7].into_iter(), 0..world::KINDS, world::is_warm());
         let coats = brood::coats();
-        while paint_some(&coats, &mut skins, order(), &mut meshes).is_some() {}
+        while paint_some(coats, &mut skins, order(), &mut meshes).is_some() {}
         let begun: Vec<usize> = (0..ALL).filter(|&k| skins[k].is_some()).collect();
         assert_eq!(begun, [7]);
         // Warm, the sleeping ones follow.
@@ -1119,7 +1157,7 @@ mod tests {
             let (mut ms, mut begins) = (Vec::new(), Vec::new());
             loop {
                 let from = std::time::Instant::now();
-                let painted = paint_some(&coats, &mut skins, 0..world::KINDS, &mut meshes);
+                let painted = paint_some(coats, &mut skins, 0..world::KINDS, &mut meshes);
                 let t = from.elapsed().as_secs_f64() * 1000.0;
                 match painted {
                     None => break,

@@ -1,0 +1,174 @@
+//! **The camp's land**: a floor made of a few wide ways, the mountains that
+//! rise off their edges ([`crate::valley::land::rise`]), the stream and its
+//! fall, the road over the western saddle, and a few mounds. Centimetres.
+
+use crate::fixed::Fx;
+use crate::valley::land::{Land, Mound, Pad, Point, Way, at, mound};
+
+/// The level floor, 1 cm over the yard's so that inside [`LEVEL`] the pad is
+/// strictly the lower and no noise lies on it.
+const FLOOR: i32 = 1;
+
+/// **The level ground**: the yard, the camp and the forecourt, exactly flat.
+/// `(x0, z0, x1, z1)`.
+pub const LEVEL: (i32, i32, i32, i32) = (-8400, -3900, 3300, 2600);
+
+/// **The floor's two ways**, `(x, z, half)`: the strip under the city's wall
+/// (and behind it, where the city stands) and the field. Where neither is,
+/// the ground rises, and that is the ridges.
+pub const WALL_STRIP: [(i32, i32, i32); 4] = [
+    (-9000, -4000, 2800),
+    (-4500, -4000, 3200),
+    (1000, -4400, 3000),
+    (6000, -5000, 2800),
+];
+pub const FIELD: [(i32, i32, i32); 4] = [
+    (-10000, 2000, 4600),
+    (-4000, 2500, 5200),
+    (2000, 3000, 5500),
+    (5000, 3500, 4200),
+];
+
+/// **The country beyond the ridges**, a ring of points each this wide
+/// ([`OUTER_HALF`]), low: the ridge's crest is where its rise meets the
+/// floor's, so the gap between the two is its height -- wide behind the city
+/// and at the wall's ends, narrow east and south where the start line looks,
+/// with a saddle, and uneven everywhere. Wide enough that nothing past it
+/// stands in the sky. It is not walked: the edge closes it.
+pub const OUTER: [(i32, i32); 19] = [
+    (42333, -29042),
+    (42755, -16082),
+    (42956, -5927),
+    (42720, 2000),
+    (43728, 11720),
+    (37388, 20367),
+    (34551, 28556),
+    (27984, 35300),
+    (17586, 38837),
+    (8112, 42558),
+    (-2000, 41200),
+    (-12612, 41603),
+    (-21905, 36476),
+    (-31918, 31918),
+    (-39490, 23645),
+    (-45496, 13655),
+    (-50600, 2000),
+    (-50615, -11026),
+    (-48142, -24640),
+];
+pub const OUTER_HALF: i32 = 27000;
+const OUTER_UP: i32 = 200;
+
+/// **The road**, from the gate west and over the saddle, `(x, z, y, half)`.
+/// Its last forty metres run straight at the doors.
+pub const ROAD: [(i32, i32, i32, i32); 9] = [
+    (-6200, -4400, FLOOR, 500),
+    (-6200, 2400, FLOOR, 400),
+    (-7000, 3800, FLOOR, 400),
+    (-9600, 4200, FLOOR, 400),
+    (-13000, 5200, 150, 400),
+    (-15800, 5600, 500, 500),
+    (-17800, 5800, 800, 500),
+    (-20000, 6200, 300, 600),
+    (-23000, 6600, 0, 1000),
+];
+
+/// **The stream**, from the fall's foot out west under the trees: its bed,
+/// `(x, z, y, half)`, falling all the way. Water [`STREAM_DEPTH`] deep.
+pub const STREAM: [(i32, i32, i32, i32); 7] = [
+    (5600, 7200, -450, 500),
+    (3500, 7000, -460, 500),
+    (0, 7400, -470, 400),
+    (-5000, 6600, -480, 500),
+    (-10000, 7000, -500, 400),
+    (-15000, 7800, -520, 400),
+    (-16400, 8900, -540, 400),
+];
+pub const STREAM_DEPTH: i32 = 60;
+/// How deep the fall's water lies: thin, so it keeps to its gully.
+pub const FALL_DEPTH: i32 = 15;
+/// **The fall**, out of the ridge to the right of the targets as the start
+/// line sees them: steeper than a body swims.
+pub const FALL: [(i32, i32, i32, i32); 4] = [
+    (5600, 7200, -450, 300),
+    (6300, 7900, -400, 150),
+    (6700, 8500, 550, 100),
+    (7600, 9600, 1000, 100),
+];
+/// The dry hollow the stream lies in: what makes the field fall gently to it.
+pub const SHORE: [(i32, i32, i32, i32); 3] = [
+    (-13000, 6600, -300, 800),
+    (0, 6000, -300, 1000),
+    (5000, 6200, -300, 600),
+];
+
+/// **The mounds**: soft rises in the field and the green hills between the
+/// yard and the ridges (all walkable), and the uneven
+/// ground between the yard's fence and the wall's foot.
+pub const MOUNDS: [Mound; 13] = [
+    mound(7200, 3000, 3400, 550),
+    mound(7200, -800, 2600, 450),
+    mound(-6000, 9800, 2800, 600),
+    mound(1500, 10000, 2600, 650),
+    mound(-11000, 8500, 2500, 500),
+    mound(-2000, 4800, 3000, 160),
+    mound(-10500, -500, 3800, 220),
+    mound(8800, -1500, 4500, 400),
+    mound(-1800, -2600, 800, 80),
+    mound(-200, -2800, 900, -50),
+    mound(1400, -2500, 800, 100),
+    mound(2800, -2800, 800, -40),
+    mound(4200, -2700, 1000, 90),
+];
+
+/// The camp's land.
+pub fn land() -> Land {
+    let way = |points: Vec<Point>, path: bool, water: Option<i32>| Way {
+        points,
+        path,
+        water,
+    };
+    let floor = |line: &[(i32, i32, i32)]| {
+        way(
+            line.iter().map(|&(x, z, h)| at(x, z, FLOOR, h)).collect(),
+            false,
+            None,
+        )
+    };
+    let bed = |line: &[(i32, i32, i32, i32)], path: bool, water: Option<i32>| {
+        way(
+            line.iter().map(|&(x, z, y, h)| at(x, z, y, h)).collect(),
+            path,
+            water,
+        )
+    };
+    let cm = |v: i32| Fx::ratio(v, 100);
+    let level = Pad {
+        lo: (cm(LEVEL.0), cm(LEVEL.1)),
+        hi: (cm(LEVEL.2), cm(LEVEL.3)),
+        y: Fx::ZERO,
+        rim: None,
+        door: (cm(LEVEL.0), cm(LEVEL.1)),
+        ledge: false,
+    };
+    Land::raised(
+        &[
+            floor(&WALL_STRIP),
+            floor(&FIELD),
+            way(
+                OUTER
+                    .iter()
+                    .map(|&(x, z)| at(x, z, OUTER_UP, OUTER_HALF))
+                    .collect(),
+                false,
+                None,
+            ),
+            bed(&ROAD, true, None),
+            bed(&SHORE, false, None),
+            bed(&STREAM, false, Some(STREAM_DEPTH)),
+            bed(&FALL, false, Some(FALL_DEPTH)),
+        ],
+        vec![level],
+        &MOUNDS,
+    )
+}

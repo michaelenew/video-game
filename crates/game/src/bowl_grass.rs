@@ -15,6 +15,7 @@ use sim::atlas::Atlas;
 use sim::underfall::bowl;
 
 use crate::bowl_ground::{Lie, kind, lie, patch};
+use crate::country::Country;
 use crate::paint::{Materials, Paint, Sway};
 use crate::shapes::hash01;
 
@@ -49,11 +50,12 @@ impl Grass {
 
 struct Land<'a> {
     atlas: &'a Atlas,
+    country: Country,
 }
 
 impl cover::Ground for Land<'_> {
     fn height(&self, x: f32, z: f32) -> f32 {
-        crate::storey::upper_height(self.atlas, x, z)
+        self.country.height(self.atlas, x, z)
     }
 
     fn depth(&self, _: f32, _: f32) -> f32 {
@@ -227,6 +229,7 @@ pub fn tiles(
     materials: &mut Materials,
     grass: &mut Grass,
     atlas: &Atlas,
+    country: Country,
     root: Entity,
     at: Vec3,
     started: &Instant,
@@ -275,7 +278,7 @@ pub fn tiles(
     }
     work.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut behind = work.len() > max_tiles;
-    let ground = Land { atlas };
+    let ground = Land { atlas, country };
     let palette = look::palette::Palette::under(&look::skies::bowl().resolved());
     for (n, (d, t)) in work.into_iter().take(max_tiles).enumerate() {
         if n > 0 && started.elapsed().as_secs_f32() * 1000.0 > max_ms {
@@ -283,7 +286,10 @@ pub fn tiles(
             break;
         }
         let dense = d <= DENSE.0;
-        let (tufts, colours) = place(atlas, t, dense);
+        let (tufts, colours) = match country {
+            Country::Bowl => place(atlas, t, dense),
+            Country::Camp => crate::camp_grass::place(atlas, t, dense),
+        };
         let e = (!tufts.is_empty()).then(|| {
             let corner = Vec3::new(t.0 as f32 * size, 0.0, t.1 as f32 * size);
             // The colours are by the tuft's place in the list.
@@ -303,7 +309,7 @@ pub fn tiles(
                     crate::cover::Swaying,
                     bevy::pbr::NotShadowCaster,
                     ChildOf(root),
-                    Name::new("the bowl's grass"),
+                    Name::new("the grass"),
                 ))
                 .id()
         });

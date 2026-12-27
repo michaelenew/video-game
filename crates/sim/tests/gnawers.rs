@@ -54,6 +54,7 @@ fn kill(w: &mut World, i: usize) {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
 }
 
@@ -482,6 +483,7 @@ fn a_hit_in_the_crouch_knocks_the_gnawer_out_of_its_lunge() {
                 V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
                 Fx::ZERO,
                 Fx::ZERO,
+                sim::pack::By::NOBODY,
             );
             let c = w.critters[i];
             assert_eq!(c.state, is::FLINCH, "a hit in the crouch did not stop it");
@@ -862,6 +864,7 @@ fn any_hit_cancels_the_howl() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     assert_eq!(w.critters[lead].state, is::FLINCH);
     for _ in 0..60 {
@@ -897,6 +900,7 @@ fn a_burst_past_its_strain_knocks_the_big_one_down() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     assert!(
         g::stumbling(&w.critters[lead]),
@@ -1145,6 +1149,7 @@ fn a_gnawer_scrambles_up_to_a_fighter_on_the_trunk_and_a_hit_knocks_it_off() {
         V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
         Fx::ZERO,
         Fx::ZERO,
+        sim::pack::By::NOBODY,
     );
     assert_eq!(w.critters[clinging].state, is::FLINCH);
 }

@@ -123,6 +123,9 @@ pub mod hall;
 /// The opening's blockout (`docs/design/opening.md`): look, do not fight.
 pub mod warden;
 
+/// The stand-in yard the challenge courses are run in (`crate::targets`).
+pub mod yard;
+
 /// Which arena. The one byte of arena the world keeps in the snapshot.
 ///
 /// The creature arenas share their creature's number, so nobody has to choose
@@ -240,6 +243,9 @@ impl ArenaId {
     /// placeholder for the Underfall lead's real plan): the only place on
     /// its own map, not the valley's.
     pub const UNDERFALL: ArenaId = ArenaId(91);
+    /// **The yard of targets** ([`yard`], `crate::targets`): where the
+    /// challenge courses are run.
+    pub const YARD: ArenaId = ArenaId(92);
 
     /// The table. Every registered id has one; asking for an unregistered one
     /// gets the proving ground rather than a crash in the middle of a rollback.
@@ -360,6 +366,7 @@ pub const fn lookup(id: ArenaId) -> Option<&'static Arena> {
         ArenaId::HALL_DUAL => Some(&hall::DUAL),
         ArenaId::WARDEN => Some(&warden::ARENA),
         ArenaId::UNDERFALL => Some(&crate::underfall::ARENA),
+        ArenaId::YARD => Some(&yard::ARENA),
         id => match crate::valley::ranges::index(id) {
             Some(k) => Some(&crate::valley::ranges::ARENAS[k]),
             None => None,

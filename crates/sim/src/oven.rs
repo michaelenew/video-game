@@ -466,7 +466,7 @@ scalars! {
     ShadowEchoAttending, "Reaver", "Shadow damage, attending (%)",           Percent, 0,       100;
     MarkCap,          "Reaver",    "Marks, most a body can carry",           Int,    1,        12;
     MarkFade,         "Reaver",    "Marks, one fades every",                 Frames, 1,        600;
-    MarkWorth,        "Reaver",    "Cash-in, damage per mark (x)",           Fixed,  0,        fx(2,1);
+    MarkWorth,        "Reaver",    "Cash-in, damage a mark adds",            Int,    0,        900;
     CashStagger,      "Reaver",    "Cash-in, stagger at a full tally",       Frames, 0,        120;
     // **Health per class**, as a multiple of `MaxHealth`. Shared with the
     // Bulwark's v2, which sets its own; weight is the most legible difference a
@@ -766,7 +766,8 @@ scalars! {
     DashFlip,             "Shadow Reaver", "Dash jump, flip lasts", Frames, 1, 60;
     ThrownSpread,         "Shadow Reaver", "Thrown blades, fan spread (turns)", Fixed, 0, fx(1,8);
     ThrownSpeed,          "Shadow Reaver", "Thrown blades, fly at (m/s)", Fixed, fx(1,1), fx(80,1);
-    MarkCurve,            "Shadow Reaver", "Cash-in, extra per mark squared (x)", Fixed, 0, fx(1,1);
+    MarkFifth,            "Shadow Reaver", "Cash-in, damage the fifth mark adds", Int, 0, 900;
+    MarkGap,              "Shadow Reaver", "Cash-in, frames between one mark going off and the next", Frames, 1, 5;
     // **The Bulwark on three clicks**, 2026-10-10: the ram, the bounce, the
     // battery spent on height, the sail and the step. See
     // `docs/design/exploration/0012_bulwark_on_three_clicks.md`.
@@ -1087,6 +1088,9 @@ scalars! {
     HeaveHoleDeep,    "Heave", "A hole's middle is this deep (m)",                  Fixed, 0, fx(10,1);
     HeaveHoleRim,     "Heave", "The earth round a hole is heaped this high (m)",    Fixed, 0, fx(4,1);
     HeaveHoleFrames,  "Heave", "A hole takes to open",                              Frames, 1, 120;
+    HeaveSlotWide,    "Heave", "The slot it drags out of a hole is this far across its half (m)", Fixed, fx(2,1), fx(12,1);
+    HeaveSlotDeep,    "Heave", "The slot's floor is this deep (m)",                 Fixed, 0, fx(8,1);
+    HeaveSlotRamp,    "Heave", "The slot comes up to the ground at its end over (m)", Fixed, fx(3,1), fx(20,1);
     HeaveClodUp, "Heave", "Clods, most speed upward (m/s)", Fixed, 0, fx(30,1);
     HeaveClodOut, "Heave", "Clods, most speed aside (m/s)", Fixed, 0, fx(20,1);
     HeaveClodBack, "Heave", "Clods, most speed backward (m/s)", Fixed, 0, fx(20,1);
@@ -1772,7 +1776,6 @@ scalars! {
     MarkFullHold,         "Shadow Reaver", "Marks, a full tally holds for",                   Frames, 1, 900;
     PlungeStagger,        "Shadow Reaver", "Plunge, stagger on any hit",                      Frames, 0, 90;
     PlungeCatch,          "Shadow Reaver", "Plunge, stagger added on one caught mid-attack",  Frames, 0, 90;
-    GallowsPays,          "Shadow Reaver", "Gallows, share of the cash-in it pays (%)",       Percent, 0, 100;
     GallowsKeeps,         "Shadow Reaver", "Gallows, share of the marks it leaves (%)",       Percent, 0, 100;
     SentenceFor,          "Shadow Reaver", "Sentence, runs for",                              Frames, 1, 900;
     SentenceEcho,         "Shadow Reaver", "Sentence, echoes this share of what she dealt (%)", Percent, 0, 200;
@@ -1968,6 +1971,8 @@ scalars! {
     CartOpenFrames,   "Cart", "Opening takes", Frames, 30, 900;
     CartSteepest,     "Cart", "It lies no steeper than (slope)", Fixed, fx(1,20), fx(1,1);
     CartStep,         "Cart", "Ground this much over an end stops it (m)", Fixed, fx(1,4), fx(5,1);
+    CartRides,        "Cart", "On broken ground it comes up or down no quicker than (m/s)", Fixed, fx(1,1), fx(40,1);
+    CartTips,         "Cart", "On broken ground it tips no quicker than (slope a second)", Fixed, fx(1,10), fx(10,1);
     CartDevAhead,     "Cart", "--cart puts it this far ahead (m)", Int, 4, 60;
     CartEngineReach,  "Cart", "An engine and its drum are worked from within (m)", Fixed, fx(1,1), fx(12,1);
     CartIronSpeed,    "Cart", "An iron flies at (m/s)", Fixed, fx(10,1), fx(200,1);
@@ -2062,6 +2067,24 @@ scalars! {
     ThornsCrumble,    "Blood mage", "Thorns, crumble over (frames)",                           Frames, 1, 90;
     ThornsEmpty,      "Blood mage", "Thorns, recovery when her hand closes on nothing (frames)", Frames, 1, 90;
     ThornsOpens,      "Blood mage", "Thorns, force a cracked plate of the tail open (x)",      Fixed, 0, fx(1,1);
+    // **The Reaver's Lever** (her ability, `moves::reaver::LEVER`): the rest
+    // of its numbers are its move row.
+    LeverGo,              "Shadow Reaver", "Lever, crosses to the body in (frames)", Frames, 1, 40;
+    LeverPry,             "Shadow Reaver", "Lever, the wrench after the blade is in (frames)", Frames, 1, 90;
+    LeverHold,            "Shadow Reaver", "Lever, holds on it after the wrench (frames)", Frames, 0, 90;
+    LeverBack,            "Shadow Reaver", "Lever, goes back off it in (frames)", Frames, 1, 30;
+    LeverLinger,          "Shadow Reaver", "Lever, the shadow fades over (frames)", Frames, 0, 120;
+    LeverWrenchDamage,    "Shadow Reaver", "Lever, the wrench's damage", Int, 0, 900;
+    LeverFreeze,          "Shadow Reaver", "Lever, the wrench's impact freeze (frames)", Frames, 0, 60;
+    LeverClose,           "Shadow Reaver", "Lever, stands this close to what she is on (m)", Fixed, 0, fx(4,1);
+    LeverBare,            "Shadow Reaver", "Lever, crosses this far with nobody there (m)", Fixed, fx(1,1), fx(30,1);
+    LeverOff,             "Shadow Reaver", "Lever, steps back off it this far (m)", Fixed, 0, fx(12,1);
+    LeverOpens,           "Shadow Reaver", "Lever, the wrench levers a cracked plate open by (share)", Fixed, 0, fx(1,1);
+    LeverHigh,            "Shadow Reaver", "Lever, the blade goes in this high up a body (share)", Fixed, 0, fx(1,1);
+    LeverSeek,            "Shadow Reaver", "Lever, goes to a cracked plate within (m) of the one met", Fixed, 0, fx(12,1);
+    // **Break the targets** (`crate::targets`): the two clocks a target keeps.
+    TargetBlowGap,        "Targets", "Takes another blow after",            Frames, 1, 60;
+    TargetShake,          "Targets", "A wrong blow shakes it for",          Frames, 1, 120;
 }
 
 // ---------------------------------------------------------------------------

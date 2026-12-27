@@ -4,7 +4,16 @@
 # pages can play each other: two tabs open one room and must meet
 # (`crates/web/room-smoke.mjs`).
 #
-#   ./scripts/web-smoke.sh [screenshot.png]
+#   ./scripts/web-smoke.sh [--full] [screenshot.png]
+#
+# **Two forms, and the last lines say which one ran.** The quick one, without a
+# flag, draws the plain page and the painted look, and loads the rest with the
+# drawing itself skipped (`crates/web/drawing.mjs`): what they check is buttons,
+# rooms and replays, and here a picture takes most of a second. They leave no
+# pictures. It is also built quickly (`build-game.sh --quick`), so it is not
+# byte for byte what is published. `--full` (or WEB_FULL=1) builds the page as
+# it is published and draws every step, half an hour more: it is the form to
+# run before anything goes to main.
 #
 # Then the page saves a replay with Y and the harness judges it
 # (`crates/web/replay-smoke.mjs`, then `cargo run -p hunt --bin replay`).
@@ -27,29 +36,54 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+FULL="${WEB_FULL:-0}"
+if [ "${1:-}" = --full ]; then
+  FULL=1
+  shift
+fi
 OUT="${1:-target/web-smoke.png}"
+if [ "$FULL" = 1 ]; then
+  FORM="FULL: the page as it is published, every step drawn"
+  quick=""
+else
+  quick=" quick"
+  FORM="QUICK: a quick build, and drawing skipped in the replay, front menu, room, menu and diagnosis steps; run --full before main"
+  # No picture of an older run to be taken for this one's.
+  rm -f "${OUT%.png}"-front-*.png "${OUT%.png}"-room-*.png "${OUT%.png}"-menu-*.png "${OUT%.png}-diag.png"
+  export WEB_DRAW=0
+fi
 PORT="${PORT:-8080}"
 
 built_from() { cat target/web-from.txt 2>/dev/null || echo "an unknown commit"; }
+
+# Each step says how long it took.
+step() {
+  local name="$1" from=$SECONDS
+  shift
+  echo "web-smoke: $name"
+  "$@"
+  echo "web-smoke: $name ok, $((SECONDS - from)) s"
+}
 
 SERVER=
 finish() {
   status=$?
   [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true
-  now=$(./crates/web/build-game.sh --from)
+  now="$(./crates/web/build-game.sh --from)$quick"
   if [ "$(built_from)" != "$now" ]; then
     echo "web-smoke: FAIL: the page is not of the source as it stands, $now" >&2
     [ "$status" != 0 ] || status=1
   fi
   echo "PAGE BUILT FROM $(built_from)"
+  echo "FORM $FORM"
   echo "web-smoke: exit $status"
   exit "$status"
 }
 trap finish EXIT
 
-if [ ! -f target/web/game_bg.wasm ] || [ "${WEB_REBUILD:-0}" = 1 ] || [ "$(built_from)" != "$(./crates/web/build-game.sh --from)" ]; then
+if [ ! -f target/web/game_bg.wasm ] || [ "${WEB_REBUILD:-0}" = 1 ] || [ "$(built_from)" != "$(./crates/web/build-game.sh --from)$quick" ]; then
   echo "web-smoke: building the page: the one here is from $(built_from)"
-  ./crates/web/build-game.sh
+  step "the page built" ./crates/web/build-game.sh ${quick:+--quick}
 fi
 # And the module says so itself: the commit is baked into it.
 if ! grep -aq "$(built_from | cut -c1-7)" target/web/game_bg.wasm; then
@@ -61,23 +95,24 @@ python3 -m http.server --directory target/web "$PORT" >/dev/null 2>&1 &
 SERVER=$!
 sleep 1
 
-node crates/web/smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "$OUT"
+step "the plain page" node crates/web/smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "$OUT"
 
 # The page saves a replay with Y, and this build reproduces it bit for bit:
 # the file leaves the browser and goes through the harness that judges fights
 # (`docs/design/replays.md`). The judge exits non-zero if the replay does not
 # reproduce, which fails the smoke.
-node crates/web/replay-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}"
-cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4
+step "a replay saved" node crates/web/replay-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}"
+judge() { cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
+step "the replay judged" judge
 
-node crates/web/front-smoke.mjs "http://127.0.0.1:$PORT/" "${OUT%.png}-front"
+step "the front menu" node crates/web/front-smoke.mjs "http://127.0.0.1:$PORT/" "${OUT%.png}-front"
 
 # A painted look compiles shaders of its own, and one that the browser refuses
 # takes the page down (2026-12-24, `wash.wgsl`): one of them is loaded too.
-node crates/web/smoke.mjs "http://127.0.0.1:$PORT/?look=brushed" "${OUT%.png}-painted.png"
+step "a painted look" node crates/web/smoke.mjs "http://127.0.0.1:$PORT/?look=brushed" "${OUT%.png}-painted.png"
 
 if [ "${WEB_ROOM:-1}" != 0 ]; then
-  node crates/web/room-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-room"
-  node crates/web/menu-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-menu"
-  node crates/web/diag-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-diag"
+  step "two tabs in a room" node crates/web/room-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-room"
+  step "two tabs by the menu" node crates/web/menu-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-menu"
+  step "a room that cannot form" node crates/web/diag-smoke.mjs "http://127.0.0.1:$PORT/${WEB_QUERY:+?$WEB_QUERY}" "${OUT%.png}-diag"
 fi

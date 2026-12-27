@@ -13,6 +13,7 @@
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { mayskip } from './drawing.mjs';
 
 const root = execSync('npm root -g').toString().trim();
 const { chromium } = createRequire(root + '/')('playwright');
@@ -26,6 +27,7 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 const context = await browser.newContext({ viewport: { width: 900, height: 700 }, acceptDownloads: true });
+await mayskip(context);
 const errors = [];
 const page = await context.newPage();
 page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));

@@ -25,6 +25,23 @@ tester, and misjudged ones that started again or forked at the end; the audit no
 copied a person's words. Round 14's walks: docs/world/playtests/round14/README.md.
 **That offer is merged on the line (05910612, gate PASS there).** Coming (coordinator): swimmers may attack (swim 0.55, wade
 0.75); once Engine's note and code land, the bot must fight in water sensibly.
+**OPERATIONAL EFFICIENCY, 2026-12-27 (all on the line but the last): 1 page load 33 to 45 min -> 13 (quick) / 35 (--full); 6 picture builds 91-150 s -> 7-13 s; 2 quick page build 376-512 s -> 20-25 s (whole quick load 8 min 29 s); 5 the lock in cargo.sh, held for builds only; 3 the gate leaves out `play` (747-818 s -> 586 s); 4 `scripts/places.sh`, several places in one start; versus-check measured 69 s. Last, offered: tend, hunt, regions and sound count as play. Faults found and mended: the quick picture build ran the simulation at half speed (profile.sh now builds whole). Table: docs/world/ops/first-measure.md.**
+**STANDING JOB from 2026-12-26 21:04Z (the owner, by the coordinator): how long everything that runs often takes.** Measure:
+docs/world/ops/first-measure.md. `python3 rig/ops/times.py` reads a machine's own logs; `rig/ops/behind.sh` says which leads are
+behind the line. Mends, in the agreed order: **1 the page load in two forms (on the line: 33 to 45 min -> 13)**; 6 picture builds that keep
+half-done work (91 s -> 7 to 44) and 2 a quick page build (376 to 512 s -> 20 to 25; the whole page load 8 min 29 s), both offered; 5 the lock only while building; 4 several places
+in one start; 3 `play` out of the leads' gate. Then versus-check and the films, measured. The gate gets 6 only once the tests'
+speed under it is known. The blind walks wait for the coordinator's word:
+`obs` now tells a kill as lying dead and the mites as crowded over it (tested).
+The climb's last walks: docs/world/playtests/2026-12-24_climb6 (nobody up; the start is laid anew since).
+When woken, in order: (1) for the tree, a start on the fall's side, (-24.9, 551.2) heading 160, where the
+pods are in view, under a name that does not give the tree away, and one in the water at (-120, 675);
+(3) two walks of the giant tree, Underfall's 60c4ce09 or later, begun from the fall's
+foot if they turn to it by themselves, else in the water at (-120, 675); a pod is in view from (-138, 558.5) y 45.9 heading 322;
+(3b) two walks of the climb on the line's head once Underfall's 0af43a2a is on it (never 2f7b82fb); one new question: at the
+first lift's top, facing the fall, do they see the next rest at the right, or jump at the fall again?
+(4) two recruits from waking past the dodge teacher, on Creature's word; (5) a full gate and an offer.
+
 **AWAKE (2026-12-24 14:22 to the hold at 19:20Z). OFFERED at a53ccfc3, gate PASS in 418 s** (276 of 393 test programs left out as
 unchanged since they last passed here).
 1. Review of Underfall's re-pointing: done, sent (three tests had been switched off for the new climb; live again).

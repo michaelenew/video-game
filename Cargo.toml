@@ -51,6 +51,17 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
+# The page for a check on this machine, never for a player
+# (`./crates/web/build-game.sh --quick`): the same but for the pass over the
+# whole program at the end, and it keeps the compiler's half-done work.
+# Its code runs slower than the shipped page's (the same cost as `release` with
+# `incremental`: about half speed in the simulation), so never time anything on it.
+[profile.wasm-quick]
+inherits = "wasm-release"
+lto = "off"
+codegen-units = 16
+incremental = true
+
 # **What only runs while building is not optimised**, but for what draws the
 # brush strokes (`crates/game/build.rs`). Asked for as a whole, it had every
 # macro library in the tree compiled at full strength, to be run for a moment:

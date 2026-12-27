@@ -220,9 +220,25 @@ pub enum Destination {
     /// buffer. A word because every button bit is taken. A class with no
     /// ability ignores it.
     Ability,
+    /// **The sender's word to the yard of targets** (`crate::targets`): again
+    /// from the start mark, the next course, or the one before. Heard only
+    /// there.
+    Course(CourseWord),
     /// **The sender's word to the cart's crew** (`crate::cart`): obeyed only
     /// from within reach of the thing it names.
     Crew(CrewWord),
+}
+
+/// What a runner asks of the yard of targets.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CourseWord {
+    Again,
+    Next,
+    Previous,
+}
+
+impl CourseWord {
+    pub const ALL: [CourseWord; 3] = [CourseWord::Again, CourseWord::Next, CourseWord::Previous];
 }
 
 /// What a hunter does with the cart: no button is free, so each is a word.
@@ -302,6 +318,12 @@ impl Travel {
     pub const ABILITY: Travel = Travel(Travel::MEND_BYTE | Travel::ABILITY_HIGH << 8);
     /// `0x20` and the word's place in [`CrewWord::ALL`], on the mend byte.
     const CREW_HIGH: u16 = 0x20;
+    /// `0x30` and the word's place in [`CourseWord::ALL`], on the mend byte.
+    const COURSE_HIGH: u16 = 0x30;
+    /// See [`Destination::Course`].
+    pub const fn course(word: CourseWord) -> Travel {
+        Travel(Travel::MEND_BYTE | (Travel::COURSE_HIGH + word as u16) << 8)
+    }
     /// See [`Destination::Crew`].
     pub const fn crew(word: CrewWord) -> Travel {
         Travel(Travel::MEND_BYTE | (Travel::CREW_HIGH + word as u16) << 8)
@@ -484,6 +506,13 @@ impl Travel {
                     } else {
                         None
                     }
+                }
+                h if h >= Travel::COURSE_HIGH
+                    && ((h - Travel::COURSE_HIGH) as usize) < CourseWord::ALL.len() =>
+                {
+                    Some(Destination::Course(
+                        CourseWord::ALL[(h - Travel::COURSE_HIGH) as usize],
+                    ))
                 }
                 h if h >= Travel::CREW_HIGH
                     && ((h - Travel::CREW_HIGH) as usize) < CrewWord::ALL.len() =>

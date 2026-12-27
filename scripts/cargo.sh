@@ -14,6 +14,12 @@
 # BUILD over 600 s (BUILD_ALERT_SECONDS) ends with a BUILD ALERT line on
 # stderr: send it to whoever asked for the work.
 #
+# **It takes its turn by itself** (2026-12-26): one build at a time over every
+# checkout on the machine, on the main one's target/.building, held for the
+# build and let go before a test or program runs. Put no lock of your own in
+# front of it. CARGO_NO_WAIT=1 takes no turn (scripts/gate.sh, for what it runs
+# beside its own tests). Where there is no `flock`, a Mac, nobody waits.
+#
 # Arguments, exit status, stdout and stderr are cargo's own.
 # BUILD_TIMES_LOG names another log file (for trying this script out).
 set -uo pipefail
@@ -89,9 +95,6 @@ while IFS= read -r other; do
   esac
 done <<<"$others"
 
-if pgrep -x cargo >/dev/null 2>&1 || pgrep -x rustc >/dev/null 2>&1; then
-  echo "cargo.sh: another cargo or rustc is already running on this machine; starting anyway" >&2
-fi
 case "$sub" in
   build | b | check | c | clippy | test | t | run | r | bench | rustc | doc | d | nextest | fix)
     "$here/scripts/seed-target.sh" || true
@@ -142,14 +145,31 @@ record() {
   fi
 }
 
+# The turn to build. The descriptor is never handed to what is run: a server
+# left behind by a command would hold everybody up (it did, 2026-12-26).
+turn="$main/target/.building"
+take_turn() {
+  [ "${CARGO_NO_WAIT:-0}" = 0 ] && command -v flock >/dev/null || return 0
+  mkdir -p "$main/target"
+  exec 9>>"$turn" || return 0
+  flock -n 9 && return
+  local from
+  from=$(date +%s)
+  echo "cargo.sh: another build is running; waiting for its turn" >&2
+  flock 9
+  echo "cargo.sh: waited $(($(date +%s) - from)) s" >&2
+}
+
 # timed build|run command...
 timed() {
   local kind=$1 start status
   shift
+  [ "$kind" = run ] || take_turn
   touch "$marker"
   start=$(date +%s)
-  "$@"
+  "$@" 9>&-
   status=$?
+  exec 9>&-
   record "$kind" $(($(date +%s) - start)) $status
   return $status
 }

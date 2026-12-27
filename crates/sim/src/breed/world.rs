@@ -1,6 +1,6 @@
-//! **Bred creatures in the world** (the Underfall's kinds: a dozen in the first
-//! slice, [`KINDS`] since round four; the Great Wood's [`WOOD_KINDS`] since round five,
-//! in the same pool: [`kinds_of`] says which place's rows may wake).
+//! **Bred creatures in the world** (the Underfall's [`KINDS`] kinds and the
+//! Great Wood's [`WOOD_KINDS`], in the same pool: [`kinds_of`] says which
+//! place's rows may wake).
 //!
 //! A bred creature is two halves, and only one of them is state:
 //!
@@ -13,11 +13,12 @@
 //!   ([`warm`]), and rebuilt only if a knob moves. A frame never builds it and
 //!   never allocates; **a rollback cannot tell whether it was warm**, because
 //!   every field of it a step reads is overwritten from the record first.
-//! - **The state half** is a [`Live`] record, 108 bytes: where it stands, its
+//! - **The state half** is a [`Live`] record: where it stands, its
 //!   health, the move it is in, and the brain's [`Lean`] state -- three glances
 //!   and a few words. The world holds four of them ([`LIVE`]) and a bit per
-//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), and two bits a kind
-//!   for the wounds they went to rest with ([`Pool::wounds`], two words): 464 bytes in all.
+//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), two bits a kind
+//!   for the wounds they went to rest with ([`Pool::wounds`], two words) and
+//!   [`CARCASSES`] carcasses: under the 512 B ceiling (`tests/bred_world.rs`).
 //!
 //! **Asleep and awake** go by the Meadow's rule at its smallest. A creature that
 //! is not live is **dormant**, and dormant it is nothing but its row in
@@ -42,8 +43,8 @@
 //! glances, not thirty-two, and glances no oftener than every
 //! `ceil(15 / 2)` frames (so one a reaction old is always in the ring); it does
 //! not keep how often it has thrown each move. A creature's hits on a fighter
-//! go through the same `apply_hit` a species' do; a fighter's **melee blows**
-//! hit it, and its other abilities (effects, bolts, gusts) do not yet.
+//! go through the same `apply_hit` a species' do; a fighter's blows and
+//! abilities reach it through [`Pool::hurt`] (`tests/bred_abilities.rs`).
 
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
@@ -2214,6 +2215,20 @@ impl Pool {
     pub fn hurt(&mut self, slot: usize, damage: i32) -> i32 {
         let at = self.live[slot].pos();
         self.hurt_at(slot, damage, at)
+    }
+
+    /// **Lever the quarry's cracked plate at `point` open** by `share` of the
+    /// way, as [`quarry::Tail::open_plate`] does. Nothing on anything else.
+    pub(crate) fn pry(&mut self, slot: usize, point: V3, share: Fx) {
+        let l = &mut self.live[slot];
+        if !l.alive() || !quarry::is(l) {
+            return;
+        }
+        let n = quarry::piece_at(l, point);
+        let mut tail = quarry::Tail::of(l);
+        if tail.open_plate(n, share) {
+            tail.keep(l);
+        }
     }
 
     /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's

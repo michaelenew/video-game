@@ -1,5 +1,7 @@
 # Gallery — every creature, its arena, and a telegraph
 
+> Taken on 2026-10-01: characters, skins and the painted look have changed since.
+
 Headless captures of the bestiary as built (2026-10-01), for
 [review.md](../review.md). Desktop renderer under a software Vulkan driver,
 1280 × 760 scaled to 960 wide; the HUD is left on (the picker's list at the

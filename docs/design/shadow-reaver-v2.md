@@ -5,6 +5,9 @@ supersedes: nothing outright; adds to kits/shadow-reaver.md, whose moves and sha
 sources: kits/shadow-reaver.md, docs/archive/combat-design/shadow-reaver-skills.md, this design thread
 ---
 
+> **SUPERSEDED IN PART (2026-10-12):** the clicks, the marks and the shadow are as
+> [kits/shadow-reaver.md](kits/shadow-reaver.md) says (the leash and the carry are gone).
+
 # Shadow Reaver — v2: the shadow keeps a tally, and arriving cashes it
 
 **Identity.** An assassin with a second body. She works you from mid range with something

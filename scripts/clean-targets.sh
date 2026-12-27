@@ -29,7 +29,7 @@ done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
 both=("$main/target")
 [ "$here" = "$main" ] || both+=("$here/target")
 for t in "${both[@]}"; do
-  for d in "$t"/{debug,release,wasm-release,wasm32-unknown-unknown/debug,wasm32-unknown-unknown/wasm-release}/incremental; do
+  for d in "$t"/{debug,release,wasm-release,wasm-quick,wasm32-unknown-unknown/debug,wasm32-unknown-unknown/wasm-release,wasm32-unknown-unknown/wasm-quick}/incremental; do
     [ -d "$d" ] && old+=("$d")
   done
 done
@@ -39,7 +39,7 @@ for t in "${both[@]}"; do
   for name in $ours; do
     while IFS= read -r stamp; do
       stale+=("${stamp%/fingerprint/*}")
-    done < <(find "$t"/{debug,release,wasm-release,wasm32-unknown-unknown/debug,wasm32-unknown-unknown/wasm-release}/build/"$name" \
+    done < <(find "$t"/{debug,release,wasm-release,wasm-quick,wasm32-unknown-unknown/debug,wasm32-unknown-unknown/wasm-release,wasm32-unknown-unknown/wasm-quick}/build/"$name" \
       -mindepth 3 -maxdepth 3 -path '*/fingerprint/invoked.timestamp' -mmin "+$((idle * 60))" 2>/dev/null)
   done
 done

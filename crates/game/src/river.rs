@@ -26,6 +26,7 @@ use sim::underfall::bowl;
 use sim::underfall::rent::GREAT;
 
 use crate::bowl_holes::edge_off;
+use crate::country::Country;
 use crate::lightwell::Shimmer;
 use crate::paint::Materials;
 use crate::shapes::hash01;
@@ -199,9 +200,13 @@ pub(crate) fn spring_table() -> Option<&'static [(i32, i32, i32, i32)]> {
 /// **The course from the head to the lip**, the river's tables end to end in
 /// the order it runs, smoothed, a station every two metres or so.
 fn course() -> Vec<Station> {
-    let (reaches, _) = tables();
+    course_of(&tables().0, crate::storey::FLOOR)
+}
+
+/// A course through `reaches`, their beds' heights over `floor`.
+fn course_of(reaches: &[(&[(i32, i32, i32, i32)], i32)], floor: f32) -> Vec<Station> {
     let mut knots: Vec<Station> = Vec::new();
-    for (reach, deep) in reaches {
+    for &(reach, deep) in reaches {
         for &(x, z, bed, half) in reach {
             let at = metres(x, z);
             // Where two tables meet, the river's own figure stands.
@@ -211,7 +216,7 @@ fn course() -> Vec<Station> {
             knots.push(Station {
                 at,
                 half: half as f32 / 100.0,
-                surface: (bed + deep) as f32 / 100.0 + crate::storey::FLOOR,
+                surface: (bed + deep) as f32 / 100.0 + floor,
             });
         }
     }
@@ -287,25 +292,23 @@ fn ford_off(p: Vec2) -> f32 {
 
 struct Land<'a> {
     atlas: &'a Atlas,
+    country: Country,
 }
 
 impl Land<'_> {
-    fn fx(v: f32) -> sim::Fx {
-        sim::Fx::from_raw((v * 65536.0) as i32)
-    }
-
-    /// The bowl's ground, in the world's metres.
+    /// The country's ground, in the world's metres.
     fn ground(&self, p: Vec2) -> f32 {
-        crate::storey::upper_height(self.atlas, p.x, p.y)
+        self.country.height(self.atlas, p.x, p.y)
     }
 
     fn water(&self, p: Vec2) -> Option<f32> {
-        let upper = self.atlas.upper.as_ref()?;
-        upper
-            .land
-            .sample(Self::fx(p.x), Self::fx(p.y))
-            .water
-            .map(|w| w.add(upper.at).to_f32_for_render())
+        let water = self.country.water(self.atlas, p.x, p.y);
+        water.map(|w| w.to_f32_for_render())
+    }
+
+    /// Metres outside a hole's edge, where the water goes over.
+    fn edge(&self, p: Vec2) -> f32 {
+        self.country.edge_off(p.x, p.y)
     }
 }
 
@@ -354,7 +357,19 @@ const REACH: f32 = 9.0;
 
 /// How near the lip: 0 up river, 1 at the hole's edge.
 fn lipward(p: Vec2) -> f32 {
-    (1.0 - (edge_off(p.x, p.y) - 0.5) / 9.0).clamp(0.0, 1.0)
+    lip_near(edge_off(p.x, p.y))
+}
+
+fn lip_near(edge: f32) -> f32 {
+    (1.0 - (edge - 0.5) / 9.0).clamp(0.0, 1.0)
+}
+
+/// [`riffle`] where there are fords: in the bowl.
+fn ford(land: &Land, along: f32, p: Vec2, course: &[Station]) -> f32 {
+    match land.country {
+        Country::Bowl => riffle(along, p, course),
+        Country::Camp => 0.0,
+    }
 }
 
 /// **The shallowest line of each ford**, across its middle: 1 on it, 0 a few
@@ -418,11 +433,11 @@ fn sheets(land: &Land, course: &[Station], lip: Option<&Lip>) -> Vec<Mesh> {
         }
         // A point over the hole is drawn back to its edge.
         let mut steps = 0;
-        while edge_off(p.x, p.y) < 0.0 && steps < 30 {
+        while land.edge(p) < 0.0 && steps < 30 {
             p.y += 0.1;
             steps += 1;
         }
-        if edge_off(p.x, p.y) < -0.05 {
+        if land.edge(p) < -0.05 {
             continue;
         }
         let ground = land.ground(p);
@@ -451,7 +466,12 @@ fn sheets(land: &Land, course: &[Station], lip: Option<&Lip>) -> Vec<Mesh> {
                 Vec3::new(p.x, y, p.y),
                 Vec2::new(n.across, n.along),
                 depth,
-                [0.0, riffle(n.along, p, course), n.steep, lipward(p)],
+                [
+                    0.0,
+                    ford(land, n.along, p, course),
+                    n.steep,
+                    lip_near(land.edge(p)),
+                ],
             ),
         );
     }
@@ -613,11 +633,15 @@ struct Lip {
     /// The river's end, to look from.
     from: Vec2,
     surface: f32,
+    /// Where the torn edge lay at each `x` asked of, by its bits: finding it is
+    /// a walk of up to two hundred steps, and the land's grid asks the same
+    /// `x` for every row it has.
+    torn: std::cell::RefCell<std::collections::HashMap<u32, f32>>,
 }
 
 impl Lip {
     /// Where the torn edge lies at `x`, coming from upstream.
-    fn edge(from: Vec2, x: f32) -> f32 {
+    fn walk(from: Vec2, x: f32) -> f32 {
         let mut z = from.y + 6.0;
         while edge_off(x, z) > 0.0 && z > from.y - 14.0 {
             z -= 0.1;
@@ -625,12 +649,21 @@ impl Lip {
         z + 0.1
     }
 
+    /// [`Lip::walk`], remembered.
+    fn edge(&self, x: f32) -> f32 {
+        *self
+            .torn
+            .borrow_mut()
+            .entry(x.to_bits())
+            .or_insert_with(|| Self::walk(self.from, x))
+    }
+
     /// The smoothed line at `x`: never far short of the torn edge, and with
     /// none of its teeth.
     fn z(&self, x: f32) -> f32 {
         let most = |x: f32| {
             (-2..=2)
-                .map(|k| Self::edge(self.from, x + k as f32))
+                .map(|k| self.edge(x + k as f32))
                 .fold(f32::MIN, f32::max)
         };
         (-2..=2).map(|k| most(x + k as f32)).sum::<f32>() / 5.0
@@ -641,7 +674,7 @@ impl Lip {
         let (mut west, mut east) = (f32::MAX, f32::MIN);
         let mut x = last.at.x - 22.0;
         while x <= last.at.x + 22.0 {
-            let p = Vec2::new(x, Self::edge(last.at, x) + 0.4);
+            let p = Vec2::new(x, Self::walk(last.at, x) + 0.4);
             if land.water(p).is_some_and(|s| s - land.ground(p) > 0.0) {
                 (west, east) = (west.min(x), east.max(x));
             }
@@ -652,6 +685,7 @@ impl Lip {
             east,
             from: last.at,
             surface: last.surface,
+            torn: Default::default(),
         })
     }
 }
@@ -1143,7 +1177,10 @@ pub fn spawn(
     origin: Vec3,
     scenery: impl Bundle + Clone,
 ) {
-    let land = Land { atlas };
+    let land = Land {
+        atlas,
+        country: Country::Bowl,
+    };
     let course = course();
     let mut over = Sheet::default();
     let lip = Lip::of(&land, &course);
@@ -1185,6 +1222,88 @@ pub fn spawn(
     }
 }
 
+/// **The camp's fall and stream** (`sim::harrow::land`), as the same water:
+/// the sheet alone, with no lip, no source and no stones.
+pub fn spawn_camp(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    atlas: &Atlas,
+    origin: Vec3,
+    scenery: impl Bundle + Clone,
+) {
+    use sim::harrow::land;
+    let fall: Vec<_> = land::FALL.iter().rev().copied().collect();
+    let course = course_of(
+        &[
+            (&fall, land::FALL_DEPTH),
+            (&land::STREAM, land::STREAM_DEPTH),
+        ],
+        0.0,
+    );
+    let land = Land {
+        atlas,
+        country: Country::Camp,
+    };
+    for mesh in sheets(&land, &course, None) {
+        commands.spawn((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(MATERIAL),
+            Transform::from_translation(-origin),
+            NotShadowCaster,
+            MeshTag(0),
+            Shimmer,
+            scenery.clone(),
+            Name::new("the camp's stream"),
+        ));
+    }
+}
+
 fn info_once(triangles: usize) {
     eprintln!("river: {triangles} triangles");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lip as it was, before it remembered where the torn edge lies.
+    fn z_as_it_was(from: Vec2, x: f32) -> f32 {
+        let most = |x: f32| {
+            (-2..=2)
+                .map(|k| Lip::walk(from, x + k as f32))
+                .fold(f32::MIN, f32::max)
+        };
+        (-2..=2).map(|k| most(x + k as f32)).sum::<f32>() / 5.0
+    }
+
+    #[test]
+    fn the_lip_remembers_the_torn_edge_without_changing_where_it_is() {
+        let from = course().last().expect("a river").at;
+        let lip = Lip {
+            west: from.x - 22.0,
+            east: from.x + 22.0,
+            from,
+            surface: 0.0,
+            torn: Default::default(),
+        };
+        let xs: Vec<f32> = (0..160).map(|s| from.x - 20.0 + s as f32 * 0.25).collect();
+        // A grid's worth of x, each asked a row of times.
+        let once = std::time::Instant::now();
+        let was: Vec<f32> = (0..8)
+            .flat_map(|_| xs.iter().map(|x| z_as_it_was(from, *x)))
+            .collect();
+        let was_took = once.elapsed();
+        let once = std::time::Instant::now();
+        let now: Vec<f32> = (0..8).flat_map(|_| xs.iter().map(|x| lip.z(*x))).collect();
+        println!(
+            "{} asks: as it was {was_took:?}, now {:?}",
+            now.len(),
+            once.elapsed()
+        );
+        assert!(
+            was.iter()
+                .zip(&now)
+                .all(|(a, b)| a.to_bits() == b.to_bits())
+        );
+    }
 }
