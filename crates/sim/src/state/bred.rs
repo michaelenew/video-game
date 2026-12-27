@@ -682,20 +682,17 @@ impl World {
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
             let dealt = self.bred.hurt_at(slot, raw, from);
-            if dealt > 0 && effect.spills_nothing() {
-                self.credit(effect.owner, dealt);
-            }
-            if dealt > 0 && !effect.spills_nothing() {
-                let m = effect.source();
-                self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
-                self.spill(
-                    effect.owner,
-                    effect.class,
-                    effect.slot,
-                    floor_under(&self.terrain(), l.pos()),
-                    dealt.max(raw),
-                );
-            }
+            self.pay_for_a_blow(
+                effect,
+                Owes {
+                    dealt,
+                    raw,
+                    from,
+                    at: l.pos(),
+                    drinks: true,
+                    opens: dealt > 0,
+                },
+            );
             total += dealt;
         }
         total

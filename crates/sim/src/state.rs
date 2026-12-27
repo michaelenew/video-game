@@ -44,7 +44,7 @@ use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
 use crate::water;
-use strikes::{EffectReach, FighterReach};
+use strikes::{EffectReach, FighterReach, Owes};
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -16969,22 +16969,19 @@ impl World {
             Fx::ZERO,
             pack::By::of(effect.owner, effect.class, effect.slot | set_alight(effect)),
         );
-        if dealt > 0 && effect.spills_nothing() {
-            self.credit(effect.owner, dealt);
-        }
-        if dealt > 0 && !effect.spills_nothing() {
-            let m = effect.source();
-            self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
-            // A small body bleeds what the blow was worth, not the little
-            // it had left to lose.
-            self.spill(
-                effect.owner,
-                effect.class,
-                effect.slot,
-                floor_under(&self.terrain(), body.pos),
-                dealt.max(raw),
-            );
-        }
+        // A small body bleeds what the blow was worth, not the little it had
+        // left to lose.
+        self.pay_for_a_blow(
+            effect,
+            Owes {
+                dealt,
+                raw,
+                from,
+                at: body.pos,
+                drinks: true,
+                opens: dealt > 0,
+            },
+        );
         dealt
     }
 
@@ -17106,18 +17103,17 @@ impl World {
         // **Every hit on a creature leaves a stain** (2026-10-12), sized by
         // what the blow was worth rather than by what its hide let through:
         // a hit on a plate still opens it.
-        if dealt > 0 && effect.spills_nothing() {
-            self.credit(effect.owner, dealt);
-        }
-        if (dealt > 0 || (raw > 0 && !guarded.turned())) && !effect.spills_nothing() {
-            self.spill(
-                effect.owner,
-                effect.class,
-                effect.slot,
-                floor_under(&self.terrain(), at),
-                dealt.max(raw),
-            );
-        }
+        self.pay_for_a_blow(
+            effect,
+            Owes {
+                dealt,
+                raw,
+                from: at,
+                at,
+                drinks: false,
+                opens: dealt > 0 || (raw > 0 && !guarded.turned()),
+            },
+        );
         dealt
     }
 }
