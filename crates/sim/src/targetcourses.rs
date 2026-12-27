@@ -198,29 +198,33 @@ pub static COURSES: [Course; 22] = [
         slug: "hammer",
         name: "The hammer",
         class: Class::Champion,
-        line: "Rush, three hammer blows, each post. Then hold it for the ring.",
+        line: "Jump and hammer, hammer, hold the third. Spear jump, hammer. Hammer, then hold.",
         start: (-2700, 0),
         face: (0, 0),
-        // The route, one way down the yard: a string on each post.
+        // The route: five legs on the clicks, turning each way.
         targets: &[
-            // Rush, three blows of the string; the third gives the Rush back.
-            heavy(-1730, 0),
-            // Rush, three blows.
-            heavy(-540, 0),
-            // Rush, three blows: it stands in the middle of the ring to come.
-            heavy(650, 0),
+            // Jump, hammer: A, high.
+            one(&[HAMMER], -1970, 420, 330),
+            // Land, hammer: B.
+            one(&[HAMMER], -1660, 0, 480),
+            // Hold the third: the leap turns north onto C.
+            one(&[HAMMER], -360, 0, -250),
+            // The spear jump, turning back; the hammer at the top: D.
+            one(&[HAMMER], 1250, 700, 100),
+            // Land, turn, hammer: E, in the middle of the ring to come.
+            one(&[HAMMER], 2130, 0, 110),
             // Held: one slam takes all eight.
-            stud(950, 0),
-            stud(862, 212),
-            stud(650, 300),
-            stud(438, 212),
-            stud(350, 0),
-            stud(438, -212),
-            stud(650, -300),
-            stud(862, -212),
+            stud(2430, 110),
+            stud(2342, 322),
+            stud(2130, 410),
+            stud(1918, 322),
+            stud(1830, 110),
+            stud(1918, -102),
+            stud(2130, -190),
+            stud(2342, -102),
         ],
         sections: &[],
-        measured: 550,
+        measured: 442,
     },
     Course {
         slug: "spear",
