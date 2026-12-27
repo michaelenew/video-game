@@ -5633,6 +5633,26 @@ pub fn bred_frill_cap() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFrillCap))
 }
 
+/// How far a collar leans back, in turns.
+pub fn bred_collar_lean() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarLean))
+}
+
+/// How many times deeper again a collared head is.
+pub fn bred_head_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadDeep))
+}
+
+/// How many times thicker a collared body's neck and chest are.
+pub fn bred_collar_body() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarBody))
+}
+
+/// A collared hunter's fangs, as a share of its head's height.
+pub fn bred_fang() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFang))
+}
+
 /// Whether a frilled body keeps its frill whole.
 pub fn bred_collar() -> bool {
     oven::scalar(Scalar::BredCollar) != 0

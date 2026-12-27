@@ -9,9 +9,9 @@ committed table) are not touched. Design, ten lines:
 1. **Habitat** `surface::SURFACE`: full light, no water, low cover, flat (height 0.15), grazing and prey food on the floor, `roof: OPEN`, hard footing. Scored by the old `habitat::fit`, plausibility and reads (`habitat::judge`), unchanged.
 2. **Threat** `surface::threat(g)`, nought to one, read off the genome alone, a weighted mean of six terms (weights are `const`s in `surface.rs`, tuning constants of a search like `habitat.rs`'s):
 3. *legs* (3/12): stout walking legs (mean girth) up; each pair past three costs a third; no limbs or a many-legged trunk score nought.
-4. *head* (3/12): a head that is a head: not merged, jaw teeth/fangs/maw, `long_head`, `carry`, `jaw` genes; no frill penalty: the owner prefers a full collar ("more triceratops"), which stands behind the skull and leaves the face showing (`flesh::collared`).
-5. *weapons* (2/12): the best ONE of horns, tusks, a beak, spines, claw or talon tips, minus a sixth for each further kind.
-6. *build* (2/12): deep narrow trunk and hump (`narrow`, `hump`), a heavy mass slider.
+4. *head* (3/12): a head that is a head (a very long neck costs a quarter): not merged, jaw teeth/fangs/maw, `long_head`, `carry`, `jaw` genes; no frill penalty: the owner prefers a full collar ("more triceratops"), which stands behind the skull and leaves the face showing (`flesh::collared`).
+5. *weapons* (2/12): one kind of horns, tusks, a beak, spines, or claw or talon tips is full marks (all kinds score alike), minus a sixth for each further kind.
+6. *build* (2/12): deep narrow trunk and hump (`narrow`, `hump`), a heavy mass slider; a sail on the back costs a fifth.
 7. *size* (2/12): large and huge bodies, the band of `habitat::Band`.
 8. **Score** = `(1 - 1/2) * habitat score + 1/2 * threat`; a body below `THREAT_FLOOR` (1/4) is never kept.
 9. **Vocabulary**: every body has `menace.flesh` on (the flesh gene: a body wears the taper the 24 fleshed rows do); the menace genes vary at `RATES_MENACE`; the old table has them all off.

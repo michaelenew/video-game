@@ -67,6 +67,12 @@ for); whether the generator has since been changed to produce it (and the commit
   head-mass value tied to body length and diet (a 5 m hunter's head is about 0.9 m, 18 % of its length; the genome
   gave 0.6 m, 12 %). Evidence for a head-to-body ratio gene (or a flesh term) and for a `collar` branch of the frill
   rule.
+- **Second hand change (the coordinator's critique: the frill hardly visible, head like a wolf's, front narrow), 33:5 at 5 m, boxes in metres:**
+  - *Frill:* plan disc 0.25 x 1.91 x 1.91 (thickness x wide x tall). Fans (the old flesh rule): plate 0.20 x 1.52 x 1.05 and a root 0.25 x 0.76 x 0.66. First collar: the plan's disc, 0.25 thick, upright. Now: the plan's full 1.91 x 1.91 disc, 0.51 thick (a rim), centred 0.9 behind the skull and leaned back `BredCollarLean` 0.07 turns (25 degrees; 0.16 turns lay it across the head like a hat). The drawn collar is the box: the grown skin followed it (no contour of its own).
+  - *Head:* plan 0.76 x 0.61 x 0.61 (long, wide, deep). First collar: 1.14 x 0.91 x 0.91. Now 1.14 x 0.91 x 1.10: `BredHeadHeavy` 1.5 and the new `BredHeadDeep` 1.2 on the deep side; muzzle 0.70 x 0.35 x 0.35 (fans) to 1.05 x 0.53 x 0.64; jaw 0.46 to 1.27 long.
+  - *Neck and chest:* new knob `BredCollarBody` 1.2: neck 0.46 to 0.65 and 0.52 across (base and top), shoulders 1.05 x 0.94 (plan) to 1.42 x 1.70 wide and deep.
+  - *Teeth:* none came from `anatomy_of` (the bred growing has no teeth: it paints the mouth as a line); a rule now adds two fangs (decoration, named `tusk`) to the front of a collared hunter's muzzle, each 0.14 x 0.14 x 0.34 m (new knob `BredFang` 0.5 of the head's height; 0 none), for jaw Teeth, Fangs or Maw.
+  - *Seen:* `seed_33_5_frill_head_after2.jpg`.
 - **Generator-side reading, surface score:** the surface search's threat term `head` marked a frill wider than the head
   down by 1/3 (written because a frill had hidden 33:5's head). The owner's judgment reversed it: that term is now
   nought for a frill (a collar stands behind the skull and the face shows), so the 24 surface bodies may carry one.
@@ -82,7 +88,7 @@ for); whether the generator has since been changed to produce it (and the commit
 - **Judgment:** the coordinator's: variety of body type is wanted (lizards, crocodilians, moles), not a table of the same armed beast.
 - **Hand change:** the `weapons` term in `surface::threat` was a sum of every weapon kind; it is now the best single
   kind minus 1/6 for each further kind, and the table's variety key (at most four of one) includes tail and the weapon
-  set. After: horns 15, tusks 9, spines 5, a beak 4, two or more kinds 9.
+  set. Weapon kinds are scored equally (one of any kind is full marks), a very long neck costs 1/4 of the head term and a sail on the back 1/5 of the build term (the sheet showed slab sails and giraffe necks). After: horns 5, tusks 8, spines 16, a beak 6, two or more kinds 11.
 - **Reading:** a threat score that adds weapons rewards loading every gene; a score that saturates at one kind lets
   the other terms (head, legs, build) pick between bodies. Still open: nearly all 24 are four-legged, hooved, long
   tailed and large, because the search has no sprawling, low or digging body to find; that is a vocabulary gap

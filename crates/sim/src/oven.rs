@@ -1838,6 +1838,10 @@ scalars! {
     BredFrillTall,    "Bred creatures", "A frill is this share of the plan's height", Fixed, fx(1,5), fx(1,1);
     BredFrillCap,     "Bred creatures", "A frill is never wider or taller than this many times the trunk's width", Fixed, fx(1,5), fx(3,1);
     BredCollar,       "Bred creatures", "A frilled body that wears flesh by the gene keeps its frill whole, all the way round (1), or swept back into fans (0)", Int, 0, 1;
+    BredCollarLean,   "Bred creatures", "A collar leans back over the neck by (turns)", Fixed, 0, fx(1,4);
+    BredHeadDeep,     "Bred creatures", "A collared head is this many times deeper again than it is long and wide", Fixed, fx(1,1), fx(2,1);
+    BredCollarBody,   "Bred creatures", "A collared body's neck and chest are this many times thicker", Fixed, fx(1,1), fx(2,1);
+    BredFang,         "Bred creatures", "A collared hunter's fangs are this share of its head's height long (0 none)", Fixed, 0, fx(1,1);
     BredHeadHeavy,    "Bred creatures", "A collared head (a frill all the way round, on a body that wears flesh by the gene) is this many times its plan's size", Fixed, fx(1,1), fx(2,1);
     BredFrillLean,    "Bred creatures", "A frill leans back over the shoulders by (turns)", Fixed, 0, fx(1,5);
     BredShinLeast,    "Bred creatures", "No shin is thinner than this many times its leg's own thickness", Fixed, fx(1,5), fx(1,1);
