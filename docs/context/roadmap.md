@@ -35,6 +35,10 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 
 ## 3. Owed: agreed or asked for by the owner, no order
 
+- **The ground over the Underfall is a wood of giant trees** (the owner, 2026-12-27; backlog, not started): "we need
+  to add the giant trees that are promised by the giant trunk sections, and the area should be wooded given all the
+  roots that show below." [places/underfall.md](places/underfall.md).
+
 - **A simpler camera** (the owner, 2026-12-27; "minor", "The camera works quite well for now, confirmed in
   playtest"; backlog, not started). The sphere's centre is always the character's centre of targeting. The zoom is
   set only by ground or a solid that would block the view of the player. Above the horizon the camera pulls into
