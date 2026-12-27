@@ -1,5 +1,7 @@
 # A contact sheet of bred creatures: the cheapest honest route
 
+**STANDING RULE (the owner, 2026-12-27): no animal is proposed, ranked or judged, by anyone, from anything but its GROWN SKIN. The box sheets in this document and `scripts/bred-sheet.py`, `scripts/bred-silhouettes.py` and `scripts/bred-truescale.py` are for debugging bodies only, never for judging them. To see an animal as a player does, use `./scripts/stand-line-up.sh` (section 6): it grows the body and stands it in daylight.**
+
 Research note, read-only, 2026-12-17. Question: how to draw about a dozen
 creatures bred from `crates/sim/src/breed/` as a labelled grid, on a headless
 Linux box (Xvfb, lavapipe), where one game launch to a screenshot takes minutes.

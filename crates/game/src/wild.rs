@@ -895,7 +895,7 @@ pub fn place(
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
-            let grown = herd.draws(world::row_of(l.kind as usize)) as usize * 2 * MAX_PARTS;
+            let grown = herd.draws(skin_kind(l.kind as usize)) as usize * 2 * MAX_PARTS;
             (
                 l,
                 origin,
@@ -958,7 +958,7 @@ pub fn place(
         let skin_at = skin_kind(live.kind as usize);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
-        if herd.draws(kind) && !b.name.starts_with("look.stone.") {
+        if herd.draws(skin_at) && !b.name.starts_with("look.stone.") {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -1002,7 +1002,7 @@ pub fn place(
         if !moved[body] {
             continue;
         }
-        let kind = shown[body].map_or(0, |l| world::row_of(l.kind as usize).min(ALL - 1));
+        let kind = shown[body].map_or(0, |l| skin_kind(l.kind as usize));
         let seen = shown[body]
             .filter(|l| l.alive() && world::swarm_of(l).is_none())
             .and_then(|l| coats.skins[skin_kind(l.kind as usize)].as_ref())

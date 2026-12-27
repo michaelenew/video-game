@@ -17,6 +17,11 @@
 # `crates/game/src/shot.rs`; it uses the first hunt's quarry's slot underneath,
 # and the South Bank's meadow, so every body is on the same ground).
 # The body is awake when the picture is taken: it may have turned or stepped.
+# **It grows each body first** (`BAKE_STAND`, `bredskin::tests::bake_bred`: under
+# a second a body, about two minutes the first time for the test build), so a
+# body is drawn with the game's GROWN SKIN as a baked kind is, not as boxes;
+# `GROWN=0` skips that and draws painted boxes. Every tile is captioned
+# GROWN SKIN or PAINTED BOXES (a body whose file could not be grown is boxes).
 # Needs what `./scripts/setup-tools.sh shot` installs (Xvfb, ImageMagick).
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +30,20 @@ shift
 DISPLAY_NUM="${DISPLAY_NUM:-91}"
 LEN="${LEN:-5}"
 WAIT="${WAIT:-50}"
+pick_of() {  # a body's number for the Oven knob: U12 / 12 / 11:3 / F11.3
+  local s="${1#[Uu]}"
+  case "$s" in
+    [Ff]*) s="${s#[Ff]}"; s="${s/./:}" ;;
+  esac
+  if [[ "$s" == *:* ]]; then echo $((34 + (${s%%:*} - 11) / 11 * 6 + ${s##*:})); else echo $((s + 1)); fi
+}
+if [ "${GROWN:-1}" != 0 ]; then
+  picks=""
+  for b in "$@"; do picks="$picks,$(pick_of "$b")"; done
+  rm -rf crates/game/assets/bred/stand
+  BAKE_STAND="${picks#,}" BAKE_STAND_LEN="$LEN" ./scripts/cargo.sh test --release -p game --bin game \
+    bredskin::tests::bake_bred -- --exact --nocapture 2>&1 | grep "^stand "
+fi
 BIN=$(./scripts/game-bin.sh)
 TMP="${OUT%.*}_frames"
 mkdir -p "$TMP"
@@ -39,6 +58,10 @@ for b in "$@"; do
   kill "$G" 2>/dev/null; wait "$G" 2>/dev/null
 done
 args=()
-for b in "$@"; do args+=(-label "$b" "$TMP/$b.png"); done
+for b in "$@"; do
+  tag="PAINTED BOXES"
+  [ -f "crates/game/assets/bred/stand/$(printf %02d "$(pick_of "$b")")_${LEN}.bred" ] && tag="GROWN SKIN"
+  args+=(-label "$b  [$tag]" "$TMP/$b.png")
+done
 montage "${args[@]}" -tile 2x -geometry 800x474+3+3 -pointsize 18 -background white -fill black "$OUT"
 echo "$OUT"

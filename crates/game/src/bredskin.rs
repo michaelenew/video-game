@@ -111,6 +111,15 @@ pub fn hash_of(kind: usize) -> u64 {
     h
 }
 
+/// The file of a dev stand's body (`BAKE_STAND`): its pick and the length it is
+/// stood at, which are what it is a body of.
+pub fn stand_path(pick: i32) -> String {
+    format!(
+        "bred/stand/{pick:02}_{}.bred",
+        sim::tuning::bred_stand_length()
+    )
+}
+
 /// The file of a kind, under the assets.
 pub fn path_of(kind: usize) -> String {
     format!("bred/{kind:02}.bred")
@@ -439,6 +448,20 @@ fn load(
         && !herd.asked.iter().any(|(k, _)| *k == teacher)
     {
         herd.asked.push((teacher, server.load(path_of(teacher))));
+    }
+    // **A dev stand** (`scripts/stand-line-up.sh`): a body of the generator's
+    // standing in the first hunt's quarry's place or a small one's is drawn
+    // grown if its file was baked (`BAKE_STAND`), not as its boxes.
+    if w.bred.first_hunt != world::FirstHunt::Off {
+        for kind in sim::breed::homes::FIRST_HUNT..=sim::breed::homes::FIRST_SMALL[2] {
+            let pick = sim::breed::stand::pick_of(kind);
+            if pick > 0
+                && !herd.kinds.iter().any(|k| k.kind == kind)
+                && !herd.asked.iter().any(|(k, _)| *k == kind)
+            {
+                herd.asked.push((kind, server.load(stand_path(pick))));
+            }
+        }
     }
     while let Some(i) = herd.asked.iter().position(|(_, h)| files.contains(h)) {
         let (kind, handle) = herd.asked.swap_remove(i);
@@ -860,7 +883,11 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             })
         })
         .collect();
-    let coat = *brood::coats().get(kind)?;
+    // A dev stand's body is no row of the table: its coat is its own genome's.
+    let coat = match brood::coats().get(kind) {
+        Some(c) => *c,
+        None => brood::coat_of_genome(g),
+    };
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for f in &rest {
         let m = Mat3::from_cols(f.turn[0].into(), f.turn[1].into(), f.turn[2].into());
@@ -1172,6 +1199,35 @@ mod tests {
     /// with kinds named, `./scripts/bake-bred.sh 3 7`, or `all`.
     #[test]
     fn bake_bred() {
+        // `BAKE_STAND=34,36 BAKE_STAND_LEN=5`: bodies of the generator's (`stand`),
+        // grown for the dev stand to `assets/bred/stand/<pick>_<length>.bred`.
+        if let Some(list) = crate::platform::env("BAKE_STAND") {
+            let len = crate::platform::env_parsed::<i32>("BAKE_STAND_LEN").unwrap_or_default();
+            sim::oven::set_scalar(sim::oven::Scalar::BredStandLength, len);
+            let kind = sim::breed::homes::FIRST_HUNT;
+            for pick in list.split(',').filter_map(|k| k.trim().parse::<i32>().ok()) {
+                sim::oven::set_scalar(sim::oven::Scalar::BredStand, pick);
+                let from = std::time::Instant::now();
+                let Some(file) = bake(kind) else {
+                    eprintln!("stand {pick}: no body to grow");
+                    continue;
+                };
+                let bytes = encode(&file);
+                eprintln!(
+                    "stand {pick}: {} bytes, {:.1} s",
+                    bytes.len(),
+                    from.elapsed().as_secs_f32()
+                );
+                crate::platform::write_bytes(
+                    &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("assets")
+                        .join(stand_path(pick)),
+                    &bytes,
+                    "a stood body",
+                );
+            }
+            return;
+        }
         let Some(what) = crate::platform::env("BAKE_BRED") else {
             return;
         };
@@ -1230,6 +1286,10 @@ mod tests {
     fn every_file_there_is_has_its_kind_on_the_list() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/bred");
         for name in crate::platform::files_in(&dir) {
+            // The dev stand's folder (`BAKE_STAND`) is not a kind's.
+            if name == "stand" {
+                continue;
+            }
             assert!(
                 BAKED.iter().any(|&k| path_of(k) == format!("bred/{name}")),
                 "assets/bred/{name} is not in BAKED"
