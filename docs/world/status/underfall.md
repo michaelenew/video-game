@@ -1,5 +1,13 @@
 # Underfall lead -- status (ACTIVE: round 1 -- A: nothing traps, worker `untrap`; lures: three ideators at once, `lures-a/b/c`, brief docs/world/lures-brief.md, table docs/world/lures.md), worker on branch `untrap`; then B: eight lures)
 
+**The hunters' camp under Harrowgate's wall: OFFERED at 2c5ad497a (2026-12-27)**, Look's drawing (a80e2ddf), the
+Lever's mend (e86f33dc) and the bowl's edge in it. Gate PASS 992 s, 3,926 passed; page quick form, exit 0;
+`?course=sword` usable after 55 s here. Plan `docs/world/first-hour/harrow/README.md`, pictures `harrow/offer/`.
+Nothing is running; nothing more is to be built unasked.
+**The relief camp by the pit**: taken out of the branch (the owner: build only what is asked); saved at 86ac67539, undo 6912f8bf2 to bring it back. **The bowl's edge**
+(`bowl::RING`, `sim::edge`): done, read by Engine. **Dropped by the owner:** everything in Hearth and the valley
+(the footbridge and hunt ground are on the local branch wt/yard, 82811b7c7), the intro's scene.
+
 **The bowl, OFFERED at 11a88f70 (2026-12-26):** gate PASS, page clean, pictures and
 what is still wrong in `docs/world/bowl33/README.md`. Next: Look's bones, terraces
 and page shadow (their own offer); Engine's breaking ground on `bowl::TRAIL`,

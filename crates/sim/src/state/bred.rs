@@ -102,7 +102,8 @@ impl World {
     /// Wood on any frame and no frame builds one. Called as a world of the
     /// valley is built, and costs nothing once a thread is warm.
     pub(super) fn keep_the_wood(&mut self) {
-        if !crate::underfall::is(self.arena) {
+        // Nothing of the Wood's lives at the hunters' camp.
+        if !crate::underfall::is(self.arena) && !crate::harrow::is(self.arena) {
             self.bred.on = true;
             world::warm_wood();
         }
@@ -595,6 +596,22 @@ impl World {
 }
 
 impl World {
+    /// **Everything a ray can meet, as the world stands.** The stones are
+    /// `stones::gather`'s and the ground is `World::terrain`'s, which the
+    /// caller holds. The one place a kind of thing is put on the ray's list:
+    /// a scene built by hand is one that means to leave something out.
+    pub fn scene<'a>(&'a self, stones: &'a Field, ground: &'a Terrain) -> Scene<'a> {
+        Scene {
+            stones,
+            players: &self.players,
+            effects: &self.effects,
+            quarry: &self.monsters,
+            critters: &self.critters,
+            bred: self.bred_view(),
+            arena: ground,
+        }
+    }
+
     /// **The live dozen as a path meets them** (`aim::Scene::bred`): empty
     /// when nothing of them stirs, so a scene built in any other place costs
     /// what it did.

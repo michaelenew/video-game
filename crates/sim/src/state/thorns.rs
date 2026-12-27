@@ -40,17 +40,8 @@ impl World {
         };
         let found = {
             let stones = stones::gather(&self.players);
-            let seen = self.players;
-            let effects = self.effects;
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &seen,
-                effects: &effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             aim::thorns_mark(
                 path,
                 m.radius,

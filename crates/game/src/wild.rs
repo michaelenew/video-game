@@ -114,7 +114,7 @@ pub struct Coats {
     /// The skin of a body darkened round its gathering light, a slot each.
     pub(crate) dim: [Handle<SkinMaterial>; LIVE],
     /// Every kind's colours, shared out over the roster once.
-    coats: Vec<Coat>,
+    coats: &'static [Coat],
     /// A kind's skin, begun once its place keeps its creatures.
     skins: Vec<Option<KindSkin>>,
     /// A kind's flank, on the plain box, for what is not painted yet.
@@ -819,7 +819,7 @@ pub fn place(
         })
         .map(|l| l.kind as usize);
     paint_some(
-        &coats.coats,
+        coats.coats,
         &mut coats.skins,
         painting_order(awake.chain(nearest), kinds, warm),
         &mut meshes,
@@ -1075,7 +1075,7 @@ mod tests {
         let order = || std::iter::once(awake).chain(0..3);
         let mut frames = 0;
         let coats = brood::coats();
-        while let Some(painted) = paint_some(&coats, &mut skins, order(), &mut meshes) {
+        while let Some(painted) = paint_some(coats, &mut skins, order(), &mut meshes) {
             assert!(painted < VERTICES_A_FRAME + 6 * 17 * 17);
             let others = skins.iter().take(3).any(Option::is_some);
             assert!(!others || skins[awake].as_ref().is_some_and(KindSkin::done));
@@ -1097,7 +1097,7 @@ mod tests {
         let mut skins: Vec<Option<KindSkin>> = (0..ALL).map(|_| None).collect();
         let order = || painting_order([7].into_iter(), 0..world::KINDS, world::is_warm());
         let coats = brood::coats();
-        while paint_some(&coats, &mut skins, order(), &mut meshes).is_some() {}
+        while paint_some(coats, &mut skins, order(), &mut meshes).is_some() {}
         let begun: Vec<usize> = (0..ALL).filter(|&k| skins[k].is_some()).collect();
         assert_eq!(begun, [7]);
         // Warm, the sleeping ones follow.
@@ -1119,7 +1119,7 @@ mod tests {
             let (mut ms, mut begins) = (Vec::new(), Vec::new());
             loop {
                 let from = std::time::Instant::now();
-                let painted = paint_some(&coats, &mut skins, 0..world::KINDS, &mut meshes);
+                let painted = paint_some(coats, &mut skins, 0..world::KINDS, &mut meshes);
                 let t = from.elapsed().as_secs_f64() * 1000.0;
                 match painted {
                     None => break,

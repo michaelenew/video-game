@@ -158,15 +158,7 @@ fn reach(kinds: &[usize]) {
         let at = live.pos();
         let ground = w.terrain();
         let stones = sim::stones::gather(&w.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &w.players,
-            effects: &w.effects,
-            quarry: &w.monsters,
-            critters: &w.critters,
-            bred: w.bred_view(),
-            arena: &ground,
-        };
+        let scene = w.scene(&stones, &ground);
         // A swing dips to meet what is shorter than a fighter: its middle.
         let height =
             sim::tuning::cast_height().min(sim::breed::world::size_of(kind).1.mul(Fx::ratio(1, 2)));

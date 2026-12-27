@@ -470,7 +470,10 @@ fn a_replay_from_the_middle_of_a_catch_and_a_ride_is_the_same() {
     idle(&mut other, 7);
     for k in 0..300u16 {
         let bits = if k % 50 < 20 { Input::W } else { 0 };
-        let inputs = [Input::aimed(bits, k * 400), Input::aimed(bits, k * 90)];
+        let inputs = [
+            Input::aimed(bits, k.wrapping_mul(400)),
+            Input::aimed(bits, k * 90),
+        ];
         w.advance(inputs);
         again.advance(inputs);
         assert_eq!(w.checksum(), again.checksum(), "frame {k}");

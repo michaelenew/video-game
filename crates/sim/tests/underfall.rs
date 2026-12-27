@@ -71,6 +71,9 @@ fn the_valley_is_every_other_places_map() {
         let id = ArenaId(i);
         if sim::underfall::is(id) {
             assert!(std::ptr::eq(atlas::of(id), atlas::underfall()));
+        } else if sim::harrow::is(id) {
+            // The hunters' camp has a map of its own too.
+            assert!(std::ptr::eq(atlas::of(id), atlas::harrow()));
         } else {
             assert!(std::ptr::eq(atlas::of(id), atlas::valley()), "{id:?}");
             n += 1;

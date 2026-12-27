@@ -3143,3 +3143,37 @@ the older line, exit 0; a course opened by link fails that script only
 because it waits for a cover the stand-in yard never raises.
 Faults Look names: small faces at 20 m read by colour more than by the lit
 button; the left click's orange is hard to see on the stand-in's orange floor.
+
+## 2026-12-26 23:35Z: quicker picture and page builds
+
+Merged Rig f7ab3dc5d (two commits; scripts, one build profile in Cargo.toml,
+pages; no game code). Rig's gate at c096fb1c: PASS 815 s, 3,907 passed. The
+line had moved by Look's targets (three drawing files); the join merged clean
+and I did NOT gate it: the manifest parses and a sim test builds and runs.
+Picture rebuilds 7 to 44 s where 91 to 150; the page rebuilds in 20 to 25 s
+where 376 to 512, a quick page load 8 min 29 s. The quick page is not the
+published build: --full before main. --full not run since; the gate does not
+use the quicker build yet.
+
+## 2026-12-27 00:10Z: the camp under the wall
+
+Merged Underfall 04680caee (offer at 2c5ad497a; after it pictures and status
+only), which held the line 5edae49f exactly, so taken on its gate: PASS 992 s,
+3,926 passed; quick page exit 0 in 882 s; --full NOT run. The courses now
+stand in a camp at the foot of a city wall with one shut gate; the bowl's
+ridges set you back. With it: Systems' Lever mend e86f33dc, Look's drawing
+a80e2ddf. Course by link usable after 55 s on a machine with no graphics card.
+Wrong, as Underfall names it: things nearly black seen from the far end,
+pink fence posts, outlines through canvas, the morph in the yard. Not played.
+
+## 2026-12-27 01:00Z: the load's first mends and the core cleanup
+
+Merged Engine 6213da22e, which held the line 07ca47c8c exactly, so taken on
+its gate: PASS 1,058 s, 3,919 passed (8 unchanged programs left out), budgets
+ok; quick page exit 0, a course opened from the menu with no 20 s wait;
+--full NOT run. Load: coats from a table, plants laid with less repeated
+work, three big animals' files fetched only where they can show; the page's
+cover lifts in 70.0 s against 76.5 s on a machine with no graphics card.
+Cleanup: one table of saved fields, one list of what a ray can meet, shared
+hit questions, each lingering effect a method in its class's file; 108
+comparison fights match on every frame. The blow step waits for the numbers.
