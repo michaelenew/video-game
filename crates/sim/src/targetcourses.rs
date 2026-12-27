@@ -560,15 +560,22 @@ pub static COURSES: [Course; 23] = [
         line: "Left click: rake. Hold it: the longer, the further the claw lands.",
         start: (-2300, 0),
         face: (0, 0),
+        // The script (hunt, course_plans/blood): two rakes on the way across
+        // the near end, a claw held and thrown ahead; a rake from a jump, on
+        // over the middle, another jump and rake, the second claw lobbed to
+        // the far end and a last rake on the way to it.
         targets: &[
-            one(&[RAKE], -1700, 40, -150),
-            one(&[RAKE], -1250, 40, 250),
-            one(&[CLAWED], -300, 40, -100),
-            one(&[RAKE], 100, 40, 200),
-            one(&[CLAWED], 1000, 40, 0),
+            one(&[RAKE], -1850, 40, -600),
+            one(&[RAKE], -1520, 40, -500),
+            one(&[CLAWED], -210, 40, -400),
+            one(&[RAKE], -420, 60, -150),
+            one(&[RAKE], 0, 40, -120),
+            one(&[RAKE], 530, 100, 270),
+            one(&[CLAWED], 1800, 40, -410),
+            one(&[RAKE], 1340, 40, -200),
         ],
         sections: &[],
-        measured: 364,
+        measured: 573,
     },
     Course {
         slug: "spike",
@@ -578,15 +585,15 @@ pub static COURSES: [Course; 23] = [
         start: (-2300, 0),
         face: (0, 0),
         targets: &[
-            one(&[SPIKE], -1700, 0, -150),
-            one(&[SPIKE], -1250, 0, 250),
-            one(&[RISEN], -700, 0, -100),
-            one(&[SPIKE], -100, 0, 200),
-            one(&[RISEN], 500, 0, -100),
-            one(&[SPIKE], 1100, 0, 200),
+            one(&[SPIKE], -1310, 0, -770),
+            one(&[RISEN], -1410, 0, -670),
+            one(&[SPIKE], 210, 0, 1010),
+            one(&[RISEN], -240, 0, 560),
+            one(&[SPIKE], 1510, 0, -910),
+            one(&[RISEN], 1050, 0, -380),
         ],
         sections: &[],
-        measured: 438,
+        measured: 555,
     },
     Course {
         slug: "scythe",
@@ -595,16 +602,21 @@ pub static COURSES: [Course; 23] = [
         line: "Right click sweeps; hold it to throw the blade. Space with it reaps upward.",
         start: (-2300, 0),
         face: (0, 0),
+        // The script (hunt, course_plans/blood): three sweeps as she crosses
+        // the near end, a turn north and the scythe cast; south east, and the
+        // rising reap; north east and a cast again; then across to the far
+        // end and the last rising reap. The table lists the far end first.
         targets: &[
-            one(&[SWEPT], -1600, 40, -130),
-            one(&[SWEPT], -1520, 40, 0),
-            one(&[SWEPT], -1600, 40, 130),
-            one(&[CAST_OUT], -500, 100, 250),
-            one(&[REAPED], 0, 200, -100),
-            one(&[CAST_OUT], 1100, 100, 0),
+            one(&[REAPED], 1350, 200, -230),
+            one(&[CAST_OUT], 380, 100, -30),
+            one(&[REAPED], -260, 150, -60),
+            one(&[CAST_OUT], -1090, 100, 540),
+            one(&[SWEPT], -1720, 40, -250),
+            one(&[SWEPT], -1400, 40, -390),
+            one(&[SWEPT], -1330, 40, -120),
         ],
         sections: &[],
-        measured: 334,
+        measured: 590,
     },
     Course {
         slug: "bleed_and_spike",
@@ -614,13 +626,13 @@ pub static COURSES: [Course; 23] = [
         start: (-2300, 0),
         face: (0, 0),
         targets: &[
-            bled(-300, -200),
-            bled(-1700, -200),
-            bled(400, 100),
-            bled(-1000, 250),
+            bled(340, 240),
+            bled(-410, -140),
+            bled(-1060, 400),
+            bled(-1670, -240),
         ],
         sections: &[],
-        measured: 510,
+        measured: 546,
     },
     // **The hard one**: the beat, the right weapon for each thing, and no
     // stopping. Each section runs out from its first blow, and sends you back

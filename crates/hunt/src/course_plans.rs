@@ -37,6 +37,7 @@ pub fn script(slug: &str) -> Option<&'static [Step]> {
     reaver::script(slug)
         .or_else(|| dual::script(slug))
         .or_else(|| elementalist::script(slug))
+        .or_else(|| blood::script(slug))
 }
 
 /// This frame of a script.
