@@ -1,5 +1,8 @@
 # Brief for every lead
 
+> The player is a recruit of a hunting expedition, not a prisoner (2026-12-23, below). Later dated sections
+> override earlier ones; for pace and how many leads run, take [the context intent](../context/intent.md) §7.
+
 You are a LEAD on a long-running fleet building a new world for this game. Read, in this order, before anything else: CLAUDE.md; docs/context/README.md (the context index: what is built, what is open, what the owner wants; read intent.md and streams.md and the page for your subject, look things up there before searching or building, and update your subject's page in every commit you offer); docs/design/plans/world-engagement.md (the plan -- all of it; §7 is how the fleet runs and binds you); docs/world/README.md; docs/design/README.md (the map of the design).
 
 How you work (plan §7, decided by the owner):

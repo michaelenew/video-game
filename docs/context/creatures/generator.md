@@ -63,7 +63,7 @@ A genome is discrete genes (stance, head, body segments, up to four limb pairs) 
   keep clear of the floor's and the lake's colours. **There is no habitat for open daylight country** (the hunters'
   camp); a new place needs a new `Habitat`, its wants, home tables and a bake.
 
-## Vocabulary and history
+## Vocabulary and design notes
 
 - [vocabulary-today.md](../../world/creatures/generator/vocabulary-today.md) (2026-12-17, predates the added genes),
   [cut-round-1.md](../../world/creatures/generator/cut-round-1.md), [candidates.md](../../world/creatures/generator/candidates.md)
@@ -74,5 +74,3 @@ A genome is discrete genes (stance, head, body segments, up to four limb pairs) 
   [0032](../../design/exploration/0032_growing_crossbreeds.md),
   [0033](../../design/exploration/0033_hand_edited_crossbreeds.md),
   [0035](../../design/exploration/0035_bred_as_the_game_breeds.md) (growing and breeding plausibly).
-- Stale comment: the header of `world.rs` says only melee hurts a bred creature; later work reached the other
-  abilities (`tests/bred_abilities.rs`).

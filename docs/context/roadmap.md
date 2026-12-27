@@ -35,6 +35,27 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 
 ## 3. Owed: agreed or asked for by the owner, no order
 
+- **The creature moves under the earth as the player crosses the Underfall** (the owner, 2026-12-27; NOT BUILT in
+  the Underfall; NEXT after the first hunt and the courses: "another piece we need to bring in after the first hunt
+  and courses are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
+  through carved new hills into the terrain". The parts exist behind developer switches for the paused intro
+  (`--quarry`, `--heave`: [first-hour/intro-scene.md](first-hour/intro-scene.md)); nothing places them in the
+  Underfall, and what is built cracks ground into plates along a fixed line, it does not raise a new hill.
+- **The ground over the Underfall is a wood of giant trees** (the owner, 2026-12-27; backlog, not started): "we need
+  to add the giant trees that are promised by the giant trunk sections, and the area should be wooded given all the
+  roots that show below." [places/underfall.md](places/underfall.md).
+
+- **A simpler camera** (the owner, 2026-12-27; "minor", "The camera works quite well for now, confirmed in
+  playtest"; backlog, not started). The sphere's centre is always the character's centre of targeting. The zoom is
+  set only by ground or a solid that would block the view of the player. Above the horizon the camera pulls into
+  the player; below it, one smooth curve from through the player, to over their head, to pointing back at the
+  player, in place of today's zones. The same degrees per mouse motion everywhere. The aim: "stuff goes where the
+  crosshairs are" wherever the player is, sky and own feet included, with no region where behaviour changes
+  sharply, and a calmer path in a jump. Code today: `crates/sim/src/camera.rs` ([engine/camera.md](engine/camera.md)).
+- **Class-mechanic courses and coverage of the old tutorials** (2026-12-27; [intent](intent.md) §5): a course for
+  each class's main mechanic and fine points; a table of every concept in the old tutorials against the course
+  that teaches it ([first-hour/courses.md](first-hour/courses.md)).
+
 | What | Asked | State and pointer |
 | --- | --- | --- |
 | A generator for places, from the Underfall's lessons | Owner 2026-12-27 | OWED. [places/underfall-lessons.md](places/underfall-lessons.md) |
@@ -85,37 +106,13 @@ course); they are not repeated here.
 | The progression model itself (sidegrades, gear with an early ceiling, or new parts of the character) | open | [intent](../design/intent.md) §4, [parked.md](../design/parked.md) |
 | Shared world change ("many players' actions affect the next expansion"); a living, changing world | 2026-12-23 | [intent.md](intent.md) §3 |
 
-## 6. Parked, paused or dropped
+## 6. Parked, paused or ruled out
 
 | What | State, and why | Pointer |
 | --- | --- | --- |
 | The intro's cutscene, the quarry under the ground, the collapse into the pit | PAUSED by the owner 2026-12-26: not ready that week | [intro-scene.md](first-hour/intro-scene.md), [engine open work](engine/open-work.md) |
-| The Shelf (second tier) and its premise "the Moorings" | PAUSED 2026-12-23; partly overtaken by the bowl | [world-plan.md](roadmap/world-plan.md) |
+| The Shelf (second tier) and its premise "the Moorings" | PAUSED 2026-12-23 | [world-plan.md](roadmap/world-plan.md) |
 | Equipment and progression design; a bow | PARKED 2026-09-09: classes first | [parked.md](../design/parked.md) |
 | Hearth and the valley as the place to build on | SCRAP (2026-12-26): "Hearth sucks" | [places.md](places.md) |
-| One click introduced at a time, "second click" as a reward | SUPERSEDED BY challenge courses (2026-12-26) | [direction.md](../world/first-hour/direction.md) |
-| You are an escaping prisoner | SUPERSEDED BY the recruit (2026-12-23) | world-engagement.md |
-| `docs/design/opening.md` (prison, tower, first fight; OPENING-1 to 13) | SUPERSEDED BY the plan's §2g and direction.md | [opening.md](../design/opening.md) |
-| Debris thrown by hits | REMOVED 2026-12-25: the owner found it ugly | [hits](../world/hits/README.md) |
-| Sizing any movement section to the Bulwark | Refused (2026-10-20); "not a real class" | `CLAUDE.md` |
-
-## Where documents contradict each other (not resolved here)
-
-- **First-hunt quarry.** The outline on `claude/world-first-hunt` proposes one animal alone, the
-  plated flasher (row 30). [intent.md](intent.md) §5 has the later pick, seed 33:5, with smaller ones
-  around. [first-hour.md](first-hour.md) calls the outline current and says it has eight open
-  questions; it lists five.
-- **Courses.** [plan.md](../world/first-hour/plan.md) says "you never fail one"; the owner later asked
-  for sections, checkpoints and things that send you back.
-- **Elementalist "!".** [special-hits.md](../world/numbers/special-hits.md) says her combined hits are
-  asked of Systems; [streams.md](streams.md) lists her "!" numbers as on hold.
-- **Water.** [places/underfall.md](places/underfall.md) and the backlog say swimming is owed;
-  [engine open work](engine/open-work.md) lists water movement as BUILT. Water creatures of their own
-  are the part still owed (state not verified).
-- **Networking.** The header of [0029](../design/exploration/0029_networking_at_scale.md) says the load
-  harness is next; `crates/net/src/bin/load.rs` exists and its §9 reports a run.
-- **Proposals marked "nothing is built".** The dodge-teacher and harmless-eight proposals say so; the
-  [coordinator log](../world/status/coordinator.md) of 2026-12-24 records parts merged (mites eat
-  kills, the dodge teacher).
-- **[for-the-owner.md](../world/for-the-owner.md) is stale:** its newest entries are 2026-12-06. Use
-  [streams.md](streams.md).
+| Thrown debris on hits | Ruled out 2026-12-25: the owner found it ugly | [hits](../world/hits/README.md) |
+| Sizing any movement section to the Bulwark | Ruled out (2026-10-20); "not a real class" | `CLAUDE.md` |

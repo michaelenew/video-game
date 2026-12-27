@@ -13,7 +13,7 @@ What it does not say:
 | `underfall/mod.rs` | 300 | `plan` (calls every part's `put`), `stock`, `stock_whole` (herd only, for tests), `HERD_HOME`, `DEN`, `LOOP` |
 | `underfall/growth.rs` | 2,530 | Rule-filled plant table: `KINDS`, `Plant`, `density`, fields (`height`, `glow`, `damp`, `lee`, `trodden`, `rock`), `keep_clear`, `vantages`, `table`, `solids`, `drawn` |
 | `underfall/course.rs`, `seam.rs` | 2,400 / 390 | The climb up the fall; [course8](../../../world/course8/README.md), [climb25](../../../world/climb25/README.md) |
-| `underfall/bowl.rs` | 2,170 | The bowl's land and ring; [bowl30](../../../world/bowl30/README.md) (its numbers are superseded by the code) |
+| `underfall/bowl.rs` | 2,170 | The bowl's land and ring; [bowl30](../../../world/bowl30/README.md) (the code holds the numbers) |
 | `underfall/stops.rs` | 1,190 | A stop per stretch of the way, chosen by rule; [stops7](../../../world/stops7/README.md) |
 | `underfall/trail.rs`, `signs.rs` | 190 / 110 | The hurt Brackenmaw's trail (in the snapshot); drawn-only herd prints |
 

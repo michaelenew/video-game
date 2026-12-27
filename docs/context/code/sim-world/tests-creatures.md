@@ -57,7 +57,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `monster` | creature and standing on one |
 | `hunted` | the Ridgeback chases |
 | `ridgeback_pin` | Ridgeback pinned bit for bit |
-| `family` | body family spike |
+| `family` | body families |
 | `gnawers` | pack takes turns |
 | `critters` | small bodies and aiming at them |
 | `hornback` | herd and rocks |

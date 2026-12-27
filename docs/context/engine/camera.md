@@ -21,12 +21,12 @@ Check any level with `cargo run -p view --example camcheck -- <arena> "x,z,from;
 Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `carried_eye.rs`,
 `eye_over_water.rs`, `behind_a_plate.rs`, `camera_knobs.rs`, `camcheck.rs`, `camera_by_a_wall.rs` (fighter beside every box of the yard; `cargo run -p view --example camera_by_a_wall -- 0.8` prints the numbers).
 
-## Built, by date
+## What the rig does in hard spots (BUILT)
 
-- 2026-12-12: going up steep ground, the camera rises and the limit is a band ([feel-log.md](../../design/feel-log.md)).
-- 2026-12-24: water (the swimmer's camera), the eye kept out of rock, and the arm comes in with its back to steep land.
-- 2026-12-27: the arm goes through a creature the fighter is close to, pieces near the arm are not drawn, a grown body gives way to its boxes.
-- 2026-12-27: the Champion's weapon thins within 1 m of the eye. Pictures: `docs/world/pictures/camera_*.jpg`.
+- Going up steep ground the camera rises and its limit is a band ([feel-log.md](../../design/feel-log.md)).
+- In water it follows the swimmer; the eye is kept out of rock; the arm comes in with its back to steep land.
+- The arm goes through a creature the fighter is close to, pieces near the arm are not drawn, and a grown body gives way to its boxes.
+- The Champion's weapon thins within 1 m of the eye. Pictures: `docs/world/pictures/camera_*.jpg`.
 
 - 2026-12-27: a solid under head height beside the fighter no longer pulls the arm in (the trial's second part, where the Champion left the screen). ON BRANCH `claude/world-engine` e49800c15, offered; before/after `docs/world/pictures/camera_low_top_beside_trial_before_top_after_bottom.jpg`.
 
@@ -39,6 +39,6 @@ Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `
 - With a tall wall behind, the camera still sits at the shoulder; only the Champion's weapon thins (OWED: the same for the model classes' weapons, about 60 to 80 lines, ink material per seat; no close-weapon case found for them yet).
 - **Do not slide the eye sideways round an obstacle:** the drawn eye would part from the aimed one and the crosshair would stop meaning where a shot goes. Rise or lengthen along the same arm line only.
 - The eye can end inside a floating platform slab (15 of 327 stands at the yard's far edge, 4 before the low-top mend): platforms are cut away, not held off (`Terrain::seen_around`). Not mended.
-- **Measured 2026-12-27** (`cargo run --release -p view --example camera_where_he_stands -- <kind> [metres]`, kind 25 is 4.7 m long): facing a big body at sword reach the fighter's place on screen depends only on the player's look, not on the animal (same numbers for a 6 m body). Level look: head 0.55, feet 0.73 of the screen from the top. Looking 0.3 rad down: feet 0.83, just over the dodge prompt and the move tiles. Looking up 0.15 rad or more: the eye comes into his head, he is faded and the arm is about 1 m. So a fighter at the bottom edge in a still is the pitch the still was taken at.
+- **Measured 2026-12-27** (`cargo run --release -p view --example camera_where_he_stands -- <kind> [metres]`, kind 25 is 4.7 m long): facing a big body at sword reach the fighter's place on screen depends only on the player's look, not on the animal (same numbers for a 6 m body). Level look: head 0.55, feet 0.73 of the screen from the top. Looking 0.3 rad down: feet 0.83, just over the dodge prompt and the move tiles. Looking up 0.15 rad or more: (before the looking-up change below) the eye came into his head, he was faded and the arm was about 1 m; now the arm stays about 7.5 m. So a fighter at the bottom edge in a still is the pitch the still was taken at.
 - For generated animals, the eye could end inside the body or the body between eye and fighter; measure with `cargo run --release -p view --example camera_by_a_body -- <kind> [metres]`. How much of this remains after the box drawing is not verified.
-- Listed as next on 2026-12-26 and not done: the camera squeezes in when looking across the broken-ground slot.
+- OWED: the camera squeezes in when looking across the broken-ground slot.

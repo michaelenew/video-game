@@ -1,5 +1,5 @@
 ---
-status: proposed 2026-11-02; the King of the Hill maps (in three sizes) and the floating stages rebuilt to it, unplayed
+status: in force since 2026-11-02; the King of the Hill maps (in three sizes) and the floating stages are built to it, unplayed
 ---
 
 # Fight spaces — room to fight

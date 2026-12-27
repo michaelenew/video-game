@@ -1,7 +1,7 @@
 # From the top of the waterfall to the first hunt: the plan
 
 Systems, 2026-12-26, second version, for the owner's words in [direction.md](direction.md), "challenge courses, not one click at a time". It
-replaces the first version (one click, then a second), which is dropped. **A plan; nothing of it is built**, except the choice at the camp, under way.
+replaces the first version (one click, then a second), which is dropped. **A plan.** The camp and the courses are built; the choice at the camp is paused on a branch, and the hunt is not built ([state](../../context/first-hour.md)).
 Times are aims, and guesses until somebody plays.
 
 **In short.** You choose a class and have all of it. In a yard by the town gate you break targets against a clock: a course for each click, then one
@@ -20,7 +20,7 @@ that puts them together. Then a small hunt. About ten minutes, and the courses a
 | 7 | 8:35 | "There's one over the river. It's yours." The small hunt, about a minute, with the whole class | 90 s |
 
 **Rules.** One line on the screen: what breaks these, and the button. A clock, your best and the hunter's time; nothing else. One key starts the course again
-at once, from anywhere in it. Nothing is locked: walk past, or leave a course half done. **You never fail one**: slow is still done.
+at once, from anywhere in it. Nothing is locked: walk past, or leave a course half done. **A course can send you back** to a section's start (`sim::targets`); the clock runs on.
 
 ## A course is a table
 

@@ -76,7 +76,6 @@ Also `python3 rig/ops/times.py [day]` (where build and check time went) and `./r
 
 - `.github/workflows/pages.yml`: push to `main` publishes the browser build to GitHub Pages. `launcher.yml`: publishes the two launchers to a release. **Neither tests anything.**
 - `.claude/hooks/session-start.sh` (cloud sessions only) installs ALSA headers and starts `warm.sh` in the background. If it is doing nothing useful, tell the owner (CLAUDE.md).
-- Note: `rig/README.md` still says the hook builds only `play`; the hook now runs `warm.sh`.
 
 ## The coordinator's own practice (written 2026-12-27; not documented elsewhere)
 

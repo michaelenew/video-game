@@ -575,7 +575,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The valley",
         in_browser: true,
-        blurb: "A run starts in Hearth, the walled town at the valley's mouth: walk out of its gates into a world of places joined together, a climb from the river to the Saddle with every creature in a room off the way, and the Ring in town for fighting each other. docs/design/valley.md has the whole map.",
+        blurb: "Reached from the front screen's More. It starts in Hearth, the walled town at the valley's mouth: walk out of its gates into a world of places joined together, a climb from the river to the Saddle with every creature in a room off the way, and the Ring in town for fighting each other. docs/design/valley.md has the whole map.",
         entries: &[
             e(
                 "Walk into a way out",
@@ -1225,6 +1225,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/gate.sh",
                 "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+            ),
+            e(
+                "python3 scripts/check-context.py",
+                "Checks the context index, docs/context: every link and every path it names leads somewhere, no page is orphaned or over length. The gate runs it; one PASS or FAIL line.",
             ),
             e(
                 "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",

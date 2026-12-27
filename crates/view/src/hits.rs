@@ -2,7 +2,7 @@
 //! 2026-12-24: "fighting well and missing every shot feel mostly the same
 //! until the thing dies", then "I like the animation the 'the body shows it' a
 //! lot ... I actually like the numbers too. Show me a mockup with both").
-//! Behind one switch, `--hits` ([`Show`]), and off without it: every hit
+//! Behind one switch, `--hits` ([`Show`]), both by default: every hit
 //! throws its number up beside the body it struck, a bigger blow a bigger
 //! number, so nine fast hits are a column. The crosshair answers too: it warms
 //! for a hit, and does nothing for a miss. The body's own

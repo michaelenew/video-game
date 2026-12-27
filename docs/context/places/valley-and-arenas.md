@@ -17,8 +17,8 @@ are current. None of this needs rebuilding.
 | Edge ring that sets you back inside a small map | BUILT | `sim/src/edge.rs` |
 | Playing the map as one world (frame shifts between places) | BUILT | `sim/src/valley/open.rs`, `tests/valley.rs` |
 
-`MAX_SOLIDS` (64) holds only for an arena fought alone. CLAUDE.md says the valley has eighteen places; atlas.md says 37
-with 20 doorways. Count was not verified.
+`MAX_SOLIDS` (64) holds only for an arena fought alone. The valley's map is 41 places (five of them
+the class halls) and 16 doorways (`sim/src/valley/layout.rs` `plan`).
 
 ## The valley (SCRAP as a base, still shipped under "Explore")
 

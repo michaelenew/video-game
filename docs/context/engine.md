@@ -51,7 +51,7 @@ Unless dated otherwise, states are as of 2026-12-27.
 ## Camera (BUILT) -- details in [engine/camera.md](engine/camera.md)
 
 - `crates/view/src/camera.rs` (boom camera; `unobstructed_fraction`, `inside_geometry`, `lets_the_arm_through`); the simulation's eye is `crates/sim/src/camera.rs` (`eye`, `eye_under`).
-- 2026-12-27: the arm goes through a nearby creature, and one's own Champion weapon thins near the lens. An arm floor was tried and reverted the same day; a low top beside the fighter is looked over (ON BRANCH, offered).
+- 2026-12-27: the arm goes through a nearby creature, and one's own Champion weapon thins near the lens. An arm floor was tried and reverted the same day; a low top beside the fighter is looked over, and looking up on the ground keeps a third-person arm (both ON BRANCH, offered).
 
 ## Aiming (BUILT, one model)
 
@@ -81,7 +81,7 @@ Also: examples `blow_trace`, `who_it_hits`, `kitcheck` (`crates/sim/examples`); 
 
 - `./crates/web/build-game.sh` (`--quick` for a fast unpublished build); test with `./scripts/web-smoke.sh [--full]`; reasoning [web.md](../design/web.md). Pages publishes `main`.
 - The browser differs from the desktop only in `crates/game/src/{platform,online,bake,hub}.rs` (`tests/one_platform.rs`).
-- Known limits, per [web.md](../design/web.md): some networks cannot connect (no relay server), a hidden tab drops the match, and it says rooms by link are two players (may be out of date; not verified).
+- Known limits, per [web.md](../design/web.md): some networks cannot connect (no relay server), and a hidden tab drops the match.
 - Frame-data sandbox, a single HTML file: `./crates/web/build-sandbox.sh`.
 
 ## Replays (BUILT, 2026-10-08)

@@ -33,8 +33,6 @@ rule-based pieces to build it from are listed below. State words: BUILT means on
 | The hunters' camp under Harrowgate's wall, with the training yard where courses run | BUILT 2026-12-27; nobody has played it by hand | `--course sword`, `?course=sword`, or Courses on the front screen | `crates/sim/src/harrow/`, `arena/yard.rs`, [plan](../world/first-hour/harrow/README.md) |
 | The valley: Hearth, reaches, Great Wood, Needle, High Plane, Deep, ranges | SCRAP (2026-12-26); still ships under "Explore" on the front screen | that menu | `crates/sim/src/valley/`, `arena/` |
 | Hunt arenas, versus stages, jump courses, dev rooms | BUILT | `--arena <name>`, `--hunt <creature>` | `crates/sim/src/arena/` |
-| A relief party's camp beside the pit | Built then removed as not asked for; saved in commit 86ac67539, undo commit 6912f8bf2 to bring it back | -- | git history |
-| A footbridge and hunt ground in Hearth's valley | Dropped 2026-12-26; on a local branch `wt/yard` that is not in every clone | -- | [underfall status](../world/status/underfall.md), top |
 
 ## Things that already make places (do not write these again)
 

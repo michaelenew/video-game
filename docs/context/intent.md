@@ -103,6 +103,16 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
 
+- **THE CURRENT GOAL (2026-12-27): the first hunt and the training courses, then playtest.** "let's get the first
+  hunt and the first few training courses done ... then I think we can reasonably turn it loose for playtest to see
+  how it lands, so we've got the intro to the classes and the first of the core cycle of the hunts in place."
+- **The challenge courses are the class tutorials** (2026-12-27): "The challenge courses will become the actual class
+  tutorials, with an incentive to practice of getting gold on all of them." They teach "the main class mechanics (so
+  shadow reaver jump out of dash, structure jump, third attack holds for champion, dash to scythe, and dual mage
+  jump out of chain and its holds) and the general fine points of each of the classes (so long vs short clicks,
+  jump vs not attacks, and so on)" ("Dash to scythe is the blood mage"), and "all the concepts from the old tutorials covered at some point in one of
+  the challenge courses."
+
 - **Order of play (2026-12-26):** the pit, class choice at the top of the waterfall, you appear at
   the kingdom with no journey, challenge courses, one small fast first hunt. The intro scene is
   PAUSED, not dropped.

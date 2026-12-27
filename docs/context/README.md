@@ -23,7 +23,7 @@ add the line.
 | --- | --- |
 | [coordinating.md](coordinating.md) | How to take the coordinator's seat from nothing: what to read, what the seat decides, how leads and workers are used, how to talk to the owner. |
 | [roadmap.md](roadmap.md) | What comes next: agreed and ordered, owed, proposed, floated but not decided, parked. |
-| [documents.md](documents.md) | Every document in the repository with its state, and the list of stale ones that are owed a clean-up. |
+| [documents.md](documents.md) | Every document in the repository with its state, and the traps in them. |
 | [operations.md](operations.md) | How work is run and checked: every script, the checks before a push and before `main`, the blind-playtest rig, the leads and their branches. |
 
 ## The subject you are working on

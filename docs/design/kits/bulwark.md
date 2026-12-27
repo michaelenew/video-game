@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: built on three clicks 2026-10-10; the class is not offered to players (2026-10-21)
 decided: 2026-09-09
 depends: ../bulwark.md, ../defense.md
 ---

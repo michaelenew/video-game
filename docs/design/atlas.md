@@ -36,8 +36,8 @@ So there are two problems, and they are separate:
 - **Places on one map.** Each place is still an arena, drawn in its own
   coordinates exactly as before. The map puts each one at an offset, cuts the
   doorways where two places meet, and adds the few boxes that belong to no
-  place (a cliff round a room, a door's sill). The valley's map is 37 places,
-  20 doorways and about 12,000 boxes since the Great Wood, the Needle, the
+  place (a cliff round a room, a door's sill). The valley's map is 41 places
+  (five of them the class halls) and 16 doorways, and about 12,000 boxes since the Great Wood, the Needle, the
   ranges, the Deep and the High Plane -- ten thousand of them the Wood's grown
   trees.
 - **Hidden boxes, and the trees.** A box of no place can be marked hidden

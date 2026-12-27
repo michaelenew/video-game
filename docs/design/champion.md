@@ -8,6 +8,9 @@ formerly: Bellator, Shifter
 supersedes: docs/archive/combat-design/shifter-skills.md
 ---
 
+> **SUPERSEDED IN PART (2026-10-12):** the reworked class is in [kits/champion.md](kits/champion.md), which wins
+> where the two differ.
+
 # Champion
 
 Formerly **Shifter**, which did double duty with the weapon-shift verb and read as a plain
