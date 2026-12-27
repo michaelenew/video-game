@@ -22,6 +22,7 @@
 # body is drawn with the game's GROWN SKIN as a baked kind is, not as boxes;
 # `GROWN=0` skips that and draws painted boxes. Every tile is captioned
 # GROWN SKIN or PAINTED BOXES (a body whose file could not be grown is boxes).
+# SWARM="U00 11:0" tags those tiles `swarm: drawn as one tiny body`.
 # Needs what `./scripts/setup-tools.sh shot` installs (Xvfb, ImageMagick).
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -61,7 +62,9 @@ args=()
 for b in "$@"; do
   tag="PAINTED BOXES"
   [ -f "crates/game/assets/bred/stand/$(printf %02d "$(pick_of "$b")")_${LEN}.bred" ] && tag="GROWN SKIN"
-  args+=(-label "$b  [$tag]" "$TMP/$b.png")
+  note=""
+  case " ${SWARM:-} " in *" $b "*) note=" swarm: drawn as one tiny body" ;; esac
+  args+=(-label "$b  [$tag]$note" "$TMP/$b.png")
 done
 montage "${args[@]}" -tile 2x -geometry 800x474+3+3 -pointsize 18 -background white -fill black "$OUT"
 echo "$OUT"

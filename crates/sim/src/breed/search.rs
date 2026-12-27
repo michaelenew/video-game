@@ -2007,7 +2007,7 @@ fn menace_line(m: &super::Menace) -> String {
         return "    menace: Menace::NONE,".to_string();
     }
     format!(
-        "    menace: Menace {{ narrow: {}, hump: {}, carry: {}, long_head: {}, jaw: {}, horns: {}, horn_len: {}, horn_rise: {}, horn_out: {}, tusks: {}, tusk_curve: {}, spines: {}, spine_height: {}, beak: {} }},",
+        "    menace: Menace {{ narrow: {}, hump: {}, carry: {}, long_head: {}, jaw: {}, horns: {}, horn_len: {}, horn_rise: {}, horn_out: {}, tusks: {}, tusk_curve: {}, spines: {}, spine_height: {}, beak: {}, flesh: {} }},",
         m.narrow,
         m.hump,
         m.carry,
@@ -2021,7 +2021,8 @@ fn menace_line(m: &super::Menace) -> String {
         m.tusk_curve,
         m.spines,
         m.spine_height,
-        m.beak
+        m.beak,
+        m.flesh
     )
 }
 

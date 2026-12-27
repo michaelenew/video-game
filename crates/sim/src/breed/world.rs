@@ -1291,6 +1291,7 @@ fn quarry_genome() -> Genome {
         spines: 6,
         spine_height: 2,
         beak: 0,
+        flesh: false,
     };
     g.minors.jaw = super::Jaw::Maw;
     for (i, pair) in g.limbs.iter_mut().enumerate() {

@@ -372,6 +372,9 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
                 *mine = theirs;
             }
         }
+        if own.chance(fx(1, 2)) {
+            x.flesh = y.flesh;
+        }
     }
     // The minds likewise: each gene from either parent, drawn only when
     // the parents differ.

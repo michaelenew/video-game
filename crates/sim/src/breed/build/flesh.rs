@@ -50,9 +50,10 @@ const FLESHED: &[usize] = &[
 /// from one is no longer that row.
 pub fn worn_by(g: &Genome) -> bool {
     tuning::bred_flesh()
-        && FLESHED
-            .iter()
-            .any(|&k| TABLE[k].genome.sliders.size == g.sliders.size && TABLE[k].genome == *g)
+        && (g.menace.flesh
+            || FLESHED
+                .iter()
+                .any(|&k| TABLE[k].genome.sliders.size == g.sliders.size && TABLE[k].genome == *g))
         || stood_row(g)
 }
 

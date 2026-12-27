@@ -168,6 +168,11 @@ const LEVEL_DATA: &[&str] = &[
     // proportions of the slab, judged by `tests/generate.rs` and the sheets.
     "shape.rs",
     "bred.rs",
+    // The surface search and its baked table (`docs/world/creatures/generator/surface.md`):
+    // the threat's weights and floor are constants of an offline search like
+    // `habitat.rs`'s, judged by `tests/surface.rs` and by looking.
+    "surface.rs",
+    "bred_surface.rs",
     // **The ecology run** (`ecology*.rs`, the `ecology` bin,
     // `docs/world/creatures/generator/ecology.md`): the food web's rules, the
     // population model's rates and the baked placement are creature and place

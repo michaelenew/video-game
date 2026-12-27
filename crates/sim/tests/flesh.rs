@@ -149,3 +149,36 @@ fn a_blow_goes_no_further_than_the_plans() {
         }
     }
 }
+
+/// **The flesh gene** (`Menace::flesh`): off, a body is what it was and the
+/// rows that wear flesh are the list; on, any body wears it, and a row already
+/// on the list is the same body with or without.
+#[test]
+fn the_flesh_gene_is_off_for_every_row_and_makes_the_rest_wear_it() {
+    let list = worn();
+    for k in 0..TABLE.len() {
+        let g = TABLE[k].genome;
+        assert!(!g.menace.flesh, "row {k}");
+        let mut on = g;
+        on.menace.flesh = true;
+        if list.contains(&k) {
+            // The pose at rest (a jaw's gape, a swell) is drawn from the genome's
+            // own hash, which the gene is in, so the boxes move a little; the
+            // parts, and who wears flesh, are the row's.
+            let (a, b) = (build::body(&on), build::body(&g));
+            assert_eq!(a.part_count, b.part_count, "row {k}");
+            for i in 0..a.part_count {
+                assert_eq!(a.parts[i].name, b.parts[i].name, "row {k}");
+            }
+            assert!(flesh::worn_by(&on) && flesh::worn_by(&g), "row {k}");
+        } else if !build::body(&g).parts().is_empty() && !flesh::worn_by(&g) {
+            assert!(flesh::worn_by(&on), "row {k}");
+        }
+    }
+    // A cast member with it on wears flesh and is not the plan's body.
+    for (_, name, g, _) in CAST {
+        let mut on = *g;
+        on.menace.flesh = true;
+        assert!(flesh::worn_by(&on), "{name}");
+    }
+}

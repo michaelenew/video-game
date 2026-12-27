@@ -65,6 +65,7 @@ pub mod actor;
 pub mod archetypes;
 pub mod brain;
 pub mod bred;
+pub mod bred_surface;
 pub mod build;
 pub mod climb;
 pub mod cross;
@@ -93,6 +94,7 @@ pub mod shape;
 pub mod stand;
 pub mod stone;
 pub mod strike;
+pub mod surface;
 pub mod swarm;
 pub mod verdict;
 pub mod world;
@@ -753,6 +755,11 @@ pub struct Menace {
     pub spine_height: u8,
     /// A beak plate on the front of the head, `0` none to `3` long.
     pub beak: u8,
+    /// **Flesh** (`build::flesh`): the body wears the taper the 24 fleshed
+    /// rows do -- haunches, shoulders, a muzzle, a neck that narrows -- read off
+    /// its own genes. Off for every baked row (the rows that wear it are a list,
+    /// `flesh::FLESHED`); on for what the surface search breeds.
+    pub flesh: bool,
 }
 
 impl Menace {
@@ -772,6 +779,7 @@ impl Menace {
         spines: 0,
         spine_height: 0,
         beak: 0,
+        flesh: false,
     };
 
     /// The weapon parts it adds: horns (a pair is two), tusks, spines, a beak.
@@ -897,6 +905,7 @@ impl Genome {
                 self.menace.spines,
                 self.menace.spine_height,
                 self.menace.beak,
+                self.menace.flesh as u8,
             ] {
                 h.word(v as u32);
             }
