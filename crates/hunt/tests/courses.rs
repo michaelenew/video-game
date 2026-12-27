@@ -15,6 +15,10 @@ fn the_good_runner_finishes_every_course_the_same_every_time() {
             .time
             .unwrap_or_else(|| panic!("{} was not finished", c.slug));
         assert_eq!(Some(time), two.time, "{}", c.slug);
+        // The script is not sent back: a send-back would hide a route that
+        // only works by being put somewhere.
+        let failures = one.world.standing_course().map_or(0, |s| s.failures);
+        assert_eq!(failures, 0, "{} is sent back", c.slug);
         assert!(time < c.hunter(), "{}: {time} frames", c.slug);
         // The good time is the gold one: the script's own run earns it.
         assert_eq!(

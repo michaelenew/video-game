@@ -806,7 +806,7 @@ pub static COURSES: [Course; 24] = [
             of_wave(&[UPDRAFTED], 320, 40, -620, 0),
             // On the top: a ball. Then the updraft across, a gale from the top
             // of it.
-            of_wave(&[WIND], 470, 300, -900, 1),
+            of_wave(&[WIND], 470, 300, -900, 0),
             of_wave(&[UPDRAFTED], 570, 700, -870, 1),
             of_wave(&[GALE], 1440, 610, -760, 1),
             // On the five metre top: a pillar; then down, a ball, and one to
