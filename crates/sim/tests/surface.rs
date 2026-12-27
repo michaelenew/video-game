@@ -28,10 +28,7 @@ fn every_body_is_fleshed_threatening_and_a_walker_with_a_head() {
             .flatten()
             .filter(|p| matches!(p.role, Role::Walk | Role::Both))
             .count();
-        assert!(
-            (2..=3).contains(&pairs),
-            "body {i}: {pairs} pairs"
-        );
+        assert!((2..=3).contains(&pairs), "body {i}: {pairs} pairs");
         let body = build::body(g);
         assert!(!body.overflow, "body {i} overflows the builder");
         assert!(

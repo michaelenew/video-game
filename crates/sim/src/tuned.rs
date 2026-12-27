@@ -18,7 +18,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("TierThreeCost", 4), // blood_mage.charge,_tier_three_costs_(%_of_red) = 4
     ("HealthElementalist", 65536), // health.elementalist_(x) = 1
     ("ShadowRingSpeed", 1179648), // shadow_reaver.plunge_ring,_speed_(m/s) = 18
-    ("BredStand", 0), // bred_creatures.dev:_stand_a_body_of_the_generator's_in_the_quarry's_place_(1_to_33_the_underfall's_rows,_34_to_51_the_fresh_bodies,_six_to_a_seed;_shot_stand=u12_or_11:3),_still,_for_pictures = 0
+    ("BredStand", 0), // bred_creatures.dev:_stand_a_body_of_the_generator's_in_the_quarry's_place_(1_to_33_the_underfall's_rows,_34_to_51_the_fresh_bodies,_six_to_a_seed,_52_to_75_the_surface_table;_shot_stand=u12,_11:3_or_s05),_still,_for_pictures = 0
     ("PlantLashSlow", 45875), // blood_mage.plant,_a_lash_slows_to_(x) = 0.7
     ("OrbSweet", 98304), // dual_mage.orb,_sweet_spot_damage_(x) = 1.5
     ("SlamStaggerShare", 90), // bulwark.slam,_staggers_from_(%_of_the_cap) = 90

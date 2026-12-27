@@ -37,11 +37,7 @@ fn main() {
     }
     let t = Instant::now();
     let found = surface::search(&cfg);
-    println!(
-        "{} bodies in {:.1} s",
-        found.len(),
-        t.elapsed().as_secs_f32()
-    );
+    println!("{} bodies in {} ms", found.len(), t.elapsed().as_millis());
     for f in &found {
         println!(
             "{:<28} threat {} total {} | {}",

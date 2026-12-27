@@ -33,6 +33,7 @@ LEN="${LEN:-5}"
 WAIT="${WAIT:-50}"
 pick_of() {  # a body's number for the Oven knob: U12 / 12 / 11:3 / F11.3
   local s="${1#[Uu]}"
+  case "$s" in [Ss][0-9]*) echo $((52 + ${s#[Ss]})); return ;; esac
   case "$s" in
     [Ff]*) s="${s#[Ff]}"; s="${s/./:}" ;;
   esac

@@ -41,3 +41,7 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   (`breedcheck truescale`) are for debugging only.
 - Merge note: the line's own changes to `wild.rs`, `bredskin.rs`, `bars.rs` and `tuned.rs` mean merging the line into this
   branch is a real merge with a rebuild, not documents only.
+- **Built later the same evening on the branch:** the flesh gene `Genome.menace.flesh` (off by default; the 24 FLESHED rows are
+  identical), and a separate **surface table** (`breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`,
+  24 open-country bodies S00 to S23 with a threat score; `PLACES` NOT grown, no Underfall row moved; the stand tool takes `S00`..`S23`).
+  One-line entries with commands and traps: `docs/world/creatures/generator/index-entries.md` on the branch.

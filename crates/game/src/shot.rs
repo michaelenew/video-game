@@ -91,6 +91,10 @@ fn places_of(list: &str) -> Vec<(String, Option<(f32, f32)>)> {
 /// A `SHOT_STAND` body as its number: `U12`, `12` a row (1 + the row); `11:3`,
 /// `F11.3` a fresh body (33 + 1 + six to a seed + the index).
 fn stand_of(spec: &str) -> Option<i32> {
+    // `S05` is the surface table's sixth body (picks 52 to 75).
+    if let Some(n) = spec.trim().strip_prefix(['S', 's']) {
+        return n.parse::<i32>().ok().map(|i| 52 + i);
+    }
     let s = spec.trim().trim_start_matches(['U', 'u']);
     if let Some(f) = s.strip_prefix(['F', 'f']) {
         return stand_of(&f.replace('.', ":"));

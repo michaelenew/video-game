@@ -373,6 +373,11 @@ fn all() -> &'static [Genome] {
                 .iter()
                 .map(|g| if metres > 0 { at_length(g, metres) } else { *g }),
         );
+        v.extend(
+            super::bred_surface::SURFACE_TABLE
+                .iter()
+                .map(|g| if metres > 0 { at_length(g, metres) } else { *g }),
+        );
         v
     })
 }
