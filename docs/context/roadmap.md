@@ -35,6 +35,17 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 
 ## 3. Owed: agreed or asked for by the owner, no order
 
+- **A simpler camera** (the owner, 2026-12-27; "minor", "The camera works quite well for now, confirmed in
+  playtest"; backlog, not started). The sphere's centre is always the character's centre of targeting. The zoom is
+  set only by ground or a solid that would block the view of the player. Above the horizon the camera pulls into
+  the player; below it, one smooth curve from through the player, to over their head, to pointing back at the
+  player, in place of today's zones. The same degrees per mouse motion everywhere. The aim: "stuff goes where the
+  crosshairs are" wherever the player is, sky and own feet included, with no region where behaviour changes
+  sharply, and a calmer path in a jump. Code today: `crates/sim/src/camera.rs` ([engine/camera.md](engine/camera.md)).
+- **Class-mechanic courses and coverage of the old tutorials** (2026-12-27; [intent](intent.md) §5): a course for
+  each class's main mechanic and fine points; a table of every concept in the old tutorials against the course
+  that teaches it ([first-hour/courses.md](first-hour/courses.md)).
+
 | What | Asked | State and pointer |
 | --- | --- | --- |
 | A generator for places, from the Underfall's lessons | Owner 2026-12-27 | OWED. [places/underfall-lessons.md](places/underfall-lessons.md) |
