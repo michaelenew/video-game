@@ -74,6 +74,7 @@ side() {
 }
 
 step format target/gate-fmt.log cargo fmt --all --check || fails+=(format)
+step "context index" target/gate-context.log python3 scripts/check-context.py || fails+=("context index")
 step "one build" target/gate-one.log ./scripts/one-build.sh || fails+=("one build")
 side &
 beside=$!
