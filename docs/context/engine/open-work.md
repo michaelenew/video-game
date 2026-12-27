@@ -23,6 +23,8 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 - OPEN FAULT, not to be mended now: the eye can end inside a floating platform slab (15 of 327 stands at the yard's far edge; 4 before the mend).
 - OWED: the weapon fade for the model classes (Reaver first), about 60 to 80 lines; no close-weapon case found yet. Not measured: where the fighter stands on screen facing a 5 m body at sword reach.
 
+- **Looking up puts the eye in the fighter's head (measured 2026-12-27, `cargo run --release -p view --example camera_looking_up`):** on open ground with no animal, the arm is 9.3 m level, 4.0 m at 0.10 rad up, 1.1 m at 0.15 and 0.9 m from 0.2 rad (the body fully faded). It is not the floor and not the animal: it is the designed handover into first person (`Zones::first_person`, the knob `HeadLockAt` = 10 degrees; feel log 2026-09-12). The aimed eye (`crates/sim/src/camera.rs`) uses the same knob, so changing it moves where shots go. With `HeadLockAt` 25 degrees the arm is 6.4 m at 0.15 rad and 2.5 m at 0.30, the eye 0.9 to 1.1 m up and the fighter's head under the crosshair (body dimmed 0.4 to 0.5); with 40 degrees 7.9 m and 5.2 m. NOT DECIDED: whether to move the handover later (a knob, but it moves the aim), or give the drawn camera a low third-person look-up that leaves the aimed eye alone.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.
