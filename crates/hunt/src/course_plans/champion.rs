@@ -77,6 +77,7 @@ pub fn script(slug: &str) -> Option<&'static Script> {
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
         "spear" => Some(&SPEAR),
+        "together" => Some(&TOGETHER),
         _ => None,
     }
 }
@@ -138,4 +139,32 @@ static SPEAR: Script = Script {
         (312, 2, R),
     ],
     look: &[(0, 0, 0), (97, 0, -10000), (102, 0, 0), (296, 70, 0)],
+};
+
+static TOGETHER: Script = Script {
+    press: &[
+        (0, 20, W),
+        (0, 2, E),
+        (18, 2, L),
+        (52, 2, L),
+        (90, 2, M),
+        (122, 14, SPACE),
+        (122, 2, R),
+        (122, 80, W),
+        (156, 2, L),
+        (204, 2, E),
+        (207, 2, R),
+        (204, 96, W),
+        (236, 2, R),
+        (290, 24, W),
+        (290, 2, E),
+        (304, 2, M),
+    ],
+    look: &[
+        (0, 0, 0),
+        (112, -35, 0),
+        (200, 35, 0),
+        (205, 35, -10000),
+        (210, 35, 0),
+    ],
 };

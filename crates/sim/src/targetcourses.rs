@@ -14,7 +14,6 @@ const SWORD_AIR: Mark = Mark::of(Click::Left, Use::Air);
 const HAMMER: Mark = Mark::of(Click::Middle, Use::Any);
 const HAMMER_HELD: Mark = Mark::of(Click::Middle, Use::Held);
 const SPEAR: Mark = Mark::of(Click::Right, Use::Any);
-const SPEAR_UP: Mark = Mark::of(Click::Right, Use::Takeoff);
 
 /// A plain target: one blow of `mark`.
 const fn one(mark: &'static [Mark], x: i32, y: i32, z: i32) -> Target {
@@ -255,26 +254,22 @@ pub static COURSES: [Course; 22] = [
         slug: "together",
         name: "All three",
         class: Class::Champion,
-        line: "Sword, sword, hammer, without stopping. Then the order shown.",
-        start: (-2700, 0),
+        line: "Sword, sword, hammer. Spear jump, cut. Vault, spear. Rush, hammer.",
+        start: (-2700, 800),
         face: (0, 0),
         // The route, one way: every move in one line.
         targets: &[
-            mending(-1600, -500),
-            Target {
-                at: [-400, 0, 500],
-                size: [110, 150],
-                marks: &[SPEAR, HAMMER, SWORD],
-                blows: 3,
-                mend: 0,
-                wave: 0,
-            },
-            mending(700, -400),
-            one(&[SPEAR_UP], 1700, 550, 400),
-            one(&[SPEAR], 2700, 40, -300),
+            // Rush; sword, sword, hammer: the post breaks on the third.
+            mending(-1700, 800),
+            // The spear jump from the post, over the low top: the sword.
+            one(&[SWORD], -1050, 790, 270),
+            // Rush, the pole in the floor: the spear at the top.
+            one(&[SPEAR], 900, 670, 0),
+            // Land, Rush, hammer.
+            one(&[HAMMER], 2710, 40, 470),
         ],
         sections: &[],
-        measured: 402,
+        measured: 325,
     },
     Course {
         slug: "reave",
