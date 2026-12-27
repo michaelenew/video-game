@@ -17,6 +17,12 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 - Set aside: covering every start (`docs/world/engine-wip/cover-any-start.patch`).
 - With the owner: Quake and Tremor never hurt a creature; Cataclysm hurts only a creature.
 
+## Close camera (2026-12-27)
+
+- OFFERED, accepted (e49800c15): a low top beside the fighter is looked over. Wall numbers: 977 stands in the training yard, 495 with an arm under 2.5 m beside a low top before, 0 after (`crates/view/tests/camera_by_a_wall.rs`).
+- OPEN FAULT, not to be mended now: the eye can end inside a floating platform slab (15 of 327 stands at the yard's far edge; 4 before the mend).
+- OWED: the weapon fade for the model classes (Reaver first), about 60 to 80 lines; no close-weapon case found yet. Not measured: where the fighter stands on screen facing a 5 m body at sword reach.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.
