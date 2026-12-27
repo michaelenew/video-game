@@ -40,6 +40,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "light" => Some(&LIGHT),
         "chain" => Some(&CHAIN),
         "both_hands" => Some(&BOTH),
+        "span" => Some(&SPAN),
         _ => None,
     }
 }
@@ -148,4 +149,28 @@ const BOTH: [super::Step; 20] = [
     super::Step(24, L, [1637, 250, -683]),
     super::Step(24, R, [1637, 250, -683]),
     super::Step(30, 0, [3000, 100, 0]),
+];
+
+const SPAN: [super::Step; 21] = [
+    super::Step(20, 0, [300, 100, -500]),
+    super::Step(150, W, [300, 100, -550]),
+    super::Step(6, UP, [300, 420, -700]),
+    super::Step(24, L, [300, 420, -700]),
+    super::Step(24, R, [300, 520, -900]),
+    super::Step(40, W, [300, 100, -900]),
+    super::Step(2, R, [500, 300, -900]),
+    super::Step(30, 0, [500, 300, -900]),
+    super::Step(20, W, [1900, 100, -700]),
+    super::Step(6, UP, [1900, 500, -700]),
+    super::Step(70, MH, [1900, 500, -700]),
+    super::Step(30, UP, [1900, 500, -700]),
+    super::Step(24, L, [1900, 420, -720]),
+    super::Step(24, R, [1900, 420, -720]),
+    super::Step(24, L, [1900, 420, -720]),
+    super::Step(50, W, [2500, 100, -300]),
+    super::Step(50, 0, [2500, 100, -300]),
+    super::Step(24, R, [2500, 40, -300]),
+    super::Step(24, L, [2700, 40, -200]),
+    super::Step(50, RH, [2900, 40, -100]),
+    super::Step(30, 0, [2900, 40, -100]),
 ];

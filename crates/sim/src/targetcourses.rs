@@ -165,7 +165,7 @@ const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
 }
 
-pub static COURSES: [Course; 26] = [
+pub static COURSES: [Course; 27] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -923,5 +923,48 @@ pub static COURSES: [Course; 26] = [
             },
         ],
         measured: 438,
+    },
+    Course {
+        slug: "span",
+        name: "The span",
+        class: Class::DualMage,
+        line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+        start: (-1000, -100),
+        face: (300, -500),
+        targets: &[
+            // Hop up onto the three metre top: dark, light, and one on it.
+            of_wave(&[DARK], 300, 420, -700, 0),
+            of_wave(&[LIGHT], 300, 520, -900, 0),
+            of_wave(&[LIGHT], 500, 300, -900, 0),
+            // Across: jump, hold the middle button and ride the chain over
+            // the gap, then hop up the face of the five metre top.
+            of_wave(&[RIDDEN], 1100, 450, -790, 1),
+            of_wave(&[DARK], 1900, 550, -700, 1),
+            // Down the far side: light, dark, and the lance for the last.
+            of_wave(&[LIGHT], 2400, 40, -280, 2),
+            of_wave(&[DARK], 2450, 40, -370, 2),
+            of_wave(&[LANCED], 2800, 40, -120, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (300, -500),
+                line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+                fails: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Jump, hold the middle button to ride the chain across the gap, then hop up the high top. If you touch the ground or take too long you go back to the start of this part.",
+                fails: &[Fail::Below(60), Fail::Slow(330)],
+            },
+            Section {
+                at: (1900, -700),
+                face: (2500, -300),
+                line: "Hop down, hit the light and dark targets and hold the right button for the lance. If you take too long you go back to the start of this part.",
+                fails: &[Fail::Slow(330)],
+            },
+        ],
+        measured: 639,
     },
 ];
