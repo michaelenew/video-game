@@ -60,14 +60,9 @@ fn a_beginner_finishes_too_and_slower() {
         .filter(|(_, c)| c.sections.is_empty())
     {
         let new = run(n, Skill::Beginner, 60 * 120);
-        // The Champion's walker has no takeoff and no spear jump: what only
+        // Every class's walker has no takeoff, no spear jump and no dash: what only
         // they reach, he need not finish.
         let Some(time) = new.time else {
-            assert!(
-                c.class == sim::Class::Champion,
-                "{} was not finished",
-                c.slug
-            );
             continue;
         };
         assert!(

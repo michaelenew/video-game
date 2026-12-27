@@ -85,6 +85,8 @@ const DRIVE: Mark = Mark::of(Click::Left, Use::Takeoff);
 const THROWN: Mark = Mark::of(Click::Middle, Use::Any);
 const THROWN_AIR: Mark = Mark::of(Click::Middle, Use::Air);
 const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
+/// The shadow sent to the spot: right click, tapped.
+const SENT: Mark = Mark::of(Click::Right, Use::Tap);
 const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
 
 /// A tall one: seen over a wall.
@@ -698,45 +700,49 @@ pub static COURSES: [Course; 23] = [
         class: Class::ShadowReaver,
         line: "Each part runs out from its first blow. Keep hitting.",
         start: (-2300, 0),
-        face: (0, 0),
+        face: (-2030, -240),
+        // The script (hunt, course_plans/reaver), three parts, one way across
+        // the yard, on her clicks and the shadow's dash alone. One: cut A;
+        // the shadow sent up the yard, the dash to it, jump out and dive on B;
+        // cut C; drive up to D over the low top. Two: the shadow sent short
+        // to E, the dash to it (its burst takes E and not the crossed one);
+        // a throw at F; the tumble up to G. Three: the shadow sent across,
+        // the dash, then a post in three (throw, throw, cut); the shadow sent
+        // on, the dash, jump out and dive on I; drive up to J.
         targets: &[
-            // Cuts out of each other: two on the floor, a dive, a drive.
-            one(&[BLADE], -1750, 40, -150),
-            one(&[BLADE], -1350, 40, 200),
-            one(&[DIVE], -950, 0, -100),
-            one(&[DRIVE], -600, 320, 100),
-            // The shadow's: two behind the wall, one to whirl, and beside it
-            // one that must not be cut.
-            then_in(1, post(&[BLADE], -340, -600)),
-            then_in(1, post(&[BLADE], -340, -850)),
-            then_in(1, one(&[WHIRLED], -100, 150, -330)),
-            then_in(1, one(&[Mark::WRONG], -100, 40, -60)),
-            // Mark, mark, cut: twice, and up to a high one with the tumble.
-            then_in(2, marked(450, 150)),
-            then_in(2, marked(850, -250)),
-            then_in(2, one(&[TUMBLED], 1250, 350, 0)),
+            one(&[BLADE], -2030, 0, -240),
+            one(&[DIVE], -1260, 0, 810),
+            one(&[BLADE], -1010, 0, 1110),
+            one(&[DRIVE], -890, 500, 660),
+            then_in(1, one(&[SENT], -450, 0, -150)),
+            then_in(1, one(&[Mark::WRONG], -350, 0, -600)),
+            then_in(1, one(&[THROWN], -100, 0, -450)),
+            then_in(1, one(&[TUMBLED], -250, 300, -420)),
+            then_in(2, marked(500, 290)),
+            then_in(2, one(&[DIVE], 1500, 0, -600)),
+            then_in(2, one(&[DRIVE], 1650, 500, -650)),
         ],
         sections: &[
             Section {
                 at: (-2300, 0),
-                face: (-1750, -150),
-                line: "Cut, cut, dive, drive: each one carries you to the next.",
-                fails: &[Fail::Slow(270)],
+                face: (-2030, -240),
+                line: "Cut, dive, cut, drive: each one carries you to the next.",
+                fails: &[Fail::Slow(340)],
             },
             Section {
-                at: (-900, -200),
-                face: (-340, -700),
-                line: "Send your shadow behind the wall. Leave the crossed one.",
-                fails: &[Fail::Slow(330)],
+                at: (-590, 390),
+                face: (-450, -150),
+                line: "Send your shadow to the one you mean: its burst takes what is near it.",
+                fails: &[Fail::Slow(280)],
             },
             Section {
-                at: (100, 0),
-                face: (450, 150),
-                line: "Two blades, then the cut. Then tumble up.",
-                fails: &[Fail::Slow(390)],
+                at: (-440, -180),
+                face: (500, 290),
+                line: "Throw, throw, cut. Then dive, and drive up.",
+                fails: &[Fail::Slow(430)],
             },
         ],
-        measured: 539,
+        measured: 818,
     },
     // **The Champion's fifth**: a place only his own movement crosses. The
     // yard's own tops, 12 m apart, with the floor between them the drop.
