@@ -1,0 +1,143 @@
+# Intent: what the owner wants, and how they want it built
+
+This page is the owner's direction, one or two lines each, newest ruling winning. Quotes are the
+owner's words. A line marked MINE is the coordinator's reading, not the owner's. Each entry points
+to the fuller record. Read the section that bears on the work in hand before briefing anyone.
+
+**Where the full record is:** the accepted plan,
+[`docs/design/plans/world-engagement.md`](../design/plans/world-engagement.md) (dated rulings from
+§2g on); the game's identity, [`docs/design/intent.md`](../design/intent.md); the first hour,
+[`docs/world/first-hour/direction.md`](../world/first-hour/direction.md); the coordinator's log,
+[`docs/world/status/coordinator.md`](../world/status/coordinator.md) (grep a date or a word).
+
+## 1. How we build (method)
+
+- **Build the thing that builds the thing.** "We write a generator for creatures. We will do the
+  same for places, leaning on the lessons of the underfall. If the generated creature isn't good
+  enough for a first fight, we improve the generator." (2026-12-27; first said 2026-12-17, plan
+  §"the creature generator".) Never hand-shape one instance; improve the generator and show its output.
+- **Point at done work; do not ask for it again.** Before asking anyone to search for or build
+  something, look it up in this index. (2026-12-27: the reason this index exists.)
+- **Animals are judged with their full skin.** "Animal proposals are judged with full skin."
+  (2026-12-27.) Box or skeleton pictures are for debugging only. See [creatures](creatures.md).
+- **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
+  then adjusted. See [places](places.md).
+- **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn
+  agents to see what was interesting... cut all the stuff that didn't work." (2026-12-12.)
+  [`docs/world/lures.md`](../world/lures.md).
+- **The smallest GOOD change.** Do what was asked, add nothing unasked (no second system, no rework
+  nobody asked for); but "the smallest possible change and the smallest good change are different,
+  and we need good" (2026-12-27). What a player sees is drawn, not a word of text.
+- **Script first for courses.** "A known fast script around which the targets are placed. No out and
+  back." No machine search. See [first hour](first-hour.md).
+- **No part is complete until it is performant.** Plan §7f; budgets in [engine](engine.md).
+- **Evidence before a call.** Pictures and films are sent to the owner as work lands, with faults
+  listed; the owner cannot open branch paths, so files are sent, not paths.
+- **Save often.** Every step that works is committed and pushed.
+
+## 2. How we talk and brief (communication)
+
+- **Plain full sentences with an actor.** "I will send you a still when ready", never clipped lines
+  or coined shorthand ("fifth courses", never "fifths"). The owner calls the clipped style
+  "AI pseudoprose" (2026-12-27). Player-facing text is an instruction with a plain verb.
+- **Precise diction and exemplars in briefs.** Quote the owner's words first, unchanged; use exact
+  terms; give one right and one wrong example; mark readings MINE.
+  [`docs/world/first-hour/courses/dictionary.md`](../world/first-hour/courses/dictionary.md).
+- **Do not turn an observation into a counted rule.** "Signs of intent" is a tool in the box, not a
+  quota per place (2026-12-19).
+- **Old hard rules were guards.** "No cooldowns", "everything skill-gated" guarded against power
+  over skill; argue from the purpose, not the wording (2026-12-20).
+
+## 3. What the game is
+
+- **The fantasy is the hunt.** "Your objective is to hunt monsters"; Monster Hunter-like
+  progression in regions tacked together; a kingdom for contrast (2026-12-23, plan §"the fantasy is
+  the hunt"). Hunts are "inspired by whaling expeditions" (2026-12-25).
+- **The player is a low-level recruit** of a hunters' expedition, guided by a chain of command; not
+  a prisoner (2026-12-23).
+- **The near goal:** "an hour of gameplay that I want to play and find compelling, then make that
+  hour something my brother will want to play too" (2026-12-23).
+- **You build a character and fight with it.** No class switching in play; fast switching is a
+  developer feature (2026-12-24).
+- **No waste.** No redundant moves; advancement is a difference in kind, never "bigger"
+  ([`docs/design/intent.md`](../design/intent.md) §1).
+- **Abilities are big moves with a low execution floor;** intricacy stays in the clicks (2026-12-22).
+- **"No bulwark ever. It isn't a real class."** It appears nowhere; no movement is sized to it.
+- **Combat looks the same both ways:** a hit is drawn the same on a player as on an animal; one code
+  path (soft guideline; the coordinator decides what applies to both) (2026-12-25).
+- **Animals follow the classes' rules of magic;** people learned magic from creatures.
+  [`docs/world/creatures/magic/`](../world/creatures/magic/).
+- **Not decided; do not build:** a gathering system, monster training, hunter ranks, a survival
+  subsystem, breakable walls gated by hit size (a future idea), live world change.
+
+## 4. The world and its places
+
+- **Start from what draws the player in; design new.** Existing valley places and old creatures are
+  mechanics proofs. "Expect to more than 10x the creatures, each more detailed" (2026-12-06).
+- **Hearth and the valley are scrap.** "Hearth sucks... not hearth, and not the valley. We will pick
+  the valley apart for scrap to make a better world" (2026-12-26). Put nothing new there.
+- **The pull is "what's up there / out there",** resisted by challenges, paid at once (2026-12-12).
+  Reward going up; show climbs just out of reach with something visible on top (2026-12-19); but
+  "not everywhere... the open areas need to be interesting as well" (2026-12-23).
+- **The opening is the Underfall:** a roofed pit; one objective, the waterfall, then up and out in
+  10 to 15 minutes; restricted free roaming (plan §2g and §"the Underfall is the intro").
+- **"The mainline path needs to be blindingly obvious."** A dying hunter giving orders; no gate on
+  the exit.
+- **Start dense;** add space only where things crowd. "Interesting rather than big."
+- **Natural terrain has a natural shape;** no box edges. **Ground is intricate:** grass, bushes,
+  trees, boulders. "Real life is intricate."
+- **A climb is paced, not shortened:** checkpoints, stretches that carry you; a clean run about one
+  minute (2026-12-23). No slow climbing: "climbing means jumping and dashing." **Every ledge is
+  grabbable.**
+- **Teeming and alive.** Reuse animal kinds within a place, cluster social ones; a standing pool
+  that refills; some animals not hostile (2026-12-24).
+- **Water rulings, the columns as giant trees, crystals on the ceiling:** plan §2g.
+
+## 5. The first hour (see [first-hour](first-hour.md) for state)
+
+- **Order of play (2026-12-26):** the pit, class choice at the top of the waterfall, you appear at
+  the kingdom with no journey, challenge courses, one small fast first hunt. The intro scene is
+  PAUSED, not dropped.
+- **Challenge courses** are timed target courses at "a camp outside city walls"; all clicks given
+  at once; best times kept; medals gold, silver, bronze "with gold at the best bot time", drawn.
+- **What a basic course (the first four) may need:** clicks and "anything that is click +
+  something" (jumping attacks, shadow dash, updraft). No ability (Rush, the pole vault). The Dual
+  mage's both-buttons move stays off the courses. Anything needed is explained on screen.
+- **A fifth course per class** "with some moderate challenge to complete it at all"; hard courses
+  "need to explain how to do the movement".
+- **Elementalist courses must be dynamic,** never short and static.
+- **The first hunt** is "the player's license to go explore"; its quarry is generated, "a generic
+  and simple exemplar fight", with a few smaller ones of its kind around. The owner's pick of
+  2026-12-27 is seed 33:5 ("between a dinosaur and a mantis").
+- **Generated animals in open daylight** should lose the insect and spider forms, which "read
+  strange" there and "feel repetitive more quickly"; a review to cluster like animals and add
+  missing body types (lizards, crocodilians, moles) is owed "at some point" (2026-12-27).
+
+## 6. What the player sees (see [first-hour](first-hour.md), [look-and-sound](look-and-sound.md))
+
+- **Damage numbers:** one stream on the body struck ("the waterfall"); from Ragnarok Online take
+  only the start position and the shared path. A "!" marks something the player registers as their
+  own skill. "No new numbers locations until I say so." Running total: one per player, top of
+  screen. [`docs/world/numbers/special-hits.md`](../world/numbers/special-hits.md).
+- **Generic hit signs stay simple;** no thrown debris on ordinary hits.
+- **Hints** sit in the lower middle above the move tiles and read as plain instructions.
+- **Characters and their look:** [`docs/design/cast-look.md`](../design/cast-look.md) holds the
+  owner's rules.
+
+## 7. How the fleet is run (see [operations](operations.md))
+
+- **Leads only steer; work is done by cheaper workers.** New leads use the model the owner named on
+  2026-12-27 (recorded in the coordinator's log). The coordinator makes "reasonable conservative
+  decisions", says so, and the owner may overrule.
+- **Usage:** stop at 90% of the five-hour window and 98% of the week; read the meter only on turns
+  that already happen. If a lead fails on a usage limit, stop everything and tell the owner.
+- **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn.
+- **Pull requests to main only when the owner asks;** the full page test runs before main.
+- **When a permission check refuses an action, do not work around it;** tell the owner.
+- **Deleting local files in the cloud containers is allowed** (never anything on GitHub; save
+  unpushed work first).
+
+## Keeping this page true
+
+Add a line the same turn the owner gives direction, with the date and their words. When a ruling
+replaces an older one, change the old line; do not leave both.

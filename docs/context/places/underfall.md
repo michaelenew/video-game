@@ -1,0 +1,62 @@
+# The Underfall and the bowl over it
+
+One map: a roofed pit (the old tunnels of something enormous) with two holes to the sky, and on top of its roof a walled
+bowl 190 m up. The player wakes beside the wrecked caravan and has one objective, to cross the pit, climb the great fall
+and get out into the bowl. It is BUILT and playable with `--underfall`. Its lead is idle: "nothing more is to be built
+unasked" (2026-12-27). The full log is [status/underfall.md](../../world/status/underfall.md) (about 800 lines; the newest
+"offered" notes are at the top, older history is appended at the bottom, so read by date).
+
+## Rulings that shape it (newest last; do not undo)
+
+- One objective: cross, climb the fall, escape. Out-of-reach things are bonus branches, never a gate on the way out. [underfall-sections.md](../../world/underfall-sections.md) (2026-12-19).
+- A pit you fell into, roofed, with two holes; the fall is the goal; density over size; teeming (2026-12-16; [lead-brief.md](../../world/lead-brief.md)).
+- One interest per place; order against randomness is a sign a creature made it, used sparingly (2026-12-19).
+- Water is not a road: deep water slows; swimming and water creatures are owed ([backlog.md](../../world/backlog.md) item 7).
+- Every edge of every climbing stone can be grabbed (2026-12-23).
+
+## Code map (`crates/sim/src/underfall/`, map plan in `mod.rs` `plan` and `stock`)
+
+| Part | File | State |
+| --- | --- | --- |
+| The Lip (wake spur), its edge, the way down as rock terraces | `layout.rs`, `lip.rs`, `ledge.rs` | BUILT |
+| The roof, its two holes, the torn rent outline | `roof.rs`, `rent.rs` | BUILT |
+| Roof structure and crystals by rule | `geology.rs`, `crystals.rs` | BUILT; owner's judgement of the new roof not recorded |
+| Growth and clutter by rule | `growth.rs` | BUILT |
+| Shore cover, herd's signs | `cover.rs`, `signs.rs`, `trail.rs` | BUILT |
+| The climb up the fall: the braided course, then the one-minute stone-to-light version | `course.rs`, `seam.rs` | BUILT (0af43a2a, 2026-12-24); no person has climbed it |
+| Builder's hill and view; crag, den, spray way | `spray.rs`, `perch.rs`, `crag.rs` | BUILT |
+| The giant trunk, its roots; tree columns | `root.rs`, `columns.rs` | BUILT; bare trunk stopgap drawing, pods unfinished |
+| Ways back up to the wreck | `debris.rs`, `scramble.rs` | BUILT |
+| The wreck, the cart's trail, a dying hunter's orders | `wreck.rs`, `cart_trail.rs`, `orders.rs` | BUILT |
+| First class taken at a broken rock; top of the climb | `step_up.rs`, `summit.rs` | BUILT |
+| The bowl (land, ridges, river, saddle, cart's lane, camp point, `past_the_edge` ring) | `bowl.rs`, edge rule in `../edge.rs` | BUILT |
+| Lure cue table | `lures.rs` | empty on purpose: all lures were cut |
+
+## Tests and checks
+
+- `crates/sim/tests/underfall*.rs` (33 files), plus `no_traps.rs` (flood fill: nothing traps a mover), `fall_way.rs`, `growth.rs`, `roof.rs`, `rent.rs`, `lip.rs`, `shore.rs`, `debris.rs`, `bowl*.rs`.
+- `crates/sim/tests/deep.rs` is **not** the Underfall: it tests the valley's caves, the Deep (`arena/deep.rs`).
+- Camera: `cargo run -p view --example camcheck -- underfall "x,z,from; ..."`.
+- Pictures: `GAME_ARGS="--underfall" SHOT_AT=x,z,y ./scripts/screenshot.sh out.png`. Under the roof give the third number; two numbers stand on the bowl's grass.
+
+## Open faults and unfinished work (as last written; re-check before acting)
+
+- Bowl (2026-12-26, [bowl33](../../world/bowl33/README.md)): west floor nearly flat; south-west slope has black undersides; bones read as grey posts; Dual mage can chain over the ridges; a step costs 60-65 us at the camp. Nobody new has walked it.
+- Climb: blind walkers mostly did not get up (2026-12-24); medium scripted skill struggled with the long version. Walks of the newest layout were still owed.
+- Tree root walls look climbable and are not; letting go of pod A over the trunk's side can kill ([trunk25](../../world/trunk25/README.md)).
+- Lures: 0 of 24 stops chosen by walkers, 0 of 4 headed for the fall unprompted (2026-12-16 to 12-18). The fall has since got a course, orders and lights; re-measure before claiming it is solved.
+- Waterfall sound was missing when last noted (12-18); state not verified.
+- Partly built patches from stopped workers: `docs/world/wip27/`, `docs/world/engine-wip/`, `*.patch.txt` in the round folders. Treat as ideas, not as code that applies.
+
+## The bowl's story in one paragraph
+
+Built 2026-12-26 for the intro's attack (a huge animal comes in over the saddle; the cart falls down the second hole) and
+as where the player climbs out. The plan is [bowl30](../../world/bowl30/README.md) (numbers superseded by `bowl.rs`), how
+to move its mounds is [bowl32](../../world/bowl32/README.md). The intro scene itself is PAUSED (owner, 2026-12-26):
+`--heave`, `--quarry`, `--cart`, `--introfilm`, and [docs/world/intro/](../../world/intro/script.md).
+
+## Load time (2026-12-26/27)
+
+- On a machine with no graphics card the page's cover lifted in about 82 s, of which about 29 s was our own work; mends brought it to 70 s. No time from a real graphics card exists. See [status/engine.md](../../world/status/engine.md) "The core cleanup and the Underfall's load".
+- A table built on first use freezes a frame: build it through `sim::lazy` where loading already happens (`tests/cold_start.rs`).
+- Page size work (2026-12-24): [budgets/page.md](../../world/budgets/page.md); frame budgets: [budgets/frame.md](../../world/budgets/frame.md).

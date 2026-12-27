@@ -1,0 +1,97 @@
+# Context: how work is run and checked
+
+There is no CI that tests anything: every check runs on the working machine, through `scripts/`.
+Builds are slow on a cold container, so the scripts share compiled libraries and take turns. Work
+is run as a fleet of lead sessions on their own branches, merged by one coordinator into one line.
+Testers who have never seen the repository play the game through a text interface.
+
+Deeper page: [branches and fleet logs](operations/branches.md). The machinery itself is in [engine](engine.md).
+
+## Before you push, and before main
+
+1. `./scripts/cargo.sh fmt --all`, then `./scripts/gate.sh` (last line PASS or FAIL). That is format, every test, versus pins, lint, the browser type-check, frame budgets.
+2. `gate.sh` leaves out `crates/play`'s tests unless `play`, `eye`, `tend`, `hunt`, `regions` or `sound` changed (`GATE_PLAY=1` forces them). **Whoever merges runs `./scripts/test-all.py -p play`.**
+3. It skips test programs that already passed byte for byte; the coordinator's merge gate runs everything (`GATE_ALL=1`), per [build.md](../world/budgets/build.md).
+4. A browser change: `./scripts/web-smoke.sh`, and look at the screenshot. **Before main: `./scripts/web-smoke.sh --full`** (the quick form skips drawing in several steps).
+5. Anything new a person will load is also held to level-design, monster-design and [delivery](../design/delivery.md), and the report names the principle IDs.
+
+## Building
+
+- Use `./scripts/cargo.sh` exactly like `cargo`. One build at a time machine-wide; it seeds a worktree's libraries.
+- **A new container is cold (20 to 30 minutes).** `./scripts/warm.sh --state`; until `warm`, only `-p sim` is worth building.
+- **A build over 10 minutes is a BUILD ALERT**, reported the same turn. `./scripts/cargo.sh --report` gives today's build time.
+- Never point `CARGO_TARGET_DIR` at another checkout. No `game` build unless pictures are needed.
+
+## The scripts (`scripts/`)
+
+| Command | What it does |
+| --- | --- |
+| `./scripts/cargo.sh <cargo args>` / `--report` | Cargo, warm-seeded, timed, one build at a time. |
+| `./scripts/gate.sh` | Everything a change passes, once each. |
+| `./scripts/test-all.py [-p crate] [--only a,b] [--changed] [--timed]` | Test programs in parallel; prints the ten slowest. |
+| `./scripts/versus-check.sh` | Only the tests whose failure means versus behaves differently. |
+| `./scripts/warm.sh [--wait|--state]` | Compile the outside libraries once. |
+| `./scripts/seed-target.sh [--give|--to D]` | Share compiled libraries between worktrees (cargo.sh calls it). |
+| `./scripts/clean-targets.sh [--go]` | List, or delete, build output that can be remade. |
+| `./scripts/one-build.sh` | Fail if tests and game ask for different library features (in the gate). |
+| `./scripts/setup-tools.sh web|shot|browser|broker|desktop|art|all` | Install optional tools. Start it in the background early. |
+| `"$(./scripts/game-bin.sh)" <args>` | Path of a game binary built from this source (simulation runs at half speed; `GAME_BIN_EXACT=1` to measure). |
+| `./scripts/screenshot.sh [out.png] [seconds]` | Headless screenshot (`SHOT_FRAME=N`, `DEBUG_OVERLAY=1`). Use for hand-over pictures. |
+| `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...' [args]` | Several places from one game start, for looking only. |
+| `./scripts/reel.sh <name> <display> <frames> <interval> [VAR=v] -- [args]` | Frames, a GIF and a contact sheet. |
+| `./scripts/profile.sh [log] [seconds] [args]` | Frame cost under a software GPU. |
+| `./scripts/web-smoke.sh [--full] [shot.png]` | Build, load and drive the browser page. |
+| `./scripts/room-desktop.sh` | A desktop build joins a page's room through a local broker. |
+| `./scripts/p2p-localhost.sh [--headless]` | Two networked clients on one machine. |
+| `./scripts/play.sh` | The text game (see below). |
+| `./scripts/dev.sh`, `./scripts/help.sh` | Game with hitboxes and the Oven open; every key, flag and variable. |
+| `scripts/play-windows.cmd`, `scripts/play-macos.command` | Double-click launchers for players. |
+| `./scripts/bake-bred.sh [kinds|all]` | Bake the grown skins of the bred creatures. |
+| `scripts/{bred,breed,ecology,magic}*.py` | Draw contact sheets of creatures, their motion and ecology. |
+| `scripts/sleeper/*.py` | Build the giant sleeping lizard's model and terrain (`valley/sleeper.bin`). |
+| `art/blender.sh`, `art/<class>/build.py` | Character models are built, never edited ([art/README.md](../../art/README.md)). |
+
+Also `python3 rig/ops/times.py [day]` (where build and check time went) and `./rig/ops/behind.sh` (which lead branches are behind the line).
+
+## Blind playtests (BUILT)
+
+- **What:** an agent whose only tool is one line in to the `play` game, with no repository access. Full rules: [rig/README.md](../../rig/README.md). Recipe for `play`: [play.md](../world/playbook/tools/play.md).
+- **Testers start only this way:** `python3 rig/walks.py ready <scenario> [class...]`, then send the printed calls; then `walks.py status` and `walks.py collect <dir>`. No hints in the prompt.
+- Three slots, one tester each. Add `--hands` when judging jumps. A walk under 10 minutes of game time is resumed with the exact message printed.
+- Each walk is audited (`rig/audit-transcript.py`); exit 1 voids the testimony. Judge what the tester did in the log beside what it wrote.
+- Generated tester files: edit `rig/blind-playtester.body.md`, run `python3 rig/make-testers.py`. Servers are in `.mcp.json`.
+- Results live in `docs/world/playtests/`. The testers' picture is `crates/eye`, not the game's renderer; the README lists what it does not show.
+
+## The fleet
+
+- **Plan:** [world-engagement.md](../design/plans/world-engagement.md) §7. **Every lead reads [lead-brief.md](../world/lead-brief.md)**, whose later dated sections override earlier ones on pace.
+- **Leads only steer; workers on cheaper models do the work.** How many run at once has changed often; take the coordinator's latest order, not the brief's.
+- **The line** (integration branch) is `claude/world-engagement-plan-x5amk6`. A lead works on `claude/world-<seat>`, merges the line daily, never pushes to main, opens no pull request.
+- An offer to the coordinator: commit, what it is, what was checked, what was not, measured cost, build time. Nothing is complete until it is performant.
+- Shared ground (`World`, `aim.rs`, `arena::Terrain`, the Oven) belongs to the engine seat.
+- The owner asked (2026-12-26) for the smallest change that does the ask, pictures before full checks, and each offer listing its files and why ([coordinator log](../world/status/coordinator.md)).
+- Seat logs and what each branch holds: [operations/branches.md](operations/branches.md).
+
+## Publishing and session start
+
+- `.github/workflows/pages.yml`: push to `main` publishes the browser build to GitHub Pages. `launcher.yml`: publishes the two launchers to a release. **Neither tests anything.**
+- `.claude/hooks/session-start.sh` (cloud sessions only) installs ALSA headers and starts `warm.sh` in the background. If it is doing nothing useful, tell the owner (CLAUDE.md).
+- Note: `rig/README.md` still says the hook builds only `play`; the hook now runs `warm.sh`.
+
+## The coordinator's own practice (written 2026-12-27; not documented elsewhere)
+
+- **Merging:** take whole commits by exact hash. A lead's gate stands only if its head holds the line unmoved
+  (documents and scripts apart); otherwise gate the join yourself in a scratch clone with `GATE_ALL=1 ./scripts/gate.sh`.
+  Read the result before merging. Run `./scripts/test-all.py -p play` when taking an offer on a lead's gate. One gate
+  at a time on a machine.
+- **Looking before merging:** open every picture a lead offers; list faults; send the files (not paths) to the owner.
+  A change every player sees is not merged on numbers alone.
+- **Reading the usage meter:** the coordinator's own session carries `rate_limit_event` records (five-hour and weekly
+  shares); read them with the session tools' event list, 100 at a time, only on a turn that is already happening.
+  Stops: 90% of the five-hour window, 98% of the week ([intent](intent.md) §7).
+- **Pacing the fleet:** how many leads and workers run at once has changed many times; take the owner's latest word,
+  recorded in [intent](intent.md) §7 and the plan §7g, not an older figure.
+- **Waking a parked lead:** read the end of its log in `docs/world/status/`, then brief it with the owner's words first
+  and a pointer to the index page for its subject.
+- **This index:** check that each offer touched `docs/context/` where it should have; edit
+  [streams.md](streams.md) in the merge.
