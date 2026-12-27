@@ -44,6 +44,7 @@ use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
 use crate::water;
+use strikes::{EffectReach, FighterReach};
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -121,6 +122,9 @@ pub use crate::tuning::max_health;
 
 mod bleeds;
 mod bred;
+mod fields;
+mod lasting;
+mod strikes;
 mod thorns;
 mod water_shots;
 
@@ -5348,15 +5352,7 @@ impl World {
             let field = stones::gather(&self.players);
             let ground = self.terrain();
             let signs = self.signs();
-            let scene = Scene {
-                stones: &field,
-                players: &self.players,
-                effects: &self.effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &ground,
-            };
+            let scene = self.scene(&field, &ground);
             pack::watch(&mut brain, &self.critters, &inputs, &scene, &signs);
             self.pack = Some(brain);
         }
@@ -7213,15 +7209,8 @@ impl World {
         let m = moves::get(p.class, moves::reaver::LEVER);
         let to = {
             let stones = stones::gather(&self.players);
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &self.players,
-                effects: &self.effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             aim::lever_to(who, p.aim_path, self.pvp(), &scene)
         };
         let mut born = Effect::cast(
@@ -7268,15 +7257,8 @@ impl World {
             let hold = aim::LeverHold::from_code(effect.banked);
             let found = {
                 let stones = stones::gather(&self.players);
-                let scene = aim::Scene {
-                    stones: &stones,
-                    players: &self.players,
-                    effects: &self.effects,
-                    quarry: &self.monsters,
-                    critters: &self.critters,
-                    bred: self.bred_view(),
-                    arena: &self.terrain(),
-                };
+                let ground = self.terrain();
+                let scene = self.scene(&stones, &ground);
                 match hold {
                     aim::LeverHold::Ground | aim::LeverHold::Nobody => None,
                     aim::LeverHold::Fighter(i) => {
@@ -7296,15 +7278,8 @@ impl World {
         if age == leaves {
             let to = {
                 let stones = stones::gather(&self.players);
-                let scene = aim::Scene {
-                    stones: &stones,
-                    players: &self.players,
-                    effects: &self.effects,
-                    quarry: &self.monsters,
-                    critters: &self.critters,
-                    bred: self.bred_view(),
-                    arena: &self.terrain(),
-                };
+                let ground = self.terrain();
+                let scene = self.scene(&stones, &ground);
                 aim::lever_off(effect.pos, effect.home, &scene)
             };
             effect.pos = effect.home;
@@ -7353,32 +7328,13 @@ impl World {
             effect.source().hitstop
         };
         let from = self.players[owner].pos;
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(part, i)
-                || !self.on_the_line(i, blade, blade, radius)
-            {
-                continue;
-            }
-            effect.take_hit(part, i);
-            let q = self.players[i];
-            let (guarding, parried) = guard_against(&q, from, effect.source().unblockable);
-            let dealt = self.cut(i, effect, from, effect.damage());
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
-        }
+        let within = self.fighters_in(effect.owner, FighterReach::Line(blade, blade, radius));
+        let struck = self.strike_hard(effect, part, within, from, hold);
+        let mut landed = struck.iter().any(Option::is_some);
         for slot in 0..MAX_MONSTERS {
             if self.gore_for_a_share(slot, effect, part, blade, radius, Fx::ONE) > 0 {
                 effect.take_hit(part, quarry_victim(slot));
-                if let Some(beast) = self.monsters[slot].as_mut() {
-                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
-                }
+                self.hold_the_creature(slot, hold);
                 landed = true;
             }
         }
@@ -7410,17 +7366,8 @@ impl World {
         let m = moves::get(p.class, moves::dual::TWIN_LANCE);
         let line = {
             let stones = stones::gather(&self.players);
-            let seen = self.players;
-            let effects = self.effects;
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &seen,
-                effects: &effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             aim::twin_lance_path(p.aim_path, who, m.reach, &scene)
         };
         let mut born = Effect::cast(
@@ -7593,30 +7540,17 @@ impl World {
         let (at, radius) = (effect.home, effect.source().radius);
         let hold = effect.source().hitstop;
         let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            let q = self.players[i];
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(vise::JAWS, i)
-                || q.untouchable()
-                || !effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
-            {
-                continue;
-            }
-            effect.take_hit(vise::JAWS, i);
-            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
-            let dealt = self.cut(i, effect, effect.pos, effect.damage());
-            if dealt > 0 {
-                effect.take_hit(vise::HELD, i);
-            }
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
+        let within = std::array::from_fn(|i| {
+            let q = &self.players[i];
+            self.effects_reach(i, effect.owner)
+                && !q.untouchable()
+                && effect.vise_holds_at(q.pos, q.hurt_height(), t::body_radius())
+        });
+        let struck = self.strike_hard(effect, vise::JAWS, within, effect.pos, hold);
+        for i in (0..MAX_PLAYERS).filter(|i| struck[*i] > Some(0)) {
+            effect.take_hit(vise::HELD, i);
         }
+        let mut landed = struck.iter().any(Option::is_some);
         // A creature: the blow, and whatever hold its own rules let it feel
         // (`Effect::control`).
         for slot in 0..MAX_MONSTERS {
@@ -7730,26 +7664,9 @@ impl World {
         };
         let owner = (effect.owner as usize).min(MAX_PLAYERS - 1);
         let hold = effect.source().hitstop;
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(0, i)
-                || !self.on_the_line(i, from, to, radius)
-            {
-                continue;
-            }
-            effect.take_hit(0, i);
-            let q = self.players[i];
-            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
-            let dealt = self.cut(i, effect, effect.pos, effect.damage());
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
-        }
+        let within = self.fighters_in(effect.owner, FighterReach::Line(from, to, radius));
+        let struck = self.strike_hard(effect, 0, within, effect.pos, hold);
+        let mut landed = struck.iter().any(Option::is_some);
         // A creature where the line first meets it, part by part: once.
         let line = aim::Path { from, to };
         let (met, n) = {
@@ -7781,9 +7698,7 @@ impl World {
             let at = line.at(dist);
             let dealt = self.gore_the_part(slot, effect, 0, part, at, Fx::ONE);
             if dealt > 0 {
-                if let Some(beast) = self.monsters[slot].as_mut() {
-                    beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
-                }
+                self.hold_the_creature(slot, hold);
                 landed = true;
             }
         }
@@ -7826,27 +7741,9 @@ impl World {
         radius: Fx,
         hold: u16,
     ) -> bool {
-        let mut landed = false;
-        for i in 0..MAX_PLAYERS {
-            if !self.effects_reach(i, effect.owner)
-                || effect.already_hit(0, i)
-                || !self.on_the_line(i, elbow, paw, radius)
-            {
-                continue;
-            }
-            effect.take_hit(0, i);
-            let q = self.players[i];
-            let (guarding, parried) = guard_against(&q, effect.pos, effect.source().unblockable);
-            let dealt = self.cut(i, effect, effect.pos, effect.damage());
-            self.feed_the_thrower(effect, dealt);
-            if dealt > 0 || guarding || parried {
-                freeze(
-                    &mut self.players[i],
-                    impact_freeze(hold, guarding && !parried),
-                );
-                landed = true;
-            }
-        }
+        let within = self.fighters_in(effect.owner, FighterReach::Line(elbow, paw, radius));
+        let struck = self.strike_hard(effect, 0, within, effect.pos, hold);
+        let mut landed = struck.iter().any(Option::is_some);
         // A creature's parts are asked with an upright column, so the capsule
         // is asked as columns down it: two on each of three points.
         let low = V3::new(Fx::ZERO, radius.neg(), Fx::ZERO);
@@ -7863,9 +7760,7 @@ impl World {
                     let dealt = self.gore_for_a_share(slot, effect, 0, at, radius, Fx::ONE);
                     if dealt > 0 {
                         self.feed_the_thrower(effect, dealt);
-                        if let Some(beast) = self.monsters[slot].as_mut() {
-                            beast.frozen = beast.frozen.max(hold.min(u8::MAX as u16) as u8);
-                        }
+                        self.hold_the_creature(slot, hold);
                         landed = true;
                     }
                 }
@@ -15237,6 +15132,15 @@ fn hash_pack(h: &mut Fnv, p: &Pack) {
     for m in &p.per {
         h.write_u32(*m);
     }
+    // The referee's book, which decides whether a bite counts.
+    for set in core::iter::once(&p.winding).chain(&p.unseen) {
+        for &w in set.words() {
+            h.write_u32(w);
+        }
+    }
+    for m in &p.marked {
+        h.write_u32(*m as u32);
+    }
 }
 
 fn hash_critter(h: &mut Fnv, c: &crate::critter::Critter) {
@@ -15545,15 +15449,8 @@ impl World {
     /// button tiles, which dim by it.
     pub fn move_ready(&self, who: usize, kind: u8) -> bool {
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let p = &self.players[who];
         p.can_throw(kind, &p.abilities_out(who, &scene))
     }
@@ -15573,15 +15470,8 @@ impl World {
     /// arena behind it, to wherever it is going now.
     fn order_the_shadow(&mut self, who: usize, to: V3) {
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let footing = aim::walk_toward(self.players[who].pos, to, &scene);
         let Some(order) = shadow::order(&mut self.players[who], footing) else {
             return;
@@ -15660,15 +15550,8 @@ impl World {
                 // What the throw runs into is `aim::first_along`'s.
                 let to = {
                     let stones = stones::gather(&self.players);
-                    let scene = aim::Scene {
-                        stones: &stones,
-                        players: &self.players,
-                        effects: &self.effects,
-                        quarry: &self.monsters,
-                        critters: &self.critters,
-                        bred: self.bred_view(),
-                        arena: &self.terrain(),
-                    };
+                    let ground = self.terrain();
+                    let scene = self.scene(&stones, &ground);
                     let path = aim::Path {
                         from: p.aim_path.from,
                         to: p.aim_at(),
@@ -15847,15 +15730,8 @@ impl World {
             return;
         };
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let facing = aim::shadow_faces(at, owner, reach, !self.creatures_here(), &scene)
             .unwrap_or(self.players[owner].facing);
         shadow::turn_to(&mut self.players[owner], facing);
@@ -16633,15 +16509,8 @@ impl World {
         // second guess at it.
         let met = effect.pos.add(effect.dir.scale(effect.reach));
         let stones = stones::gather(&self.players);
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &self.players,
-            effects: &self.effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         // **Is there anything to pull on?** Asked along the arms' own path with
         // the shared question `aim::first_along` already answers for every
         // thrown thing in the game -- see `aim::Contact::is_an_anchor`. A
@@ -16703,326 +16572,13 @@ impl World {
             EffectKind::Vise => self.run_the_vise(effect),
             EffectKind::Thorns => self.run_the_thorns(effect),
             EffectKind::Lever => self.run_the_lever(effect),
-            // **The Champion's full charges** (exploration 0015, C5).
-            //
-            // The crescent: one wide blade on its line, each body once.
-            EffectKind::Crescent => {
-                let at = effect.head(&self.terrain());
-                let radius = effect.field_radius();
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, at, radius)
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let dealt = self.cut(i, effect, at, effect.damage());
-                    self.feed_the_thrower(effect, dealt);
-                }
-                let dealt = self.gore_the_creature(effect, 0, at, radius);
-                self.feed_the_thrower(effect, dealt);
-            }
-            // The ring: the front of it, on the floor, each body once, and
-            // the move's own launch throws them up.
-            EffectKind::Shockwave => {
-                let r = effect.ring_radius();
-                let band = t::body_radius().add(t::disc_thickness());
-                for i in 0..MAX_PLAYERS {
-                    let q = self.players[i];
-                    let across = V3::new(
-                        q.pos.x.sub(effect.pos.x),
-                        Fx::ZERO,
-                        q.pos.z.sub(effect.pos.z),
-                    )
-                    .flat_len();
-                    let low = q.pos.y.sub(effect.pos.y).raw() < t::body_height().raw();
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !low
-                        || across.sub(r).abs().raw() > band.raw()
-                        || q.action.invulnerable()
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let dealt = self.cut(i, effect, effect.pos, effect.damage());
-                    self.feed_the_thrower(effect, dealt);
-                }
-                // The creature and the small bodies inside its live radius,
-                // once each: the Plunge's ring's rule.
-                let reach = r.add(band);
-                for slot in 0..MAX_MONSTERS {
-                    self.gore_for_a_share(slot, effect, 0, effect.pos, reach, Fx::ONE);
-                }
-                self.gore_critters_by(effect, EffectReach::Column(effect.pos, reach), Fx::ONE);
-            }
-            // The cuts: nothing for the beat, then each lands along the whole
-            // line in turn, and the last throws up whoever is still in it.
-            EffectKind::Cuts => {
-                if let Some(n) = effect.cut_now() {
-                    let (from, to) = (effect.pos, effect.cuts_end());
-                    let radius = effect.field_radius();
-                    let damage = effect.cut_damage(n);
-                    let last = Effect::last_cut(n);
-                    for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(n, i)
-                            || !self.on_the_line(i, from, to, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(n, i);
-                        let dealt = self.cut(i, effect, from, damage);
-                        self.feed_the_thrower(effect, dealt);
-                        if last && dealt > 0 {
-                            let q = &mut self.players[i];
-                            q.vel.y = t::cuts_launch();
-                            q.grounded = false;
-                        }
-                    }
-                    let share = Fx::ratio(damage, effect.damage().max(1));
-                    for k in 0..=4 {
-                        let at = crate::math::lerp3(from, to, Fx::ratio(k, 4));
-                        for slot in 0..MAX_MONSTERS {
-                            self.gore_for_a_share(slot, effect, n, at, radius, share);
-                        }
-                        self.gore_critters(effect, at, radius, share);
-                    }
-                }
-            }
-            // The javelin: in flight it pierces and pins, each body once;
-            // at rest it waits for him, and he tears it out.
-            EffectKind::Javelin => {
-                let ground = self.terrain();
-                let at = effect.head(&ground);
-                let radius = effect.field_radius();
-                if !effect.at_rest(&ground) {
-                    for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(0, i)
-                            || !self.inside(i, at, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(0, i);
-                        let dealt = self.cut(i, effect, at, effect.damage());
-                        self.feed_the_thrower(effect, dealt);
-                        if dealt > 0 {
-                            // It stops in them: pinned where it struck, and
-                            // that is where he is coming to.
-                            self.players[i].seized(NOBODY, effect.source().grabs, 0);
-                            effect.reach = effect.flown(&ground);
-                        }
-                    }
-                    if !effect.at_rest(&ground) && self.gore_the_creature(effect, 0, at, radius) > 0
-                    {
-                        // Stuck in the animal.
-                        effect.reach = effect.flown(&ground);
-                    }
-                } else {
-                    self.tear_out(effect, at);
-                }
-            }
-            EffectKind::FirePillar => {
-                if effect.ticks_now() {
-                    self.burn_the_pillar(effect, effect.pos);
-                }
-            }
-
-            // The exact same burn a standing pillar gives -- same two
-            // volumes, same tick, same number -- centred on the tornado's own
-            // live position instead of the spot it was cast on. What is new
-            // is the catch: the first frame it reaches somebody, the same
-            // eruption a fire pillar already throws the instant it is cast
-            // (see `hitbox`, reused via `effect.source()`) lands on them once
-            // more, as a real hitstun -- not extra damage, the burn already
-            // has that. That stagger is not a flourish: `Player`'s own
-            // grounded movement *sets* velocity from the stick every frame a
-            // fighter is free to act, which would erase the pull and the
-            // carry below before either ever moved anyone. Stunned, movement
-            // instead decays whatever velocity is already there (see
-            // `step_player`'s `stunned()` branch), which is the one state
-            // they can actually win inside. Once the stagger runs out a
-            // fighter is free again and can walk or jump clear -- the pull
-            // and the carry keep trying regardless, but their own legs win
-            // the moment they are allowed to use them.
-            EffectKind::FireTornado => {
-                let at = effect.tornado_pos();
-                if effect.ticks_now() {
-                    self.burn_the_pillar(effect, at);
-                }
-                let (base, column) = effect.pillar_volumes();
-                let radius = t::body_radius();
-                let height = t::body_height();
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    if !self.effects_reach(i, effect.owner)
-                        || (!base.contains(at, p.pos, radius, height)
-                            && !column.contains(at, p.pos, radius, height))
-                    {
-                        continue;
-                    }
-                    if effect.take_hit(0, i) {
-                        let m = effect.source();
-                        let (guarding, parried) =
-                            guard_against(&self.players[i], at, m.unblockable);
-                        apply_hit(
-                            &mut self.players[i],
-                            Hit {
-                                damage: 0,
-                                hitstun: m.hitstun,
-                                blockstun: m.blockstun,
-                                knockback: Fx::ZERO,
-                                launch: Fx::ZERO,
-                                grabs: 0,
-                                by: effect.owner,
-                                dir: V3::ZERO,
-                                blocked: guarding,
-                                parried,
-                                interrupts: true,
-                            },
-                        );
-                        if parried {
-                            self.players[i].parried = PARRY_FLOURISH;
-                        }
-                    }
-                    // Carried first: moved by exactly as far as the tornado's
-                    // own centre moves this frame, the same way a rising
-                    // stone carries whoever is standing on it (see
-                    // `stones::resolve_body`) -- not by accelerating his
-                    // velocity toward the tornado's, which can never actually
-                    // catch up: `step_player`'s `stunned` branch decays
-                    // whatever velocity a stunned fighter already has every
-                    // single frame, so a steering force has to first cancel
-                    // that decay before it can add anything, and it never
-                    // fully does. Moving him with it directly cannot fall
-                    // behind at all.
-                    let step = effect.dir.scale(t::tornado_speed().mul(DT));
-                    self.players[i].pos.x = self.players[i].pos.x.add(step.x);
-                    self.players[i].pos.z = self.players[i].pos.z.add(step.z);
-                    // The suck, against where the carry just put him rather
-                    // than where he stood at the top of the frame -- `at` is
-                    // already this frame's centre, and the carry just moved
-                    // him to keep pace with it, so measuring against his
-                    // stale, pre-carry position would read the tornado's own
-                    // stride as if it were distance to close, and pull him
-                    // forward on top of a ride that already keeps up on its
-                    // own. What is left once the carry is accounted for is
-                    // genuine radial drift -- off to one side of the axis,
-                    // say -- and that is what the pull is actually for.
-                    let apart = V3::new(
-                        self.players[i].pos.x.sub(at.x),
-                        Fx::ZERO,
-                        self.players[i].pos.z.sub(at.z),
-                    );
-                    let dist = apart.flat_len();
-                    if dist.raw() > 0 {
-                        let inward = apart.normalized();
-                        let pull = t::tornado_pull().mul(DT);
-                        self.players[i].vel.x = self.players[i].vel.x.sub(inward.x.mul(pull));
-                        self.players[i].vel.z = self.players[i].vel.z.sub(inward.z.mul(pull));
-                    }
-                }
-            }
-
-            // Drain *and* slow. The slow is the part that matters: damage alone
-            // makes a puddle you step out of, and the slow is what makes leaving
-            // cost time -- which is what turns it into something you put
-            // *between* yourself and someone else.
-            // The spike standing out of the floor. On bare ground it has
-            // already done its work -- the move's own disc hit on the frame
-            // it appeared -- and this is the thing you can see from across
-            // the arena. Erupted from a pool it is the hit: everything
-            // standing in the pool's disc, on its first frame, launched and
-            // slowed at the move's damage. Nothing ticks and nothing drains;
-            // the spike either seeds a pool or cashes one in, and both are
-            // one event the other player can watch happen.
-            EffectKind::BlackSpike => {
-                // A field of spikes (the third tier) comes up again every
-                // `tuning::spike_wave_every`, and each wave can catch anybody
-                // the last one did.
-                let every = t::spike_wave_every().max(1);
-                let wave =
-                    effect.banked == SPIKE_FIELD && effect.age > 1 && (effect.age - 1) % every == 0;
-                if wave {
-                    effect.forget_hits();
-                }
-                let spreading = effect.spreads() && effect.age <= t::erupt_spread();
-                if effect.erupted() && (effect.age == 1 || wave || spreading) {
-                    let volume = effect.spike_volume();
-                    let m = effect.source();
-                    // **An eruption sets off what its edge reaches**, as it
-                    // spreads (2026-10-19): each stain it touches lights.
-                    if spreading && (effect.owner as usize) < MAX_PLAYERS {
-                        // What it sets off past its edge grows with it, so
-                        // each blast reaches the next as it spreads rather
-                        // than on its first frame.
-                        let spread = t::erupt_spread().max(1) as i32;
-                        let grown = Fx::ratio((effect.age as i32).clamp(1, spread), spread);
-                        let past = t::erupt_chain().mul(grown).sub(t::erupt_chain());
-                        self.light_round(
-                            effect.owner as usize,
-                            effect.pos,
-                            volume.radius.add(past),
-                        );
-                    }
-                    let mut landed = 0;
-                    for i in 0..MAX_PLAYERS {
-                        let p = self.players[i];
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(0, i)
-                            || !volume.contains(
-                                effect.pos,
-                                p.pos,
-                                t::body_radius(),
-                                p.hurt_height(),
-                            )
-                        {
-                            continue;
-                        }
-                        effect.take_hit(0, i);
-                        let blow = Fx::from_int(m.damage).mul(spike_share(effect)).to_int();
-                        let dealt = self.cut(i, effect, effect.pos, blow);
-                        self.players[i].slow(t::slow_frames(), t::spike_slow());
-                        let owed = effect.leeched(dealt);
-                        self.players[effect.owner as usize].heal(owed);
-                        landed += dealt;
-                    }
-                    let share = spike_share(effect);
-                    let each = self.gore_each(effect, 0, effect.pos, volume.radius, share);
-                    // **A spreading eruption hits a creature once** (2026-10-19):
-                    // a spike is not a pass the creature path keeps books on,
-                    // which did not matter while it hit only on its first
-                    // frame. A spread asks on every frame of it, and without
-                    // this a Ridgeback took the eruption on each of them.
-                    for (slot, &got) in each.iter().enumerate() {
-                        if got > 0 {
-                            effect.take_hit(0, quarry_victim(slot));
-                        }
-                    }
-                    // The small bodies have no such book on an effect but
-                    // their own searing, so a spread meets them once, at its
-                    // full size.
-                    let critters_now = if effect.spreads() {
-                        effect.age == t::erupt_spread()
-                    } else {
-                        effect.age == 1 || wave
-                    };
-                    let dealt = each.iter().sum::<i32>()
-                        + if critters_now {
-                            self.gore_critters(effect, effect.pos, volume.radius, share)
-                        } else {
-                            0
-                        };
-                    let owed = effect.leeched(dealt);
-                    self.players[effect.owner as usize].heal(owed);
-                    landed += dealt;
-                    if effect.age == 1 && landed > 0 {
-                        self.erupt_from_a_hit(effect, landed);
-                    }
-                }
-            }
+            EffectKind::Crescent => self.run_the_crescent(effect),
+            EffectKind::Shockwave => self.run_the_shockwave(effect),
+            EffectKind::Cuts => self.run_the_cuts(effect),
+            EffectKind::Javelin => self.run_the_javelin(effect),
+            EffectKind::FirePillar => self.burn_in_the_pillar(effect),
+            EffectKind::FireTornado => self.run_the_tornado(effect),
+            EffectKind::BlackSpike => self.raise_the_spike(effect),
 
             // **The Hemoplague**: on its tick, everyone in the cloud is hurt
             // -- not hit: no stun and no shove, so it holds nobody -- and
@@ -17052,1128 +16608,40 @@ impl World {
             // The Red claw's marks are only to look at: the claw struck as it
             // came out (`claw_lands`).
             EffectKind::Claw => {}
+            EffectKind::Bloodletter => self.run_the_bloodletter(effect),
+            EffectKind::GuillotineLotus => self.spin_the_lotus(effect),
+            EffectKind::LanceBurst => self.burst_the_lance(effect),
+            EffectKind::Tether => self.hold_the_tether(effect),
+            EffectKind::JudgementField => self.burn_the_judgement(effect),
 
-            // The blade. One pass out, one back, and it cuts each victim once
-            // per pass. What it takes is banked rather than paid, and arrives
-            // when the blade does -- see `pay_out`.
-            EffectKind::Bloodletter => {
-                let at = effect.blade_at();
-                let radius = effect.field_radius();
-                let pass = effect.pass();
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(pass, i)
-                        || !self.inside(i, at, radius)
-                    {
-                        continue;
-                    }
-                    effect.take_hit(pass, i);
-                    effect.banked += self.cut(i, effect, at, effect.source().damage);
-                }
-                effect.banked += self.gore_the_creature(effect, pass, at, radius);
-                // The return leg crossing pools on the floor is a small drink
-                // on the way back -- each pool once per blade. Only on the way
-                // home: the throw is a cut, and the health is where the cut
-                // lands.
-                if effect.returning() {
-                    let m = effect.source();
-                    for slot in 0..MAX_EFFECTS {
-                        if effect.drank_from(slot) {
-                            continue;
-                        }
-                        let over = self.effects[slot].is_some_and(|pool| {
-                            pool.is_a_pool()
-                                && pool.owner == effect.owner
-                                && pool.covers(V3::new(at.x, pool.pos.y, at.z))
-                        });
-                        if over {
-                            effect.mark_drank(slot);
-                            self.drink_from(slot, effect.owner as usize, &m);
-                        }
-                    }
-                }
-            }
-
-            // Six blades out of the shadow and six back into it. Each is its
-            // own part, so a blade catches a given victim once per pass and the
-            // mask is cleared at the turn -- the same bookkeeping the blade
-            // uses, widened.
-            //
-            // What the return is *worth* is a share of the way out, because the
-            // two are not the same event: the eruption is the execute and the
-            // drag home is the reason to recall a shadow through a crowd. It
-            // also slows, which is what makes a lotus dragged across somebody
-            // a setup rather than a parting shot.
-            EffectKind::GuillotineLotus => {
-                let radius = effect.field_radius();
-                let coming_back = effect.lotus_coming_back();
-                let half_thick = t::lotus_blade_thickness();
-                let ground = self.terrain();
-                for blade in 0..LOTUS_BLADES {
-                    let (was, at) = effect.lotus_span(blade, effect.pos, &ground);
-                    // Coming home, a blade is worth a share of what it was
-                    // going out -- to a fighter and to the creature alike.
-                    let share = if coming_back {
-                        t::lotus_return_damage()
-                    } else {
-                        Fx::ONE
-                    };
-                    for i in 0..MAX_PLAYERS {
-                        // Only the first few blades of a pass to reach a body
-                        // cut it; the rest go through. See
-                        // `tuning::lotus_blades_a_pass`.
-                        let landed = (0..LOTUS_BLADES)
-                            .filter(|&b| effect.already_hit(b, i))
-                            .count();
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(blade, i)
-                            || landed >= t::lotus_blades_a_pass()
-                            || !self.sliced(i, was, at, radius, half_thick)
-                        {
-                            continue;
-                        }
-                        // The first blade of this pass to reach somebody
-                        // marks them, and the others do not: once per pass,
-                        // so a flower out and home is two marks rather than a
-                        // full tally on its own. The mask is cleared at the
-                        // turn, which is what makes it once per *pass*.
-                        let first_this_pass = landed == 0;
-                        effect.take_hit(blade, i);
-                        let blow = Fx::from_int(effect.source().damage).mul(share).to_int();
-                        let dealt = self.cut(i, effect, at, blow);
-                        self.players[i].slow(t::slow_frames(), t::lotus_slow());
-                        if first_this_pass && dealt > 0 {
-                            shadow::mark(&mut self.players[i]);
-                        }
-                    }
-                    // The same count for each creature, which is wide enough
-                    // that every blade reaches it: without it, twelve hits a
-                    // pass.
-                    for slot in 0..MAX_MONSTERS {
-                        let landed = (0..LOTUS_BLADES)
-                            .filter(|&b| effect.already_hit(b, quarry_victim(slot)))
-                            .count();
-                        if landed >= t::lotus_blades_a_pass() {
-                            continue;
-                        }
-                        let first_this_pass = landed == 0;
-                        if self.gore_for_a_share(slot, effect, blade, at, radius, share) > 0
-                            && first_this_pass
-                        {
-                            if let Some(beast) = self.monsters[slot].as_mut() {
-                                beast.mark();
-                            }
-                        }
-                    }
-                    // The small bodies: each blade's own slab, and a critter is
-                    // cut once by the whole flower (`Critter::seared`), so
-                    // twelve blades are not twelve cuts.
-                    self.gore_critters_by(
-                        effect,
-                        EffectReach::Slab(was, at, radius, half_thick),
-                        share,
-                    );
-                }
-            }
-
-            // The light Lance's burst, where the line ran out. One pass: it
-            // catches each body once and then hangs there for a few frames
-            // being looked at, which is the whole of what a detonation is.
-            EffectKind::LanceBurst => {
-                let radius = effect.field_radius();
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, effect.pos, radius)
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let dealt =
-                        self.cut(i, effect, effect.pos, effect.kind.damage(&effect.source()));
-                    let owed = effect.leeched(dealt);
-                    self.players[effect.owner as usize].heal(owed);
-                }
-                // And the creature, once. A burst is not a field: it is marked
-                // spent the moment it actually connects, rather than every
-                // frame it exists, so that walking a Ridgeback into one late
-                // still costs it something.
-                let each = self.gore_each(effect, 0, effect.pos, radius, Fx::ONE);
-                for (slot, dealt) in each.into_iter().enumerate() {
-                    if dealt > 0 {
-                        let owed = effect.leeched(dealt);
-                        self.players[effect.owner as usize].heal(owed);
-                        effect.take_hit(0, quarry_victim(slot));
-                    }
-                }
-                // And the small bodies in it, on the burst's first frame only:
-                // a burst is one pass, and they have no bit in its memory.
-                if effect.age == 1 {
-                    let dealt = self.gore_critters(effect, effect.pos, radius, Fx::ONE);
-                    let owed = effect.leeched(dealt);
-                    self.players[effect.owner as usize].heal(owed);
-                }
-            }
-
-            // The dark Lance. Two effects in one lifetime: a line looking for
-            // something, and then a leash.
-            //
-            // The catch window is the **move's own active frames**, read off
-            // its row rather than written down here, so the line is live for
-            // exactly as long as the hitbox of any other move would be. Caught
-            // nothing by the end of it and the effect is spent -- the line is
-            // still thrown and still drawn for those frames, because a whiff
-            // you cannot see is a whiff you cannot learn from, but a tether
-            // with nothing on the end of it is a thing the overlay would draw
-            // and the player would believe.
-            EffectKind::Tether => {
-                let thrown_for = effect.source().active.max(1);
-                if effect.caught().is_none() {
-                    let radius = effect.field_radius();
-                    let far = effect.pos.add(effect.dir.scale(effect.reach));
-                    for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || !self.on_the_line(i, effect.pos, far, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(0, i);
-                        // **Guard denies the hold.** The line still lands as an
-                        // ordinary blow -- blockstun, the shove, all of it --
-                        // and then goes slack, which is the counterplay a drain
-                        // that lasts two seconds has to have. Asked before
-                        // `cut`, because `cut` answers the same question
-                        // internally and only gives back damage, and a tether
-                        // whose attach condition was "dealt more than nought"
-                        // would also refuse to take hold of somebody at one
-                        // health.
-                        let (guarding, _) = guard_against(
-                            &self.players[i],
-                            effect.pos,
-                            effect.source().unblockable,
-                        );
-                        self.cut(i, effect, effect.pos, effect.source().damage);
-                        if guarding {
-                            effect.forget_hits();
-                            effect.life = effect.age;
-                        }
-                        break;
-                    }
-                    // The one pass it gets at the creature, on the same frames.
-                    self.feed_the_caster(effect, 0, far, radius);
-                    // And at a small body anywhere along the line -- the same
-                    // line `on_the_line` holds a fighter to. It cuts; it does
-                    // not hold one (`docs/design/critters.md`).
-                    let dealt = self.gore_critters_by(
-                        effect,
-                        EffectReach::Line(effect.pos, far, radius),
-                        Fx::ONE,
-                    );
-                    let owed = effect.leeched(dealt);
-                    self.players[effect.owner as usize].heal(owed);
-                    if effect.caught().is_none() && effect.age >= thrown_for {
-                        effect.life = effect.age;
-                    }
-                }
-                if let Some(victim) = effect.caught() {
-                    let owner = effect.owner as usize;
-                    let apart = V3::new(
-                        self.players[victim].pos.x.sub(self.players[owner].pos.x),
-                        Fx::ZERO,
-                        self.players[victim].pos.z.sub(self.players[owner].pos.z),
-                    )
-                    .flat_len();
-                    // **The leash is the cost of the ability, and it is the one
-                    // number on this class the depth curve does not touch.**
-                    // Depth buys her a harder drain and a longer hold, which is
-                    // power; how far she may stray from what she caught is a
-                    // *rule*, and the rule is the whole ability -- a fragile
-                    // melee mage has to stand next to the thing she is draining.
-                    // A leash that grew with the bar would hand the deep version
-                    // of the cast the one thing it is supposed to have to pay
-                    // for, and at the edge it would reach most of the arena.
-                    let leash = t::tether_leash();
-                    if apart.raw() > leash.raw() || self.players[victim].health <= 0 {
-                        effect.life = effect.age;
-                    } else if effect.ticks_now() {
-                        self.drain(victim, effect);
-                    }
-                }
-            }
-
-            // Judgement's field. The strike already happened; this is the
-            // ground it left, and it points two ways at once -- it burns
-            // anybody standing in it and it makes her fast while she is in it.
-            EffectKind::JudgementField => {
-                let radius = effect.field_radius();
-                if effect.ticks_now() {
-                    for i in 0..MAX_PLAYERS {
-                        if self.effects_reach(i, effect.owner) && self.inside(i, effect.pos, radius)
-                        {
-                            self.drain(i, effect);
-                        }
-                    }
-                    self.feed_the_caster(effect, 0, effect.pos, radius);
-                }
-                let owner = effect.owner as usize;
-                if self.inside(owner, effect.pos, radius) {
-                    // Refreshed every frame she is in it and given the same
-                    // tail a slow has, so walking out of it runs down rather
-                    // than snapping off at the edge.
-                    self.players[owner].hasten(t::slow_frames());
-                }
-            }
-
-            // Four arms, each its own skillshot, and all four of them the price
-            // of the root. Every arm is tested separately and remembers who it
-            // has already caught, because "hit by all four" is a question about
-            // *different* arms and one shared mask could not tell them apart.
             // A pool does nothing to anybody on its own. It is read by the
             // moves put through it -- see `drink_over` -- and by the dodge.
             EffectKind::Pool => {}
-
-            // A column of rising air. Everybody in it goes up once -- no
-            // stun; the move's own disc gave the first ones theirs -- and on
-            // its first frame every stone in it is lofted.
-            EffectKind::Updraft => {
-                let slab = effect.draft_volume();
-                let (radius, height) = (t::body_radius(), t::body_height());
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    if self.effects_reach(i, effect.owner)
-                        && !effect.already_hit(0, i)
-                        && slab.contains(effect.pos, p.pos, radius, height)
-                    {
-                        effect.take_hit(0, i);
-                        self.players[i].vel.y = self.players[i].vel.y.max(t::updraft_lift());
-                        self.players[i].grounded = false;
-                        lifted_out_of_a_slam(&mut self.players[i]);
-                    }
-                }
-                self.ride_the_thermal(effect);
-                self.burn_in_the_draft(effect);
-                if effect.age == 1 {
-                    let inside = stones::within(&self.players, effect.pos, effect.reach);
-                    for (index, hit) in inside.into_iter().enumerate() {
-                        if hit {
-                            stones::loft(&mut self.players, index, t::updraft_stone_lift());
-                        }
-                    }
-                }
-            }
-
-            // A column of falling air, under her. Airborne bodies in it are
-            // held at the drive -- the disc spiked them on the first frame,
-            // this keeps them coming -- and stones in it come down: a lofted
-            // one driven to the floor, a standing one pressed into it, leaving
-            // broken ground where it stood. Once per stone, on the bits
-            // `banked` lends for it.
-            EffectKind::Downdraft => {
-                self.burn_in_the_draft(effect);
-                let slab = effect.draft_volume();
-                let (radius, height) = (t::body_radius(), t::body_height());
-                let drive = Fx::ZERO.sub(t::downdraft_drive());
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    if self.effects_reach(i, effect.owner)
-                        && !p.grounded
-                        && slab.contains(effect.pos, p.pos, radius, height)
-                    {
-                        self.players[i].vel.y = self.players[i].vel.y.min(drive);
-                    }
-                }
-                let inside = stones::within(&self.players, effect.pos, effect.reach);
-                for (index, hit) in inside.into_iter().enumerate() {
-                    let bit = 1i32 << index;
-                    if !hit || effect.banked & bit != 0 {
-                        continue;
-                    }
-                    if stones::resting(&self.players, index) {
-                        effect.banked |= bit;
-                        if let Some(middle) = stones::destroy(&mut self.players, index) {
-                            let across = t::structure_radius().mul(Fx::from_int(2));
-                            let owner = self.players[effect.owner as usize];
-                            let from = V3::new(
-                                middle.x.sub(owner.facing.x.mul(t::structure_radius())),
-                                self.terrain().ground_under(middle),
-                                middle.z.sub(owner.facing.z.mul(t::structure_radius())),
-                            );
-                            spawn_effect(
-                                &mut self.effects,
-                                Effect::cast(
-                                    EffectKind::Rough,
-                                    effect.owner,
-                                    effect.class,
-                                    SLOT_COMMITTED,
-                                    from,
-                                    owner.facing,
-                                    across,
-                                ),
-                            );
-                        }
-                    } else {
-                        stones::press(&mut self.players, index, t::downdraft_drive());
-                    }
-                }
-            }
-
-            // The air breaking outward from her feet: one shove, on the first
-            // frame, and then only the picture. A brief stagger goes with it,
-            // because a fighter free to act sets his own velocity from the
-            // stick and would erase the shove before it moved him.
-            EffectKind::AirRing => {
-                if effect.age != 1 {
-                    return;
-                }
-                let radius = t::air_ring_radius();
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    let apart = V3::new(
-                        p.pos.x.sub(effect.pos.x),
-                        Fx::ZERO,
-                        p.pos.z.sub(effect.pos.z),
-                    );
-                    if !self.effects_reach(i, effect.owner)
-                        || apart.flat_len().raw() > radius.add(t::body_radius()).raw()
-                    {
-                        continue;
-                    }
-                    let away = if apart.flat_len().raw() > 0 {
-                        apart.normalized()
-                    } else {
-                        self.players[effect.owner as usize].facing
-                    };
-                    let (guarding, parried) = guard_against(&p, effect.pos, true);
-                    apply_hit(
-                        &mut self.players[i],
-                        Hit {
-                            damage: 0,
-                            hitstun: t::air_ring_stagger(),
-                            blockstun: t::air_ring_stagger(),
-                            knockback: t::air_ring_push(),
-                            launch: Fx::ZERO,
-                            grabs: 0,
-                            by: effect.owner,
-                            dir: away,
-                            blocked: guarding,
-                            parried,
-                            interrupts: true,
-                        },
-                    );
-                }
-            }
-
-            // A ring of fire racing outward: each body it passes takes one
-            // hit and is shoved along with it.
-            EffectKind::FireRing | EffectKind::ShadowRing => {
-                let shadow = effect.kind == EffectKind::ShadowRing;
-                let (width, stagger, push) = if shadow {
-                    (
-                        t::shadow_ring_width(),
-                        t::shadow_ring_stagger(),
-                        t::shadow_ring_push(),
-                    )
-                } else {
-                    (
-                        t::fire_ring_width(),
-                        t::fire_ring_stagger(),
-                        t::fire_ring_push(),
-                    )
-                };
-                let r = effect.ring_radius();
-                let band = width.add(t::body_radius());
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    let apart = V3::new(
-                        p.pos.x.sub(effect.pos.x),
-                        Fx::ZERO,
-                        p.pos.z.sub(effect.pos.z),
-                    );
-                    let dist = apart.flat_len();
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || dist.sub(r).abs().raw() > band.raw()
-                        || !p.grounded && p.pos.y.raw() > effect.pos.y.add(t::body_height()).raw()
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let away = if dist.raw() > 0 {
-                        apart.normalized()
-                    } else {
-                        self.players[effect.owner as usize].facing
-                    };
-                    let (guarding, parried) = guard_against(&p, effect.pos, false);
-                    apply_hit(
-                        &mut self.players[i],
-                        Hit {
-                            damage: effect.damage(),
-                            hitstun: stagger,
-                            blockstun: stagger,
-                            knockback: push,
-                            launch: Fx::ZERO,
-                            grabs: 0,
-                            by: effect.owner,
-                            dir: away,
-                            blocked: guarding,
-                            parried,
-                            interrupts: true,
-                        },
-                    );
-                    if parried {
-                        self.players[i].parried = PARRY_FLOURISH;
-                    }
-                }
-                // The Plunge's ring reaches the creature and the small bodies
-                // too, once each, inside its live radius: what it is for is
-                // the feeling of the blow landing, and a hunt is most of the
-                // game.
-                if shadow {
-                    let reach = r.add(width);
-                    for slot in 0..MAX_MONSTERS {
-                        self.gore_for_a_share(slot, effect, 0, effect.pos, reach, Fx::ONE);
-                    }
-                    self.gore_critters_by(effect, EffectReach::Column(effect.pos, reach), Fx::ONE);
-                }
-            }
-
-            // The Reaver's shadow spinning (the Whirl): a ball round its
-            // middle, live, taking a fresh pass at everybody on its beat. Its
-            // first cut on a body marks it, once a spin.
-            EffectKind::ShadowWhirl => {
-                let every = t::whirl_every().max(1);
-                let beat = effect.age > 1 && (effect.age - 1) % every == 0;
-                if beat {
-                    effect.forget_hits();
-                }
-                let radius = effect.field_radius();
-                let mid = effect.pos.add(V3::new(
-                    Fx::ZERO,
-                    t::body_height().mul(Fx::ratio(1, 2)),
-                    Fx::ZERO,
-                ));
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, mid, radius)
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let dealt = self.cut(i, effect, mid, effect.damage());
-                    if dealt > 0 && marks_once(effect, i) {
-                        shadow::mark(&mut self.players[i]);
-                    }
-                }
-                // The creature and the small bodies are asked about an upright
-                // column, a fighter tall, centred on the ball's middle: the
-                // crosshair's point is in it, and so is a knee-high body under
-                // a whirl on the floor.
-                let low = V3::new(
-                    mid.x,
-                    mid.y.sub(t::body_height().mul(Fx::ratio(1, 2))),
-                    mid.z,
-                );
-                self.shadow_blades_on_the_creatures(effect, 0, low, radius);
-                // The small bodies on the beat (and the first frame) -- they
-                // remember a cut themselves.
-                if beat || effect.age == 1 {
-                    self.gore_critters(effect, low, radius, Fx::ONE);
-                }
-            }
-
-            // **The burst** as she collects her shadow: a thin disc round her
-            // waist, each body once, and marked.
-            EffectKind::ShadowBurst => {
-                let radius = effect.field_radius();
-                let band = t::disc_thickness();
-                let mid = effect.pos.add(V3::new(
-                    Fx::ZERO,
-                    t::body_height().mul(Fx::ratio(1, 2)),
-                    Fx::ZERO,
-                ));
-                for i in 0..MAX_PLAYERS {
-                    let q = self.players[i];
-                    let across =
-                        V3::new(q.pos.x.sub(mid.x), Fx::ZERO, q.pos.z.sub(mid.z)).flat_len();
-                    let level = mid.y.raw() >= q.pos.y.sub(band).raw()
-                        && mid.y.raw() <= q.pos.y.add(q.hurt_height()).add(band).raw();
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !level
-                        || across.raw() > radius.add(t::body_radius()).raw()
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let dealt = self.cut(i, effect, mid, effect.damage());
-                    if dealt > 0 && marks_once(effect, i) {
-                        shadow::mark(&mut self.players[i]);
-                    }
-                }
-                let low = V3::new(mid.x, mid.y.sub(band), mid.z);
-                self.shadow_blades_on_the_creatures(effect, 0, low, radius);
-                if effect.age == 1 {
-                    self.gore_critters(effect, low, radius, Fx::ONE);
-                }
-            }
-
-            // Thrown blades, each its own part: a body is cut once by each
-            // blade that reaches it, and marked once by the throw.
-            EffectKind::ShadowFan => {
-                let radius = effect.field_radius();
-                let ground = self.terrain();
-                for blade in 0..moves::reaver::blades(effect.slot) {
-                    let at = effect.fan_blade_at(blade, &ground);
-                    for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(blade, i)
-                            || !self.inside(i, at, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(blade, i);
-                        let dealt = self.cut(i, effect, at, effect.damage());
-                        if dealt > 0 && marks_once(effect, i) {
-                            shadow::mark(&mut self.players[i]);
-                        }
-                    }
-                    self.shadow_blades_on_the_creatures(effect, blade, at, radius);
-                    self.gore_critters(effect, at, radius, Fx::ONE);
-                }
-            }
-
-            // The shake: anybody **moving** through it, on the floor, is
-            // staggered once. Standing still is the answer, and it is the
-            // whole read. The eruption is `pay_out`'s, when the shake ends.
-            EffectKind::Quake => {
-                let radius = effect.field_radius().add(t::body_radius());
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    let apart = V3::new(
-                        p.pos.x.sub(effect.pos.x),
-                        Fx::ZERO,
-                        p.pos.z.sub(effect.pos.z),
-                    );
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !p.grounded
-                        || apart.flat_len().raw() > radius.raw()
-                        || p.vel.flat_len().raw() <= t::quake_still_speed().raw()
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    apply_hit(
-                        &mut self.players[i],
-                        Hit {
-                            damage: 0,
-                            hitstun: t::quake_stagger(),
-                            blockstun: t::quake_stagger(),
-                            knockback: Fx::ZERO,
-                            launch: Fx::ZERO,
-                            grabs: 0,
-                            by: effect.owner,
-                            dir: V3::ZERO,
-                            blocked: false,
-                            parried: false,
-                            interrupts: true,
-                        },
-                    );
-                }
-            }
-
-            // Broken ground: felt through the feet, every frame, by anybody
-            // crossing it. Never the one who broke it -- her own scar slowing
-            // her would make the crack a thing thrown at herself.
-            EffectKind::Rough => {
-                let radius = t::body_radius();
-                for i in 0..MAX_PLAYERS {
-                    let p = self.players[i];
-                    if self.effects_reach(i, effect.owner)
-                        && effect.roughens(p.pos, p.grounded, radius)
-                    {
-                        self.players[i].slow(t::slow_frames(), t::rough_slow());
-                    }
-                }
-            }
-
-            // A cloud of embers burns like a pillar does, on the same tick,
-            // inside the ball it occupies -- gently, because what it is for is
-            // lighting the shots that fly through it, and the burn is only
-            // what makes standing in one a mistake.
-            EffectKind::Embers => {
-                if effect.ticks_now() {
-                    let slab = effect.ember_volume();
-                    let radius = t::body_radius();
-                    let height = t::body_height();
-                    for i in 0..MAX_PLAYERS {
-                        let p = self.players[i];
-                        if self.effects_reach(i, effect.owner)
-                            && slab.contains(effect.pos, p.pos, radius, height)
-                        {
-                            self.drain(i, effect);
-                        }
-                    }
-                    self.feed_the_caster(effect, 0, effect.pos, slab.radius);
-                }
-            }
+            EffectKind::Updraft => self.blow_the_updraft(effect),
+            EffectKind::Downdraft => self.blow_the_downdraft(effect),
+            EffectKind::AirRing => self.spread_the_air_ring(effect),
+            EffectKind::FireRing | EffectKind::ShadowRing => self.spread_the_ring(effect),
+            EffectKind::ShadowWhirl => self.spin_the_whirl(effect),
+            EffectKind::ShadowBurst => self.burst_the_shadow(effect),
+            EffectKind::ShadowFan => self.throw_the_fan(effect),
+            EffectKind::Quake => self.shake_the_quake(effect),
+            EffectKind::Rough => self.drag_on_the_rough(effect),
+            EffectKind::Embers => self.burn_in_the_embers(effect),
 
             // The Air ball rolls, carries, and shrinks -- all of it in one
             // place, because each of the three reads the other two. It hurts
             // nobody. See `roll_the_ball`.
             EffectKind::AirBall => self.roll_the_ball(effect),
-
-            // The Fire carpet burns whoever touches the strip, on the tick.
-            // What it is *for* is the shot flown down it and the Thermal
-            // thrown along it; the burn is what makes it a thing in the way.
-            EffectKind::FireCarpet => {
-                self.sink_the_carpet(effect);
-                if effect.ticks_now() {
-                    let (a, b) = effect.carpet_line();
-                    let radius = effect.field_radius();
-                    for i in 0..MAX_PLAYERS {
-                        if self.effects_reach(i, effect.owner) && self.on_the_line(i, a, b, radius)
-                        {
-                            self.drain(i, effect);
-                        }
-                    }
-                    // The small bodies along the same line a fighter is held
-                    // to, and each creature where the strip passes nearest
-                    // its middle -- one burn a tick, wherever it is touched.
-                    self.gore_critters_by(effect, EffectReach::Line(a, b, radius), Fx::ONE);
-                    for slot in 0..MAX_MONSTERS {
-                        let Some(beast) = self.monsters[slot] else {
-                            continue;
-                        };
-                        let (along, _, _) =
-                            crate::math::segment_closest(a, b, beast.pos, beast.pos);
-                        let nearest = crate::math::lerp3(a, b, along);
-                        let dealt =
-                            self.gore_for_a_share(slot, effect, 0, nearest, radius, Fx::ONE);
-                        let owed = effect.leeched(dealt);
-                        self.players[effect.owner as usize].heal(owed);
-                    }
-                }
-            }
-
-            // The Fire fountain: its first frames are the burst at her feet,
-            // the move's own hit once per body; after that a wash of fire
-            // standing where she took off, burning on the tick.
-            EffectKind::Fountain => {
-                let wash = effect.fountain_volume();
-                let (radius, height) = (t::body_radius(), t::body_height());
-                if effect.age <= t::fountain_burst() {
-                    let burst = effect.source().radius;
-                    for i in 0..MAX_PLAYERS {
-                        if self.effects_reach(i, effect.owner)
-                            && !effect.already_hit(0, i)
-                            && self.inside(i, effect.pos, burst)
-                        {
-                            effect.take_hit(0, i);
-                            self.cut(i, effect, effect.pos, effect.source().damage);
-                        }
-                    }
-                    self.gore_the_creature(effect, 0, effect.pos, burst);
-                } else if effect.ticks_now() {
-                    for i in 0..MAX_PLAYERS {
-                        let p = self.players[i];
-                        if self.effects_reach(i, effect.owner)
-                            && wash.contains(effect.pos, p.pos, radius, height)
-                        {
-                            self.drain(i, effect);
-                        }
-                    }
-                }
-            }
-
-            // The bolt. Straight out along the line and spent on the first
-            // body it reaches: the cut lands and the bleed opens, and from
-            // then on the victim's own feet make the pools. A guarded bolt is
-            // still spent -- it hit something -- and opens nothing.
-            EffectKind::Haemorrhage => {
-                let at = effect.bolt_at();
-                let radius = effect.field_radius();
-                let mut spent = false;
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, at, radius)
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let dealt = self.cut(i, effect, at, effect.source().damage);
-                    if dealt > 0 {
-                        self.players[i].bleed(effect.owner, t::bleed_lasts());
-                    }
-                    spent = true;
-                }
-                // **The creature bleeds** (2026-10-09): what the bolt cuts on
-                // it opens a bleed, ticking and spilling under it as a
-                // fighter's does. See `World::bleed_the_creatures`.
-                let cut = self.gore_each(effect, 0, at, radius, Fx::ONE);
-                for (slot, dealt) in cut.iter().enumerate() {
-                    if *dealt > 0 {
-                        spent = true;
-                        if t::bleed_on_creatures() {
-                            if let Some(beast) = self.monsters[slot].as_mut() {
-                                beast.bleeding = beast.bleeding.max(t::bleed_lasts());
-                                beast.bled_by = effect.owner;
-                            }
-                        }
-                    }
-                }
-                if self.gore_critters(effect, at, radius, Fx::ONE) > 0 {
-                    spent = true;
-                }
-                if spent {
-                    effect.age = effect.life;
-                }
-            }
-
-            // **Binary's twin stars** (2026-10-12): round her, live. Each
-            // strikes a body it passes through once a window -- the dark star
-            // (part 0) curses, the light star (part 1) purges at the power the
-            // stars were raised with, her lower bar.
-            EffectKind::Stars => {
-                let owner = effect.owner as usize;
-                let o = self.players[owner];
-                if o.health <= 0 {
-                    effect.age = effect.life;
-                    return;
-                }
-                effect.home = V3::new(
-                    o.pos.x,
-                    o.pos.y.add(t::body_height().mul(Fx::ratio(1, 2))),
-                    o.pos.z,
-                );
-                if effect.age % t::binary_every().max(1) == 0 {
-                    effect.forget_hits();
-                }
-                let radius = effect.field_radius();
-                for star in 0..2 {
-                    let at = effect.star_at(star);
-                    for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(star, i)
-                            || !self.inside(i, at, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(star, i);
-                        let dealt = self.cut(i, effect, at, effect.damage());
-                        if dealt > 0 {
-                            dual::landed_a_hit(&mut self.players[owner]);
-                            if star == 0 {
-                                let v = &mut self.players[i];
-                                dual::lay_curse(&mut v.curse, &mut v.curse_clock, owner, 1);
-                            } else {
-                                purge_the_fighter(&mut self.players, owner, i, effect.power);
-                            }
-                        }
-                    }
-                    let cut = self.gore_each(effect, star, at, radius, Fx::ONE);
-                    for (slot, dealt) in cut.iter().enumerate() {
-                        if *dealt > 0 {
-                            if let Some(mut beast) = self.monsters[slot] {
-                                dual::landed_a_hit(&mut self.players[owner]);
-                                if star == 0 {
-                                    dual::lay_curse(
-                                        &mut beast.curse,
-                                        &mut beast.curse_clock,
-                                        owner,
-                                        1,
-                                    );
-                                } else {
-                                    purge_the_creature(
-                                        &mut beast,
-                                        &mut self.players[owner],
-                                        effect.power,
-                                    );
-                                }
-                                self.monsters[slot] = Some(beast);
-                            }
-                        }
-                    }
-                    // A critter is knee-high: the star passes over it at her
-                    // waist, so for the small bodies its strike is a column
-                    // up from the floor through it (bestiary A1).
-                    let floor = effect.home.y.sub(t::body_height().mul(Fx::ratio(1, 2)));
-                    self.gore_critters(effect, V3::new(at.x, floor, at.z), radius, Fx::ONE);
-                }
-            }
-
-            // **The Abyss** (2026-10-12): a black sun. Whoever is under it is
-            // pinned where they stand, ticks, drains back to her, and gains a
-            // curse stack every `abyss, curses every`; on its last frame it
-            // collapses in one more blow. It drags nobody anywhere.
-            EffectKind::Abyss => {
-                let radius = effect.field_radius();
-                let owner = effect.owner as usize;
-                let cursing = effect.age % t::abyss_curse_every().max(1) == 0;
-                // The last frame the effect is applied on: it is gone before
-                // `apply_effect` is asked on the next.
-                let collapsing = effect.age.saturating_add(1) >= effect.life;
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner) || !self.inside(i, effect.pos, radius) {
-                        continue;
-                    }
-                    if !self.players[i].untouchable() {
-                        self.players[i].slow(2, t::root_slow());
-                    }
-                    if effect.ticks_now() {
-                        let dealt = self.cut(i, effect, effect.pos, effect.damage());
-                        if dealt > 0 {
-                            self.players[owner].heal(effect.leeched(dealt));
-                            dual::landed_a_hit(&mut self.players[owner]);
-                        }
-                    }
-                    if cursing && !self.players[i].untouchable() {
-                        let v = &mut self.players[i];
-                        dual::lay_curse(&mut v.curse, &mut v.curse_clock, owner, 1);
-                    }
-                    if collapsing {
-                        let dealt = self.cut(i, effect, effect.pos, t::abyss_collapse());
-                        if dealt > 0 {
-                            dual::landed_a_hit(&mut self.players[owner]);
-                        }
-                    }
-                }
-                for slot in 0..crate::monster::MAX_MONSTERS {
-                    let Some(mut beast) = self.monsters[slot] else {
-                        continue;
-                    };
-                    if !beast.alive()
-                        || beast
-                            .part_struck(effect.pos, radius, t::body_height())
-                            .is_none()
-                    {
-                        continue;
-                    }
-                    root_the_creature(&mut beast, 2);
-                    if cursing {
-                        dual::lay_curse(&mut beast.curse, &mut beast.curse_clock, owner, 1);
-                    }
-                    self.monsters[slot] = Some(beast);
-                }
-                if effect.ticks_now() {
-                    let cut = self.gore_each(effect, 0, effect.pos, radius, Fx::ONE);
-                    for dealt in cut.iter() {
-                        if *dealt > 0 {
-                            self.players[owner].heal(effect.leeched(*dealt));
-                            dual::landed_a_hit(&mut self.players[owner]);
-                        }
-                    }
-                    // A tick is a fresh pass at the animal.
-                    effect.forget_hits();
-                    self.gore_critters(effect, effect.pos, radius, Fx::ONE);
-                }
-                if collapsing {
-                    effect.forget_hits();
-                    let share = Fx::ratio(t::abyss_collapse(), effect.damage().max(1));
-                    self.gore_each(effect, 0, effect.pos, radius, share);
-                }
-            }
-
-            // **A burst** (2026-10-12): one frame of hitting in a disc, at
-            // whoever is inside it, once; the rest of its life is the picture.
-            // Which burst it is is its slot. The Shadowstep's arrival lays its
-            // curse; Phase's flash is only light; Judgement's outer columns
-            // -- `banked` of them round `pos`, `judgement, columns stand
-            // apart` out -- purge like the middle one; Apotheosis purges every
-            // curse in it at the top of her power.
-            EffectKind::Burst => {
-                if effect.age != 1 {
-                    return;
-                }
-                let owner = effect.owner as usize;
-                let radius = effect.field_radius();
-                let apotheosis = effect.slot == crate::effects::APOTHEOSIS;
-                let damage = if apotheosis {
-                    t::apotheosis_damage()
-                } else {
-                    effect.damage()
-                };
-                let centres: [Option<V3>; crate::effects::BURST_CENTRES] =
-                    std::array::from_fn(|k| effect.burst_at(k));
-                for at in centres.into_iter().flatten() {
-                    for i in 0..MAX_PLAYERS {
-                        // Judgement's middle column is the move's own blow: a
-                        // fighter it already reaches is not struck again by
-                        // the ring round it.
-                        let in_the_middle = effect.slot == moves::dual::JUDGEMENT
-                            && self.inside(i, effect.pos, radius);
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(0, i)
-                            || in_the_middle
-                            || !self.inside(i, at, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(0, i);
-                        let dealt = self.cut(i, effect, at, damage);
-                        if dealt > 0 {
-                            dual::landed_a_hit(&mut self.players[owner]);
-                        }
-                        if apotheosis {
-                            purge_the_fighter(&mut self.players, owner, i, t::depth_ceiling());
-                        } else if dealt > 0 {
-                            spell_lands_on_fighter(&mut self.players, owner, i, effect.slot);
-                        }
-                    }
-                    let share = Fx::ratio(damage, effect.damage().max(1));
-                    let cut = self.gore_each(effect, 0, at, radius, share);
-                    for (slot, dealt) in cut.into_iter().enumerate() {
-                        let Some(mut beast) = self.monsters[slot] else {
-                            continue;
-                        };
-                        let inside = beast.alive()
-                            && beast.part_struck(at, radius, t::body_height()).is_some();
-                        if apotheosis && inside {
-                            purge_the_creature(
-                                &mut beast,
-                                &mut self.players[owner],
-                                t::depth_ceiling(),
-                            );
-                        } else if dealt > 0 {
-                            dual::landed_a_hit(&mut self.players[owner]);
-                            spell_lands_on_creature(
-                                &mut beast,
-                                &mut self.players,
-                                owner,
-                                effect.slot,
-                            );
-                        }
-                        self.monsters[slot] = Some(beast);
-                    }
-                    let reach = EffectReach::Column(at, radius);
-                    if self.gore_bred_by(effect, reach, share) > 0 {
-                        dual::landed_a_hit(&mut self.players[owner]);
-                        if !apotheosis {
-                            landed_by_the_mage(&mut self.players[owner], effect.slot);
-                        }
-                    }
-                    self.gore_the_pack_by(effect, reach, share);
-                }
-            }
-
-            // **A sigil** (2026-10-12): consecrated ground. Anybody else
-            // standing in it burns on the tick; her own ward is the world's
-            // business once a frame (`step_spellbook`), not the sigil's.
-            EffectKind::Sigil => {
-                if !effect.ticks_now() {
-                    return;
-                }
-                // A burn, not a blow: Judgement's field's `drain`, which hurts
-                // and does not stun.
-                let radius = effect.field_radius();
-                for i in 0..MAX_PLAYERS {
-                    if self.effects_reach(i, effect.owner) && self.inside(i, effect.pos, radius) {
-                        self.drain(i, effect);
-                    }
-                }
-                effect.forget_hits();
-                self.feed_the_caster(effect, 0, effect.pos, radius);
-            }
-
-            // The Blood nova: on its first frame, everyone inside is hurt and
-            // thrown outward from where she stood; the creature is hurt.
-            EffectKind::Nova => {
-                if effect.age != 1 {
-                    return;
-                }
-                let radius = effect.field_radius();
-                let centre = V3::new(
-                    effect.pos.x,
-                    effect.pos.y.add(t::body_height().mul(Fx::ratio(1, 2))),
-                    effect.pos.z,
-                );
-                // What it is worth: the Tides' tier, a burst's own number
-                // when it carries one (an exploding stain), or the row's.
-                let blow = nova_blow(effect);
-                for i in 0..MAX_PLAYERS {
-                    if self.effects_reach(i, effect.owner) && self.inside(i, centre, radius) {
-                        self.cut(i, effect, effect.pos, blow);
-                    }
-                }
-                let share = Fx::ratio(blow, effect.damage().max(1));
-                self.gore_each(effect, 0, effect.pos, radius, share);
-                self.gore_critters(effect, effect.pos, radius, share);
-            }
-
-            // The Nail: the Haemorrhage's flight, spent on the first body it
-            // reaches. In the air, that body is pinned; on the floor, hit.
-            EffectKind::Nail => {
-                let at = effect.bolt_at();
-                let radius = effect.field_radius();
-                let mut spent = false;
-                for i in 0..MAX_PLAYERS {
-                    if !self.effects_reach(i, effect.owner)
-                        || effect.already_hit(0, i)
-                        || !self.inside(i, at, radius)
-                    {
-                        continue;
-                    }
-                    effect.take_hit(0, i);
-                    let aloft = !self.players[i].grounded;
-                    let dealt = self.cut(i, effect, at, effect.source().damage);
-                    if dealt > 0 && aloft && t::nail_pin() > 0 {
-                        let q = &mut self.players[i];
-                        q.seized(NAILED, t::nail_pin(), 0);
-                        q.vel = V3::ZERO;
-                        q.grounded = false;
-                    }
-                    spent = true;
-                }
-                if self.gore_the_creature(effect, 0, at, radius) > 0 {
-                    spent = true;
-                }
-                if spent {
-                    effect.age = effect.life;
-                }
-            }
-
-            EffectKind::Grasp => {
-                let radius = effect.field_radius();
-                for arm in 0..GRASP_ARMS {
-                    let at = effect.arm_at(arm);
-                    for i in 0..MAX_PLAYERS {
-                        if !self.effects_reach(i, effect.owner)
-                            || effect.already_hit(arm, i)
-                            || !self.inside(i, at, radius)
-                        {
-                            continue;
-                        }
-                        effect.take_hit(arm, i);
-                        let dealt = self.cut(i, effect, at, effect.source().damage);
-                        let owed = effect.leeched(dealt);
-                        self.players[effect.owner as usize].heal(owed);
-                        // Caught by every one of them. The arms close, hold you
-                        // where they closed, and then drag you back to the
-                        // caster -- see `drag_the_held`.
-                        //
-                        // **The grab waits for all four**, and that is not a
-                        // choice about flavour. A grab hauls its victim toward
-                        // the caster, so one applied by the first arm to connect
-                        // would pull them out from under the other three -- the
-                        // bottom pair land a frame before the top pair -- and
-                        // the catch would cancel itself.
-                        if effect.parts_landed(i, GRASP_ARMS) == GRASP_ARMS {
-                            let caught = effect.source().grabs;
-                            if caught > 0 {
-                                self.players[i].seized(effect.owner, caught, t::grasp_bind());
-                            }
-                            // Somebody is in the arms, so they are not free to
-                            // pull on anything else.
-                            self.players[effect.owner as usize].haul = 0;
-                        }
-                    }
-                    let dealt = self.gore_the_creature(effect, arm, at, radius);
-                    let owed = effect.leeched(dealt);
-                    self.players[effect.owner as usize].heal(owed);
-                }
-            }
+            EffectKind::FireCarpet => self.burn_on_the_carpet(effect),
+            EffectKind::Fountain => self.run_the_fountain(effect),
+            EffectKind::Haemorrhage => self.run_the_haemorrhage(effect),
+            EffectKind::Stars => self.turn_the_stars(effect),
+            EffectKind::Abyss => self.open_the_abyss(effect),
+            EffectKind::Burst => self.run_the_burst(effect),
+            EffectKind::Sigil => self.light_the_sigil(effect),
+            EffectKind::Nova => self.burst_the_nova(effect),
+            EffectKind::Nail => self.drive_the_nail(effect),
+            EffectKind::Grasp => self.close_the_grasp(effect),
         }
     }
 
@@ -18639,16 +17107,6 @@ impl World {
         }
         dealt
     }
-}
-
-/// The shape an effect reaches a small body with: an upright column on the
-/// floor (a field, a burst, a blade's bubble), a line (a tether looking for
-/// something), or a level blade's slab (the Guillotine).
-#[derive(Clone, Copy)]
-enum EffectReach {
-    Column(V3, Fx),
-    Line(V3, V3, Fx),
-    Slab(V3, V3, Fx, Fx),
 }
 
 /// Bind a grabbed fighter, then haul them to their captor's arm's length.
@@ -20015,19 +18473,8 @@ impl World {
             &self.terrain(),
         );
         let field = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let beast = self.monsters;
-        let crowd = self.critters;
-        let scene = Scene {
-            stones: &field,
-            players: &seen,
-            effects: &effects,
-            quarry: &beast,
-            critters: &crowd,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&field, &ground);
         // **Everything on the line, at once** (2026-10-18): every stone and
         // every fire up to the first wall, so a stone in front of another
         // no longer takes the shot meant for the one behind it.
@@ -20107,19 +18554,8 @@ impl World {
             &self.terrain(),
         );
         let field = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let beast = self.monsters;
-        let crowd = self.critters;
-        let scene = Scene {
-            stones: &field,
-            players: &seen,
-            effects: &effects,
-            quarry: &beast,
-            critters: &crowd,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&field, &ground);
         // Every stone and every fire on the line, as the beam's (2026-10-18).
         let (met, n) = aim::every_along(beam, m.radius, i as u8, &scene, bolt::targets());
 
@@ -20234,19 +18670,8 @@ impl World {
         let p = self.players[i];
         let m = moves::get(p.class, SLOT_COMMITTED);
         let field = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let beast = self.monsters;
-        let crowd = self.critters;
-        let scene = Scene {
-            stones: &field,
-            players: &seen,
-            effects: &effects,
-            quarry: &beast,
-            critters: &crowd,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&field, &ground);
         // Along the floor it was raised on: stopped at an edge rather than
         // run off it into the floor below (`aim::kept_along`), and at a wall.
         let path = aim::kept_along(p.aim_path, &scene);
@@ -22015,17 +20440,8 @@ impl World {
         let mut links = [None::<(V3, V3)>; 6];
         {
             let stones = stones::gather(&self.players);
-            let seen = self.players;
-            let effects = self.effects;
-            let scene = aim::Scene {
-                stones: &stones,
-                players: &seen,
-                effects: &effects,
-                quarry: &self.monsters,
-                critters: &self.critters,
-                bred: self.bred_view(),
-                arena: &self.terrain(),
-            };
+            let ground = self.terrain();
+            let scene = self.scene(&stones, &ground);
             let cloud = aim::overhead(near);
             let first = near;
             let (mut from, mut near, mut reach) = (cloud, near, t::chain_first());
@@ -22069,17 +20485,8 @@ impl World {
     /// or the whole path. The question the ray and the flare both ask.
     fn first_on_the_line(&self, i: usize, path: aim::Path, radius: Fx, terrain: bool) -> Fx {
         let stones = stones::gather(&self.players);
-        let seen = self.players;
-        let effects = self.effects;
-        let scene = aim::Scene {
-            stones: &stones,
-            players: &seen,
-            effects: &effects,
-            quarry: &self.monsters,
-            critters: &self.critters,
-            bred: self.bred_view(),
-            arena: &self.terrain(),
-        };
+        let ground = self.terrain();
+        let scene = self.scene(&stones, &ground);
         let mut targets = aim::Targets::none()
             .fighters(self.pvp())
             .spare(self.allies(i))
