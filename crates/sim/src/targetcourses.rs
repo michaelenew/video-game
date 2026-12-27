@@ -175,24 +175,24 @@ pub static COURSES: [Course; 22] = [
         slug: "sword",
         name: "The sword",
         class: Class::Champion,
-        line: "Rush, cut, cut, hold the third. Spear jump, cut. Rush.",
+        line: "Jump, cut, cut, hold the third. Spear jump, cut. Jump, cut.",
         start: (-2700, 0),
         face: (0, 0),
-        // The route, one way down the yard.
+        // The route, one way down the yard, on the clicks alone.
         targets: &[
-            // Rush, hop out of it, cut: A, high.
-            one(&[SWORD], -1280, 430, 220),
+            // Walk in, jump, cut: A, high.
+            one(&[SWORD], -1950, 430, 270),
             // Cut again on the way down: B.
-            one(&[SWORD], -670, 130, 340),
-            // The third, held: the blade's run through C gives the Rush back.
-            one(&[SWORD], 150, 0, -270),
+            one(&[SWORD], -1520, 130, 430),
+            // The third, held: the blade's run through C.
+            one(&[SWORD], -700, 0, -200),
             // The spear jump from the run's end, and a cut at the top: D.
-            one(&[SWORD], 1210, 750, 30),
-            // Land, Rush, cut: E.
-            one(&[SWORD], 2500, 0, 230),
+            one(&[SWORD], 550, 750, -280),
+            // Land, jump, cut: E.
+            one(&[SWORD], 1790, 430, -320),
         ],
         sections: &[],
-        measured: 242,
+        measured: 285,
     },
     Course {
         slug: "hammer",
