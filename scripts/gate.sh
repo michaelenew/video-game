@@ -13,19 +13,34 @@
 # compiling, and the tests fill what is left. They keep separate build
 # directories, so no step waits for another's lock.
 #
+# One gate at a time on a machine: a second waits for the first. The tests give
+# way to anything else that wants a core, and only building waits for a turn
+# (scripts/cargo.sh), so a short test need not wait for a gate to end. The
+# budgets keep the turn while they run: nothing is built beside them.
+#
 # A missed frame budget is reported on its own line and fails nothing, as in
 # versus-check (docs/world/decisions/0004_an_honest_timing_gate.md); rerun
 # `./scripts/test-all.py --timed` with nothing else running to judge it.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p target
+main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
+mkdir -p "$main/target"
+if command -v flock >/dev/null; then
+  exec 8>>"$main/target/.gating"
+  if ! flock -n 8; then
+    echo "gate: another gate is running on this machine; waiting for it"
+    flock 8
+    echo "gate: waited $SECONDS s"
+  fi
+fi
 start=$SECONDS
 fails=()
 
 step() { # step <name> <log> <command...>
   local name="$1" log="$2" from=$SECONDS
   shift 2
-  if "$@" >"$log" 2>&1; then
+  if "$@" >"$log" 2>&1 8>&-; then
     echo "gate: $name ok, $((SECONDS - from)) s"
   else
     echo "gate: $name FAILED, $((SECONDS - from)) s: $log"
@@ -36,6 +51,7 @@ step() { # step <name> <log> <command...>
 
 side() {
   local bad=0
+  export CARGO_NO_WAIT=1 # beside our own tests, whose build has the turn
   step lint target/gate-lint.log ./scripts/cargo.sh clippy --workspace --all-targets || bad=1
   step "browser check" target/gate-wasm.log \
     ./scripts/cargo.sh check -p game --target wasm32-unknown-unknown || bad=1
@@ -50,10 +66,17 @@ beside=$!
 # run again (scripts/test-all.py, --changed). GATE_ALL=1 runs every one.
 unchanged=(--changed)
 [ "${GATE_ALL:-0}" = 1 ] && unchanged=()
-step tests target/gate-tests.log ./scripts/test-all.py --not-timed ${unchanged[@]+"${unchanged[@]}"} || fails+=(tests)
+step tests target/gate-tests.log nice -n 10 ./scripts/test-all.py --not-timed ${unchanged[@]+"${unchanged[@]}"} || fails+=(tests)
 tail -n 16 target/gate-tests.log | grep -E "^ |^slowest|^test-all"
 wait "$beside" || fails+=("lint or browser check")
-if step "frame budgets" target/gate-timing.log ./scripts/test-all.py --timed --workspace; then
+budgets() {
+  if command -v flock >/dev/null; then
+    CARGO_NO_WAIT=1 flock -o "$main/target/.building" ./scripts/test-all.py --timed --workspace
+  else
+    ./scripts/test-all.py --timed --workspace
+  fi
+}
+if step "frame budgets" target/gate-timing.log budgets; then
   echo "TIMING: OK"
 else
   echo "TIMING: MISS (reported, not a failure)"
