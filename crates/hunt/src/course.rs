@@ -238,11 +238,11 @@ impl Runner {
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
-        // **The Champion's walker makes the blows a target asks for** (tap,
+        // **The Champion's and the Reaver's walker make the blows a target asks for** (tap,
         // held, in the air) and moves by walking and jumping only: no takeoff
         // (a jump and a click as one move), no run-through of a held third,
         // no spear jump.
-        let walker = !good && class == Class::Champion;
+        let walker = !good && matches!(class, Class::Champion | Class::ShadowReaver);
         if mark.using == Use::Beat {
             // When to press is found by trying: the beat is a stretch of it.
             for button in buttons {
