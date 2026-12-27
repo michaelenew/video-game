@@ -198,78 +198,81 @@ pub static COURSES: [Course; 22] = [
         slug: "hammer",
         name: "The hammer",
         class: Class::Champion,
-        line: "Rush, three hammer blows, each post. Then hold it for the ring.",
+        line: "Jump and hammer, hammer, hold the third. Spear jump, hammer. Hammer, then hold.",
         start: (-2700, 0),
         face: (0, 0),
-        // The route, one way down the yard: a string on each post.
+        // The route: five legs on the clicks, turning each way.
         targets: &[
-            // Rush, three blows of the string; the third gives the Rush back.
-            heavy(-1730, 0),
-            // Rush, three blows.
-            heavy(-540, 0),
-            // Rush, three blows: it stands in the middle of the ring to come.
-            heavy(650, 0),
+            // Jump, hammer: A, high.
+            one(&[HAMMER], -1970, 420, 330),
+            // Land, hammer: B.
+            one(&[HAMMER], -1660, 0, 480),
+            // Hold the third: the leap turns north onto C.
+            one(&[HAMMER], -360, 0, -250),
+            // The spear jump, turning back; the hammer at the top: D.
+            one(&[HAMMER], 1250, 700, 100),
+            // Land, turn, hammer: E, in the middle of the ring to come.
+            one(&[HAMMER], 2130, 0, 110),
             // Held: one slam takes all eight.
-            stud(950, 0),
-            stud(862, 212),
-            stud(650, 300),
-            stud(438, 212),
-            stud(350, 0),
-            stud(438, -212),
-            stud(650, -300),
-            stud(862, -212),
+            stud(2430, 110),
+            stud(2342, 322),
+            stud(2130, 410),
+            stud(1918, 322),
+            stud(1830, 110),
+            stud(1918, -102),
+            stud(2130, -190),
+            stud(2342, -102),
         ],
         sections: &[],
-        measured: 550,
+        measured: 442,
     },
     Course {
         slug: "spear",
         name: "The spear",
         class: Class::Champion,
-        line: "Jab, lunge. Vault the wall. Spear jump. Rush in.",
-        start: (-2700, -800),
+        line: "Jab, lunge, hold the third. Spear jump, spear. Jab.",
+        start: (-2700, 0),
         face: (0, 0),
-        // The route, one way down the north side, over the wall.
+        // The route: five legs on the clicks, turning each way.
         targets: &[
-            // Rush, jab; then the lunge, the second blow: A takes both.
-            Target {
-                at: [-1720, 40, -800],
-                size: [80, 120],
-                marks: &[SPEAR, SPEAR],
-                blows: 2,
-                mend: 0,
-                wave: 0,
-            },
-            // Rush, the pole in the floor, over the wall: the spear at the top.
-            one(&[SPEAR], -380, 610, -700),
-            // Land, the spear jump, the spear at the top again.
-            one(&[SPEAR], 1800, 650, -700),
-            // Land, Rush, stab.
-            one(&[SPEAR], 2870, 40, 200),
+            // Walk in, jab: A.
+            one(&[SPEAR], -2110, 40, 290),
+            // The lunge, the second blow: B.
+            one(&[SPEAR], -1650, 40, 490),
+            // Hold the third, aimed past C: the spear is thrown, he follows it.
+            one(&[SPEAR], -100, 40, -440),
+            // The spear jump, turning back; the spear at the top: D.
+            one(&[SPEAR], 960, 650, -200),
+            // Land, turn, jab: E.
+            one(&[SPEAR], 2240, 40, -120),
         ],
         sections: &[],
-        measured: 322,
+        measured: 315,
     },
     Course {
         slug: "together",
         name: "All three",
         class: Class::Champion,
-        line: "Sword, sword, hammer. Spear jump, cut. Vault, spear. Rush, hammer.",
-        start: (-2700, 800),
+        line: "Sword, sword, hammer. Spear jump, cut. Jab, lunge, hold. Spear jump, hammer.",
+        start: (-2700, 0),
         face: (0, 0),
-        // The route, one way: every move in one line.
+        // The route: all three weapons, turning each way, clicks only.
         targets: &[
-            // Rush; sword, sword, hammer: the post breaks on the third.
-            mending(-1700, 800),
-            // The spear jump from the post, over the low top: the sword.
-            one(&[SWORD], -1050, 790, 270),
-            // Rush, the pole in the floor: the spear at the top.
-            one(&[SPEAR], 900, 670, 0),
-            // Land, Rush, hammer.
-            one(&[HAMMER], 2710, 40, 470),
+            // Walk in: sword, sword, hammer, and the post breaks on the third.
+            mending(-2140, 270),
+            // The spear jump from the post, a cut at the top: B.
+            one(&[SWORD], -1260, 790, 0),
+            // Land and jab: C.
+            one(&[SPEAR], -210, 40, -50),
+            // The lunge, the second blow: D.
+            one(&[SPEAR], 120, 40, 140),
+            // Hold the third, aimed past E: the spear is thrown, he follows it.
+            one(&[SPEAR], 1600, 40, 300),
+            // Turn, the spear jump again, the hammer at the top: F.
+            one(&[HAMMER], 2750, 800, -940),
         ],
         sections: &[],
-        measured: 325,
+        measured: 441,
     },
     Course {
         slug: "reave",

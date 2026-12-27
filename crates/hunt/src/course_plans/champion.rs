@@ -19,11 +19,13 @@ pub const E: u16 = Input::MECHANIC;
 const TURN: i32 = 1400;
 
 /// What the walker tries beyond the plain presses: the spear jump and then
-/// the sword at the top of it, for a cut's target no jump reaches.
+/// the sword or the hammer at the top of it, for a target no jump reaches.
 pub fn gestures(mark: Mark) -> Vec<Gesture> {
-    if mark.click != Some(Click::Left) {
-        return Vec::new();
-    }
+    let button = match mark.click {
+        Some(Click::Left) => L,
+        Some(Click::Middle) => M,
+        _ => return Vec::new(),
+    };
     [24, 30, 36]
         .into_iter()
         .map(|at| Gesture {
@@ -36,7 +38,7 @@ pub fn gestures(mark: Mark) -> Vec<Gesture> {
             walk: false,
             floor: false,
             through: false,
-            then: Some(Then { at, button: L }),
+            then: Some(Then { at, button }),
         })
         .collect()
 }
@@ -100,70 +102,62 @@ static SWORD: Script = Script {
 
 static HAMMER: Script = Script {
     press: &[
-        (0, 20, W),
-        (0, 2, E),
-        (18, 2, M),
-        (64, 2, M),
-        (116, 2, M),
-        (156, 30, W),
-        (156, 2, E),
-        (188, 2, M),
-        (234, 2, M),
-        (286, 2, M),
-        (326, 30, W),
-        (326, 2, E),
-        (358, 2, M),
-        (404, 2, M),
-        (456, 2, M),
-        (518, 40, M),
+        (0, 362, W),
+        (20, 14, SPACE),
+        (36, 2, M),
+        (92, 2, M),
+        (134, 40, M),
+        (236, 14, SPACE),
+        (236, 2, R),
+        (268, 2, M),
+        (340, 2, M),
+        (414, 40, M),
     ],
-    look: &[(0, 0, 0)],
+    look: &[
+        (0, 25, 0),
+        (126, -30, -2500),
+        (200, -30, 0),
+        (228, 20, 0),
+        (322, -20, 0),
+    ],
 };
 
 static SPEAR: Script = Script {
     press: &[
-        (0, 20, W),
-        (0, 2, E),
-        (16, 2, R),
-        (48, 2, R),
-        (96, 2, E),
-        (99, 2, R),
-        (96, 96, W),
-        (128, 2, R),
-        (214, 14, SPACE),
-        (214, 2, R),
-        (214, 90, W),
-        (246, 2, R),
-        (308, 2, E),
-        (312, 2, R),
+        (0, 600, W),
+        (36, 2, R),
+        (70, 2, R),
+        (106, 40, R),
+        (196, 14, SPACE),
+        (196, 2, R),
+        (228, 2, R),
+        (304, 2, R),
     ],
-    look: &[(0, 0, 0), (97, 0, -10000), (102, 0, 0), (296, 70, 0)],
+    look: &[(0, 25, 0), (98, -30, -2000), (186, 20, 0), (284, -25, 0)],
 };
 
 static TOGETHER: Script = Script {
     press: &[
-        (0, 20, W),
-        (0, 2, E),
-        (18, 2, L),
-        (52, 2, L),
-        (90, 2, M),
-        (122, 14, SPACE),
-        (122, 2, R),
-        (122, 80, W),
-        (156, 2, L),
-        (204, 2, E),
-        (207, 2, R),
-        (204, 96, W),
-        (236, 2, R),
-        (290, 24, W),
-        (290, 2, E),
-        (304, 2, M),
+        (0, 38, W),
+        (36, 2, L),
+        (70, 2, L),
+        (108, 2, M),
+        (142, 600, W),
+        (142, 14, SPACE),
+        (142, 2, R),
+        (176, 2, L),
+        (232, 2, R),
+        (266, 2, R),
+        (302, 40, R),
+        (382, 14, SPACE),
+        (382, 2, R),
+        (416, 2, M),
     ],
     look: &[
-        (0, 0, 0),
-        (112, -35, 0),
-        (200, 35, 0),
-        (205, 35, -10000),
-        (210, 35, 0),
+        (0, 25, 0),
+        (134, -15, 0),
+        (220, 30, 0),
+        (294, 6, -2000),
+        (368, -55, 0),
     ],
 };
