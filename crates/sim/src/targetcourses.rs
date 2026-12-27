@@ -291,17 +291,18 @@ pub static COURSES: [Course; 22] = [
         line: "Middle click throws. Space and middle click tumbles: up to the high ones.",
         start: (-2500, 0),
         face: (0, 0),
-        // The route: throw at A; dash the length of the yard and tumble over
-        // B and C; dash back for the fan at D and the last tumble at E.
+        // The script: throw at A; shadow ahead, dash, jump out and fan B;
+        // land, tumble and cut down C; throw at D; shadow ahead, dash, throw
+        // at E.
         targets: &[
-            one(&[THROWN], -1900, 40, 200),
-            one(&[TUMBLED], 500, 250, 0),
-            one(&[TUMBLED], 2200, 300, 300),
-            one(&[THROWN_AIR], -400, 40, -200),
-            one(&[TUMBLED], -2200, 350, -200),
+            one(&[THROWN], -1300, 40, 0),
+            one(&[THROWN_AIR], -550, 120, 0),
+            one(&[TUMBLED], 750, 0, 0),
+            one(&[THROWN], 2000, 40, 0),
+            one(&[THROWN], 2600, 40, 0),
         ],
         sections: &[],
-        measured: 478,
+        measured: 310,
     },
     Course {
         slug: "shadow",
@@ -310,18 +311,17 @@ pub static COURSES: [Course; 22] = [
         line: "Right click sends your shadow: it cuts when you cut. Jump and right click: it whirls.",
         start: (-2500, 0),
         face: (0, 0),
-        // The route: send the shadow and whirl at A; dash to it, on to B
-        // behind the first wall, cut from the shadow; dash the length of the
-        // yard to whirl C; dash home to D.
+        // The script: jump and whirl A; dash to the shadow, jump out and dive
+        // B; send it on and cut: C by her, D by the shadow; dash to it, cut E.
         targets: &[
-            one(&[WHIRLED], -1700, 40, -100),
-            post(&[BLADE], -340, -500),
-            post(&[BLADE], -340, -700),
-            one(&[WHIRLED], 1800, 40, 300),
-            one(&[WHIRLED], -600, 40, 900),
+            one(&[WHIRLED], -1630, 40, 0),
+            one(&[DIVE], -200, 0, 0),
+            one(&[BLADE], 130, 40, 0),
+            one(&[BLADE], 950, 40, 0),
+            one(&[BLADE], 1060, 40, 0),
         ],
         sections: &[],
-        measured: 468,
+        measured: 229,
     },
     Course {
         slug: "mark_and_cut",
@@ -330,16 +330,16 @@ pub static COURSES: [Course; 22] = [
         line: "Two blades (middle click), then the cut (left click). Do not stop.",
         start: (-2500, 0),
         face: (0, 0),
-        // The route: two blades and the cut at A; shadow dash and jump the
-        // length of the yard to B; the same back to C; and again to D.
+        // The script: two blades at A, shadow ahead, dash, cut A; the same on
+        // to B and to C; one last throw at D.
         targets: &[
-            marked(-1900, 200),
-            marked(900, 0),
-            marked(-1800, -200),
-            marked(1500, 200),
+            marked(-1260, 0),
+            marked(-150, 0),
+            marked(950, 0),
+            one(&[THROWN], 2100, 40, 0),
         ],
         sections: &[],
-        measured: 521,
+        measured: 411,
     },
     Course {
         slug: "dark",
