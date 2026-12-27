@@ -962,7 +962,7 @@ pub static COURSES: [Course; 27] = [
         slug: "climb",
         name: "The climb",
         class: Class::BloodMage,
-        line: "Raise a spike with the middle button, then use Space and the middle button to rise up onto the low top.",
+        line: "Raise a spike with the middle button, stand on its pool, then press Space with the middle button to be thrown up.",
         start: (-1000, -100),
         face: (100, -400),
         targets: &[
@@ -985,7 +985,7 @@ pub static COURSES: [Course; 27] = [
             Section {
                 at: (-1000, -100),
                 face: (100, -400),
-                line: "Raise a spike with the middle button, then use Space and the middle button to rise up onto the low top.",
+                line: "Raise a spike with the middle button, stand on its pool, then press Space with the middle button to be thrown up.",
                 fails: &[],
                 hints: &[],
             },
