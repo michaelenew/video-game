@@ -321,6 +321,107 @@ impl Medal {
     }
 }
 
+// ---------------------------------------------------------------------------
+// What a part shows before it needs a move
+// ---------------------------------------------------------------------------
+
+/// **One input of a move, as it is drawn**: a mouse button, held or not, or a
+/// key by its cap's name, or a mark between two.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Glyph {
+    Click(Click),
+    /// The button held down.
+    Hold(Click),
+    /// A key by the name on its cap: `Space`, `Shift`, `W`.
+    Key(&'static str),
+    /// The key tapped, not held.
+    Tap(&'static str),
+    /// "then": what follows is pressed after, not with.
+    Then,
+}
+
+impl Glyph {
+    /// The wire's bit for it, which the good script presses (`hunt`'s test
+    /// holds every hint to it). None for a `Then`.
+    pub fn bit(self) -> Option<u16> {
+        use crate::input::Input;
+        match self {
+            Glyph::Click(Click::Left) | Glyph::Hold(Click::Left) => Some(Input::LEFT),
+            Glyph::Click(Click::Middle) | Glyph::Hold(Click::Middle) => Some(Input::MIDDLE),
+            Glyph::Click(Click::Right) | Glyph::Hold(Click::Right) => Some(Input::RIGHT),
+            Glyph::Key("Space") => Some(Input::SPACE),
+            Glyph::Key("Shift") => Some(Input::SHIFT),
+            Glyph::Key("W") | Glyph::Tap("W") => Some(Input::W),
+            Glyph::Key(_) | Glyph::Tap(_) | Glyph::Then => None,
+        }
+    }
+}
+
+/// **A move a part needs that no target's mark says** (the spear jump's
+/// forward, the Reaver's dash to her shadow): its name and its inputs, and the
+/// target in the course's table that doing it is for -- it goes when that one
+/// is broken. `hunt`'s test holds each to the good script's presses.
+#[derive(Clone, Copy, Debug)]
+pub struct Hint {
+    pub name: &'static str,
+    pub inputs: &'static [Glyph],
+    pub target: u8,
+}
+
+/// **What a blow needs that a plain click does not**, read from the target's
+/// own mark: the move's name out of the class's move table, and its inputs.
+#[derive(Clone, Copy, Debug)]
+pub struct Needs {
+    pub name: &'static str,
+    pub inputs: &'static [Glyph],
+    /// What more it takes, in words: "on the beat".
+    pub how: &'static str,
+}
+
+impl Mark {
+    /// What this mark asks of a `class`: none for a click tapped or any use,
+    /// which the move tiles already show.
+    pub fn needs(self, class: Class) -> Option<Needs> {
+        use self::Click::{Left, Middle, Right};
+        use Glyph::{Hold, Key, Then};
+        let click = self.click?;
+        // Which slot's move answers it; a beat is the tapped move again.
+        let asked = if self.using == Use::Beat {
+            Use::Tap
+        } else {
+            self.using
+        };
+        let name = (0..moves::slots(class) as u8)
+            .find(|&slot| mark_of(class, slot) == Some((click, asked)))
+            .map(|slot| moves::get(class, slot).name)?;
+        let (inputs, how): (&'static [Glyph], &'static str) = match (self.using, click) {
+            (Use::Air, Left) => (&[Key("Space"), Then, Glyph::Click(Left)], ""),
+            (Use::Air, Middle) => (&[Key("Space"), Then, Glyph::Click(Middle)], ""),
+            (Use::Air, Right) => (&[Key("Space"), Then, Glyph::Click(Right)], ""),
+            (Use::Takeoff, Left) => (&[Key("Space"), Glyph::Click(Left)], ""),
+            (Use::Takeoff, Middle) => (&[Key("Space"), Glyph::Click(Middle)], ""),
+            (Use::Takeoff, Right) => (&[Key("Space"), Glyph::Click(Right)], ""),
+            (Use::Held, Left) => (&[Hold(Left)], ""),
+            (Use::Held, Middle) => (&[Hold(Middle)], ""),
+            (Use::Held, Right) => (&[Hold(Right)], ""),
+            (Use::Beat, Left) => (
+                &[Glyph::Click(Left), Then, Glyph::Click(Left)],
+                " on the beat",
+            ),
+            (Use::Beat, Middle) => (
+                &[Glyph::Click(Middle), Then, Glyph::Click(Middle)],
+                " on the beat",
+            ),
+            (Use::Beat, Right) => (
+                &[Glyph::Click(Right), Then, Glyph::Click(Right)],
+                " on the beat",
+            ),
+            _ => return None,
+        };
+        Some(Needs { name, inputs, how })
+    }
+}
+
 /// **What fails a section.** The wrong one ([`Mark::WRONG`]) needs no entry.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fail {
@@ -356,6 +457,8 @@ pub struct Section {
     /// The one line of what it teaches.
     pub line: &'static str,
     pub fails: &'static [Fail],
+    /// The moves the part needs that no mark says (see [`Hint`]).
+    pub hints: &'static [Hint],
 }
 
 /// One course.
@@ -408,6 +511,16 @@ impl Course {
             t if t <= silver => Some(Medal::Silver),
             t if t <= bronze => Some(Medal::Bronze),
             _ => None,
+        }
+    }
+
+    /// **The hints of part `section`**: its own entries, or a course with no
+    /// parts' (`targetcourses::bare_hints`).
+    pub fn hints(&self, section: u8) -> &'static [Hint] {
+        match self.sections.get(section as usize) {
+            Some(part) => part.hints,
+            None if self.sections.is_empty() => crate::targetcourses::bare_hints(self.slug),
+            None => &[],
         }
     }
 

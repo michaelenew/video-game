@@ -3,7 +3,7 @@
 //! centimetres, in the yard (`arena::yard`).
 
 use crate::class::Class;
-use crate::targets::{Click, Course, Fail, Mark, Section, Target, Use};
+use crate::targets::{Click, Course, Fail, Glyph, Hint, Mark, Section, Target, Use};
 
 /// **The medals** are the good scripted player's time and these many hundredths
 /// of it: gold is the time itself, silver this, bronze the next (which is also
@@ -162,6 +162,14 @@ const fn bled(x: i32, z: i32) -> Target {
 /// Wave `wave` of a target.
 const fn then_in(wave: u8, target: Target) -> Target {
     Target { wave, ..target }
+}
+
+/// **The hints of a course that has no parts**, by its slug: the moves it needs
+/// that no target's mark says (`targets::Hint`).
+pub fn bare_hints(slug: &str) -> &'static [Hint] {
+    match slug {
+        _ => &[],
+    }
 }
 
 pub static COURSES: [Course; 23] = [
@@ -675,18 +683,29 @@ pub static COURSES: [Course; 23] = [
                 face: (-2110, 0),
                 line: "The beat: press again as the bar reaches the gold.",
                 fails: &[Fail::Slow(360)],
+                hints: &[],
             },
             Section {
                 at: (-990, 550),
                 face: (-140, 60),
                 line: "The right weapon for each. Leave the crossed one.",
                 fails: &[Fail::Slow(350)],
+                hints: &[Hint {
+                    name: "Spear jump",
+                    inputs: &[
+                        Glyph::Key("Space"),
+                        Glyph::Click(Click::Right),
+                        Glyph::Key("W"),
+                    ],
+                    target: 2,
+                }],
             },
             Section {
                 at: (1770, -260),
                 face: (2210, 750),
                 line: "Three in one go, then one slam for all five.",
                 fails: &[Fail::Slow(220)],
+                hints: &[],
             },
         ],
         measured: 870,
@@ -728,18 +747,48 @@ pub static COURSES: [Course; 23] = [
                 face: (-2030, -240),
                 line: "Cut, dive, cut, drive: each one carries you to the next.",
                 fails: &[Fail::Slow(340)],
+                hints: &[Hint {
+                    name: "Send it, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    target: 1,
+                }],
             },
             Section {
                 at: (-590, 390),
                 face: (-450, -150),
                 line: "Send your shadow to the one you mean: its burst takes what is near it.",
                 fails: &[Fail::Slow(280)],
+                hints: &[Hint {
+                    name: "Send it, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    target: 4,
+                }],
             },
             Section {
                 at: (-440, -180),
                 face: (500, 290),
                 line: "Throw, throw, cut. Then dive, and drive up.",
                 fails: &[Fail::Slow(430)],
+                hints: &[Hint {
+                    name: "Send it, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    target: 8,
+                }],
             },
         ],
         measured: 818,
@@ -772,18 +821,29 @@ pub static COURSES: [Course; 23] = [
                 face: (-1750, -200),
                 line: "Cut, cut, then up on the low top.",
                 fails: &[],
+                hints: &[],
             },
             Section {
                 at: (300, -900),
                 face: (1900, -700),
                 line: "Only the spear jump crosses. The floor sends you back.",
                 fails: &[Fail::Below(150)],
+                hints: &[Hint {
+                    name: "Spear jump",
+                    inputs: &[
+                        Glyph::Key("Space"),
+                        Glyph::Click(Click::Right),
+                        Glyph::Tap("W"),
+                    ],
+                    target: 3,
+                }],
             },
             Section {
                 at: (1900, -700),
                 face: (2300, 100),
                 line: "Down the far side. Leave the crossed one.",
                 fails: &[Fail::Slow(420)],
+                hints: &[],
             },
         ],
         measured: 640,
