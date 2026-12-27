@@ -29,7 +29,8 @@ WAIT="${2:-40}"
 shift 2 2>/dev/null || shift $#
 DISPLAY_NUM="${DISPLAY_NUM:-99}"
 
-BIN=$(./scripts/game-bin.sh) || exit 1
+# A reading of speed wants the whole build: the quick one runs the simulation at half speed.
+BIN=$(GAME_BIN_EXACT=1 ./scripts/game-bin.sh) || exit 1
 mkdir -p "$(dirname "$LOG")"
 
 export WGPU_BACKEND=vulkan

@@ -157,17 +157,7 @@ pub fn noise(seed: u32, x: i32, z: i32, scale: i32) -> i32 {
 }
 
 fn isqrt(n: i64) -> i64 {
-    if n < 2 {
-        return n.max(0);
-    }
-    let mut x = 1i64 << ((64 - n.leading_zeros()).div_ceil(2));
-    loop {
-        let y = (x + n / x) / 2;
-        if y >= x {
-            return x;
-        }
-        x = y;
-    }
+    n.max(0).isqrt()
 }
 
 fn dist(ax: i32, az: i32, bx: i32, bz: i32) -> i32 {
@@ -770,6 +760,8 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
     let n = NX * NZ;
     let (mut top, mut slope, mut rise) = (vec![0; n], vec![0; n], vec![0; n]);
     let mut wet = vec![false; n];
+    // The land's own height, without the way down's rocks.
+    let mut ground = vec![0; n];
     let mut deep_under_lid = vec![false; n];
     for r in 0..NZ {
         for c in 0..NX {
@@ -777,6 +769,7 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
             let i = idx(c, r);
             let s = land.sample(cm(x), cm(z));
             let h = ((s.height.raw() as i64 * 100) >> 16) as i32;
+            ground[i] = h;
             top[i] = terrace_top(x, z).map_or(h, |t| t.max(h));
             slope[i] = slope_at(land, x, z);
             rise[i] = ((s.rise.raw() as i64 * 100) >> 16) as i32;
@@ -877,8 +870,7 @@ fn fields(land: &Land, props: &[(i32, i32, i32)]) -> Fields {
             // Stone: steep ground, a terrace's top (its soil thin and thicker
             // where it is sheltered), the cover rock.
             let mut k = clamp1000((slope[i] - 350) * 1000 / 700);
-            let on_terrace =
-                top[i] > ((land.height(cm(x), cm(z)).raw() as i64 * 100) >> 16) as i32 + 200;
+            let on_terrace = top[i] > ground[i] + 200;
             if on_terrace {
                 k = k.max(560 - lee[i] / 3);
             }
@@ -1946,9 +1938,16 @@ fn like_a_neighbour(plants: &[Plant], new: &Plant) -> bool {
         let (dx, dz) = ((a.x - b.x) as i64, (a.z - b.z) as i64);
         dx * dx + dz * dz
     };
-    let near: Vec<&Plant> = plants
+    // Everything that can be asked about: within seven metres of the new bush,
+    // or of one that is. Picked out once, in the table's order.
+    let around: Vec<&Plant> = plants
         .iter()
-        .filter(|p| p.kind == new.kind && d2(p, new) < 700 * 700)
+        .filter(|p| p.kind == new.kind && d2(p, new) < 1400 * 1400)
+        .collect();
+    let near: Vec<&Plant> = around
+        .iter()
+        .copied()
+        .filter(|p| d2(p, new) < 700 * 700)
         .collect();
     let alike = |a: &Plant, b: &Plant| {
         (a.r - b.r).abs() * 20 <= a.r.max(b.r) && (a.h - b.h).abs() * 20 <= a.h.max(b.h)
@@ -1958,8 +1957,9 @@ fn like_a_neighbour(plants: &[Plant], new: &Plant) -> bool {
     }
     // A middle one and its two nearest, on a line through it, spaced alike.
     let in_a_row = |mid: &Plant| {
-        let mut by: Vec<&Plant> = plants
+        let mut by: Vec<&Plant> = around
             .iter()
+            .copied()
             .chain([new])
             .filter(|p| {
                 p.kind == mid.kind && d2(p, mid) < 700 * 700 && (p.x, p.z) != (mid.x, mid.z)
@@ -2268,6 +2268,9 @@ fn relax(plants: &mut Vec<Plant>) {
     let mut fill: Vec<u32> = Vec::new();
     let mut members: Vec<u32> = Vec::new();
     let mut ns: Vec<usize> = Vec::new();
+    // Whether anything within reach of a plant has changed since it was last
+    // looked at. One with nothing changed would be answered as before.
+    let mut stale = vec![true; plants.len()];
     for round in 0..24 {
         let cell_of_plant = |p: &Plant| -> usize {
             (p.kind as usize * nrows + (p.z.div_euclid(SIDE) - r_lo) as usize) * ncols
@@ -2319,6 +2322,9 @@ fn relax(plants: &mut Vec<Plant>) {
         };
         let mut drop: Vec<usize> = Vec::new();
         for i in 0..plants.len() {
+            if !std::mem::take(&mut stale[i]) {
+                continue;
+            }
             let p = plants[i];
             near(i, 700, &mut ns);
             // Alike: within a twentieth either way in both radius and height.
@@ -2342,7 +2348,12 @@ fn relax(plants: &mut Vec<Plant>) {
                     }
                 }
                 match found {
-                    Some(h) => plants[i].h = h,
+                    Some(h) => {
+                        plants[i].h = h;
+                        for &j in &ns {
+                            stale[j] = true;
+                        }
+                    }
                     None => drop.push(i),
                 }
             }
@@ -2365,8 +2376,15 @@ fn relax(plants: &mut Vec<Plant>) {
         }
         drop.sort_unstable();
         drop.dedup();
+        for &i in &drop {
+            near(i, 700, &mut ns);
+            for &j in &ns {
+                stale[j] = true;
+            }
+        }
         for &i in drop.iter().rev() {
             plants.remove(i);
+            stale.remove(i);
         }
     }
 }

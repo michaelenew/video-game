@@ -334,12 +334,19 @@ fn leaning(h: Hide) -> f32 {
 const HAUNT_WANT: (f32, f32) = (0.048, 0.016);
 const PLACE_WANT: (f32, f32) = (0.038, 0.012);
 
-/// **Every kind's coat**, shared out over the roster: each kind takes the body
+/// **Every kind's coat**, a kind's row at its number: what [`work_out_coats`]
+/// gives, read off the committed table (`brood_coats.rs`), because working it
+/// out takes seconds in a browser and a coat is asked for in play.
+pub fn coats() -> &'static [Coat] {
+    crate::brood_coats::COATS
+}
+
+/// **The coats worked out**, shared out over the roster: each kind takes the body
 /// colour that is furthest from those of the kinds it lives near, for both a
 /// whole and a red-green colour-blind eye, clear of its floor and of its own
 /// school's colour. A function of the baked tables alone, so the same every
-/// time; worked out once, where the renderer is set up.
-pub fn coats() -> Vec<Coat> {
+/// time; [`coats`] is its result, committed.
+pub fn work_out_coats() -> Vec<Coat> {
     let all = candidates();
     let near: Vec<Vec<f32>> = (0..ALL)
         .map(|a| (0..ALL).map(|b| nearness(a, b)).collect())
@@ -449,6 +456,32 @@ pub fn coats() -> Vec<Coat> {
             Coat::dressed(genome_of(k).minors.hide, body)
         })
         .collect()
+}
+
+/// `crates/look/src/brood_coats.rs` as it should be: [`work_out_coats`]
+/// written out, each number in the fewest digits that read back to its bits.
+pub fn baked_coats() -> String {
+    let mut out = String::from(
+        "//! Every bred kind's coat. GENERATED -- do not edit by hand.\n\
+         //!\n\
+         //! `look::brood::work_out_coats`, written by\n\
+         //! `cargo run -p look --example bake_coats`.\n\
+         \n\
+         use crate::brood::Coat;\n\
+         use sim::breed::Hide;\n\
+         \n\
+         #[rustfmt::skip]\n\
+         pub(crate) const COATS: &[Coat] = &[\n",
+    );
+    for c in work_out_coats() {
+        out += &format!(
+            "    Coat {{ hide: Hide::{:?}, flank: {:?}, back: {:?}, belly: {:?}, mark: {:?}, \
+             crease: {:?}, seam: {:?}, pale: {:?}, bone: {:?} }},\n",
+            c.hide, c.flank, c.back, c.belly, c.mark, c.crease, c.seam, c.pale, c.bone
+        );
+    }
+    out += "];\n";
+    out
 }
 
 /// One point of a part.
@@ -1275,6 +1308,29 @@ mod tests {
     const PLACE_APART: f32 = 0.036;
     /// And to a red-green colour-blind eye.
     const BLIND_APART: (f32, f32) = (0.015, 0.011);
+
+    #[test]
+    fn the_committed_coats_are_what_would_be_worked_out() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/brood_coats.rs");
+        let on_disk = std::fs::read_to_string(path).expect("brood_coats.rs is readable");
+        assert!(
+            on_disk == baked_coats(),
+            "crates/look/src/brood_coats.rs is out of step -- run \
+             `cargo run -p look --example bake_coats`"
+        );
+        // The file's digits read back as the very numbers: bit for bit.
+        let bits = |c: &Coat| {
+            [
+                c.flank, c.back, c.belly, c.mark, c.crease, c.seam, c.pale, c.bone,
+            ]
+            .map(|c| c.map(f32::to_bits))
+        };
+        let worked = work_out_coats();
+        assert_eq!(coats().len(), worked.len());
+        for (k, (a, b)) in coats().iter().zip(&worked).enumerate() {
+            assert_eq!((a.hide, bits(a)), (b.hide, bits(b)), "{k}");
+        }
+    }
 
     #[test]
     fn neighbours_are_far_apart_and_every_body_stands_clear() {

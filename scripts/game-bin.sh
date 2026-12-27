@@ -24,7 +24,10 @@
 # number 7 to 13 s, after a new function 44, where it was 91 to 150. The first
 # in a checkout is a whole one (two to three minutes) and the folder grows to
 # 1.4 GB. With under 6 GB free it builds the old way, beside the gate's.
-# It is the same profile, `release`; only `cargo build` in target/ is not it.
+# It is the same profile, `release`, but **the simulation runs at about half
+# speed in it** (the compiler's half-done work costs inlining: all the tests, 554
+# s whole and 978 s so, 2026-12-27), so a build made to MEASURE is the whole one:
+# GAME_BIN_EXACT=1, which scripts/profile.sh sets. A picture does not mind.
 #
 # Everything else needs one: Rust, every .wgsl shader, paper.jpg, the fonts
 # (assets/fonts/), tuned.rs (a
@@ -68,7 +71,7 @@ key() {
   {
     printf '%s\n' "$files"
     printf '%s\n' "$files" | git hash-object --stdin-paths
-    echo "profile=$profile features=$features rustflags=${RUSTFLAGS:-}"
+    echo "profile=$profile features=$features rustflags=${RUSTFLAGS:-} exact=${GAME_BIN_EXACT:-0}"
     rustc -vV
   } | git hash-object --stdin | cut -c1-16
 }
@@ -105,7 +108,7 @@ esac
 echo "game-bin: no game for this source ($k); building" >&2
 built="${CARGO_TARGET_DIR:-$here/target}"
 free=$(df -Pk "$here" | awk 'NR == 2 { print int($4 / 1048576) }')
-if [ "$profile" = release ] && [ -z "$features" ] && [ -z "${CARGO_TARGET_DIR:-}" ] && [ "$free" -ge 6 ]; then
+if [ "$profile" = release ] && [ -z "$features" ] && [ -z "${CARGO_TARGET_DIR:-}" ] && [ "$free" -ge 6 ] && [ "${GAME_BIN_EXACT:-0}" = 0 ]; then
   # The outside libraries, taken from the main checkout and then linked in.
   ./scripts/seed-target.sh >&2 || true
   ./scripts/seed-target.sh --to "$here/target/pictures" >&2 || true
