@@ -694,7 +694,7 @@ pub fn unit(v: Fx) -> Fx {
 // ---------------------------------------------------------------------------
 
 /// One creature, as the choices that make it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Genome {
     pub stance: Stance,
     pub head: HeadKind,
@@ -713,6 +713,30 @@ pub struct Genome {
     /// generator/menace.md`): [`Menace::NONE`] for the cast and every baked
     /// row, which are bodies exactly as they were.
     pub menace: Menace,
+}
+
+/// **A genome prints as it did before the menace pass**: the field is left out
+/// while it is [`Menace::NONE`]. Every baked body's file is held to a hash of
+/// this print (`game::bredskin::hash_of`), so a new gene that is off must not
+/// change what a row prints, or nine files that were never touched read as
+/// "bred again since baked".
+impl std::fmt::Debug for Genome {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut s = f.debug_struct("Genome");
+        s.field("stance", &self.stance)
+            .field("head", &self.head)
+            .field("segments", &self.segments)
+            .field("limbs", &self.limbs)
+            .field("minors", &self.minors)
+            .field("sliders", &self.sliders)
+            .field("form", &self.form)
+            .field("mind", &self.mind)
+            .field("organ", &self.organ);
+        if self.menace != Menace::NONE {
+            s.field("menace", &self.menace);
+        }
+        s.finish()
+    }
 }
 
 /// **The menace pass**: genes that make a body read as dangerous from the
