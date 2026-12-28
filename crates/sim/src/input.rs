@@ -327,6 +327,24 @@ impl Travel {
     /// bits 16 to 23.
     const MORE_SHIFT: u32 = 16;
     const MORE: u32 = 0xFF;
+    /// **Does a word with this low half carry more bits above it?** Only a
+    /// class word does (change, admit, become): what a packet that writes the
+    /// high half only where there is one reads to know whether it is there.
+    pub const fn carries_more(low: u16) -> bool {
+        let high = low >> 8;
+        let l = low & Travel::LOW;
+        (l == Travel::MEND_BYTE && high & !Travel::CLASS_INDEX == Travel::BECOME_HIGH)
+            || (l == Travel::START_BYTE && high & Travel::ADMIT != 0)
+            || l & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS
+    }
+    /// The high half of a word, as the byte it is, and a word put back
+    /// together from its low half and that byte.
+    pub const fn more_byte(self) -> u8 {
+        (self.0 >> Travel::MORE_SHIFT & Travel::MORE) as u8
+    }
+    pub const fn with_more(low: u16, more: u8) -> Travel {
+        Travel(low as u32 | (more as u32) << Travel::MORE_SHIFT)
+    }
     /// `class`'s bits above the low three, in place.
     const fn more_of(class: crate::Class) -> u32 {
         (class_code(class) >> 3 & Travel::MORE) << Travel::MORE_SHIFT
@@ -561,11 +579,7 @@ impl Travel {
         let low = w & Travel::LOW;
         // **Only a class word has bits past sixteen**: anything else with them
         // is no request, as a high byte on one has always been.
-        let class_word = (low == Travel::MEND_BYTE
-            && (w >> 8) & !Travel::CLASS_INDEX == Travel::BECOME_HIGH)
-            || (low == Travel::START_BYTE && (w >> 8) & Travel::ADMIT != 0)
-            || low & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS;
-        if more != 0 && !class_word {
+        if more != 0 && !Travel::carries_more(w) {
             return None;
         }
         // The salvage words: the mend byte, and in the high one which.
