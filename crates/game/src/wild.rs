@@ -852,10 +852,7 @@ pub fn place(
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
-            let grown = (herd.draws(l.kind as usize) && !crate::bredskin::arm_through(&l, &boom))
-                as usize
-                * 2
-                * MAX_PARTS;
+            let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
             (
                 l,
                 origin,
@@ -942,10 +939,7 @@ pub fn place(
         let kind = (live.kind as usize).min(ALL - 1);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
-        if herd.draws(kind)
-            && !crate::bredskin::arm_through(live, &boom)
-            && !b.name.starts_with("look.stone.")
-        {
+        if herd.draws(kind) && !b.name.starts_with("look.stone.") {
             *visible = Visibility::Hidden;
             continue;
         }
