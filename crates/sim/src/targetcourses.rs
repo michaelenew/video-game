@@ -1357,7 +1357,7 @@ pub static COURSES: [Course; 32] = [
                     inputs: &[
                         Glyph::Hold(Click::Middle),
                         Glyph::Then,
-                        Glyph::Window("Space", 6),
+                        Glyph::Window("Space", 12),
                     ],
                     until: Until::Broken(3),
                     before: 3,

@@ -343,9 +343,10 @@ pub enum Glyph {
     Key(&'static str),
     /// The key tapped, not held.
     Tap(&'static str),
-    /// A key that counts only in the last `frames` of a ride (the Dual
-    /// mage's jump from the chain): drawn dim, and lit while the ride has
-    /// that many frames or fewer left ([`in_the_window`]).
+    /// A key that counts only at the end of a ride (the Dual mage's jump from
+    /// the chain): drawn dark, **pale from `ready` frames before the ride's
+    /// end** so there is time to react, and bright while a press counts
+    /// (`dual::jump_window_open`, the jump's own rule). See [`window_light`].
     Window(&'static str, u8),
     /// "then": what follows is pressed after, not with.
     Then,
@@ -368,11 +369,28 @@ impl Glyph {
     }
 }
 
-/// **Is a ride inside the last `frames` of its run**, with `haul` frames of it
-/// left (the player's own `haul` counter, nought when not riding): what a
-/// [`Glyph::Window`] key lights by. Nothing in the simulation reads it.
-pub fn in_the_window(frames: u8, haul: u16) -> bool {
-    haul > 0 && haul <= frames as u16
+/// How a windowed key is lit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Light {
+    /// Nothing to do yet, or the ride is over.
+    Dark,
+    /// Get ready: the window is coming.
+    Ready,
+    /// A press counts now.
+    Bright,
+}
+
+/// **How a windowed key is lit**: `open` is whether a press counts now
+/// (`dual::jump_window_open`), `haul` the frames the ride has left, `ready` the
+/// glyph's lead. Pure, so a test can hold it.
+pub fn window_light(ready: u8, haul: u16, open: bool) -> Light {
+    if open {
+        Light::Bright
+    } else if haul > 0 && haul <= ready as u16 {
+        Light::Ready
+    } else {
+        Light::Dark
+    }
 }
 
 /// **When a hint is done**, and goes: the move has been made once.

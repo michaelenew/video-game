@@ -505,13 +505,31 @@ fn a_checkpoint_does_not_fail_its_own_fall_rule() {
     }
 }
 
-/// The window of a ride: shut with no ride, open in its last frames only.
+/// The hint's lead is longer than the window it leads, and a key is lit in
+/// three stages: dark, pale in the lead, bright while a press counts.
 #[test]
-fn a_ride_window_opens_in_the_last_frames() {
-    use sim::targets::in_the_window;
-    assert!(!in_the_window(6, 0));
-    assert!(in_the_window(6, 1));
-    assert!(in_the_window(6, 6));
-    assert!(!in_the_window(6, 7));
-    assert!(!in_the_window(6, 13));
+fn the_chain_jump_hint_leads_the_window() {
+    use sim::targets::{Glyph, Light, window_light};
+    let course = targets::course(targets::named("chain_jump").unwrap());
+    let leads: Vec<u8> = course
+        .sections
+        .iter()
+        .flat_map(|s| s.hints.iter())
+        .flat_map(|h| h.inputs.iter())
+        .filter_map(|g| match g {
+            Glyph::Window(_, ready) => Some(*ready),
+            _ => None,
+        })
+        .collect();
+    assert!(!leads.is_empty());
+    for ready in leads {
+        assert!(ready as u16 > sim::tuning::flurry_jump_buffer());
+    }
+    assert_eq!(window_light(12, 0, false), Light::Dark);
+    assert_eq!(window_light(12, 13, false), Light::Dark);
+    assert_eq!(window_light(12, 12, false), Light::Ready);
+    assert_eq!(window_light(12, 8, false), Light::Ready);
+    assert_eq!(window_light(12, 7, true), Light::Bright);
+    assert_eq!(window_light(12, 1, true), Light::Bright);
+    assert_eq!(window_light(12, 0, false), Light::Dark);
 }

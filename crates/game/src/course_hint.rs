@@ -210,36 +210,36 @@ fn update(
 
 /// A windowed key while its window is shut.
 const UNLIT: Color = Color::srgba(0.75, 0.7, 0.55, 0.35);
+/// And in the lead before it opens: pale, to get ready.
+const READY: Color = Color::srgba(0.95, 0.85, 0.5, 0.7);
 
-/// **Light the keys that count only now**: the runner's ride has `haul` frames
-/// left, read each frame from the player's own state.
+/// **Light the keys that count only now**: dark, pale in the lead, bright while
+/// a press counts, read each frame from the runner's own state.
 fn light_the_window(
     sim: Res<Sim>,
     mut caps: Query<(&Windowed, &mut BorderColor)>,
     mut words: Query<(&Windowed, &mut TextColor)>,
 ) {
-    let haul = sim
+    let runner = sim
         .cur
         .standing_course()
-        .map_or(0, |s| sim.cur.players[s.runner].haul);
+        .map(|s| &sim.cur.players[s.runner]);
+    let (haul, open) = runner.map_or((0, false), |p| (p.haul, sim::dual::jump_window_open(p)));
+    let ink = |ready: u8| match sim::targets::window_light(ready, haul, open) {
+        sim::targets::Light::Dark => UNLIT,
+        sim::targets::Light::Ready => READY,
+        sim::targets::Light::Bright => typeface::GOLD,
+    };
     for (window, mut border) in caps.iter_mut() {
-        let ink = if sim::targets::in_the_window(window.0, haul) {
-            typeface::GOLD
-        } else {
-            UNLIT
-        };
-        if border.0 != ink {
-            border.0 = ink;
+        let now = ink(window.0);
+        if border.0 != now {
+            border.0 = now;
         }
     }
     for (window, mut text) in words.iter_mut() {
-        let ink = if sim::targets::in_the_window(window.0, haul) {
-            typeface::GOLD
-        } else {
-            UNLIT
-        };
-        if text.0 != ink {
-            text.0 = ink;
+        let now = ink(window.0);
+        if text.0 != now {
+            text.0 = now;
         }
     }
 }
@@ -293,9 +293,9 @@ fn draw(row: &mut ChildSpawnerCommands, glyph: Glyph) {
             word(row, "tap", typeface::CREAM, 13.0 * GROW);
             cap(row, name);
         }
-        Glyph::Window(name, frames) => {
+        Glyph::Window(name, ready) => {
             row.spawn((
-                Windowed(frames),
+                Windowed(ready),
                 Node {
                     border: UiRect::all(Val::Px(1.0)),
                     padding: UiRect::axes(Val::Px(9.0), Val::Px(0.0)),
@@ -308,7 +308,7 @@ fn draw(row: &mut ChildSpawnerCommands, glyph: Glyph) {
             ))
             .with_children(|cap| {
                 cap.spawn((
-                    Windowed(frames),
+                    Windowed(ready),
                     Text::new(name.to_string()),
                     typeface::reading(13.0 * GROW),
                     TextColor(UNLIT),

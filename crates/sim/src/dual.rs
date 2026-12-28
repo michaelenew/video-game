@@ -547,6 +547,30 @@ pub fn may_air_hop(p: &Player) -> bool {
     matches!(p.mechanic, Mechanic::Meter { hopped: false, .. })
 }
 
+/// **Does a Space pressed now count**: she is riding the Flurry dash and the
+/// disk is within `flurry dash, a jump this near the end` frames of its run
+/// (`haul_speed` x that many frames), seen from the state the press meets. The
+/// one rule: the jump banks by it, and the course hint's Space key lights by it.
+pub fn jump_window_open(p: &Player) -> bool {
+    let running = p.class == crate::Class::DualMage
+        && p.haul > 0
+        && matches!(
+            p.action,
+            crate::state::Action::Recovery {
+                kind: crate::moves::dual::FLURRY_DASH,
+                ..
+            }
+        );
+    if !running {
+        return false;
+    }
+    let reach = p
+        .haul_speed
+        .mul(DT)
+        .mul(Fx::from_int(t::flurry_jump_buffer() as i32));
+    p.haul_to.sub(p.pos).len().raw() <= reach.raw()
+}
+
 /// Bank a jump for the end of the Flurry dash's run.
 pub fn bank_dash_jump(p: &mut Player) {
     if let Mechanic::Meter { dash_jump, .. } = &mut p.mechanic {
