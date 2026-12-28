@@ -41,7 +41,7 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 | `./scripts/reel.sh <name> <display> <frames> <interval> [VAR=v] -- [args]` | Frames, a GIF and a contact sheet. |
 | `python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N]` | Listed in the manual alongside the film tools. Timestamped chronological frames for visual QA; GIF labels follow encoded delays, video labels use ffprobe presentation timestamps. Frame ranges are zero-based and end-exclusive. |
 | `./scripts/profile.sh [log] [seconds] [args]` | Frame cost under a software GPU. |
-| `./scripts/web-smoke.sh [--full] [shot.png]` | Build, load and drive the browser page. |
+| `./scripts/web-smoke.sh [--full] [shot.png]` | Build, load and drive the browser page. The replay step waits for the cover-lift signal, then ten animation callbacks (bounded at 120 seconds) before saving; the tape's existing minimum-frame check still decides whether enough game ran. |
 | `./scripts/room-desktop.sh` | A desktop build joins a page's room through a local broker. |
 | `./scripts/p2p-localhost.sh [--headless]` | Two networked clients on one machine. |
 | `./scripts/play.sh` | The text game (see below). |
