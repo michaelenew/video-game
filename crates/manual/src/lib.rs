@@ -1243,6 +1243,10 @@ pub const SECTIONS: &[Section] = &[
                 "Load the built web page in headless Chromium: fails on any console error, failed request or missing controls entry, and leaves a screenshot. Then two tabs open one sealed room and must meet as players one and two.",
             ),
             e(
+                "node crates/web/front-mem.mjs URL [rounds]",
+                "The front-menu smoke's path (story, hunt, versus, valley, each left to the main menu) with the browser's resident memory and the page's JavaScript heap printed after each way in and out; `SHOTS=1` takes the smoke's pictures too. Run against a page `web-smoke.sh` built (`python3 -m http.server --directory target/web 8080`).",
+            ),
+            e(
                 "./scripts/room-desktop.sh [prefix]",
                 "A page opens a sealed room and the desktop build joins it with --join, through mosquitto on this machine, under Xvfb: they must meet as players one and two and play without a desync. Leaves a screenshot of each and the desktop's log.",
             ),

@@ -52,6 +52,8 @@ earlier: a 42 minute check "is not acceptable"; the Underfall "should take a sec
 
 ## Hot spots (debts; measure before trusting, last measured in the line below)
 
+**QUEUED until after the playtest** (the owner, 2026-12-28: "Queue the refactoring. This is a moment to incur some tech debt. Some of what we built may get scrapped, so let's get it live now and refactor after we get real feedback"). The list below is a measurement, not a plan to start.
+
 Measured 2026-12-28 on the line at 24ac560fe plus the engine branch: `wc -l` over `git ls-files '*.rs'`, and
 `git log --no-merges -300 --name-only` (the last 300 non-merge commits that touched code or documents, from every
 lead's branch). Re-run both to refresh; a line is deleted when its debt is paid.

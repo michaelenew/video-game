@@ -142,7 +142,10 @@ impl Packet {
                     b.extend_from_slice(&i.bits.to_le_bytes());
                     b.extend_from_slice(&i.aim.to_le_bytes());
                     b.extend_from_slice(&i.pitch.to_le_bytes());
-                    b.extend_from_slice(&i.travel.0.to_le_bytes());
+                    b.extend_from_slice(&(i.travel.0 as u16).to_le_bytes());
+                    if Travel::carries_more(i.travel.0 as u16) {
+                        b.push(i.travel.more_byte());
+                    }
                 }
                 b.push(regions.len() as u8);
                 for r in regions {
@@ -227,7 +230,13 @@ impl Packet {
                     let bits = u16_(take(2)?);
                     let aim = u16_(take(2)?);
                     let pitch = i16_(take(2)?);
-                    let travel = u16_(take(2)?);
+                    let low = u16_(take(2)?);
+                    let more = if Travel::carries_more(low) {
+                        u8_(take(1)?)
+                    } else {
+                        0
+                    };
+                    let travel = Travel::with_more(low, more).0;
                     inputs.push(Input::looking_at(bits, aim, pitch).travelling(Travel(travel)));
                 }
                 let m = u8_(take(1)?) as usize;

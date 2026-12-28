@@ -34,7 +34,9 @@ pub struct NetInput(pub u64, pub u64);
 impl From<NetInput> for Input {
     fn from(n: NetInput) -> Input {
         Input::looking_at((n.0 >> 32) as u16, (n.0 >> 16) as u16, n.0 as u16 as i16)
-            .travelling(sim::input::Travel((n.0 >> 48) as u16))
+            .travelling(sim::input::Travel(
+                (n.0 >> 48) as u32 | ((n.1 >> 48) as u32) << 16,
+            ))
             .tuning(sim::input::Tune {
                 cell: (n.1 >> 32) as u16,
                 raw: n.1 as u32 as i32,
@@ -45,11 +47,16 @@ impl From<NetInput> for Input {
 impl From<Input> for NetInput {
     fn from(i: Input) -> NetInput {
         NetInput(
-            (i.travel.0 as u64) << 48
+            (i.travel.0 as u16 as u64) << 48
                 | (i.bits as u64) << 32
                 | (i.aim as u64) << 16
                 | i.pitch as u16 as u64,
-            (i.tune.cell as u64) << 32 | i.tune.raw as u32 as u64,
+            // The travel word's high half (a class past the seventh) is in the
+            // second word's top sixteen bits, which nothing else uses and
+            // which are noughts, so free, for everything else.
+            ((i.travel.0 >> 16) as u64) << 48
+                | (i.tune.cell as u64) << 32
+                | i.tune.raw as u32 as u64,
         )
     }
 }
