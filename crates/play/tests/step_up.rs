@@ -19,8 +19,10 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
     assert!(!tape.events.is_empty(), "the start is on the tape");
     // The captain first, who is in the way, then the Elementalist.
     let past = s.run("go -44.4 587.1 30s");
-    let walked = s.run("go -56.5 595.0 30s");
-    let seen = format!("{past}\n{walked}\n{}", s.run("obs"));
+    // The view first: he hails after the breath, or when walked up to.
+    let rested = s.run("step 200");
+    let walked = s.run("go -65.2 583.4 30s");
+    let seen = format!("{past}\n{rested}\n{walked}\n{}", s.run("obs"));
     assert!(seen.contains("Where's the rest of your column?"), "{seen}");
     assert!(seen.contains("before the Elementalist"), "{seen}");
     let no = s.run("take bulwark");

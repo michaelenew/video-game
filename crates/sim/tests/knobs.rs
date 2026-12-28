@@ -312,6 +312,14 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "pub const EARSHOT: i32 = 35",
+        "how far off the relief captain is still heard, metres: a mark of the camp's layout, like every number in `underfall/camp.rs` (the Underfall lead's real camp replaces them); not a feel number",
+    ),
+    (
+        "pub const PAST: i32 = 10",
+        "how near the captain a recruit may walk before he hails without the breath, metres: a mark of the camp's layout, as above; the breath's length is the frames beside it",
+    ),
+    (
         "if edge.raw() > Fx::ratio(1, 20).raw() {",
         "an epsilon in `camera::let_out_share`: a twentieth of a metre of room under the eye is none; not a feel number",
     ),

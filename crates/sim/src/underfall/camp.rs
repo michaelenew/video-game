@@ -74,7 +74,7 @@ pub const HUNTERS: [Hunter; 5] = [
         mark: Mark {
             at: (-5425, 58463),
             facing: -58,
-            radius: 220,
+            radius: 240,
         },
         body: (-5562, 58402),
         says: "Sword, hammer and spear. What I land builds momentum, and a Rush closes.",
@@ -84,7 +84,7 @@ pub const HUNTERS: [Hunter; 5] = [
         mark: Mark {
             at: (-5918, 58528),
             facing: -43,
-            radius: 220,
+            radius: 240,
         },
         body: (-6031, 58429),
         says: "A second body, my shadow. I send it out and dash to it.",
@@ -94,7 +94,7 @@ pub const HUNTERS: [Hunter; 5] = [
         mark: Mark {
             at: (-6313, 58225),
             facing: -24,
-            radius: 220,
+            radius: 240,
         },
         body: (-6388, 58095),
         says: "I raise stones, then work them with fire and wind.",
@@ -104,7 +104,7 @@ pub const HUNTERS: [Hunter; 5] = [
         mark: Mark {
             at: (-6378, 57732),
             facing: -5,
-            radius: 220,
+            radius: 240,
         },
         body: (-6407, 57585),
         says: "I cut to bleed them, and blink to the blood I spill.",
@@ -114,7 +114,7 @@ pub const HUNTERS: [Hunter; 5] = [
         mark: Mark {
             at: (-6075, 57337),
             facing: 14,
-            radius: 220,
+            radius: 240,
         },
         body: (-6060, 57188),
         says: "Light and dark, aimed at myself. I dodge my own spells onto them.",
