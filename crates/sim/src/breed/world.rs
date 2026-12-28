@@ -250,6 +250,10 @@ pub struct Live {
     pub stun: u8,
     /// Frames left before another blow can flinch it.
     pub grace: u8,
+    /// **Which member of its pack** (`homes::PACKS`), 0 for the first and for
+    /// every kind with no pack. The size dial, the young and sex bits are
+    /// derived from it ([`Live::dial`]), not kept.
+    pub member: u8,
 }
 
 impl Live {
@@ -293,6 +297,7 @@ impl Live {
         seared: 0,
         stun: 0,
         grace: 0,
+        member: 0,
     };
 
     pub const fn here(&self) -> bool {
@@ -500,12 +505,18 @@ pub struct Pool {
     /// ([`homes::FIRST_SMALL`]); cleared by `begin_first_hunt`. Hashed only
     /// when set.
     pub first_small: u8,
+    /// **Which members of each pack are dead**, a bit a member, a byte a row of
+    /// [`homes::PACKS`] (a member that dies stays dead, as a kind does; the
+    /// kind's own `slain` bit is set when the last of them is). Hashed only
+    /// when set.
+    pub pack_dead: [u8; homes::PACKS.len()],
 }
 
 impl Pool {
     pub const NONE: Pool = Pool {
         live: [Live::EMPTY; LIVE],
         slain: 0,
+        pack_dead: [0; homes::PACKS.len()],
         wounds: [0; 2],
         carcasses: [Carcass::NONE; CARCASSES],
         on: false,
@@ -519,6 +530,7 @@ impl Pool {
         self.first_hunt != FirstHunt::Off
             || self.first_small != 0
             || self.slain != 0
+            || self.pack_dead != [0; homes::PACKS.len()]
             || self.wounds != [0; 2]
             || self.live.iter().any(Live::here)
     }
@@ -885,6 +897,11 @@ impl Pool {
         if self.first_small != 0 {
             put(0xF1258 | (self.first_small as u64) << 32);
         }
+        if self.pack_dead != [0; homes::PACKS.len()] {
+            for (i, d) in self.pack_dead.iter().enumerate() {
+                put(0xF1259 | (i as u64) << 8 | (*d as u64) << 32);
+            }
+        }
         // A pool nobody has hurt and sent to rest hashes as it did.
         if self.wounds != [0; 2] {
             put(self.wounds[0]);
@@ -899,6 +916,10 @@ impl Pool {
         }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
+            // Only a pack member says which, so no one else hashes differently.
+            if l.member != 0 {
+                put(0xF125A | (l.member as u64) << 32);
+            }
             put((l.x as u32 as u64) << 32 | l.z as u32 as u64);
             put((l.y as u32 as u64) << 32 | l.age as u32 as u64);
             put(l.dist as u32 as u64 | (l.share as u64) << 32 | (l.wall as u64) << 48);
