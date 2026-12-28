@@ -121,7 +121,7 @@ pub struct Roll {
 /// The roll a class does. See the module's table.
 pub const fn roll(class: Class) -> Roll {
     match class {
-        Class::Champion => Roll {
+        Class::Champion | Class::Recruit => Roll {
             contact: 8,
             past_cover: 7,
             hop: 0.24,
@@ -303,10 +303,10 @@ const SHOULDER: f32 = 0.6;
 pub const fn clip(class: Class, way: Way) -> Clip {
     use Way::*;
     match (class, way) {
-        (Class::Champion, Forward) => Clip::DodgeForward,
-        (Class::Champion, Back) => Clip::DodgeBack,
-        (Class::Champion, Left) => Clip::DodgeLeft,
-        (Class::Champion, Right) => Clip::DodgeRight,
+        (Class::Champion | Class::Recruit, Forward) => Clip::DodgeForward,
+        (Class::Champion | Class::Recruit, Back) => Clip::DodgeBack,
+        (Class::Champion | Class::Recruit, Left) => Clip::DodgeLeft,
+        (Class::Champion | Class::Recruit, Right) => Clip::DodgeRight,
         (Class::Bulwark, Forward) => Clip::BulwarkDodgeForward,
         (Class::Bulwark, Back) => Clip::BulwarkDodgeBack,
         (Class::Bulwark, Left) => Clip::BulwarkDodgeLeft,

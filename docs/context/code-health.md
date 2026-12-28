@@ -52,11 +52,44 @@ earlier: a 42 minute check "is not acceptable"; the Underfall "should take a sec
 
 ## Hot spots (debts; measure before trusting, last measured in the line below)
 
-NOT YET MEASURED. Owed: a table of the largest files, the files changed most often, and the engine files changed
-most often, with what each would take to split. Known without measuring: `crates/game/src/main.rs` (about 7,000
-lines, every system registered in one function), `crates/sim/src/aim.rs` (grows by a function per ability),
-`crates/sim/src/tuned.rs` and the Oven (every knob in one table).
+Measured 2026-12-28 on the line at 24ac560fe plus the engine branch: `wc -l` over `git ls-files '*.rs'`, and
+`git log --no-merges -300 --name-only` (the last 300 non-merge commits that touched code or documents, from every
+lead's branch). Re-run both to refresh; a line is deleted when its debt is paid.
 
-- A new challenge course is declared in two places: its table entry in `crates/sim/src/targetcourses.rs` and its
-  script in `crates/hunt/src/course_plans/<class>.rs` (a const and a match arm). Different crates by design, so the
-  script can drive the simulation without the simulation holding it. STATE OWED: one place.
+**Largest files (lines).** `crates/sim/src/state.rs` 22,870 (the `World`, every player step, every effect: 330
+functions); `crates/game/src/main.rs` 11,475 (178 functions and 126 registrations in one app); `sim/src/tuning.rs`
+8,014 and `sim/src/tuned.rs` 4,322 (knob accessors and baked values); `view/src/baked.rs` 5,923 and
+`anim/src/clips/champion.rs` 4,995 (generated or baked, not hot); `sim/src/aim.rs` 4,160; `game/src/introfilm.rs`
+3,978; `sim/src/arena/mod.rs` 3,841; `sim/src/oven.rs` 3,803; `sim/src/monster.rs` 3,741.
+
+**Changed most (of the last 300 non-merge commits).** `sim/src/targetcourses.rs` 44; `game/src/main.rs` 24;
+`sim/src/state.rs` 23; `manual/src/lib.rs` 19; `sim/src/tuned.rs` 17; `hunt/src/course.rs` 16; `sim/src/targets.rs`
+15; `sim/src/oven.rs` 13; `hunt/src/course_plans.rs` 12; `game/src/stream.rs` 12; `game/src/course_hud.rs` 11;
+`sim/src/tuning.rs` 11; `aim.rs` 6; `camera.rs` 8 (of 300 including merges). Counting merges as well, `main.rs` is in
+every one of the last 300 commits and `state.rs` in 242.
+
+**Engine files changed most, and the repeated reason.**
+
+| File | Changes | Repeated reason | What a split would take |
+| --- | --- | --- | --- |
+| `sim/src/state.rs` | 23 | each new ability, effect or course rule adds a function or a field here (7 of the 23 also touched `main.rs`, 7 `oven`/`tuned`) | One module per class's moves (the `state/lasting/` split is the start), and the step loop leaving a thin core: weeks, because the snapshot, the field list (`state/fields.rs`) and `shift` all name every field |
+| `sim/src/oven.rs` + `tuning.rs` + `tuned.rs` | 13 / 11 / 17 | every new knob is edited in all three (oven 13 of 13 with `tuned.rs`, 11 of 13 with `tuning.rs`) | One declaration that produces the accessor and the baked slot (a macro, as the owner allows sparingly) so a knob is one line |
+| `sim/src/aim.rs` | 6 | a function per new ability, always for the same reason ("where does this one go") | Already one place on purpose; the cost is its size, so split by line-of-effect kind into modules under `aim/` keeping `one_aim.rs` true |
+| `sim/src/camera.rs` | 8 | looking up, water, slopes, plates: each a new exception to the same sphere | A table of "what the floor, water and plates ask of the eye" instead of inline cases |
+| `sim/src/arena/mod.rs` | 60 of 300 incl. merges | a new place or box rule | `Terrain` queries separate from the table of places |
+
+**Where adding one thing means editing several central files** (co-change among the last 300 non-merge commits):
+
+- **A knob:** `oven.rs`, `tuning.rs`, `tuned.rs`, then `bake_tuning` (11 to 13 of 13 commits touch all of them).
+- **A flag or environment variable:** the code in `game/src/main.rs` and a line in `manual/src/lib.rs` (10 of the 19
+  manual edits came with `main.rs`).
+- **A course:** `sim/src/targetcourses.rs` (44 commits) with `sim/src/targets.rs` (13), `hunt/src/course_plans.rs`
+  (12) and the class's plan (`course_plans/champion.rs`, 9), `hunt/src/course.rs` (10), `game/src/course_hud.rs`
+  (7) and `sim/tests/targets.rs` (8): a course is declared in one table but its plan, its hints, its hud and its
+  test live in five other files.
+- **A system in the game:** a function in a module plus its registration in `main.rs`'s one app builder (126
+  registrations, 178 functions in the file).
+- **A move:** `state.rs`, `aim.rs`, `tuning.rs` and the class's clips (not measured per commit).
+
+Not measured: compile time per file, and whether `state.rs`'s size costs the gate. A split is proposed only
+after the coordinator has taken this list to the owner.

@@ -424,6 +424,7 @@ fn range() {
 fn short(c: Class) -> &'static str {
     match c {
         Class::Bulwark => "Bulwark",
+        Class::Recruit => "Recruit",
         Class::Champion => "Champion",
         Class::ShadowReaver => "Reaver",
         Class::Elementalist => "Elementalist",

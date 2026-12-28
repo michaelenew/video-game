@@ -324,6 +324,7 @@ fn water_presses(class: Class, novice: bool) -> &'static [u32] {
         Class::BloodMage => &[L, R, L, M],
         Class::DualMage => &[L, R],
         Class::Bulwark => &[L, Q],
+        Class::Recruit => &[L],
     }
 }
 
@@ -334,6 +335,7 @@ fn reach(class: Class, novice: bool) -> f32 {
     }
     match class {
         Class::Champion | Class::Bulwark => 3.0,
+        Class::Recruit => 2.0,
         Class::BloodMage => 5.0,
         Class::DualMage => 4.0,
         Class::ShadowReaver => 8.0,

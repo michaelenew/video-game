@@ -122,7 +122,10 @@ fn put_input(b: &mut Vec<u8>, i: &Input) {
     b.extend_from_slice(&i.bits.to_le_bytes());
     b.extend_from_slice(&i.aim.to_le_bytes());
     b.extend_from_slice(&i.pitch.to_le_bytes());
-    b.extend_from_slice(&i.travel.0.to_le_bytes());
+    b.extend_from_slice(&(i.travel.0 as u16).to_le_bytes());
+    if sim::input::Travel::carries_more(i.travel.0 as u16) {
+        b.push(i.travel.more_byte());
+    }
     b.extend_from_slice(&i.tune.cell.to_le_bytes());
     if i.tune.cell != 0 {
         b.extend_from_slice(&i.tune.raw.to_le_bytes());
@@ -224,7 +227,13 @@ impl Packet {
                     let bits = u16_(take(2)?);
                     let aim = u16_(take(2)?);
                     let pitch = u16_(take(2)?) as i16;
-                    let travel = u16_(take(2)?);
+                    let low = u16_(take(2)?);
+                    let more = if Travel::carries_more(low) {
+                        take(1)?[0]
+                    } else {
+                        0
+                    };
+                    let travel = Travel::with_more(low, more).0;
                     let cell = u16_(take(2)?);
                     let raw = if cell != 0 { u32_(take(4)?) as i32 } else { 0 };
                     inputs.push(

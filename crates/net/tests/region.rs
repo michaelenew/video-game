@@ -319,6 +319,20 @@ fn a_packet_of_inputs_is_small() {
         until: 100,
     };
     assert_eq!(net::region::Packet::decode(&p.encode()), Some(p.clone()));
+    // A class word past the seventh carries one byte more, and only that word.
+    let high = net::region::Packet::Inputs {
+        seat: 1,
+        frame: 100,
+        inputs: vec![
+            Input::aimed(Input::W, 3).travelling(sim::input::Travel(0x20 | 3 | 0x2A << 16)),
+        ],
+        regions: vec![],
+        until: 100,
+    };
+    assert_eq!(
+        net::region::Packet::decode(&high.encode()),
+        Some(high.clone())
+    );
     let n = p.encode().len();
     eprintln!(
         "inputs packet {n} bytes; a fighter {} bytes; a world {} bytes",
