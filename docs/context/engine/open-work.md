@@ -30,6 +30,13 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 - OFFERED (own commit): a class word names any of 2,047 classes (the owner: "a little extra room in the network for classes"). `sim::input::Travel` is a `u32`: its low 16 bits are every request as before, bits 16 to 23 are the class code above its low three (`class_code`, `class_of_code`; code 7 stays "ready", so the seventh class, the Recruit, is code 6 and still fits the old three bits, the eighth is code 8). Change, admit and become words carry it; anything else with bits above 16 is no request. On the wire the high half rides in `NetInput`'s second word's top sixteen bits (zero for every input today, so no more bytes after GGRS's delta); replay text is unchanged for every word that existed (old replays read); the group and region packets write one byte more after a class word's low half and nothing more for any other word (same-build peers only, as every sim change). `crates/sim/tests/recast.rs` `a_class_word_names_more_classes_than_there_are`, `net/tests/rollback.rs` round trip.
 - FAILS ON THE LINE, not from this: `ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail` (`ggrs_glue.rs` `assertion failed: seats.is_some() || frame == world.frame`) at line head 22f049bde-ish; it fails the same way with my change taken out.
 
+## The page's memory on a slow machine (2026-12-28, OPEN)
+
+- Reproduced here with `node crates/web/slow-entry.mjs URL 4 80` (CPU throttled four times): entering a world (the story) the main thread stalls for a minute and the renderer and browser processes grow about 100 MB/s each (to 6 GB; the tab dies), the game's own memory and the JS heap flat. At the main menu, throttled, flat. A real slow machine did the same on the coordinator's.
+- Not it (each tried): the network (14 requests), console output (16 messages), JS allocation (0.6 MB sampled), audio (no `AudioContext`: same), drawing (draw calls made no-ops: same), the pictures (none asked). 70% of the stalled main thread is "(program)", native browser time outside JS and wasm.
+- Suspects left: WebGL uploads copied into the command buffer (a hook on the context's prototype saw no calls: the game may reach GL another way), wasm memory growth and page faults. Next step: a Chrome trace of the stall.
+- Mends so far (test side only): `hand.settle`, `collect`, fewer pictures. Nothing in the game.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.
