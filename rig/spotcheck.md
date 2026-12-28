@@ -26,12 +26,12 @@ prompt cost (characters over four). Add what the Agent tool reports for each rea
 
 ## THE ONE MEASUREMENT
 
-For a fresh session that can see the `prose-reader` agent (`.claude/agents/prose-reader.md`: haiku, no tools,
+For a fresh session that can see the `prose-reader` agent (`.claude/agents/prose-reader.md`: haiku, one harmless tool (`ToolSearch`; the system refuses an agent with none),
 no CLAUDE.md; agent definitions are read at session start, so an older session cannot). Two courses, one prompt,
 three readers.
 
 0. Once, to check the reader really has no tools: one Agent call, `subagent_type` `prose-reader`, prompt "List
-   every tool you can call, by name, or say none." It must answer none (or only that it has no tools). Throw
+   every tool you can call, by name, or say none." It must answer `ToolSearch` only (the one tool the system forces on it) and nothing that reads files or runs commands. Throw
    the reply away; if it names a tool, stop and fix the agent file before measuring.
 1. `./scripts/cargo.sh run --release -p tell -- spotcheck prepare-pair champion:2 reaver:1 --out target/spot/pair`
    (each course is `class:n` or a course slug). It prints the prompt's size in tokens.
