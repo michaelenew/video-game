@@ -616,17 +616,76 @@ pub fn questions(f: &Facts) -> Vec<Question> {
 // Prepare
 // ---------------------------------------------------------------------------
 
-/// The readers' whole world: the account, then the questions.
+/// What a split question asks of a reader beyond its answer.
+const CITES_NOTE: &str = "A question marked [judgement] also gets a second line, `cites: <the line numbers of the account that decided your answer>`, e.g. `cites: 4, 7`.";
+
+/// The account's lines numbered from 1 as `1| text`, blank lines left out of
+/// the count, so a reader can say which sentences decided an answer.
+pub fn numbered(narration: &str) -> String {
+    narration
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .enumerate()
+        .map(|(i, l)| format!("{}| {}\n", i + 1, l.trim_end()))
+        .collect()
+}
+
+/// The text a fresh reader is given for one account: no label, `ACCOUNT`.
 pub fn prompt(narration: &str, qs: &[Question]) -> String {
-    let mut out = String::from(
-        "Read the ACCOUNT of a game run, then answer the QUESTIONS using only the account. Reply with one line per question, exactly `Q1: <answer>`, as short as you can: a name, a number, yes or no, or one word. Add nothing else.\n\nACCOUNT\n",
+    prompt_of(&[("", narration)], qs)
+}
+
+/// The text a fresh reader is given for one or more accounts: the fixed
+/// lines, each account with its lines numbered, and the questions. A split
+/// question carries `[judgement]` and asks for the cited lines.
+pub fn prompt_of(accounts: &[(&str, &str)], qs: &[Question]) -> String {
+    let first = qs.first().map_or("Q1", |q| q.id.as_str());
+    let mut out = format!(
+        "Read the {} of a game run, then answer the QUESTIONS using only the {}. Reply with one line per question, exactly `{first}: <answer>`, as short as you can: a name, a number, yes or no, or one word. {CITES_NOTE} Add nothing else.\n\n",
+        if accounts.len() > 1 {
+            "ACCOUNTS"
+        } else {
+            "ACCOUNT"
+        },
+        if accounts.len() > 1 {
+            "accounts"
+        } else {
+            "account"
+        },
     );
-    out.push_str(narration.trim_end());
-    out.push_str("\n\nQUESTIONS\n");
+    for (name, narration) in accounts {
+        let _ = writeln!(
+            out,
+            "ACCOUNT{}{name}",
+            if name.is_empty() { "" } else { " " }
+        );
+        out.push_str(&numbered(narration));
+        out.push('\n');
+    }
+    out.push_str("QUESTIONS\n");
     for q in qs {
-        let _ = writeln!(out, "{}: {}", q.id, q.text);
+        let _ = writeln!(
+            out,
+            "{}: {}{}",
+            q.id,
+            q.text,
+            if q.split { " [judgement]" } else { "" }
+        );
     }
     out
+}
+
+/// Course `which` of the pair: question ids `A1..`, each text naming its
+/// account, so two accounts' questions cannot be mixed up.
+pub fn relabel(qs: Vec<Question>, name: &str) -> Vec<Question> {
+    qs.into_iter()
+        .map(|mut q| {
+            let n = q.id.trim_start_matches('Q').to_string();
+            q.id = format!("{name}{n}");
+            q.text = format!("(account {name}) {}", q.text);
+            q
+        })
+        .collect()
 }
 
 /// Narrate a tape and write `narration.txt`, `prompt.txt` and
@@ -653,6 +712,37 @@ pub fn prepare(tape: &Tape, o: &Options, dir: &Path) -> Result<String, String> {
     ))
 }
 
+/// The pair form: two runs, one prompt holding both accounts and both sets of
+/// questions (labelled `A1..` and `B1..`), so one reader call measures two
+/// courses. Writes `narration-a.txt`, `narration-b.txt`, `prompt.txt` and
+/// `questions.json`.
+pub fn prepare_pair(tapes: [&Tape; 2], o: &Options, dir: &Path) -> Result<String, String> {
+    let mut accounts: Vec<String> = Vec::new();
+    let mut qs: Vec<Question> = Vec::new();
+    for (tape, name) in tapes.iter().zip(["A", "B"]) {
+        let (narration, facts) = crate::hooks::narrate_facts(tape, o)?;
+        qs.extend(relabel(questions(&facts), name));
+        accounts.push(narration);
+    }
+    let prompt = prompt_of(&[("A", &accounts[0]), ("B", &accounts[1])], &qs);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let put = |name: &str, text: &str| {
+        let p = dir.join(name);
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    put("narration-a.txt", &accounts[0])?;
+    put("narration-b.txt", &accounts[1])?;
+    put("prompt.txt", &prompt)?;
+    put("questions.json", &questions_to_text(&qs))?;
+    let split = qs.iter().filter(|q| q.split).count();
+    Ok(format!(
+        "wrote {d}/prompt.txt (about {p} tokens, two accounts), {d}/questions.json ({q} questions, {split} split), {d}/narration-a.txt, {d}/narration-b.txt\n",
+        d = dir.display(),
+        p = tokens(&prompt),
+        q = qs.len(),
+    ))
+}
+
 fn tokens(s: &str) -> usize {
     s.chars().count() / 4
 }
@@ -661,8 +751,45 @@ fn tokens(s: &str) -> usize {
 // Score
 // ---------------------------------------------------------------------------
 
-/// One reader's answers, by question id (`Q3: 2`). Markdown marks round the
-/// id are ignored.
+/// The id a line starts with: `Q3`, `A12`, `B1` (a course's letter and a
+/// number), normalised to upper case.
+fn id_of(id: &str) -> Option<String> {
+    let id = id.trim().trim_matches(['*', '`']);
+    let mut cs = id.chars();
+    let letter = cs.next()?.to_ascii_uppercase();
+    let digits = cs.as_str();
+    (['Q', 'A', 'B'].contains(&letter)
+        && !digits.is_empty()
+        && digits.chars().all(|c| c.is_ascii_digit()))
+    .then(|| format!("{letter}{digits}"))
+}
+
+/// The line numbers in a `cites:` text.
+fn line_numbers(s: &str) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut n: Option<u32> = None;
+    for c in s.chars().chain(Some(' ')) {
+        match (c.to_digit(10), n) {
+            (Some(d), cur) => n = Some(cur.unwrap_or(0).saturating_mul(10).saturating_add(d)),
+            (None, Some(v)) => {
+                out.push(v);
+                n = None;
+            }
+            _ => {}
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Where a `cites` clause starts in a line, if there is one.
+fn cites_at(l: &str) -> Option<usize> {
+    l.to_ascii_lowercase().find("cites")
+}
+
+/// The answers a reader wrote, `(id, answer)` in order. A `cites:` line, or a
+/// `cites:` clause after the answer, is not part of the answer.
 pub fn answers_of(text: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -670,18 +797,44 @@ pub fn answers_of(text: &str) -> Vec<(String, String)> {
         let Some((id, rest)) = l.split_once(':') else {
             continue;
         };
-        let id = id.trim().trim_matches(['*', '`']);
-        let digits = id.strip_prefix(['Q', 'q']).unwrap_or("");
-        if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+        let Some(id) = id_of(id) else {
             continue;
-        }
-        let a = rest.trim().trim_matches(['*', '`']).trim();
-        out.push((format!("Q{digits}"), a.to_string()));
+        };
+        let rest = &rest[..cites_at(rest).unwrap_or(rest.len())];
+        let a = rest
+            .trim()
+            .trim_end_matches([';', ',', '(', '-', ' '])
+            .trim_matches(['*', '`'])
+            .trim();
+        out.push((id, a.to_string()));
     }
     out
 }
 
-/// What the three readers did, and how it totals.
+/// The lines each answer cited, `(id, line numbers)`: from a `cites:` line
+/// after the answer, or a clause on the answer's own line.
+pub fn cites_of(text: &str) -> Vec<(String, Vec<u32>)> {
+    let mut out: Vec<(String, Vec<u32>)> = Vec::new();
+    let mut last: Option<String> = None;
+    for line in text.lines() {
+        let l = line.trim().trim_start_matches(['-', '*', '`', '>', ' ']);
+        let head = l.split_once(':').and_then(|(id, _)| id_of(id));
+        if let Some(id) = head {
+            last = Some(id.clone());
+            if let Some(at) = cites_at(l) {
+                let rest = l[at..].split_once(':').map_or("", |(_, r)| r);
+                out.push((id, line_numbers(rest)));
+            }
+        } else if l.to_ascii_lowercase().starts_with("cites") {
+            let rest = l.split_once(':').map_or("", |(_, r)| r);
+            if let Some(id) = &last {
+                out.push((id.clone(), line_numbers(rest)));
+            }
+        }
+    }
+    out
+}
+
 #[derive(Clone, Debug)]
 pub struct Scored {
     pub report: String,
@@ -755,6 +908,10 @@ pub fn score_texts(
 ) -> Result<Scored, String> {
     let qs = questions_from_text(questions_text)?;
     let by_reader: Vec<Vec<(String, String)>> = replies.iter().map(|r| answers_of(r)).collect();
+    let cited: Vec<Vec<(String, Vec<u32>)>> = replies.iter().map(|r| cites_of(r)).collect();
+    // (course letter, agreed, total, all-three-right, exact): one row for a
+    // single course (`Q`), one a course for a pair (`A`, `B`).
+    let mut groups: Vec<(char, usize, usize, usize, usize)> = Vec::new();
     let mut report = String::new();
     let (mut agreed, mut right, mut exact) = (0, 0, 0);
     let mut each_right = [0usize; 3];
@@ -769,6 +926,13 @@ pub fn score_texts(
         });
         let same = agree(q, &a);
         agreed += usize::from(same);
+        let letter = q.id.chars().next().unwrap_or('Q');
+        if !groups.iter().any(|g| g.0 == letter) {
+            groups.push((letter, 0, 0, 0, 0));
+        }
+        let g = groups.iter_mut().find(|g| g.0 == letter).expect("pushed");
+        g.1 += usize::from(same);
+        g.2 += 1;
         let _ = writeln!(
             report,
             "{} {}: {}",
@@ -789,6 +953,58 @@ pub fn score_texts(
                 if same { "agreed" } else { "did not agree" },
                 q.why
             ));
+            let lines: [Vec<u32>; 3] = std::array::from_fn(|i| {
+                cited[i]
+                    .iter()
+                    .filter(|(id, _)| *id == q.id)
+                    .flat_map(|(_, n)| n.iter().copied())
+                    .collect()
+            });
+            if lines.iter().all(Vec::is_empty) {
+                let _ = writeln!(report, "   cites: none given");
+            } else {
+                let show = |v: &Vec<u32>| {
+                    if v.is_empty() {
+                        "none".to_string()
+                    } else {
+                        v.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+                    }
+                };
+                let _ = writeln!(
+                    report,
+                    "   cites: A [{}] B [{}] C [{}]",
+                    show(&lines[0]),
+                    show(&lines[1]),
+                    show(&lines[2])
+                );
+                let shared = |x: &Vec<u32>, y: &Vec<u32>| -> Vec<u32> {
+                    x.iter().copied().filter(|n| y.contains(n)).collect()
+                };
+                let pairs = [("A&B", 0, 1), ("A&C", 0, 2), ("B&C", 1, 2)];
+                let said: Vec<String> = pairs
+                    .iter()
+                    .map(|(name, i, j)| {
+                        let s = shared(&lines[*i], &lines[*j]);
+                        if s.is_empty() {
+                            format!("{name} none")
+                        } else {
+                            format!(
+                                "{name} {}",
+                                s.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+                            )
+                        }
+                    })
+                    .collect();
+                let any = pairs
+                    .iter()
+                    .any(|(_, i, j)| !shared(&lines[*i], &lines[*j]).is_empty());
+                let _ = writeln!(
+                    report,
+                    "   cites overlap: {} (shared lines: {})",
+                    if any { "yes" } else { "no" },
+                    said.join("; ")
+                );
+            }
         } else {
             exact += 1;
             let ok: [bool; 3] = std::array::from_fn(|i| is_right(q, &a[i]));
@@ -797,6 +1013,10 @@ pub fn score_texts(
             }
             let all = ok.iter().all(|b| *b);
             right += usize::from(all);
+            if let Some(g) = groups.iter_mut().find(|g| g.0 == letter) {
+                g.3 += usize::from(all);
+                g.4 += 1;
+            }
             let _ = writeln!(
                 report,
                 "   agree: {}   correct: {} of 3 (known: {}; read from {})",
@@ -840,6 +1060,14 @@ pub fn score_texts(
         "correct {right} of {exact} exact questions (all three right); right per reader: A {} of {exact}, B {} of {exact}, C {} of {exact}",
         each_right[0], each_right[1], each_right[2]
     );
+    if groups.len() > 1 {
+        for (l, ag, tot, ri, ex) in &groups {
+            let _ = writeln!(
+                report,
+                "course {l}: agreement {ag} of {tot}; correct {ri} of {ex} exact questions"
+            );
+        }
+    }
     if !misses.is_empty() {
         let _ = writeln!(report, "exact questions to look at: {}", misses.join(", "));
     }

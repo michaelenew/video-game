@@ -2,7 +2,7 @@
 //! `score` says how far three readers agree and how far they are right.
 
 use std::process::Command;
-use tell::spotcheck::{answers_of, normal, questions_from_text, score_texts};
+use tell::spotcheck::{answers_of, cites_of, normal, questions_from_text, score_texts};
 
 /// A hand-made questions file: a name (two spellings), a count, a time with
 /// a tolerance, "none", and one question split on purpose.
@@ -330,7 +330,13 @@ fn prepare_writes_the_three_files_and_the_prompt_holds_only_the_account_and_the_
     assert!(list.iter().any(|q| q.split && !q.why.is_empty()), "{qs}");
     assert!(list.iter().all(|q| q.split || !q.read.is_empty()));
     // The prompt is the fixed lines, the narration, and the questions.
-    assert!(prompt.contains(narration.trim_end()));
+    for (i, l) in narration
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .enumerate()
+    {
+        assert!(prompt.contains(&format!("{}| {}\n", i + 1, l.trim_end())));
+    }
     for q in &list {
         assert!(prompt.contains(&format!("{}: {}", q.id, q.text)));
     }
@@ -433,4 +439,123 @@ fn split_answers_agree_only_when_equal_after_normalising() {
     )
     .unwrap();
     assert_eq!(s.agreed, 0, "{}", s.report);
+}
+
+#[test]
+fn cites_are_read_from_their_own_line_or_the_answers_and_are_not_part_of_the_answer() {
+    let text = "A9: engaging\ncites: 3, 5\nB9: lackluster; cites: 12\nB8: no\n";
+    let a = answers_of(text);
+    assert_eq!(a[0], ("A9".to_string(), "engaging".to_string()));
+    assert_eq!(a[1], ("B9".to_string(), "lackluster".to_string()));
+    assert_eq!(
+        cites_of(text),
+        vec![("A9".to_string(), vec![3, 5]), ("B9".to_string(), vec![12])]
+    );
+}
+
+const PAIR_Q: &str = r#"{"questions": [
+ {"id": "A1", "text": "(account A) How many?", "kind": "exact", "answer": "3", "accepted": [], "number": 3, "tolerance": 0, "read": "t"},
+ {"id": "A2", "text": "(account A) Engaging?", "kind": "split", "answer": "x", "accepted": ["engaging", "lackluster"], "read": "none", "why": "taste"},
+ {"id": "B1", "text": "(account B) How many?", "kind": "exact", "answer": "2", "accepted": [], "number": 2, "tolerance": 0, "read": "t"},
+ {"id": "B2", "text": "(account B) Engaging?", "kind": "split", "answer": "x", "accepted": ["engaging", "lackluster"], "read": "none", "why": "taste"}
+]}"#;
+
+#[test]
+fn a_pair_is_scored_per_course_and_in_total_with_the_cited_lines_compared() {
+    let a = "A1: 3\nA2: engaging\ncites: 4, 7\nB1: 2\nB2: engaging\ncites: 1\n";
+    let b = "A1: 3\nA2: lackluster\ncites: 7, 9\nB1: 5\nB2: engaging\ncites: 2, 3\n";
+    let c = "A1: 3\nA2: engaging\ncites: 2\nB1: 2\nB2: engaging\ncites: 8\n";
+    let s = score_texts(PAIR_Q, (0, 400), [a, b, c]).unwrap();
+    let r = &s.report;
+    assert!(
+        r.contains("course A: agreement 1 of 2; correct 1 of 1"),
+        "{r}"
+    );
+    assert!(
+        r.contains("course B: agreement 1 of 2; correct 0 of 1"),
+        "{r}"
+    );
+    assert!(r.contains("agreement 2 of 4"), "{r}");
+    // A2: A and B share line 7; B2: nobody shares a line.
+    assert!(r.contains("cites: A [4,7] B [7,9] C [2]"), "{r}");
+    assert!(
+        r.contains("cites overlap: yes (shared lines: A&B 7; A&C none; B&C none)"),
+        "{r}"
+    );
+    assert!(r.contains("cites: A [1] B [2,3] C [8]"), "{r}");
+    assert!(r.contains("cites overlap: no"), "{r}");
+}
+
+#[test]
+fn prepare_pair_writes_one_prompt_with_both_accounts_numbered_and_both_question_sets() {
+    let dir = std::env::temp_dir().join(format!("tell-pair-{}", std::process::id()));
+    let d = dir.to_str().unwrap();
+    let (out, err, code) = tell(&[
+        "spotcheck",
+        "prepare-pair",
+        "champion:2",
+        "reaver:1",
+        "--out",
+        d,
+    ]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(out.contains("prompt.txt"), "{out}");
+    let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
+    let (prompt, qs) = (read("prompt.txt"), read("questions.json"));
+    let list = questions_from_text(&qs).unwrap();
+    let (a, b): (Vec<_>, Vec<_>) = list.iter().partition(|q| q.id.starts_with('A'));
+    assert!(a.len() >= 6 && b.len() >= 6, "{qs}");
+    assert!(a.iter().all(|q| q.text.starts_with("(account A)")));
+    assert!(
+        b.iter()
+            .all(|q| q.id.starts_with('B') && q.text.starts_with("(account B)"))
+    );
+    assert!(a.iter().any(|q| q.split) && b.iter().any(|q| q.split));
+    for q in &list {
+        assert!(prompt.contains(&format!("{}: {}", q.id, q.text)));
+    }
+    // Both accounts, each numbered from 1, in order.
+    let ia = prompt.find("\nACCOUNT A\n1| ").expect("account A numbered");
+    let ib = prompt.find("\nACCOUNT B\n1| ").expect("account B numbered");
+    let iq = prompt.find("\nQUESTIONS\n").unwrap();
+    assert!(ia < ib && ib < iq);
+    assert!(prompt.contains("cites:") && prompt.contains("[judgement]"));
+    // The two accounts are the two single narrations.
+    for (n, at) in [("narration-a.txt", ia), ("narration-b.txt", ib)] {
+        let first = read(n).lines().next().unwrap().to_string();
+        assert!(prompt[at..].contains(&format!("1| {first}")));
+    }
+    // Scored with the known answers (a split one agreed): full marks.
+    let known: String = list
+        .iter()
+        .map(|q| {
+            if q.split {
+                format!("{}: engaging\ncites: 1\n", q.id)
+            } else {
+                format!("{}: {}\n", q.id, q.answer.split(" or ").next().unwrap())
+            }
+        })
+        .collect();
+    for n in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(dir.join(n), &known).unwrap();
+    }
+    let f = |n: &str| dir.join(n).to_str().unwrap().to_string();
+    let (out, err, code) = tell(&[
+        "spotcheck",
+        "score",
+        d,
+        &f("a.txt"),
+        &f("b.txt"),
+        &f("c.txt"),
+        "--min-agreement",
+        "1",
+        "--min-correct",
+        "1",
+    ]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(
+        out.contains("course A:") && out.contains("course B:"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

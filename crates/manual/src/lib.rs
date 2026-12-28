@@ -1052,6 +1052,10 @@ pub const SECTIONS: &[Section] = &[
                 "Prepare the spot check: narrate a run and write DIR/narration.txt, DIR/prompt.txt (only the narration and the questions: what three fresh cheap readers are given) and DIR/questions.json (each question's known answer, read from the simulation, or marked split where reasonable readers differ). rig/spotcheck.md says how to run the readers.",
             ),
             e(
+                "cargo run --release -p tell -- spotcheck prepare-pair <class:n | slug> <class:n | slug> --out DIR",
+                "Prepare the spot check for two courses in one prompt (about half the cost of a reader call per course): DIR/prompt.txt holds ACCOUNT A and ACCOUNT B with their lines numbered, and both sets of questions labelled A1.. and B1..; DIR/questions.json the same labels. Each split question also asks the reader for `cites: <line numbers>`, which `spotcheck score DIR a.txt b.txt c.txt` prints per reader with whether they overlap, and scores per course and in total. The one command and the three reader calls are in rig/spotcheck.md, THE ONE MEASUREMENT.",
+            ),
+            e(
                 "cargo run -p tell -- spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]",
                 "Score three readers' replies: per question the three answers, whether they agree and are right; totals for agreement and correctness, split questions apart, and the tokens the narration and prompt cost. Exits 1 below a threshold flag (a fraction from 0 to 1).",
             ),
