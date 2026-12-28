@@ -423,7 +423,7 @@ fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
         for stand in [true, false] {
             let mut w = world(class);
             if novice {
-                w.players[0].kit = sim::salvage::Carry::novice();
+                w.players[0].kit = sim::salvage::Carry::NONE;
             }
             w.pods = [NEVER, NEVER, 0];
             let o = w.map_origin();
