@@ -533,3 +533,44 @@ fn the_chain_jump_hint_leads_the_window() {
     assert_eq!(window_light(12, 1, true), Light::Bright);
     assert_eq!(window_light(12, 0, false), Light::Dark);
 }
+
+/// Every part with a fall rule has a fall line of its own, and it names no
+/// other class's move.
+#[test]
+fn a_fall_says_its_own_classs_move() {
+    use sim::Class;
+    let words = [
+        ("spear", Class::Champion),
+        ("scythe", Class::BloodMage),
+        ("zip", Class::BloodMage),
+        ("chain", Class::DualMage),
+        ("updraft", Class::Elementalist),
+        ("shadow", Class::ShadowReaver),
+    ];
+    for course in sim::targetcourses::COURSES.iter() {
+        for (part, section) in course.sections.iter().enumerate() {
+            if !section
+                .fails
+                .iter()
+                .any(|f| matches!(f, targets::Fail::Below(_)))
+            {
+                continue;
+            }
+            let part = part as u8;
+            assert!(
+                targets::has_own_says(course.slug, part, targets::Why::Fell),
+                "{} part {part} has no fall line of its own",
+                course.slug
+            );
+            let said = targets::says_after(course.slug, part, targets::Why::Fell).to_lowercase();
+            for (word, class) in words {
+                assert!(
+                    class == course.class || !said.contains(word),
+                    "{} part {part} ({:?}) says '{word}': {said}",
+                    course.slug,
+                    course.class
+                );
+            }
+        }
+    }
+}

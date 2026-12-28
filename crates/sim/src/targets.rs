@@ -569,6 +569,87 @@ impl Why {
     }
 }
 
+/// **What to say after a part goes wrong**, one table for every course: the
+/// instruction names the move *that part* needs, in the class's own words,
+/// and says nothing the game does not do. Keyed by course slug, part and why;
+/// what is not here gets [`says_after`]'s plain default. `crates/sim/tests/
+/// targets.rs` holds every part with a fall line to an entry of its own that
+/// names no other class's move.
+const SAYS_AFTER: [(&str, u8, Why, &str); 8] = [
+    (
+        "crossing",
+        1,
+        Why::Fell,
+        "You touched the ground. Use a spear jump to cross the gap.",
+    ),
+    (
+        "ride",
+        1,
+        Why::Fell,
+        "You fell. Run, then press Space and the right button together to fly across the gap.",
+    ),
+    (
+        "climb",
+        1,
+        Why::Fell,
+        "You fell. Sweep the top with the right button so it bleeds, then raise a spike from it with the middle button.",
+    ),
+    (
+        "span",
+        1,
+        Why::Fell,
+        "You fell. Jump, then hold the middle button to ride the chain across the gap.",
+    ),
+    (
+        "zip",
+        0,
+        Why::Fell,
+        "You fell. Hold the right button to cast the scythe at the far top, tap the left button to zip, then press Space as you arrive.",
+    ),
+    (
+        "chain_jump",
+        1,
+        Why::Fell,
+        "You fell. Hold the middle button to ride the chain, then press Space as you arrive.",
+    ),
+    (
+        "dash_jump",
+        2,
+        Why::Slow,
+        "You ran out of time. Dash to your shadow and press Space as you arrive.",
+    ),
+    (
+        "structure",
+        0,
+        Why::Slow,
+        "The stones were not high enough. Raise two stones, then press Space as they rise.",
+    ),
+];
+
+/// The words for `why` after part `part` of the course `slug`.
+pub fn says_after(slug: &str, part: u8, why: Why) -> &'static str {
+    SAYS_AFTER
+        .iter()
+        .find(|(s, p, w, _)| *s == slug && *p == part && *w == why)
+        .map(|e| e.3)
+        .unwrap_or(match why {
+            Why::Slow => {
+                "You ran out of time for this part. Keep hitting, and do not stop between blows."
+            }
+            Why::Wrong => {
+                "You hit the crossed target. Break only the others, and leave it standing."
+            }
+            Why::Fell => "You touched the ground. Cross the gap with the move the bar shows.",
+        })
+}
+
+/// Is there a table entry of its own for this?
+pub fn has_own_says(slug: &str, part: u8, why: Why) -> bool {
+    SAYS_AFTER
+        .iter()
+        .any(|(s, p, w, _)| *s == slug && *p == part && *w == why)
+}
+
 /// **One section of a course**: the targets of the wave with its number.
 #[derive(Clone, Copy, Debug)]
 pub struct Section {
