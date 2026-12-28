@@ -8151,3 +8151,15 @@ pub fn first_rouse_share() -> Fx {
 pub fn first_notice_lengths() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstNoticeLengths))
 }
+
+/// How far off the one who roused it must be for the first hunt's animal to
+/// spit at once rather than shake.
+pub fn first_rouse_range() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstRouseRange))
+}
+
+/// The share of a blow the first hunt's animal takes while it is guarded:
+/// not in the recovery of a move of its own.
+pub fn first_guard_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstGuardShare))
+}

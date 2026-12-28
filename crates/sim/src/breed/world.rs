@@ -2067,6 +2067,10 @@ impl Pool {
                 n += 1;
             }
             let subjects = &mine[..n];
+            let nearest = fighters
+                .iter()
+                .map(|f| crate::math::wide_flat_dist(f.at, l.pos()))
+                .min();
             let top = if kind == homes::FIRST_HUNT {
                 health_of(kind)
             } else {
@@ -2121,7 +2125,10 @@ impl Pool {
                     Choice::Stand
                 } else {
                     let roused = (l.kind as usize == homes::FIRST_HUNT)
-                        .then(|| k.brain.rouse(&k.actor, now, i32::from(l.health), top))
+                        .then(|| {
+                            k.brain
+                                .rouse(&k.actor, now, i32::from(l.health), top, nearest)
+                        })
                         .flatten();
                     let choice = match roused {
                         Some(c) => c,
@@ -2303,10 +2310,10 @@ impl Pool {
             if homes::is_first_hunt_kind(l.kind as usize) && l.alive() {
                 let mark = home_flat(homes::FIRST_HUNT, map_origin);
                 let reach = tuning::first_hunt_left();
-                // (Nor while one is still within its charge of it: a fight
+                // (Nor while one is still within its leash of it: a fight
                 // drawn off its mark is a fight.)
                 let at = l.pos();
-                let by = tuning::first_charge_from();
+                let by = tuning::first_hunt_leash();
                 if !fighters.iter().any(|f| {
                     crate::math::wide_flat_dist(f.at, mark) <= reach
                         || crate::math::wide_flat_dist(f.at, at) <= by
@@ -2464,6 +2471,15 @@ impl Pool {
         }
         let damage = if super::herd::is(l.kind as usize, up(l)) {
             super::herd::worth(l.dist, damage)
+        } else {
+            damage
+        };
+        // **The first hunt's animal is open only in the recovery of its own
+        // move**: any other time its plates turn most of a blow.
+        let damage = if l.kind as usize == homes::FIRST_HUNT && !open(l) {
+            Fx::from_int(damage)
+                .mul(tuning::first_guard_share())
+                .to_int()
         } else {
             damage
         };
@@ -3116,6 +3132,17 @@ pub fn light_spent(l: &Live) -> bool {
                 if s.kind == super::build::MoveKind::Conjure
                     && (l.act != 3 || i32::from(l.act_a) >= s.startup + s.active))
     })
+}
+
+/// **Whether the first hunt's quarry is in the recovery of a move of its
+/// own**: the opening a dodge or a stood blow has earned (read off the record
+/// alone).
+pub fn open(l: &Live) -> bool {
+    if l.act != 3 {
+        return false;
+    }
+    moves_of(homes::FIRST_HUNT).0[l.index as usize]
+        .is_some_and(|spec| i32::from(l.act_a) >= spec.startup + spec.active)
 }
 
 /// **Whether the first hunt's quarry is resting from a move**: from the frame
