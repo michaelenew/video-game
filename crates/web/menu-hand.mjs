@@ -77,6 +77,17 @@ export const menuOf = (page, name, errors, step) => {
   // the page, so a step that stalls can say how long the frames were taking
   // (2026-12-28: a screenshot that never came back on one machine and did on
   // another).
+  // **No pointer lock in a smoke** (2026-12-28): a headless browser answers a
+  // locked pointer with a stream of mouse events (the trace of a stalled page
+  // showed 85,000 `WidgetInputHandler` messages a second, 380 MB in eight
+  // seconds), which a page that keeps up reads and a slow one does not: its
+  // renderer and browser grew 100 MB/s each until the tab died. A person's
+  // mouse does not do that. The menus are pressed by position and Escape is
+  // sent as a key, which is what `escape` does when nothing is locked.
+  // POINTER_LOCK=1 puts it back.
+  if (process.env.POINTER_LOCK !== '1') {
+    page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
+  }
   page.addInitScript(() => {
     // The game's own linear memory, caught as the module is instantiated: a
     // wasm module can hold at most four gigabytes, and the page's process
