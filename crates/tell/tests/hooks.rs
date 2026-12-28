@@ -318,3 +318,34 @@ fn the_default_of_the_longest_course_costs_what_it_is_budgeted() {
     // Several targets struck by one blow are told once, then only what differs.
     assert!(!text.contains("1 blows left"), "{text}");
 }
+
+#[test]
+fn a_target_broken_through_no_volume_says_what_broke_it() {
+    // Whatever the blow's own table has (no volume, or one that fell short),
+    // a target that broke is told what reached it, in one clause, or the
+    // narration says plainly that the simulation does not say. Never silent.
+    let mut said = 0;
+    for (class, nth) in [
+        (Class::Champion, 2),
+        (Class::Elementalist, 1),
+        (Class::BloodMage, 2),
+        (Class::ShadowReaver, 3),
+        (Class::DualMage, 1),
+    ] {
+        let text = narrate(&course_of(class, nth), &Options::default()).unwrap();
+        for line in text.lines().filter(|l| l.contains(" they struck ")) {
+            let outside = line.contains("the move has no volume")
+                || line.contains("outside its volume")
+                || line.contains("outside its reach");
+            if outside && line.contains(" broke") {
+                assert!(
+                    (line.contains(", broke by the ") && line.contains(", whose volume reached "))
+                        || line.contains("the simulation does not say what broke it"),
+                    "{class:?} {nth}: a break from outside with no cause: {line}"
+                );
+                said += 1;
+            }
+        }
+    }
+    assert!(said > 0, "no break from outside a volume was probed");
+}
