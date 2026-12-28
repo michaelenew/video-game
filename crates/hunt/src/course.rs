@@ -242,7 +242,6 @@ impl Runner {
             Some(c) => vec![BUTTONS[c as usize]],
             None => BUTTONS.to_vec(),
         };
-        let good = self.skill == Skill::Good;
         // **Every class's walker makes the blows a target asks for** (tap,
         // held, in the air) and moves by walking and jumping only: no takeoff
         // (a jump and a click as one move), no run-through of a held third,
