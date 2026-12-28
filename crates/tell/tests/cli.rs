@@ -102,7 +102,7 @@ fn compare_ranks_two_narrations_or_one_against_the_intent() {
     assert!(out.contains("Version A.") && out.contains("Version B."));
     assert!(
         out.contains("CHECKLIST (course)")
-            && out.contains("12. Is there more than one line through?")
+            && out.contains("12. Is there more than one line through, and are the risk")
     );
     assert!(out.contains("TARGET PROFILE") && out.contains("exact controls"));
     let (out, _, ok) = tell(&["reader-prompt", "--compare", &a, "--intent", &i]);

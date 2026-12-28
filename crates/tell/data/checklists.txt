@@ -1,72 +1,96 @@
-# The checklists of section D of docs/design/feel-and-engagement.md, one per
-# kind of narration. Each item is a line: `floor-or-dash | question | what
+# The checklists of section D of docs/design/feel-and-engagement.md as revised
+# from the primary pages (commit 9bcb49e6b and later), one per kind of
+# narration, and a sixth, `between`, for the moments between actions (the
+# owner, 2026-12-28: the narration should also support them), which gathers
+# what sections B and D say about them. The page gives no separate list for
+# those moments. Each item is a line: `floor-or-dash | question | what
 # ranks higher`. A floor line holds under every profile, and a narration that
 # fails one ranks below one that passes it whatever else is true. The reader
 # answers each with yes, partly, no, or "the narration does not say" (a finding
 # about the narration tool, reported apart from a "no"), and gives NO total
 # and NO score. Several lines reverse between profiles, so the target profile
-# is told first (feel.txt). This file is a hypothesis, as feel.txt is.
+# is told first (feel.txt). A number appears here only where the page tags the
+# source [read]. This file is a hypothesis, as feel.txt is.
 
 [moment]
-floor | Did the first visible response follow the press within a few frames? | Yes.
+floor | Did the first visible response follow the press within a few frames? | Yes. West's best case is three frames [read].
 floor | If the player failed here, can the failure be explained in one sentence that names what the player did? | Yes.
 - | Was what the moment asked for visible before the player had to act, and for how long? | Longer notice, up to the point where waiting is itself the test.
 - | Does the narration state what was beneath and around the body, and was the consequence of failing visible beforehand? | A stated framing that matches the stakes: a real cost shown as a drop, a trivial cost not dressed as a chasm.
-- | How much of the verb's range did the demand use? | Depends on the stretch's job: lower for a first use, higher for a proof.
+- | How much of the verb's range did the demand use? | Depends on the stretch's job: lower for a first use, higher for a demonstration.
 - | Was there a second option that could have been right, readable in time? | Yes, except where the stretch is introducing a single verb.
-- | Did the response appear at the point of contact, on the contact frame, in channels that agree with each other in size? | Yes.
+- | Did the world react, and was the reaction apparent: at the point of contact, on the contact frame, in channels that agree with each other in size? | Yes to both halves. A reaction that happened and could not be seen counts as no.
 - | Was the loudness of the response in proportion to how much the event mattered? | In proportion. Both too quiet and too loud rank lower.
 - | Did hidden help decide the result? | Neither answer ranks higher alone. Repeated "yes" at one spot marks a place asking for more precision than the body gives.
 - | Did the player learn something they can use, or use something they learned earlier? | Either. A moment that does neither ranks lower.
+- | Did chance decide anything the player could not see? | No.
 
 [course]
 floor | Can the course be told as a sentence of verbs and objects that differs from the sentence for the course before it? | Yes. A sentence that is one verb repeated has no story.
-- | Is there a first use of the mechanic where failing costs nothing or nearly nothing? | Yes.
-- | Does a later use differ in kind from the earlier ones, and is there a closing use? | Yes to both.
-- | How is the mechanic made necessary: a space only it can pass, a clock only it can beat, or a reward only it can reach? Does the narration say? | Any one, stated.
-- | What does a run without the mechanic achieve? | A clearly worse result. The saving from the mechanic should be much larger than the loss from doing it badly, or the medal measures execution and not understanding.
-- | Does the mechanic meet more than one kind of object, and is it asked for again after it is introduced? | Yes to both.
-- | While a new skill is being taught, is a second hard thing also being asked? | No.
-- | After a failure, how many seconds of already-proven play are repeated, and how soon does the next attempt start? | Fewer seconds and a short delay, though not so short that the mistake cannot be seen.
-- | Is the next target in view before it is needed? | Yes.
+- | Is the first use of the mechanic the simplest one, with room to try it? | Yes. (The earlier wording, "where failing costs nothing", rested on a reading of Hayashida that his interview does not support; the confirmed sources say simple first, and Stout says "time, space, and safety" of a boss fight.)
+- | Does a later use make the player think about the mechanic in a way they were not expecting, and is there a closing use that lets them demonstrate it? | Yes to both. The unexpected use ranks higher when it does not come straight after the first test.
+- | How is the mechanic made necessary: a space only it can pass, a clock only it can beat, a reward only it can reach, or every alternative made slower? Does the narration say? | Any one, stated. The project's own rule for the first four courses per class, that walking, jumping and attacking can finish and the class's movement only makes the run faster, is the clock form (from project memory, not the research).
+- | What does a run without the mechanic achieve? | A clearly worse result. In a teaching course a bypass that is easier than the lesson ranks lower; one that "arguably takes more skill than solving the puzzle properly" does not (Portal's stated rule).
+- | Does the mechanic meet more than one kind of object, and is it asked for again after it is introduced? | Yes to both. A verb performed and never asked for again is Cook's burnout.
+- | While a new skill is being taught, is a second hard thing also being asked? | No. Valve cut an energy-ball puzzle from the double-fling room for exactly this.
+- | After a failure, how many seconds of already-proven play are repeated, and how soon does the next attempt start? | Fewer seconds and a short delay.
+- | Is the next target in view before it is needed, without the player having to look up unprompted? | Yes.
 - | Is there a rhythm of pressing and safe points, and is the last demand the largest? | Yes to both.
 - | For a timed course: do the medal times separate "finished by any means" from "used the intended fast line", and how late in a run does the medal stay reachable? | Clear separation, and a medal that stays reachable later.
-- | Is there more than one line through? | Yes, for a course past the introduction.
+- | Is there more than one line through, and are the risk and the reward of each shown? | Yes, for a course past the introduction. Neon White: "The shortcut path cannot be hidden."
+- | Does every place the mechanic can reach pay something for reaching it? | Yes. Cook's empty platform is the counter-case.
+- | Is there anything on the course that looks like a sign or a goal and is neither? | No.
 
 [fight]
 floor | Can every hit the player took be explained in one sentence that names what the player did? | Yes.
 - | Does each attack ask for a different response or take away a different habit? | More distinct demands for the number of attacks.
 - | How many rungs of the ladder of answers were reached (mark, flinch, stagger, broken part with a changed move, knock-down, change of state)? | More rungs. A fight with marks and a health bar only ranks lowest.
-- | What is different about the creature at the end, visibly? | More that is visible, and tied to what the player did.
+- | What is different about the creature at the end, visibly? | More that is visible, and tied to what the player did. Stout: near the end "you must show the enemy on the ropes".
 - | Was the outcome still open late in the fight, and could the player see the end approaching? | Yes to both.
-- | Is there at least one rest, and is the last peak higher than the ones before it? | Yes to both.
+- | Is there at least one rest, and is the last peak higher than the ones before it? | Yes to both. Yeh kept "a few more short quiet sections" in a fast fight on purpose.
 - | Did anything strike from off screen, or with a warning in a body part the player could not see from where they stood? | No.
 - | Was there a lead-up, and did its signs change what the player did? | Signs that informed a decision rank above signs that only decorated, and above none.
-- | Did the creature live long enough, and react visibly enough, for its behaviour to be seen? | Yes.
+- | Did the creature live long enough, and react visibly enough, for its behaviour to be seen? | Yes. Bungie: "We used the Difficulty level to let the AI live long enough to appear smart".
 - | Does the fight keep the promises the body made? | Yes.
 - | Did the player have more than one workable approach? | Yes, unless the fight's stated purpose is to teach one tool.
 - | With motives stripped out, does the narration read as the activity the fiction promises? | Yes.
+- | For each change of state: was it announced on its own, apart from any attack's warning; could the player name the new state from the picture alone; and did it change what the player had to do? | Yes to all three. A state the narration can only report from the creature's internal record, with nothing on screen, counts as no.
+- | Could the player keep the creature in a state where it "can't effectively use any of his attacks" (Stout's named failure)? | No.
+- | Did the fight make the player change what they were doing at least once? | Yes.
 
 [attack]
-floor | Could a player with human reaction time avoid it from the first cue? | Yes. Reference points, all [excerpt]: reaction time about a quarter of a second; a suggested minimum warning of about 0.6 s; warning and strike together of at least 340 ms in one analysis of Dark Souls 3.
-floor | Is the warning pose unlike the warning of every other attack this creature has? | Yes. Two attacks whose warning sentences are the same sentence are one warning with two outcomes.
+floor | Could a player with human reaction time avoid it from the first cue? | Yes. Reference points, all [read]: Zhang's floor of 340 ms for signal and strike together, longer for an unfamiliar move, built from about 100 ms to perceive, 70 ms to decide and 70 ms to move, plus the game's own input delay; Platinum's example of "about a second"; West gives peak reaction times as "0.15 seconds to 0.30 seconds". Zhang notes that Dark Souls 3 sometimes goes under its own floor on fragile enemies, on purpose.
+floor | Is the warning pose unlike the warning of every other attack this creature has? | Yes, unless the shared pose is a stated choice to raise difficulty. Two attacks whose warning sentences are the same sentence are one warning with two outcomes.
 - | Is the warning in a body part the player can see from where they would be standing? | Yes. For a creature that fills the screen this means head, shoulders or tail and not the feet.
 - | Does the motion show the reach, and does the drawn area match the area that hurts? | Yes to both.
-- | Is the warning so long that acting on the cue is too early? | No.
-- | Is there an opening afterwards, and does the body's weight visibly have to come back? | Yes. A heavy body with no follow-through looks weightless and gives no opening.
-- | Is the opening in proportion to the danger? | In proportion.
+- | Is the warning so long or so plain that it removes all doubt, or so long that acting on the cue is too early? | No to both.
+- | Is there an opening afterwards, and does the body's weight visibly have to come back? | Yes. Zhang wants at least 170 ms "for the player to confirm the end of this attack" before a real opening [read].
+- | Is the opening in proportion to the danger? | In proportion. Eijiro: "If you have an enemy that has nothing going for it other than powerful attacks, all that enemy will do is cause stress."
 - | Is the required response stated, and is it different from the response to the previous attack? | Yes.
 - | Is a lethal attack marked differently from a routine one? | Yes.
 - | If there is a sound cue, does it begin before the damaging frame and come from the creature? | Yes.
+- | Did the creature respond to the player's button and not to anything the player set up beforehand? | No.
 
 [body]
 floor | Can the body be named as one real animal type with listed departures? | Yes. Needing three animals for three regions ranks lower.
 - | Is there a believable sentence for how it stands, walks, turns and gets its mouth to the ground? | Four sentences that agree with the stated proportions.
 - | Do the proportions suit the size? | Yes. A very large body on long thin lower legs, or a small one on pillars, ranks lower.
 - | What do the levers promise, and do the listed attacks keep the promise? | Agreement.
-- | Could it live in its place with no hunter present? | Answers to what it eats, with what, how it gets there and what it fears.
+- | Could it live in its place with no hunter present? | Answers to what it eats, with what, how it gets there and what it fears. Fujioka: "Their design is going to reflect where you're going to meet them."
 - | Does the outline place it where intended between gentle and dangerous? | Agreement between the five proportion phrases and the intended role.
 - | Are there visible parts to strike, and does the creature lose or change something when each breaks? | Yes to both.
-- | Is there somewhere on the body, visible from the ground, for each warning to live? | Yes.
-- | Would the body be told apart from the others in the same place by its outline alone? | Yes. This is craft convention [recalled].
-- | Does the narration say which slot the creature fills in the fight and in the progression? | Yes.
+- | Is there somewhere on the body, visible from the ground, for each warning and each state to show? | Yes.
+- | Would the body be told apart from the others in the same place by its outline alone? | Yes.
+- | Does the narration say which role the creature fills on the game's curve? | Yes. Capcom's confirmed order is the role first ("we're placing each required role, so to speak, before we even get to the point of deciding which monster goes into which one"), then the place. Motion taken from a named real animal as a third step is second hand only.
+- | Does the creature have one fixed character from which its behaviours follow? | Yes. Bungie: "Grunts are cowards and all their behaviors derive from that"; a fixed personality makes "new behaviors easier for them to identify and predict".
+
+[between]
+- | At each point on the way, how many seconds can the player stand still, and where is the first point that forces a move? | Stated at each point. Neither extreme ranks higher: no place to stand still is fatiguing (Booth, Portal [read]) and long inactivity is boring (Booth [read]).
+- | What is the rhythm of time between demands at running speed, and does it vary from one cycle to the next? | Stated in seconds, with peaks and valleys that are neither random nor uniform (Booth [read]).
+- | Is there a rhythm of pressing and safe points, and is the last demand the largest? | Yes to both.
+- | Is the next target or goal in view, unobstructed, before it is needed, without the player having to look up unprompted? | Yes.
+- | Is there anything on the way that looks like a sign or a goal and is neither? | No.
+- | Does every place the player can reach pay something for reaching it? | Yes. Cook's empty platform, which teaches the player to stop jumping on platforms, is the counter-case.
+- | Is there more than one line through, and are the risk and the reward of each shown? | Yes, past the introduction.
+- | Where is progress saved, and how many seconds are repeated after a failure? | Stated; fewer seconds ranks higher.
+- | Did anything happen that nobody scripted, and was the cause of each on screen? | Yes, with the cause on screen. An event with its cause hidden counts as no.

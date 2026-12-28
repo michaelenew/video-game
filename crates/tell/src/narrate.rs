@@ -525,6 +525,12 @@ pub trait Hooks {
     fn tally(&self) -> Option<String> {
         None
     }
+
+    /// The first stretch told as slower than the sheet's quickest: what the
+    /// sheet names there, or `off the sheet`. `None`: there was none.
+    fn first_slower(&self) -> Option<String> {
+        None
+    }
 }
 
 /// No hooks: the narrator's own readers only.
@@ -550,6 +556,42 @@ pub fn is_idle(bits: u16, action: &Action) -> bool {
         | Input::SPACE
         | Input::CROUCH;
     bits & acts == 0 && matches!(action, Action::Free)
+}
+
+/// A target that broke, as the run read it (for the spot check).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Break {
+    /// The target's number, from 1.
+    pub target: usize,
+    /// The move that was out, as the narration names it (`None`: something
+    /// thrown earlier).
+    pub by: Option<String>,
+    /// The effect the world's own table says reached it (`breaker`).
+    pub effect: Option<String>,
+    /// Told on the line of an earlier blow ("in the same frame").
+    pub same_frame: bool,
+    /// The narration names the effect that broke it ("broke by the ...").
+    pub told_effect: bool,
+}
+
+/// What a run held, read off the simulation while it was narrated: the
+/// answers `tell spotcheck` asks of three readers, never the narration's own
+/// words (rig/spotcheck.md).
+#[derive(Clone, Debug, Default)]
+pub struct Facts {
+    pub breaks: Vec<Break>,
+    /// Moves that struck nothing: the frame each began, and its name.
+    pub misses: Vec<(u32, String)>,
+    /// Each target as it became the next one, with the pixels across it.
+    pub next_px: Vec<(usize, f32)>,
+    /// The frames (from the tape's start) a fall was counted, and what was
+    /// under her the frame before.
+    pub falls: Vec<(u32, String)>,
+    /// The frames of each pause the narration tells.
+    pub pauses: Vec<u32>,
+    /// The first stretch told as slower than the sheet's quickest (from the
+    /// hooks): what the sheet names, `off the sheet`, or nothing.
+    pub first_slower: Option<String>,
 }
 
 struct Narrator<'a> {
@@ -603,6 +645,7 @@ struct Narrator<'a> {
     probes: u32,
     /// The gate she had reached, and the section's first blow.
     gates: u8,
+    facts: Facts,
 }
 
 /// A stretch with nothing happening.
@@ -679,6 +722,7 @@ impl<'a> Narrator<'a> {
             help_counts: [0; 3],
             probes: 0,
             gates: 0,
+            facts: Facts::default(),
         }
     }
 
@@ -733,6 +777,10 @@ impl<'a> Narrator<'a> {
             self.introduce(before, input, self.at(before));
         }
         self.hits.frame(after, seat, self.heaviest);
+        if after.course[seat].falls > before.course[seat].falls {
+            let under = self.hooks.surroundings(before, seat).unwrap_or_default();
+            self.facts.falls.push((t, under));
+        }
         if self.o.help {
             self.note_help(b, a, input, after.frame);
         }
@@ -1096,6 +1144,10 @@ impl<'a> Narrator<'a> {
         }
         if self.o.screen {
             let cam = self.camera(w, input);
+            let seen = cam.of_box(s.lo, s.hi);
+            if let (Some(role), false) = (s.role, matches!(seen.place, Place::Behind)) {
+                self.facts.next_px.push((role + 1, seen.across.round()));
+            }
             l.picture.push(self.screen_words(&cam, s, w, input));
             if let Some([x, y]) = cam.of_box(s.lo, s.hi).share {
                 self.last_pos = Some((s.key, x, y));
@@ -1323,6 +1375,7 @@ impl<'a> Narrator<'a> {
         let g = &miss.g;
         self.misses += 1;
         let m = moves::get(self.class, g.kind);
+        self.facts.misses.push((g.began, m.name.to_string()));
         let mut l = Layers::default();
         // ---- the verbs ------------------------------------------------
         if self.o.detail
@@ -1405,6 +1458,15 @@ impl<'a> Narrator<'a> {
             (None, false)
         };
         let m = by.as_ref().map(|g| moves::get(class, g.kind));
+        if let (Some(role), false) = (sb.role, sa.alive) {
+            self.facts.breaks.push(Break {
+                target: role + 1,
+                by: m.as_ref().map(|m| m.name.to_string()),
+                effect: breaker(before, after, seat, sb).map(|(n, _)| n),
+                same_frame,
+                told_effect: false,
+            });
+        }
         // Several targets struck by one blow are one blow: the rest say so,
         // and say only what differs.
         let mut head = if same_frame && !detail {
@@ -1552,6 +1614,9 @@ impl<'a> Narrator<'a> {
         if sb.role.is_some() && !sa.alive && (flag.is_some() || (near.is_none() && !thrown)) {
             gap_words += &match breaker(before, after, seat, sb) {
                 Some((name, r)) => {
+                    if let Some(b) = self.facts.breaks.last_mut() {
+                        b.told_effect = true;
+                    }
                     format!(", broke by the {name}, whose volume reached {}", metres(r))
                 }
                 None => ", the simulation does not say what broke it".to_string(),
@@ -1800,6 +1865,9 @@ impl<'a> Narrator<'a> {
         if q.frames < need || !self.o.time {
             return;
         }
+        if self.o.detail || q.frames >= PAUSE {
+            self.facts.pauses.push(q.frames);
+        }
         let mut text = if walking {
             format!("They then walked {} ({})", secs(q.frames), metres(q.walked))
         } else {
@@ -1835,7 +1903,7 @@ impl<'a> Narrator<'a> {
         });
     }
 
-    fn finish(mut self, end: &World) -> String {
+    fn finish(&mut self, end: &World) -> String {
         let t = self.at(end);
         self.end_quiet();
         self.flush_misses(t, true);
@@ -1944,6 +2012,16 @@ pub fn narrate(tape: &Tape, o: &Options) -> Result<String, String> {
 /// [`narrate`], with a verb sheet's sentences and the fighter's surroundings
 /// from outside ([`Hooks`]).
 pub fn narrate_with(tape: &Tape, o: &Options, hooks: &dyn Hooks) -> Result<String, String> {
+    narrate_facts(tape, o, hooks).map(|(text, _)| text)
+}
+
+/// [`narrate_with`], and what the run held besides ([`Facts`]), for the spot
+/// check.
+pub fn narrate_facts(
+    tape: &Tape,
+    o: &Options,
+    hooks: &dyn Hooks,
+) -> Result<(String, Facts), String> {
     let run_by = o.run_by.unwrap_or_else(|| RunBy::of_tape(tape));
     let mut n = Narrator::new(o, hooks, tape.first_frame, run_by);
     let start = tape.world()?;
@@ -1953,5 +2031,9 @@ pub fn narrate_with(tape: &Tape, o: &Options, hooks: &dyn Hooks) -> Result<Strin
         let mut books = regions::Ledger::for_tape(tape, &start, false);
         tape.play(&mut books, |b, i, a| n.observe(b, i, a))?
     };
-    Ok(n.finish(&end))
+    // Finishing tells the misses and stretches still waiting, so the facts
+    // are read after it.
+    let text = n.finish(&end);
+    n.facts.first_slower = hooks.first_slower();
+    Ok((text, n.facts))
 }
