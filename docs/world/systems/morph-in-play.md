@@ -35,6 +35,12 @@ still, which was not changed (no camera work).
   "hiding, 4 m off, feed reaches 4 m" (`Kept::feed_at`), and the same refusal failed the line's join test. A hiding morph now
   holds a spot on a leash of `HeelCover` (`tend::walk`), and `feed_at` no longer refuses for distance
   (`tend/tests/walk.rs`).
+- **Stills of the third pass** (steep play camera, `SHOT_PITCH=-1.0`): `third_pass_sheet_closeups.jpg` (2x2 crops: waking,
+  first meal with ring and column, then the body after four meals twice) and the full frames `third_pass_full_f*.jpg`, all in
+  `morph-in-play/`. Not captured: five consecutive meals from one camera. **The fifth meal never came because the film's
+  script took only four of the six parts** (the bag read "empty" in the later frames' text); it was not a refusal in the
+  last run. The morph sits at the player's side, low in the play camera's frame, so a sheet of consecutive meals needs a
+  hook that frames it (or the Engine lead's pull-in, `meal::pull_in_request`).
 
 The rest of this page is the plan as written.
 
