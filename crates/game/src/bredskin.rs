@@ -362,7 +362,7 @@ struct Kind {
     /// A body a grid.
     bodies: [Body; LODS],
     /// What its joints were last put to: the same again is the same picture.
-    posed: Option<(Live, sim::V3, u64)>,
+    posed: Option<(Live, sim::V3)>,
 }
 
 #[derive(Resource)]
@@ -593,47 +593,6 @@ fn rest_matrix(f: &Frame) -> Mat4 {
     )
 }
 
-/// **Is the camera's arm near this body at all**: within the body's reach and
-/// the cut-away's of the line from the eye to the fighter. Only then are its
-/// parts tested against the arm (`cut_parts`).
-fn arm_near(l: &Live, boom: &crate::beast::Boom) -> bool {
-    let bound = world::bound_at(l).to_f32_for_render();
-    let p = world::stands(l);
-    let at = Vec3::new(
-        p.x.to_f32_for_render(),
-        p.y.to_f32_for_render(),
-        p.z.to_f32_for_render(),
-    );
-    let arm = boom.to - boom.eye;
-    if arm.length_squared() < 1e-4 {
-        return false;
-    }
-    let along = ((at - boom.eye).dot(arm) / arm.length_squared()).clamp(0.0, 1.0);
-    (boom.eye + arm * along).distance(at) < bound + crate::beast::ARM_CLEAR
-}
-
-/// **Which parts the arm runs through**, one bit each (the same test the boxes
-/// are cut by, `Boom::cuts`; not the gland, the flash's warning).
-fn cut_parts(boxes: &[world::PartBox], boom: &crate::beast::Boom) -> u64 {
-    let mut mask = 0u64;
-    for (i, b) in boxes.iter().enumerate().take(64) {
-        if b.name.starts_with("gland") {
-            continue;
-        }
-        let (turn, size) = crate::wild::placed(b);
-        let p = b.centre;
-        let at = Vec3::new(
-            p.x.to_f32_for_render(),
-            p.y.to_f32_for_render(),
-            p.z.to_f32_for_render(),
-        );
-        if boom.passes_through(at, turn * Vec3::X, turn * Vec3::Y, size) {
-            mask |= 1 << i;
-        }
-    }
-    mask
-}
-
 fn transform_of(j: &Joint) -> Transform {
     Transform {
         translation: Vec3::from(j.at),
@@ -654,7 +613,6 @@ pub(crate) fn place(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut bodies: Query<(&mut Visibility, &mut MeshMaterial3d<SkinMaterial>)>,
-    boom: Res<crate::beast::Boom>,
     mut lines: Gizmos,
     stricken: Res<crate::hitfx::Stricken>,
     storey: Res<crate::storey::Storey>,
@@ -724,50 +682,22 @@ pub(crate) fn place(
             // posed afresh each picture until it is back.
             let jolt = stricken.bred(w, of);
             let rocking = jolt.stamp != 0;
-            // **Parts the camera's arm runs through are drawn away**, the grown
-            // skin staying (2026-12-28: it fell to its boxes whenever the arm
-            // came within about thirteen metres, so a fight looked at its
-            // quarry as boxes). The body is skinned, so a part's joint scaled
-            // to nothing takes that part's skin with it. Only asked when the
-            // arm is near the body at all.
-            let mut mask = 0u64;
-            let mut known = None;
-            if arm_near(l, &boom) {
+            // **A grown body is drawn whole at every distance** (the owner,
+            // 2026-12-28: no seeing through animals for now; the one
+            // see-through is the Great Wood's window, `docs/context/engine/camera.md`).
+            // No joint is scaled and no part hidden for the camera's arm.
+            if rocking || kind.posed != Some((*l, origin)) {
+                kind.posed = (!rocking).then_some((*l, origin));
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
+                // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
                 view::wild::spent(l, &mut boxes[..n]);
                 crate::flash::swell_gland(w, l, &mut boxes[..n]);
-                mask = cut_parts(&boxes[..n], &boom);
-                known = Some(n);
-            }
-            if rocking || kind.posed != Some((*l, origin, mask)) {
-                kind.posed = (!rocking).then_some((*l, origin, mask));
-                let n = known.unwrap_or_else(|| {
-                    let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
-                    // Dead, it falls as its boxes do.
-                    view::wild::fall(l, &ground, &mut boxes[..n]);
-                    crate::flash::swell_gland(w, l, &mut boxes[..n]);
-                    n
-                });
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
-                    let joint = if mask >> i & 1 == 1 {
-                        // Hidden where the part IS, not at the world's origin:
-                        // a vertex weighted partly to this joint and partly to
-                        // its neighbour is pulled toward the joint, and from
-                        // the origin that was a black slab across the screen
-                        // (2026-12-28, the first-hunt quarry's flank).
-                        Frame::of(b)
-                            .zip(rest)
-                            .map_or(Joint::HIDDEN, |(f, r)| Joint {
-                                scale: [0.02; 3],
-                                ..f.joint(r)
-                            })
-                    } else {
-                        Frame::of(b)
-                            .zip(rest)
-                            .map_or(Joint::HIDDEN, |(f, r)| f.joint(r))
-                    };
+                    let joint = Frame::of(b)
+                        .zip(rest)
+                        .map_or(Joint::HIDDEN, |(f, r)| f.joint(r));
                     if let Ok(mut t) = transforms.get_mut(herd.joints[own][i]) {
                         *t = transform_of(&joint);
                         if rocking {
