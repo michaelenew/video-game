@@ -221,7 +221,7 @@ pub const SECTIONS: &[Section] = &[
             e("Mouse", "Aim. Where you look is where you are pointed."),
             e(
                 "The front screen",
-                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Courses (every class's challenge courses, each with your best time and the hunter's; one click starts one), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
+                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall, with a little morph at heel that every part you feed it changes), Courses (every class's challenge courses, each with your best time and the hunter's; one click starts one), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
             ),
             e(
                 "--picked, ?picked",
@@ -807,7 +807,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "B",
-                "In the valley: open or shut your bag. Click an egg or a trophy, then Feed to morph. An egg makes your morph that creature's young; a trophy grows it a generation. The bag says why when it will not eat something. Esc shuts it too. With --dev, a second window beside it lists every item in the game under a search box, and Add puts one in your bag.",
+                "In the valley: open or shut your bag. Click a part, then Feed to morph: a trophy grows it a generation. The bag says why when it will not eat something. Esc shuts it too. With --dev, a second window beside it lists every item in the game under a search box, and Add puts one in your bag.",
             ),
             e(
                 "Backspace",
@@ -853,11 +853,11 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The morph",
         in_browser: true,
-        blurb: "The Underfall with a caged morph in the wreck (docs/world/systems/morph-n.md). Parts lie under coloured columns of light; it eats only after you have fought.",
+        blurb: "The Underfall with a little morph at your heel from the first second (docs/world/systems/morph-in-play.md). Parts lie under coloured columns of light; every part you feed it changes its body, with a ring and a column of light.",
         entries: &[
             e(
                 "--morph, ?morph",
-                "Start the Underfall with a cage at the hulk. Parts stand under golden columns of light. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+                "Start the Underfall with a young gnawer at your heel; this is on in Play. Parts stand under golden columns of light. The line at the bottom left says what the morph is, its meals, its stage and what it leans toward, and what you carry.",
             ),
             e(
                 "X",
@@ -865,15 +865,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Z",
-                "With --morph, feed the morph the first part in your bag, near the cage or with it at heel. The first meal frees it; after that it eats only when it is hungry, and says so when it is not. Hold Shift to let an egg start a grown morph over. (With --novice too, Z is the salve; feeding is F.)",
+                "With --morph, feed the morph the first part in your bag. It always eats: it pops, a ring and a column of light open round it in the colour of what it ate, and it takes on one new thing (claws, a crest, fur) that the screen names in a word or two. (With --novice too, Z is the salve; feeding is F.)",
             ),
             e(
                 "--novice --morph, ?novice&morph",
-                "Both at once: the Novice's kit and the wreck, and the morph's cage and parts at the same hulk, in one text at the bottom left (the kit, then the morph, its bag and the cage, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph (Shift+F: yes, even an egg). A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
+                "Both at once: the Novice's kit and the wreck, and the morph at your heel and its parts at the same hulk, in one text at the bottom left (the kit, then the morph and its bag, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph. A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
             ),
             e(
                 "F",
-                "With --novice --morph, feed the morph the first part in your bag (Shift+F: yes, let an egg start a grown morph over).",
+                "With --novice --morph, feed the morph the first part in your bag.",
             ),
         ],
     },

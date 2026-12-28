@@ -102,7 +102,7 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// **Wake the morph in seat 0**: a young formless one, caged, and the
+    /// **Wake the morph in seat 0**: a young gnawer, at heel, and the
     /// wreck's parts laid round it. The seat is set in the world by the first
     /// word it sends ([`Travel::MORPH`]), on the first frame, so that a tape
     /// of the run reproduces it.
@@ -170,10 +170,10 @@ impl Kept {
         s
     }
 
-    /// Out of the cage, and at heel: it has eaten.
+    /// At heel: from the first second it is woken (2026-12-28: no cage, it
+    /// follows its player; every part it is fed changes it).
     pub fn free(&self, w: &World) -> bool {
-        let s = self.seat(w);
-        s.has && s.appetite.fed
+        self.seat(w).has
     }
 
     /// The word the next frame carries, if a feeding is waiting to be sent:
@@ -202,7 +202,7 @@ impl Kept {
         self.seat(w).leaning()
     }
 
-    /// What it is, by name: its egg's creature, or what it leans toward.
+    /// What it is, by name: its creature, or what it leans toward.
     pub fn kind(&self, w: &World) -> String {
         let s = self.seat(w);
         if s.morph.of != Morph::UNFORMED {
@@ -285,7 +285,7 @@ pub fn species_name(s: SpeciesId) -> String {
 
 pub fn item_name(i: Item) -> String {
     match i {
-        Item::Egg(s) => format!("{} egg", species_name(s)),
+        Item::Egg(s) => format!("{} part", species_name(s)),
         Item::Trophy(k, s) => format!("{} {}", species_name(s), kind_name(k)),
         Item::Gear(p) => p.name().to_string(),
     }
@@ -354,8 +354,8 @@ fn say_plainly(l: &Line) -> String {
 
 /// **One plain line of a meal**: what it took in, what its body did, and what
 /// you got. `lent` is the virtue and the seconds it holds, none where the
-/// meal lends nothing. `formless` is a morph that has eaten no egg: a blob,
-/// with no limbs to say anything of.
+/// meal lends nothing. `formless` is never true for a morph that is woken
+/// (it wakes as a young gnawer); it stays for the old callers.
 pub fn meal_line(
     item: Item,
     feeding: &[Line],
@@ -365,10 +365,7 @@ pub fn meal_line(
 ) -> String {
     let (kind, of) = match item {
         Item::Trophy(k, s) => (k, species_name(s)),
-        Item::Egg(s) => {
-            let s = species_name(s);
-            return format!("The morph breaks the {s} egg open: it starts over as a young {s}.");
-        }
+        Item::Egg(_) => return "The morph will not eat that.".to_string(),
         Item::Gear(p) => return format!("The morph will not eat the {}.", p.name()),
     };
     let mut body = if claws(kind) && !formless {
@@ -454,9 +451,12 @@ impl Kept {
         self.word_of_mood = None;
         if self.free(w) {
             if !self.walker.placed {
-                // It comes out of the cage, not to your side.
-                let at = self.at;
-                self.walker.place(before, at, w.players[self.seat].facing);
+                // It starts beside its player, a little behind.
+                let me = w.players[self.seat];
+                let back = V3::new(me.facing.x, Fx::ZERO, me.facing.z).normalized();
+                let at = me.pos.sub(back.scale(Fx::from_int(2)));
+                self.at = at;
+                self.walker.place(before, at, me.facing);
             }
             let body = self.body(w);
             let lying = self.ground.iter().map(|(_, at)| *at);
@@ -611,8 +611,7 @@ impl Kept {
     }
 
     /// Which bag slot a `feed` names: a number, or the words of a name (every
-    /// word held by it; an egg only if the words say `egg`, so a part is never
-    /// the egg by mistake).
+    /// word held by it).
     pub fn which(&self, w: &World, words: &[&str]) -> Result<usize, Declined> {
         let bag: Vec<Item> = self.seat(w).items().collect();
         if let Some(n) = words.first().and_then(|a| a.parse::<usize>().ok()) {
@@ -626,12 +625,10 @@ impl Kept {
             return Ok(n - 1);
         }
         let want: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
-        let eggs = want.iter().any(|w| w == "egg");
         let hits: Vec<usize> = (0..bag.len())
             .filter(|&i| {
                 let name = item_name(bag[i]);
-                (eggs || !matches!(bag[i], Item::Egg(_)))
-                    && want.iter().all(|w| name.contains(w.as_str()))
+                want.iter().all(|w| name.contains(w.as_str()))
             })
             .collect();
         let Some(&first) = hits.first() else {
@@ -652,8 +649,7 @@ impl Kept {
         Ok(first)
     }
 
-    /// `feed <n>` or `feed <name>`; `yes` after an egg's name to let it
-    /// restart a morph that has grown.
+    /// `feed <n>` or `feed <name>`.
     pub fn feed(&mut self, w: &World, args: &[&str]) -> Result<String, Declined> {
         let confirmed = args.iter().any(|a| matches!(*a, "yes" | "confirm"));
         let words: Vec<&str> = args
@@ -675,20 +671,16 @@ impl Kept {
         self.feed_at(w, i, confirmed)
     }
 
-    /// The slot a key feeds: the first part, and an egg only if that is all
-    /// there is.
+    /// The slot a key feeds: the first part.
     pub fn next_to_feed(&self, w: &World) -> Option<usize> {
-        let s = self.seat(w);
-        s.items()
-            .position(|i| !matches!(i, Item::Egg(_)))
-            .or_else(|| (s.carried() > 0).then_some(0))
+        (self.seat(w).carried() > 0).then_some(0)
     }
 
     /// Feed bag slot `i` (a slot that exists): the reply, and the feeding
     /// queued as an input (`word`) -- or the refusal. The world eats it on
     /// the frame that carries the word; what is said is what that frame will
     /// do, worked out by the same rule on a copy of the seat.
-    pub fn feed_at(&mut self, w: &World, i: usize, confirmed: bool) -> Result<String, Declined> {
+    pub fn feed_at(&mut self, w: &World, i: usize, _confirmed: bool) -> Result<String, Declined> {
         let me = w.players[self.seat].pos;
         // Something has to be there to eat it.
         if !self.there(w, me) {
@@ -731,20 +723,6 @@ impl Kept {
                 item_name(item),
                 hunger_word(step, n),
                 self.bag_text(w)
-            ));
-        }
-        // An egg starts a morph over: not by a slip of a number.
-        if matches!(item, Item::Egg(_)) && seat.morph.generation > 0 && !confirmed {
-            return Err(declined(
-                "restarts_it",
-                format!(
-                    "the {} would start your morph over (now {} {}, {} meals)",
-                    item_name(item),
-                    seat.morph.stage(),
-                    self.kind(w),
-                    seat.meals
-                ),
-                format!("`feed {} yes` if you mean it; {}", i + 1, self.bag_text(w)),
             ));
         }
         // The world's own rule, on a copy: what the frame that carries the

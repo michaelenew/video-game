@@ -99,7 +99,12 @@ pub fn settings_for(pick: Pick) -> Options {
     let class = |c: Class| c.name().to_lowercase().replace(' ', "");
     let mut o = Options::default();
     match pick {
-        Pick::Play => o.set("novice", "1"),
+        // **The morph is part of Play** (2026-12-28): at heel from the
+        // first second, and every part it is fed changes it.
+        Pick::Play => {
+            o.set("novice", "1");
+            o.set("morph", "1");
+        }
         Pick::Hunt(species, temper, c) => {
             o.set("hunt", &species.get().slug());
             o.set("p1", &class(c));
@@ -1415,6 +1420,7 @@ mod tests {
         let w = open(Pick::Play);
         assert_eq!(w.arena, sim::arena::ArenaId::UNDERFALL);
         assert!(crate::novice::wanted(&settings_for(Pick::Play)));
+        assert!(crate::tended::wanted(&settings_for(Pick::Play)));
         for s in sim::species::shown() {
             let w = open(Pick::Hunt(s.id, 1, Class::BloodMage));
             assert_eq!(w.players[0].class, Class::BloodMage, "{}", s.name);

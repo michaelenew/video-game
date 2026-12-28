@@ -35,25 +35,17 @@ pub struct Beam(usize);
 #[derive(Component)]
 pub struct Cage;
 #[derive(Component)]
-pub struct Body;
-#[derive(Component)]
 pub struct LineText;
-/// The ball's head: what it turns away when it will not eat.
-#[derive(Component)]
-pub struct Snout;
 
 #[derive(Resource)]
 pub struct Shapes {
     part: Handle<Mesh>,
     egg: Handle<Mesh>,
     beam: Handle<Mesh>,
-    ball: Handle<Mesh>,
     cage: Handle<Mesh>,
     ward: Handle<StandardMaterial>,
     edge: Handle<StandardMaterial>,
     shell: Handle<StandardMaterial>,
-    pink: Handle<StandardMaterial>,
-    grown: Handle<StandardMaterial>,
     bars: Handle<StandardMaterial>,
     beams: [Handle<StandardMaterial>; beacon::STEPS],
 }
@@ -105,13 +97,10 @@ pub fn setup(
         part: meshes.add(Cuboid::new(0.2, 0.2, 0.7)),
         egg: meshes.add(Sphere::new(0.3).mesh().ico(2).unwrap()),
         beam: meshes.add(Cylinder::new(0.12, 1.0)),
-        ball: meshes.add(Sphere::new(0.5).mesh().ico(3).unwrap()),
         cage: meshes.add(Cuboid::new(2.2, 1.7, 2.2)),
         ward: solid(&mut materials, [0.45, 0.65, 0.95]),
         edge: solid(&mut materials, [0.95, 0.7, 0.3]),
         shell: solid(&mut materials, [0.92, 0.9, 0.8]),
-        pink: solid(&mut materials, [0.95, 0.55, 0.7]),
-        grown: solid(&mut materials, [0.5, 0.8, 0.5]),
         bars: materials.add(StandardMaterial {
             base_color: Color::srgba(0.55, 0.45, 0.35, 0.6),
             emissive: LinearRgba::rgb(0.25, 0.2, 0.15),
@@ -145,20 +134,6 @@ pub fn setup(
         Visibility::Hidden,
         bevy::pbr::NotShadowCaster,
         Cage,
-    ));
-    commands.spawn((
-        Mesh3d(shapes.ball.clone()),
-        MeshMaterial3d(shapes.pink.clone()),
-        Transform::default(),
-        Visibility::Hidden,
-        Body,
-    ));
-    commands.spawn((
-        Mesh3d(shapes.ball.clone()),
-        MeshMaterial3d(shapes.shell.clone()),
-        Transform::default(),
-        Visibility::Hidden,
-        Snout,
     ));
     commands.insert_resource(shapes);
     commands.spawn((
@@ -200,9 +175,6 @@ pub fn place(
     storey: Res<crate::storey::Storey>,
     time: Res<Time>,
     shapes: Option<Res<Shapes>>,
-    meals: Res<crate::meal::Meals>,
-    colours: Res<crate::meal::Colours>,
-    mut shown: ResMut<crate::meal::Shown>,
     mut lying: Query<
         (
             &Lying,
@@ -211,7 +183,7 @@ pub fn place(
             &mut Mesh3d,
             &mut MeshMaterial3d<StandardMaterial>,
         ),
-        (Without<Beam>, Without<Cage>, Without<Body>),
+        (Without<Beam>, Without<Cage>),
     >,
     mut beams: Query<
         (
@@ -220,29 +192,11 @@ pub fn place(
             &mut Visibility,
             &mut MeshMaterial3d<StandardMaterial>,
         ),
-        (Without<Lying>, Without<Cage>, Without<Body>),
+        (Without<Lying>, Without<Cage>),
     >,
     mut cage: Query<
         (&mut Transform, &mut Visibility),
-        (With<Cage>, Without<Lying>, Without<Beam>, Without<Body>),
-    >,
-    mut body: Query<
-        (
-            &mut Transform,
-            &mut Visibility,
-            &mut MeshMaterial3d<StandardMaterial>,
-        ),
-        (With<Body>, Without<Lying>, Without<Beam>, Without<Cage>),
-    >,
-    mut snout: Query<
-        (&mut Transform, &mut Visibility),
-        (
-            With<Snout>,
-            Without<Body>,
-            Without<Lying>,
-            Without<Beam>,
-            Without<Cage>,
-        ),
+        (With<Cage>, Without<Lying>, Without<Beam>),
     >,
 ) {
     let morph = sim.morph.as_ref().filter(|_| !storey.bowl());
@@ -255,12 +209,6 @@ pub fn place(
             vis.set_if_neq(Visibility::Hidden);
         }
         if let Ok((_, mut vis)) = cage.single_mut() {
-            vis.set_if_neq(Visibility::Hidden);
-        }
-        if let Ok((_, mut vis, ..)) = body.single_mut() {
-            vis.set_if_neq(Visibility::Hidden);
-        }
-        if let Ok((_, mut vis)) = snout.single_mut() {
             vis.set_if_neq(Visibility::Hidden);
         }
         return;
@@ -325,85 +273,9 @@ pub fn place(
             *vis = Visibility::Inherited;
         }
     }
-    // The morph: a small shape in the cage, a larger one at heel as it
-    // grows. Pink while it has eaten no egg, green once it is something.
-    if let Ok((mut tr, mut vis, mut mat)) = body.single_mut() {
-        let at = if free { k.at } else { k.home };
-        let size = if free {
-            k.size(w).to_f32_for_render()
-        } else {
-            0.6
-        };
-        // Swelled by what it has eaten, as a body is (`Morph::swell`): a
-        // ball has no genome to draw, so it is drawn bigger itself.
-        let size = size * (1.0 + seat.morph.swell().to_f32_for_render() * 6.0);
-        let want = if seat.morph.of == sim::breed::morph::Morph::UNFORMED {
-            &shapes.pink
-        } else {
-            &shapes.grown
-        };
-        let bob = if seat.appetite.hungry() && free {
-            (t * 6.0).sin().abs() * 0.12
-        } else {
-            0.0
-        };
-        // Hiding, it flattens itself to the floor.
-        let squat = if free && k.walker.low() { 0.6 } else { 1.0 };
-        let pose = meals.pose(k.seat);
-        let up = (size * 0.5 * pose.scale.y + bob) * squat;
-        let centre = fx3(at) + pose.shake + Vec3::new(0.0, up, 0.0);
-        *tr = Transform {
-            translation: centre,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(size, size * squat, size) * pose.scale,
-        };
-        *vis = Visibility::Inherited;
-        // The colour of what it ate last, flushing as it swallows.
-        let last = (seat.last != sim::morph_seat::NO_SPECIES).then_some(seat.last as usize);
-        let want = match last {
-            Some(s) if pose.flush => &colours.flush[s],
-            Some(s) => &colours.hide[s],
-            None => want,
-        };
-        if mat.0 != *want {
-            mat.0 = want.clone();
-        }
-        // It faces you, until it will not: then its head goes aside.
-        let to = fx3(w.players[k.seat].pos) - fx3(at);
-        let to = Vec3::new(to.x, 0.0, to.z)
-            .try_normalize()
-            .unwrap_or(Vec3::X);
-        let face = Quat::from_rotation_y(pose.turn) * to;
-        if let Ok((mut tr, mut vis)) = snout.single_mut() {
-            *tr = Transform {
-                translation: centre + (face * 0.5 + Vec3::Y * 0.2) * size,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::splat(size * 0.45),
-            };
-            *vis = Visibility::Inherited;
-        }
-        // Where its knobs and claws sit (`meal::place_marks`).
-        let mut outline = crate::meal::Outline::new(face);
-        let whole = Vec3::splat(size) * pose.scale;
-        outline.push(crate::meal::Block {
-            at: centre,
-            turn: Quat::IDENTITY,
-            size: whole,
-            fore: false,
-            back: true,
-        });
-        let right = face.cross(Vec3::Y);
-        for side in [-1.0f32, 1.0] {
-            outline.push(crate::meal::Block {
-                at: centre + (face * 0.4 + right * 0.3 * side - Vec3::Y * 0.4) * size,
-                turn: Quat::IDENTITY,
-                size: whole * 0.2,
-                fore: true,
-                back: false,
-            });
-        }
-        shown.seat[k.seat] = Some(outline);
-    }
+    // The morph itself is drawn as what it is (`keep::place_morphs`, from
+    // `heel::follow`): the breeder's own body, a young gnawer from the first
+    // second. The stand-in ball is gone (2026-12-28).
 }
 
 /// The line about the morph and what you carry, the cage's cue, and the

@@ -237,10 +237,7 @@ impl Session {
             if !self.known_thing(&name, at, self.part_listed(at)) {
                 continue;
             }
-            // An egg only when asked for by name, as `feed` has it.
-            if !want.iter().all(|w| name.contains(w.as_str()))
-                || matches!(item, Item::Egg(_)) && !want.iter().any(|w| w == "egg")
-            {
+            if !want.iter().all(|w| name.contains(w.as_str())) {
                 continue;
             }
             let gap = flat_gap(at, me);
@@ -269,7 +266,7 @@ impl Session {
         if self.camp.is_none() || self.morph.is_none() {
             return String::new();
         }
-        "\nSomething else was in the wreck: a cage at the hulk with a morph in it, and parts about it -- teeth, a feather, a horn, an egg (`obs` lists them as `part`). `take` picks the nearest of anything, piece or part; `bag`, `feed <n|name>` and `morph` are the morph's; `gear` and `use` are yours.".to_string()
+        "\nSomething else was in the wreck: a little morph at your heel, and parts lying about the hulk -- teeth, feathers, a horn (`obs` lists them as `part`). `take` picks the nearest of anything, piece or part; `bag`, `feed <n|name>` and `morph` are the morph's; `gear` and `use` are yours.".to_string()
     }
 
     /// **`take [name]` for the Novice with the morph**: the nearest thing,
@@ -300,10 +297,7 @@ impl Session {
         // The nearest that matches but is beyond `TAKE_SEEN`.
         let mut far: Option<(f32, String)> = None;
         let parts = self.parts_lying().into_iter().filter_map(|(i, at)| {
-            // An egg only when asked for by name, as `feed` has it.
-            let name = item_name(i);
-            let skip = matches!(i, Item::Egg(_)) && !want.iter().any(|w| w == "egg");
-            (!skip).then_some((name, at, false))
+            Some((item_name(i), at, false))
         });
         let pieces = sim::wreck::ground(&self.w)
             .into_iter()

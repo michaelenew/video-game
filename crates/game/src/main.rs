@@ -96,6 +96,7 @@ mod lightwell;
 mod load;
 mod marks;
 mod meal;
+mod morph_pop;
 mod menu;
 mod models;
 mod novice;
@@ -856,6 +857,7 @@ fn assemble(app: &mut App) {
                     (novice::place, novice::update_text, voice::update),
                     (tended::place, tended::update_text),
                     meal::place_marks,
+                    morph_pop::draw,
                 ),
             )
                 .chain()
@@ -880,7 +882,10 @@ fn assemble(app: &mut App) {
         // The bag's key, before anything asks who owns the mouse: opening
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
-        .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        .add_systems(
+            Startup,
+            (novice::setup, tended::setup, meal::setup, morph_pop::setup),
+        )
         // The reading face, and the voice set in it.
         .add_plugins(typeface::TypefacePlugin)
         // The top of the screen: names, bars, the score.

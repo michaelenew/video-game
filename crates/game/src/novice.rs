@@ -11,7 +11,7 @@
 //! Keys: `X` takes the nearest piece in reach, `Z` uses a salve. With
 //! `--morph` too (the morph's cage and parts, `tended`): `X` takes whichever
 //! of a piece or a part is nearer, `Z` is still the salve, and `F` feeds the
-//! morph (`Shift+F` the egg's yes) -- a Novice's hands send no `F`, so it is
+//! morph -- a Novice's hands send no `F`, so it is
 //! free, where the morph alone has `Z` for feeding.
 
 use bevy::prelude::*;
@@ -438,7 +438,7 @@ pub fn update_text(
 /// not send (`sim::salvage::Carry::press` keeps its four buttons), so it
 /// costs it nothing; `X` is the one take, for whichever is nearer.
 pub const KEYS_BOTH: &str =
-    "[X take nearest, piece or part | Z salve | F feed the morph (Shift+F: yes to an egg)]";
+    "[X take nearest, piece or part | Z salve | F feed the morph]";
 
 /// `X` with both a wreck and a morph: take whichever of the nearest piece
 /// and the nearest part is nearer (a piece when they are level) -- the same
