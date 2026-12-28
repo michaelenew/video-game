@@ -1181,7 +1181,7 @@ pub static COURSES: [Course; 28] = [
                         at: (2600, 600),
                         within: 300,
                     },
-                    before: 3,
+                    before: 2,
                 }],
             },
         ],
