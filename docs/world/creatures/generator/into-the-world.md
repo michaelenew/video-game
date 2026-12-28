@@ -463,21 +463,24 @@ appears, vanishes or jumps on the screen: none.
 
 The owner: "like there's a monster every couple of meters ... but no species clusters." The ecology placed each of
 the Underfall's 33 kinds alone, so the median kind's nearest neighbour was 23 m off and it was a different kind
-(picture: [clusters-before-after.png](clusters-before-after.png), left). `homes::KNOTS` now names **eight groups of kin**
-and `homes::KNOT_HOMES` the 17 homes that moved to make them (`home()` reads `SETTLED`, then `KNOT_HOMES`, then the bake):
+(picture: [clusters-before-after.png](clusters-before-after.png), left). `homes::KNOTS` now names **six groups of kin**
+and `homes::KNOT_HOMES` the 17 homes that moved (`home()` reads `SETTLED`, then `KNOT_HOMES`, then the bake):
 
-- Kin is the generator's cell (`bred::TABLE[k].cell`: band, feeding, mode). A swarm kind is the middle of its group, so
-  three groups are a swarm and its cousins: the mites (0 with 12), the west hunters (19 with 27, 13, 17), the lake
-  (5 with 15, 4), the scavengers (8 with 6, 18, 10, 16). The other four are the east grazers (23, 9, 29), the islands'
-  chargers (20, 7, 21, 25, the `SETTLED` lairs, loosest), the east giants (14, 28; 14 keeps its baked den, `tests/chase_ends.rs` circles it) and the west giants (24, 31, 32).
-- Numbers (`tests/bred_world.rs::kin_lie_together_with_open_ground_between`): median nearest group-mate 14.6 m;
-  nearest group middles 70 to 115 m (median 81), no two closer than 70 m.
-- **Why not tighter or all 33.** One kind has one home, so "several of one kind" is the swarm's own count; a group is
-  cousins. The `SETTLED` lairs are kept where they are, so the teacher (30, met alone within 30 m: `tests/teacher.rs`)
-  and lairs 1 and 22 stand alone, the two clingers (2, 3) keep their `WALL` points (a perch is found by the point),
-  and the huge, thirty metres off every way and 45 m apart (`HUGE_APART`), cannot be a knot. The groups of 2 are the
-  mites and the east giants. Homes are snapped to ground the bake itself offers (dry or wet by haunt, level, roofless,
-  outside the wreck's 50 m and the teacher's 30 m), `MIN_SPACING` 10 holds.
-- Tests moved with it: where `tests/bred_world.rs` stood "in the middle of the floor" with more than four homes in
-  reach it now stands between two knots (-60, 180); the mites' carcass test takes 12 as the neighbour; `tests/carcasses.rs` kills four, not nine (no home has ten in reach now, so that test no longer shows the dead giving records up to a ninth); `tests/ecology.rs`
-  reads `KNOT_HOMES` as a hand-set home. Placement only: no body, mind or count changed.
+- **How kin was chosen:** the generator's cell (`bred::TABLE[k].cell`: band, feeding, mode), so a group is one role in
+  the web. **A walker will not see a family**: body plans differ inside every group (legs, head, tail), and
+  `look::brood::coats` spreads body colour so that kinds living near each other are *far apart* on screen. It reads
+  the homes, so moving them changed which kind has which colour. A swarm kind is the middle of its group: the mites
+  (0 with 12), the west hunters (19 with 27, 13, 17), the lake (5 with 15, 4), the scavengers (8 with 6, 18, 10, 16);
+  and the east grazers (23, 9, 29) and east giants (14 with 28; 14 keeps its baked den, `tests/chase_ends.rs`).
+- **Spans** (largest distance inside a group): 16, 29, 48, 16, 25, 17 m. Circles are drawn only for the three of
+  about 15 m. Numbers (`tests/bred_world.rs::kin_lie_together_with_open_ground_between`): median nearest
+  group-mate 12 m; nearest group middles 70 to 193 m, none under 70.
+- **Lone, not knots:** the islands' four (20, 7, 21, 25: `SETTLED` lairs, 55 m across), the west giants (24, 31, 32:
+  huge dens kept 45 m apart by `HUGE_APART` and 30 m off every way), the teacher (30, met alone within 30 m:
+  `tests/teacher.rs`), lairs 1 and 22, the clingers 2 and 3 (a perch is found by the `WALL` point), 11 and 26.
+- Homes are snapped to ground the bake itself offers (dry or wet by haunt, level, roofless, outside the wreck's 50 m
+  and the teacher's 30 m); `MIN_SPACING` 10 holds. 26, the hurler, is on a flat 7 m square and open ground
+  (`tests/stone.rs` stages its blows there; `tests/budget.rs` times a crowded home, and rock on every side made it dear).
+- Tests moved with it: `tests/bred_world.rs` stands between two knots (-60, 180) and takes 12 as the mites' neighbour
+  (so does `crates/play/tests/mites_on_a_kill.rs`, a neighbour that follows a moved home); `tests/carcasses.rs` kills
+  four, not nine (no home has ten in reach now); `tests/ecology.rs` reads `KNOT_HOMES` as hand-set. Placement only.
