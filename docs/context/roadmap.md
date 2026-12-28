@@ -76,6 +76,21 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
   morph made clear; the seed pods made obvious to a new player; the slow frames coming up through the waterfall's hole.
   NOT STARTED.
 
+- **From the owner's answer to the research, 2026-12-28** ([intent/feel-and-fun.md](intent/feel-and-fun.md)): OWED:
+  a scoped plan for every row of "Broader than the rig stream" ("All your additions have a place"); the morph
+  made hard to miss, fed with a visible step each time and a close look as it changes, no egg needed, egg prose
+  removed, trophies-before-eggs fixed; species clusters and rubble at the wake ledges in the Underfall; the rig:
+  spot checks (several readers, one narration, the same right answer), downtime and exploration told, numbers
+  for fair and punishing, calibration against the owner's ratings and against published figures for other
+  games; a second research pass (juice per action, failure and optional rewards, calibration figures, the
+  schools reduced to fewer principles): RUNNING 2026-12-28.
+- **Backlog from the same answer**: eggs placed in the Underfall and the long-term feeding of morphs; a rented
+  machine with a real graphics card for profiling ("me profiling isn't going to scale"); the waterfall hole's
+  slow frames ("a hard edge for the backlog"; the Engine lead's unbuilt mend: far surfaces cast no shadows
+  while the fighter is above); trees poking through the Underfall's ceiling and other continuity holes.
+- **After the first hour is polished** (the owner, 2026-12-28): the first cut of the abilities system, the intro
+  cutscene with all it needs, and abilities working well between players, together.
+
 ## 4. Proposed, waiting on the owner's decision
 
 Do not build these until the answer is in. [streams.md](streams.md) "Waiting on the owner" lists the
