@@ -347,12 +347,22 @@ pub fn questions_from_text(text: &str) -> Result<Vec<Question>, String> {
 /// An answer or a spelling of one, made comparable: lower case, brackets and
 /// marks gone, no leading article.
 pub fn normal(s: &str) -> String {
+    plain_words(s, false)
+}
+
+/// As `normal`, but what stands in brackets is kept: "The Plunge (via its
+/// shadow ring)" names both.
+fn normal_all(s: &str) -> String {
+    plain_words(s, true)
+}
+
+fn plain_words(s: &str, keep_brackets: bool) -> String {
     let mut plain = String::new();
     let mut depth = 0;
     for c in s.chars() {
         match c {
-            '(' => depth += 1,
-            ')' if depth > 0 => depth -= 1,
+            '(' if !keep_brackets => depth += 1,
+            ')' if !keep_brackets && depth > 0 => depth -= 1,
             _ if depth > 0 => {}
             c if c.is_alphanumeric() || c == '.' || c == '-' => plain.extend(c.to_lowercase()),
             _ => plain.push(' '),
@@ -543,7 +553,7 @@ pub fn questions(f: &Facts) -> Vec<Question> {
     };
     add(
         false,
-        "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",
+        "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer just X: the words after `sheet:` up to the first comma. Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",
         &answer,
         &accepted,
         None,
@@ -692,11 +702,26 @@ impl Scored {
     }
 }
 
+/// The accepted answers (by index) an answer names: each one that stands in
+/// it as whole words, after case and marks are set aside.
+fn matched(q: &Question, answer: &str) -> Vec<usize> {
+    let hay = format!(" {} ", normal_all(answer));
+    q.accepted
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| {
+            let a = normal(a);
+            !a.is_empty() && hay.contains(&format!(" {a} "))
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
 fn is_right(q: &Question, answer: &str) -> bool {
     if let Some((n, tol)) = q.number {
         return number_in(answer).is_some_and(|a| (a - n).abs() <= tol + 1e-9);
     }
-    q.accepted.contains(&normal(answer))
+    !matched(q, answer).is_empty()
 }
 
 fn agree(q: &Question, answers: &[String; 3]) -> bool {
@@ -708,6 +733,13 @@ fn agree(q: &Question, answers: &[String; 3]) -> bool {
                 .iter()
                 .fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(*x), h.max(*x)));
             return hi - lo <= tol + 1e-9;
+        }
+    }
+    if !q.split {
+        // Exact: they agree when one accepted answer is named by all three.
+        let m: Vec<Vec<usize>> = answers.iter().map(|a| matched(q, a)).collect();
+        if m.iter().any(|x| !x.is_empty()) {
+            return m[0].iter().any(|i| m[1].contains(i) && m[2].contains(i));
         }
     }
     let n: Vec<String> = answers.iter().map(|a| normal(a)).collect();
@@ -773,6 +805,28 @@ pub fn score_texts(
                 q.answer,
                 q.read
             );
+            let name = |a: &str| {
+                let m = matched(q, a);
+                if m.is_empty() {
+                    if q.number.is_some() && is_right(q, a) {
+                        "number in range".to_string()
+                    } else {
+                        "none".to_string()
+                    }
+                } else {
+                    m.iter()
+                        .map(|i| q.accepted[*i].as_str())
+                        .collect::<Vec<_>>()
+                        .join(" + ")
+                }
+            };
+            let _ = writeln!(
+                report,
+                "   matched: A [{}] B [{}] C [{}]",
+                name(&a[0]),
+                name(&a[1]),
+                name(&a[2])
+            );
             if !all || !same {
                 misses.push(q.id.clone());
             }
@@ -783,7 +837,7 @@ pub fn score_texts(
     let _ = writeln!(report, "agreement {agreed} of {total} questions");
     let _ = writeln!(
         report,
-        "correct {right} of {exact} exact questions (all three right); by reader: A {}, B {}, C {}",
+        "correct {right} of {exact} exact questions (all three right); right per reader: A {} of {exact}, B {} of {exact}, C {} of {exact}",
         each_right[0], each_right[1], each_right[2]
     );
     if !misses.is_empty() {

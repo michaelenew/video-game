@@ -32,3 +32,20 @@ was fewest pixels when announced next; what the sheet names as quicker in the fi
 told pause. `split` ones are scored for agreement only and say why in `why` (taste: engaging or lackluster; a
 pause too long). A fault of a wrong exact answer is the narration's wording or the question's: read the three
 answers against `questions.json` `read`, and fix the one that misled.
+
+## What agree and correct mean (2026-12-28)
+
+An exact answer is **correct** when, after case and punctuation are set aside, it contains an accepted answer as
+whole words (brackets kept: "The Plunge (via its shadow ring)" names both `plunge` and `shadow ring`), or, for a
+number, is within the tolerance. Two exact answers **agree** when they name the same accepted answer; so "the shadow
+ring", "The Plunge (via its shadow ring)" and "The shadow ring (the Plunge's shadow ring)" agree and are correct for
+`["plunge", "shadow ring"]`, and "walking, 0.3 s, 0.2 s less" is correct and agrees with "walking". An answer that
+maps to no accepted answer agrees only if equal after normalising. A split question is scored for agreement only,
+and agree there means equal after normalising ("Engaging" and "engaging" agree; "lackluster" differs). The score
+prints, per exact question, the accepted answers each reader matched, and the number right per reader. Q6 asks for
+just X: the words after `sheet:` up to the first comma.
+
+## Cost
+
+Each reader started through the Agent tool carries about 75,000 tokens of fixed overhead (measured 2026-12-28),
+however short the prompt. Use the cheapest route available to start a reader.
