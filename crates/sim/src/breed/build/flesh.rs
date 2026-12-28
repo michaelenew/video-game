@@ -417,6 +417,11 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     }
     // A collar is the plan's whole disc stood up behind the skull; the rest
     // are swept back into fans.
+    // A collared head's muzzle is level or a little down, whatever its neck's pitch
+    // is (`BredHeadNose`), so the collar stands up behind it.
+    if collar {
+        nose(r, i);
+    }
     if let Some(k) = plate {
         if collar {
             collar_plate(r, i, k, c.head);
@@ -694,6 +699,28 @@ fn level(r: &mut Rig, head: usize) {
         if r.body.parts[i].shape.bone == bone && a.y > Fx::ZERO {
             r.body.axes[i] = super::unit(v3(a.x, a.y.mul(keep), a.z));
         }
+    }
+}
+
+/// **A collared head's own pitch**: every part on its bone (but the collar) is
+/// turned to the same slight nose-down, `BredHeadNose` turns below level, along
+/// the way it already faces. A head held up on a neck had its muzzle pointing at
+/// the sky, 20 to 30 degrees up (measured).
+fn nose(r: &mut Rig, head: usize) {
+    // Nought is off: the head keeps the pitch its neck and `level` gave it.
+    if tuning::bred_head_nose() == Fx::ZERO {
+        return;
+    }
+    let bone = r.body.parts[head].shape.bone;
+    let y = crate::fixed::sin_turns(tuning::bred_head_nose().neg());
+    let out = Fx::ONE.sub(y.mul(y)).max(Fx::ZERO).sqrt();
+    for i in 0..r.body.part_count {
+        if r.body.parts[i].shape.bone != bone || r.body.parts[i].name == "frill" {
+            continue;
+        }
+        let a = r.body.axes[i];
+        let flat = super::unit(v3(a.x, Fx::ZERO, a.z));
+        r.body.axes[i] = super::unit(flat.scale(out).add(v3(Fx::ZERO, y, Fx::ZERO)));
     }
 }
 

@@ -284,9 +284,9 @@ pub fn search(cfg: &Config) -> Vec<Found> {
     }
     for _ in 0..cfg.rounds {
         let a = if !parents.is_empty() && rng.below(3) > 0 {
-            parents[rng.below(parents.len()) as usize]
+            parents[rng.below(parents.len())]
         } else {
-            seeds[rng.below(seeds.len()) as usize]
+            seeds[rng.below(seeds.len())]
         };
         let _ = &weights;
         let g = if rng.below(100) < 60 {
@@ -297,9 +297,9 @@ pub fn search(cfg: &Config) -> Vec<Found> {
             g
         } else {
             let b = if !parents.is_empty() {
-                parents[rng.below(parents.len()) as usize]
+                parents[rng.below(parents.len())]
             } else {
-                seeds[rng.below(seeds.len()) as usize]
+                seeds[rng.below(seeds.len())]
             };
             cross::breed(&a, &b, &rates, &mut rng).genome
         };

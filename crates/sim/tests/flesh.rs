@@ -156,8 +156,8 @@ fn a_blow_goes_no_further_than_the_plans() {
 #[test]
 fn the_flesh_gene_is_off_for_every_row_and_makes_the_rest_wear_it() {
     let list = worn();
-    for k in 0..TABLE.len() {
-        let g = TABLE[k].genome;
+    for (k, row) in TABLE.iter().enumerate() {
+        let g = row.genome;
         assert!(!g.menace.flesh, "row {k}");
         let mut on = g;
         on.menace.flesh = true;

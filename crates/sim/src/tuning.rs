@@ -5642,6 +5642,11 @@ pub fn bred_collar_root() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarRoot))
 }
 
+/// How many turns below level a collared head's muzzle points.
+pub fn bred_head_nose() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadNose))
+}
+
 /// How far lower a collared head is carried on its neck, in turns.
 pub fn bred_head_carry() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredHeadCarry))

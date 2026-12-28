@@ -752,7 +752,7 @@ fn truescale(args: &[String]) {
                 continue;
             }
             let g = at_length(&e.genome, len);
-            dump_one("underfall", i, &e.cell.name(), "", &e.description, &g);
+            dump_one("underfall", i, &e.cell.name(), "", e.description, &g);
         }
         return;
     }

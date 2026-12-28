@@ -1843,6 +1843,7 @@ scalars! {
     BredCollarSpread, "Bred creatures", "A collar is this many times its head's width (and never narrower than the plan's)", Fixed, fx(1,1), fx(5,1);
     BredCollarRoot,   "Bred creatures", "A collar is rooted at the back of the skull, its middle this share of its height up the plate (0 stands it by the collar rise instead)", Fixed, 0, fx(3,2);
     BredHeadCarry,    "Bred creatures", "A collared head is carried this many turns lower on its neck (muzzle forward, not raised)", Fixed, 0, fx(1,4);
+    BredHeadNose,     "Bred creatures", "A collared head's muzzle is this many turns below level (its own pitch, whatever its neck's)", Fixed, 0, fx(1,8);
     BredHeadDeep,     "Bred creatures", "A collared head is this many times deeper again than it is long and wide", Fixed, fx(1,1), fx(2,1);
     BredCollarBody,   "Bred creatures", "A collared body's neck and chest are this many times thicker", Fixed, fx(1,1), fx(2,1);
     BredFang,         "Bred creatures", "A collared hunter's fangs are this share of its head's height long (0 none)", Fixed, 0, fx(1,1);

@@ -1057,6 +1057,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ShadowstepBehind", 78643), // dual_mage.shadowstep,_arrives_behind_them_(m) = 1.2
     ("BreedUpFor", 90), // breeding.and_stays_up_(a_reaction_and_a_swing_at_the_least:_15_and_24) = 90
     ("LeapHigher", 52429), // blood_mage.rising_rend,_held_to_its_end_lifts_this_much_more_(x) = 0.8
+    ("BredHeadNose", 1966), // bred_creatures.a_collared_head's_muzzle_is_this_many_turns_below_level_(its_own_pitch,_whatever_its_neck's) = 0.03
     ("HeaveTreeTilt", 20971), // heave.trees,_go_over_past_this_lean_of_the_ground_(slope) = 0.32
     ("BredBroadChest", 72090), // bred_creatures.a_trunk_broader_than_it_is_long:_its_chest_is_this_many_times_its_depth = 1.1
     ("HoldFrom", 12), // champion.hold,_a_finisher_after_(frames_held) = 12
