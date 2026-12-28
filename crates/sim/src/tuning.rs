@@ -8157,3 +8157,9 @@ pub fn first_notice_lengths() -> Fx {
 pub fn first_rouse_range() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRouseRange))
 }
+
+/// The share of a blow the first hunt's animal takes while it is guarded:
+/// not in the recovery of a move of its own.
+pub fn first_guard_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstGuardShare))
+}

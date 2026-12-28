@@ -518,6 +518,10 @@ pub struct Fight {
     pub killed: Option<u32>,
     /// The fighter died, on this frame.
     pub died: Option<u32>,
+    /// The first hunt's animal only: recoveries of its own moves in which a blow
+    /// landed in full (`world::open`), and the frames it was guarded.
+    pub openings: u32,
+    pub guarded_frames: u32,
     pub frames: u32,
     /// Health the creature began with and ended with.
     pub creature_health: (i32, i32),
@@ -622,6 +626,7 @@ pub fn play_from(
     // The strike in hand: which move, whether it was in the way, and the
     // fighter's health as it began.
     let mut open: Option<(usize, bool, i32, bool)> = None;
+    let mut in_opening = false;
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         plan.watch(&w);
         let input = plan.act(&w);
@@ -699,6 +704,19 @@ pub fn play_from(
         let now = w.bred.slot_of(kind).map(|s| w.bred.live[s]);
         if fight.woke_at.is_none() && now.is_some() {
             fight.woke_at = Some(w.frame);
+        }
+        if let Some(l) = now
+            && kind == sim::breed::homes::FIRST_HUNT
+        {
+            let open = world::open(&l);
+            let hurt = was.is_some_and(|p| p.health > l.health);
+            if !open {
+                fight.guarded_frames += 1;
+            }
+            if open && hurt && !in_opening {
+                fight.openings += 1;
+            }
+            in_opening = open && (in_opening || hurt);
         }
         if let Some(l) = now {
             fight.creature_health.1 = l.health as i32;

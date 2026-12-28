@@ -684,7 +684,13 @@ fn begun_after(w: &mut World, hurt: i32, frames: i32, off: f32) -> Vec<usize> {
         stand(w, f(at.x), f(at.z) + off);
         w.advance([Input::default(); 2]);
     }
-    w.bred.hurt(slot, hurt);
+    // (A blow on a guarded animal is a share of itself: ask for what is meant.)
+    let meant = if world::open(&animal(w).expect("awake")) {
+        hurt
+    } else {
+        Fx::from_int(hurt).div(tuning::first_guard_share()).to_int()
+    };
+    w.bred.hurt(slot, meant);
     let (mut began, mut was) = (Vec::new(), None);
     for _ in 0..frames {
         w.players[0].health = 3000;
@@ -873,4 +879,24 @@ fn hurt_from_afar_it_spits_without_shaking() {
         "it shook for somebody 9 m off: {began:?}"
     );
     assert!(!began.is_empty(), "it never answered: {began:?}");
+}
+
+/// **It is open only in the recovery of its own move**: standing, winding up
+/// or running it takes a share of a blow (`FirstGuardShare`); in the
+/// recovery of a move it took the blow in full.
+#[test]
+fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
+    let mut w = met(Class::Champion, 14.0);
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    let guarded = w.bred.hurt(slot, 100);
+    let want = Fx::from_int(100).mul(tuning::first_guard_share()).to_int();
+    assert_eq!(guarded, want, "a standing animal took {guarded} of 100");
+    let mut w = spent_after_charge();
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    assert!(world::open(&animal(&w).expect("awake")));
+    assert_eq!(
+        w.bred.hurt(slot, 100),
+        100,
+        "in its recovery a blow is in full"
+    );
 }

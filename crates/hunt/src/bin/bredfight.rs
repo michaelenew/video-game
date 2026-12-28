@@ -41,6 +41,14 @@ fn show(f: &Fight) {
         ),
     };
     println!("  {outcome}; woke at {:?}", f.woke_at);
+    if f.kind == sim::breed::homes::FIRST_HUNT {
+        println!(
+            "  openings used {}, guarded {:.1} s of {:.1} s",
+            f.openings,
+            f.guarded_frames as f32 / 60.0,
+            f.frames as f32 / 60.0
+        );
+    }
     println!(
         "  damage: creature {} -> {} (dealt {}), fighter {} -> {} (taken {})",
         f.creature_health.0,

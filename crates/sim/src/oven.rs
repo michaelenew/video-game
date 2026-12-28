@@ -1915,6 +1915,7 @@ scalars! {
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
     FirstRouseRange,  "Bred creatures", "Roused by somebody further off than this (m), the first hunt's animal spits at once, with no Shake", Fixed, fx(1,1), fx(12,1);
+    FirstGuardShare,  "Bred creatures", "The share of a blow the first hunt's animal takes while it is not in the recovery of its own move", Fixed, 0, fx(100,100);
     FirstHuntLeash,   "Bred creatures", "The first hunt's animal gives up a chase this far from its mark (m)", Fixed, fx(10,1), fx(100,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);

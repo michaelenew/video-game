@@ -2448,6 +2448,15 @@ impl Pool {
         } else {
             damage
         };
+        // **The first hunt's animal is open only in the recovery of its own
+        // move**: any other time its plates turn most of a blow.
+        let damage = if l.kind as usize == homes::FIRST_HUNT && !open(l) {
+            Fx::from_int(damage)
+                .mul(tuning::first_guard_share())
+                .to_int()
+        } else {
+            damage
+        };
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
         if l.health <= 0 {
@@ -3097,6 +3106,17 @@ pub fn light_spent(l: &Live) -> bool {
                 if s.kind == super::build::MoveKind::Conjure
                     && (l.act != 3 || i32::from(l.act_a) >= s.startup + s.active))
     })
+}
+
+/// **Whether the first hunt's quarry is in the recovery of a move of its
+/// own**: the opening a dodge or a stood blow has earned (read off the record
+/// alone).
+pub fn open(l: &Live) -> bool {
+    if l.act != 3 {
+        return false;
+    }
+    moves_of(homes::FIRST_HUNT).0[l.index as usize]
+        .is_some_and(|spec| i32::from(l.act_a) >= spec.startup + spec.active)
 }
 
 /// **Whether the first hunt's quarry is resting from a move**: from the frame
