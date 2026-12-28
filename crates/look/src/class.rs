@@ -9,7 +9,7 @@ use sim::Class;
 /// The class's colour. The Bulwark is offered nowhere these are used.
 pub fn colour(class: Class) -> [f32; 3] {
     match class {
-        Class::Champion => [0.22, 0.52, 1.0],
+        Class::Champion | Class::Recruit => [0.22, 0.52, 1.0],
         Class::ShadowReaver => [0.66, 0.26, 0.95],
         Class::DualMage => [1.0, 0.86, 0.38],
         Class::Elementalist => [1.0, 0.42, 0.06],

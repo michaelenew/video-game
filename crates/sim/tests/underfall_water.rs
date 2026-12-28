@@ -13,7 +13,7 @@ use sim::tuning as t;
 use sim::underfall::layout;
 use sim::{Class, Fx, Input, V3, World, valley};
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -21,7 +21,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     // The Brackenmaw on its loop is no part of the question.
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w
@@ -396,7 +396,7 @@ fn other_way() -> Vec<(i32, i32)> {
 /// counted: wading is for a way's edges, never its line.
 #[test]
 fn the_ways_are_never_deeper_than_the_knee() {
-    let w = novice();
+    let w = recruit();
     let (ground, o) = (w.terrain(), w.map_origin());
     let knee = cmf(t::water_knee());
     for (name, line) in [("main way", main_way()), ("other way", other_way())] {
@@ -423,7 +423,7 @@ type Swam = Option<(i32, i32, i32)>;
 /// Walk the Novice along `line` with the real body and report the deepest
 /// water over its feet and whether it ever swam, as `(deepest cm, swam at)`.
 fn walk_wet(line: &[(i32, i32)]) -> Result<(i32, Swam), String> {
-    let mut w = novice();
+    let mut w = recruit();
     let y = growth_height;
     put(&mut w, line[0].0, y(line[0]), line[0].1, false);
     let (mut deepest, mut swam) = (0, None);
@@ -603,7 +603,7 @@ fn cell_of(g: &Grid, k: usize) -> (i32, i32) {
 /// on the ways.
 #[test]
 fn nothing_strands_a_swimmer() {
-    let mut w = novice();
+    let mut w = recruit();
     let (ground, o) = (w.terrain(), w.map_origin());
     let g = the_lake(&ground, o);
     let seeds = ways_seeds(g);
@@ -710,7 +710,7 @@ fn nothing_strands_a_swimmer() {
 /// climbed out of by the real body, onto the apron.
 #[test]
 fn a_swimmer_climbs_onto_the_apron() {
-    let mut w = novice();
+    let mut w = recruit();
     let (ground, o) = (w.terrain(), w.map_origin());
     let g = the_lake(&ground, o);
     let (cx, cz, r) = (layout::APRON.x, layout::APRON.z, layout::APRON.radius);
@@ -754,7 +754,7 @@ fn a_swimmer_climbs_onto_the_apron() {
 /// cell of deep water within 12 m of the ways, the real body gets onto them.
 #[test]
 fn every_edge_of_the_ways_can_be_climbed_onto() {
-    let mut w = novice();
+    let mut w = recruit();
     let (ground, o) = (w.terrain(), w.map_origin());
     let g = the_lake(&ground, o);
     let seeds = ways_seeds(g);

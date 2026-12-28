@@ -1687,7 +1687,7 @@ fn drive(
     if film.frame == 0 && sim.cur.frame == 0 {
         sim.cur = World::with_classes(CREW);
         sim.cur.arena = sim::arena::ArenaId::LAB;
-        sim.cur.players[RECRUIT].kit = sim::salvage::Carry::novice();
+        sim.cur.recruited(RECRUIT);
         sim.prev = sim.cur.clone();
     }
     if platform::env("INTRO_CHECK").is_some() {

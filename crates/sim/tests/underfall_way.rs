@@ -16,11 +16,15 @@ fn bodies() -> Vec<(Class, bool)> {
     out
 }
 
-fn name((class, novice): (Class, bool)) -> &'static str {
-    if novice { "Novice" } else { class.name() }
+fn name((class, recruit): (Class, bool)) -> &'static str {
+    if recruit {
+        Class::Recruit.name()
+    } else {
+        class.name()
+    }
 }
 
-fn world((class, novice): (Class, bool)) -> World {
+fn world((class, recruit): (Class, bool)) -> World {
     let mut w = World::arrive(
         [class, Class::Champion],
         valley::Journey::default(),
@@ -28,8 +32,8 @@ fn world((class, novice): (Class, bool)) -> World {
         None,
         1,
     );
-    if novice {
-        w.players[0].kit = sim::salvage::Carry::novice();
+    if recruit {
+        w.recruited(0);
     }
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w

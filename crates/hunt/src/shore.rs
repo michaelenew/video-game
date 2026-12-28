@@ -61,7 +61,7 @@ fn on_ground(w: &World, (x, z): (i32, i32)) -> V3 {
 /// One hunt. `others`: with the place's animals, or with none.
 pub fn hunt(
     class: Class,
-    kit: sim::salvage::Carry,
+    kit: Option<sim::salvage::Carry>,
     seed: u32,
     others: bool,
     limit: u32,
@@ -75,7 +75,10 @@ pub fn hunt(
         1,
     );
     w.players[1].health = 0;
-    w.players[0].kit = kit;
+    if let Some(kit) = kit {
+        w.recruited(0);
+        w.players[0].kit = kit;
+    }
     let (she, it) = (on_ground(&w, at), on_ground(&w, (at.0, at.1 - OFF)));
     let p = &mut w.players[0];
     (p.pos, p.vel, p.grounded) = (she, V3::ZERO, true);

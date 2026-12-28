@@ -49,7 +49,10 @@ pub fn on() -> bool {
 fn painted(class: sim::Class) -> bool {
     matches!(
         class,
-        sim::Class::ShadowReaver | sim::Class::Champion | sim::Class::BloodMage
+        sim::Class::ShadowReaver
+            | sim::Class::Champion
+            | sim::Class::Recruit
+            | sim::Class::BloodMage
     )
 }
 

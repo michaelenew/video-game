@@ -3953,7 +3953,7 @@ impl World {
         // click as the weapon, the bare hands' rest and the mail's lock. A
         // seat with no kit is not touched.
         for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
-            if p.kit.is_novice() {
+            if p.class == Class::Recruit {
                 input.bits = p.kit.press(input.bits);
             }
         }
@@ -12875,7 +12875,7 @@ pub fn crossing(p: &Player) -> bool {
 /// The ability this frame's word asks this fighter for, if their class has
 /// one. A Novice has bare hands and no class's ability.
 fn asked_ability(p: &Player, input: Input) -> Option<u8> {
-    if input.travel != Travel::ABILITY || p.kit.is_novice() {
+    if input.travel != Travel::ABILITY || p.class == Class::Recruit {
         return None;
     }
     moves::ability(p.class)

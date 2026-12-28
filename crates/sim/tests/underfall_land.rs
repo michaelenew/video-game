@@ -49,7 +49,7 @@ use sim::arena::ArenaId;
 use sim::underfall::{growth, stops};
 use sim::{Class, Fx, Input, V3, World, valley};
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -57,7 +57,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 
@@ -74,7 +74,7 @@ const DRY: i32 = 30;
 /// return the lowest ground (map `y`, cm) its feet stood on and the farthest
 /// it was from the end of the line, or what held it up.
 fn walk(line: &[(i32, i32)]) -> Result<i32, String> {
-    let mut w = novice();
+    let mut w = recruit();
     let o = w.map_origin();
     let at = |p: (i32, i32)| V3::new(m(growth::height(p.0, p.1)), m(0), m(p.1)).sub(o);
     let at = |p: (i32, i32)| {
@@ -244,7 +244,7 @@ fn the_floating_islands_are_a_novices_jump_from_the_shore() {
         assert!(gap <= crossing::GAP, "{name}: a gap of {gap}");
         assert!(rise <= crossing::REACH, "{name}: a rise of {rise}");
         assert!(rise >= 150, "{name}: an island you step onto");
-        let mut w = novice();
+        let mut w = recruit();
         let (a, b) = (pilot::local(&w, pad), pilot::local(&w, i.solid()));
         pilot::jump(&mut w, a, b).unwrap_or_else(|e| panic!("{name} up: {e}"));
         pilot::jump(&mut w, b, a).unwrap_or_else(|e| panic!("{name} down: {e}"));

@@ -41,9 +41,9 @@ fn cm(v: Fx) -> i32 {
     (v.raw() as i64 * 100 / 65536) as i32
 }
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = world(Class::Champion);
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 
@@ -335,7 +335,7 @@ fn the_bobbing_stones_are_drifts_in_pairs_half_a_cycle_apart() {
 // ---------------------------------------------------------------------------
 
 fn bodies() -> Vec<(String, World)> {
-    let mut v: Vec<(String, World)> = vec![("Novice".into(), novice())];
+    let mut v: Vec<(String, World)> = vec![(Class::Recruit.name().into(), recruit())];
     v.extend(MOVERS.iter().map(|&k| (k.name().to_string(), world(k))));
     v
 }
@@ -548,7 +548,7 @@ fn the_line_winds_and_is_not_a_stair() {
 fn the_novice_fails_every_out_of_reach_hop_and_the_dual_mage_makes_it() {
     let c = course::course();
     let mut failed = Vec::new();
-    let mut nov = novice();
+    let mut nov = recruit();
     let mut dual = world(Class::DualMage);
     for (p, q) in above_hops() {
         let (a, b) = (&c.stands[p], &c.stands[q]);
@@ -1377,7 +1377,7 @@ fn onto_the_arms(from: usize) -> Option<Vec<usize>> {
 #[ignore = "prints the shore"]
 fn print_shore() {
     let c = course::course();
-    let w = novice();
+    let w = recruit();
     for &i in &c.shore {
         let s = &c.stands[i];
         println!("shore {i} at {:?} top {} {:?}", s.at, s.top, s.form);
@@ -1450,7 +1450,7 @@ fn no_side_of_the_foot_is_a_wall_to_somebody_arriving() {
         return;
     }
     let c = course::course();
-    let w = novice();
+    let w = recruit();
     let terrain = w.terrain();
     let o = w.map_origin();
     let wet = |p: (i32, i32)| {

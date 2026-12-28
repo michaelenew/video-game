@@ -31,6 +31,7 @@
 //! Novice wakes; what the player's game says of it is the buttons, `Take`,
 //! and `Mend`.
 
+use crate::class::Class;
 use crate::fixed::Fx;
 use crate::input::Input;
 use crate::keep::{Item, LOOSE, Lying};
@@ -100,19 +101,21 @@ pub enum Broke {
 pub enum Refused {
     /// Salves only: the hands hold as many as they can.
     Full,
-    /// This seat is nobody's Novice: it has no kit to put a piece in.
+    /// This seat has stepped up: it has no kit to put a piece in.
     NoKit,
 }
 
-/// **What a Novice has on, in hand and in the bag: six bytes a seat**
-/// (`Player::kit`). All zero ([`Carry::NONE`], the default) is a seat that is
-/// not a Novice, which is every seat but one in a Novice's session; none of
-/// what follows touches it.
+/// **What a Recruit has on, in hand and in the bag: six bytes a seat**
+/// (`Player::kit`). All zero ([`Carry::NONE`], the default) is empty bare
+/// hands, which is every seat's but a Recruit's and a graduate's; **whose it
+/// is, the class says** (`Class::Recruit`): the world reads a kit only of a
+/// Recruit, and nothing here is "I am a Novice" any more.
 ///
-/// The first byte is packed: the weapon in the low two bits (0 no kit, 1 bare
-/// hands, 2 spear, 3 maul), the armour in the next two (none, jerkin, mail),
-/// the salves held in the next three, and in the top bit whether the dodge
-/// was held last frame, for its edge.
+/// The first byte is packed: the weapon in the low two bits (0 bare hands,
+/// 1 spear, 2 maul, 3 the mark of a seat that stepped up, [`Carry::GRADUATED`]),
+/// the armour in the next two (none, jerkin, mail), the salves held in the next
+/// three, and in the top bit whether the dodge was held last frame, for its
+/// edge.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
 pub struct Carry {
     packed: u8,
@@ -152,7 +155,8 @@ fn byte(n: i32) -> u8 {
 }
 
 impl Carry {
-    /// Nobody's Novice: the kit of every seat that is not one.
+    /// Empty hands: no weapon, no armour, no salve. A Recruit's start, and
+    /// the kit of every seat that is not one.
     pub const NONE: Carry = Carry {
         packed: 0,
         landed: 0,
@@ -161,43 +165,31 @@ impl Carry {
         wait: 0,
     };
 
-    /// **A seat that was a Novice and has taken a class** at the top of the
-    /// climb ([`World::stepped_up`]): no weapon (so not a Novice, and nothing
-    /// here touches its hands), and the dodge's bit set to mark it, so a
-    /// second waking word cannot make a Novice of it again. No bytes of its
-    /// own.
+    /// **A seat that was a Recruit and has taken a class** at the top of the
+    /// climb ([`World::stepped_up`]): the weapon's two bits all set, which no
+    /// weapon is, so a second waking word cannot make a Recruit of it again.
+    /// No bytes of its own.
     pub const GRADUATED: Carry = Carry {
-        packed: HELD,
+        packed: WEAPON,
         ..Carry::NONE
     };
 
-    /// Whether this seat has left the Novice behind.
+    /// Whether this seat has left the Recruit behind.
     pub const fn is_graduated(&self) -> bool {
-        self.packed & WEAPON == 0 && self.packed & HELD != 0
+        self.packed & WEAPON == WEAPON
     }
 
-    /// A Novice with nothing: bare hands, no armour, no salve.
-    pub const fn novice() -> Carry {
-        Carry {
-            packed: 1,
-            ..Carry::NONE
-        }
-    }
-
-    /// **What a Novice keeps when it dies and wakes again.** The weapon in
+    /// **What a Recruit keeps when it dies and wakes again.** The weapon in
     /// hand and the armour on (both are worn: the pieces the seat has on, and
     /// their wear so far, since it is the same piece) and the salves in the
     /// bag. The dodge's edge and the weapon's rest and the mail's wait are
     /// moments of a fight, not things carried, so they start again; so does
-    /// the wear of a weapon or armour that is not on. A seat that is not a
-    /// Novice keeps [`Carry::NONE`]. Nothing is added: a wake is the same
-    /// kit, with its moments put back.
+    /// the wear of a weapon or armour that is not on. Empty hands keep
+    /// [`Carry::NONE`]. Nothing is added: a wake is the same kit, with its
+    /// moments put back.
     pub fn kept_through_death(&self) -> Carry {
         if self.is_graduated() {
             return Carry::GRADUATED;
-        }
-        if !self.is_novice() {
-            return Carry::NONE;
         }
         let landed = if self.weapon().is_some() {
             self.landed
@@ -218,16 +210,11 @@ impl Carry {
         }
     }
 
-    /// Whether this seat is a Novice at all.
-    pub const fn is_novice(&self) -> bool {
-        self.packed & WEAPON != 0
-    }
-
     /// The weapon in hand, if it is one (bare hands are none).
     pub const fn weapon(&self) -> Option<Weapon> {
         match self.packed & WEAPON {
-            2 => Some(Weapon::Spear),
-            3 => Some(Weapon::Maul),
+            1 => Some(Weapon::Spear),
+            2 => Some(Weapon::Maul),
             _ => None,
         }
     }
@@ -269,9 +256,9 @@ impl Carry {
 
     fn set_weapon(&mut self, w: Option<Weapon>) {
         let code = match w {
-            None => 1,
-            Some(Weapon::Spear) => 2,
-            Some(Weapon::Maul) => 3,
+            None => 0,
+            Some(Weapon::Spear) => 1,
+            Some(Weapon::Maul) => 2,
         };
         self.packed = self.packed & !WEAPON | code;
     }
@@ -295,9 +282,6 @@ impl Carry {
     /// frames), the Champion's spear or hammer with one in hand -- and a
     /// dodge that mail holds off is not sent. Nobody's Novice is not touched.
     pub fn press(&mut self, mut bits: u16) -> u16 {
-        if !self.is_novice() {
-            return bits;
-        }
         let was = self.packed & HELD != 0;
         let held = bits & Input::SHIFT != 0;
         self.packed = self.packed & !HELD | if held { HELD } else { 0 };
@@ -381,7 +365,7 @@ impl Carry {
 
     /// Whether `piece` can be taken now, as [`Carry::take`] would say.
     pub fn refusal(&self, piece: Piece) -> Option<Refused> {
-        if !self.is_novice() {
+        if self.is_graduated() {
             return Some(Refused::NoKit);
         }
         match piece {
@@ -507,19 +491,37 @@ impl World {
         )
     }
 
-    /// **Seat `i` wakes as a Novice** (`Destination::Novice`): bare hands and
-    /// nothing else, and in the Underfall the wreck laid about it, as many
-    /// pieces as there is room on the floor for. Once only: a seat that is a
-    /// Novice already, or a wreck already lying, changes nothing.
-    pub(crate) fn woken(&mut self, i: usize) {
+    /// **Seat `i` is a Recruit**: the class ([`Class::Recruit`], cast in place
+    /// if it was another's) and empty hands. What waking is, without the wreck;
+    /// a seat that is a Recruit already, or has stepped up, is left as it is.
+    pub fn recruited(&mut self, i: usize) {
         if self
             .players
             .get(i)
-            .is_none_or(|p| p.kit.is_novice() || p.kit.is_graduated())
+            .is_none_or(|p| p.class == Class::Recruit || p.kit.is_graduated())
         {
             return;
         }
-        self.players[i].kit = Carry::novice();
+        self.recast_in_place(i, Class::Recruit);
+        self.players[i].kit = Carry::NONE;
+    }
+
+    /// **Seat `i` wakes as a Recruit** (`Destination::Novice`): [`recruited`],
+    /// and in the Underfall the wreck laid about it, as many pieces as there
+    /// is room on the floor for. Once only: a seat that has stepped up, one
+    /// that has taken a piece already, or a wreck already lying, changes
+    /// nothing more.
+    ///
+    /// [`recruited`]: World::recruited
+    pub fn woken(&mut self, i: usize) {
+        self.recruited(i);
+        if self
+            .players
+            .get(i)
+            .is_none_or(|p| p.class != Class::Recruit || p.kit != Carry::NONE)
+        {
+            return;
+        }
         let lying = self
             .loose
             .iter()
@@ -543,7 +545,7 @@ impl World {
         let Some(p) = self.players.get(i) else {
             return false;
         };
-        if !p.kit.is_novice() || p.health <= 0 || !p.grounded {
+        if p.class != Class::Recruit || p.health <= 0 || !p.grounded {
             return false;
         }
         crate::underfall::is(self.arena)
@@ -606,7 +608,7 @@ impl World {
             return;
         }
         // A piece of the Novice's wreck first; else a part of the morph's.
-        let piece = if p.kit.is_novice() {
+        let piece = if p.class == Class::Recruit {
             self.piece_within_reach(i)
         } else {
             None

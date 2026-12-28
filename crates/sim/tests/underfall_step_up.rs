@@ -82,7 +82,7 @@ fn a_novice_at_the_rock_becomes_each_mover() {
         let p = w.players[0];
         assert_eq!(p.class, class);
         assert_eq!(p.kit, Carry::GRADUATED, "{}", class.name());
-        assert!(!p.kit.is_novice());
+        assert_ne!(p.class, Class::Recruit);
         assert!(p.health > 0);
         assert!(!w.may_step_up(0), "it is taken once");
         // And not swapped for another.
@@ -128,9 +128,8 @@ fn a_forged_word_elsewhere_or_for_the_bulwark_does_nothing() {
     }
     let mut w = at_the_stop();
     w.advance(ask(Travel::step_up(Class::Bulwark)));
-    assert!(w.players[0].kit.is_novice());
-    assert_eq!(w.players[0].class, Class::Champion);
-    // A seat that is nobody's Novice, at the rock.
+    assert_eq!(w.players[0].class, Class::Recruit);
+    // A seat that is nobody's Recruit, at the rock.
     let mut w = start().world();
     stand(&mut w, by_the_rock());
     w.advance(ask(Travel::step_up(Class::DualMage)));

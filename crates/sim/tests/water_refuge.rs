@@ -20,7 +20,6 @@ use sim::breed::world::{self, MAX_BALLS};
 use sim::fixed::Fx;
 use sim::math::atan2_turns;
 use sim::oven::{self, Scalar};
-use sim::salvage::Carry;
 use sim::{Class, Input, V3, World, tuning, water};
 
 fn f(v: Fx) -> f32 {
@@ -161,13 +160,13 @@ fn run(
     to: Option<V3>,
     (at_shore, at_dry_toward): (V3, V3),
     how: From,
-    novice: bool,
+    recruit: bool,
     swing: bool,
 ) -> Out {
     let mut w = World::bred_hunt([Class::Champion], kind, 8);
     let home = world::home_in(kind, w.map_origin(), &w.terrain());
-    if novice {
-        w.players[0].kit = Carry::novice();
+    if recruit {
+        w.recruited(0);
     }
     let full = w.players[0].health;
     let mut idle = |w: &mut World, at: Option<V3>| {
@@ -405,10 +404,10 @@ fn is_the_lake_a_refuge() {
             // The control: the same fighter left on dry ground.
             let lakeward = spot(&lake, &w, home, height * 0.6, 0).unwrap_or(home);
             let dry_at = (shore(&w, lakeward, 0.0), lakeward);
-            for novice in [true, false] {
-                let who = if novice { "novice" } else { "champion" };
-                let still = run(kind, None, dry_at, how, novice, false);
-                let fight = run(kind, None, dry_at, how, novice, true);
+            for recruit in [true, false] {
+                let who = if recruit { "novice" } else { "champion" };
+                let still = run(kind, None, dry_at, how, recruit, false);
+                let fight = run(kind, None, dry_at, how, recruit, true);
                 line(kind, h, "dry", "dry", "-", who, 0.0, 0.0, &still, &fight);
             }
             // The share the spot is chosen for, and the share it is fought at.
@@ -423,10 +422,10 @@ fn is_the_lake_a_refuge() {
                     let at_shore = (shore(&w, to, height * chosen), to);
                     for &share in shares {
                         oven::set_scalar(Scalar::BreedWadeShare, fx(share).raw());
-                        for novice in [true, false] {
-                            let who = if novice { "novice" } else { "champion" };
-                            let still = run(kind, Some(to), at_shore, how, novice, false);
-                            let fight = run(kind, Some(to), at_shore, how, novice, true);
+                        for recruit in [true, false] {
+                            let who = if recruit { "novice" } else { "champion" };
+                            let still = run(kind, Some(to), at_shore, how, recruit, false);
+                            let fight = run(kind, Some(to), at_shore, how, recruit, true);
                             line(
                                 kind,
                                 h,
