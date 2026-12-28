@@ -10,3 +10,7 @@ Taken 2026-12-28 from the fighter's own camera in the Underfall (`--underfall`),
 | `pod_high_B_before_1_2_3.jpg` | -126.4, 519.0 | 0.98 rad up | pod B (`glide::PODS[1]`, 45.9 m up), 30 m off |
 
 Notes: the class is the Champion (the HUD says so: `--p1 recruit` is not a name the flag knows at this commit); pictures are for looking, lit by the cave's own light, taken in one start so the later places are drawn after the first; no change was made to the drawing. Where "before" shows no pod the line's drawing is too small or too dark to see at that range.
+
+## Round 2 (Look lead's a30886a9)
+
+`r2_*_before_now.jpg`: before = the previous option 3 (the build at 8cef3b01e with `POD_LOOK=3`, the earlier sheets' last column), now = a30886a9, same four places. `r2_pod_15m_first_frame.png`: the pod from 15 m at the first frame the game draws (one extra frame asked for): the game started and drew it, no panic and no query conflict (B0001) in the log (`grep -ci panick` 0 for both runs).
