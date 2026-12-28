@@ -26,18 +26,21 @@ def parse_range(value):
         raise argparse.ArgumentTypeError("use a zero-based half-open range, e.g. 12:48") from exc
 
 
-def gif_frames(path):
+def gif_frames(path, start, end, every, width):
     image = Image.open(path)
     elapsed = 0.0
     frames = []
     for index in range(image.n_frames):
         image.seek(index)
-        frames.append((index, elapsed, image.convert("RGB").copy()))
+        if index >= start and (end is None or index < end) and (index - start) % every == 0:
+            frame = image.convert("RGB")
+            frame.thumbnail((width, width * 100000), Image.Resampling.LANCZOS)
+            frames.append((index, elapsed, frame.copy()))
         elapsed += (image.info.get("duration") or 0) / 1000
     return frames
 
 
-def video_frames(path, start, end):
+def video_frames(path, start, end, every, width):
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_frames",
          "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", str(path)],
@@ -46,15 +49,16 @@ def video_frames(path, start, end):
     stamps = [float(frame["best_effort_timestamp_time"])
               for frame in json.loads(probe.stdout)["frames"]
               if "best_effort_timestamp_time" in frame]
-    indices = range(start, min(end, len(stamps)) if end is not None else len(stamps))
-    selected = list(indices)
+    stop = min(end, len(stamps)) if end is not None else len(stamps)
+    selected = list(range(start, stop, every))
     if not selected:
         raise ValueError("frame range contains no frames")
     # Decode selected presentation frame numbers in one ffmpeg pass.
-    expression = "+".join(f"eq(n\\,{i})" for i in selected)
+    expression = f"between(n\\,{start}\\,{stop - 1})*not(mod(n-{start}\\,{every}))"
     with tempfile.TemporaryDirectory(prefix="contact-sheet-") as tmp:
         pattern = str(Path(tmp) / "frame-%06d.png")
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", f"select='{expression}'",
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf",
+                        f"select='{expression}',scale={width}:-1",
                         "-vsync", "0", pattern], check=True)
         paths = sorted(Path(tmp).glob("frame-*.png"))
         if len(paths) != len(selected):
@@ -77,11 +81,9 @@ def main():
         parser.error("--every, --columns, and --width must be positive")
     start, end = args.frames
     if args.input.suffix.lower() == ".gif":
-        frames = gif_frames(args.input)
-        frames = frames[start:end]
+        frames = gif_frames(args.input, start, end, args.every, args.width)
     else:
-        frames = video_frames(args.input, start, end)
-    frames = frames[::args.every]
+        frames = video_frames(args.input, start, end, args.every, args.width)
     if not frames:
         parser.error("frame range contains no frames")
     font = ImageFont.load_default()

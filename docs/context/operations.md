@@ -63,7 +63,7 @@ python3 scripts/contact-sheet.py docs/world/hits/champion_beat.gif /tmp/champion
 python3 scripts/contact-sheet.py capture.mp4 /tmp/frames.png --frames 120:240 --every 3 --columns 5
 ```
 
-The sheet labels each source frame with its zero-based frame number and presentation time in seconds. `--frames A:B` selects `[A, B)` exactly; omit either endpoint for the beginning or end. `--every N` samples within that selected range. GIF frame times come from cumulative encoded delays, so variable-delay GIFs are not assigned a guessed frame rate. Other inputs require `ffmpeg` and `ffprobe`; GIFs require Pillow.
+The sheet labels each source frame with its zero-based frame number and presentation time in seconds. `--frames A:B` selects `[A, B)` exactly; omit either endpoint for the beginning or end. `--every N` samples within that selected range before retaining image data; video frames are selected and resized during ffmpeg decode. GIF frame times come from cumulative encoded delays, so variable-delay GIFs are not assigned a guessed frame rate. Other inputs require `ffmpeg` and `ffprobe`; GIFs require Pillow.
 
 ## Blind playtests (BUILT)
 
