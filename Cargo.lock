@@ -5744,6 +5744,7 @@ version = "0.1.0"
 dependencies = [
  "eye",
  "hunt",
+ "regions",
  "sim",
  "sound",
  "view",

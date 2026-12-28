@@ -22,6 +22,7 @@ Unless dated otherwise, states are as of 2026-12-27.
 | `anim` | Offline animation factory: solves motion and bakes tables the game reads. See [animation.md](../design/animation.md). |
 | `hunt` | Scripted players and the report on a fight or course; also judges replays. |
 | `play` | The game as lines of text on stdin and stdout, for agent testers. See [operations](operations.md). |
+| `tell` | The game told in prose: replays a run and narrates it (space, screen, time, world); `cargo run --release -p tell -- course champion 1`. Nothing depends on it. |
 | `eye` | A small software renderer from a fighter's camera, for `play`'s pictures. It is not the game's picture. |
 | `tend` | Reader of the morph (the creature in the wreck) shared by `play` and `game`. |
 | `regions` | Books of confirmed frames for an open world; the sim never reads them. [regions.md](../design/regions.md). |
