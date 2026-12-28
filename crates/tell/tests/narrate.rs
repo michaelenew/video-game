@@ -9,12 +9,16 @@ fn sword() -> sim::replay::Tape {
 
 #[test]
 fn the_sentences_carry_distances_in_metres() {
-    let text = narrate(&sword(), &Options::default()).expect("replays");
+    let all = Options {
+        detail: true,
+        ..Options::default()
+    };
+    let text = narrate(&sword(), &all).expect("replays");
     assert!(text.contains("At 1.0 s they struck target 1"), "{text}");
     let blow = text.lines().find(|l| l.contains("they struck")).unwrap();
     assert!(blow.contains(" m "), "a blow with no metres: {blow}");
     assert!(blow.to_lowercase().contains("the volume ended"), "{blow}");
-    assert!(blow.contains("px wide"), "{blow}");
+    assert!(blow.contains("px across"), "{blow}");
     assert!(text.contains("The clock stopped at"), "{text}");
 }
 
@@ -31,7 +35,6 @@ fn the_same_tape_is_the_same_text() {
 #[test]
 fn each_reader_turns_off() {
     let tape = sword();
-    let on = narrate(&tape, &Options::default()).unwrap();
     let detailed = Options {
         detail: true,
         ..Options::default()
@@ -41,21 +44,21 @@ fn each_reader_turns_off() {
         &tape,
         &Options {
             screen: false,
-            ..Options::default()
+            ..detailed.clone()
         },
     )
     .unwrap();
-    assert!(on.contains("px wide") && !no_screen.contains("px wide"));
+    assert!(on_detail.contains("px across") && !no_screen.contains("px across"));
     let no_space = narrate(
         &tape,
         &Options {
             space: false,
-            ..Options::default()
+            ..detailed.clone()
         },
     )
     .unwrap();
     assert!(
-        on.to_lowercase().contains("the volume ended")
+        on_detail.to_lowercase().contains("the volume ended")
             && !no_space.to_lowercase().contains("the volume ended")
     );
     let no_time = narrate(
@@ -71,11 +74,11 @@ fn each_reader_turns_off() {
         &tape,
         &Options {
             world: false,
-            ..Options::default()
+            ..detailed.clone()
         },
     )
     .unwrap();
-    assert!(on.contains("It sounded like") && !no_world.contains("It sounded like"));
+    assert!(on_detail.contains("it sounded like") && !no_world.contains("It sounded like"));
 }
 
 #[test]
@@ -116,4 +119,89 @@ fn idle_is_free_and_pressing_nothing_that_acts() {
     assert!(is_idle(Input::W | Input::D, &Action::Free));
     assert!(!is_idle(Input::LEFT, &Action::Free));
     assert!(!is_idle(0, &Action::Startup { kind: 0, left: 3 }));
+}
+
+fn tokens(text: &str) -> usize {
+    (text.chars().count() + 60) / 4
+}
+
+#[test]
+fn the_default_of_three_courses_is_shorter_than_when_it_told_every_measurement() {
+    // The default's size in tokens on the day it told everything: 1,931,
+    // 1,093 and 1,463 (characters over four).
+    for (class, nth, was) in [
+        (sim::Class::Champion, 2, 1931),
+        (sim::Class::ShadowReaver, 1, 1093),
+        (sim::Class::DualMage, 1, 1463),
+    ] {
+        let n = sim::targetcourses::COURSES
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.class == class)
+            .map(|(i, _)| i)
+            .nth(nth - 1)
+            .unwrap();
+        let tape = run(n, Skill::Good, 60 * 90).tape;
+        let text = tell::hooks::narrate(&tape, &Options::default()).unwrap();
+        assert!(
+            tokens(&text) < was,
+            "{class:?} {nth}: {} tokens",
+            tokens(&text)
+        );
+        // And the default is a function of the tape.
+        assert_eq!(
+            text,
+            tell::hooks::narrate(&tape, &Options::default()).unwrap()
+        );
+    }
+}
+
+#[test]
+fn an_ordinary_beat_carries_no_pixels_or_percent_and_an_odd_one_carries_its_own() {
+    let n = sim::targetcourses::COURSES
+        .iter()
+        .position(|c| c.class == sim::Class::Champion)
+        .unwrap()
+        + 1;
+    let tape = run(n, Skill::Good, 60 * 90).tape;
+    let text = tell::hooks::narrate(&tape, &Options::default()).unwrap();
+    let detail = tell::hooks::narrate(
+        &tape,
+        &Options {
+            detail: true,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    // The first blow, of an ordinary target: the verb story and the result.
+    let first = text
+        .lines()
+        .find(|l| l.contains("they struck target 1"))
+        .unwrap();
+    let beat = first.split(" Next:").next().unwrap();
+    assert!(
+        !beat.contains(" px") && !beat.contains(" %") && beat.contains("broke"),
+        "{beat}"
+    );
+    // The same beat in detail has them.
+    let long = detail
+        .lines()
+        .find(|l| l.contains("they struck target 1"))
+        .unwrap();
+    assert!(long.contains(" px across") && long.contains(" %"), "{long}");
+    // A target far off the middle of the screen carries exactly that.
+    assert!(
+        text.contains("It sat 15 % across, far from the middle."),
+        "{text}"
+    );
+    // And one that broke from outside its volume carries the gap.
+    let odd = text
+        .lines()
+        .find(|l| l.contains("they struck target 9"))
+        .unwrap();
+    assert!(
+        odd.contains("outside its volume") && odd.contains("short of the middle"),
+        "{odd}"
+    );
+    assert!(!odd.contains(" px wide"), "{odd}");
 }

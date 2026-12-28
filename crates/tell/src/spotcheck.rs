@@ -514,36 +514,52 @@ pub fn questions(f: &Facts) -> Vec<Question> {
         );
     }
 
-    // (d) The smallest target on the screen when it became the next one.
-    if !f.next_px.is_empty() {
-        // The last time a target came up is the one told last.
-        let mut last: Vec<(usize, f32)> = Vec::new();
-        for (t, px) in &f.next_px {
-            match last.iter_mut().find(|(k, _)| k == t) {
-                Some(e) => e.1 = *px,
-                None => last.push((*t, *px)),
-            }
-        }
-        let least = last.iter().map(|e| e.1).fold(f32::MAX, f32::min);
-        let ties: Vec<usize> = last.iter().filter(|e| e.1 == least).map(|e| e.0).collect();
-        let strs: Vec<String> = ties
-            .iter()
-            .flat_map(|t| [t.to_string(), format!("target {t}")])
-            .collect();
-        let refs: Vec<&str> = strs.iter().map(String::as_str).collect();
-        add(
+    // (d) The first target the account calls a speck or small. The default
+    // account says so only of a target that is (`bands`), so what is asked is
+    // which, if any, and the answer is read from the size the simulation gave
+    // it (`Facts::small`), not from the words.
+    match f.small.first() {
+        Some(t) => add(
             false,
-            "Each \"next: target N\" line says how many pixels wide that target sat. Which target had the fewest pixels? Give its number.",
-            &ties
-                .iter()
-                .map(|t| t.to_string())
-                .collect::<Vec<_>>()
-                .join(" or "),
-            &refs,
+            "Which target, if any, is called a speck or small in the account? Give the number of the first such target, or answer none.",
+            &t.to_string(),
+            &[&t.to_string(), &format!("target {t}")],
             None,
-            &format!("`screen::Camera::of_box` across, as each target became next ({least} px)"),
+            "`screen::Projected::size_word` on the first target the narration tells as a speck or small (`Narrator::note_small`)",
             "",
-        );
+        ),
+        None => add(
+            false,
+            "Which target, if any, is called a speck or small in the account? Give the number of the first such target, or answer none.",
+            "none",
+            &["none"],
+            None,
+            "no target was told as a speck or small (`Narrator::note_small`)",
+            "",
+        ),
+    }
+
+    // (d2) A target that broke though the move that was out had not reached
+    // it: told only when it happened (`bands::OUTSIDE_SLACK`).
+    match f.outside.first() {
+        Some(t) => add(
+            false,
+            "Did anything break that the move did not touch? Name the target (for example `target 9`), or answer none.",
+            &format!("target {t}"),
+            &[&t.to_string(), &format!("target {t}")],
+            None,
+            "the first target that broke with the blow's gap over its half-width or its reach (`Narrator::blow`, `Facts::outside`)",
+            "",
+        ),
+        None => add(
+            false,
+            "Did anything break that the move did not touch? Name the target (for example `target 9`), or answer none.",
+            "none",
+            &["none"],
+            None,
+            "no target broke from outside the volume or reach of the move that was out (`Facts::outside`)",
+            "",
+        ),
     }
 
     // (e) The first stretch that was not the quickest on the verb sheet.

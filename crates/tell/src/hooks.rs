@@ -170,7 +170,9 @@ fn short_of(s: &Stretch, sheet: &Sheet) -> Option<String> {
     if c.verdict == Verdict::Stood {
         return None;
     }
-    let head = lower_first(c.sentence.split("; ").next().unwrap_or(""));
+    // What she did, with no measure in it: the sheet's own time comes only
+    // where there was something quicker.
+    let head = lower_first(&s.story("they"));
     let tail = match (&c.verdict, &c.best) {
         (Verdict::Quickest, _) => String::new(),
         (Verdict::Quicker(d), Some(b)) => format!(

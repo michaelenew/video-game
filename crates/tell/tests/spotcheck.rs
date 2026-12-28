@@ -59,11 +59,11 @@ const REAVER_Q: &str = r#"{
     "read": "the earliest-beginning miss (`Narrator::miss`)"
   }, {
     "id": "Q5",
-    "text": "Each \"next: target N\" line says how many pixels wide that target sat. Which target had the fewest pixels? Give its number.",
+    "text": "Which target, if any, is called a speck or small in the account? Give the number of the first such target, or answer none.",
     "kind": "exact",
     "answer": "5",
     "accepted": ["5", "target 5"],
-    "read": "`screen::Camera::of_box` across, as each target became next (38 px)"
+    "read": "`screen::Camera::of_box` across, the first target told as a speck or small"
   }, {
     "id": "Q6",
     "text": "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",
@@ -162,11 +162,11 @@ const CHAMPION_Q: &str = r#"{
     "read": "the earliest-beginning miss (`Narrator::miss`)"
   }, {
     "id": "Q5",
-    "text": "Each \"next: target N\" line says how many pixels wide that target sat. Which target had the fewest pixels? Give its number.",
+    "text": "Which target, if any, is called a speck or small in the account? Give the number of the first such target, or answer none.",
     "kind": "exact",
     "answer": "6",
     "accepted": ["6", "target 6"],
-    "read": "`screen::Camera::of_box` across, as each target became next (42 px)"
+    "read": "`screen::Camera::of_box` across, the first target told as a speck or small"
   }, {
     "id": "Q6",
     "text": "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",

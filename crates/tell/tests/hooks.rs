@@ -19,36 +19,67 @@ fn told(o: &Options) -> String {
     narrate(&sword(), o).expect("replays")
 }
 
+/// The default's odd things: a clause with a measurement in pixels or percent
+/// must be one of these (bands.rs), never an ordinary beat's.
+const ODD: [&str; 8] = [
+    "far from the middle",
+    "(small)",
+    "(a speck)",
+    "covers",
+    "off the screen",
+    "tip was",
+    "in clear view for only",
+    "not in clear view",
+];
+
 #[test]
-fn a_blow_is_told_as_verbs_then_picture_then_world_in_short_sentences() {
+fn a_blow_is_told_as_the_verb_story_then_the_world_and_only_the_odd_measured() {
     let text = told(&Options::default());
     let blow = text
         .lines()
         .find(|l| l.starts_with("At 1.0 s they struck target 1"))
         .expect("the first blow");
-    // The head and the verbs, then what the verb was new for, where it
-    // landed, how it looked and what came back: each a sentence of its own.
+    // The head and the verbs, then what the verb was new for, then what came
+    // back: each a sentence of its own, with no measurement of an ordinary
+    // thing in any of them.
     let (head, rest) = blow.split_once(": ").expect("a head and its verbs");
     assert!(head.contains("struck target 1"));
-    let sentences: Vec<&str> = rest.split(". ").collect();
-    assert!(sentences.len() >= 4, "{blow}");
+    let beat = rest.split(" Next:").next().unwrap();
+    let sentences: Vec<&str> = beat.split(". ").collect();
     let at = |needle: &str| sentences.iter().position(|c| c.contains(needle));
     let verbs = at("they ").expect("verbs");
     let news = at("the first use of");
-    let picture = at("the volume ended").expect("the picture");
     let world = at("broke").expect("the world");
-    assert!(verbs < picture && picture < world, "{blow}");
-    assert!(news.is_none_or(|n| verbs < n && n < picture), "{blow}");
+    assert!(verbs < world, "{blow}");
+    assert!(news.is_none_or(|n| verbs < n && n < world), "{blow}");
+    assert!(!beat.contains(" px") && !beat.contains(" %") && !beat.contains("the volume ended"));
+    // Anywhere in the default, a pixel or a percent is only ever an odd one.
+    for sentence in text.split(". ") {
+        if sentence.contains(" px") || sentence.contains(" %") {
+            assert!(
+                ODD.iter().any(|o| sentence.contains(o)),
+                "an ordinary measurement told: {sentence}"
+            );
+        }
+    }
 }
 
 #[test]
 fn each_addition_switches_off() {
     let on = told(&Options::default());
     assert!(on.contains("first use of"), "{on}");
-    assert!(on.contains("in clear view for"), "{on}");
-    assert!(on.contains("No limit on standing still"), "{on}");
     assert!(on.contains("Help counted"), "{on}");
     assert!(on.contains("It was a scripted run"), "{on}");
+    let detailed = Options {
+        detail: true,
+        ..Options::default()
+    };
+    let on = told(&detailed);
+    assert!(
+        on.contains("in clear view") || on.contains("on the screen and clear"),
+        "{on}"
+    );
+    assert!(on.contains("stand still"), "{on}");
     let off = |o: Options| narrate(&sword(), &o).unwrap();
     let no_dev = off(Options {
         development: false,
@@ -57,14 +88,17 @@ fn each_addition_switches_off() {
     assert!(!no_dev.contains("first use of"), "{no_dev}");
     let no_plan = off(Options {
         plan: false,
-        ..Options::default()
+        ..detailed.clone()
     });
-    assert!(!no_plan.contains("in clear view"), "{no_plan}");
+    assert!(
+        !no_plan.contains("on the screen and clear for"),
+        "{no_plan}"
+    );
     let no_safety = off(Options {
         safety: false,
-        ..Options::default()
+        ..detailed.clone()
     });
-    assert!(!no_safety.contains("standing still"), "{no_safety}");
+    assert!(!no_safety.contains("stand still"), "{no_safety}");
     let no_help = off(Options {
         help: false,
         ..Options::default()
@@ -138,9 +172,17 @@ fn the_default_is_short_and_detail_keeps_every_cause() {
     assert!(short.len() < long.len());
     // No line of the default passes a few hundred characters per clause group.
     assert!(short.lines().all(|l| l.chars().count() < 900), "{short}");
-    // A blow keeps its gap, its place on the screen and its cause.
-    for needle in ["the volume ended", "px wide", "broke"] {
-        assert!(short.contains(needle), "{needle} missing: {short}");
+    // A blow keeps its cause; its gap and its place on the screen are the
+    // detail's, the default tells them only where they were odd.
+    assert!(short.contains("broke"), "{short}");
+    for needle in ["the volume ended", "px across", "%"] {
+        assert!(long.contains(needle), "{needle} missing: {long}");
+    }
+    for needle in ["the volume ended", "px across"] {
+        assert!(
+            !short.contains(needle),
+            "{needle} told of an ordinary beat: {short}"
+        );
     }
     // Detail has what the short form leaves out.
     assert!(long.contains("the sheet says of it"), "{long}");
@@ -248,7 +290,11 @@ fn every_blow_prints_a_gap_or_says_why_it_cannot() {
         (Class::ShadowReaver, 3),
         (Class::DualMage, 1),
     ] {
-        let text = narrate(&course_of(class, nth), &Options::default()).unwrap();
+        let all = Options {
+            detail: true,
+            ..Options::default()
+        };
+        let text = narrate(&course_of(class, nth), &all).unwrap();
         for line in text.lines().filter(|l| l.contains(" they struck ")) {
             assert!(
                 line.contains("The volume ended")
@@ -299,8 +345,18 @@ fn a_weapon_tip_far_from_the_target_on_the_screen_is_flagged() {
             || text.contains("off the screen, "),
         "{text}"
     );
-    // The flag is off for a tip near the middle.
+    // The flag is off for a tip near the middle, and the default says nothing
+    // of that tip at all (it is told in detail).
     let near = narrate(&sword(), &Options::default()).unwrap();
+    assert!(!near.contains("the weapon's tip was"), "{near}");
+    let near = narrate(
+        &sword(),
+        &Options {
+            detail: true,
+            ..Options::default()
+        },
+    )
+    .unwrap();
     assert!(
         near.contains("the weapon's tip was") && !near.contains("over a quarter"),
         "{near}"
