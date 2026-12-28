@@ -81,6 +81,7 @@ pub fn script(slug: &str, section: u8, again: bool) -> Option<&'static Script> {
         "trial" => TRIAL.get(section as usize),
         "crossing" if again && section == 1 => Some(&CROSSING_AGAIN),
         "crossing" => CROSSING.get(section as usize),
+        "finisher" => FINISHER.get(section as usize),
         "sword" => Some(&SWORD),
         "hammer" => Some(&HAMMER),
         "spear" => Some(&SPEAR),
@@ -251,3 +252,18 @@ static CROSSING_AGAIN: Script = Script {
     ],
     look: &[(0, 7, 0)],
 };
+
+static FINISHER: [Script; 3] = [
+    Script {
+        press: &[(0, 400, W), (52, 2, L), (78, 2, L), (114, 40, L)],
+        look: &[(0, 12, 0)],
+    },
+    Script {
+        press: &[(0, 362, W), (36, 2, M), (92, 2, M), (134, 40, M)],
+        look: &[(0, -25, 0)],
+    },
+    Script {
+        press: &[(0, 600, W), (36, 2, R), (70, 2, R), (106, 40, R)],
+        look: &[(0, 25, 0)],
+    },
+];

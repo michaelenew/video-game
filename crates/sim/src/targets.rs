@@ -91,6 +91,9 @@ pub enum Use {
     Tap,
     /// Held to its end.
     Held,
+    /// Held on the third link of a string: the Champion's finisher, not a
+    /// held first or second.
+    Third,
     /// Thrown in the air.
     Air,
     /// Thrown leaving the floor.
@@ -146,6 +149,8 @@ impl Mark {
                 && match self.using {
                     Use::Any => true,
                     Use::Beat => beat,
+                    // A held third is a held link too.
+                    Use::Held => matches!(u, Use::Held | Use::Third),
                     asked => asked == u,
                 }
         })
@@ -170,7 +175,9 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
         if slot as usize >= champion::COUNT || slot == champion::BEAR {
             return None;
         }
-        let using = if champion::is_full(slot) {
+        let using = if champion::is_grand(slot) {
+            Use::Third
+        } else if champion::is_full(slot) {
             Use::Held
         } else if champion::is_aerial(slot) {
             Use::Air
@@ -458,6 +465,36 @@ impl Mark {
                     "Hold the attack"
                 },
                 &[Hold(Right)],
+            ),
+            (Use::Third, Left) => (
+                "Tap twice, then hold the sword",
+                &[
+                    Glyph::Click(Left),
+                    Then,
+                    Glyph::Click(Left),
+                    Then,
+                    Hold(Left),
+                ],
+            ),
+            (Use::Third, Middle) => (
+                "Tap twice, then hold the hammer",
+                &[
+                    Glyph::Click(Middle),
+                    Then,
+                    Glyph::Click(Middle),
+                    Then,
+                    Hold(Middle),
+                ],
+            ),
+            (Use::Third, Right) => (
+                "Tap twice, then hold the spear",
+                &[
+                    Glyph::Click(Right),
+                    Then,
+                    Glyph::Click(Right),
+                    Then,
+                    Hold(Right),
+                ],
             ),
             (Use::Beat, Left) => (
                 "Press again on the beat",

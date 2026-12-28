@@ -191,6 +191,9 @@ pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
         Use::Any | Use::Never => format!("Use the {button} button to hit that target{with}."),
         Use::Tap => format!("Tap the {button} button to hit that target{with}."),
         Use::Held => format!("Hold the {button} button to hit that target{with}."),
+        Use::Third => {
+            format!("Tap the {button} button twice, then hold it, to hit that target{with}.")
+        }
         Use::Air => format!("Press the {button} button in the air to hit that target{with}."),
         Use::Takeoff => format!("Press Space with the {button} button to hit that target{with}."),
         Use::Beat => format!(

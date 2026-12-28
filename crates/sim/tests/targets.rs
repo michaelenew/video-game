@@ -181,6 +181,11 @@ fn a_use_is_told_apart() {
     assert!(held.takes(mark_of(Class::Champion, c::SHOCKWAVE), false));
     assert!(held.takes(mark_of(Class::Champion, c::METEOR), false));
     assert!(!held.takes(mark_of(Class::Champion, c::HAMMER_GROUND), false));
+    // Only a third link held is the finisher: the held first is not.
+    let third = Mark::of(Click::Middle, Use::Third);
+    assert!(third.takes(mark_of(Class::Champion, c::METEOR), false));
+    assert!(!third.takes(mark_of(Class::Champion, c::SHOCKWAVE), false));
+    assert!(!third.takes(mark_of(Class::Champion, c::HAMMER_GROUND), false));
     let up = Mark::of(Click::Right, Use::Takeoff);
     assert!(up.takes(mark_of(Class::Champion, c::POLE_DRIVE), false));
     assert!(!up.takes(mark_of(Class::Champion, c::AIR_SPEAR), false));

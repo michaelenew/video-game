@@ -187,7 +187,7 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 28] = [
+pub static COURSES: [Course; 29] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -1186,5 +1186,42 @@ pub static COURSES: [Course; 28] = [
             },
         ],
         measured: 400,
+    },
+    Course {
+        slug: "finisher",
+        name: "The finisher",
+        class: Class::Champion,
+        line: "Tap the left button twice, then hold it to finish with the sword.",
+        start: (-2700, 0),
+        face: (0, 0),
+        targets: &[
+            of_wave(&[Mark::of(Click::Left, Use::Third)], -1050, 40, 360, 0),
+            of_wave(&[Mark::of(Click::Middle, Use::Third)], 450, 40, -390, 1),
+            of_wave(&[Mark::of(Click::Right, Use::Third)], 1690, 250, 440, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2700, 0),
+                face: (-1050, 360),
+                line: "Tap the left button twice, then hold it to finish with the sword.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (-1100, 340),
+                face: (450, -390),
+                line: "Tap the middle button twice, then hold it to finish with the hammer.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (560, -90),
+                face: (1690, 250),
+                line: "Tap the right button twice, then hold it to finish with the spear.",
+                fails: &[],
+                hints: &[],
+            },
+        ],
+        measured: 474,
     },
 ];
