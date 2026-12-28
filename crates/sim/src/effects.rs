@@ -1366,7 +1366,7 @@ impl Effect {
     /// What it deals each time it connects, at the power it was thrown with.
     pub fn damage(&self) -> i32 {
         let raw = if self.kind == EffectKind::Shockwave
-            && self.class == Class::Champion
+            && self.class.uses_the_grid()
             && self.slot == crate::moves::champion::METEOR
         {
             t::meteor_ring_damage()

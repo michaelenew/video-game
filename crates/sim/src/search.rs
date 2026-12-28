@@ -676,7 +676,8 @@ fn palette(class: Class, kit: Kit, rng: &mut Rng) -> Act {
             0 | 1 => Act::Press(BOTH_CLICKS),
             _ => Act::Press(2),
         },
-        Class::Bulwark => shared(rng),
+        // Neither is a mover (`class::MOVERS`): the shared grammar.
+        Class::Bulwark | Class::Recruit => shared(rng),
     }
 }
 

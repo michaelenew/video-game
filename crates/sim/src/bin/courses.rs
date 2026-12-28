@@ -41,6 +41,7 @@ fn short(class: Class) -> &'static str {
         Class::DualMage => "Dual",
         Class::Champion => "Champion",
         Class::Bulwark => "Bulwark",
+        Class::Recruit => "Recruit",
     }
 }
 

@@ -635,6 +635,9 @@ fn every_class_has_the_three_shared_slots_and_no_more_than_it_means_to() {
             // And the Bear, his ability, begun by a word rather than a button
             // (`moves::ability`, `docs/design/kits/champion.md`).
             Class::Champion => 26,
+            // One: the cut (`moves::recruit`). Not on the wire's list, so
+            // this loop never reaches it; answered because the match is whole.
+            Class::Recruit => 1,
             // Sixteen: the twelve of v2 (the seven, the Cinder spray, the two
             // drafts, Quake and Tremor) and the four of 2026-10-09 -- the Air
             // ball, the Fire carpet, the Fire fountain and the earth jump. See
@@ -1442,6 +1445,9 @@ fn every_class_has_a_move_that_carries_the_body() {
                 moves::table(class).iter().any(|m| m.step.raw() > 0),
                 "the Champion has no move that steps"
             ),
+            // Nothing to cross with: the stick, a jump and a dodge are every
+            // fighter's. Not on the wire's list, so this loop never reaches it.
+            Class::Recruit => {}
             Class::ShadowReaver => assert!(
                 t::shadow_dash_speed().raw() > t::dodge_speed().raw(),
                 "the Reaver's dash is no faster than a dodge"

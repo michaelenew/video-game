@@ -162,7 +162,7 @@ struct Style {
 
 fn style(class: Class) -> Style {
     match class {
-        Class::Champion => Style {
+        Class::Champion | Class::Recruit => Style {
             looseness: Looseness::MARTIAL,
             notes: "The dive roll everyone shares, as the Champion does it. \
                     Off the back foot into the air, long, arms up in front of \
