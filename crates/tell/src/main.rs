@@ -26,7 +26,7 @@ const USAGE: &str = "usage:
   tell course <class> <number> [--skill good|beginner] [flags]
   tell verbs <class>
   tell body <cast-name|seed>
-  tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]
+  tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
   tell reader-prompt --compare <a.txt> --intent <intent.txt> [--kind ...] [--profile name]
   tell reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
