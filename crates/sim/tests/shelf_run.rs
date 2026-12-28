@@ -575,7 +575,7 @@ fn the_pool_is_no_bigger() {
         size_of::<bw::Pool>(),
         size_of::<World>()
     );
-    assert_eq!(size_of::<bw::Pool>(), 512);
+    assert_eq!(size_of::<bw::Pool>(), 976);
 }
 
 /// Walk the way west on real input from the fork to the mountain's foot,

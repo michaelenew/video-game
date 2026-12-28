@@ -67,8 +67,13 @@ use crate::math::V3;
 use crate::shelf::open::run;
 use crate::tuning;
 
-/// How many creatures are in the world at once.
-pub const LIVE: usize = 4;
+/// How many creatures are in the world at once. **Eight since 2026-12-28**
+/// (the owner: "we need more than 4 animals live at once"), from four: the
+/// pool went from 512 to 976 B (8 x 116 B and 48) and the snapshot cap from
+/// 26 to 27 KiB; a save is a clone of 1 us at that size, so the cap costs
+/// nothing a rollback notices, and eight awake cost 3 to 11 us an `advance`
+/// of 347 (`budget.rs` `what_awake_animals_cost`).
+pub const LIVE: usize = 8;
 /// How many kinds the Underfall keeps: the first rows of [`TABLE`], the ones
 /// the generator bred for place 0 (the stand-ins and the Great Wood's follow).
 /// Round 4 grew it from twelve to the whole of the Underfall's table, so it is
@@ -464,7 +469,7 @@ impl Laid {
     }
 }
 
-/// What the snapshot holds of the dozen: four live creatures, and which kinds
+/// What the snapshot holds of the dozen: eight live creatures, and which kinds
 /// are dead.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Pool {

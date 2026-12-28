@@ -119,7 +119,7 @@ fn nine_dead_in_one_view_all_lie_on_and_the_living_still_wake() {
     }
     let swarms = dead.iter().filter(|d| !d.2.is_empty()).count();
     println!("{swarms} of them swarms; at most {most} records with the dead");
-    assert!(std::mem::size_of::<bw::Pool>() <= 512);
+    assert!(std::mem::size_of::<bw::Pool>() <= 1024);
 }
 
 /// **Out of sight they make way**: the two places and the records are not

@@ -178,10 +178,10 @@ fn every_mark_stands_on_dry_level_ground() {
 fn marks_are_static_and_cost_no_bytes() {
     assert_eq!(all(), all());
     let pool = std::mem::size_of::<Pool>();
-    println!("Pool is {pool} B (ceiling 512)");
-    assert!(pool <= 512);
+    println!("Pool is {pool} B (ceiling 1024)");
+    assert!(pool <= 1024);
     assert_eq!(
-        pool, 512,
-        "marks add nothing to the pool: 496 B, and 16 for two carcasses"
+        pool, 976,
+        "marks add nothing to the pool: 8 records of 116 B and 48 B beside them"
     );
 }

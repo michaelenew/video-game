@@ -30,7 +30,7 @@ fn every_row_has_a_baked_place_and_homes_reads_it() {
 #[test]
 fn the_pool_has_not_grown() {
     let pool = std::mem::size_of::<sim::breed::world::Pool>();
-    assert!(pool <= 512, "{pool} B");
+    assert!(pool <= 1024, "{pool} B");
     println!("Pool {pool} B");
 }
 

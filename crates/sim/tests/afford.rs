@@ -212,8 +212,8 @@ fn what_a_body_weighs() {
     use std::mem::size_of;
     let w = size_of::<World>();
     println!("World                 {w}");
-    println!("cap (budget.rs)       {}", 26 * 1024);
-    println!("headroom              {}", 26 * 1024 - w);
+    println!("cap (budget.rs)       {}", 27 * 1024);
+    println!("headroom              {}", 27 * 1024 - w);
     println!("Critter               {}", size_of::<Critter>());
     println!("Critters ({MAX_CRITTERS})        {}", size_of::<Critters>());
     println!("Pack                  {}", size_of::<sim::pack::Pack>());

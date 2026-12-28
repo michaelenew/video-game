@@ -87,10 +87,10 @@ fn the_dozen_are_the_first_rows_and_the_record_fits_the_grant() {
         "Live {live} B, Pool {pool} B, World {} B",
         std::mem::size_of::<World>()
     );
-    assert!(pool <= 512, "{pool} B is over the 512 B grant");
-    assert_eq!(LIVE, 4);
+    assert!(pool <= 1024, "{pool} B is over the 1 KiB grant");
+    assert_eq!(LIVE, 8);
     assert!(
-        std::mem::size_of::<World>() <= 26 * 1024,
+        std::mem::size_of::<World>() <= 27 * 1024,
         "the snapshot cap"
     );
 }
@@ -1268,8 +1268,9 @@ fn a_wound_outlasts_a_rest() {
             V3::new(h.x, Fx::ZERO, h.z)
         })
         .collect();
-    // The middle of the floor: more than four homes in reach.
-    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    // Where more homes are in reach than the pool holds (eight since
+    // 2026-12-28; the middle of the floor held more than four): by home 26.
+    stand(&mut w, homes[26].x, homes[26].z);
     w.advance(idle);
     let here = w.players[0].pos;
     let awake: Vec<usize> = w
@@ -1281,7 +1282,7 @@ fn a_wound_outlasts_a_rest() {
         .collect();
     assert_eq!(awake.len(), LIVE);
     // The nearest sleeper not awake: standing at its home, it is nearer than
-    // any of the four, so the farthest of them goes back.
+    // any of the eight, so the farthest of them goes back.
     let newcomer = (0..KINDS)
         .filter(|k| !awake.contains(k))
         .min_by_key(|&k| sim::math::wide_len(here.sub(homes[k])).raw())
@@ -1309,7 +1310,7 @@ fn a_wound_outlasts_a_rest() {
     assert_eq!(w.bred.wound_of(far_one), 2, "half is two quarters");
 
     // Back it comes, as hurt as it went.
-    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    stand(&mut w, homes[26].x, homes[26].z);
     w.advance(idle);
     if let Some(s) = w.bred.slot_of(far_one) {
         let h = w.bred.live[s].health as i32;
@@ -1329,7 +1330,7 @@ fn a_wound_outlasts_a_rest() {
     w.advance(idle);
     assert!(w.bred.live.iter().all(|l| !l.here()), "they did not rest");
     assert!(w.bred.wound_of(far_one) >= 2);
-    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    stand(&mut w, homes[26].x, homes[26].z);
     w.advance(idle);
     if let Some(s) = w.bred.slot_of(far_one) {
         let h = w.bred.live[s].health as i32;
@@ -1338,7 +1339,7 @@ fn a_wound_outlasts_a_rest() {
     }
 
     // The record is two bits a kind and costs the pool eight bytes.
-    assert!(std::mem::size_of::<Pool>() <= 512);
+    assert!(std::mem::size_of::<Pool>() <= 1024);
     // And a wound the pool holds is hashed (a rest nobody can undo).
     let mut c = w.clone();
     c.bred.wounds = [0; 2];
@@ -1423,7 +1424,7 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
         "{:?}",
         lies.pos()
     );
-    assert!(std::mem::size_of::<Pool>() <= 512);
+    assert!(std::mem::size_of::<Pool>() <= 1024);
 }
 
 /// **The mites eat what you kill** (row 0, a scavenging swarm): a carcass

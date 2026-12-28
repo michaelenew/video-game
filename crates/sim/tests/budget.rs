@@ -81,7 +81,7 @@ const ADVANCE_BUDGET_NS: u128 = FRAME_NS / 48;
 /// KiB. **Twenty-six for eight fighter slots** (2026-10-26, the owner's
 /// call: exploration 0029, eight to a fight): 2,608 bytes of four more
 /// fighters, the pools they fill held at four fighters' worth.
-const SNAPSHOT_CAP: usize = 26 * 1024;
+const SNAPSHOT_CAP: usize = 27 * 1024;
 
 /// Frames per timed run. Ten seconds of play, so a move's whole lifecycle --
 /// startup, active, recovery, and whatever it leaves on the field -- is inside

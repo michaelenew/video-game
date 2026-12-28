@@ -36,6 +36,12 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 - Mend: `menuOf` makes `requestPointerLock` a no-op in every smoke (`POINTER_LOCK=1` puts it back); the full front smoke then passes here with the browser at 2.1 to 2.8 GB. Nothing in the game changed. Not tried: whether a real browser with a real mouse on a slow machine queues enough ordinary mouse events to matter (an ordinary mouse is about 125 to 1,000 events a second, not 85,000).
 - Also found on the way, and kept: `hand.settle`, `collect`, fewer pictures, the pace line.
 
+## Eight bred animals awake (2026-12-28, the owner: "we need more than 4 animals live at once")
+
+- BUILT, slots only: `breed::world::LIVE` 8 (was 4), Pool 976 B, snapshot cap 27 KiB. Readings: `what_awake_animals_cost` in `crates/sim/tests/budget.rs`: 3 to 11 us more an advance at the homes that wake eight (budget 347 us). The headroom left under 27 KiB is about 990 B.
+- **Packs are NOT built.** Several individuals of one kind awake together will not work as the Pool stands: it is ONE RECORD PER KIND. `Pool::slot_of(kind)` finds the first record of a kind (67 uses outside tests), `slain` is a bit per kind, `wounds` two bits per kind, `Pool::tend` keeps the four (now eight) nearest KINDS, and the renderer keeps one posed body per kind (`bredskin` `kind.posed`, `herd.joints[own]`). A pack needs a record per individual (slot by index, not by kind), a per-individual dead bit or a count, and a body per record. A byte on a `Live` costs 8 B in the Pool and in the World at eight records; Live is 116 B and its spare padding is not counted yet.
+- Draw cost of eight grown bodies: see below when measured.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.

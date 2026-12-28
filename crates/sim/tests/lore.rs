@@ -12,7 +12,7 @@ use sim::species::{self, SpeciesId, sentinel};
 use sim::{Class, Input, World};
 
 /// The snapshot's cap: see `tests/budget.rs`.
-const SNAPSHOT_CAP: usize = 26 * 1024;
+const SNAPSHOT_CAP: usize = 27 * 1024;
 
 #[test]
 fn every_species_layout_fits_the_region() {

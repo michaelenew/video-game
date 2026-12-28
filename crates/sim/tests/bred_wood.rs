@@ -52,7 +52,7 @@ fn the_wood_has_thirty_one_kinds_a_pool_serves_both_places_and_the_record_is_the
         std::mem::size_of::<world::Live>(),
         std::mem::size_of::<World>()
     );
-    assert!(pool <= 512, "{pool} B is over the 512 B grant");
+    assert!(pool <= 1024, "{pool} B is over the 1 KiB grant");
 }
 
 #[test]
