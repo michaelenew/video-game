@@ -27,22 +27,20 @@ are smaller rewards that could stand beside it later (E is the best second: it c
 It is **not enough alone**: it gives the "something you get", not the "sight of the next pull". That stays the
 place's job (a far thing that can be reached).
 
-## As built (a stand-in)
+## As built (2026-12-26): the camp, in place of the rock
 
-- **Where**: on the lid or the rock, within 5 m (knob `SalvageTopReach`) of the first broken rock by the way out,
-  `summit::BROKEN[0]`, 9 m from where the climb comes out (the Underfall lead's choice: not the spur's tip, 1.6 m
-  wide over a drop, where neither walker who got out went). `World::may_step_up`; the place is read in
-  `underfall/step_up.rs`, so it follows the rock.
-- **Game** (`--novice`): the lines show there; `1`-`5` picks, `X` takes. **Rig**: `take` lists, `take <class>`
-  becomes; `start underfall top novice` starts on the climb's exit stone, facing the rock.
-- **Offered**: the five movers, each with **today's whole kit** (no reduced first-class kits exist). Not the
-  Bulwark. Champion is the Novice's own body with all of its weapons.
-- **Decline**: walk away; the rock asks again. **Taking is once**: no going back to Novice, no second pick.
-- **Gear**: weapon, armour and salves stay at the rock (gone). Health keeps its share; the morph and its bag come.
-- **Kept** through death, Restart and the valley word. No World bytes (a mark in the kit's spare state).
+The broken rock's offer and its list are gone (the first hour's plan, step 3). The relief party's camp stands by
+the climb-out: a captain in the way, five hunters round a fire behind him, one a class. Every mark is in
+`crates/sim/src/underfall/camp.rs`. Walk up to a hunter, hear their line, `X` then `X` again.
+
+- **Rule**: `World::may_step_up(seat, class)`: a Novice within that hunter's radius, and nowhere else.
+- **Rig**: `take` asks, `take` again becomes; `start underfall top novice` starts on the climb's exit, facing the camp.
+- **Offered**: the five movers, each with today's whole kit. Not the Bulwark.
+- **Decline**: walk away. **Taking is once.** Weapon, armour and salves stay behind; health keeps its share.
+- **Kept** through death, Restart and the valley word. No World bytes.
+- **Next**: the dark screen and the town start in `sim::wreck::Camp::after_the_choice`.
 
 ## Wants
 
-- **Underfall lead**: keep `summit::BROKEN[0]`, or tell us when it moves or goes.
-- **Look**: done 2026-12-23 (`docs/world/look15/first-class/`): the rock is split and marked in the five colours; taking a class flares.
+- **Underfall lead**: the real camp's marks, in `underfall/camp.rs`.
 - **Someone**: a first fight on the surface, to try the new buttons on.
