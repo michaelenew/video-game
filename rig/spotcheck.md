@@ -14,7 +14,7 @@ model, so it prepares and scores; the readers run through the Agent tool.
 1. Prepare: `./scripts/cargo.sh run --release -p tell -- spotcheck prepare champion 2 --out target/spot/c2`
    (or `--tape FILE`; the usual narration flags apply). It writes `narration.txt`, `prompt.txt`,
    `questions.json`.
-2. Start three Agent calls, each `subagent_type` general-purpose with `model: haiku`, and give each **only the
+2. Start three Agent calls, each `subagent_type` `prose-reader` (or, where it is not visible, general-purpose with `model: haiku`), and give each **only the
    contents of `prompt.txt`** as its prompt: nothing else, no repository path, no hint. They must be fresh
    (three separate calls, not a resumed one), and need no tools. Save each reply as `a.txt`, `b.txt`, `c.txt`.
 3. Score: `./scripts/cargo.sh run -p tell -- spotcheck score target/spot/c2 a.txt b.txt c.txt`
@@ -23,6 +23,34 @@ model, so it prepares and scores; the readers run through the Agent tool.
 The score prints, per question, the three answers, whether they agree and whether they are right; then
 agreement N of M, correct N of M exact questions, the split questions apart, and the tokens the narration and
 prompt cost (characters over four). Add what the Agent tool reports for each reader.
+
+## THE ONE MEASUREMENT
+
+For a fresh session that can see the `prose-reader` agent (`.claude/agents/prose-reader.md`: haiku, no tools,
+no CLAUDE.md; agent definitions are read at session start, so an older session cannot). Two courses, one prompt,
+three readers.
+
+0. Once, to check the reader really has no tools: one Agent call, `subagent_type` `prose-reader`, prompt "List
+   every tool you can call, by name, or say none." It must answer none (or only that it has no tools). Throw
+   the reply away; if it names a tool, stop and fix the agent file before measuring.
+1. `./scripts/cargo.sh run --release -p tell -- spotcheck prepare-pair champion:2 reaver:1 --out target/spot/pair`
+   (each course is `class:n` or a course slug). It prints the prompt's size in tokens.
+2. Three Agent calls, separate and fresh, each `subagent_type` `prose-reader`, **prompt = the contents of
+   `target/spot/pair/prompt.txt` and nothing else**. Save the replies as `target/spot/pair/a.txt`, `b.txt`,
+   `c.txt`. Note the usage the Agent tool reports for each call.
+3. `./scripts/cargo.sh run -p tell -- spotcheck score target/spot/pair a.txt b.txt c.txt`
+   (the files are read as given: pass `target/spot/pair/a.txt` etc.).
+
+The prompt numbers each account's lines `1| ...`; questions are `A1..` (account A) and `B1..` (account B). Each
+split question is marked `[judgement]` and the reader adds a line `cites: <line numbers>` naming the lines that
+decided its answer; exact questions have none.
+
+**Report**: per course, agreement and correctness (the score prints `course A:` and `course B:`, then the
+totals); for each split question the lines each reader cited and whether they overlap (so which sentences made
+one reader say engaging and another lackluster); and the cost. The cost is the Agent tool's reported tokens for
+ONE reader call divided by two courses, set beside the 75,000-token figure of a general-purpose reader, and beside
+the same reader on ONE course (`prepare champion 2 --out target/spot/c2`, one `prose-reader` call with that
+`prompt.txt`) so the saving of the pair is measured, not assumed.
 
 ## The questions
 

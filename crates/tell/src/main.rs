@@ -14,6 +14,8 @@
 //!
 //! `spotcheck prepare <class n | slug | --tape FILE> --out DIR` writes a run's
 //! narration, the readers' prompt and the questions with their known answers;
+//! `spotcheck prepare-pair A B --out DIR` does it for two courses in one prompt
+//! (questions labelled A1.. and B1..; each course `class:n` or a slug).
 //! `spotcheck score DIR a.txt b.txt c.txt [--min-agreement F] [--min-correct F]`
 //! scores three readers' replies (`rig/spotcheck.md`).
 //!
@@ -34,6 +36,7 @@ const USAGE: &str = "usage:
   tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
   tell reader-prompt --compare <a.txt> --intent <intent.txt> [--kind ...] [--profile name]
   tell spotcheck prepare <class> <number> | <course-slug> | --tape <file> --out <dir> [flags]
+  tell spotcheck prepare-pair <class:n | slug> <class:n | slug> --out <dir> [flags]
   tell spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]
   tell reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
@@ -271,6 +274,23 @@ fn spotcheck_go(args: &[String]) -> Result<(String, bool), String> {
                 run(n, Skill::Good, 60 * 90).tape
             };
             let said = tell::spotcheck::prepare(&tape, &o, std::path::Path::new(dir))?;
+            Ok((said, true))
+        }
+        "prepare-pair" => {
+            let o = options(rest)?;
+            let dir = value(rest, "--out").ok_or("spotcheck prepare-pair wants --out DIR")?;
+            let [a, b] = p[..] else {
+                return Err(USAGE.to_string());
+            };
+            let course = |spec: &str| -> Result<Tape, String> {
+                let (which, n) = match spec.split_once([':', '+']) {
+                    Some((w, n)) => (w, Some(n)),
+                    None => (spec, None),
+                };
+                Ok(run(course_number(which, n)?, Skill::Good, 60 * 90).tape)
+            };
+            let (ta, tb) = (course(a)?, course(b)?);
+            let said = tell::spotcheck::prepare_pair([&ta, &tb], &o, std::path::Path::new(dir))?;
             Ok((said, true))
         }
         "score" => {
