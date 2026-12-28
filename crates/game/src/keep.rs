@@ -58,6 +58,9 @@ const PARTS: usize = sim::beast::MAX_PARTS;
 /// One part of a seat's morph.
 #[derive(Component)]
 pub struct MorphPart(pub usize, pub usize);
+/// The rim of a box of the world's morph (`Kit::rim`).
+#[derive(Component)]
+pub struct MorphRim(pub usize, pub usize);
 
 /// What lies in a slot on the floor, and its column of light.
 #[derive(Component)]
@@ -224,12 +227,10 @@ pub struct Kit {
     limb: Vec<Handle<StandardMaterial>>,
     head: Vec<Handle<StandardMaterial>>,
     egg_of: Vec<Handle<StandardMaterial>>,
-    /// **The world's morph, by species and role: lit from inside in magenta**
-    /// (`meal::PET`), a colour nothing else in the Underfall uses, so the
-    /// little guy reads in the dusk.
-    pet: Vec<[Handle<StandardMaterial>; 3]>,
-    /// The same in the moment of a meal, much brighter.
-    pet_flush: [Handle<StandardMaterial>; 3],
+    /// **The rim**: a hull a little larger than each box, seen only at its edge,
+    /// in magenta (`meal::PET`), so the world's morph stands out at dusk without
+    /// being magenta all over.
+    rim: Handle<StandardMaterial>,
     /// A morph that has eaten no egg.
     plain: [Handle<StandardMaterial>; 3],
     gold: Handle<StandardMaterial>,
@@ -280,7 +281,6 @@ pub fn setup(
     let mut limb = Vec::new();
     let mut head = Vec::new();
     let mut egg_of = Vec::new();
-    let mut pet = Vec::new();
     for id in 0..sim::species::COUNT {
         let look = crate::species::look(SpeciesId(id as u8));
         // A pack's look has no monster body to paint (`NO_BODY`, a magenta
@@ -291,22 +291,6 @@ pub fn setup(
         };
         // Lifted and lit a little from inside (2026-12-28): the little guy
         // at heel was a black shape in the Underfall's dusk.
-        let lit = |materials: &mut Assets<StandardMaterial>, p: Paint, glow: f32| {
-            let [r, g, bl] = p.rgb;
-            let up = |c: f32| (c + (1.0 - c) * 0.35).min(1.0);
-            let [pr, pg, pb] = crate::meal::PET;
-            materials.add(StandardMaterial {
-                base_color: Color::srgb(up(r), up(g), up(bl)),
-                emissive: LinearRgba::rgb(pr * glow, pg * glow, pb * glow),
-                perceptual_roughness: p.roughness,
-                ..default()
-            })
-        };
-        pet.push([
-            lit(&mut materials, b, 0.55),
-            lit(&mut materials, l, 0.55),
-            lit(&mut materials, h, 0.55),
-        ]);
         body.push(paint(&mut materials, b, 0.3, 0.14));
         limb.push(paint(&mut materials, l, 0.3, 0.14));
         head.push(paint(&mut materials, h, 0.3, 0.14));
@@ -328,15 +312,17 @@ pub fn setup(
         body,
         limb,
         head,
-        pet,
-        pet_flush: std::array::from_fn(|_| {
+        rim: {
             let [r, g, b] = crate::meal::PET;
             materials.add(StandardMaterial {
-                base_color: Color::srgb(1.0, 0.7, 0.92),
-                emissive: LinearRgba::rgb(r * 3.0, g * 3.0, b * 3.0),
+                base_color: Color::srgb(r, g, b),
+                emissive: LinearRgba::rgb(r * 4.0, g * 4.0, b * 4.0),
+                unlit: true,
+                // The inside of a hull a little too big: only its rim shows.
+                cull_mode: Some(bevy::render::render_resource::Face::Front),
                 ..default()
             })
-        }),
+        },
         egg_of,
         plain: [
             paint(&mut materials, plain, 0.0, 0.0),
@@ -420,6 +406,14 @@ pub fn setup(
                 Transform::default(),
                 Visibility::Hidden,
                 MorphPart(seat, part),
+            ));
+            commands.spawn((
+                Mesh3d(kit.part.clone()),
+                MeshMaterial3d(kit.rim.clone()),
+                Transform::default(),
+                Visibility::Hidden,
+                bevy::pbr::NotShadowCaster,
+                MorphRim(seat, part),
             ));
         }
     }
@@ -561,12 +555,16 @@ pub fn place_morphs(
     meals: Res<crate::meal::Meals>,
     colours: Res<crate::meal::Colours>,
     mut shown: ResMut<crate::meal::Shown>,
-    mut parts: Query<(
-        &MorphPart,
-        &mut Transform,
-        &mut Visibility,
-        &mut MeshMaterial3d<StandardMaterial>,
-    )>,
+    mut parts: Query<
+        (
+            &MorphPart,
+            &mut Transform,
+            &mut Visibility,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Without<MorphRim>,
+    >,
+    mut rims: Query<(&MorphRim, &mut Transform, &mut Visibility), Without<MorphPart>>,
     mut posed: Local<[Option<(u64, posture::Posture)>; MAX_PLAYERS]>,
 ) {
     let w = &sim.cur;
@@ -728,10 +726,12 @@ pub fn place_morphs(
         let m = morph_of(w, &keeping, seat);
         let r = role(body.names[i]);
         let last = crate::meal::diet(w, &keeping, seat).last;
-        let world = w.morph_of(seat).is_some() && m.of != Morph::UNFORMED;
+        let world = w.morph_of(seat).is_some();
         let wanted = match (last, meals.pose(seat).flush) {
-            (_, true) if world => &kit.pet_flush[r],
-            _ if world && !body.names[i].starts_with("fore") => &kit.pet[m.of as usize][r],
+            // **The world's morph wears what it ate last, all over** (2026-12-28):
+            // body, limbs and head in that creature's hide, so a meal is a new
+            // colour as well as a new shape.
+            (Some(s), false) if world => &colours.hide[s.0 as usize],
             // Flushed with what it has just eaten.
             (Some(s), true) => &colours.flush[s.0 as usize],
             // Its forelimbs wear what it ate last.
@@ -749,6 +749,30 @@ pub fn place_morphs(
         if material.0 != *wanted {
             material.0 = wanted.clone();
         }
+    }
+    // The rim of the world's morph: each box again, a little bigger, drawn
+    // inside out, so that only its edge shows past the body.
+    for (rim, mut transform, mut visible) in rims.iter_mut() {
+        let (seat, i) = (rim.0, rim.1);
+        let body = if w.morph_of(seat).is_some() {
+            bodies
+                .get(seat)
+                .and_then(|b| b.as_ref())
+                .filter(|b| i < b.count)
+        } else {
+            None
+        };
+        let Some(body) = body else {
+            visible.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        let (at, turned, size) = body.parts[i];
+        *transform = Transform {
+            translation: at,
+            rotation: turned,
+            scale: size * 1.12 + Vec3::splat(0.05),
+        };
+        visible.set_if_neq(Visibility::Inherited);
     }
 }
 

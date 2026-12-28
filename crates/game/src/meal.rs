@@ -123,61 +123,8 @@ pub struct Meals {
     now: f32,
     /// The valley's refusal, told until this time.
     pub said: Option<(String, f32)>,
-    /// The genome each seat's morph had at its last meal, to say what the
-    /// next one changed.
-    genome: [Option<sim::breed::Genome>; MAX_PLAYERS],
-    /// A meal just eaten: when, what creature it was, and the one new thing
-    /// it gave the body, in at most three words.
-    burst: [Option<(f32, u8, &'static str)>; MAX_PLAYERS],
-}
-
-/// **The one new thing a meal gave the body**, in at most three plain words
-/// (the change reads without them: the body pops and the ring and the column
-/// are in the eaten creature's colour). The first change that is not its size
-/// when there is one.
-pub fn what_changed(before: &sim::breed::Genome, after: &sim::breed::Genome) -> &'static str {
-    use sim::breed::morph::{Line, changes};
-    use sim::breed::{Crown, Hide, Jaw, Tail, TailTip, Tip};
-    let f = changes(before, after, None);
-    let line = f
-        .lines
-        .iter()
-        .flatten()
-        .find(|l| !matches!(l, Line::Size(_)))
-        .or_else(|| f.lines.iter().flatten().next());
-    match line {
-        None | Some(Line::Size(_)) => "Bigger",
-        Some(Line::Stance(_)) => "New stance",
-        Some(Line::Head(_)) => "New head",
-        Some(Line::Tail(Tail::None)) => "No tail",
-        Some(Line::Tail(_)) => "New tail",
-        Some(Line::Segments) => "New body",
-        Some(Line::Limb(..)) => "New legs",
-        Some(Line::NewLimb(..)) => "More legs",
-        Some(Line::LostLimb(_)) => "Fewer legs",
-        Some(Line::Tip(_, Tip::Claw | Tip::Talon | Tip::Blade)) => "Claws",
-        Some(Line::Tip(_, Tip::Hoof)) => "Hooves",
-        Some(Line::Tip(..)) => "New feet",
-        Some(Line::Jaw(Jaw::Fangs)) => "Fangs",
-        Some(Line::Jaw(Jaw::Beak)) => "A beak",
-        Some(Line::Jaw(_)) => "New jaw",
-        Some(Line::Crown(Crown::Horns)) => "Horns",
-        Some(Line::Crown(Crown::Crest)) => "A crest",
-        Some(Line::Crown(_)) => "New crown",
-        Some(Line::TailTip(TailTip::Club)) => "Tail club",
-        Some(Line::TailTip(TailTip::Sting)) => "A sting",
-        Some(Line::TailTip(_)) => "Tail blade",
-        Some(Line::Hide(Hide::Fur)) => "Fur",
-        Some(Line::Hide(Hide::Plates)) => "Armour plates",
-        Some(Line::Hide(Hide::Shell)) => "A shell",
-        Some(Line::Hide(Hide::Feathers)) => "Feathers",
-        Some(Line::Hide(_)) => "New hide",
-        Some(Line::Back) => "A knob",
-        Some(Line::Flies(true)) => "Wings",
-        Some(Line::Flies(false)) => "No wings",
-        Some(Line::Burrows(true)) => "Burrowing",
-        Some(Line::Burrows(false)) => "No burrowing",
-    }
+    /// A meal just eaten: when, and what creature it was.
+    burst: [Option<(f32, u8)>; MAX_PLAYERS],
 }
 
 /// How a body is held this moment.
@@ -213,12 +160,12 @@ impl Meals {
         self.now
     }
 
-    /// A meal seat `seat` just had, while it is news: how long ago (s), the
-    /// creature it was (species id) and what it changed.
-    pub fn burst(&self, seat: usize) -> Option<(f32, u8, &'static str)> {
-        let (at, of, what) = self.burst.get(seat).copied().flatten()?;
+    /// A meal seat `seat` just had, while it is news: how long ago (s) and the
+    /// creature it was (species id).
+    pub fn burst(&self, seat: usize) -> Option<(f32, u8)> {
+        let (at, of) = self.burst.get(seat).copied().flatten()?;
         let age = self.now - at;
-        (0.0..BURST).contains(&age).then_some((age, of, what))
+        (0.0..BURST).contains(&age).then_some((age, of))
     }
 
     pub fn pose(&self, seat: usize) -> Pose {
@@ -277,19 +224,16 @@ pub fn watch(
     }
     for seat in 0..MAX_PLAYERS {
         let d = diet(w, &keeping, seat);
-        let genome = crate::keep::morph_of(w, &keeping, seat).genome;
         let Some(seen) = meals.seen[seat] else {
             meals.seen[seat] = Some(d.meals);
-            meals.genome[seat] = Some(genome);
             continue;
         };
         if d.meals <= seen {
             continue;
         }
         meals.seen[seat] = Some(d.meals);
-        let was = meals.genome[seat].replace(genome).unwrap_or(genome);
         if let Some(last) = d.last {
-            meals.burst[seat] = Some((meals.now, last.0, what_changed(&was, &genome)));
+            meals.burst[seat] = Some((meals.now, last.0));
         }
         meals.ate[seat] = Some(meals.now);
         meals.balked[seat] = None;
@@ -422,7 +366,7 @@ pub fn setup(
     };
     for id in 0..sim::species::COUNT as u8 {
         let hide = look::morsel::hide(id);
-        colours.hide.push(solid(&mut materials, hide, 0.08));
+        colours.hide.push(solid(&mut materials, hide, 0.3));
         colours.flush.push(solid(&mut materials, hide, 1.6));
         colours.knob.push(solid(&mut materials, hide, 0.6));
         colours
@@ -606,4 +550,39 @@ pub fn shot(mut sim: ResMut<crate::Sim>, mut next: Local<usize>) {
         "HATCH" => sim::input::Travel::feed(Item::Egg(s)),
         _ => sim::input::Travel::NONE,
     };
+}
+
+/// **A request for the camera to pull in on the morph** (the Engine seat's to
+/// answer; nothing here touches the camera). On the frame a meal is noticed
+/// (`meals` rising) and for `frames` simulation frames after, this says where
+/// the morph is, how strongly to pull (1.0 at the moment of the pop, easing
+/// to 0 at the end) and for how long the request lasts in all. A camera calls
+/// it every frame and eases toward `at`; `None` is no request. Pure: a
+/// function of the seen meal and where the morph stands, so a rollback that
+/// replays the frame asks the same thing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[allow(dead_code)] // the Engine seat's camera calls it
+pub struct PullIn {
+    /// The morph's middle, in the world's coordinates as drawn.
+    pub at: Vec3,
+    /// 1.0 at the pop, easing to 0.0 over `frames`.
+    pub strength: f32,
+    /// How many simulation frames the whole request lasts.
+    pub frames: u32,
+}
+
+/// How long a pull-in request lasts (frames): the pop, and a beat.
+#[allow(dead_code)]
+pub const PULL_FRAMES: u32 = 72;
+
+#[allow(dead_code)]
+pub fn pull_in_request(meals: &Meals, heels: &crate::heel::Heels, seat: usize) -> Option<PullIn> {
+    let (age, _) = meals.burst(seat)?;
+    let heel = heels.seat.get(seat).filter(|h| h.placed)?;
+    let spent = age * sim::TICK_HZ as f32 / PULL_FRAMES as f32;
+    (spent < 1.0).then(|| PullIn {
+        at: heel.at + Vec3::Y * 0.4,
+        strength: 1.0 - spent * spent,
+        frames: PULL_FRAMES,
+    })
 }
