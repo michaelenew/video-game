@@ -24,6 +24,7 @@ use tell::reader;
 const USAGE: &str = "usage:
   tell run <tape-file> [flags]
   tell course <class> <number> [--skill good|beginner] [flags]
+  tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell verbs <class>
   tell body <cast-name|seed>
   tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]
@@ -57,7 +58,11 @@ fn has(args: &[String], flag: &str) -> bool {
 }
 
 /// The flags every narration takes.
-const WITH_VALUE: [&str; 10] = [
+const WITH_VALUE: [&str; 14] = [
+    "--shift",
+    "--press",
+    "--tape",
+    "--limit",
     "--kind",
     "--profile",
     "--intent",
@@ -165,6 +170,53 @@ fn go(args: &[String]) -> Result<String, String> {
                 std::fs::write(file, ran.tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }
             narrate(&ran.tape, &o)
+        }
+        "why" => {
+            let p = plain(rest);
+            let seat = options(rest)?.seat;
+            let tape = match value(rest, "--tape") {
+                Some(file) => {
+                    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                    Tape::from_text(&text)?
+                }
+                None => {
+                    let which = p.first().ok_or(USAGE)?;
+                    let skill = match value(rest, "--skill") {
+                        None | Some("good") => Skill::Good,
+                        Some("beginner") => Skill::Beginner,
+                        Some(other) => {
+                            return Err(format!("--skill is good or beginner, not {other}"));
+                        }
+                    };
+                    let n = course_number(which, p.get(1).copied())?;
+                    let limit = match value(rest, "--limit") {
+                        Some(l) => l
+                            .parse()
+                            .map_err(|_| format!("--limit wants frames, not {l}"))?,
+                        None if skill == Skill::Good => 60 * 90,
+                        None => 60 * 240,
+                    };
+                    run(n, skill, limit).tape
+                }
+            };
+            // A handmade failure: every press of a button moved by N frames.
+            let tape = match value(rest, "--shift") {
+                Some(n) => {
+                    let by: i32 = n
+                        .parse()
+                        .map_err(|_| format!("--shift wants frames, not {n}"))?;
+                    let word = value(rest, "--press").unwrap_or("jump");
+                    let bit = tell::why::button_named(word).ok_or_else(|| {
+                        format!(
+                            "--press is jump, left, right, middle, mechanic or dodge, not {word}"
+                        )
+                    })?;
+                    tell::why::shifted(&tape, seat, bit, by)
+                }
+                None => tape,
+            };
+            Ok(tell::why::appendix(&tape, seat)
+                .unwrap_or_else(|| "The run did not fail: nothing to explain.\n".to_string()))
         }
         "verbs" => {
             let which = *plain(rest).first().ok_or(USAGE)?;

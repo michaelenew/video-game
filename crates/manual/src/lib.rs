@@ -1032,6 +1032,10 @@ pub const SECTIONS: &[Section] = &[
                 "Narrate a saved replay the same way (the flags of `tell course`).",
             ),
             e(
+                "cargo run --release -p tell -- why <class|course> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE",
+                "Why a course run failed, in one sentence, and the one change that would have fixed it. A failed run is one the course sent back to a checkpoint (a fall, the wrong target, a section's clock) or that ended unfinished. The cause is read from the simulation: too early, too late, too short (the ledge's gap read through the terrain), wrong direction (aim against the target's bearing) or ran out of time (the seconds lost, against the verb sheet). The fix is a counterfactual: the failing attempt is replayed from its checkpoint with one press moved up to 30 frames, held up to 24 longer, or the aim turned, and the smallest change that gets past the failure is told, with the window of shifts that work, the seconds repeated and how much of it was easy ground. --shift makes a handmade failure by moving every press of a button. The narrator ends a failed course run with the same lines. No pass marks.",
+            ),
+            e(
                 "cargo run --release -p tell -- verbs <class>",
                 "The verb sheet of a class: about a dozen verbs (a move, or a chain the owner names), each measured by running the real simulation on open flat ground -- metres flat, height, seconds to settle and to act, what it leaves her in and spends, which verbs can follow. A Dual mage's Q and E and a Blood mage's E are not on it: they need a full bar or a full heart meter first.",
             ),
