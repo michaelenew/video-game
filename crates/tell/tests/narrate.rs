@@ -200,7 +200,9 @@ fn an_ordinary_beat_carries_no_pixels_or_percent_and_an_odd_one_carries_its_own(
         .find(|l| l.contains("they struck target 9"))
         .unwrap();
     assert!(
-        odd.contains("outside its volume") && odd.contains("short of the middle"),
+        odd.contains("broke though")
+            && odd.contains("did not reach it")
+            && odd.contains(" m short"),
         "{odd}"
     );
     assert!(!odd.contains(" px wide"), "{odd}");

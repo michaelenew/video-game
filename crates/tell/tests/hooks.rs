@@ -317,19 +317,20 @@ fn a_blow_from_outside_its_volume_is_flagged_in_metres() {
     let text = narrate(&course_of(Class::Champion, 2), &Options::default()).unwrap();
     let line = text
         .lines()
-        .find(|l| l.contains("outside its volume") && l.contains("they struck"))
+        .find(|l| l.contains("did not reach it") && l.contains("they struck"))
         .expect("a blow struck from outside its volume");
     assert!(
-        line.to_lowercase().contains("the volume ended") && line.contains(" short of the middle"),
+        line.contains(" broke though ")
+            && line.contains("its volume ended ")
+            && line.contains(" m short"),
         "{line}"
     );
     // A move with no volume says so and says how far the target was.
     let fissure = narrate(&course_of(Class::Elementalist, 1), &Options::default()).unwrap();
     assert!(
-        fissure.contains("The move has no volume: the middle of the target was"),
+        fissure.contains("did not reach it: its reach of"),
         "{fissure}"
     );
-    assert!(fissure.contains("outside its reach of"), "{fissure}");
 }
 
 #[test]
@@ -394,11 +395,11 @@ fn a_target_broken_through_no_volume_says_what_broke_it() {
         let text = narrate(&course_of(class, nth), &Options::default()).unwrap();
         for line in text.lines().filter(|l| l.contains(" they struck ")) {
             let outside = line.contains("the move has no volume")
-                || line.contains("outside its volume")
-                || line.contains("outside its reach");
+                || line.contains("did not reach it")
+                || line.contains("own volume ended");
             if outside && line.contains(" broke") {
                 assert!(
-                    (line.contains(", broke by the ") && line.contains(", whose volume reached "))
+                    (line.contains(", and the ") && line.contains(", whose volume reached "))
                         || line.contains("the simulation does not say what broke it"),
                     "{class:?} {nth}: a break from outside with no cause: {line}"
                 );
@@ -420,6 +421,21 @@ fn the_sentence_shapes_cost_at_most_a_fifth_more_and_never_vary_by_chance() {
     // The shape is chosen from the facts: the same tape, the same words.
     assert_eq!(text, narrate(&tape, &Options::default()).unwrap());
     // And the shapes are there: a gap led with, a blow close behind another.
-    assert!(text.contains("From ") && text.contains(" outside its volume, at "));
+    assert!(
+        text.contains(" broke though ") && text.contains(" did not reach it: its volume ended ")
+    );
+    assert!(text.contains(" broke too, though the Shockwave's own volume ended "));
     assert!(text.contains("Then, at ") || text.contains("A moment later, at "));
+}
+
+#[test]
+fn the_reaver_account_says_plainly_that_target_3_broke_though_the_move_did_not_reach_it() {
+    let text = narrate(&course_of(Class::ShadowReaver, 1), &Options::default()).unwrap();
+    assert!(
+        text.contains(
+            "Target 3 broke though the Plunge did not reach it: its reach of 1.4 m ended 1.0 m short, and the shadow ring, whose volume reached 3.5 m, broke it."
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("From 1.0 m outside"), "{text}");
 }

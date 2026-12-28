@@ -541,19 +541,32 @@ pub fn questions(f: &Facts) -> Vec<Question> {
 
     // (d2) A target that broke though the move that was out had not reached
     // it: told only when it happened (`bands::OUTSIDE_SLACK`).
+    let q_outside = "Did anything break that the move did not touch? Name the target (for example `target 9`), or answer none.";
     match f.outside.first() {
-        Some(t) => add(
-            false,
-            "Did anything break that the move did not touch? Name the target (for example `target 9`), or answer none.",
-            &format!("target {t}"),
-            &[&t.to_string(), &format!("target {t}")],
-            None,
-            "the first target that broke with the blow's gap over its half-width or its reach (`Narrator::blow`, `Facts::outside`)",
-            "",
-        ),
+        Some(t) => {
+            let names: Vec<String> = f
+                .outside
+                .iter()
+                .flat_map(|n| [n.to_string(), format!("target {n}")])
+                .collect();
+            let accepted: Vec<&str> = names.iter().map(String::as_str).collect();
+            let list: Vec<String> = f.outside.iter().map(|n| n.to_string()).collect();
+            add(
+                false,
+                q_outside,
+                &format!("target {t}"),
+                &accepted,
+                None,
+                &format!(
+                    "every target the account tells as broke though the move did not reach it ({}); any one of them is right, because many targets can qualify and not only the first (`Narrator::blow`, `Facts::outside`)",
+                    list.join(", ")
+                ),
+                "",
+            );
+        }
         None => add(
             false,
-            "Did anything break that the move did not touch? Name the target (for example `target 9`), or answer none.",
+            q_outside,
             "none",
             &["none"],
             None,

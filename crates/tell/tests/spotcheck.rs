@@ -559,3 +559,30 @@ fn prepare_pair_writes_one_prompt_with_both_accounts_numbered_and_both_question_
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_outside_question_accepts_every_target_the_narrator_told_that_way() {
+    let dir = std::env::temp_dir().join(format!("tell-outside-{}", std::process::id()));
+    let d = dir.to_str().unwrap();
+    let (_, err, code) = tell(&["spotcheck", "prepare", "champion", "2", "--out", d]);
+    assert_eq!(code, Some(0), "{err}");
+    let qs = std::fs::read_to_string(dir.join("questions.json")).unwrap();
+    let list = questions_from_text(&qs).unwrap();
+    let q = list
+        .iter()
+        .find(|q| {
+            q.text
+                .starts_with("Did anything break that the move did not touch")
+        })
+        .expect("the question is asked");
+    assert!(!q.split, "{qs}");
+    // Target 5 and the seven shockwave breaks (9, 8, 10, 7, 11, 6, 12, 13).
+    for t in [5, 9, 8, 10, 7, 11, 6, 12, 13] {
+        assert!(
+            q.accepted.contains(&normal(&format!("target {t}"))),
+            "target {t} missing: {:?}",
+            q.accepted
+        );
+    }
+    assert!(q.read.contains("any one of them is right"), "{}", q.read);
+}

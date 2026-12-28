@@ -65,7 +65,7 @@ what the default text says, as follows.
 | Did she fall into a pit; when | the line of the fall | `course[seat].falls` |
 | How many moves struck nothing; which first | the `struck nothing` lines | the narrator's count of misses |
 | Which target, if any, is called a speck or small | a target's `(a speck)` or `(small)` clause (the default tells size only of a target that is one) | `Facts::small`: the first target told so, or `none` |
-| **Did anything break that the move did not touch?** Name the target (for example `target 9`), or answer none | the `From N m outside its volume/reach` opening of a blow's line | `Facts::outside`: the first target that broke from outside its volume or reach, `none` when there is none |
+| **Did anything break that the move did not touch?** Name the target (for example `target 9`), or answer none | the plain sentence of a blow's beat, `Target N broke though the X did not reach it: its volume ended Y m short, ...` (or `In the same frame, target N broke too, though ...`) | `Facts::outside`: **every** target told this way; the question is `exact` and any one of them is right (`accepted` in `questions.json`), `none` when there is none. Many can qualify (champion 2: 5, 9, 8, 10, 7, 11, 6, 12, 13) |
 | What the sheet names as quicker in the first slower stretch | the `(sheet: X, ...)` clause, told only where something was quicker | the first stretch the short form told as slower |
 | The longest told pause | `They then walked/stood N s` (told only when longer than the course's median pause, or 1 s with fewer than 3) or the folded `the longest N s` | the longest pause the narration tells |
 

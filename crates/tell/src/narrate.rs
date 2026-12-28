@@ -695,6 +695,9 @@ struct Layers {
     /// Where the blow ended, or how far off the thing was: the first
     /// sentence of the picture (told after the verbs in `--detail` too).
     landed: Vec<String>,
+    /// A target that broke from outside the move's volume or reach, said
+    /// plainly in the lead (default form only), straight after the head.
+    lead: Vec<String>,
     /// How it looked on the screen: the second sentence of the picture.
     screen: Vec<String>,
     world: Vec<String>,
@@ -753,6 +756,9 @@ impl Layers {
         } else {
             format!("{head}: {}.", verbs.join(", "))
         });
+        for n in &self.lead {
+            out.push(format!("{}.", upper_first(n)));
+        }
         for n in &self.news {
             out.push(format!("{}.", upper_first(n)));
         }
@@ -1719,6 +1725,8 @@ impl<'a> Narrator<'a> {
         let mut tip: (Option<[f32; 3]>, &str) = (None, "");
         let mut gap_words: String;
         let mut flag: Option<String> = None;
+        // What fell short, for the plain sentence: (what ended, how far).
+        let mut short: Option<(String, f32)> = None;
         // Told without `--detail` only when it is unusual: a flagged gap, or
         // no known cause for the blow.
         let mut odd_gap = false;
@@ -1748,6 +1756,7 @@ impl<'a> Narrator<'a> {
                         "struck from {} outside its volume",
                         metres(gap - half)
                     ));
+                    short = Some(("volume ended".to_string(), gap - half));
                 }
                 tip = (Some(v.tip(feet)), "the weapon's tip");
             }
@@ -1765,6 +1774,7 @@ impl<'a> Narrator<'a> {
                         metres(d - half - r),
                         metres(r)
                     ));
+                    short = Some((format!("reach of {} ended", metres(r)), d - half - r));
                 }
                 tip = (Some(chest_at), "the fighter's hand");
             }
@@ -1789,6 +1799,7 @@ impl<'a> Narrator<'a> {
                         "struck from {} outside the volume it threw",
                         metres(gap - half)
                     ));
+                    short = Some(("volume came".to_string(), gap - half));
                 }
             }
             _ => {
@@ -1799,10 +1810,49 @@ impl<'a> Narrator<'a> {
                 odd_gap = true;
             }
         }
+        // A target that broke from outside the move is said so plainly in the
+        // lead, with the gap and the cause (the default form only).
+        let lead_cut = !detail && flag.is_some() && sb.role.is_some() && !sa.alive;
         if let Some(f) = flag.as_ref()
-            && detail
+            && !lead_cut
         {
             gap_words += &format!(", {f}");
+        }
+        let mut lead_sentence: Option<String> = None;
+        if lead_cut && let Some((what, gap)) = &short {
+            let br = breaker(before, after, seat, sb);
+            if br.is_some()
+                && let Some(b) = self.facts.breaks.last_mut()
+            {
+                b.told_effect = true;
+            }
+            let mover = match (&m, thrown) {
+                (Some(m), true) => format!("what the {} threw", m.name),
+                (Some(m), false) => format!("the {}", m.name),
+                _ => "the move".to_string(),
+            };
+            let cause = |joiner: &str| match &br {
+                Some((name, r)) => format!(
+                    "{joiner} the {name}, whose volume reached {}, broke it",
+                    metres(*r)
+                ),
+                None => " (the simulation does not say what broke it)".to_string(),
+            };
+            lead_sentence = Some(if same_frame {
+                format!(
+                    "In the same frame, {} broke too, though {mover}'s own {what} {} short{}",
+                    sb.label(),
+                    metres(*gap),
+                    cause(", and")
+                )
+            } else {
+                format!(
+                    "{} broke though {mover} did not reach it: its {what} {} short{}",
+                    sb.label(),
+                    metres(*gap),
+                    cause(", and")
+                )
+            });
         }
         // A move with no volume, or a blow from outside it, is not the whole
         // story where something it put out reached the target: told in one
@@ -1814,6 +1864,7 @@ impl<'a> Narrator<'a> {
         odd_gap |= flag.is_some();
         if sb.role.is_some()
             && !sa.alive
+            && !lead_cut
             && (flag.is_some() || (detail && near.is_none() && !thrown))
         {
             gap_words += &match breaker(before, after, seat, sb) {
@@ -1839,9 +1890,14 @@ impl<'a> Narrator<'a> {
                     if up >= 0.0 { "above" } else { "below" }
                 );
             }
-            if detail || odd_gap {
+            if (detail || odd_gap) && !lead_cut {
                 l.landed.push(gap_words);
             }
+        }
+        if let Some(sentence) = lead_sentence.as_ref()
+            && !same_frame
+        {
+            l.lead.push(sentence.clone());
         }
         let number = self.hits.numbers(0.0).filter(|n| n.slot == sb.key).last();
         let cam = (self.o.screen || number.is_some()).then(|| self.camera(after, input));
@@ -1968,8 +2024,11 @@ impl<'a> Narrator<'a> {
                 }
                 self.last_cue = Some(words);
             }
-            l.world.push(if sb.role.is_some() {
-                if !sa.alive {
+            let said = if sb.role.is_some() {
+                if !sa.alive && lead_cut {
+                    // Said in the lead already.
+                    String::new()
+                } else if !sa.alive {
                     format!("{} broke", sb.label())
                 } else {
                     format!(
@@ -1988,7 +2047,10 @@ impl<'a> Narrator<'a> {
                     sb.health - sa.health,
                     sa.health
                 )
-            });
+            };
+            if !said.is_empty() {
+                l.world.push(said);
+            }
             // The time left on the section's clock is told when the target
             // broke; a countdown on every blow is not news.
             if (detail || !sa.alive || sb.role.is_none())
@@ -2001,17 +2063,14 @@ impl<'a> Narrator<'a> {
         // landed outside its volume leads with the gap; one close behind
         // another is "a moment later" or "then"; one after a long gap says
         // how long. Each is read off the facts, none is chosen.
-        let opener = if same_frame && !detail {
+        let opener = if let (true, Some(sentence)) = (same_frame, lead_sentence.as_ref()) {
+            sentence.clone()
+        } else if same_frame && !detail {
             format!("In the same frame, {} too", sb.label())
         } else {
             let strike = format!("they struck {}", sb.label());
             let since = prev_blow.map(|p| t.saturating_sub(p));
             match (&flag, since) {
-                (Some(f), _) if !detail => format!(
-                    "{}, at {} {strike}",
-                    upper_first(f.strip_prefix("struck ").unwrap_or(f)),
-                    secs(t)
-                ),
                 (_, Some(d)) if !detail && d <= TICK_HZ / 2 => {
                     format!("A moment later, at {}, {strike}", secs(t))
                 }
