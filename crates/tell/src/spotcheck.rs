@@ -1,0 +1,827 @@
+//! **The spot check**: one narration given to three fresh readers with the
+//! same prompt and a short list of questions whose right answers are known
+//! from the simulation (the owner, 2026-12-28: "Multiple agents should
+//! generally say a right thing. This is measurable ... where there is a
+//! split in interpretation ... there would be more than 1 right answer. We
+//! need to be intentional about those moments.").
+//!
+//! The readers are model agents, so this program cannot call them. It
+//! **prepares** (`prepare`: the narration, the prompt that is the readers'
+//! whole world, and the questions with their known answers) and it
+//! **scores** (`score`: what the three readers wrote, how far they agree and
+//! how far they are right). The readers run through the Agent tool; the
+//! steps are in `rig/spotcheck.md`.
+//!
+//! The known answers are read from [`Facts`], which the narrator takes off
+//! the simulation while it replays the run, never from the narration's own
+//! words: a narration that says the wrong thing then fails the question.
+//! A `split` question has no single right answer (taste); it is scored for
+//! agreement only, and says why it is split.
+
+use std::fmt::Write as _;
+use std::path::Path;
+
+use sim::TICK_HZ;
+use sim::replay::Tape;
+
+use crate::narrate::{Break, Facts, Options};
+
+// ---------------------------------------------------------------------------
+// A small JSON, for the questions file only (this crate has no dependencies
+// to spend on one)
+// ---------------------------------------------------------------------------
+
+/// The JSON values the questions file uses.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Json {
+    Null,
+    Num(f64),
+    Str(String),
+    Arr(Vec<Json>),
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    fn get(&self, key: &str) -> Option<&Json> {
+        match self {
+            Json::Obj(f) => f.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    fn text(&self) -> Option<&str> {
+        match self {
+            Json::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    fn write(&self, out: &mut String, depth: usize) {
+        match self {
+            Json::Null => out.push_str("null"),
+            Json::Num(n) => {
+                let _ = write!(out, "{n}");
+            }
+            Json::Str(s) => {
+                out.push('"');
+                for c in s.chars() {
+                    match c {
+                        '"' => out.push_str("\\\""),
+                        '\\' => out.push_str("\\\\"),
+                        '\n' => out.push_str("\\n"),
+                        '\t' => out.push_str("\\t"),
+                        c if (c as u32) < 0x20 => {
+                            let _ = write!(out, "\\u{:04x}", c as u32);
+                        }
+                        c => out.push(c),
+                    }
+                }
+                out.push('"');
+            }
+            Json::Arr(items) => {
+                out.push('[');
+                for (i, v) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    v.write(out, depth);
+                }
+                out.push(']');
+            }
+            Json::Obj(fields) => {
+                let pad = "  ".repeat(depth + 1);
+                out.push_str("{\n");
+                for (i, (k, v)) in fields.iter().enumerate() {
+                    let _ = write!(out, "{pad}\"{k}\": ");
+                    v.write(out, depth + 1);
+                    out.push_str(if i + 1 < fields.len() { ",\n" } else { "\n" });
+                }
+                let _ = write!(out, "{}}}", "  ".repeat(depth));
+            }
+        }
+    }
+}
+
+struct Parser<'a> {
+    s: &'a [u8],
+    at: usize,
+}
+
+impl Parser<'_> {
+    fn ws(&mut self) {
+        while self.at < self.s.len() && self.s[self.at].is_ascii_whitespace() {
+            self.at += 1;
+        }
+    }
+
+    fn eat(&mut self, c: u8) -> Result<(), String> {
+        self.ws();
+        if self.s.get(self.at) == Some(&c) {
+            self.at += 1;
+            Ok(())
+        } else {
+            Err(format!(
+                "questions file: expected '{}' at {}",
+                c as char, self.at
+            ))
+        }
+    }
+
+    fn string(&mut self) -> Result<String, String> {
+        self.eat(b'"')?;
+        let mut bytes: Vec<u8> = Vec::new();
+        loop {
+            let c = *self
+                .s
+                .get(self.at)
+                .ok_or("questions file: string never ends")?;
+            self.at += 1;
+            match c {
+                b'"' => break,
+                b'\\' => {
+                    let e = *self.s.get(self.at).ok_or("questions file: bad escape")?;
+                    self.at += 1;
+                    match e {
+                        b'n' => bytes.push(b'\n'),
+                        b't' => bytes.push(b'\t'),
+                        b'u' => {
+                            let hex = std::str::from_utf8(
+                                self.s.get(self.at..self.at + 4).ok_or("bad \\u escape")?,
+                            )
+                            .map_err(|_| "bad \\u escape")?;
+                            let n = u32::from_str_radix(hex, 16).map_err(|_| "bad \\u escape")?;
+                            self.at += 4;
+                            let ch = char::from_u32(n).unwrap_or('?');
+                            let mut b = [0u8; 4];
+                            bytes.extend_from_slice(ch.encode_utf8(&mut b).as_bytes());
+                        }
+                        other => bytes.push(other),
+                    }
+                }
+                other => bytes.push(other),
+            }
+        }
+        String::from_utf8(bytes).map_err(|_| "questions file: not utf-8".to_string())
+    }
+
+    fn value(&mut self) -> Result<Json, String> {
+        self.ws();
+        match self.s.get(self.at).copied() {
+            Some(b'{') => {
+                self.at += 1;
+                let mut fields = Vec::new();
+                loop {
+                    self.ws();
+                    if self.s.get(self.at) == Some(&b'}') {
+                        self.at += 1;
+                        break;
+                    }
+                    if !fields.is_empty() {
+                        self.eat(b',')?;
+                    }
+                    let k = self.string()?;
+                    self.eat(b':')?;
+                    fields.push((k, self.value()?));
+                }
+                Ok(Json::Obj(fields))
+            }
+            Some(b'[') => {
+                self.at += 1;
+                let mut items = Vec::new();
+                loop {
+                    self.ws();
+                    if self.s.get(self.at) == Some(&b']') {
+                        self.at += 1;
+                        break;
+                    }
+                    if !items.is_empty() {
+                        self.eat(b',')?;
+                    }
+                    items.push(self.value()?);
+                }
+                Ok(Json::Arr(items))
+            }
+            Some(b'"') => Ok(Json::Str(self.string()?)),
+            Some(b'n') if self.s[self.at..].starts_with(b"null") => {
+                self.at += 4;
+                Ok(Json::Null)
+            }
+            Some(_) => {
+                let from = self.at;
+                while self.at < self.s.len()
+                    && (self.s[self.at].is_ascii_digit() || b"+-.eE".contains(&self.s[self.at]))
+                {
+                    self.at += 1;
+                }
+                std::str::from_utf8(&self.s[from..self.at])
+                    .ok()
+                    .and_then(|t| t.parse::<f64>().ok())
+                    .map(Json::Num)
+                    .ok_or_else(|| format!("questions file: unexpected text at {from}"))
+            }
+            None => Err("questions file ends too soon".to_string()),
+        }
+    }
+}
+
+fn parse_json(text: &str) -> Result<Json, String> {
+    let mut p = Parser {
+        s: text.as_bytes(),
+        at: 0,
+    };
+    p.value()
+}
+
+// ---------------------------------------------------------------------------
+// The questions
+// ---------------------------------------------------------------------------
+
+/// One question and what is right.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Question {
+    pub id: String,
+    pub text: String,
+    /// `exact`: one right answer (or a few spellings of it); `split`:
+    /// reasonable readers differ, scored for agreement only.
+    pub split: bool,
+    /// The known answer, in words.
+    pub answer: String,
+    /// The answers that are right, normalised (see [`normal`]).
+    pub accepted: Vec<String>,
+    /// A number the answer must be near, with its tolerance.
+    pub number: Option<(f64, f64)>,
+    /// Where in the simulation the answer was read.
+    pub read: String,
+    /// For a split question, why it is split.
+    pub why: String,
+}
+
+impl Question {
+    fn to_json(&self) -> Json {
+        let s = |t: &str| Json::Str(t.to_string());
+        let mut f = vec![
+            ("id".to_string(), s(&self.id)),
+            ("text".to_string(), s(&self.text)),
+            (
+                "kind".to_string(),
+                s(if self.split { "split" } else { "exact" }),
+            ),
+            ("answer".to_string(), s(&self.answer)),
+            (
+                "accepted".to_string(),
+                Json::Arr(self.accepted.iter().map(|a| s(a)).collect()),
+            ),
+        ];
+        if let Some((n, tol)) = self.number {
+            f.push(("number".to_string(), Json::Num(n)));
+            f.push(("tolerance".to_string(), Json::Num(tol)));
+        }
+        f.push(("read".to_string(), s(&self.read)));
+        if self.split {
+            f.push(("why".to_string(), s(&self.why)));
+        }
+        Json::Obj(f)
+    }
+
+    fn from_json(j: &Json) -> Result<Question, String> {
+        let text = |k: &str| {
+            j.get(k)
+                .and_then(Json::text)
+                .map(str::to_string)
+                .ok_or_else(|| format!("questions file: a question has no \"{k}\""))
+        };
+        let split = match text("kind")?.as_str() {
+            "exact" => false,
+            "split" => true,
+            other => {
+                return Err(format!(
+                    "questions file: kind is exact or split, not {other}"
+                ));
+            }
+        };
+        let accepted = match j.get("accepted") {
+            Some(Json::Arr(a)) => a
+                .iter()
+                .filter_map(|v| v.text().map(normal))
+                .collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        let number = match (j.get("number"), j.get("tolerance")) {
+            (Some(Json::Num(n)), Some(Json::Num(t))) => Some((*n, *t)),
+            (Some(Json::Num(n)), _) => Some((*n, 0.0)),
+            _ => None,
+        };
+        Ok(Question {
+            id: text("id")?,
+            text: text("text")?,
+            split,
+            answer: text("answer").unwrap_or_default(),
+            accepted,
+            number,
+            read: text("read").unwrap_or_default(),
+            why: text("why").unwrap_or_default(),
+        })
+    }
+}
+
+/// The questions file's text.
+pub fn questions_to_text(qs: &[Question]) -> String {
+    let mut out = String::new();
+    Json::Obj(vec![(
+        "questions".to_string(),
+        Json::Arr(qs.iter().map(Question::to_json).collect()),
+    )])
+    .write(&mut out, 0);
+    out.push('\n');
+    out
+}
+
+/// The questions from a questions file's text.
+pub fn questions_from_text(text: &str) -> Result<Vec<Question>, String> {
+    match parse_json(text)?.get("questions") {
+        Some(Json::Arr(items)) => items.iter().map(Question::from_json).collect(),
+        _ => Err("questions file: no \"questions\" list".to_string()),
+    }
+}
+
+/// An answer or a spelling of one, made comparable: lower case, brackets and
+/// marks gone, no leading article.
+pub fn normal(s: &str) -> String {
+    let mut plain = String::new();
+    let mut depth = 0;
+    for c in s.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth > 0 => depth -= 1,
+            _ if depth > 0 => {}
+            c if c.is_alphanumeric() || c == '.' || c == '-' => plain.extend(c.to_lowercase()),
+            _ => plain.push(' '),
+        }
+    }
+    plain
+        .split_whitespace()
+        .map(|w| w.trim_matches(['.', '-']))
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .iter()
+        .enumerate()
+        .filter(|(i, w)| !(*i == 0 && ["the", "a", "an"].contains(w)))
+        .map(|(_, w)| *w)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The first number in an answer.
+fn number_in(s: &str) -> Option<f64> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_digit() {
+            let from = i;
+            while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+                i += 1;
+            }
+            return s[from..i].trim_end_matches('.').parse().ok();
+        }
+        i += 1;
+    }
+    None
+}
+
+fn secs(frames: u32) -> f64 {
+    ((frames as f64 / TICK_HZ as f64) * 10.0).round() / 10.0
+}
+
+/// The questions a run's facts can answer, in the order they are asked.
+/// Questions the run has nothing to say to are left out.
+pub fn questions(f: &Facts) -> Vec<Question> {
+    let mut qs: Vec<Question> = Vec::new();
+    let mut add = |split: bool,
+                   text: &str,
+                   answer: &str,
+                   accepted: &[&str],
+                   number: Option<(f64, f64)>,
+                   read: &str,
+                   why: &str| {
+        qs.push(Question {
+            id: String::new(),
+            text: text.to_string(),
+            split,
+            answer: answer.to_string(),
+            accepted: accepted.iter().map(|a| normal(a)).collect(),
+            number,
+            read: read.to_string(),
+            why: why.to_string(),
+        });
+    };
+
+    // (a) What broke a target: one told with its own line, the world's own
+    // effect where there is one.
+    let named = |b: &&Break| b.by.is_some() || b.effect.is_some();
+    let pick = f
+        .breaks
+        .iter()
+        .filter(named)
+        .find(|b| b.told_effect && !b.same_frame)
+        .or_else(|| f.breaks.iter().filter(named).find(|b| !b.same_frame))
+        .or_else(|| f.breaks.iter().find(named));
+    if let Some(b) = pick {
+        let mut ok: Vec<String> = Vec::new();
+        ok.extend(b.by.clone());
+        ok.extend(b.effect.clone());
+        ok.dedup_by(|x, y| normal(x) == normal(y));
+        let ok_refs: Vec<&str> = ok.iter().map(String::as_str).collect();
+        add(
+            false,
+            &format!("Which move or effect broke target {}? Name it.", b.target),
+            &ok.join(" or "),
+            &ok_refs,
+            None,
+            "the move out at the blow, and `narrate::breaker`: the effect the world's own table has reaching the target",
+            "",
+        );
+    }
+
+    // (b) A fall into a pit.
+    match f.falls.first() {
+        None => add(
+            false,
+            "Did she fall into a pit during the run? Answer yes or no.",
+            "no",
+            &["no"],
+            None,
+            "`course[seat].falls` never rose over the run (`sim::course::step`)",
+            "",
+        ),
+        Some((t, under)) => {
+            add(
+                false,
+                "Did she fall into a pit during the run? Answer yes or no.",
+                "yes",
+                &["yes"],
+                None,
+                &format!(
+                    "`course[seat].falls` rose {} time(s) (`sim::course::step`)",
+                    f.falls.len()
+                ),
+                "",
+            );
+            let at = secs(*t);
+            add(
+                false,
+                "At what time, in seconds, did she first fall? Give a number.",
+                &format!("{at}"),
+                &[],
+                Some((at, 0.3)),
+                &format!(
+                    "the frame `course[seat].falls` first rose; under her just before: {under}"
+                ),
+                "",
+            );
+        }
+    }
+
+    // (c) Moves that struck nothing.
+    let n = f.misses.len();
+    add(
+        false,
+        "How many moves struck nothing? Give a number.",
+        &n.to_string(),
+        &[],
+        Some((n as f64, 0.0)),
+        "the moves the narrator counted as misses (`Narrator::miss`)",
+        "",
+    );
+    if let Some((_, name)) = f.misses.iter().min_by_key(|(began, _)| *began) {
+        add(
+            false,
+            "Which move was the first to strike nothing? Name it.",
+            name,
+            &[name],
+            None,
+            "the earliest-beginning miss (`Narrator::miss`)",
+            "",
+        );
+    }
+
+    // (d) The smallest target on the screen when it became the next one.
+    if !f.next_px.is_empty() {
+        // The last time a target came up is the one told last.
+        let mut last: Vec<(usize, f32)> = Vec::new();
+        for (t, px) in &f.next_px {
+            match last.iter_mut().find(|(k, _)| k == t) {
+                Some(e) => e.1 = *px,
+                None => last.push((*t, *px)),
+            }
+        }
+        let least = last.iter().map(|e| e.1).fold(f32::MAX, f32::min);
+        let ties: Vec<usize> = last.iter().filter(|e| e.1 == least).map(|e| e.0).collect();
+        let strs: Vec<String> = ties
+            .iter()
+            .flat_map(|t| [t.to_string(), format!("target {t}")])
+            .collect();
+        let refs: Vec<&str> = strs.iter().map(String::as_str).collect();
+        add(
+            false,
+            "Each \"next: target N\" line says how many pixels wide that target sat. Which target had the fewest pixels? Give its number.",
+            &ties
+                .iter()
+                .map(|t| t.to_string())
+                .collect::<Vec<_>>()
+                .join(" or "),
+            &refs,
+            None,
+            &format!("`screen::Camera::of_box` across, as each target became next ({least} px)"),
+            "",
+        );
+    }
+
+    // (e) The first stretch that was not the quickest on the verb sheet.
+    let (answer, accepted): (String, Vec<&str>) = match &f.first_slower {
+        Some(w) => (w.clone(), vec![w.as_str()]),
+        None => ("none".to_string(), vec!["none"]),
+    };
+    add(
+        false,
+        "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",
+        &answer,
+        &accepted,
+        None,
+        "`stretch::Stretch::compare_as` verdict of the first stretch the short form told (`hooks::TellHooks::tell`)",
+        "",
+    );
+
+    // (f) The longest pause told.
+    match f.pauses.iter().max() {
+        Some(p) => {
+            let s = secs(*p);
+            add(
+                false,
+                "Some lines say \"They then walked/stood N s\". What is the longest N, in seconds? Give a number, or \"none\" if there are none.",
+                &format!("{s}"),
+                &[],
+                Some((s, 0.1)),
+                "the longest stretch with nothing happening that the narrator told (`Narrator::end_quiet`)",
+                "",
+            );
+            add(
+                true,
+                "Is the longest of those pauses too long to feel right? Answer yes or no.",
+                "no single answer",
+                &["yes", "no"],
+                None,
+                "none: a matter of taste",
+                "how long a pause is too long depends on what the player was waiting for; a reader may fairly say either, so only whether the three agree is scored",
+            );
+        }
+        None => add(
+            false,
+            "Some lines say \"They then walked/stood N s\". What is the longest N, in seconds? Give a number, or \"none\" if there are none.",
+            "none",
+            &["none", "0"],
+            None,
+            "no stretch with nothing happening reached the told length (`Narrator::end_quiet`)",
+            "",
+        ),
+    }
+
+    // A split on purpose: a judgement of the whole.
+    add(
+        true,
+        "Is the account engaging or lackluster as a run to play? Answer with one word.",
+        "no single answer",
+        &["engaging", "lackluster"],
+        None,
+        "none: a matter of taste",
+        "whether a measured run is engaging is a judgement; both words are fair readings of the same numbers, so only whether the three agree is scored",
+    );
+
+    for (i, q) in qs.iter_mut().enumerate() {
+        q.id = format!("Q{}", i + 1);
+    }
+    qs
+}
+
+// ---------------------------------------------------------------------------
+// Prepare
+// ---------------------------------------------------------------------------
+
+/// The readers' whole world: the account, then the questions.
+pub fn prompt(narration: &str, qs: &[Question]) -> String {
+    let mut out = String::from(
+        "Read the ACCOUNT of a game run, then answer the QUESTIONS using only the account. Reply with one line per question, exactly `Q1: <answer>`, as short as you can: a name, a number, yes or no, or one word. Add nothing else.\n\nACCOUNT\n",
+    );
+    out.push_str(narration.trim_end());
+    out.push_str("\n\nQUESTIONS\n");
+    for q in qs {
+        let _ = writeln!(out, "{}: {}", q.id, q.text);
+    }
+    out
+}
+
+/// Narrate a tape and write `narration.txt`, `prompt.txt` and
+/// `questions.json` into `dir`. Returns what to tell the person.
+pub fn prepare(tape: &Tape, o: &Options, dir: &Path) -> Result<String, String> {
+    let (narration, facts) = crate::hooks::narrate_facts(tape, o)?;
+    let qs = questions(&facts);
+    let prompt = prompt(&narration, &qs);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let put = |name: &str, text: &str| {
+        let p = dir.join(name);
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    put("narration.txt", &narration)?;
+    put("prompt.txt", &prompt)?;
+    put("questions.json", &questions_to_text(&qs))?;
+    let split = qs.iter().filter(|q| q.split).count();
+    Ok(format!(
+        "wrote {d}/narration.txt (about {n} tokens), {d}/prompt.txt (about {p} tokens), {d}/questions.json ({q} questions, {split} split)\n",
+        d = dir.display(),
+        n = tokens(&narration),
+        p = tokens(&prompt),
+        q = qs.len(),
+    ))
+}
+
+fn tokens(s: &str) -> usize {
+    s.chars().count() / 4
+}
+
+// ---------------------------------------------------------------------------
+// Score
+// ---------------------------------------------------------------------------
+
+/// One reader's answers, by question id (`Q3: 2`). Markdown marks round the
+/// id are ignored.
+pub fn answers_of(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let l = line.trim().trim_start_matches(['-', '*', '`', '>', ' ']);
+        let Some((id, rest)) = l.split_once(':') else {
+            continue;
+        };
+        let id = id.trim().trim_matches(['*', '`']);
+        let digits = id.strip_prefix(['Q', 'q']).unwrap_or("");
+        if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let a = rest.trim().trim_matches(['*', '`']).trim();
+        out.push((format!("Q{digits}"), a.to_string()));
+    }
+    out
+}
+
+/// What the three readers did, and how it totals.
+#[derive(Clone, Debug)]
+pub struct Scored {
+    pub report: String,
+    pub agreed: usize,
+    pub total: usize,
+    /// Exact questions all three got right.
+    pub right: usize,
+    pub exact: usize,
+}
+
+impl Scored {
+    pub fn agreement(&self) -> f64 {
+        self.agreed as f64 / self.total.max(1) as f64
+    }
+
+    pub fn correctness(&self) -> f64 {
+        self.right as f64 / self.exact.max(1) as f64
+    }
+}
+
+fn is_right(q: &Question, answer: &str) -> bool {
+    if let Some((n, tol)) = q.number {
+        return number_in(answer).is_some_and(|a| (a - n).abs() <= tol + 1e-9);
+    }
+    q.accepted.contains(&normal(answer))
+}
+
+fn agree(q: &Question, answers: &[String; 3]) -> bool {
+    if let Some((_, tol)) = q.number {
+        let nums: Vec<Option<f64>> = answers.iter().map(|a| number_in(a)).collect();
+        if nums.iter().all(Option::is_some) {
+            let v: Vec<f64> = nums.into_iter().flatten().collect();
+            let (lo, hi) = v
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(*x), h.max(*x)));
+            return hi - lo <= tol + 1e-9;
+        }
+    }
+    let n: Vec<String> = answers.iter().map(|a| normal(a)).collect();
+    n[0] == n[1] && n[1] == n[2]
+}
+
+/// Score three readers' answer texts against the questions. The sizes are
+/// the narration's and the prompt's, in characters.
+pub fn score_texts(
+    questions_text: &str,
+    sizes: (usize, usize),
+    replies: [&str; 3],
+) -> Result<Scored, String> {
+    let qs = questions_from_text(questions_text)?;
+    let by_reader: Vec<Vec<(String, String)>> = replies.iter().map(|r| answers_of(r)).collect();
+    let mut report = String::new();
+    let (mut agreed, mut right, mut exact) = (0, 0, 0);
+    let mut each_right = [0usize; 3];
+    let mut splits: Vec<String> = Vec::new();
+    let mut misses: Vec<String> = Vec::new();
+    for q in &qs {
+        let a: [String; 3] = std::array::from_fn(|i| {
+            by_reader[i]
+                .iter()
+                .find(|(id, _)| *id == q.id)
+                .map_or_else(|| "(no answer)".to_string(), |(_, t)| t.clone())
+        });
+        let same = agree(q, &a);
+        agreed += usize::from(same);
+        let _ = writeln!(
+            report,
+            "{} {}: {}",
+            q.id,
+            if q.split { "split" } else { "exact" },
+            q.text
+        );
+        let _ = writeln!(report, "   A: {} | B: {} | C: {}", a[0], a[1], a[2]);
+        if q.split {
+            let _ = writeln!(
+                report,
+                "   agree: {}   (split on purpose, agreement only)",
+                if same { "yes" } else { "no" }
+            );
+            splits.push(format!(
+                "{} {} ({})",
+                q.id,
+                if same { "agreed" } else { "did not agree" },
+                q.why
+            ));
+        } else {
+            exact += 1;
+            let ok: [bool; 3] = std::array::from_fn(|i| is_right(q, &a[i]));
+            for i in 0..3 {
+                each_right[i] += usize::from(ok[i]);
+            }
+            let all = ok.iter().all(|b| *b);
+            right += usize::from(all);
+            let _ = writeln!(
+                report,
+                "   agree: {}   correct: {} of 3 (known: {}; read from {})",
+                if same { "yes" } else { "no" },
+                ok.iter().filter(|b| **b).count(),
+                q.answer,
+                q.read
+            );
+            if !all || !same {
+                misses.push(q.id.clone());
+            }
+        }
+    }
+    let total = qs.len();
+    let _ = writeln!(report);
+    let _ = writeln!(report, "agreement {agreed} of {total} questions");
+    let _ = writeln!(
+        report,
+        "correct {right} of {exact} exact questions (all three right); by reader: A {}, B {}, C {}",
+        each_right[0], each_right[1], each_right[2]
+    );
+    if !misses.is_empty() {
+        let _ = writeln!(report, "exact questions to look at: {}", misses.join(", "));
+    }
+    if splits.is_empty() {
+        let _ = writeln!(report, "split questions: none");
+    } else {
+        let _ = writeln!(report, "split questions, apart from the totals:");
+        for s in &splits {
+            let _ = writeln!(report, "  {s}");
+        }
+    }
+    let _ = writeln!(
+        report,
+        "tokens: the narration is about {}, the prompt each reader is given about {} (it holds the narration); add each reader's reply and what the Agent tool reports",
+        sizes.0 / 4,
+        sizes.1 / 4
+    );
+    Ok(Scored {
+        report,
+        agreed,
+        total,
+        right,
+        exact,
+    })
+}
+
+/// Score the three reply files against the questions in `dir`.
+pub fn score(dir: &Path, files: [&Path; 3]) -> Result<Scored, String> {
+    let read = |p: &Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
+    let questions_text = read(&dir.join("questions.json"))?;
+    let size =
+        |name: &str| std::fs::read_to_string(dir.join(name)).map_or(0, |t| t.chars().count());
+    let (a, b, c) = (read(files[0])?, read(files[1])?, read(files[2])?);
+    score_texts(
+        &questions_text,
+        (size("narration.txt"), size("prompt.txt")),
+        [&a, &b, &c],
+    )
+}
