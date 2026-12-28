@@ -20,7 +20,7 @@ const PEAR: [(f32, f32); 7] = [
     (0.02, 0.82),
 ];
 /// The limb whose tip each hangs by.
-const HANGS_FROM: [usize; PODS.len()] = [2, 0];
+const HANGS_FROM: [usize; PODS.len()] = [2, 0, 2];
 const FRUIT: [f32; 3] = [0.95, 0.72, 0.22];
 const STALK: [f32; 3] = [0.36, 0.27, 0.17];
 
