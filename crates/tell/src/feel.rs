@@ -341,17 +341,19 @@ mod tests {
     #[test]
     fn the_numbers_the_owner_asked_for_are_named_measures_on_the_axes() {
         let f = Feel::shipped();
-        for want in [
-            "seconds lost per failure",
-            "frame-perfect tricks",
-            "tedious section seconds",
-        ] {
+        for want in ["seconds lost per failure", "frame-perfect tricks"] {
             let m = f.measures.iter().find(|m| m.name == want).expect(want);
-            assert!(
-                m.status.contains("not computed"),
-                "{want}: the tool does not compute it yet"
-            );
+            assert!(m.status.contains("computed by tell fair"), "{want}");
         }
+        let m = f
+            .measures
+            .iter()
+            .find(|m| m.name == "tedious section seconds")
+            .unwrap();
+        assert!(
+            m.status.contains("not computed"),
+            "the tool does not compute it yet"
+        );
         let word = |n: &str| f.words.iter().find(|w| w.name == n).unwrap();
         assert!(
             word("punishing")

@@ -367,27 +367,27 @@ trust: Norman and Portal [read]; Hocking not read, a hypothesis.
 # The owner, 2026-12-28: fair and punishing are axes, roughly, and attaching a
 # number "might be reasonable in addition to the qualitative descriptions"
 # (seconds lost, frame-perfect tricks, tedious sections). Each is named here so
-# a narration can carry it and the reader can quote it. NONE is computed by
-# the tool yet (another worker does that); the reader never works one out, and
+# a narration can carry it and the reader can quote it. Three are computed by `tell fair`, for the mechanic courses only (the rest
+# are not computed yet); the reader never works one out, and
 # when a narration gives no figure it answers "the narration does not say".
 
 measure: seconds lost per failure
 property: Seconds of already-completed play repeated after one failure, plus the time to be playing again.
 unit: seconds
 trust: McMillen's measure [read]: the time to restart after death and the length of the current level. The owner's example, 2026-12-28.
-status: not computed yet
+status: computed by tell fair (see docs/world/ops/fair-and-punishing-2026-12-28.md), for the mechanic courses only
 
 measure: seconds to the next attempt
 property: The delay from the failure to the player's next attempt starting.
 unit: seconds
 trust: McMillen [read] on near-instant respawn; the critic's floor on speed is [excerpt], a hypothesis.
-status: not computed yet
+status: computed by tell fair (see docs/world/ops/fair-and-punishing-2026-12-28.md), for the mechanic courses only
 
 measure: frame-perfect tricks
 property: How many demands in the stretch have a success window of one frame, and where.
 unit: count, with the place of each
 trust: The owner's example, 2026-12-28; counting windows is the notes' inference from the precise and forgiving words.
-status: not computed yet
+status: computed by tell fair (see docs/world/ops/fair-and-punishing-2026-12-28.md), for the mechanic courses only
 
 measure: tedious section seconds
 property: Seconds in the stretch spent repeating a demand already shown, with nothing new asked, nothing chosen and nothing coming back that the player did not already have.

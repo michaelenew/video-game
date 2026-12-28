@@ -38,6 +38,7 @@ const USAGE: &str = "usage:
   tell course <class> <number> [--skill good|beginner] [flags]
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
+  tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
   tell verbs <class>
   tell body <cast-name|seed>
   tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
@@ -239,6 +240,20 @@ fn go(args: &[String]) -> Result<String, String> {
             };
             Ok(tell::why::appendix(&tape, seat)
                 .unwrap_or_else(|| "The run did not fail: nothing to explain.\n".to_string()))
+        }
+        "fair" => {
+            let skill = match value(rest, "--skill") {
+                None => None,
+                Some("good") => Some(Skill::Good),
+                Some("beginner") => Some(Skill::Beginner),
+                Some(other) => return Err(format!("--skill is good or beginner, not {other}")),
+            };
+            let p = plain(rest);
+            if has(rest, "--all-mechanic") {
+                tell::fair::fair(None, skill)
+            } else {
+                tell::fair::fair(Some(p.first().ok_or(USAGE)?), skill)
+            }
         }
         "walk" => {
             let o = options(rest)?;
