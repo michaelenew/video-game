@@ -141,6 +141,10 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The first hunt** is "the player's license to go explore"; its quarry is generated, "a generic
   and simple exemplar fight", with a few smaller ones of its kind around. The owner's pick of
   2026-12-27 is seed 33:5 ("between a dinosaur and a mantis").
+  Its look, in the owner's words: "looks better with the frill all the way around. It reads more triceratops";
+  the eyes "aren't on the frill"; the head "a little lower so the frill is vertical. This is a charging beast so
+  give it horns. Its shoulders are large but its hind legs are smaller, like a buffalo or something that digs,
+  implying it may (may) rear and slam too. Other than that, I think it looks fine for a first cut" (2026-12-28).
 - **Generated animals in open daylight** should lose the insect and spider forms, which "read
   strange" there and "feel repetitive more quickly"; a review to cluster like animals and add
   missing body types (lizards, crocodilians, moles) is owed "at some point" (2026-12-27).
