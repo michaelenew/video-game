@@ -25,7 +25,7 @@ The opening and character builder are scheduled after the first playable handoff
 | A dying hunter's orders on screen | BUILT | `crates/sim/src/underfall/orders.rs`, drawn by `crates/game/src/voice.rs` |
 | The bowl above the pit, where you climb out | BUILT (block-out) | `crates/sim/src/underfall/bowl.rs`, [bowl30](../world/bowl30) |
 | Class choice at a camp at the top | BUILT | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; the accepted advancement queues the ordinary arena travel to Harrowgate. The selected class, graduated kit and morph carry through. The first-hour decision is shared by game and walk observer as `sim::underfall::camp::after_choice`. |
-| Arrive at the camp under the wall | BUILT as the course yard; auto-arrival from the summit choice is wired | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
+| Arrive at the camp under the wall | BUILT as the course yard; auto-arrival from the summit choice is wired. Seats spread along the road by the arrival marker's own radius. | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
 | Timed target courses | BUILT; optional teacher route from free Harrowgate camp added | [first-hour/courses.md](first-hour/courses.md) |
 | One small first hunt | Built in simulation, and laid on arrival at Harrowgate | The accepted summit choice's `Travel::arena(YARD)` transition calls `World::begin_harrow_hunt` in simulation, keeping the chosen fighter's progression. |
 

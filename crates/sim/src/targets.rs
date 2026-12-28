@@ -979,7 +979,10 @@ impl World {
         let spot = crate::harrow::ARRIVAL;
         let base = V3::new(cm(spot.x), Fx::ZERO, cm(spot.z)).sub(origin);
         for (i, class) in classes.into_iter().enumerate() {
-            let at = base.add(V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(2 * i as i32)));
+            // Each seat takes one arrival radius along the camp's road. The
+            // spot's own tolerance sets the spacing; no separate scale does.
+            let aside = cm(spot.radius).mul(Fx::from_int(i as i32));
+            let at = base.add(V3::new(Fx::ZERO, Fx::ZERO, aside));
             self.stand_fresh(i, class, at, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
             self.players[i].kit = kits[i];
         }
