@@ -519,6 +519,40 @@ impl Move {
 //
 // `cargo run -p sim --bin frametable` prints the current values.
 
+/// The Champion's moves' names, which the Recruit's grid shares (its Oven rows
+/// are keyed by class and name, so they are still its own).
+pub(crate) const CHAMPION_NAMES: &[&str] = &[
+    "Sword",
+    "Hammer",
+    "Spear",
+    "Backcut",
+    "Uproot",
+    "Skewer",
+    "Upcut",
+    "Earthbreaker",
+    "Whirl",
+    "Air sword",
+    "Air hammer",
+    "Air spear",
+    "Rush slash",
+    "Rush sweep",
+    "Rush stab",
+    "Rising cut",
+    "Uppercut",
+    "Pole drive",
+    "Pole vault",
+    // The full charges (exploration 0015): a link held to full, the first
+    // two links' and then the third's -- the grand finishers.
+    "Crescent",
+    "Shockwave",
+    "Repel",
+    "Thousand Cuts",
+    "Meteor",
+    "Heaven-piercer",
+    // His ability, on no button: `moves::ability`.
+    "Bear",
+];
+
 /// Every class's moves, in slot order: poke, committed, special, and then
 /// whatever else that class has.
 ///
@@ -534,7 +568,7 @@ impl Move {
 ///
 /// Storage is packed to these counts, so a class that does not have a slot does
 /// not have knobs for one either -- see [`slots`] and [`bound`].
-pub(crate) const NAMES: [&[&str]; 6] = [
+pub(crate) const NAMES: [&[&str]; 7] = [
     // Bulwark -- committed, not slow. Wins by denying space.
     //   Bash: fast poke, slightly minus on block so it is not a free mash.
     //   Slam: the overhead. Heavily punishable if read, heavily rewarding if not.
@@ -559,37 +593,7 @@ pub(crate) const NAMES: [&[&str]; 6] = [
     // point: hit one is any of the first three, hit two is any of the second
     // three, hit three is any of the last, and nothing says the three have to
     // be the same weapon.
-    &[
-        "Sword",
-        "Hammer",
-        "Spear",
-        "Backcut",
-        "Uproot",
-        "Skewer",
-        "Upcut",
-        "Earthbreaker",
-        "Whirl",
-        "Air sword",
-        "Air hammer",
-        "Air spear",
-        "Rush slash",
-        "Rush sweep",
-        "Rush stab",
-        "Rising cut",
-        "Uppercut",
-        "Pole drive",
-        "Pole vault",
-        // The full charges (exploration 0015): a link held to full, the first
-        // two links' and then the third's -- the grand finishers.
-        "Crescent",
-        "Shockwave",
-        "Repel",
-        "Thousand Cuts",
-        "Meteor",
-        "Heaven-piercer",
-        // His ability, on no button: `moves::ability`.
-        "Bear",
-    ],
+    CHAMPION_NAMES,
     // Shadow Reaver -- two bodies. Options are a function of the line between
     // them, and the line always exists: the shadow is never nowhere.
     //
@@ -726,6 +730,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         // Her ability, on no button: `moves::ability`.
         "Twin lance",
     ],
+    // Recruit -- the Champion's grid under its own rows: see [`recruit`].
+    CHAMPION_NAMES,
 ];
 
 /// The slots every class has: poke, committed, special. Two classes have more.
@@ -1105,6 +1111,23 @@ pub mod bulwark {
     pub const fn is_takeoff(kind: u8) -> bool {
         matches!(kind, RAM | UNLOAD | SHIELD_STEP)
     }
+}
+
+// ---------------------------------------------------------------------------
+// The Recruit's grid
+// ---------------------------------------------------------------------------
+
+/// **The Recruit's move list** (`docs/world/first-hour/class-advancement.md`):
+/// the Champion's grid, slot for slot -- the string, the air cut, the takeoffs --
+/// of which a Recruit's hands reach the sword's, because its one button is the
+/// left click and the weapon is forced to the sword (`salvage::Carry::press`
+/// forces it today). Its own table, so its numbers are its own: the Oven's
+/// `Recruit.<move>` rows begin as copies of the Champion's and are tuned apart
+/// from them. The slot numbers are the Champion's (`champion`), so the one grid
+/// code reads either class's (`Class::uses_the_grid`).
+pub mod recruit {
+    /// How many slots: the Champion's, so their numbers are the same.
+    pub const COUNT: usize = super::champion::COUNT;
 }
 
 // ---------------------------------------------------------------------------
@@ -1665,6 +1688,13 @@ const fn thrown(class: Class, kind: u8, does: &'static str) -> Click {
     }
 }
 
+/// A button the class has nothing on.
+const NO_CLICK: Click = Click {
+    kind: None,
+    name: "",
+    does: "",
+};
+
 const fn instant(name: &'static str, does: &'static str) -> Click {
     Click {
         kind: None,
@@ -1701,6 +1731,12 @@ pub const fn clicks(class: Class) -> [Click; 3] {
             thrown(class, dual::DARK_AUTO, "on them"),
             thrown(class, dual::CHAIN, "on self"),
             thrown(class, dual::LIGHT_AUTO, "on ground"),
+        ],
+        // Left is the sword, and the other two buttons are nothing.
+        C::Recruit => [
+            thrown(class, champion::SWORD_GROUND, "wide cut"),
+            NO_CLICK,
+            NO_CLICK,
         ],
         C::Bulwark => [
             thrown(class, SLOT_POKE, "quick poke"),
@@ -1761,6 +1797,8 @@ pub const fn slots(class: Class) -> usize {
         // Seven: his three, and the air's strike and the three takeoffs. See
         // [`bulwark`].
         Class::Bulwark => bulwark::COUNT,
+        // One: the cut. See [`recruit`].
+        Class::Recruit => recruit::COUNT,
         // Fifteen: the wing autos, three takeoffs, Binary and Phase, the two
         // spells on `F` and `R`, the two majors, and four with no button.
         // See [`dual`].
@@ -1806,8 +1844,8 @@ pub const fn on_e(class: Class) -> Option<u8> {
 pub const TOTAL_SLOTS: usize = {
     let mut n = 0;
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        n += slots(crate::class::ALL_CLASSES[i]);
+    while i < crate::class::KITTED.len() {
+        n += slots(crate::class::KITTED[i]);
         i += 1;
     }
     n
@@ -1822,8 +1860,8 @@ pub const TOTAL_SLOTS: usize = {
 pub const MAX_SLOTS: usize = {
     let mut n = 0;
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        let s = slots(crate::class::ALL_CLASSES[i]);
+    while i < crate::class::KITTED.len() {
+        let s = slots(crate::class::KITTED[i]);
         if s > n {
             n = s;
         }
@@ -1842,9 +1880,9 @@ pub const LOCKED_SLOTS: usize = champion::FULL as usize;
 
 const _: () = {
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        let class = crate::class::ALL_CLASSES[i];
-        assert!(matches!(class, Class::Champion) || slots(class) <= LOCKED_SLOTS);
+    while i < crate::class::KITTED.len() {
+        let class = crate::class::KITTED[i];
+        assert!(class.uses_the_grid() || slots(class) <= LOCKED_SLOTS);
         i += 1;
     }
 };
@@ -1853,11 +1891,11 @@ const _: () = {
 pub const fn base_slot(class: Class) -> usize {
     let mut n = 0;
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        if crate::class::ALL_CLASSES[i] as usize == class as usize {
+    while i < crate::class::KITTED.len() {
+        if crate::class::KITTED[i] as usize == class as usize {
             return n;
         }
-        n += slots(crate::class::ALL_CLASSES[i]);
+        n += slots(crate::class::KITTED[i]);
         i += 1;
     }
     n
@@ -1874,7 +1912,7 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
     match class {
         // The grid in `champion`: the button is the weapon, the row is the
         // situation -- and the first three rows are one chain.
-        Class::Champion => match slot {
+        Class::Champion | Class::Recruit => match slot {
             0 => "LMB",
             1 => "MMB",
             2 => "RMB",
@@ -2042,7 +2080,7 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
         // and the spear sweeps its fan flat around the aim; and a Rush slash is
         // thrown at a line of people you are running through, which is a
         // horizontal cut by definition.
-        Class::Champion => match kind {
+        Class::Champion | Class::Recruit => match kind {
             // **Corner to corner, and the two openers mirror each other.** The
             // sword owns the diagonal: down from the right shoulder, back down
             // from the left, and the finisher up the same line the first one
@@ -2203,6 +2241,7 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
             bulwark::SHIELD_STEP => Shape::None,
             _ => Shape::Cylinder,
         },
+        // The Champion's first cut, corner to corner (`champion::SWORD_GROUND`).
     }
 }
 
@@ -2234,7 +2273,7 @@ pub const fn hand(class: Class, kind: u8) -> crate::aim::Hand {
         // with both hands, so the grip is the body's own centre line -- and the
         // jab coming out of a shoulder instead is most of why it reads as a
         // poke rather than as a short version of the lunge it replaced.
-        Class::Champion if kind == champion::SPEAR_GROUND => Hand::Right,
+        Class::Champion | Class::Recruit if kind == champion::SPEAR_GROUND => Hand::Right,
         _ => Hand::Centre,
     }
 }
@@ -2304,7 +2343,7 @@ pub const fn charge(class: Class, kind: u8) -> Option<Charge> {
         Class::Elementalist if kind == crate::state::SLOT_COMMITTED => Some(Charge::Crack),
         Class::Elementalist if kind == elementalist::AIR_BALL => Some(Charge::Gather),
         Class::DualMage if dual::is_a_long_hold(kind) => Some(Charge::TapOrHold),
-        Class::Champion if champion::holdable(kind) => Some(Charge::Heft),
+        Class::Champion | Class::Recruit if champion::holdable(kind) => Some(Charge::Heft),
         _ => None,
     }
 }
@@ -2396,7 +2435,7 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
             blood::OF_THORNS => Some(E::Thorns),
             _ => None,
         },
-        Class::Champion => match kind {
+        Class::Champion | Class::Recruit => match kind {
             champion::CRESCENT => Some(E::Crescent),
             champion::SHOCKWAVE | champion::METEOR => Some(E::Shockwave),
             champion::THOUSAND_CUTS => Some(E::Cuts),

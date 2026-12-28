@@ -113,6 +113,27 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The recruit is its own class** (2026-12-27): "The recruit is its own class, otherwise this turns to spaghetti.
   Code and concept need to be 1:1, and the game needs a proper system for changing one class to another (class
   advancement is this, the progression is not arbitrary)."
+- **The game told in prose, both ways, so agents can judge feel without the owner** (2026-12-28). The fault: "neither
+  you nor the subagents have good sense for spatial problem solving ... a lot of time and iteration to rediscover
+  basic concepts like 'put it higher'. The courses canonical paths are pretty meh ... pauses and the use of two moves
+  where one would do"; on creatures "The AIs fixate on true details but miss the intuitive picture: is this about
+  right, what does the body plan say about the movement". The answer: "some intermediate layer, a prose to game
+  element transformer and the inverse". "The prose mode needs to have flags for various things being evaluated, among
+  them screen placements for things that are rendered ... evaluate how the screen looks at each moment in prose
+  without an image. We use sensible defaults and opt in or out flags". "True spatial distances also need to be in
+  play." "Your proposal is to offer a logic puzzle. That is good. I also need it to offer a novel ... A game is the
+  story its motion tells, moment to moment including the impact a move has ... That description is the feel, and a
+  tight loop without me in it, where I set the intent, you clarify the feel, then the AI can self correct ... on
+  every front: creatures, moves, story". The test: "some reason to believe that the 'how will it feel when someone
+  plays it' question will be in the affirmative". "It needs to be low token cost." STATE: [streams.md](streams.md).
+  The unit is the VERB, not pairs of moves: "Verbs are better, and the net of the verbs as a story is part of the
+  moment to moment feel. 'demanding', 'punishing', 'precise', 'interesting', 'basic', 'boring', 'engaging', etc.
+  Another part is the visuals: a jump over a pit feels different than a jump over the floor, even if both are a kill
+  plane. The third part is the world itself, what the geometry forces and allows, what the creatures forecast and
+  demand in response, and what the world does in response to you." A synthesis of the best outside writing on game
+  design, feel, storytelling and engagement is ORDERED ("distilled, recorded, and applied to our current rig
+  workstream. This is the time to get this right"), and anything in it broader than this stream is reported to the
+  owner "with a plan for how it plays into what we're doing".
 - **Refactoring is queued until there is real feedback** (2026-12-28): "Queue the refactoring. This is a moment to
   incur some tech debt. Some of what we built may get scrapped, so let's get it live now and refactor after we get
   real feedback". The queue is [code-health.md](code-health.md) "Hot spots"; new work still follows the standard.

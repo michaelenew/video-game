@@ -1672,6 +1672,7 @@ pub fn health_of(class: crate::class::Class) -> i32 {
         Class::Elementalist => Scalar::HealthElementalist,
         Class::BloodMage => Scalar::HealthBloodMage,
         Class::DualMage => Scalar::HealthDualMage,
+        Class::Recruit => Scalar::HealthRecruit,
     };
     Fx::from_int(max_health())
         .mul(Fx::from_raw(oven::scalar(knob)))
@@ -1882,6 +1883,7 @@ pub fn weight_of(class: crate::class::Class) -> Fx {
         Class::Elementalist => Scalar::WeightElementalist,
         Class::BloodMage => Scalar::WeightBloodMage,
         Class::DualMage => Scalar::WeightDualMage,
+        Class::Recruit => Scalar::WeightRecruit,
     };
     Fx::from_raw(oven::scalar(knob)).max(Fx::ratio(1, 10))
 }
@@ -1901,6 +1903,7 @@ pub fn creature_worth(class: crate::class::Class, damage: i32) -> i32 {
         Class::Elementalist => Scalar::CreatureWorthElementalist,
         Class::BloodMage => Scalar::CreatureWorthBloodMage,
         Class::DualMage => Scalar::CreatureWorthDualMage,
+        Class::Recruit => Scalar::CreatureWorthRecruit,
     };
     let share = oven::scalar(knob).max(0);
     if damage <= 0 || share == 100 {
