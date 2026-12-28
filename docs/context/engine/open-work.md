@@ -17,6 +17,14 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 - Set aside: covering every start (`docs/world/engine-wip/cover-any-start.patch`).
 - With the owner: Quake and Tremor never hurt a creature; Cataclysm hurts only a creature.
 
+## Close camera (2026-12-27)
+
+- OFFERED, accepted (e49800c15): a low top beside the fighter is looked over. Wall numbers: 977 stands in the training yard, 495 with an arm under 2.5 m beside a low top before, 0 after (`crates/view/tests/camera_by_a_wall.rs`).
+- OPEN FAULT, not to be mended now: the eye can end inside a floating platform slab (15 of 327 stands at the yard's far edge; 4 before the mend).
+- OWED: the weapon fade for the model classes (Reaver first), about 60 to 80 lines; no close-weapon case found yet. Not measured: where the fighter stands on screen facing a 5 m body at sword reach.
+
+- BUILT, ON BRANCH `claude/world-engine`, offered (2026-12-27): standing, looking up no longer shuts the camera onto the head at 10 degrees: the arm is shortened only as far as keeps the eye off the floor (`crates/sim/src/camera.rs` `room`, `kept_off`, `kept_out`; knob `Eye bubble, kept off the floor standing` = 0.3 m). Open ground arm 7.5 m at +0.3 rad (was 0.9); facing down a slope 3.1 m. The aimed eye moves for upward looks (aim, the movement search's fixtures and `tests/eye_bubble.rs` restated). Open: his head sits on the crosshair at +0.15 to +0.3 rad (dimmed); the eye can still be in land at a LEVEL look facing down a slope (the aimed eye, as before). Numbers: `camera_looking_up`, `camera_up_the_land` examples; feel log 2026-12-27.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.

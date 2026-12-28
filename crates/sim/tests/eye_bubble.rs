@@ -59,20 +59,57 @@ fn dist(a: V3, b: V3) -> f32 {
 }
 
 #[test]
-fn standing_the_eye_is_the_eye_it_always_was() {
-    // `clear` is nought with the feet on anything, and nought is the zones'
-    // own sphere exactly -- at every pitch, with any airborne framing.
-    for p in -85..=85 {
+fn standing_looking_level_or_down_the_eye_is_the_eye_it_always_was() {
+    // `clear` is nought with the feet on anything. Looking level or down the
+    // zones' own sphere is the whole of it, at any airborne framing.
+    for p in -85..=0 {
         for aloft in [Fx::ZERO, Fx::ratio(1, 2), Fx::ONE] {
             let pitch = Fx::ratio(p, 360);
             assert_eq!(camera::let_out_share(pitch, aloft, Fx::ZERO), Fx::ZERO);
-            let b = camera::ball(pitch, aloft, Fx::ZERO);
-            // The handover's own radius: the full sphere at level, the head's
-            // from the head lock up.
-            if p >= 10 {
-                assert!(f(b.radius) < 0.3, "{p}°: {:?}", b);
-            }
+            assert_eq!(
+                camera::eye(feet(), look(p as f32), aloft, Fx::ZERO),
+                camera::eye_in_the_zones(feet(), look(p as f32), aloft),
+                "{p} degrees"
+            );
         }
+    }
+}
+
+/// **Standing, looking up is still possible** (2026-12-27, the owner: "the
+/// camera never is inside the floor, but it is still possible to look up").
+/// The arm is not shut onto the head at the handover angle: it is shortened
+/// only as far as keeps the eye `Eye bubble, kept off the floor standing`
+/// off the floor under it, and the eye is never nearer the floor than that.
+#[test]
+fn standing_looking_up_the_arm_comes_in_only_as_far_as_the_floor_needs() {
+    let standing = f(Fx::from_raw(sim::oven::view(
+        sim::oven::ViewKnob::EyeStanding,
+    )));
+    let mut last = f64::MAX;
+    for p in 1..=60 {
+        let at = look(p as f32);
+        let eye = camera::eye(feet(), at, Fx::ZERO, Fx::ZERO);
+        let zones = camera::eye_in_the_zones(feet(), at, Fx::ZERO);
+        let high = f(eye.y) - FEET;
+        // Off the floor, or where the zones had it already.
+        assert!(
+            high >= standing.min(f(zones.y) - FEET) - 0.02,
+            "{p} degrees: the eye is {high} m off the floor"
+        );
+        // Never nearer the head than the zones' own eye.
+        let from_head = dist(eye, V3::new(Fx::ZERO, m(FEET + 1.8), Fx::ZERO)) as f64;
+        let zone_from_head = dist(zones, V3::new(Fx::ZERO, m(FEET + 1.8), Fx::ZERO)) as f64;
+        assert!(from_head >= zone_from_head - 0.01, "{p} degrees");
+        // Out of the head to third person for a modest look up.
+        if p <= 15 {
+            assert!(
+                from_head > 4.0,
+                "{p} degrees: the arm is only {from_head} m"
+            );
+        }
+        // And the arm only shortens as the look goes up.
+        assert!(from_head <= last + 0.05, "{p} degrees: the arm grew");
+        last = from_head;
     }
 }
 
@@ -134,11 +171,18 @@ fn letting_out_never_brings_the_eye_within_the_bubble_of_the_floor() {
             let at = look(p as f32);
             let floor = FEET - c;
             let out = f(camera::eye(feet(), at, Fx::ONE, m(c)).y) - floor;
-            let inside = f(camera::eye(feet(), at, Fx::ONE, Fx::ZERO).y) - floor;
+            let inside = f(camera::eye_in_the_zones(feet(), at, Fx::ONE).y) - floor;
+            // How far the bubble keeps the eye off the floor at this height:
+            // the standing share on the ground, the full bubble from its own
+            // height up.
+            let standing = f(Fx::from_raw(sim::oven::view(
+                sim::oven::ViewKnob::EyeStanding,
+            )));
+            let kept = standing + (bubble() - standing) * (c as f32 / bubble()).min(1.0);
             // Where the zones' own eye was already lower (a body hanging just
             // off the floor, looking up), it stays where the zones put it.
             assert!(
-                out >= bubble().min(inside) - 0.02,
+                out >= kept.min(inside) - 0.02,
                 "{p}° at {c} m: the eye is {out} m off the floor"
             );
         }
