@@ -96,7 +96,7 @@ fn out(u: f32) -> f32 {
     1.0 - (1.0 - u) * (1.0 - u)
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn draw(
     sim: Res<crate::Sim>,
     meals: Res<Meals>,
