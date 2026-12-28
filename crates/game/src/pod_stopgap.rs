@@ -150,6 +150,7 @@ fn hang(
         perceptual_roughness: 0.9,
         ..default()
     });
+    let knot = meshes.add(Sphere::new(0.28).mesh().ico(1).unwrap());
     let (body, stalk, fringe) = (
         meshes.add(lathe(&BODY)),
         meshes.add(Cylinder::new(0.07, 1.0)),
@@ -167,7 +168,14 @@ fn hang(
         // A short stem toward the nearest bough, turned up so it hangs from
         // above, and no longer than the bough is.
         let toward = bough(pod);
-        let length = toward.length().min(STEM_LONGEST);
+        // With no bough in reach (pod C's is 51 m off) it hangs by a short
+        // thin tendril ending in a small knot, not a rope to nowhere.
+        let near_bough = toward.length() <= 20.0;
+        let length = if near_bough {
+            toward.length().min(STEM_LONGEST)
+        } else {
+            2.2
+        };
         let up = (toward.normalize_or(Vec3::Y) + Vec3::Y).normalize_or(Vec3::Y);
         let top = Vec3::Y * BODY[BODY.len() - 1].1;
         commands
@@ -180,11 +188,17 @@ fn hang(
                 Name::new("a pod"),
             ))
             .with_children(|p| {
-                p.spawn((
-                    Mesh3d(stalk.clone()),
-                    MeshMaterial3d(wood.clone()),
-                    rod(top, top + up * length),
-                ));
+                let mut stem = rod(top, top + up * length);
+                if !near_bough {
+                    stem.scale.x = 0.55;
+                    stem.scale.z = 0.55;
+                    p.spawn((
+                        Mesh3d(knot.clone()),
+                        MeshMaterial3d(wood.clone()),
+                        Transform::from_translation(top + up * length),
+                    ));
+                }
+                p.spawn((Mesh3d(stalk.clone()), MeshMaterial3d(wood.clone()), stem));
                 if style.0 == 3 {
                     p.spawn((
                         Skirt,
@@ -216,7 +230,7 @@ fn show(
 ) {
     let w = &sim.cur;
     let there = w.valley.on && sim::underfall::is(w.arena) && !storey.bowl();
-    let me = w.players[0].pos;
+    let me = w.players[sim.local_player()].pos;
     for (pod, mut at, mut seen, kids) in &mut pods {
         let k = pod.0;
         let ripe = there && w.pods[k] == 0;

@@ -97,7 +97,7 @@ mod tests {
     fn it_swells_smoothly_as_you_come() {
         assert_eq!(swell(100.0), 1.0);
         assert!((swell(2.0) - (1.0 + GROWS)).abs() < 1e-6);
-        let mut last = 0.0;
+        let mut last = 1.0;
         for d in (0..60).rev() {
             let s = swell(d as f32);
             assert!(s >= last && s - last < 0.1, "a jump at {d} m");
