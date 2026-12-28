@@ -91,6 +91,9 @@ pub enum Use {
     Tap,
     /// Held to its end.
     Held,
+    /// Held on the third link of a string: the Champion's finisher, not a
+    /// held first or second.
+    Third,
     /// Thrown in the air.
     Air,
     /// Thrown leaving the floor.
@@ -146,6 +149,8 @@ impl Mark {
                 && match self.using {
                     Use::Any => true,
                     Use::Beat => beat,
+                    // A held third is a held link too.
+                    Use::Held => matches!(u, Use::Held | Use::Third),
                     asked => asked == u,
                 }
         })
@@ -170,7 +175,9 @@ pub fn mark_of(class: Class, slot: u8) -> Option<(Click, Use)> {
         if slot as usize >= champion::COUNT || slot == champion::BEAR {
             return None;
         }
-        let using = if champion::is_full(slot) {
+        let using = if champion::is_grand(slot) {
+            Use::Third
+        } else if champion::is_full(slot) {
             Use::Held
         } else if champion::is_aerial(slot) {
             Use::Air
@@ -336,6 +343,11 @@ pub enum Glyph {
     Key(&'static str),
     /// The key tapped, not held.
     Tap(&'static str),
+    /// A key that counts only at the end of a ride (the Dual mage's jump from
+    /// the chain): drawn dark, **pale from `ready` frames before the ride's
+    /// end** so there is time to react, and bright while a press counts
+    /// (`dual::jump_window_open`, the jump's own rule). See [`window_light`].
+    Window(&'static str, u8),
     /// "then": what follows is pressed after, not with.
     Then,
 }
@@ -349,11 +361,35 @@ impl Glyph {
             Glyph::Click(Click::Left) | Glyph::Hold(Click::Left) => Some(Input::LEFT),
             Glyph::Click(Click::Middle) | Glyph::Hold(Click::Middle) => Some(Input::MIDDLE),
             Glyph::Click(Click::Right) | Glyph::Hold(Click::Right) => Some(Input::RIGHT),
-            Glyph::Key("Space") => Some(Input::SPACE),
+            Glyph::Key("Space") | Glyph::Window("Space", _) => Some(Input::SPACE),
             Glyph::Key("Shift") => Some(Input::SHIFT),
             Glyph::Key("W") | Glyph::Tap("W") => Some(Input::W),
-            Glyph::Key(_) | Glyph::Tap(_) | Glyph::Then => None,
+            Glyph::Key(_) | Glyph::Tap(_) | Glyph::Window(..) | Glyph::Then => None,
         }
+    }
+}
+
+/// How a windowed key is lit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Light {
+    /// Nothing to do yet, or the ride is over.
+    Dark,
+    /// Get ready: the window is coming.
+    Ready,
+    /// A press counts now.
+    Bright,
+}
+
+/// **How a windowed key is lit**: `open` is whether a press counts now
+/// (`dual::jump_window_open`), `haul` the frames the ride has left, `ready` the
+/// glyph's lead. Pure, so a test can hold it.
+pub fn window_light(ready: u8, haul: u16, open: bool) -> Light {
+    if open {
+        Light::Bright
+    } else if haul > 0 && haul <= ready as u16 {
+        Light::Ready
+    } else {
+        Light::Dark
     }
 }
 
@@ -458,6 +494,36 @@ impl Mark {
                     "Hold the attack"
                 },
                 &[Hold(Right)],
+            ),
+            (Use::Third, Left) => (
+                "Tap twice, then hold the sword",
+                &[
+                    Glyph::Click(Left),
+                    Then,
+                    Glyph::Click(Left),
+                    Then,
+                    Hold(Left),
+                ],
+            ),
+            (Use::Third, Middle) => (
+                "Tap twice, then hold the hammer",
+                &[
+                    Glyph::Click(Middle),
+                    Then,
+                    Glyph::Click(Middle),
+                    Then,
+                    Hold(Middle),
+                ],
+            ),
+            (Use::Third, Right) => (
+                "Tap twice, then hold the spear",
+                &[
+                    Glyph::Click(Right),
+                    Then,
+                    Glyph::Click(Right),
+                    Then,
+                    Hold(Right),
+                ],
             ),
             (Use::Beat, Left) => (
                 "Press again on the beat",
@@ -577,6 +643,16 @@ impl Course {
             None if self.sections.is_empty() => crate::targetcourses::bare_hints(self.slug),
             None => &[],
         }
+    }
+
+    /// **The target a hint is for**: the first of part `part`'s targets, in the
+    /// table's order, that still stands and is not the crossed one. The bar
+    /// shows only the hint for this one -- never a later target's -- and none
+    /// if it needs none.
+    pub fn next_target(&self, part: u8, stands: impl Fn(usize) -> bool) -> Option<usize> {
+        let in_part = |t: &Target| t.wave == part && !t.wrong();
+        let mut at = self.targets.iter().enumerate();
+        at.find(|(i, t)| in_part(t) && stands(*i)).map(|(i, _)| i)
     }
 
     /// Where a failure in wave `wave` stands the runner, and which way: its

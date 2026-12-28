@@ -184,8 +184,8 @@ to the fuller record. Read the section that bears on the work in hand before bri
   the start need to be made into more of a collapsed rubble pile per our proposed intro"; "introduce the bag system a
   little better"; "I wasn't clear on how to get the morph"; seed pods need "a more obvious way to utilize them for someone
   just touching the game"; "the hole of the waterfall is quite framy ... whole game slows down".
-- **The eight kinds of fun** defined for this game, "so that all design decisions stem from it" (2026-12-28): PROPOSED,
-  not settled. **Creature modes** (rage, in heat, territorial, guarding young) are FLOATED: [roadmap](roadmap.md) 5.
+- **Feel, fun, failure, juice, medals, the rig, the morph, what follows the first hour** (2026-12-28): RULED, on
+  its own page: **[intent/feel-and-fun.md](intent/feel-and-fun.md)**. **Creature modes** (rage, in heat, territorial, guarding young) are FLOATED: [roadmap](roadmap.md) 5.
 - **Structure jump** (2026-12-28): "pick what you think is right per the intent of teaching the player how to play the
   class". Picked: she lands somewhere high, the target close by. **"Testing a finished course is fine"** (no route search).
 

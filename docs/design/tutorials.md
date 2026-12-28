@@ -144,19 +144,20 @@ structure jump** and the double · **exploding a stone** (shards, a burning
 stone, the shatter jump) · **wind through fire** (a burning Gale) · the
 thermal (over a gap) · pushing out of a recovery.
 
-**Blood mage** (11) — premise · thorns (lash, Bramble, Vines, air,
-Thornfall) · spikes (one, a ring, Cascade, Stake, Upheaval) · the scythe
-(Sweep, the third sweep, Reap, Harvest, air, Rising reap) · Q, E and shift
-(Coagulate, a heart, teleport, swim) · *advanced:* fight on your ground ·
-bleed then spike · drink it back · spend your grey · swim and surface ·
-hearts and thralls.
+**Blood mage** (11) — premise · the Red Hand (left click) · the spike
+(middle click) · the scythe (right click: Sweep, the third sweep, the Cast,
+the zip, in the air, Rising reap) · Q, E and Shift · *advanced:* fight on your
+ground · bleed, then spike · drink it back · reap (a plant) · swim and surface
+· hearts and thralls.
 
-**Dual mage** (11) — premise · Dark (the ball floor and air, the hop, Chain
-lightning, Veil) · both at once (Binary, Phase, the Flurry dash, Equinox) ·
-Light (the ball, the Disk ray, Sanctuary) · the keys (Devour, Smite, Abyss,
-Judgement) · *advanced:* switch hands · vent a runaway bar · curse then purge
-· the hop chain · what the lower bar unlocks (blink, second jump, wings) · the
-Flurry dash jump (over a gap).
+**Dual mage** (10) — premise (jump, dodge) · Dark, left click (the strike on
+the floor and in the air, the hop off it, the held storm) · Light, right click
+(the strike, the held lance) · the chain, middle click (the chain, the yank,
+the held ride) · both clicks and the keys (Annihilation, the spring away in
+the air, Abyss, Judgement) · *advanced:* strike, then the big one (both bars a
+third full, a primed hold) · spend a bar · the hop chain (a hop, the rising
+hop) · springs, and both majors · **jump off the chain** (press Space in the
+last six frames of the ride).
 
 **The Bulwark has no hall**: it is not on offer (`class::ROTATION`), and
 putting it back is a table in `tutorial/` and a line in `tutorial::ALL`.

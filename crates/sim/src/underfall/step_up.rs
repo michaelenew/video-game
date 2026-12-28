@@ -1,4 +1,4 @@
-//! **Where a Novice takes its first class** (`World::may_step_up`,
+//! **Where a Novice takes its first class** (`World::may_advance`,
 //! `docs/world/systems/top-reward.md`): the first broken rock by the way out,
 //! [`summit::BROKEN`]`[0]`, a few metres from where the climb comes out. The
 //! rock is the top's own (the Underfall's); this file only reads it, so the

@@ -340,7 +340,7 @@ impl Session {
     /// of the wreck lying within reach).
     pub(crate) fn at_the_offer(&self, args: &[&str]) -> bool {
         self.camp.is_some()
-            && self.w.may_step_up(0)
+            && self.w.can_advance(0)
             && match args {
                 [] => self.w.piece_within_reach(0).is_none(),
                 _ => sim::replay::class_named(&args.join("")).is_some(),
@@ -570,7 +570,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
         out.push_str(&self.camp_held());
         // The stop at the top: the rock while it is in sight and near, and
         // what it offers once stood at it.
-        if self.w.may_step_up(0) {
+        if self.w.can_advance(0) {
             out.push_str(&self.offer_text());
         } else if sim::underfall::is(self.w.arena) {
             let at = sim::underfall::step_up::rock().sub(self.w.map_origin());

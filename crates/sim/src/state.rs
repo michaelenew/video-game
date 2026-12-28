@@ -2574,6 +2574,9 @@ impl World {
             .or_else(|| (0..MAX_PLAYERS).find(free))
     }
 
+    /// NOT AN ADVANCEMENT: a start -- a seat is built, not progressed
+    /// (`crate::advance`).
+    ///
     /// **Somebody joins the fight in progress**, at seat `seat` as `class`:
     /// their fighter stands where a fresh start of this same fight would
     /// stand it -- built, and that one fighter taken from it -- and nobody
@@ -2811,6 +2814,9 @@ impl World {
         )
     }
 
+    /// NOT AN ADVANCEMENT: a developer's and a pre-fight tool -- Tab and the
+    /// pickers (`crate::advance`).
+    ///
     /// This frame's class changes, from both sides: each [`Destination::Class`]
     /// on the wire sets that seat's class, player one's first. `None` if there
     /// were none -- and always while a versus round has the classes locked
@@ -2947,6 +2953,7 @@ impl World {
                 || z.abs().raw() > crate::arena::cm(2000).raw();
             if was[d] != k || outside {
                 let mark = crate::arena::hall::dummy_mark(t.rooms, room);
+                // NOT AN ADVANCEMENT: a hall's dummy is built a class, not given one.
                 // The hall's own class: a dummy is somebody to practise on,
                 // and the clash room's thrusts a spear.
                 let class = Class::Champion;
@@ -3319,6 +3326,10 @@ impl World {
         }
     }
 
+    /// The mechanism of every class change in place: [`World::advance_class`]
+    /// (progression), [`World::recruited`] (a start) and Tab's `recast`
+    /// (a developer tool) are its only callers (`tests/advance.rs`).
+    ///
     /// **Seat `i` becomes `class`, where it stands**, and nobody else is
     /// touched (2026-10-22, from the owner: a class change used to restart
     /// the whole fight, which against people is everybody's round stopping
@@ -3812,7 +3823,9 @@ impl World {
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
-                Some(Destination::Become(class)) => self.stepped_up(i, class),
+                Some(Destination::Become(class)) => {
+                    self.advance_class(i, class);
+                }
                 _ => {}
             }
         }
@@ -11342,23 +11355,7 @@ fn dash_down_the_flurry(p: &mut Player, scene: &Scene) {
 /// the disk, and thrown the frame she breaks it. Earlier than that it is
 /// dropped -- the Reaver's dash jump, word for word. A no-op for everybody else.
 fn bank_the_flurry_jump(p: &mut Player) {
-    let running = p.class == Class::DualMage
-        && p.haul > 0
-        && matches!(
-            p.action,
-            Action::Recovery {
-                kind: moves::dual::FLURRY_DASH,
-                ..
-            }
-        );
-    if !running {
-        return;
-    }
-    let reach = p
-        .haul_speed
-        .mul(DT)
-        .mul(Fx::from_int(t::flurry_jump_buffer() as i32));
-    if p.haul_to.sub(p.pos).len().raw() <= reach.raw() {
+    if dual::jump_window_open(p) {
         dual::bank_dash_jump(p);
     }
 }

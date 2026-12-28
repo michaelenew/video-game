@@ -1,5 +1,46 @@
 # Telling play back so machines can judge it
 
+## What this game does with it (read this first)
+
+**The owner's rulings on this research are [`docs/context/intent/feel-and-fun.md`](../context/intent/feel-and-fun.md)**
+(2026-12-28). They are direction; the rest of this page is evidence. On a matter of fact the research wins
+("Follow the research where there is conflict, not my ideas"); on what this game is for, the rulings win.
+
+**Where the game already does what this page describes** (the owner's own examples, from play, 2026-12-28):
+
+| Principle here | Where it is applied |
+| --- | --- |
+| Challenge gates discovery; nothing is a setpiece | The waterfall climb: "not too punishing but a little sense of risk ... a waterfall you see in the distance is a promise, not a pretty picture" (`docs/world/`, the Underfall). |
+| Curiosity shortens a walk | Underfall animals that turn toward you: "it makes the walk feel shorter as you see what they'll do and try to skirt or fight them". |
+| A verb is met alone before it is mixed | The Recruit holding the Champion's weapons one at a time: "the player gets to touch it in isolation". |
+| Feedback that teaches without words | Damage numbers and the "!" ([`docs/context/first-hour.md`](../context/first-hour.md)): a better hit is seen at once, with no prompt. |
+| A reward read as information, not control | Course medals: finishing is trivial, medals are optional feedback ([`docs/context/first-hour.md`](../context/first-hour.md)). |
+| The alternative is slower, the verb is not forced | Course targets spaced so that walking is clearly worse. |
+| Reach and jump derived by running the code | `sim::fightspace` ([`fight-spaces.md`](fight-spaces.md)). |
+
+**Where the game is weak against it today** (each is owed; state on [`docs/context/roadmap.md`](../context/roadmap.md)):
+
+| Principle here | The weak place |
+| --- | --- |
+| "If it isn't totally obvious, it's too subtle" | The seed pods (a tan pod on a tan trunk); the chain jump's lit key (a thin outline); the morph ("I wasn't clear on how to get the morph"). |
+| Every regularity is read as a sign | Underfall animals evenly spaced "every couple of meters", with no species clusters. |
+| Immediate answer to an action | Feeding the morph shows no change; trophies can be fed before eggs and do nothing. |
+| The cause of a hit is where the player looks | The finisher course's hammer target breaks by the shockwave ring 3.2 m away. |
+| Failure the player can explain, with the fix clear | Not yet checked on any movement course; the rig does not yet say what broke a run. |
+| The narration must read as play, not a log | `crates/tell` reads "very mechanical right now ... a novel it is not", and says nothing of downtime or exploration. |
+| Calibrate the reader against people | No stretch has been rated by the owner yet; readers have not been spot-checked against each other. |
+| A fairness check for every attack | No reaction-limited bot runs against bred creatures' attacks. |
+
+**The second pass (2026-12-28) is [`juice-failure-calibration.md`](juice-failure-calibration.md):** a checklist of
+response channels per action and what a miss must not play; fun as learning against the eight kinds (it fails
+for sensation and pastime); failure and medals; fair and punishing as numbers; published figures from other
+games; the nine schools reduced to five principles (its own synthesis) and the free directions. Most of it
+rests on search excerpts: each claim is tagged.
+
+**How this page is used:** the level, monster and delivery standards point here for the reasons behind their
+rules; a new rule for any of them that comes from this page cites its section. The narration tool's vocabulary
+(`crates/tell/data/`) is built from sections A, B and D.
+
 The best existing knowledge agrees on a small core and argues about almost everything else, and the core is enough to build the narration tool on. Every school that was surveyed, whether it studies control, impact, learning, motivation, level teaching or monster design, says the same three things: the player must be able to see what to do, must see at once what their action did, and must be able to own the outcome, including a failure. A confirmation pass on 2026-12-28 read about fifty of the primary pages directly, and those three agreements survived it with exact wording and, for the third, with numbers from the one study behind it. The pass also corrected the earlier version of this report in places that matter: the Halo playtest figures were wrong, one Platinum article was misattributed, Koster's model nests where the notes said it could not, Cook's learning states and his meaning of burnout were misremembered, Hayashida never said a first use must be safe, and the idea that a sequence of verbs is a story turns out to be published, in Hayashida's own words, and is not a gap this project would be filling. Beyond the core, the sources still do not support one scale from bad feel to good feel. They support a handful of target profiles that pull the same levers in opposite directions, so a feel word is only useful when it is tied to a cause that can be measured or described and to the profile being aimed at. Two sections are new: one on the eight kinds of fun as a way to name what this game is for, and one on creature states such as rage and tiredness, where the confirmed sources agree that a state must be discrete, announced on its own, and far louder than its designer thinks. The published evidence still supports using an AI reader to rank and compare stretches of play and does not support using one to give an absolute verdict on enjoyment, so the tool should be built to compare and should be calibrated against stretches the owner has rated.
 
 ## About fifty primary pages have now been read; the rest is still excerpt or recollection

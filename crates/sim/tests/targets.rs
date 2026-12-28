@@ -181,6 +181,11 @@ fn a_use_is_told_apart() {
     assert!(held.takes(mark_of(Class::Champion, c::SHOCKWAVE), false));
     assert!(held.takes(mark_of(Class::Champion, c::METEOR), false));
     assert!(!held.takes(mark_of(Class::Champion, c::HAMMER_GROUND), false));
+    // Only a third link held is the finisher: the held first is not.
+    let third = Mark::of(Click::Middle, Use::Third);
+    assert!(third.takes(mark_of(Class::Champion, c::METEOR), false));
+    assert!(!third.takes(mark_of(Class::Champion, c::SHOCKWAVE), false));
+    assert!(!third.takes(mark_of(Class::Champion, c::HAMMER_GROUND), false));
     let up = Mark::of(Click::Right, Use::Takeoff);
     assert!(up.takes(mark_of(Class::Champion, c::POLE_DRIVE), false));
     assert!(!up.takes(mark_of(Class::Champion, c::AIR_SPEAR), false));
@@ -433,4 +438,98 @@ fn a_fall_sends_you_back_to_the_checkpoint() {
     assert!(p.pos.y.raw() >= Fx::from_int(3).raw(), "back on the top");
     let (left, all) = (w.critters[3].health, course.targets[3].blows as i16);
     assert_eq!(left, all);
+}
+
+/// **The bar shows the next target's hint and no later one's.** `next_target`
+/// is the first target of the part that stands, in the table's order, and not
+/// the crossed one; and every hint is for a target that can be the next one
+/// (one of its own part's, not crossed), or it would never show.
+#[test]
+fn a_hint_is_for_a_target_that_can_be_next() {
+    use sim::targetcourses::COURSES;
+    for course in COURSES.iter() {
+        let parts = course.sections.len().max(1);
+        for part in 0..parts {
+            let part = part as u8;
+            // Break the part's targets one at a time, in the table's order.
+            let mine: Vec<usize> = (0..course.targets.len())
+                .filter(|&i| course.targets[i].wave == part && !course.targets[i].wrong())
+                .collect();
+            let mut broken = vec![false; course.targets.len()];
+            for &i in &mine {
+                let next = course.next_target(part, |j| !broken[j]);
+                assert_eq!(next, Some(i), "{} part {part}: next", course.slug);
+                broken[i] = true;
+            }
+            assert_eq!(
+                course.next_target(part, |j| !broken[j]),
+                None,
+                "{} part {part}: none left",
+                course.slug
+            );
+            for hint in course.hints(part) {
+                assert!(
+                    mine.contains(&(hint.before as usize)),
+                    "{} part {part}: the hint {:?} is before target {}, which is never the next one",
+                    course.slug,
+                    hint.name,
+                    hint.before
+                );
+            }
+        }
+    }
+}
+
+/// **A send-back must not send her back again**: the checkpoint of a part with
+/// a fall rule stands her on ground that is not below the line, or the part
+/// fails on the very next frame, for ever. Every course, every part.
+#[test]
+fn a_checkpoint_does_not_fail_its_own_fall_rule() {
+    for (n, course) in sim::targetcourses::COURSES.iter().enumerate() {
+        let w = World::yard([course.class], n);
+        for (part, section) in course.sections.iter().enumerate() {
+            for fail in section.fails {
+                let targets::Fail::Below(line) = *fail else {
+                    continue;
+                };
+                let (at, _) = course.checkpoint(part as u8);
+                let floor = w.terrain().ground_under(at);
+                assert!(
+                    floor.raw() >= Fx::ratio(line as i32, 100).raw(),
+                    "{} part {part}: the checkpoint stands on ground {} m high, below its {line} cm line",
+                    course.slug,
+                    floor.to_f32_for_render()
+                );
+            }
+        }
+    }
+}
+
+/// The hint's lead is longer than the window it leads, and a key is lit in
+/// three stages: dark, pale in the lead, bright while a press counts.
+#[test]
+fn the_chain_jump_hint_leads_the_window() {
+    use sim::targets::{Glyph, Light, window_light};
+    let course = targets::course(targets::named("chain_jump").unwrap());
+    let leads: Vec<u8> = course
+        .sections
+        .iter()
+        .flat_map(|s| s.hints.iter())
+        .flat_map(|h| h.inputs.iter())
+        .filter_map(|g| match g {
+            Glyph::Window(_, ready) => Some(*ready),
+            _ => None,
+        })
+        .collect();
+    assert!(!leads.is_empty());
+    for ready in leads {
+        assert!(ready as u16 > sim::tuning::flurry_jump_buffer());
+    }
+    assert_eq!(window_light(12, 0, false), Light::Dark);
+    assert_eq!(window_light(12, 13, false), Light::Dark);
+    assert_eq!(window_light(12, 12, false), Light::Ready);
+    assert_eq!(window_light(12, 8, false), Light::Ready);
+    assert_eq!(window_light(12, 7, true), Light::Bright);
+    assert_eq!(window_light(12, 1, true), Light::Bright);
+    assert_eq!(window_light(12, 0, false), Light::Dark);
 }
