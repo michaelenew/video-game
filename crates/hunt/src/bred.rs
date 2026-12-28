@@ -521,7 +521,11 @@ pub struct Fight {
     /// The first hunt's animal only: recoveries of its own moves in which a blow
     /// landed in full (`world::open`), and the frames it was guarded.
     pub openings: u32,
+    /// Recoveries it offered, struck in or not.
+    pub offered: u32,
     pub guarded_frames: u32,
+    /// The longest run of frames with neither a warning to answer nor an opening.
+    pub longest_dead: u32,
     pub frames: u32,
     /// Health the creature began with and ended with.
     pub creature_health: (i32, i32),
@@ -627,6 +631,8 @@ pub fn play_from(
     // fighter's health as it began.
     let mut open: Option<(usize, bool, i32, bool)> = None;
     let mut in_opening = false;
+    let mut dead = 0u32;
+    let mut was_open = false;
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         plan.watch(&w);
         let input = plan.act(&w);
@@ -713,6 +719,15 @@ pub fn play_from(
             if !open {
                 fight.guarded_frames += 1;
             }
+            let warning = l.act == 3
+                && world::moves_of(kind).0[l.index as usize]
+                    .is_some_and(|m| i32::from(l.act_a) < m.startup);
+            dead = if open || warning { 0 } else { dead + 1 };
+            fight.longest_dead = fight.longest_dead.max(dead);
+            if open && !was_open {
+                fight.offered += 1;
+            }
+            was_open = open;
             if open && hurt && !in_opening {
                 fight.openings += 1;
             }

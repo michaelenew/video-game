@@ -533,14 +533,19 @@ impl Brain {
             && me
                 .striking()
                 .is_none_or(|(spec, frame, _)| frame >= spec.startup + spec.active);
-        if !spent && self.base & OWES == 0 {
+        // (`nearest` is the truth, the flat distance to the nearest fighter
+        // from its middle; what it believes lags a glance behind.)
+        let afar = nearest.is_some_and(|d| d.sub(self.extent.nose) > tuning::first_rouse_range());
+        // Standing idle and shot from afar is no different from resting so.
+        let shot = afar
+            && me.idle()
+            && i32::from(self.base & 0x1f) * max / 31 - health > 0
+            && self.base & OWES == 0;
+        if !spent && !shot && self.base & OWES == 0 {
             self.base = share(health);
             return None;
         }
         let shake = me.kind_at(MoveKind::Shake)?;
-        // (`nearest` is the truth, the flat distance to the nearest fighter
-        // from its middle; what it believes lags a glance behind.)
-        let afar = nearest.is_some_and(|d| d.sub(self.extent.nose) > tuning::first_rouse_range());
         if self.base & OWES == 0 {
             let was = i32::from(self.base & 0x1f) * max / 31;
             let lost = Fx::from_int(was - health);

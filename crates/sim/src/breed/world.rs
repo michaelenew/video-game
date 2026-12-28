@@ -2284,10 +2284,10 @@ impl Pool {
             if homes::is_first_hunt_kind(l.kind as usize) && l.alive() {
                 let mark = home_flat(homes::FIRST_HUNT, map_origin);
                 let reach = tuning::first_hunt_left();
-                // (Nor while one is still within its charge of it: a fight
+                // (Nor while one is still within its leash of it: a fight
                 // drawn off its mark is a fight.)
                 let at = l.pos();
-                let by = tuning::first_charge_from();
+                let by = tuning::first_hunt_leash();
                 if !fighters.iter().any(|f| {
                     crate::math::wide_flat_dist(f.at, mark) <= reach
                         || crate::math::wide_flat_dist(f.at, at) <= by
