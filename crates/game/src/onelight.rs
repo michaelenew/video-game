@@ -111,9 +111,16 @@ type Fills<'w, 's> = Query<
     (With<Skylight>, Without<Sun>),
 >;
 
+type Suns<'w, 's> = Query<
+    'w,
+    's,
+    (&'static DirectionalLight, &'static mut Visibility),
+    (With<Sun>, Without<Skylight>),
+>;
+
 fn keep_one(
     mut kept: Local<Kept>,
-    mut suns: Query<(&DirectionalLight, &mut Visibility), (With<Sun>, Without<Skylight>)>,
+    mut suns: Suns,
     mut fills: Fills,
     mut ambient: ResMut<AmbientLight>,
 ) {

@@ -827,14 +827,14 @@ fn walk_off(w: &mut World, who: (Class, bool), from: V3, to: V3) -> Result<i32, 
                     f(b.z) - 640.0
                 );
             }
-            return Ok((full - pl.health) as i32);
+            return Ok(full - pl.health);
         }
     }
     let pl = &w.players[0];
     if pl.ledge.is_some() {
         Err(format!("left hanging at {:?}", pl.pos))
     } else if !fell {
-        Ok((full - pl.health).max(0) as i32)
+        Ok((full - pl.health).max(0))
     } else {
         Err(format!("still falling at {:?}", pl.pos))
     }

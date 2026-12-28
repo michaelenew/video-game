@@ -635,8 +635,8 @@ fn burst(w: &mut World, m: &mut Monster, i: usize) -> bool {
 /// The hatch's splash: whoever is standing under a sac as it bursts.
 fn splash(w: &mut World, at: V3) {
     let a = SPECIES.attack(super::HATCH);
-    for i in 0..MAX_PLAYERS {
-        let p = w.players[i];
+    for q in w.players.iter_mut() {
+        let p = *q;
         if p.health <= 0 || p.untouchable() || p.aboard() {
             continue;
         }
@@ -653,7 +653,7 @@ fn splash(w: &mut World, at: V3) {
             V3::from_turns(Fx::ZERO)
         };
         state::apply_hit(
-            &mut w.players[i],
+            q,
             Hit {
                 damage: a.damage,
                 hitstun: a.hitstun,
@@ -1018,8 +1018,8 @@ fn line_strikes(w: &mut World, m: &Monster, from: V3) {
     let mut struck = w.lore.word(word::LINE_STRUCK);
     // Heights over her own cave's floor, wherever the world's frame is.
     let floor = w.den().off.y;
-    for i in 0..MAX_PLAYERS {
-        let p = w.players[i];
+    for (i, q) in w.players.iter_mut().enumerate() {
+        let p = *q;
         if struck & 1 << i != 0 || p.health <= 0 || p.untouchable() {
             continue;
         }
@@ -1039,7 +1039,7 @@ fn line_strikes(w: &mut World, m: &Monster, from: V3) {
             p.facing.dot(dir.scale(Fx::ONE.neg())).raw() >= crate::tuning::guard_arc_cos().raw();
         let guarding = !a.unblockable && p.action.guarding() && facing_it;
         state::apply_hit(
-            &mut w.players[i],
+            q,
             Hit {
                 damage: a.damage,
                 hitstun: a.hitstun,
@@ -1121,8 +1121,8 @@ fn strands(w: &mut World) {
             crate::hazard::clear(&mut w.lore, i);
             continue;
         }
-        for who in 0..MAX_PLAYERS {
-            let p = w.players[who];
+        for q in w.players.iter_mut() {
+            let p = *q;
             if p.health <= 0
                 || p.crouching
                 || !p.grounded
@@ -1141,7 +1141,7 @@ fn strands(w: &mut World) {
             }
             let dir = math::wide_normalized(V3::new(p.vel.x, Fx::ZERO, p.vel.z));
             state::apply_hit(
-                &mut w.players[who],
+                q,
                 Hit {
                     damage: Knob::TripDamage.raw(),
                     hitstun: Knob::TripStagger.raw().max(0) as u16,

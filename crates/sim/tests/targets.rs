@@ -250,8 +250,10 @@ fn the_clock_and_the_restart() {
     assert_eq!((p.pos.x, p.pos.z), (mark.x, mark.z));
     // Backspace is the same thing here, and next and previous go round.
     let word = |w: &mut World, t: Travel| {
-        let mut i = Input::default();
-        i.travel = t;
+        let i = Input {
+            travel: t,
+            ..Default::default()
+        };
         w.advance([i]);
         w.standing_course().unwrap().number
     };
@@ -281,8 +283,10 @@ fn a_watcher_counts_for_nothing() {
     }
     assert!(w.critters[0].alive(), "a watcher's blow counted");
     assert_eq!(w.players[0].health, health);
-    let mut take = Input::default();
-    take.travel = Travel::RESTART;
+    let take = Input {
+        travel: Travel::RESTART,
+        ..Default::default()
+    };
     w.advance([Input::default(), take]);
     assert_eq!(w.standing_course().unwrap().runner, 0);
 }

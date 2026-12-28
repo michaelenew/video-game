@@ -36,8 +36,9 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 ## 3. Owed: agreed or asked for by the owner, no order
 
 - **The creature moves under the earth as the player crosses the Underfall** (the owner, 2026-12-27; NOT BUILT in
-  the Underfall; NEXT after the first hunt and the courses: "another piece we need to bring in after the first hunt
-  and courses are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
+  the Underfall; part of the first hour, which is the objective: "the monster under the underfall that is part of gameplay";
+  in order after the first hunt and the courses: "another piece we need to bring in after the first hunt and courses
+  are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
   through carved new hills into the terrain". The parts exist behind developer switches for the paused intro
   (`--quarry`, `--heave`: [first-hour/intro-scene.md](first-hour/intro-scene.md)); nothing places them in the
   Underfall, and what is built cracks ground into plates along a fixed line, it does not raise a new hill.
@@ -116,3 +117,4 @@ course); they are not repeated here.
 | Hearth and the valley as the place to build on | SCRAP (2026-12-26): "Hearth sucks" | [places.md](places.md) |
 | Thrown debris on hits | Ruled out 2026-12-25: the owner found it ugly | [hits](../world/hits/README.md) |
 | Sizing any movement section to the Bulwark | Ruled out (2026-10-20); "not a real class" | `CLAUDE.md` |
+- **Refactoring the hot spots** (one declaration per knob, a course declared in one place, moves per class): QUEUED until after the playtest's feedback, by the owner 2026-12-28; the list is [code-health.md](code-health.md).

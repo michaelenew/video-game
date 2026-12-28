@@ -237,9 +237,8 @@ fn faults(g: &Genome) -> Vec<String> {
             let mut lo = f32::MAX;
             let mut hi = f32::MIN;
             for &i in &walks {
-                for s in 0..2 {
+                for (s, &foot) in d.feet[i].iter().enumerate() {
                     let Some(l) = leg(i, s) else { continue };
-                    let foot = d.feet[i][s];
                     if foot.lift == Fx::ZERO {
                         let fl = f(p.limb[i]) * 0.15;
                         lo = lo.min(l[2][0] - fl);

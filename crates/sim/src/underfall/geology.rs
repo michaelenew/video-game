@@ -454,10 +454,13 @@ pub fn lift(x: i32, z: i32) -> i32 {
     (up - hang) * (1000 - ease(edge)) / 1000
 }
 
+/// One standing: where, how long its longest shard, and which way it leans.
+pub type Crystal = ((i32, i32), u8, (i32, i32));
+
 /// **What stands on the cracks**: `(x, z)` centimetres, the longest shard in
 /// metres, and which way it leans off straight down (hundredths of a metre
 /// each metre, `x` and `z`): away from the great one it stands by.
-pub fn crystals() -> Vec<((i32, i32), u8, (i32, i32))> {
+pub fn crystals() -> Vec<Crystal> {
     let mut out = Vec::new();
     for (g, great) in GREAT.iter().enumerate() {
         let ((x, z), size) = (great.at, great.size);
@@ -561,7 +564,7 @@ pub fn crystals() -> Vec<((i32, i32), u8, (i32, i32))> {
 /// **Small ones strung along the cracks**, thick by a great crystal and
 /// thinning away from it, so that the eye can go down a crack from one light to
 /// the next; and all the way down the long seam.
-fn string(out: &mut Vec<((i32, i32), u8, (i32, i32))>) {
+fn string(out: &mut Vec<Crystal>) {
     for k in 0..CRACKS.len() {
         let line = line(k);
         // Where along it the great ones stand.

@@ -381,8 +381,8 @@ fn finger(s: &Shape, which: usize, i: usize, part: usize, ground: &Terrain) -> O
         let a = OPEN[n] + (SHUT[n] - OPEN[n]) * shut - 0.45 * slack;
         (Vec3::Y * a.cos() + inward * a.sin() + skew).normalize()
     };
-    for n in 0..part {
-        at += way_of(n) * (LONG[n] * tall);
+    for (n, long) in LONG.iter().enumerate().take(part) {
+        at += way_of(n) * (long * tall);
     }
     let thick_here = thick * THICK[part];
     let mut way = way_of(part);
@@ -515,7 +515,7 @@ fn shard(s: &Shape, k: usize, ground: &Terrain) -> Option<Transform> {
         return None;
     }
     let turn = std::f32::consts::TAU * (k as f32 + 0.6 * scatter(k, 41)) / SHARDS as f32;
-    let out = Vec3::from(s.along) * turn.cos() + s.side * turn.sin();
+    let out = s.along * turn.cos() + s.side * turn.sin();
     // Outside the fingers' roots.
     let r = if s.big {
         4.6

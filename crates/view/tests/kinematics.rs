@@ -324,9 +324,9 @@ fn one_pose_plays_on_every_build() {
         let s = skeleton::skeleton_for(class);
         let skin = skeleton::solve(&s, &pose);
         for j in JOINTS {
-            for k in 0..3 {
+            for v in &skin.origin[j.index()][..3] {
                 assert!(
-                    skin.origin[j.index()][k].is_finite(),
+                    v.is_finite(),
                     "{} on {}: not a number",
                     j.name(),
                     class.name()

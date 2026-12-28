@@ -90,11 +90,11 @@ pub fn drive(g: &Genome, q: &Posture, base: Drive, u: Fx, rise: Fx, rates: &Rate
             ph.rear_foot
         };
         let share = foot.sub(raised).div(standing);
-        for side in 0..2 {
-            d.feet[i][side].lift = share;
+        for foot in d.feet[i].iter_mut() {
+            foot.lift = share;
             // Feet go with the body: they stand under the hips, not where
             // the walk had them.
-            d.feet[i][side].forward = Fx::ZERO;
+            foot.forward = Fx::ZERO;
         }
     }
     d

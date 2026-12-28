@@ -1363,9 +1363,9 @@ impl Tally for VeilTally {
             }
         }
         // Mottling.
-        for r in 0..vs::REGIONS {
-            if self.mottled_at[r].is_none() && fight::mottled(&now, r) {
-                self.mottled_at[r] = Some(after.frame);
+        for (r, at) in self.mottled_at.iter_mut().enumerate().take(vs::REGIONS) {
+            if at.is_none() && fight::mottled(&now, r) {
+                *at = Some(after.frame);
             }
         }
         if matches!(now.doing, Doing::Toppled { .. }) && !matches!(was.doing, Doing::Toppled { .. })

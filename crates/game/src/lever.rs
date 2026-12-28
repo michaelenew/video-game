@@ -486,6 +486,8 @@ const SLABS: usize = 7;
 /// **The slabs prised up at the lips**: hard pieces of the plate's own colour
 /// standing off it, thrown up on the wrench, and fallen back into it once she
 /// has gone. `up` is how far they are up, `there` how much is left of them.
+// A drawing helper: every argument is a different measure of one plate.
+#[allow(clippy::too_many_arguments)]
 fn slabs(
     sketch: &mut Sketch,
     eye: Vec3,

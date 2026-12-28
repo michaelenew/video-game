@@ -783,8 +783,8 @@ fn every_way_off_the_climb_costs_seconds_and_no_health() {
                     let at = at_stone(&w, k);
                     put(&mut w, 0, at);
                     idle(&mut w, 2);
-                    if from.starts_with('R') {
-                        lit_rest = Some(from[1..].parse::<usize>().unwrap());
+                    if let Some(rest) = from.strip_prefix('R') {
+                        lit_rest = Some(rest.parse::<usize>().unwrap());
                     }
                     (from, w)
                 }
@@ -985,7 +985,7 @@ const ENDS: u32 = 240;
 fn the_way_back_goes_round_every_stone() {
     println!("rest | caught | frames | body in | long s | eye in by look (frames) | worst run");
     let mut bad = Vec::new();
-    for k in 0..RESTS.len() {
+    for (k, stone) in RESTS.iter().enumerate() {
         let stood = lit(None, 1, k);
         let (mut caught, mut frames, mut through, mut longest) = (0, 0, 0, 0);
         let mut eye = [0u32; 8];
@@ -995,7 +995,7 @@ fn the_way_back_goes_round_every_stone() {
                 for up in [-22, -10, -1, 6, 30] {
                     let mut w = stood.clone();
                     let way = V3::from_turns(Fx::ratio(d, 32));
-                    let far = Fx::from_raw((RESTS[k].reach + out * 100) * 65536 / 100);
+                    let far = Fx::from_raw((stone.reach + out * 100) * 65536 / 100);
                     let at = rest(&w, k).add(way.scale(far)).add(V3::new(
                         Fx::ZERO,
                         Fx::from_int(up),
@@ -1135,7 +1135,7 @@ fn slowness() -> u32 {
 fn the_way_back_costs_little_with_two_drawn() {
     let (mut begin, mut ordinary, mut n, mut sum) = (0, 0, 0u64, 0u64);
     let mut rechosen = 0;
-    for k in 0..RESTS.len() {
+    for (k, stone) in RESTS.iter().enumerate() {
         let mut stood = lit(None, 2, k);
         let at = rest(&stood, k);
         put(&mut stood, 1, at);
@@ -1145,7 +1145,7 @@ fn the_way_back_costs_little_with_two_drawn() {
                 let mut w = stood.clone();
                 for i in 0..2 {
                     let way = V3::from_turns(Fx::ratio(d + 8 * i as i32, 16));
-                    let far = Fx::from_raw((RESTS[k].reach + 100) * 65536 / 100);
+                    let far = Fx::from_raw((stone.reach + 100) * 65536 / 100);
                     let at = rest(&w, k).add(way.scale(far)).add(V3::new(
                         Fx::ZERO,
                         Fx::from_int(up),
