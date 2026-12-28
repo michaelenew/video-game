@@ -30,10 +30,10 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | --- | --- | --- |
 | Generator: genome, builder, posture, shape, crossing, search, verdict | BUILT | [generator](creatures/generator.md) |
 | The baked table `bred::TABLE`, 66 rows (33 Underfall, 31 Wood, 2 stand-ins) | BUILT, out of date with the search (below) | `crates/sim/src/breed/bred.rs` |
-| Bred creatures in the world: pool, four awake, homes, brains, swarms, chases, wounds | BUILT | [generator](creatures/generator.md#in-the-world) |
+| Bred creatures in the world: pool, eight awake, homes, brains, swarms, chases, wounds | BUILT | [generator](creatures/generator.md#in-the-world) |
 | Ecology: food web, head counts, dens and feeding grounds | BUILT, rates are guesses | [ecology.md](../world/creatures/generator/ecology.md) |
 | Knots: the Underfall's 33 kinds: 6 knots of one role (a swarm and its cousins, not a family by body or colour), 70 m or more apart; the rest are lone | ON BRANCH `wt/clusters` 2026-12-28 | `crates/sim/src/breed/homes.rs` `KNOTS`, `KNOT_HOMES`; [before and after](../world/creatures/generator/into-the-world.md#knots-2026-12-28) |
-| OWED (next window, one piece of work, 2026-12-28): re-choose each knot's members by body plan and colour so a walker reads "a family" (about 2 h; today they share a role, not a look), together with the owner's open question on real packs (two or three lairs of one kind: needs a second record and a second set of dead bits, 504 of the 512 bytes, and a pack of three plus cousins is more than the four awake) | OWED | [`docs/world/status/underfall.md`](../world/status/underfall.md) |
+| OWED (next window, one piece of work, 2026-12-28): re-choose each knot's members by body plan and colour so a walker reads "a family" (about 2 h; today they share a role, not a look), together with the owner's open question on real packs (two or three lairs of one kind: needs a second record and a second set of dead bits; three plus cousins can exceed the eight awake) | OWED | [`docs/world/status/underfall.md`](../world/status/underfall.md) |
 | Flesh pass: muscle, haunches, bellies, necks, muzzles on the hit boxes | BUILT, 24 of the rows | [drawing](creatures/drawing.md#flesh) |
 | Grown skins (one smooth body over the boxes) | BUILT for rows 3, 4, 7, 17, 24, 25, 26, 29, 31; others draw as boxes | [drawing](creatures/drawing.md#grown-skin) |
 | Coats and colour from genes | BUILT | `crates/look/src/brood.rs`, [drawing](creatures/drawing.md) |
@@ -65,8 +65,8 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 - **Skins are per row too** (`BAKED` in `crates/game/src/bredskin.rs`); any other body draws as painted boxes, so a
   picture of a new genome on the working line does not show what an animal could look like.
 - **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
-- All 33 Underfall kinds are stocked; four are awake at once.
-- The bred pool's size is not measured: about 512 B by hand from the structs, and the tests cap it at 512, so there may be no room for another field.
+- All 33 Underfall kinds are stocked; eight are awake at once. Kind 9's three-member pack is centred on its east-grazer knot home; `home()` also resolves the other knot homes.
+- The bred pool is 976 B with eight awake, capped at 1 KiB by `tests/bred_world.rs`; adding another field may exceed the grant.
 
 ## Open streams
 

@@ -354,6 +354,9 @@ pub fn home(kind: usize) -> (i32, i32) {
     if let Some(r) = pack_of(kind) {
         return PACKS[r].home_of(0);
     }
+    if let Some(s) = KNOT_HOMES.iter().find(|s| s.0 == kind) {
+        return s.1;
+    }
     match SETTLED.iter().find(|s| s.0 == kind) {
         Some(s) => s.1,
         None => super::ecology_baked::PLACED[kind].home,
@@ -400,7 +403,9 @@ pub const RING: [(i32, i32); PACK_MOST] = [(0, 0), (4, 0), (-4, 0), (0, 4), (0, 
 pub const PACKS: [PackRow; 1] = [PackRow {
     kind: 9,
     count: 3,
-    centre: (-48, 132),
+    // Kind 9 is the middle of the east grazers' knot; member zero sleeps
+    // on its marked home and the other pack members ring it.
+    centre: (102, 150),
     dial: [6, 8, 10, 0, 0],
     flags: [0, FLAG_FEMALE, FLAG_YOUNG, 0, 0],
 }];
