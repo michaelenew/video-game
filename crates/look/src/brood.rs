@@ -351,7 +351,11 @@ pub fn coats() -> &'static [Coat] {
 /// neighbours to be told apart from, so its colour is simply its own.
 pub fn coat_of_genome(g: &Genome) -> Coat {
     // The fingerprint's bits spread (a multiply and the high end), so near genomes differ.
-    let f = g.fingerprint().wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 24;
+    // Only what the body is, not how it is dressed: the menace and flesh genes
+    // are looks, and a body that gets one keeps its colour.
+    let mut key = *g;
+    key.menace = sim::breed::Menace::NONE;
+    let f = key.fingerprint().wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 24;
     let hue = (f % 36) as f32 / 36.0;
     let light = 0.42 + ((f >> 8) % 5) as f32 * 0.06;
     let chroma = 0.06 + ((f >> 16) % 4) as f32 * 0.01;

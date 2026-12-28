@@ -149,3 +149,18 @@ for); whether the generator has since been changed to produce it (and the commit
   - *Front-heavy build:* `stand::front_heavy` (dev knob `BredFrontHeavy` 1.0) for a frilled body: fore pairs' girth x 1.25 (0.621 to 0.776 of the body), hind pairs' length x 0.83 (0.341 to 0.284) and girth x 0.75 (0.670 to 0.503), and a menace `hump` of 2: the shoulders box is deeper and raised (its top 0.90 to 1.66 in the trunk's local frame), the haunch box lower (0.41 to -0.02), so the back slopes to the hips. The genes that carry it already exist (`limbs[station].length/girth`, `menace.hump`); only the setting is new, and it is applied to the stand pick, not to the genome table. For a generator to make it again, a "front-heavy charger" is hump 2 plus fore girth > hind girth by a third plus hind length < fore.
 - **Reading:** the owner's charger is a body plan: horns on the brow, a collar standing up, shoulders over hips. A rule for movers that charge should set those together.
 - **Owed (not built):** "may rear and slam": a possible move after the charge, in the fight's move list; see `surface.md`.
+
+### 2026-12-28 · 33:5 after the owner's "tilt and horns only"
+- **Body:** 33:5, grown, flesh by rule. After6 was the state the owner liked ("probably fine"); after7 added a front-heavy
+  build (`BredFrontHeavy` 1.0) the owner never asked for, and the animal and its colour changed.
+- **Judgment (the owner):** "All you were supposed to do was lower its head and frill, as in tilt them down, and add
+  horns. This doesn't even look like the same animal ... one number tweak (head pitch) and a few minor inclusions for
+  horns ... And no color change."
+- **Hand change, as numbers:** `BredFrontHeavy` 1.0 to 0 (off); `BredHeadCarry` 0.05 to 0.063 turns (head centre
+  about 0.10 m lower, 2.73 to 2.63 m); `BredCollarLean` 0.07 to 0 (the plate stands vertical); a brow pair of horns
+  on a collared body with no horn genes (horns 1, `horn_len` 3, `horn_rise` 2, `horn_out` 1; about 1.72 m each, 0.4 of the
+  head's half-size thick), pale and hard-joined; `BredFang` 0.
+- **Reading:** a judgment about one trait must change only that trait: a body plan knob must never default on for a
+  stood pick. The coat is derived from the genome's fingerprint, so any new gene recolours every animal: a generator
+  fault to mend by rule later (the coat should come from the genes that mean colour or habitat, not from all of them).
+  Until then `coat_of_genome` hashes the genome with the menace genes cleared.

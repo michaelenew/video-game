@@ -506,7 +506,9 @@ fn paint_some(
             && sim::breed::stand::pick_of(kind) > 0
         {
             // A dev pick has a coat of its own genome's, not its row's.
-            brood::coat_of_genome(world::genome_of(kind))
+            brood::coat_of_genome(
+                sim::breed::stand::raw_for(kind).unwrap_or_else(|| world::genome_of(kind)),
+            )
         } else {
             coats[world::row_of(kind).min(ALL - 1)]
         };

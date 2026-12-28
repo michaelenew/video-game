@@ -378,7 +378,18 @@ fn front_heavy(g: &Genome) -> Genome {
 /// Every pick, built once.
 fn all() -> &'static [Genome] {
     static ALL: std::sync::OnceLock<Vec<Genome>> = std::sync::OnceLock::new();
-    crate::lazy::table(&ALL, || {
+    crate::lazy::table(&ALL, || picks().iter().map(front_heavy).collect())
+}
+
+/// The picks as they were drawn, before any look is set on them: what a coat is
+/// worked out from, so a body that gets a new look gene keeps its colour.
+fn raw() -> &'static [Genome] {
+    static RAW: std::sync::OnceLock<Vec<Genome>> = std::sync::OnceLock::new();
+    crate::lazy::table(&RAW, picks)
+}
+
+fn picks() -> Vec<Genome> {
+    {
         let mut v: Vec<Genome> = Vec::new();
         for (i, e) in super::bred::TABLE.iter().enumerate() {
             if e.place == 0 && e.name.is_empty() && i < super::world::KINDS {
@@ -402,12 +413,18 @@ fn all() -> &'static [Genome] {
                 .iter()
                 .map(|g| if metres > 0 { at_length(g, metres) } else { *g }),
         );
-        v.iter().map(front_heavy).collect()
-    })
+        v
+    }
 }
 
 /// The genome a kind shows if it has a pick.
 pub fn genome_for(kind: usize) -> Option<&'static Genome> {
     let n = pick_of(kind);
     (n > 0).then(|| all().get(n as usize - 1)).flatten()
+}
+
+/// The genome a kind shows if it has a pick, as drawn (its coat's key).
+pub fn raw_for(kind: usize) -> Option<&'static Genome> {
+    let n = pick_of(kind);
+    (n > 0).then(|| raw().get(n as usize - 1)).flatten()
 }

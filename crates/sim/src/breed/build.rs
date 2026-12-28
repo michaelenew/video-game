@@ -799,7 +799,7 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let menace = if flesh::collared(g) && g.menace.horns == 0 {
         super::Menace {
             horns: 1,
-            horn_len: 2,
+            horn_len: 3,
             horn_rise: 2,
             horn_out: 1,
             ..g.menace
@@ -1246,7 +1246,7 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                 // Thicker on a collared body's charging pair: a thin dark spike
                 // does not read at a fighter's distance.
                 let thick = if flesh::collared(g) {
-                    fx(3, 10)
+                    fx(2, 5)
                 } else {
                     fx(1, 5)
                 };

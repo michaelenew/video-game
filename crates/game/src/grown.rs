@@ -972,7 +972,10 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             hi: a.max(b) + r,
         }
     };
+    // Which of `digits` are each hard part's, to paint them as that part.
+    let mut hard_digits: Vec<(usize, std::ops::Range<usize>)> = Vec::new();
     for &i in &hard {
+        let first = digits.len();
         let s = sp.shape(i);
         let (a, b) = (fx3(s.min), fx3(s.max));
         let half = ((b - a) * 0.5).max(Vec3::splat(0.005));
@@ -1008,6 +1011,7 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             let dir = (b - a).normalize_or_zero();
             digits.push(capsule(a, b - dir * reach.min((b - a).length() * 0.5), r));
         }
+        hard_digits.push((i, first..digits.len()));
     }
     // A dog's paw on every leg (`horns::paws`): the palm, and each toe a
     // knuckle that arches up and a pad that comes down to the floor.
@@ -1649,6 +1653,12 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
         }
         for e in pick.iter_mut() {
             e.1 /= sum;
+        }
+        // A fang, tusk or horn is painted as itself, pale, not as the part it stands on.
+        for (part, range) in &hard_digits {
+            if digits[range.clone()].iter().any(|s| s.distance(*p) < 0.03) {
+                pick = [(*part as u16, 1.0), (0, 0.0), (0, 0.0)];
+            }
         }
         paints.push(pick);
 

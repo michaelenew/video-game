@@ -925,7 +925,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
     // A dev stand's body is no row of the table: its coat is its own genome's.
     let coat = match brood::coats().get(kind) {
         Some(c) => *c,
-        None => brood::coat_of_genome(g),
+        None => brood::coat_of_genome(sim::breed::stand::raw_for(kind).unwrap_or(g)),
     };
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for f in &rest {
