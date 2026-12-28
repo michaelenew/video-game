@@ -479,3 +479,28 @@ fn a_hint_is_for_a_target_that_can_be_next() {
         }
     }
 }
+
+/// **A send-back must not send her back again**: the checkpoint of a part with
+/// a fall rule stands her on ground that is not below the line, or the part
+/// fails on the very next frame, for ever. Every course, every part.
+#[test]
+fn a_checkpoint_does_not_fail_its_own_fall_rule() {
+    for (n, course) in sim::targetcourses::COURSES.iter().enumerate() {
+        let w = World::yard([course.class], n);
+        for (part, section) in course.sections.iter().enumerate() {
+            for fail in section.fails {
+                let targets::Fail::Below(line) = *fail else {
+                    continue;
+                };
+                let (at, _) = course.checkpoint(part as u8);
+                let floor = w.terrain().ground_under(at);
+                assert!(
+                    floor.raw() >= Fx::ratio(line as i32, 100).raw(),
+                    "{} part {part}: the checkpoint stands on ground {} m high, below its {line} cm line",
+                    course.slug,
+                    floor.to_f32_for_render()
+                );
+            }
+        }
+    }
+}
