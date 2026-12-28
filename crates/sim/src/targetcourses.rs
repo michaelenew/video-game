@@ -1348,7 +1348,7 @@ pub static COURSES: [Course; 32] = [
                 }],
             },
             Section {
-                at: (500, -900),
+                at: (300, -900),
                 face: (2750, -1150),
                 line: "Ride the chain, jump as you arrive, then strike the post in the air. If you fall, you go back to the start of this part.",
                 fails: &[Fail::Below(200)],
