@@ -40,6 +40,9 @@ pub struct Camp {
     /// The frame the captain hailed this recruit, and how many of his lines
     /// have been said (`underfall::camp`).
     hailed: Option<u32>,
+    /// The frame the recruit first stood in the open at the summit
+    /// ([`camp::BREATH`]).
+    breath: Option<u32>,
     told: usize,
     /// The hunter whose line was said last, so it is said once a visit.
     met: Option<Class>,
@@ -133,6 +136,7 @@ impl Camp {
             wagon: w.wagon_at(0),
             heard: 0,
             hailed: None,
+            breath: None,
             told: 0,
             met: None,
             pick: None,
@@ -162,8 +166,17 @@ impl Camp {
         }
         let p = &w.players[0];
         if p.class == Class::Recruit && underfall::is(w.arena) {
-            if self.hailed.is_none() && self.captain_within(w, camp::CAPTAIN.radius / 100) {
-                self.hailed = Some(w.frame);
+            if self.hailed.is_none() {
+                let feet = p.pos.add(w.map_origin());
+                if self.breath.is_none() && feet.y >= crate::arena::cm(underfall::bowl::ABOVE) {
+                    self.breath = Some(w.frame);
+                }
+                let rested = self.breath.is_some_and(|b| w.frame - b >= camp::BREATH);
+                if rested && self.captain_within(w, camp::CAPTAIN.radius / 100)
+                    || self.captain_within(w, camp::PAST)
+                {
+                    self.hailed = Some(w.frame);
+                }
             }
             if let Some(i) = self.captain_line(w).filter(|&i| i >= self.told) {
                 self.told = i + 1;

@@ -50,6 +50,16 @@ pub const CAPTAIN: Mark = Mark {
 /// How far off what he has begun is still heard, metres.
 pub const EARSHOT: i32 = 35;
 
+/// **The breath at the top**: the captain does not hail until the recruit has
+/// been out in the open at the summit this many frames (three seconds), **or**
+/// has walked up to within [`PAST`] of him, whichever is first -- so the view
+/// is the player's before anybody speaks, and a recruit who strides straight
+/// at him is not made to stand and wait.
+pub const BREATH: u32 = 180;
+
+/// The nearer mark that ends the breath, metres from the captain.
+pub const PAST: i32 = 10;
+
 /// The five, 6.5 m round the fire and 5 m apart, in `class::MOVERS` order.
 pub const HUNTERS: [Hunter; 5] = [
     Hunter {
@@ -59,7 +69,7 @@ pub const HUNTERS: [Hunter; 5] = [
             facing: -66,
             radius: 220,
         },
-        says: "Sword, hammer, spear. I get close and I hit it. You'd start with the sword.",
+        says: "Sword, hammer and spear. What I land builds momentum, and a Rush closes.",
     },
     Hunter {
         class: Class::ShadowReaver,
@@ -68,7 +78,7 @@ pub const HUNTERS: [Hunter; 5] = [
             facing: -49,
             radius: 220,
         },
-        says: "I don't get hit. Takes a while to learn. Hurts until you do.",
+        says: "A second body, my shadow. I send it out and dash to it.",
     },
     Hunter {
         class: Class::Elementalist,
@@ -77,7 +87,7 @@ pub const HUNTERS: [Hunter; 5] = [
             facing: -30,
             radius: 220,
         },
-        says: "Stone, fire, air. You raise the ground and you fight from it. Slow to start.",
+        says: "I raise stones, then work them with fire and wind.",
     },
     Hunter {
         class: Class::BloodMage,
@@ -86,7 +96,7 @@ pub const HUNTERS: [Hunter; 5] = [
             facing: -11,
             radius: 220,
         },
-        says: "It runs on your own blood. You spend it to hurt things and you take it back from them. Not for everyone.",
+        says: "I cut to bleed them, and blink to the blood I spill.",
     },
     Hunter {
         class: Class::DualMage,
@@ -95,7 +105,7 @@ pub const HUNTERS: [Hunter; 5] = [
             facing: 6,
             radius: 220,
         },
-        says: "Light and dark, both hands. Far away is where I like them. It's a lot to hold at once.",
+        says: "Light and dark, aimed at myself. I dodge my own spells onto them.",
     },
 ];
 

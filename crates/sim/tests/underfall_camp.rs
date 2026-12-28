@@ -443,3 +443,42 @@ fn every_mark_is_on_the_ground() {
         assert!(off < Fx::from_int(2), "{who}: {off:?}");
     }
 }
+
+/// **The view first**: out in the open at the summit and no nearer the
+/// captain than [`camp::PAST`], he does not hail until [`camp::BREATH`]
+/// frames have passed; and a recruit who walks up to him is hailed at once.
+#[test]
+fn the_captain_waits_for_the_view() {
+    let out = out_of_the_climb();
+    let captain = camp::at(camp::CAPTAIN.at);
+    let hailed = |w: &Walk| {
+        w.heard
+            .iter()
+            .any(|h| h.0 == camp::CAPTAIN_NAME && h.1 == camp::LINES[0].says)
+    };
+    // Standing in his hearing, off his hail's near mark, still.
+    let mut still = Walk::new(&out);
+    still.to(captain, f32::from(camp::PAST as i16) + 3.0);
+    let here = still.w.players[0].pos.add(still.w.map_origin());
+    let gap = V3::new(here.x.sub(captain.x), Fx::ZERO, here.z.sub(captain.z)).len();
+    assert!(
+        gap.to_f32_for_render() > camp::PAST as f32,
+        "not past the mark yet"
+    );
+    // On the way he may speak only once the breath is over.
+    assert!(
+        !hailed(&still) || still.frames >= camp::BREATH,
+        "hailed after {} frames, before the breath",
+        still.frames
+    );
+    for _ in 0..camp::BREATH {
+        still.step(0, 0);
+    }
+    assert!(hailed(&still), "never hailed");
+    // Walking up to him ends the breath early.
+    let mut up = Walk::new(&out);
+    up.to(captain, camp::PAST as f32 - 1.0);
+    up.step(0, 0);
+    assert!(hailed(&up), "walking up to him was not a hail");
+    assert!(up.frames < camp::BREATH + 600);
+}
