@@ -1032,6 +1032,10 @@ pub const SECTIONS: &[Section] = &[
                 "Narrate a saved replay the same way (the flags of `tell course`).",
             ),
             e(
+                "cargo run --release -p tell -- why <class|course> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE",
+                "Why a course run failed, in one sentence, and the one change that would have fixed it. A failed run is one the course sent back to a checkpoint (a fall, the wrong target, a section's clock) or that ended unfinished. The cause is read from the simulation: too early, too late, too short (the ledge's gap read through the terrain), wrong direction (aim against the target's bearing) or ran out of time (the seconds lost, against the verb sheet). The fix is a counterfactual: the failing attempt is replayed from its checkpoint with one press moved up to 30 frames, held up to 24 longer, or the aim turned, and the smallest change that gets past the failure is told, with the window of shifts that work, the seconds repeated and how much of it was easy ground. --shift makes a handmade failure by moving every press of a button. The narrator ends a failed course run with the same lines. No pass marks.",
+            ),
+            e(
                 "cargo run --release -p tell -- verbs <class>",
                 "The verb sheet of a class: about a dozen verbs (a move, or a chain the owner names), each measured by running the real simulation on open flat ground -- metres flat, height, seconds to settle and to act, what it leaves her in and spends, which verbs can follow. A Dual mage's Q and E and a Blood mage's E are not on it: they need a full bar or a full heart meter first.",
             ),
@@ -1044,7 +1048,19 @@ pub const SECTIONS: &[Section] = &[
                 "Print the exact prompt for the reader: a cheap model given only the intended feel and the narration, asked where they differ and at which beat the scene goes slack. --profile puts one of the four target feels first, with every feel word read under it (the vocabulary is crates/tell/data/feel.txt, a hypothesis to correct against the owner's ratings). rig/reader-prompt.md says how to run it.",
             ),
             e(
-                "cargo run -p tell -- reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]",
+                "cargo run --release -p tell -- spotcheck prepare <class> <number> | <course-slug> | --tape FILE --out DIR",
+                "Prepare the spot check: narrate a run and write DIR/narration.txt, DIR/prompt.txt (only the narration and the questions: what three fresh cheap readers are given) and DIR/questions.json (each question's known answer, read from the simulation, or marked split where reasonable readers differ). rig/spotcheck.md says how to run the readers.",
+            ),
+            e(
+                "cargo run --release -p tell -- spotcheck prepare-pair <class:n | slug> <class:n | slug> --out DIR",
+                "Prepare the spot check for two courses in one prompt (about half the cost of a reader call per course): DIR/prompt.txt holds ACCOUNT A and ACCOUNT B with their lines numbered, and both sets of questions labelled A1.. and B1..; DIR/questions.json the same labels. Each split question also asks the reader for `cites: <line numbers>`, which `spotcheck score DIR a.txt b.txt c.txt` prints per reader with whether they overlap, and scores per course and in total. The one command and the three reader calls are in rig/spotcheck.md, THE ONE MEASUREMENT.",
+            ),
+            e(
+                "cargo run -p tell -- spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]",
+                "Score three readers' replies: per question the three answers, whether they agree and are right; totals for agreement and correctness, split questions apart, and the tokens the narration and prompt cost. Exits 1 below a threshold flag (a fraction from 0 to 1).",
+            ),
+            e(
+                "cargo run -p tell -- reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]",
                 "Print the prompt that ranks two narrations of one kind: the reader answers each line of the section D checklist (crates/tell/data/checklists.txt) with yes, partly, no or the narration does not say, then says which narration is ahead on which lines and which two or three lines separate them most, and whether each scene is engaging or lackluster and at which beat it goes slack. No total and no score. With --intent FILE in place of the second narration, one narration is judged against the intent.",
             ),
             e(
