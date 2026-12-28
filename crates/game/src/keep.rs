@@ -58,6 +58,9 @@ const PARTS: usize = sim::beast::MAX_PARTS;
 /// One part of a seat's morph.
 #[derive(Component)]
 pub struct MorphPart(pub usize, pub usize);
+/// The rim of a box of the world's morph (`Kit::rim`).
+#[derive(Component)]
+pub struct MorphRim(pub usize, pub usize);
 
 /// What lies in a slot on the floor, and its column of light.
 #[derive(Component)]
@@ -224,6 +227,10 @@ pub struct Kit {
     limb: Vec<Handle<StandardMaterial>>,
     head: Vec<Handle<StandardMaterial>>,
     egg_of: Vec<Handle<StandardMaterial>>,
+    /// **The rim**: a hull a little larger than each box, seen only at its edge,
+    /// in magenta (`meal::PET`), so the world's morph stands out at dusk without
+    /// being magenta all over.
+    rim: Handle<StandardMaterial>,
     /// A morph that has eaten no egg.
     plain: [Handle<StandardMaterial>; 3],
     gold: Handle<StandardMaterial>,
@@ -305,6 +312,17 @@ pub fn setup(
         body,
         limb,
         head,
+        rim: {
+            let [r, g, b] = crate::meal::PET;
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(r, g, b),
+                emissive: LinearRgba::rgb(r * 4.0, g * 4.0, b * 4.0),
+                unlit: true,
+                // The inside of a hull a little too big: only its rim shows.
+                cull_mode: Some(bevy::render::render_resource::Face::Front),
+                ..default()
+            })
+        },
         egg_of,
         plain: [
             paint(&mut materials, plain, 0.0, 0.0),
@@ -388,6 +406,14 @@ pub fn setup(
                 Transform::default(),
                 Visibility::Hidden,
                 MorphPart(seat, part),
+            ));
+            commands.spawn((
+                Mesh3d(kit.part.clone()),
+                MeshMaterial3d(kit.rim.clone()),
+                Transform::default(),
+                Visibility::Hidden,
+                bevy::pbr::NotShadowCaster,
+                MorphRim(seat, part),
             ));
         }
     }
@@ -529,12 +555,16 @@ pub fn place_morphs(
     meals: Res<crate::meal::Meals>,
     colours: Res<crate::meal::Colours>,
     mut shown: ResMut<crate::meal::Shown>,
-    mut parts: Query<(
-        &MorphPart,
-        &mut Transform,
-        &mut Visibility,
-        &mut MeshMaterial3d<StandardMaterial>,
-    )>,
+    mut parts: Query<
+        (
+            &MorphPart,
+            &mut Transform,
+            &mut Visibility,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Without<MorphRim>,
+    >,
+    mut rims: Query<(&MorphRim, &mut Transform, &mut Visibility), Without<MorphPart>>,
     mut posed: Local<[Option<(u64, posture::Posture)>; MAX_PLAYERS]>,
 ) {
     let w = &sim.cur;
@@ -644,10 +674,22 @@ pub fn place_morphs(
         let grown = 1.0 - melt.blob[seat];
         let hung = heel.at + Vec3::Y * BLOB_FLOAT;
         let mut outline = crate::meal::Outline::new(yaw * Vec3::X);
+        // **A size floor for the world's morph**: the young one is read at
+        // 2 to 6 m in the dusk, so it stands at least knee high (0.6 m),
+        // whatever its genome says.
+        let floor = if w.morph_of(seat).is_some() {
+            let tall = (0..body.count)
+                .map(|i| body.parts[i].0.y + body.parts[i].2.y * 0.5)
+                .fold(0.0f32, f32::max);
+            (crate::meal::KNEE / tall.max(0.05)).clamp(1.0, 6.0)
+        } else {
+            1.0
+        };
+        let pose_scale = pose.scale * floor;
         for i in 0..body.count {
             let (centre, turned, size) = body.parts[i];
-            let at = heel.at + pose.shake + (yaw * centre) * pose.scale;
-            let grow = (pose.scale.x * pose.scale.y * pose.scale.z).cbrt();
+            let at = heel.at + pose.shake + (yaw * centre) * pose_scale;
+            let grow = (pose_scale.x * pose_scale.y * pose_scale.z).cbrt();
             body.parts[i] = (
                 hung.lerp(at, grown),
                 yaw * turned,
@@ -684,7 +726,12 @@ pub fn place_morphs(
         let m = morph_of(w, &keeping, seat);
         let r = role(body.names[i]);
         let last = crate::meal::diet(w, &keeping, seat).last;
+        let world = w.morph_of(seat).is_some();
         let wanted = match (last, meals.pose(seat).flush) {
+            // **The world's morph wears what it ate last, all over** (2026-12-28):
+            // body, limbs and head in that creature's hide, so a meal is a new
+            // colour as well as a new shape.
+            (Some(s), false) if world => &colours.hide[s.0 as usize],
             // Flushed with what it has just eaten.
             (Some(s), true) => &colours.flush[s.0 as usize],
             // Its forelimbs wear what it ate last.
@@ -702,6 +749,30 @@ pub fn place_morphs(
         if material.0 != *wanted {
             material.0 = wanted.clone();
         }
+    }
+    // The rim of the world's morph: each box again, a little bigger, drawn
+    // inside out, so that only its edge shows past the body.
+    for (rim, mut transform, mut visible) in rims.iter_mut() {
+        let (seat, i) = (rim.0, rim.1);
+        let body = if w.morph_of(seat).is_some() {
+            bodies
+                .get(seat)
+                .and_then(|b| b.as_ref())
+                .filter(|b| i < b.count)
+        } else {
+            None
+        };
+        let Some(body) = body else {
+            visible.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        let (at, turned, size) = body.parts[i];
+        *transform = Transform {
+            translation: at,
+            rotation: turned,
+            scale: size * 1.12 + Vec3::splat(0.05),
+        };
+        visible.set_if_neq(Visibility::Inherited);
     }
 }
 

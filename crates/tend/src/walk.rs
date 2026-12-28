@@ -609,7 +609,20 @@ impl Walker {
                 let goal = me.add(dir.scale(t::heel_tuck().add(body.radius)));
                 (goal, Fx::ratio(3, 5))
             }
-            Mood::Hiding | Mood::Caution => (self.spot, settled),
+            Mood::Hiding | Mood::Caution => {
+                // **On a leash** (2026-12-28): the cover it ran to stays where it
+                // is, but the spot it holds is drawn in to `HeelCover` of you
+                // when you walk on, so it is never left behind its cover far
+                // out of sight (and a feeding reaches it wherever it is:
+                // `Kept::feed_at`).
+                let leash = t::heel_cover();
+                let off = wide_flat_dist(self.spot, me);
+                if off.raw() > leash.raw() {
+                    let dir = toward(me, self.spot, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
+                    self.spot = floor_at(&terrain, me.add(dir.scale(leash)), me.y);
+                }
+                (self.spot, settled)
+            }
         };
         let off = wide_flat_dist(self.at, goal);
         let start = if self.going {
