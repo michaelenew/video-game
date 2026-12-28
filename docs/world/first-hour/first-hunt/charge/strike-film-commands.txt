@@ -1,0 +1,27 @@
+# strike_in_the_opening_*_sheet.jpg: the play camera, a scripted Champion dodges the charge, walks to the
+# spent animal and swings at it. Run from the repository root. Needs Xvfb, ImageMagick, a built game.
+
+./scripts/game-bin.sh                      # prints target/game-bin (the release game; reuses a build of the same source)
+Xvfb :91 -screen 0 1280x760x24 &           # once; restart it if pictures come out black
+
+# The key script (SHOT_PRESS): wait 60 frames, strafe left 40 (out of the lane), wait 140 (the charge runs and
+# ends, the animal stands spent), face heading 59 degrees from +x and walk 75 frames toward it, then 16 swings
+# (left click, 3 frames each, 25 frames apart).
+P="_:60,A:40,_:140,H59+W:75,_:5"
+for i in $(seq 1 16); do P="$P,L:3,_:25"; done
+P="$P,_:300"
+
+# The fighter starts at map point x=53, z=-46 facing +x (15 m from the animal's mark at 68,-46).
+# SHOT_REC=from,to,step saves every 'step'th simulation frame from 'from' to 'to' as target/film/NAME_00280.png ...
+mkdir -p target/film
+DISPLAY=:91 WGPU_BACKEND=vulkan DEMO=1 SHOT_AT="53,-46" SHOT_PRESS="$P" SHOT_REC=280,520,8 SHOT_OUT=target/film/strike \
+  timeout 1200 target/game-bin --first-hunt --p1 champion > target/film/strike.log 2>&1
+
+# The sheet: every second picture, six to a row.
+montage $(ls target/film/strike_00*.png | awk 'NR%2==1' | head -30) -tile 6x -geometry 320x190+2+2 target/film/strike_sheet.png
+convert target/film/strike_sheet.png -quality 82 strike_sheet.jpg
+
+# The dodge films use the same line with the fighter standing: SHOT_AT="53,-46" (15 m) or "59,-46" (9 m),
+# SHOT_PRESS="_:60,A:40,_:600", SHOT_REC=1,330,6.
+# Frame numbers are the simulation's; the charge begins about frame 5, ends its run about frame 150 and the
+# animal stands spent from about frame 150 to 700 (rest 420 frames after its 135 frame recovery).
