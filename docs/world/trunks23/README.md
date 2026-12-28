@@ -14,3 +14,7 @@ Notes: the class is the Champion (the HUD says so: `--p1 recruit` is not a name 
 ## Round 2 (Look lead's a30886a9)
 
 `r2_*_before_now.jpg`: before = the previous option 3 (the build at 8cef3b01e with `POD_LOOK=3`, the earlier sheets' last column), now = a30886a9, same four places. `r2_pod_15m_first_frame.png`: the pod from 15 m at the first frame the game draws (one extra frame asked for): the game started and drew it, no panic and no query conflict (B0001) in the log (`grep -ci panick` 0 for both runs).
+
+## Round 3 (Look lead's d222a288)
+
+`r3_pod_*_round2_round3.jpg`: left round 2 (a30886a9), right round 3, the four places as before. `r3_pod_15m_first_frame.png`: the first frame the game draws (one extra frame asked for). `r3_pod_C_from_below_side_root_top.png`: standing at -107, 633 (a little to the side, under the pod), looking 0.85 rad up at the root top and the pool of light. Start-up: no panic and no query conflict (B0001) in either log. Flicker or sorting of the additive core against the body cannot be judged from stills; none is visible in these.
