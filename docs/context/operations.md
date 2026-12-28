@@ -36,7 +36,7 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 | `./scripts/one-build.sh` | Fail if tests and game ask for different library features (in the gate). |
 | `./scripts/setup-tools.sh web|shot|browser|broker|desktop|art|all` | Install optional tools. Start it in the background early. |
 | `"$(./scripts/game-bin.sh)" <args>` | Path of a game binary built from this source (simulation runs at half speed; `GAME_BIN_EXACT=1` to measure). |
-| `./scripts/screenshot.sh [out.png] [seconds]` | Headless screenshot (`SHOT_FRAME=N`, `DEBUG_OVERLAY=1`). Use for hand-over pictures. |
+| `./scripts/screenshot.sh [out.png] [seconds]` | Headless screenshot (`SHOT_FRAME=N`, `DEBUG_OVERLAY=1`). Use for hand-over pictures. TRAP (2026-12-28): on a container whose processor has `avx512_vnni` but no `avx_vnni` the software graphics driver dies with an illegal instruction and no picture can be taken; `./scripts/setup-tools.sh shot` says so. Mesa has no CPU override and the image's SwiftShader cannot draw to a window; ask for another container. |
 | `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...' [args]` | Several places from one game start, for looking only. |
 | `./scripts/reel.sh <name> <display> <frames> <interval> [VAR=v] -- [args]` | Frames, a GIF and a contact sheet. |
 | `./scripts/profile.sh [log] [seconds] [args]` | Frame cost under a software GPU. |
