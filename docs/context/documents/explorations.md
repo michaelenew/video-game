@@ -58,3 +58,4 @@ where one and a specification differ, the specification wins. Their own index is
 | [0044](../../design/exploration/0044_inspirations_in_play.md) | What the references become (12-23) | A ladder of kinds; the moves are a direction. | Not built; its caravan premise is old |
 | [0045](../../design/exploration/0045_rooms_you_come_and_go_from.md) | Walk in and out of rooms (12-23) | Five faults; an order to build. | Not built but one fix |
 | [0046](../../design/exploration/0046_ground_that_breaks.md) | Ground broken by a burrower (12-26) | Fixed cracks; the path opens them. | Steps 1-4 in part, behind `--heave` |
+| [0047](../../design/exploration/0047_the_game_told_in_prose.md) | The game told in prose (12-28) | A narrator, its body sister and a cheap reader; the first slice. | A plan; nothing built |

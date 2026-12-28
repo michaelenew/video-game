@@ -727,7 +727,7 @@ fn watch(
                 } else {
                     look::hit::row_of(by.and_then(|by| {
                         let p = w.players.get(by.seat as usize)?;
-                        let bare = p.kit.is_novice() && p.kit.weapon().is_none();
+                        let bare = p.class == sim::Class::Recruit && p.kit.weapon().is_none();
                         Some((p.class, by.kind, bare))
                     }))
                 };

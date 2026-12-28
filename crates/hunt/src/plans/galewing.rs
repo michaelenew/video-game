@@ -883,7 +883,7 @@ pub fn heavy_of(class: Class) -> u16 {
 fn ranged(class: Class) -> Fx {
     match class {
         Class::Elementalist => Fx::from_int(22),
-        Class::Champion => Fx::ZERO,
+        Class::Champion | Class::Recruit => Fx::ZERO,
         Class::Bulwark => Fx::from_int(9),
         Class::ShadowReaver => Fx::from_int(9),
         Class::BloodMage => Fx::from_int(12),

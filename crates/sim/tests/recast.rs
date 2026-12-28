@@ -37,32 +37,36 @@ fn no_two_kinds_of_trip_share_a_byte() {
     // Every byte means at most one thing, and the bytes that already meant
     // something -- a hunt at a temper, an arena -- still mean it.
     for b in 0..=u16::MAX {
-        match Travel(b).destination() {
+        match Travel(b as u32).destination() {
             Some(Destination::Class { seat, class }) => {
-                assert_eq!(Travel::class(seat, class), Travel(b), "word {b:#06x}")
+                assert_eq!(
+                    Travel::class(seat, class),
+                    Travel(b as u32),
+                    "word {b:#06x}"
+                )
             }
             Some(Destination::Ready { seat }) => {
-                assert_eq!(Travel::ready(seat), Travel(b), "word {b:#06x}")
+                assert_eq!(Travel::ready(seat), Travel(b as u32), "word {b:#06x}")
             }
             _ => {}
         }
     }
     // An item, fed or granted: the item in the high byte of a credit's.
     for b in 0..=u16::MAX {
-        match Travel(b).destination() {
+        match Travel(b as u32).destination() {
             Some(Destination::Feed(item)) => {
-                assert_eq!(Travel::feed(item), Travel(b), "word {b:#06x}")
+                assert_eq!(Travel::feed(item), Travel(b as u32), "word {b:#06x}")
             }
             Some(Destination::Grant(item)) => {
-                assert_eq!(Travel::grant(item), Travel(b), "word {b:#06x}")
+                assert_eq!(Travel::grant(item), Travel(b as u32), "word {b:#06x}")
             }
             _ => {}
         }
     }
     // A cairn: seven, with its number in the high byte -- every number.
     for b in 0..=u16::MAX {
-        if let Some(Destination::Cairn(k)) = Travel(b).destination() {
-            assert_eq!(Travel::cairn(k), Travel(b), "word {b:#06x}");
+        if let Some(Destination::Cairn(k)) = Travel(b as u32).destination() {
+            assert_eq!(Travel::cairn(k), Travel(b as u32), "word {b:#06x}");
         }
     }
     for k in 0..=u8::MAX {
@@ -72,14 +76,14 @@ fn no_two_kinds_of_trip_share_a_byte() {
     // tutorial halls past sixty-three) -- every word that reads as one is
     // the word that arena writes.
     for b in 0..=u16::MAX {
-        if let Some(Destination::Arena(id)) = Travel(b).destination() {
-            assert_eq!(Travel::arena(id), Travel(b), "word {b:#06x}");
+        if let Some(Destination::Arena(id)) = Travel(b as u32).destination() {
+            assert_eq!(Travel::arena(id), Travel(b as u32), "word {b:#06x}");
         }
     }
     // A high byte on anything else asks for nothing: a byte that meant a
     // trip still means exactly that trip, and nothing else.
     for b in 0..=255u16 {
-        if Travel(b).destination().is_some_and(|d| {
+        if Travel(b as u32).destination().is_some_and(|d| {
             !matches!(
                 d,
                 Destination::Class { .. }
@@ -94,7 +98,7 @@ fn no_two_kinds_of_trip_share_a_byte() {
             )
         }) {
             assert_eq!(
-                Travel(b | 0x100).destination(),
+                Travel((b | 0x100) as u32).destination(),
                 None,
                 "word {:#06x}",
                 b | 0x100
@@ -359,4 +363,54 @@ fn a_restart_keeps_the_classes_and_the_pause() {
         w.paused,
         "a restart while paused stays paused, as it does at one keyboard"
     );
+}
+
+/// **Room for classes on the wire** (2026-12-28, the owner: "a little extra
+/// room in the network for classes"). Every class, and many more than there
+/// are, are named by a class word, and `ready` is still the one code no class
+/// has.
+#[test]
+fn a_class_word_names_more_classes_than_there_are() {
+    // The words every class writes are as they were while there were six:
+    // nothing above sixteen bits for an index under seven.
+    for (i, class) in ALL_CLASSES.into_iter().enumerate() {
+        let word = Travel::class(1, class);
+        assert_eq!(
+            word.0 >> 16 != 0,
+            i >= 7,
+            "{class:?} sets bits above the word"
+        );
+        for travel in [Travel::admit(2, class), Travel::step_up(class)] {
+            assert!(
+                matches!(
+                    travel.destination(),
+                    Some(Destination::Admit { class: c, .. } | Destination::Become(c)) if c == class
+                ),
+                "{class:?}"
+            );
+        }
+    }
+    // The low sixteen bits and the more bits: every code up to two thousand
+    // reads as the class it is, or as nothing, and as ready only at seven.
+    for code in 0..2048u32 {
+        let word = Travel(0x20 | 1 << 3 | (code & 7) | (code >> 3) << 16);
+        match word.destination() {
+            Some(Destination::Ready { seat }) => {
+                assert_eq!((code, seat), (7, 1));
+            }
+            Some(Destination::Class { seat, class }) => {
+                assert_eq!(seat, 1);
+                assert_eq!(Travel::class(1, class), word, "code {code}");
+            }
+            Some(other) => panic!("code {code}: {other:?}"),
+            None => assert!(
+                code as usize >= ALL_CLASSES.len(),
+                "code {code} was refused"
+            ),
+        }
+    }
+    // Bits above sixteen on anything but a class word are no request.
+    for low in [1u32, 2, 3, 4, 5, 6, 0x83, 0x41, 0x1E, 0x1F, 8, 9, 7] {
+        assert_eq!(Travel(low | 1 << 16).destination(), None, "word {low:#x}");
+    }
 }

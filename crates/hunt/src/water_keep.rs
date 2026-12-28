@@ -130,7 +130,7 @@ fn fight(class: Class, hand: Hand, at: (i32, i32), seed: u32) -> Sum {
     let p = &mut w.players[0];
     (p.pos, p.vel, p.grounded) = (mine, V3::ZERO, false);
     let began = (w.monsters[0].map_or(1, |m| m.health), w.players[0].health);
-    let strikes = water_presses(class, false);
+    let strikes = water_presses(class);
     let mut bot = MawBot {
         cooldown: 0,
         strikes,
@@ -161,7 +161,7 @@ fn fight(class: Class, hand: Hand, at: (i32, i32), seed: u32) -> Sum {
         t.ranged += u64::from(gap > AT_RANGE);
         wait = wait.saturating_sub(1);
         let input = if hand == Hand::Stand {
-            bot.act(&w, reach(class, false))
+            bot.act(&w, reach(class))
         } else {
             let d = part.sub(me.pos);
             let aim = atan2_turns(d.z, d.x);

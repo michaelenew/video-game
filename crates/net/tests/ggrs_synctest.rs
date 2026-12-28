@@ -533,6 +533,11 @@ fn ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail() {
         }
     }
     start.bred.live[0].health = full;
+    // The session counts frames from nought and `advance_each` asserts the
+    // world agrees; the world has run for as long as the tail took to come
+    // down (it is not down at birth, since the tail pulls up at the end of its
+    // line), so it is told it is the first frame of this fight.
+    start.frame = 0;
     let mut tail = Tail::of(&start.bred.live[0]);
     assert!(tail.hold(), "down, and could not be held");
     tail.keep(&mut start.bred.live[0]);

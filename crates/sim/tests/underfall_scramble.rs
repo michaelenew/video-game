@@ -8,7 +8,7 @@ use sim::arena::ArenaId;
 use sim::underfall::{layout, scramble, wreck};
 use sim::{Class, Fx, Input, V3, World, valley};
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -16,7 +16,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 
@@ -97,7 +97,7 @@ fn way_up() -> Vec<(i32, i32)> {
 /// the real body, and is on the landing's height at the end.
 #[test]
 fn the_novice_climbs_back_to_the_wreck() {
-    let mut w = novice();
+    let mut w = recruit();
     let line = way_up();
     stand(&mut w, line[0].0, line[0].1, 12);
     let mut frames = 0;
@@ -121,7 +121,7 @@ fn the_novice_climbs_back_to_the_wreck() {
 /// Novice walks off every slab and comes to the plain on its feet.
 #[test]
 fn the_novice_comes_back_down() {
-    let mut w = novice();
+    let mut w = recruit();
     let mut line = way_up();
     line.reverse();
     stand(&mut w, line[0].0, line[0].1, 40);
@@ -177,7 +177,7 @@ fn every_slab_is_a_novice_tier() {
 #[test]
 fn the_heaps_climb_the_terraces() {
     use sim::underfall::debris;
-    let mut w = novice();
+    let mut w = recruit();
     let o = w.map_origin();
     let mut line: Vec<(i32, i32)> = Vec::new();
     for level in [3usize, 2, 1] {

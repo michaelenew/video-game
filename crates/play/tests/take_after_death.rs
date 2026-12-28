@@ -32,7 +32,7 @@ fn after_a_death_the_novice_still_takes_the_loot() {
         s.run("raw - 120");
     }
     assert!(
-        s.world().players[0].kit.is_novice(),
+        s.world().players[0].class == sim::Class::Recruit,
         "a Novice who dies wakes a Novice"
     );
     for _ in 0..20 {

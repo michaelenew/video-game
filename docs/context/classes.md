@@ -4,7 +4,7 @@ Five classes are played: **Champion, Shadow Reaver, Elementalist, Blood mage, Du
 fights with three mouse "clicks", a few keys, a class mechanic and, since 2026-12-26, one big
 ability that is on no player button yet. Nearly everything is built and very little has been
 played by a person. A sixth class, the Bulwark, is still in the code but the owner does not count
-it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.md).
+it (below). A seventh, the **Recruit**, is the class a first-hour player starts as (below). Per-class state, documents and code: [classes/kits.md](classes/kits.md).
 
 ## Words and rules that are easy to get wrong
 
@@ -43,7 +43,7 @@ it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.
 
 | What | Where |
 | --- | --- |
-| Move table, one module per class, with `keys` (which button is which verb) | `crates/sim/src/moves.rs`; `champion` ~774, `reaver` ~962, `dual` ~1144, `blood` ~1337, `elementalist` ~1540; `moves::ability`, `moves::binding` |
+| Move table, one module per class (the Recruit's is `recruit`, one cut), with `keys` (which button is which verb) | `crates/sim/src/moves.rs`; `champion` ~774, `reaver` ~962, `dual` ~1144, `blood` ~1337, `elementalist` ~1540; `moves::ability`, `moves::binding` |
 | Fighter and world, one frame | `state.rs` `Player` ~480, `World` ~1841, `World::advance` ~3696 |
 | The one description of an attack's volume (overlay, sandbox, creatures read it) | `state::hitbox`, `state.rs` ~6029 |
 | A blow landing on a fighter | `state::apply_hit`, `state.rs` ~6882 |
@@ -60,6 +60,15 @@ it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.
 - **Blood mage**: grey health on herself, stains, bleeds, and ground she owns. `crates/sim/src/state/bleeds.rs`,
   `crates/sim/src/ground.rs`; [kit](../design/kits/blood-mage.md).
 - **Dual mage**: two bars (dark and light) plus a curse stacked on bodies. `crates/sim/src/dual.rs`.
+- **Recruit** (`Class::Recruit`, last in the enum, number 6): BUILT 2026-12-28; the Underfall's start
+  (`Play`, `--novice`, the `Novice` word) seats one, and every label and rule reads the class, never a
+  flag. Its kit is what a Novice had: the stick, a jump, a dodge and the Champion's whole grid under its own Oven
+  rows (`moves::recruit`, same slot numbers; `Class::uses_the_grid` is the one test of "throws the
+  grid"), reached by the left click with the sword forced by `Carry` (what it carries: weapon, armour,
+  salves). A test holds it frame for frame to the line before it was a class. On `class::KITTED` (the Oven's tables) and on neither
+  `ALL_CLASSES` (the wire's three bits), `ROTATION` nor `MOVERS`. Its mechanic is still the
+  Champion's `Forms` (NOT DONE: `Mechanic::Bare`, see the plan). The plan and the next four commits:
+  [class-advancement](../world/first-hour/class-advancement.md).
 - **Champion**: momentum, a meter on himself, spent by any finisher; the true link on the beat.
 - **Damage numbers and "!"**: BUILT 2026-12-27. One stream on the body struck, one running total per
   player at the top; no other place for numbers without the owner's word. A "!" needs a cause the
@@ -81,6 +90,8 @@ it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.
 | `cargo run -p hunt --bin targets` | every challenge course run by a scripted player, good and hunter's times |
 | `cargo run -p hunt --bin replay` | judges a fight a person played and saved with `Y`; [replays.md](../design/replays.md) |
 | `./crates/web/build-sandbox.sh` | a self-contained page with hitboxes and frame stepping |
+| `crates/tell/src/verbs.rs` `sheet(class)`, `Sheet::to_text` (`tell verbs <class>` prints it; the gated ones -- the Dual mage's Abyss and Judgement, the Blood mage's Heart -- are measured with their gate met first (`Prep::BarsFull`, `Prep::HeartFull`) and say what they need; see [narration-vs-section-b](../world/ops/narration-vs-section-b.md)) | **The verb sheet**: about a dozen lines a class (one move, or a chain the owner names), each measured by running the real simulation on open flat ground: flat metres, height, seconds to settle and to act again, the state it leaves her in, what it spends, which verbs can follow. Generated, never typed. ON BRANCH (the rig lead's `claude/world-rig` line), 2026-12-28; `crates/tell/tests/sheet.rs` |
+| `crates/tell/src/stretch.rs` `stretches`, `Stretch::compare`, `surroundings` | Cuts a run into stretches (beat to beat), states each need in numbers, and writes one sentence setting what she did against the quickest verb on the sheet; `surroundings` says what is under and around her (pit, floor, ledge, wall, roof, kill plane). ON BRANCH, 2026-12-28 |
 
 `CLASS-1` to `CLASS-5` in [review.md](../design/review.md) are open findings of classes against
 creatures (measured 2026-10-01, before most kit rewrites, so re-measure before acting).

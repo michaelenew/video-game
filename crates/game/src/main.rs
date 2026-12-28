@@ -282,6 +282,8 @@ fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
         opts.value(&format!("--p{}", i + 1))
             .and_then(parse_class)
             .or_else(|| (i == 0).then(|| chosen_tutorial(opts)).flatten())
+            // `--novice` (Play on the front screen): player one is a Recruit.
+            .or_else(|| (i == 0 && novice::wanted(opts)).then_some(sim::Class::Recruit))
             .unwrap_or(sim::class::ROTATION[0])
     });
     let played = chosen_players(opts) as usize;
@@ -4927,7 +4929,7 @@ fn place_beams(sim: Res<Sim>, mut meshes: Query<(&BeamMesh, &mut Transform, &mut
             )
         });
         let shot = sim::state::hitbox(p).filter(|hb| {
-            !matches!(p.class, sim::Class::Champion | sim::Class::ShadowReaver)
+            !(p.class.uses_the_grid() || p.class == sim::Class::ShadowReaver)
                 && hb.is_a_beam()
                 && !orb_out(p)
                 && !swung
@@ -5646,7 +5648,7 @@ fn place_third_flare(
 /// running is the string's third.
 fn third_flare_size(p: &sim::state::Player) -> f32 {
     use sim::state::Action;
-    if p.class != sim::Class::Champion {
+    if !p.class.uses_the_grid() {
         return 0.0;
     }
     let third =
@@ -9020,11 +9022,11 @@ fn tick_sim(
         };
         // Once a class is taken at the top, a Novice's keys are over: the
         // morph is fed as it is without `--novice`.
-        let novice = sim.camp.is_some() && !sim.cur.players[0].kit.is_graduated();
-        let both = novice && sim.morph.is_some();
+        let recruit = sim.camp.is_some() && sim.cur.players[0].class == sim::Class::Recruit;
+        let both = recruit && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         let take = keys.just_pressed(KeyCode::KeyX) || novice_x || novice_take.is_some() || morph_x;
-        let salve = novice && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
+        let salve = recruit && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
         let me = sim.cur.players[0].pos;

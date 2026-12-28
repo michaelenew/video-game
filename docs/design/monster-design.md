@@ -4,6 +4,8 @@ status: standard -- the owner's, from play, 2026-11-02
 
 # Monster design -- the standard every creature is built to
 
+> **Why these rules hold, and what the owner has ruled about feel, failure and fun** (2026-12-28): [`docs/context/intent/feel-and-fun.md`](../context/intent/feel-and-fun.md), with the evidence in [`feel-and-engagement.md`](feel-and-engagement.md). A creature is judged against both.
+
 What a creature has to be before it stands in a place anybody can load.
 The contract every fight is held to -- fair, telegraphed, a loss the
 player's -- is the [bestiary](bestiary.md)'s and is not repeated here; this

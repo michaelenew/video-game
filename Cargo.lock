@@ -5739,6 +5739,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tell"
+version = "0.1.0"
+dependencies = [
+ "eye",
+ "hunt",
+ "regions",
+ "sim",
+ "sound",
+ "view",
+]
+
+[[package]]
 name = "tend"
 version = "0.1.0"
 dependencies = [

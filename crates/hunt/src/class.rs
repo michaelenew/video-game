@@ -212,7 +212,7 @@ impl Uses {
     /// The lines for one class: (what, how many, what it means).
     pub fn lines(&self, class: Class) -> Vec<(&'static str, u32, &'static str)> {
         match class {
-            Class::Champion => Vec::new(),
+            Class::Champion | Class::Recruit => Vec::new(),
             Class::Bulwark => vec![
                 (
                     "guards raised",
@@ -465,7 +465,7 @@ impl Hands {
         }
         let window = window.unwrap_or(0);
         match me.class {
-            Class::Champion => plan,
+            Class::Champion | Class::Recruit => plan,
             Class::Bulwark => {
                 if self.answer_left > 0
                     && sim::bulwark::weight(me).raw() > 0
@@ -782,7 +782,7 @@ impl Hands {
         }
         let far = flat(at.sub(me.pos)).flat_len();
         match me.class {
-            Class::Champion | Class::Bulwark => None,
+            Class::Champion | Class::Bulwark | Class::Recruit => None,
             Class::ShadowReaver => self.idle_reaver(w, me, at, far, safe),
             Class::Elementalist => self.idle_caster(w, me, beast, at, far, safe),
             Class::BloodMage => self.idle_blood(w, me, beast, at, far, safe),
@@ -1182,7 +1182,7 @@ impl Hands {
         self.cool = self.cool.saturating_sub(1);
         self.answer_left = self.answer_left.saturating_sub(1);
         let mut out = input;
-        if me.class == Class::Champion {
+        if me.class.uses_the_grid() {
             // **A weapon held down is a charge since 2026-10-12**
             // (exploration 0015), and the plans were written when it threw
             // the string. So a weapon the plan holds is pressed on every other

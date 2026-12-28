@@ -197,7 +197,7 @@ fn on_ground(w: &World, x: Fx, z: Fx) -> V3 {
 /// what a walker will step into and out in 2, 4 and 8 m; then the same fighter
 /// holding her place there and pressing her round at it for thirty seconds,
 /// the creature ten metres off (`--maw-depths`).
-fn maw_depths(seeds: u32, fighters: &[(Class, bool)], dry: (i32, i32)) {
+fn maw_depths(seeds: u32, fighters: &[Class], dry: (i32, i32)) {
     let deep = |lo: f32, hi: f32| {
         [8, 6, 4, 2, 0]
             .into_iter()
@@ -214,13 +214,13 @@ fn maw_depths(seeds: u32, fighters: &[(Class, bool)], dry: (i32, i32)) {
     println!("grounds {grounds:?}");
     for (gname, at) in grounds {
         let mut all = Tally::default();
-        for &(class, novice) in fighters {
+        for &class in fighters {
             let mut one = Tally::default();
             for seed in 0..seeds {
-                one.add(&play(Foe::Maw, class, novice, at, seed));
+                one.add(&play(Foe::Maw, class, at, seed));
             }
             all.add(&one);
-            let who = if novice { "Novice" } else { class.name() };
+            let who = class.name();
             println!("fight {gname:4} {who:14} {}", one.line());
         }
         println!("fight {gname:4} {:14} {}", "all", all.line());
@@ -228,15 +228,15 @@ fn maw_depths(seeds: u32, fighters: &[(Class, bool)], dry: (i32, i32)) {
     // The place she holds still at: the pool, and the edge of it.
     for (gname, at) in &grounds {
         for off in [3, 6] {
-            for &(class, novice) in fighters {
-                stand(class, novice, gname, *at, off);
+            for &class in fighters {
+                stand(class, gname, *at, off);
             }
         }
     }
 }
 
 /// One fighter holding still at `at`, striking the Brackenmaw when it comes.
-fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
+fn stand(class: Class, gname: &str, at: (i32, i32), off: i32) {
     let mut w = World::arrive(
         [class; 2],
         sim::valley::Journey::default(),
@@ -244,9 +244,6 @@ fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
         None,
         1,
     );
-    if novice {
-        w.players[0].kit = sim::salvage::Carry::novice();
-    }
     w.players[1].health = 0;
     let (sx, sz) = (Fx::from_int(at.0), Fx::from_int(at.1));
     let (mx, mz) = (sx, Fx::from_int(at.1 - 4 - off));
@@ -257,7 +254,7 @@ fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
     let start = on_ground(&w, sx, sz);
     w.players[0].pos = start;
     w.players[0].grounded = false;
-    let strikes = water_presses(class, novice);
+    let strikes = water_presses(class);
     let (mut next, mut near, mut hunting, mut deepest) = (0, f32::MAX, 0u32, 0.0f32);
     let (mut last, mut turns, mut rising) = (None::<f32>, 0u32, false);
     for frame in 0..1800u32 {
@@ -291,7 +288,7 @@ fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
         last = Some(y);
     }
     let m = w.monsters[0].expect("the maw");
-    let who = if novice { "Novice" } else { class.name() };
+    let who = class.name();
     let lost = began.1 - w.players[0].health.max(0);
     println!(
         "stand {gname:4} {off} m {who:14} maw lost {:4} of {}  she lost {lost:4} of {}  nearest {near:4.1} m  hunting {:3}%  deepest {deepest:.1} m  height turns {turns}{}",
@@ -307,13 +304,13 @@ fn stand(class: Class, novice: bool, gname: &str, at: (i32, i32), off: i32) {
     );
 }
 
-fn water_presses(class: Class, novice: bool) -> &'static [u32] {
+fn water_presses(class: Class) -> &'static [u32] {
     const L: u32 = Input::LEFT as u32;
     const M: u32 = Input::MIDDLE as u32;
     const R: u32 = Input::RIGHT as u32;
     const Q: u32 = Input::SPECIAL as u32;
     const E: u32 = Input::MECHANIC as u32;
-    if novice {
+    if class == Class::Recruit {
         return &[L];
     }
     match class {
@@ -324,16 +321,18 @@ fn water_presses(class: Class, novice: bool) -> &'static [u32] {
         Class::BloodMage => &[L, R, L, M],
         Class::DualMage => &[L, R],
         Class::Bulwark => &[L, Q],
+        Class::Recruit => &[L],
     }
 }
 
 /// How far off she counts as in reach, metres, edge to edge.
-fn reach(class: Class, novice: bool) -> f32 {
-    if novice {
+fn reach(class: Class) -> f32 {
+    if class == Class::Recruit {
         return 2.0;
     }
     match class {
         Class::Champion | Class::Bulwark => 3.0,
+        Class::Recruit => 2.0,
         Class::BloodMage => 5.0,
         Class::DualMage => 4.0,
         Class::ShadowReaver => 8.0,
@@ -405,7 +404,7 @@ impl MawBot {
     }
 }
 
-fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tally {
+fn play(foe: Foe, class: Class, at: (i32, i32), seed: u32) -> Tally {
     let (sx, sz) = (Fx::from_int(at.0), Fx::from_int(at.1));
     let classes = [class; 2];
     let (mut w, mut bot) = match foe {
@@ -428,7 +427,7 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
             }
             // The same round of presses on every ground, so dry and deep
             // differ in what the buttons do and not in which are pressed.
-            let strikes = water_presses(class, novice);
+            let strikes = water_presses(class);
             (
                 w,
                 Bot::Maw(MawBot {
@@ -439,9 +438,6 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
             )
         }
     };
-    if novice {
-        w.players[0].kit = sim::salvage::Carry::novice();
-    }
     w.players[1].health = 0;
     // Wake a bred one where it sleeps, then carry the fight to the ground.
     if let Foe::Bred(kind) = foe {
@@ -474,7 +470,7 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
     };
     let began = (health(&w).unwrap_or(1).max(1), w.players[0].health);
     let mut last = began.0;
-    let mine = water_presses(class, novice);
+    let mine = water_presses(class);
     let mut next = 0usize;
     let mut was_asking = false;
     let limit = if foe == Foe::Maw { 18_000 } else { 7_200 };
@@ -498,7 +494,7 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
                 plan.watch(&w);
                 plan.act(&w)
             }
-            Bot::Maw(m) => m.act(&w, reach(class, novice)),
+            Bot::Maw(m) => m.act(&w, reach(class)),
         };
         // A swimmer's hands: what she can throw here, in place of what she
         // would have.
@@ -580,7 +576,7 @@ fn play(foe: Foe, class: Class, novice: bool, at: (i32, i32), seed: u32) -> Tall
                     .fold(1000.0f32, f32::min)
             }),
         };
-        t.out += (edge > reach(class, novice)) as u64;
+        t.out += (edge > reach(class)) as u64;
         t.frames += 1;
         if let Some(h) = health(&w) {
             last = h;
@@ -617,7 +613,7 @@ fn arg(flag: &str) -> Option<String> {
 
 /// **The game as it is built**, dry against over a head, a row a fighter:
 /// no knob is touched.
-fn shipped(seeds: u32, grounds: &[(Ground, &str, (i32, i32)); 3], fighters: &[(Class, bool)]) {
+fn shipped(seeds: u32, grounds: &[(Ground, &str, (i32, i32)); 3], fighters: &[Class]) {
     println!(
         "water_fight {}, swim {:.2}, waist {:.2}",
         sim::tuning::water_fight(),
@@ -633,15 +629,15 @@ fn shipped(seeds: u32, grounds: &[(Ground, &str, (i32, i32)); 3], fighters: &[(C
                 continue;
             }
             let mut all = Tally::default();
-            for &(class, novice) in fighters {
+            for &class in fighters {
                 let mut one = Tally::default();
                 for &foe in foes {
                     for seed in 0..seeds {
-                        one.add(&play(foe, class, novice, at, seed));
+                        one.add(&play(foe, class, at, seed));
                     }
                 }
                 all.add(&one);
-                let who = if novice { "Novice" } else { class.name() };
+                let who = class.name();
                 println!("{name:5} {gname:5} {who:14} {}", one.line());
             }
             println!("{name:5} {gname:5} {:14} {}", "all", all.line());
@@ -654,10 +650,10 @@ fn shipped(seeds: u32, grounds: &[(Ground, &str, (i32, i32)); 3], fighters: &[(C
 /// into (`water_roam_deep`), she `off` metres on the deep side, and she does
 /// not move: she presses her round at it for thirty seconds. It is left to do
 /// what it does.
-fn edge(fighters: &[(Class, bool)]) {
+fn edge(fighters: &[Class]) {
     // The same stand, on dry ground: what it does to a fighter it can walk to.
     for (off, dry) in [(3, false), (6, false), (3, true), (6, true)] {
-        for &(class, novice) in fighters {
+        for &class in fighters {
             let classes = [class; 2];
             let mut w = World::arrive(
                 classes,
@@ -676,9 +672,6 @@ fn edge(fighters: &[(Class, bool)]) {
                 .find(|z| (0..16).all(|d| deep_at(&w, z + d) > line))
                 .expect("an edge");
             let z = if dry { 254 } else { z };
-            if novice {
-                w.players[0].kit = sim::salvage::Carry::novice();
-            }
             w.players[1].health = 0;
             let (mx, mz) = (Fx::ZERO, Fx::from_int(z - 4));
             let y = w.terrain().ground_under(V3::new(mx, Fx::from_int(60), mz));
@@ -688,7 +681,7 @@ fn edge(fighters: &[(Class, bool)]) {
             let start = on_ground(&w, Fx::ZERO, Fx::from_int(z + off));
             w.players[0].pos = start;
             w.players[0].grounded = false;
-            let strikes = water_presses(class, novice);
+            let strikes = water_presses(class);
             let mut next = 0;
             let (mut attacks, mut deepest, mut last_tag) = (0u32, 0.0f32, 0);
             for frame in 0..1800u32 {
@@ -716,7 +709,7 @@ fn edge(fighters: &[(Class, bool)]) {
                 }
             }
             let m = w.monsters[0].expect("the maw");
-            let who = if novice { "Novice" } else { class.name() };
+            let who = class.name();
             println!(
                 "{} she {off:2} m out  {who:14} maw lost {:4} of {}  she lost {:4} of {}  maw attacks {attacks:2}  deepest it stood {deepest:.2} m  ends {:.1} m from her",
                 if dry { "dry " } else { "edge" },
@@ -766,11 +759,7 @@ fn main() {
         Foe::Maw,
     ];
     let only_maw = std::env::args().any(|a| a == "--maw");
-    let fighters: Vec<(Class, bool)> = MOVERS
-        .iter()
-        .map(|c| (*c, false))
-        .chain([(Class::Champion, true)])
-        .collect();
+    let fighters: Vec<Class> = MOVERS.iter().copied().chain([Class::Recruit]).collect();
     // One Brackenmaw fight, a line a frame into `$WF_TRACE`.
     if let Some(name) = arg("--trace") {
         let class = *MOVERS
@@ -783,7 +772,7 @@ fn main() {
             deep.0
         };
         let seed = arg("--seed").and_then(|n| n.parse().ok()).unwrap_or(0);
-        println!("{}", play(Foe::Maw, class, false, at, seed).line());
+        println!("{}", play(Foe::Maw, class, at, seed).line());
         return;
     }
     if std::env::args().any(|a| a == "--maw-depths") {
@@ -815,7 +804,7 @@ fn main() {
             // `bred` line is the same three creatures on all three grounds.
             let mut walker = Tally::default();
             let mut by_class = Vec::new();
-            for &(class, novice) in &fighters {
+            for &class in &fighters {
                 let mut one = Tally::default();
                 for foe in foes {
                     // The walker cannot follow over a head.
@@ -827,18 +816,14 @@ fn main() {
                     }
                     let mut each = Tally::default();
                     for seed in 0..seeds {
-                        each.add(&play(foe, class, novice, at, seed));
+                        each.add(&play(foe, class, at, seed));
                     }
                     if rows {
                         let name = match foe {
                             Foe::Bred(k) => format!("kind {k}"),
                             Foe::Maw => "maw".to_string(),
                         };
-                        println!(
-                            "    {name:8} {:14} {}",
-                            if novice { "Novice" } else { class.name() },
-                            each.line()
-                        );
+                        println!("    {name:8} {:14} {}", class.name(), each.line());
                     }
                     match foe {
                         Foe::Maw => maw.add(&each),
@@ -847,7 +832,7 @@ fn main() {
                     }
                 }
                 all.add(&one);
-                by_class.push((if novice { "Novice" } else { class.name() }, one));
+                by_class.push((class.name(), one));
             }
             println!("{:15} {gname:8} bred  {}", s.name, all.line());
             println!("{:15} {gname:8} maw   {}", s.name, maw.line());

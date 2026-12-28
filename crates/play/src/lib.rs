@@ -55,9 +55,9 @@ play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
         start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
-        start underfall novice: the Underfall as a Novice (NOVICE below; `novice-c` also works)
-        start underfall top novice: the same Novice, on the last stone of the climb up the fall
-        start underfall novice morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
+        start underfall recruit: the Underfall as a Novice (NOVICE below; `recruit-c` also works)
+        start underfall top recruit: the same Novice, on the last stone of the climb up the fall
+        start underfall recruit morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
         skill <0-100> [seed <n>]: how clumsy the bot's hand is (go, climb, get away): 100 is perfect, lower
         mistimes jumps and drifts; the same seed plays the same. Also `start <scn> skill 50 seed 3`.
@@ -150,7 +150,7 @@ EYE     eye writes a PNG from the look the hand has SENT into --shots <dir>
 SAVE    save <path> writes a tape; cargo run -p hunt --bin replay -- <path> scores it.
 STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keeps a
         session across calls (the log is replayed silently; the game is deterministic).
-§nNOVICE  start underfall novice: a Novice (lmb, dodge, jump) and a wreck near you (at that start only); the wake
+§nNOVICE  start underfall recruit: a Novice (lmb, dodge, jump) and a wreck near you (at that start only); the wake
 §n        says where. `obs` lists `wreck ...` (the wagon, heard from afar) and `loot <thing> d<m> <bearing> @x,z`,
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
 §n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
@@ -159,7 +159,7 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
 §zMORPH  the morph out of its cage stays close at peace, tucks in behind you when a creature is near, and hides when something is after you (`ev pet` says each change; it wakes nothing).
 §zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
-§bBOTH   start underfall novice morph: a Novice (the kit above) AND the morph's cage and parts, in the same
+§bBOTH   start underfall recruit morph: a Novice (the kit above) AND the morph's cage and parts, in the same
 §bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
 §bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
 §bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
@@ -834,7 +834,7 @@ impl Session {
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
         // `start underfall novice` (`novice-c` is the name it had as a cut);
         // `start underfall morph` (`morph-y` the name of the cut it came from).
-        let novice = args.contains(&"novice") || args.contains(&"novice-c");
+        let recruit = args.contains(&"novice") || args.contains(&"novice-c");
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
         // `start underfall top novice`: at the last stone of the climb.
         let top = args.contains(&"top");
@@ -1092,7 +1092,7 @@ impl Session {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
         }
         self.class = class;
-        self.camp = novice.then(|| loot_c::Camp::wake(&self.w));
+        self.camp = recruit.then(|| loot_c::Camp::wake(&self.w));
         self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
         self.scn = label.clone();
         self.started = true;
@@ -1160,7 +1160,11 @@ impl Session {
             });
         let opening = format!(
             "started {label} {} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
-            if novice { "Novice" } else { class.name() },
+            if recruit {
+                Class::Recruit.name()
+            } else {
+                class.name()
+            },
             // Walkers took the blue figure in front of the camera for a pillar,
             // a creature, or whatever stood behind it (2026-12-23).
             if self.picture {

@@ -22,6 +22,7 @@ Unless dated otherwise, states are as of 2026-12-27.
 | `anim` | Offline animation factory: solves motion and bakes tables the game reads. See [animation.md](../design/animation.md). |
 | `hunt` | Scripted players and the report on a fight or course; also judges replays. |
 | `play` | The game as lines of text on stdin and stdout, for agent testers. See [operations](operations.md). |
+| `tell` | The game told in prose: replays a run and narrates it as verbs, picture and world in one sentence a beat (`cargo run --release -p tell -- course champion 1`; short by default -- the longest course, 14.5 s, is 26 lines and about 2,200 tokens, and the last line counts both -- `--detail` for every figure); `verbs <class>`, `body <name\|seed>`, `reader-prompt` (`--profile`, `--compare`). Vocabulary in `crates/tell/data/feel.txt` (a hypothesis) and `data/checklists.txt`. What it prints against section B: [narration-vs-section-b](../world/ops/narration-vs-section-b.md). ON BRANCH `claude/world-rig`. Nothing depends on it. |
 | `eye` | A small software renderer from a fighter's camera, for `play`'s pictures. It is not the game's picture. |
 | `tend` | Reader of the morph (the creature in the wreck) shared by `play` and `game`. |
 | `regions` | Books of confirmed frames for an open world; the sim never reads them. [regions.md](../design/regions.md). |
@@ -61,6 +62,7 @@ Unless dated otherwise, states are as of 2026-12-27.
 ## Tuning: the Oven (BUILT)
 
 - Every feel number is a knob (`crates/sim/src/oven.rs`), edited live with F7, baked into `crates/sim/src/tuned.rs` and species files with `cargo run -p sim --bin bake_tuning`. `tests/{knobs,oven}.rs`.
+- What is known about feel and engagement (the schools, a vocabulary of feel words with causes, checklists; revised 2026-12-28 after the designers' own pages were read: corrections applied, each claim tagged read, excerpt or recalled; with sections on the eight kinds of fun and on creature states): [feel-and-engagement.md](../design/feel-and-engagement.md), 2026-12-28. Its last section lists findings wider than the rig; none is adopted until the owner says.
 - Feel relationships: `crates/sim/tests/feel.rs`; record what was tried in [feel-log.md](../design/feel-log.md).
 
 ## Measuring tools that already exist (`cargo run -p sim --bin <name>`)

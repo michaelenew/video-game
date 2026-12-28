@@ -30,7 +30,7 @@
 //! old one where it was. Moved straight into the store, as training does,
 //! one machine played a different game from the next frame on.
 
-use crate::class::{ALL_CLASSES, Class};
+use crate::class::{Class, KITTED};
 use crate::fixed::Fx;
 use crate::keyed::{self, Key};
 use crate::species::{self, Species, SpeciesId};
@@ -477,6 +477,7 @@ scalars! {
     HealthElementalist, "Health",  "Elementalist (x)",                       Fixed,  fx(1,2),  fx(2,1);
     HealthBloodMage,  "Health",    "Blood mage (x)",                         Fixed,  fx(1,2),  fx(2,1);
     HealthDualMage,   "Health",    "Dual mage (x)",                          Fixed,  fx(1,2),  fx(2,1);
+    HealthRecruit,    "Health",    "Recruit (x)",                            Fixed,  fx(1,2),  fx(2,1);
     // Off puts the shadow's copies back on her yaw, which is how they were
     // before v2 -- so the difference can be felt in one match rather than
     // remembered across two builds, and measured by `tally`'s `range`.
@@ -1338,6 +1339,7 @@ scalars! {
     WeightElementalist,   "Knockback", "Weight, Elementalist (x)",                            Fixed, fx(1,2), fx(2,1);
     WeightBloodMage,      "Knockback", "Weight, Blood mage (x)",                              Fixed, fx(1,2), fx(2,1);
     WeightDualMage,       "Knockback", "Weight, Dual mage (x)",                               Fixed, fx(1,2), fx(2,1);
+    WeightRecruit,        "Knockback", "Weight, Recruit (x)",                                 Fixed, fx(1,2), fx(2,1);
     SwellKnockback,       "Knockback", "Swell, knockback added at death (x)",                 Fixed, 0, fx(8,1);
     SwellBlow,            "Knockback", "Swell, added per share of the bar a blow takes (x)",  Fixed, 0, fx(20,1);
     SwellHitstun,         "Knockback", "Swell, hitstun added at death (x)",                   Fixed, 0, fx(3,1);
@@ -1541,6 +1543,7 @@ scalars! {
     CreatureWorthElementalist, "Creature worth", "Elementalist, damage on a creature (%)", Percent, 0, 400;
     CreatureWorthBloodMage,  "Creature worth", "Blood mage, damage on a creature (%)",    Percent, 0, 400;
     CreatureWorthDualMage,   "Creature worth", "Dual mage, damage on a creature (%)",     Percent, 0, 400;
+    CreatureWorthRecruit,    "Creature worth", "Recruit, damage on a creature (%)",       Percent, 0, 400;
     // **The slope band** (2026-12-12, from play: "you can progress part of
     // the way up a steep slope then just stop"). The edge of the walkable
     // land (`TerrainSteepest`) is felt before it is hit: the last `SlopeBand`
@@ -2849,7 +2852,8 @@ impl Tunable {
 /// moves and a long list of its own still fits. Checked by `tests/oven.rs`.
 pub const MAX_SPECIES_KNOBS: usize = 640;
 
-pub const CLASSES: usize = 6;
+/// Every class with a kit ([`crate::class::KITTED`]): the six and the Recruit.
+pub const CLASSES: usize = crate::class::KITTED.len();
 /// Counted from the table rather than written down: a literal here would be a
 /// second statement of how many knobs there are.
 pub const SCALAR_COUNT: usize = Scalar::ALL.len();
@@ -2878,7 +2882,7 @@ macro_rules! idents {
 mod ident {
     use super::{AirField, Class, MoveField};
     idents! {
-        Class: Bulwark Champion ShadowReaver Elementalist BloodMage DualMage;
+        Class: Bulwark Champion ShadowReaver Elementalist BloodMage DualMage Recruit;
         AirField: Jump Gravity FallCap AirSpeed;
         MoveField: Startup Active Recovery Damage Reach Radius Hitstun Blockstun
             Knockback Mobility AirStall Unblockable HitsCrouching NeedsMechanic
@@ -2904,7 +2908,7 @@ static AIR_KEYS: [Key; AIR_COUNT] = {
     let mut keys = [Key::EMPTY; AIR_COUNT];
     let mut c = 0;
     while c < CLASSES {
-        let class = ALL_CLASSES[c];
+        let class = KITTED[c];
         let mut f = 0;
         while f < AirField::ALL.len() {
             let field = AirField::ALL[f];
@@ -2923,7 +2927,7 @@ static MOVE_KEYS: [Key; MOVE_COUNT] = {
     let mut keys = [Key::EMPTY; MOVE_COUNT];
     let mut c = 0;
     while c < CLASSES {
-        let class = ALL_CLASSES[c];
+        let class = KITTED[c];
         let mut slot = 0;
         while slot < crate::moves::slots(class) {
             let name = crate::moves::NAMES[class as usize][slot];
@@ -3638,12 +3642,12 @@ pub fn grouped(knobs: &[Knob]) -> Vec<(String, Vec<Knob>)> {
 /// Every knob, in a stable order: universal rules, then air, then move data.
 pub fn all_knobs() -> Vec<Knob> {
     let mut out: Vec<Knob> = Scalar::ALL.iter().map(|s| Knob::Scalar(*s)).collect();
-    for class in ALL_CLASSES {
+    for class in KITTED {
         for field in AirField::ALL {
             out.push(Knob::Air(class, *field));
         }
     }
-    for class in ALL_CLASSES {
+    for class in KITTED {
         for slot in 0..crate::moves::slots(class) {
             for field in MoveField::ALL {
                 out.push(Knob::Move(class, slot, *field));

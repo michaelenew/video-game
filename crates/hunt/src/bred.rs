@@ -489,8 +489,8 @@ fn bursts(kind: usize) -> [bool; sim::breed::build::MAX_MOVES] {
 /// Who fights, and against how many.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct How {
-    /// A Novice, in bare hands.
-    pub novice: bool,
+    /// A Recruit (`sim::salvage`), in bare hands.
+    pub recruit: bool,
     /// Played as well as this person would; `None`: as well as the plan can.
     pub by: Option<Skill>,
     /// It backs out of what is answered by being out of its range.
@@ -566,15 +566,15 @@ pub fn play(kind: usize, class: Class, seed: u32, limit: u32) -> Fight {
     play_as(kind, class, false, seed, limit)
 }
 
-/// [`play`], and `novice`: the fighter is a **Novice** (`sim::salvage`) --
+/// [`play`], and `recruit`: the fighter is a **Recruit** (`sim::salvage`) --
 /// bare hands, one slow swing, no armour -- so the report says how a creature
 /// treats somebody who barely fights.
-pub fn play_as(kind: usize, class: Class, novice: bool, seed: u32, limit: u32) -> Fight {
+pub fn play_as(kind: usize, class: Class, recruit: bool, seed: u32, limit: u32) -> Fight {
     play_from(
         kind,
         class,
         How {
-            novice,
+            recruit,
             ..How::default()
         },
         seed,
@@ -594,13 +594,13 @@ pub fn play_from(
     limit: u32,
     standoff: i32,
 ) -> Fight {
-    let How { novice, by, .. } = how;
+    let How { recruit, by, .. } = how;
     let mut w = World::bred_hunt([class; 2], kind, standoff);
     if how.crowd {
         w.bred.slain = 0;
     }
-    if novice {
-        w.players[0].kit = sim::salvage::Carry::novice();
+    if recruit {
+        w.woken(0);
     }
     for p in w.players.iter_mut().skip(1) {
         p.health = 0;
@@ -613,7 +613,7 @@ pub fn play_from(
     }
     let mut fight = Fight {
         kind,
-        class: if novice { "Novice" } else { class.name() },
+        class: w.players[0].class.name(),
         creature_health: (world::health_of(kind), world::health_of(kind)),
         fighter_health: (w.players[0].health, w.players[0].health),
         by_move: vec![(0, 0); count],
