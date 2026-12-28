@@ -71,6 +71,11 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 | Older requests: water creatures, a cave made by simulation, animals' marks, day and night, a morph that feels alive, the rig taking intent | Owner 2026-12-19 and 20 | Mostly OWED: [backlog table](roadmap/proposals.md#the-owners-backlog) |
 | Housekeeping: screenshot tool install fix, worktree cleanup, a warm-up measure | Rig | OWED. [streams.md](streams.md) |
 
+- **From the owner's play of the Underfall, 2026-12-28** ([intent](intent.md) section 5): species clusters in place of an
+  animal every few metres; the start's shelves as a collapsed rubble pile; the bag introduced better; how to get the
+  morph made clear; the seed pods made obvious to a new player; the slow frames coming up through the waterfall's hole.
+  NOT STARTED.
+
 ## 4. Proposed, waiting on the owner's decision
 
 Do not build these until the answer is in. [streams.md](streams.md) "Waiting on the owner" lists the
@@ -106,6 +111,9 @@ course); they are not repeated here.
 | Class advancement: subclasses (ice and lightning Elementalist), a sixth class, the Engineer | 2026-12-15 | [0039](../design/exploration/0039_class_advancement.md) |
 | The progression model itself (sidegrades, gear with an early ceiling, or new parts of the character) | open | [intent](../design/intent.md) §4, [parked.md](../design/parked.md) |
 | Shared world change ("many players' actions affect the next expansion"); a living, changing world | 2026-12-23 | [intent.md](intent.md) §3 |
+
+- **Creature modes** (rage, in heat, territorial, guarding young): a binary change of state that changes the fight in
+  kind and stays intelligible. Floated 2026-12-28 after the research synthesis.
 
 ## 6. Parked, paused or ruled out
 
