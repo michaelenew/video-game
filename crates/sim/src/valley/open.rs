@@ -637,9 +637,8 @@ impl World {
     fn enter_the_ring(&mut self) {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
         let here = self.arena();
-        for i in seats..MAX_PLAYERS {
+        for (i, p) in self.players.iter_mut().enumerate().skip(seats) {
             let mark = crate::arena::Mark::seat(&here.spawns.versus, i);
-            let p = &mut self.players[i];
             let (wins, class) = (p.rounds_won, p.class);
             *p = Player {
                 pos: V3::new(mark.at.x, here.ground_under(mark.at), mark.at.z),

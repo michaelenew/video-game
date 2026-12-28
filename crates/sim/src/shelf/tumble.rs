@@ -186,7 +186,7 @@ pub fn part() -> Part {
         crate::underfall::summit::WAY[3],
         crate::underfall::summit::OPEN,
     ];
-    let cm_of = |v: crate::fixed::Fx| (v.raw() as i64 * 100 >> 16) as i32;
+    let cm_of = |v: crate::fixed::Fx| ((v.raw() as i64 * 100) >> 16) as i32;
     solids.retain(|s| {
         let (x0, x1) = (cm_of(s.min.x), cm_of(s.max.x));
         let (z0, z1) = (cm_of(s.min.z), cm_of(s.max.z));

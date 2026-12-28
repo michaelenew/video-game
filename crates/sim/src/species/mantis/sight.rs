@@ -212,8 +212,7 @@ pub fn record(w: &mut World) {
     let ground = w.terrain();
     let every = Knob::SampleEvery.raw().clamp(1, 4) as u32;
     let mut lore = w.lore;
-    for who in 0..MAX_PLAYERS {
-        let p = w.players[who];
+    for (who, &p) in w.players.iter().enumerate() {
         let floor = ground.ground_under(p.pos);
         let aloft = !p.grounded && p.pos.y.sub(floor).raw() > Knob::AloftAbove.fx().raw();
         // The sample, every `every` frames.

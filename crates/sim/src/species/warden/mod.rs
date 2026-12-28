@@ -165,8 +165,8 @@ fn stand_back(w: &mut World) {
     let pit = Fx::ratio(TOP - FALLEN, 100);
     let top = Fx::ratio(TOP, 100);
     let present = w.present();
-    for i in 0..present {
-        let p = w.players[i];
+    for q in w.players.iter_mut().take(present) {
+        let p = *q;
         if p.pos.y.raw() >= pit.raw() {
             continue;
         }
@@ -193,7 +193,6 @@ fn stand_back(w: &mut World) {
         let (wins, class) = (p.rounds_won, p.class);
         let health = (p.health - FALL_COST).max(1);
         let stand = crate::math::V3::new(Fx::ratio(x, 100), top, Fx::ratio(z, 100));
-        let q = &mut w.players[i];
         *q = Player {
             pos: stand,
             facing: p.facing,

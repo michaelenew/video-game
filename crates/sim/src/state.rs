@@ -7622,11 +7622,10 @@ impl World {
         let timed = effect.age < effect.vise_slam().saturating_add(t::vise_pin());
         if timed {
             held |= effect.banked & vise::CRITTER != 0;
-            for i in 0..MAX_PLAYERS {
-                let p = self.players[i];
+            for (i, q) in self.players.iter_mut().enumerate() {
+                let p = *q;
                 let alone = std::array::from_fn::<_, 1, _>(|_| Some(*effect));
                 if p.health > 0 && vise::pins(&alone, i, p.pos) {
-                    let q = &mut self.players[i];
                     // The root's own slow (`tuning::root_slow`), and nothing
                     // carries them off while the fingers have them.
                     q.slow(2, t::root_slow());
@@ -7635,14 +7634,13 @@ impl World {
                 }
             }
         }
-        for slot in 0..MAX_MONSTERS {
+        for (slot, beast) in self.monsters.iter().enumerate() {
             if effect.banked & vise::beast_bit(slot) != 0 {
-                held |= self.monsters[slot].is_some_and(|b| b.alive() && b.rooted > 0);
+                held |= beast.is_some_and(|b| b.alive() && b.rooted > 0);
             }
         }
-        for slot in 0..crate::breed::world::LIVE {
+        for (slot, &l) in self.bred.live.iter().enumerate() {
             if effect.banked & vise::bred_bit(slot) != 0 {
-                let l = self.bred.live[slot];
                 held |= l.alive()
                     && if crate::breed::quarry::is(&l) {
                         crate::breed::quarry::Tail::of(&l).doing()
@@ -7809,10 +7807,7 @@ impl World {
             if by != QUARRY {
                 continue;
             }
-            for slot in 0..MAX_MONSTERS {
-                let Some(beast) = self.monsters[slot].as_mut() else {
-                    continue;
-                };
+            for beast in self.monsters.iter_mut().flatten() {
                 if beast.alive()
                     && matches!(beast.doing, Doing::Active { .. })
                     && beast.reaches(p.pos, p.hurt_height(), t::body_radius())
@@ -19107,12 +19102,12 @@ impl World {
         self.effects[draft] = None;
         let (radius, height) = (t::body_radius(), t::body_height());
         let mut burned = false;
-        for slot in 0..MAX_EFFECTS {
-            let Some(e) = self.effects[slot] else {
+        for held in self.effects.iter_mut() {
+            let Some(e) = *held else {
                 continue;
             };
             if body_in_fire(&e, p.pos, radius, height) {
-                self.effects[slot] = None;
+                *held = None;
                 burned = true;
             }
         }
@@ -19556,8 +19551,8 @@ impl World {
             self.players[vines.owner as usize].heal(vines.leeched(dealt));
         }
         if tick {
-            for slot in 0..crate::monster::MAX_MONSTERS {
-                let Some(mut beast) = self.monsters[slot] else {
+            for held in self.monsters.iter_mut() {
+                let Some(mut beast) = *held else {
                     continue;
                 };
                 if !beast.alive()
@@ -19570,7 +19565,7 @@ impl World {
                 beast.bleeding = beast.bleeding.max(t::bleed_lasts());
                 beast.bled_by = vines.owner;
                 beast.take_control(vines.control());
-                self.monsters[slot] = Some(beast);
+                *held = Some(beast);
             }
         }
     }
@@ -20162,11 +20157,10 @@ impl World {
                 .normalized()
                 .scale(t::yank_lands()),
         );
-        for v in 0..MAX_PLAYERS {
-            if chained & (1 << v) == 0 || v == i || self.players[v].health <= 0 {
+        for (v, q) in self.players.iter_mut().enumerate() {
+            if chained & (1 << v) == 0 || v == i || q.health <= 0 {
                 continue;
             }
-            let q = &mut self.players[v];
             let far = front.sub(q.pos).len();
             let speed = t::yank_speed();
             let frames = far.div(speed.mul(DT)).to_int().clamp(1, 60) as u16 + 1;
@@ -20951,8 +20945,8 @@ impl World {
 
         let holds = effect.reach.raw() >= t::air_ball_holds().raw();
         let mut carrying = false;
-        for i in 0..MAX_PLAYERS {
-            let p = self.players[i];
+        for (i, q) in self.players.iter_mut().enumerate() {
+            let p = *q;
             let apart = V3::new(
                 p.pos.x.sub(effect.pos.x),
                 Fx::ZERO,
@@ -20971,7 +20965,6 @@ impl World {
             // with it. Getting out is jumping out, or walking out the side.
             effect.take_hit(0, i);
             carrying = true;
-            let q = &mut self.players[i];
             // Held up by it where there is no floor: off an edge, a body
             // standing in it stands on it, and sinks with it.
             let held = !q.grounded
@@ -21190,8 +21183,8 @@ impl World {
         let foot = effect.pos;
         let crown = V3::new(foot.x, foot.y.add(t::draft_height()), foot.z);
         let mut fire = None;
-        for slot in 0..MAX_EFFECTS {
-            let Some(e) = self.effects[slot] else {
+        for (slot, held) in self.effects.iter().enumerate() {
+            let Some(e) = *held else {
                 continue;
             };
             if e.owner != effect.owner {
@@ -21409,11 +21402,11 @@ impl World {
             }
 
             // Then the creatures.
-            for slot in 0..MAX_MONSTERS {
+            for (slot, held) in self.monsters.iter_mut().enumerate() {
                 if hit && outbound {
                     break;
                 }
-                let Some(mut beast) = self.monsters[slot] else {
+                let Some(mut beast) = *held else {
                     continue;
                 };
                 if !beast.alive() || met.creatures.has(slot) {
@@ -21438,7 +21431,7 @@ impl World {
                         kind: monster::Blow::NO_MOVE,
                     },
                 );
-                self.monsters[slot] = Some(beast);
+                *held = Some(beast);
             }
 
             // And the dozen's: the same volume against each body as balls,
