@@ -225,7 +225,7 @@ pub fn update(
     let camp = sim
         .camp
         .as_ref()
-        .filter(|_| !sim.cur.may_step_up(0) && !storey.bowl());
+        .filter(|_| !sim.cur.can_advance(0) && !storey.bowl());
     let says = camp.and_then(|c| c.saying(&sim.cur));
     // A line due and not yet heard (the frame between two) is still his turn,
     // but the fade never rises with no words to stand on it: a game stopped

@@ -36,5 +36,13 @@ GAME=$!
 trap 'kill $GAME 2>/dev/null || true; kill $XVFB 2>/dev/null || true' EXIT
 sleep "$WAIT"
 
+# A game that is gone before the picture is why: an illegal instruction is the
+# software driver on a processor it does not suit (`./scripts/setup-tools.sh shot`).
+if ! kill -0 "$GAME" 2>/dev/null; then
+  wait "$GAME" 2>/dev/null; code=$?
+  echo "screenshot: the game is not running (exit $code${code:+, $( [ "$code" = 132 ] && echo 'illegal instruction: see ./scripts/setup-tools.sh shot' )}); see /tmp/game-shot.log" >&2
+  exit 1
+fi
+
 DISPLAY=":$DISPLAY_NUM" import -window root "$OUT"
 echo "$OUT"
