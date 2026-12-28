@@ -25,7 +25,7 @@ Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `
 
 - Going up steep ground the camera rises and its limit is a band ([feel-log.md](../../design/feel-log.md)).
 - In water it follows the swimmer; the eye is kept out of rock; the arm comes in with its back to steep land.
-- The arm goes through a creature the fighter is close to, pieces near the arm are not drawn, and a grown body keeps its skin: only the parts the arm crosses are scaled away at their joints (seen 2026-12-28: before, the quarry fell to boxes at 11 m; after, the grown body stays, `bredskin::cut_parts`; picture `docs/world/pictures/quarry_skin_before_after.jpg`: left before, right after; top 11 m, bottom beside it).
+- The arm goes through a creature the fighter is close to, pieces near the arm are not drawn, and a grown body keeps its skin: only the parts the arm crosses are scaled away at their joints (seen 2026-12-28: before, the quarry fell to boxes at 11 m; after, the grown body stays, `bredskin::cut_parts`; pictures `docs/world/pictures/quarry_skin_before_after.jpg` and, from the play camera at 2 m after the black-slab mend (cut parts hide where they stand), `quarry_skin_play_camera_after_fix.jpg`: left before, right after; top 11 m, bottom beside it).
 - The Champion's weapon thins within 1 m of the eye. Pictures: `docs/world/pictures/camera_*.jpg`.
 
 - 2026-12-27: a solid under head height beside the fighter no longer pulls the arm in (the trial's second part, where the Champion left the screen). ON BRANCH `claude/world-engine` e49800c15, offered; before/after `docs/world/pictures/camera_low_top_beside_trial_before_top_after_bottom.jpg`.
