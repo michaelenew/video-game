@@ -13,6 +13,12 @@
 # compiling, and the tests fill what is left. They keep separate build
 # directories, so no step waits for another's lock.
 #
+# A compiler or clippy warning in our own crates fails the step that prints it:
+# the lint, the browser check and the build of the tests. It is asked of cargo
+# (`build.warnings`, cargo 1.97 and later; an older one says nothing) rather than
+# with RUSTFLAGS or `-D warnings`, which would change what is built and compile
+# it all again beside every plain `cargo` command.
+#
 # One gate at a time on a machine: a second waits for the first. The tests give
 # way to anything else that wants a core, and only building waits for a turn
 # (scripts/cargo.sh), so a short test need not wait for a gate to end. The
@@ -33,6 +39,7 @@ cd "$(dirname "$0")/.."
 mkdir -p target
 main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
 mkdir -p "$main/target"
+export CARGO_BUILD_WARNINGS=deny
 if command -v flock >/dev/null; then
   exec 8>>"$main/target/.gating"
   if ! flock -n 8; then
@@ -59,7 +66,7 @@ step() { # step <name> <log> <command...>
     echo "gate: $name ok, $((SECONDS - from)) s"
   else
     echo "gate: $name FAILED, $((SECONDS - from)) s: $log"
-    grep -E "^(error|warning: unused)|FAILED|panicked|failed:" "$log" | head -20
+    grep -E "^(error|warning)|FAILED|panicked|failed:" "$log" | head -20
     return 1
   fi
 }
