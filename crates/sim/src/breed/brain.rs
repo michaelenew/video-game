@@ -510,7 +510,17 @@ impl Brain {
     /// not spent, kept in [`Lean::base`].
     pub fn rouse(&mut self, me: &Actor, now: i32, health: i32, max: i32) -> Option<Choice> {
         const OWES: u8 = 0x80;
-        let share = |h: i32| ((h.max(0) * 127 + max / 2) / max.max(1)).clamp(1, 127) as u8;
+        const ANSWERING: u8 = 0x40;
+        let share = |h: i32| ((h.max(0) * 63 + max / 2) / max.max(1)).clamp(1, 63) as u8;
+        // The answer in hand: it stands through its blows (`World::flinch`
+        // reads [`Lean::steady`]) until the move is over, and then it is
+        // what it was.
+        if self.base & ANSWERING != 0 {
+            if me.idle() {
+                self.base = share(health);
+            }
+            return None;
+        }
         let spent = self.last.is_some()
             && now < self.rest_until
             && me
@@ -522,7 +532,7 @@ impl Brain {
         }
         let shake = me.kind_at(MoveKind::Shake)?;
         if self.base & OWES == 0 {
-            let was = i32::from(self.base & 0x7f) * max / 127;
+            let was = i32::from(self.base & 0x3f) * max / 63;
             let lost = Fx::from_int(was - health);
             if lost < Fx::from_int(max).mul(tuning::first_rouse_share()) {
                 return None;
@@ -563,7 +573,11 @@ impl Brain {
         let answer = lands(self, MoveKind::RearSlam, None)
             .or_else(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
             .or_else(|| lands(self, MoveKind::SpikeSpray, None));
-        answer.map(|k| self.commit(me, k, rel, bearing, now))
+        let choice = answer.map(|k| self.commit(me, k, rel, bearing, now));
+        if choice.is_some() {
+            self.base |= ANSWERING;
+        }
+        choice
     }
 
     /// How near it lets somebody it keeps from: twice as far once struck, so
@@ -1362,9 +1376,9 @@ pub struct Lean {
     /// struck, and not yet looked round. Bit 3: roused by a blow. Bits 4 to
     /// 7: which way round a rock it is going ([`super::girth::Round`]).
     pub flags: u8,
-    /// The first hunt's animal only: bits 0 to 6, its health as it stood when
-    /// its last move was over (127ths of its whole); bit 7, roused, and owes
-    /// its answer ([`Brain::rouse`]). Nought for every other.
+    /// The first hunt's animal only: bits 0 to 5, its health as it stood when
+    /// its last move was over (63rds of its whole); bit 7, roused, and owes
+    /// its answer; bit 6, answering ([`Brain::rouse`]). Nought for every other.
     pub base: u8,
     /// How its chase is going ([`crate::pursuit`]): nought for none.
     pub pursuit: Pursuit,
@@ -1372,6 +1386,13 @@ pub struct Lean {
 
 impl Lean {
     pub const NO_MOVE: u8 = u8::MAX;
+
+    /// **Roused, and standing through it**: from the first frame of its Shake
+    /// until its answer is over, blows hurt it and do not stop it
+    /// ([`Brain::rouse`]). Nought for every creature but the first hunt's.
+    pub fn steady(&self) -> bool {
+        self.base & 0xC0 != 0
+    }
 
     /// **It has been struck**, and knows it: it looks round for who did it
     /// ([`Brain::notice`]) and is roused, and if it had given a chase up and

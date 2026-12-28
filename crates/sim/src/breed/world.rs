@@ -2486,7 +2486,7 @@ impl Pool {
     /// takes a move away, it never shortens one (M1).
     fn flinch(&mut self, slot: usize, dealt: i32) {
         let l = &mut self.live[slot];
-        if l.stun > 0 || l.grace > 0 || dealt <= 0 {
+        if l.stun > 0 || l.grace > 0 || dealt <= 0 || l.brain.steady() {
             return;
         }
         let full = health_of(l.kind as usize).max(1);

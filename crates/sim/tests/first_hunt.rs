@@ -752,3 +752,55 @@ fn it_notices_a_fighter_standing_still_close_by() {
         "it began {begun} moves in 50 s with a fighter 6 m off standing still"
     );
 }
+
+/// **Roused, it stands through its blows** (`Lean::steady`): hit on every
+/// frame from the first of its Shake, it still shakes and then answers; while
+/// it is merely spent, the same blows flinch it as before.
+#[test]
+fn a_roused_animal_is_not_interrupted() {
+    let full = world::health_of(FIRST_HUNT);
+    let share = Fx::from_int(full).mul(tuning::first_rouse_share()).to_int();
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let at = |k: MoveKind| {
+        moves[..n]
+            .iter()
+            .position(|m| m.is_some_and(|m| m.kind == k))
+    };
+    let shake = at(MoveKind::Shake).expect("a shake");
+    let answers: Vec<usize> = [MoveKind::Charge, MoveKind::RearSlam, MoveKind::SpikeSpray]
+        .into_iter()
+        .filter_map(at)
+        .collect();
+    let mut w = spent_after_charge();
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    w.bred.hurt(slot, share + 20);
+    let (x, z) = mark();
+    let (mut began, mut was, mut stunned) = (Vec::new(), None, false);
+    for _ in 0..400 {
+        w.players[0].health = 3000;
+        stand(&mut w, x, z + 14.0);
+        w.advance([Input::default(); 2]);
+        let l = animal(&w).expect("awake");
+        // Every frame, a blow that would flinch it, and health put back.
+        w.bred.live[slot].health = 700;
+        w.bred.hurt(slot, 150);
+        stunned |= l.brain.steady() && animal(&w).is_some_and(|l| l.stun > 0);
+        let now = (l.act == 3).then_some((l.index, l.act_a));
+        if let Some((i, a)) = now
+            && a <= 1
+            && was.is_none_or(|(j, b)| j != i || b > a)
+        {
+            began.push(i as usize);
+        }
+        was = now;
+    }
+    let first = began
+        .iter()
+        .position(|&m| m == shake)
+        .expect("it never shook");
+    assert!(
+        began.get(first + 1).is_some_and(|m| answers.contains(m)),
+        "the shake was not followed by an answer: {began:?}"
+    );
+    assert!(!stunned, "it flinched while roused: {began:?}");
+}
