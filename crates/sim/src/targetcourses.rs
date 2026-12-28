@@ -187,7 +187,7 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 31] = [
+pub static COURSES: [Course; 32] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -1310,5 +1310,56 @@ pub static COURSES: [Course; 31] = [
             },
         ],
         measured: 276,
+    },
+    Course {
+        slug: "chain_jump",
+        name: "The jump from the chain",
+        class: Class::DualMage,
+        line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+        start: (-1000, -100),
+        face: (300, -500),
+        targets: &[
+            // Hop up onto the three metre top: dark, light, and one on it.
+            of_wave(&[DARK], 300, 420, -700, 0),
+            of_wave(&[LIGHT], 300, 520, -900, 0),
+            of_wave(&[LIGHT], 500, 300, -900, 0),
+            // Out over the far side: one hung in the air, past what a ride and
+            // a plain jump reach.
+            of_wave(&[DARK], 2750, 730, -1150, 1),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (300, -500),
+                line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+                fails: &[],
+                hints: &[Hint {
+                    name: "Hop with the buttons in turn",
+                    inputs: &[
+                        Glyph::Click(Click::Left),
+                        Glyph::Then,
+                        Glyph::Click(Click::Right),
+                    ],
+                    until: Until::Reached {
+                        at: (300, -900),
+                        within: 300,
+                    },
+                    before: 0,
+                }],
+            },
+            Section {
+                at: (500, -900),
+                face: (2750, -1150),
+                line: "Ride the chain, jump as you arrive, then strike the post in the air. If you fall, you go back to the start of this part.",
+                fails: &[Fail::Below(200)],
+                hints: &[Hint {
+                    name: "Ride the chain, then jump as you arrive",
+                    inputs: &[Glyph::Hold(Click::Middle), Glyph::Then, Glyph::Key("Space")],
+                    until: Until::Broken(3),
+                    before: 3,
+                }],
+            },
+        ],
+        measured: 343,
     },
 ];

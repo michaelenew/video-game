@@ -40,6 +40,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "light" => Some(&LIGHT),
         "chain" => Some(&CHAIN),
         "both_hands" => Some(&BOTH),
+        "chain_jump" => Some(&CHAINJUMP),
         "span" => Some(&SPAN),
         _ => None,
     }
@@ -171,4 +172,20 @@ const SPAN: [super::Step; 21] = [
     super::Step(24, L, [2700, 40, -200]),
     super::Step(50, RH, [2900, 40, -100]),
     super::Step(30, 0, [2900, 40, -100]),
+];
+
+const CHAINJUMP: [super::Step; 13] = [
+    super::Step(20, 0, [300, 100, -500]),
+    super::Step(150, W, [300, 100, -550]),
+    super::Step(6, UP, [300, 420, -700]),
+    super::Step(24, L, [300, 420, -700]),
+    super::Step(24, R, [300, 520, -900]),
+    super::Step(40, W, [300, 100, -900]),
+    super::Step(2, R, [500, 300, -900]),
+    super::Step(30, 0, [3000, 0, -1100]),
+    super::Step(45, MH, [3000, 0, -1100]),
+    super::Step(11, Input::SPACE, [2750, 730, -1150]),
+    super::Step(2, Input::SPACE | Input::LEFT, [2750, 730, -1150]),
+    super::Step(7, Input::SPACE, [2750, 730, -1150]),
+    super::Step(60, 0, [2750, 730, -1150]),
 ];
