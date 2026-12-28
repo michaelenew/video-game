@@ -198,3 +198,12 @@ items moves it out of section 2 or 6 into the section it belongs to.
   head' aren't reading right. Just zoom in and show the change I think for
   morph evolution". So the callout word goes, and a feeding pulls the
   camera in on the morph while it changes. State: OWED (camera is Engine's).
+- **Packs: more than four animals live, and a group feels like one kind.**
+  The owner: "We need more than 4 animals live at once, and I want groups
+  of individuals to feel similar. It's okay to have tweaks, sexual
+  dimorphism, size dials, juvenials, and other post generation adjustments,
+  but they should generally feel the same and can fight all together." So:
+  the four-awake limit (`breed::world::Pool`, 512 B) is to be raised, a
+  group is several individuals of ONE kind with after-generation variation
+  (size, sex, young), and they fight as a group. This replaces "kin by
+  role" knots. State: OWED; cost to be measured first (bytes, frame budget).
