@@ -639,3 +639,95 @@ fn the_warning_marks_its_lane() {
     assert!(told >= warning - 5, "told for {told} of {warning} frames");
     assert!(live >= 30, "red for {live} frames");
 }
+
+/// Run a fight at 14 m, the fighter held in its lane, until the animal is
+/// spent after its opening charge; returns the world and the kit.
+fn spent_after_charge() -> World {
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let mut w = met(Class::Champion, 14.0);
+    let (x, z) = mark();
+    let c = moves[..n]
+        .iter()
+        .position(|m| m.is_some_and(|m| m.kind == MoveKind::Charge))
+        .expect("a charge");
+    for _ in 0..400 {
+        w.players[0].health = 3000;
+        stand(&mut w, x, z + 14.0);
+        w.advance([Input::default(); 2]);
+        let l = animal(&w).expect("awake");
+        let spec = moves[c].expect("charge");
+        if l.act == 3 && l.index as usize == c && i32::from(l.act_a) >= spec.startup + spec.active {
+            return w;
+        }
+    }
+    panic!("it never charged");
+}
+
+/// Hurt it `share` of its health, then watch `frames`: which moves it begins.
+fn begun_after(w: &mut World, hurt: i32, frames: i32) -> Vec<usize> {
+    let (x, z) = mark();
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    w.bred.hurt(slot, hurt);
+    let (mut began, mut was) = (Vec::new(), None);
+    for _ in 0..frames {
+        w.players[0].health = 3000;
+        stand(w, x, z + 14.0);
+        w.advance([Input::default(); 2]);
+        let l = animal(w).expect("awake");
+        let now = (l.act == 3).then_some((l.index, l.act_a));
+        if let Some((i, a)) = now
+            && a <= 1
+            && was.is_none_or(|(j, b)| j != i || b > a)
+        {
+            began.push(i as usize);
+        }
+        was = now;
+    }
+    began
+}
+
+/// **A hurt animal does not lie still, and says so first**
+/// (`Brain::rouse`): short of the share lost in one rest it lies as it did;
+/// past it, it shakes, and answers.
+#[test]
+fn it_rouses_only_when_hurt_enough_and_shakes_first() {
+    let full = world::health_of(FIRST_HUNT);
+    let share = tuning::first_rouse_share();
+    let small = Fx::from_int(full).mul(share).to_int() / 2;
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let at = |k: MoveKind| {
+        moves[..n]
+            .iter()
+            .position(|m| m.is_some_and(|m| m.kind == k))
+    };
+    let shake = at(MoveKind::Shake).expect("a shake");
+    let answers: Vec<usize> = [MoveKind::Charge, MoveKind::RearSlam, MoveKind::SpikeSpray]
+        .into_iter()
+        .filter_map(at)
+        .collect();
+    // Not enough: nothing is begun through the rest, though it is hurt.
+    let mut w = spent_after_charge();
+    let quiet = begun_after(&mut w, small, 200);
+    assert!(
+        !quiet.contains(&shake),
+        "roused short of the share: {quiet:?}"
+    );
+    // Enough over two blows in one rest: it shakes, and then answers.
+    let mut w = spent_after_charge();
+    let mut moves_begun = begun_after(&mut w, small, 20);
+    moves_begun.extend(begun_after(&mut w, small, 5));
+    moves_begun.extend(begun_after(&mut w, 10, 300));
+    let first = moves_begun
+        .iter()
+        .position(|&m| m == shake)
+        .expect("it never roused");
+    let next = moves_begun.get(first + 1).copied();
+    assert!(
+        next.is_some_and(|m| answers.contains(&m)),
+        "the shake was not followed by an answer: {moves_begun:?}"
+    );
+    assert!(
+        !moves_begun[..first].iter().any(|m| answers.contains(m)),
+        "it answered before it shook: {moves_begun:?}"
+    );
+}

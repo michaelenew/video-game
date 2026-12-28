@@ -818,6 +818,10 @@ pub struct Signs {
     area: Handle<MarkMaterial>,
     fill: Handle<MarkMaterial>,
     live: Handle<MarkMaterial>,
+    /// The first hunt's charge lane while it is told: violet, a colour neither
+    /// the meadow nor the path is (the orange was the path's).
+    lane_area: Handle<MarkMaterial>,
+    lane_fill: Handle<MarkMaterial>,
 }
 
 fn make_signs(
@@ -842,6 +846,8 @@ fn make_signs(
         area: tint(Color::srgba(1.0, 0.72, 0.22, 0.16)),
         fill: tint(Color::srgba(1.0, 0.55, 0.12, 0.42)),
         live: tint(Color::srgba(1.0, 0.16, 0.18, 0.55)),
+        lane_area: tint(Color::srgba(0.78, 0.24, 1.0, 0.22)),
+        lane_fill: tint(Color::srgba(0.78, 0.24, 1.0, 0.5)),
     };
     // Both shapes lie flat on the floor: built in the XY plane, turned down.
     let disc = meshes.add(Circle::new(1.0));
@@ -1034,9 +1040,15 @@ pub fn signs(
         }
         *transform = place;
         *visible = Visibility::Inherited;
+        // The first hunt's animal's marks are its charge's lane.
+        let charging = (BRED_FIRST..BRED_FIRST + 2 * world::LIVE).contains(&of.0)
+            && sim.cur.bred.live[(of.0 - BRED_FIRST) / 2].kind as usize
+                == sim::breed::homes::FIRST_HUNT;
         let wanted = match (mark, t.live) {
             (_, true) => &signs.live,
+            (Mark::Fill | Mark::FillLane, false) if charging => &signs.lane_fill,
             (Mark::Fill | Mark::FillLane, false) => &signs.fill,
+            _ if charging => &signs.lane_area,
             _ => &signs.area,
         };
         if material.0 != *wanted {

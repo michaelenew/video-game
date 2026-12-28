@@ -269,6 +269,7 @@ impl Live {
             last: Lean::NO_MOVE,
             rest: 0,
             flags: 0,
+            base: 0,
             pursuit: crate::pursuit::Pursuit::NONE,
         },
         facing: 0,
@@ -918,6 +919,10 @@ impl Pool {
             }
             put(l.brain.rng[0] as u64 | (l.brain.rng[1] as u64) << 32);
             put(l.brain.last as u64 | (l.brain.rest as u64) << 8 | (l.brain.flags as u64) << 24);
+            // Only the first hunt's animal has one, so no other hashes differently.
+            if l.brain.base != 0 {
+                put(0xBA5E | (l.brain.base as u64) << 32);
+            }
             // Only when a chase is running or cooling, so a creature that
             // never chased hashes as it did.
             let p = l.brain.pursuit;
@@ -2036,6 +2041,11 @@ impl Pool {
                 n += 1;
             }
             let subjects = &mine[..n];
+            let top = if kind == homes::FIRST_HUNT {
+                health_of(kind)
+            } else {
+                1
+            };
             let stunned = l.stun > 0;
             if stunned {
                 // A flinch: the windup in hand is lost, and it stands.
@@ -2084,7 +2094,13 @@ impl Pool {
                 } else if stunned || alone {
                     Choice::Stand
                 } else {
-                    let choice = k.brain.think_in(&k.actor, now, &around);
+                    let roused = (l.kind as usize == homes::FIRST_HUNT)
+                        .then(|| k.brain.rouse(&k.actor, now, i32::from(l.health), top))
+                        .flatten();
+                    let choice = match roused {
+                        Some(c) => c,
+                        None => k.brain.think_in(&k.actor, now, &around),
+                    };
                     let lies = homeward[slot].and_then(|h| {
                         k.brain
                             .lie_down(&k.actor, now, h.at, h.facing, h.left, place)

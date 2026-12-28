@@ -8139,3 +8139,9 @@ pub fn first_charge_from() -> Fx {
 pub fn first_hunt_leash() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntLeash))
 }
+
+/// The share of its whole health the first hunt's animal loses in one rest
+/// before it rouses.
+pub fn first_rouse_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstRouseShare))
+}

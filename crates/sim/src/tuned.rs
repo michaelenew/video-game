@@ -983,6 +983,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("ViseTallSmall", 98304), // elementalist.vise,_fingers_on_a_small_animal_stand_(m) = 1.5
     ("LeapRise", 393216), // bulwark.leap_rise = 6
     ("HerdStragglers", 5), // herds.and_one_in_this_many_is_a_straggler = 5
+    ("FirstRouseShare", 26214), // bred_creatures.the_first_hunt's_animal,_spent,_rouses_when_it_has_lost_this_share_of_its_health_in_one_rest = 0.4
     ("CarpetCancelFor", 6), // elementalist.fire_carpet,_cancel_open_for = 6
     ("HeaveTreeDamage", 80), // heave.trees,_what_a_falling_one_does = 80
     ("HeartLeast", 150), // blood_mage.heart,_holds_at_least = 150

@@ -221,12 +221,7 @@ fn reach(kinds: &[usize]) {
 
 fn main() {
     let class = arg("--class")
-        .and_then(|n| {
-            sim::class::ALL_CLASSES
-                .iter()
-                .copied()
-                .find(|c| c.name().to_lowercase().contains(&n.to_lowercase()))
-        })
+        .map(|n| hunt::class::named_or_exit(&n))
         .unwrap_or(sim::Class::Champion);
     let kinds: Vec<usize> = match arg("--kind") {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),

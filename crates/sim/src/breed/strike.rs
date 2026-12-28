@@ -444,11 +444,25 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             c.neck_pitch = fx(-1, 6);
             c.tail_pitch = fx(1, 12);
             c.pitch = fx(-1, 80);
+            let first = super::homes::is_first_quarry(g);
+            if first {
+                // The first hunt's warning reads as a head going down, not a
+                // rear: the head lower, the tail level, the paw low.
+                c.neck_pitch = fx(-1, 4);
+                c.tail_pitch = Fx::ZERO;
+                c.pitch = fx(1, 90);
+            }
             for side in 0..2 {
                 swing_foot(&mut c, STATIONS - 1, side, fx(-1, 5), Fx::ZERO);
             }
             // A forefoot pawing the ground, high.
-            swing_foot(&mut c, 0, 0, fx(-1, 6), fx(1, 3));
+            swing_foot(
+                &mut c,
+                0,
+                0,
+                fx(-1, 6),
+                if first { fx(1, 10) } else { fx(1, 3) },
+            );
             s.neck_pitch = fx(-1, 10);
             s.surge = if super::homes::is_first_quarry(g) {
                 crate::tuning::first_charge_length()
