@@ -56,3 +56,4 @@ Then the kit, creature or place page for the work in hand.
 - A numbered folder (`climb27`, `look22`) is one work round, not current truth.
 - When a document and the code disagree, one is wrong and both get fixed (CLAUDE.md).
 - A new document gets a line on one of the catalogue pages in the same commit.
+- **Design notes after Wyatt Cheng (candlesan)**: REFERENCE, given by the owner 2026-12-28. Difficulty as a feeling, the harpoon's stack of eight to ten effects, responsiveness over anticipation, boss lessons, playtests. [`design/references/cheng-design-notes.md`](../design/references/cheng-design-notes.md)
