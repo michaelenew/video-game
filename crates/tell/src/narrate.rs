@@ -1822,10 +1822,12 @@ impl<'a> Narrator<'a> {
         }
         let helped = self.help_counts.iter().sum::<u32>();
         let mut last = format!(
-            "The run lasted {}: {} blows landed, {} moves struck nothing, and the fighter stood still for {} in all.",
+            "The run lasted {}: {} blow{} landed, {} move{} struck nothing, and the fighter stood still for {} in all.",
             secs(t),
             self.blows,
+            if self.blows == 1 { "" } else { "s" },
             self.misses,
+            if self.misses == 1 { "" } else { "s" },
             secs(self.stood)
         );
         if self.o.help && helped == 0 && !self.o.detail {
