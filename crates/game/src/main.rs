@@ -38,6 +38,7 @@ mod bred;
 mod bredskin;
 mod brushwork;
 mod cairns;
+mod camp;
 mod camp_grass;
 mod camp_things;
 mod camp_wall;
@@ -895,6 +896,9 @@ fn assemble(app: &mut App) {
         .init_resource::<hunter::Hunter>()
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())
         .add_systems(Update, hunter::shot.after(drive_camera))
+        .init_resource::<camp::Camp>()
+        .add_systems(Update, (camp::spawn, camp::update).chain())
+        .add_observer(camp::ready)
         .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
         // everything, and after the poses it is previewing have been placed.
@@ -942,9 +946,6 @@ pub struct Sim {
     pub prev: World,
     pub cur: World,
     pub clock: TickClock,
-    /// The class picked at the top of the Underfall's climb, not yet taken
-    /// (`novice`): a key picks, `X` takes it.
-    pub(crate) offer_pick: Option<sim::Class>,
     paused: bool,
     step_once: bool,
     /// `SHOT_FRAME=N` runs to frame N and stops. Makes a screenshot land on an
@@ -1295,7 +1296,6 @@ impl Default for Sim {
             regions_said: 0,
             camp: camp_for(opts, &seed),
             camp_note: None,
-            offer_pick: None,
             morph: kept_for(opts, &seed),
             morph_note: None,
             rehearsing: None,
@@ -1351,7 +1351,6 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
     sim.regions_said = 0;
     sim.camp = camp_for(opts, &w);
     sim.camp_note = None;
-    sim.offer_pick = None;
     sim.morph = kept_for(opts, &w);
     sim.morph_note = None;
     sim.rehearsing = None;
@@ -9002,7 +9001,7 @@ fn tick_sim(
         let frame = sim.cur.frame;
         // **A picture's hooks** (`SHOT_NOVICE`, `SHOT_MORPH`): the keys, and
         // a wound, at chosen frames of a scripted run.
-        let (novice_x, novice_z, novice_take) = shot_novice(&mut sim.cur, frame);
+        let (novice_x, novice_z) = shot_novice(&mut sim.cur, frame);
         let (morph_x, morph_z) = if sim.morph.is_some() {
             shot_morph(&mut sim)
         } else {
@@ -9013,7 +9012,7 @@ fn tick_sim(
         let recruit = sim.camp.is_some() && sim.cur.players[0].class == sim::Class::Recruit;
         let both = recruit && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
-        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || novice_take.is_some() || morph_x;
+        let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
         let salve = recruit && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
@@ -9024,30 +9023,16 @@ fn tick_sim(
             morph,
             camp_note,
             morph_note,
-            offer_pick,
             ..
         } = &mut *sim;
-        // **The stop at the top of the climb**: a number picks a class off
-        // the rock's list, and `X` takes it.
-        let offered = camp.is_some() && cur.can_advance(0);
-        if offered {
-            for (key, class) in novice::OFFER_KEYS.into_iter().zip(sim::class::MOVERS) {
-                if keys.just_pressed(key) {
-                    *offer_pick = Some(class);
-                }
+        // **Before a hunter at the top of the climb** `X` asks, and again
+        // confirms (`sim::wreck::Camp::choose`); it takes nothing else there.
+        let choosing = take && cur.at_hunter(0).is_some() && camp.is_some();
+        if choosing {
+            if let Some(c) = camp.as_mut() {
+                c.choose(cur);
+                *camp_note = None;
             }
-        } else {
-            *offer_pick = None;
-        }
-        if novice_take.is_some() {
-            *offer_pick = novice_take;
-        }
-        let stepping = match (*offer_pick, camp.as_mut()) {
-            (Some(class), Some(c)) if take => c.step_up(cur, class),
-            _ => false,
-        };
-        if stepping {
-            *camp_note = None;
         } else if take {
             match (camp.as_mut(), morph.as_mut()) {
                 (Some(c), Some(k)) => {
@@ -9167,9 +9152,7 @@ fn tick_sim(
         // Training's alone: the dummy is this machine's, and the seats are
         // the world's -- changed here, on one machine only, they would split
         // the two worlds apart. Online, every seat is somebody.
-        // The rock's list at the top of the climb takes the number keys.
-        let at_the_rock = sim.camp.is_some() && sim.cur.can_advance(0);
-        if training && !at_the_rock && keys.just_pressed(key) {
+        if training && keys.just_pressed(key) {
             sim.dummy = mode;
             reseat(&mut sim);
         }
@@ -9666,29 +9649,20 @@ fn looking_at_her_feet(w: &World) -> (u16, i16) {
 /// capture can show a take and a salve without a person at the keys.
 /// `NEAR@5:2` stands player one a metre off the third piece lying about
 /// (the wreck is laid on the first frames, so it is a step, not a start),
-/// facing it. `TAKE@40:2` takes the second class on the rock's list on the
-/// first frame from 40 on that it may (`X` and the number, for a picture of
-/// the flare). **A screenshot hook only**, like `SHOT_AT`: it acts on the
-/// local world, and nothing in the simulation reads it. Returns whether `X`
-/// and `Z` are pressed this frame.
-fn shot_novice(w: &mut World, frame: u32) -> (bool, bool, Option<sim::Class>) {
+/// facing it. Before a hunter at the top, `X` asks and the next `X` confirms,
+/// as the key does. **A screenshot hook only**, like `SHOT_AT`: it acts on
+/// the local world, and nothing in the simulation reads it. Returns whether
+/// `X` and `Z` are pressed this frame.
+fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
     let Some(spec) = platform::env("SHOT_NOVICE") else {
-        return (false, false, None);
+        return (false, false);
     };
-    let (mut x, mut z, mut take) = (false, false, None);
+    let (mut x, mut z) = (false, false);
     for step in spec.split(',') {
         let Some((what, at)) = step.trim().split_once('@') else {
             continue;
         };
         let (at, arg) = at.split_once(':').unwrap_or((at, ""));
-        // Not on one frame only: an update may step the world more than once.
-        if what.trim().eq_ignore_ascii_case("TAKE")
-            && at.trim().parse::<u32>().is_ok_and(|at| frame >= at)
-            && w.can_advance(0)
-        {
-            let n: usize = arg.trim().parse().unwrap_or(1);
-            take = sim::class::MOVERS.get(n.saturating_sub(1)).copied();
-        }
         if at.trim().parse::<u32>() != Ok(frame) {
             continue;
         }
@@ -9707,7 +9681,7 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool, Option<sim::Class>) {
             _ => {}
         }
     }
-    (x, z, take)
+    (x, z)
 }
 
 /// `SHOT_MORPH=NEAR@5:1,X@6,CAGE@10,Z@20,FIGHT@30:60,Z@40` for `--morph`:

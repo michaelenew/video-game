@@ -210,9 +210,10 @@ pub enum Destination {
     /// nothing else, and the caravan's wreck laid about them in the Underfall.
     /// Once; the first frame of a Novice's tape.
     Novice,
-    /// **The sender, a Novice at the stop on the top of the climb, becomes
-    /// this class** (`crate::salvage`, `World::advance_class`): refused from
-    /// anywhere else, by anybody else, and for the Bulwark.
+    /// **The sender, a Recruit before that class's hunter at the camp on the
+    /// top of the climb, becomes this class** (`crate::advance`,
+    /// `World::advance_class`): refused from anywhere else, by anybody else,
+    /// and for the Bulwark, which has no hunter.
     Become(crate::Class),
     /// **The sender wakes with a morph** (`crate::morph_seat`): a young,
     /// formless one with an empty bag. Once; the first frame of a morph

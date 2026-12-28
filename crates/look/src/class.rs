@@ -1,7 +1,7 @@
 //! **A colour for each of the five classes that move** (`sim::class::MOVERS`),
 //! taken from what each is dressed in (`art/<class>/build.py`) and its magic,
-//! and pushed far enough apart to be told at a glance. What the rock at the top
-//! of the climb is marked with, and what flares round a fighter who takes one
+//! and pushed far enough apart to be told at a glance. What the hunters at the camp on
+//! the top of the climb wear, and what flares round a fighter who takes one
 //! there. sRGB, each channel at or under one.
 
 use sim::Class;

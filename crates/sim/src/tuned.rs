@@ -688,7 +688,6 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("PlantLashReach", 131072), // blood_mage.plant,_lashes_within_(m) = 2
     ("CommittedMobility", 20), // movement.committed_mobility_(%) = 20
     ("CartIronHoldsSize", 131072), // cart.it_holds_in_a_bred_creature_at_least_this_big_(m) = 2
-    ("SalvageTopReach", 327680), // salvage.a_novice_takes_a_class_from_within_this_of_the_top's_rock_(m) = 5
     ("CartRides", 393216), // cart.on_broken_ground_it_comes_up_or_down_no_quicker_than_(m/s) = 6
     ("DriftGain", 65536), // dual_mage.drift_per_second,_per_unit_outside_the_band = 1
     ("RegionNeighbourLag", 2), // regions.simulated_neighbour,_heartbeat_lag = 2

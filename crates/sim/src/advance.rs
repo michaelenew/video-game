@@ -17,14 +17,14 @@
 use crate::class::{Class, MOVERS};
 use crate::salvage::Carry;
 use crate::state::World;
-use crate::tuning as t;
 
 /// Where a seat must stand for a row to hold.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Where {
-    /// The top of the Underfall's climb, on the lid or the broken rock
-    /// (`underfall::step_up::at_the_stop`).
-    UnderfallStop,
+    /// Before the hunter of the class it goes to, at the relief party's camp
+    /// at the top of the Underfall's climb (`underfall::camp::HUNTERS`: the
+    /// mark's radius, [`World::at_hunter`]). Only that class's hunter.
+    Hunter,
 }
 
 /// What the body keeps across a row.
@@ -49,7 +49,7 @@ const fn first(to: Class) -> Advance {
     Advance {
         from: Class::Recruit,
         to,
-        at: Where::UnderfallStop,
+        at: Where::Hunter,
         keeps: Keeps::BodyAndMorph,
     }
 }
@@ -70,19 +70,28 @@ pub fn row(from: Class, to: Class) -> Option<&'static Advance> {
 }
 
 impl World {
-    /// Is seat `i` standing where `at` is?
-    fn is_at(&self, i: usize, at: Where) -> bool {
-        let Some(p) = self.players.get(i) else {
-            return false;
-        };
+    /// **Whose hunter seat `i` stands before** at the camp: on its feet and
+    /// alive, within the radius of that hunter's mark -- and only for a seat
+    /// that has a way on from a hunter (a row of the table), so a hunter has
+    /// nothing to say to a seat that has stepped up already.
+    pub fn at_hunter(&self, i: usize) -> Option<Class> {
+        let p = self.players.get(i)?;
+        if p.health <= 0
+            || !p.grounded
+            || !ADVANCES
+                .iter()
+                .any(|a| a.from == p.class && a.at == Where::Hunter)
+            || !crate::underfall::is(self.arena)
+        {
+            return None;
+        }
+        crate::underfall::camp::hunter_at(p.pos.add(self.map_origin()))
+    }
+
+    /// Is seat `i` where a row's `at` holds, for `to`?
+    fn is_at(&self, i: usize, at: Where, to: Class) -> bool {
         match at {
-            Where::UnderfallStop => {
-                crate::underfall::is(self.arena)
-                    && crate::underfall::step_up::at_the_stop(
-                        p.pos.add(self.map_origin()),
-                        t::salvage_top_reach(),
-                    )
-            }
+            Where::Hunter => self.at_hunter(i) == Some(to),
         }
     }
 
@@ -92,7 +101,7 @@ impl World {
         let Some(p) = self.players.get(i) else {
             return false;
         };
-        p.health > 0 && p.grounded && row(p.class, to).is_some_and(|a| self.is_at(i, a.at))
+        p.health > 0 && p.grounded && row(p.class, to).is_some_and(|a| self.is_at(i, a.at, to))
     }
 
     /// **May seat `i` advance to anything now**: there is a row from its

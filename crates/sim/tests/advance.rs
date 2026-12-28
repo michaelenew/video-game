@@ -7,7 +7,7 @@ use sim::input::Travel;
 use sim::replay::Start;
 use sim::salvage::Carry;
 use sim::state::{MAX_PLAYERS, World};
-use sim::underfall::step_up;
+use sim::underfall::camp;
 use sim::{Class, Fx, Input, V3};
 
 #[test]
@@ -15,7 +15,7 @@ fn the_table_is_whole() {
     for a in ADVANCES {
         assert!(KITTED.contains(&a.from) && KITTED.contains(&a.to), "{a:?}");
         assert_ne!(a.from, a.to, "{a:?} goes nowhere");
-        assert_eq!(a.at, Where::UnderfallStop);
+        assert_eq!(a.at, Where::Hunter);
     }
     for (i, a) in ADVANCES.iter().enumerate() {
         assert!(
@@ -53,6 +53,14 @@ fn start() -> World {
     .world()
 }
 
+/// A step in front of a class's hunter, on the captain's side, map metres.
+fn before(class: Class) -> V3 {
+    let h = camp::hunter(class).expect("a hunter");
+    let at = camp::at(h.mark.at);
+    let to = camp::at(camp::CAPTAIN.at).sub(at).normalized();
+    at.add(V3::new(to.x, Fx::ZERO, to.z))
+}
+
 fn stand(w: &mut World, map: V3) {
     let at = map.sub(w.map_origin());
     w.players[0].pos = at;
@@ -62,51 +70,93 @@ fn stand(w: &mut World, map: V3) {
     }
 }
 
+fn at_hunter(class: Class) -> World {
+    let mut w = start();
+    stand(&mut w, before(class));
+    assert_eq!(w.at_hunter(0), Some(class));
+    w
+}
+
+fn ask(to: Class) -> [Input; 2] {
+    [
+        Input::default().travelling(Travel::step_up(to)),
+        Input::default(),
+    ]
+}
+
 #[test]
-fn an_advance_from_the_wrong_class_or_place_is_refused() {
-    let at_the_rock = step_up::rock().add(V3::new(Fx::from_int(-3), Fx::ZERO, Fx::ZERO));
-    // Right class, right place: it holds, and does what the row says.
-    let mut w = start();
-    stand(&mut w, at_the_rock);
-    assert!(w.can_advance(0));
-    assert!(w.may_advance(0, Class::DualMage));
-    assert!(w.advance_class(0, Class::DualMage));
-    assert_eq!(w.players[0].class, Class::DualMage);
-    assert_eq!(w.players[0].kit, Carry::GRADUATED);
-    // Once: no row leaves a mover.
-    assert!(!w.can_advance(0));
-    assert!(!w.advance_class(0, Class::Champion));
-    assert_eq!(w.players[0].class, Class::DualMage);
-    // A class no row reaches: the Bulwark, the Recruit itself.
-    let mut w = start();
-    stand(&mut w, at_the_rock);
+fn an_advance_before_the_hunter_of_that_class_holds_and_nowhere_else_or_for_nobody_else() {
+    // Right class, right hunter: it holds and does what the row says.
+    for to in MOVERS {
+        let mut w = at_hunter(to);
+        assert!(w.can_advance(0));
+        assert!(w.may_advance(0, to));
+        assert!(w.advance_class(0, to));
+        assert_eq!(w.players[0].class, to);
+        assert_eq!(w.players[0].kit, Carry::GRADUATED);
+        // Once: no row leaves a mover, and a hunter has nothing for it now.
+        assert!(!w.can_advance(0));
+        assert_eq!(w.at_hunter(0), None);
+        assert!(!w.advance_class(0, Class::Champion));
+        assert_eq!(w.players[0].class, to);
+    }
+    // Only that class's hunter: before the Champion, no other class.
+    let mut w = at_hunter(Class::Champion);
+    for to in MOVERS.into_iter().filter(|c| *c != Class::Champion) {
+        assert!(!w.advance_class(0, to), "{to:?}");
+    }
+    // No hunter of the Bulwark, and nothing goes to a Recruit.
     for to in [Class::Bulwark, Class::Recruit] {
         assert!(!w.advance_class(0, to), "{to:?}");
     }
     assert_eq!(w.players[0].class, Class::Recruit);
-    // Wrong place: the wreck, far from the rock.
+    // Wrong place: the wreck, far from the camp.
     let mut w = start();
     assert!(!w.can_advance(0));
     assert!(!w.advance_class(0, Class::Champion));
-    // Wrong class: a Champion at the rock.
-    let mut w = start();
-    stand(&mut w, at_the_rock);
+    // Wrong class: a Champion before a hunter.
+    let mut w = at_hunter(Class::DualMage);
     w.players[0].class = Class::Champion;
     assert!(!w.can_advance(0));
     assert!(!w.advance_class(0, Class::DualMage));
-    // The wire's word goes through the same door.
-    let mut w = start();
-    stand(&mut w, at_the_rock);
-    w.advance([
-        Input::default().travelling(Travel::step_up(Class::Bulwark)),
-        Input::default(),
-    ]);
-    assert_eq!(w.players[0].class, Class::Recruit);
-    w.advance([
-        Input::default().travelling(Travel::step_up(Class::Elementalist)),
-        Input::default(),
-    ]);
-    assert_eq!(w.players[0].class, Class::Elementalist);
+    // Down, or off its feet: refused, and the same seat is let through when up.
+    let mut w = at_hunter(Class::BloodMage);
+    w.players[0].health = 0;
+    assert!(!w.advance_class(0, Class::BloodMage));
+    let mut w = at_hunter(Class::BloodMage);
+    w.players[0].grounded = false;
+    assert!(!w.advance_class(0, Class::BloodMage));
+    w.players[0].grounded = true;
+    assert!(w.advance_class(0, Class::BloodMage));
+}
+
+#[test]
+fn an_advance_keeps_the_share_of_health_where_it_stands_and_the_morph() {
+    let mut w = at_hunter(Class::Elementalist);
+    w.wake_morph(0);
+    let (pos, facing) = (w.players[0].pos, w.players[0].facing);
+    let full = w.players[0].full_health();
+    w.players[0].health = full / 2;
+    let morph = w.morphs[0];
+    assert!(w.advance_class(0, Class::Elementalist));
+    let p = &w.players[0];
+    assert_eq!((p.pos, p.facing), (pos, facing));
+    let share = p.health as i64 * 100 / p.full_health() as i64;
+    assert!(
+        (49..=51).contains(&share),
+        "half the bar stays half: {share}"
+    );
+    assert_eq!(w.morphs[0], morph, "the morph is the body's");
+}
+
+#[test]
+fn the_wires_word_goes_through_the_same_door() {
+    let mut w = at_hunter(Class::ShadowReaver);
+    w.advance(ask(Class::Bulwark));
+    w.advance(ask(Class::DualMage));
+    assert_eq!(w.players[0].class, Class::Recruit, "not their class");
+    w.advance(ask(Class::ShadowReaver));
+    assert_eq!(w.players[0].class, Class::ShadowReaver);
 }
 
 /// **Every class change in the simulation goes through a place that says what

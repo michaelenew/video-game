@@ -842,7 +842,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "X",
-                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand.",
+                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand. Standing before one of the five hunters at the top of the climb, it chooses their class instead: once to ask, once more to confirm; walking away cancels.",
+            ),
+            e(
+                "The camp at the top",
+                "Where the climb comes out, a relief party waits by a small fire: a captain in a pale coat, who speaks as you come near (walk on whenever you like), and five hunters, one for each class. Walk up to one to hear their line; X, then X again, and you are that class. The Bulwark is not offered.",
             ),
             e(
                 "Z",
@@ -1494,7 +1498,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
-                "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
+                "With --novice, press the Novice's X (take; before a hunter at the top, ask and then confirm) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MEAL=GIVE@120:16,FEED@300:16",
