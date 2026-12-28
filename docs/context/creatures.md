@@ -32,6 +32,7 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | The baked table `bred::TABLE`, 66 rows (33 Underfall, 31 Wood, 2 stand-ins) | BUILT, out of date with the search (below) | `crates/sim/src/breed/bred.rs` |
 | Bred creatures in the world: pool, four awake, homes, brains, swarms, chases, wounds | BUILT | [generator](creatures/generator.md#in-the-world) |
 | Ecology: food web, head counts, dens and feeding grounds | BUILT, rates are guesses | [ecology.md](../world/creatures/generator/ecology.md) |
+| Knots: the Underfall's 33 kinds are met in 8 groups of kin (a swarm and its cousins), 70 m or more between groups, not one animal every 20 m | ON BRANCH `wt/clusters` 2026-12-28 | `crates/sim/src/breed/homes.rs` `KNOTS`, `KNOT_HOMES`; [before and after](../world/creatures/generator/into-the-world.md#knots-2026-12-28) |
 | Flesh pass: muscle, haunches, bellies, necks, muzzles on the hit boxes | BUILT, 24 of the rows | [drawing](creatures/drawing.md#flesh) |
 | Grown skins (one smooth body over the boxes) | BUILT for rows 3, 4, 7, 17, 24, 25, 26, 29, 31; others draw as boxes | [drawing](creatures/drawing.md#grown-skin) |
 | Coats and colour from genes | BUILT | `crates/look/src/brood.rs`, [drawing](creatures/drawing.md) |
