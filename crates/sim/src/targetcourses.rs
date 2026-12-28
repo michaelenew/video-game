@@ -1197,7 +1197,7 @@ pub static COURSES: [Course; 32] = [
         targets: &[
             of_wave(&[Mark::of(Click::Left, Use::Third)], -1050, 40, 360, 0),
             of_wave(&[Mark::of(Click::Middle, Use::Third)], 450, 40, -390, 1),
-            of_wave(&[Mark::of(Click::Right, Use::Third)], 1690, 250, 440, 2),
+            of_wave(&[Mark::of(Click::Right, Use::Third)], 2220, 175, 650, 2),
         ],
         sections: &[
             Section {
@@ -1216,13 +1216,13 @@ pub static COURSES: [Course; 32] = [
             },
             Section {
                 at: (560, -90),
-                face: (1690, 250),
+                face: (2220, 650),
                 line: "Tap the right button twice, then hold it to finish with the spear.",
                 fails: &[],
                 hints: &[],
             },
         ],
-        measured: 474,
+        measured: 483,
     },
     Course {
         slug: "structure",
