@@ -20,7 +20,7 @@ Back to [sim-combat](../sim-combat.md). Paths under `crates/sim/src/`. All BUILT
 | Module | Lines | What it holds | Document |
 | --- | --- | --- | --- |
 | `drift.rs` | 398 | Boxes that move, a function of the frame number: `Drift`, `carry`; never in the snapshot | CLAUDE.md, `tests/drifts.rs` |
-| `glide.rs` | 147 | Seed pods that carry you on a glide; two are hung (`PODS`, `LAID` = true) | `docs/world/trunks23/README.md` |
+| `glide.rs` | 147 | Seed pods that carry you on a glide; three are hung (`PODS`, `LAID` = true) | `docs/world/trunks23/README.md` |
 | `catch.rs` | 697 | Slabs that rise when ridden; lit rests that draw a faller back | `docs/world/climb22/README.md` |
 | `water.rs` | 718 | Wading, swimming, diving, shots through water | [water-bodies](../../../world/water-bodies/README.md) |
 | `edge.rs` | 83 | Closing a small map with a ring that sets you down inside | header |

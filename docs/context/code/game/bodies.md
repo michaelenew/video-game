@@ -16,7 +16,7 @@ is lines. Back to [game.md](../game.md). Subject pages: [creatures](../../creatu
 | `hunter.rs` 521 | The dying hunter on the Underfall wake ledge (drawn only). |
 | `inspect.rs` 182 | F6 close look. |
 | `ascend.rs` 241 | The moment a Novice takes a class ([top-reward](../../../world/systems/top-reward.md)). |
-| `pod_stopgap.rs` 147 | STOPGAP for the two glide pods; to be thrown away whole. |
+| `pod_stopgap.rs` 147 | STOPGAP for the three glide pods; to be thrown away whole. |
 
 ## Class abilities and weapons (the rest of the effects are in [main-rs.md](main-rs.md))
 

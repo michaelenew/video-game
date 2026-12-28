@@ -21,7 +21,7 @@ const PEAR: [(f32, f32); 7] = [
     (0.02, 0.82),
 ];
 /// The limb whose tip each hangs by: the fork, the low limb.
-const HANGS_FROM: [usize; PODS.len()] = [2, 0];
+const HANGS_FROM: [usize; PODS.len()] = [2, 0, 2];
 
 fn pear() -> Mesh {
     let (mut at, mut normal, mut index) = (Vec::new(), Vec::new(), Vec::new());
