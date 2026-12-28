@@ -351,9 +351,69 @@ pub fn home(kind: usize) -> (i32, i32) {
         let (dx, dz) = FIRST_SMALL_OFFSET[i];
         return (FIRST_HUNT_MARK.0 + dx, FIRST_HUNT_MARK.1 + dz);
     }
+    if let Some(r) = pack_of(kind) {
+        return PACKS[r].home_of(0);
+    }
     match SETTLED.iter().find(|s| s.0 == kind) {
         Some(s) => s.1,
         None => super::ecology_baked::PLACED[kind].home,
+    }
+}
+
+/// **A pack: several individuals of one kind awake together** (2026-12-28, the
+/// owner: "we need more than 4 animals live at once"). One row of the kind
+/// table stays one kind (its genome, its mind, its `slain` bit); a pack row
+/// says it has `count` members, each its own record in the pool, each its own
+/// health, at a home of its own round `centre`. What differs between members
+/// is **derived from the row and the member's number, never stored**: a size
+/// dial (0 to 15, 0.85 to 1.15 of the kind's size), and the young and sex
+/// bits (`FLAG_*`), so a rollback has nothing of it to get wrong.
+///
+/// A kind with no row keeps exactly today's single home and bit. The Underfall
+/// lead owns this table; the first row is three of kind 9.
+#[derive(Clone, Copy, Debug)]
+pub struct PackRow {
+    pub kind: u8,
+    /// 2 to [`PACK_MOST`].
+    pub count: u8,
+    /// Map metres, `x` and `z`: the middle of the ring the members sleep on.
+    pub centre: (i32, i32),
+    /// A size dial a member (0 to 15; 7.5 is the kind's own size).
+    pub dial: [u8; PACK_MOST],
+    /// Bit 0 [`FLAG_FEMALE`], bit 1 [`FLAG_YOUNG`], a member.
+    pub flags: [u8; PACK_MOST],
+}
+
+/// The most members a pack has.
+pub const PACK_MOST: usize = 5;
+/// A member's sex bit: a small size and colour difference.
+pub const FLAG_FEMALE: u8 = 1;
+/// A member's young bit: smaller and faster.
+pub const FLAG_YOUNG: u8 = 2;
+
+/// Where member `m` of a pack sleeps, metres from the row's `centre`: a ring
+/// within six metres. (Snapped to flat dry ground by whoever writes a row.)
+pub const RING: [(i32, i32); PACK_MOST] = [(0, 0), (4, 0), (-4, 0), (0, 4), (0, -4)];
+
+/// **The packs**: the table the Underfall lead adds rows to. Rows are in the
+/// order of `PackRow::kind` not required; at most one row a kind.
+pub const PACKS: [PackRow; 1] = [PackRow {
+    kind: 9,
+    count: 3,
+    centre: (-48, 132),
+    dial: [6, 8, 10, 0, 0],
+    flags: [0, FLAG_FEMALE, FLAG_YOUNG, 0, 0],
+}];
+
+/// The pack row of a kind, if it has one: its index in [`PACKS`].
+pub fn pack_of(kind: usize) -> Option<usize> {
+    PACKS.iter().position(|r| r.kind as usize == kind)
+}
+
+impl PackRow {
+    /// Where member `m` sleeps: map metres.
+    pub const fn home_of(&self, m: usize) -> (i32, i32) {
+        (self.centre.0 + RING[m].0, self.centre.1 + RING[m].1)
     }
 }
 
