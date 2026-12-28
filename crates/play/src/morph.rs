@@ -237,10 +237,7 @@ impl Session {
             if !self.known_thing(&name, at, self.part_listed(at)) {
                 continue;
             }
-            // An egg only when asked for by name, as `feed` has it.
-            if !want.iter().all(|w| name.contains(w.as_str()))
-                || matches!(item, Item::Egg(_)) && !want.iter().any(|w| w == "egg")
-            {
+            if !want.iter().all(|w| name.contains(w.as_str())) {
                 continue;
             }
             let gap = flat_gap(at, me);
@@ -269,7 +266,7 @@ impl Session {
         if self.camp.is_none() || self.morph.is_none() {
             return String::new();
         }
-        "\nSomething else was in the wreck: a cage at the hulk with a morph in it, and parts about it -- teeth, a feather, a horn, an egg (`obs` lists them as `part`). `take` picks the nearest of anything, piece or part; `bag`, `feed <n|name>` and `morph` are the morph's; `gear` and `use` are yours.".to_string()
+        "\nSomething else was in the wreck: a little morph at your heel, and parts lying about the hulk -- teeth, feathers, a horn (`obs` lists them as `part`). `take` picks the nearest of anything, piece or part; `bag`, `feed <n|name>` and `morph` are the morph's; `gear` and `use` are yours.".to_string()
     }
 
     /// **`take [name]` for the Novice with the morph**: the nearest thing,
@@ -299,12 +296,10 @@ impl Session {
         let mut best: Option<(f32, String, V3, bool)> = None;
         // The nearest that matches but is beyond `TAKE_SEEN`.
         let mut far: Option<(f32, String)> = None;
-        let parts = self.parts_lying().into_iter().filter_map(|(i, at)| {
-            // An egg only when asked for by name, as `feed` has it.
-            let name = item_name(i);
-            let skip = matches!(i, Item::Egg(_)) && !want.iter().any(|w| w == "egg");
-            (!skip).then_some((name, at, false))
-        });
+        let parts = self
+            .parts_lying()
+            .into_iter()
+            .map(|(i, at)| (item_name(i), at, false));
         let pieces = sim::wreck::ground(&self.w)
             .into_iter()
             .map(|(pc, at)| (pc.name().to_string(), at, true));
@@ -495,31 +490,5 @@ impl Session {
             }
         }
         out
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// `feed` says nothing of a cage that has not been on the screen: not how
-    /// far, and it walks nowhere.
-    #[test]
-    fn feed_tells_nothing_of_an_unseen_cage() {
-        let mut s = Session::new();
-        s.run("start underfall morph; look 0; step 1");
-        let me = s.w.players[0].pos;
-        let home = V3::new(me.x.sub(Fx::from_int(20)), me.y, me.z);
-        s.morph.as_mut().expect("a morph").home = home;
-        let part = Item::Trophy(
-            sim::breed::cross::TrophyKind::Talon,
-            sim::species::SpeciesId::LAKESTILTS,
-        );
-        assert!(s.w.put_in_bag(0, part));
-        assert!(!s.known_thing("cage", home, s.part_listed(home)));
-        let r = s.morph_cmd("feed", &["1"]);
-        assert!(r.contains("there is nothing here to feed"), "{r}");
-        assert!(!r.contains("m off") && !r.contains("going to"), "{r}");
-        assert_eq!(s.w.players[0].pos, me);
     }
 }
