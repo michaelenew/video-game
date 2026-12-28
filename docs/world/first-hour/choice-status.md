@@ -11,4 +11,13 @@ progression. Not saved between sessions (`records.rs` holds none). Tests: `tests
 `tests/advance.rs`. The film: `cargo test -p sim --test underfall_camp -- --ignored film_the_choice` writes the path
 (`FILM_OUT`, `FILM_CLASS`), `SHOT_PATH` plays it, `SHOT_NOVICE=X@n,X@m` presses the key.
 
-**Faults seen in the film** (the picture of the six): see the report of 2026-12-28 in the coordinator's log.
+**The film** (sheets every half second, from the fighter's own camera): `choice_film_1_view.jpg` (the climb-out and
+the view, no one speaks for the first five seconds), `choice_film_2_captain.jpg` (his lines), `choice_film_champion.jpg`,
+`choice_film_reaver.jpg`, `choice_film_three_more.jpg` (each hunter, `X`, `X`, the new class and the captain's word).
+
+**Faults seen.** The Recruit and the Champion hunter share a body and the blue (the Recruit's own look is its own commit).
+Each hunter is now 1.5 m beside the mark you hear them from (`Hunter::body`): before that the recruit stood exactly in
+front of the hunter and hid them, even at the line's own 2.2 m. A boulder on the way up from the climb-out fills the left
+of the view while the captain speaks. After the choice the captain's flare and the class's own ring play on the spot.
+No hunter holds a thing that tells the class beyond what the branch drew (sword, orbiting stones, blood, light/dark).
+Not seen: the choice at night or from the other side of the fire.
