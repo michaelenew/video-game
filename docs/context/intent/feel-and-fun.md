@@ -216,3 +216,19 @@ items moves it out of section 2 or 6 into the section it belongs to.
   the thing that hit the caravan did to it. State: OWED (Underfall).
 - **The harpoon video.** The owner could not find it: "the channel is
   candlesan". To be looked for on that channel in the next research pass.
+- **Show everything we can; tell only what showing cannot give.** The
+  owner, 2026-12-28: "A new maxim to follow: we should show everything we
+  can, until telling gives something showing cannot. The medals being
+  shown, the morph evolution being shown are good examples where there's
+  nothing to gain by telling. The numbers are a tell that there's no good
+  way to show; 'how much' can't live anywhere but in a tell, so that's what
+  we do. Similar with some of the teaching elements: we cannot reach
+  through the screen to show a precise frame window, so we tell the player
+  the first time we need them to do it." A rule for every stream: before a
+  line of text goes on screen, say what it gives that a picture could not.
+- **The first fights are paced by openings.** The owner: "I think the first
+  fights should be paced by openings, since that's a mechanic they won't
+  have encountered and should learn." State: in work on
+  `claude/world-first-hunt` (`creatures/first-hunt.md`).
+- **The monster collapsed the pass.** The owner: "The monster collapsed the
+  pass." No barrier of magic: the Shelf's marks are broken rock only.
