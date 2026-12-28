@@ -111,11 +111,23 @@ pub fn draw(
     heels: Res<crate::heel::Heels>,
     light: Option<Res<Light>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut rings: Query<(&Ring, &mut Transform, &mut Visibility), Without<Column>>,
-    mut columns: Query<(&Column, &mut Transform, &mut Visibility), Without<Ring>>,
+    mut rings: Query<(&Ring, &mut Transform, &mut Visibility), (Without<Column>, Without<Callout>)>,
+    mut columns: Query<
+        (&Column, &mut Transform, &mut Visibility),
+        (Without<Ring>, Without<Callout>),
+    >,
     shown: Res<crate::meal::Shown>,
     camera: Query<(&Camera, &GlobalTransform), With<crate::MainCamera>>,
-    mut callout: Query<(&Callout, &mut Text, &mut TextColor, &mut Node, &mut Visibility)>,
+    mut callout: Query<
+        (
+            &Callout,
+            &mut Text,
+            &mut TextColor,
+            &mut Node,
+            &mut Visibility,
+        ),
+        (Without<Ring>, Without<Column>),
+    >,
 ) {
     let Some(light) = light else { return };
     let me = sim.local_player().min(MAX_PLAYERS - 1);
@@ -150,10 +162,10 @@ pub fn draw(
         let u = age / BURST;
         let c = colour_of(of);
         if let Some(m) = materials.get_mut(&light.column[*seat]) {
-            m.base_color = Color::srgba(c[0], c[1], c[2], bright(age, 0.85));
+            m.base_color = Color::srgba(c[0], c[1], c[2], bright(age, 0.5));
             m.emissive = LinearRgba::rgb(c[0] * 4.0, c[1] * 4.0, c[2] * 4.0);
         }
-        let thin = 1.3 * (1.0 - 0.6 * out(u));
+        let thin = 0.55 * (1.0 - 0.6 * out(u));
         *tr = Transform {
             translation: heel.at + Vec3::Y * HEIGHT * 0.5,
             rotation: Quat::IDENTITY,
