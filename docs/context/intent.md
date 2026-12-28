@@ -126,6 +126,14 @@ to the fuller record. Read the section that bears on the work in hand before bri
   tight loop without me in it, where I set the intent, you clarify the feel, then the AI can self correct ... on
   every front: creatures, moves, story". The test: "some reason to believe that the 'how will it feel when someone
   plays it' question will be in the affirmative". "It needs to be low token cost." STATE: [streams.md](streams.md).
+  The unit is the VERB, not pairs of moves: "Verbs are better, and the net of the verbs as a story is part of the
+  moment to moment feel. 'demanding', 'punishing', 'precise', 'interesting', 'basic', 'boring', 'engaging', etc.
+  Another part is the visuals: a jump over a pit feels different than a jump over the floor, even if both are a kill
+  plane. The third part is the world itself, what the geometry forces and allows, what the creatures forecast and
+  demand in response, and what the world does in response to you." A synthesis of the best outside writing on game
+  design, feel, storytelling and engagement is ORDERED ("distilled, recorded, and applied to our current rig
+  workstream. This is the time to get this right"), and anything in it broader than this stream is reported to the
+  owner "with a plan for how it plays into what we're doing".
 - **Refactoring is queued until there is real feedback** (2026-12-28): "Queue the refactoring. This is a moment to
   incur some tech debt. Some of what we built may get scrapped, so let's get it live now and refactor after we get
   real feedback". The queue is [code-health.md](code-health.md) "Hot spots"; new work still follows the standard.
