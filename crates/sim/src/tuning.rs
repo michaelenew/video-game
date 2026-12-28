@@ -5650,11 +5650,6 @@ pub fn bred_nose_horn() -> bool {
     oven::scalar(Scalar::BredNoseHorn) != 0
 }
 
-/// How front-heavy a stood collared body is built, nought to one.
-pub fn bred_front_heavy() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::BredFrontHeavy))
-}
-
 /// How many turns below level a collared head's muzzle points.
 pub fn bred_head_nose() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredHeadNose))
@@ -7417,41 +7412,6 @@ pub fn first_hunt_health() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstHuntHealth))
 }
 
-/// The quarry's size slider (the generator's `sliders.size`).
-pub fn first_hunt_size() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntSize))
-}
-
-/// The quarry's legs' length, in times the teacher's.
-pub fn first_hunt_legs() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntLegs))
-}
-
-/// The quarry's legs' girth, in times the teacher's.
-pub fn first_hunt_girth() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntGirth))
-}
-
-/// How far the quarry's flash reaches, metres.
-pub fn first_hunt_reach() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntReach))
-}
-
-/// The quarry's pitch slider.
-pub fn first_hunt_pitch() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntPitch))
-}
-
-/// The quarry's fore legs' length, times its hind's.
-pub fn first_hunt_fore_legs() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntForeLegs))
-}
-
-/// The quarry's fore legs' girth, times its hind's.
-pub fn first_hunt_fore_girth() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntForeGirth))
-}
-
 /// DEV: the length a stood body is brought to, metres, 0 its own.
 pub fn bred_stand_length() -> i32 {
     oven::scalar(Scalar::BredStandLength)
@@ -7469,16 +7429,6 @@ pub fn bred_stand_slot(i: usize) -> i32 {
         1 => Scalar::BredStand2,
         _ => Scalar::BredStand3,
     })
-}
-
-/// The quarry's mass slider.
-pub fn first_hunt_mass() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntMass))
-}
-
-/// The quarry's gland glow.
-pub fn first_hunt_glow() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstHuntGlow))
 }
 
 /// The frames it stands spent after each flash, over its pause.

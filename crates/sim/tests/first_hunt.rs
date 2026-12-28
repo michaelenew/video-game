@@ -53,23 +53,26 @@ fn animal(w: &World) -> Option<world::Live> {
     w.bred.slot_of(FIRST_HUNT).map(|s| w.bred.live[s])
 }
 
+/// **The quarry's body is the generator's own** (`breed::first_hunt`: fresh
+/// seed 33:5): the kit is what its genes give, it has no flash (the cavern
+/// teacher's one move), and the small ones are still the teacher's body.
 #[test]
-fn its_one_attack_is_the_teachers_flash() {
+fn its_body_is_the_generators_and_the_small_ones_the_teachers() {
+    let q = world::genome_of(FIRST_HUNT);
+    assert_eq!(*q, sim::breed::first_hunt::GENOME);
+    assert!(q.menace.flesh && q.minors.crown == sim::breed::Crown::Frill);
     let (moves, n) = world::moves_of(FIRST_HUNT);
-    assert_eq!(n, 1, "{moves:?}");
-    let flash = moves[0].expect("its flash");
-    assert_eq!(flash.kind, MoveKind::Conjure);
-    assert_eq!(flash.startup, tuning::teach_warning());
-    assert_eq!(flash.startup, 58, "the teacher's warning");
-    assert_eq!(flash.damage, tuning::teach_damage());
-    // The teacher's body: the same shape, only bigger, heavier and brighter.
-    let (q, t) = (world::genome_of(FIRST_HUNT), world::genome_of(TEACHER));
-    assert_eq!(
-        (q.stance, q.head, q.minors.hide, q.minors.crown),
-        (t.stance, t.head, t.minors.hide, t.minors.crown)
+    let built = Actor::new(q, V3::ZERO, Fx::ZERO);
+    assert_eq!(n, built.kit_len, "its kit is trimmed");
+    assert!(n >= 1);
+    assert!(
+        moves[..n]
+            .iter()
+            .flatten()
+            .all(|m| m.kind != MoveKind::Conjure),
+        "no flash: {moves:?}"
     );
-    assert!(q.sliders.size > t.sliders.size && q.sliders.mass > t.sliders.mass);
-    assert!(q.organ.glow > t.organ.glow);
+    let t = world::genome_of(TEACHER);
     for small in FIRST_SMALL {
         assert_eq!(world::genome_of(small), t);
     }
@@ -80,8 +83,8 @@ fn its_one_attack_is_the_teachers_flash() {
 fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
     let m = |v: Fx| f(v);
     let (len, high) = world::size_of(FIRST_HUNT);
-    assert!((5.7..=6.2).contains(&m(len)), "{} m long", m(len));
-    assert!((3.0..=4.2).contains(&m(high)), "{} m high", m(high));
+    assert!((4.9..=5.1).contains(&m(len)), "{} m long", m(len));
+    assert!((2.5..=4.5).contains(&m(high)), "{} m high", m(high));
     let (tl, th) = world::size_of(TEACHER);
     for small in FIRST_SMALL {
         let (l, h) = world::size_of(small);
@@ -272,37 +275,9 @@ fn the_caverns_teacher_is_unchanged_and_shares_no_death() {
     assert_eq!(cavern.bred.first_hunt, FirstHunt::Off);
 }
 
-/// **Three flashes taken do not kill**, any class that walks to it.
+/// **It stands spent after each move**, which is when it is struck.
 #[test]
-fn three_flashes_do_not_kill() {
-    for class in MOVERS {
-        let mut w = met(class, 3.0);
-        let mut struck = 0;
-        for _ in 0..4000 {
-            let was = w.clone();
-            w.advance([Input::default(); 2]);
-            if world::flash_landed(&was, &w, 0) {
-                struck += 1;
-                // (One killed is stood up whole the same frame.)
-                assert!(
-                    w.players[0].health < was.players[0].health && w.players[0].health > 0,
-                    "{class:?}: flash {struck} killed"
-                );
-                if struck == 3 {
-                    break;
-                }
-                // Back beside it, wherever the blow and the animal have gone.
-                let at = animal(&w).expect("awake").pos().add(w.map_origin());
-                stand(&mut w, f(at.x), f(at.z) + 3.0);
-            }
-        }
-        assert_eq!(struck, 3, "{class:?} was not struck three times");
-    }
-}
-
-/// **It stands spent after each flash**, which is when it is struck.
-#[test]
-fn it_stands_spent_after_each_flash() {
+fn it_stands_spent_after_each_move() {
     let mut w = met(Class::Champion, 3.0);
     let (mut ended, mut gaps, mut was_flashing) = (None, Vec::new(), false);
     for _ in 0..6000 {
@@ -518,9 +493,10 @@ fn its_death_is_said_once_and_stays() {
     assert_eq!(again.health as i32, world::health_of(FIRST_HUNT));
 }
 
-/// **The quarry's menace is its own**: a jaw, four horns, two tusks and six
-/// spines, and no other body (the teacher's, the small ones', every baked row)
-/// has any of them: the menace pass is off for all of them.
+/// **The quarry's dressing is its own**: a brow pair of horns and a jaw, by the
+/// collar rule of a frilled body that wears flesh, and the flesh gene as its only
+/// menace gene; no other body (the teacher's, the small ones', every baked row)
+/// has any: the menace pass is off for all of them.
 #[test]
 fn only_the_quarry_wears_the_menace() {
     let count = |kind: usize, name: &str| {
@@ -530,13 +506,18 @@ fn only_the_quarry_wears_the_menace() {
         assert!(body.part_count <= sim::beast::MAX_PARTS);
         body.parts().iter().filter(|p| p.name == name).count()
     };
-    assert_eq!(count(FIRST_HUNT, "horn"), 4);
-    assert_eq!(count(FIRST_HUNT, "tusk"), 2);
-    assert_eq!(count(FIRST_HUNT, "spine"), 6);
+    assert_eq!(count(FIRST_HUNT, "horn"), 2);
+    assert_eq!(count(FIRST_HUNT, "frill"), 1);
     assert_eq!(count(FIRST_HUNT, "jaw"), 1);
-    assert_ne!(
+    for none in ["tusk", "spine", "beak"] {
+        assert_eq!(count(FIRST_HUNT, none), 0, "{none}");
+    }
+    assert_eq!(
         world::genome_of(FIRST_HUNT).menace,
-        sim::breed::Menace::NONE
+        sim::breed::Menace {
+            flesh: true,
+            ..sim::breed::Menace::NONE
+        }
     );
     for kind in [TEACHER, FIRST_SMALL[0], FIRST_SMALL[1], FIRST_SMALL[2]] {
         assert_eq!(
@@ -549,31 +530,4 @@ fn only_the_quarry_wears_the_menace() {
         }
         assert_eq!(count(kind, "jaw"), 0, "{kind}");
     }
-}
-
-/// **The quarry's flash is as wide as its own knob says**, told and struck
-/// alike (the ring the game draws reads the same cue), not as its body is long.
-#[test]
-fn its_flash_reaches_its_own_knob() {
-    let mut w = met(Class::Champion, 6.0);
-    let want = tuning::first_hunt_reach();
-    let mut live = 0;
-    for _ in 0..1500 {
-        w.players[0].health = 1000;
-        idle(&mut w, 1);
-        let Some(l) = animal(&w) else { continue };
-        let g = w.terrain();
-        let Some(c) = world::light_cue(&l, w.frame as i32, w.map_origin(), &g) else {
-            continue;
-        };
-        if c.live {
-            let out = world::blow_out(&l, w.frame as i32, w.map_origin(), &g);
-            let widest = out.iter().map(|s| s.radius).fold(Fx::ZERO, Fx::max);
-            assert_eq!(widest, want);
-            assert_eq!(c.burst.1, want);
-            live += 1;
-        }
-    }
-    assert!(live > 0, "it never flashed");
-    assert_eq!(world::moves_of(FIRST_HUNT).0[0].expect("flash").reach, want);
 }

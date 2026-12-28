@@ -409,25 +409,8 @@ pub const TEACHER: usize = 30;
 pub const TEACHER_HOME: (i32, i32) = (56, 94);
 
 /// Whether this is the teacher's body and no other's.
-/// The first hunt's quarry is: its body is the teacher's, bigger, heavier and
-/// brighter, longer, with a ridge for its back, a maw and stout short legs, so
-/// those genes are not asked about.
 pub fn teaches(g: &super::Genome) -> bool {
-    let t = &super::bred::TABLE[TEACHER].genome;
-    let mut same = *g;
-    same.sliders.size = t.sliders.size;
-    same.sliders.mass = t.sliders.mass;
-    same.sliders.pitch = t.sliders.pitch;
-    same.organ.glow = t.organ.glow;
-    same.menace = t.menace;
-    same.minors.jaw = t.minors.jaw;
-    for (a, b) in same.limbs.iter_mut().zip(t.limbs.iter()) {
-        if let (Some(a), Some(b)) = (a.as_mut(), b) {
-            a.length = b.length;
-            a.girth = b.girth;
-        }
-    }
-    same == *t
+    *g == super::bred::TABLE[TEACHER].genome
 }
 
 /// Where the first hunt's hunter comes from, metres of the valley map: just

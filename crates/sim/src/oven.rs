@@ -1848,7 +1848,6 @@ scalars! {
     BredHeadCarry,    "Bred creatures", "A collared head is carried this many turns lower on its neck (muzzle forward, not raised)", Fixed, 0, fx(1,4);
     BredHeadNose,     "Bred creatures", "A collared head's muzzle is this many turns below level (its own pitch, whatever its neck's)", Fixed, 0, fx(1,8);
     BredNoseHorn,     "Bred creatures", "A collared body also has a horn on its nose (1) or not (0)", Int, 0, 1;
-    BredFrontHeavy,   "Bred creatures", "DEV: a stood collared body is built front-heavy by this share: shoulders large and high, back sloping to the hips, fore legs heavy, hind legs lighter and shorter (0 off, 1 full)", Fixed, 0, fx(1,1);
     BredHeadDeep,     "Bred creatures", "A collared head is this many times deeper again than it is long and wide", Fixed, fx(1,1), fx(2,1);
     BredCollarBody,   "Bred creatures", "A collared body's neck and chest are this many times thicker", Fixed, fx(1,1), fx(2,1);
     BredFang,         "Bred creatures", "A collared hunter's fangs are this share of its head's height long (0 none)", Fixed, 0, fx(1,1);
@@ -1903,20 +1902,11 @@ scalars! {
     TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
     TeachFrom,        "Bred creatures", "The one that teaches the dodge: it opens with its flash at anybody this near (m)", Fixed, 0, fx(30,1);
     FirstHuntHealth,  "Bred creatures", "The first small hunt's animal: its health, in times the teacher's", Fixed, fx(1,2), fx(6,1);
-    FirstHuntSize,    "Bred creatures", "The first small hunt's quarry: its size slider (0.56 is about 5 m long, the teacher's 2.1 m)", Fixed, fx(1,5), fx(4,5);
-    FirstHuntLegs,    "Bred creatures", "The first small hunt's quarry: its legs' length, in times the teacher's (shorter legs, the same height on a longer trunk)", Fixed, fx(1,5), fx(2,1);
-    FirstHuntGirth,   "Bred creatures", "The first small hunt's quarry: its legs' girth, in times the teacher's", Fixed, fx(1,2), fx(3,1);
-    FirstHuntReach,   "Bred creatures", "The first small hunt's quarry: how far its flash reaches (m)", Fixed, fx(2,1), fx(12,1);
-    FirstHuntPitch,   "Bred creatures", "The first small hunt's quarry: its pitch slider, the hump over its shoulders", Fixed, 0, fx(1,1);
-    FirstHuntForeLegs, "Bred creatures", "The first small hunt's quarry: its fore legs' length, in times its hind's", Fixed, fx(1,2), fx(4,1);
-    FirstHuntForeGirth, "Bred creatures", "The first small hunt's quarry: its fore legs' girth, in times its hind's", Fixed, fx(1,2), fx(4,1);
     BredStand,        "Bred creatures", "DEV: stand a body of the generator's in the quarry's place (1 to 33 the Underfall's rows, 34 to 51 the fresh bodies, six to a seed, 52 to 75 the surface table; SHOT_STAND=U12, 11:3 or S05), still, for pictures", Int, 0, 75;
     BredStand1,       "Bred creatures", "DEV: the first small one's body, as BredStand (SHOT_STAND1)", Int, 0, 75;
     BredStand2,       "Bred creatures", "DEV: the second small one's body (SHOT_STAND2)", Int, 0, 75;
     BredStand3,       "Bred creatures", "DEV: the third small one's body (SHOT_STAND3)", Int, 0, 75;
     BredStandLength,  "Bred creatures", "DEV: a stood body is brought to this many metres by its size slider alone (0 its own; SHOT_STAND_LEN)", Int, 0, 30;
-    FirstHuntMass,    "Bred creatures", "The first small hunt's quarry: its mass slider, how heavy its plates read", Fixed, fx(1,5), fx(1,1);
-    FirstHuntGlow,    "Bred creatures", "The first small hunt's quarry: how bright its gland burns", Fixed, fx(1,5), fx(1,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
     QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);

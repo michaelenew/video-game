@@ -502,13 +502,12 @@ fn paint_some(
 ) -> Option<usize> {
     let kind = order.find(|&k| !skins[k].as_ref().is_some_and(KindSkin::done))?;
     let Some(skin) = skins[kind].as_mut() else {
-        let coat = if sim::breed::homes::is_first_hunt_kind(kind)
-            && sim::breed::stand::pick_of(kind) > 0
+        let coat = if kind == sim::breed::homes::FIRST_HUNT
+            || (sim::breed::homes::is_first_hunt_kind(kind) && sim::breed::stand::pick_of(kind) > 0)
         {
-            // A dev pick has a coat of its own genome's, not its row's.
-            brood::coat_of_genome(
-                sim::breed::stand::raw_for(kind).unwrap_or_else(|| world::genome_of(kind)),
-            )
+            // The first hunt's quarry, and a dev pick, have a coat of their own
+            // genome's, not a row's.
+            brood::coat_of_genome(&coat_genome(kind))
         } else {
             coats[world::row_of(kind).min(ALL - 1)]
         };
@@ -1119,6 +1118,17 @@ pub fn place_slabs(
             scale: Vec3::new(size, size * 0.7, size * 0.9),
         };
         *visible = Visibility::Inherited;
+    }
+}
+
+/// The genome a body's coat is worked out from: the first hunt's quarry's is the
+/// generator's draw (`first_hunt::drawn`), so a gene the hunt needs of its mind
+/// does not move its colour; any other body's is its own.
+pub(crate) fn coat_genome(kind: usize) -> sim::breed::Genome {
+    if kind == sim::breed::homes::FIRST_HUNT && sim::breed::stand::pick_of(kind) == 0 {
+        sim::breed::first_hunt::drawn()
+    } else {
+        *world::genome_of(kind)
     }
 }
 

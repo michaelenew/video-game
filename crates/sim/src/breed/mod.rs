@@ -74,6 +74,7 @@ pub mod ecology;
 pub mod ecology_bake;
 pub mod ecology_baked;
 pub mod ecology_place;
+pub mod first_hunt;
 pub mod girth;
 pub mod habitat;
 pub mod herd;

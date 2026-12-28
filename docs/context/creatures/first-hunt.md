@@ -31,8 +31,14 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 
 ## State on this branch now
 
-- Quarry scaffolding (SCRAP, to delete when a generated quarry is picked): the `FirstHunt*` Oven knobs, the plated and horned
-  quarry boxes, the drawn slump (`view::wild::spent`, `crates/view/tests/first_hunt_spent.rs`), `FirstHuntReach` (flash reach, 5.0 m).
+- **The quarry's body IS 33:5 in the game** (2026-12-28, uncommitted until the coordinator commits): `homes::FIRST_HUNT`
+  (kind 65) takes `breed/first_hunt.rs` `GENOME` (the generator's seed 33:5 at 5 m, flesh gene on; its eyes are made not
+  dark, because an eye made for the dark is blind in daylight and the animal never saw the fighter), drawn with its own
+  baked grown skin `crates/game/assets/bred/65.bred` (`./scripts/bake-bred.sh 65`; the nine other committed bakes are stale
+  and left alone). Its kit is what its genes give (seven moves, no flash, see `world::moves_of`); the attack is stage 2, not
+  built. Coat: `wild::coat_genome` (the generator's draw), so a mind gene does not move the colour. The old scaffolding
+  (the `FirstHunt` Size/Legs/Girth/Pitch/Mass/Glow/ForeLegs/ForeGirth/Reach knobs, `quarry_genome`, `BredFrontHeavy`) is deleted;
+  `FirstHuntHealth`, `Rest`, `Left` stay. The drawn slump (`view::wild::spent`) follows any move now, and drags the frill.
   Worth keeping: the taper for pointed parts (`look::brood::taper`) and the per-genome coat (`look::brood::coat_of_genome`).
 - Flesh by rule: `Genome.menace.flesh` (off by default; the 24 FLESHED rows are identical); the stand path fleshes any body.
 - Surface table: `breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`; 24 open-country bodies

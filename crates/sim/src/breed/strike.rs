@@ -2232,17 +2232,7 @@ pub fn hit_on(g: &Genome, body: &Body, m: &Motion, spec: &MoveSpec, frame: i32) 
                     hit.push(V3::new(c.x, Fx::ZERO, c.z), len.mul(share));
                     hit.spheres[hit.count - 1].height = SHOCK_HEIGHT;
                 } else {
-                    // The first hunt's quarry's flash is as wide as its own
-                    // knob says, not as its body is long.
-                    let radius = if m.kind == MoveKind::Conjure
-                        && g.menace != super::Menace::NONE
-                        && super::homes::teaches(g)
-                    {
-                        spec.reach
-                    } else {
-                        len.mul(share)
-                    };
-                    hit.push(V3::new(c.x, floor, c.z), radius);
+                    hit.push(V3::new(c.x, floor, c.z), len.mul(share));
                 }
             } else {
                 striking_spheres(body, &m.strikers, &mut hit);

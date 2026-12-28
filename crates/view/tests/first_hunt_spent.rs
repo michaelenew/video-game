@@ -1,5 +1,5 @@
 //! **The first hunt's animal reads as spent** for the whole of its rest after
-//! a flash, and at no other time; no other creature is posed by it.
+//! a move, and at no other time; no other creature is posed by it.
 
 use sim::beast::MAX_PARTS;
 use sim::breed::homes::{FIRST_HUNT, FIRST_HUNT_MARK, TEACHER};
@@ -54,7 +54,7 @@ fn spent_for_the_whole_rest_and_never_outside_it() {
     // Its rest is from the last frame of the flash to the brain's own end of
     // it, worked out here from the record.
     let (mut flashed, mut rests, mut deep, mut up) = (false, 0, 0, 0);
-    let flash = world::moves_of(FIRST_HUNT).0[0].expect("its flash");
+    let kit = world::moves_of(FIRST_HUNT).0;
     for _ in 0..3000 {
         w.players[0].health = 1000;
         w.players[0].pos = at(&w);
@@ -63,7 +63,8 @@ fn spent_for_the_whole_rest_and_never_outside_it() {
             continue;
         };
         let l = w.bred.live[s];
-        let gathering = l.act == 3 && i32::from(l.act_a) < flash.startup + flash.active;
+        let gathering = l.act == 3
+            && kit[l.index as usize].is_some_and(|m| i32::from(l.act_a) < m.startup + m.active);
         if gathering {
             flashed = true;
         }

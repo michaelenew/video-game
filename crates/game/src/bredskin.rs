@@ -35,7 +35,18 @@ use crate::wild::Coats;
 /// about 0.7 MB for a browser to fetch. 2, 3, 5, 13, 15, 16, 22 and 25
 /// pass the tests too and look much as their boxes do
 /// (`docs/world/look19/grown/`).
-pub const BAKED: &[usize] = &[3, 4, 7, 17, 24, 25, 26, 29, 31];
+pub const BAKED: &[usize] = &[
+    3,
+    4,
+    7,
+    17,
+    24,
+    25,
+    26,
+    29,
+    31,
+    sim::breed::homes::FIRST_HUNT,
+];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.
@@ -439,15 +450,17 @@ fn load(
             herd.asked.push((kind, server.load(path_of(kind))));
         }
     }
-    // The first hunt's animal is drawn with the teacher's body, which the
-    // valley does not otherwise keep.
-    let teacher = sim::breed::homes::TEACHER;
+    // **The first hunt's quarry** is drawn grown from its own baked file (its body
+    // is the generator's, `breed::first_hunt`), unless a dev pick stands another
+    // body in its place (below).
+    let quarry = sim::breed::homes::FIRST_HUNT;
     if w.bred.first_hunt != world::FirstHunt::Off
-        && BAKED.contains(&teacher)
-        && !herd.kinds.iter().any(|k| k.kind == teacher)
-        && !herd.asked.iter().any(|(k, _)| *k == teacher)
+        && sim::breed::stand::pick_of(quarry) == 0
+        && BAKED.contains(&quarry)
+        && !herd.kinds.iter().any(|k| k.kind == quarry)
+        && !herd.asked.iter().any(|(k, _)| *k == quarry)
     {
-        herd.asked.push((teacher, server.load(path_of(teacher))));
+        herd.asked.push((quarry, server.load(path_of(quarry))));
     }
     // **A dev stand** (`scripts/stand-line-up.sh`): a body of the generator's
     // standing in the first hunt's quarry's place or a small one's is drawn
@@ -669,15 +682,8 @@ pub(crate) fn place(
         .unwrap_or(Vec3::splat(f32::MAX));
     let high = world::on_the_lid(w);
     let mut boxes = [BLANK; MAX_PARTS];
-    let first = w.bred.first_hunt != world::FirstHunt::Off && !sim::underfall::is(w.arena);
     for (own, kind) in herd.kinds.iter_mut().enumerate() {
-        // Which animal this body is drawn for: its own row's, or the first
-        // hunt's in the teacher's.
-        let of = if first && kind.kind == sim::breed::homes::TEACHER {
-            sim::breed::homes::FIRST_HUNT
-        } else {
-            kind.kind
-        };
+        let of = kind.kind;
         // A living swarm is drawn as its members (`wild::place_mites`); a
         // resting body as far off as the simulation counts one as seen.
         let live = (w.bred.on && !storey.bowl() && w.bred.drawn(w.arena).any(|k| k == of))
@@ -925,7 +931,7 @@ pub fn bake(kind: usize) -> Option<BredFile> {
     // A dev stand's body is no row of the table: its coat is its own genome's.
     let coat = match brood::coats().get(kind) {
         Some(c) => *c,
-        None => brood::coat_of_genome(sim::breed::stand::raw_for(kind).unwrap_or(g)),
+        None => brood::coat_of_genome(&crate::wild::coat_genome(kind)),
     };
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for f in &rest {

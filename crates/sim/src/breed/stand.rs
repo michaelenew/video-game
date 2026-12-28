@@ -351,45 +351,10 @@ fn at_length(g: &Genome, metres: i32) -> Genome {
     g
 }
 
-/// **A front-heavy charger** (`BredFrontHeavy`): a frilled body stood for a
-/// picture has large shoulders and smaller hind legs, as a buffalo or a digger
-/// does: the fore pairs a quarter stouter, the hind pairs a sixth shorter and a
-/// quarter lighter, and a hump of two (shoulders high, the back sloping to the
-/// hips). Every genome it is made of already has these genes; this sets them.
-fn front_heavy(g: &Genome) -> Genome {
-    let k = crate::tuning::bred_front_heavy();
-    if k == Fx::ZERO || g.minors.crown != super::Crown::Frill {
-        return *g;
-    }
-    let mut g = *g;
-    for (i, pair) in g.limbs.iter_mut().enumerate() {
-        let Some(p) = pair else { continue };
-        if i < 2 {
-            p.girth = p.girth.mul(Fx::ONE.add(k.mul(Fx::ratio(1, 4))));
-        } else {
-            p.length = p.length.mul(Fx::ONE.sub(k.mul(Fx::ratio(1, 6))));
-            p.girth = p.girth.mul(Fx::ONE.sub(k.mul(Fx::ratio(1, 4))));
-        }
-    }
-    g.menace.hump = g.menace.hump.max(2);
-    g
-}
-
 /// Every pick, built once.
 fn all() -> &'static [Genome] {
     static ALL: std::sync::OnceLock<Vec<Genome>> = std::sync::OnceLock::new();
-    crate::lazy::table(&ALL, || picks().iter().map(front_heavy).collect())
-}
-
-/// The picks as they were drawn, before any look is set on them: what a coat is
-/// worked out from, so a body that gets a new look gene keeps its colour.
-fn raw() -> &'static [Genome] {
-    static RAW: std::sync::OnceLock<Vec<Genome>> = std::sync::OnceLock::new();
-    crate::lazy::table(&RAW, picks)
-}
-
-fn picks() -> Vec<Genome> {
-    {
+    crate::lazy::table(&ALL, || {
         let mut v: Vec<Genome> = Vec::new();
         for (i, e) in super::bred::TABLE.iter().enumerate() {
             if e.place == 0 && e.name.is_empty() && i < super::world::KINDS {
@@ -414,17 +379,11 @@ fn picks() -> Vec<Genome> {
                 .map(|g| if metres > 0 { at_length(g, metres) } else { *g }),
         );
         v
-    }
+    })
 }
 
 /// The genome a kind shows if it has a pick.
 pub fn genome_for(kind: usize) -> Option<&'static Genome> {
     let n = pick_of(kind);
     (n > 0).then(|| all().get(n as usize - 1)).flatten()
-}
-
-/// The genome a kind shows if it has a pick, as drawn (its coat's key).
-pub fn raw_for(kind: usize) -> Option<&'static Genome> {
-    let n = pick_of(kind);
-    (n > 0).then(|| raw().get(n as usize - 1)).flatten()
 }

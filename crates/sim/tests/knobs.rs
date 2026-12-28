@@ -168,6 +168,9 @@ const LEVEL_DATA: &[&str] = &[
     // proportions of the slab, judged by `tests/generate.rs` and the sheets.
     "shape.rs",
     "bred.rs",
+    // The first hunt's quarry's genome (`first_hunt.rs`): a creature's genes as the
+    // generator drew them (seed 33:5), data like a baked row, judged by looking.
+    "first_hunt.rs",
     // The surface search and its baked table (`docs/world/creatures/generator/surface.md`):
     // the threat's weights and floor are constants of an offline search like
     // `habitat.rs`'s, judged by `tests/surface.rs` and by looking.

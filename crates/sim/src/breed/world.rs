@@ -47,7 +47,7 @@
 //! abilities reach it through [`Pool::hurt`] (`tests/bred_abilities.rs`).
 
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 use super::actor::{Act, Actor, Surface};
 use super::brain::{Brain, Choice, LEAN, Lean};
@@ -60,7 +60,7 @@ use super::senses::{Subject, Surroundings};
 use super::stand;
 use super::stone;
 use super::strike::{self, Beat, Hit};
-use super::{Genome, Menace, fx};
+use super::{Genome, fx};
 use crate::beast::MAX_PARTS;
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::V3;
@@ -985,36 +985,13 @@ struct Posed {
 impl Kind {
     fn build(kind: usize, edits: u32) -> Kind {
         crate::lazy::note();
-        // The quarry's is made from the knobs as it is built (a change of
-        // them builds it again); the rest are fixed.
-        let big;
-        let genome = if kind == homes::FIRST_HUNT {
-            big = quarry_genome();
-            &big
-        } else {
-            genome_of(kind)
-        };
-        let actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
-        let mut actor = actor;
-        if kind == homes::FIRST_HUNT && stand::pick_of(kind) > 0 {
-            // A pick for the quarry: one move of the body's own, the first.
-            actor.kit[1..].fill(None);
-            actor.kit_len = actor.kit_len.min(1);
-        } else if homes::is_first_hunt_kind(kind) {
-            // **One attack**: its flash. The body and everything else are the
-            // teacher's. The small ones keep none: `flash` is false for them.
-            let quarry = kind == homes::FIRST_HUNT;
-            let mut n = 0;
-            for k in 0..actor.kit_len {
-                let flash =
-                    quarry && actor.kit[k].is_some_and(|(s, _)| s.kind == build::MoveKind::Conjure);
-                if flash {
-                    actor.kit.swap(n, k);
-                    n += 1;
-                }
-            }
-            actor.kit[n..].fill(None);
-            actor.kit_len = n;
+        let genome = genome_of(kind);
+        let mut actor = Actor::new(genome, V3::ZERO, Fx::ZERO);
+        if homes::first_small_index(kind).is_some() {
+            // **The small ones do nothing**: the teacher's body, with no
+            // attack. The quarry keeps the kit its own genes give it.
+            actor.kit.fill(None);
+            actor.kit_len = 0;
         }
         let mut brain = Brain::new(&actor, 0x62_7265_6400 + kind as u64).lean();
         if kind == homes::FIRST_HUNT {
@@ -1242,74 +1219,17 @@ pub fn genome_of(kind: usize) -> &'static Genome {
     if kind == quarry::QUARRY {
         return &quarry::GENOME;
     }
-    // A dev pick (`BredStand`) first: the cache below is built before a
-    // picture's hook has set the knob.
+    // A dev pick (`BredStand`) first: another body of the generator's in the
+    // first hunt's places, for pictures.
     if homes::is_first_hunt_kind(kind)
         && let Some(g) = stand::genome_for(kind)
     {
         return g;
     }
     if kind == homes::FIRST_HUNT {
-        static BIG: OnceLock<Genome> = OnceLock::new();
-        return crate::lazy::table(&BIG, quarry_genome);
-    }
-    if homes::is_first_hunt_kind(kind)
-        && let Some(g) = stand::genome_for(kind)
-    {
-        return g;
+        return &super::first_hunt::GENOME;
     }
     &TABLE[row_of(kind)].genome
-}
-
-/// **The first hunt's quarry's body**: the cavern teacher's (row
-/// [`homes::TEACHER`], itself untouched), bigger, heavier and with a brighter
-/// gland, from [`tuning::first_hunt_size`], [`tuning::first_hunt_mass`] and
-/// [`tuning::first_hunt_glow`].
-fn quarry_genome() -> Genome {
-    // A pick (the dev knob `BredStand`): another body of the generator's.
-    if let Some(g) = stand::genome_for(homes::FIRST_HUNT) {
-        return *g;
-    }
-    let mut g = TABLE[homes::TEACHER].genome;
-    g.sliders.size = tuning::first_hunt_size();
-    g.sliders.mass = tuning::first_hunt_mass();
-    g.organ.glow = tuning::first_hunt_glow();
-    g.sliders.pitch = tuning::first_hunt_pitch();
-    // The menace pass: a deep narrow trunk with a hump, a long heavy head
-    // carried low with a jaw, horns rising up and forward, tusks, spines.
-    g.menace = Menace {
-        narrow: 2,
-        hump: 1,
-        carry: 3,
-        long_head: 2,
-        jaw: 2,
-        horns: 2,
-        horn_len: 2,
-        horn_rise: 2,
-        horn_out: 2,
-        tusks: 3,
-        tusk_curve: 2,
-        spines: 6,
-        spine_height: 2,
-        beak: 0,
-        flesh: false,
-    };
-    g.minors.jaw = super::Jaw::Maw;
-    for (i, pair) in g.limbs.iter_mut().enumerate() {
-        let Some(pair) = pair else { continue };
-        // The fore pair (the first station) longer and stouter than the hind.
-        let (long, stout) = if i == 0 {
-            (
-                tuning::first_hunt_fore_legs(),
-                tuning::first_hunt_fore_girth(),
-            )
-        } else {
-            (Fx::ONE, Fx::ONE)
-        };
-        pair.length = pair.length.mul(tuning::first_hunt_legs()).mul(long);
-        pair.girth = pair.girth.mul(tuning::first_hunt_girth()).mul(stout);
-    }
-    g
 }
 
 /// A move of a kit.
@@ -3150,7 +3070,20 @@ pub fn light_spent(l: &Live) -> bool {
     })
 }
 
-/// **The first hunt's quarry resting from its flash**: what draws and sounds
+/// **Whether the first hunt's quarry is resting from a move**: from the frame
+/// the move is over until its rest is (the rest is counted from the throw, so
+/// through the windup there is one already).
+fn quarry_spent(l: &Live) -> bool {
+    if !l.alive() || l.brain.rest == 0 || l.brain.last == super::brain::Lean::NO_MOVE {
+        return false;
+    }
+    with_kind(l.kind as usize, |k| {
+        matches!(k.actor.kit.get(l.brain.last as usize), Some(Some((s, _)))
+            if l.act != 3 || i32::from(l.act_a) >= s.startup + s.active)
+    })
+}
+
+/// **The first hunt's quarry resting from a move**: what draws and sounds
 /// it reads.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Spent {
@@ -3160,11 +3093,11 @@ pub struct Spent {
     pub left: u16,
 }
 
-/// Is this the first hunt's quarry, spent: from the frame its flash is over
+/// Is this the first hunt's quarry, spent: from the frame its move is over
 /// until its rest is. Read off the record alone, so a rollback reads the same.
 /// `None` for every other creature (the small ones never flash).
 pub fn spent_cue(l: &Live) -> Option<Spent> {
-    if l.kind as usize != homes::FIRST_HUNT || !light_spent(l) {
+    if l.kind as usize != homes::FIRST_HUNT || !quarry_spent(l) {
         return None;
     }
     let since = if l.act == 3 {
