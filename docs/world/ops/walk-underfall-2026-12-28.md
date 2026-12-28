@@ -1,0 +1,51 @@
+# The Underfall walk, told (2026-12-28)
+
+`cargo run --release -p tell -- walk underfall`: the Recruit, played by the testers' bot, from the wake ledge to the
+great waterfall's foot (1:36 of game time). The output below is exactly what the command printed. It is the first
+walk the narrator has told, for the owner to rate; nothing in it is tuned to read well. What a person walking would
+feel and it does not say: footing and obstacles, the roar and spray, danger from the Brackenmaw, her own state,
+and the camera swings the bot makes (told as new things); the "pace" clause is a guess, not a measured cause.
+
+```
+A walk of 1:36 from the wake ledge toward the great waterfall's foot, 570 m on the map at the start.
+[0:01] At the start the screen holds nothing large; 2 kinds of creature in view (the nearest: a many-legged crawler, about 1.9 m, 95 m 47 degrees right, standing; a swarm, dozens moving as one, each about 0.1 m, 99 m 40 degrees right, standing).
+    Ahead: the great waterfall, 570 m (not on the screen); on the straight line the ground is 10 m of climb, 14 m of descent, 323 m of water.
+[0:03] New: a four-legged creature, about 0.5 m in view, 69 m 44 degrees right, standing; a four-legged creature, about 2 m in view, 97 m 29 degrees right, standing; the great waterfall comes into view, 560 m dead ahead; the crag comes into view, 380 m 28 degrees right; the fall's climb comes into view, 530 m dead ahead; a tree comes into view, 140 m 42 degrees right. 0 s since the last new thing. She covered 14 m in 2 s (5.4 m/s), down a slope (9 m down), at 78 percent of her pace with no water or slope to account for it.
+   In view: the crag 380 m, 28 degrees right, 10% of the screen's height, 73 px; the fall's climb 530 m, dead ahead, 33% of the screen's height, 249 px. Ahead: the great waterfall, 560 m; on the straight line the ground is 10 m of climb, 14 m of descent, 335 m of water.
+[0:08] New: a tree comes into view, 150 m 41 degrees left; a tree comes into view, 96 m 27 degrees right; a tree comes into view, 76 m 13 degrees left; 4 kinds of creature first in view (the nearest: the brackenmaw, 77 m dead ahead, frozen flat). 2 s since the last new thing. She covered 31 m in 4 s (6.9 m/s), down a slope (9 m down).
+   Nothing large is on the screen. Ahead: the great waterfall, 540 m (not on the screen); on the straight line the ground is 10 m of climb, 14 m of descent, 319 m of water.
+[0:13] New: the great waterfall has left the screen; the fall's climb has left the screen; a tree comes into view, 150 m 13 degrees left; 4 kinds of creature first in view (the nearest: a two-legged creature, about 6 m, 98 m 51 degrees left, standing). 2 s since the last new thing. She covered 34 m in 5 s (6.8 m/s), down a slope (12 m down).
+   In view: the crag 330 m, 6 degrees left, 10% of the screen's height, 78 px; the fall's climb 500 m, 37 degrees left, 43% of the screen's height, 331 px. Ahead: the great waterfall, 530 m; on the straight line the ground is 10 m of climb, 14 m of descent, 249 m of water.
+[0:16] New: a tree is back in view, 150 m; 3 kinds of creature first in view (the nearest: a six-legged creature, about 3 m, 100 m 9 degrees left, standing). 0 s since the last new thing. She covered 24 m in 4 s (6.7 m/s), down a slope (9 m down).
+   Nothing large is on the screen. Ahead: the great waterfall, 520 m (not on the screen); on the straight line the ground is 10 m of climb, 14 m of descent, 262 m of water.
+[0:20] New: the fall's climb has left the screen; a many-legged crawler, about 0.4 m came on toward her, closing 5.9 m/s; it is 36 m 31 degrees left; a six-legged creature, about 0.4 m in view, 98 m 35 degrees left, standing. 3 s since the last new thing. She covered 25 m in 4 s (6.3 m/s), down a slope (4 m down).
+   In view: the crag 310 m, 21 degrees left, 12% of the screen's height, 90 px. Ahead: the crag, 310 m; on the straight line the ground is 40 m of climb, 4 m of descent.
+[0:25] New: a swarm, dozens moving as one, each about 0.2 m in view, 100 m 8 degrees right, standing; the crag has doubled on the screen (168 px, 22% of the screen's height), 290 m off; a four-legged creature, about 1.4 m in view, 97 m 9 degrees right, standing. 4 s since the last new thing. She covered 31 m in 4 s (6.9 m/s), over level dry ground.
+   In view: a tree 20 m, dead ahead, 40% of the screen's height, 303 px, grown from 32% of the screen's height; the crag 290 m, 57 degrees right, 22% of the screen's height, 168 px, grown from 12% of the screen's height. Ahead: the great waterfall, 490 m; on the straight line the ground is 12 m of climb, 16 m of descent, 179 m of water.
+[0:29] New: a six-legged creature, about 0.5 m: running; it is 12 m 13 degrees left. 4 s since the last new thing. She covered 28 m in 4 s (7.0 m/s), over level dry ground.
+   In view: the crag 260 m, 37 degrees right, 15% of the screen's height, 116 px, shrunk from 22% of the screen's height; the fall's climb 430 m, dead ahead, 40% of the screen's height, 303 px. Ahead: the great waterfall, 460 m; on the straight line the ground is 13 m of climb, 17 m of descent, 164 m of water.
+[0:36] New: a six-legged creature, about 0.4 m came on toward her, closing 6.6 m/s; it is 13 m 30 degrees right; a six-legged creature, about 0.4 m: running; it is 9 m 58 degrees right; the great waterfall has doubled on the screen (362 px, 48% of the screen's height), 420 m off. 6 s since the last new thing. She covered 48 m in 7 s (6.8 m/s), over level dry ground.
+   In view: a tree 27 m, dead ahead, 39% of the screen's height, 293 px, grown from 20% of the screen's height; the crag 220 m, 8 degrees left, 16% of the screen's height, 122 px. Ahead: the great waterfall, 420 m; on the straight line the ground is 13 m of climb, 16 m of descent, 134 m of water.
+[0:41] New: a six-legged creature, about 6 m came on toward her, closing 3.5 m/s; it is 23 m 67 degrees right. 5 s since the last new thing. She covered 34 m in 5 s (6.9 m/s), over level dry ground.
+   In view: the fall's climb 370 m, 15 degrees right, 49% of the screen's height, 370 px; the great waterfall 400 m, 17 degrees right, 33% of the screen's height, 251 px, shrunk from 48% of the screen's height. Ahead: the great waterfall, 400 m; on the straight line the ground is 11 m of climb, 14 m of descent, 114 m of water.
+[0:47] New: a six-legged creature, about 6 m came on toward her, closing 6.5 m/s; it is 33 m 48 degrees right. 6 s since the last new thing. She covered 39 m in 6 s (6.5 m/s), over level dry ground.
+   In view: the crag 160 m, 56 degrees right, 36% of the screen's height, 277 px; the fall's climb 330 m, dead ahead, 52% of the screen's height, 398 px. Ahead: the great waterfall, 360 m; on the straight line the ground is 9 m of climb, 13 m of descent, 139 m of water.
+[0:55] New: the fall's climb has doubled on the screen (502 px, 66% of the screen's height), 270 m off. 8 s since the last new thing. She covered 59 m in 8 s (7.0 m/s), over level dry ground.
+   In view: the fall's climb 270 m, 16 degrees right, 66% of the screen's height, 502 px, grown from 52% of the screen's height; the great waterfall 300 m, 18 degrees right, 44% of the screen's height, 335 px, grown from 35% of the screen's height. Ahead: the great waterfall, 300 m; on the straight line the ground is 10 m of climb, 14 m of descent, 110 m of water.
+[1:02] New: a legless crawler, about 3 m in view, 93 m 14 degrees right, standing; a two-legged creature, about 1.0 m in view, 99 m 27 degrees left, standing; the fall's climb now fills the screen's height (844 px), 230 m off. 4 s since the last new thing. She covered 47 m in 7 s (6.7 m/s), over level dry ground.
+   In view: the fall's climb 230 m, 48 degrees right, taller than the screen, 844 px, grown from 66% of the screen's height. Ahead: the fall's climb, 230 m; on the straight line the ground is 11 m of climb, 14 m of descent, 80 m of water.
+[1:04] New: the crag is back in view, 160 m. 2 s since the last new thing. She covered 10 m in 2 s (6.7 m/s), over level dry ground.
+   In view: the crag 160 m, 52 degrees right, 37% of the screen's height, 280 px; the fall's climb 220 m, 40 degrees left, 100% of the screen's height, 756 px, shrunk from taller than the screen. Ahead: the great waterfall, 250 m; on the straight line the ground is 10 m of climb, 14 m of descent, 124 m of water.
+[1:04-1:21] 17 s with nothing new, a long empty stretch: nothing came into view, turned toward her or paid off. She covered 119 m in 17 s (7.0 m/s), over level dry ground.
+    In view: the crag 180 m, 46 degrees right, 32% of the screen's height, 240 px, shrunk from 37% of the screen's height. Ahead: the crag, 180 m; on the straight line the ground is 40 m of climb, 5 m of descent, 45 m of water.
+[1:21] New: the crag is back in view, 180 m; the great waterfall now fills the screen's height (1019 px), 140 m off. 17 s since the last new thing. 
+   In view: the fall's climb 110 m, 39 degrees right, taller than the screen, 1459 px; the great waterfall 140 m, 44 degrees right, taller than the screen, 1019 px. Ahead: the great waterfall, 140 m; on the straight line the ground is 4 m of climb, 8 m of descent, 130 m of water.
+[1:21-1:33] 12 s with nothing new, a long empty stretch: nothing came into view, turned toward her or paid off. She covered 79 m in 12 s (6.9 m/s), over level dry ground.
+    In view: the great waterfall 70 m, dead ahead, taller than the screen, 1241 px. Ahead: the great waterfall, 70 m; on the straight line the ground is 5 m of descent, 42 m of water.
+[1:36] New: the fall's climb has left the screen; she stops 50 m from the great waterfall's foot. 12 s since the last new thing. She covered 21 m in 3 s (7.0 m/s), over level dry ground.
+   In view: the great waterfall 50 m, 13 degrees left, taller than the screen, 1817 px. Ahead: the great waterfall, 50 m; on the straight line the ground is 4 m of descent, 45 m of water.
+---
+Numbers (no pass marks): 45 new things in 1:36 (28.3 a minute, the opening picture not counted); the longest stretch with nothing new was 17 s from 1:04 (two long empty stretches over 10 s); 5 creatures turned toward her.
+The great waterfall was first in view at 0:03, 92 s before the walk ended (she reached its foot); it was on the screen for 74 s of the 96 s, 77 percent of the walk.
+41 lines, about 2433 tokens.
+```
