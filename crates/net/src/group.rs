@@ -224,7 +224,7 @@ impl Packet {
                     let bits = u16_(take(2)?);
                     let aim = u16_(take(2)?);
                     let pitch = u16_(take(2)?) as i16;
-                    let travel = u16_(take(2)?);
+                    let travel = u32_(take(4)?);
                     let cell = u16_(take(2)?);
                     let raw = if cell != 0 { u32_(take(4)?) as i32 } else { 0 };
                     inputs.push(

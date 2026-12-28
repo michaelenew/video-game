@@ -122,6 +122,20 @@ fn the_travel_byte_round_trips_through_the_wire_format() {
     assert_eq!(received, sent);
     let plain = Input::looking_at(0xffff, 0xffff, -1);
     assert_eq!(Input::from(net::NetInput::from(plain)), plain);
+    // **A class past the seventh** (2026-12-28): its extra bits are the travel
+    // word's high half, which rides in the second wire word's top sixteen
+    // bits beside a knob moved, and comes out the far side as it went.
+    let high = Travel(0x20 | 1 << 3 | 3 | 0x2A << 16);
+    let sent = Input::looking_at(1, 2, 3)
+        .travelling(high)
+        .tuning(sim::input::Tune { cell: 9, raw: -5 });
+    assert_eq!(Input::from(net::NetInput::from(sent)), sent);
+    // And a travel that has none leaves that word's top bits nought, so the
+    // delta GGRS sends of an ordinary input is the same as it was.
+    assert_eq!(
+        net::NetInput::from(Input::default().travelling(Travel(0x83))).1 >> 48,
+        0
+    );
 }
 
 /// **Both peers agree on the temper** (world W2). It rides in the same travel

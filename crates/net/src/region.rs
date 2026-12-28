@@ -227,7 +227,7 @@ impl Packet {
                     let bits = u16_(take(2)?);
                     let aim = u16_(take(2)?);
                     let pitch = i16_(take(2)?);
-                    let travel = u16_(take(2)?);
+                    let travel = u32_(take(4)?);
                     inputs.push(Input::looking_at(bits, aim, pitch).travelling(Travel(travel)));
                 }
                 let m = u8_(take(1)?) as usize;

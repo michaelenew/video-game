@@ -25,6 +25,11 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 
 - BUILT, ON BRANCH `claude/world-engine`, offered (2026-12-27): standing, looking up no longer shuts the camera onto the head at 10 degrees: the arm is shortened only as far as keeps the eye off the floor (`crates/sim/src/camera.rs` `room`, `kept_off`, `kept_out`; knob `Eye bubble, kept off the floor standing` = 0.3 m). Open ground arm 7.5 m at +0.3 rad (was 0.9); facing down a slope 3.1 m. The aimed eye moves for upward looks (aim, the movement search's fixtures and `tests/eye_bubble.rs` restated). Open: his head sits on the crosshair at +0.15 to +0.3 rad (dimmed); the eye can still be in land at a LEVEL look facing down a slope (the aimed eye, as before). Numbers: `camera_looking_up`, `camera_up_the_land` examples; feel log 2026-12-27.
 
+## Classes on the wire (2026-12-28)
+
+- OFFERED (own commit): a class word names any of 2,047 classes (the owner: "a little extra room in the network for classes"). `sim::input::Travel` is a `u32`: its low 16 bits are every request as before, bits 16 to 23 are the class code above its low three (`class_code`, `class_of_code`; code 7 stays "ready", so the seventh class, the Recruit, is code 6 and still fits the old three bits, the eighth is code 8). Change, admit and become words carry it; anything else with bits above 16 is no request. On the wire the high half rides in `NetInput`'s second word's top sixteen bits (zero for every input today, so no more bytes after GGRS's delta); replay text is unchanged for every word that existed (old replays read); the group and region packets write four bytes of travel instead of two (same-build peers only). `crates/sim/tests/recast.rs` `a_class_word_names_more_classes_than_there_are`, `net/tests/rollback.rs` round trip.
+- FAILS ON THE LINE, not from this: `ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail` (`ggrs_glue.rs` `assertion failed: seats.is_some() || frame == world.frame`) at line head 22f049bde-ish; it fails the same way with my change taken out.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.

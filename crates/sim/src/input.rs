@@ -102,6 +102,10 @@ impl Tune {
 
 /// Where a [`Input::travel`] request goes. One byte, and a second for seats.
 ///
+/// **Sixteen bits and, for a class past the seventh, eight more** (2026-12-28:
+/// `Travel`'s bits 16 to 23, the class code above its low three -- see
+/// `class_code`). Every other request is the sixteen bits it always was.
+///
 /// `0` is no request and `1` is versus. `2`, `3` and `4` are restart, pause
 /// and step. `001s sccc` is a class change: seat `s` becomes class `c` where
 /// it stands (`c` seven, a class there is not, is seat `s` ready to fight)
@@ -114,7 +118,7 @@ impl Tune {
 /// the same frame, and a rollback that crosses the start of a tempered hunt
 /// replays it at the same temper -- there is no second message to agree on.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Hash)]
-pub struct Travel(pub u16);
+pub struct Travel(pub u32);
 
 // Five bits of species in a hunt's travel byte: every id there is has to fit.
 const _: () = assert!(crate::species::COUNT <= Travel::SPECIES as usize + 1);
@@ -274,26 +278,77 @@ const _: () =
     assert!(crate::species::COUNT + Travel::CREDIT as usize <= Travel::MEND_BYTE as usize);
 
 const _: () = assert!(
-    crate::class::ALL_CLASSES.len() < Travel::READY_INDEX as usize
-        && crate::state::MAX_PLAYERS <= 4 << 8,
-    "a class change is three bits of class (the last of them is ready) and ten of seat"
+    crate::state::MAX_PLAYERS <= 4 << 8,
+    "a class change carries ten bits of seat"
 );
 
+/// **A class on the wire** (2026-12-28, the owner: "a little extra room in the
+/// network for classes ... when and if we tackle subclasses"): its place in
+/// [`crate::class::ALL_CLASSES`], counted past seven, which is the code
+/// `ready` already uses -- so the six there are, and a seventh, are written
+/// as they were, and an eighth is code eight. The code's low three bits are
+/// where the three class bits of every class word always were; the rest are
+/// `Travel`'s bits 16 to 23, nought for every code under eight. Two thousand
+/// classes.
+const fn class_code(class: crate::Class) -> u32 {
+    let index = class as u32;
+    if index >= Travel::READY_INDEX as u32 {
+        index + 1
+    } else {
+        index
+    }
+}
+
+/// The class a wire code names, if there is one: not `ready`, and not past
+/// the last.
+const fn class_of_code(code: u32) -> Option<crate::Class> {
+    if code == Travel::READY_INDEX as u32 {
+        return None;
+    }
+    let index = if code > Travel::READY_INDEX as u32 {
+        code - 1
+    } else {
+        code
+    };
+    if (index as usize) < crate::class::ALL_CLASSES.len() {
+        Some(crate::class::ALL_CLASSES[index as usize])
+    } else {
+        None
+    }
+}
+
 impl Travel {
-    pub const NONE: Travel = Travel(0);
-    pub const VERSUS: Travel = Travel(1);
+    /// A word of the low sixteen bits, which is every request but a class
+    /// word with a class past the seventh.
+    const fn low(word: u16) -> Travel {
+        Travel(word as u32)
+    }
+    /// The class code's bits above the three in the low word: `Travel`'s
+    /// bits 16 to 23.
+    const MORE_SHIFT: u32 = 16;
+    const MORE: u32 = 0xFF;
+    /// `class`'s bits above the low three, in place.
+    const fn more_of(class: crate::Class) -> u32 {
+        (class_code(class) >> 3 & Travel::MORE) << Travel::MORE_SHIFT
+    }
+    /// The class code a word names: its low three bits and the more bits.
+    const fn code_of(low3: u16, word: u32) -> u32 {
+        low3 as u32 | (word >> Travel::MORE_SHIFT & Travel::MORE) << 3
+    }
+    pub const NONE: Travel = Travel::low(0);
+    pub const VERSUS: Travel = Travel::low(1);
     /// The training controls, on the wire so they work against a person the
     /// way they work for two people at one keyboard: see [`Destination`].
-    pub const RESTART: Travel = Travel(2);
-    pub const PAUSE: Travel = Travel(3);
-    pub const STEP: Travel = Travel(4);
+    pub const RESTART: Travel = Travel::low(2);
+    pub const PAUSE: Travel = Travel::low(3);
+    pub const STEP: Travel = Travel::low(4);
     /// See [`Destination::Valley`].
-    pub const VALLEY: Travel = Travel(5);
+    pub const VALLEY: Travel = Travel::low(5);
     /// See [`Destination::Left`].
-    pub const LEFT: Travel = Travel(6);
+    pub const LEFT: Travel = Travel::low(6);
     /// See [`Destination::Start`]: the last byte of the credits' range,
     /// which no creature reaches ([`Travel::credit`] refuses it).
-    pub const START: Travel = Travel(Travel::START_BYTE);
+    pub const START: Travel = Travel::low(Travel::START_BYTE);
     const START_BYTE: u16 = Travel::CLASS - 1;
     /// See [`Destination::Mend`]: the byte below the ready byte, which the
     /// credits' range would reach only with a twenty-third creature. Its high
@@ -307,31 +362,34 @@ impl Travel {
     /// `0x10` and the class's index: [`Destination::Become`].
     const BECOME_HIGH: u16 = 0x10;
     /// See [`Destination::Mend`].
-    pub const MEND: Travel = Travel(Travel::MEND_BYTE);
+    pub const MEND: Travel = Travel::low(Travel::MEND_BYTE);
     /// See [`Destination::Take`].
-    pub const TAKE: Travel = Travel(Travel::MEND_BYTE | Travel::TAKE_HIGH << 8);
+    pub const TAKE: Travel = Travel::low(Travel::MEND_BYTE | Travel::TAKE_HIGH << 8);
     /// See [`Destination::Novice`].
-    pub const NOVICE: Travel = Travel(Travel::MEND_BYTE | Travel::NOVICE_HIGH << 8);
+    pub const NOVICE: Travel = Travel::low(Travel::MEND_BYTE | Travel::NOVICE_HIGH << 8);
     /// See [`Destination::Morph`].
-    pub const MORPH: Travel = Travel(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
+    pub const MORPH: Travel = Travel::low(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
     /// See [`Destination::Ability`].
-    pub const ABILITY: Travel = Travel(Travel::MEND_BYTE | Travel::ABILITY_HIGH << 8);
+    pub const ABILITY: Travel = Travel::low(Travel::MEND_BYTE | Travel::ABILITY_HIGH << 8);
     /// `0x20` and the word's place in [`CrewWord::ALL`], on the mend byte.
     const CREW_HIGH: u16 = 0x20;
     /// `0x30` and the word's place in [`CourseWord::ALL`], on the mend byte.
     const COURSE_HIGH: u16 = 0x30;
     /// See [`Destination::Course`].
     pub const fn course(word: CourseWord) -> Travel {
-        Travel(Travel::MEND_BYTE | (Travel::COURSE_HIGH + word as u16) << 8)
+        Travel::low(Travel::MEND_BYTE | (Travel::COURSE_HIGH + word as u16) << 8)
     }
     /// See [`Destination::Crew`].
     pub const fn crew(word: CrewWord) -> Travel {
-        Travel(Travel::MEND_BYTE | (Travel::CREW_HIGH + word as u16) << 8)
+        Travel::low(Travel::MEND_BYTE | (Travel::CREW_HIGH + word as u16) << 8)
     }
     /// See [`Destination::Become`].
     pub const fn step_up(class: crate::Class) -> Travel {
-        let index = class as u16 & Travel::CLASS_INDEX;
-        Travel(Travel::MEND_BYTE | (Travel::BECOME_HIGH | index) << 8)
+        let index = class_code(class) as u16 & Travel::CLASS_INDEX;
+        Travel(
+            Travel::low(Travel::MEND_BYTE | (Travel::BECOME_HIGH | index) << 8).0
+                | Travel::more_of(class),
+        )
     }
     /// `7`, the cairn in the high byte: see [`Destination::Cairn`].
     const CAIRN: u16 = 7;
@@ -383,7 +441,7 @@ impl Travel {
         } else {
             temper as u16
         };
-        Travel(Travel::HUNT | t << Travel::TEMPER_SHIFT | (species.0 as u16 & Travel::SPECIES))
+        Travel::low(Travel::HUNT | t << Travel::TEMPER_SHIFT | (species.0 as u16 & Travel::SPECIES))
     }
 
     /// Go to an arena with nobody in it to hunt: a jump course, a stage, a
@@ -393,7 +451,7 @@ impl Travel {
     /// was until 2026-10-23.
     pub const fn arena(id: crate::arena::ArenaId) -> Travel {
         let id = id.0 as u16;
-        Travel(Travel::ARENA | (id & Travel::ARENA_LOW) | (id >> Travel::ARENA_SHIFT) << 8)
+        Travel::low(Travel::ARENA | (id & Travel::ARENA_LOW) | (id >> Travel::ARENA_SHIFT) << 8)
     }
 
     /// Credit a creature to the valley's journey. A species past what the
@@ -402,7 +460,7 @@ impl Travel {
         if species.0 as u32 + Travel::CREDIT as u32 >= Travel::MEND_BYTE as u32 {
             Travel::NONE
         } else {
-            Travel(Travel::CREDIT + species.0 as u16)
+            Travel::low(Travel::CREDIT + species.0 as u16)
         }
     }
 
@@ -412,17 +470,23 @@ impl Travel {
     /// a thousand.
     pub const fn admit(seat: usize, class: crate::Class) -> Travel {
         Travel(
-            Travel::START_BYTE
-                | (Travel::ADMIT
-                    | ((seat as u16) << Travel::SEAT_SHIFT & Travel::ADMIT_SEATS)
-                    | (class as u16 & Travel::CLASS_INDEX))
-                    << 8,
+            Travel::low(
+                Travel::START_BYTE
+                    | (Travel::ADMIT
+                        | ((seat as u16) << Travel::SEAT_SHIFT & Travel::ADMIT_SEATS)
+                        | (class_code(class) as u16 & Travel::CLASS_INDEX))
+                        << 8,
+            )
+            .0 | Travel::more_of(class),
         )
     }
 
     /// Seat `seat`'s fighter becomes `class`, where it stands.
     pub const fn class(seat: usize, class: crate::Class) -> Travel {
-        Travel::seat_word(seat, class as u16 & Travel::CLASS_INDEX)
+        Travel(
+            Travel::seat_word(seat, class_code(class) as u16 & Travel::CLASS_INDEX).0
+                | Travel::more_of(class),
+        )
     }
 
     /// Seat `seat` is done choosing its class: see [`Destination::Ready`].
@@ -432,7 +496,7 @@ impl Travel {
 
     /// A class change's word for `seat`, with `index` in the class bits.
     const fn seat_word(seat: usize, index: u16) -> Travel {
-        Travel(
+        Travel::low(
             Travel::CLASS
                 | ((seat as u16) << Travel::SEAT_SHIFT & Travel::SEATS)
                 | index
@@ -447,15 +511,17 @@ impl Travel {
         let b = b as u16;
         if b & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS {
             let seat = (b >> 4) & 1;
-            Travel(Travel::CLASS | seat << Travel::SEAT_SHIFT | (b & 0x0F & Travel::CLASS_INDEX))
+            Travel::low(
+                Travel::CLASS | seat << Travel::SEAT_SHIFT | (b & 0x0F & Travel::CLASS_INDEX),
+            )
         } else {
-            Travel(b)
+            Travel::low(b)
         }
     }
 
     /// Fast travel to the `k`th cairn of [`crate::valley::cairns`].
     pub const fn cairn(k: u8) -> Travel {
-        Travel(Travel::CAIRN | (k as u16) << 8)
+        Travel::low(Travel::CAIRN | (k as u16) << 8)
     }
 
     /// Feed the morph `item` from the sender's bag.
@@ -485,26 +551,35 @@ impl Travel {
         };
         match Travel::credit(s) {
             Travel::NONE => Travel::NONE,
-            Travel(b) => Travel(b | (what | mark) << 8),
+            Travel(b) => Travel::low(b as u16 | (what | mark) << 8),
         }
     }
 
     pub const fn destination(self) -> Option<Destination> {
-        let low = self.0 & Travel::LOW;
+        let w = self.0 as u16;
+        let more = self.0 >> Travel::MORE_SHIFT;
+        let low = w & Travel::LOW;
+        // **Only a class word has bits past sixteen**: anything else with them
+        // is no request, as a high byte on one has always been.
+        let class_word = (low == Travel::MEND_BYTE
+            && (w >> 8) & !Travel::CLASS_INDEX == Travel::BECOME_HIGH)
+            || (low == Travel::START_BYTE && (w >> 8) & Travel::ADMIT != 0)
+            || low & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS;
+        if more != 0 && !class_word {
+            return None;
+        }
         // The salvage words: the mend byte, and in the high one which.
         if low == Travel::MEND_BYTE {
-            return match self.0 >> 8 {
+            return match w >> 8 {
                 0 => Some(Destination::Mend),
                 Travel::TAKE_HIGH => Some(Destination::Take),
                 Travel::NOVICE_HIGH => Some(Destination::Novice),
                 Travel::MORPH_HIGH => Some(Destination::Morph),
                 Travel::ABILITY_HIGH => Some(Destination::Ability),
                 h if h & !Travel::CLASS_INDEX == Travel::BECOME_HIGH => {
-                    let index = (h & Travel::CLASS_INDEX) as usize;
-                    if index < crate::class::ALL_CLASSES.len() {
-                        Some(Destination::Become(crate::class::ALL_CLASSES[index]))
-                    } else {
-                        None
+                    match class_of_code(Travel::code_of(h & Travel::CLASS_INDEX, self.0)) {
+                        Some(class) => Some(Destination::Become(class)),
+                        None => None,
                     }
                 }
                 h if h >= Travel::COURSE_HIGH
@@ -526,9 +601,9 @@ impl Travel {
         }
         // An item, fed or granted: a credit's byte with the item in the
         // high byte.
-        if self.0 >> 8 != 0 && low >= Travel::CREDIT && low < Travel::MEND_BYTE {
+        if w >> 8 != 0 && low >= Travel::CREDIT && low < Travel::MEND_BYTE {
             let s = SpeciesId((low - Travel::CREDIT) as u8);
-            let high = self.0 >> 8;
+            let high = w >> 8;
             // Both marks at once is nothing.
             if high & Travel::FED != 0 && high & Travel::SET != 0 {
                 return None;
@@ -550,22 +625,24 @@ impl Travel {
         }
         // A cairn, by the high byte.
         if low == Travel::CAIRN {
-            return Some(Destination::Cairn((self.0 >> 8) as u8));
+            return Some(Destination::Cairn((w >> 8) as u8));
         }
         // An admission, by its high byte on the ready byte.
-        let high = self.0 >> 8;
+        let high = w >> 8;
         if low == Travel::START_BYTE && high != 0 {
-            let index = (high & Travel::CLASS_INDEX) as usize;
+            let class = class_of_code(Travel::code_of(high & Travel::CLASS_INDEX, self.0));
             if high & !(Travel::ADMIT | Travel::ADMIT_SEATS | Travel::CLASS_INDEX) != 0
                 || high & Travel::ADMIT == 0
-                || index >= crate::class::ALL_CLASSES.len()
             {
                 return None;
             }
-            return Some(Destination::Admit {
-                seat: ((high & Travel::ADMIT_SEATS) >> Travel::SEAT_SHIFT) as usize,
-                class: crate::class::ALL_CLASSES[index],
-            });
+            return match class {
+                Some(class) => Some(Destination::Admit {
+                    seat: ((high & Travel::ADMIT_SEATS) >> Travel::SEAT_SHIFT) as usize,
+                    class,
+                }),
+                None => None,
+            };
         }
         // An arena, its id's high bits in the high byte.
         if low & Travel::HUNT == 0 && low & Travel::ARENA != 0 {
@@ -576,10 +653,10 @@ impl Travel {
             return Some(Destination::Arena(crate::arena::ArenaId(id as u8)));
         }
         // A high byte on anything but a class change is no request at all.
-        if high != 0 && self.0 & (Travel::HUNT | Travel::ARENA | Travel::CLASS) != Travel::CLASS {
+        if high != 0 && w & (Travel::HUNT | Travel::ARENA | Travel::CLASS) != Travel::CLASS {
             return None;
         }
-        match self.0 & Travel::LOW {
+        match w & Travel::LOW {
             0 => None,
             1 => Some(Destination::Versus),
             2 => Some(Destination::Restart),
@@ -592,18 +669,15 @@ impl Travel {
                 Some(Destination::Credit(SpeciesId((b - Travel::CREDIT) as u8)))
             }
             b if b & (Travel::HUNT | Travel::ARENA | Travel::CLASS) == Travel::CLASS => {
-                let index = (b & Travel::CLASS_INDEX) as usize;
+                let code = Travel::code_of(b & Travel::CLASS_INDEX, self.0);
                 let seat = ((b & Travel::SEATS) >> Travel::SEAT_SHIFT | high << 2) as usize;
-                if index == Travel::READY_INDEX as usize {
+                if code == Travel::READY_INDEX as u32 {
                     return Some(Destination::Ready { seat });
                 }
-                if index >= crate::class::ALL_CLASSES.len() {
-                    return None;
+                match class_of_code(code) {
+                    Some(class) => Some(Destination::Class { seat, class }),
+                    None => None,
                 }
-                Some(Destination::Class {
-                    seat,
-                    class: crate::class::ALL_CLASSES[index],
-                })
             }
             b if b & Travel::HUNT != 0 => Some(Destination::Hunt(
                 SpeciesId((b & Travel::SPECIES) as u8),
