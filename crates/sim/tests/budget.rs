@@ -1447,3 +1447,53 @@ fn what_a_save_costs() {
         FRAME_NS / 4
     );
 }
+
+/// **What awake bred animals cost**, one at a time (ignored: a reading). Stands
+/// a Dual mage at each Underfall home, counts the records awake after a second,
+/// and times `advance` there; the pool is one record per KIND, so "more awake"
+/// means more kinds near a fighter at once.
+///
+/// `cargo test --release -p sim --test budget what_awake_animals_cost -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn what_awake_animals_cost() {
+    let script = input_script(FRAMES);
+    let mut rows: Vec<(usize, usize, u128, u128, usize)> = vec![];
+    for home in 0..sim::breed::world::KINDS {
+        let (x, z) = sim::breed::homes::home(home);
+        let start = stood_at(
+            Class::DualMage,
+            sim::arena::ArenaId::UNDERFALL,
+            x * 100 + 800,
+            z * 100,
+            None,
+        );
+        let mut best = vec![u128::MAX; script.len()];
+        let mut awake = 0;
+        for _ in 0..2 {
+            let mut w = start.clone();
+            for (i, (q, inputs)) in best.iter_mut().zip(&script).enumerate() {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                *q = (*q).min(t.elapsed_ns());
+                if i == 120 {
+                    awake = (0..sim::breed::world::KINDS)
+                        .filter(|&k| w.bred.slot_of(k).is_some())
+                        .count();
+                }
+            }
+        }
+        best.sort_unstable();
+        rows.push((
+            home,
+            awake,
+            best[best.len() / 2],
+            best[(best.len() - 1) * 99 / 100],
+            0,
+        ));
+    }
+    for (home, awake, p50, p99, _) in &rows {
+        println!("home {home}: awake {awake}, advance p50 {p50} p99 {p99} ns");
+    }
+    println!("budget one advance {ADVANCE_BUDGET_NS} ns");
+}
