@@ -12,6 +12,11 @@
 //! 12), `--screen-size WxH` (default 1280x760), `--save FILE` (keep the tape
 //! a `course` recorded).
 //!
+//! `walk` narrates a walk: `walk underfall` records the bot's walk from the wake
+//! ledge to the great waterfall's foot, `walk --tape FILE` one already recorded
+//! (`--save FILE` keeps the tape): what is in view, what turned toward her, what
+//! the route promises, the clock (`walk.rs`).
+//!
 //! `spotcheck prepare <class n | slug | --tape FILE> --out DIR` writes a run's
 //! narration, the readers' prompt and the questions with their known answers;
 //! `spotcheck prepare-pair A B --out DIR` does it for two courses in one prompt
@@ -32,6 +37,7 @@ const USAGE: &str = "usage:
   tell run <tape-file> [flags]
   tell course <class> <number> [--skill good|beginner] [flags]
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
+  tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell verbs <class>
   tell body <cast-name|seed>
   tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
@@ -233,6 +239,23 @@ fn go(args: &[String]) -> Result<String, String> {
             };
             Ok(tell::why::appendix(&tape, seat)
                 .unwrap_or_else(|| "The run did not fail: nothing to explain.\n".to_string()))
+        }
+        "walk" => {
+            let o = options(rest)?;
+            let tape = match value(rest, "--tape") {
+                Some(file) => {
+                    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                    Tape::from_text(&text)?
+                }
+                None => match plain(rest).first().copied() {
+                    Some("underfall") => tell::walk::record_underfall()?,
+                    _ => return Err(USAGE.to_string()),
+                },
+            };
+            if let Some(file) = value(rest, "--save") {
+                std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
+            }
+            tell::walk::tell_walk(&tape, &o).map(|(text, _)| text)
         }
         "verbs" => {
             let which = *plain(rest).first().ok_or(USAGE)?;
