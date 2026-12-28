@@ -821,7 +821,7 @@ pub fn spent(l: &world::Live, boxes: &mut [world::PartBox]) {
             to[1] -= drop;
             if b.name == "look.light.facet_plates" {
                 // Fallen back and flat.
-                let angle = -1.0 * body;
+                let angle = -body;
                 to = add(to, [0.0, -0.22 * body, 0.0]);
                 to = add(to, times(ahead, -0.2 * body));
                 b.axes = b.axes.map(|x| back(nod(three(x), angle)));
