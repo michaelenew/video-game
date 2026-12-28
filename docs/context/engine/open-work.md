@@ -40,7 +40,7 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 
 - BUILT, slots only: `breed::world::LIVE` 8 (was 4), Pool 976 B, snapshot cap 27 KiB. Readings: `what_awake_animals_cost` in `crates/sim/tests/budget.rs`: 3 to 11 us more an advance at the homes that wake eight (budget 347 us). The headroom left under 27 KiB is about 990 B.
 - **Packs are NOT built.** Several individuals of one kind awake together will not work as the Pool stands: it is ONE RECORD PER KIND. `Pool::slot_of(kind)` finds the first record of a kind (67 uses outside tests), `slain` is a bit per kind, `wounds` two bits per kind, `Pool::tend` keeps the four (now eight) nearest KINDS, and the renderer keeps one posed body per kind (`bredskin` `kind.posed`, `herd.joints[own]`). A pack needs a record per individual (slot by index, not by kind), a per-individual dead bit or a count, and a body per record. A byte on a `Live` costs 8 B in the Pool and in the World at eight records; Live is 116 B and its spare padding is not counted yet.
-- Draw cost of eight grown bodies: see below when measured.
+- Draw cost of eight grown bodies: NOT MEASURED (2026-12-28). Every kind already has its body made and `MOST_DRAWN` is by kind rows, so eight awake need no new bodies, only more of them posed and drawn (each a skinned mesh and its shadow). The gate's `view` frame budget passed at d5cf243c0 but does not stand eight awake near a fighter. To measure: `./scripts/profile.sh target/p.log 40 --underfall` at a place that wakes eight (homes 26 to 29, 9, 10, 12, 16, 18, 19), against a quiet one, same build; the frame budget test with eight posed is the guard to add.
 
 ## Water (BUILT, 2026-12-20 to 23)
 
