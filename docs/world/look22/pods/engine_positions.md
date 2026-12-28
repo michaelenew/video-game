@@ -1,0 +1,12 @@
+# Seed pod, four views, before | option 1 | option 2 | option 3
+
+Taken 2026-12-28 from the fighter's own camera in the Underfall (`--underfall`), `places.sh`-style (`SHOT_PLACES`, 70 frames each), on the Look lead's commit 8cef3b01e (`POD_LOOK` 1, 2, 3) and, for "before", the line's own pod drawing (`3d504dbe6`).
+
+| Sheet | Fighter (map metres) | Look | Pod |
+| --- | --- | --- | --- |
+| `pod_15m_before_1_2_3.jpg` | -104.5, 620.6 | yaw 90 degrees, 0.22 rad up | the practice pod low over the root stair, 15 m ahead |
+| `pod_5m_before_1_2_3.jpg` | -104.5, 630.6 | 0.30 rad up | the same, 5 m |
+| `pod_from_beneath_before_1_2_3.jpg` | -104.5, 634.6 | 1.15 rad up | the same, from under it |
+| `pod_high_B_before_1_2_3.jpg` | -126.4, 519.0 | 0.98 rad up | pod B (`glide::PODS[1]`, 45.9 m up), 30 m off |
+
+Notes: the class is the Champion (the HUD says so: `--p1 recruit` is not a name the flag knows at this commit); pictures are for looking, lit by the cave's own light, taken in one start so the later places are drawn after the first; no change was made to the drawing. Where "before" shows no pod the line's drawing is too small or too dark to see at that range.
