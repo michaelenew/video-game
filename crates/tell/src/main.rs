@@ -12,6 +12,11 @@
 //! 12), `--screen-size WxH` (default 1280x760), `--save FILE` (keep the tape
 //! a `course` recorded).
 //!
+//! `spotcheck prepare <class n | slug | --tape FILE> --out DIR` writes a run's
+//! narration, the readers' prompt and the questions with their known answers;
+//! `spotcheck score DIR a.txt b.txt c.txt [--min-agreement F] [--min-correct F]`
+//! scores three readers' replies (`rig/spotcheck.md`).
+//!
 //! `reader-prompt` prints the exact prompt for the reader, a cheap model that
 //! is given only the intended feel and the narration (`rig/reader-prompt.md`).
 
@@ -28,6 +33,8 @@ const USAGE: &str = "usage:
   tell body <cast-name|seed>
   tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
   tell reader-prompt --compare <a.txt> --intent <intent.txt> [--kind ...] [--profile name]
+  tell spotcheck prepare <class> <number> | <course-slug> | --tape <file> --out <dir> [flags]
+  tell spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]
   tell reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
        --no-development  --no-safety  --no-plan  --no-help  --run-by script|bot|first-attempt
@@ -35,6 +42,9 @@ flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("spotcheck") {
+        std::process::exit(spotcheck(&args[1..]));
+    }
     match go(&args) {
         Ok(text) => print!("{text}"),
         Err(e) => {
@@ -57,7 +67,11 @@ fn has(args: &[String], flag: &str) -> bool {
 }
 
 /// The flags every narration takes.
-const WITH_VALUE: [&str; 10] = [
+const WITH_VALUE: [&str; 14] = [
+    "--tape",
+    "--out",
+    "--min-agreement",
+    "--min-correct",
     "--kind",
     "--profile",
     "--intent",
@@ -222,6 +236,68 @@ fn go(args: &[String]) -> Result<String, String> {
                 &read(narration)?,
                 list.as_deref(),
             ))
+        }
+        _ => Err(USAGE.to_string()),
+    }
+}
+
+/// `spotcheck prepare` and `spotcheck score`: the exit code. A score below a
+/// threshold flag prints its report and exits 1; a mistake exits 2.
+fn spotcheck(args: &[String]) -> i32 {
+    match spotcheck_go(args) {
+        Ok((text, ok)) => {
+            print!("{text}");
+            i32::from(!ok)
+        }
+        Err(e) => {
+            eprintln!("tell: {e}");
+            2
+        }
+    }
+}
+
+fn spotcheck_go(args: &[String]) -> Result<(String, bool), String> {
+    let (sub, rest) = args.split_first().ok_or(USAGE)?;
+    let p = plain(rest);
+    match sub.as_str() {
+        "prepare" => {
+            let o = options(rest)?;
+            let dir = value(rest, "--out").ok_or("spotcheck prepare wants --out DIR")?;
+            let tape = if let Some(file) = value(rest, "--tape") {
+                let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                Tape::from_text(&text)?
+            } else {
+                let n = course_number(p.first().ok_or(USAGE)?, p.get(1).copied())?;
+                run(n, Skill::Good, 60 * 90).tape
+            };
+            let said = tell::spotcheck::prepare(&tape, &o, std::path::Path::new(dir))?;
+            Ok((said, true))
+        }
+        "score" => {
+            let [dir, a, b, c] = p[..] else {
+                return Err(USAGE.to_string());
+            };
+            let at = |f: &str| std::path::Path::new(f).to_path_buf();
+            let (a, b, c) = (at(a), at(b), at(c));
+            let s = tell::spotcheck::score(std::path::Path::new(dir), [&a, &b, &c])?;
+            let bar = |flag: &str| -> Result<f64, String> {
+                value(rest, flag).map_or(Ok(0.0), |v| {
+                    v.parse()
+                        .map_err(|_| format!("{flag} wants a number from 0 to 1, not {v}"))
+                })
+            };
+            let (need_a, need_c) = (bar("--min-agreement")?, bar("--min-correct")?);
+            let mut text = s.report.clone();
+            let mut ok = true;
+            if s.agreement() + 1e-9 < need_a {
+                text += &format!("BELOW --min-agreement {need_a}: {:.2}\n", s.agreement());
+                ok = false;
+            }
+            if s.correctness() + 1e-9 < need_c {
+                text += &format!("BELOW --min-correct {need_c}: {:.2}\n", s.correctness());
+                ok = false;
+            }
+            Ok((text, ok))
         }
         _ => Err(USAGE.to_string()),
     }

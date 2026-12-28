@@ -1044,6 +1044,14 @@ pub const SECTIONS: &[Section] = &[
                 "Print the exact prompt for the reader: a cheap model given only the intended feel and the narration, asked where they differ and at which beat the scene goes slack. --profile puts one of the four target feels first, with every feel word read under it (the vocabulary is crates/tell/data/feel.txt, a hypothesis to correct against the owner's ratings). rig/reader-prompt.md says how to run it.",
             ),
             e(
+                "cargo run --release -p tell -- spotcheck prepare <class> <number> | <course-slug> | --tape FILE --out DIR",
+                "Prepare the spot check: narrate a run and write DIR/narration.txt, DIR/prompt.txt (only the narration and the questions: what three fresh cheap readers are given) and DIR/questions.json (each question's known answer, read from the simulation, or marked split where reasonable readers differ). rig/spotcheck.md says how to run the readers.",
+            ),
+            e(
+                "cargo run -p tell -- spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]",
+                "Score three readers' replies: per question the three answers, whether they agree and are right; totals for agreement and correctness, split questions apart, and the tokens the narration and prompt cost. Exits 1 below a threshold flag (a fraction from 0 to 1).",
+            ),
+            e(
                 "cargo run -p tell -- reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]",
                 "Print the prompt that ranks two narrations of one kind: the reader answers each line of the section D checklist (crates/tell/data/checklists.txt) with yes, partly, no or the narration does not say, then says which narration is ahead on which lines and which two or three lines separate them most, and whether each scene is engaging or lackluster and at which beat it goes slack. No total and no score. With --intent FILE in place of the second narration, one narration is judged against the intent.",
             ),
