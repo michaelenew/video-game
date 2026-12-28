@@ -43,6 +43,7 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | The quarry's tail (a huge line animal: plates, roll, ride) | BUILT behind `--quarry`; a player never meets it | [design](../world/creatures/quarry/design.md), `breed/quarry.rs` |
 | Morph (a companion bred from what you feed it) | BUILT, `--morph`; Systems' stream | `breed/morph.rs`, [exploration 0022](../design/exploration/0022_crossbreeding.md) |
 | Hand-built monsters, Brackenmaw, Lakestilts, the sculpted models | BUILT | [hand-built](creatures/hand-built.md) |
+| The body sister: a plan read back as one dominant real animal (of five: charger, stalker, grazer, sprawler, runner) and its departures, with a finding when it needs three; the build ratios from the skeleton; what the body promises and whether its moves keep it; `tell body <kind\|seed>` | ON BRANCH `claude/world-rig` (judges the plain plan, not yet the stood and fleshed body the game draws: the `BredStandLength`/`BredHeadCarry` knobs are on another branch; the patch that reads the stood body, tried on three commits of `claude/world-first-hunt`, is [tell-body-stand-patch](../world/ops/tell-body-stand-patch.md), for when it merges) | `crates/tell/src/body.rs`, [exploration 0047](../design/exploration/0047_the_game_told_in_prose.md) |
 
 ## Known faults and traps
 

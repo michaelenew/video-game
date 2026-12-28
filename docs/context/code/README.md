@@ -16,6 +16,7 @@ One line per crate and per top-level directory. Sizes are lines of Rust (and sha
 | `play` | 24,000 | The game as lines of text, for blind testers. | [play](play.md) |
 | `net` | 17,000 | Rollback sessions, rooms, peers in a browser and on a desktop. | [net](net.md) |
 | `look` | 14,000 | Colour, sky, palettes, brush strokes. No engine. | [look and sound](../look-and-sound.md) |
+| `tell` | 1,900 | The game told in prose: a narrator that replays a run and writes it as a scene with measured distances, screen placements and times; the reader's prompt. | [tools and tests](tools-and-tests.md) |
 | `eye` | 6,000 | Software-drawn picture from a fighter's camera, for testers. Not the game's picture. | [tools and tests](tools-and-tests.md) |
 | `sound` | 4,500 | Every sound made from numbers. No engine. | [look and sound](../look-and-sound.md) |
 | `regions` | 3,000 | The per-region books kept on confirmed frames. | [tools and tests](tools-and-tests.md) |
