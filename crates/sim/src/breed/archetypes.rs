@@ -13,8 +13,8 @@ use super::build::MoveKind;
 use super::cross::TrophyKind;
 use super::{
     Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, LimbPair, Magic,
-    Medium, Mind, Minors, Organ, Rng, Role, STATIONS, Segments, Senses, Sliders, Stance, Swarm,
-    Tail, TailTip, Tip, fx,
+    Medium, Menace, Mind, Minors, Organ, Rng, Role, STATIONS, Segments, Senses, Sliders, Stance,
+    Swarm, Tail, TailTip, Tip, fx,
 };
 use crate::species::SpeciesId;
 
@@ -96,6 +96,7 @@ pub const RIDGEBACK: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A duellist: an upright thorax on a trailing abdomen, two folded blades
@@ -134,6 +135,7 @@ pub const MANTIS: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A raptor: level on two taloned legs, wings as long as the body at the
@@ -172,6 +174,7 @@ pub const GALEWING: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A spider: low on eight spindle legs, the fore pair stabbing, a huge
@@ -210,6 +213,7 @@ pub const BROODMOTHER: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A walking hill: six pillars splayed out from under a shell, a load on
@@ -248,6 +252,7 @@ pub const SIEGESHELL: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// One of the two cats: level, sprung, clawed at the fore, fanged, furred,
@@ -286,6 +291,7 @@ pub const PAIR: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// The animal you never see: a bigger cat with a raised tail that ends in
@@ -324,6 +330,7 @@ pub const VEILSTALKER: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A toad: low and wide on four stubs, no neck, a maw with a tongue in it,
@@ -362,6 +369,7 @@ pub const MIREBACK: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A worm: no limbs, a column of segments with a maw at the front and a
@@ -395,6 +403,7 @@ pub const SANDMAW: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// The herd's bull: a level grazer with a low head and horns, hooves,
@@ -433,6 +442,7 @@ pub const HORNBACK: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// One gnawer: knee-high, sprung, toothed, quick and aggressive.
@@ -470,6 +480,7 @@ pub const GNAWER: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// The genome of a species the bestiary has, if it is one of the eleven.
@@ -676,6 +687,7 @@ pub const CENTIPEDE: Genome = Genome {
     },
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// **A2**: a snake. No limbs, and it keeps to the surface, throwing its
@@ -713,6 +725,7 @@ pub const ADDER: Genome = Genome {
     },
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// **A3**: a paddler. Four fins on a low body and a tail to drive it: it
@@ -754,6 +767,7 @@ pub const PADDLER: Genome = Genome {
     },
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// **A4**: a gecko. Suckered feet that hold a wall or a roof; it hangs
@@ -792,6 +806,7 @@ pub const GECKO: Genome = Genome {
     form: Form::NONE,
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// **A5**: a borer. It does not need spades: it goes under the ground when
@@ -834,6 +849,7 @@ pub const BORER: Genome = Genome {
     },
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// **A6**: a pill-bug. Plates on its back and a ball when it is hurt: it
@@ -875,6 +891,7 @@ pub const PILLBUG: Genome = Genome {
     },
     mind: Mind::NONE,
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 // ---------------------------------------------------------------------------
@@ -983,6 +1000,7 @@ pub const ANGLER: Genome = Genome {
         glow: fx(4, 5),
         ..Organ::NONE
     },
+    menace: Menace::NONE,
     mind: Mind {
         ambush: true,
         lure: true,
@@ -1017,6 +1035,7 @@ pub const SPITTER: Genome = Genome {
         spit: true,
         ..Organ::NONE
     },
+    menace: Menace::NONE,
     ..GNAWER
 };
 
@@ -1026,6 +1045,7 @@ const fn gifted(magic: Magic) -> Genome {
             magic,
             ..Organ::NONE
         },
+        menace: Menace::NONE,
         ..GNAWER
     }
 }
@@ -1129,6 +1149,7 @@ pub const LAKESTILT: Genome = Genome {
         ..Mind::NONE
     },
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// The Brackenmaw (`docs/world/creatures/brackenmaw.md`): 5.5 m of long, low
@@ -1180,6 +1201,7 @@ pub const BRACKENMAW: Genome = Genome {
         ..Mind::NONE
     },
     organ: Organ::NONE,
+    menace: Menace::NONE,
 };
 
 /// A species' genome, by its id: what its egg is and its trophies come

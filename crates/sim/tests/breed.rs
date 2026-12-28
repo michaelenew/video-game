@@ -600,6 +600,7 @@ fn random_genome(rng: &mut Rng) -> Genome {
         form: Form::NONE,
         mind: Mind::NONE,
         organ: Organ::NONE,
+        menace: sim::breed::Menace::NONE,
     }
 }
 

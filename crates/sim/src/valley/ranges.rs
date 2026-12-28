@@ -100,6 +100,10 @@ impl Range {
     }
 }
 
+/// The South Bank's gnawers ([`RANGES`]), who are away while the first small
+/// hunt is laid on their meadow (`World::begin_first_hunt`).
+pub const SOUTH_BANK: ArenaId = id_of(1);
+
 /// The first range's id. Ranges are numbered from here...
 pub const FIRST: u8 = 40;
 

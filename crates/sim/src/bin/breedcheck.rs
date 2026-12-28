@@ -16,6 +16,10 @@
 //!                                            # every generation's body as side-view boxes, for a sheet
 //! cargo run -p sim --bin breedcheck -- bred [underfall|wood|all]
 //!                                            # every creature of the generator's baked table (`breed::bred`) as boxes, for `scripts/bred-sheet.py`
+//! cargo run --release -p sim --bin breedcheck -- truescale table
+//! cargo run --release -p sim --bin breedcheck -- truescale <seed> <rounds> <take> [length m]
+//!                                            # the Underfall's kinds, or fresh bodies of the search from a new seed, each brought to one length
+//!                                            # (by its size slider only) and dumped in `bred`'s format, for `scripts/bred-truescale.py`
 //! ```
 
 use sim::breed::archetypes::{self, CAST, GALEWING, MANTIS, RIDGEBACK};
@@ -647,6 +651,145 @@ fn bred(args: &[String]) {
     }
 }
 
+/// **A genome brought to a length by its size slider alone**: the size whose
+/// body is `length` metres long (bisected: the length only grows with it).
+fn at_length(g: &Genome, length: Fx) -> Genome {
+    let mut g = *g;
+    let (mut lo, mut hi) = (0i32, 65536i32);
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2;
+        if build::length_m(Fx::from_raw(mid)) < length {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    g.sliders.size = Fx::from_raw(hi);
+    g
+}
+
+/// One genome as `bred` prints it, under a place's name and an index.
+fn dump_one(place: &str, i: usize, cell: &str, name: &str, desc: &str, g: &Genome) {
+    let body = build::body(g);
+    let a = plan::assess(g);
+    let z = format!("0{}00", '.');
+    println!(
+        "creature {place} {i} {cell} | {name} | fit {z} plausible {z} reads {z} total {z} | {desc} | {} {}",
+        body.length.raw(),
+        body.top().raw()
+    );
+    println!(
+        "gen 0 {:?} {:.2} {} {} | {}",
+        g.stance,
+        f(a.plausibility),
+        a.tier,
+        verdict(g)
+            .split('[')
+            .nth(1)
+            .unwrap_or("")
+            .trim_end_matches(']'),
+        describe(g)
+    );
+    print_boxes(&body);
+}
+
+/// **The scaffold file of the 18 fresh bodies** (`breed/stand.rs`):
+/// seeds 11, 22 and 33, six each, as `truescale <seed> 3000 6 5` dumps them,
+/// each at 5 m by its size slider. Printed to stdout.
+fn picks_file(metres: i32) {
+    use sim::breed::search::{self, Config};
+    println!("//! **SCAFFOLDING, to be deleted**: the generator's fresh bodies for the dev");
+    println!("//! knobs `BredStand` (`docs/world/first-hour/first-hunt`): seeds 11, 22 and 33,");
+    println!("//! six each as `breedcheck truescale <seed> 3000 6 5` makes them, each brought to");
+    println!("//! five metres by its size slider alone. Written by `breedcheck truescale picks`.");
+    println!();
+    println!("use super::{{");
+    println!(
+        "    Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,"
+    );
+    println!(
+        "    Magic, Medium, Menace, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance,"
+    );
+    println!("    Swarm, Tail, TailTip, Tip,");
+    println!("}};");
+    println!("use crate::fixed::Fx;");
+    println!();
+    println!("#[rustfmt::skip]");
+    println!("pub const FRESH: [Genome; 18] = [");
+    for seed in [11u64, 22, 33] {
+        let out = search::run_on(&Config { seed, rounds: 3000 }, 4);
+        let mut seen: Vec<String> = Vec::new();
+        let mut n = 0;
+        for e in out.entries.iter().filter(|e| e.name.is_empty()) {
+            if seen.contains(&e.description) {
+                continue;
+            }
+            seen.push(e.description.clone());
+            if n >= 6 {
+                break;
+            }
+            println!("    // F{seed}.{n} {}", e.description);
+            let g = at_length(&e.genome, Fx::from_int(metres));
+            let text = search::source(&g, "    ");
+            let text = text.trim_end().to_string();
+            println!("{text},");
+            n += 1;
+        }
+    }
+    println!("];");
+}
+
+/// `truescale table` or `truescale <seed> <rounds> <take> [length]`.
+fn truescale(args: &[String]) {
+    use sim::breed::bred::TABLE;
+    use sim::breed::search::{self, Config};
+    let target =
+        |a: Option<&String>| Fx::from_int(a.and_then(|s| s.parse::<i32>().ok()).unwrap_or(5));
+    if args.first().map(String::as_str) == Some("table") {
+        let len = target(args.get(1));
+        for (i, e) in TABLE.iter().enumerate() {
+            if e.place != 0 || !e.name.is_empty() {
+                continue;
+            }
+            let g = at_length(&e.genome, len);
+            dump_one("underfall", i, &e.cell.name(), "", e.description, &g);
+        }
+        return;
+    }
+    if args.first().map(String::as_str) == Some("picks") {
+        // The length the bodies are written at, metres (the dev stand's default).
+        picks_file(args.get(1).and_then(|s| s.parse().ok()).unwrap_or_default());
+        return;
+    }
+    let seed: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let rounds: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(4000);
+    let take: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(5);
+    let len = target(args.get(3));
+    let out = search::run_on(&Config { seed, rounds }, 4);
+    let mut seen: Vec<String> = Vec::new();
+    let mut n = 0;
+    for e in out.entries.iter().filter(|e| e.name.is_empty()) {
+        // Only plain duplicates (the same description) are dropped.
+        if seen.contains(&e.description) {
+            continue;
+        }
+        seen.push(e.description.clone());
+        if n >= take {
+            break;
+        }
+        let g = at_length(&e.genome, len);
+        dump_one(
+            &format!("fresh{seed}"),
+            n,
+            &e.cell.name(),
+            "",
+            &e.description,
+            &g,
+        );
+        n += 1;
+    }
+}
+
 /// Every move of a cast member (or all of them), measured against the
 /// bestiary contract: its tell, how much and how early the silhouette
 /// moves, the lane and range its hit reaches, its answer, and the kit's
@@ -931,6 +1074,7 @@ fn main() {
         Some("herd") => herd(seed),
         Some("boxes") => boxes(&args[1..]),
         Some("bred") => bred(&args[1..]),
+        Some("truescale") => truescale(&args[1..]),
         Some("kit") => kit(),
         Some("blows") => blows(),
         Some("gaits") => gaits(),

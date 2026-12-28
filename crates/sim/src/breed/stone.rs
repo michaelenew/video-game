@@ -302,8 +302,50 @@ fn at_front(a: &Actor, m: &strike::Motion, x: Fx, y: Fx) -> V3 {
     a.to_world(super::actor::spin(V3::new(x, y, Fx::ZERO), m.struck.yaw))
 }
 
+/// **The first hunt's charge, told on the floor as a crack is**: the lane it
+/// will run, from the body's front, as far as the place lets it (`lane`, the
+/// crack's own), a mark's radius to either side; filling through the warning
+/// and red while it runs, shorter as it goes.
+fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
+    if !super::homes::is_first_quarry(&a.genome) || !matches!(a.surface, Surface::Floor) {
+        return None;
+    }
+    let (spec, frame, m) = a.striking()?;
+    if spec.kind != MoveKind::Charge || frame >= spec.startup + spec.active {
+        return None;
+    }
+    let p = proportions(&a.genome);
+    let from = at_front(a, &m, p.front, Fx::ZERO);
+    let (dir, length, _) = lane(a, &spec, &m, from, place);
+    let live = frame >= spec.startup;
+    let (progress, length) = if live {
+        let gone = Fx::ratio(frame - spec.startup, spec.active.max(1));
+        (Fx::ONE, length.mul(Fx::ONE.sub(gone)))
+    } else {
+        (Fx::ratio(frame, spec.startup.max(1)), length)
+    };
+    Some(Cue {
+        attack: Attack::Crack,
+        frame,
+        progress,
+        live,
+        field: None,
+        core: None,
+        line: Some(Line {
+            from,
+            dir,
+            length,
+            half: mark_radius(p.len),
+        }),
+        slab: None,
+    })
+}
+
 /// **The cue of a stone move being played**, or none when it is not one.
 pub fn cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
+    if let Some(c) = charge_cue(a, place) {
+        return Some(c);
+    }
     let (spec, frame, m) = playing(a)?;
     let attack = pick(&a.genome, m.aim_at, spec.reach);
     if frame >= spec.startup + live_frames(a, attack, &spec, &m, place) {
