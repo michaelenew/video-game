@@ -572,7 +572,7 @@ fn cut_parts(boxes: &[world::PartBox], boom: &crate::beast::Boom) -> u64 {
             p.y.to_f32_for_render(),
             p.z.to_f32_for_render(),
         );
-        if boom.cuts(at, turn * Vec3::X, turn * Vec3::Y, size) {
+        if boom.passes_through(at, turn * Vec3::X, turn * Vec3::Y, size) {
             mask |= 1 << i;
         }
     }
@@ -703,10 +703,12 @@ pub(crate) fn place(
                         // its neighbour is pulled toward the joint, and from
                         // the origin that was a black slab across the screen
                         // (2026-12-28, the first-hunt quarry's flank).
-                        Frame::of(b).zip(rest).map_or(Joint::HIDDEN, |(f, r)| Joint {
-                            scale: [0.02; 3],
-                            ..f.joint(r)
-                        })
+                        Frame::of(b)
+                            .zip(rest)
+                            .map_or(Joint::HIDDEN, |(f, r)| Joint {
+                                scale: [0.02; 3],
+                                ..f.joint(r)
+                            })
                     } else {
                         Frame::of(b)
                             .zip(rest)
