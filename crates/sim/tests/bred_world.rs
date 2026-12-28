@@ -265,7 +265,10 @@ fn the_eight_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest(
                 || sim::math::wide_len(w.players[1].pos.sub(**h)) <= near
         })
         .count();
-    assert!(in_reach >= LIVE, "only {in_reach} homes in reach of both fighters");
+    assert!(
+        in_reach >= LIVE,
+        "only {in_reach} homes in reach of both fighters"
+    );
     w.advance(idle);
     let mut want: Vec<(i32, usize)> = (0..KINDS)
         .filter(|&k| {

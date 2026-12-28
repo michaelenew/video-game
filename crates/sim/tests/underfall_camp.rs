@@ -99,6 +99,38 @@ fn each_hunter_gives_their_class_and_no_other() {
     }
 }
 
+/// **The accepted summit choice is the road to Harrowgate**. The game's
+/// travel word is the ordinary arena word, so the yard arrival keeps the
+/// chosen class, the graduated kit and the seat's morph.
+#[test]
+fn the_summit_choice_travels_to_harrowgate_with_progress() {
+    for class in MOVERS {
+        let mut w = at_hunter(class);
+        w.advance(ask(Travel::MORPH));
+        let before = w.clone();
+        w.advance(ask(Travel::step_up(class)));
+        let trip = camp::after_choice(&before, &w).expect("accepted summit choice");
+        assert_eq!(trip.destination(), Some(Destination::Arena(ArenaId::YARD)));
+
+        w.advance(ask(trip));
+        w.advance(idle());
+        assert_eq!(w.arena, ArenaId::YARD);
+        assert!(w.harrow_hunt_laid(), "the first quarry was laid on arrival");
+        assert!(
+            w.standing_course().is_none(),
+            "the camp arrival is free roam"
+        );
+        assert_eq!(w.players[0].class, class);
+        assert_eq!(w.players[0].kit, Carry::GRADUATED);
+        assert!(w.morphs[0].has);
+
+        let mut failed = before.clone();
+        let other = MOVERS.into_iter().find(|&other| other != class).unwrap();
+        failed.advance(ask(Travel::step_up(other)));
+        assert_eq!(camp::after_choice(&before, &failed), None);
+    }
+}
+
 /// The table: the Bulwark has no hunter, the five stand apart so that no two
 /// share ground, and the captain's ground is nobody's.
 #[test]

@@ -1,10 +1,9 @@
 # The first hour: what a new player meets, and what the screen tells them
 
 The goal is one hour of play the owner finds compelling. The order now: climb out of the pit, choose a class
-at the top, appear at a camp under a city wall, run timed target courses, then one small hunt. The pit, the
-menu, the hit feedback and the courses are BUILT. The class choice is BUILT on a branch (`claude/world-systems-camp`), the first hunt is
-only an outline, and the intro's cutscene and attack are PAUSED by the owner (2026-12-26). The working line
-described here is as of 2026-12-27.
+at the top, arrive at a camp under a city wall, run timed target courses, then one small hunt. The playable
+summit choice leads to Harrowgate with optional training and a live first hunt.
+The intro's cutscene and attack remain PAUSED by the owner (2026-12-26).
 
 ## Read these first
 
@@ -25,10 +24,10 @@ described here is as of 2026-12-27.
 | Wake in the pit, arm from the wreck, climb the fall | BUILT | `crates/sim/src/underfall/` (`course.rs`, `wreck.rs`, `orders.rs`); run `cargo run --release -p game -- --underfall --novice` |
 | A dying hunter's orders on screen | BUILT | `crates/sim/src/underfall/orders.rs`, drawn by `crates/game/src/voice.rs` |
 | The bowl above the pit, where you climb out | BUILT (block-out) | `crates/sim/src/underfall/bowl.rs`, [bowl30](../world/bowl30) |
-| Class choice at a camp at the top | BUILT on `claude/world-systems-camp` (2026-12-28), not merged; not saved between sessions | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; only through `World::advance_class`. [choice-status](../world/first-hour/choice-status.md). The Recruit as a class of its own: BUILT (the Underfall start seats one, 2026-12-28); the declared class advancement: PROPOSED, [plan](../world/first-hour/class-advancement.md). |
-| Arrive at the camp under the wall (no journey) | BUILT as the course yard (2026-12-27); the arrival by road is not built | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
-| Timed target courses | BUILT, never played by hand (2026-12-27) | [first-hour/courses.md](first-hour/courses.md) |
-| One small first hunt | OWED. Outline only, ON BRANCH `origin/claude/world-first-hunt` | See "The first hunt" below |
+| Class choice at a camp at the top | BUILT | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; the accepted advancement queues the ordinary arena travel to Harrowgate. The selected class, graduated kit and morph carry through. The first-hour decision is shared by game and walk observer as `sim::underfall::camp::after_choice`. |
+| Arrive at the camp under the wall | BUILT as the course yard; auto-arrival from the summit choice is wired | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
+| Timed target courses | BUILT; optional teacher route from free Harrowgate camp added | [first-hour/courses.md](first-hour/courses.md) |
+| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | The accepted summit choice's `Travel::arena(YARD)` transition calls `World::begin_harrow_hunt` in simulation, keeping the chosen fighter's progression. |
 
 ## The Novice, looting, growth
 
@@ -43,7 +42,7 @@ described here is as of 2026-12-27.
 
 ## The first hunt
 
-- Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md` on `origin/claude/world-first-hunt`, a meadow past the west saddle, about three minutes. The quarry's starting body is generated seed 33:5, not the outline's hand-shaped animal (see [creatures](creatures.md), [streams](streams.md)).
+- Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.
 - ON BRANCH `origin/claude/world-creatures`, parked: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs`. Its body and single warned flash are worth keeping; its site is ruled out.
 - The older Underfall hunt (the Brackenmaw) is playable. Blind walks on it: [2026-12-23_hunt](../world/playtests/2026-12-23_hunt/README.md), [2026-12-24_hunt1](../world/playtests/2026-12-24_hunt1/README.md).
@@ -74,6 +73,7 @@ described here is as of 2026-12-27.
 - The climb by hand is where walkers stall: [round14-underfall](../world/playtests/round14-underfall/README.md), then `2026-12-24_climb` to `_climb6`.
 - Given all three clicks at once, walkers leaned on one and went straight at the biggest creature; machines cannot say whether it overwhelms: [intro-clicks/results.md](../world/intro-clicks/results.md). Courses are the plan instead of one click at a time.
 - The Underfall's walk as prose, wake ledge to the fall's foot (what is in view, what turned toward her, how long the fall was on the screen, the long empty stretches): `cargo run --release -p tell -- walk underfall` (BUILT on `claude/world-rig`, 2026-12-28; [engine](engine.md)). Its first run found 17 s and 12 s with nothing new on the last half of the walk.
+- The staged summit-to-first-quarry live observer: `cargo run --release -p tell -- first-hour` (BUILT; source starts at the summit hunter, then verifies the real accepted class choice, Harrowgate travel, and a live control walk to the quarry's warning). It reports the staged start explicitly; it does not claim to cover the climb or camp approach.
 - Creature density on the opening walk: [creatures/opening.md](../world/creatures/opening.md) (measured 2026-12-22; `cargo run --release -p hunt --bin opening -- map|density|stand|walk`).
 - The owner's own play found ledge grabs failing: [2026-12-23_owner](../world/playtests/2026-12-23_owner/README.md). Rule since: every ledge can be grabbed.
 

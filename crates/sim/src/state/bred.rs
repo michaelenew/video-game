@@ -651,12 +651,40 @@ impl World {
         }
     }
 
+    /// Lay the first quarry on Harrowgate's open field. The call is safe on
+    /// every frame and only succeeds in the camp's yard map.
+    pub fn begin_harrow_hunt(&mut self) -> bool {
+        if !crate::harrow::is(self.arena) {
+            return false;
+        }
+        self.keep_the_wood();
+        self.bred.on = true;
+        self.bred.first_hunt = world::FirstHunt::HarrowLaid;
+        self.bred.first_small = 0;
+        self.bred.forget(homes::FIRST_HUNT, self.map_origin());
+        for kind in homes::FIRST_SMALL {
+            self.bred.forget(kind, self.map_origin());
+        }
+        true
+    }
+
+    /// Whether the Harrowgate hunt has been laid and remains unfinished.
+    pub fn harrow_hunt_laid(&self) -> bool {
+        matches!(
+            self.bred.first_hunt,
+            world::FirstHunt::HarrowLaid | world::FirstHunt::HarrowWon
+        )
+    }
+
     /// **Is the first hunt's animal dead?** For whoever ends the hunt: false
     /// until the frame it dies and true from then on, so it changes once.
     /// False in a world where the hunt is not laid, and
     /// [`World::begin_first_hunt`] makes it false again.
     pub fn first_hunt_won(&self) -> bool {
-        self.bred.first_hunt == world::FirstHunt::Won
+        matches!(
+            self.bred.first_hunt,
+            world::FirstHunt::Won | world::FirstHunt::HarrowWon
+        )
     }
 
     /// The first hunt with fighter one `standoff` metres from the mark, on the

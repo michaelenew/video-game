@@ -9,12 +9,12 @@ the waterfall to the first hunt, with agents exercising it before the human play
 
 | Stream | What is in the integration branch | What to check next |
 | --- | --- | --- |
-| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Place it in Harrowgate and test the fight for each class. |
+| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Test the Harrowgate fight and retry for each class. |
 | [Engine](engine.md) | Whole animal bodies at close range, eight live slots and the first pack records | Measure the view cost. Pack records alone do not make a group fight together. |
 | [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | Check the merged placement against the pack records. |
-| [Progression](first-hour.md) | The Recruit can choose a class at the summit. Course failure messages are on the line. | Exercise the journey to training and hunting. Check persistence separately. |
+| [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | Exercise the journey to training and hunting. Check persistence separately. |
 | [Morph](../world/systems/morph-in-play.md) | Third visual pass and camera pull-in request | Verify the actual zoom and investigate the missing fifth meal. |
-| [Rig](operations.md) | Narrated walks, course diagnosis and the owner's rating sheet | Exercise the new route in prose and compare observations against play. |
+| [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Two identical `tell first-hour` runs saw the first charge at 14 m, approach frame 1872. Compare against human play. The run starts at the summit. |
 
 ## Parked (lead idle; work on the line unless said)
 

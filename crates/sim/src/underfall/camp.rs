@@ -14,9 +14,23 @@
 
 use super::bowl;
 use crate::arena::cm;
-use crate::class::Class;
+use crate::class::{Class, MOVERS};
 use crate::fixed::Fx;
+use crate::input::Travel;
 use crate::math::V3;
+use crate::state::World;
+
+/// **The word after a class choice at the summit**, shared by the playable
+/// game and the first hour's walk observer. It only exists on the frame the
+/// world accepted the Recruit's advancement; failed or out of place words
+/// leave no route to Harrowgate.
+pub fn after_choice(before: &World, after: &World) -> Option<Travel> {
+    (super::is(before.arena)
+        && super::is(after.arena)
+        && before.players[0].class == Class::Recruit
+        && MOVERS.contains(&after.players[0].class))
+    .then_some(Travel::arena(crate::arena::ArenaId::YARD))
+}
 
 /// Where somebody stands: **map centimetres `(x, z)`**, the way they face in
 /// degrees from `+x` toward `+z`, and how near to walk up to them, in

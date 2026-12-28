@@ -70,9 +70,9 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 
 ## Open streams
 
-- **First small hunt** (one animal, one attack, after the target courses): ON BRANCH claude/world-first-hunt
-  (2026-12-27). Plan only for the hunt itself; holds the stand tool, the flesh gene, the menace genes, the surface table and
-  the 33:5 pictures.
+- **First small hunt** (one animal, one attack, after the target courses): Harrowgate simulation activation and summit route are built;
+  mark, road walkability and full camera/play checks remain. The background creature-building work remains on
+  `claude/world-first-hunt` (2026-12-27). See [first hunt](creatures/first-hunt.md).
   A second attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
 - **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
   built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).

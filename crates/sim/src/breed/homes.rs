@@ -66,6 +66,11 @@ pub const fn first_small_index(kind: usize) -> Option<usize> {
 /// from Hearth's valley gate. A stand-in until the Underfall's lead gives the
 /// mark; this constant is the only place it is written.
 pub const FIRST_HUNT_MARK: (i32, i32) = (68, -46);
+/// Harrowgate's open field, about 47 m from the camp fire and clear of the
+/// fence, forecourt and wall. Coordinates are metres in the camp map.
+pub const HARROW_HUNT_MARK: (i32, i32) = (-100, 2);
+/// The camp side from which the quarry faces the hunter.
+pub const HARROW_HUNT_GATE: (i32, i32) = (-46, 2);
 use super::{Diet, Genome, Medium};
 use std::sync::OnceLock;
 

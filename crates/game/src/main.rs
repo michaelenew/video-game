@@ -9114,6 +9114,15 @@ fn tick_sim(
             look.pitch = view::camera::Zones::tuned().start_pitch();
         }
     }
+    // At Harrowgate the same X key starts the chosen fighter's first course
+    // when she is beside the teacher. The simulation consumes the existing
+    // course word only in that spot.
+    if sim.cur.standing_course().is_none()
+        && crate::course_hud::near_teacher(&sim.cur, sim.local_player())
+        && keys.just_pressed(KeyCode::KeyX)
+    {
+        sim.travel = sim::input::Travel::course(sim::input::CourseWord::Next);
+    }
     // The picker. `H` swaps between hunting the Ridgeback and fighting each
     // other; `Shift+H` steps to the next creature there is, in its own arena.
     // A restart either way, because a creature appearing in the middle of a
@@ -9387,6 +9396,16 @@ fn tick_sim(
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.advance(cur, pair);
             }
+            // **The class choice is the walk's handoff**: the second X at a
+            // summit hunter advances the Recruit on the simulation wire. On
+            // that accepted change, take the chosen fighter to Harrowgate's
+            // training yard on the next frame. `Travel::arena` keeps the
+            // newly chosen class, kit and morph as the seat's progress.
+            if sim.camp.is_some()
+                && let Some(travel) = sim::underfall::camp::after_choice(&sim.prev, &sim.cur)
+            {
+                sim.travel = travel;
+            }
             shot_path(&mut sim.cur, &mut look);
             {
                 let Sim { cur, ledger, .. } = &mut *sim;
@@ -9434,6 +9453,13 @@ fn tick_sim(
                         *camp_note = Some((novice::say(n), frame + 60 * 6));
                     }
                 }
+            }
+            // The summit's dialogue and salvage belong to that map only.
+            // Once its queued arena travel lands, let the Harrowgate scene
+            // own the next interaction.
+            if sim.cur.arena == sim::arena::ArenaId::YARD {
+                sim.camp = None;
+                sim.camp_note = None;
             }
             if let Some(why) = sim::breed::world::downed_by(&sim.prev, &sim.cur, sim.local_player())
             {

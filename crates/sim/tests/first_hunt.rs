@@ -13,6 +13,46 @@ use sim::{Class, Fx, Input, V3, World, tuning};
 
 const PAIR: [Class; 2] = [Class::Champion; 2];
 
+#[test]
+fn harrowgate_hunt_is_quarry_marked_and_activates_the_pool() {
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    assert!(!w.bred.on);
+    assert!(!w.harrow_hunt_laid());
+    let mut elsewhere = World::first_hunt(PAIR);
+    assert!(!elsewhere.begin_harrow_hunt());
+    assert!(w.begin_harrow_hunt());
+    assert!(w.bred.on);
+    assert!(w.harrow_hunt_laid());
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
+    stand(&mut w, -90., 2.);
+    idle(&mut w, 1);
+    let slot = w
+        .bred
+        .slot_of(FIRST_HUNT)
+        .expect("quarry wakes near the mark");
+    let quarry = w.bred.live[slot].pos();
+    assert!((quarry.x.add(Fx::from_int(100))).abs() < Fx::from_int(2));
+    assert!((quarry.z.sub(Fx::from_int(2))).abs() < Fx::from_int(2));
+    let ground = w.terrain();
+    let at = ground.over_the_lower(quarry.x, quarry.z);
+    assert_eq!(quarry.y, ground.still_at(at));
+    let mut body = [world::PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    }; sim::beast::MAX_PARTS];
+    let live = w.bred.live[slot];
+    let n = world::boxes(&live, w.frame as i32, w.map_origin(), &mut body);
+    assert!(n > 0);
+    assert!(
+        body[..n]
+            .iter()
+            .any(|part| part.centre.sub(quarry).flat_len() < Fx::from_int(8)),
+        "the Harrow body pose stays anchored at its own mark"
+    );
+}
+
 fn f(v: Fx) -> f32 {
     v.to_f32_for_render()
 }
@@ -310,6 +350,36 @@ fn every_mover_can_walk_from_the_gate_to_it() {
             w.players[0].health = 1000;
             let feet = w.players[0].pos.add(w.map_origin());
             let (dx, dz) = (mx - f(feet.x), mz - f(feet.z));
+            if (dx * dx + dz * dz).sqrt() < 4.0 {
+                there = true;
+                break;
+            }
+            let raw = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+            let aim = sim::math::atan2_turns(raw(dz), raw(dx)).raw() as u16;
+            w.advance([Input::looking_at(Input::W, aim, -1500), Input::default()]);
+        }
+        let feet = w.players[0].pos.add(w.map_origin());
+        assert!(there, "{class:?} stuck at ({}, {})", f(feet.x), f(feet.z));
+    }
+}
+
+/// Harrowgate's arrival on the road can be walked to the quarry's road mark.
+#[test]
+fn every_mover_can_walk_from_harrow_arrival_to_quarry() {
+    let (mx, mz) = homes::HARROW_HUNT_MARK;
+    for class in MOVERS {
+        let mut w = World::versus_in([class; 2], sim::arena::ArenaId::YARD).seated(1);
+        w.players[0] = sim::state::Player::new(class);
+        w.begin_harrow_hunt();
+        stand(
+            &mut w,
+            sim::harrow::ARRIVAL.x as f32 / 100.,
+            sim::harrow::ARRIVAL.z as f32 / 100.,
+        );
+        let mut there = false;
+        for _ in 0..2400 {
+            let feet = w.players[0].pos.add(w.map_origin());
+            let (dx, dz) = (mx as f32 - f(feet.x), mz as f32 - f(feet.z));
             if (dx * dx + dz * dz).sqrt() < 4.0 {
                 there = true;
                 break;

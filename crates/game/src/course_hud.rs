@@ -45,12 +45,15 @@ impl Plugin for CourseHudPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Records::load())
             .add_systems(Startup, setup)
-            .add_systems(Update, (update, disc));
+            .add_systems(Update, (update, disc, teacher));
     }
 }
 
 #[derive(Component)]
 struct Panel;
+
+#[derive(Component)]
+struct TeacherPrompt;
 
 /// The medal disc by the clock, and its parts: rim (the disc itself), face
 /// and shine.
@@ -163,6 +166,39 @@ fn setup(mut commands: Commands) {
                 }
             });
         });
+    commands.spawn((
+        TeacherPrompt,
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(28.0),
+            left: Val::Percent(50.0),
+            display: Display::None,
+            padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
+            ..default()
+        },
+        BackgroundColor(BACK),
+        BorderRadius::all(Val::Px(8.0)),
+        Text::new(""),
+        typeface::reading(18.0),
+        typeface::SHADOW,
+        TextColor(WON),
+        TextLayout::new_with_justify(JustifyText::Center),
+    ));
+}
+
+/// Whether a fighter is at the Harrowgate training teacher.
+pub fn near_teacher(world: &sim::state::World, who: usize) -> bool {
+    sim::targets::near_teacher(world, who)
+}
+
+fn teacher(sim: Res<Sim>, mut prompt: Query<(&mut Node, &mut Text), With<TeacherPrompt>>) {
+    let show = sim.cur.standing_course().is_none() && near_teacher(&sim.cur, sim.local_player());
+    for (mut node, mut text) in &mut prompt {
+        node.display = if show { Display::Flex } else { Display::None };
+        if show && text.0 != "X  train with the teacher" {
+            *text = Text::new(typeface::set("X  train with the teacher"));
+        }
+    }
 }
 
 /// What a mark asks for, in words. Nothing for straw, which refuses nobody.
@@ -398,7 +434,23 @@ fn update(
             ),
             Line::Keys => (
                 if s.time.is_some() {
-                    "X  next course      Z  again".to_string()
+                    if sim.cur.harrow_hunt_laid()
+                        && sim::targetcourses::COURSES
+                            .iter()
+                            .position(|course| course.class == s.course.class)
+                            == Some(s.number)
+                    {
+                        "X  next course    Z  again    Shift+X  return to camp".to_string()
+                    } else {
+                        "X  next course      Z  again".to_string()
+                    }
+                } else if sim.cur.harrow_hunt_laid()
+                    && sim::targetcourses::COURSES
+                        .iter()
+                        .position(|course| course.class == s.course.class)
+                        == Some(s.number)
+                {
+                    "Z  again    X  next    Shift+X  return to camp".to_string()
                 } else {
                     "Z  again    X  next    Shift+X  previous".to_string()
                 },

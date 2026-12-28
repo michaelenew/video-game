@@ -46,15 +46,29 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   S00 to S23 with a threat score; `PLACES` not grown; no Underfall row moved. Stand tool takes `S00`..`S23`.
 - Judge animals only from their GROWN SKIN: rule at the top of `contact-sheet-how.md` on the branch.
 
-## Stage 4 plan (not started): the hunt in Harrowgate (cold start for the next window)
+## Stage 4: Harrowgate hunt (simulation laid; review and play checks remain)
 
-1. **What opens the pool.** `sim::harrow` (camp, course yard, fence, wall, trees) has no bred pool: `World.bred.on` is set by the valley/hunt starts (`World::first_hunt`, `begin_first_hunt`); a Harrow start needs the same call, and `step_the_bred` runs only when `bred.on`.
-2. **Where the animal lives.** `breed::homes` lairs are points of the valley map; `FIRST_HUNT_MARK` (68,-46) is the South Bank. Harrowgate needs its own mark and gate (a new `FIRST_HUNT_MARK`/`GATE` pair read by `home`, `heading`, `first_hunt_from`), chosen on open ground 45 to 55 m from the camp.
-3. **Positions.** The hunt stays in the coordinates of its place; the pool's positions go through `Pool::shift` (world.rs, `shift`) and `World::shift`, which already cover `Live` x/y/z; the new mark is a constant (no state), so nothing new needs shifting. `tests/valley.rs::a_change_of_frame_changes_nothing` must pass with the hunt laid.
-4. **Pins.** The pool hashes only when `Pool::stirring`; a world with the hunt laid hashes differently by design, every other world must not move: run `determinism`, `bred_world`, net `ggrs_synctest` and the replay pins first.
-5. **Bytes.** `Pool` is exactly 512 B (`tests/bred_world.rs`): no new `Live` field. Everything stage 2 to 3 added fits padding (`Lean::base`). A Harrow mark is const data, zero bytes.
-6. **The meadow's mark and ground.** The hunt now stands on valley ground (South Bank) as a stand-in; Harrowgate land is `sim::harrow::land`: check `Terrain::floor_below`, the 25 m charge lane (`aim::room_along` needs open ground 12 m long, 2.5 m wide) and a 30 m leash disc free of fence and wall.
+`World::begin_harrow_hunt` activates the bred pool and lays the first quarry
+in `ArenaId::YARD` at `homes::HARROW_HUNT_MARK` (-100,2), with its gate side
+at `HARROW_HUNT_GATE` (-46,2). The mark is on the open road about 54 m west of
+the camp fire, beyond the training yard's open west side. The pool records
+`FirstHunt::HarrowLaid`/`HarrowWon`, so the valley start and pins remain
+distinct. The accepted summit route now starts here on a free camp arrival,
+without the target course, retaining the chosen class, kit and morph. The
+Harrow home frame is carried in the unused bit 6 of `Live::surface`; pose
+geometry continues to read the floor/wall/roof bits and the water bit only.
+route regression is in `crates/sim/tests/underfall_camp.rs`; the mark and pool
+regression is in `crates/sim/tests/first_hunt.rs`.
+
+### Remaining Stage 4 plan
+
+1. **Pool activation and arrival:** built. `World::begin_harrow_hunt` is called on the accepted summit trip; `stand_harrowgate` clears the course targets and puts fighters at Harrowgate's arrival mark before restoring their kits.
+2. **Place-specific homes and facing:** built. `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry at (-100,2), on the road about 54 m from the fire, beyond the yard's open west side. No new `Live` field was added.
+3. **Positions:** Harrow homes use the arena's constants while the pool's `Live` positions still follow `Pool::shift` and `World::shift`; run `tests/valley.rs::a_change_of_frame_changes_nothing` with the hunt laid.
+4. **Pins:** still to run `determinism`, `bred_world`, net `ggrs_synctest` and replay pins. A laid hunt has its own enum discriminant and intentionally changes that world's hash.
+5. **Bytes:** no new `Live` or pool field; confirm `Pool` remains 512 B with `tests/bred_world.rs`.
+6. **Mark and ground:** test the mark's floor, the 25 m charge lane (`aim::room_along`, 12 m long and 2.5 m wide), and a 30 m leash disc free of the fence and wall.
 7. **Walkability.** Camp to mark walked by every `class::MOVERS` (never the Bulwark): copy `every_mover_can_walk_from_the_gate_to_it` in `tests/first_hunt.rs`.
 8. **Camera and look.** `cargo run -p view --example camcheck`, then films from the play camera (`scripts/film2` style: `SHOT_AT`, `SHOT_PRESS`, `SHOT_REC`, Xvfb :91): warning, run, dodge, opening, fall. Check the grown skin near the camera and the violet lane on the Harrow floor colour.
 9. **Fall and retry.** `World::stand_back` stands a fallen fighter at the seam they came by; Harrowgate has the camp, so the stand-up point becomes the camp mark and the walk back should be seconds; `downed_by` already says why.
-10. **Estimate.** About half a day: pool opening 1 h, mark and ground 1-2 h, walkability and pins 1 h, camera and films 1-2 h, gate. Risk: pins of any Harrow replay (check `tests/replay*.rs` before laying the hunt on the default Harrow start).
+10. **Estimate.** The simulation and route wiring are in place; the remaining work is the ground/walkability and pin checks, then camera films and the fall/retry review.

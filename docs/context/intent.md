@@ -202,9 +202,8 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 7. How the fleet is run (see [operations](operations.md))
 
-- **Leads only steer; work is done by cheaper workers.** New leads use the model the owner named on
-  2026-12-27 (recorded in the coordinator's log). The coordinator makes "reasonable conservative
-  decisions", says so, and the owner may overrule.
+- **Codex handoff (2026-12-28)**: the owner asks for progressively smaller models, “targeting 10x less token usage each level down.” “Make sure changes are exercised (used) by agents to verify their correctness, including the prose harness and building any new needed tools on the harness.” Review pictures alongside the runs. The owner authorizes merging this work to main as it passes review.
+- Leads steer and workers implement, explore and verify. The coordinator makes “reasonable conservative decisions”, says so, and the owner may overrule.
 - **Usage:** stop at 90% of the five-hour window and 98% of the week; read the meter only on turns
   that already happen. If a lead fails on a usage limit, stop everything and tell the owner.
 - **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn. **Animals in knots** (owner via coordinator, 2026-12-28: "a monster every couple of meters ... but no species clusters"): kin in groups with open ground between, `homes::KNOTS`.

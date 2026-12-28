@@ -41,6 +41,7 @@ const USAGE: &str = "usage:
   tell course <class> <number> [--skill good|beginner] [flags]
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
+  tell first-hour
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
   tell sheet --out FILE
   tell verbs <class>
@@ -170,6 +171,7 @@ fn go(args: &[String]) -> Result<String, String> {
     };
     let rest = &args[1..];
     match command.as_str() {
+        "first-hour" => tell::first_hour::run(),
         "run" => {
             let o = options(rest)?;
             let path = *plain(rest).first().ok_or(USAGE)?;
