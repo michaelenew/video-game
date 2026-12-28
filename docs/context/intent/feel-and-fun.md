@@ -170,3 +170,21 @@ listed at the top of the research page.
 
 A new ruling on any of these replaces the line here, with its date. A ruling that settles one of the FLOATED
 items moves it out of section 2 or 6 into the section it belongs to.
+
+## 8. Said 2026-12-28, later the same day
+
+- **A mark where a move touches any surface.** The owner: "I want to copy
+  something from doom. Our 'splashes' on a hit touching the ground read
+  really well. They help calibrate the user to the range of their moves and
+  it feels like the world is responding. We should do that for all moves on
+  all surfaces, so that it isn't just limited to water." State: QUEUED,
+  not built. Today only water answers (`view/src/splash.rs`,
+  `sim/src/state/water_shots.rs`). MINE: this is about a move's own volume
+  meeting the world, not a hit on a body, so "generic hit signs stay
+  simple" is untouched.
+- **Fewer saved states, more replay.** The owner: "If replay is fast enough
+  we could keep fewer saved states and roll forward the few extra frames."
+  State: TO MEASURE, nothing changed. The rollback library (ggrs 0.11) has
+  this as a switch (sparse saving: keep only the last confirmed frame);
+  the measurement owed is one save against one `advance` in
+  `net/tests/budget.rs`. See `roadmap.md` section 3.
