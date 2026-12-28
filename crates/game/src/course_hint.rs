@@ -60,6 +60,14 @@ fn setup(mut commands: Commands) {
 /// screen, not from the row of tiles at the hand.
 const GROW: f32 = 1.5;
 
+/// What `update` keeps between frames: what is drawn now, and the moves made
+/// once in this stand of the part.
+#[derive(Default)]
+struct Kept {
+    was: Vec<Shown>,
+    done: (u32, Vec<Until>),
+}
+
 /// One thing shown: the move's name and its inputs, and when it is done.
 #[derive(Clone, PartialEq)]
 struct Shown {
@@ -134,10 +142,10 @@ fn update(
     mut commands: Commands,
     screen: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut card: Query<(Entity, &mut Node), With<Card>>,
-    mut was: Local<Vec<Shown>>,
-    mut done: Local<(u32, Vec<Until>)>,
+    mut kept: Local<Kept>,
     mut bar: ResMut<Bar>,
 ) {
+    let Kept { was, done } = &mut *kept;
     let Ok((root, mut node)) = card.single_mut() else {
         return;
     };
