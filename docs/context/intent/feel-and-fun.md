@@ -207,3 +207,12 @@ items moves it out of section 2 or 6 into the section it belongs to.
   group is several individuals of ONE kind with after-generation variation
   (size, sex, young), and they fight as a group. This replaces "kin by
   role" knots. State: OWED; cost to be measured first (bytes, frame budget).
+- **The bowl above the Underfall is the continuity work.** The owner: "The
+  bowl above the underfall is the same as scene continuity work, or maybe a
+  strict Superset thereof". One piece of work, not two.
+- **The Shelf carries the attacker's marks.** The owner: "The shelf should
+  have the markings of the thing that attacked you, insofar as that makes
+  it rubble." So the Shelf is not rubbled for its own sake: it shows what
+  the thing that hit the caravan did to it. State: OWED (Underfall).
+- **The harpoon video.** The owner could not find it: "the channel is
+  candlesan". To be looked for on that channel in the next research pass.
