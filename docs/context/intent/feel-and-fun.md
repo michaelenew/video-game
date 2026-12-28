@@ -188,3 +188,8 @@ items moves it out of section 2 or 6 into the section it belongs to.
   this as a switch (sparse saving: keep only the last confirmed frame);
   the measurement owed is one save against one `advance` in
   `net/tests/budget.rs`. See `roadmap.md` section 3.
+- **The first hunt is balanced for a class.** The owner: "First hunt is
+  balanced for a class, not the recruit". The class is chosen at the top of
+  the waterfall, before the hunt. So the Elementalist's 11 to 15 s kill and
+  the Dual mage's fights left open at 120 s (`creatures/first-hunt.md`) are
+  faults to mend, and the Recruit's table is not the measure. State: OWED.
