@@ -73,3 +73,40 @@ fn reader_prompt_takes_a_profile_and_puts_it_first() {
     let (out, _, ok) = tell(&["reader-prompt", i, n, "--checklist", list.to_str().unwrap()]);
     assert!(ok && out.contains("heavy: freeze frames") && !out.contains("TARGET PROFILE"));
 }
+
+#[test]
+fn compare_ranks_two_narrations_or_one_against_the_intent() {
+    let dir = std::env::temp_dir().join(format!("tell-cmp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = |name: &str, text: &str| {
+        let p = dir.join(name);
+        std::fs::write(&p, text).unwrap();
+        p.to_str().unwrap().to_string()
+    };
+    let (a, b, i) = (
+        f("a.txt", "Version A."),
+        f("b.txt", "Version B."),
+        f("i.txt", "Heavy."),
+    );
+    let (out, _, ok) = tell(&[
+        "reader-prompt",
+        "--compare",
+        &a,
+        &b,
+        "--kind",
+        "course",
+        "--profile",
+        "exact",
+    ]);
+    assert!(ok);
+    assert!(out.contains("Version A.") && out.contains("Version B."));
+    assert!(
+        out.contains("CHECKLIST (course)")
+            && out.contains("12. Is there more than one line through?")
+    );
+    assert!(out.contains("TARGET PROFILE") && out.contains("exact controls"));
+    let (out, _, ok) = tell(&["reader-prompt", "--compare", &a, "--intent", &i]);
+    assert!(ok && out.contains("Heavy.") && out.contains("CHECKLIST (moment)"));
+    let (_, err, ok) = tell(&["reader-prompt", "--compare", &a]);
+    assert!(!ok && err.contains("two narrations"), "{err}");
+}

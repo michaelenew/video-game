@@ -26,6 +26,8 @@ const USAGE: &str = "usage:
   tell course <class> <number> [--skill good|beginner] [flags]
   tell verbs <class>
   tell body <cast-name|seed>
+  tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]
+  tell reader-prompt --compare <a.txt> --intent <intent.txt> [--kind ...] [--profile name]
   tell reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
        --no-development  --no-safety  --no-plan  --no-help  --run-by script|bot|first-attempt
@@ -55,7 +57,8 @@ fn has(args: &[String], flag: &str) -> bool {
 }
 
 /// The flags every narration takes.
-const WITH_VALUE: [&str; 9] = [
+const WITH_VALUE: [&str; 10] = [
+    "--kind",
     "--profile",
     "--intent",
     "--run-by",
@@ -176,6 +179,28 @@ fn go(args: &[String]) -> Result<String, String> {
             let which = *plain(rest).first().ok_or(USAGE)?;
             tell::body::tell_kind(which)
                 .ok_or_else(|| format!("{which} is neither a cast creature nor a seed (33:5)"))
+        }
+        "reader-prompt" if has(rest, "--compare") => {
+            // `--compare a.txt b.txt` (two narrations), or `--compare a.txt
+            // --intent intent.txt` (one against the intent).
+            let at = rest.iter().position(|a| a == "--compare").unwrap_or(0);
+            let read = |f: &str| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"));
+            let first = rest
+                .get(at + 1)
+                .filter(|f| !f.starts_with("--"))
+                .ok_or(USAGE)?;
+            let second = rest.get(at + 2).filter(|f| !f.starts_with("--"));
+            let kind = value(rest, "--kind").unwrap_or("moment");
+            let profile = value(rest, "--profile");
+            match (second, value(rest, "--intent")) {
+                (Some(b), _) => reader::compare(&read(first)?, &read(b)?, kind, profile),
+                (None, Some(i)) => {
+                    reader::compare_to_intent(&read(first)?, &read(i)?, kind, profile)
+                }
+                (None, None) => {
+                    Err("--compare wants two narrations, or one with --intent FILE".to_string())
+                }
+            }
         }
         "reader-prompt" => {
             let p = plain(rest);
