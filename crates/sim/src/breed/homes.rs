@@ -413,6 +413,12 @@ pub fn teaches(g: &super::Genome) -> bool {
     *g == super::bred::TABLE[TEACHER].genome
 }
 
+/// Whether this is the first hunt's quarry's body (33:5, `breed::first_hunt`):
+/// the one body that carries the hunt's charge.
+pub fn is_first_quarry(g: &super::Genome) -> bool {
+    *g == super::first_hunt::GENOME
+}
+
 /// Where the first hunt's hunter comes from, metres of the valley map: just
 /// out of Hearth's valley gate. What its animal looks toward.
 pub const FIRST_HUNT_GATE: (i32, i32) = (45, 0);

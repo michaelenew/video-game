@@ -8109,3 +8109,28 @@ pub fn lever_high() -> Fx {
 pub fn lever_seek() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LeverSeek))
 }
+
+/// The first hunt's quarry's charge: its warning, in frames.
+pub fn first_charge_warning() -> i32 {
+    oven::scalar(Scalar::FirstChargeWarning)
+}
+
+/// How fast it runs, metres a second.
+pub fn first_charge_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeSpeed))
+}
+
+/// How far it runs, metres.
+pub fn first_charge_length() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeLength))
+}
+
+/// What it deals.
+pub fn first_charge_damage() -> i32 {
+    oven::scalar(Scalar::FirstChargeDamage)
+}
+
+/// How near the fighter is when it begins, metres.
+pub fn first_charge_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeFrom))
+}

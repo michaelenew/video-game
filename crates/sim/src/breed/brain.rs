@@ -667,6 +667,19 @@ impl Brain {
         {
             return self.commit(me, k, rel, bearing, now);
         }
+        // **The first hunt's quarry opens with its charge**, from as far off as
+        // its knob says, with the fighter in its lane (the same `in_lane` the
+        // stone creature's opening asks): a long warning, a run, and then its
+        // rest. Never twice running.
+        if super::homes::is_first_quarry(&me.genome)
+            && let Some(k) = me.kind_at(MoveKind::Charge)
+            && self.last != Some(k)
+            && let Some(r) = self.readings[k]
+            && self.in_lane(r.lane, rel, bearing)
+            && dist <= tuning::first_charge_from()
+        {
+            return self.commit(me, k, rel, bearing, now);
+        }
         // How far its stone reaches, if it is a stone creature with a stone
         // that hurts: past it, it walks in rather than rushing.
         let stone_far = (me.genome.organ.magic == super::Magic::Stone)
@@ -698,6 +711,10 @@ impl Brain {
                 continue;
             }
             if !r.damaging || r.lane == Lane::Aboard || spec.kind == MoveKind::Erupt {
+                continue;
+            }
+            // The first hunt's charge is its opening above, never a pick.
+            if spec.kind == MoveKind::Charge && super::homes::is_first_quarry(&me.genome) {
                 continue;
             }
             // **A stone creature walks in heavy; it does not charge** (design
@@ -737,8 +754,13 @@ impl Brain {
         // aggressive it is -- so a spider with a web and a bite does not
         // stand off spitting forever.
         let closer = (0..me.kit_len).any(|k| {
-            self.readings[k]
-                .is_some_and(|r| r.damaging && r.beyond < dist && r.lane != Lane::Aboard)
+            self.readings[k].is_some_and(|r| {
+                r.damaging
+                    && r.beyond < dist
+                    && r.lane != Lane::Aboard
+                    && !(me.kit[k].is_some_and(|(s, _)| s.kind == MoveKind::Charge)
+                        && super::homes::is_first_quarry(&me.genome))
+            })
         });
         let approach = if closer {
             me.genome.sliders.aggression.mul(fx(1, 2)).max(fx(1, 10))

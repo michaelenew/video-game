@@ -1907,6 +1907,11 @@ scalars! {
     BredStand2,       "Bred creatures", "DEV: the second small one's body (SHOT_STAND2)", Int, 0, 75;
     BredStand3,       "Bred creatures", "DEV: the third small one's body (SHOT_STAND3)", Int, 0, 75;
     BredStandLength,  "Bred creatures", "DEV: a stood body is brought to this many metres by its size slider alone (0 its own; SHOT_STAND_LEN)", Int, 0, 30;
+    FirstChargeWarning, "Bred creatures", "The first hunt's quarry's charge: its warning (the head drops, a foot paws), in frames", Frames, 30, 300;
+    FirstChargeSpeed, "Bred creatures", "The first hunt's quarry's charge: how fast it runs (m/s)", Fixed, fx(2,1), fx(40,1);
+    FirstChargeLength, "Bred creatures", "The first hunt's quarry's charge: how far it runs, in a straight line (m)", Fixed, fx(2,1), fx(40,1);
+    FirstChargeDamage, "Bred creatures", "The first hunt's quarry's charge: what it deals to one who stays in its lane", Int, 0, 2000;
+    FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
     QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);

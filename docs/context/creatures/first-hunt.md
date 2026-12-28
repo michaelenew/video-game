@@ -35,8 +35,9 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   (kind 65) takes `breed/first_hunt.rs` `GENOME` (the generator's seed 33:5 at 5 m, flesh gene on; its eyes are made not
   dark, because an eye made for the dark is blind in daylight and the animal never saw the fighter), drawn with its own
   baked grown skin `crates/game/assets/bred/65.bred` (`./scripts/bake-bred.sh 65`; the nine other committed bakes are stale
-  and left alone). Its kit is what its genes give (seven moves, no flash, see `world::moves_of`); the attack is stage 2, not
-  built. Coat: `wild::coat_genome` (the generator's draw), so a mind gene does not move the colour. The old scaffolding
+  and left alone). Its kit is its genes' seven moves plus ONE big committed charge (stage 2, 2026-12-28): behaviour only, kind 65 by genome
+  equality (`homes::is_first_quarry`), never a pick, it opens with it in lane within 16 m; warning 90 f, run 14 m/s over 12 m, 350 dmg,
+  then the ordinary `FirstHuntRest`; every number an Oven knob `FirstCharge*`. Hunter: beginner mostly cannot finish it in 120 s. Coat: `wild::coat_genome` (the generator's draw), so a mind gene does not move the colour. The old scaffolding
   (the `FirstHunt` Size/Legs/Girth/Pitch/Mass/Glow/ForeLegs/ForeGirth/Reach knobs, `quarry_genome`, `BredFrontHeavy`) is deleted;
   `FirstHuntHealth`, `Rest`, `Left` stay. The drawn slump (`view::wild::spent`) follows any move now, and drags the frill.
   Worth keeping: the taper for pointed parts (`look::brood::taper`) and the per-genome coat (`look::brood::coat_of_genome`).

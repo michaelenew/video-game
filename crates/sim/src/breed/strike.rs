@@ -450,7 +450,11 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             // A forefoot pawing the ground, high.
             swing_foot(&mut c, 0, 0, fx(-1, 6), fx(1, 3));
             s.neck_pitch = fx(-1, 10);
-            s.surge = len.mul(Fx::from_int(3));
+            s.surge = if super::homes::is_first_quarry(g) {
+                crate::tuning::first_charge_length()
+            } else {
+                len.mul(Fx::from_int(3))
+            };
             // Low enough to meet somebody, high enough that a big head's
             // jaw does not plough the floor.
             aim = Some(Aim::Head(Fx::ONE.add(p.head_half.mul(fx(8, 5)))));

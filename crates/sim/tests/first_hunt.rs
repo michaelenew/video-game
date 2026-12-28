@@ -415,13 +415,9 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
     let mut w = met(Class::Champion, 6.0);
     let full = world::health_of(FIRST_HUNT) as i16;
     // Sprung at six metres, it comes off its mark after her, and she hurts it.
-    for k in 0..1200 {
+    for _ in 0..1200 {
         w.players[0].health = 1000;
-        stand(
-            &mut w,
-            mark().0,
-            mark().1 + if k < 100 { 6.0 } else { 12.0 },
-        );
+        stand(&mut w, mark().0, mark().1 + 6.0);
         idle(&mut w, 1);
     }
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
@@ -530,4 +526,79 @@ fn only_the_quarry_wears_the_menace() {
         }
         assert_eq!(count(kind, "jaw"), 0, "{kind}");
     }
+}
+
+/// **It opens with one big charge** (`breed::homes::is_first_quarry`): its
+/// warning, run, damage and length are the knobs', it is in its kit once, and
+/// a fighter who waits in the lane is hit by it.
+#[test]
+fn it_opens_with_one_long_charge() {
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let charges: Vec<_> = moves[..n]
+        .iter()
+        .flatten()
+        .filter(|m| m.kind == MoveKind::Charge)
+        .collect();
+    assert_eq!(charges.len(), 1, "{moves:?}");
+    let c = charges[0];
+    assert_eq!(c.startup, tuning::first_charge_warning());
+    assert_eq!(c.damage, tuning::first_charge_damage());
+    assert_eq!(c.reach, tuning::first_charge_length());
+    assert!(
+        c.startup >= 60,
+        "a warning of {} frames is not readable",
+        c.startup
+    );
+    let mut w = met(Class::Champion, 14.0);
+    let (x, z) = mark();
+    let (mut began, mut lost) = (None, 0);
+    let start = animal(&w).expect("awake").pos().add(w.map_origin());
+    let mut farthest = 0.0f32;
+    for _ in 0..600 {
+        w.players[0].health = 3000;
+        stand(&mut w, x, z + 14.0);
+        w.advance([Input::default(); 2]);
+        let l = animal(&w).expect("awake");
+        if l.act == 3 && began.is_none() {
+            began = Some(l.index as usize);
+        }
+        let at = l.pos().add(w.map_origin());
+        farthest =
+            farthest.max(((f(at.x) - f(start.x)).powi(2) + (f(at.z) - f(start.z)).powi(2)).sqrt());
+        lost = lost.max(3000 - w.players[0].health);
+    }
+    let first = began.expect("it never moved");
+    assert_eq!(
+        moves[first].map(|m| m.kind),
+        Some(MoveKind::Charge),
+        "{first}"
+    );
+    assert!(farthest > 8.0, "it ran only {farthest} m");
+    assert!(
+        lost >= tuning::first_charge_damage() / 2,
+        "the lane cost {lost}"
+    );
+}
+
+/// **One who steps out of the lane is not hit**: out at the side, the moment
+/// the warning begins, for the whole run.
+#[test]
+fn a_fighter_out_of_the_lane_is_not_hit() {
+    let mut w = met(Class::Champion, 14.0);
+    let (x, z) = mark();
+    let (mut warned, mut lost, mut ran) = (false, 0, false);
+    for _ in 0..600 {
+        w.players[0].health = 3000;
+        let l = animal(&w).expect("awake");
+        warned |= l.act == 3;
+        ran |= l.act == 3 && l.act_a as i32 > tuning::first_charge_warning() + 5;
+        let side = if warned { 7.0 } else { 0.0 };
+        stand(&mut w, x + side, z + 14.0);
+        w.advance([Input::default(); 2]);
+        if ran {
+            lost = lost.max(3000 - w.players[0].health);
+        }
+    }
+    assert!(ran, "it never ran");
+    assert_eq!(lost, 0, "hit while out of the lane");
 }

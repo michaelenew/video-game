@@ -2773,7 +2773,7 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     } else {
         (startup, damage)
     };
-    MoveSpec {
+    let spec = MoveSpec {
         kind,
         startup,
         active,
@@ -2781,7 +2781,25 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         damage,
         reach,
         weight: super::unit(weight),
+    };
+    if kind == MoveKind::Charge && super::homes::is_first_quarry(g) {
+        // **The hunt's charge**: a long warning, a run at a speed over a length,
+        // and a window to punish after it (the brain's rest comes after that).
+        let startup = crate::tuning::first_charge_warning();
+        let frames = crate::tuning::first_charge_length()
+            .mul(Fx::from_int(60))
+            .div(crate::tuning::first_charge_speed())
+            .to_int()
+            .max(2);
+        return MoveSpec {
+            startup,
+            active: frames,
+            recovery: Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24),
+            damage: crate::tuning::first_charge_damage(),
+            ..spec
+        };
     }
+    spec
 }
 
 /// **What a genome costs against the caps** (the guard): the bones, parts,
@@ -2882,7 +2900,11 @@ pub fn moves(g: &Genome) -> MoveSet {
     if g.minors.crown == Crown::Horns {
         d.add(MoveKind::Gore, head_reach);
     }
-    if d.caps.charges && (g.minors.crown == Crown::Horns || s.mass >= fx(3, 5)) {
+    if super::homes::is_first_quarry(g) {
+        // The first hunt's quarry carries the hunt's one charge, a run as long
+        // as its knob says (not three of its lengths).
+        d.add(MoveKind::Charge, crate::tuning::first_charge_length());
+    } else if d.caps.charges && (g.minors.crown == Crown::Horns || s.mass >= fx(3, 5)) {
         d.add(MoveKind::Charge, len.mul(Fx::from_int(3)));
     }
 
