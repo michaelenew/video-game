@@ -75,7 +75,7 @@ impl Rect {
 /// How small a thing is, in the narrator's two words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Size {
-    /// Under the `--px` size: a few dots.
+    /// At or under the `--px` size: a few dots.
     Speck,
     /// Under 3 % of the screen's height.
     Small,
@@ -92,9 +92,9 @@ impl Size {
 
 /// **The words for a size**: `across_px` is how many pixels the thing is
 /// across (its larger side), `screen_h` the screen's height, `speck_px` the
-/// size under which it is a speck. A speck is also small; the speck wins.
+/// size at or under which it is a speck. A speck is also small; the speck wins.
 pub fn size_word(across_px: f32, screen_h: f32, speck_px: f32) -> Option<Size> {
-    if across_px < speck_px {
+    if across_px <= speck_px {
         Some(Size::Speck)
     } else if across_px < SMALL_SHARE * screen_h {
         Some(Size::Small)
@@ -409,7 +409,9 @@ mod tests {
         // 760 tall: 3 % is 22.8 px; the default speck line is 12 px.
         assert_eq!(size_word(5.0, 760.0, 12.0), Some(Size::Speck));
         assert_eq!(size_word(11.9, 760.0, 12.0), Some(Size::Speck));
-        assert_eq!(size_word(12.0, 760.0, 12.0), Some(Size::Small));
+        // At the line is a speck (12 px read "small" when the test was `<`).
+        assert_eq!(size_word(12.0, 760.0, 12.0), Some(Size::Speck));
+        assert_eq!(size_word(12.1, 760.0, 12.0), Some(Size::Small));
         assert_eq!(size_word(22.0, 760.0, 12.0), Some(Size::Small));
         assert_eq!(size_word(23.0, 760.0, 12.0), None);
         // A larger --px moves the speck line up past the small one.

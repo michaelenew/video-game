@@ -1367,51 +1367,115 @@ impl<'a> Narrator<'a> {
         if let Some(around) = self.around(after, false) {
             l.picture.push(around);
         }
-        if self.o.space {
-            let flat = space::flat(sb.mid(), feet);
-            let up = sb.mid()[1] - feet[1] - screen::FIGHTER_HEIGHT * 0.5;
-            let near = volumes.iter().min_by(|a, b| {
-                a.gap(sb.mid())
-                    .partial_cmp(&b.gap(sb.mid()))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-            let mut gap_words = None;
-            if let (Some(v), false) = (near, thrown) {
-                let gap = v.gap(sb.mid());
-                let mut s = format!(
+        // Where the blow ended against what it struck: always told, with a
+        // plain flag when it was struck from outside its own volume.
+        let mid = sb.mid();
+        let half = sb.width() * 0.5;
+        let chest_at = [feet[0], feet[1] + screen::FIGHTER_HEIGHT * 0.5, feet[2]];
+        let near = volumes.iter().min_by(|a, b| {
+            a.gap(mid)
+                .partial_cmp(&b.gap(mid))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let reach = m.as_ref().map(|m| m.reach.to_f32_for_render());
+        // The point on the fighter the weapon's tip is measured from on the
+        // screen: the tip of the volume, or her hand where there is none.
+        let mut tip: (Option<[f32; 3]>, &str) = (None, "");
+        let mut gap_words: String;
+        let mut flag: Option<String> = None;
+        match (near, thrown, &by) {
+            (Some(v), false, _) => {
+                let gap = v.gap(mid);
+                gap_words = format!(
                     "the volume ended {} {} the middle of it",
                     metres(gap.abs()),
                     if gap < 0.0 { "inside" } else { "short of" },
                 );
                 if detail {
-                    s += &format!(
+                    gap_words += &format!(
                         ", its tip {} from the fighter",
                         metres(space::distance(v.tip(feet), feet))
                     );
                     if let Some(m) = &m {
-                        s += &format!(
+                        gap_words += &format!(
                             " (reach {}, radius {})",
                             metres(m.reach.to_f32_for_render()),
                             metres(v.radius)
                         );
                     }
                 }
-                gap_words = Some(s);
+                if gap > half + 0.05 {
+                    flag = Some(format!(
+                        "struck from {} outside its volume",
+                        metres(gap - half)
+                    ));
+                }
+                tip = (Some(v.tip(feet)), "the weapon's tip");
             }
+            (None, false, Some(_)) => {
+                let d = space::distance(chest_at, mid);
+                gap_words = format!(
+                    "the move has no volume: the middle of the target was {} from the fighter",
+                    metres(d)
+                );
+                if let Some(r) = reach.filter(|r| *r > 0.0)
+                    && d - half > r + 0.05
+                {
+                    flag = Some(format!(
+                        "struck from {} outside its reach of {}",
+                        metres(d - half - r),
+                        metres(r)
+                    ));
+                }
+                tip = (Some(chest_at), "the fighter's hand");
+            }
+            (_, true, Some(g)) => {
+                // Thrown earlier: the volume that did it is gone, so the
+                // nearest it came while it was out is told, or the reason.
+                gap_words = match g.nearest {
+                    Some((gap, role)) if Some(role) == sb.role => format!(
+                        "what it threw has no volume out now; while it was out its volume came no nearer than {} to the middle of it",
+                        metres(gap.max(0.0))
+                    ),
+                    _ => format!(
+                        "what it threw has no volume out now and none was measured near this target, so there is no gap to tell (its middle was {} from the fighter)",
+                        metres(space::distance(chest_at, mid))
+                    ),
+                };
+                if let Some((gap, role)) = g.nearest
+                    && Some(role) == sb.role
+                    && gap > half + 0.05
+                {
+                    flag = Some(format!(
+                        "struck from {} outside the volume it threw",
+                        metres(gap - half)
+                    ));
+                }
+            }
+            _ => {
+                gap_words = format!(
+                    "no move of hers is known to have thrown it, so there is no volume to measure against: the target's middle was {} from the fighter",
+                    metres(space::distance(chest_at, mid))
+                );
+            }
+        }
+        if let Some(f) = flag {
+            gap_words += &format!(", {f}");
+        }
+        if self.o.space {
             if detail {
-                let mut s = gap_words.map_or(String::new(), |g| g + "; ");
-                s += &format!(
-                    "the target was {} away along the floor and {} tall against the fighter's {}, its middle {} {} the chest",
+                let flat = space::flat(mid, feet);
+                let up = mid[1] - feet[1] - screen::FIGHTER_HEIGHT * 0.5;
+                gap_words += &format!(
+                    "; the target was {} away along the floor and {} tall against the fighter's {}, its middle {} {} the chest",
                     metres(flat),
                     metres(sb.height()),
                     metres(screen::FIGHTER_HEIGHT),
                     metres(up.abs()),
                     if up >= 0.0 { "above" } else { "below" }
                 );
-                l.picture.push(s);
-            } else if let Some(g) = gap_words {
-                l.picture.push(g);
             }
+            l.picture.push(gap_words);
         }
         let number = self.hits.numbers(0.0).filter(|n| n.slot == sb.key).last();
         let cam = (self.o.screen || number.is_some()).then(|| self.camera(after, input));
@@ -1440,6 +1504,22 @@ impl<'a> Narrator<'a> {
                 s += &format!(" ({})", size.word());
             }
             l.picture.push(s);
+            // How far the weapon's tip (or her hand) was from the target's
+            // middle on the screen, flagged over a quarter of its width.
+            if let (Some(at), Some(m2)) = (tip.0, cam.project(mid))
+                && let Some(t2) = cam.project(at)
+            {
+                let px = ((t2.0 - m2.0).powi(2) + (t2.1 - m2.1).powi(2)).sqrt();
+                let mut words = format!(
+                    "{} was {} px from its middle on the screen",
+                    tip.1,
+                    px.round()
+                );
+                if px > cam.w as f32 / 4.0 {
+                    words += " (over a quarter of the screen's width)";
+                }
+                l.picture.push(words);
+            }
             if let Some(n) = &number {
                 l.picture.push(self.number_words(cam, sb, n, detail));
             }

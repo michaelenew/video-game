@@ -214,3 +214,81 @@ fn a_moving_floor_is_stepped_on_in_a_copy_and_the_copy_is_bounded() {
     assert!(stepped > 0, "no stage with a moving box was probed");
     assert!(probes <= tell::safety::MOST_PROBES);
 }
+
+/// The nth course (from 1) of a class, as `tell course <class> <n>` finds it.
+fn course_of(class: Class, nth: usize) -> Tape {
+    let n = sim::targetcourses::COURSES
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.class == class)
+        .map(|(i, _)| i)
+        .nth(nth - 1)
+        .expect("that many courses");
+    run(n, Skill::Good, 60 * 90).tape
+}
+
+#[test]
+fn every_blow_prints_a_gap_or_says_why_it_cannot() {
+    for (class, nth) in [
+        (Class::Champion, 2),
+        (Class::Elementalist, 1),
+        (Class::BloodMage, 2),
+        (Class::ShadowReaver, 3),
+        (Class::DualMage, 1),
+    ] {
+        let text = narrate(&course_of(class, nth), &Options::default()).unwrap();
+        for line in text.lines().filter(|l| l.contains(" they struck ")) {
+            assert!(
+                line.contains("the volume ended")
+                    || line.contains("the move has no volume")
+                    || line.contains("there is no gap to tell")
+                    || line.contains("no volume to measure against")
+                    || line.contains("while it was out its volume came no nearer"),
+                "{class:?} {nth}: a blow with no gap: {line}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_blow_from_outside_its_volume_is_flagged_in_metres() {
+    // The Champion's Shockwave lands with its volume well short of the
+    // target's middle.
+    let text = narrate(&course_of(Class::Champion, 2), &Options::default()).unwrap();
+    let line = text
+        .lines()
+        .find(|l| l.contains("struck from ") && l.contains("outside its volume"))
+        .expect("a blow struck from outside its volume");
+    assert!(
+        line.contains("the volume ended") && line.contains(" short of the middle"),
+        "{line}"
+    );
+    // A move with no volume says so and says how far the target was.
+    let fissure = narrate(&course_of(Class::Elementalist, 1), &Options::default()).unwrap();
+    assert!(
+        fissure.contains("the move has no volume: the middle of the target was"),
+        "{fissure}"
+    );
+    assert!(fissure.contains("outside its reach of"), "{fissure}");
+}
+
+#[test]
+fn a_weapon_tip_far_from_the_target_on_the_screen_is_flagged() {
+    let text = narrate(&course_of(Class::BloodMage, 2), &Options::default()).unwrap();
+    assert!(
+        text.contains("px from its middle on the screen (over a quarter of the screen's width)"),
+        "{text}"
+    );
+    // And an off-screen target says which side.
+    assert!(
+        text.contains("the target was off the screen, below the bottom edge")
+            || text.contains("off the screen, "),
+        "{text}"
+    );
+    // The flag is off for a tip near the middle.
+    let near = narrate(&sword(), &Options::default()).unwrap();
+    assert!(
+        near.contains("the weapon's tip was") && !near.contains("over a quarter"),
+        "{near}"
+    );
+}
