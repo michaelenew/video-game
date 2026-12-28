@@ -30,6 +30,12 @@ const MARKS: usize = KNOBS + CLAWS;
 
 /// How long a meal's reaction lasts, and a refusal's (s).
 const GULP: f32 = 1.4;
+/// The pop that shows what a meal changed: up to a third bigger and back
+/// (2026-12-28), after the squash.
+const POP: f32 = 0.6;
+const POP_BY: f32 = 0.3;
+/// How long the ring, the column and the callout of a meal last (s).
+pub const BURST: f32 = 1.8;
 const BALK: f32 = 1.6;
 /// The gulp's squash, then the swell past the new size (s).
 const SQUASH: f32 = 0.3;
@@ -109,6 +115,61 @@ pub struct Meals {
     now: f32,
     /// The valley's refusal, told until this time.
     pub said: Option<(String, f32)>,
+    /// The genome each seat's morph had at its last meal, to say what the
+    /// next one changed.
+    genome: [Option<sim::breed::Genome>; MAX_PLAYERS],
+    /// A meal just eaten: when, what creature it was, and the one new thing
+    /// it gave the body, in at most three words.
+    burst: [Option<(f32, u8, &'static str)>; MAX_PLAYERS],
+}
+
+/// **The one new thing a meal gave the body**, in at most three plain words
+/// (the change reads without them: the body pops and the ring and the column
+/// are in the eaten creature's colour). The first change that is not its size
+/// when there is one.
+pub fn what_changed(before: &sim::breed::Genome, after: &sim::breed::Genome) -> &'static str {
+    use sim::breed::morph::{Line, changes};
+    use sim::breed::{Crown, Hide, Jaw, Tail, TailTip, Tip};
+    let f = changes(before, after, None);
+    let line = f
+        .lines
+        .iter()
+        .flatten()
+        .find(|l| !matches!(l, Line::Size(_)))
+        .or_else(|| f.lines.iter().flatten().next());
+    match line {
+        None | Some(Line::Size(_)) => "Bigger",
+        Some(Line::Stance(_)) => "New stance",
+        Some(Line::Head(_)) => "New head",
+        Some(Line::Tail(Tail::None)) => "No tail",
+        Some(Line::Tail(_)) => "New tail",
+        Some(Line::Segments) => "New body",
+        Some(Line::Limb(..)) => "New legs",
+        Some(Line::NewLimb(..)) => "More legs",
+        Some(Line::LostLimb(_)) => "Fewer legs",
+        Some(Line::Tip(_, Tip::Claw | Tip::Talon | Tip::Blade)) => "Claws",
+        Some(Line::Tip(_, Tip::Hoof)) => "Hooves",
+        Some(Line::Tip(..)) => "New feet",
+        Some(Line::Jaw(Jaw::Fangs)) => "Fangs",
+        Some(Line::Jaw(Jaw::Beak)) => "A beak",
+        Some(Line::Jaw(_)) => "New jaw",
+        Some(Line::Crown(Crown::Horns)) => "Horns",
+        Some(Line::Crown(Crown::Crest)) => "A crest",
+        Some(Line::Crown(_)) => "New crown",
+        Some(Line::TailTip(TailTip::Club)) => "Tail club",
+        Some(Line::TailTip(TailTip::Sting)) => "A sting",
+        Some(Line::TailTip(_)) => "Tail blade",
+        Some(Line::Hide(Hide::Fur)) => "Fur",
+        Some(Line::Hide(Hide::Plates)) => "Armour plates",
+        Some(Line::Hide(Hide::Shell)) => "A shell",
+        Some(Line::Hide(Hide::Feathers)) => "Feathers",
+        Some(Line::Hide(_)) => "New hide",
+        Some(Line::Back) => "A knob",
+        Some(Line::Flies(true)) => "Wings",
+        Some(Line::Flies(false)) => "No wings",
+        Some(Line::Burrows(true)) => "Burrowing",
+        Some(Line::Burrows(false)) => "No burrowing",
+    }
 }
 
 /// How a body is held this moment.
@@ -144,6 +205,14 @@ impl Meals {
         self.now
     }
 
+    /// A meal seat `seat` just had, while it is news: how long ago (s), the
+    /// creature it was (species id) and what it changed.
+    pub fn burst(&self, seat: usize) -> Option<(f32, u8, &'static str)> {
+        let (at, of, what) = self.burst.get(seat).copied().flatten()?;
+        let age = self.now - at;
+        (0.0..BURST).contains(&age).then_some((age, of, what))
+    }
+
     pub fn pose(&self, seat: usize) -> Pose {
         let mut p = Pose {
             scale: Vec3::ONE,
@@ -159,10 +228,10 @@ impl Meals {
                 let k = (t / SQUASH * std::f32::consts::PI).sin();
                 p.scale = Vec3::new(1.0 + 0.3 * k, 1.0 - 0.35 * k, 1.0 + 0.3 * k);
             } else {
-                // Up past its new size and back, shaking.
+                // The pop: a third bigger and back in `POP` seconds, shaking.
                 let u = (t - SQUASH) / (GULP - SQUASH);
-                let swell = (u * std::f32::consts::PI).sin() * (1.0 - u * 0.5);
-                p.scale = Vec3::splat(1.0 + 0.45 * swell);
+                let pop = ((t - SQUASH) / POP).clamp(0.0, 1.0);
+                p.scale = Vec3::splat(1.0 + POP_BY * (pop * std::f32::consts::PI).sin());
                 let s = (1.0 - u) * 0.12;
                 p.shake = Vec3::new((t * 55.0).sin() * s, 0.0, (t * 43.0).cos() * s);
             }
@@ -200,14 +269,20 @@ pub fn watch(
     }
     for seat in 0..MAX_PLAYERS {
         let d = diet(w, &keeping, seat);
+        let genome = crate::keep::morph_of(w, &keeping, seat).genome;
         let Some(seen) = meals.seen[seat] else {
             meals.seen[seat] = Some(d.meals);
+            meals.genome[seat] = Some(genome);
             continue;
         };
         if d.meals <= seen {
             continue;
         }
         meals.seen[seat] = Some(d.meals);
+        let was = meals.genome[seat].replace(genome).unwrap_or(genome);
+        if let Some(last) = d.last {
+            meals.burst[seat] = Some((meals.now, last.0, what_changed(&was, &genome)));
+        }
         meals.ate[seat] = Some(meals.now);
         meals.balked[seat] = None;
         meals.said = None;

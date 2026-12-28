@@ -282,9 +282,11 @@ pub fn setup(
             Some(c) if look.armour.rgb == crate::species::NO_BODY.rgb => [c.body; 3],
             _ => [look.armour, look.breakable, look.weak],
         };
-        body.push(paint(&mut materials, b, 0.0, 0.0));
-        limb.push(paint(&mut materials, l, 0.0, 0.0));
-        head.push(paint(&mut materials, h, 0.0, 0.0));
+        // Lifted and lit a little from inside (2026-12-28): the little guy
+        // at heel was a black shape in the Underfall's dusk.
+        body.push(paint(&mut materials, b, 0.3, 0.14));
+        limb.push(paint(&mut materials, l, 0.3, 0.14));
+        head.push(paint(&mut materials, h, 0.3, 0.14));
         // Every egg the one vivid colour, whatever laid it -- a creature's
         // own colour is often a stone's -- with a band of its creature's
         // beneath (`EGG_SHELL`).
@@ -507,6 +509,13 @@ impl Drawn {
     }
 }
 
+/// **The morph that is seat `seat`'s**: the world's own when it has one
+/// (`--morph`, PLAY), else this game's (`crate::bag`).
+pub fn morph_of<'a>(w: &'a sim::World, keeping: &'a crate::bag::Keeping, seat: usize) -> &'a Morph {
+    w.morph_of(seat)
+        .map_or(&keeping.held().morphs[seat], |m| &m.morph)
+}
+
 /// Each seat's morph posed: a body built once per frame per seat, grown
 /// in as its blob melts away.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system: its arguments are its resources
@@ -533,7 +542,7 @@ pub fn place_morphs(
     let mut bodies: [Option<Drawn>; MAX_PLAYERS] = Default::default();
     let clock = time.elapsed_secs();
     for seat in 0..MAX_PLAYERS {
-        let of = keeping.held().morphs[seat].of;
+        let of = morph_of(&sim.cur, &keeping, seat).of;
         // A change of what it is of -- an egg eaten -- melts it again; the
         // first sight of a morph does not.
         match melt.of[seat] {
@@ -552,7 +561,7 @@ pub fn place_morphs(
     }
     if w.valley.on {
         for seat in 0..seats {
-            let m: &Morph = &keeping.held().morphs[seat];
+            let m: &Morph = morph_of(w, &keeping, seat);
             let heel = heels.seat[seat];
             if !heel.placed || melt.blob[seat] >= 1.0 {
                 continue;
@@ -672,7 +681,7 @@ pub fn place_morphs(
             scale: size,
         };
         *visible = Visibility::Inherited;
-        let m = &keeping.held().morphs[seat];
+        let m = morph_of(w, &keeping, seat);
         let r = role(body.names[i]);
         let last = crate::meal::diet(w, &keeping, seat).last;
         let wanted = match (last, meals.pose(seat).flush) {
@@ -756,7 +765,7 @@ pub fn place_blobs(
         let sway = (phase * 2.3).cos() * 0.04;
         // Swelled by what it has eaten, as a body is (`Morph::swell`): a
         // blob has no genome to draw, so it is drawn bigger itself.
-        let m = &keeping.held().morphs[seat];
+        let m = morph_of(&sim.cur, &keeping, seat);
         let full = 1.0 + m.swell().to_f32_for_render() * 14.0;
         let pose = meals.pose(seat);
         let size = BLOB_SIZE * left * full;
@@ -969,7 +978,7 @@ fn species_name(s: SpeciesId) -> &'static str {
 
 fn item_name(it: &Item) -> String {
     match it {
-        Item::Egg(s) => format!("{} egg", species_name(*s)),
+        Item::Egg(s) => format!("{} part", species_name(*s)),
         Item::Trophy(k, s) => format!("{} {}", species_name(*s), k.name()),
         Item::Gear(p) => p.name().to_string(),
     }
@@ -1064,7 +1073,7 @@ pub fn update_text(
     if let Some((i, s)) = carrier {
         if i == me {
             lines.push(format!(
-                "The {} wants its egg back. It will not stop until you beat it.",
+                "The {} wants what you carry back. It will not stop until you beat it.",
                 species_name(s)
             ));
         }
@@ -1083,7 +1092,7 @@ pub fn update_text(
         )
     };
     let hint = if bag.is_empty() {
-        "find an egg, beat its creature, collect trophies"
+        "beat creatures, collect trophies"
     } else {
         "B: open your bag to feed it"
     };
@@ -1202,7 +1211,7 @@ pub fn draw_bag(
         .show(ctx, |ui| {
             ui.set_min_width(300.0);
             let what = if m.of == Morph::UNFORMED {
-                "Your morph has not taken a shape yet. Feed it an egg.".to_string()
+                "Your morph has not taken a shape yet. Feed it a trophy.".to_string()
             } else {
                 format!(
                     "Your morph: a {}, generation {}.",
@@ -1213,7 +1222,7 @@ pub fn draw_bag(
             ui.label(what);
             ui.separator();
             if items.is_empty() {
-                ui.label("Empty. Eggs lie by their creatures; trophies drop when you beat one.");
+                ui.label("Empty. Trophies drop when you beat a creature.");
             }
             for (k, it) in items.iter().enumerate() {
                 // Two of the same are one choice: either feeds the same.
@@ -1226,7 +1235,7 @@ pub fn draw_bag(
                     ui.indent(k, |ui| {
                         let why = match it {
                             Item::Egg(_) => {
-                                "An egg starts your morph over as its creature's young."
+                                "It is not a trophy: it starts your morph over as its creature's young."
                             }
                             Item::Trophy(..) => "A trophy grows your morph a generation.",
                             Item::Gear(_) => "A piece of a wreck: it is taken, not fed.",

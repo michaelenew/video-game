@@ -125,11 +125,45 @@ pub fn follow(
     let seats = (w.seats as usize).clamp(1, MAX_PLAYERS);
     let dt = time.delta_secs().min(0.1);
     for (i, h) in seat.iter_mut().enumerate() {
-        // A seat whose morph is in the world (`--morph`) is drawn by
-        // `tended`: one morph each, not two.
-        if !w.valley.on || i >= seats || w.morphs[i].has {
+        if !w.valley.on || i >= seats {
             h.placed = false;
             walker[i].placed = false;
+            continue;
+        }
+        // **A seat whose morph is in the world** (`--morph`, and PLAY) is
+        // walked by `tend::Kept`, the same walker the rig reads: this only
+        // takes where it stands and how it goes, and draws the real body
+        // (2026-12-28: it was a ball), so there is one morph a seat, not two.
+        if w.morphs[i].has {
+            walker[i].placed = false;
+            let Some(k) = sim
+                .morph
+                .as_ref()
+                .filter(|k| k.seat == i && k.walker.placed)
+            else {
+                h.placed = false;
+                continue;
+            };
+            let m = &w.morphs[i].morph;
+            let key = (m.genome.fingerprint(), m.growth.raw(), m.heft);
+            let gait = match walk[i] {
+                Some((kk, gait)) if kk == key => gait,
+                _ => {
+                    let gait = Walk::of(m);
+                    walk[i] = Some((key, gait));
+                    gait
+                }
+            };
+            h.placed = true;
+            h.climb = None;
+            h.at = v3(k.at);
+            h.going = k.walker.going;
+            h.low = k.walker.low();
+            h.facing = k.walker.facing.to_f32_for_render();
+            if h.going {
+                let urge = k.walker.urge.to_f32_for_render().clamp(0.0, 3.0);
+                h.phase = (h.phase + dt / gait.stride * urge).fract();
+            }
             continue;
         }
         // Its walk, worked out once each time its body changes.
