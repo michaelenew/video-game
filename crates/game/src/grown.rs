@@ -984,13 +984,30 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
         let mut axis = Vec3::ZERO;
         axis[long] = half[long];
         let radius = half[u].min(half[v]);
-        // The capsule's ends are the box's ends less its radius.
-        let reach = (half[long] - radius).max(0.0) / half[long].max(1e-4);
-        digits.push(capsule(
-            sp.frames[i].transform_point3(middle - axis * reach),
-            sp.frames[i].transform_point3(middle + axis * reach),
-            radius,
-        ));
+        // **Pointed**: three capsules end to end, each thinner than the last,
+        // from the end nearest the bone (the root) to the far end (the tip), so a
+        // fang, a tusk or a horn tapers where one capsule is a peg.
+        let end = |sign: f32| {
+            let mut e = Vec3::ZERO;
+            e[long] = sign * half[long];
+            sp.frames[i].transform_point3(middle + e)
+        };
+        let bone = rest[sp.parts[i].shape.bone].transform_point3(Vec3::ZERO);
+        let (far, near) = (end(1.0), end(-1.0));
+        let (root, tip) = if (near - bone).length() <= (far - bone).length() {
+            (near, far)
+        } else {
+            (far, near)
+        };
+        let at = |t: f32| root.lerp(tip, t);
+        for (from, to, k) in [(0.0, 0.4, 1.0), (0.4, 0.75, 0.6), (0.75, 1.0, 0.3)] {
+            let r = radius * k;
+            // The ends are shortened by the radius so the tip is the box's end.
+            let reach = if to >= 1.0 { r } else { 0.0 };
+            let (a, b) = (at(from), at(to));
+            let dir = (b - a).normalize_or_zero();
+            digits.push(capsule(a, b - dir * reach.min((b - a).length() * 0.5), r));
+        }
     }
     // A dog's paw on every leg (`horns::paws`): the palm, and each toe a
     // knuckle that arches up and a pad that comes down to the floor.

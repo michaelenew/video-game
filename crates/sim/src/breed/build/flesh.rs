@@ -459,9 +459,12 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     r.body.axes[n] = r.body.axes[i];
     // **A hunter's teeth** show on a collared head: two fangs hanging from the
     // front of the muzzle (decoration, never hit).
-    if heavy && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw) {
+    if heavy
+        && tuning::bred_fang() > Fx::ZERO
+        && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw)
+    {
         let len = h.z.mul(tuning::bred_fang());
-        let w = h.x.mul(fx(1, 6));
+        let w = h.x.mul(fx(1, 10));
         let bottom = at.z.sub(m.z);
         for side in [fx(-1, 1), fx(1, 1)] {
             let x = at.x.add(m.x.mul(fx(7, 10)));
@@ -712,15 +715,27 @@ fn nose(r: &mut Rig, head: usize) {
         return;
     }
     let bone = r.body.parts[head].shape.bone;
-    let y = crate::fixed::sin_turns(tuning::bred_head_nose().neg());
-    let out = Fx::ONE.sub(y.mul(y)).max(Fx::ZERO).sqrt();
+    // The whole head turns about the bone by the angle that takes its own pitch
+    // to the wanted one: horns and tusks keep their place on it.
+    let h = r.body.axes[head];
+    let (sin0, cos0) = (h.y, Fx::ONE.sub(h.y.mul(h.y)).max(Fx::ZERO).sqrt());
+    let want = tuning::bred_head_nose().neg();
+    let (sin_t, cos_t) = (crate::fixed::sin_turns(want), crate::fixed::cos_turns(want));
+    // sin and cos of the turn, wanted minus own.
+    let sin_d = sin_t.mul(cos0).sub(cos_t.mul(sin0));
+    let cos_d = cos_t.mul(cos0).add(sin_t.mul(sin0));
+    let ahead = super::unit(v3(h.x, Fx::ZERO, h.z));
     for i in 0..r.body.part_count {
         if r.body.parts[i].shape.bone != bone || r.body.parts[i].name == "frill" {
             continue;
         }
         let a = r.body.axes[i];
-        let flat = super::unit(v3(a.x, Fx::ZERO, a.z));
-        r.body.axes[i] = super::unit(flat.scale(out).add(v3(Fx::ZERO, y, Fx::ZERO)));
+        let p = super::dot(v3(a.x, Fx::ZERO, a.z), ahead);
+        let side = v3(a.x, Fx::ZERO, a.z).sub(ahead.scale(p));
+        let up = a.y;
+        let p2 = p.mul(cos_d).sub(up.mul(sin_d));
+        let up2 = p.mul(sin_d).add(up.mul(cos_d));
+        r.body.axes[i] = super::unit(ahead.scale(p2).add(side).add(v3(Fx::ZERO, up2, Fx::ZERO)));
     }
 }
 

@@ -142,6 +142,10 @@ impl Plugin for ShotPlugin {
         if let Some(n) = platform::env_parsed::<i32>("SHOT_FLESH") {
             sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, n);
         }
+        // `SHOT_NOSE_HORN=1` gives a collared body a third horn, on the nose.
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_NOSE_HORN") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredNoseHorn, n);
+        }
         // `SHOT_COLLAR_LEAN=139` (thousandths of a turn) and `SHOT_COLLAR_ROOT=800`
         // (thousandths): a collar leaned back and rooted at the skull, for pictures.
         if let Some(n) = platform::env_parsed::<i32>("SHOT_COLLAR_LEAN") {

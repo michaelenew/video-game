@@ -351,6 +351,30 @@ fn at_length(g: &Genome, metres: i32) -> Genome {
     g
 }
 
+/// **A front-heavy charger** (`BredFrontHeavy`): a frilled body stood for a
+/// picture has large shoulders and smaller hind legs, as a buffalo or a digger
+/// does: the fore pairs a quarter stouter, the hind pairs a sixth shorter and a
+/// quarter lighter, and a hump of two (shoulders high, the back sloping to the
+/// hips). Every genome it is made of already has these genes; this sets them.
+fn front_heavy(g: &Genome) -> Genome {
+    let k = crate::tuning::bred_front_heavy();
+    if k == Fx::ZERO || g.minors.crown != super::Crown::Frill {
+        return *g;
+    }
+    let mut g = *g;
+    for (i, pair) in g.limbs.iter_mut().enumerate() {
+        let Some(p) = pair else { continue };
+        if i < 2 {
+            p.girth = p.girth.mul(Fx::ONE.add(k.mul(Fx::ratio(1, 4))));
+        } else {
+            p.length = p.length.mul(Fx::ONE.sub(k.mul(Fx::ratio(1, 6))));
+            p.girth = p.girth.mul(Fx::ONE.sub(k.mul(Fx::ratio(1, 4))));
+        }
+    }
+    g.menace.hump = g.menace.hump.max(2);
+    g
+}
+
 /// Every pick, built once.
 fn all() -> &'static [Genome] {
     static ALL: std::sync::OnceLock<Vec<Genome>> = std::sync::OnceLock::new();
@@ -378,7 +402,7 @@ fn all() -> &'static [Genome] {
                 .iter()
                 .map(|g| if metres > 0 { at_length(g, metres) } else { *g }),
         );
-        v
+        v.iter().map(front_heavy).collect()
     })
 }
 

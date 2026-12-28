@@ -793,7 +793,21 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let spread = d.wings != Wings::Folded && g.has_wings();
     let look = WingLook::of(g.minors.hide);
     let p = proportions(g);
-    let menace = g.menace;
+    // **A collared body charges**: it carries a brow pair of horns pointing
+    // forward (the menace pass's own, `BredNoseHorn` adds a third on the nose),
+    // unless its genes already give it some.
+    let menace = if flesh::collared(g) && g.menace.horns == 0 {
+        super::Menace {
+            horns: 1,
+            horn_len: 2,
+            horn_rise: 2,
+            horn_out: 1,
+            ..g.menace
+        }
+    } else {
+        g.menace
+    };
+
     let swell = Fx::ONE.add(d.swell).add(d.curl.mul(fx(1, 6))).max(fx(1, 2));
     let (len, torso, half_w, half_h) = (p.len, p.torso, p.half_w.mul(swell), p.half_h.mul(swell));
     let pitch = q.pitch.add(d.pitch);
@@ -1229,12 +1243,19 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                 let l = head_half
                     .mul(long)
                     .mul(if pair == 0 { Fx::ONE } else { fx(2, 3) });
+                // Thicker on a collared body's charging pair: a thin dark spike
+                // does not read at a fighter's distance.
+                let thick = if flesh::collared(g) {
+                    fx(3, 10)
+                } else {
+                    fx(1, 5)
+                };
                 r.along(
                     "horn",
                     head,
                     at.add(axis.scale(l)),
                     axis,
-                    v3(l, head_half.mul(fx(1, 5)), head_half.mul(fx(1, 5))),
+                    v3(l, head_half.mul(thick), head_half.mul(thick)),
                 );
             }
             if menace.tusks > 0 {
@@ -1256,6 +1277,24 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                     v3(l, head_half.mul(fx(1, 5)), head_half.mul(fx(1, 5))),
                 );
             }
+        }
+        // A third horn, on the nose (`BredNoseHorn`): one rhinoceros horn
+        // pointing forward and up from the front of the head.
+        if flesh::collared(g) && crate::tuning::bred_nose_horn() {
+            let axis = dirp(neck_pitch.add(fx(1, 16)), neck_yaw);
+            let l = head_half.mul(fx(11, 10));
+            r.along(
+                "horn",
+                head,
+                v3(
+                    head_half.mul(fx(13, 10)),
+                    head_half.mul(fx(3, 10)),
+                    Fx::ZERO,
+                )
+                .add(axis.scale(l)),
+                axis,
+                v3(l, head_half.mul(fx(3, 10)), head_half.mul(fx(3, 10))),
+            );
         }
         if menace.beak > 0 {
             let l = head_half.mul(step(menace.beak.min(3))).mul(fx(2, 5));

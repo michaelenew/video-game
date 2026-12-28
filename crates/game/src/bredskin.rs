@@ -1243,6 +1243,9 @@ mod tests {
         if let Some(list) = crate::platform::env("BAKE_STAND") {
             let len = crate::platform::env_parsed::<i32>("BAKE_STAND_LEN").unwrap_or_default();
             sim::oven::set_scalar(sim::oven::Scalar::BredStandLength, len);
+            if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_NOSE_HORN") {
+                sim::oven::set_scalar(sim::oven::Scalar::BredNoseHorn, n);
+            }
             if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_COLLAR_LEAN") {
                 sim::oven::set_scalar(sim::oven::Scalar::BredCollarLean, n * 65536 / 1000);
             }

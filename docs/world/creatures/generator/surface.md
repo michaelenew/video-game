@@ -16,3 +16,7 @@ committed table) are not touched. Design, ten lines:
 8. **Score** = `(1 - 1/2) * habitat score + 1/2 * threat`; a body below `THREAT_FLOOR` (1/4) is never kept.
 9. **Vocabulary**: every body has `menace.flesh` on (the flesh gene: a body wears the taper the 24 fleshed rows do); the menace genes vary at `RATES_MENACE`; the old table has them all off.
 10. **Table**: best per cell, 24 kept, at most four of one build (stance, pairs, head kind, tail, which weapons); `breedcheck`-style bin `surface` writes `bred_surface.rs`; `tests/surface.rs` holds its properties, and an ignored test that the committed file is what the search writes.
+
+## Owed (not built): a rear-and-slam move
+
+The owner on the first hunt's quarry (2026-12-27): a front-heavy animal with large shoulders and smaller hind legs "may (may) rear and slam too". A possible move after its charge: rise on the hind legs, then bring the forelegs and the weight down in a slam at the fighter. For the fight's move list only; nothing is built, and the quarry keeps its one flash until the owner says.

@@ -5642,6 +5642,16 @@ pub fn bred_collar_root() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarRoot))
 }
 
+/// Whether a collared body has a horn on its nose.
+pub fn bred_nose_horn() -> bool {
+    oven::scalar(Scalar::BredNoseHorn) != 0
+}
+
+/// How front-heavy a stood collared body is built, nought to one.
+pub fn bred_front_heavy() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFrontHeavy))
+}
+
 /// How many turns below level a collared head's muzzle points.
 pub fn bred_head_nose() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredHeadNose))
