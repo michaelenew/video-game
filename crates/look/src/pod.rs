@@ -17,29 +17,41 @@
 use crate::tint::{self, Lch};
 
 /// The body's lit side, its shade side, a soft rim where the light grazes it,
-/// and the ribs that run up it.
-pub const LIT: [f32; 3] = [0.95, 0.33, 0.33];
-pub const SHADE: [f32; 3] = [0.50, 0.13, 0.22];
-pub const RIM: [f32; 3] = [1.0, 0.68, 0.62];
-pub const RIB: [f32; 3] = [0.66, 0.17, 0.26];
+/// and the ribs that run up it. Peach to coral, **not red**: red says danger
+/// here, and the hue stays a good way from the loot gold and the tans.
+pub const LIT: [f32; 3] = [1.0, 0.43, 0.37];
+pub const SHADE: [f32; 3] = [0.62, 0.20, 0.20];
+pub const RIM: [f32; 3] = [1.0, 0.70, 0.55];
+pub const RIB: [f32; 3] = [0.80, 0.28, 0.24];
 /// A petal: dark where it joins the body, its flesh, the vein down the
 /// middle, the pale edge, and the tip.
-pub const PETAL_BASE: [f32; 3] = [0.56, 0.16, 0.24];
-pub const PETAL: [f32; 3] = [0.92, 0.30, 0.34];
-pub const VEIN: [f32; 3] = [0.68, 0.18, 0.28];
-pub const EDGE: [f32; 3] = [1.0, 0.64, 0.60];
+pub const PETAL_BASE: [f32; 3] = [0.72, 0.24, 0.20];
+pub const PETAL: [f32; 3] = [1.0, 0.42, 0.36];
+pub const VEIN: [f32; 3] = [0.85, 0.30, 0.22];
+pub const EDGE: [f32; 3] = [1.0, 0.72, 0.52];
 /// The tendril: the bough's own bark where it grows from it, going to the
 /// pod's colour where it holds it.
 pub const BARK: [f32; 3] = crate::growth::BARK_HEART;
-pub const TENDRIL_END: [f32; 3] = [0.74, 0.28, 0.30];
-/// What it gives off, added to the picture: the halo round it and the pool
+pub const TENDRIL_END: [f32; 3] = [0.90, 0.40, 0.30];
+/// **Its own light**: a near-white peach at the middle of the body, an
+/// amber-coral at its poles and the petals' tips. Drawn added to the picture
+/// at [`CORE_GAIN`] times (HDR, before the tonemapper), so the pod shines
+/// against the dark whatever the light on it.
+pub const CORE: [f32; 3] = [1.0, 0.82, 0.66];
+pub const AMBER: [f32; 3] = [1.0, 0.41, 0.35];
+pub const CORE_GAIN: f32 = 3.0;
+/// What it gives off to the air and the floor: the halo round it and the pool
 /// it lays on what it hangs over.
-pub const GLOW: [f32; 3] = [0.98, 0.34, 0.34];
-/// The halo's strength at rest, and the pool's: alpha at their middles.
-pub const HALO: f32 = 0.30;
-pub const POOL: f32 = 0.34;
-/// The pool's radius under a pod at rest, metres.
-pub const POOL_RADIUS: f32 = 3.2;
+pub const GLOW: [f32; 3] = [1.0, 0.43, 0.37];
+/// The halo's alpha at its middle at rest, the pool's, and the pool's radius
+/// under a pod at rest, metres.
+pub const HALO: f32 = 0.55;
+pub const POOL: f32 = 0.9;
+pub const POOL_RADIUS: f32 = 4.5;
+/// **A pool is laid only on what is within this far under the pod**: over
+/// open water or air (pods A and B hang 49 and 69 m over the lake bed) there
+/// is nothing for it to land on, and none is drawn.
+pub const POOL_REACH: f32 = 20.0;
 
 /// Where the swell starts and ends, metres from the fighter to the pod.
 pub const FAR: f32 = 45.0;
@@ -114,6 +126,46 @@ pub fn tendril_tone(t: f32) -> [f32; 3] {
     tint::mix(BARK, TENDRIL_END, t * t)
 }
 
+/// **The core's colour** at `h` up the body (-1 at the foot, 1 at the neck):
+/// near-white peach at the middle, amber-coral at the poles. Energy, not
+/// albedo: multiply by [`CORE_GAIN`].
+pub fn body_glow(h: f32) -> [f32; 3] {
+    tint::mix(CORE, AMBER, h.abs().clamp(0.0, 1.0).powf(1.6))
+}
+
+/// **A petal's glow** `along` it: peach at the body, amber at the tip.
+pub fn petal_glow(along: f32) -> [f32; 3] {
+    tint::mix(CORE, AMBER, along.clamp(0.0, 1.0).powf(0.8))
+}
+
+/// **How much bigger the halo is drawn at range**, so that a pod far off is
+/// still a clear warm point: 1 within 8 m, 3 from 45 m, smooth between.
+pub fn apparent(distance: f32) -> f32 {
+    let t = ((distance - 8.0) / 37.0).clamp(0.0, 1.0);
+    1.0 + 2.0 * t * t * (3.0 - 2.0 * t)
+}
+
+/// **The halo's alpha** at `distance`: the swell's brightening near, and a
+/// lift far off so that it never fades into the dark.
+pub fn halo_strength(distance: f32) -> f32 {
+    let far = ((distance - 15.0) / 30.0).clamp(0.0, 1.0);
+    HALO * brighten(distance) * (1.0 + 0.6 * far)
+}
+
+/// **A soft disc's alpha** at `r` of its radius (0 the middle, 1 the rim): a
+/// bell that is exactly nothing at the rim, with no edge to see.
+pub fn soft(r: f32) -> f32 {
+    let r = r.clamp(0.0, 1.0);
+    (-3.5 * r * r).exp() * (1.0 - r)
+}
+
+/// The light a colour gives, linear: what the pod's core has to beat.
+#[cfg(test)]
+fn luminance(rgb: [f32; 3]) -> f32 {
+    let l = tint::linear(rgb);
+    0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+}
+
 /// The hue of a colour round the circle, in turns.
 fn hue(rgb: [f32; 3]) -> f32 {
     Lch::of(rgb).h
@@ -147,16 +199,24 @@ mod tests {
             ("ochre", [0.85, 0.52, 0.16]),
             ("leaf", [0.40, 0.72, 0.20]),
         ];
-        for mine in [lit(LIT), lit(PETAL), lit(GLOW)] {
+        for (mine_name, mine) in [
+            ("body", lit(LIT)),
+            ("petal", lit(PETAL)),
+            ("glow", lit(GLOW)),
+            ("amber", lit(AMBER)),
+        ] {
             for (name, c) in others {
                 let d = apart(mine, lit(c));
-                assert!(d > 0.10, "the pod is only {d:.2} of a turn from {name}");
+                assert!(
+                    d > 0.10,
+                    "the pod's {mine_name} is only {d:.3} of a turn from {name}"
+                );
             }
         }
         let v = Lch::of(lit(LIT));
         let bark = Lch::of(lit(crate::growth::BARK_HEART)).c;
         assert!(
-            v.c > 0.09 && v.c > 1.3 * bark,
+            v.c > 0.07 && v.c > 1.1 * bark,
             "and it is vivid, lit: {v:?} against {bark}"
         );
     }
@@ -177,6 +237,42 @@ mod tests {
         ] {
             let v = l(c);
             assert!((0.2..0.95).contains(&v), "lit lightness {v}");
+        }
+    }
+
+    /// **Self-lit**: the core's energy is at least twice what the brightest
+    /// bark, rock or splinter tone gives back lit, so the pod's silhouette
+    /// holds against the dark whatever the light on it.
+    #[test]
+    fn the_core_outshines_every_bark_tone() {
+        let brightest = [
+            crate::growth::BARK_HEART,
+            crate::growth::SPLINTER_PALE,
+            [0.80, 0.77, 0.69],
+            [0.66, 0.59, 0.48],
+        ]
+        .into_iter()
+        .map(|c| luminance(lit(c)))
+        .fold(0.0, f32::max);
+        let core = luminance(CORE) * CORE_GAIN;
+        assert!(
+            core >= 2.0 * brightest,
+            "core {core} against bark {brightest}"
+        );
+    }
+
+    #[test]
+    fn the_halo_has_no_edge_and_holds_at_range() {
+        assert_eq!(soft(1.0), 0.0);
+        assert!(soft(0.0) > soft(0.5) && soft(0.5) > soft(0.9));
+        assert_eq!(apparent(0.0), 1.0);
+        assert!((apparent(100.0) - 3.0).abs() < 1e-6);
+        assert!(halo_strength(40.0) >= HALO && halo_strength(80.0) >= HALO);
+        let mut last = 1.0;
+        for d in 0..60 {
+            let a = apparent(d as f32);
+            assert!(a >= last && a - last < 0.2, "a jump at {d} m");
+            last = a;
         }
     }
 

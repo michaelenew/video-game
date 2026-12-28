@@ -40,12 +40,7 @@ const PETAL: (f32, f32) = (2.1, 0.75);
 /// still a bough.
 const BOUGH_REACH: f32 = 20.0;
 /// How far above the floor the pool lies.
-const FLOOR_LIFT: f32 = 0.06;
-
-fn lin(c: [f32; 3], a: f32) -> [f32; 4] {
-    let l = look::tint::linear(c);
-    [l[0], l[1], l[2], a]
-}
+const FLOOR_LIFT: f32 = 0.15;
 
 /// **The body**: a round lantern with a neck, shaded smoothly from its lit
 /// top to its shade, ribbed, with a soft rim.
@@ -73,6 +68,18 @@ fn body() -> Mesh {
     kit.build()
 }
 
+/// A point on a petal turned `yaw` about the pod: `t` along it (0 at the
+/// waist, 1 at the tip), `across` it (-1 to 1), flaring down and out.
+fn petal_point(yaw: f32, t: f32, across: f32) -> Vec3 {
+    let (s, c) = yaw.sin_cos();
+    let out = 0.55 + PETAL.0 * t * 0.8;
+    let y = -0.15 - PETAL.0 * t * 0.55
+        + 0.35 * (t * 3.1).sin().max(0.0)
+        + if across == 0.0 { 0.06 } else { 0.0 };
+    let wide = PETAL.1 * (std::f32::consts::PI * t.powf(0.8)).sin().max(0.04);
+    Vec3::new(c * out - s * wide * across, y, s * out + c * wide * across)
+}
+
 /// **The fringe**: `PETALS` leaves flaring down and out from the waist, each
 /// a strip of rows and three columns (edge, vein, edge), toned across and
 /// along.
@@ -81,17 +88,11 @@ fn fringe() -> Mesh {
     let rows = 5;
     for p in 0..PETALS {
         let yaw = p as f32 / PETALS as f32 * std::f32::consts::TAU;
-        let (s, c) = yaw.sin_cos();
         let grid = |r: usize, col: usize| {
             let t = r as f32 / (rows - 1) as f32;
             let across = col as f32 - 1.0;
-            let out = 0.55 + PETAL.0 * t * 0.8;
-            let y = -0.15 - PETAL.0 * t * 0.55
-                + 0.35 * (t * 3.1).sin().max(0.0)
-                + if col == 1 { 0.06 } else { 0.0 };
-            let wide = PETAL.1 * (std::f32::consts::PI * t.powf(0.8)).sin().max(0.04);
             (
-                Vec3::new(c * out - s * wide * across, y, s * out + c * wide * across),
+                petal_point(yaw, t, across),
                 look::pod::petal_tone(t, across),
             )
         };
@@ -190,30 +191,152 @@ fn tendril_of(pod: usize, toward: Vec3) -> Mesh {
     tendril(&pts, 0.012, 0.055, (0.45, 1.0))
 }
 
-/// **The glow round a pod**: three crossing soft discs, for blending in `Add`.
-fn halo() -> Mesh {
-    let mut kit = Kit::new();
-    let core = lin(look::pod::GLOW, 1.0);
-    let centre = Vec3::Y * 0.2;
-    for (u, v) in [(Vec3::X, Vec3::Z), (Vec3::X, Vec3::Y), (Vec3::Z, Vec3::Y)] {
-        let ring: [Vec3; 12] = std::array::from_fn(|k| {
-            let t = std::f32::consts::TAU * k as f32 / 12.0;
-            centre + (u * t.cos() + v * t.sin()) * 2.6
-        });
-        kit.halo(centre, &ring, core);
+/// A mesh built vertex by vertex: positions, normals and colours with alpha,
+/// which the glow meshes need and `Kit` (alpha one) does not give.
+#[derive(Default)]
+struct Raw {
+    p: Vec<[f32; 3]>,
+    n: Vec<[f32; 3]>,
+    c: Vec<[f32; 4]>,
+    i: Vec<u32>,
+}
+
+impl Raw {
+    fn vertex(&mut self, at: Vec3, n: Vec3, c: [f32; 4]) -> u32 {
+        self.p.push(at.to_array());
+        self.n.push(n.to_array());
+        self.c.push(c);
+        self.p.len() as u32 - 1
     }
-    kit.build()
+
+    fn quad(&mut self, v: [u32; 4]) {
+        self.i.extend([v[0], v[1], v[2], v[0], v[2], v[3]]);
+    }
+
+    /// **A soft disc** about `centre` in the plane of `u` and `v` (unit
+    /// vectors), `radius` wide: rings of falling alpha (`look::pod::soft`),
+    /// exactly nothing at the rim, in `rgb` (energy).
+    fn disc(
+        &mut self,
+        centre: Vec3,
+        (u, v): (Vec3, Vec3),
+        radius: f32,
+        rings: usize,
+        rgb: [f32; 3],
+    ) {
+        let n = u.cross(v);
+        let segs = 12;
+        let at = |r: f32, k: usize| {
+            let t = std::f32::consts::TAU * k as f32 / segs as f32;
+            centre + (u * t.cos() + v * t.sin()) * (r * radius)
+        };
+        let mid = self.vertex(centre, n, [rgb[0], rgb[1], rgb[2], look::pod::soft(0.0)]);
+        let mut last: Vec<u32> = Vec::new();
+        for ring in 1..=rings {
+            let r = ring as f32 / rings as f32;
+            let a = look::pod::soft(r);
+            let now: Vec<u32> = (0..segs)
+                .map(|k| self.vertex(at(r, k), n, [rgb[0], rgb[1], rgb[2], a]))
+                .collect();
+            for k in 0..segs {
+                let k1 = (k + 1) % segs;
+                if ring == 1 {
+                    self.i.extend([mid, now[k], now[k1]]);
+                } else {
+                    self.quad([last[k], now[k], now[k1], last[k1]]);
+                }
+            }
+            last = now;
+        }
+    }
+
+    fn build(self) -> Mesh {
+        Mesh::new(
+            bevy::render::mesh::PrimitiveTopology::TriangleList,
+            bevy::render::render_asset::RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.p)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.n)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.c)
+        .with_inserted_indices(bevy::render::mesh::Indices::U32(self.i))
+    }
+}
+
+/// An energy colour for a vertex: linear, times the core's gain.
+fn energy(c: [f32; 3], gain: f32) -> [f32; 3] {
+    let l = look::tint::linear(c);
+    [l[0] * gain, l[1] * gain, l[2] * gain]
+}
+
+/// **The pod's own light**: the body and the fringe drawn again, added to the
+/// picture and unlit, in the core's colour at its gain -- near-white peach at
+/// the body's middle, amber-coral at its poles and the petals' tips. This is
+/// what holds the silhouette against the dark. The material is the crystals'
+/// halo material, already warmed.
+fn core() -> Mesh {
+    let mut raw = Raw::default();
+    let round = 12;
+    let g = look::pod::CORE_GAIN;
+    for k in 0..BODY.len() - 1 {
+        for i in 0..round {
+            let vert = |raw: &mut Raw, k: usize, i: usize| {
+                let (r, y) = BODY[k];
+                let t = i as f32 / round as f32 * std::f32::consts::TAU;
+                let at = Vec3::new(t.cos() * r, y, t.sin() * r) * 1.03;
+                let c = energy(look::pod::body_glow((y - 0.1) / 1.0), g);
+                raw.vertex(at, at.normalize_or(Vec3::Y), [c[0], c[1], c[2], 1.0])
+            };
+            let q = [
+                vert(&mut raw, k, i),
+                vert(&mut raw, k, i + 1),
+                vert(&mut raw, k + 1, i + 1),
+                vert(&mut raw, k + 1, i),
+            ];
+            raw.quad(q);
+        }
+    }
+    let rows = 5;
+    for p in 0..PETALS {
+        let yaw = p as f32 / PETALS as f32 * std::f32::consts::TAU;
+        let mut last: Option<[u32; 2]> = None;
+        for r in 0..rows {
+            let t = r as f32 / (rows - 1) as f32;
+            let c = energy(look::pod::petal_glow(t), g);
+            let now = [-1.0, 1.0].map(|across| {
+                let at = petal_point(yaw, t, across * 0.8) + Vec3::Y * 0.03;
+                raw.vertex(at, Vec3::Y, [c[0], c[1], c[2], 1.0])
+            });
+            if let Some(l) = last {
+                raw.quad([l[0], l[1], now[1], now[0]]);
+            }
+            last = Some(now);
+        }
+    }
+    raw.build()
+}
+
+/// **The glow round a pod**: two soft discs crossing upright, so one always
+/// faces the camera whichever way it looks. Falling alpha, nothing at the rim.
+fn halo() -> Mesh {
+    let mut raw = Raw::default();
+    let centre = Vec3::Y * 0.2;
+    for axes in [(Vec3::X, Vec3::Y), (Vec3::Z, Vec3::Y)] {
+        raw.disc(centre, axes, 2.6, 4, energy(look::pod::GLOW, 1.0));
+    }
+    raw.build()
 }
 
 /// **The pool on the floor under a pod**, one metre in radius at rest, flat.
 fn pool() -> Mesh {
-    let mut kit = Kit::new();
-    let ring: [Vec3; 16] = std::array::from_fn(|k| {
-        let t = std::f32::consts::TAU * k as f32 / 16.0;
-        Vec3::new(t.cos(), 0.0, t.sin())
-    });
-    kit.halo(Vec3::ZERO, &ring, lin(look::pod::GLOW, 1.0));
-    kit.build()
+    let mut raw = Raw::default();
+    raw.disc(
+        Vec3::ZERO,
+        (Vec3::X, Vec3::Z),
+        1.0,
+        5,
+        energy(look::pod::GLOW, 1.5),
+    );
+    raw.build()
 }
 
 /// One pod as drawn: which, how far under it the floor is (found from the
@@ -228,6 +351,10 @@ struct Pod {
 /// The fringe of one.
 #[derive(Component)]
 struct Fringe;
+
+/// The halo of one, drawn bigger at range.
+#[derive(Component)]
+struct Halo;
 
 /// The tendril of pod `k`: a fixed mesh in the pod's home frame.
 #[derive(Component)]
@@ -254,11 +381,12 @@ fn hang(
             ..Paint::white()
         }),
     );
-    let (body, fringe, halo, pool) = (
+    let (body, fringe, halo, pool, bright) = (
         meshes.add(body()),
         meshes.add(fringe()),
         meshes.add(halo()),
         meshes.add(pool()),
+        meshes.add(core()),
     );
     // The crystals' own: unlit, added to the picture, unfogged.
     let glow = |a: f32| StandardMaterial {
@@ -269,6 +397,7 @@ fn hang(
         fog_enabled: false,
         ..default()
     };
+    let shine = standard.add(glow(1.0));
     for k in 0..PODS.len() {
         let home = place(k, sim::V3::ZERO);
         let halo_glow = standard.add(glow(look::pod::HALO));
@@ -291,7 +420,13 @@ fn hang(
                     MeshMaterial3d(both.clone()),
                     Transform::default(),
                 ));
-                p.spawn((Mesh3d(halo.clone()), MeshMaterial3d(halo_glow)));
+                p.spawn((Mesh3d(bright.clone()), MeshMaterial3d(shine.clone())));
+                p.spawn((
+                    Halo,
+                    Mesh3d(halo.clone()),
+                    MeshMaterial3d(halo_glow),
+                    Transform::default(),
+                ));
             });
         commands.spawn((
             Tendril(k),
@@ -345,15 +480,36 @@ fn show(
     mut pods: Query<(&Pod, &mut Transform, &mut Visibility, &Children)>,
     mut fringes: Query<
         &mut Transform,
-        (With<Fringe>, Without<Pod>, Without<Pool>, Without<Tendril>),
+        (
+            With<Fringe>,
+            Without<Halo>,
+            Without<Pod>,
+            Without<Pool>,
+            Without<Tendril>,
+        ),
+    >,
+    mut halos: Query<
+        &mut Transform,
+        (
+            With<Halo>,
+            Without<Fringe>,
+            Without<Pod>,
+            Without<Pool>,
+            Without<Tendril>,
+        ),
     >,
     mut tendrils: Query<
         (&Tendril, &mut Transform, &mut Visibility),
-        (Without<Pod>, Without<Pool>, Without<Fringe>),
+        (Without<Pod>, Without<Pool>, Without<Fringe>, Without<Halo>),
     >,
     mut pools: Query<
         (&mut Pool, &mut Transform, &mut Visibility),
-        (Without<Pod>, Without<Tendril>),
+        (
+            Without<Pod>,
+            Without<Tendril>,
+            Without<Fringe>,
+            Without<Halo>,
+        ),
     >,
 ) {
     let w = &sim.cur;
@@ -387,6 +543,10 @@ fn show(
         at.rotation = turn;
         at.scale = Vec3::splat(size);
         for kid in kids.iter() {
+            if let Ok(mut t) = halos.get_mut(kid) {
+                // Bigger the further off it is, so it stays a clear point.
+                t.scale = Vec3::splat(look::pod::apparent(near) / size);
+            }
             if let Ok(mut t) = fringes.get_mut(kid) {
                 t.scale = Vec3::new(
                     1.0 + 0.12 * flutter,
@@ -395,11 +555,7 @@ fn show(
                 );
             }
         }
-        strength(
-            &mut materials,
-            &pod.halo,
-            look::pod::HALO * look::pod::brighten(near),
-        );
+        strength(&mut materials, &pod.halo, look::pod::halo_strength(near));
     }
     for (tendril, mut at, mut seen) in &mut tendrils {
         seen.set_if_neq(if ripe(tendril.0) {
@@ -412,7 +568,9 @@ fn show(
     let terrain = (w.frame % 90 == 0).then(|| w.terrain());
     for (mut pool, mut at, mut seen) in &mut pools {
         let k = pool.k;
-        seen.set_if_neq(if ripe(k) {
+        // Only where there is something within reach under the pod to land on.
+        let lands = pool.drop.is_some_and(|d| d <= look::pod::POOL_REACH);
+        seen.set_if_neq(if ripe(k) && lands {
             Visibility::Inherited
         } else {
             Visibility::Hidden
