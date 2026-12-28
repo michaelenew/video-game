@@ -1745,7 +1745,7 @@ scalars! {
     // also fed it the brackenmaw trophy and nothing happened").
     MorphSwell,       "Morph", "All it has eaten swells a morph by at most (size slider)",     Fixed, 0, fx(1,4);
     MorphSwellHalf,   "Morph", "Half that swelling is reached at this much creature eaten (m)", Fixed, fx(1,1), fx(60,1);
-    // **The first class** (`World::may_step_up`): how near the broken rock by
+    // **The first class** (`World::may_advance`): how near the broken rock by
     // the top of the Underfall's climb a Novice stands to take it. Appended,
     // as every knob above is.
     SalvageTopReach,      "Salvage",  "A Novice takes a class from within this of the top's rock (m)", Fixed, fx(1,1), fx(10,1);

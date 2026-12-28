@@ -166,7 +166,7 @@ impl Carry {
     };
 
     /// **A seat that was a Recruit and has taken a class** at the top of the
-    /// climb ([`World::stepped_up`]): the weapon's two bits all set, which no
+    /// climb ([`World::advance_class`]): the weapon's two bits all set, which no
     /// weapon is, so a second waking word cannot make a Recruit of it again.
     /// No bytes of its own.
     pub const GRADUATED: Carry = Carry {
@@ -491,6 +491,8 @@ impl World {
         )
     }
 
+    /// NOT AN ADVANCEMENT: the start (`crate::advance`).
+    ///
     /// **Seat `i` is a Recruit**: the class ([`Class::Recruit`], cast in place
     /// if it was another's) and empty hands. What waking is, without the wreck;
     /// a seat that is a Recruit already, or has stepped up, is left as it is.
@@ -535,36 +537,6 @@ impl World {
             let at = self.wreck_at(spot);
             self.lay(Item::Gear(piece), at);
         }
-    }
-
-    /// **Whether seat `i` may take its first class here**: a Novice, on its
-    /// feet and alive, at the top of the Underfall's climb, on the lid or on
-    /// the broken rock, within [`t::salvage_top_reach`] of that rock
-    /// (`underfall::step_up`).
-    pub fn may_step_up(&self, i: usize) -> bool {
-        let Some(p) = self.players.get(i) else {
-            return false;
-        };
-        if p.class != Class::Recruit || p.health <= 0 || !p.grounded {
-            return false;
-        }
-        crate::underfall::is(self.arena)
-            && crate::underfall::step_up::at_the_stop(
-                p.pos.add(self.map_origin()),
-                t::salvage_top_reach(),
-            )
-    }
-
-    /// **Seat `i` becomes `class`** (`Destination::Become`), or nothing
-    /// happens: it may not here ([`World::may_step_up`]), or the class is not
-    /// one of the movers. The Novice's weapon, armour and salves stay behind;
-    /// the body keeps its share of health and its morph.
-    pub(crate) fn stepped_up(&mut self, i: usize, class: crate::Class) {
-        if !self.may_step_up(i) || !crate::class::MOVERS.contains(&class) {
-            return;
-        }
-        self.recast_in_place(i, class);
-        self.players[i].kit = Carry::GRADUATED;
     }
 
     /// **The piece of the wreck nearest seat `i`** within [`t::salvage_reach`]

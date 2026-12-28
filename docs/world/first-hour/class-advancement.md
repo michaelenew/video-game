@@ -83,7 +83,9 @@ commit 1). No byte is added to the snapshot.
    Recruit's mantis memory code differs (no test sees it).
    Novice tests re-pinned. The largest step: about 260 references. **Proof it is done:** a search shows no
    `is_novice` or `novice` reading left that means "a recruit" (the count goes in the report).
-3. **The advancement table.** `World::advance` replaces `may_step_up`/`stepped_up`; the Underfall's stop is the
+3. **The advancement table.** BUILT 2026-12-28 on `claude/world-systems-recruit` (`crates/sim/src/advance.rs`,
+   `tests/advance.rs`); the method is `World::advance_class` because `World::advance` is the frame step, with
+   `may_advance` and `can_advance` beside it. `World::advance_class` replaces `may_step_up`/`stepped_up`; the Underfall's stop is the
    first row. The table is shaped `from class, to class, where, keeps`, so a subclass is one more row.
    **It is the only place a class change is allowed from:** Tab rotation in dev, the wire's `Become` and the fire
    all go through `World::advance`, or are stated as developer tools. Medium.
