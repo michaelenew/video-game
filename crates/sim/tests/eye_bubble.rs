@@ -178,7 +178,7 @@ fn letting_out_never_brings_the_eye_within_the_bubble_of_the_floor() {
             let standing = f(Fx::from_raw(sim::oven::view(
                 sim::oven::ViewKnob::EyeStanding,
             )));
-            let kept = standing + (bubble() - standing) * (c as f32 / bubble()).min(1.0);
+            let kept = standing + (bubble() - standing) * (c / bubble()).min(1.0);
             // Where the zones' own eye was already lower (a body hanging just
             // off the floor, looking up), it stays where the zones put it.
             assert!(

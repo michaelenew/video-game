@@ -89,18 +89,6 @@ const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
 const SENT: Mark = Mark::of(Click::Right, Use::Tap);
 const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
 
-/// A tall one: seen over a wall.
-const fn post(marks: &'static [Mark], x: i32, z: i32) -> Target {
-    Target {
-        at: [x, 40, z],
-        size: [90, 250],
-        marks,
-        blows: 1,
-        mend: 0,
-        wave: 0,
-    }
-}
-
 /// One blade, one blade, the cut.
 const fn marked(x: i32, z: i32) -> Target {
     Target {

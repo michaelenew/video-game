@@ -691,9 +691,9 @@ pub fn rest(g: &Genome) -> Drive {
     let mut d = Drive::STILL;
     d.neck_yaw = rng.unit().mul(fx(1, 30)).mul(lead);
     d.tail_yaw = rng.unit().mul(fx(1, 40)).mul(lead.neg());
-    for i in 0..STATIONS {
-        d.feet[i][0].forward = fx(-1, 16).mul(lead);
-        d.feet[i][1].forward = fx(1, 16).mul(lead);
+    for feet in d.feet.iter_mut().take(STATIONS) {
+        feet[0].forward = fx(-1, 16).mul(lead);
+        feet[1].forward = fx(1, 16).mul(lead);
     }
     d
 }

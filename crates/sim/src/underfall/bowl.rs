@@ -529,6 +529,9 @@ pub const FORD_LOWER: [(i32, i32, i32, i32); 2] =
 /// The river's water over its bed, and over each ford, centimetres.
 pub const DEPTH: i32 = 100;
 pub const FORD_DEPTHS: (i32, i32) = (30, 35);
+/// A mound's two ends (`x, z` each), its two radii and its two heights.
+pub type Mound = (i32, i32, i32, i32, i32, i32, i32, i32);
+
 /// **The mounds**, long ones (`land::ridge`), `(x0, z0, x1, z1, radius0,
 /// radius1, height0, height1)`: the masses on the ridges; the broad ones that
 /// make the floor fall to the fall's hole; the swells, broad and low, their
@@ -537,7 +540,7 @@ pub const FORD_DEPTHS: (i32, i32) = (30, 35);
 /// under what stands on the grass, so that it keeps its level place. The land
 /// **sums** them all, so two ends that would meet are drawn apart by about half
 /// a radius each.
-pub const MOUNDS: [(i32, i32, i32, i32, i32, i32, i32, i32); 542] = [
+pub static MOUNDS: [Mound; 542] = [
     (761, -27728, 761, -27728, 8220, 8220, 1534, 1534),
     (-4408, -26857, -4408, -26857, 6726, 6726, 427, 427),
     (7121, -23653, 7121, -23653, 4698, 4698, 768, 768),
@@ -1927,6 +1930,9 @@ fn slabs(land: &Land, x: (Fx, Fx), z: (Fx, Fx), out: &mut Vec<Solid>) {
 /// on a seam has ground under it (a box covers what is strictly inside it).
 const LAP: Fx = Fx::ratio(1, 50);
 
+/// A run of equal cuts: from and to along `z`, and its spans along `x`.
+type Run = (Fx, Fx, Vec<(Fx, Fx)>);
+
 /// **What carries the grass where the land is absent**: [`rim_boxes`], and a
 /// cap over every bit of the pit's roof inside a row's open span, up to the
 /// ground. So what was rock from above is ground at the grass's height, and
@@ -1956,7 +1962,7 @@ pub fn cover(land: &Land) -> Vec<Solid> {
         cuts.sort_unstable_by_key(|v| v.raw());
         cuts.dedup();
         // The roof's spans along `x` in each cut, a run of equal cuts as one.
-        let mut run: Option<(Fx, Fx, Vec<(Fx, Fx)>)> = None;
+        let mut run: Option<Run> = None;
         let mut done = Vec::new();
         for w in cuts.windows(2) {
             let mut spans: Vec<(Fx, Fx)> = here

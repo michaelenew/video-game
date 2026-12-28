@@ -106,6 +106,17 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
 
+- **THE OBJECTIVE (2026-12-27): "We need the first hour of gameplay complete and tight, that is our objective right
+  now, and everything including and after the 'recruit...' is the first hour of gameplay."** What is paused is only
+  the intro scene, "as in everything before 'recruit, you're alive. Good'". "The class choice is after that, as is
+  the monster under the underfall that is part of gameplay."
+- **The recruit is its own class** (2026-12-27): "The recruit is its own class, otherwise this turns to spaghetti.
+  Code and concept need to be 1:1, and the game needs a proper system for changing one class to another (class
+  advancement is this, the progression is not arbitrary)."
+- **Room on the network for more classes** (2026-12-27): "Add a little extra room in the network for classes. It
+  will be needed when and if we tackle subclasses." OWED by the engine seat ([engine/open-work.md](engine/open-work.md)).
+- **The class is chosen at the top of the waterfall** (2026-12-27): "Yes I do want class choice at the top of the
+  waterfall".
 - **THE CURRENT GOAL (2026-12-27): the first hunt and the training courses, then playtest.** "let's get the first
   hunt and the first few training courses done ... then I think we can reasonably turn it loose for playtest to see
   how it lands, so we've got the intro to the classes and the first of the core cycle of the hunts in place."
@@ -130,6 +141,10 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The first hunt** is "the player's license to go explore"; its quarry is generated, "a generic
   and simple exemplar fight", with a few smaller ones of its kind around. The owner's pick of
   2026-12-27 is seed 33:5 ("between a dinosaur and a mantis").
+  Its look, in the owner's words: "looks better with the frill all the way around. It reads more triceratops";
+  the eyes "aren't on the frill"; the head "a little lower so the frill is vertical. This is a charging beast so
+  give it horns. Its shoulders are large but its hind legs are smaller, like a buffalo or something that digs,
+  implying it may (may) rear and slam too. Other than that, I think it looks fine for a first cut" (2026-12-28).
 - **Generated animals in open daylight** should lose the insect and spider forms, which "read
   strange" there and "feel repetitive more quickly"; a review to cluster like animals and add
   missing body types (lizards, crocodilians, moles) is owed "at some point" (2026-12-27).

@@ -278,14 +278,14 @@ pub fn leaving(k: usize) -> ((i32, i32, i32), i32) {
     // two of the rests are two stones grown together.
     let mut out = 0;
     for far in (0..1500).step_by(5) {
-        let x = r.at.0 + (dir.x.raw() as i64 * far as i64 >> 16) as i32;
-        let z = r.at.1 + (dir.z.raw() as i64 * far as i64 >> 16) as i32;
+        let x = r.at.0 + ((dir.x.raw() as i64 * far as i64) >> 16) as i32;
+        let z = r.at.1 + ((dir.z.raw() as i64 * far as i64) >> 16) as i32;
         if STONES.iter().any(|s| s.top == r.top && s.covers((x, z))) {
             out = far;
         }
     }
-    let at = |from: i32, d: Fx| from + (d.raw() as i64 * out as i64 >> 16) as i32;
-    let yaw = ((turns.raw() & 0xFFFF) as i64 * 1000 >> 16) as i32;
+    let at = |from: i32, d: Fx| from + ((d.raw() as i64 * out as i64) >> 16) as i32;
+    let yaw = (((turns.raw() & 0xFFFF) as i64 * 1000) >> 16) as i32;
     ((at(r.at.0, dir.x), r.top, at(r.at.1, dir.z)), yaw)
 }
 

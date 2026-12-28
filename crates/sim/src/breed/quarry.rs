@@ -450,7 +450,7 @@ impl Tail {
             Doing::Under | Doing::Burst | Doing::Dive | Doing::Sinks | Doing::Dead
         );
         let p = flat_points(self);
-        let most = (t::quarry_climbs().mul(crate::DT).raw() * OVER >> 16).max(1);
+        let most = ((t::quarry_climbs().mul(crate::DT).raw() * OVER) >> 16).max(1);
         for (over, u) in self.over.iter_mut().zip([MIDDLE, Fx::ONE]) {
             let want = if up {
                 let under = along(&p, u);
@@ -459,7 +459,7 @@ impl Tail {
                 Fx::ZERO
             };
             // Up to the next step of what it is kept in, so never sunk in.
-            let want = (want.raw() * OVER + 0xFFFF >> 16).min(i8::MAX as i32);
+            let want = ((want.raw() * OVER + 0xFFFF) >> 16).min(i8::MAX as i32);
             let by = (want - *over as i32).clamp(-most, most);
             *over = (*over as i32 + by) as i8;
         }
@@ -1070,7 +1070,7 @@ pub fn workable(l: &Live, from: V3) -> Option<usize> {
 /// where a blow of its will come down on a ridge.
 pub fn laid_over(l: &Live, lift: Fx) -> Live {
     let mut tail = Tail::of(l);
-    let kept = (lift.max(Fx::ZERO).raw() * OVER >> 16).min(i8::MAX as i32);
+    let kept = ((lift.max(Fx::ZERO).raw() * OVER) >> 16).min(i8::MAX as i32);
     tail.over = [kept as i8; 2];
     let mut l = *l;
     tail.keep(&mut l);

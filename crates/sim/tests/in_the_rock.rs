@@ -378,7 +378,7 @@ fn run(kind: usize, way: Way, seed: i32, frames: i32) -> Tally {
         w.players[0].health = sim::state::max_health();
         let full = w.players[0].health;
         w.advance([Input::new(0)]);
-        out.hurt += full as i32 - w.players[0].health as i32;
+        out.hurt += full - w.players[0].health;
         let Some(slot) = w.bred.slot_of(kind) else {
             last = None;
             continue;

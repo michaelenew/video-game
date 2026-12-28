@@ -8,7 +8,7 @@ use crate::fixed::Fx;
 use crate::harrow::{Kind, Row};
 use crate::math::V3;
 
-use Material::{Ash, Rock, Sand, Stone, Wood};
+use Material::{Ash, Rock, Sand, Wood};
 
 /// A thing standing turned: its middle, half its length and half its width,
 /// from and to what height, and the way its length points in degrees from +x

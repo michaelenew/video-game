@@ -36,8 +36,9 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 ## 3. Owed: agreed or asked for by the owner, no order
 
 - **The creature moves under the earth as the player crosses the Underfall** (the owner, 2026-12-27; NOT BUILT in
-  the Underfall; NEXT after the first hunt and the courses: "another piece we need to bring in after the first hunt
-  and courses are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
+  the Underfall; part of the first hour, which is the objective: "the monster under the underfall that is part of gameplay";
+  in order after the first hunt and the courses: "another piece we need to bring in after the first hunt and courses
+  are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
   through carved new hills into the terrain". The parts exist behind developer switches for the paused intro
   (`--quarry`, `--heave`: [first-hour/intro-scene.md](first-hour/intro-scene.md)); nothing places them in the
   Underfall, and what is built cracks ground into plates along a fixed line, it does not raise a new hill.

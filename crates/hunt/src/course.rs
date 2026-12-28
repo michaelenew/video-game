@@ -508,7 +508,7 @@ impl Runner {
         );
         let far = flat.flat_len();
         // In reach of something? Looked at every few frames.
-        if far.raw() < Fx::from_int(14).raw() && w.frame.is_multiple_of(3) {
+        if far.raw() < Fx::from_int(14).raw() && w.frame % 3 == 0 {
             let mark = self.mark_of(w, i);
             let mut best: Option<(i32, Gesture)> = None;
             for g in self.gestures(now.course.class, mark) {
@@ -543,7 +543,7 @@ impl Runner {
         } else if far.raw() > Fx::ratio(12, 10).raw() {
             bits |= Input::W;
         }
-        if w.frame.is_multiple_of(20) {
+        if w.frame % 20 == 0 {
             let moved = p.pos.sub(self.was).flat_len();
             self.stuck = if moved.raw() < Fx::ONE.raw() && bits != 0 {
                 self.stuck + 1
@@ -559,7 +559,7 @@ impl Runner {
                 bits |= Input::SPACE;
             }
             if self.stuck > 2 {
-                bits |= if (self.stuck / 4).is_multiple_of(2) {
+                bits |= if (self.stuck / 4) % 2 == 0 {
                     Input::A
                 } else {
                     Input::D

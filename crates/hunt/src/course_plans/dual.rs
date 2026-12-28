@@ -44,7 +44,6 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
     }
 }
 
-const AHEAD: [i32; 3] = [3000, 100, 0];
 const L: u16 = Input::W | Input::LEFT;
 const R: u16 = Input::W | Input::RIGHT;
 const UP: u16 = Input::W | Input::SPACE;
@@ -101,7 +100,6 @@ const LIGHT: [super::Step; 18] = [
 const M: u16 = Input::W | Input::MIDDLE;
 // The holds: no walking in them.
 const MH: u16 = Input::MIDDLE;
-const LH: u16 = Input::LEFT;
 const RH: u16 = Input::RIGHT;
 const W: u16 = Input::W;
 

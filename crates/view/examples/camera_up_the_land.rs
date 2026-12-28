@@ -29,8 +29,9 @@ fn main() {
     let (g, o) = (w.terrain(), w.map_origin());
     let relief =
         |x: f32, z: f32| f(g.relief_at(sim::atlas::lower_land(fx(x).sub(o.x), fx(z).sub(o.z))));
-    // (name, stands: x, z, yaw)
-    let mut kinds: [(&str, Vec<(f32, f32, f32)>); 3] = [
+    /// Where a fighter stands and which way he faces: x, z, yaw.
+    type Stand = (f32, f32, f32);
+    let mut kinds: [(&str, Vec<Stand>); 3] = [
         ("level", Vec::new()),
         ("facing up a slope", Vec::new()),
         ("facing down a slope", Vec::new()),
