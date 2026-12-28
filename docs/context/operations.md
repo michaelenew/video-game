@@ -39,6 +39,7 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 | `./scripts/screenshot.sh [out.png] [seconds]` | Headless screenshot (`SHOT_FRAME=N`, `DEBUG_OVERLAY=1`). Use for hand-over pictures. TRAP (2026-12-28): on a container whose processor has `avx512_vnni` but no `avx_vnni` the software graphics driver dies with an illegal instruction and no picture can be taken; `./scripts/setup-tools.sh shot` says so. Mesa has no CPU override and the image's SwiftShader cannot draw to a window; ask for another container. |
 | `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...' [args]` | Several places from one game start, for looking only. |
 | `./scripts/reel.sh <name> <display> <frames> <interval> [VAR=v] -- [args]` | Frames, a GIF and a contact sheet. |
+| `python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N]` | Timestamped chronological frames for visual QA; GIF labels follow encoded delays, video labels use ffprobe presentation timestamps. Frame ranges are zero-based and end-exclusive. |
 | `./scripts/profile.sh [log] [seconds] [args]` | Frame cost under a software GPU. |
 | `./scripts/web-smoke.sh [--full] [shot.png]` | Build, load and drive the browser page. |
 | `./scripts/room-desktop.sh` | A desktop build joins a page's room through a local broker. |
@@ -52,6 +53,17 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 | `art/blender.sh`, `art/<class>/build.py` | Character models are built, never edited ([art/README.md](../../art/README.md)). |
 
 Also `python3 rig/ops/times.py [day]` (where build and check time went) and `./rig/ops/behind.sh` (which lead branches are behind the line).
+
+### Contact sheet for an existing recording
+
+Use this when comparing a captured GIF or video with playtest or replay observations:
+
+```sh
+python3 scripts/contact-sheet.py docs/world/hits/champion_beat.gif /tmp/champion.png
+python3 scripts/contact-sheet.py capture.mp4 /tmp/frames.png --frames 120:240 --every 3 --columns 5
+```
+
+The sheet labels each source frame with its zero-based frame number and presentation time in seconds. `--frames A:B` selects `[A, B)` exactly; omit either endpoint for the beginning or end. `--every N` samples within that selected range. GIF frame times come from cumulative encoded delays, so variable-delay GIFs are not assigned a guessed frame rate. Other inputs require `ffmpeg` and `ffprobe`; GIFs require Pillow.
 
 ## Blind playtests (BUILT)
 
