@@ -3134,6 +3134,35 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
     })
 }
 
+/// **Why the first hunt's fighter in `seat` went down**, in one sentence, on
+/// the one frame they are stood up again at the gate, read off two snapshots a
+/// frame apart; `None` on every other frame and in every other fight. What the
+/// game puts on the screen, so a fall says what to do next time.
+pub fn downed_by(prev: &crate::World, cur: &crate::World, seat: usize) -> Option<&'static str> {
+    let (was, me) = (&prev.players[seat], &cur.players[seat]);
+    let stood = me.health > was.health && me.pos.sub(was.pos).flat_len() > Fx::ONE;
+    if !stood || prev.bred.first_hunt == FirstHunt::Off {
+        return None;
+    }
+    let l = prev.bred.live[prev.bred.slot_of(homes::FIRST_HUNT)?];
+    let kind = (l.act == 3)
+        .then(|| moves_of(homes::FIRST_HUNT).0[l.index as usize])
+        .flatten()
+        .map(|m| m.kind);
+    Some(match kind {
+        Some(super::build::MoveKind::Charge) => {
+            "Its charge ran you down: when the purple lane fills, step out of it, then strike while it stands spent."
+        }
+        Some(super::build::MoveKind::RearSlam) => {
+            "Its rear slam caught you: keep out of its reach after it rouses, and dodge the slam as it rears."
+        }
+        Some(super::build::MoveKind::Stomp) => {
+            "Its stomp caught you: stay off its forefeet; the opening is while it stands spent after a charge."
+        }
+        _ => "It struck you down: dodge its charge, then strike it while it stands spent.",
+    })
+}
+
 /// **Whether the teacher's flash has just landed on the fighter in `seat`**:
 /// true on the one frame it does, read off two snapshots a frame apart, for
 /// whoever tells them of the dodge.

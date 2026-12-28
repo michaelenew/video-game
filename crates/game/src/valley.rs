@@ -434,6 +434,12 @@ pub fn update_text(
     mut shown: Local<String>,
 ) {
     let mut now = self::text(&sim.cur, sim.local_player());
+    if let Some((why, until)) = &sim.hunt_note
+        && sim.cur.frame < *until
+    {
+        now.push('\n');
+        now.push_str(why);
+    }
     if crate::dev_mode() && sim.cur.valley.on {
         let (places, boxes, tiles) = stream.loaded();
         let atlas = sim::atlas::of(sim.cur.arena);

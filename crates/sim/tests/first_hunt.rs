@@ -804,3 +804,33 @@ fn a_roused_animal_is_not_interrupted() {
     );
     assert!(!stunned, "it flinched while roused: {began:?}");
 }
+
+/// **A fall says why** (`world::downed_by`): the fighter who stays in the
+/// charge's lane is stood up at the gate, whole, and on that one frame is told
+/// of the charge; no frame before it says anything.
+#[test]
+fn a_fall_says_why_once() {
+    let mut w = met(Class::Champion, 14.0);
+    let (x, z) = mark();
+    let (mut told, mut said) = (0, String::new());
+    for _ in 0..600 {
+        w.players[0].health = w.players[0].health.min(60);
+        let before = w.clone();
+        w.advance([Input::default(); 2]);
+        if let Some(why) = world::downed_by(&before, &w, 0) {
+            told += 1;
+            said = why.to_string();
+        }
+        if w.players[0].health > 60 {
+            break;
+        }
+        if told == 0 && w.players[0].health > 0 {
+            let near = f(w.players[0].pos.add(w.map_origin()).z) - z;
+            if near.abs() > 20.0 {
+                stand(&mut w, x, z + 14.0);
+            }
+        }
+    }
+    assert_eq!(told, 1, "told {told} times");
+    assert!(said.contains("charge"), "{said}");
+}
