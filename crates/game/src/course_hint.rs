@@ -16,13 +16,20 @@ pub struct CourseHintPlugin;
 
 impl Plugin for CourseHintPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup)
+        app.init_resource::<Bar>()
+            .add_systems(Startup, setup)
             .add_systems(Update, (update, light_the_window));
     }
 }
 
 #[derive(Component)]
 struct Card;
+
+/// **Is the bar showing a move now?** The panel (`course_hud`) prints a part's
+/// line once: while the bar says the move, it keeps to what the bar does not,
+/// the part's consequence ("If you fall ...").
+#[derive(Resource, Default)]
+pub struct Bar(pub bool);
 
 /// A key cap that lights only in the last `frames` of a ride
 /// (`Glyph::Window`): on the cap's border, and on its word.
@@ -129,6 +136,7 @@ fn update(
     mut card: Query<(Entity, &mut Node), With<Card>>,
     mut was: Local<Vec<Shown>>,
     mut done: Local<(u32, Vec<Until>)>,
+    mut bar: ResMut<Bar>,
 ) {
     let Ok((root, mut node)) = card.single_mut() else {
         return;
@@ -156,6 +164,9 @@ fn update(
         now.retain(|one| !done.1.contains(&one.until));
     }
     now.truncate(1);
+    if bar.0 != !now.is_empty() {
+        bar.0 = !now.is_empty();
+    }
     // Centred, just above the row of move tiles.
     if let Ok(window) = screen.single() {
         let up = Val::Px((tiles::clear(window.width(), window.height()) + GAP).round());
@@ -208,16 +219,41 @@ fn update(
     *was = now;
 }
 
-/// A windowed key while its window is shut.
-const UNLIT: Color = Color::srgba(0.75, 0.7, 0.55, 0.35);
-/// And in the lead before it opens: pale, to get ready.
-const READY: Color = Color::srgba(0.92, 0.92, 0.88, 0.55);
+/// **A windowed key is a filled key in three stages**, read at a glance in a
+/// quarter-second ride: a dim grey cap while its window is shut; a pale cream
+/// cap with dark lettering in the lead before it opens; and a solid gold cap
+/// with dark lettering and a thick pale border while a press counts.
+struct Cap {
+    fill: Color,
+    edge: Color,
+    ink: Color,
+    border: f32,
+}
+
+const DARK: Cap = Cap {
+    fill: Color::srgba(0.20, 0.20, 0.21, 0.85),
+    edge: Color::srgb(0.38, 0.38, 0.40),
+    ink: Color::srgb(0.55, 0.55, 0.57),
+    border: 1.0,
+};
+const READY: Cap = Cap {
+    fill: Color::srgb(0.95, 0.92, 0.80),
+    edge: Color::srgb(0.98, 0.96, 0.88),
+    ink: Color::srgb(0.17, 0.13, 0.07),
+    border: 1.0,
+};
+const BRIGHT: Cap = Cap {
+    fill: Color::srgb(1.0, 0.76, 0.08),
+    edge: Color::srgb(1.0, 0.96, 0.62),
+    ink: Color::srgb(0.10, 0.07, 0.02),
+    border: 4.0,
+};
 
 /// **Light the keys that count only now**: dark, pale in the lead, bright while
 /// a press counts, read each frame from the runner's own state.
 fn light_the_window(
     sim: Res<Sim>,
-    mut caps: Query<(&Windowed, &mut BorderColor)>,
+    mut caps: Query<(&Windowed, &mut BorderColor, &mut BackgroundColor, &mut Node)>,
     mut words: Query<(&Windowed, &mut TextColor)>,
 ) {
     let runner = sim
@@ -225,19 +261,28 @@ fn light_the_window(
         .standing_course()
         .map(|s| &sim.cur.players[s.runner]);
     let (haul, open) = runner.map_or((0, false), |p| (p.haul, sim::dual::jump_window_open(p)));
-    let ink = |ready: u8| match sim::targets::window_light(ready, haul, open) {
-        sim::targets::Light::Dark => UNLIT,
-        sim::targets::Light::Ready => READY,
-        sim::targets::Light::Bright => typeface::GOLD,
+    let cap = |ready: u8| match sim::targets::window_light(ready, haul, open) {
+        sim::targets::Light::Dark => &DARK,
+        sim::targets::Light::Ready => &READY,
+        sim::targets::Light::Bright => &BRIGHT,
     };
-    for (window, mut border) in caps.iter_mut() {
-        let now = ink(window.0);
-        if border.0 != now {
-            border.0 = now;
+    for (window, mut border, mut fill, mut node) in caps.iter_mut() {
+        let now = cap(window.0);
+        if border.0 != now.edge {
+            border.0 = now.edge;
+        }
+        if fill.0 != now.fill {
+            fill.0 = now.fill;
+        }
+        // The same footprint: a thicker border takes it from the padding.
+        let (edge, pad) = (now.border, 10.0 - now.border);
+        if node.border != UiRect::all(Val::Px(edge)) {
+            node.border = UiRect::all(Val::Px(edge));
+            node.padding = UiRect::axes(Val::Px(pad), Val::Px(0.0));
         }
     }
     for (window, mut text) in words.iter_mut() {
-        let now = ink(window.0);
+        let now = cap(window.0).ink;
         if text.0 != now {
             text.0 = now;
         }
@@ -303,7 +348,8 @@ fn draw(row: &mut ChildSpawnerCommands, glyph: Glyph) {
                     align_items: AlignItems::Center,
                     ..default()
                 },
-                BorderColor(UNLIT),
+                BorderColor(DARK.edge),
+                BackgroundColor(DARK.fill),
                 BorderRadius::all(Val::Px(4.0)),
             ))
             .with_children(|cap| {
@@ -311,7 +357,7 @@ fn draw(row: &mut ChildSpawnerCommands, glyph: Glyph) {
                     Windowed(ready),
                     Text::new(name.to_string()),
                     typeface::reading(13.0 * GROW),
-                    TextColor(UNLIT),
+                    TextColor(DARK.ink),
                     TextLayout::new_with_no_wrap(),
                 ));
             });
