@@ -21,6 +21,21 @@ camera, in [morph-in-play/](morph-in-play/): `sheet_waking_and_meals.jpg` (2x2) 
 (the morph hides or the key press is refused; not diagnosed). The Recruit's body is not in the play camera's frame in any
 still, which was not changed (no camera work).
 
+**Third pass, 2026-12-28 (the owner: "'Bigger' and 'new head' aren't reading right. Just zoom in and show the change"):**
+- **No text at a feeding**: the callout is gone. The ring and the column of light stay (magenta, `meal::PET`).
+- **The body is the change**: it wears the colour of what it ate last on every part (`keep::place_morphs`, `colours.hide`,
+  lit a little from inside), takes the grafted shape (the genome, as built), and a **magenta rim**, not magenta all over: each
+  box is drawn again a little bigger, inside out and unlit (`keep::MorphRim`, `Kit::rim`), so only its edge shows.
+- **The camera's hook, not built**: `meal::pull_in_request(meals, heels, seat) -> Option<PullIn { at, strength, frames }>`
+  is set for 72 simulation frames from the frame `meals` rises (`at` is the morph's middle as drawn, `strength` 1.0 at the pop
+  easing to 0). It is pure, draws nothing and writes no camera code: the Engine lead's camera calls it every frame and eases
+  toward `at`. Marked `allow(dead_code)` until then.
+- **Feeding was not stopping for want of trophies**: six parts are six meals (`play/tests/morph.rs`
+  `the_wrecks_parts_are_five_meals_and_a_sixth`). The film stopped after two or three because a hiding morph refused a feeding
+  "hiding, 4 m off, feed reaches 4 m" (`Kept::feed_at`), and the same refusal failed the line's join test. A hiding morph now
+  holds a spot on a leash of `HeelCover` (`tend::walk`), and `feed_at` no longer refuses for distance
+  (`tend/tests/walk.rs`).
+
 The rest of this page is the plan as written.
 
 # Morph: from the start, no egg, one clear step a feeding (read-only research)
