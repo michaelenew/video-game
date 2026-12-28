@@ -187,7 +187,7 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 29] = [
+pub static COURSES: [Course; 30] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -1223,5 +1223,35 @@ pub static COURSES: [Course; 29] = [
             },
         ],
         measured: 474,
+    },
+    Course {
+        slug: "structure",
+        name: "The structure jump",
+        class: Class::Elementalist,
+        line: "Look down, raise two stones and jump as they rise, then throw a gale at the target far above.",
+        start: (-1000, -100),
+        face: (0, 0),
+        targets: &[of_wave(&[GALE], -765, 5400, -100, 0)],
+        sections: &[Section {
+            at: (-1000, -100),
+            face: (0, 0),
+            line: "Look down, raise two stones and jump as they rise, then throw a gale at the target far above.",
+            fails: &[],
+            hints: &[Hint {
+                name: "Raise two stones, jump as they rise, then throw a gale",
+                inputs: &[
+                    Glyph::Click(Click::Left),
+                    Glyph::Then,
+                    Glyph::Click(Click::Left),
+                    Glyph::Then,
+                    Glyph::Key("Space"),
+                    Glyph::Then,
+                    Glyph::Click(Click::Right),
+                ],
+                until: Until::Broken(0),
+                before: 0,
+            }],
+        }],
+        measured: 167,
     },
 ];

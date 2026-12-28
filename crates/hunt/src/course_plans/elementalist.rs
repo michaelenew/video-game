@@ -58,6 +58,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "wind" => Some(&WIND),
         "wildfire" => Some(&WILDFIRE),
         "ride" => Some(&RIDE),
+        "structure" => Some(&STRUCTURE),
         _ => None,
     }
 }
@@ -176,4 +177,15 @@ const RIDE: [super::Step; 23] = [
     super::Step(60, W, [2600, 100, 200]),
     super::Step(2, RT, [2700, 0, 300]),
     super::Step(40, 0, [2700, 0, 300]),
+];
+
+const STRUCTURE: [super::Step; 8] = [
+    super::Step(20, 0, [-980, 0, -100]),
+    super::Step(2, Input::LEFT, [-980, 0, -100]),
+    super::Step(1, 0, [-980, 0, -100]),
+    super::Step(2, Input::LEFT, [-980, 0, -100]),
+    super::Step(8, 0, [-980, 0, -100]),
+    super::Step(77, Input::SPACE, [-980, 0, -100]),
+    super::Step(2, Input::RIGHT, [-765, 5400, -100]),
+    super::Step(60, 0, [-765, 5400, -100]),
 ];
