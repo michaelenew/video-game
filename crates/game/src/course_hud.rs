@@ -5,7 +5,7 @@
 //! how you did.
 
 use bevy::prelude::*;
-use sim::targets::{Click, Mark, Medal, Use, Why};
+use sim::targets::{Click, Mark, Medal, Use};
 
 use crate::records::Records;
 use crate::{Sim, typeface};
@@ -165,17 +165,6 @@ fn setup(mut commands: Commands) {
         });
 }
 
-/// What to do about what sent you back.
-pub fn sent_back(why: Why) -> &'static str {
-    match why {
-        Why::Slow => {
-            "You ran out of time for this part. Keep hitting, and do not stop between blows."
-        }
-        Why::Wrong => "You hit the crossed target. Break only the others, and leave it standing.",
-        Why::Fell => "You touched the ground. Use a spear jump to cross the gap.",
-    }
-}
-
 /// What a mark asks for, in words. Nothing for straw, which refuses nobody.
 pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
     let champion = class == sim::Class::Champion;
@@ -264,6 +253,7 @@ fn update(
     mut records: ResMut<Records>,
     front: Res<crate::front::Front>,
     bar: Res<crate::course_hint::Bar>,
+    mut spent: Local<(bool, u32)>,
     mut panel: Query<&mut Node, With<Panel>>,
     mut lines: Query<(&Line, &mut Text, &mut Node, &mut TextColor, &mut TextFont), Without<Panel>>,
 ) {
@@ -307,8 +297,27 @@ fn update(
     let back = s
         .failed
         .filter(|(_, since)| *since < SAYS && s.time.is_none())
-        .map(|(why, _)| sent_back(why).to_string());
-    let wanted = back.or(wanted);
+        .map(|(why, _)| sim::targets::says_after(s.course.slug, s.section, why).to_string());
+    // **A failed structure jump has no send-back**: she rose on her stones and
+    // is back on the floor. For a second after she lands, say what to do (the
+    // message only; nothing in the simulation changes).
+    let runner = &sim.cur.players[s.runner];
+    let stones = matches!(
+        runner.mechanic,
+        sim::class::Mechanic::Structures(slots) if slots.iter().any(Option::is_some)
+    );
+    let height = runner.pos.y.to_f32_for_render();
+    if stones && height > 2.0 {
+        *spent = (true, 0);
+    } else if spent.0 && height < 0.5 {
+        spent.1 += 1;
+    }
+    let missed = (s.course.slug == "structure" && spent.0 && height < 0.5 && spent.1 < SAYS)
+        .then(|| sim::targets::says_after("structure", 0, sim::targets::Why::Slow).to_string());
+    if s.course.slug != "structure" || s.time.is_some() || height > 20.0 {
+        *spent = (false, 0);
+    }
+    let wanted = back.or(missed).or(wanted);
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
             font.font_size = CLOCK + CLOCK * 0.45 * beat;
