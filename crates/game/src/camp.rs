@@ -36,6 +36,16 @@ fn class_of(i: usize) -> Class {
     }
 }
 
+/// Where person `i` stands, map centimetres: the captain at his mark, a
+/// hunter at their body, which is beside the mark you hear them from.
+fn spot_of(i: usize) -> (i32, i32) {
+    if i == 0 {
+        camp::CAPTAIN.at
+    } else {
+        camp::HUNTERS[i - 1].body
+    }
+}
+
 fn mark_of(i: usize) -> &'static camp::Mark {
     if i == 0 {
         &camp::CAPTAIN
@@ -495,11 +505,7 @@ fn wanted(sim: &crate::Sim) -> bool {
 fn grounds(w: &sim::World) -> [f32; PEOPLE + 1] {
     let o = w.map_origin();
     std::array::from_fn(|i| {
-        let mark = if i < PEOPLE {
-            mark_of(i).at
-        } else {
-            camp::FIRE
-        };
+        let mark = if i < PEOPLE { spot_of(i) } else { camp::FIRE };
         let mut p = camp::at(mark).sub(o);
         p.y = p.y.add(sim::Fx::from_int(5));
         w.terrain().ground_under(p).add(o.y).to_f32_for_render()
@@ -578,7 +584,7 @@ pub fn update(
     let mut skins: [Option<Skin>; PEOPLE] = [None; PEOPLE];
     for i in 0..PEOPLE {
         let mark = mark_of(i);
-        let at = stood(mark.at, ground[i]);
+        let at = stood(spot_of(i), ground[i]);
         let facing = facing_of(mark);
         let to = Vec2::new(player.x - at.x, player.z - at.z);
         let off = if to.length() < NOTICE && to.length() > 0.2 {

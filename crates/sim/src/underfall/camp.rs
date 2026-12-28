@@ -30,7 +30,14 @@ pub struct Mark {
 /// One of the five: the class, where they stand, and what they say of it.
 pub struct Hunter {
     pub class: Class,
+    /// Where to stand to hear them and choose: the mark and its radius. **Not
+    /// where they stand**, [`Hunter::body`] is -- 1.5 m to the side of it, so
+    /// that a recruit who has walked up to the mark has the hunter beside them
+    /// and never behind their own back (`mark.facing` is the body's: toward the
+    /// captain).
     pub mark: Mark,
+    /// Where the person is, map centimetres `(x, z)`.
+    pub body: (i32, i32),
     pub says: &'static str,
 }
 
@@ -66,45 +73,50 @@ pub const HUNTERS: [Hunter; 5] = [
         class: Class::Champion,
         mark: Mark {
             at: (-5425, 58463),
-            facing: -66,
+            facing: -58,
             radius: 220,
         },
+        body: (-5562, 58402),
         says: "Sword, hammer and spear. What I land builds momentum, and a Rush closes.",
     },
     Hunter {
         class: Class::ShadowReaver,
         mark: Mark {
             at: (-5918, 58528),
-            facing: -49,
+            facing: -43,
             radius: 220,
         },
+        body: (-6031, 58429),
         says: "A second body, my shadow. I send it out and dash to it.",
     },
     Hunter {
         class: Class::Elementalist,
         mark: Mark {
             at: (-6313, 58225),
-            facing: -30,
+            facing: -24,
             radius: 220,
         },
+        body: (-6388, 58095),
         says: "I raise stones, then work them with fire and wind.",
     },
     Hunter {
         class: Class::BloodMage,
         mark: Mark {
             at: (-6378, 57732),
-            facing: -11,
+            facing: -5,
             radius: 220,
         },
+        body: (-6407, 57585),
         says: "I cut to bleed them, and blink to the blood I spill.",
     },
     Hunter {
         class: Class::DualMage,
         mark: Mark {
             at: (-6075, 57337),
-            facing: 6,
+            facing: 14,
             radius: 220,
         },
+        body: (-6060, 57188),
         says: "Light and dark, aimed at myself. I dodge my own spells onto them.",
     },
 ];

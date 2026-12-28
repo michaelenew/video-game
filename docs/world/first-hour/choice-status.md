@@ -1,18 +1,14 @@
-# The class choice: paused (2026-12-26), the target courses come first
+# The class choice at the top of the climb (2026-12-28): built on the advancement table
 
-Branch `claude/world-systems-choice`. Pictures: `camp.jpg` (over the lip), `choice.jpg` (at one hunter).
+Branch `claude/world-systems-camp` (the paused `claude/world-systems-choice`, merged onto `sim::advance`).
 
-**Works.** The captain and five hunters by a fire at the top of the climb, each in a class's body with its own
-things; the captain's lines; a hunter's line on walking up; `X`, `X` again, and you are that class; walking away
-cancels. Only before that class's hunter. The rock's offer is gone. `take` in `play` does the same. Marks:
-`crates/sim/src/underfall/camp.rs` (13 m short of `bowl::CAMP`: the summit's horn stands on the way there).
-`tests/underfall_camp.rs` walked it: straight to a class 5.5 to 6.3 s, everything read about 61 s.
-`check --workspace --tests` passed before the last small edit (the pack and the motes, `game/src/camp.rs`).
+**Works.** Out of the climb the view is the player's: the relief captain does not hail until the recruit has been
+in the open on the summit `camp::BREATH` (180) frames, or is within `camp::PAST` (10 m) of him, whichever comes first.
+Then his lines; then five hunters in a half circle round a fire, each in a class's body with its own things, each with
+one plain line of what the class does; `X` before a hunter asks, `X` again takes the class; walking away cancels;
+only before that class's hunter. It goes through `World::advance_class` (`Where::Hunter`), the only class change by
+progression. Not saved between sessions (`records.rs` holds none). Tests: `tests/underfall_camp.rs`,
+`tests/advance.rs`. The film: `cargo test -p sim --test underfall_camp -- --ignored film_the_choice` writes the path
+(`FILM_OUT`, `FILM_CLASS`), `SHOT_PATH` plays it, `SHOT_NOVICE=X@n,X@m` presses the key.
 
-**Left.** Not run: `test-all.py`, `versus-check.sh` (an Oven knob, `SalvageTopReach`, was removed), the wasm
-check, `fmt`, `play`'s `step_up` test. No `choice.mp4` or sheet. The pictures predate the last edit, which has
-not been looked at. No close look at each of the six. The champion hunter looks like the recruit (same body,
-same blue). The player's own body half hides the hunter they face.
-
-**Next.** `fmt`, the long checks, the film, then the close looks. After the choice starts in
-`sim::wreck::Camp::after_the_choice`.
+**Faults seen in the film** (the picture of the six): see the report of 2026-12-28 in the coordinator's log.

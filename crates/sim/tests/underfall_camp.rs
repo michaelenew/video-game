@@ -527,7 +527,13 @@ fn film_the_choice() {
     }
     w.to(captain, 6.0);
     w.wait(660);
-    w.to(before(class), 0.7);
+    // Where a person stops: as far out as the hunter's line is heard.
+    let stop: f32 = std::env::var("FILM_STOP")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0.7);
+    let mark = camp::at(camp::hunter(class).expect("a hunter").mark.at);
+    w.to(mark, stop);
     w.wait(100);
     let first = w.frames;
     assert_eq!(w.c.choose(&w.w), Some(Pressed::Asked(class)));

@@ -2,7 +2,7 @@
 
 The goal is one hour of play the owner finds compelling. The order now: climb out of the pit, choose a class
 at the top, appear at a camp under a city wall, run timed target courses, then one small hunt. The pit, the
-menu, the hit feedback and the courses are BUILT. The class choice is PAUSED on a branch, the first hunt is
+menu, the hit feedback and the courses are BUILT. The class choice is BUILT on a branch (`claude/world-systems-camp`), the first hunt is
 only an outline, and the intro's cutscene and attack are PAUSED by the owner (2026-12-26). The working line
 described here is as of 2026-12-27.
 
@@ -25,7 +25,7 @@ described here is as of 2026-12-27.
 | Wake in the pit, arm from the wreck, climb the fall | BUILT | `crates/sim/src/underfall/` (`course.rs`, `wreck.rs`, `orders.rs`); run `cargo run --release -p game -- --underfall --novice` |
 | A dying hunter's orders on screen | BUILT | `crates/sim/src/underfall/orders.rs`, drawn by `crates/game/src/voice.rs` |
 | The bowl above the pit, where you climb out | BUILT (block-out) | `crates/sim/src/underfall/bowl.rs`, [bowl30](../world/bowl30) |
-| Class choice at a camp at the top | PAUSED, ON BRANCH `origin/claude/world-systems-choice` (2026-12-26) | On the branch: `docs/world/first-hour/choice-status.md` says what works and what was not run The Recruit as a class of its own: BUILT (the Underfall start seats one, 2026-12-28); the declared class advancement: PROPOSED, [plan](../world/first-hour/class-advancement.md). |
+| Class choice at a camp at the top | BUILT on `claude/world-systems-camp` (2026-12-28), not merged; not saved between sessions | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; only through `World::advance_class`. [choice-status](../world/first-hour/choice-status.md). The Recruit as a class of its own: BUILT (the Underfall start seats one, 2026-12-28); the declared class advancement: PROPOSED, [plan](../world/first-hour/class-advancement.md). |
 | Arrive at the camp under the wall (no journey) | BUILT as the course yard (2026-12-27); the arrival by road is not built | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
 | Timed target courses | BUILT, never played by hand (2026-12-27) | [first-hour/courses.md](first-hour/courses.md) |
 | One small first hunt | OWED. Outline only, ON BRANCH `origin/claude/world-first-hunt` | See "The first hunt" below |
