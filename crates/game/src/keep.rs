@@ -224,6 +224,12 @@ pub struct Kit {
     limb: Vec<Handle<StandardMaterial>>,
     head: Vec<Handle<StandardMaterial>>,
     egg_of: Vec<Handle<StandardMaterial>>,
+    /// **The world's morph, by species and role: lit from inside in magenta**
+    /// (`meal::PET`), a colour nothing else in the Underfall uses, so the
+    /// little guy reads in the dusk.
+    pet: Vec<[Handle<StandardMaterial>; 3]>,
+    /// The same in the moment of a meal, much brighter.
+    pet_flush: [Handle<StandardMaterial>; 3],
     /// A morph that has eaten no egg.
     plain: [Handle<StandardMaterial>; 3],
     gold: Handle<StandardMaterial>,
@@ -274,6 +280,7 @@ pub fn setup(
     let mut limb = Vec::new();
     let mut head = Vec::new();
     let mut egg_of = Vec::new();
+    let mut pet = Vec::new();
     for id in 0..sim::species::COUNT {
         let look = crate::species::look(SpeciesId(id as u8));
         // A pack's look has no monster body to paint (`NO_BODY`, a magenta
@@ -284,6 +291,22 @@ pub fn setup(
         };
         // Lifted and lit a little from inside (2026-12-28): the little guy
         // at heel was a black shape in the Underfall's dusk.
+        let lit = |materials: &mut Assets<StandardMaterial>, p: Paint, glow: f32| {
+            let [r, g, bl] = p.rgb;
+            let up = |c: f32| (c + (1.0 - c) * 0.35).min(1.0);
+            let [pr, pg, pb] = crate::meal::PET;
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(up(r), up(g), up(bl)),
+                emissive: LinearRgba::rgb(pr * glow, pg * glow, pb * glow),
+                perceptual_roughness: p.roughness,
+                ..default()
+            })
+        };
+        pet.push([
+            lit(&mut materials, b, 0.55),
+            lit(&mut materials, l, 0.55),
+            lit(&mut materials, h, 0.55),
+        ]);
         body.push(paint(&mut materials, b, 0.3, 0.14));
         limb.push(paint(&mut materials, l, 0.3, 0.14));
         head.push(paint(&mut materials, h, 0.3, 0.14));
@@ -305,6 +328,15 @@ pub fn setup(
         body,
         limb,
         head,
+        pet,
+        pet_flush: std::array::from_fn(|_| {
+            let [r, g, b] = crate::meal::PET;
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(1.0, 0.7, 0.92),
+                emissive: LinearRgba::rgb(r * 3.0, g * 3.0, b * 3.0),
+                ..default()
+            })
+        }),
         egg_of,
         plain: [
             paint(&mut materials, plain, 0.0, 0.0),
@@ -644,10 +676,22 @@ pub fn place_morphs(
         let grown = 1.0 - melt.blob[seat];
         let hung = heel.at + Vec3::Y * BLOB_FLOAT;
         let mut outline = crate::meal::Outline::new(yaw * Vec3::X);
+        // **A size floor for the world's morph**: the young one is read at
+        // 2 to 6 m in the dusk, so it stands at least knee high (0.6 m),
+        // whatever its genome says.
+        let floor = if w.morph_of(seat).is_some() {
+            let tall = (0..body.count)
+                .map(|i| body.parts[i].0.y + body.parts[i].2.y * 0.5)
+                .fold(0.0f32, f32::max);
+            (crate::meal::KNEE / tall.max(0.05)).clamp(1.0, 6.0)
+        } else {
+            1.0
+        };
+        let pose_scale = pose.scale * floor;
         for i in 0..body.count {
             let (centre, turned, size) = body.parts[i];
-            let at = heel.at + pose.shake + (yaw * centre) * pose.scale;
-            let grow = (pose.scale.x * pose.scale.y * pose.scale.z).cbrt();
+            let at = heel.at + pose.shake + (yaw * centre) * pose_scale;
+            let grow = (pose_scale.x * pose_scale.y * pose_scale.z).cbrt();
             body.parts[i] = (
                 hung.lerp(at, grown),
                 yaw * turned,
@@ -684,7 +728,10 @@ pub fn place_morphs(
         let m = morph_of(w, &keeping, seat);
         let r = role(body.names[i]);
         let last = crate::meal::diet(w, &keeping, seat).last;
+        let world = w.morph_of(seat).is_some() && m.of != Morph::UNFORMED;
         let wanted = match (last, meals.pose(seat).flush) {
+            (_, true) if world => &kit.pet_flush[r],
+            _ if world && !body.names[i].starts_with("fore") => &kit.pet[m.of as usize][r],
             // Flushed with what it has just eaten.
             (Some(s), true) => &colours.flush[s.0 as usize],
             // Its forelimbs wear what it ate last.

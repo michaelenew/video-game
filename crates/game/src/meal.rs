@@ -28,6 +28,14 @@ const KNOBS: usize = 10;
 const CLAWS: usize = 4;
 const MARKS: usize = KNOBS + CLAWS;
 
+/// **The morph's own colour**: an electric magenta, lit from inside. Nothing
+/// else in the Underfall is it (teal and green land, blue crystals, a periwinkle
+/// sky, gold for what can be taken, the pod's peach-coral, pale pink birds),
+/// and it is the opposite of the green grass it stands in.
+pub const PET: [f32; 3] = [1.0, 0.1, 0.75];
+/// The least a world morph stands, knee high (m).
+pub const KNEE: f32 = 0.6;
+
 /// How long a meal's reaction lasts, and a refusal's (s).
 const GULP: f32 = 1.4;
 /// The pop that shows what a meal changed: up to a third bigger and back
