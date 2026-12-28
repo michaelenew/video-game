@@ -60,6 +60,29 @@ export const resident = () => {
 
 export const menuOf = (page, name, errors, step) => {
   let shown = false;
+  // **A record of the page's own pace**: each animation frame's time, kept in
+  // the page, so a step that stalls can say how long the frames were taking
+  // (2026-12-28: a screenshot that never came back on one machine and did on
+  // another).
+  page.addInitScript(() => {
+    window.__frames = [];
+    let last = performance.now();
+    const tick = (now) => {
+      window.__frames.push([now, now - last]);
+      if (window.__frames.length > 4000) window.__frames.splice(0, 2000);
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const pace = async (label) => {
+    const p = await page.evaluate(() => {
+      const now = performance.now();
+      const recent = window.__frames.filter((f) => now - f[0] < 20_000);
+      return { n: recent.length, longest: Math.max(0, ...recent.map((f) => f[1])), since: now - (window.__frames.at(-1)?.[0] ?? 0) };
+    }).catch(() => null);
+    console.log(`  ${label}: ${p ? `${p.n} frames in the last 20 s, the longest ${Math.round(p.longest)} ms, the last ${Math.round(p.since)} ms ago` : 'the page does not answer'}; the browser holds ${resident()} MB`);
+  };
   let spots = new Map();
   page.on('console', (m) => {
     const said = m.text();
@@ -140,7 +163,12 @@ export const menuOf = (page, name, errors, step) => {
       if (!held) await page.keyboard.press('Escape');
       await frames(5);
     },
-    shot: async (path) => { if (drawn) await picture(page, { path, clip: await box() }); },
+    pace,
+    shot: async (path) => {
+      if (!drawn) return;
+      await pace(`before ${path}`);
+      await picture(page, { path, clip: await box() });
+    },
   };
   return hand;
 };
