@@ -170,7 +170,9 @@ fn short_of(s: &Stretch, sheet: &Sheet) -> Option<String> {
     if c.verdict == Verdict::Stood {
         return None;
     }
-    let head = lower_first(c.sentence.split("; ").next().unwrap_or(""));
+    // What she did, with no measure in it: the sheet's own time comes only
+    // where there was something quicker.
+    let head = lower_first(&s.story("they"));
     let tail = match (&c.verdict, &c.best) {
         (Verdict::Quickest, _) => String::new(),
         (Verdict::Quicker(d), Some(b)) => format!(
@@ -219,7 +221,9 @@ impl TellHooks {
                     || d.starts_with("a use")
                     || d.starts_with("the closing")
                 {
-                    short += &format!(", {}", brief(&d));
+                    // A new line: what the verb was new for is a sentence
+                    // of its own, told after this one.
+                    short += &format!("\nit was {}", brief(&d));
                 }
                 long += &format!("; this is {d}");
             }

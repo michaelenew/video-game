@@ -376,6 +376,18 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         }
         return World::heave_range([one, two]).seated(2);
     }
+    // `--first-hunt` (`?first-hunt`): the first small hunt, stood just out of
+    // Hearth's gate with its animal on the South Bank
+    // (`World::first_hunt`). Player two is in it only if a person has the
+    // second keys.
+    if opts.flag("--first-hunt") {
+        let [one, two, ..] = chosen_classes(opts);
+        return match seats_of(dummy) {
+            2 => World::first_hunt([one, two]),
+            _ => World::first_hunt([one]),
+        }
+        .drafting(drafting);
+    }
     // `--range <name>`: walked into one of the valley's creature ranges, its
     // hunt begun and its egg lying behind it (`sim::keep`).
     if let Some(r) = opts.value("--range").and_then(|name| {
@@ -1019,6 +1031,9 @@ pub struct Sim {
     pub camp: Option<sim::wreck::Camp>,
     /// The last thing that happened to the kit, and the frame it fades on.
     pub camp_note: Option<(String, u32)>,
+    /// **Why the first hunt's fighter went down**, said for a while after they
+    /// are stood up again (`sim::breed::world::downed_by`).
+    pub hunt_note: Option<(String, u32)>,
     /// **`--morph`** (`tended`, `tend`): the cage, the parts lying round it
     /// and the words. The morph itself, its bag, its hunger and what a meal
     /// lent are in the world (`sim::morph_seat`); this only reads them.
@@ -1300,6 +1315,7 @@ impl Default for Sim {
             regions_said: 0,
             camp: camp_for(opts, &seed),
             camp_note: None,
+            hunt_note: None,
             offer_pick: None,
             morph: kept_for(opts, &seed),
             morph_note: None,
@@ -1356,6 +1372,7 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
     sim.regions_said = 0;
     sim.camp = camp_for(opts, &w);
     sim.camp_note = None;
+    sim.hunt_note = None;
     sim.offer_pick = None;
     sim.morph = kept_for(opts, &w);
     sim.morph_note = None;
@@ -9434,6 +9451,10 @@ fn tick_sim(
                         *camp_note = Some((novice::say(n), frame + 60 * 6));
                     }
                 }
+            }
+            if let Some(why) = sim::breed::world::downed_by(&sim.prev, &sim.cur, sim.local_player())
+            {
+                sim.hunt_note = Some((why.into(), frame + 60 * 12));
             }
             scape.observe(&sim.prev, &sim.cur);
             tutorial::observe(&mut coach, &sim.prev, &sim.cur, sim.local_player());

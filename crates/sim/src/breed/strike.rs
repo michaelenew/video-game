@@ -444,13 +444,31 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             c.neck_pitch = fx(-1, 6);
             c.tail_pitch = fx(1, 12);
             c.pitch = fx(-1, 80);
+            let first = super::homes::is_first_quarry(g);
+            if first {
+                // The first hunt's warning reads as a head going down, not a
+                // rear: the head lower, the tail level, the paw low.
+                c.neck_pitch = fx(-1, 4);
+                c.tail_pitch = Fx::ZERO;
+                c.pitch = fx(1, 90);
+            }
             for side in 0..2 {
                 swing_foot(&mut c, STATIONS - 1, side, fx(-1, 5), Fx::ZERO);
             }
             // A forefoot pawing the ground, high.
-            swing_foot(&mut c, 0, 0, fx(-1, 6), fx(1, 3));
+            swing_foot(
+                &mut c,
+                0,
+                0,
+                fx(-1, 6),
+                if first { fx(1, 10) } else { fx(1, 3) },
+            );
             s.neck_pitch = fx(-1, 10);
-            s.surge = len.mul(Fx::from_int(3));
+            s.surge = if super::homes::is_first_quarry(g) {
+                crate::tuning::first_charge_length()
+            } else {
+                len.mul(Fx::from_int(3))
+            };
             // Low enough to meet somebody, high enough that a big head's
             // jaw does not plough the floor.
             aim = Some(Aim::Head(Fx::ONE.add(p.head_half.mul(fx(8, 5)))));
@@ -1360,7 +1378,8 @@ pub const BODY_TELL: Fx = fx(1, 16);
 /// body is and weighs nothing, stands on nothing and is never what strikes, so
 /// no measure of the body's mass, clearance or kit counts it.
 pub fn decoration(name: &str) -> bool {
-    name.starts_with("look.")
+    // The menace pass's horns, tusks, spines and beak only dress a body.
+    name.starts_with("look.") || matches!(name, "horn" | "tusk" | "spine" | "beak" | "claw")
 }
 
 /// The middle of the striking parts.

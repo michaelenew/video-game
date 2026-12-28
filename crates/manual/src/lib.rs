@@ -638,6 +638,10 @@ pub const SECTIONS: &[Section] = &[
                 "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
+                "--first-hunt, ?first-hunt",
+                "Start the first small hunt: just out of the town's east gate, with one small animal lying on the meadow over the river, ahead and to the right. Its only attack is a flash of light, told for about a second.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
@@ -1293,6 +1297,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/bake-bred.sh [rows|all]",
                 "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
+            ),
+            e(
+                "./scripts/stand-line-up.sh out.jpg BODY...",
+                "A dev tool for judging the creature generator: stands bodies (U<row>, <seed>:<index>, F<..>) on open ground in daylight, side-on, a fighter beside each, and tiles the pictures into one numbered sheet. A body not yet baked is drawn as boxes; set BAKE_STAND (a comma list of picks, with BAKE_STAND_LEN for the length in metres) to bake the grown skin of a stood body first.",
+            ),
+            e(
+                "python3 scripts/bred-truescale.py",
+                "One sheet of side silhouettes of the generator's bodies at true scale with a 1.8 m person in every cell, read from `breedcheck truescale`. A dev tool for judging size.",
             ),
             e(
                 "scripts\\play-windows.cmd [args]",
