@@ -48,7 +48,7 @@ fn body(class: Class, recruit: bool) -> World {
             Input::default().travelling(Travel::NOVICE),
             Input::default(),
         ]);
-        assert!(w.players[0].kit.is_novice());
+        assert_eq!(w.players[0].class, sim::Class::Recruit);
     }
     w
 }

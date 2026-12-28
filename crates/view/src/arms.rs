@@ -395,7 +395,7 @@ const PAST_THE_HAND: f32 = 0.12;
 
 /// Which weapon is in her hands: the running move's, or the last one thrown.
 pub fn in_hand(p: &Player) -> Option<u8> {
-    if p.class != sim::Class::Champion {
+    if !p.class.uses_the_grid() {
         return None;
     }
     if let Some(kind) = p.action.attack_kind() {
@@ -973,7 +973,7 @@ pub struct Cut {
 /// The cut the Champion is in, `alpha` of the way on to the next frame, if
 /// the arc is being drawn from her blade.
 pub fn cut(p: &Player, alpha: f32) -> Option<Cut> {
-    if p.class != sim::Class::Champion {
+    if !p.class.uses_the_grid() {
         return None;
     }
     let (kind, glow) = trail::strike(p, alpha)?;

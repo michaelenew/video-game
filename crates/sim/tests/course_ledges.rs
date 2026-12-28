@@ -43,7 +43,7 @@ struct Target {
     frame: Option<u32>,
 }
 
-fn start(class: Class, arena: ArenaId, novice: bool) -> World {
+fn start(class: Class, arena: ArenaId) -> World {
     let mut w = Start {
         classes: [class; MAX_PLAYERS],
         hunt: None,
@@ -56,12 +56,11 @@ fn start(class: Class, arena: ArenaId, novice: bool) -> World {
     }
     .tidied()
     .world();
-    if novice {
+    if class == Class::Recruit {
         w.advance([
             Input::default().travelling(Travel::NOVICE),
             Input::default(),
         ]);
-        assert!(w.players[0].kit.is_novice());
     }
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w.bred.on = false;
@@ -76,8 +75,8 @@ struct Jump {
     after: Vec<(f32, f32)>,
 }
 
-fn jump_of(class: Class, novice: bool) -> Jump {
-    let mut w = start(class, ArenaId::PROVING_GROUND, novice);
+fn jump_of(class: Class) -> Jump {
+    let mut w = start(class, ArenaId::PROVING_GROUND);
     for _ in 0..30 {
         w.advance([Input::default(), Input::default()]);
     }
@@ -439,8 +438,8 @@ fn stones(w0: &World) -> Vec<Target> {
 #[test]
 #[ignore = "a minute long: tests/every_edge.rs is the daily one"]
 fn every_edge_of_the_climb_that_a_body_reaches_is_held() {
-    let base = start(Class::Champion, ArenaId::UNDERFALL, true);
-    let j = jump_of(Class::Champion, true);
+    let base = start(Class::Recruit, ArenaId::UNDERFALL);
+    let j = jump_of(Class::Recruit);
     let mut refused = vec![];
     for tg in stones(&base) {
         for ap in APPROACHES {

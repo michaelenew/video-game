@@ -274,7 +274,7 @@ pub fn steer(aim: Fx, want: V3) -> u16 {
 /// input since shift stopped modifying clicks, and for them this is the poke.
 pub fn heavy(class: sim::Class) -> u16 {
     match class {
-        sim::Class::Champion | sim::Class::Bulwark => Input::MIDDLE,
+        sim::Class::Champion | sim::Class::Recruit | sim::Class::Bulwark => Input::MIDDLE,
         // The Haemorrhage, on right click: a bolt that cuts and gores, and
         // the one right-click ability in the roster since shift stopped
         // modifying clicks. The creature does not bleed, so on a hunt it is
@@ -436,15 +436,14 @@ pub fn play_card_in_with(
     governed: bool,
     watch: impl FnMut(&World),
 ) -> Report {
-    let kit = sim::salvage::Carry::NONE;
     play_card_dressed(
-        card, arena, temper, classes, partners, limit, seed, governed, kit, watch,
+        card, arena, temper, classes, partners, limit, seed, governed, None, watch,
     )
 }
 
-/// [`play_card_in_with`], with a kit on the first hunter: a **Novice**
-/// (`sim::salvage`), bare-handed or in what it has taken from the wreck, in
-/// that class's seat. The card and the hands are the class's, which is more
+/// [`play_card_in_with`], with a kit on the first hunter: a **Recruit**
+/// (`sim::salvage`) when one is given, bare-handed or in what it has taken
+/// from the wreck. The card and the hands are the Champion's, which is more
 /// than a person new to it has and less than one who reads the wreck.
 #[allow(clippy::too_many_arguments)]
 pub fn play_card_dressed(
@@ -456,7 +455,7 @@ pub fn play_card_dressed(
     limit: u32,
     seed: u32,
     governed: bool,
-    kit: sim::salvage::Carry,
+    kit: Option<sim::salvage::Carry>,
     mut watch: impl FnMut(&World),
 ) -> Report {
     let species = card.species;
@@ -488,7 +487,10 @@ pub fn play_card_dressed(
     for p in w.players.iter_mut().skip(count) {
         p.health = 0;
     }
-    w.players[0].kit = kit;
+    if let Some(kit) = kit {
+        w.recruited(0);
+        w.players[0].kit = kit;
+    }
     let mut report = Report::new(card);
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         let mut inputs = [Input::default(); MAX_PLAYERS];

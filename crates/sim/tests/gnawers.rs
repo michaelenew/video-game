@@ -1398,7 +1398,7 @@ fn every_standing_swing_that_reaches_a_gnawer_level_hurts_it_at_any_look() {
 /// at a gnawer `metres` off: did it lose health?
 fn novice_lands(metres: i32, deg: i32) -> bool {
     let (mut w, _) = one_gnawer(Class::Champion, metres, g::GNAWER);
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     let mut look = Input::looking_at(0, 0, (-deg * 65536 / 360) as i16);
     look.bits |= Input::LEFT;
     let before = w.critters[0].health;

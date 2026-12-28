@@ -1,6 +1,6 @@
-//! The Recruit's kit (`docs/world/first-hour/class-advancement.md`, commit 1):
-//! a class of its own that nothing uses yet, and is exactly what a Novice has
-//! today -- the stick, a jump, a dodge and one click, the Champion's first cut.
+//! The Recruit (`docs/world/first-hour/class-advancement.md`): a class of its
+//! own, and exactly what a Champion with a Novice's kit was -- the stick, a
+//! jump, a dodge and one click, the Champion's grid with the sword forced.
 
 use sim::arena::ArenaId;
 use sim::class::{ALL_CLASSES, KITTED, MOVERS, ROTATION};
@@ -9,7 +9,6 @@ use sim::moves::{self, champion, recruit};
 use sim::replay::Start;
 use sim::salvage::{Carry, Piece, Weapon};
 use sim::state::MAX_PLAYERS;
-use sim::tuning as t;
 use sim::{Class, Fx, Input, V3, World};
 
 fn at(x: i32, z: i32) -> V3 {
@@ -95,15 +94,15 @@ fn the_recruits_table_is_the_champions_grid_under_its_own_rows() {
     assert!(moves::key_click(Class::Recruit).is_none());
 }
 
-/// A Novice's hands: the kit that makes a seat press as one.
-fn novice(class: Class) -> World {
+/// A seat of `class` in bare hands.
+fn bare(class: Class) -> World {
     carrying(class, None)
 }
 
-/// A Novice's hands with a weapon taken up (bare when `None`).
+/// A seat of `class` with a weapon taken up (bare when `None`).
 fn carrying(class: Class, weapon: Option<Weapon>) -> World {
     let mut w = seat(class);
-    let mut kit = Carry::novice();
+    let mut kit = Carry::NONE;
     if let Some(weapon) = weapon {
         kit.take(Piece::Weapon(weapon)).unwrap();
     }
@@ -113,7 +112,7 @@ fn carrying(class: Class, weapon: Option<Weapon>) -> World {
 
 #[test]
 fn the_recruit_throws_the_sword_on_left_and_nothing_on_the_others() {
-    let mut w = novice(Class::Recruit);
+    let mut w = bare(Class::Recruit);
     run(&mut w, 3, 0);
     run(&mut w, 1, Input::LEFT);
     assert_eq!(
@@ -121,7 +120,7 @@ fn the_recruit_throws_the_sword_on_left_and_nothing_on_the_others() {
         Some(champion::SWORD_GROUND)
     );
     for button in [Input::MIDDLE, Input::RIGHT] {
-        let mut w = novice(Class::Recruit);
+        let mut w = bare(Class::Recruit);
         run(&mut w, 6, button);
         assert_eq!(w.players[0].action.attack_kind(), None);
     }
@@ -165,115 +164,101 @@ fn tape() -> Vec<u16> {
     t
 }
 
-/// Both worlds on the same hands, a frame at a time: every position, velocity,
-/// health and action the same. `begin` makes the world of a class.
-fn played_alike(begin: impl Fn(Class) -> World) -> Vec<Option<u8>> {
-    let (mut old, mut new) = (begin(Class::Champion), begin(Class::Recruit));
-    assert!(old.players[0].kit.is_novice() && new.players[0].kit.is_novice());
-    let mut kinds = Vec::new();
-    for (frame, bits) in tape().into_iter().enumerate() {
-        let hands = [Input::looking_at(bits, 0, 0), Input::default()];
-        old.advance(hands);
-        new.advance(hands);
-        let (a, b) = (&old.players[0], &new.players[0]);
-        assert_eq!(a.pos, b.pos, "position, frame {frame}");
-        assert_eq!(a.vel, b.vel, "velocity, frame {frame}");
-        assert_eq!(a.health, b.health, "health, frame {frame}");
-        assert_eq!(a.grounded, b.grounded, "footing, frame {frame}");
-        assert_eq!(a.kit, b.kit, "kit, frame {frame}");
-        assert_eq!(
-            format!("{:?}", a.action),
-            format!("{:?}", b.action),
-            "action, frame {frame}"
-        );
-        kinds.push(a.action.attack_kind());
+/// What a world did, a frame at a time, as one number: every position,
+/// velocity, health, footing and action of seat 0 folded together.
+fn fingerprint(w: &World, into: &mut u64) {
+    let p = &w.players[0];
+    let mut fold = |n: u64| *into = (*into ^ n).wrapping_mul(0x0000_0100_0000_01B3);
+    for v in [p.pos, p.vel] {
+        for c in [v.x, v.y, v.z] {
+            fold(c.raw() as u32 as u64);
+        }
     }
-    kinds
+    fold(p.health as u32 as u64);
+    fold(p.grounded as u64);
+    for b in format!("{:?}", p.action).bytes() {
+        fold(b as u64);
+    }
+}
+
+/// The tape, played by a world a frame at a time; its fingerprint, and the
+/// attacks it threw.
+fn played(mut w: World) -> (u64, Vec<Option<u8>>) {
+    let (mut print, mut kinds) = (0xCBF2_9CE4_8422_2325u64, Vec::new());
+    for bits in tape() {
+        w.advance([Input::looking_at(bits, 0, 0), Input::default()]);
+        fingerprint(&w, &mut print);
+        kinds.push(w.players[0].action.attack_kind());
+    }
+    (print, kinds)
 }
 
 fn threw(kinds: &[Option<u8>], kind: u8) -> bool {
     kinds.contains(&Some(kind))
 }
 
+/// **What the first hour played like before the Recruit was a class**: the
+/// fingerprints of this tape, recorded from the line at ed449c023 -- where a
+/// Novice was a Champion seat with a flag -- by playing the same tape in the
+/// same worlds. A Recruit seat has to land on them to the last bit.
+const BEFORE: [u64; 4] = [
+    14747498719888210363,
+    9220181355961110673,
+    2426985049978982380,
+    4337362923612611182,
+];
+
 #[test]
-fn a_recruit_plays_as_todays_novice_in_the_open() {
+fn a_recruit_plays_as_the_novice_it_replaced_in_the_open() {
     // Bare hands: the sword, one swing in a rest, in the air, and the takeoff.
-    let kinds = played_alike(novice);
+    let (print, kinds) = played(bare(Class::Recruit));
     assert!(threw(&kinds, champion::SWORD_GROUND));
     assert!(threw(&kinds, champion::AIR_SWORD));
     assert!(threw(&kinds, champion::RISING_CUT));
+    assert_eq!(print, BEFORE[0], "bare hands");
     // A spear in hand: left is the spear's, with no rest, so the string runs.
-    let kinds = played_alike(|class| carrying(class, Some(Weapon::Spear)));
+    let (print, kinds) = played(carrying(Class::Recruit, Some(Weapon::Spear)));
     assert!(threw(&kinds, champion::link(0, champion::SPEAR)));
     assert!(threw(&kinds, champion::link(1, champion::SPEAR)));
     assert!(threw(&kinds, champion::AIR_SPEAR));
+    assert_eq!(print, BEFORE[1], "a spear");
     // And a maul.
-    let kinds = played_alike(|class| carrying(class, Some(Weapon::Maul)));
+    let (print, kinds) = played(carrying(Class::Recruit, Some(Weapon::Maul)));
     assert!(threw(&kinds, champion::link(0, champion::HAMMER)));
+    assert_eq!(print, BEFORE[2], "a maul");
+}
+
+/// The Underfall's start, as the game makes it: a seat that wakes with the
+/// word, from either class it might have been started as.
+fn underfall(class: Class) -> World {
+    let mut classes = [Class::Champion; MAX_PLAYERS];
+    classes[0] = class;
+    let mut w = Start {
+        classes,
+        hunt: None,
+        arena: Some(ArenaId::UNDERFALL),
+        temper: 0,
+        seats: 1,
+        draft: false,
+        dev: false,
+        scene: None,
+    }
+    .tidied()
+    .world();
+    w.advance([
+        Input::default().travelling(Travel::NOVICE),
+        Input::default(),
+    ]);
+    w
 }
 
 #[test]
-fn a_recruit_plays_as_todays_novice_at_the_foot_of_the_underfall() {
-    played_alike(|class| {
-        let mut classes = [Class::Champion; MAX_PLAYERS];
-        classes[0] = class;
-        let mut w = Start {
-            classes,
-            hunt: None,
-            arena: Some(ArenaId::UNDERFALL),
-            temper: 0,
-            seats: 1,
-            draft: false,
-            dev: false,
-            scene: None,
-        }
-        .tidied()
-        .world();
-        w.advance([
-            Input::default().travelling(Travel::NOVICE),
-            Input::default(),
-        ]);
-        w
-    });
-}
-
-#[test]
-fn the_recruits_jump_dodge_body_and_weight_are_the_champions() {
-    assert_eq!(t::health_of(Class::Recruit), t::health_of(Class::Champion));
-    assert_eq!(
-        t::weight_of(Class::Recruit).raw(),
-        t::weight_of(Class::Champion).raw()
-    );
-    let (m, n) = (Class::Recruit.mobility(), Class::Champion.mobility());
-    assert_eq!(
-        (
-            m.jump.raw(),
-            m.gravity.raw(),
-            m.fall_cap.raw(),
-            m.air_speed.raw()
-        ),
-        (
-            n.jump.raw(),
-            n.gravity.raw(),
-            n.fall_cap.raw(),
-            n.air_speed.raw()
-        )
-    );
-    // The same inputs from the same place carry both over the same path.
-    for bits in [
-        Input::SPACE,
-        Input::SHIFT | Input::A,
-        Input::SHIFT | Input::W,
-    ] {
-        let (mut r, mut c) = (seat(Class::Recruit), seat(Class::Champion));
-        for _ in 0..40 {
-            run(&mut r, 1, bits);
-            run(&mut c, 1, bits);
-            assert_eq!(r.players[0].pos, c.players[0].pos, "bits {bits:#x}");
-        }
-        assert!(
-            r.players[0].pos != at(-6, 8),
-            "the Recruit did not move on {bits:#x}"
-        );
+fn a_recruit_plays_as_the_novice_it_replaced_at_the_foot_of_the_underfall() {
+    // Woken as the class it started as, or cast by the word, it is the same.
+    for from in [Class::Champion, Class::Recruit] {
+        let w = underfall(from);
+        assert_eq!(w.players[0].class, Class::Recruit);
+        let (print, _) = played(w);
+        assert_eq!(print, BEFORE[3], "woken from a {}", from.name());
     }
 }

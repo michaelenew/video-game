@@ -334,7 +334,7 @@ impl Session {
     /// and `auto` press the whole Champion kit; a press of a button the Novice
     /// has not got is a press of the left click instead, never a dead button.
     pub(crate) fn novice_buttons(&self, mut input: Input) -> Input {
-        if !self.is_novice() {
+        if !self.is_recruit() {
             return input;
         }
         let gone = Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;

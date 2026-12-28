@@ -25,14 +25,14 @@ described here is as of 2026-12-27.
 | Wake in the pit, arm from the wreck, climb the fall | BUILT | `crates/sim/src/underfall/` (`course.rs`, `wreck.rs`, `orders.rs`); run `cargo run --release -p game -- --underfall --novice` |
 | A dying hunter's orders on screen | BUILT | `crates/sim/src/underfall/orders.rs`, drawn by `crates/game/src/voice.rs` |
 | The bowl above the pit, where you climb out | BUILT (block-out) | `crates/sim/src/underfall/bowl.rs`, [bowl30](../world/bowl30) |
-| Class choice at a camp at the top | PAUSED, ON BRANCH `origin/claude/world-systems-choice` (2026-12-26) | On the branch: `docs/world/first-hour/choice-status.md` says what works and what was not run The Recruit as a class of its own and a declared class advancement: PROPOSED, [plan](../world/first-hour/class-advancement.md). |
+| Class choice at a camp at the top | PAUSED, ON BRANCH `origin/claude/world-systems-choice` (2026-12-26) | On the branch: `docs/world/first-hour/choice-status.md` says what works and what was not run The Recruit as a class of its own: BUILT (the Underfall start seats one, 2026-12-28); the declared class advancement: PROPOSED, [plan](../world/first-hour/class-advancement.md). |
 | Arrive at the camp under the wall (no journey) | BUILT as the course yard (2026-12-27); the arrival by road is not built | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
 | Timed target courses | BUILT, never played by hand (2026-12-27) | [first-hour/courses.md](first-hour/courses.md) |
 | One small first hunt | OWED. Outline only, ON BRANCH `origin/claude/world-first-hunt` | See "The first hunt" below |
 
 ## The Novice, looting, growth
 
-- The Novice (bare kit, one click, takes weapons, armour and salve from the wreck): BUILT. `crates/sim/src/salvage.rs`, `crates/game/src/novice.rs`; flag `--novice`; `X` takes, `Z` mends.
+- The Novice, now `Class::Recruit` (bare kit, one click, takes weapons, armour and salve from the wreck): BUILT. `crates/sim/src/salvage.rs`, `crates/game/src/novice.rs`; flag `--novice`; `X` takes, `Z` mends.
 - The morph (a companion that eats monster parts and lends a virtue): BUILT, flag `--morph`. `crates/sim/src/morph_seat.rs`, `crates/game/src/tended.rs`. Kills drop parts.
 - Loot design: equipment that changes your clicks plus a carried mend; no survival subsystem (provisional, [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md)). Seat log: [status/systems.md](../world/status/systems.md) (its "Running" section is not current).
 - Loot beacons are one gold colour (2026-12-24): [loot](../world/loot/README.md), `crates/look/src/beacon.rs`.

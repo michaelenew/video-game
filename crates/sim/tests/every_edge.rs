@@ -21,7 +21,7 @@ fn f(v: Fx) -> f32 {
     v.to_f32_for_render()
 }
 
-fn climb(class: Class, novice: bool) -> World {
+fn climb(class: Class) -> World {
     let mut w = World::arrive(
         [class; 2],
         valley::Journey::default(),
@@ -31,9 +31,6 @@ fn climb(class: Class, novice: bool) -> World {
     );
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w.bred.slain = u64::MAX;
-    if novice {
-        w.players[0].kit = sim::salvage::Carry::novice();
-    }
     w
 }
 
@@ -185,9 +182,9 @@ fn sweep(base: &World) -> Count {
 #[test]
 fn every_edge_of_the_climb_is_a_hold() {
     let mut bad = Vec::new();
-    let movers = sim::class::MOVERS.map(|c| (c.name(), climb(c, false)));
-    let novice = ("Novice", climb(Class::Champion, true));
-    for (name, w) in movers.iter().chain([&novice]) {
+    let movers = sim::class::MOVERS.map(|c| (c.name(), climb(c)));
+    let recruit = (Class::Recruit.name(), climb(Class::Recruit));
+    for (name, w) in movers.iter().chain([&recruit]) {
         let c = sweep(w);
         println!(
             "{name}: {} rims, {} caught ({} held out by the rock, {} against it), {} climbed, \
@@ -273,7 +270,7 @@ fn moved(base: &World, i: usize, at: V3) -> Option<(V3, Fx)> {
 /// off it (Underfall's table, `docs/world/ledges21/replay_945483d.tsv`).
 #[test]
 fn the_owners_failed_grabs_hold() {
-    let base = climb(Class::Champion, false);
+    let base = climb(Class::Champion);
     let raw = |v: &str| Fx::from_raw(v.parse().expect("a number"));
     let mut held = Vec::new();
     let mut w = base.clone();

@@ -36,17 +36,17 @@ pub struct Seat {
 impl Seat {
     /// Look at the seat on `frame`; how old the burst round it is, if one is
     /// playing.
-    pub fn look(&mut self, frame: u32, novice: bool, graduated: bool) -> Option<u32> {
-        if let Some((then, was_novice)) = self.last {
-            let took = was_novice && graduated && frame >= then && frame - then <= NEAR;
+    pub fn look(&mut self, frame: u32, recruit: bool, graduated: bool) -> Option<u32> {
+        if let Some((then, was_recruit)) = self.last {
+            let took = was_recruit && graduated && frame >= then && frame - then <= NEAR;
             let playing = self.taken.is_some_and(|t| frame.abs_diff(t) < LIFE);
             if took && !playing {
                 self.taken = Some(frame);
             }
         }
-        self.last = Some((frame, novice));
+        self.last = Some((frame, recruit));
         let age = frame.checked_sub(self.taken?)?;
-        (age < LIFE && !novice).then_some(age)
+        (age < LIFE && !recruit).then_some(age)
     }
 }
 
@@ -152,7 +152,7 @@ fn draw(
     let mut playing: [Option<(Vec3, f32)>; MAX_PLAYERS] = [None; MAX_PLAYERS];
     for (i, seat) in seats.0.iter_mut().enumerate() {
         let p = &sim.cur.players[i];
-        let age = seat.look(frame, p.kit.is_novice(), p.kit.is_graduated());
+        let age = seat.look(frame, p.class == sim::Class::Recruit, p.kit.is_graduated());
         let Some(age) = age else { continue };
         let Some(body) = fighters.iter().find(|(f, _)| f.0 == i) else {
             continue;

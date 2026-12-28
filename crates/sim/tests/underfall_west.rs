@@ -6,7 +6,7 @@ use sim::tuning as t;
 use sim::underfall::layout;
 use sim::{Class, Fx, Input, V3, World, valley};
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -14,7 +14,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 
@@ -55,7 +55,7 @@ fn depth_at(w: &World, x: i32, z: i32) -> i32 {
 
 #[test]
 fn the_west_way_is_dry_under_the_line() {
-    let w = novice();
+    let w = recruit();
     let mut worst = (0, (0, 0));
     for pair in layout::WEST_WAY.windows(2) {
         let len = (((pair[1].0 - pair[0].0) as i64).pow(2)
@@ -109,7 +109,7 @@ fn step_toward(w: &mut World, to: (i32, i32), frame: u32) {
 /// deepest water over its feet no deeper than the knee.
 #[test]
 fn the_novice_walks_the_west_way_from_the_basin_to_the_apron() {
-    let mut w = novice();
+    let mut w = recruit();
     let line = &layout::WEST_WAY;
     put(&mut w, line[0].0, growth_height(line[0]), line[0].1);
     let (mut deepest, mut frames) = (0, 0);
@@ -154,7 +154,7 @@ fn the_novice_walks_the_west_way_from_the_basin_to_the_apron() {
 /// never lower than 0.5 m over the lake's surface at the middle.
 #[test]
 fn the_west_way_is_a_strip_of_land_not_a_sliver() {
-    let w = novice();
+    let w = recruit();
     let ground = w.terrain();
     let o = w.map_origin();
     let mut narrowest = (i32::MAX, (0, 0));

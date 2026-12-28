@@ -243,7 +243,7 @@ fn main() {
         m5(&kinds);
         return;
     }
-    let novice = std::env::args().any(|a| a == "--novice");
+    let recruit = std::env::args().any(|a| a == "--novice");
     // `--by beginner|easy|normal|hard|expert`: played as well as that person
     // would (`hunt::duel::Level`), not as the plan can.
     let by = arg("--by").map(|n| {
@@ -255,7 +255,7 @@ fn main() {
     });
     let flag = |n: &str| std::env::args().any(|a| a == n);
     let how = bred::How {
-        novice,
+        recruit,
         by,
         // `--knows`: backs out of what is answered by being out of range.
         knows: flag("--knows"),

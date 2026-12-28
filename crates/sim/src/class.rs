@@ -153,6 +153,17 @@ impl Class {
         matches!(self, Class::Champion | Class::Recruit)
     }
 
+    /// **The class whose art stands for this one**: its model, its blows'
+    /// kinds and its clips are the Champion's until the Recruit has a body of
+    /// its own (`docs/world/first-hour/class-advancement.md`, the look
+    /// commit). Every other class is its own.
+    pub const fn drawn_as(self) -> Class {
+        match self {
+            Class::Recruit => Class::Champion,
+            other => other,
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Class::Bulwark => "Bulwark",

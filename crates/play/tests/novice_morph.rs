@@ -17,7 +17,7 @@ fn walk(s: &mut Session, to: &[(f32, f32)]) {
 fn it_wakes_a_novice_with_the_morphs_cage_and_parts() {
     let mut s = Session::new();
     let said = s.run("start underfall novice morph");
-    assert!(said.contains("Novice"), "{said}");
+    assert!(said.contains("Recruit"), "{said}");
     assert!(said.contains("cage at the hulk"), "{said}");
     s.run("look 116; step 10");
     let obs = s.run("obs");

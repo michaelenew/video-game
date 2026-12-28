@@ -43,12 +43,12 @@ fn has(flag: &str) -> bool {
     std::env::args().any(|a| a == flag)
 }
 
-/// The kit `--novice` asks for; none at all without it.
-fn kit() -> Carry {
+/// The Recruit's kit `--novice` asks for; none at all without it.
+fn kit() -> Option<Carry> {
     if !has("--novice") {
-        return Carry::NONE;
+        return None;
     }
-    let mut kit = Carry::novice();
+    let mut kit = Carry::NONE;
     let gear = arg("--novice").filter(|g| !g.starts_with("--"));
     for name in gear.iter().flat_map(|g| g.split(',')) {
         let piece = match name {
@@ -63,7 +63,7 @@ fn kit() -> Carry {
         };
         let _ = kit.take(piece);
     }
-    kit
+    Some(kit)
 }
 
 fn main() {

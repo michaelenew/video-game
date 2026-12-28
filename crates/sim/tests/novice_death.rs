@@ -64,7 +64,7 @@ fn take_first(w: &mut World, want: impl Fn(Piece) -> bool) {
 fn a_novice_who_dies_wakes_a_novice_with_its_gear_and_salves() {
     let mut w = underfall();
     w.advance(ask(Travel::NOVICE));
-    assert!(w.players[0].kit.is_novice());
+    assert_eq!(w.players[0].class, sim::Class::Recruit);
 
     // A spear in hand, a jerkin on, and two salves in the bag.
     take_first(&mut w, |p| p == Piece::Weapon(Weapon::Spear));
@@ -88,7 +88,7 @@ fn a_novice_who_dies_wakes_a_novice_with_its_gear_and_salves() {
 
     let after = w.players[0].kit;
     assert_ne!(after, Carry::NONE, "a Novice who dies is still a Novice");
-    assert!(after.is_novice());
+    assert_eq!(w.players[0].class, sim::Class::Recruit);
     assert_eq!(
         after.weapon(),
         Some(Weapon::Spear),
@@ -170,7 +170,11 @@ fn a_novice_keeps_its_kit_through_a_restart_and_a_valley_word() {
 
         let after = w.players[0].kit;
         let at = format!("{place:?} {travel:?}");
-        assert!(after.is_novice(), "{at}: still a Novice");
+        assert_eq!(
+            w.players[0].class,
+            sim::Class::Recruit,
+            "{at}: still a Novice"
+        );
         assert_eq!(after.weapon(), Some(Weapon::Spear), "{at}");
         assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
         assert_eq!(after.salves(), 1, "{at}");
@@ -275,7 +279,11 @@ fn a_novice_keeps_its_kit_and_morph_through_a_restart_in_a_hunt_or_an_arena() {
         w.advance(idle());
 
         let after = w.players[0].kit;
-        assert!(after.is_novice(), "{at}: still a Novice");
+        assert_eq!(
+            w.players[0].class,
+            sim::Class::Recruit,
+            "{at}: still a Novice"
+        );
         assert_eq!(after.weapon(), Some(Weapon::Spear), "{at}");
         assert_eq!(after.armour(), Some(Armour::Jerkin), "{at}");
         assert_eq!(after.salves(), 1, "{at}");
@@ -337,7 +345,11 @@ fn a_novice_who_wins_the_hunt_keeps_its_kit() {
     assert_eq!(w.players[0].health, w.players[0].full_health(), "rested");
 
     let after = w.players[0].kit;
-    assert!(after.is_novice(), "still a Novice, not a class");
+    assert_eq!(
+        w.players[0].class,
+        sim::Class::Recruit,
+        "still a Novice, not a class"
+    );
     assert_eq!(after.weapon(), before.weapon());
     assert_eq!(after.armour(), before.armour());
     assert_eq!(after.salves(), before.salves());
