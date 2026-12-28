@@ -562,10 +562,17 @@ fn collar_plate(r: &mut Rig, head: usize, plate: usize, head_k: Fx) {
         .scale(crate::fixed::cos_turns(lean))
         .add(world_up.scale(crate::fixed::sin_turns(lean)));
     let (_, rise) = super::frame(thin);
-    let _ = rise;
-    let from = fwd
-        .scale(skull.x.mul(fx(-9, 10)))
-        .add(world_up.scale(skull.z.mul(tuning::bred_collar_rise())));
+    // Rooted at the back of the skull (`BredCollarRoot` > 0): its middle is that
+    // share of its own height up the plate from the root, so a leaned plate lies
+    // back over the neck and not forward over the face.
+    let root = tuning::bred_collar_root();
+    let from = if root > Fx::ZERO {
+        fwd.scale(skull.x.mul(head_k).neg())
+            .add(rise.scale(h.z.mul(root)))
+    } else {
+        fwd.scale(skull.x.mul(fx(-9, 10)))
+            .add(world_up.scale(skull.z.mul(tuning::bred_collar_rise())))
+    };
     let bone = r.body.parts[plate].shape.bone;
     let tall = h.z;
     // Wide to both sides of the head: `BredCollarSpread` times the head's own

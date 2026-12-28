@@ -970,6 +970,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("CascadeBranch", 2), // blood_mage.crimson_cascade,_pools_each_eruption_spills = 2
     ("StoneHurlFlight", 20), // stone_creatures.a_hurled_slab_is_in_the_air_this_long = 20
     ("VinesGrow", 20), // blood_mage.black_vines,_erupt_out_over = 20
+    ("BredCollarRoot", 0), // bred_creatures.a_collar_is_rooted_at_the_back_of_the_skull,_its_middle_this_share_of_its_height_up_the_plate_(0_stands_it_by_the_collar_rise_instead) = 0
     ("DebrisDamage", 30), // elementalist.cataclysm_debris_damage,_per_piece = 30
     ("WallFaceWide", 52429), // air.walls,_a_face_is_at_least_this_wide_(m) = 0.8
     ("HerdLong", 720896), // herds.and_this_far_ahead_of_him_and_behind_(m) = 11

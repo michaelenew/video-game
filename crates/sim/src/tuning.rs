@@ -5637,6 +5637,11 @@ pub fn bred_collar_lean() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarLean))
 }
 
+/// Where a collar is rooted: the share of its height its middle is up the plate (0 off).
+pub fn bred_collar_root() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarRoot))
+}
+
 /// How many times its head's width a collar spans.
 pub fn bred_collar_spread() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarSpread))

@@ -649,7 +649,15 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     let build = &sp.build;
     let look = &sp.look;
+    // **Teeth, tusks, horns and spines are hard-joined** (`digits`, below), not
+    // smoothed into the part they stand on: the smooth union (`blend`) takes a
+    // fang thinner than itself into the jaw.
+    let mut hard: Vec<usize> = Vec::new();
     for &i in &indices {
+        if matches!(sp.parts[i].name, "tusk" | "horn" | "spine") {
+            hard.push(i);
+            continue;
+        }
         let s = sp.shape(i);
         let (a, b) = (fx3(s.min), fx3(s.max));
         let mut half = ((b - a) * 0.5).max(Vec3::splat(0.005));
@@ -964,6 +972,26 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             hi: a.max(b) + r,
         }
     };
+    for &i in &hard {
+        let s = sp.shape(i);
+        let (a, b) = (fx3(s.min), fx3(s.max));
+        let half = ((b - a) * 0.5).max(Vec3::splat(0.005));
+        let middle = (a + b) * 0.5;
+        let long = (0..3)
+            .max_by(|&p, &q| half[p].total_cmp(&half[q]))
+            .unwrap_or(0);
+        let (u, v) = ((long + 1) % 3, (long + 2) % 3);
+        let mut axis = Vec3::ZERO;
+        axis[long] = half[long];
+        let radius = half[u].min(half[v]);
+        // The capsule's ends are the box's ends less its radius.
+        let reach = (half[long] - radius).max(0.0) / half[long].max(1e-4);
+        digits.push(capsule(
+            sp.frames[i].transform_point3(middle - axis * reach),
+            sp.frames[i].transform_point3(middle + axis * reach),
+            radius,
+        ));
+    }
     // A dog's paw on every leg (`horns::paws`): the palm, and each toe a
     // knuckle that arches up and a pad that comes down to the floor.
     let paws = if build.foot == crate::species::Foot::Paw {
