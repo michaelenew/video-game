@@ -65,6 +65,18 @@ export const menuOf = (page, name, errors, step) => {
   // (2026-12-28: a screenshot that never came back on one machine and did on
   // another).
   page.addInitScript(() => {
+    // The game's own linear memory, caught as the module is instantiated: a
+    // wasm module can hold at most four gigabytes, and the page's process
+    // dies at it.
+    for (const call of ['instantiate', 'instantiateStreaming']) {
+      const real = WebAssembly[call];
+      WebAssembly[call] = async (...args) => {
+        const made = await real.apply(WebAssembly, args);
+        const instance = made.instance || made;
+        if (instance.exports?.memory instanceof WebAssembly.Memory) window.__wasm = instance.exports.memory;
+        return made;
+      };
+    }
     window.__frames = [];
     let last = performance.now();
     const tick = (now) => {
@@ -79,9 +91,9 @@ export const menuOf = (page, name, errors, step) => {
     const p = await page.evaluate(() => {
       const now = performance.now();
       const recent = window.__frames.filter((f) => now - f[0] < 20_000);
-      return { n: recent.length, longest: Math.max(0, ...recent.map((f) => f[1])), since: now - (window.__frames.at(-1)?.[0] ?? 0) };
+      return { n: recent.length, longest: Math.max(0, ...recent.map((f) => f[1])), since: now - (window.__frames.at(-1)?.[0] ?? 0), wasm: window.__wasm ? Math.round(window.__wasm.buffer.byteLength / 1048576) : -1 };
     }).catch(() => null);
-    console.log(`  ${label}: ${p ? `${p.n} frames in the last 20 s, the longest ${Math.round(p.longest)} ms, the last ${Math.round(p.since)} ms ago` : 'the page does not answer'}; the browser holds ${resident()} MB`);
+    console.log(`  ${label}: ${p ? `${p.n} frames in the last 20 s, the longest ${Math.round(p.longest)} ms, the last ${Math.round(p.since)} ms ago, the game's memory ${p.wasm} MB` : 'the page does not answer'}; the browser holds ${resident()} MB`);
   };
   let spots = new Map();
   page.on('console', (m) => {

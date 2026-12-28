@@ -18,18 +18,22 @@ const cdp = await page.context().newCDPSession(page);
 await cdp.send('Performance.enable');
 const hand = menuOf(page, 'page', errors, step);
 const rss = () => {
-  const out = execSync('ps -eo rss,comm | grep -i chrom || true').toString();
+  // Every chrome process by its kind (browser, renderer, gpu, ...), from the
+  // `--type=` in its arguments.
+  const out = execSync("ps -eo rss,args | grep -i '[c]hrome' || true").toString();
   let total = 0;
   const parts = {};
   for (const l of out.trim().split('\n')) {
-    const [k, ...c] = l.trim().split(/\s+/);
-    const kb = Number(k) || 0;
+    const m = l.trim().match(/^(\d+)\s+(.*)$/);
+    if (!m) continue;
+    const kb = Number(m[1]);
+    const kind = (m[2].match(/--type=([a-z-]+)/) || [null, 'browser'])[1];
     total += kb;
-    parts[c.join(' ')] = (parts[c.join(' ')] || 0) + kb;
+    parts[kind] = (parts[kind] || 0) + kb;
   }
   return { total: Math.round(total / 1024), parts };
 };
-// SHOTS=1 takes the pictures front-smoke.mjs takes, at the same places.
+// SHOTS=1 takes the pictures the front smoke takes, at the same places.
 const shots = process.env.SHOTS === '1';
 let n = 0;
 const shot = async () => {
