@@ -370,11 +370,9 @@ fn walking_about_the_underfall_it_is_close() {
 
 /// Hiding across the ground, it is not fed from there: no meal nobody sees.
 #[test]
-fn hiding_out_of_reach_it_is_not_fed_and_says_why() {
+fn hiding_off_a_few_metres_it_is_still_fed() {
     let mut w = underfall();
     w.morphs[0] = sim::morph_seat::MorphSeat::wake(0);
-    w.morphs[0].appetite.fed = true;
-    w.morphs[0].appetite.fought_for(10_000);
     for part in &sim::morph_seat::WRECK[1..3] {
         assert!(w.morphs[0].put(*part));
     }
@@ -384,15 +382,44 @@ fn hiding_out_of_reach_it_is_not_fed_and_says_why() {
     k.walker.place(&w, off, w.players[0].facing);
     k.walker.mood = Mood::Hiding;
     k.at = off;
-    let no = k.feed_at(&w, 0, false).expect_err("fed from 12 m, hidden");
-    assert_eq!(no.code, "hiding");
-    assert!(no.said.contains("hiding, 12 m off"), "{}", no.said);
-    // Gone to it, it eats.
-    k.at = me.add(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
-    k.feed_at(&w, 0, false).expect("beside it");
+    k.feed_at(&w, 0, false).expect("fed where it hides");
     assert!(k.pending(), "the meal is sent");
-    // And out in the open, a little off, it is not a chase.
-    k.walker.mood = Mood::Safe;
-    k.at = off;
-    assert!(k.feed_at(&w, 0, false).is_ok());
+}
+
+/// **A morph at heel is never left behind its cover** (2026-12-28): hiding, the
+/// spot it holds is on a leash of `HeelCover`, so when you walk on it comes
+/// along.
+#[test]
+fn hiding_it_stays_within_a_feedings_reach_as_you_walk_on() {
+    let (mut w, threat) = by_a_rock();
+    let away = far(&w);
+    put(&mut w, away, false);
+    let mut walker = Walker::default();
+    let p = w.players[0];
+    walker.place(
+        &w,
+        p.pos.add(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)),
+        p.facing,
+    );
+    put(&mut w, threat, true);
+    step(&mut w, &mut walker).expect("it hides");
+    for _ in 0..300 {
+        step(&mut w, &mut walker);
+    }
+    assert_eq!(walker.mood, Mood::Hiding);
+    // You walk on, a few metres at a time, with the creature still after you.
+    let reach = m(t::heel_cover().add(BODY.radius));
+    for _ in 0..6 {
+        w.players[0].pos = w.players[0]
+            .pos
+            .add(V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO));
+        for _ in 0..240 {
+            step(&mut w, &mut walker);
+        }
+        assert!(
+            gap(&w, &walker) <= reach + 0.5,
+            "hiding {} m off, the leash is {reach} m",
+            gap(&w, &walker)
+        );
+    }
 }
