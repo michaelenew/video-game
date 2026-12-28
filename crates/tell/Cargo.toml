@@ -1,0 +1,18 @@
+[package]
+name = "tell"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The game told in prose (docs/design/exploration/0047_the_game_told_in_prose.md):
+# a narrator that replays a run and writes what happened as a scene, with the
+# measured cause inside each sentence, and its sister that reads a creature's
+# body plan back as proportions. No model in it, and nothing depends on it.
+# Outside the simulation, so floats are allowed here.
+[dependencies]
+sim = { path = "../sim" }
+view = { path = "../view" }
+eye = { path = "../eye" }
+sound = { path = "../sound" }
+hunt = { path = "../hunt" }
