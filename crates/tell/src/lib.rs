@@ -1,5 +1,6 @@
 //! The game told in prose: [`narrate`] reads a run, [`body`] reads a creature's plan.
 
+pub mod bands;
 pub mod body;
 pub mod checklist;
 pub mod feel;
