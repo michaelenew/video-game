@@ -3,7 +3,7 @@
 The goal is one hour of play the owner finds compelling. The order now: climb out of the pit, choose a class
 at the top, arrive at a camp under a city wall, run timed target courses, then one small hunt. The playable
 summit choice leads to Harrowgate with optional training and a live first hunt.
-The intro's cutscene and attack remain PAUSED by the owner (2026-12-26).
+The opening and character builder are scheduled after the first playable handoff. See [first-hour delivery](roadmap/first-hour-delivery.md).
 
 ## Read these first
 
@@ -15,7 +15,7 @@ The intro's cutscene and attack remain PAUSED by the owner (2026-12-26).
 ## Deeper pages
 
 - [first-hour/courses.md](first-hour/courses.md): the challenge courses. What exists per class, how they are made, medals, hints, commands, the owner's rules, unmerged work.
-- [first-hour/intro-scene.md](first-hour/intro-scene.md): the intro cutscene and attack. PAUSED. The pieces already built behind developer flags.
+- [first-hour/intro-scene.md](first-hour/intro-scene.md): the intro cutscene and attack. Scheduled after the gameplay handoff. The pieces already built behind developer flags.
 
 ## The way through, stage by stage
 

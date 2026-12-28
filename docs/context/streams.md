@@ -16,6 +16,10 @@ the waterfall to the first hunt, with agents exercising it before the human play
 | [Morph](../world/systems/morph-in-play.md) | Third visual pass and camera pull-in request | Verify the actual zoom and investigate the missing fifth meal. |
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Two identical `tell first-hour` runs saw the first charge at 14 m, approach frame 1872. Compare against human play. The run starts at the summit. |
 
+## After the gameplay handoff
+
+The owner scheduled the morph finish, continuity, underground gameplay, full opening, character builder and first abilities. See [first-hour delivery](roadmap/first-hour-delivery.md) for leads, existing work and acceptance checks.
+
 ## Parked (lead idle; work on the line unless said)
 
 | Stream | State | Record |
@@ -23,7 +27,6 @@ the waterfall to the first hunt, with agents exercising it before the human play
 | **Shelf** (the tier above) | Early; idle. | [`status/shelf.md`](../world/status/shelf.md) |
 | **Look** (art, creature skin, attack looks) | Idle. Did the grown skin and the "fuller bodies" pass of 2026-12-24. | [look-and-sound](look-and-sound.md); [`status/look.md`](../world/status/look.md) |
 | **Creatures** (the generator's design) | Idle; owns the generator's documents. | [creatures](creatures.md); [`status/creatures.md`](../world/status/creatures.md) |
-| **Intro scene** (cutscene, the thing under the ground) | PAUSED by the owner 2026-12-26; parts are on the line behind developer switches. | [first-hour](first-hour.md); [`docs/world/intro/script.md`](../world/intro/script.md) |
 
 Parked leads have not been told the rules of 2026-12-27 (smallest good change; plain sentences;
 build the generator, not the instance; animals judged with full skin). Tell them when they wake;
@@ -33,7 +36,7 @@ point them at [intent](intent.md).
 
 - The Champion's early-press cost; the Elementalist's "!" numbers; the damage table.
 - Any new place for damage numbers.
-- A gathering system; a character screen; monster training.
+- A gathering system and monster training.
 
 ## Waiting on the owner
 

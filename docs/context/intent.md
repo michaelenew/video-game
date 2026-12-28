@@ -107,7 +107,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
 
 - **THE OBJECTIVE (2026-12-27): "We need the first hour of gameplay complete and tight, that is our objective right
-  now, and everything including and after the 'recruit...' is the first hour of gameplay."** What is paused is only
+  now, and everything including and after the 'recruit...' is the first hour of gameplay."** The earlier pause covered only
   the intro scene, "as in everything before 'recruit, you're alive. Good'". "The class choice is after that, as is
   the monster under the underfall that is part of gameplay."
 - **The recruit is its own class** (2026-12-27): "The recruit is its own class, otherwise this turns to spaghetti.
@@ -152,8 +152,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
   the challenge courses."
 
 - **Order of play (2026-12-26):** the pit, class choice at the top of the waterfall, you appear at
-  the kingdom with no journey, challenge courses, one small fast first hunt. The intro scene is
-  PAUSED, not dropped.
+  the kingdom with no journey, challenge courses, one small fast first hunt. The owner on 2026-12-28 scheduled the full intro, character builder, abilities and remaining world work after the playable handoff. See [first-hour delivery](roadmap/first-hour-delivery.md) for their words.
 - **Challenge courses** are timed target courses at "a camp outside city walls"; all clicks given
   at once; best times kept; medals gold, silver, bronze "with gold at the best bot time", drawn.
 - **What a basic course (the first four) may need:** clicks and "anything that is click +
