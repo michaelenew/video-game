@@ -42,3 +42,25 @@ Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `
 - **Measured 2026-12-27** (`cargo run --release -p view --example camera_where_he_stands -- <kind> [metres]`, kind 25 is 4.7 m long): facing a big body at sword reach the fighter's place on screen depends only on the player's look, not on the animal (same numbers for a 6 m body). Level look: head 0.55, feet 0.73 of the screen from the top. Looking 0.3 rad down: feet 0.83, just over the dodge prompt and the move tiles. Looking up 0.15 rad or more: (before the looking-up change below) the eye came into his head, he was faded and the arm was about 1 m; now the arm stays about 7.5 m. So a fighter at the bottom edge in a still is the pitch the still was taken at.
 - For generated animals, the eye could end inside the body or the body between eye and fighter; measure with `cargo run --release -p view --example camera_by_a_body -- <kind> [metres]`. How much of this remains after the box drawing is not verified.
 - OWED: the camera squeezes in when looking across the broken-ground slot.
+
+## Seeing the fighter through something in the way (read before writing any)
+
+- **The one see-through there is: the Great Wood's window.** BUILT. A round
+  window is cut in the wood between the eye and the fighter, in the shader,
+  and the same mesh is drawn again see-through over the hole. It changes no
+  geometry and no joint. `Paint::window`, `Paint::ghost`, `Paint::cut` in
+  `crates/game/src/paint.rs`; `cut.wgsl`, `paint_prepass.wgsl`; drawn twice
+  in `crates/game/src/stream.rs`. A quarry's long tail has its own measure,
+  `crates/view/src/through.rs`.
+- **Animals are NOT seen through, for now.** The owner, 2026-12-28: "I am
+  unconvinced we want the camera to see through animals, and if it does it
+  needs to use the same code as we added for the great wood, which does not
+  affect geometry like the animal version does. I think no more seeing
+  through animals for now and make sure the see through code is in the
+  index so we don't rewrite it again." So the cut in
+  `crates/game/src/bredskin.rs` (joints of the parts the arm crosses scaled
+  away, `Boom::passes_through` in `beast.rs`) is TO BE REMOVED: a grown
+  body is drawn whole at every distance. State: OWED, first job of the
+  Engine seat. If seeing through an animal is ever wanted, it is the
+  window above, never a change to the body's joints or mesh.
+
