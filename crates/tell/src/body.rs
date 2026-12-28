@@ -237,6 +237,42 @@ pub struct Plan {
     pub weight_along: f64,
     pub weight_height: f64,
     pub tail_over_torso: f64,
+    /// Top of the head less top of the shoulders, metres.
+    pub head_rise: f64,
+    /// The head box's own pitch off level, degrees, positive above.
+    pub head_pitch: Option<f64>,
+    /// Shoulder height over hip height.
+    pub shoulder_over_hips: f64,
+    /// What the skeleton says of the front and of the hind leg.
+    pub front_leg: Option<LegBuild>,
+    pub hind_leg: Option<LegBuild>,
+    /// The kinds of move the genome's plan gives it.
+    pub moves: Vec<String>,
+}
+
+/// One leg's build, read off the skeleton's bones and the leg's box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LegBuild {
+    /// Hip to knee, metres: the near segment.
+    pub near: f64,
+    /// Knee to foot, metres: the far segment.
+    pub far: f64,
+    /// The thickness of the leg's box over the near segment's length.
+    pub thickness: f64,
+}
+
+impl LegBuild {
+    /// Far segment over near: above one is a leg that looks built to run.
+    pub fn far_over_near(&self) -> f64 {
+        self.far / self.near.max(0.01)
+    }
+
+    /// The near segment over the far, the lever the elbow works against the
+    /// forearm: the notes' stand-in for an elbow lever, which the skeleton
+    /// has no joint for.
+    pub fn lever(&self) -> f64 {
+        self.near / self.far.max(0.01)
+    }
 }
 
 fn m(x: Fx) -> f64 {
@@ -337,6 +373,29 @@ pub fn measure(g: &Genome) -> Plan {
     } else {
         (rump, shoulder / 2.0)
     };
+    let len3 = |v: &sim::V3| (m(v.x).powi(2) + m(v.y).powi(2) + m(v.z).powi(2)).sqrt();
+    let leg_build = |front: bool| {
+        body.legs[..body.leg_count]
+            .iter()
+            .find(|l| l.front == front && l.knee + 1 < body.bone_count)
+            .map(|l| {
+                let near = len3(&body.bones[l.knee].rest);
+                let shape = body.parts[l.upper].shape;
+                LegBuild {
+                    near,
+                    far: len3(&body.bones[l.knee + 1].rest),
+                    thickness: m(shape.max.y.sub(shape.min.y)).abs() / near.max(0.01),
+                }
+            })
+    };
+    let head_pitch = heads.first().map(|&h| {
+        let ax = body.axes[h];
+        angle_off_level(m(ax.x).hypot(m(ax.z)), m(ax.y))
+    });
+    let moves: Vec<String> = build::moves(g)
+        .iter()
+        .map(|s| format!("{:?}", s.kind))
+        .collect();
     Plan {
         legs: body.leg_count,
         stance: g.stance,
@@ -351,6 +410,12 @@ pub fn measure(g: &Genome) -> Plan {
         weight_along: (nose - com_x) / length,
         weight_height: com_y / shoulder.max(0.01),
         tail_over_torso: m(p.tail_len) / torso,
+        head_rise: head - shoulder,
+        head_pitch,
+        shoulder_over_hips: shoulder / m(body.hips).max(0.01),
+        front_leg: leg_build(true),
+        hind_leg: leg_build(false),
+        moves,
     }
 }
 
@@ -497,104 +562,182 @@ fn ratio_line(label: &str, ratio: Ratio, v: f64, shown: &str) -> (usize, String)
     )
 }
 
-/// Say a plan in about twelve lines.
+/// **How the build is read into promises. Every figure is APPROXIMATE**, like
+/// the table of animals: a rounded rule of thumb from comparative anatomy
+/// (feel-and-engagement, "one creature's body": far limb segments long against
+/// near ones look built to run; bones thick against their length bear weight
+/// or dig; a long elbow lever is a digger's or a heavy forelimb blow; a high
+/// shoulder over the hip is a heavy head carried low), meant to be edited.
+pub struct BuildRules {
+    /// Far segment over near, at or above which a leg looks built to run.
+    pub runner_far_over_near: f64,
+    /// Leg thickness over its near segment, at or above which it is a pillar.
+    pub pillar_thickness: f64,
+    /// Leg thickness over its near segment, at or under which it is slender.
+    pub slender_thickness: f64,
+    /// Near over far on the fore leg, at or above which the lever is long.
+    pub long_lever: f64,
+    /// Shoulder over hip height at or above which the front is high.
+    pub front_high: f64,
+    /// ... and at or under which the rump is.
+    pub rump_high: f64,
+    /// Weight along the body (nose 0) at or under which it sits forward.
+    pub front_heavy: f64,
+}
+
+pub const BUILD: BuildRules = BuildRules {
+    runner_far_over_near: 1.05,
+    pillar_thickness: 0.28,
+    slender_thickness: 0.2,
+    long_lever: 1.2,
+    front_high: 1.1,
+    rump_high: 0.9,
+    front_heavy: 0.45,
+};
+
+/// What the body promises, each with the figure that says so.
+pub fn promises(plan: &Plan) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    let legs: Vec<(&str, LegBuild)> = [("front", plan.front_leg), ("hind", plan.hind_leg)]
+        .into_iter()
+        .filter_map(|(n, l)| l.map(|l| (n, l)))
+        .collect();
+    if let Some((_, fore)) = legs.iter().find(|(n, _)| *n == "front") {
+        let front_high = plan.shoulder_over_hips >= BUILD.front_high;
+        let forward = plan.weight_along <= BUILD.front_heavy;
+        if (front_high || forward) && fore.thickness >= BUILD.slender_thickness {
+            out.push((
+                "charge",
+                format!(
+                    "the shoulder stands {:.2} of the hip's height and the weight sits {:.2} of the way back from the nose, on front legs {:.2} as thick as they are long",
+                    plan.shoulder_over_hips, plan.weight_along, fore.thickness
+                ),
+            ));
+        }
+        if fore.lever() >= BUILD.long_lever && fore.thickness >= BUILD.slender_thickness {
+            out.push((
+                "dig",
+                format!(
+                    "the fore leg's near segment is {:.2} times its far one (the elbow lever) and {:.2} as thick as it is long",
+                    fore.lever(),
+                    fore.thickness
+                ),
+            ));
+        }
+    }
+    for (name, l) in &legs {
+        if l.far_over_near() >= BUILD.runner_far_over_near && l.thickness <= BUILD.pillar_thickness
+        {
+            out.push((
+                "sprint",
+                format!(
+                    "the {name} leg's far segment is {:.2} times its near one and only {:.2} as thick as long",
+                    l.far_over_near(),
+                    l.thickness
+                ),
+            ));
+            break;
+        }
+    }
+    if let Some((name, l)) = legs
+        .iter()
+        .find(|(_, l)| l.thickness >= BUILD.pillar_thickness)
+    {
+        out.push((
+            "bear weight",
+            format!(
+                "the {name} leg is {:.2} as thick as it is long, a pillar",
+                l.thickness
+            ),
+        ));
+    }
+    out
+}
+
+/// The move kinds that keep a promise, by the genome's own names.
+fn keepers(promise: &str) -> &'static [&'static str] {
+    match promise {
+        "charge" => &["Charge", "Gore", "Lunge", "RearSlam"],
+        "dig" => &["Plough", "Rake", "Scythe"],
+        "sprint" => &["Pounce", "Leap", "Lunge", "Stoop", "Charge"],
+        _ => &["Stomp", "RearSlam", "BellyFlop", "LegStab"],
+    }
+}
+
+/// Does the move list keep each promise?
+fn kept(plan: &Plan, promise: &str) -> Vec<String> {
+    plan.moves
+        .iter()
+        .filter(|m| keepers(promise).contains(&m.as_str()))
+        .cloned()
+        .collect()
+}
+
+/// Say a plan: one dominant real animal and its departures, the ratios, the
+/// build, what the body promises and whether the moves keep it.
 pub fn say(plan: &Plan) -> String {
     let mut out: Vec<String> = Vec::new();
-    let mut wins = [0usize; 5];
-    let mut win = |i: usize| wins[i] += 1;
-
-    out.push(format!(
-        "A {} body on {} legs, {:.1} m nose to rump, tail left out. The ratios are against five \
-         real animals, with approximate figures (the table in body.rs).",
-        format!("{:?}", plan.stance).to_lowercase(),
-        legs_word(plan.legs),
-        plan.length
-    ));
-    out.push(format!(
-        "Height: {:.1} m at the shoulder and {:.1} m at the top of the head.",
-        plan.shoulder, plan.head
-    ));
-    let (i, line) = ratio_line(
+    // Every ratio, read first so the dominant animal is known before it is told.
+    let mut rows: Vec<(&str, Ratio, f64, String)> = vec![(
         "Head over shoulder",
         Ratio::HeadOverShoulder,
         plan.head_over_shoulder,
-        &format!("{:.2}", plan.head_over_shoulder),
-    );
-    win(i);
-    out.push(line);
-
-    match plan.neck_angle {
-        Some(angle) => {
-            let (i, line) = ratio_line(
-                "Neck angle",
-                Ratio::NeckAngle,
-                angle,
-                &if angle < -0.5 {
-                    format!("{:.0} degrees below level", -angle)
-                } else {
-                    format!("{angle:.0} degrees above level")
-                },
-            );
-            win(i);
-            let kin = &ANIMALS[body_type(plan)];
-            out.push(format!(
-                "{line} On a {}-legged body of this stance a {} (a {}) carries it {}.",
-                legs_word(plan.legs),
-                kin.examples.split(',').next().unwrap_or(kin.kind),
-                kin.kind,
-                degrees(kin.ranges[Ratio::NeckAngle.index()])
-            ));
-        }
-        None => out.push("No neck: the head is the front of the body.".to_string()),
+        format!("{:.2}", plan.head_over_shoulder),
+    )];
+    if let Some(angle) = plan.neck_angle {
+        rows.push((
+            "Neck angle",
+            Ratio::NeckAngle,
+            angle,
+            if angle < -0.5 {
+                format!("{:.0} degrees below level", -angle)
+            } else {
+                format!("{angle:.0} degrees above level")
+            },
+        ));
     }
     if let Some(n) = plan.neck_over_torso {
-        let (i, line) = ratio_line(
+        rows.push((
             "Neck over torso",
             Ratio::NeckOverTorso,
             n,
-            &format!("{n:.2}"),
-        );
-        win(i);
-        out.push(line);
+            format!("{n:.2}"),
+        ));
     }
     for (label, ratio, value) in [
         ("Front leg over torso", Ratio::FrontLimb, plan.front_limb),
         ("Rear leg over torso", Ratio::RearLimb, plan.rear_limb),
     ] {
-        match value {
-            Some(v) => {
-                let (i, line) = ratio_line(label, ratio, v, &format!("{v:.2}"));
-                win(i);
-                out.push(line);
-            }
-            None => out.push(format!("{label}: none, that pair does not walk.")),
+        if let Some(v) = value {
+            rows.push((label, ratio, v, format!("{v:.2}")));
         }
     }
-    let (i, line) = ratio_line(
+    rows.push((
         "Weight, from the nose",
         Ratio::WeightAlong,
         plan.weight_along,
-        &format!("{:.2} of the body length", plan.weight_along),
-    );
-    win(i);
-    out.push(line);
-    let (i, line) = ratio_line(
+        format!("{:.2} of the body length", plan.weight_along),
+    ));
+    rows.push((
         "Weight, height",
         Ratio::WeightHeight,
         plan.weight_height,
-        &format!("{:.2} of the shoulder height", plan.weight_height),
-    );
-    win(i);
-    out.push(line);
-    let (i, line) = ratio_line(
+        format!("{:.2} of the shoulder height", plan.weight_height),
+    ));
+    rows.push((
         "Tail over torso",
         Ratio::Tail,
         plan.tail_over_torso,
-        &format!("{:.2}", plan.tail_over_torso),
-    );
-    win(i);
-    out.push(line);
-
+        format!("{:.2}", plan.tail_over_torso),
+    ));
+    let lines: Vec<(usize, String)> = rows
+        .iter()
+        .map(|(label, ratio, v, shown)| ratio_line(label, *ratio, *v, shown))
+        .collect();
+    let mut wins = [0usize; 5];
+    for (i, _) in &lines {
+        wins[*i] += 1;
+    }
     // The animal it is nearest in most ratios; the first listed wins a tie.
     let mut top = 0;
     for i in 1..5 {
@@ -604,9 +747,166 @@ pub fn say(plan: &Plan) -> String {
     }
     let total: usize = wins.iter().sum();
     let a = &ANIMALS[top];
+
     out.push(format!(
-        "Overall it is nearest the {} ({}) in {} of {} ratios, and a plan like that: {}.",
-        a.kind, a.examples, wins[top], total, a.moves
+        "A {} body on {} legs, {:.1} m nose to rump, tail left out. The ratios are against five \
+         real animals, with approximate figures (the table in body.rs).",
+        format!("{:?}", plan.stance).to_lowercase(),
+        legs_word(plan.legs),
+        plan.length
+    ));
+    out.push(format!(
+        "Dominant animal: the {} ({}), nearest it in {} of {} ratios.",
+        a.kind, a.examples, wins[top], total
+    ));
+    // The departures: every ratio that is not nearest the dominant animal, or
+    // that is nearest it and still outside its range.
+    let mut departures = Vec::new();
+    for ((label, ratio, v, _), (i, _)) in rows.iter().zip(&lines) {
+        let own = a.ranges[ratio.index()];
+        if *i != top {
+            departures.push(format!(
+                "{} reads as the {}",
+                label.to_lowercase(),
+                ANIMALS[*i].kind
+            ));
+        } else if outside(*v, own) > EDGE {
+            departures.push(format!(
+                "{} is {}",
+                label.to_lowercase(),
+                standing(*ratio, *v, top)
+            ));
+        }
+    }
+    out.push(if departures.is_empty() {
+        format!(
+            "Departures from the {}: none; every ratio is inside its range.",
+            a.kind
+        )
+    } else {
+        format!("Departures from the {}: {}.", a.kind, departures.join("; "))
+    });
+    let named: Vec<&str> = (0..5)
+        .filter(|i| wins[*i] > 0)
+        .map(|i| ANIMALS[i].kind)
+        .collect();
+    if named.len() >= 3 {
+        out.push(format!(
+            "Finding: this plan needs {} animals ({}) for its parts. A believable creature reminds the viewer of one species; three read as a join.",
+            named.len(),
+            named.join(", ")
+        ));
+    }
+
+    out.push(format!(
+        "Height: {:.1} m at the shoulder and {:.1} m at the top of the head: head top {:.1} m {} the shoulder top.{}",
+        plan.shoulder,
+        plan.head,
+        plan.head_rise.abs(),
+        if plan.head_rise >= 0.0 { "over" } else { "under" },
+        plan.head_pitch.map_or(String::new(), |d| format!(
+            " The head box itself is pitched {:.0} degrees {} level.",
+            d.abs(),
+            if d >= 0.0 { "above" } else { "below" }
+        ))
+    ));
+    let kin = &ANIMALS[body_type(plan)];
+    let kin_range = |r: Ratio| kin.ranges[r.index()];
+    let mut too_high = false;
+    for ((_, ratio, v, _), (_, line)) in rows.iter().zip(&lines) {
+        let mut line = line.clone();
+        if *ratio == Ratio::NeckAngle {
+            let range = kin_range(Ratio::NeckAngle);
+            line += &format!(
+                " On a {}-legged body of this stance a {} (a {}) carries it {}.",
+                legs_word(plan.legs),
+                kin.examples.split(',').next().unwrap_or(kin.kind),
+                kin.kind,
+                degrees(range)
+            );
+            if *v > range.1 + 5.0 {
+                too_high = true;
+                line += &format!(
+                    " That is {:.0} degrees above the {} range: too high a head for a {}.",
+                    v - range.1,
+                    kin.kind,
+                    kin.kind
+                );
+            } else if *v < range.0 - 5.0 {
+                line += &format!(
+                    " That is {:.0} degrees below the {} range.",
+                    range.0 - v,
+                    kin.kind
+                );
+            }
+        }
+        if *ratio == Ratio::HeadOverShoulder {
+            let range = kin_range(Ratio::HeadOverShoulder);
+            if *v > range.1 + 0.05 {
+                too_high = true;
+                line += &format!(
+                    " That is {:.2} over the {} range, and the head top is {:.1} m over the shoulder top.",
+                    v - range.1,
+                    kin.kind,
+                    plan.head_rise
+                );
+            }
+        }
+        out.push(line);
+    }
+
+    // The build: what the skeleton says of the legs.
+    for (name, leg) in [("front", plan.front_leg), ("hind", plan.hind_leg)] {
+        if let Some(l) = leg {
+            out.push(format!(
+                "Build, {name} leg: far segment {:.2} of the near ({}), thickness {:.2} of the near segment's length ({}).",
+                l.far_over_near(),
+                if l.far_over_near() >= BUILD.runner_far_over_near { "long, built to run" } else { "not long" },
+                l.thickness,
+                if l.thickness >= BUILD.pillar_thickness { "a pillar" } else if l.thickness <= BUILD.slender_thickness { "slender" } else { "middling" }
+            ));
+        }
+    }
+    out.push(format!(
+        "Shoulder over hip height {:.2}: {}.",
+        plan.shoulder_over_hips,
+        if plan.shoulder_over_hips >= BUILD.front_high {
+            "the front is high: built for a heavy head carried low, a push or a charge from the front"
+        } else if plan.shoulder_over_hips <= BUILD.rump_high {
+            "the rump is high, a sprinter's or a jumper's"
+        } else {
+            "level"
+        }
+    ));
+    let promised = promises(plan);
+    if promised.is_empty() {
+        out.push("The build promises no charge, dig, sprint or weight to bear.".to_string());
+    }
+    for (promise, why) in &promised {
+        let keep = kept(plan, promise);
+        out.push(format!(
+            "The body promises {promise} ({why}); {}",
+            if keep.is_empty() {
+                format!(
+                    "none of its moves ({}) keeps that promise.",
+                    plan.moves.join(", ")
+                )
+            } else {
+                format!("its moves keep it: {}.", keep.join(", "))
+            }
+        ));
+    }
+    let gait = if a.kind == "charger" && too_high {
+        format!(
+            "it would charge on a straight line with the weight forward, but its head is carried {:.1} m over the shoulder top, which a charger does not do: it does not charge head low",
+            plan.head_rise
+        )
+    } else {
+        format!("a plan like that: {}", a.moves)
+    };
+    out.push(format!(
+        "Overall it is nearest the {} ({}) in {} of {} ratios, and {}.",
+        a.kind, a.examples, wins[top], total, gait
     ));
     out.join("\n") + "\n"
 }
@@ -841,8 +1141,16 @@ mod tests {
     fn the_report_is_about_twelve_lines_and_says_what_it_measured() {
         let text = tell_body(&RIDGEBACK);
         let lines = text.lines().count();
-        assert!((8..=16).contains(&lines), "{lines} lines:\n{text}");
-        for needle in ["shoulder", "Neck angle", "Weight", "Tail", "Overall"] {
+        assert!((8..=28).contains(&lines), "{lines} lines:\n{text}");
+        for needle in [
+            "shoulder",
+            "Neck angle",
+            "Weight",
+            "Tail",
+            "Overall",
+            "Dominant animal",
+            "Departures",
+        ] {
             assert!(text.contains(needle), "no {needle} in:\n{text}");
         }
     }
@@ -870,5 +1178,71 @@ mod tests {
         let g = resolve("11:0").expect("seed 11 has a first body");
         assert_eq!(tell_body(&g), tell_body(&g));
         assert!(tell_body(&g).contains("Overall"));
+    }
+
+    #[test]
+    fn the_report_names_one_dominant_animal_and_lists_the_departures() {
+        let text = tell_body(&RIDGEBACK);
+        assert!(text.contains("Dominant animal: the "), "{text}");
+        let departures = text
+            .lines()
+            .find(|l| l.starts_with("Departures from the "))
+            .expect("departures");
+        assert!(departures.ends_with('.'), "{departures}");
+        // A bird on two legs is the runner, and its head is in range.
+        let bird = tell_body(&heron());
+        assert!(bird.contains("Dominant animal: the runner"), "{bird}");
+    }
+
+    #[test]
+    fn a_plan_that_needs_three_animals_is_a_finding() {
+        // Some cast creature, or the fresh one, reads as three animals; the
+        // finding names them and says why that matters.
+        let g = resolve("33:5").expect("seed 33 has a sixth body");
+        let text = tell_body(&g);
+        assert!(
+            text.contains("Finding: this plan needs 3 animals (charger, grazer, sprawler)"),
+            "{text}"
+        );
+        // The head is too high for a charger, in degrees, in metres and in the
+        // closing line, which agrees with it.
+        assert!(text.contains("too high a head for a charger"), "{text}");
+        assert!(
+            text.contains("head top 0.9 m over the shoulder top"),
+            "{text}"
+        );
+        assert!(
+            text.contains("The head box itself is pitched 45 degrees above level"),
+            "{text}"
+        );
+        let last = text.lines().last().unwrap();
+        assert!(
+            last.contains("does not charge head low") && !last.contains("with the head low and"),
+            "{last}"
+        );
+        // The skeleton's build is read: pillars, a high front, a promise kept.
+        assert!(
+            text.contains("Build, front leg: far segment 1.00") && text.contains("a pillar"),
+            "{text}"
+        );
+        assert!(text.contains("Shoulder over hip height 1.37"), "{text}");
+        assert!(
+            text.contains("The body promises charge")
+                && text.contains("its moves keep it: RearSlam"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_build_rules_read_a_leg_off_its_bones() {
+        let plan = measure(&RIDGEBACK);
+        let leg = plan.front_leg.expect("a ridgeback walks");
+        assert!(
+            leg.near > 0.2 && leg.far > 0.2 && leg.thickness > 0.05,
+            "{leg:?}"
+        );
+        assert!((leg.far_over_near() * leg.lever() - 1.0).abs() < 1e-9);
+        assert!(plan.shoulder_over_hips > 0.3 && plan.shoulder_over_hips < 3.0);
+        assert!(!plan.moves.is_empty());
     }
 }
