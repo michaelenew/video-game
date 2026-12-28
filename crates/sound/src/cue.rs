@@ -392,7 +392,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         }
         // A first class taken (the rock at the top of the climb): a long soft
         // rush and a low clear note.
-        if was.kit.is_novice() && now.kit.is_graduated() {
+        if was.class == Class::Recruit && now.class != Class::Recruit {
             out.push(
                 Patch::Gust(Gust {
                     frames: 50,
@@ -1429,9 +1429,9 @@ mod tests {
     #[test]
     fn a_class_taken_is_heard_once() {
         let mut before = underfall();
-        before.players[0].kit = sim::salvage::Carry::novice();
+        before.recruited(0);
         let mut after = before.clone();
-        after.players[0].kit = sim::salvage::Carry::GRADUATED;
+        after.players[0].class = sim::Class::Champion;
         let chime = |p: &Patch| matches!(p, Patch::Ring(r) if r.pitch == 523.0);
         let mut out = Cues::default();
         cues(&before, &after, &mut out);

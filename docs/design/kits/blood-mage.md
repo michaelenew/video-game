@@ -177,7 +177,7 @@ reaps it. The code is `sim::state::bleeds` (a child of `state`), the plants
 | | Left: the Red Hand | Middle: the spike | Right: the scythe |
 | --- | --- | --- | --- |
 | **Tapped** | **Rend**, strung to three | **Black spike**, out of a pool only | **Sweep**, strung to three; on the floor it cuts the floor |
-| **Held** (past `Hold, a finisher after`, 12 f) | **Seize** | -- | **Cast**; pressed again while it holds, **the zip** |
+| **Held** (past `Hold, a finisher after`, 12 f) | **Seize** | -- | **Cast**; with the head out, **left tapped is the zip** and **right calls it home** |
 | **In the air** | the same | the same | the same |
 | **Space + click**, floor or once in the air | **Rising rend** | **Rising spike** | **Rising reap** |
 
@@ -215,7 +215,8 @@ Harvest's Seize's two endings.
   toward her at` (6 m/s). Then the head **drags home** along the floor at `Cast, drags home at`
   (20 m/s), **reaping everything on its line**: her stains are drunk (the scythe's rule, never
   past her grey), her plants burst.
-- **The zip** (right click pressed again while it holds, floor or air): she is hauled to the
+- **The zip** (**left click tapped** while the head is out, or flying and kept for its bite;
+  floor or air; **right click calls the head home and cancels it**): she is hauled to the
   head at `Zip, hauls her at` (30 m/s) -- a body short of a fighter or a creature it is in, which
   the haul follows -- in the Cast's recovery. On arrival she keeps `Zip, keeps of its speed`
   (×0.75), and a jump pressed within `Zip, a jump this near the end fires on arrival` (6 f) of

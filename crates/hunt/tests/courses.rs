@@ -15,6 +15,10 @@ fn the_good_runner_finishes_every_course_the_same_every_time() {
             .time
             .unwrap_or_else(|| panic!("{} was not finished", c.slug));
         assert_eq!(Some(time), two.time, "{}", c.slug);
+        // The script is not sent back: a send-back would hide a route that
+        // only works by being put somewhere.
+        let failures = one.world.standing_course().map_or(0, |s| s.failures);
+        assert_eq!(failures, 0, "{} is sent back", c.slug);
         assert!(time < c.hunter(), "{}: {time} frames", c.slug);
         // The good time is the gold one: the script's own run earns it.
         assert_eq!(
@@ -68,6 +72,25 @@ fn a_beginner_finishes_too_and_slower() {
         assert!(
             time > c.hunter(),
             "{}: a first try beats the hunter",
+            c.slug
+        );
+    }
+}
+
+#[test]
+fn a_runner_allowed_a_click_plus_something_finishes_every_basic_course() {
+    // Walk, jump, any blow a target asks for (held, in the air, by takeoff),
+    // what a class's clicks carry her by and the Reaver's dash to her shadow;
+    // no ability (`course::gestures` never presses one). Not the hard ones.
+    for (n, c) in COURSES
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.sections.is_empty())
+    {
+        let able = run(n, Skill::Able, 60 * 120);
+        assert!(
+            able.time.is_some(),
+            "{} was not finished by the able runner",
             c.slug
         );
     }

@@ -130,7 +130,7 @@ fn a_runner_hears_the_way_out() {
 fn there_is_a_way_back_up_to_them() {
     for x in [-2300, -2100, -1900] {
         let mut w = world();
-        w.players[0].kit = sim::salvage::Carry::novice();
+        w.recruited(0);
         let o = w.map_origin();
         let c = |v: i32| Fx::ratio(v, 100);
         let foot = V3::new(c(x), c(3700), c(3700)).sub(o);

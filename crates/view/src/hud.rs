@@ -28,7 +28,7 @@ pub fn tiles(w: &World, seat: usize) -> [Option<Tile>; 4] {
         does: "",
         ready: true,
     };
-    if p.kit.is_novice() {
+    if p.class == Class::Recruit {
         let (name, does) = p.kit.click_words();
         return [
             Some(Tile {
@@ -74,7 +74,7 @@ pub fn low(health: i32, full: i32) -> bool {
 /// to see. A recruit is a Champion's body and has been taught none of it.
 /// Dev mode keeps them.
 pub fn champion_meters(p: &Player, dev: bool) -> bool {
-    matches!(p.mechanic, Mechanic::Forms { .. }) && (dev || !p.kit.is_novice())
+    matches!(p.mechanic, Mechanic::Forms { .. }) && (dev || p.class != Class::Recruit)
 }
 
 /// **The small line over the tiles**, only what is true now: something in
@@ -84,7 +84,7 @@ pub fn champion_meters(p: &Player, dev: bool) -> bool {
 pub fn line(w: &World, seat: usize, versus: bool) -> String {
     let p = &w.players[seat];
     let mut parts = Vec::new();
-    if p.kit.is_novice() {
+    if p.class == Class::Recruit {
         if let Some((_, piece)) = w.piece_within_reach(seat) {
             parts.push(format!("[X] take the {}", piece.name()));
         }
@@ -201,10 +201,8 @@ mod tests {
 
     fn recruit() -> World {
         let mut w = World::new();
-        w.players[0].class = Class::Champion;
-        w.players[0].mechanic = Class::Champion.starting_mechanic();
-        w.players[0].kit = sim::salvage::Carry::novice();
-        assert!(w.players[0].kit.is_novice());
+        w.recruited(0);
+        assert_eq!(w.players[0].class, Class::Recruit);
         w
     }
 
@@ -223,7 +221,7 @@ mod tests {
         let mut w = recruit();
         assert!(!champion_meters(&w.players[0], false));
         assert!(champion_meters(&w.players[0], true), "dev keeps them");
-        w.players[0].kit = sim::salvage::Carry::NONE;
+        w.players[0].class = Class::Champion;
         assert!(champion_meters(&w.players[0], false));
         assert_eq!(tiles(&w, 0)[3].unwrap().name, "Rush");
     }

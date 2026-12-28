@@ -53,6 +53,19 @@ export const stopWith = async (browser, code) => {
 
 // The browser's resident memory, in MB, summed over its processes, for a
 // step to say what it holds.
+// The same, by kind of process (browser, renderer, gpu-process, ...), as text.
+export const residentByKind = () => {
+  const out = execSync("ps -eo rss,args | grep -i '[c]hrome' || true").toString();
+  const parts = {};
+  for (const l of out.trim().split('\n')) {
+    const m = l.trim().match(/^(\d+)\s+(.*)$/);
+    if (!m) continue;
+    const kind = (m[2].match(/--type=([a-z-]+)/) || [null, 'browser'])[1];
+    parts[kind] = (parts[kind] || 0) + Number(m[1]);
+  }
+  return Object.entries(parts).map(([k, v]) => `${k} ${Math.round(v / 1024)}`).join(', ');
+};
+
 export const resident = () => {
   const kb = execSync("ps -eo rss,args | grep '[c]hrome-headless-shell' | awk '{s+=$1} END {print s+0}'").toString();
   return Math.round(Number(kb) / 1024);
@@ -64,6 +77,17 @@ export const menuOf = (page, name, errors, step) => {
   // the page, so a step that stalls can say how long the frames were taking
   // (2026-12-28: a screenshot that never came back on one machine and did on
   // another).
+  // **No pointer lock in a smoke** (2026-12-28): a headless browser answers a
+  // locked pointer with a stream of mouse events (the trace of a stalled page
+  // showed 85,000 `WidgetInputHandler` messages a second, 380 MB in eight
+  // seconds), which a page that keeps up reads and a slow one does not: its
+  // renderer and browser grew 100 MB/s each until the tab died. A person's
+  // mouse does not do that. The menus are pressed by position and Escape is
+  // sent as a key, which is what `escape` does when nothing is locked.
+  // POINTER_LOCK=1 puts it back.
+  if (process.env.POINTER_LOCK !== '1') {
+    page.addInitScript(() => { Element.prototype.requestPointerLock = function () {}; });
+  }
   page.addInitScript(() => {
     // The game's own linear memory, caught as the module is instantiated: a
     // wasm module can hold at most four gigabytes, and the page's process
@@ -176,6 +200,35 @@ export const menuOf = (page, name, errors, step) => {
       await frames(5);
     },
     pace,
+    // **Wait for the page to land a frame** before a picture is asked for: the
+    // first frame of a world is built in one go, and a screenshot asked of a page
+    // that is inside it waits behind it and takes the page's process with it
+    // (2026-12-28, one machine). Says what each kind of process holds while it
+    // waits, so the next stall names the process.
+    settle: async (label, seconds = 300) => {
+      const end = Date.now() + seconds * 1000;
+      let next = 0;
+      for (;;) {
+        const since = await page.evaluate(() => performance.now() - (window.__frames.at(-1)?.[0] ?? 0)).catch(() => 1e9);
+        if (since < 3000) break;
+        if (Date.now() > end) { errors.push(`${name}: no frame for ${seconds} s at ${label}`); break; }
+        if (Date.now() > next) { console.log(`  waiting at ${label}: the last frame ${Math.round(since / 1000)} s ago; ${residentByKind()}`); next = Date.now() + 30_000; }
+        await page.waitForTimeout(500);
+      }
+      console.log(`  at ${label}: ${residentByKind()}`);
+    },
+    // **Let go of the page's garbage** (2026-12-28): a world's files arrive as
+    // buffers the page copies into the game and drops, and Chrome collects them
+    // late when memory is plentiful -- the renderer measured 1.4-1.8 GB in a
+    // world and 1.1-1.4 GB with the garbage collected; on a slow machine, with
+    // frames of ten seconds, it climbed to 3 GB and the page died at 5.5 GB.
+    // Collected after every way out, a smoke holds what the game holds.
+    collect: async () => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('HeapProfiler.enable').catch(() => {});
+      await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
+      await cdp.detach().catch(() => {});
+    },
     shot: async (path) => {
       if (!drawn) return;
       await pace(`before ${path}`);

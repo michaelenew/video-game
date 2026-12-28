@@ -57,6 +57,8 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "fire" => Some(&FIRE),
         "wind" => Some(&WIND),
         "wildfire" => Some(&WILDFIRE),
+        "ride" => Some(&RIDE),
+        "structure" => Some(&STRUCTURE),
         _ => None,
     }
 }
@@ -149,4 +151,41 @@ const WILDFIRE: [super::Step; 23] = [
     super::Step(30, RT, [2000, 0, -1000]),
     super::Step(20, 0, [3000, 0, -1000]),
     super::Step(40, 0, [3000, 0, -1000]),
+];
+
+const RIDE: [super::Step; 23] = [
+    super::Step(20, 0, [-300, 0, 0]),
+    super::Step(2, MID, [-300, 0, 0]),
+    super::Step(50, 0, [-300, 0, 0]),
+    super::Step(170, W, [300, 0, -600]),
+    super::Step(4, 0, [300, 0, -900]),
+    super::Step(2, Input::SPACE | RT, [300, 100, -900]),
+    super::Step(34, Input::SPACE, [300, 100, -900]),
+    super::Step(90, W, [300, 100, -900]),
+    super::Step(10, 0, [1900, 100, -700]),
+    super::Step(2, RT, [600, 0, -900]),
+    super::Step(40, 0, [600, 0, -900]),
+    super::Step(20, W, [1900, 100, -700]),
+    super::Step(6, Input::SPACE, [1900, 100, -700]),
+    super::Step(12, UP | RT, [1900, 100, -700]),
+    super::Step(24, Input::SPACE | RT, [1900, 100, -700]),
+    super::Step(14, W, [1900, 100, -700]),
+    super::Step(2, W | RT, [1900, 100, -700]),
+    super::Step(80, W, [1900, 100, -700]),
+    super::Step(2, MID, [1950, 0, -700]),
+    super::Step(60, 0, [1950, 0, -700]),
+    super::Step(60, W, [2600, 100, 200]),
+    super::Step(2, RT, [2700, 0, 300]),
+    super::Step(40, 0, [2700, 0, 300]),
+];
+
+const STRUCTURE: [super::Step; 8] = [
+    super::Step(20, 0, [-980, 0, -100]),
+    super::Step(2, Input::LEFT, [-980, 0, -100]),
+    super::Step(1, 0, [-980, 0, -100]),
+    super::Step(2, Input::LEFT, [-980, 0, -100]),
+    super::Step(8, 0, [-980, 0, -100]),
+    super::Step(77, Input::SPACE, [-980, 0, -100]),
+    super::Step(2, Input::RIGHT, [-765, 5400, -100]),
+    super::Step(60, 0, [-765, 5400, -100]),
 ];

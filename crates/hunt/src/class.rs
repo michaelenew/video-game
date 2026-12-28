@@ -1182,7 +1182,7 @@ impl Hands {
         self.cool = self.cool.saturating_sub(1);
         self.answer_left = self.answer_left.saturating_sub(1);
         let mut out = input;
-        if me.class == Class::Champion {
+        if me.class.uses_the_grid() {
             // **A weapon held down is a charge since 2026-10-12**
             // (exploration 0015), and the plans were written when it threw
             // the string. So a weapon the plan holds is pressed on every other

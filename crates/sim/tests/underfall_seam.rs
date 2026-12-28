@@ -17,9 +17,9 @@ fn f(v: Fx) -> f32 {
     v.raw() as f32 / 65536.0
 }
 
-/// The Novice (`None`) and every mover.
+/// The Recruit (`None`) and every mover.
 fn bodies() -> Vec<(String, Option<Class>)> {
-    std::iter::once(("Novice".to_string(), None))
+    std::iter::once((Class::Recruit.name().to_string(), None))
         .chain(MOVERS.iter().map(|&c| (format!("{c:?}"), Some(c))))
         .collect()
 }
@@ -34,8 +34,8 @@ fn world(class: Option<Class>, seats: u8) -> World {
         seats,
     );
     if class.is_none() {
-        for p in w.players.iter_mut().take(seats as usize) {
-            p.kit = sim::salvage::Carry::novice();
+        for i in 0..seats as usize {
+            w.recruited(i);
         }
     }
     w
@@ -752,7 +752,7 @@ fn every_body_runs_the_climb_clean_with_a_metre_to_spare() {
                         s(off),
                         s(total - rides - off)
                     );
-                    if early == 0 && name == "Novice" {
+                    if early == 0 && name == Class::Recruit.name() {
                         for (leg, n) in &legs {
                             println!("    {leg:4} {:5.1} s", *n as f32 / 60.0);
                         }

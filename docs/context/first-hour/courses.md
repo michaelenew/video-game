@@ -2,7 +2,7 @@
 
 Short timed courses of targets, per class, run at the camp under the city wall. A target can ask for a
 particular click or use of it. Best time and medals are kept. BUILT on the working line (2026-12-27);
-nobody has played one by hand. 23 courses on the line; four more on a branch.
+nobody has played one by hand. 23 courses on the line; nine more ON BRANCH `origin/claude/world-systems-mechanics` (32 in all).
 
 ## Before writing a brief
 
@@ -21,16 +21,24 @@ nobody has played one by hand. 23 courses on the line; four more on a branch.
 | Elementalist | `stone`, `fire`, `wind`, `wildfire` | none on the line |
 | Blood mage | `claw`, `spike`, `scythe`, `bleed_and_spike` | none on the line |
 
-- ON BRANCH `origin/claude/world-systems-fifths` (2026-12-27, not merged): `ride` (Elementalist), `climb` (Blood mage), `tower` (Reaver), `span` (Dual mage), with films and hints. Gate state not verified.
+- ON BRANCH `origin/claude/world-systems-mechanics` (2026-12-28, offered, not merged; it holds the fifth courses and everything below, each with a film in [docs/world/first-hour/courses/](../../world/first-hour/courses)):
+  - The fifth course of four classes, with movement hints: `ride` (Elementalist: updraft up a 3 m top, then across a 12 m gap to a 5 m top), `climb` (Blood mage: the rising spike, reap and scythe cast), `tower` (Reaver: drive, tumble, whirl, dive, shadow dash), `span` (Dual mage: hops and the chain ride). The plain walker cannot finish the first three (a mark it cannot make, such as an updraft or a drive); it does finish `span`, in about 32 s and seven send-backs against a good 10.7 s, which the owner's word ("some moderate challenge to complete it at all") was ruled to cover. The fall rule alone does not stop a walker on a ranged class's course, since her blows reach the target from the floor: the gate is a takeoff mark or a clock.
+  - Five courses that each require one named mechanic, not the walker's moves or the test runner `Skill::Able`'s: `dash_jump` (Reaver: a clock only the jump as she arrives at her shadow beats; good 6.66 s), `structure` (Elementalist: one target 54 m up, reached only by the double stone jump; good 2.78 s), `finisher` (Champion: a new mark `Use::Third`, a held third link; good 8.05 s; the spear is thrown standing, 12 m from the post, and flies to it), `zip` (Blood mage: a 12 m gap crossed by the scythe's chain; a fall rule keeps her on the top; good 4.60 s), `chain_jump` (Dual mage: a post hung 7 m up and 27 m out, reached by the jump off the ride; good 5.71 s).
+  - Measured for `structure` (the gale reaches 32 m; the look is capped at 85 degrees): a plain jump, the updraft, the updraft with a run and a single stone jump broke the target in 0 of 624 shots each; the double broke it in 135 of 624. Their ceilings are about 42 to 47 m; the target is at 54 m.
+  - The window of the jump off the ride: a press counts while the disk is within 5 m (6 frames of a 50 m/s haul; seven states of the haul counter), the rule `dual::jump_window_open` that the jump itself banks by; the speed kept is 80%. The hint's Space key (`Glyph::Window`, drawn by `course_hint.rs`) is dark, pale from 12 frames before the ride's end, and bright while a press counts; `crates/hunt/tests/window.rs` holds the bright frames equal to the counting ones. A press outside the window is a plain jump.
+  - An idea, not built (owner): a line of four targets that can all be hit from the top of a structure jump, perhaps as part of the fastest course. A marker so the 54 m target can be found from the pad (it is a speck, a few pixels) is not built either.
 - ON BRANCH `origin/claude/world-picture` (commit `d3254599`): three more target marks (burning, on the beat, never strike), not gated or merged.
 - The Bulwark has none.
+- Hints (BUILT on the line): a movement hint is a `Section.hints` entry (`Hint`, `Until`); a blow's hint is read from its target's mark with no entry. The bar shows one hint at a time, the one for the next target in the table's order (`Course::next_target`) and none if that target needs none; `crates/sim/tests/targets.rs` (`a_hint_is_for_a_target_that_can_be_next`) holds every hint to a target that can be the next. Words: "+" means together, "then" one after the other. Open: where the bar sits (it overlaps the fighter in some frames; awaiting the owner).
 - Films and stills of every run: [docs/world/first-hour/courses/](../../world/first-hour/courses).
+
+- What the old class tutorials taught that no course teaches yet, per class, and the owner's five named mechanics against the courses: [course-coverage.md](course-coverage.md).
 
 ## Run and measure
 
 - Play one: `cargo run --release -p game -- --course sword` (web `?course=sword`), or "Courses" on the main menu.
 - Scripted times (good, hunter's, beginner): `cargo run --release -p hunt --bin targets`; `-- --trace 1` follows one; `-- --save DIR` writes replays for `--replay`.
-- Tests: `crates/hunt/tests/courses.rs` (the runner finishes every course and the hunter's time still follows it), `crates/hunt/tests/hints.rs` (every hint is a move the script presses), `crates/sim/tests/targets.rs`.
+- Tests: `crates/hunt/tests/courses.rs` (the runner finishes every course and the hunter's time still follows it; a test-only runner `Skill::Able` finishes all basic courses; no good run is ever sent back), `crates/hunt/tests/hints.rs` (every hint is a move the script presses), `crates/sim/tests/targets.rs` (including that no part's checkpoint stands below its own fall line, which would send her back every frame).
 
 ## Where the code is
 
@@ -41,7 +49,7 @@ nobody has played one by hand. 23 courses on the line; four more on a branch.
 | Medals | `targets.rs` `Course::medal_times`: gold is the scripted time (`measured`), silver 125%, bronze 150%, bronze also being the "hunter's time" shown |
 | The scripted runner and per-class scripts | `crates/hunt/src/course.rs`, `crates/hunt/src/course_plans.rs` and `course_plans/<class>.rs` |
 | Clock, medal disc, end line | `crates/game/src/course_hud.rs` |
-| Move hints with mouse and key caps | `crates/game/src/course_hint.rs` |
+| Move hints with mouse and key caps (a key lit only in a ride's last frames: `Glyph::Window`) | `crates/game/src/course_hint.rs` |
 | Time-limit bars over targets | `crates/game/src/course_signs.rs` |
 | Target faces | `crates/game/src/targets.rs`, `crates/look/src/targets.rs` |
 | Best times saved | `crates/game/src/records.rs` (a file, or local storage on the page) |

@@ -1121,10 +1121,8 @@ pub fn update(
         // Between fighters, how far the next blow throws this one, where Smash
         // shows its percent: the number that decides whether a hit is a shove
         // or a round ender. See `docs/design/stun.md`.
-        // A Novice session (`--novice`) is a Champion body underneath
-        // (`sim.camp` is the Novice's own play); it is named for what it is.
-        let novice = sim.camp.is_some() && p.kit.is_novice();
-        let class_name = if novice { "Recruit" } else { p.class.name() };
+        // A Recruit is named for its class, as every fighter is.
+        let class_name = p.class.name();
         let name = if sim.cur.pvp() || matches!(sim.cur.phase, Phase::Picking { .. }) {
             format!(
                 "{}   launch x{:.1}",
@@ -1137,7 +1135,7 @@ pub fn update(
         // **A developer's instrument**, and dev mode's alone: what a fight
         // needs of it is on the tiles and the line over them (`tiles`).
         let readout = if crate::dev_mode() {
-            format!("{}\n{}\n{}", name, describe(p), mechanic(p, novice))
+            format!("{}\n{}\n{}", name, describe(p), mechanic(p))
         } else {
             String::new()
         };
@@ -1322,14 +1320,14 @@ fn meter_of(p: &sim::state::Player) -> Option<(f32, f32, sim::class::Force, u16)
 /// The class mechanic in one line -- where the shield is, which form is out,
 /// where the two bars stand. Without it the mechanics are invisible.
 ///
-/// A Novice (seat 0 in a `--novice` session) is a Champion body, but the
+/// A Recruit has the Champion's body, but the
 /// Champion's line names a form and a Rush charge the Novice does not have:
 /// its form is whatever it last swung, so a fresh Novice read "sword" holding
 /// nothing, and Rush is on E, which the Novice's buttons do not include. Its
 /// line names the weapon it holds instead.
-fn mechanic(p: &sim::state::Player, novice: bool) -> String {
+fn mechanic(p: &sim::state::Player) -> String {
     use sim::class::alloc_free::Summary;
-    if novice {
+    if p.class == sim::Class::Recruit {
         if let Some(line) = novice_mechanic(p) {
             return line;
         }
@@ -1700,12 +1698,7 @@ pub fn update_class_buttons(
     for (label, mut text) in labels.iter_mut() {
         let at = seat(&sim, label.0);
         let p = &sim.cur.players[at];
-        let name = if sim.camp.is_some() && p.kit.is_novice() {
-            "Recruit"
-        } else {
-            p.class.name()
-        };
-        let name = crate::voice::titled(name);
+        let name = crate::voice::titled(p.class.name());
         if text.0 != name {
             text.0 = name;
         }
@@ -1876,18 +1869,17 @@ mod tests {
         // whatever it held. Now it names the kit's weapon, and Rush is gone
         // from it, because the Novice has no Rush button (E is not in its
         // `salvage::has`). The Champion's own line is unchanged.
-        use sim::salvage::{Carry, Piece, Weapon};
-        let mut p = sim::state::Player::new(Class::Champion);
-        p.kit = Carry::novice();
-        assert_eq!(mechanic(&p, true), "bare hands");
+        use sim::salvage::{Piece, Weapon};
+        let mut p = sim::state::Player::new(Class::Recruit);
+        assert_eq!(mechanic(&p), "bare hands");
         p.kit
             .take(Piece::Weapon(Weapon::Spear))
             .expect("a spear is taken");
-        assert_eq!(mechanic(&p, true), "spear");
+        assert_eq!(mechanic(&p), "spear");
         p.kit
             .take(Piece::Weapon(Weapon::Maul))
             .expect("a maul is taken");
-        assert_eq!(mechanic(&p, true), "maul");
+        assert_eq!(mechanic(&p), "maul");
         if let sim::class::Mechanic::Forms {
             chain, chain_left, ..
         } = &mut p.mechanic
@@ -1895,10 +1887,11 @@ mod tests {
             *chain = 1;
             *chain_left = 30;
         }
-        assert_eq!(mechanic(&p, true), "maul / 2nd hit");
-        assert_eq!(mechanic(&p, false), "sword / 2nd hit");
+        assert_eq!(mechanic(&p), "maul / 2nd hit");
+        p.class = Class::Champion;
+        assert_eq!(mechanic(&p), "sword / 2nd hit");
         let fresh = sim::state::Player::new(Class::Champion);
-        assert_eq!(mechanic(&fresh, false), "sword / rush ready");
+        assert_eq!(mechanic(&fresh), "sword / rush ready");
     }
 
     #[test]

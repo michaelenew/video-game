@@ -41,7 +41,12 @@ const shot = async () => {
   await hand.frames(3);
   await hand.shot(`target/front-mem-${n++ % 3}.png`);
 };
+// GC=1 collects the page's garbage first (CDP), so what is left is what the page
+// holds rather than what it has not yet let go of.
+const collect = process.env.GC === '1';
+if (collect) await cdp.send('HeapProfiler.enable');
 const report = async (label) => {
+  if (collect) await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   const r = rss();
   const split = Object.entries(r.parts).map(([k, v]) => `${k} ${Math.round(v / 1024)}`).join(', ');

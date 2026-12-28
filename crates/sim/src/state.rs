@@ -3953,7 +3953,7 @@ impl World {
         // click as the weapon, the bare hands' rest and the mail's lock. A
         // seat with no kit is not touched.
         for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
-            if p.kit.is_novice() {
+            if p.class == Class::Recruit {
                 input.bits = p.kit.press(input.bits);
             }
         }
@@ -11342,23 +11342,7 @@ fn dash_down_the_flurry(p: &mut Player, scene: &Scene) {
 /// the disk, and thrown the frame she breaks it. Earlier than that it is
 /// dropped -- the Reaver's dash jump, word for word. A no-op for everybody else.
 fn bank_the_flurry_jump(p: &mut Player) {
-    let running = p.class == Class::DualMage
-        && p.haul > 0
-        && matches!(
-            p.action,
-            Action::Recovery {
-                kind: moves::dual::FLURRY_DASH,
-                ..
-            }
-        );
-    if !running {
-        return;
-    }
-    let reach = p
-        .haul_speed
-        .mul(DT)
-        .mul(Fx::from_int(t::flurry_jump_buffer() as i32));
-    if p.haul_to.sub(p.pos).len().raw() <= reach.raw() {
+    if dual::jump_window_open(p) {
         dual::bank_dash_jump(p);
     }
 }
@@ -12875,7 +12859,7 @@ pub fn crossing(p: &Player) -> bool {
 /// The ability this frame's word asks this fighter for, if their class has
 /// one. A Novice has bare hands and no class's ability.
 fn asked_ability(p: &Player, input: Input) -> Option<u8> {
-    if input.travel != Travel::ABILITY || p.kit.is_novice() {
+    if input.travel != Travel::ABILITY || p.class == Class::Recruit {
         return None;
     }
     moves::ability(p.class)

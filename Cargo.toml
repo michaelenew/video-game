@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/sim", "crates/net", "crates/view", "crates/anim",
     "crates/manual", "crates/game", "crates/web", "crates/hunt",
-    "crates/look", "crates/strokes", "crates/sound", "crates/regions", "crates/play", "crates/eye", "crates/tend"]
+    "crates/look", "crates/strokes", "crates/sound", "crates/regions", "crates/play", "crates/eye", "crates/tend", "crates/tell"]
 
 [workspace.package]
 edition = "2024"

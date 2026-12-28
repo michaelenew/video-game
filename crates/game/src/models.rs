@@ -52,7 +52,7 @@ pub const MODELLED: usize = 5;
 
 /// Which entry of [`MODELS`] a class is, if it has a model.
 pub fn model_of(class: sim::Class) -> Option<usize> {
-    MODELS.iter().position(|(c, _)| *c == class)
+    MODELS.iter().position(|(c, _)| *c == class.drawn_as())
 }
 
 pub struct ModelsPlugin;

@@ -517,7 +517,7 @@ pub fn update(
     for (slot, out) in seen.iter_mut().take(sim::state::MAX_PLAYERS).enumerate() {
         let p = &sim.cur.players[hud::seat(&sim, slot)];
         *out = Some(Creature {
-            key: 1 + p.class as u32 + if p.kit.is_novice() { 100 } else { 0 },
+            key: 1 + p.class as u32,
             crown: [0.0; 3],
             lo: [0.0; 3],
             hi: [0.0; 3],

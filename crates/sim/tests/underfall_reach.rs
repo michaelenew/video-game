@@ -21,7 +21,7 @@
 //! the edge at its hands ([`sim::envelope::widest_caught`]).
 //!
 //! **The Novice** is the Champion's body with the Novice's kit
-//! (`salvage::Carry::novice`): bare hands change what the clicks do, not the
+//! (a Recruit's bare `salvage::Carry`): bare hands change what the clicks do, not the
 //! feet, and the test asserts that the kit changes nothing about a jump.
 //!
 //! The numbers a course builder uses are [`NOVICE_TIER`] and [`OUT_OF_REACH`];
@@ -82,18 +82,18 @@ const ABSURD: Gap = Gap {
     run: 300,
 };
 
-fn novice_world() -> sim::World {
+fn recruit_world() -> sim::World {
     let mut w = e::lab(Class::Champion);
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 
 /// A running jump off the runway's edge from `run_up` cm back, space pressed
 /// the frame before the edge and held, `extra` done in the air: the feet
 /// each frame after takeoff, relative to the edge.
-fn jump_from(class: Class, novice: bool, run_up: i32, extra: Extra) -> Path {
-    let mut w = if novice {
-        novice_world()
+fn jump_from(class: Class, recruit: bool, run_up: i32, extra: Extra) -> Path {
+    let mut w = if recruit {
+        recruit_world()
     } else {
         e::lab(class)
     };
@@ -153,13 +153,13 @@ fn air_buttons(extra: Extra, after: u32) -> u16 {
 /// Every plain and airdodged jump of a body from `run_up` cm back; and, for
 /// the Dual mage with `spring`, every spring out of the air as well. Kept: a
 /// path is played once per (body, run-up, tool).
-fn paths(class: Class, novice: bool, run_up: i32, spring: bool) -> Vec<Path> {
+fn paths(class: Class, recruit: bool, run_up: i32, spring: bool) -> Vec<Path> {
     type Key = (Class, bool, i32, bool);
     // Whoever asks while it is being played waits for it: the tests run side
     // by side, and each played the same jumps for itself.
     type Played = Arc<OnceLock<Vec<Path>>>;
     static KEPT: Mutex<Vec<(Key, Played)>> = Mutex::new(Vec::new());
-    let key = (class, novice, run_up, spring);
+    let key = (class, recruit, run_up, spring);
     let mine = {
         let mut kept = KEPT.lock().unwrap();
         match kept.iter().find(|(k, _)| *k == key) {
@@ -174,14 +174,14 @@ fn paths(class: Class, novice: bool, run_up: i32, spring: bool) -> Vec<Path> {
     mine.get_or_init(|| {
         let mut v: Vec<Path> = (1..60u32)
             .step_by(3)
-            .map(|k| jump_from(class, novice, run_up, Extra::Airdodge(k)))
+            .map(|k| jump_from(class, recruit, run_up, Extra::Airdodge(k)))
             .collect();
-        v.push(jump_from(class, novice, run_up, Extra::Nothing));
+        v.push(jump_from(class, recruit, run_up, Extra::Nothing));
         if spring {
             v.extend(
                 (19..64u32)
                     .step_by(3)
-                    .map(|k| jump_from(class, novice, run_up, Extra::SecondJump(k))),
+                    .map(|k| jump_from(class, recruit, run_up, Extra::SecondJump(k))),
             );
         }
         v
@@ -217,8 +217,8 @@ fn height_at(paths: &[Path], run: i32, how: fn(&[Path], i32) -> Option<i32>) -> 
 
 /// **Does this body make this gap**, by the real jump and the real
 /// collision: landed on the upper stand, or caught on its edge?
-fn makes(class: Class, novice: bool, spring: bool, gap: Gap) -> bool {
-    clears(&paths(class, novice, RUN_UP, spring), gap.rise).is_some_and(|w| w >= gap.run)
+fn makes(class: Class, recruit: bool, spring: bool, gap: Gap) -> bool {
+    clears(&paths(class, recruit, RUN_UP, spring), gap.rise).is_some_and(|w| w >= gap.run)
 }
 
 fn bodies() -> Vec<(&'static str, Class, bool)> {
@@ -231,12 +231,12 @@ fn bodies() -> Vec<(&'static str, Class, bool)> {
 #[ignore = "prints the measurements the plan quotes; two minutes"]
 fn measure_everything() {
     println!("run-up {RUN_UP} cm; widest run (cm) caught-or-landed / landed, at rise 0..8 m");
-    for (name, class, novice) in bodies() {
+    for (name, class, recruit) in bodies() {
         for spring in [false, true] {
             if spring && class != MAKER {
                 continue;
             }
-            let ps = paths(class, novice, RUN_UP, spring);
+            let ps = paths(class, recruit, RUN_UP, spring);
             print!("{name:>14}{}", if spring { " +spring" } else { "" });
             for rise in (0..=800).step_by(100) {
                 print!(
@@ -292,10 +292,10 @@ fn the_novice_jumps_as_the_champion_does() {
 /// and its width at that height), landed by the Novice and by every mover.
 #[test]
 fn a_novice_tier_gap_is_made_by_the_novice_and_every_mover() {
-    let novice = paths(Class::Champion, true, RUN_UP, false);
+    let recruit = paths(Class::Champion, true, RUN_UP, false);
     let (up, across) = (
-        height_at(&novice, 100, lands),
-        lands(&novice, NOVICE_TIER.rise).expect("the Novice lands it"),
+        height_at(&recruit, 100, lands),
+        lands(&recruit, NOVICE_TIER.rise).expect("the Novice lands it"),
     );
     println!(
         "Novice lands up to {up} cm, and {across} cm across at {} cm up",
@@ -303,15 +303,15 @@ fn a_novice_tier_gap_is_made_by_the_novice_and_every_mover() {
     );
     assert!(NOVICE_TIER.rise as i64 * 100 <= TIER_SHARE * up as i64);
     assert!(NOVICE_TIER.run as i64 * 100 <= TIER_SHARE * across as i64);
-    for (name, class, is_novice) in bodies() {
-        let ps = paths(class, is_novice, RUN_UP, false);
+    for (name, class, recruit) in bodies() {
+        let ps = paths(class, recruit, RUN_UP, false);
         let w = lands(&ps, NOVICE_TIER.rise).unwrap_or(0);
         assert!(
             w >= NOVICE_TIER.run,
             "{name} lands only {w} cm across at {} up",
             NOVICE_TIER.rise
         );
-        assert!(makes(class, is_novice, false, NOVICE_TIER), "{name}");
+        assert!(makes(class, recruit, false, NOVICE_TIER), "{name}");
     }
 }
 
@@ -320,10 +320,10 @@ fn a_novice_tier_gap_is_made_by_the_novice_and_every_mover() {
 /// gets up to with her spring; the Novice fails it, she makes it.
 #[test]
 fn an_out_of_reach_gap_is_failed_by_the_novice_and_made_by_the_dual_mage() {
-    let novice = paths(Class::Champion, true, RUN_UP, false);
+    let recruit = paths(Class::Champion, true, RUN_UP, false);
     let tool = paths(MAKER, false, RUN_UP, true);
     let (novice_top, maker_top) = (
-        height_at(&novice, 100, clears),
+        height_at(&recruit, 100, clears),
         height_at(&tool, 100, clears),
     );
     println!("Novice up to {novice_top} cm; {MAKER:?} with her spring up to {maker_top} cm");
@@ -334,7 +334,7 @@ fn an_out_of_reach_gap_is_failed_by_the_novice_and_made_by_the_dual_mage() {
         "the Novice makes it"
     );
     // Not at any run, either: it is a height.
-    assert!(clears(&novice, OUT_OF_REACH.rise).is_none());
+    assert!(clears(&recruit, OUT_OF_REACH.rise).is_none());
     assert!(
         makes(MAKER, false, true, OUT_OF_REACH),
         "the Dual mage misses it"
@@ -350,10 +350,10 @@ fn an_out_of_reach_gap_is_failed_by_the_novice_and_made_by_the_dual_mage() {
 /// spring reaches it, nor comes within 4 m.
 #[test]
 fn the_absurd_gap_is_beyond_every_jump() {
-    for (name, class, is_novice) in bodies() {
-        let tool = paths(class, is_novice, RUN_UP, class == MAKER);
+    for (name, class, recruit) in bodies() {
+        let tool = paths(class, recruit, RUN_UP, class == MAKER);
         let top = height_at(&tool, 100, clears);
         assert!(top + 400 <= ABSURD.rise, "{name} gets up to {top} cm");
-        assert!(!makes(class, is_novice, class == MAKER, ABSURD), "{name}");
+        assert!(!makes(class, recruit, class == MAKER, ABSURD), "{name}");
     }
 }

@@ -730,7 +730,7 @@ impl Duellist {
                 if let Some(input) = self.break_it(w, me, m, hold.max(left as i32)) {
                     return Some(input);
                 }
-                if me.class == Class::Champion && self.chain_depth(me) >= 2 {
+                if me.class.uses_the_grid() && self.chain_depth(me) >= 2 {
                     if let Some(input) = self.swing(me, chest(m), Input::MIDDLE) {
                         self.intent = BREAK;
                         return Some(input);
@@ -867,7 +867,7 @@ impl Duellist {
     /// yet.
     fn swing(&mut self, me: &Player, at: V3, bits: u16) -> Option<Input> {
         let ready = me.action.actionable()
-            || matches!(me.action, Action::Recovery { .. }) && me.class == Class::Champion;
+            || matches!(me.action, Action::Recovery { .. }) && me.class.uses_the_grid();
         if ready && self.gap == 0 && self.facing(me, at) {
             self.gap = PRESS_GAP;
             return Some(self.turn_and(me, Some(at), V3::ZERO, bits));
@@ -903,7 +903,7 @@ impl Duellist {
         if d.raw() > reach.raw() {
             return self.turn_and(me, Some(chest(m)), keep_in(w, me.pos, to), 0);
         }
-        let bits = if me.class == Class::Champion && self.chain_depth(me) >= 2 {
+        let bits = if me.class.uses_the_grid() && self.chain_depth(me) >= 2 {
             Input::MIDDLE
         } else {
             self.pick_press(me, seen)
@@ -1050,8 +1050,8 @@ impl Duellist {
         // or spear to open, the backcut second (the spear's and the hammer's
         // seconds are slow), the upcut or the whirl third.
         let options: [u16; 3] = match (me.class, self.chain_depth(me)) {
-            (Class::Champion, 1) => [Input::LEFT; 3],
-            (Class::Champion, _) => [Input::LEFT, Input::RIGHT, Input::LEFT],
+            (c, 1) if c.uses_the_grid() => [Input::LEFT; 3],
+            (c, _) if c.uses_the_grid() => [Input::LEFT, Input::RIGHT, Input::LEFT],
             _ => [Input::LEFT; 3],
         };
         if self.style == Style::Repeater {

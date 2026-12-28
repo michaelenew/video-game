@@ -86,9 +86,9 @@ fn named(p: Piece, args: &[&str]) -> bool {
 }
 
 impl Session {
-    /// Whether this is a Novice's session.
-    pub(crate) fn is_novice(&self) -> bool {
-        self.camp.is_some()
+    /// Whether the seat is a Recruit: the class says, not the session.
+    pub(crate) fn is_recruit(&self) -> bool {
+        self.w.players[0].class == sim::Class::Recruit
     }
 
     /// The kit the world holds for the Novice.
@@ -158,7 +158,7 @@ impl Session {
             && !args.is_empty()
             && !self.nearest_is_named(args)
             && let Some(k) = self.named_in_reach(args)
-            && self.w.players[0].kit.is_novice()
+            && self.is_recruit()
         {
             return self.step_and_take(k, args);
         }
@@ -183,7 +183,7 @@ impl Session {
         let Some(c) = self.camp.as_mut() else {
             unreachable!("there was one above");
         };
-        if !self.w.players[0].kit.is_novice() {
+        if self.w.players[0].class != sim::Class::Recruit {
             // The kit is given on the first frame: asked for before any time has passed, it
             // was told of a death nobody had (2026-12-24).
             if self.w.frame <= 2 {
@@ -507,7 +507,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
             return String::new();
         }
         let kit = self.novice_kit();
-        if !kit.is_novice() {
+        if !self.is_recruit() {
             // Before the first frame the kit is not on yet, which is no word
             // on what may be taken: two testers nearly did not try.
             return if self.w.frame == 0 {
@@ -576,7 +576,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
             let at = sim::underfall::step_up::rock().sub(self.w.map_origin());
             let up = at.add(V3::new(Fx::ZERO, Fx::from_int(2), Fx::ZERO));
             let gap = flat_gap(at, me);
-            if kit.is_novice() && me.y >= at.y && gap <= 60.0 && self.visible(up) {
+            if self.is_recruit() && me.y >= at.y && gap <= 60.0 && self.visible(up) {
                 out.push_str(&format!(
                     "\na broken rock by the way out d{gap:.0} {} @{:.1},{:.1}",
                     bearing_text(self.off_look(at.sub(me))),
@@ -597,7 +597,7 @@ the broken rock offers a first class: `take <class>` to become it, or walk away 
                 continue;
             }
             let off = self.off_look(at.sub(me));
-            let take = if gap > reach || !kit.is_novice() {
+            let take = if gap > reach || !self.is_recruit() {
                 String::new()
             } else {
                 match kit.would_set_down(*p) {

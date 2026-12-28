@@ -23,43 +23,50 @@ const page = await browser.newPage({ viewport: { width, height } });
 await mayskip(page);
 const hand = menuOf(page, 'page', errors, step);
 await hand.open(url);
+// **Drawn less** (2026-12-28): a picture only at the main menu and at each way
+// in's first frame (`shot`); `look` is for the rest, which the quick form never
+// took and the full form takes only with FRONT_ALL=1. A stalled frame is what
+// is under test, and a picture of every screen is for a person.
 const shot = async (name) => { await hand.frames(3); await hand.shot(`${prefix}-${name}.png`); };
+const look = async (name) => { if (process.env.FRONT_ALL === '1') await shot(name); };
 await hand.sees('Story');
 await shot('1-main');
 const leave = async (n, name) => {
   // Into the game: no menu, and it has drawn a while.
   await hand.closed();
   await page.waitForTimeout(6_000);
+  await hand.settle(`${name}'s first frame`);
   await shot(`${n}-${name}`);
   await hand.escape();
   await hand.sees('Main menu');
-  await shot(`${n}-${name}-esc`);
+  await look(`${n}-${name}-esc`);
   await hand.press('Main menu');
   await hand.sees('Yes, to the main menu');
-  if (n === 2) await shot(`${n}-${name}-sure`);
+  if (n === 2) await look(`${n}-${name}-sure`);
   await hand.press('Yes, to the main menu');
   await hand.sees('Story');
+  await hand.collect();
   console.log(`  back at the main menu: the browser holds ${resident()} MB`);
 };
 await hand.press('Story');
 await leave(2, 'story');
-await shot('2-main-again');
+await look('2-main-again');
 await hand.press('Hunt');
 await hand.sees('Hunt the Ridgeback');
-await shot('3-hunt-pick');
+await look('3-hunt-pick');
 await hand.press('Hunt the Ridgeback');
 await leave(4, 'hunt');
 await hand.press('Versus');
 await hand.sees('Fight the computer');
-await shot('5-versus-pick');
+await look('5-versus-pick');
 await hand.press('Fight the computer');
 await leave(6, 'versus');
 await hand.press('Explore');
 await hand.sees('The valley');
-await shot('7-explore');
+await look('7-explore');
 await hand.press('The valley');
 await leave(8, 'valley');
-await shot('9-main-last');
+await look('9-main-last');
 await browser.close();
 pictures(`${prefix}-*.png`);
 await finish('every way in came back to the main menu');

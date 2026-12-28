@@ -21,23 +21,32 @@ use sim::{Class, Input, V3};
 #[test]
 fn a_kit_is_six_bytes() {
     assert_eq!(std::mem::size_of::<Carry>(), 6);
-    assert!(!Carry::NONE.is_novice());
-    assert!(Carry::novice().is_novice());
+    assert!(!Carry::NONE.is_graduated());
+    assert!(Carry::GRADUATED.is_graduated());
     assert_eq!(Carry::default(), Carry::NONE);
 }
 
 #[test]
-fn a_seat_with_no_kit_is_not_pressed() {
-    let mut c = Carry::NONE;
-    for bits in [0xFFFF, Input::LEFT, Input::SHIFT | Input::RIGHT, 0] {
-        assert_eq!(c.press(bits), bits);
+fn a_seat_that_is_not_a_recruit_is_not_pressed() {
+    // The class decides whose hands are pressed: a Champion's buttons all work
+    // and its kit is untouched.
+    let mut w = World::new();
+    for _ in 0..8 {
+        w.advance([
+            Input::aimed(Input::MIDDLE | Input::SHIFT, 0),
+            Input::default(),
+        ]);
     }
-    assert_eq!(c, Carry::NONE);
+    assert_eq!(w.players[0].kit, Carry::NONE);
+    assert_eq!(
+        w.players[0].action.attack_kind(),
+        Some(sim::moves::champion::HAMMER_GROUND)
+    );
 }
 
 #[test]
 fn a_novice_has_one_click_and_nothing_else() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     let bits = c.press(0xFFFF);
     for gone in [Input::RIGHT, Input::MIDDLE, Input::SPECIAL, Input::MECHANIC] {
         assert_eq!(bits & gone, 0);
@@ -48,24 +57,24 @@ fn a_novice_has_one_click_and_nothing_else() {
 
 #[test]
 fn bare_hands_are_slow_and_a_weapon_is_not() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     let rest = t::salvage_hand_rest();
     let sent = (0..rest * 3)
         .filter(|_| c.press(Input::LEFT) & Input::LEFT != 0)
         .count();
     assert_eq!(sent, 3, "one swing in {rest} frames");
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Weapon(Weapon::Spear)).unwrap();
     assert_eq!(c.press(Input::LEFT), Input::RIGHT);
     assert_eq!(c.press(Input::LEFT), Input::RIGHT);
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Weapon(Weapon::Maul)).unwrap();
     assert_eq!(c.press(Input::LEFT), Input::MIDDLE);
 }
 
 #[test]
 fn a_weapon_wears_by_blows_that_land_not_by_swings() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Weapon(Weapon::Maul)).unwrap();
     for _ in 0..1000 {
         assert_eq!(c.press(Input::LEFT), Input::MIDDLE);
@@ -77,12 +86,12 @@ fn a_weapon_wears_by_blows_that_land_not_by_swings() {
     }
     assert_eq!(broke, Some(Broke::Weapon(Weapon::Maul)));
     assert_eq!(c.weapon(), None);
-    assert!(c.is_novice(), "bare hands again, still a Novice");
+    assert_eq!(c, Carry::NONE.kept_through_death(), "bare hands again");
 }
 
 #[test]
 fn a_full_slot_is_set_down_and_the_kit_says_what_it_would_set_down() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     let spear = Piece::Weapon(Weapon::Spear);
     let maul = Piece::Weapon(Weapon::Maul);
     assert_eq!(c.would_set_down(maul), None);
@@ -93,21 +102,21 @@ fn a_full_slot_is_set_down_and_the_kit_says_what_it_would_set_down() {
 }
 
 #[test]
-fn nobody_who_is_not_a_novice_takes_anything() {
-    let mut none = Carry::NONE;
-    assert_eq!(none.take(Piece::Salve), Err(Refused::NoKit));
-    assert_eq!(none, Carry::NONE);
+fn nobody_who_has_stepped_up_takes_anything() {
+    let mut up = Carry::GRADUATED;
+    assert_eq!(up.take(Piece::Salve), Err(Refused::NoKit));
+    assert_eq!(up, Carry::GRADUATED);
     assert_eq!(Carry::NONE, Carry::default());
 }
 
 #[test]
 fn mail_keeps_the_dodge_away_and_a_jerkin_does_not() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Armour(Armour::Mail)).unwrap();
     assert_ne!(c.press(Input::SHIFT) & Input::SHIFT, 0);
     c.press(0);
     assert_eq!(c.press(Input::SHIFT) & Input::SHIFT, 0);
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Armour(Armour::Jerkin)).unwrap();
     c.press(Input::SHIFT);
     c.press(0);
@@ -116,7 +125,7 @@ fn mail_keeps_the_dodge_away_and_a_jerkin_does_not() {
 
 #[test]
 fn salves_are_carried_up_to_a_number_and_do_not_lapse() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     for _ in 0..t::salvage_salve_carry() {
         assert_eq!(c.take(Piece::Salve), Ok(None));
     }
@@ -153,7 +162,7 @@ fn the_words_are_words_and_not_a_credit() {
 
 #[test]
 fn armour_turns_its_share_in_whole_numbers_rounded_down() {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Armour(Armour::Mail)).unwrap();
     let share = c.worn() as i32;
     assert_eq!(share, t::salvage_mail_soak());
@@ -170,7 +179,7 @@ fn armour_turns_its_share_in_whole_numbers_rounded_down() {
     assert_eq!(k.turn(-5), (-5, None));
     assert_eq!(k.turned(), 0);
     // No armour, nothing turned.
-    let mut k = Carry::novice();
+    let mut k = Carry::NONE;
     assert_eq!(k.turn(77), (77, None));
 }
 
@@ -180,7 +189,7 @@ fn armour_stops_when_it_is_spent_and_is_gone() {
         (Armour::Jerkin, t::salvage_jerkin_worth()),
         (Armour::Mail, t::salvage_mail_worth()),
     ] {
-        let mut c = Carry::novice();
+        let mut c = Carry::NONE;
         c.take(Piece::Armour(a)).unwrap();
         let (mut turned, mut gone) = (0, None);
         let mut hits = 0;
@@ -199,7 +208,6 @@ fn armour_stops_when_it_is_spent_and_is_gone() {
         // Spent: the next hit is whole.
         assert_eq!(c.turn(100), (100, None));
         assert_eq!(c.turned(), 0);
-        assert!(c.is_novice());
     }
 }
 
@@ -225,7 +233,7 @@ fn swung_at(kit: Option<Carry>, hp: Option<i32>, frames: u32) -> World {
 }
 
 fn mailed() -> Carry {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Armour(Armour::Mail)).unwrap();
     c
 }
@@ -240,8 +248,8 @@ fn a_seat_with_no_kit_takes_exactly_the_damage_it_did_before() {
     assert_eq!(bare.players[1].kit, Carry::NONE);
     // A Novice with nothing on is a seat as bare as one with no kit, as far
     // as damage goes (its press differs, so it is not swinging back).
-    let novice = swung_at(Some(Carry::novice()), None, 40);
-    assert_eq!(novice.players[1].health, bare.players[1].health);
+    let recruit = swung_at(Some(Carry::NONE), None, 40);
+    assert_eq!(recruit.players[1].health, bare.players[1].health);
     // And a wound is what it is, a hit at a time.
     let mut p = World::new().players[1];
     let before = p.health;
@@ -276,7 +284,7 @@ fn armour_turns_its_share_of_a_hit_in_the_world() {
 fn armour_turns_a_blow_that_would_have_killed() {
     let bare = swung_at(None, Some(40), 40).players[1].health;
     assert_eq!(bare, 0, "a blow should kill a fighter on 40");
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     c.take(Piece::Armour(Armour::Mail)).unwrap();
     let mail = swung_at(Some(c), Some(40), 40).players[1].health;
     assert!(mail > 0, "the armour turned none of it");
@@ -317,7 +325,7 @@ fn mended_world(hurt_to: i32, kit: Carry) -> World {
 }
 
 fn with_salves(n: i32) -> Carry {
-    let mut c = Carry::novice();
+    let mut c = Carry::NONE;
     for _ in 0..n {
         c.take(Piece::Salve).unwrap();
     }
@@ -342,7 +350,7 @@ fn a_forged_mend_with_no_salve_changes_nothing() {
     b.advance(idle());
     assert_eq!(a, b, "a seat with no kit was mended by a forged word");
     // A Novice with no salve, hurt: the same.
-    let mut a = mended_world(full / 4, Carry::novice());
+    let mut a = mended_world(full / 4, Carry::NONE);
     let mut b = a.clone();
     a.advance(ask(Travel::MEND));
     b.advance(idle());
@@ -427,7 +435,7 @@ fn gear(w: &World) -> Vec<Piece> {
 #[test]
 fn the_novice_wakes_in_the_wreck_once() {
     let w = woken();
-    assert!(w.players[0].kit.is_novice());
+    assert_eq!(w.players[0].class, Class::Recruit);
     assert_eq!(gear(&w).len(), WRECK.len());
     for piece in WRECK {
         assert!(gear(&w).contains(&piece), "{}", piece.name());
@@ -438,8 +446,8 @@ fn the_novice_wakes_in_the_wreck_once() {
     let mut still = w.clone();
     still.advance(idle());
     assert_eq!(again, still);
-    // Nobody else is a Novice by it.
-    assert!(!w.players[1].kit.is_novice());
+    // Nobody else is a Recruit by it.
+    assert_ne!(w.players[1].class, Class::Recruit);
     // Walking over a piece picks nothing up: it is taken with a word.
     let mut w = woken();
     let (_, at) = (0, w.loose.iter().flatten().next().unwrap().at);
@@ -452,10 +460,10 @@ fn the_novice_wakes_in_the_wreck_once() {
 }
 
 #[test]
-fn a_seat_that_is_not_a_novice_is_given_no_wreck_by_a_word_elsewhere() {
+fn a_recruit_is_given_no_wreck_by_a_word_elsewhere() {
     let mut w = World::new();
     w.advance(ask(Travel::NOVICE));
-    assert!(w.players[0].kit.is_novice());
+    assert_eq!(w.players[0].class, Class::Recruit);
     assert!(gear(&w).is_empty(), "a wreck lies only in the Underfall");
 }
 
@@ -468,9 +476,9 @@ fn a_take_with_nothing_near_is_refused() {
     a.advance(ask(Travel::TAKE));
     b.advance(idle());
     assert_eq!(a, b);
-    // And a seat that is not a Novice takes nothing even beside one.
+    // And a seat that is not a Recruit takes nothing even beside one.
     let mut c = woken();
-    c.players[0].kit = Carry::NONE;
+    c.players[0].class = Class::Champion;
     let at = c.loose.iter().flatten().next().unwrap().at;
     c.players[0].pos = at;
     let mut d = c.clone();
@@ -619,7 +627,7 @@ fn a_walk_with_take_and_mend_replays_bit_for_bit() {
     let mut tape = Tape::begin(&w, "test");
     the_walk(&mut w, &mut tape);
     tape.finish(&w);
-    assert!(w.players[0].kit.is_novice());
+    assert_eq!(w.players[0].class, Class::Recruit);
     assert!(
         w.players[0].kit.armour().is_some() || w.players[0].kit.salves() > 0,
         "the walk took nothing"

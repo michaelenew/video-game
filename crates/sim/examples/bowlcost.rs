@@ -32,7 +32,7 @@ fn run(x: i32, z: i32, from: i32) -> f64 {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     let mut at = V3::new(Fx::from_int(x), Fx::from_int(from), Fx::from_int(z)).sub(w.map_origin());
     at.y = w.terrain().ground_under(at);
     let p = &mut w.players[0];

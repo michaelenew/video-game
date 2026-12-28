@@ -846,11 +846,7 @@ impl Session {
         let mut out = format!(
             "t={} {} hp{}/{} {} {} @{:.1},{:.1} y{:.1} look {:.0}/{:.0}",
             w.frame,
-            if self.is_novice() {
-                "novice".to_string()
-            } else {
-                lower(me.class.name())
-            },
+            lower(me.class.name()),
             me.health,
             me.full_health(),
             action_text(&me),
@@ -875,7 +871,7 @@ impl Session {
             out.push('\n');
             out.push_str(&line);
         }
-        if !self.is_novice() {
+        if !self.is_recruit() {
             out.push_str(&format!("\nmeters: {}", meters_text(&me)));
         }
         let views = self.views();
