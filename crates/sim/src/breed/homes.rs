@@ -339,7 +339,8 @@ pub const KNOTS: [&[usize]; 8] = [
 /// snapped to ground the baked placement itself offers (dry for a land animal,
 /// wet for a swimmer, level, nothing over it, outside the wreck's fifty metres
 /// and the teacher's thirty, a huge one thirty metres off every way and
-/// forty-five from another huge). Level data, like [`SETTLED`], which wins
+/// forty-five from another huge; the hurler 26 on a flat seven-metre square,
+/// which `tests/stone.rs` stages its blows on). Level data, like [`SETTLED`], which wins
 /// where a kind is in both.
 pub const KNOT_HOMES: [(usize, (i32, i32)); 17] = [
     (12, (42, 121)),
@@ -358,7 +359,7 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 17] = [
     (28, (162, 330)),
     (31, (-120, 360)),
     (32, (-120, 414)),
-    (26, (-102, 192)),
+    (26, (-102, 186)),
 ];
 
 /// **The lairs that are put somewhere by hand**, over the ecology's choice
