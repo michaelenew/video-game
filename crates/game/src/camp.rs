@@ -297,6 +297,7 @@ pub fn spawn(
     let light_orb = glow(&mut materials, c::LIGHT, 1.8);
     let dark_orb = glow(&mut materials, c::DARK, 1.0);
 
+    #[allow(clippy::needless_range_loop)] // `i` names the person: class, mark, model and prop
     for i in 0..PEOPLE {
         let root = commands
             .spawn((Transform::default(), Visibility::Hidden))
