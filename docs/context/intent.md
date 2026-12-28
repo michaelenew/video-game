@@ -177,6 +177,18 @@ to the fuller record. Read the section that bears on the work in hand before bri
   strange" there and "feel repetitive more quickly"; a review to cluster like animals and add
   missing body types (lizards, crocodilians, moles) is owed "at some point" (2026-12-27).
 
+- **The owner played the Underfall and the climb (2026-12-28).** Works: "a sense of wonder and interest finding animals that
+  turn towards you"; the Champion's weapons reused solo; "little outposts of interest"; the climb "not too punishing but a
+  little sense of risk"; "a waterfall you see in the distance is a promise, not a pretty picture". OWED, their words:
+  monsters' "spacing doesn't feel natural ... a monster every couple of meters ... no species clusters"; "The shelves at
+  the start need to be made into more of a collapsed rubble pile per our proposed intro"; "introduce the bag system a
+  little better"; "I wasn't clear on how to get the morph"; seed pods need "a more obvious way to utilize them for someone
+  just touching the game"; "the hole of the waterfall is quite framy ... whole game slows down".
+- **The eight kinds of fun** defined for this game, "so that all design decisions stem from it" (2026-12-28): PROPOSED,
+  not settled. **Creature modes** (rage, in heat, territorial, guarding young) are FLOATED: [roadmap](roadmap.md) 5.
+- **Structure jump** (2026-12-28): "pick what you think is right per the intent of teaching the player how to play the
+  class". Picked: she lands somewhere high, the target close by. **"Testing a finished course is fine"** (no route search).
+
 ## 6. What the player sees (see [first-hour](first-hour.md), [look-and-sound](look-and-sound.md))
 
 - **Damage numbers:** one stream on the body struck ("the waterfall"); from Ragnarok Online take

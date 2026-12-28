@@ -1,0 +1,309 @@
+# HYPOTHESIS. This file is the vocabulary the reader is given, copied from
+# section A of docs/design/feel-and-engagement.md. No source ties any cause
+# below to the words real players use. It is a hypothesis to be corrected
+# against the owner's own ratings of stretches of play, and it is to be edited
+# (here, one entry at a time) when a rating disagrees with it.
+#
+# Format: blocks divided by blank lines. A block starts with "profile:" or
+# "word:" and holds "key: value" lines. A word's "reads:" lines say what the
+# word is inside a profile: "praise", "fault" or "neutral". Words that the
+# report splits stay split here (fair and punishing; boring mastered and
+# boring opaque; floaty imposed and floaty chosen). Trust tags are the
+# report's: only [read] may become a number in code; [excerpt], [recalled]
+# and inference may not, and nothing here is read by code but as text.
+# All four profiles share two floors: the first visible response to a press
+# comes within a few frames, and a failure can be explained by the player in
+# one sentence.
+
+profile: heavy and committed
+key: heavy
+promises: Each action is a decision made in advance, and landing it feels like a large event.
+levers: Long wind-up and long recovery that cannot be cancelled; a long pause on contact scaled to the blow; the attacker's own body reacts; low-pitched sound; large payoff for the risk.
+example: Monster Hunter's Great Sword; Souls combat.
+fault: A delay before the first response to the press.
+fault: A long commitment with a small payoff.
+fault: Inputs ignored with no buffer, which players separate from "cannot cancel" and reject.
+
+profile: fluid and responsive
+key: fluid
+promises: The body does what was imagined, immediately, and actions chain.
+levers: Short start-up; generous cancels; inputs held in a buffer and not dropped; short recovery.
+example: God of War (2018); Bayonetta.
+fault: Blows that carry no pause, no pose change and no displacement, which read as thin.
+
+profile: kind controls in a demanding world
+key: kind
+promises: The hands are forgiven and the course is hard.
+levers: Hidden help in windows of 3 to 6 frames and 3 to 6 pixels [read, Celeste's published code]; near-instant retry; short rooms.
+example: Celeste.
+fault: Help large enough to notice.
+fault: A course so easy the help is never used.
+
+profile: exact controls
+key: exact
+promises: A miss is unmistakably the player's own.
+levers: Narrow windows; little or no hidden help; fully consistent response.
+example: Hollow Knight; early Mario.
+fault: Inconsistent response, where the same input gives different results.
+
+# ---- words about control (the tuning domain) ----
+
+word: responsive, tight
+property: Time from press to first visible change.
+cause: A few frames at best, and under about 100 ms always; inputs buffered and not dropped; the same input always gives the same result.
+trust: The band is [excerpt] and is borrowed from psychology, not measured on games.
+reads: heavy = neutral (a delay before the first response is a fault in every profile)
+reads: fluid = praise
+reads: kind = praise
+reads: exact = praise
+
+word: sluggish
+property: The same quantity, long.
+cause: About 200 ms or more before anything changes, or presses during recovery thrown away with no buffer.
+trust: [excerpt]
+reads: heavy = fault when the delay is before the first response; a long recovery after it is the profile
+reads: fluid = fault
+reads: kind = fault
+reads: exact = fault
+
+word: snappy
+property: The shape of the response once it starts.
+cause: Near-instant to full speed and to rest; poses switched with little blending; short recovery or early cancel. Celeste reaches full run speed in about 0.09 s.
+trust: Code [read]; the definition is the notes' inference.
+reads: fluid = praise
+reads: kind = praise
+reads: exact = praise
+reads: heavy = neutral
+
+word: floaty (imposed)
+property: Hang in the air or slide on the ground that the player did not ask for.
+cause: Low gravity or a long peak the player cannot shorten; slow stop after release; weak displacement on contact.
+trust: Inference from [read] sources.
+reads: heavy = fault
+reads: fluid = fault
+reads: kind = fault
+reads: exact = fault
+
+word: floaty (chosen)
+property: Hang the player asked for.
+cause: Celeste halves gravity near the top of a jump only while the button is held, so the float is a tool. This is not a fault.
+trust: [read]
+reads: heavy = neutral
+reads: fluid = praise
+reads: kind = praise
+reads: exact = neutral
+
+word: heavy, weighty
+property: The cost and size of an action.
+cause: Long wind-up; long recovery that cannot be cancelled; a pause on contact scaled to the blow; the attacker's whole body reacting; low-pitched sound; large knockback on the victim.
+trust: Mostly [excerpt]; God of War's whole-body catch [read, via survey].
+reads: heavy = praise
+reads: fluid = fault when it comes from a long recovery that cannot be cancelled; the pause and the reaction on contact are still wanted
+reads: kind = fault when it slows the hands
+reads: exact = neutral
+
+word: committed
+property: Frames after the press in which nothing the player does changes the outcome.
+cause: Start-up plus active frames plus recovery that cannot be cancelled. It is the cost side of risk and reward, and it is fair when the payoff is in proportion.
+trust: [excerpt]
+reads: heavy = praise when the payoff is in proportion; a fault when it is not
+reads: fluid = fault
+reads: kind = fault
+reads: exact = neutral
+
+word: precise
+property: The width of the window in which an action succeeds.
+cause: Narrow tolerance in frames or in distance, with a consistent response. A demand can also be graded by how much of a verb's full range it uses: a jump at 60% of the maximum against one at 95%.
+trust: The grading idea is the notes' inference; no source gives a rule for how near the maximum a hard jump should be.
+reads: exact = praise
+reads: kind = fault when the window is narrow and nothing helps
+reads: heavy = neutral
+reads: fluid = neutral
+
+word: forgiving (hands)
+property: How often hidden help decided the result.
+cause: Counts of jumps saved by the grace window after a ledge (0.1 s in Celeste), presses saved by the buffer, corners cleared by a nudge (4 pixels in Celeste). A high count at one spot says the place asks for more precision than the body gives.
+trust: Sizes [read]; the counting idea is inference.
+reads: kind = praise when the help is not noticed; a fault when it is
+reads: exact = fault
+reads: heavy = neutral
+reads: fluid = praise
+
+# ---- words about impact (the juicing domain) ----
+
+word: crunchy, meaty
+property: How many channels agree on the contact frame.
+cause: A pause, a pose change on the victim, displacement of the victim, a sound with low end, and a camera response in the direction of the blow, all within a frame or two of contact and all scaled to the blow.
+trust: Survey catalogue [read]; the composite is inference.
+reads: heavy = praise
+reads: fluid = praise
+reads: kind = neutral
+reads: exact = neutral
+
+word: thin
+property: The same, missing.
+cause: A health number changes and nothing else does. A long fight with only marks on the body and a health bar is what the sources call a sponge.
+trust: [excerpt]
+reads: heavy = fault
+reads: fluid = fault
+reads: kind = neutral
+reads: exact = neutral
+
+word: noisy, over-juiced
+property: Loudness out of proportion to importance.
+cause: Many channels and much screen coverage on an event that matters little to the rules. The player can no longer tell which events count.
+trust: [read, via survey]
+reads: heavy = fault
+reads: fluid = fault
+reads: kind = fault
+reads: exact = fault
+
+word: disconnected
+property: Cause and effect not joined.
+cause: The response is drawn away from the contact point, arrives late (sound after picture is a named cause), contradicts another channel (a large number with a small pause), or is overwritten before it can be read.
+trust: Lin on sound [read]; the four conditions are inference.
+reads: heavy = fault
+reads: fluid = fault
+reads: kind = fault
+reads: exact = fault
+
+# ---- words about what is asked, and what failure costs ----
+
+word: demanding
+property: What is asked.
+cause: Inputs needed per second, things to track at once, narrowness of windows. Says nothing about cost.
+trust: [read] for the MDA sentence.
+
+word: punishing
+property: What a failure takes away.
+cause: Seconds of already-completed play repeated, plus anything lost. Juul orders it: losing health, losing an attempt, being sent back, the game ending.
+trust: [excerpt]
+
+word: lenient
+property: The same axis, low end.
+cause: Retry within a moment; short repeat; a health bar and not an instant fail.
+trust: [excerpt]
+
+word: fair
+property: Whether the player can name their mistake.
+cause: The threat was forecast in time and on screen; the rules were consistent; chance did not decide it. A stretch can be fair and punishing, or lenient and unfair.
+trust: [excerpt]
+
+word: cheap, unfair
+property: The same, failed.
+cause: A threat with no forecast or from off screen; an input that did not do what it usually does; a situation that could not be read in time; a warning shape that does not match the area that hurts.
+trust: [excerpt]
+
+word: tough but fair
+property: A combination.
+cause: Demanding, fair and lenient together. Super Meat Boy and Celeste.
+trust: [excerpt]
+
+word: frustrating (unfair)
+property: A combination.
+cause: Unfair at any cost.
+trust: Inference.
+
+word: frustrating (re-proving)
+property: A different combination.
+cause: Fair, and so punishing that the part being repeated is already mastered. The player is made to prove again what they know.
+trust: Inference.
+
+word: safe / pressing
+property: How long the player can stand still.
+cause: Seconds the player can do nothing at a given point before something forces a move. Thorson uses this as a room variable.
+trust: [excerpt] of a third party's account of her talk.
+
+# ---- words about learning and choice ----
+
+word: basic (teaching)
+property: One verb, one right answer, nothing chained to it.
+cause: Correct at the moment that verb is being introduced.
+trust: Inference from [excerpt].
+
+word: basic (stale)
+property: The same, later.
+cause: The same single answer is asked for again after the player has shown they have it.
+trust: Inference.
+
+word: interesting
+property: Whether the player's picture of the game changes.
+cause: At least two options that could each be right, where which is right depends on a situation the player could read in time; or feedback they did not predict and can use.
+trust: [excerpt]; Meier's exact criteria [recalled].
+
+word: deep
+property: Useful options per rule held in mind.
+cause: Many viable approaches against few things to track; still yields new approaches after practice.
+trust: [excerpt]
+
+word: boring (mastered)
+property: Learning has stopped.
+cause: Attempts succeed first time, times stop improving, no new technique appears.
+trust: Inference from [excerpt].
+
+word: boring (opaque)
+property: Learning never started.
+cause: The same failure in the same place with no change of approach, then quitting.
+trust: Inference from [excerpt]; Koster's word "noise" for this is [recalled].
+
+word: single-track
+property: Whether there was a choice.
+cause: Exactly one way through, however well tuned. Fails the need for autonomy silently.
+trust: Inference from [excerpt].
+
+word: engaging
+property: A sum.
+cause: A clear goal, immediate feedback, the player's own choice of approach, and visible progress across attempts. It shows as voluntary retries.
+trust: Inference.
+
+word: compulsive ("one more try")
+property: The retry loop.
+cause: Retry delay near zero, short attempts, failure the player owns, a visible near miss or improvement. One critic warns of a floor: a respawn that is too fast leaves no time to see the mistake.
+trust: [excerpt]
+
+# ---- words about shape over time, and about framing ----
+
+word: tense
+property: Outcome and ending.
+cause: The outcome is still open and the end is visibly approaching: a visible clock, visible wounds, a dwindling supply.
+trust: [excerpt]
+
+word: a slog (no end in sight)
+property: Open outcome, no visible end.
+cause: A hunt where nothing shows how far along the creature is.
+trust: Inference.
+
+word: pointless (already decided)
+property: Visible end, closed outcome.
+cause: A timed run whose medal is already lost at the second corner. Instant restart exists to end such a run.
+trust: Inference.
+
+word: flat
+property: No peak.
+cause: Intensity never rises above what came before.
+trust: [excerpt]
+
+word: relentless
+property: No trough.
+cause: No stretch where the player can stand still.
+trust: Inference from [excerpt].
+
+word: monotonous
+property: Identical cycles.
+cause: Each build, peak and rest is the same size and length as the last.
+trust: Inference.
+
+word: triumphant
+property: The payoff.
+cause: Success the player owns, after real failure or real risk.
+trust: [excerpt]
+
+word: exposed / sheltered
+property: Where the body stands in the picture.
+cause: A visible drop beneath the player and how deep; whether the bottom can be seen; open ground on all sides against cover at the back. Architecture calls the pair prospect and refuge.
+trust: [excerpt]
+
+word: false
+property: Promise against behaviour.
+cause: A signifier that promises one thing and delivers another: a body built like a pillar that sprints, a ledge that looks reachable and is not, a fiction of careful pursuit with rules that reward hammering a still animal.
+trust: Norman [recalled]; Hocking [excerpt].
