@@ -1840,6 +1840,7 @@ scalars! {
     BredCollar,       "Bred creatures", "A frilled body that wears flesh by the gene keeps its frill whole, all the way round (1), or swept back into fans (0)", Int, 0, 1;
     BredCollarLean,   "Bred creatures", "A collar leans back over the neck by (turns)", Fixed, 0, fx(1,4);
     BredCollarRise,   "Bred creatures", "A collar's middle stands this many times the skull's half-height over the skull's middle", Fixed, 0, fx(2,1);
+    BredCollarSpread, "Bred creatures", "A collar is this many times its head's width (and never narrower than the plan's)", Fixed, fx(1,1), fx(5,1);
     BredHeadDeep,     "Bred creatures", "A collared head is this many times deeper again than it is long and wide", Fixed, fx(1,1), fx(2,1);
     BredCollarBody,   "Bred creatures", "A collared body's neck and chest are this many times thicker", Fixed, fx(1,1), fx(2,1);
     BredFang,         "Bred creatures", "A collared hunter's fangs are this share of its head's height long (0 none)", Fixed, 0, fx(1,1);

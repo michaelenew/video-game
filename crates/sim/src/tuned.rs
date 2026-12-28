@@ -1381,6 +1381,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("RoughWidth", 65536), // elementalist.rough_terrain,_half-width = 1
     ("TierThree", 60), // blood_mage.charge,_tier_three_at = 60
     ("ReelFull", 36), // blood_mage.chain,_left_held_this_long_reels_them_in = 36
+    ("BredCollarSpread", 196608), // bred_creatures.a_collar_is_this_many_times_its_head's_width_(and_never_narrower_than_the_plan's) = 3
     ("HeaveClodSink", 13107), // heave.clods,_share_of_one_sunk_in_(x) = 0.2
     ("EmbersLife", 150), // elementalist.cinder_cloud,_lasts = 150
 ];

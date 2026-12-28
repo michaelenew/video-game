@@ -5637,6 +5637,11 @@ pub fn bred_collar_lean() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarLean))
 }
 
+/// How many times its head's width a collar spans.
+pub fn bred_collar_spread() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarSpread))
+}
+
 /// How many skull half-heights over the skull a collar's middle stands.
 pub fn bred_collar_rise() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarRise))

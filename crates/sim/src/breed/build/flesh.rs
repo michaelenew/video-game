@@ -419,7 +419,7 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     // are swept back into fans.
     if let Some(k) = plate {
         if collar {
-            collar_plate(r, i, k);
+            collar_plate(r, i, k, c.head);
         } else {
             frill(p, r, i, k);
         }
@@ -541,7 +541,7 @@ fn wings(r: &mut Rig) {
 /// skull and leaned back over the neck (`BredCollarLean`), a thick plate
 /// with a rim, so that it is seen from the side as a broad sloping shield and
 /// from the front as a ring round the head.
-fn collar_plate(r: &mut Rig, head: usize, plate: usize) {
+fn collar_plate(r: &mut Rig, head: usize, plate: usize, head_k: Fx) {
     let h = half(&r.body.parts[plate]);
     let skull = half(&r.body.parts[head]);
     let u = r.body.axes[head];
@@ -568,7 +568,15 @@ fn collar_plate(r: &mut Rig, head: usize, plate: usize) {
         .add(world_up.scale(skull.z.mul(tuning::bred_collar_rise())));
     let bone = r.body.parts[plate].shape.bone;
     let tall = h.z;
-    let top = r.along("frill", bone, from, thin, v3(h.x.mul(fx(2, 1)), tall, h.y));
+    // Wide to both sides of the head: `BredCollarSpread` times the head's own
+    // width (the plan's disc was three times its head's), never less than the
+    // plan's.
+    let wide = skull
+        .y
+        .mul(head_k)
+        .mul(tuning::bred_collar_spread())
+        .max(h.y);
+    let top = r.along("frill", bone, from, thin, v3(h.x.mul(fx(2, 1)), tall, wide));
     r.body.parts.swap(top, plate);
     r.body.axes.swap(top, plate);
     r.body.part_count = top;

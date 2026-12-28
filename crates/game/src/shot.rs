@@ -138,6 +138,10 @@ impl Plugin for ShotPlugin {
                 sim::oven::set_scalar(knob, n);
             }
         }
+        // `SHOT_FLESH=0` draws the plan's boxes, with no flesh (the picture before flesh).
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_FLESH") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, n);
+        }
         // `SHOT_COLLAR=0` is the frill swept back into fans (the before picture).
         if let Some(n) = platform::env_parsed::<i32>("SHOT_COLLAR") {
             sim::oven::set_scalar(sim::oven::Scalar::BredCollar, n);
