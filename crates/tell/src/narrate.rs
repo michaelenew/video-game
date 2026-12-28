@@ -379,6 +379,60 @@ fn sec(frames: u32) -> String {
     format!("{:.2} s", frames as f32 / TICK_HZ as f32)
 }
 
+/// **What actually reached a target**, read off the world and never changed:
+/// of the effects the seat's fighter has out (the world's own table), the one
+/// whose volume covers the target's box, and how far that volume reaches.
+/// The move table's `Shape` is only the blow in the hand; a thrown or
+/// lasting effect (a crescent, a javelin torn out, a shockwave, a field) has
+/// a volume of its own, and a move with no volume of its own can still break
+/// a target through it. `None` where no public field of the world accounts
+/// for the blow.
+///
+/// The reach is the one the simulation reads: a javelin at rest with its
+/// thrower beside it is torn out in `tuning::tear_radius` (state.rs
+/// `tear_out`), every other effect in `Effect::field_radius`. The test is
+/// the column the simulation asks (`touched_by_column`): flat distance to
+/// the box within the radius, and the box not wholly above or below the
+/// column of a body's height. Effects that reach with a line or a slab are
+/// measured as a column about their position, so their number is a near one.
+fn breaker(before: &World, after: &World, seat: usize, sb: &Subject) -> Option<(String, f32)> {
+    let ground = after.terrain();
+    let me = after.players.get(seat)?;
+    let mut best: Option<(f32, String, f32)> = None;
+    for e in before.effects.iter().chain(after.effects.iter()).flatten() {
+        if e.owner as usize != seat {
+            continue;
+        }
+        let thrown = matches!(
+            e.kind,
+            sim::effects::EffectKind::Javelin | sim::effects::EffectKind::Crescent
+        );
+        let at = if thrown { e.head(&ground) } else { e.pos };
+        let (mut radius, mut name) = (e.field_radius(), e.kind.name().to_string());
+        if e.kind == sim::effects::EffectKind::Javelin && e.at_rest(&ground) {
+            let near = sim::math::V3::new(me.pos.x.sub(at.x), sim::Fx::ZERO, me.pos.z.sub(at.z))
+                .flat_len();
+            if near.raw() <= sim::tuning::tear_radius().mul(sim::Fx::ratio(1, 2)).raw() {
+                radius = sim::tuning::tear_radius();
+                name = "javelin's tear-out".to_string();
+            }
+        }
+        let (c, r) = (screen::v3(at), radius.to_f32_for_render());
+        let dx = (sb.lo[0] - c[0]).max(0.0).max(c[0] - sb.hi[0]);
+        let dz = (sb.lo[2] - c[2]).max(0.0).max(c[2] - sb.hi[2]);
+        let gap = (dx * dx + dz * dz).sqrt();
+        let high = sim::tuning::body_height().to_f32_for_render();
+        if gap <= r
+            && c[1] + high >= sb.lo[1]
+            && c[1] <= sb.hi[1]
+            && best.as_ref().is_none_or(|b| gap < b.0)
+        {
+            best = Some((gap, name, r));
+        }
+    }
+    best.map(|(_, n, r)| (n, r))
+}
+
 fn metres(m: f32) -> String {
     format!("{m:.1} m")
 }
@@ -1488,8 +1542,20 @@ impl<'a> Narrator<'a> {
                 );
             }
         }
-        if let Some(f) = flag {
+        if let Some(f) = flag.as_ref() {
             gap_words += &format!(", {f}");
+        }
+        // A move with no volume, or a blow from outside it, is not the whole
+        // story where something it put out reached the target: told in one
+        // clause from the world's own effects, or said plainly that nothing
+        // public accounts for it.
+        if sb.role.is_some() && !sa.alive && (flag.is_some() || (near.is_none() && !thrown)) {
+            gap_words += &match breaker(before, after, seat, sb) {
+                Some((name, r)) => {
+                    format!(", broke by the {name}, whose volume reached {}", metres(r))
+                }
+                None => ", the simulation does not say what broke it".to_string(),
+            };
         }
         if self.o.space {
             if detail {
