@@ -14,7 +14,7 @@ fn the_sentences_carry_distances_in_metres() {
     let blow = text.lines().find(|l| l.contains("they struck")).unwrap();
     assert!(blow.contains(" m "), "a blow with no metres: {blow}");
     assert!(blow.contains("the volume ended"), "{blow}");
-    assert!(blow.contains("px across"), "{blow}");
+    assert!(blow.contains("px wide"), "{blow}");
     assert!(text.contains("The clock stopped at"), "{text}");
 }
 
@@ -32,6 +32,11 @@ fn the_same_tape_is_the_same_text() {
 fn each_reader_turns_off() {
     let tape = sword();
     let on = narrate(&tape, &Options::default()).unwrap();
+    let detailed = Options {
+        detail: true,
+        ..Options::default()
+    };
+    let on_detail = narrate(&tape, &detailed).unwrap();
     let no_screen = narrate(
         &tape,
         &Options {
@@ -40,7 +45,7 @@ fn each_reader_turns_off() {
         },
     )
     .unwrap();
-    assert!(on.contains("px across") && !no_screen.contains("px across"));
+    assert!(on.contains("px wide") && !no_screen.contains("px wide"));
     let no_space = narrate(
         &tape,
         &Options {
@@ -54,11 +59,11 @@ fn each_reader_turns_off() {
         &tape,
         &Options {
             time: false,
-            ..Options::default()
+            ..detailed.clone()
         },
     )
     .unwrap();
-    assert!(on.contains("after the press") && !no_time.contains("after the press"));
+    assert!(on_detail.contains("after the press") && !no_time.contains("after the press"));
     let no_world = narrate(
         &tape,
         &Options {

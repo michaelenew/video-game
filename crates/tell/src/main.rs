@@ -17,14 +17,18 @@
 
 use hunt::course::{Skill, run};
 use sim::replay::{Tape, class_named};
-use tell::narrate::{Options, narrate};
+use tell::hooks::narrate;
+use tell::narrate::{Options, RunBy};
 use tell::reader;
 
 const USAGE: &str = "usage:
   tell run <tape-file> [flags]
   tell course <class> <number> [--skill good|beginner] [flags]
+  tell verbs <class>
+  tell body <cast-name|seed>
   tell reader-prompt <intent.txt> <narration.txt> [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
+       --no-development  --no-safety  --no-plan  --no-help  --run-by script|bot|first-attempt
        --px N  --screen-size WxH  --save FILE";
 
 fn main() {
@@ -51,7 +55,8 @@ fn has(args: &[String], flag: &str) -> bool {
 }
 
 /// The flags every narration takes.
-const WITH_VALUE: [&str; 6] = [
+const WITH_VALUE: [&str; 7] = [
+    "--run-by",
     "--seat",
     "--px",
     "--screen-size",
@@ -83,8 +88,18 @@ fn options(args: &[String]) -> Result<Options, String> {
         screen: !has(args, "--no-screen"),
         time: !has(args, "--no-time"),
         world: !has(args, "--no-world"),
+        development: !has(args, "--no-development"),
+        safety: !has(args, "--no-safety"),
+        plan: !has(args, "--no-plan"),
+        help: !has(args, "--no-help"),
         ..Options::default()
     };
+    if let Some(s) = value(args, "--run-by") {
+        o.run_by = Some(
+            RunBy::parse(s)
+                .ok_or_else(|| format!("--run-by is script, bot or first-attempt, not {s}"))?,
+        );
+    }
     if let Some(s) = value(args, "--seat") {
         let n: usize = s
             .parse()
@@ -145,6 +160,20 @@ fn go(args: &[String]) -> Result<String, String> {
                 std::fs::write(file, ran.tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }
             narrate(&ran.tape, &o)
+        }
+        "verbs" => {
+            let which = *plain(rest).first().ok_or(USAGE)?;
+            let class = class_named(which).ok_or_else(|| {
+                format!(
+                    "{which} is not a class (champion, elementalist, dual, reaver, blood, bulwark)"
+                )
+            })?;
+            Ok(tell::verbs::sheet(class).to_text())
+        }
+        "body" => {
+            let which = *plain(rest).first().ok_or(USAGE)?;
+            tell::body::tell_kind(which)
+                .ok_or_else(|| format!("{which} is neither a cast creature nor a seed (33:5)"))
         }
         "reader-prompt" => {
             let p = plain(rest);

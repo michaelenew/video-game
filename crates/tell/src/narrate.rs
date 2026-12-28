@@ -50,6 +50,74 @@ pub struct Options {
     pub speck_px: f32,
     /// The screen, in pixels.
     pub size: (usize, usize),
+    /// Which beat of a verb's development a stretch is (first use, repeated,
+    /// a use unlike the others, closing).
+    pub development: bool,
+    /// How long she could stand still at a stretch's end before failing.
+    pub safety: bool,
+    /// What was on the screen, and for how long, before a verb fired.
+    pub plan: bool,
+    /// What the game did for her: a buffered press, a caught ledge.
+    pub help: bool,
+    /// Whose run it is; `None` reads it off the tape.
+    pub run_by: Option<RunBy>,
+}
+
+/// **Whose run it is** (feel-and-engagement section C: the same stretch is
+/// engaging to one learning state and boring to another, so a narration of a
+/// recorded run says whose it was).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunBy {
+    /// A program that knows the course.
+    Script,
+    /// A bot that plays by looking at the screen.
+    Bot,
+    /// A person (or a player) on their first try.
+    FirstAttempt,
+    /// The tape does not say.
+    Unknown,
+}
+
+impl RunBy {
+    /// `script`, `bot` or `first-attempt`.
+    pub fn parse(word: &str) -> Option<RunBy> {
+        match word {
+            "script" => Some(RunBy::Script),
+            "bot" => Some(RunBy::Bot),
+            "first-attempt" => Some(RunBy::FirstAttempt),
+            "unknown" => Some(RunBy::Unknown),
+            _ => None,
+        }
+    }
+
+    /// The tape's own word for who made it: `hunt::course` is a script.
+    pub fn of_tape(tape: &Tape) -> RunBy {
+        if tape.build == "hunt::course" {
+            RunBy::Script
+        } else {
+            RunBy::Unknown
+        }
+    }
+
+    fn short(self) -> &'static str {
+        match self {
+            RunBy::Script => "a scripted run",
+            RunBy::Bot => "a bot's run",
+            RunBy::FirstAttempt => "a first attempt",
+            RunBy::Unknown => "a run of unnamed hand",
+        }
+    }
+
+    fn words(self) -> &'static str {
+        match self {
+            RunBy::Script => {
+                "a scripted run: a program that knows the course, not a player learning it"
+            }
+            RunBy::Bot => "a bot's run, played from what is on the screen",
+            RunBy::FirstAttempt => "a first attempt, by a player who has not met it before",
+            RunBy::Unknown => "a run whose hand the tape does not name",
+        }
+    }
 }
 
 impl Default for Options {
@@ -63,6 +131,11 @@ impl Default for Options {
             world: true,
             speck_px: screen::SPECK_PX,
             size: (1280, 760),
+            development: true,
+            safety: true,
+            plan: true,
+            help: true,
+            run_by: None,
         }
     }
 }
@@ -80,7 +153,7 @@ const STEADY: u32 = 2;
 const PRESS_WAIT: u32 = 12;
 
 /// One thing worth saying.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 struct Beat {
     /// The frame it began, from the start of the tape.
     at: u32,
@@ -89,6 +162,19 @@ struct Beat {
     /// Said as a sentence of the line before it.
     attach: bool,
     text: String,
+    /// A beat told on three layers is built when the run is over (its verbs
+    /// begin with the story of the stretches before it, which only the whole
+    /// run can say).
+    parts: Option<Parts>,
+}
+
+/// A beat not yet put into words.
+#[derive(Clone, Debug)]
+struct Parts {
+    head: String,
+    layers: Layers,
+    /// The world frame up to which the stretches belong to this beat.
+    takes: Option<u32>,
 }
 
 /// A body a blow can land on, as it stands.
@@ -301,12 +387,30 @@ fn pct(share: f32) -> String {
     format!("{:.0} %", share * 100.0)
 }
 
+/// A place's words with the numbers taken out, so that "3.1 m over the
+/// floor" and "6.1 m over the floor" are the same place.
+fn kind_of_place(s: &str) -> String {
+    let first = s.split("; ").next().unwrap_or("");
+    first
+        .chars()
+        .filter(|c| !c.is_ascii_digit() && *c != '.')
+        .collect()
+}
+
+fn lower_first(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_lowercase().chain(c).collect(),
+        None => String::new(),
+    }
+}
+
 fn digits(n: i32) -> usize {
     n.unsigned_abs().to_string().len()
 }
 
 /// The sound cue's wording: what struck, how hard, on what.
-fn cue_words(p: &sound::Patch) -> Option<String> {
+fn cue_words(p: &sound::Patch, detail: bool) -> Option<String> {
     match p {
         sound::Patch::Strike(s) => {
             let hard = if s.weight < 0.35 {
@@ -316,12 +420,15 @@ fn cue_words(p: &sound::Patch) -> Option<String> {
             } else {
                 "heavy"
             };
-            Some(format!(
-                "a {hard} {} strike (weight {:.2}, sharp {:.2})",
-                format!("{:?}", s.material).to_lowercase(),
-                s.weight,
-                s.sharp
-            ))
+            let material = format!("{:?}", s.material).to_lowercase();
+            Some(if detail {
+                format!(
+                    "a {hard} {material} strike (weight {:.2}, sharp {:.2})",
+                    s.weight, s.sharp
+                )
+            } else {
+                format!("a {hard} {material} strike (weight {:.2})", s.weight)
+            })
         }
         _ => None,
     }
@@ -332,15 +439,15 @@ fn cue_words(p: &sound::Patch) -> Option<String> {
 const GRACE: u32 = 90;
 
 /// **The place where the verbs and the picture come from outside.** A beat
-/// is told on three layers, in this order: the verbs (what the fighter did),
-/// the picture (what is under and around her and how it is framed) and the
-/// world (what the place forces, what answered). The readers in this file
-/// are the material for all three; a `Hooks` adds sentences of another
-/// maker's: a verb sheet's line for a move, and the surroundings of a
-/// fighter. Both are optional: [`NoHooks`] says nothing.
+/// is told on three layers, in this order, as clauses of one sentence: the
+/// verbs (what the fighter did, and what the verb sheet says of it), the
+/// picture (what is under and around her, how it is framed, what is on the
+/// screen and how big) and the world (what the place forces, what answered).
+/// The readers in this file are the material for all three; a `Hooks` adds
+/// sentences of another maker's. All are optional: [`NoHooks`] says nothing.
 pub trait Hooks {
     /// One sentence on what this move is in the class's verb sheet, told
-    /// with a blow or a miss. `None`: nothing to add.
+    /// with a blow or a miss in `--detail`. `None`: nothing to add.
     fn verb(&self, _class: Class, _kind: u8, _move_name: &str) -> Option<String> {
         None
     }
@@ -348,6 +455,20 @@ pub trait Hooks {
     /// What is under and around the fighter in `world`: a pit, a floor,
     /// open sky, a wall. `None`: nothing to add.
     fn surroundings(&self, _world: &World, _seat: usize) -> Option<String> {
+        None
+    }
+
+    /// **The verbs as a story**: what she did in the stretches that ended
+    /// after world frame `from` and no later than `to`, each set beside the
+    /// quickest thing on the verb sheet, and which beat of its verb's
+    /// development each was. `None`: nothing to add.
+    fn story(&self, _from: u32, _to: u32) -> Option<String> {
+        None
+    }
+
+    /// A line for the end of the run: how the stretches stood against the
+    /// sheet, counted.
+    fn tally(&self) -> Option<String> {
         None
     }
 }
@@ -380,6 +501,7 @@ pub fn is_idle(bits: u16, action: &Action) -> bool {
 struct Narrator<'a> {
     o: &'a Options,
     hooks: &'a dyn Hooks,
+    run_by: RunBy,
     class: Class,
     first: u32,
     beats: Vec<Beat>,
@@ -405,6 +527,22 @@ struct Narrator<'a> {
     misses: u32,
     stood: u32,
     last_clock: Option<u32>,
+    /// The frame (from the tape's start) the next target has been on the
+    /// screen and clear since, if it is.
+    seen_since: Option<u32>,
+    /// The surroundings and the limit as last told: told again only when
+    /// they change.
+    last_around: Option<String>,
+    last_limit: Option<String>,
+    last_cue: Option<String>,
+    /// What the game did for her, by the world frame it did it on.
+    help_log: Vec<(u32, String)>,
+    /// All of it, by kind, for the last line.
+    help_counts: [u32; 3],
+    /// How many times the probe for standing still was run.
+    probes: u32,
+    /// The gate she had reached, and the section's first blow.
+    gates: u8,
 }
 
 /// A stretch with nothing happening.
@@ -419,7 +557,7 @@ struct Quiet {
 }
 
 /// The three layers of one beat's words, in the order they are told.
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 struct Layers {
     verbs: Vec<String>,
     picture: Vec<String>,
@@ -427,25 +565,29 @@ struct Layers {
 }
 
 impl Layers {
-    /// Verbs first, then the picture, then the world.
-    fn told(self, head: String) -> String {
-        let parts: Vec<String> = [self.verbs, self.picture, self.world]
+    /// One sentence: the head, then up to three clauses divided by
+    /// semicolons -- the verbs, the picture, the world, in that order, each
+    /// clause its own layer's phrases run together with commas.
+    fn told(self, head: &str) -> String {
+        let clauses: Vec<String> = [self.verbs, self.picture, self.world]
             .into_iter()
-            .flatten()
+            .filter(|l| !l.is_empty())
+            .map(|l| l.join(", "))
             .collect();
-        if parts.is_empty() {
+        if clauses.is_empty() {
             format!("{head}.")
         } else {
-            format!("{head}: {}.", parts.join("; "))
+            format!("{head}: {}.", clauses.join("; "))
         }
     }
 }
 
 impl<'a> Narrator<'a> {
-    fn new(o: &'a Options, hooks: &'a dyn Hooks, first: u32) -> Narrator<'a> {
+    fn new(o: &'a Options, hooks: &'a dyn Hooks, first: u32, run_by: RunBy) -> Narrator<'a> {
         Narrator {
             o,
             hooks,
+            run_by,
             class: Class::Champion,
             first,
             beats: Vec::new(),
@@ -467,6 +609,14 @@ impl<'a> Narrator<'a> {
             misses: 0,
             stood: 0,
             last_clock: None,
+            seen_since: None,
+            last_around: None,
+            last_limit: None,
+            last_cue: None,
+            help_log: Vec::new(),
+            help_counts: [0; 3],
+            probes: 0,
+            gates: 0,
         }
     }
 
@@ -476,6 +626,22 @@ impl<'a> Narrator<'a> {
             detail,
             attach: false,
             text,
+            parts: None,
+        });
+    }
+
+    /// A beat told on three layers, built at the end of the run.
+    fn say_layers(&mut self, at: u32, head: String, layers: Layers, takes: Option<u32>) {
+        self.beats.push(Beat {
+            at,
+            detail: false,
+            attach: false,
+            text: String::new(),
+            parts: Some(Parts {
+                head,
+                layers,
+                takes,
+            }),
         });
     }
 
@@ -505,6 +671,9 @@ impl<'a> Narrator<'a> {
             self.introduce(before, input, self.at(before));
         }
         self.hits.frame(after, seat, self.heaviest);
+        if self.o.help {
+            self.note_help(b, a, input, after.frame);
+        }
 
         let subs_b = subjects(before, seat);
         let subs_a = subjects(after, seat);
@@ -616,11 +785,36 @@ impl<'a> Narrator<'a> {
             self.target_comes_up(t, &subs_a[i], after, input, feet);
             self.shown = None;
             self.settling = None;
+            self.seen_since = {
+                let cam = self.camera(after, input);
+                self.clear_view(&cam, &subs_a[i], after, input).then_some(t)
+            };
         }
         if let Some(i) = now
             && t % LOOK_EVERY == 0
         {
             self.glance(t, &subs_a[i], after, input);
+        }
+
+        // ---- a gate reached -------------------------------------------
+        let gate = after.course[seat].reached;
+        if gate > self.gates {
+            self.gates = gate;
+            if after.standing_course().is_none() {
+                let mut l = Layers::default();
+                if let Some(around) = self.around(after, false) {
+                    l.picture.push(around);
+                }
+                if let Some(limit) = self.limit(after) {
+                    l.world.push(limit);
+                }
+                self.say_layers(
+                    t,
+                    format!("At {} they reached gate {}", secs(t), gate),
+                    l,
+                    Some(after.frame),
+                );
+            }
         }
 
         // ---- the clock stopping ---------------------------------------
@@ -635,6 +829,52 @@ impl<'a> Narrator<'a> {
             );
         }
         self.last_clock = clock;
+    }
+
+    /// What the game did for her this frame, from what the simulation keeps:
+    /// the jump button's buffer (`Player::space_ago`,
+    /// `tuning::jump_buffer`), the wall jump's (`Player::wall_press`) and a
+    /// ledge caught (`Player::ledge`). The simulation counts nothing of coyote
+    /// time or a nudge round a corner, so those are not here.
+    fn note_help(
+        &mut self,
+        b: &sim::state::Player,
+        a: &sim::state::Player,
+        input: Input,
+        frame: u32,
+    ) {
+        let jumped = b.grounded && !a.grounded && a.vel.y.raw() > 0;
+        // A jump that is spent resets `space_ago` to its top, so the press
+        // is read off the frame before: a press still waiting there, and
+        // the jump leaving now, is a press the buffer kept.
+        let early = u32::from(b.space_ago) + 1;
+        if jumped
+            && input.has(Input::SPACE)
+            && b.space_ago < u8::MAX
+            && early <= sim::tuning::jump_buffer()
+        {
+            self.help_counts[0] += 1;
+            self.help_log.push((
+                frame,
+                format!("the jump buffer fired a press made {early} frames before she could jump"),
+            ));
+        }
+        if b.wall_press > 0 && a.wall_jumps > b.wall_jumps {
+            self.help_counts[1] += 1;
+            self.help_log.push((
+                frame,
+                format!(
+                    "the wall-jump buffer kept her press for the wall ({} of {} frames left)",
+                    b.wall_press,
+                    sim::tuning::wall_jump_buffer()
+                ),
+            ));
+        }
+        if !b.ledge.is_some() && a.ledge.is_some() {
+            self.help_counts[2] += 1;
+            self.help_log
+                .push((frame, "the game caught a ledge for her".to_string()));
+        }
     }
 
     fn button_words(&self, bits: u16) -> String {
@@ -669,13 +909,18 @@ impl<'a> Narrator<'a> {
         } else {
             text += &format!(" played from frame {}. ", w.frame);
         }
+        text += &if self.o.detail {
+            format!("It was {}. ", self.run_by.words())
+        } else {
+            format!("It was {}. ", self.run_by.short())
+        };
         text += &format!(
             "The screen is {} by {} pixels, from seat {}'s own camera.",
             self.o.size.0,
             self.o.size.1,
             self.o.seat + 1
         );
-        if let Some(s) = self.hooks.surroundings(w, self.o.seat) {
+        if let Some(s) = self.around(w, true) {
             text += &format!(" {s}");
         }
         self.say(at, false, text);
@@ -708,6 +953,40 @@ impl<'a> Narrator<'a> {
         }
     }
 
+    /// What is under and around her, told when it is new (and always in
+    /// `--detail`). Short, it is the first clause only -- on the floor, in
+    /// the air, over a pit -- and only when that changes.
+    fn around(&mut self, w: &World, whole: bool) -> Option<String> {
+        let s = self.hooks.surroundings(w, self.o.seat)?;
+        if whole {
+            self.last_around = Some(kind_of_place(&s));
+            return Some(s);
+        }
+        if self.o.detail {
+            return Some(lower_first(s.trim_end_matches('.')));
+        }
+        let first = s.split("; ").next().unwrap_or("").trim_end_matches('.');
+        let kind = kind_of_place(first);
+        if self.last_around.as_deref() == Some(kind.as_str()) {
+            return None;
+        }
+        self.last_around = Some(kind);
+        Some(lower_first(first))
+    }
+
+    /// How long she could stand still here, told when it is new.
+    fn limit(&mut self, w: &World) -> Option<String> {
+        if !self.o.safety {
+            return None;
+        }
+        let s = crate::safety::limit(w, self.o.seat, &mut self.probes, self.o.detail)?;
+        if !self.o.detail && self.last_limit.as_deref() == Some(s.as_str()) {
+            return None;
+        }
+        self.last_limit = Some(s.clone());
+        Some(s)
+    }
+
     /// The sentence for a target that has just become the next one: what is
     /// to be done (the verbs), where it stands and how it is framed (the
     /// picture), and what it asks (the world's demand).
@@ -717,29 +996,53 @@ impl<'a> Narrator<'a> {
             Some(asks(self.class, tg.asks(s.health as i16)))
         });
         let mut l = Layers::default();
-        if let Some(around) = self.hooks.surroundings(w, self.o.seat) {
+        if let Some(m) = &mark {
+            l.verbs.push(format!("to be broken with {m}"));
+        }
+        if let Some(around) = self.around(w, false) {
             l.picture.push(around);
         }
         if self.o.space {
             let up = space::above(feet, s.mid()[1]) - screen::FIGHTER_HEIGHT * 0.5;
-            l.picture.push(format!(
-                "{} away along the floor, {} wide and {} tall, its middle {} {} the fighter's chest",
-                metres(space::flat(s.mid(), feet)),
-                metres(s.width()),
-                metres(s.height()),
-                metres(up.abs()),
-                if up >= 0.0 { "above" } else { "below" }
-            ));
+            if self.o.detail {
+                l.picture.push(format!(
+                    "{} away along the floor, {} wide and {} tall, its middle {} {} the fighter's chest",
+                    metres(space::flat(s.mid(), feet)),
+                    metres(s.width()),
+                    metres(s.height()),
+                    metres(up.abs()),
+                    if up >= 0.0 { "above" } else { "below" }
+                ));
+            } else {
+                let mut far = format!("{} away", metres(space::flat(s.mid(), feet)));
+                if up.abs() >= 2.0 {
+                    far += &format!(
+                        ", {} {} her chest",
+                        metres(up.abs()),
+                        if up >= 0.0 { "above" } else { "below" }
+                    );
+                }
+                l.picture.push(far);
+            }
         }
         if self.o.screen {
             let cam = self.camera(w, input);
             l.picture.push(self.screen_words(&cam, s, w, input));
         }
-        if let Some(m) = mark {
-            l.world.push(format!("it asks for {m}"));
+        if let Some(limit) = self.limit(w) {
+            l.world.push(limit);
         }
-        let head = format!("At {} the next target was {}", secs(t), s.label());
-        self.say(t, false, l.told(head));
+        // Told on the line of the blow that broke the one before it.
+        let joined = self.last_blow == Some(t) && !self.o.detail;
+        let head = if joined {
+            format!("The next target was {}", s.label())
+        } else {
+            format!("At {} the next target was {}", secs(t), s.label())
+        };
+        self.say_layers(t, head, l, None);
+        if joined && let Some(b) = self.beats.last_mut() {
+            b.attach = true;
+        }
     }
 
     /// Where a target sits on the screen, as clauses.
@@ -752,8 +1055,14 @@ impl<'a> Narrator<'a> {
                 e.word(),
                 p.across.round()
             ),
-            (_, Some([x, y])) => format!(
+            (_, Some([x, y])) if self.o.detail => format!(
                 "it sat {} across and {} down the screen, {} px across",
+                pct(x),
+                pct(y),
+                p.across.round()
+            ),
+            (_, Some([x, y])) => format!(
+                "it sat {} across and {} down, {} px wide",
                 pct(x),
                 pct(y),
                 p.across.round()
@@ -761,11 +1070,15 @@ impl<'a> Narrator<'a> {
             _ => "it was not on the screen".to_string(),
         };
         if let Some(size) = p.size_word(cam.h as f32, self.o.speck_px) {
-            out += &format!(
-                " ({}: {:.1} % of the screen's height)",
-                size.word(),
-                p.across / cam.h as f32 * 100.0
-            );
+            if self.o.detail {
+                out += &format!(
+                    " ({}: {:.1} % of the screen's height)",
+                    size.word(),
+                    p.across / cam.h as f32 * 100.0
+                );
+            } else {
+                out += &format!(" ({})", size.word());
+            }
         }
         if let Some(r) = p.rect
             && p.seen()
@@ -789,14 +1102,29 @@ impl<'a> Narrator<'a> {
         out
     }
 
+    /// Is the target on the screen and clear of anything solid?
+    fn clear_view(&self, cam: &Camera, s: &Subject, w: &World, input: Input) -> bool {
+        let p = cam.of_box(s.lo, s.hi);
+        p.seen() && screen::in_view(w, self.o.seat, input, screen::fx3(s.mid()))
+    }
+
     /// Every few frames: did the next target come onto the screen or leave it?
     fn glance(&mut self, t: u32, s: &Subject, w: &World, input: Input) {
-        if !self.o.screen {
+        if !self.o.screen && !self.o.plan {
             return;
         }
         let cam = self.camera(w, input);
         let p = cam.of_box(s.lo, s.hi);
-        let seen = p.seen() && screen::in_view(w, self.o.seat, input, screen::fx3(s.mid()));
+        let seen = self.clear_view(&cam, s, w, input);
+        // For the plan: since when has it been in clear view?
+        match (seen, self.seen_since) {
+            (true, None) => self.seen_since = Some(t),
+            (false, Some(_)) => self.seen_since = None,
+            _ => {}
+        }
+        if !self.o.screen {
+            return;
+        }
         let words = match (p.place, seen) {
             (_, true) => format!(
                 "{} came onto the screen, {} across and {} down, {} px across",
@@ -922,8 +1250,11 @@ impl<'a> Narrator<'a> {
         self.misses += 1;
         let m = moves::get(self.class, g.kind);
         let mut l = Layers::default();
-        if let Some(v) = self.hooks.verb(self.class, g.kind, m.name) {
-            l.verbs.push(v);
+        // ---- the verbs ------------------------------------------------
+        if self.o.detail
+            && let Some(v) = self.hooks.verb(self.class, g.kind, m.name)
+        {
+            l.verbs.push(format!("the sheet says of it: {v}"));
         }
         if self.o.time {
             l.verbs.push(format!(
@@ -941,20 +1272,29 @@ impl<'a> Narrator<'a> {
                 ));
             }
         }
+        // ---- the picture ----------------------------------------------
         if self.o.space
             && let Some((gap, role)) = g.nearest
         {
-            l.picture.push(format!(
-                "its volume came no nearer than {} to the middle of target {} (reach {}, radius {})",
-                metres(gap.max(0.0)),
-                role + 1,
-                metres(m.reach.to_f32_for_render()),
-                metres(m.radius.to_f32_for_render())
-            ));
+            l.picture.push(if self.o.detail {
+                format!(
+                    "its volume came no nearer than {} to the middle of target {} (reach {}, radius {})",
+                    metres(gap.max(0.0)),
+                    role + 1,
+                    metres(m.reach.to_f32_for_render()),
+                    metres(m.radius.to_f32_for_render())
+                )
+            } else {
+                format!(
+                    "its volume came no nearer than {} to the middle of target {}",
+                    metres(gap.max(0.0)),
+                    role + 1
+                )
+            });
         }
         self.last_miss = Some((g.kind, g.nearest.map_or(0.0, |n| n.0)));
         let head = format!("At {} the {} struck nothing", secs(g.began), m.name);
-        self.say(g.began, false, l.told(head));
+        self.say_layers(g.began, head, l, Some(self.first + miss.ended));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -974,6 +1314,7 @@ impl<'a> Narrator<'a> {
         self.last_blow = Some(t);
         let class = self.class;
         let seat = self.o.seat.min(MAX_PLAYERS - 1);
+        let detail = self.o.detail;
         // Whose blow: the move out now, or one whose effect is in the air.
         let (by, thrown) = if let Some(g) = self.going.as_mut() {
             g.landed = true;
@@ -1002,13 +1343,15 @@ impl<'a> Narrator<'a> {
         }
         let mut l = Layers::default();
 
-        // ---- the verbs ------------------------------------------------
-        if let (Some(g), Some(m)) = (&by, &m)
+        // ---- the verbs: the story is put in front of these at the end ---
+        if detail
+            && let (Some(g), Some(m)) = (&by, &m)
             && let Some(v) = self.hooks.verb(class, g.kind, m.name)
         {
-            l.verbs.push(v);
+            l.verbs.push(format!("the sheet says of it: {v}"));
         }
-        if self.o.time
+        if detail
+            && self.o.time
             && let Some(g) = &by
             && !thrown
         {
@@ -1021,44 +1364,54 @@ impl<'a> Narrator<'a> {
         }
 
         // ---- the picture ----------------------------------------------
-        if let Some(around) = self.hooks.surroundings(after, seat) {
+        if let Some(around) = self.around(after, false) {
             l.picture.push(around);
         }
         if self.o.space {
             let flat = space::flat(sb.mid(), feet);
             let up = sb.mid()[1] - feet[1] - screen::FIGHTER_HEIGHT * 0.5;
-            let mut s = String::new();
             let near = volumes.iter().min_by(|a, b| {
                 a.gap(sb.mid())
                     .partial_cmp(&b.gap(sb.mid()))
                     .unwrap_or(std::cmp::Ordering::Equal)
             });
+            let mut gap_words = None;
             if let (Some(v), false) = (near, thrown) {
                 let gap = v.gap(sb.mid());
-                s += &format!(
-                    "the volume ended {} {} the middle of it, its tip {} from the fighter",
+                let mut s = format!(
+                    "the volume ended {} {} the middle of it",
                     metres(gap.abs()),
                     if gap < 0.0 { "inside" } else { "short of" },
-                    metres(space::distance(v.tip(feet), feet))
                 );
-                if let Some(m) = &m {
+                if detail {
                     s += &format!(
-                        " (reach {}, radius {})",
-                        metres(m.reach.to_f32_for_render()),
-                        metres(v.radius)
+                        ", its tip {} from the fighter",
+                        metres(space::distance(v.tip(feet), feet))
                     );
+                    if let Some(m) = &m {
+                        s += &format!(
+                            " (reach {}, radius {})",
+                            metres(m.reach.to_f32_for_render()),
+                            metres(v.radius)
+                        );
+                    }
                 }
-                s += "; ";
+                gap_words = Some(s);
             }
-            s += &format!(
-                "the target was {} away along the floor and {} tall against the fighter's {}, its middle {} {} the chest",
-                metres(flat),
-                metres(sb.height()),
-                metres(screen::FIGHTER_HEIGHT),
-                metres(up.abs()),
-                if up >= 0.0 { "above" } else { "below" }
-            );
-            l.picture.push(s);
+            if detail {
+                let mut s = gap_words.map_or(String::new(), |g| g + "; ");
+                s += &format!(
+                    "the target was {} away along the floor and {} tall against the fighter's {}, its middle {} {} the chest",
+                    metres(flat),
+                    metres(sb.height()),
+                    metres(screen::FIGHTER_HEIGHT),
+                    metres(up.abs()),
+                    if up >= 0.0 { "above" } else { "below" }
+                );
+                l.picture.push(s);
+            } else if let Some(g) = gap_words {
+                l.picture.push(g);
+            }
         }
         let number = self.hits.numbers(0.0).filter(|n| n.slot == sb.key).last();
         let cam = (self.o.screen || number.is_some()).then(|| self.camera(after, input));
@@ -1069,8 +1422,14 @@ impl<'a> Narrator<'a> {
             let mut s = match (p.place, p.share) {
                 (Place::Behind, _) => "the target was behind the camera".to_string(),
                 (Place::Off(e), _) => format!("the target was off the screen, {}", e.word()),
-                (_, Some([x, y])) => format!(
+                (_, Some([x, y])) if detail => format!(
                     "on the screen the target sat {} across and {} down, {} px across",
+                    pct(x),
+                    pct(y),
+                    p.across.round()
+                ),
+                (_, Some([x, y])) => format!(
+                    "it sat {} across and {} down, {} px wide",
                     pct(x),
                     pct(y),
                     p.across.round()
@@ -1082,13 +1441,38 @@ impl<'a> Narrator<'a> {
             }
             l.picture.push(s);
             if let Some(n) = &number {
-                l.picture.push(self.number_words(cam, sb, n));
+                l.picture.push(self.number_words(cam, sb, n, detail));
             }
+        }
+        // What was on the screen, and for how long, before the verb fired.
+        if self.o.plan
+            && self.o.screen
+            && let Some(g) = &by
+            && self.next_key == Some(sb.key)
+        {
+            l.picture.push(match self.seen_since {
+                Some(since) if since <= g.pressed => {
+                    let n = g.pressed - since;
+                    if detail {
+                        format!(
+                            "it had been on the screen and clear for {} ({n} frames) before the first press",
+                            sec(n)
+                        )
+                    } else {
+                        format!("in clear view for {} before the press", sec(n))
+                    }
+                }
+                Some(since) => format!(
+                    "not in clear view until {} after the press",
+                    sec(since - g.pressed)
+                ),
+                None => "not in clear view at any look before the press".to_string(),
+            });
         }
 
         // ---- the world ------------------------------------------------
         if self.o.world {
-            if let Some(n) = &number {
+            if detail && let Some(n) = &number {
                 l.world.push(format!(
                     "a {}{} came up",
                     n.amount,
@@ -1101,13 +1485,19 @@ impl<'a> Narrator<'a> {
                 l.world.push(format!(
                     "both bodies froze for {} frames{}",
                     fa,
-                    hs.map_or(String::new(), |h| format!(
-                        " (the move's impact freeze is {h})"
-                    ))
+                    hs.map_or(String::new(), |h| if detail {
+                        format!(" (the move's impact freeze is {h})")
+                    } else {
+                        String::new()
+                    })
                 ));
             }
-            if let Some(words) = cues.iter().find_map(|c| cue_words(&c.patch)) {
-                l.world.push(format!("it sounded like {words}"));
+            if let Some(words) = cues.iter().find_map(|c| cue_words(&c.patch, detail)) {
+                // The same sound as the last blow's is told once.
+                if detail || self.last_cue.as_deref() != Some(words.as_str()) {
+                    l.world.push(format!("it sounded like {words}"));
+                }
+                self.last_cue = Some(words);
             }
             l.world.push(if sb.role.is_some() {
                 if !sa.alive {
@@ -1125,12 +1515,21 @@ impl<'a> Narrator<'a> {
                     sa.health
                 )
             });
+            if let Some(limit) = self.limit(after) {
+                l.world.push(limit);
+            }
         }
-        self.say(t, false, l.told(head));
+        self.say_layers(t, head, l, Some(after.frame));
     }
 
     /// Where the number started, how far it rises and what it lies under.
-    fn number_words(&self, cam: &Camera, s: &Subject, n: &view::hits::Drawn) -> String {
+    fn number_words(
+        &self,
+        cam: &Camera,
+        s: &Subject,
+        n: &view::hits::Drawn,
+        detail: bool,
+    ) -> String {
         let k = cam.k();
         let at = n.at;
         let (Some(p), Some(q)) = (cam.project(at), cam.project([at[0], at[1] + 1.0, at[2]])) else {
@@ -1146,16 +1545,25 @@ impl<'a> Narrator<'a> {
         let tall = n.size(metre) * k;
         let figures = digits(n.amount) + n.special as usize;
         let rect = screen::number_rect(peak, tall, figures);
-        let mut out = format!(
-            "the {} rose {} px, from {} across and {} down to a peak {} across and {} down, {} px tall",
-            n.amount,
-            (hop[1] * rise).round(),
-            pct(p.0 / cam.w as f32),
-            pct(p.1 / cam.h as f32),
-            pct(peak[0] / cam.w as f32),
-            pct(peak[1] / cam.h as f32),
-            tall.round()
-        );
+        let mut out = if detail {
+            format!(
+                "the {} rose {} px, from {} across and {} down to a peak {} across and {} down, {} px tall",
+                n.amount,
+                (hop[1] * rise).round(),
+                pct(p.0 / cam.w as f32),
+                pct(p.1 / cam.h as f32),
+                pct(peak[0] / cam.w as f32),
+                pct(peak[1] / cam.h as f32),
+                tall.round()
+            )
+        } else {
+            format!(
+                "the {} rose {} px, {} px tall",
+                n.amount,
+                (hop[1] * rise).round(),
+                tall.round()
+            )
+        };
         if let Some(r) = cam.of_box(s.lo, s.hi).rect {
             let above = r.y0 - rect.y1;
             out += &format!(
@@ -1216,6 +1624,7 @@ impl<'a> Narrator<'a> {
             detail: q.frames < PAUSE,
             attach: true,
             text,
+            parts: None,
         });
     }
 
@@ -1223,8 +1632,43 @@ impl<'a> Narrator<'a> {
         let t = self.at(end);
         self.end_quiet();
         self.flush_misses(t, true);
-        let mut beats = self.beats.clone();
+        let mut beats = std::mem::take(&mut self.beats);
         beats.sort_by_key(|b| b.at);
+        // The layered beats are put into words in time order, each taking
+        // the stretches and the help that came before it and after the last.
+        let mut cursor = self.first;
+        for b in beats.iter_mut() {
+            let Some(parts) = b.parts.take() else {
+                continue;
+            };
+            let Parts {
+                head,
+                mut layers,
+                takes,
+            } = parts;
+            if let Some(to) = takes {
+                let from = cursor;
+                let mut front: Vec<String> = Vec::new();
+                if let Some(story) = self.hooks.story(from, to) {
+                    front.push(story);
+                }
+                if self.o.help {
+                    let helped: Vec<&str> = self
+                        .help_log
+                        .iter()
+                        .filter(|(f, _)| *f > from && *f <= to)
+                        .map(|(_, w)| w.as_str())
+                        .collect();
+                    if !helped.is_empty() {
+                        front.push(format!("the game helped: {}", helped.join(" and ")));
+                    }
+                }
+                front.append(&mut layers.verbs);
+                layers.verbs = front;
+                cursor = cursor.max(to);
+            }
+            b.text = layers.told(&head);
+        }
         let mut lines: Vec<String> = Vec::new();
         for b in beats.iter().filter(|b| self.o.detail || !b.detail) {
             match lines.last_mut() {
@@ -1235,13 +1679,29 @@ impl<'a> Narrator<'a> {
                 _ => lines.push(b.text.clone()),
             }
         }
-        lines.push(format!(
+        let helped = self.help_counts.iter().sum::<u32>();
+        let mut last = format!(
             "The run lasted {}: {} blows landed, {} moves struck nothing, and the fighter stood still for {} in all.",
             secs(t),
             self.blows,
             self.misses,
             secs(self.stood)
-        ));
+        );
+        if self.o.help {
+            last += &format!(
+                " Help counted {helped} (jump buffer {}, wall-jump buffer {}, ledges caught {}); the simulation does not report coyote time or corner nudges.",
+                self.help_counts[0], self.help_counts[1], self.help_counts[2]
+            );
+        }
+        if let Some(t) = self.hooks.tally() {
+            last += &format!(" {t}");
+        }
+        // The size of what was written, a quarter of its characters.
+        let chars: usize =
+            lines.iter().map(|l| l.chars().count() + 1).sum::<usize>() + last.chars().count();
+        let tokens = (chars + 60) / 4;
+        last += &format!(" [about {tokens} tokens, by characters over four]");
+        lines.push(last);
         lines.join("\n") + "\n"
     }
 }
@@ -1269,7 +1729,8 @@ pub fn narrate(tape: &Tape, o: &Options) -> Result<String, String> {
 /// [`narrate`], with a verb sheet's sentences and the fighter's surroundings
 /// from outside ([`Hooks`]).
 pub fn narrate_with(tape: &Tape, o: &Options, hooks: &dyn Hooks) -> Result<String, String> {
-    let mut n = Narrator::new(o, hooks, tape.first_frame);
+    let run_by = o.run_by.unwrap_or_else(|| RunBy::of_tape(tape));
+    let mut n = Narrator::new(o, hooks, tape.first_frame, run_by);
     let start = tape.world()?;
     let end = if start.standing_course().is_some() {
         tape.play(&mut Unfed, |b, i, a| n.observe(b, i, a))?

@@ -1,0 +1,216 @@
+//! The narrator with the sheet's hooks: three layers in order, the five
+//! cheap additions and their switches, the token count, and the safety and
+//! help readers.
+
+use hunt::course::{Skill, run};
+use sim::arena::ArenaId;
+use sim::class::Class;
+use sim::input::Input;
+use sim::replay::Tape;
+use sim::state::World;
+use tell::hooks::narrate;
+use tell::narrate::{Options, RunBy};
+
+fn sword() -> Tape {
+    run(0, Skill::Good, 60 * 90).tape
+}
+
+fn told(o: &Options) -> String {
+    narrate(&sword(), o).expect("replays")
+}
+
+#[test]
+fn a_blow_is_told_as_verbs_then_picture_then_world_in_one_sentence() {
+    let text = told(&Options::default());
+    let blow = text
+        .lines()
+        .find(|l| l.starts_with("At 1.0 s they struck target 1"))
+        .expect("the first blow");
+    // One sentence: a head, then clauses divided by semicolons.
+    let (head, rest) = blow.split_once(": ").expect("a head and clauses");
+    assert!(head.contains("struck target 1"));
+    let clauses: Vec<&str> = rest.split("; ").collect();
+    assert!(clauses.len() >= 3, "{blow}");
+    let at = |needle: &str| clauses.iter().position(|c| c.contains(needle));
+    let verbs = at("the first use of the jump")
+        .or(at("they "))
+        .expect("verbs");
+    let picture = at("the volume ended").expect("the picture");
+    let world = at("broke").expect("the world");
+    assert!(verbs < picture && picture < world, "{blow}");
+}
+
+#[test]
+fn each_addition_switches_off() {
+    let on = told(&Options::default());
+    assert!(on.contains("the first use of"), "{on}");
+    assert!(on.contains("in clear view for"), "{on}");
+    assert!(on.contains("no limit on standing still"), "{on}");
+    assert!(on.contains("Help counted"), "{on}");
+    assert!(on.contains("It was a scripted run"), "{on}");
+    let off = |o: Options| narrate(&sword(), &o).unwrap();
+    let no_dev = off(Options {
+        development: false,
+        ..Options::default()
+    });
+    assert!(!no_dev.contains("the first use of"), "{no_dev}");
+    let no_plan = off(Options {
+        plan: false,
+        ..Options::default()
+    });
+    assert!(!no_plan.contains("in clear view"), "{no_plan}");
+    let no_safety = off(Options {
+        safety: false,
+        ..Options::default()
+    });
+    assert!(!no_safety.contains("standing still"), "{no_safety}");
+    let no_help = off(Options {
+        help: false,
+        ..Options::default()
+    });
+    assert!(!no_help.contains("Help counted"), "{no_help}");
+}
+
+#[test]
+fn whose_run_it_is_comes_from_the_tape_unless_told() {
+    let script = told(&Options::default());
+    assert!(script.contains("a scripted run"));
+    let bot = told(&Options {
+        run_by: Some(RunBy::Bot),
+        ..Options::default()
+    });
+    assert!(bot.contains("a bot's run") && !bot.contains("a scripted run"));
+    let first = told(&Options {
+        run_by: Some(RunBy::FirstAttempt),
+        ..Options::default()
+    });
+    assert!(first.contains("a first attempt"));
+    // A tape from anywhere else names no hand.
+    let mut tape = sword();
+    tape.build = "somewhere else".to_string();
+    let unknown = narrate(&tape, &Options::default()).unwrap();
+    assert!(unknown.contains("a run of unnamed hand"), "{unknown}");
+    assert_eq!(RunBy::parse("first-attempt"), Some(RunBy::FirstAttempt));
+    assert_eq!(RunBy::parse("nobody"), None);
+}
+
+#[test]
+fn the_last_line_counts_its_tokens_and_the_count_is_near_a_quarter_of_the_characters() {
+    let text = told(&Options::default());
+    let last = text.lines().last().unwrap();
+    let n: usize = last
+        .split("[about ")
+        .nth(1)
+        .and_then(|r| r.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .expect("a token count");
+    let quarter = text.chars().count() / 4;
+    assert!(
+        n.abs_diff(quarter) * 10 <= quarter,
+        "said {n}, a quarter of the text is {quarter}"
+    );
+}
+
+#[test]
+fn the_default_is_short_and_detail_keeps_every_cause() {
+    let tape = sword();
+    let short = narrate(&tape, &Options::default()).unwrap();
+    let long = narrate(
+        &tape,
+        &Options {
+            detail: true,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    assert!(short.len() < long.len());
+    // No line of the default passes a few hundred characters per clause group.
+    assert!(short.lines().all(|l| l.chars().count() < 900), "{short}");
+    // A blow keeps its gap, its place on the screen and its cause.
+    for needle in ["the volume ended", "px wide", "broke"] {
+        assert!(short.contains(needle), "{needle} missing: {short}");
+    }
+    // Detail has what the short form leaves out.
+    assert!(long.contains("the sheet says of it"), "{long}");
+    assert!(long.contains("reach "), "{long}");
+}
+
+#[test]
+fn a_press_made_early_is_counted_as_the_jump_buffer_fired() {
+    // Jump, and while falling press the button again and again; the press
+    // kept for the landing jumps her on arrival.
+    let mut w = World::versus_in([Class::Champion, Class::Champion], ArenaId::PROVING_GROUND);
+    let mut tape = Tape::begin(&w, "tell test");
+    let mut push = |w: &mut World, bits: u16| {
+        let inputs = [Input::aimed(bits, 0), Input::default()];
+        tape.record(w.frame, inputs);
+        w.advance(inputs);
+    };
+    for _ in 0..8 {
+        push(&mut w, 0);
+    }
+    push(&mut w, Input::SPACE);
+    let mut presses = 0;
+    for _ in 0..200 {
+        // Hold the button from half a metre above the floor on the way down:
+        // a press the landing finds waiting for it.
+        let p = &w.players[0];
+        let low = !p.grounded && p.vel.y.raw() < 0 && p.pos.y.raw() < 32768;
+        if low && presses == 0 {
+            presses = 1;
+        }
+        // ... and keep it down through the landing and a few frames after.
+        let held = presses > 0 && presses < 12;
+        if presses > 0 {
+            presses += 1;
+        }
+        push(&mut w, if held { Input::SPACE } else { 0 });
+    }
+    assert!(presses > 0);
+    let text = narrate(&tape, &Options::default()).unwrap();
+    assert!(text.contains("Help counted"), "no help line at all: {text}");
+    let counted: u32 = text
+        .split("jump buffer ")
+        .nth(1)
+        .and_then(|r| r.split(',').next())
+        .and_then(|n| n.parse().ok())
+        .expect("a count");
+    assert!(counted >= 1, "the buffer was never seen to fire: {text}");
+}
+
+#[test]
+fn standing_still_on_a_flat_floor_has_no_limit_and_a_section_clock_is_told() {
+    let w = World::yard([Class::Champion], 0);
+    let mut probes = 0;
+    let said = tell::safety::limit(&w, 0, &mut probes, true).expect("on the floor");
+    assert!(said.contains("without limit"), "{said}");
+    assert_eq!(
+        probes, 0,
+        "nothing moves in a plain yard, so nothing is stepped"
+    );
+    // Some course has a section whose clock runs out; find one.
+    let timed = (0..sim::targetcourses::COURSES.len())
+        .map(|n| World::yard([sim::targetcourses::COURSES[n].class], n))
+        .find(|w| w.section_time().is_some());
+    if let Some(w) = timed {
+        let said = tell::safety::limit(&w, 0, &mut probes, true).expect("on the floor");
+        assert!(said.contains("clock"), "{said}");
+    }
+}
+
+#[test]
+fn a_moving_floor_is_stepped_on_in_a_copy_and_the_copy_is_bounded() {
+    let mut probes = 0;
+    let mut stepped = 0;
+    for stage in sim::versus::STAGES {
+        if sim::versus::drifts(stage.arena).is_empty() {
+            continue;
+        }
+        let w = World::versus_in([Class::Champion, Class::Champion], stage.arena);
+        let before = probes;
+        let _ = tell::safety::limit(&w, 0, &mut probes, true);
+        stepped += (probes - before) as usize;
+    }
+    assert!(stepped > 0, "no stage with a moving box was probed");
+    assert!(probes <= tell::safety::MOST_PROBES);
+}
