@@ -9,7 +9,7 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 
 ## Before you push, and before main
 
-1. `./scripts/cargo.sh fmt --all`, then `./scripts/gate.sh` (last line PASS or FAIL). That is format, every test, versus pins, lint, the browser type-check, frame budgets. The workspace has no warnings and the gate fails on one (`CARGO_BUILD_WARNINGS=deny`).
+1. `./scripts/cargo.sh fmt --all`, then `./scripts/gate.sh` (last line PASS or FAIL). That is format, every test, versus pins, lint, the browser type-check, frame budgets. The workspace has no warnings and the gate fails on one (`CARGO_BUILD_WARNINGS=deny`). TRAP: the compiler is not pinned (`rust-toolchain.toml` says `stable`), so a machine with a newer one sees lints an older one does not (2026-12-28: 1.101 saw two that 1.100 passed); whether to pin it is OPEN, with the engine seat.
 2. `gate.sh` leaves out `crates/play`'s tests unless `play`, `eye`, `tend`, `hunt`, `regions` or `sound` changed (`GATE_PLAY=1` forces them). **Whoever merges runs `./scripts/test-all.py -p play`.**
 3. It skips test programs that already passed byte for byte; the coordinator's merge gate runs everything (`GATE_ALL=1`), per [build.md](../world/budgets/build.md).
 4. A browser change: `./scripts/web-smoke.sh`, and look at the screenshot. **Before main: `./scripts/web-smoke.sh --full`** (the quick form skips drawing in several steps).

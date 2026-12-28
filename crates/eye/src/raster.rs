@@ -288,7 +288,7 @@ impl Canvas {
     /// the picture to be seen: its middle, in pixels.
     pub fn glow_taken(&mut self) -> Option<(f32, f32)> {
         let (n, x, y) = std::mem::take(&mut self.shone);
-        (n >= 4).then(|| (x / n as f32, y / n as f32))
+        (n >= 4).then_some((x / n as f32, y / n as f32))
     }
 
     fn emit(&mut self, a: V, b: V, c: V, n: V, albedo: [f32; 3]) {
