@@ -1024,6 +1024,18 @@ pub const SECTIONS: &[Section] = &[
                 "The scripted hunter against the quarry's tail: the five movers, each played by a beginner, a normal player, the plan itself and one who never dodges, twenty fights a row (--class, --fights, --limit in frames). Prints a table: won, lost, unfinished in three minutes, seconds, damage taken and dealt, plates broken, and which blow did the hurting.",
             ),
             e(
+                "cargo run --release -p tell -- course <class> <number> [--skill good|beginner]",
+                "The game told in prose: a scripted run of a challenge course (the class's nth course, or a course's own name) replayed and narrated as a short scene, each sentence carrying its measured cause -- metres from the fighter, how far a blow's volume ended from the middle of what it struck, where and how big the target sat on the fighter's own screen (a speck under --px pixels, small under 3 % of the height), the time a move and a pause took, the freeze, the number and the sound. --detail tells every blow and shorter pauses; --no-space, --no-screen, --no-time, --no-world turn a reader off; --seat N whose camera (from 1); --screen-size WxH (1280x760); --save FILE keeps the tape. docs/design/exploration/0047_the_game_told_in_prose.md.",
+            ),
+            e(
+                "cargo run --release -p tell -- run <tape-file>",
+                "Narrate a saved replay the same way (the flags of `tell course`).",
+            ),
+            e(
+                "cargo run -p tell -- reader-prompt <intent.txt> <narration.txt> [--checklist FILE]",
+                "Print the exact prompt for the reader: a cheap model given only the intended feel and the narration, asked where they differ and at which beat the scene goes slack. rig/reader-prompt.md says how to run it.",
+            ),
+            e(
                 "cargo run --release -p hunt --bin waterfight",
                 "Fights in the Underfall's water against the same fights on dry ground: the three bred kinds that swim, the one that walks and the Brackenmaw, for every mover and a Novice, on dry ground, in the shallows and over a head, under four settings of the water knobs (--seeds, default 3; --rows for each creature and class). --shipped touches no knob and gives dry against over a head, a row a fighter. --edge puts the Brackenmaw at the edge of the deep and holds each fighter out over it, beside the same stand on dry ground; --trace <class> (--ground dry or deep, --seed) plays one Brackenmaw fight and writes a line a frame to the file $WF_TRACE names. docs/world/water-bodies/fighting-in-water.md has what it found.",
             ),

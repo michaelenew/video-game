@@ -2,5 +2,8 @@
 
 pub mod body;
 pub mod narrate;
+pub mod reader;
+pub mod screen;
+pub mod space;
 pub mod stretch;
 pub mod verbs;

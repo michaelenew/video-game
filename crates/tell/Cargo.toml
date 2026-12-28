@@ -16,3 +16,5 @@ view = { path = "../view" }
 eye = { path = "../eye" }
 sound = { path = "../sound" }
 hunt = { path = "../hunt" }
+# The ledger a tape recorded in the game is played back with (the crowd fed as it was).
+regions = { path = "../regions" }
