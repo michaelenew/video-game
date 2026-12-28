@@ -177,27 +177,17 @@ to the fuller record. Read the section that bears on the work in hand before bri
   strange" there and "feel repetitive more quickly"; a review to cluster like animals and add
   missing body types (lizards, crocodilians, moles) is owed "at some point" (2026-12-27).
 
-- **The owner played the Underfall and the waterfall climb (2026-12-28).** What works, in their words: "the underfall feels
-  quite good now. There's a sense of wonder and interest finding animals that turn towards you, and it makes the walk feel
-  shorter as you see what they'll do and try to skirt or fight them"; "I love the idea of reusing the champion's weapons as
-  a solo thing so the player gets to touch it in isolation"; "little outposts of interest"; the climb "feels nice good to
-  do, not too punishing but a little sense of risk"; "nothing is a setpiece, a waterfall you see in the distance is a
-  promise, not a pretty picture" (their "no waste", for the world). What is OWED from it, in their words: the monsters'
-  "spacing doesn't feel natural. Like there's a monster every couple of meters ... there are no species clusters"; "The
-  shelves at the start need to be made into more of a collapsed rubble pile per our proposed intro"; "introduce the bag
-  system a little better"; "I wasn't clear on how to get the morph"; the seed pods "a more obvious way to utilize them for
-  someone just touching the game" (they jumped into one over the edge only because they knew what it was); "The
-  transition up through the hole of the waterfall is quite framy too, whole game slows down as I move through the hole".
-- **The eight kinds of fun, defined for this game** (2026-12-28): "That would be excellent to define for this game, so that
-  all design decisions stem from it." A ranking is PROPOSED to the owner, not settled.
-- **Creature modes** (2026-12-28, FLOATED, not ordered): a rage state as "a binary change that qualitatively means 'more
-  fighty' but changes the fight in a way that is more than just a dial. It might have a place, it might be on some
-  creatures or all, and there might be other modes per creature too: in heat, territorial, guarding a child, etc. This
-  might help to give depth, as long as we keep it intelligible."
-- **Structure jump course** (2026-12-28): "I don't care on the structure jump, pick what you think is right per the intent
-  of teaching the player how to play the class and we'll playtest it." The coordinator's pick: the jump carries her up to
-  a high place she could not otherwise reach, with the target close by there. **A check of a finished course by machine is
-  allowed**: "Testing a finished course is fine." (Searching for a route by machine is still not.)
+- **The owner played the Underfall and the climb (2026-12-28).** Works: "a sense of wonder and interest finding animals that
+  turn towards you"; the Champion's weapons reused solo; "little outposts of interest"; the climb "not too punishing but a
+  little sense of risk"; "a waterfall you see in the distance is a promise, not a pretty picture". OWED, their words:
+  monsters' "spacing doesn't feel natural ... a monster every couple of meters ... no species clusters"; "The shelves at
+  the start need to be made into more of a collapsed rubble pile per our proposed intro"; "introduce the bag system a
+  little better"; "I wasn't clear on how to get the morph"; seed pods need "a more obvious way to utilize them for someone
+  just touching the game"; "the hole of the waterfall is quite framy ... whole game slows down".
+- **The eight kinds of fun** defined for this game, "so that all design decisions stem from it" (2026-12-28): PROPOSED,
+  not settled. **Creature modes** (rage, in heat, territorial, guarding young) are FLOATED: [roadmap](roadmap.md) 5.
+- **Structure jump** (2026-12-28): "pick what you think is right per the intent of teaching the player how to play the
+  class". Picked: she lands somewhere high, the target close by. **"Testing a finished course is fine"** (no route search).
 
 ## 6. What the player sees (see [first-hour](first-hour.md), [look-and-sound](look-and-sound.md))
 

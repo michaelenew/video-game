@@ -113,7 +113,7 @@ course); they are not repeated here.
 | Shared world change ("many players' actions affect the next expansion"); a living, changing world | 2026-12-23 | [intent.md](intent.md) §3 |
 
 - **Creature modes** (rage, in heat, territorial, guarding young): a binary change of state that changes the fight in
-  kind and stays intelligible. Floated 2026-12-28 after the research synthesis.
+  kind and stays intelligible. The owner, 2026-12-28: "a binary change that qualitatively means 'more fighty' but changes the fight in a way that is more than just a dial ... on some creatures or all ... as long as we keep it intelligible."
 
 ## 6. Parked, paused or ruled out
 
