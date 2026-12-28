@@ -51,7 +51,8 @@ const OUT: u16 = 0xC000;
 #[test]
 fn every_mover_takes_a_pod_and_is_carried_far_and_slowly_down() {
     for class in MOVERS {
-        for k in 0..PODS.len() {
+        // The two on the limbs: the low pod over the root has its own test.
+        for k in 0..2 {
             let mut w = at_the_pod(class, k, OUT);
             assert!(
                 w.pods[k] > 0 && w.pods[k] != NEVER,
@@ -407,4 +408,76 @@ fn a_glider_held_into_a_roots_corner_comes_down() {
     assert!(tried > 60, "{tried}");
     eprintln!("corners: (middle, head, all) {:?}", SUNK.with(|s| s.get()));
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The root's first pod, taken from the floor by a jump and flown along the
+/// root: every mover and the Novice, a standing jump and a running one.
+#[test]
+fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
+    const WEST: u16 = 0x8000;
+    assert_eq!(PODS[..2], [(-11810, 6620, 59850), (-12644, 4590, 54900)]);
+    let mut bodies: Vec<(Class, bool)> = MOVERS.iter().map(|&c| (c, false)).collect();
+    bodies.push((Class::Champion, true));
+    let cm = sim::arena::cm;
+    for (class, novice) in bodies {
+        for stand in [true, false] {
+            let mut w = world(class);
+            if novice {
+                w.recruited(0);
+            }
+            w.pods = [NEVER, NEVER, 0];
+            let o = w.map_origin();
+            let from = if stand { PODS[2].0 + 60 } else { -10040 };
+            let at = V3::new(cm(from), cm(70), cm(63540)).sub(o);
+            {
+                let p = &mut w.players[0];
+                p.pos = at;
+                p.vel = V3::ZERO;
+                p.grounded = true;
+                p.fall_over = at.y;
+            }
+            for _ in 0..20 {
+                w.advance([Input::looking_at(0, WEST, 0), Input::default()]);
+            }
+            let health = w.players[0].health;
+            let (mut taken, mut held) = (false, 0);
+            for fr in 0..300 {
+                let bits = if taken {
+                    Input::W
+                } else {
+                    (if stand { 0 } else { Input::W }) | if fr < 12 { Input::SPACE } else { 0 }
+                };
+                w.advance([Input::looking_at(bits, WEST, 0), Input::default()]);
+                if w.players[0].glide > 0 {
+                    taken = true;
+                }
+                if taken {
+                    held += 1;
+                    if w.players[0].glide == 0 {
+                        break;
+                    }
+                }
+            }
+            // A standing jump under it always takes it; a running one when it
+            // is timed so that it meets it.
+            if !stand && !taken {
+                continue;
+            }
+            let who = format!("{class:?} novice {novice} stand {stand}");
+            assert!(taken && w.players[0].glide == 0, "{who}: never took it");
+            let p = &w.players[0];
+            assert!(p.grounded, "{who}: left in the air");
+            // Down on the same root: its nose or its ramp, under 4 m up.
+            let end = p.pos.add(o);
+            assert!(
+                f(end.x) < -100.0 && f(end.x) > -116.0 && f(end.y) < 4.0 && f(end.y) > 0.3,
+                "{who}: came down at ({}, {}, {})",
+                f(end.x),
+                f(end.y),
+                f(end.z)
+            );
+            assert!(p.health == health, "{who}: a landing from it is free");
+            assert!(held < 120, "{who}: {held} frames");
+        }
+    }
 }
