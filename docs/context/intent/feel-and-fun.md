@@ -193,3 +193,8 @@ items moves it out of section 2 or 6 into the section it belongs to.
   the waterfall, before the hunt. So the Elementalist's 11 to 15 s kill and
   the Dual mage's fights left open at 120 s (`creatures/first-hunt.md`) are
   faults to mend, and the Recruit's table is not the measure. State: OWED.
+- **Morph evolution: no words, zoom in and show it.** The owner, of the
+  second pass (`docs/world/systems/morph-in-play/`): "'Bigger' and 'new
+  head' aren't reading right. Just zoom in and show the change I think for
+  morph evolution". So the callout word goes, and a feeding pulls the
+  camera in on the morph while it changes. State: OWED (camera is Engine's).
