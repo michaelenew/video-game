@@ -33,7 +33,7 @@ impl Plugin for ProfilePlugin {
         ))
         .init_resource::<Weights>()
         .add_systems(Startup, experiment.after(crate::setup))
-        .add_systems(Update, (census, heaviest, quit_after, casters))
+        .add_systems(Update, (census, heaviest, quit_after, casters, hitches))
         .add_systems(PostUpdate, weigh.after(bevy::asset::AssetEvents));
         if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
             render.add_systems(bevy::render::Render, pipelines);
@@ -420,6 +420,41 @@ fn heaviest(
     list("in view", &|seen, _, _| seen);
     // Shown, not hidden in a pool: a hidden mesh casts nothing.
     list("casting shadows", &|_, shown, casts| shown && casts);
+}
+
+/// **Every frame that took far longer than its neighbours**, the moment it
+/// ends: its length, the median of the last sixty, and where fighter one was
+/// (the map's metres) -- so a stall at one place, such as going up through a
+/// hole, says where it was and how long it was, which the two-second readout
+/// (a mean over many frames) cannot. Printed as `hitch 84.1 ms (median 16.6)
+/// at x y z, frame n`. A frame over twice the median and over 25 ms.
+fn hitches(
+    time: Res<Time<Real>>,
+    sim: Res<crate::Sim>,
+    mut recent: Local<Vec<f32>>,
+    mut since: Local<u32>,
+) {
+    let ms = time.delta_secs() * 1000.0;
+    *since += 1;
+    if recent.len() >= 60 {
+        let mut sorted = recent.clone();
+        sorted.sort_by(|a, b| a.total_cmp(b));
+        let median = sorted[sorted.len() / 2];
+        if ms > median * 2.0 && ms > 25.0 && *since > 120 {
+            let p = sim.cur.players[sim.local_player()]
+                .pos
+                .add(sim.cur.map_origin());
+            println!(
+                "hitch {ms:.1} ms (median {median:.1}) at {:.1} {:.1} {:.1}, frame {}",
+                p.x.to_f32_for_render(),
+                p.y.to_f32_for_render(),
+                p.z.to_f32_for_render(),
+                sim.cur.frame
+            );
+        }
+        recent.remove(0);
+    }
+    recent.push(ms);
 }
 
 /// `--quit-after <seconds>`: leave cleanly after that long, so a build with
