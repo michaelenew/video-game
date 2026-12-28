@@ -1025,15 +1025,27 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "cargo run --release -p tell -- course <class> <number> [--skill good|beginner]",
-                "The game told in prose: a scripted run of a challenge course (the class's nth course, or a course's own name) replayed and narrated as a short scene, each sentence carrying its measured cause -- metres from the fighter, how far a blow's volume ended from the middle of what it struck, where and how big the target sat on the fighter's own screen (a speck under --px pixels, small under 3 % of the height), the time a move and a pause took, the freeze, the number and the sound. --detail tells every blow and shorter pauses; --no-space, --no-screen, --no-time, --no-world turn a reader off; --seat N whose camera (from 1); --screen-size WxH (1280x760); --save FILE keeps the tape. docs/design/exploration/0047_the_game_told_in_prose.md.",
+                "The game told in prose: a scripted run of a challenge course (the class's nth course, or a course's own name) replayed and narrated as a short scene, each sentence carrying its measured cause -- metres from the fighter, how far a blow's volume ended from the middle of what it struck, where and how big the target sat on the fighter's own screen (a speck under --px pixels, small under 3 % of the height), the time a move and a pause took, the freeze, the number and the sound. Each beat is one sentence in three clauses in order: the verbs as a story (each stretch of the run set beside the quickest verb on the class's sheet, and which beat of its verb's development it is), the picture (what is under and around her, and the target's place and size on the screen, and how long it was in clear view before the press) and the world (what the place forces, what answered). The default is short, and its last line counts its tokens; --detail tells every blow, every figure and the sheet's own lines. --no-space, --no-screen, --no-time, --no-world turn a reader off; --no-development, --no-safety, --no-plan, --no-help turn off the verb's development beat, how long she could stand still, what was on screen before the press, and what the game did for her (the jump and wall-jump buffers and ledge catches); --run-by script|bot|first-attempt says whose run it is (a tape from hunt::course is a script, any other unknown); --seat N whose camera (from 1); --screen-size WxH (1280x760); --save FILE keeps the tape. docs/design/exploration/0047_the_game_told_in_prose.md.",
             ),
             e(
                 "cargo run --release -p tell -- run <tape-file>",
                 "Narrate a saved replay the same way (the flags of `tell course`).",
             ),
             e(
-                "cargo run -p tell -- reader-prompt <intent.txt> <narration.txt> [--checklist FILE]",
-                "Print the exact prompt for the reader: a cheap model given only the intended feel and the narration, asked where they differ and at which beat the scene goes slack. rig/reader-prompt.md says how to run it.",
+                "cargo run --release -p tell -- verbs <class>",
+                "The verb sheet of a class: about a dozen verbs (a move, or a chain the owner names), each measured by running the real simulation on open flat ground -- metres flat, height, seconds to settle and to act, what it leaves her in and spends, which verbs can follow. A Dual mage's Q and E and a Blood mage's E are not on it: they need a full bar or a full heart meter first.",
+            ),
+            e(
+                "cargo run --release -p tell -- body <cast-name|seed>",
+                "A creature's plan read back as proportions: one dominant real animal of five and the departures from it (a finding when it needs three), the build ratios read off the skeleton, what the body promises (charge, dig, sprint, bear weight) and whether its moves keep it. Takes a cast species by name (Ridgeback) or a fresh seed (33:5).",
+            ),
+            e(
+                "cargo run -p tell -- reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]",
+                "Print the exact prompt for the reader: a cheap model given only the intended feel and the narration, asked where they differ and at which beat the scene goes slack. --profile puts one of the four target feels first, with every feel word read under it (the vocabulary is crates/tell/data/feel.txt, a hypothesis to correct against the owner's ratings). rig/reader-prompt.md says how to run it.",
+            ),
+            e(
+                "cargo run -p tell -- reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]",
+                "Print the prompt that ranks two narrations of one kind: the reader answers each line of the section D checklist (crates/tell/data/checklists.txt) with yes, partly, no or the narration does not say, then says which narration is ahead on which lines and which two or three lines separate them most, and whether each scene is engaging or lackluster and at which beat it goes slack. No total and no score. With --intent FILE in place of the second narration, one narration is judged against the intent.",
             ),
             e(
                 "cargo run --release -p hunt --bin waterfight",
