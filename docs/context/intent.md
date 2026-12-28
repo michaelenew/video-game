@@ -113,6 +113,8 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The recruit is its own class** (2026-12-27): "The recruit is its own class, otherwise this turns to spaghetti.
   Code and concept need to be 1:1, and the game needs a proper system for changing one class to another (class
   advancement is this, the progression is not arbitrary)."
+- **Room on the network for more classes** (2026-12-27): "Add a little extra room in the network for classes. It
+  will be needed when and if we tackle subclasses." OWED by the engine seat ([engine/open-work.md](engine/open-work.md)).
 - **The class is chosen at the top of the waterfall** (2026-12-27): "Yes I do want class choice at the top of the
   waterfall".
 - **THE CURRENT GOAL (2026-12-27): the first hunt and the training courses, then playtest.** "let's get the first
