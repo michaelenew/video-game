@@ -31,6 +31,12 @@
 | Calibrate the reader against people | No stretch has been rated by the owner yet; readers have not been spot-checked against each other. |
 | A fairness check for every attack | No reaction-limited bot runs against bred creatures' attacks. |
 
+**The second pass (2026-12-28) is [`juice-failure-calibration.md`](juice-failure-calibration.md):** a checklist of
+response channels per action and what a miss must not play; fun as learning against the eight kinds (it fails
+for sensation and pastime); failure and medals; fair and punishing as numbers; published figures from other
+games; the nine schools reduced to five principles (its own synthesis) and the free directions. Most of it
+rests on search excerpts: each claim is tagged.
+
 **How this page is used:** the level, monster and delivery standards point here for the reasons behind their
 rules; a new rule for any of them that comes from this page cites its section. The narration tool's vocabulary
 (`crates/tell/data/`) is built from sections A, B and D.

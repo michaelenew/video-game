@@ -33,7 +33,7 @@ listed at the top of the research page.
   because of the grown creatures. Making sure there's at least one is a good practice."
 - **"Boring happens iff there is no learning"** is doubted: "It feels too limited; surely there are kinds of
   fun that don't involve learning, but I could be wrong." (The coordinator's reading, MINE: it holds for
-  Challenge and Discovery and fails for Sensation, Fellowship and pastime. Being checked: section 6.)
+  Challenge and Discovery and fails for Sensation, Fellowship and pastime. Checked: [`juice-failure-calibration.md`](../../design/juice-failure-calibration.md) agrees.)
 - **Feel is short and long.** "Feel is definitely a short and long term thing for our purposes." The owner's
   own earlier three layers "over-focused on the moment and action, but missed considering the outcomes or
   anything that carries over from moment to moment."

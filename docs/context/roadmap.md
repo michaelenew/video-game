@@ -83,7 +83,7 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
   spot checks (several readers, one narration, the same right answer), downtime and exploration told, numbers
   for fair and punishing, calibration against the owner's ratings and against published figures for other
   games; a second research pass (juice per action, failure and optional rewards, calibration figures, the
-  schools reduced to fewer principles): RUNNING 2026-12-28.
+  schools reduced to fewer principles): WRITTEN 2026-12-28, [`juice-failure-calibration.md`](../design/juice-failure-calibration.md); its eight small next steps are PROPOSED, with the Rig lead.
 - **Backlog from the same answer**: eggs placed in the Underfall and the long-term feeding of morphs; a rented
   machine with a real graphics card for profiling ("me profiling isn't going to scale"); the waterfall hole's
   slow frames ("a hard edge for the backlog"; the Engine lead's unbuilt mend: far surfaces cast no shadows
