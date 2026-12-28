@@ -393,6 +393,12 @@ pub struct Boom {
 /// frame that is wanted, not a hole just wide enough for the line.
 pub const ARM_CLEAR: f32 = 1.5;
 
+/// How far outside a grown part's box the arm still counts as through it: a
+/// fighter's half width, so what stands between the lens and any of the
+/// fighter is taken (2026-12-28: at 0.15 m an animal between the camera and
+/// its attacker hid them and nothing was cut).
+pub const PASS_MARGIN: f32 = 0.45;
+
 impl Boom {
     /// **Is a box in the way of the fighter**: centred at `at`, with axes `x` and
     /// `y` and extents `size`, is any of it within [`ARM_CLEAR`] of the arm from
@@ -421,8 +427,8 @@ impl Boom {
         })
     }
 
-    /// **Does the arm run through this part's own box**, with a hand's breadth
-    /// of margin and no more: the test for a grown skin, which is drawn inside
+    /// **Does the arm run through this part's own box**, with a fighter's
+    /// half width of margin and no more: the test for a grown skin, which is drawn inside
     /// its boxes (`cuts` clears a metre and a half, for boxes, and took most of
     /// an animal when the fighter stood beside it, 2026-12-28).
     pub fn passes_through(&self, at: Vec3, x: Vec3, y: Vec3, size: Vec3) -> bool {
@@ -438,7 +444,7 @@ impl Boom {
         (0..=48).any(|step| {
             let p = self.eye + line * (end * step as f32 / 48.0 / long) - at;
             let local = Vec3::new(p.dot(x), p.dot(y), p.dot(z));
-            (local.abs() - half).max(Vec3::ZERO).length() < 0.15
+            (local.abs() - half).max(Vec3::ZERO).length() < PASS_MARGIN
         })
     }
 }
