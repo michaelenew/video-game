@@ -16,12 +16,18 @@ pub struct CourseHintPlugin;
 
 impl Plugin for CourseHintPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup).add_systems(Update, update);
+        app.add_systems(Startup, setup)
+            .add_systems(Update, (update, light_the_window));
     }
 }
 
 #[derive(Component)]
 struct Card;
+
+/// A key cap that lights only in the last `frames` of a ride
+/// (`Glyph::Window`): on the cap's border, and on its word.
+#[derive(Component)]
+struct Windowed(u8);
 
 /// The gap between the hint and the row of tiles under it (px).
 const GAP: f32 = 8.0;
@@ -109,6 +115,9 @@ fn shown(sim: &Sim) -> Vec<Shown> {
     // One at a time, the next thing to do first: a blow's at its target's
     // place in the table, a movement's before the target it is for.
     out.sort_by_key(|one| one.key);
+    // Only the next target's: the bar never skips ahead to a later one's.
+    let next = course.next_target(part, stands);
+    out.retain(|one| Some(one.key as usize) == next);
     out
 }
 
@@ -199,6 +208,42 @@ fn update(
     *was = now;
 }
 
+/// A windowed key while its window is shut.
+const UNLIT: Color = Color::srgba(0.75, 0.7, 0.55, 0.35);
+/// And in the lead before it opens: pale, to get ready.
+const READY: Color = Color::srgba(0.92, 0.92, 0.88, 0.55);
+
+/// **Light the keys that count only now**: dark, pale in the lead, bright while
+/// a press counts, read each frame from the runner's own state.
+fn light_the_window(
+    sim: Res<Sim>,
+    mut caps: Query<(&Windowed, &mut BorderColor)>,
+    mut words: Query<(&Windowed, &mut TextColor)>,
+) {
+    let runner = sim
+        .cur
+        .standing_course()
+        .map(|s| &sim.cur.players[s.runner]);
+    let (haul, open) = runner.map_or((0, false), |p| (p.haul, sim::dual::jump_window_open(p)));
+    let ink = |ready: u8| match sim::targets::window_light(ready, haul, open) {
+        sim::targets::Light::Dark => UNLIT,
+        sim::targets::Light::Ready => READY,
+        sim::targets::Light::Bright => typeface::GOLD,
+    };
+    for (window, mut border) in caps.iter_mut() {
+        let now = ink(window.0);
+        if border.0 != now {
+            border.0 = now;
+        }
+    }
+    for (window, mut text) in words.iter_mut() {
+        let now = ink(window.0);
+        if text.0 != now {
+            text.0 = now;
+        }
+    }
+}
+
 fn word(row: &mut ChildSpawnerCommands, words: &str, ink: Color, size: f32) {
     row.spawn((
         Text::new(typeface::set(words)),
@@ -247,6 +292,29 @@ fn draw(row: &mut ChildSpawnerCommands, glyph: Glyph) {
         Glyph::Tap(name) => {
             word(row, "tap", typeface::CREAM, 13.0 * GROW);
             cap(row, name);
+        }
+        Glyph::Window(name, ready) => {
+            row.spawn((
+                Windowed(ready),
+                Node {
+                    border: UiRect::all(Val::Px(1.0)),
+                    padding: UiRect::axes(Val::Px(9.0), Val::Px(0.0)),
+                    min_height: Val::Px(24.0 * GROW),
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BorderColor(UNLIT),
+                BorderRadius::all(Val::Px(4.0)),
+            ))
+            .with_children(|cap| {
+                cap.spawn((
+                    Windowed(ready),
+                    Text::new(name.to_string()),
+                    typeface::reading(13.0 * GROW),
+                    TextColor(UNLIT),
+                    TextLayout::new_with_no_wrap(),
+                ));
+            });
         }
         Glyph::Then => {}
     }
