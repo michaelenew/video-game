@@ -52,3 +52,24 @@ fn course_runs_and_takes_the_switches() {
     assert!(!ok);
     assert!(err.contains("--run-by"), "{err}");
 }
+
+#[test]
+fn reader_prompt_takes_a_profile_and_puts_it_first() {
+    let dir = std::env::temp_dir().join(format!("tell-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (i, n) = (dir.join("intent.txt"), dir.join("narration.txt"));
+    std::fs::write(&i, "A heavy blow.").unwrap();
+    std::fs::write(&n, "At 1 s they struck it.").unwrap();
+    let (i, n) = (i.to_str().unwrap(), n.to_str().unwrap());
+    let (out, _, ok) = tell(&["reader-prompt", i, n, "--profile", "heavy"]);
+    assert!(ok);
+    assert!(out.contains("TARGET PROFILE") && out.contains("heavy and committed"));
+    assert!(out.find("TARGET PROFILE").unwrap() < out.find("INTENT\n").unwrap());
+    let (_, err, ok) = tell(&["reader-prompt", i, n, "--profile", "zzz"]);
+    assert!(!ok && err.contains("no profile"), "{err}");
+    // The old checklist still works with no profile.
+    let list = dir.join("list.txt");
+    std::fs::write(&list, "heavy: freeze frames").unwrap();
+    let (out, _, ok) = tell(&["reader-prompt", i, n, "--checklist", list.to_str().unwrap()]);
+    assert!(ok && out.contains("heavy: freeze frames") && !out.contains("TARGET PROFILE"));
+}

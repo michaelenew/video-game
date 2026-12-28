@@ -26,7 +26,7 @@ const USAGE: &str = "usage:
   tell course <class> <number> [--skill good|beginner] [flags]
   tell verbs <class>
   tell body <cast-name|seed>
-  tell reader-prompt <intent.txt> <narration.txt> [--checklist FILE]
+  tell reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
        --no-development  --no-safety  --no-plan  --no-help  --run-by script|bot|first-attempt
        --px N  --screen-size WxH  --save FILE";
@@ -55,7 +55,9 @@ fn has(args: &[String], flag: &str) -> bool {
 }
 
 /// The flags every narration takes.
-const WITH_VALUE: [&str; 7] = [
+const WITH_VALUE: [&str; 9] = [
+    "--profile",
+    "--intent",
     "--run-by",
     "--seat",
     "--px",
@@ -179,10 +181,17 @@ fn go(args: &[String]) -> Result<String, String> {
             let p = plain(rest);
             let (intent, narration) = (p.first().ok_or(USAGE)?, p.get(1).ok_or(USAGE)?);
             let read = |f: &str| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"));
-            let list = match value(rest, "--checklist") {
+            let mut list = match value(rest, "--checklist") {
                 Some(f) => Some(read(f)?),
                 None => None,
             };
+            if let Some(name) = value(rest, "--profile") {
+                let feel = tell::feel::Feel::shipped().section(Some(name))?;
+                list = Some(match list {
+                    Some(own) => format!("{feel}\nAND THE OWNER'S OWN LIST:\n{own}"),
+                    None => feel,
+                });
+            }
             Ok(reader::prompt_with(
                 &read(intent)?,
                 &read(narration)?,
