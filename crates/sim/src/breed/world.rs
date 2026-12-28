@@ -2261,10 +2261,14 @@ impl Pool {
             if homes::is_first_hunt_kind(l.kind as usize) && l.alive() {
                 let mark = home_flat(homes::FIRST_HUNT, map_origin);
                 let reach = tuning::first_hunt_left();
-                if !fighters
-                    .iter()
-                    .any(|f| crate::math::wide_flat_dist(f.at, mark) <= reach)
-                {
+                // (Nor while one is still within its charge of it: a fight
+                // drawn off its mark is a fight.)
+                let at = l.pos();
+                let by = tuning::first_charge_from();
+                if !fighters.iter().any(|f| {
+                    crate::math::wide_flat_dist(f.at, mark) <= reach
+                        || crate::math::wide_flat_dist(f.at, at) <= by
+                }) {
                     self.live[slot].health = health_of(l.kind as usize) as i16;
                     *home = send(&self.live[slot], true);
                 }
@@ -2989,7 +2993,9 @@ pub fn stone_cue(l: &Live, now: i32, map_origin: V3, place: &dyn Place) -> Optio
     }
     let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
-        if k.actor.genome.organ.magic != super::Magic::Stone {
+        if k.actor.genome.organ.magic != super::Magic::Stone
+            && !homes::is_first_quarry(&k.actor.genome)
+        {
             return None;
         }
         load(k, l, now, origin);

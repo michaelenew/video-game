@@ -8134,3 +8134,8 @@ pub fn first_charge_damage() -> i32 {
 pub fn first_charge_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstChargeFrom))
 }
+
+/// How far from its mark the first hunt's animal follows anybody before it gives up.
+pub fn first_hunt_leash() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntLeash))
+}

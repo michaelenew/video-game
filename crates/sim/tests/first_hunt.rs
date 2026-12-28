@@ -602,3 +602,40 @@ fn a_fighter_out_of_the_lane_is_not_hit() {
     assert!(ran, "it never ran");
     assert_eq!(lost, 0, "hit while out of the lane");
 }
+
+/// **The warning marks the lane on the floor** (`breed::stone::charge_cue`,
+/// drawn by the same floor markers a stone creature's crack is): from the
+/// first frame of the windup, filling through it, red while it runs, and the
+/// lane is as long as the charge goes.
+#[test]
+fn the_warning_marks_its_lane() {
+    let mut w = met(Class::Champion, 14.0);
+    let (x, z) = mark();
+    let (mut told, mut live, mut last) = (0, 0, Fx::ZERO);
+    for _ in 0..400 {
+        w.players[0].health = 3000;
+        stand(&mut w, x, z + 14.0);
+        w.advance([Input::default(); 2]);
+        let ground = w.terrain();
+        let l = animal(&w).expect("awake");
+        if let Some(c) = world::stone_cue(&l, w.frame as i32, w.map_origin(), &ground) {
+            let line = c.line.expect("a lane");
+            assert!(c.progress >= last || c.live, "the fill went back");
+            last = c.progress;
+            assert!(line.length <= tuning::first_charge_length());
+            if c.live {
+                live += 1;
+            } else {
+                told += 1;
+                assert!(
+                    line.length > Fx::from_int(2),
+                    "a lane of {}",
+                    f(line.length)
+                );
+            }
+        }
+    }
+    let warning = tuning::first_charge_warning();
+    assert!(told >= warning - 5, "told for {told} of {warning} frames");
+    assert!(live >= 30, "red for {live} frames");
+}

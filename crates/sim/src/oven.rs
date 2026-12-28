@@ -1912,6 +1912,7 @@ scalars! {
     FirstChargeLength, "Bred creatures", "The first hunt's quarry's charge: how far it runs, in a straight line (m)", Fixed, fx(2,1), fx(40,1);
     FirstChargeDamage, "Bred creatures", "The first hunt's quarry's charge: what it deals to one who stays in its lane", Int, 0, 2000;
     FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
+    FirstHuntLeash,   "Bred creatures", "The first hunt's animal gives up a chase this far from its mark (m)", Fixed, fx(10,1), fx(100,1);
     FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;
     FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
     QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);

@@ -482,7 +482,10 @@ impl Brain {
         if now - self.last_glance <= self.gap() {
             self.pursuit.sensed();
         }
-        let t = tuning::bred_pursuit();
+        let mut t = tuning::bred_pursuit();
+        if super::homes::is_first_quarry(&me.genome) {
+            t.leash = t.leash.min(tuning::first_hunt_leash());
+        }
         let far = self.anchor.is_some_and(|home| {
             let quarry = self.believed(now).map_or(me.at, |(at, _)| at);
             Pursuit::beyond_leash(&t, home, me.at, quarry)

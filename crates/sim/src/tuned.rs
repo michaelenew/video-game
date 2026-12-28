@@ -97,6 +97,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("RisingReapBleeds", 25), // blood_mage.rising_reap,_cuts_the_floor_for = 25
     ("ShadowRingPush", 262144), // shadow_reaver.plunge_ring,_push_(m/s) = 4
     ("VeilFor", 18), // dual_mage.veil,_untouchable_for = 18
+    ("FirstHuntLeash", 1966080), // bred_creatures.the_first_hunt's_animal_gives_up_a_chase_this_far_from_its_mark_(m) = 30
     ("JetLeastRise", 393216), // blood_mage.blood_jet,_least_rise_(m/s) = 6
     ("QuakeStillSpeed", 65536), // elementalist.quake,_still_means_under_(m/s) = 1
     ("BredLegSlack", 9830), // bred_creatures.and_never_less_than_their_whole_stand_by_more_than_this_(m) = 0.15

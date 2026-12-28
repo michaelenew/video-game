@@ -37,7 +37,7 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   baked grown skin `crates/game/assets/bred/65.bred` (`./scripts/bake-bred.sh 65`; the nine other committed bakes are stale
   and left alone). Its kit is its genes' seven moves plus ONE big committed charge (stage 2, 2026-12-28): behaviour only, kind 65 by genome
   equality (`homes::is_first_quarry`), never a pick, it opens with it in lane within 16 m; warning 90 f, run 14 m/s over 12 m, 350 dmg,
-  then the ordinary `FirstHuntRest`; every number an Oven knob `FirstCharge*`. Hunter: beginner mostly cannot finish it in 120 s. Coat: `wild::coat_genome` (the generator's draw), so a mind gene does not move the colour. The old scaffolding
+  then the ordinary `FirstHuntRest`; every number an Oven knob `FirstCharge*`. Stage 2b: the warning marks the lane on the floor (`stone::charge_cue`, drawn by the stone creature's floor markers); the animal gives up a chase 30 m from its mark (`FirstHuntLeash`) and is not healed while a fighter is within 16 m of it (a fight drawn 40 m off used to heal it to full: that was why beginners timed out). Open: Elementalist kills it in 12-18 s inside one rest. Film and sheets: `docs/world/first-hour/first-hunt/charge/`. Coat: `wild::coat_genome` (the generator's draw), so a mind gene does not move the colour. The old scaffolding
   (the `FirstHunt` Size/Legs/Girth/Pitch/Mass/Glow/ForeLegs/ForeGirth/Reach knobs, `quarry_genome`, `BredFrontHeavy`) is deleted;
   `FirstHuntHealth`, `Rest`, `Left` stay. The drawn slump (`view::wild::spent`) follows any move now, and drags the frill.
   Worth keeping: the taper for pointed parts (`look::brood::taper`) and the per-genome coat (`look::brood::coat_of_genome`).
