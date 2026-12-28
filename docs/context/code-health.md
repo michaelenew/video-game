@@ -56,3 +56,7 @@ NOT YET MEASURED. Owed: a table of the largest files, the files changed most oft
 most often, with what each would take to split. Known without measuring: `crates/game/src/main.rs` (about 7,000
 lines, every system registered in one function), `crates/sim/src/aim.rs` (grows by a function per ability),
 `crates/sim/src/tuned.rs` and the Oven (every knob in one table).
+
+- A new challenge course is declared in two places: its table entry in `crates/sim/src/targetcourses.rs` and its
+  script in `crates/hunt/src/course_plans/<class>.rs` (a const and a match arm). Different crates by design, so the
+  script can drive the simulation without the simulation holding it. STATE OWED: one place.
