@@ -1366,3 +1366,85 @@ fn every_frame_everywhere() {
         all.iter().filter(|&&x| x > ADVANCE_BUDGET_NS).count(),
     );
 }
+
+/// **What one save costs against one `advance`** (ignored: a reading, not a
+/// guard). A rollback today is a load, then for every frame re-run an
+/// `advance` AND a save (clone + checksum, `net::ggrs_glue`). GGRS's sparse
+/// saving would keep only the last confirmed frame and re-run `advance`
+/// alone from it. This prints the median and the p99 of each part, quiet (a
+/// hunt) and crowded (the Underfall's crowded homes), and a rollback of 4,
+/// 8 and 12 frames both ways.
+///
+/// `cargo test --release -p sim --test budget what_a_save_costs -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn what_a_save_costs() {
+    fn pct(v: &mut [u128], p: usize) -> u128 {
+        v.sort_unstable();
+        v[(v.len() - 1) * p / 100]
+    }
+    let mut cases: Vec<(String, World, Vec<[Input; 2]>)> = vec![(
+        "quiet: hunt, Shadow Reaver".into(),
+        World::hunt([Class::ShadowReaver; 2]),
+        input_script(FRAMES),
+    )];
+    for home in CROWDED_HOMES {
+        let (x, z) = sim::breed::homes::home(home);
+        cases.push((
+            format!("crowded: Underfall home {home}, Dual mage"),
+            stood_at(
+                Class::DualMage,
+                sim::arena::ArenaId::UNDERFALL,
+                x * 100 + 800,
+                z * 100,
+                None,
+            ),
+            input_script(FRAMES),
+        ));
+    }
+    for (name, start, script) in cases {
+        let (mut adv, mut clone, mut sum, mut load) = (vec![], vec![], vec![], vec![]);
+        for _ in 0..3 {
+            let mut w = start.clone();
+            for inputs in &script {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                adv.push(t.elapsed_ns());
+                let t = frame_clock::now();
+                let s = std::hint::black_box(w.clone());
+                clone.push(t.elapsed_ns());
+                let t = frame_clock::now();
+                std::hint::black_box(w.checksum());
+                sum.push(t.elapsed_ns());
+                let t = frame_clock::now();
+                let back = std::hint::black_box(s);
+                load.push(t.elapsed_ns());
+                std::mem::drop(back);
+            }
+        }
+        let a = pct(&mut adv.clone(), 50);
+        let c = pct(&mut clone.clone(), 50);
+        let k = pct(&mut sum.clone(), 50);
+        let l = pct(&mut load.clone(), 50);
+        println!(
+            "{name}: advance p50 {a} p99 {} | clone p50 {c} p99 {} | checksum p50 {k} p99 {} | load (clone+move) p50 {l}",
+            pct(&mut adv, 99),
+            pct(&mut clone, 99),
+            pct(&mut sum, 99)
+        );
+        let save = c + k;
+        for n in [4u128, 8, 12] {
+            let now = l + n * (a + save);
+            let sparse = l + n * a;
+            println!(
+                "   rollback of {n:2}: now {now} ns, sparse {sparse} ns ({}% of now); one save is {}% of one advance",
+                sparse * 100 / now.max(1),
+                save * 100 / a.max(1)
+            );
+        }
+    }
+    println!(
+        "frame {FRAME_NS} ns; one rollback burst gets {} ns",
+        FRAME_NS / 4
+    );
+}
