@@ -26,6 +26,200 @@ const QUESTIONS: &str = r#"{
   }]
 }"#;
 
+const REAVER_Q: &str = r#"{
+  "questions": [{
+    "id": "Q1",
+    "text": "Which move or effect broke target 3? Name it.",
+    "kind": "exact",
+    "answer": "Plunge or shadow ring",
+    "accepted": ["plunge", "shadow ring"],
+    "read": "the move out at the blow, and `narrate::breaker`: the effect the world's own table has reaching the target"
+  }, {
+    "id": "Q2",
+    "text": "Did she fall into a pit during the run? Answer yes or no.",
+    "kind": "exact",
+    "answer": "no",
+    "accepted": ["no"],
+    "read": "`course[seat].falls` never rose over the run (`sim::course::step`)"
+  }, {
+    "id": "Q3",
+    "text": "How many moves struck nothing? Give a number.",
+    "kind": "exact",
+    "answer": "1",
+    "accepted": [],
+    "number": 1,
+    "tolerance": 0,
+    "read": "the moves the narrator counted as misses (`Narrator::miss`)"
+  }, {
+    "id": "Q4",
+    "text": "Which move was the first to strike nothing? Name it.",
+    "kind": "exact",
+    "answer": "Reave",
+    "accepted": ["reave"],
+    "read": "the earliest-beginning miss (`Narrator::miss`)"
+  }, {
+    "id": "Q5",
+    "text": "Each \"next: target N\" line says how many pixels wide that target sat. Which target had the fewest pixels? Give its number.",
+    "kind": "exact",
+    "answer": "5",
+    "accepted": ["5", "target 5"],
+    "read": "`screen::Camera::of_box` across, as each target became next (38 px)"
+  }, {
+    "id": "Q6",
+    "text": "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",
+    "kind": "exact",
+    "answer": "off the sheet",
+    "accepted": ["off the sheet"],
+    "read": "`stretch::Stretch::compare_as` verdict of the first stretch the short form told (`hooks::TellHooks::tell`)"
+  }, {
+    "id": "Q7",
+    "text": "Some lines say \"They then walked/stood N s\". What is the longest N, in seconds? Give a number, or \"none\" if there are none.",
+    "kind": "exact",
+    "answer": "0.5",
+    "accepted": [],
+    "number": 0.5,
+    "tolerance": 0.1,
+    "read": "the longest stretch with nothing happening that the narrator told (`Narrator::end_quiet`)"
+  }, {
+    "id": "Q8",
+    "text": "Is the longest of those pauses too long to feel right? Answer yes or no.",
+    "kind": "split",
+    "answer": "no single answer",
+    "accepted": ["yes", "no"],
+    "read": "none: a matter of taste",
+    "why": "how long a pause is too long depends on what the player was waiting for; a reader may fairly say either, so only whether the three agree is scored"
+  }, {
+    "id": "Q9",
+    "text": "Is the account engaging or lackluster as a run to play? Answer with one word.",
+    "kind": "split",
+    "answer": "no single answer",
+    "accepted": ["engaging", "lackluster"],
+    "read": "none: a matter of taste",
+    "why": "whether a measured run is engaging is a judgement; both words are fair readings of the same numbers, so only whether the three agree is scored"
+  }]
+}
+"#;
+const REAVER_A: &str = r#"Q1: The shadow ring (the Plunge's shadow ring)
+Q2: no
+Q3: 1
+Q4: Reave
+Q5: 5
+Q6: off the sheet
+Q7: 0.5
+Q8: no
+Q9: Engaging
+"#;
+const REAVER_B: &str = r#"Q1: the shadow ring
+Q2: no
+Q3: 1
+Q4: Reave
+Q5: 5
+Q6: off the sheet
+Q7: 0.5
+Q8: no
+Q9: engaging
+"#;
+const REAVER_C: &str = r#"Q1: The Plunge (via its shadow ring)
+Q2: no
+Q3: 1
+Q4: Reave
+Q5: 5
+Q6: off the sheet
+Q7: 0.5
+Q8: no
+Q9: Engaging
+"#;
+const CHAMPION_Q: &str = r#"{
+  "questions": [{
+    "id": "Q1",
+    "text": "Which move or effect broke target 9? Name it.",
+    "kind": "exact",
+    "answer": "Shockwave",
+    "accepted": ["shockwave"],
+    "read": "the move out at the blow, and `narrate::breaker`: the effect the world's own table has reaching the target"
+  }, {
+    "id": "Q2",
+    "text": "Did she fall into a pit during the run? Answer yes or no.",
+    "kind": "exact",
+    "answer": "no",
+    "accepted": ["no"],
+    "read": "`course[seat].falls` never rose over the run (`sim::course::step`)"
+  }, {
+    "id": "Q3",
+    "text": "How many moves struck nothing? Give a number.",
+    "kind": "exact",
+    "answer": "3",
+    "accepted": [],
+    "number": 3,
+    "tolerance": 0,
+    "read": "the moves the narrator counted as misses (`Narrator::miss`)"
+  }, {
+    "id": "Q4",
+    "text": "Which move was the first to strike nothing? Name it.",
+    "kind": "exact",
+    "answer": "Earthbreaker",
+    "accepted": ["earthbreaker"],
+    "read": "the earliest-beginning miss (`Narrator::miss`)"
+  }, {
+    "id": "Q5",
+    "text": "Each \"next: target N\" line says how many pixels wide that target sat. Which target had the fewest pixels? Give its number.",
+    "kind": "exact",
+    "answer": "6",
+    "accepted": ["6", "target 6"],
+    "read": "`screen::Camera::of_box` across, as each target became next (42 px)"
+  }, {
+    "id": "Q6",
+    "text": "Some clauses end \"(sheet: X, ...)\" or \"(off the sheet)\". What is X in the first of these? Answer \"off the sheet\" if the first is that, or \"none\" if there are none.",
+    "kind": "exact",
+    "answer": "walking",
+    "accepted": ["walking"],
+    "read": "`stretch::Stretch::compare_as` verdict of the first stretch the short form told (`hooks::TellHooks::tell`)"
+  }, {
+    "id": "Q7",
+    "text": "Some lines say \"They then walked/stood N s\". What is the longest N, in seconds? Give a number, or \"none\" if there are none.",
+    "kind": "exact",
+    "answer": "none",
+    "accepted": ["none", "0"],
+    "read": "no stretch with nothing happening reached the told length (`Narrator::end_quiet`)"
+  }, {
+    "id": "Q8",
+    "text": "Is the account engaging or lackluster as a run to play? Answer with one word.",
+    "kind": "split",
+    "answer": "no single answer",
+    "accepted": ["engaging", "lackluster"],
+    "read": "none: a matter of taste",
+    "why": "whether a measured run is engaging is a judgement; both words are fair readings of the same numbers, so only whether the three agree is scored"
+  }]
+}
+"#;
+const CHAMPION_A: &str = r#"Q1: Shockwave
+Q2: no
+Q3: 3
+Q4: Earthbreaker
+Q5: 6
+Q6: walking, 0.3 s, 0.2 s less
+Q7: none
+Q8: Engaging
+"#;
+const CHAMPION_B: &str = r#"Q1: Shockwave
+Q2: No
+Q3: 3
+Q4: Earthbreaker
+Q5: 6
+Q6: walking, 0.3 s, 0.2 s less
+Q7: none
+Q8: lackluster
+"#;
+const CHAMPION_C: &str = r#"Q1: Shockwave
+Q2: no
+Q3: 3
+Q4: Earthbreaker
+Q5: 6
+Q6: walking, 0.3 s, 0.2 s less
+Q7: none
+Q8: engaging
+"#;
+
 const SIZES: (usize, usize) = (4000, 4400);
 
 #[test]
@@ -202,4 +396,41 @@ fn a_score_below_a_threshold_exits_non_zero_after_printing_the_report() {
         "{out}"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_reaver_run_agrees_and_is_right_though_the_three_name_it_three_ways() {
+    let s = score_texts(REAVER_Q, SIZES, [REAVER_A, REAVER_B, REAVER_C]).unwrap();
+    assert_eq!((s.agreed, s.total), (9, 9), "{}", s.report);
+    assert_eq!((s.right, s.exact), (7, 7), "{}", s.report);
+    assert!(s.report.contains("A 7 of 7, B 7 of 7, C 7 of 7") || s.report.contains("A 7 of 7"));
+    assert!(
+        s.report.contains("matched: A [plunge + shadow ring]"),
+        "{}",
+        s.report
+    );
+}
+
+#[test]
+fn the_champion_run_has_the_sheet_answer_right_and_the_taste_question_split() {
+    let s = score_texts(CHAMPION_Q, SIZES, [CHAMPION_A, CHAMPION_B, CHAMPION_C]).unwrap();
+    assert_eq!((s.agreed, s.total), (7, 8), "{}", s.report);
+    assert_eq!((s.right, s.exact), (7, 7), "{}", s.report);
+    assert!(s.report.contains("Q6 exact"), "{}", s.report);
+    assert!(s.report.contains("matched: A [walking]"), "{}", s.report);
+    assert!(s.report.contains("Q8 did not agree"), "{}", s.report);
+}
+
+#[test]
+fn split_answers_agree_only_when_equal_after_normalising() {
+    let qs = r#"{"questions":[{"id":"Q1","text":"t","kind":"split","answer":"no single answer","accepted":["engaging","lackluster"],"read":"none","why":"taste"}]}"#;
+    let s = score_texts(qs, SIZES, ["Q1: Engaging", "Q1: engaging.", "Q1: ENGAGING"]).unwrap();
+    assert_eq!(s.agreed, 1, "{}", s.report);
+    let s = score_texts(
+        qs,
+        SIZES,
+        ["Q1: Engaging", "Q1: engaging", "Q1: lackluster"],
+    )
+    .unwrap();
+    assert_eq!(s.agreed, 0, "{}", s.report);
 }
