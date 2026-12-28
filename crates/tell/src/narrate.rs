@@ -166,7 +166,25 @@ struct Beat {
     /// begin with the story of the stretches before it, which only the whole
     /// run can say).
     parts: Option<Parts>,
+    /// A stretch of walking or standing, kept so that a run of them in a row
+    /// is told once (see `fold_stretches`).
+    stretch: Option<Stretch>,
 }
+
+/// One quiet stretch's numbers: how long, how far, and the gap to the next
+/// target at its two ends.
+#[derive(Clone, Debug)]
+struct Stretch {
+    frames: u32,
+    walked: f32,
+    walking: bool,
+    gaps: Option<(f32, f32)>,
+}
+
+/// A line is folded when it grows past this many characters.
+const LINE_CAP: usize = 700;
+/// A run of this many quiet stretches in a row is told as one.
+const FOLD_RUN: usize = 4;
 
 /// A beat not yet put into words.
 #[derive(Clone, Debug)]
@@ -638,7 +656,7 @@ struct Narrator<'a> {
     last_limit: Option<String>,
     last_cue: Option<String>,
     /// What the game did for her, by the world frame it did it on.
-    help_log: Vec<(u32, String)>,
+    help_log: Vec<(u32, u8, u32, String)>,
     /// All of it, by kind, for the last line.
     help_counts: [u32; 3],
     /// How many times the probe for standing still was run.
@@ -733,6 +751,7 @@ impl<'a> Narrator<'a> {
             attach: false,
             text,
             parts: None,
+            stretch: None,
         });
     }
 
@@ -748,6 +767,7 @@ impl<'a> Narrator<'a> {
                 layers,
                 takes,
             }),
+            stretch: None,
         });
     }
 
@@ -966,6 +986,8 @@ impl<'a> Narrator<'a> {
             self.help_counts[0] += 1;
             self.help_log.push((
                 frame,
+                0,
+                early,
                 format!(
                     "the jump buffer fired a press made {early} frame{} before she could jump",
                     if early == 1 { "" } else { "s" }
@@ -976,6 +998,8 @@ impl<'a> Narrator<'a> {
             self.help_counts[1] += 1;
             self.help_log.push((
                 frame,
+                1,
+                u32::from(b.wall_press),
                 format!(
                     "the wall-jump buffer kept her press for the wall ({} of {} frames left)",
                     b.wall_press,
@@ -986,7 +1010,7 @@ impl<'a> Narrator<'a> {
         if !b.ledge.is_some() && a.ledge.is_some() {
             self.help_counts[2] += 1;
             self.help_log
-                .push((frame, "the game caught a ledge for her".to_string()));
+                .push((frame, 2, 0, "the game caught a ledge for her".to_string()));
         }
     }
 
@@ -1894,12 +1918,22 @@ impl<'a> Narrator<'a> {
         } else {
             "."
         };
+        let gaps = match (q.from_gap, q.to_gap) {
+            (Some(a), Some(b)) if (a - b).abs() >= 0.3 => Some((a, b)),
+            _ => None,
+        };
         self.beats.push(Beat {
             at: q.from,
             detail: q.frames < PAUSE,
             attach: true,
             text,
             parts: None,
+            stretch: Some(Stretch {
+                frames: q.frames,
+                walked: q.walked,
+                walking,
+                gaps: if self.o.space { gaps } else { None },
+            }),
         });
     }
 
@@ -1928,14 +1962,13 @@ impl<'a> Narrator<'a> {
                     front.push(story);
                 }
                 if self.o.help {
-                    let helped: Vec<&str> = self
+                    let helped: Vec<&(u32, u8, u32, String)> = self
                         .help_log
                         .iter()
-                        .filter(|(f, _)| *f > from && *f <= to)
-                        .map(|(_, w)| w.as_str())
+                        .filter(|h| h.0 > from && h.0 <= to)
                         .collect();
-                    if !helped.is_empty() {
-                        front.push(format!("the game helped: {}", helped.join(" and ")));
+                    if let Some(words) = help_words(&helped, self.o.detail) {
+                        front.push(words);
                     }
                 }
                 front.append(&mut layers.verbs);
@@ -1945,13 +1978,42 @@ impl<'a> Narrator<'a> {
             b.text = layers.told(&head);
         }
         let mut lines: Vec<String> = Vec::new();
-        for b in beats.iter().filter(|b| self.o.detail || !b.detail) {
-            match lines.last_mut() {
-                Some(text) if b.attach => {
-                    text.push(' ');
-                    text.push_str(&b.text);
+        let shown: Vec<&Beat> = beats
+            .iter()
+            .filter(|b| self.o.detail || !b.detail)
+            .collect();
+        let mut i = 0;
+        while i < shown.len() {
+            let b = shown[i];
+            let mut text = b.text.clone();
+            i += 1;
+            if !self.o.detail && b.stretch.is_some() {
+                let mut j = i;
+                while j < shown.len() && shown[j].stretch.is_some() && shown[j].attach {
+                    j += 1;
                 }
-                _ => lines.push(b.text.clone()),
+                if j - (i - 1) >= FOLD_RUN {
+                    let run: Vec<&Stretch> = shown[i - 1..j]
+                        .iter()
+                        .filter_map(|b| b.stretch.as_ref())
+                        .collect();
+                    text = fold_stretches(&run);
+                    i = j;
+                }
+            }
+            match lines.last_mut() {
+                Some(line) if b.attach => {
+                    line.push(' ');
+                    line.push_str(&text);
+                }
+                _ => lines.push(text),
+            }
+        }
+        if !self.o.detail {
+            for line in lines.iter_mut() {
+                if line.chars().count() > LINE_CAP {
+                    *line = fold_repeats(line);
+                }
             }
         }
         let helped = self.help_counts.iter().sum::<u32>();
@@ -1987,6 +2049,162 @@ impl<'a> Narrator<'a> {
         lines.push(last);
         lines.join("\n") + "\n"
     }
+}
+
+/// What the game did for her over a stretch, counted by kind. One of a kind
+/// keeps its own words; several are told once, with the frames of the presses
+/// the buffer held. `--detail` lists each.
+fn help_words(helped: &[&(u32, u8, u32, String)], detail: bool) -> Option<String> {
+    if helped.is_empty() {
+        return None;
+    }
+    if detail || helped.len() == 1 {
+        let all: Vec<&str> = helped.iter().map(|h| h.3.as_str()).collect();
+        return Some(format!("the game helped: {}", all.join(" and ")));
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for (kind, many) in [
+        (0u8, "the jump buffer"),
+        (1, "the wall-jump buffer"),
+        (2, "a ledge caught"),
+    ] {
+        let of: Vec<&&(u32, u8, u32, String)> = helped.iter().filter(|h| h.1 == kind).collect();
+        let n = of.len();
+        if n == 0 {
+            continue;
+        }
+        if n == 1 {
+            parts.push(of[0].3.clone());
+            continue;
+        }
+        let lo = of.iter().map(|h| h.2).min().unwrap_or(0);
+        let hi = of.iter().map(|h| h.2).max().unwrap_or(0);
+        let note = match kind {
+            0 if lo == hi => format!(" (each press made {lo} frames before she could jump)"),
+            0 => format!(" (presses made {lo} to {hi} frames before she could jump)"),
+            1 if lo == hi => format!(" (each with {lo} frames of the press left)"),
+            1 => format!(" (with {lo} to {hi} frames of the press left)"),
+            _ => String::new(),
+        };
+        parts.push(format!("{many} {n} times{note}"));
+    }
+    Some(format!(
+        "the game helped {} times: {}",
+        helped.len(),
+        parts.join(", ")
+    ))
+}
+
+/// A run of quiet stretches in a row, told once: the time and the metres in
+/// all, the longest, how often the fighter closed on the next target and fell
+/// back from it, the first and the last of them, and the nearest and furthest
+/// it was.
+fn count(n: usize, what: &str) -> String {
+    format!("{n} {what}{}", if n == 1 { "" } else { "es" })
+}
+
+fn fold_stretches(run: &[&Stretch]) -> String {
+    let walked: Vec<&&Stretch> = run.iter().filter(|s| s.walking).collect();
+    let stood: Vec<&&Stretch> = run.iter().filter(|s| !s.walking).collect();
+    let frames = |v: &[&&Stretch]| v.iter().map(|s| s.frames).sum::<u32>();
+    let longest = run.iter().map(|s| s.frames).max().unwrap_or(0);
+    let metres_in: f32 = run.iter().map(|s| s.walked).sum();
+    let mut text = format!(
+        "They then spent {} walking and standing back and forth, in {} stretches",
+        secs(frames(&walked) + frames(&stood)),
+        run.len()
+    );
+    text += &format!(
+        " (walked {} over {}, {} in all",
+        secs(frames(&walked)),
+        count(walked.len(), "stretch"),
+        metres(metres_in)
+    );
+    if !stood.is_empty() {
+        text += &format!(
+            "; stood {} over {}",
+            secs(frames(&stood)),
+            count(stood.len(), "stretch")
+        );
+    }
+    text += &format!("), the longest {}", secs(longest));
+    let gaps: Vec<(f32, f32)> = run.iter().filter_map(|s| s.gaps).collect();
+    if let (Some(first), Some(last)) = (gaps.first(), gaps.last()) {
+        let closed = gaps.iter().filter(|g| g.1 < g.0).count();
+        let fell = gaps.len() - closed;
+        let near = gaps
+            .iter()
+            .flat_map(|g| [g.0, g.1])
+            .fold(f32::MAX, f32::min);
+        let far = gaps.iter().flat_map(|g| [g.0, g.1]).fold(0.0, f32::max);
+        let way = |g: &(f32, f32)| {
+            format!(
+                "{} {} to {}",
+                if g.1 < g.0 {
+                    "closing from"
+                } else {
+                    "falling back from"
+                },
+                metres(g.0),
+                metres(g.1)
+            )
+        };
+        text += &format!(
+            ": {closed} times closing on the next target and {fell} falling back from it, the gap running between {} and {}, the first {}, the last {}",
+            metres(near),
+            metres(far),
+            way(first),
+            way(last)
+        );
+    }
+    text + ", with nothing happening."
+}
+
+/// A line over the cap: sentences that repeat one another (the same words
+/// with other numbers) are cut down to the first and the last of each run,
+/// and the cut part is counted.
+fn fold_repeats(line: &str) -> String {
+    let mut sentences: Vec<&str> = Vec::new();
+    let mut from = 0;
+    let bytes = line.as_bytes();
+    for (i, w) in bytes.windows(2).enumerate() {
+        if w[0] == b'.' && w[1] == b' ' {
+            sentences.push(&line[from..=i]);
+            from = i + 2;
+        }
+    }
+    sentences.push(&line[from..]);
+    let shape = |s: &str| -> String {
+        let mut out = String::new();
+        for c in s.chars() {
+            if c.is_ascii_digit() {
+                if !out.ends_with('#') {
+                    out.push('#');
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < sentences.len() {
+        let k = shape(sentences[i]);
+        let mut j = i + 1;
+        while j < sentences.len() && shape(sentences[j]) == k {
+            j += 1;
+        }
+        if j - i >= 4 {
+            out.push(sentences[i].to_string());
+            out.push(format!("(and {} more like it)", j - i - 2));
+            out.push(sentences[j - 1].to_string());
+        } else {
+            out.extend(sentences[i..j].iter().map(|s| s.to_string()));
+        }
+        i = j;
+    }
+    out.join(" ")
 }
 
 fn doing_words(a: &Action) -> &'static str {
@@ -2036,4 +2254,89 @@ pub fn narrate_facts(
     let text = n.finish(&end);
     n.facts.first_slower = hooks.first_slower();
     Ok((text, n.facts))
+}
+
+#[cfg(test)]
+mod folding {
+    use super::*;
+
+    fn walk(frames: u32, walked: f32, gaps: Option<(f32, f32)>) -> Stretch {
+        Stretch {
+            frames,
+            walked,
+            walking: true,
+            gaps,
+        }
+    }
+
+    #[test]
+    fn a_walk_back_and_forth_is_told_once_with_its_extremes() {
+        let mut run = Vec::new();
+        for _ in 0..20 {
+            run.push(walk(48, 2.6, Some((3.7, 1.1))));
+            run.push(walk(102, 8.5, Some((1.8, 5.1))));
+        }
+        let refs: Vec<&Stretch> = run.iter().collect();
+        let t = fold_stretches(&refs);
+        assert!(t.contains("40 stretches"), "{t}");
+        assert!(t.contains("20 times closing"), "{t}");
+        assert!(t.contains("20 falling back"), "{t}");
+        assert!(t.contains("the longest 1.7 s"), "{t}");
+        assert!(t.contains("between 1.1 m and 5.1 m"), "{t}");
+        assert!(t.contains("the first closing from 3.7 m to 1.1 m"), "{t}");
+        assert!(
+            t.contains("the last falling back from 1.8 m to 5.1 m"),
+            "{t}"
+        );
+        assert!(t.contains("222.0 m"), "{t}");
+        assert!(t.chars().count() < 500, "{t}");
+    }
+
+    #[test]
+    fn help_is_counted_by_kind_and_one_keeps_its_words() {
+        let jump = |f: u32, n: u32| {
+            (
+                f,
+                0u8,
+                n,
+                format!("the jump buffer fired a press made {n} frames before she could jump"),
+            )
+        };
+        let ledge = (9, 2u8, 0, "the game caught a ledge for her".to_string());
+        let many: Vec<_> = (0..16)
+            .map(|i| jump(i, 4))
+            .chain([ledge.clone(), ledge.clone()])
+            .collect();
+        let refs: Vec<&_> = many.iter().collect();
+        let t = help_words(&refs, false).unwrap();
+        assert!(
+            t.starts_with("the game helped 18 times: the jump buffer 16 times"),
+            "{t}"
+        );
+        assert!(t.contains("each press made 4 frames"), "{t}");
+        assert!(t.contains("a ledge caught 2 times"), "{t}");
+        let one = [&ledge];
+        assert_eq!(
+            help_words(&one, false).unwrap(),
+            "the game helped: the game caught a ledge for her"
+        );
+        // Detail lists each.
+        let t = help_words(&refs, true).unwrap();
+        assert_eq!(t.matches("the jump buffer fired").count(), 16, "{t}");
+    }
+
+    #[test]
+    fn a_long_line_folds_a_repeated_clause_and_counts_the_rest() {
+        let mut line = String::from("At 1.0 s something.");
+        for i in 0..40 {
+            line += &format!(" They did the thing {i} times, to {i} m.");
+        }
+        let t = fold_repeats(&line);
+        assert!(t.contains("(and 38 more like it)"), "{t}");
+        assert!(
+            t.contains("the thing 0 times") && t.contains("the thing 39 times"),
+            "{t}"
+        );
+        assert!(t.chars().count() < 200, "{t}");
+    }
 }
