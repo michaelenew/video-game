@@ -238,6 +238,23 @@ pub fn sample(me: &Actor, eye: V3, s: &Subject, around: &Surroundings) -> Option
     if sees(me, eye, s, around) {
         return Some(whole);
     }
+    // **The first hunt's animal notices a fighter standing close by**, still
+    // or not (a hunter waiting beside it is not invisible to it), within so
+    // many of its own lengths and with nothing solid between.
+    if super::homes::is_first_quarry(&me.genome)
+        && perception::within_reach(
+            me.at,
+            s.at,
+            super::build::proportions(&me.genome)
+                .len
+                .mul(tuning::first_notice_lengths()),
+        )
+        && around
+            .place
+            .clear(eye, crate::aim::standing_middle(s.at, s.size))
+    {
+        return Some(whole);
+    }
     if g.smell {
         if s.fallen && perception::within_reach(me.at, s.at, tuning::breed_carrion()) {
             return Some(whole);

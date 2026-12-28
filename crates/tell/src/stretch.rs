@@ -515,6 +515,20 @@ impl Stretch {
         goal
     }
 
+    /// **What she did, with no measure in it** (the default narration; the
+    /// metres and seconds are for `--detail`): what was used, and what it
+    /// was for where the stretch ended in a blow or a gate.
+    pub fn story(&self, who: &str) -> String {
+        let mut out = format!("{who} {}", list(&self.used));
+        match &self.need.ends {
+            Ending::Struck => out.push_str(" to strike what was there"),
+            Ending::Reached => out.push_str(" to reach the next gate"),
+            Ending::Blow(name) => out.push_str(&format!(" to begin the {name}")),
+            _ => {}
+        }
+        out
+    }
+
     /// Set the stretch beside the sheet, speaking of the fighter as `who`
     /// ("he", "she", a name).
     pub fn compare_as(&self, sheet: &Sheet, who: &str) -> Comparison {

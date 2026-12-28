@@ -133,6 +133,36 @@ apt_packages() {
 # --- headless screenshots ------------------------------------------------------
 shot() {
   apt_packages shot "Xvfb, lavapipe and ImageMagick" xvfb imagemagick mesa-vulkan-drivers libxkbcommon-x11-0
+  shot_cpu
+}
+
+# **Can this processor run the software graphics driver?** (2026-12-28: a
+# container on a host with AVX-512 VNNI but without AVX-VNNI, kernel v5796's
+# second kind, had the driver (lavapipe, Mesa's LLVM code generator) die with
+# an illegal instruction in the game and in every picture script; vector
+# width, one thread and the optimiser off did not help.) Mesa has no
+# CPU-feature override and the image's SwiftShader cannot draw to a window
+# (no VK_KHR_xlib_surface), so the machine is what decides: this says so up
+# front, with the reason, instead of a game that dies.
+shot_cpu() {
+  local flags
+  flags=$(grep -m1 '^flags' /proc/cpuinfo 2>/dev/null || true)
+  if [ -z "$flags" ]; then
+    echo "shot: cannot read /proc/cpuinfo; not checked" >&2
+    return 0
+  fi
+  case " $flags " in
+    *" avx512_vnni "*)
+      case " $flags " in
+        *" avx_vnni "*) echo "shot: processor has avx_vnni: pictures work here" ;;
+        *)
+          echo "shot: FAILED: this processor has avx512_vnni but not avx_vnni; the software graphics driver dies with an illegal instruction on it (seen 2026-12-28), so no picture can be taken in this container. Ask for one where 'grep -c avx_vnni /proc/cpuinfo' is not 0 (kernel v5796 on a Sapphire Rapids host had it)." >&2
+          status=1
+          ;;
+      esac
+      ;;
+    *) echo "shot: processor has no avx512_vnni: not the known fault" ;;
+  esac
 }
 
 # --- a broker for a room on this machine ------------------------------------------

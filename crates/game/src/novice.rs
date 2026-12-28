@@ -358,7 +358,7 @@ pub fn update_text(
     mut offer: Query<(&mut Text, &mut Visibility), With<OfferText>>,
 ) {
     if let Ok((mut o, mut shown)) = offer.single_mut() {
-        let up = sim.camp.is_some() && sim.cur.may_step_up(0);
+        let up = sim.camp.is_some() && sim.cur.can_advance(0);
         let want = if up {
             Visibility::Inherited
         } else {

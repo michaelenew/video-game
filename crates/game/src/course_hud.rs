@@ -205,6 +205,12 @@ pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
     })
 }
 
+/// What a part's line says that the bar's move does not: the sentence that
+/// begins "If you" (the send-back), or nothing.
+fn consequence(line: &str) -> &str {
+    line.find("If you").map_or("", |at| &line[at..])
+}
+
 /// Seconds and hundredths.
 /// The three medal times, as the record is shown.
 pub fn medal_line(course: &sim::targets::Course) -> String {
@@ -257,6 +263,7 @@ fn update(
     sim: Res<Sim>,
     mut records: ResMut<Records>,
     front: Res<crate::front::Front>,
+    bar: Res<crate::course_hint::Bar>,
     mut panel: Query<&mut Node, With<Panel>>,
     mut lines: Query<(&Line, &mut Text, &mut Node, &mut TextColor, &mut TextFont), Without<Panel>>,
 ) {
@@ -369,7 +376,14 @@ fn update(
                 } else if watching {
                     "You are watching. Press Z to take the next turn.".to_string()
                 } else {
-                    s.course.says(s.section).to_string()
+                    // **Printed once**: while the bar says the move, the panel
+                    // keeps to its consequence.
+                    let line = s.course.says(s.section);
+                    if bar.0 {
+                        consequence(line).to_string()
+                    } else {
+                        line.to_string()
+                    }
                 },
                 WON,
             ),

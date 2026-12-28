@@ -46,7 +46,7 @@ use sim::tutorial::Progress;
 use sim::{Class, Input, V3, World};
 
 pub use hand::Skill;
-pub use observe::{Ent, Landmark, View, set_test_landmarks};
+pub use observe::{Ent, Landmark, View, bred_name, set_test_landmarks, underfall_landmarks};
 pub use path::{HOP_REACH, rehearsed_frames};
 
 /// The text of `help`: the whole protocol.

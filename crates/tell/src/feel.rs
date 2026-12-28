@@ -31,6 +31,21 @@ pub struct Word {
     pub trust: String,
     /// What it is inside each profile, by key: (key, reading).
     pub reads: Vec<(String, String)>,
+    /// The named measures that may be attached to it as numbers.
+    pub measures: Vec<String>,
+}
+
+/// A number the owner asked to be able to attach in addition to the
+/// qualitative words (seconds lost per failure, frame-perfect tricks,
+/// tedious sections). It is named here; the tool computes it elsewhere, and
+/// the reader never works one out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Measure {
+    pub name: String,
+    pub property: String,
+    pub unit: String,
+    pub trust: String,
+    pub status: String,
 }
 
 /// The whole vocabulary.
@@ -38,6 +53,7 @@ pub struct Word {
 pub struct Feel {
     pub profiles: Vec<Profile>,
     pub words: Vec<Word>,
+    pub measures: Vec<Measure>,
 }
 
 impl Feel {
@@ -105,6 +121,7 @@ impl Feel {
                             "property" => w.property = v.to_string(),
                             "cause" => w.cause = v.to_string(),
                             "trust" => w.trust = v.to_string(),
+                            "measure" => w.measures.push(v.to_string()),
                             "reads" => {
                                 let (key, what) = v.split_once('=').ok_or_else(|| {
                                     format!("feel.txt line {l}: `reads: key = reading`")
@@ -122,9 +139,34 @@ impl Feel {
                     }
                     feel.words.push(w);
                 }
+                "measure" => {
+                    let mut m = Measure {
+                        name: name.to_string(),
+                        ..Measure::default()
+                    };
+                    for (l, k, v) in &b[1..] {
+                        match *k {
+                            "property" => m.property = v.to_string(),
+                            "unit" => m.unit = v.to_string(),
+                            "trust" => m.trust = v.to_string(),
+                            "status" => m.status = v.to_string(),
+                            other => {
+                                return Err(format!(
+                                    "feel.txt line {l}: a measure has no {other:?}"
+                                ));
+                            }
+                        }
+                    }
+                    if m.property.is_empty() || m.unit.is_empty() {
+                        return Err(format!(
+                            "feel.txt line {line}: measure {name:?} needs what it counts and its unit"
+                        ));
+                    }
+                    feel.measures.push(m);
+                }
                 other => {
                     return Err(format!(
-                        "feel.txt line {line}: a block starts with profile or word, not {other:?}"
+                        "feel.txt line {line}: a block starts with profile, word or measure, not {other:?}"
                     ));
                 }
             }
@@ -134,6 +176,16 @@ impl Feel {
                 if !feel.profiles.iter().any(|p| &p.key == key) {
                     return Err(format!(
                         "feel.txt: word {:?} reads under unknown profile {key:?}",
+                        w.name
+                    ));
+                }
+            }
+        }
+        for w in &feel.words {
+            for m in &w.measures {
+                if !feel.measures.iter().any(|x| &x.name == m) {
+                    return Err(format!(
+                        "feel.txt: word {:?} names an unknown measure {m:?}",
                         w.name
                     ));
                 }
@@ -219,7 +271,18 @@ Judge the intent's words by the measured cause, never by the word.\n\n",
                     }
                 }
             }
+            if !w.measures.is_empty() {
+                out += &format!(" Numbers that go with it: {}.", w.measures.join("; "));
+            }
             out.push('\n');
+        }
+        out += "\nNAMED MEASURES (a number may be attached in addition to the words above; quote one \
+only where the narration gives it, never work one out, and where it gives none say that the narration does not say):\n";
+        for m in &self.measures {
+            out += &format!(
+                "- {}: {} Unit: {}. [{}] {}.\n",
+                m.name, m.property, m.unit, m.trust, m.status
+            );
         }
         Ok(out)
     }
@@ -261,7 +324,72 @@ mod tests {
         ] {
             assert!(f.words.iter().any(|w| w.name == want), "{want}");
         }
-        assert!(f.words.len() >= 35);
+        assert!(f.words.len() >= 45);
+        // Words the revised page added.
+        for want in [
+            "expressive (of a control)",
+            "cramped / trivial (of spacing)",
+            "blurred",
+            "too easy",
+            "burned out",
+            "dead (of a stretch)",
+        ] {
+            assert!(f.words.iter().any(|w| w.name == want), "{want}");
+        }
+    }
+
+    #[test]
+    fn the_numbers_the_owner_asked_for_are_named_measures_on_the_axes() {
+        let f = Feel::shipped();
+        for want in [
+            "seconds lost per failure",
+            "frame-perfect tricks",
+            "tedious section seconds",
+        ] {
+            let m = f.measures.iter().find(|m| m.name == want).expect(want);
+            assert!(
+                m.status.contains("not computed"),
+                "{want}: the tool does not compute it yet"
+            );
+        }
+        let word = |n: &str| f.words.iter().find(|w| w.name == n).unwrap();
+        assert!(
+            word("punishing")
+                .measures
+                .contains(&"seconds lost per failure".to_string())
+        );
+        assert!(
+            word("demanding")
+                .measures
+                .contains(&"frame-perfect tricks".to_string())
+        );
+        assert!(
+            word("monotonous")
+                .measures
+                .contains(&"tedious section seconds".to_string())
+        );
+        let t = f.section(Some("exact")).unwrap();
+        assert!(
+            t.contains("NAMED MEASURES")
+                && t.contains("Numbers that go with it: seconds lost per failure")
+        );
+        assert!(
+            Feel::parse("word: x\ncause: y\nmeasure: nothing\n")
+                .unwrap_err()
+                .contains("unknown measure")
+        );
+    }
+
+    #[test]
+    fn a_figure_the_page_could_not_read_is_not_given_as_one() {
+        let f = Feel::shipped();
+        let sluggish = f.words.iter().find(|w| w.name == "sluggish").unwrap();
+        assert!(sluggish.cause.contains("withdrawn"));
+        let precise = f.words.iter().find(|w| w.name == "precise").unwrap();
+        assert!(!precise.cause.contains("60%") && !precise.cause.contains("95%"));
+        // The profile no longer prints the window sizes the page dropped.
+        let kind = f.profile("kind").unwrap();
+        assert!(!kind.levers.contains("3 to 6"));
     }
 
     #[test]

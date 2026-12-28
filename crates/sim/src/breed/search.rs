@@ -62,6 +62,14 @@ pub const RATES: Rates = Rates {
     ..Rates::DEFAULT
 };
 
+/// [`RATES`] with the menace genes free to vary (`cross::mutate_menace`): what
+/// a search for bodies that read as a threat is bred at. The committed table
+/// is bred at [`RATES`], at which they never change.
+pub const RATES_MENACE: Rates = Rates {
+    mutation_menace: fx(1, 6),
+    ..RATES
+};
+
 /// How a search runs.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
@@ -353,6 +361,7 @@ fn child(
     weights: &[u32],
     archives: &[Archive; 2],
     schooled: bool,
+    rates: &Rates,
 ) -> Genome {
     let which = rng.below(2);
     let a = *pick(rng, seeds, weights, &archives[which]);
@@ -360,21 +369,21 @@ fn child(
         0..35 => {
             let mut g = a;
             for _ in 0..1 + rng.below(3) {
-                g = cross::mutate(&g, &RATES, rng).genome;
+                g = cross::mutate(&g, rates, rng).genome;
             }
             g
         }
         35..70 => {
             let which = rng.below(2);
             let b = *pick(rng, seeds, weights, &archives[which]);
-            cross::breed(&a, &b, &RATES, rng).genome
+            cross::breed(&a, &b, rates, rng).genome
         }
         70..85 => {
             let mut g = a;
             // A new size: the slider moves a third of a step a generation,
             // and a band of the grid is a jump.
             g.sliders.set(Slider::Size, rng.unit().mul(fx(7, 10)));
-            cross::mutate(&g, &RATES, rng).genome
+            cross::mutate(&g, rates, rng).genome
         }
         _ => {
             let (_, donor) = EXAMPLES[rng.below(EXAMPLES.len())];
@@ -388,7 +397,7 @@ fn child(
             if rng.chance(fx(1, 2)) {
                 g.organ = donor.organ;
             }
-            cross::mutate(&g, &RATES, rng).genome
+            cross::mutate(&g, rates, rng).genome
         }
     };
     super::plan::repair(&mut g);
@@ -628,6 +637,12 @@ pub fn run_on(cfg: &Config, threads: usize) -> Output {
     choose(&search(cfg, threads))
 }
 
+/// [`run_on`] with the menace genes free to vary: a new search, whose table is
+/// not the committed one.
+pub fn run_menace_on(cfg: &Config, threads: usize) -> Output {
+    choose(&search_with(cfg, threads, &RATES_MENACE))
+}
+
 /// What the search has found, before a table is chosen from it: the two
 /// places' archives and the count of what was tried.
 pub struct Searched {
@@ -637,6 +652,12 @@ pub struct Searched {
 
 /// The first half of [`run_on`]: breed, measure and offer, to the archives.
 pub fn search(cfg: &Config, threads: usize) -> Searched {
+    search_with(cfg, threads, &RATES)
+}
+
+/// [`search`] at rates of the caller's: [`RATES_MENACE`] lets the menace genes
+/// vary (`docs/world/creatures/generator/menace.md`).
+pub fn search_with(cfg: &Config, threads: usize, rates: &Rates) -> Searched {
     let mut rng = Rng::new(cfg.seed);
     let seeds = seeds();
     let weights = seed_weights(&seeds);
@@ -695,7 +716,7 @@ pub fn search(cfg: &Config, threads: usize) -> Searched {
     while left > 0 {
         let n = left.min(BATCH);
         let batch: Vec<Genome> = (0..n)
-            .map(|_| child(&mut rng, &seeds, &weights, &archives, false))
+            .map(|_| child(&mut rng, &seeds, &weights, &archives, false, rates))
             .collect();
         batch_of(&batch, &mut archives, &mut stats);
         left -= n;
@@ -708,7 +729,7 @@ pub fn search(cfg: &Config, threads: usize) -> Searched {
         // Only what has a school is offered: a second phase that offered
         // the rest would be more rounds for the first, and move its table.
         let batch: Vec<Genome> = (0..n)
-            .map(|_| child(&mut mrng, &seeds, &weights, &archives, true))
+            .map(|_| child(&mut mrng, &seeds, &weights, &archives, true, rates))
             .filter(|g| g.organ.schools != Schools::NONE)
             .collect();
         batch_of(&batch, &mut archives, &mut stats);
@@ -920,6 +941,7 @@ impl Breeding<'_> {
                 &self.weights,
                 self.archives,
                 schooled,
+                &RATES,
             );
             if schooled && g.organ.schools == Schools::NONE || not(&g) {
                 continue;
@@ -1973,8 +1995,35 @@ pub fn source(g: &Genome, pad: &str) -> String {
         g.organ.magic,
         schools
     ));
+    line(menace_line(&g.menace));
     line("}".to_string());
     o
+}
+
+/// The menace gene as the Rust that builds it: `Menace::NONE` for every row of
+/// the table, so the baked file says only what it said.
+fn menace_line(m: &super::Menace) -> String {
+    if *m == super::Menace::NONE {
+        return "    menace: Menace::NONE,".to_string();
+    }
+    format!(
+        "    menace: Menace {{ narrow: {}, hump: {}, carry: {}, long_head: {}, jaw: {}, horns: {}, horn_len: {}, horn_rise: {}, horn_out: {}, tusks: {}, tusk_curve: {}, spines: {}, spine_height: {}, beak: {}, flesh: {} }},",
+        m.narrow,
+        m.hump,
+        m.carry,
+        m.long_head,
+        m.jaw,
+        m.horns,
+        m.horn_len,
+        m.horn_rise,
+        m.horn_out,
+        m.tusks,
+        m.tusk_curve,
+        m.spines,
+        m.spine_height,
+        m.beak,
+        m.flesh
+    )
 }
 
 /// The text of `src/breed/bred.rs`, which is all the table says. The
@@ -1995,8 +2044,8 @@ use super::habitat::{Band, Cell, Feeding, Mode};\n\
 use super::search::Bred;\n\
 use super::{\n\
 \x20\x20\x20\x20Back, Build, Burrow, Crown, Eyes, Fear, Form, Genome, HeadKind, Hide, Jaw, Lean, LimbPair,\n\
-\x20\x20\x20\x20Magic, Medium, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance, Swarm,\n\
-\x20\x20\x20\x20Tail, TailTip, Tip,\n\
+\x20\x20\x20\x20Magic, Medium, Menace, Mind, Minors, Organ, Role, Schools, Segments, Senses, Sliders, Stance,\n\
+\x20\x20\x20\x20Swarm, Tail, TailTip, Tip,\n\
 };\n\
 use crate::fixed::Fx;\n\n\
 #[rustfmt::skip]\n\

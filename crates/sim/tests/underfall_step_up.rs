@@ -1,4 +1,4 @@
-//! **The first class, at the top of the climb** (`World::may_step_up`,
+//! **The first class, at the top of the climb** (`World::advance_class`,
 //! `Destination::Become`, `docs/world/systems/top-reward.md`): a Novice at the
 //! broken rock by the climb's way out takes a mover's class; nobody else, nowhere
 //! else; and it is kept.
@@ -60,7 +60,7 @@ fn at_the_stop() -> World {
     kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     kit.take(Piece::Salve).unwrap();
     stand(&mut w, by_the_rock());
-    assert!(w.may_step_up(0), "stood at the rock");
+    assert!(w.can_advance(0), "stood at the rock");
     w
 }
 
@@ -84,7 +84,7 @@ fn a_novice_at_the_rock_becomes_each_mover() {
         assert_eq!(p.kit, Carry::GRADUATED, "{}", class.name());
         assert_ne!(p.class, Class::Recruit);
         assert!(p.health > 0);
-        assert!(!w.may_step_up(0), "it is taken once");
+        assert!(!w.can_advance(0), "it is taken once");
         // And not swapped for another.
         let other = MOVERS.into_iter().find(|c| *c != class).unwrap();
         w.advance(ask(Travel::step_up(other)));
@@ -100,10 +100,10 @@ fn walking_away_declines_and_the_rock_asks_again() {
         &mut w,
         V3::new(Fx::from_int(-24), Fx::from_int(191), Fx::from_int(574)),
     );
-    assert!(!w.may_step_up(0));
+    assert!(!w.can_advance(0));
     assert_eq!(w.players[0].kit, kit);
     stand(&mut w, by_the_rock());
-    assert!(w.may_step_up(0));
+    assert!(w.can_advance(0));
 }
 
 #[test]
@@ -254,10 +254,10 @@ fn a_novice_walks_from_the_climbs_last_stone_to_the_offer() {
     for _ in 0..30 {
         w.advance(idle());
     }
-    assert!(!w.may_step_up(0), "offered on the exit");
+    assert!(!w.can_advance(0), "offered on the exit");
     let rock = step_up::rock().sub(w.map_origin());
     for _ in 0..600 {
-        if w.may_step_up(0) {
+        if w.can_advance(0) {
             break;
         }
         let d = rock.sub(w.players[0].pos);
@@ -265,7 +265,7 @@ fn a_novice_walks_from_the_climbs_last_stone_to_the_offer() {
         w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
     }
     let at = w.players[0].pos.add(w.map_origin());
-    assert!(w.may_step_up(0), "no offer, stopped at {at:?}");
+    assert!(w.can_advance(0), "no offer, stopped at {at:?}");
 }
 
 /// **No stone of the climb is at the stop**, and the rock's own top is.

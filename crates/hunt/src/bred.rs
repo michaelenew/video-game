@@ -364,7 +364,7 @@ impl BredPlan {
             && threatened
             && contact > DODGE_LEAD
             && coming.is_some_and(|s| {
-                let g = &sim::breed::bred::TABLE[self.kind].genome;
+                let g = sim::breed::world::genome_of(self.kind);
                 sim::breed::strike::answer_for(g, s.kind) == sim::breed::strike::Answer::BackOff
             })
         {
@@ -477,7 +477,7 @@ impl BredPlan {
 /// Which of a kind's moves are an area that lands at the end of its strike.
 fn bursts(kind: usize) -> [bool; sim::breed::build::MAX_MOVES] {
     use sim::breed::strike::{Delivery, motion};
-    let g = &sim::breed::bred::TABLE[kind].genome;
+    let g = sim::breed::world::genome_of(kind);
     let q = sim::breed::posture::posture(g);
     let (moves, count) = world::moves_of(kind);
     std::array::from_fn(|i| {

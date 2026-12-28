@@ -308,6 +308,9 @@ impl Placed {
     }
 }
 
+/// How much of a low body's breadth a step of [`Menace::narrow`] leaves it.
+const NARROW: [Fx; 3] = [fx(3, 4), fx(11, 20), fx(2, 5)];
+
 const EMPTY_BONE: Bone = bone("", NO_PARENT, V3::ZERO, 0);
 const EMPTY_PART: Part = part("", 0, V3::ZERO, V3::ZERO, 0);
 const EMPTY_LEG: Leg = Leg {
@@ -523,6 +526,13 @@ pub fn proportions(g: &Genome) -> Proportions {
     } else {
         half_w.mul(fx(9, 10))
     };
+    // **A deep narrow trunk** (the menace pass): a low body is four times as
+    // wide as it is deep, and a body that carries `narrow` is as deep as it
+    // was and narrower by a step.
+    let menace = g.menace;
+    if menace.narrow > 0 {
+        half_w = half_w.mul(NARROW[(menace.narrow as usize).min(3) - 1]);
+    }
     let tail_th = half_w.mul(fx(9, 40));
     // A flier's body carries its wings: a bird's breast is broad.
     if g.has_wings() && g.stance != Stance::Lowslung {
@@ -539,6 +549,8 @@ pub fn proportions(g: &Genome) -> Proportions {
         Stance::Lowslung => len.mul(fx(9, 20)),
         Stance::Limbless => len.mul(fx(1, 16)),
     };
+    // And a little longer for every step of it.
+    let torso = torso.mul(Fx::ONE.add(fx(3, 20).mul(Fx::from_int(menace.narrow.min(3) as i32))));
     let sixth = torso.mul(fx(1, 6));
     let front = if g.segments.thorax {
         torso.add(sixth)
@@ -781,6 +793,21 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let spread = d.wings != Wings::Folded && g.has_wings();
     let look = WingLook::of(g.minors.hide);
     let p = proportions(g);
+    // **A collared body charges**: it carries a brow pair of horns pointing
+    // forward (the menace pass's own, `BredNoseHorn` adds a third on the nose),
+    // unless its genes already give it some.
+    let menace = if flesh::collared(g) && g.menace.horns == 0 {
+        super::Menace {
+            horns: 1,
+            horn_len: 3,
+            horn_rise: 2,
+            horn_out: 1,
+            ..g.menace
+        }
+    } else {
+        g.menace
+    };
+
     let swell = Fx::ONE.add(d.swell).add(d.curl.mul(fx(1, 6))).max(fx(1, 2));
     let (len, torso, half_w, half_h) = (p.len, p.torso, p.half_w.mul(swell), p.half_h.mul(swell));
     let pitch = q.pitch.add(d.pitch);
@@ -859,30 +886,32 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         }
         (parent, seg)
     } else {
+        let hump = Fx::from_int(g.menace.hump.min(3) as i32).mul(fx(1, 4));
         let third = along.scale(torso.mul(fx(1, 3)));
         let spine = r.bone("spine", root, third, 0);
         let chest = r.bone("chest", spine, third, 0);
-        r.along(
-            "haunch",
-            root,
-            V3::ZERO,
-            along,
-            v3(torso.mul(fx(1, 6)), half_h, half_w),
+        // A hump (the menace pass): the three boxes of the trunk share a
+        // floor and differ in height, high at the shoulders and low at the
+        // hips (its half height, and how far its middle is lifted, in the
+        // body's half-depth).
+        let (hh, hb, hs) = (
+            (Fx::ONE.sub(hump).max(fx(1, 3)), hump.neg()),
+            (Fx::ONE, Fx::ZERO),
+            (Fx::ONE.add(hump), hump),
         );
-        r.along(
-            "barrel",
-            spine,
-            V3::ZERO,
-            along,
-            v3(torso.mul(fx(1, 6)), half_h, half_w),
-        );
-        r.along(
-            "shoulders",
-            chest,
-            V3::ZERO,
-            along,
-            v3(torso.mul(fx(1, 6)), half_h, half_w),
-        );
+        for (name, bone, (high, lift)) in [
+            ("haunch", root, hh),
+            ("barrel", spine, hb),
+            ("shoulders", chest, hs),
+        ] {
+            r.along(
+                name,
+                bone,
+                v3(Fx::ZERO, half_h.mul(lift), Fx::ZERO),
+                along,
+                v3(torso.mul(fx(1, 6)), half_h.mul(high), half_w),
+            );
+        }
         (chest, third)
     };
     let thorax = if g.segments.thorax {
@@ -1001,6 +1030,41 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             ),
         );
     }
+    if menace.spines > 0 {
+        // **Spines along the back** (the menace pass, decoration): they stand
+        // on the top of the trunk, which slopes from the shoulders to the hips
+        // when there is a hump, lean back, and are tall at the shoulders and
+        // short at the rump.
+        let on_body = |x: Fx, y: Fx| {
+            v3(
+                x.mul(cos_turns(pitch)).sub(y.mul(sin_turns(pitch))),
+                x.mul(sin_turns(pitch)).add(y.mul(cos_turns(pitch))),
+                Fx::ZERO,
+            )
+        };
+        let h = Fx::from_int(menace.hump.min(3) as i32).mul(fx(1, 4));
+        let n = menace.spines.min(8) as i32;
+        let tall = Fx::from_int(menace.spine_height.clamp(1, 3) as i32).mul(fx(3, 20));
+        let theta = pitch.add(fx(3, 10));
+        let dir = v3(cos_turns(theta), sin_turns(theta), Fx::ZERO);
+        for k in 0..n {
+            let share = if n > 1 { Fx::ratio(k, n - 1) } else { Fx::ZERO };
+            let x = torso.mul(fx(8, 10).sub(share.mul(fx(9, 10))));
+            let along_top = x.div(torso.mul(fx(2, 3))).clamp(Fx::ZERO, fx(11, 10));
+            let top = Fx::ONE
+                .sub(h.mul(Fx::from_int(2)))
+                .add(h.mul(Fx::from_int(4)).mul(along_top));
+            let len = half_h.mul(tall).mul(Fx::ONE.sub(share.mul(fx(2, 5))));
+            let base = on_body(x, half_h.mul(top));
+            r.along(
+                "spine",
+                root,
+                base.add(dir.scale(len)),
+                dir,
+                v3(len, half_h.mul(fx(1, 8)), half_h.mul(fx(1, 8))),
+            );
+        }
+    }
     if g.minors.back == Back::Sail {
         // A fin: a thin plate standing over the spine two and a half
         // half-depths over it, a third of the torso long: tall and
@@ -1028,10 +1092,24 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     }
 
     // The head, on a neck raised as the posture says.
-    let head_half = p.head_half;
+    // **A head carried low and heavy** (the menace pass): bigger, down on a
+    // longer neck, a step of `carry` a tenth bigger and longer and a twentieth
+    // of a turn lower.
+    let carry = Fx::from_int(menace.carry.min(3) as i32);
+    let head_half = p.head_half.mul(Fx::ONE.add(carry.mul(fx(1, 10))));
     let neck_len = p.neck_len.mul(Fx::ONE.add(d.neck_reach).max(fx(1, 4)));
+    let neck_len = neck_len.mul(Fx::ONE.add(carry.mul(fx(1, 10))));
     let neck_yaw = d.neck_yaw;
-    let neck_pitch = pitch.add(q.neck_rise).add(d.neck_pitch);
+    let neck_pitch = pitch
+        .add(q.neck_rise)
+        .add(d.neck_pitch)
+        .sub(carry.mul(fx(1, 20)))
+        // A collared head is carried low, muzzle forward (`BredHeadCarry`).
+        .sub(if flesh::collared(g) {
+            crate::tuning::bred_head_carry()
+        } else {
+            Fx::ZERO
+        });
     let neck_dir = v3(
         cos_turns(neck_pitch).mul(cos_turns(neck_yaw)),
         sin_turns(neck_pitch),
@@ -1063,6 +1141,7 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         } else {
             fx(3, 5)
         };
+        let stalk = stalk.mul(Fx::ONE.add(carry.mul(fx(1, 12))));
         // The bones are the joints: `n` is half a neck out from the thorax,
         // `n2` a whole one, so a box a quarter of the neck ahead of its bone
         // floats off the body (the long neck's bug). A long neck is drawn
@@ -1120,13 +1199,118 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
             V3::ZERO,
             neck_dir,
             v3(
-                head_half,
+                // A longer head, a quarter of its length a step.
+                head_half
+                    .mul(Fx::ONE.add(Fx::from_int(menace.long_head.min(3) as i32).mul(fx(1, 4)))),
                 head_half.mul(fx(4, 5)),
                 head_half.mul(fx(4, 5)).mul(wide),
             ),
         );
         h
     };
+    if menace.horns > 0 || menace.tusks > 0 || menace.beak > 0 {
+        // **Horns, tusks and a beak** (the menace pass, dressing drawn to a
+        // point): horns rise up and forward from the brow and spread out,
+        // tusks come forward past the snout and curve up, a beak plate leads
+        // the head. Their lengths are shares of the head's.
+        let dirp = |pitch: Fx, yaw: Fx| {
+            v3(
+                cos_turns(pitch).mul(cos_turns(yaw)),
+                sin_turns(pitch),
+                cos_turns(pitch).mul(sin_turns(yaw)),
+            )
+        };
+        let step = |n: u8| Fx::from_int(n as i32);
+        for side in [1, -1] {
+            let sd = Fx::from_int(side);
+            for pair in 0..menace.horns.min(2) as i32 {
+                // The first pair is the long steep one, the second shorter
+                // and further out.
+                let out = step(menace.horn_out.min(3))
+                    .mul(fx(1, 28))
+                    .mul(Fx::from_int(1 + pair));
+                let rise = step(menace.horn_rise.min(3)).mul(fx(1, 14));
+                let rise = if pair == 0 { rise } else { rise.mul(fx(3, 4)) };
+                let axis = dirp(neck_pitch.add(rise), neck_yaw.add(out.mul(sd)));
+                let across = if pair == 0 { 5 } else { 8 };
+                let up = if pair == 0 { 8 } else { 6 };
+                let at = v3(
+                    head_half.mul(fx(3, 10)),
+                    head_half.mul(fx(up, 10)),
+                    head_half.mul(fx(side * across, 10)),
+                );
+                let long = step(menace.horn_len.clamp(1, 3)).mul(fx(3, 4));
+                let l = head_half
+                    .mul(long)
+                    .mul(if pair == 0 { Fx::ONE } else { fx(2, 3) });
+                // Thicker on a collared body's charging pair: a thin dark spike
+                // does not read at a fighter's distance.
+                let thick = if flesh::collared(g) {
+                    fx(2, 5)
+                } else {
+                    fx(1, 5)
+                };
+                r.along(
+                    "horn",
+                    head,
+                    at.add(axis.scale(l)),
+                    axis,
+                    v3(l, head_half.mul(thick), head_half.mul(thick)),
+                );
+            }
+            if menace.tusks > 0 {
+                let tusk = dirp(
+                    neck_pitch.add(step(menace.tusk_curve.min(3)).mul(fx(1, 32))),
+                    neck_yaw.add(fx(1, 40).mul(sd)),
+                );
+                let at = v3(
+                    head_half,
+                    head_half.mul(fx(-2, 10)),
+                    head_half.mul(fx(side * 5, 10)),
+                );
+                let l = head_half.mul(step(menace.tusks.min(3))).mul(fx(11, 30));
+                r.along(
+                    "tusk",
+                    head,
+                    at.add(tusk.scale(l)),
+                    tusk,
+                    v3(l, head_half.mul(fx(1, 5)), head_half.mul(fx(1, 5))),
+                );
+            }
+        }
+        // A third horn, on the nose (`BredNoseHorn`): one rhinoceros horn
+        // pointing forward and up from the front of the head.
+        if flesh::collared(g) && crate::tuning::bred_nose_horn() {
+            let axis = dirp(neck_pitch.add(fx(1, 16)), neck_yaw);
+            let l = head_half.mul(fx(11, 10));
+            r.along(
+                "horn",
+                head,
+                v3(
+                    head_half.mul(fx(13, 10)),
+                    head_half.mul(fx(3, 10)),
+                    Fx::ZERO,
+                )
+                .add(axis.scale(l)),
+                axis,
+                v3(l, head_half.mul(fx(3, 10)), head_half.mul(fx(3, 10))),
+            );
+        }
+        if menace.beak > 0 {
+            let l = head_half.mul(step(menace.beak.min(3))).mul(fx(2, 5));
+            r.along(
+                "beak",
+                head,
+                v3(
+                    head_half.mul(fx(14, 10)).add(l.mul(fx(1, 2))),
+                    head_half.mul(fx(-1, 10)),
+                    Fx::ZERO,
+                ),
+                neck_dir,
+                v3(l, head_half.mul(fx(3, 10)), head_half.mul(fx(3, 10))),
+            );
+        }
+    }
     match g.minors.crown {
         Crown::Horns => {
             r.along(
@@ -1171,7 +1355,7 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
         }
         Crown::Feelers | Crown::None => {}
     }
-    if g.minors.jaw != Jaw::Grinder {
+    if g.minors.jaw != Jaw::Grinder || menace.jaw > 0 {
         // The jaw drops open about its hinge at the back of the head.
         let gape = d.jaw.mul(fx(1, 8));
         let jaw_pitch = neck_pitch.sub(gape);
@@ -1190,11 +1374,15 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
                 Fx::ZERO,
             )),
             jaw_dir,
-            v3(
-                head_half.mul(fx(3, 5)),
-                head_half.mul(fx(1, 4)),
-                head_half.mul(fx(3, 5)),
-            ),
+            {
+                // A jaw that shows (the menace pass): deeper and longer a step.
+                let j = Fx::from_int(menace.jaw.min(3) as i32);
+                v3(
+                    head_half.mul(fx(3, 5).add(j.mul(fx(3, 20)))),
+                    head_half.mul(fx(1, 4).add(j.mul(fx(3, 40)))),
+                    head_half.mul(fx(3, 5)),
+                )
+            },
         );
     }
 
@@ -2585,7 +2773,7 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
     } else {
         (startup, damage)
     };
-    MoveSpec {
+    let spec = MoveSpec {
         kind,
         startup,
         active,
@@ -2593,7 +2781,25 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         damage,
         reach,
         weight: super::unit(weight),
+    };
+    if kind == MoveKind::Charge && super::homes::is_first_quarry(g) {
+        // **The hunt's charge**: a long warning, a run at a speed over a length,
+        // and a window to punish after it (the brain's rest comes after that).
+        let startup = crate::tuning::first_charge_warning();
+        let frames = crate::tuning::first_charge_length()
+            .mul(Fx::from_int(60))
+            .div(crate::tuning::first_charge_speed())
+            .to_int()
+            .max(2);
+        return MoveSpec {
+            startup,
+            active: frames,
+            recovery: Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24),
+            damage: crate::tuning::first_charge_damage(),
+            ..spec
+        };
     }
+    spec
 }
 
 /// **What a genome costs against the caps** (the guard): the bones, parts,
@@ -2694,7 +2900,11 @@ pub fn moves(g: &Genome) -> MoveSet {
     if g.minors.crown == Crown::Horns {
         d.add(MoveKind::Gore, head_reach);
     }
-    if d.caps.charges && (g.minors.crown == Crown::Horns || s.mass >= fx(3, 5)) {
+    if super::homes::is_first_quarry(g) {
+        // The first hunt's quarry carries the hunt's one charge, a run as long
+        // as its knob says (not three of its lengths).
+        d.add(MoveKind::Charge, crate::tuning::first_charge_length());
+    } else if d.caps.charges && (g.minors.crown == Crown::Horns || s.mass >= fx(3, 5)) {
         d.add(MoveKind::Charge, len.mul(Fx::from_int(3)));
     }
 

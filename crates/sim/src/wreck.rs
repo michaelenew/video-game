@@ -12,7 +12,7 @@
 //! buttons (`Novice` on the first frame, `Take`, `Mend`), and words what a
 //! frame did by comparing the world before and after. Fixed point only.
 
-use crate::class::{Class, MOVERS};
+use crate::class::Class;
 use crate::input::Travel;
 use crate::keep::Item;
 use crate::math::V3;
@@ -160,7 +160,7 @@ impl Camp {
     /// Ask the world to make this Novice a `class`, on the next frame.
     /// False if the world would refuse it, or it is already asked.
     pub fn step_up(&mut self, w: &World, class: Class) -> bool {
-        w.may_step_up(0) && MOVERS.contains(&class) && self.queue(Travel::step_up(class))
+        w.may_advance(0, class) && self.queue(Travel::step_up(class))
     }
 
     /// What taking the nearest piece would do, as the world will do it.

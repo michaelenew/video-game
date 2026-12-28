@@ -259,7 +259,7 @@ pub fn setup(
     }
     commands.insert_resource(Coats {
         coats,
-        skins: (0..ALL).map(|_| None).collect(),
+        skins: (0..SKINS).map(|_| None).collect(),
         plain,
         cube,
         alive,
@@ -269,6 +269,23 @@ pub fn setup(
         irises,
         pupil,
     });
+}
+
+/// How many skins there are: a kind's own, and the first hunt's quarry's, which
+/// has a body that is not its row's.
+const SKINS: usize = sim::breed::homes::FIRST_SMALL[2] + 1;
+
+/// Which skin a body wears: its row's, but for the first hunt's quarry, whose
+/// body (its size, its plates, horns and spines) is its own.
+fn skin_kind(kind: usize) -> usize {
+    // (A small one shows its own body only for a dev pick, `BredStand1..3`.)
+    if kind == sim::breed::homes::FIRST_HUNT
+        || (sim::breed::homes::is_first_hunt_kind(kind) && sim::breed::stand::pick_of(kind) > 0)
+    {
+        kind
+    } else {
+        world::row_of(kind).min(ALL - 1)
+    }
 }
 
 /// The colour of a point, linear, as a vertex carries it.
@@ -420,6 +437,13 @@ impl KindSkin {
             }
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, at.clone());
         }
+        // A horn, a tusk or a spine is drawn to a point, inside its box.
+        if brood::pointed(name) {
+            for p in &mut at {
+                *p = Vec3::from(brood::taper(p.to_array()));
+            }
+            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, at.clone());
+        }
         let school = self.school;
         let colours: Vec<[f32; 4]> = at
             .iter()
@@ -478,7 +502,16 @@ fn paint_some(
 ) -> Option<usize> {
     let kind = order.find(|&k| !skins[k].as_ref().is_some_and(KindSkin::done))?;
     let Some(skin) = skins[kind].as_mut() else {
-        skins[kind] = Some(KindSkin::begin(kind, coats[kind]));
+        let coat = if kind == sim::breed::homes::FIRST_HUNT
+            || (sim::breed::homes::is_first_hunt_kind(kind) && sim::breed::stand::pick_of(kind) > 0)
+        {
+            // The first hunt's quarry, and a dev pick, have a coat of their own
+            // genome's, not a row's.
+            brood::coat_of_genome(&coat_genome(kind))
+        } else {
+            coats[world::row_of(kind).min(ALL - 1)]
+        };
+        skins[kind] = Some(KindSkin::begin(kind, coat));
         return Some(0);
     };
     let mut painted = 0;
@@ -782,9 +815,9 @@ pub fn place(
     let eye = camera
         .single()
         .map_or_else(|_| v(w.players[0].pos), |c| c.translation());
-    let rows = world::drawn_in(w.arena);
-    let shown: [Option<Live>; MOST_DRAWN] = std::array::from_fn(|body| {
-        let kind = Some(rows.start + body).filter(|k| rows.contains(k))?;
+    let mut rows = w.bred.drawn(w.arena);
+    let shown: [Option<Live>; MOST_DRAWN] = std::array::from_fn(|_| {
+        let kind = rows.next()?;
         let live = w
             .bred
             .body_of(kind, w.frame as i32, origin, &ground, high)?;
@@ -798,7 +831,7 @@ pub fn place(
         .live
         .iter()
         .filter(|l| l.here())
-        .map(|l| (l.kind as usize).min(ALL - 1));
+        .map(|l| skin_kind(l.kind as usize));
     let kinds = world::kinds_of(w.arena);
     // The Underfall's kinds are the table's first rows, the Wood's after them.
     let warm = if kinds.start == 0 {
@@ -811,7 +844,7 @@ pub fn place(
         .iter()
         .flatten()
         .filter(|l| {
-            !coats.skins[l.kind as usize]
+            !coats.skins[skin_kind(l.kind as usize)]
                 .as_ref()
                 .is_some_and(KindSkin::done)
         })
@@ -819,11 +852,24 @@ pub fn place(
             let off = |l: &Live| v(l.pos()).distance(eye);
             off(a).total_cmp(&off(b))
         })
-        .map(|l| l.kind as usize);
+        .map(|l| skin_kind(l.kind as usize));
+    // The first hunt's quarry has a body of its own, painted when it is laid.
+    let laid = w.bred.first_hunt != sim::breed::world::FirstHunt::Off;
     paint_some(
         coats.coats,
         &mut coats.skins,
-        painting_order(awake.chain(nearest), kinds, warm),
+        painting_order(
+            awake.chain(nearest).chain(
+                (sim::breed::homes::FIRST_HUNT..=sim::breed::homes::FIRST_SMALL[2]).filter(
+                    move |&k| {
+                        laid && (k == sim::breed::homes::FIRST_HUNT
+                            || sim::breed::stand::pick_of(k) > 0)
+                    },
+                ),
+            ),
+            kinds,
+            warm,
+        ),
         &mut meshes,
     );
     // What each slot's stone indicator is doing: swelling and warming
@@ -847,15 +893,12 @@ pub fn place(
     let mut moved = [false; MOST_DRAWN];
     for (body, live) in shown.iter().enumerate() {
         let now = live.map(|l| {
-            let painted = coats.skins[(l.kind as usize).min(ALL - 1)]
+            let painted = coats.skins[skin_kind(l.kind as usize)]
                 .as_ref()
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
-            let grown = (herd.draws(l.kind as usize) && !crate::bredskin::arm_through(&l, &boom))
-                as usize
-                * 2
-                * MAX_PARTS;
+            let grown = herd.draws(skin_kind(l.kind as usize)) as usize * 2 * MAX_PARTS;
             (
                 l,
                 origin,
@@ -872,6 +915,7 @@ pub fn place(
         *n = live.map_or(0, |l| {
             let n = world::boxes(&l, w.frame as i32, origin, into);
             view::wild::fall(&l, &ground, &mut into[..n]);
+            view::wild::spent(&l, &mut into[..n]);
             crate::flash::swell_gland(w, &l, &mut into[..n]);
             n
         });
@@ -939,17 +983,15 @@ pub fn place(
             *visible = Visibility::Hidden;
             continue;
         }
-        let kind = (live.kind as usize).min(ALL - 1);
+        let kind = world::row_of(live.kind as usize).min(ALL - 1);
+        let skin_at = skin_kind(live.kind as usize);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
-        if herd.draws(kind)
-            && !crate::bredskin::arm_through(live, &boom)
-            && !b.name.starts_with("look.stone.")
-        {
+        if herd.draws(skin_at) && !b.name.starts_with("look.stone.") {
             *visible = Visibility::Hidden;
             continue;
         }
-        let skin = coats.skins[kind].as_ref();
+        let skin = coats.skins[skin_at].as_ref();
         // A stone look is the stone's, and swells through a stone windup.
         let stone = live.alive() && b.name.starts_with("look.stone.");
         let swell = match slot {
@@ -993,10 +1035,10 @@ pub fn place(
         if !moved[body] {
             continue;
         }
-        let kind = shown[body].map_or(0, |l| (l.kind as usize).min(ALL - 1));
+        let kind = shown[body].map_or(0, |l| skin_kind(l.kind as usize));
         let seen = shown[body]
             .filter(|l| l.alive() && world::swarm_of(l).is_none())
-            .and_then(|l| coats.skins[(l.kind as usize).min(ALL - 1)].as_ref())
+            .and_then(|l| coats.skins[skin_kind(l.kind as usize)].as_ref())
             .and_then(|skin| Some((skin, skin.head.filter(|&h| h < boxes[body].1)?)));
         let Some((skin, head)) = seen.filter(|(s, _)| !pupil || s.eye.pupil) else {
             *visible = Visibility::Hidden;
@@ -1070,6 +1112,17 @@ pub fn place_slabs(
             scale: Vec3::new(size, size * 0.7, size * 0.9),
         };
         *visible = Visibility::Inherited;
+    }
+}
+
+/// The genome a body's coat is worked out from: the first hunt's quarry's is the
+/// generator's draw (`first_hunt::drawn`), so a gene the hunt needs of its mind
+/// does not move its colour; any other body's is its own.
+pub(crate) fn coat_genome(kind: usize) -> sim::breed::Genome {
+    if kind == sim::breed::homes::FIRST_HUNT && sim::breed::stand::pick_of(kind) == 0 {
+        sim::breed::first_hunt::drawn()
+    } else {
+        *world::genome_of(kind)
     }
 }
 

@@ -221,12 +221,7 @@ fn reach(kinds: &[usize]) {
 
 fn main() {
     let class = arg("--class")
-        .and_then(|n| {
-            sim::class::ALL_CLASSES
-                .iter()
-                .copied()
-                .find(|c| c.name().to_lowercase().contains(&n.to_lowercase()))
-        })
+        .map(|n| hunt::class::named_or_exit(&n))
         .unwrap_or(sim::Class::Champion);
     let kinds: Vec<usize> = match arg("--kind") {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
@@ -272,7 +267,7 @@ fn main() {
         .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect())
         .unwrap_or(vec![24]);
     for kind in kinds {
-        let row = &sim::breed::bred::TABLE[kind];
+        let row = &sim::breed::bred::TABLE[sim::breed::world::row_of(kind)];
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
             for &standoff in &standoffs {

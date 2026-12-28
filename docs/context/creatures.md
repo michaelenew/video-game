@@ -36,7 +36,11 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | Grown skins (one smooth body over the boxes) | BUILT for rows 3, 4, 7, 17, 24, 25, 26, 29, 31; others draw as boxes | [drawing](creatures/drawing.md#grown-skin) |
 | Coats and colour from genes | BUILT | `crates/look/src/brood.rs`, [drawing](creatures/drawing.md) |
 | Sheet and picture tools | BUILT | [drawing](creatures/drawing.md#sheet-and-picture-tools) |
-| Stand any body in daylight with its grown skin | ON BRANCH claude/world-first-hunt | `scripts/stand-line-up.sh` there |
+| Stand any body in daylight with its grown skin (a baked row `U<n>`, a fresh seed `<seed>:<i>`, or `S<n>`): bakes it (0.2 to 0.9 s) then shoots | ON BRANCH claude/world-first-hunt | `./scripts/stand-line-up.sh out.jpg U26 11:3 S05` (`LEN` m, 0 = own size; `GROWN=0` boxes; tiles tagged GROWN SKIN / PAINTED BOXES); `SHOT_STAND*`, Oven `BredStand*`, `crates/sim/src/breed/stand.rs`; how: `contact-sheet-how.md` there |
+| Flesh for any genome: gene `Genome.menace.flesh` (off by default; the 24 rows identical), the frill collar rule (`flesh::collar_plate`, `BredCollar`, `BredCollarRise`, `BredCollarLean`, `BredHeadHeavy`) and fangs (`BredFang`) | ON BRANCH claude/world-first-hunt | `breed/build/flesh.rs`, `tests/flesh.rs` there |
+| Menace genes (`Genome.menace`: narrow trunk, hump, low heavy head, jaw, horns, tusks, spines, beak; off for every baked row) and the taper that draws them pointed | ON BRANCH claude/world-first-hunt | `menace.md`, `look::brood::taper` there |
+| Surface table: 24 open-country bodies `S00`..`S23` chosen by a threat score and a variety key (stance); `PLACES` not grown, no Underfall row moved | ON BRANCH claude/world-first-hunt | `breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`, `tests/surface.rs`, `surface.md` there |
+| Calibration log: every owner judgment and hand tuning of a generated animal, with numbers and the generator-side reading | BUILT, on the line | [calibration.md](../world/creatures/generator/calibration.md) |
 | Magic schools on bodies (8), place themes | BUILT as genes and parts; only stone attacks and is drawn | [design.md](../world/creatures/magic/design.md), [stone.md](../world/creatures/magic/stone.md) |
 | Herds on the Shelf, a two-hunter "run", a scavenging swarm, a dodge-teaching animal (row 30) | BUILT 2026-12-24 | [creatures log](../world/status/creatures.md) |
 | Den mouths as marks animals leave | BUILT (dens only) | [marks.md](../world/creatures/marks.md) |
@@ -54,8 +58,8 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 - **Flesh is a rule, but gated by a hand list.** `Cut::of(g, p)` and `fill` in `breed/build/flesh.rs` flesh ANY genome
   from its stance, diet, jaw, neck, mass and speed; only the gate `worn_by` limits it to the 24 `FLESHED` rows on an
   exact match (size included). So a fresh seed, a cross, or a row rescaled for a sheet is built as plain tubes. Eyes,
-  claws and teeth are a second rule, `game::bred::anatomy_of`, which shows once the head has a muzzle. A `Genome.flesh`
-  gene that lifts the gate (off by default) is being built ON BRANCH `claude/world-first-hunt` (2026-12-27).
+  claws and teeth are a second rule, `game::bred::anatomy_of`, which shows once the head has a muzzle. On branch `claude/world-first-hunt`
+  `Genome.menace.flesh` lifts the gate (off by default), and the stand tool fleshes any body.
 - **Skins are per row too** (`BAKED` in `crates/game/src/bredskin.rs`); any other body draws as painted boxes, so a
   picture of a new genome on the working line does not show what an animal could look like.
 - **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
@@ -65,7 +69,8 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 ## Open streams
 
 - **First small hunt** (one animal, one attack, after the target courses): ON BRANCH claude/world-first-hunt
-  (2026-12-27). Plan only for the hunt itself; holds the stand tool, a parked `Menace` gene and 33:5 grown pictures.
+  (2026-12-27). Plan only for the hunt itself; holds the stand tool, the flesh gene, the menace genes, the surface table and
+  the 33:5 pictures.
   A second attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
 - **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
   built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).
@@ -86,3 +91,9 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 - [coordinator.md](../world/status/coordinator.md): long; grep it.
 - `docs/world/creatures/`: one page per animal and per question; `notes/` holds measurements and spikes,
   `drafts/` blind-reader drafts, `generator/` and `magic/` the generator's documents.
+- **Traps of the stand tool** (ON BRANCH claude/world-first-hunt): one game start per body (about 50 s); swarm kinds draw tiny;
+  a stood body is a first-hunt kind, so only the bake gives it the grown skin; the nine committed `assets/bred/*.bred` came out
+  different when re-baked (stale against the builder); `SHOT_PLACES` needs an explicit y in the Underfall; picks `S08`, `S09`,
+  `U08`, `U09` read as octal in older versions of the script (fixed with `10#`), so older sheets show them as boxes.
+- **Judge a generated animal only from its grown skin** (the owner, 2026-12-27); box sheets (`breedcheck truescale`,
+  `scripts/bred-truescale.py`) are for debugging bodies, never for judging.

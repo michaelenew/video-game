@@ -84,7 +84,7 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
   spot checks (several readers, one narration, the same right answer), downtime and exploration told, numbers
   for fair and punishing, calibration against the owner's ratings and against published figures for other
   games; a second research pass (juice per action, failure and optional rewards, calibration figures, the
-  schools reduced to fewer principles): RUNNING 2026-12-28.
+  schools reduced to fewer principles): WRITTEN 2026-12-28, [`juice-failure-calibration.md`](../design/juice-failure-calibration.md); its eight small next steps are PROPOSED, with the Rig lead.
 - **Backlog from the same answer**: eggs placed in the Underfall and the long-term feeding of morphs; a rented
   machine with a real graphics card for profiling ("me profiling isn't going to scale"); the waterfall hole's
   slow frames ("a hard edge for the backlog"; the Engine lead's unbuilt mend: far surfaces cast no shadows
@@ -142,3 +142,5 @@ course); they are not repeated here.
 | Thrown debris on hits | Ruled out 2026-12-25: the owner found it ugly | [hits](../world/hits/README.md) |
 | Sizing any movement section to the Bulwark | Ruled out (2026-10-20); "not a real class" | `CLAUDE.md` |
 - **Refactoring the hot spots** (one declaration per knob, a course declared in one place, moves per class): QUEUED until after the playtest's feedback, by the owner 2026-12-28; the list is [code-health.md](code-health.md). Includes: the Recruit shares the Champion's `Forms` for its grid state (the fix is a grid state both own, `Mechanic::Bare`) and the mantis habit code keys on the Champion's class number: [plan](../world/first-hour/class-advancement.md).
+
+- **Owner 2026-12-28 (later): a mark where any move touches any surface**, as water splashes do now; and **measure sparse saving** (one saved state, longer replay) against today's save-every-frame before deciding anything. Both QUEUED; words in `intent/feel-and-fun.md` section 8.
