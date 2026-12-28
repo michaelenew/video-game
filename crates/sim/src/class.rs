@@ -144,6 +144,15 @@ impl Class {
         }
     }
 
+    /// **Does this class throw the Champion's weapon grid** (`moves::champion`:
+    /// the string, the air cut, the takeoffs, the Rush's slashes)? The
+    /// Champion, and the Recruit, whose grid is the same with the sword forced
+    /// on it (`moves::recruit`). The one place that says so, so a rule of the
+    /// grid is written for both and neither is an `if`.
+    pub const fn uses_the_grid(self) -> bool {
+        matches!(self, Class::Champion | Class::Recruit)
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Class::Bulwark => "Bulwark",
@@ -201,9 +210,9 @@ impl Class {
     pub fn starting_mechanic(self) -> Mechanic {
         match self {
             Class::Bulwark => Mechanic::Shield(Shield::Held { weight: Fx::ZERO }),
-            // The Recruit's is the Champion's, as a Novice's is today: it is
-            // a Champion's state with one click's worth of it read, until a
-            // mechanic of nothing is declared (`class-advancement.md`).
+            // The Recruit keeps the Champion's `Forms` for now, as a Novice's
+            // body does today; `Mechanic::Bare`, a mechanic of nothing, is
+            // commit 2's (`docs/world/first-hour/class-advancement.md`).
             Class::Champion | Class::Recruit => Mechanic::Forms {
                 form: Form::Sword,
                 rush: 0,

@@ -62,8 +62,10 @@ it (below). A seventh, the **Recruit**, exists as a class that nothing starts as
 - **Dual mage**: two bars (dark and light) plus a curse stacked on bodies. `crates/sim/src/dual.rs`.
 - **Recruit** (`Class::Recruit`, last in the enum, number 6): BUILT 2026-12-28 as a class, used by
   nothing -- no start, label or test world seats one but `crates/sim/tests/recruit_kit.rs`. Its kit
-  is a Novice's today: the stick, a jump, a dodge and one click (the Champion's first cut, its own
-  Oven row copied from the Champion's). On `class::KITTED` (the Oven's tables) and on neither
+  is a Novice's today: the stick, a jump, a dodge and the Champion's whole grid under its own Oven
+  rows (`moves::recruit`, same slot numbers; `Class::uses_the_grid` is the one test of "throws the
+  grid"), reached by the left click with the sword forced by `Carry`. A test holds it frame for frame
+  against a Champion Novice. On `class::KITTED` (the Oven's tables) and on neither
   `ALL_CLASSES` (the wire's three bits), `ROTATION` nor `MOVERS`. Its mechanic is still the
   Champion's `Forms`. The plan and the next four commits:
   [class-advancement](../world/first-hour/class-advancement.md).

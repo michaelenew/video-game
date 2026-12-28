@@ -4467,7 +4467,7 @@ impl World {
                 // as on height. On the same frame as the lift, because they are
                 // one motion: the butt of the spear hits the floor and both
                 // halves of the launch come out of it.
-                if p.class == Class::Champion && kind == moves::champion::POLE_DRIVE {
+                if p.class.uses_the_grid() && kind == moves::champion::POLE_DRIVE {
                     pole_drive_boost(&mut self.players[i], input);
                 }
                 // The Updraft from the floor is a takeoff, and it is worth
@@ -4502,7 +4502,7 @@ impl World {
                 self.reaver_comes_out(i, kind);
             }
             // The Champion's full charges (exploration 0015): the same.
-            if p.class == Class::Champion {
+            if p.class.uses_the_grid() {
                 self.champion_comes_out(i, kind);
             }
             // The Bulwark on three clicks (2026-10-10): the same, for his.
@@ -7880,7 +7880,7 @@ impl World {
     /// momentum is fed as if his own blow had.
     fn feed_the_thrower(&mut self, effect: &Effect, dealt: i32) {
         let owner = effect.owner as usize;
-        if dealt > 0 && owner < MAX_PLAYERS && effect.class == Class::Champion {
+        if dealt > 0 && owner < MAX_PLAYERS && effect.class.uses_the_grid() {
             feed_the_momentum(&mut self.players[owner], Some(effect.slot));
         }
     }
@@ -8107,7 +8107,7 @@ impl World {
 /// He is the class that puts a creature on the floor.
 pub(crate) fn impact(beast: &mut Monster, p: &Player, kind: u8, dealt: i32) {
     use moves::champion as c;
-    if p.class != Class::Champion || dealt <= 0 {
+    if !p.class.uses_the_grid() || dealt <= 0 {
         return;
     }
     let true_link = matches!(p.mechanic, Mechanic::Forms { fury, .. } if fury.true_link);
@@ -8151,7 +8151,7 @@ pub(crate) fn impact(beast: &mut Monster, p: &Player, kind: u8, dealt: i32) {
 /// these cancels the swing rather than taking it.
 fn clashing(p: &Player) -> bool {
     use moves::champion as c;
-    if p.class != Class::Champion {
+    if !p.class.uses_the_grid() {
         return false;
     }
     let heavy = matches!(
@@ -8173,7 +8173,7 @@ fn clashing(p: &Player) -> bool {
 /// `None` for the shoulder, which is no weapon.
 fn feed_the_momentum(p: &mut Player, kind: Option<u8>) {
     use moves::champion as c;
-    if p.class != Class::Champion {
+    if !p.class.uses_the_grid() {
         return;
     }
     let Mechanic::Forms { fury, .. } = &mut p.mechanic else {
@@ -8222,7 +8222,7 @@ fn place_in_string(p: &Player, kind: u8) -> Option<u8> {
 
 /// Is this Champion holding a link at the top of its wind-up?
 fn holding(p: &Player) -> bool {
-    p.class == Class::Champion
+    p.class.uses_the_grid()
         && p.action
             .channelling()
             .is_some_and(|(kind, _)| moves::charge(p.class, kind) == Some(moves::Charge::Heft))
@@ -9976,7 +9976,7 @@ fn step_player(
             if lands_on_the_floor(p.class, kind)
                 && (matches!(
                     p.class,
-                    Class::Elementalist | Class::ShadowReaver | Class::Champion
+                    Class::Elementalist | Class::ShadowReaver | Class::Champion | Class::Recruit
                 ) || slam_from_the_air)
             {
                 p.action = Action::Active {
@@ -10690,7 +10690,7 @@ fn jump_off_the_wall(p: &mut Player, jump: Fx, input: Input, moves: bool) {
 /// with a move that does not.
 fn clicked_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     match p.class {
-        Class::Champion => champion_move(p, input),
+        Class::Champion | Class::Recruit => champion_move(p, input),
         Class::DualMage => dual_move(p, input),
         Class::BloodMage => blood_move(p, input),
         // The Reaver breaks it a third way: right click sends the shadow. It is
@@ -10733,9 +10733,6 @@ fn clicked_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
         // And on three clicks since 2026-10-10, the last of the six: see
         // `bulwark_move`. No class is on the shared grammar any more.
         Class::Bulwark => bulwark_move(p, input),
-        // The Recruit has one click: the left button is the cut, on the floor
-        // and off it, and no other button is anything.
-        Class::Recruit => input.has(Input::LEFT).then_some(moves::recruit::SWORD),
     }
 }
 
@@ -10904,7 +10901,7 @@ fn elementalist_takeoff(class: Class, kind: u8) -> bool {
 /// floor and the Air bolt off it, since her special went to middle click.
 fn keyed_q(p: &Player) -> Option<u8> {
     match p.class {
-        Class::Champion => None,
+        Class::Champion | Class::Recruit => None,
         // The weak push on the floor and off it, like `E`'s strong one: the
         // Air bolt it threw in the air read as something else at the moment a
         // push was wanted (2026-10-09, from play), and is unbound for now.
@@ -11120,8 +11117,7 @@ fn waits_for_the_floor(p: &Player, kind: u8) -> bool {
 
 /// The moves whose active frames begin on the frame the feet arrive.
 fn lands_on_the_floor(class: Class, kind: u8) -> bool {
-    (class == Class::Champion
-        && matches!(kind, moves::champion::METEOR | moves::champion::SHOCKWAVE))
+    (class.uses_the_grid() && matches!(kind, moves::champion::METEOR | moves::champion::SHOCKWAVE))
         || (class == Class::Elementalist && kind == moves::elementalist::LANDFALL)
         || (class == Class::Bulwark && kind == SLOT_COMMITTED)
         || (class == Class::ShadowReaver && kind == moves::reaver::PLUNGE)
@@ -11521,7 +11517,7 @@ fn champion_weapon(p: &Player) -> Option<u8> {
 /// button. See `moves::champion::link`.
 fn champion_move(p: &Player, input: Input) -> Option<u8> {
     use moves::champion as c;
-    if p.class != Class::Champion {
+    if !p.class.uses_the_grid() {
         return None;
     }
     let weapon = champion_weapon(p)?;
@@ -11637,7 +11633,7 @@ fn refresh_the_rise(p: &mut Player) {
 /// attack, from where he is. Added 2026-10-05, from play: a click a few frames
 /// after jump threw it from a metre up, over the heads it was meant for.
 fn rise_from_the_floor(p: &mut Player, kind: u8, scene: &Scene) {
-    if p.class != Class::Champion || p.grounded || !moves::champion::is_takeoff(kind) {
+    if !p.class.uses_the_grid() || p.grounded || !moves::champion::is_takeoff(kind) {
         return;
     }
     let Mechanic::Forms { lifted, .. } = p.mechanic else {
@@ -11672,7 +11668,7 @@ fn rise_out_of_a_swing(
     scene: &Scene,
 ) {
     use moves::champion as c;
-    if p.class != Class::Champion || !pressed_space || !p.grounded || p.aboard() {
+    if !p.class.uses_the_grid() || !pressed_space || !p.grounded || p.aboard() {
         return;
     }
     let Action::Startup { kind, left } = p.action else {
@@ -11722,7 +11718,7 @@ fn champion_takeoff_window(p: &Player) -> u16 {
 /// It can only ever be open around a real jump: standing on the floor with the
 /// jump button down *is* jumping, on the frame you are free to.
 fn arm_takeoff(p: &mut Player, input: Input) {
-    if p.class != Class::Champion || !p.grounded || !jump_pressed(p, input) {
+    if !p.class.uses_the_grid() || !p.grounded || !jump_pressed(p, input) {
         return;
     }
     if let Mechanic::Forms { takeoff, .. } = &mut p.mechanic {
@@ -11752,7 +11748,7 @@ fn arm_takeoff(p: &mut Player, input: Input) {
 /// setting them equal turns it off -- see `tuning::chain_cancel_swapped`.
 fn chain_cancel(p: &mut Player) {
     use moves::champion as c;
-    if p.class != Class::Champion {
+    if !p.class.uses_the_grid() {
         return;
     }
     let Action::Recovery { kind, left } = p.action else {
@@ -11778,7 +11774,7 @@ fn chain_cancel(p: &mut Player) {
         return;
     };
     let m = moves::get(p.class, kind);
-    if m.recovery.saturating_sub(left) < recovery_owed(kind, next != c::weapon(kind)) {
+    if m.recovery.saturating_sub(left) < recovery_owed(p.class, kind, next != c::weapon(kind)) {
         return;
     }
     // Free rather than straight into the next link: the ordinary input path is
@@ -11857,20 +11853,21 @@ fn may_cancel(p: &Player) -> bool {
     };
     c::in_string(kind)
         && chain < c::DEPTH
-        && moves::get(p.class, kind).recovery.saturating_sub(left) >= recovery_owed(kind, true)
+        && moves::get(p.class, kind).recovery.saturating_sub(left)
+            >= recovery_owed(p.class, kind, true)
 }
 
 /// How much of a connected link's recovery is served before the next link may
 /// start: a share of its own, smaller into a `swapped` weapon. The one
 /// statement of it -- [`chain_cancel`] cuts the recovery here, and the tempo
 /// bar draws its marks here (`tempo`).
-fn recovery_owed(kind: u8, swapped: bool) -> u16 {
+fn recovery_owed(class: Class, kind: u8, swapped: bool) -> u16 {
     let share = if swapped {
         t::chain_cancel_swapped()
     } else {
         t::chain_cancel_repeated()
     };
-    (moves::get(Class::Champion, kind).recovery as u32 * share as u32 / 100) as u16
+    (moves::get(class, kind).recovery as u32 * share as u32 / 100) as u16
 }
 
 /// Cut the **Fire carpet's** recovery short into whatever she throws next.
@@ -12009,7 +12006,7 @@ fn cancel_into_a_push(
 /// is not a Champion swinging one of the nine. Blocked and parried hits do not
 /// count: see [`chain_cancel`].
 fn confirm_chain(p: &mut Player, blocked: bool) {
-    if p.class != Class::Champion || blocked {
+    if !p.class.uses_the_grid() || blocked {
         return;
     }
     let Some(kind) = p.action.attack_kind() else {
@@ -12073,7 +12070,7 @@ fn advance_chain(p: &mut Player, kind: u8) {
 /// chain it is part of, and to the dash underneath it.
 fn begin_champion(p: &mut Player, kind: u8) {
     use moves::champion as c;
-    if p.class != Class::Champion {
+    if !p.class.uses_the_grid() {
         return;
     }
     let Mechanic::Forms { rush, rush_vel, .. } = p.mechanic else {
@@ -12424,7 +12421,7 @@ fn champion_fan_boost(p: &mut Player, input: Input) {
     let Some(kind) = p.action.attack_kind() else {
         return;
     };
-    if p.class != Class::Champion || kind != moves::champion::AIR_SPEAR {
+    if !p.class.uses_the_grid() || kind != moves::champion::AIR_SPEAR {
         return;
     }
     let (ax, az) = input.move_axis();
@@ -12680,7 +12677,7 @@ fn attack_step(p: &Player) -> Option<V3> {
 /// The bank clears itself the moment the action is anything else, so it cannot
 /// be carried from one finisher into the next.
 fn bank_the_leap(p: &mut Player, pressed_space: bool) {
-    if p.class != Class::Champion {
+    if !p.class.uses_the_grid() {
         return;
     }
     let deciding = matches!(
@@ -12699,7 +12696,7 @@ fn bank_the_leap(p: &mut Player, pressed_space: bool) {
 /// lift the attacker takes. One function so a retune cannot make the launch
 /// bigger without the Champion following it.
 fn going_up_with_them(p: &Player, kind: u8) -> bool {
-    p.class == Class::Champion
+    p.class.uses_the_grid()
         && kind == moves::champion::EARTHBREAKER
         && matches!(
             p.mechanic,
@@ -12889,7 +12886,7 @@ fn asked_ability(p: &Player, input: Input) -> Option<u8> {
 fn begin_ability(p: &mut Player, kind: u8) {
     match p.class {
         // The weapon in hand, and the chain it ends.
-        Class::Champion => begin_champion(p, kind),
+        Class::Champion | Class::Recruit => begin_champion(p, kind),
         // The Twin lance takes nothing from her but the frames: no bar, no
         // hop, no strike primed or spent by it. Its cost and its unlocking are
         // for later (`docs/design/kits/dual-mage.md`).
@@ -13446,7 +13443,7 @@ const fn channel_button(class: Class, kind: u8) -> u16 {
             _ => {}
         }
     }
-    if matches!(class, Class::Champion) {
+    if class.uses_the_grid() {
         return match moves::champion::weapon(kind) {
             moves::champion::SWORD => Input::LEFT,
             moves::champion::HAMMER => Input::MIDDLE,
@@ -13543,7 +13540,7 @@ fn lock_aim(p: &mut Player, who: usize, kind: u8, input: Input, scene: &Scene) {
 /// arm's length, its line would climb from the chest to a point an arm's
 /// length off the eye and fly over everybody's head.
 fn aimed_reach(class: Class, kind: u8) -> Fx {
-    if class == Class::Champion && kind == moves::champion::CRESCENT {
+    if class.uses_the_grid() && kind == moves::champion::CRESCENT {
         t::crescent_reach()
     } else {
         moves::get(class, kind).reach
@@ -13790,7 +13787,7 @@ fn arm_aerial(p: &mut Player, kind: u8, input: Input) {
     // Its hammer is the committed one and its spear pays for the shove by
     // having to connect first -- see the fan's boost in `advance`.
     let fast = kind == SLOT_POKE
-        || (p.class == Class::Champion && kind == moves::champion::AIR_SWORD)
+        || (p.class.uses_the_grid() && kind == moves::champion::AIR_SWORD)
         // The Elementalist's air row has its own cheap button, and it is the
         // same button: left click. The Air bolt is the thing she throws
         // constantly up there, so it is the one that gets to be part of moving
@@ -15367,7 +15364,7 @@ fn separate_bodies(players: &mut [Player; MAX_PLAYERS], present: usize) {
     // stopping at the first body is the dash ending at the thing it was cut
     // through. They are set apart when the dash ends.
     let through = |p: &Player| {
-        (p.class == Class::Champion
+        (p.class.uses_the_grid()
             && p.action.attack_kind() == Some(moves::champion::THOUSAND_CUTS)
             && rushing(p).is_some())
             || (p.haul > 0 && p.class == Class::DualMage && dual::veiled(p))
@@ -16831,7 +16828,7 @@ impl World {
         }
         // A Champion's finisher's effect staggers by the momentum it spent,
         // which it carries in `banked` (exploration 0015).
-        if dealt > 0 && effect.class == Class::Champion && effect.banked > 0 {
+        if dealt > 0 && effect.class.uses_the_grid() && effect.banked > 0 {
             let spent = effect.banked.clamp(0, 100) as u8;
             stagger_by_the_spend(&mut self.players[victim], m.hitstun, spent);
         }
@@ -17077,7 +17074,7 @@ impl World {
             beast.take_control(effect.control());
             // The Champion's full charges weigh on it like his blows do, and
             // the Meteor's crater knocks it off its feet (exploration 0015).
-            if effect.class == Class::Champion && (effect.owner as usize) < MAX_PLAYERS {
+            if effect.class.uses_the_grid() && (effect.owner as usize) < MAX_PLAYERS {
                 impact(
                     &mut beast,
                     &self.players[effect.owner as usize],

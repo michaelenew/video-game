@@ -519,6 +519,40 @@ impl Move {
 //
 // `cargo run -p sim --bin frametable` prints the current values.
 
+/// The Champion's moves' names, which the Recruit's grid shares (its Oven rows
+/// are keyed by class and name, so they are still its own).
+pub(crate) const CHAMPION_NAMES: &[&str] = &[
+    "Sword",
+    "Hammer",
+    "Spear",
+    "Backcut",
+    "Uproot",
+    "Skewer",
+    "Upcut",
+    "Earthbreaker",
+    "Whirl",
+    "Air sword",
+    "Air hammer",
+    "Air spear",
+    "Rush slash",
+    "Rush sweep",
+    "Rush stab",
+    "Rising cut",
+    "Uppercut",
+    "Pole drive",
+    "Pole vault",
+    // The full charges (exploration 0015): a link held to full, the first
+    // two links' and then the third's -- the grand finishers.
+    "Crescent",
+    "Shockwave",
+    "Repel",
+    "Thousand Cuts",
+    "Meteor",
+    "Heaven-piercer",
+    // His ability, on no button: `moves::ability`.
+    "Bear",
+];
+
 /// Every class's moves, in slot order: poke, committed, special, and then
 /// whatever else that class has.
 ///
@@ -559,37 +593,7 @@ pub(crate) const NAMES: [&[&str]; 7] = [
     // point: hit one is any of the first three, hit two is any of the second
     // three, hit three is any of the last, and nothing says the three have to
     // be the same weapon.
-    &[
-        "Sword",
-        "Hammer",
-        "Spear",
-        "Backcut",
-        "Uproot",
-        "Skewer",
-        "Upcut",
-        "Earthbreaker",
-        "Whirl",
-        "Air sword",
-        "Air hammer",
-        "Air spear",
-        "Rush slash",
-        "Rush sweep",
-        "Rush stab",
-        "Rising cut",
-        "Uppercut",
-        "Pole drive",
-        "Pole vault",
-        // The full charges (exploration 0015): a link held to full, the first
-        // two links' and then the third's -- the grand finishers.
-        "Crescent",
-        "Shockwave",
-        "Repel",
-        "Thousand Cuts",
-        "Meteor",
-        "Heaven-piercer",
-        // His ability, on no button: `moves::ability`.
-        "Bear",
-    ],
+    CHAMPION_NAMES,
     // Shadow Reaver -- two bodies. Options are a function of the line between
     // them, and the line always exists: the shadow is never nowhere.
     //
@@ -726,8 +730,8 @@ pub(crate) const NAMES: [&[&str]; 7] = [
         // Her ability, on no button: `moves::ability`.
         "Twin lance",
     ],
-    // Recruit -- the one cut, on left click: see [`recruit`].
-    &["Sword"],
+    // Recruit -- the Champion's grid under its own rows: see [`recruit`].
+    CHAMPION_NAMES,
 ];
 
 /// The slots every class has: poke, committed, special. Two classes have more.
@@ -1110,21 +1114,20 @@ pub mod bulwark {
 }
 
 // ---------------------------------------------------------------------------
-// The Recruit's one
+// The Recruit's grid
 // ---------------------------------------------------------------------------
 
-/// **The Recruit's move list: one click** (`docs/world/first-hour/class-advancement.md`).
-/// The stick, a jump and a dodge are every fighter's and are not moves; the one
-/// thing a Recruit throws is the Champion's sword's first cut, at the numbers the
-/// Champion's own has (the Oven's `Recruit.Sword` row begins as a copy of
-/// `Champion.Sword`), on the left click and nothing else. What a Novice has
-/// today is that cut by a remap in `salvage::Carry::press`; this is the same
-/// cut declared where a kit is.
+/// **The Recruit's move list** (`docs/world/first-hour/class-advancement.md`):
+/// the Champion's grid, slot for slot -- the string, the air cut, the takeoffs --
+/// of which a Recruit's hands reach the sword's, because its one button is the
+/// left click and the weapon is forced to the sword (`salvage::Carry::press`
+/// forces it today). Its own table, so its numbers are its own: the Oven's
+/// `Recruit.<move>` rows begin as copies of the Champion's and are tuned apart
+/// from them. The slot numbers are the Champion's (`champion`), so the one grid
+/// code reads either class's (`Class::uses_the_grid`).
 pub mod recruit {
-    /// The cut: the left click.
-    pub const SWORD: u8 = 0;
-
-    pub const COUNT: usize = 1;
+    /// How many slots: the Champion's, so their numbers are the same.
+    pub const COUNT: usize = super::champion::COUNT;
 }
 
 // ---------------------------------------------------------------------------
@@ -1729,7 +1732,12 @@ pub const fn clicks(class: Class) -> [Click; 3] {
             thrown(class, dual::CHAIN, "on self"),
             thrown(class, dual::LIGHT_AUTO, "on ground"),
         ],
-        C::Recruit => [thrown(class, recruit::SWORD, "a cut"), NO_CLICK, NO_CLICK],
+        // Left is the sword, and the other two buttons are nothing.
+        C::Recruit => [
+            thrown(class, champion::SWORD_GROUND, "wide cut"),
+            NO_CLICK,
+            NO_CLICK,
+        ],
         C::Bulwark => [
             thrown(class, SLOT_POKE, "quick poke"),
             thrown(class, SLOT_COMMITTED, "spends weight"),
@@ -1874,7 +1882,7 @@ const _: () = {
     let mut i = 0;
     while i < crate::class::KITTED.len() {
         let class = crate::class::KITTED[i];
-        assert!(matches!(class, Class::Champion) || slots(class) <= LOCKED_SLOTS);
+        assert!(class.uses_the_grid() || slots(class) <= LOCKED_SLOTS);
         i += 1;
     }
 };
@@ -1904,7 +1912,7 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
     match class {
         // The grid in `champion`: the button is the weapon, the row is the
         // situation -- and the first three rows are one chain.
-        Class::Champion => match slot {
+        Class::Champion | Class::Recruit => match slot {
             0 => "LMB",
             1 => "MMB",
             2 => "RMB",
@@ -2041,7 +2049,6 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             5 => "Space+MMB",
             _ => "Space+RMB",
         },
-        Class::Recruit => "LMB",
     }
 }
 
@@ -2073,7 +2080,7 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
         // and the spear sweeps its fan flat around the aim; and a Rush slash is
         // thrown at a line of people you are running through, which is a
         // horizontal cut by definition.
-        Class::Champion => match kind {
+        Class::Champion | Class::Recruit => match kind {
             // **Corner to corner, and the two openers mirror each other.** The
             // sword owns the diagonal: down from the right shoulder, back down
             // from the left, and the finisher up the same line the first one
@@ -2235,7 +2242,6 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
             _ => Shape::Cylinder,
         },
         // The Champion's first cut, corner to corner (`champion::SWORD_GROUND`).
-        Class::Recruit => Shape::Swing(Plane::Diagonal(Hand::Right)),
     }
 }
 
@@ -2267,7 +2273,7 @@ pub const fn hand(class: Class, kind: u8) -> crate::aim::Hand {
         // with both hands, so the grip is the body's own centre line -- and the
         // jab coming out of a shoulder instead is most of why it reads as a
         // poke rather than as a short version of the lunge it replaced.
-        Class::Champion if kind == champion::SPEAR_GROUND => Hand::Right,
+        Class::Champion | Class::Recruit if kind == champion::SPEAR_GROUND => Hand::Right,
         _ => Hand::Centre,
     }
 }
@@ -2337,7 +2343,7 @@ pub const fn charge(class: Class, kind: u8) -> Option<Charge> {
         Class::Elementalist if kind == crate::state::SLOT_COMMITTED => Some(Charge::Crack),
         Class::Elementalist if kind == elementalist::AIR_BALL => Some(Charge::Gather),
         Class::DualMage if dual::is_a_long_hold(kind) => Some(Charge::TapOrHold),
-        Class::Champion if champion::holdable(kind) => Some(Charge::Heft),
+        Class::Champion | Class::Recruit if champion::holdable(kind) => Some(Charge::Heft),
         _ => None,
     }
 }
@@ -2429,7 +2435,7 @@ pub const fn puts_out(class: Class, kind: u8) -> Option<crate::effects::EffectKi
             blood::OF_THORNS => Some(E::Thorns),
             _ => None,
         },
-        Class::Champion => match kind {
+        Class::Champion | Class::Recruit => match kind {
             champion::CRESCENT => Some(E::Crescent),
             champion::SHOCKWAVE | champion::METEOR => Some(E::Shockwave),
             champion::THOUSAND_CUTS => Some(E::Cuts),
