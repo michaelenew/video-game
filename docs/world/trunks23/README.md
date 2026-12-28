@@ -165,6 +165,9 @@ and bark should run between the pieces so that they read as one tree's growth, n
 - **Pod A**, at the end of the crown limb (-148, 560, y 68): 17 s, up to 235 m. Reaches the course's stones toward the Lip (-75, 375: 200 m),
   the shore a little short in water, or the middle of the lake (0, 600: 155 m).
 - **Pod B**, under the low limb (-166, 592, y 47): 12 s, up to 165 m, to the mid-lake stones (-25, 550: 150 m). The halfway reward.
+- **Pod C**, low over the long root's nose (-104.5, 635.6, y 4.2, 3.5 m over its floor; 2026-12-28): the first pod a player meets. A
+  jump from the floor takes it; a glide west comes down on the root's ramp 6 m on (x -111, y 2.6 to 3.0), a few seconds and nothing
+  gained. It hangs by the fork's tip in the drawing (the nearest, 70 m off). The owner: the pods were hard to figure out.
 - A taken pod grows back in 10 s. It does not come back up: the way up is the root.
 
 The reaches are arithmetic from the two speeds; whether the stones named are clear of the fall's curtain, which pushes a body down, is not
@@ -177,7 +180,7 @@ A glide is a state with a clock in the World snapshot.
 | field | where | bytes |
 | --- | --- | --- |
 | `glide: u16`, frames held, 0 is none (and which pod's speeds, if they ever differ) | per `Player` | 2 |
-| `pods: [u16; 2]`, frames until each grows back | `World` | 4 |
+| `pods: [u16; 3]`, frames until each grows back | `World` | 6 |
 
 `World` is 25,744 bytes of a 26,624 cap, `Player` 736: room. **Nothing new goes into `World::shift`**: the glide uses the player's own
 position and velocity, and the pods' hanging places are a fixed table (as updraft vents are), not snapshot. If a pod ever hangs in the valley

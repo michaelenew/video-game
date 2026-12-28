@@ -27,8 +27,15 @@ use crate::{DT, water};
 
 /// Where the hands take each pod, centimetres of the map `(x, height, z)`: A
 /// off the end of the crown limb's fork (`underfall::root::LIMBS`), the view;
-/// B off the end of the low limb, past where the way up leaves it.
-pub const PODS: [(i32, i32, i32); 2] = [(-11810, 6620, 59850), (-12644, 4590, 54900)];
+/// B off the end of the low limb, past where the way up leaves it; C low over
+/// the nose of the long root, where the way up starts (3.5 m over its floor):
+/// the first jump into one costs nothing, and its glide comes down on the
+/// root's ramp.
+pub const PODS: [(i32, i32, i32); 3] = [
+    (-11810, 6620, 59850),
+    (-12644, 4590, 54900),
+    (-10450, 420, 63560),
+];
 /// Frames until each pod is back: nought is ripe.
 pub type Pods = [u16; PODS.len()];
 /// The clock of a pod that is not there and does not grow.

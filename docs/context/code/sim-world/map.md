@@ -28,7 +28,7 @@ A drift is a box whose place is a function of the frame number. A vent is an upd
 | Drift tables | `arena/{wood,spire,heights,stages,kilnworks}.rs`, `arena/hills/`, `underfall/{course,seam}.rs`, `shelf/kit.rs` | Put on a map through `Atlas::drifts`; a versus stage's through `versus::drifts`. |
 | Vent type and lookup | `valley.rs`: `Vent`, `vents`, `vent_at`, `vent_on`, `vent_middle` | A place lists its vents in `valley::Place::vents`; a stage in `versus::Stage::vents`. |
 | Ridden slabs and light that catches a faller | `catch.rs` (700 lines) | [climb22](../../../world/climb22/README.md) |
-| Glide pods | `glide.rs` (150 lines) | Two pods hang on great trunk limbs (`PODS`, `LAID` = true); drawn by a stopgap (`game/src/pod_stopgap.rs`). [trunks23](../../../world/trunks23/README.md) |
+| Glide pods | `glide.rs` (150 lines) | Three pods hang (two on great trunk limbs, one low over the long root) (`PODS`, `LAID` = true); drawn by a stopgap (`game/src/pod_stopgap.rs`). [trunks23](../../../world/trunks23/README.md) |
 
 ## The valley (`valley.rs`, `valley/`)
 
