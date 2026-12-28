@@ -176,6 +176,18 @@ export const menuOf = (page, name, errors, step) => {
       await frames(5);
     },
     pace,
+    // **Let go of the page's garbage** (2026-12-28): a world's files arrive as
+    // buffers the page copies into the game and drops, and Chrome collects them
+    // late when memory is plentiful -- the renderer measured 1.4-1.8 GB in a
+    // world and 1.1-1.4 GB with the garbage collected; on a slow machine, with
+    // frames of ten seconds, it climbed to 3 GB and the page died at 5.5 GB.
+    // Collected after every way out, a smoke holds what the game holds.
+    collect: async () => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('HeapProfiler.enable').catch(() => {});
+      await cdp.send('HeapProfiler.collectGarbage').catch(() => {});
+      await cdp.detach().catch(() => {});
+    },
     shot: async (path) => {
       if (!drawn) return;
       await pace(`before ${path}`);

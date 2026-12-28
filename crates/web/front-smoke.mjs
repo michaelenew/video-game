@@ -39,6 +39,7 @@ const leave = async (n, name) => {
   if (n === 2) await shot(`${n}-${name}-sure`);
   await hand.press('Yes, to the main menu');
   await hand.sees('Story');
+  await hand.collect();
   console.log(`  back at the main menu: the browser holds ${resident()} MB`);
 };
 await hand.press('Story');
