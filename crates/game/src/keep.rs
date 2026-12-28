@@ -282,9 +282,11 @@ pub fn setup(
             Some(c) if look.armour.rgb == crate::species::NO_BODY.rgb => [c.body; 3],
             _ => [look.armour, look.breakable, look.weak],
         };
-        body.push(paint(&mut materials, b, 0.0, 0.0));
-        limb.push(paint(&mut materials, l, 0.0, 0.0));
-        head.push(paint(&mut materials, h, 0.0, 0.0));
+        // Lifted and lit a little from inside (2026-12-28): the little guy
+        // at heel was a black shape in the Underfall's dusk.
+        body.push(paint(&mut materials, b, 0.3, 0.14));
+        limb.push(paint(&mut materials, l, 0.3, 0.14));
+        head.push(paint(&mut materials, h, 0.3, 0.14));
         // Every egg the one vivid colour, whatever laid it -- a creature's
         // own colour is often a stone's -- with a band of its creature's
         // beneath (`EGG_SHELL`).

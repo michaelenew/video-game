@@ -727,7 +727,6 @@ impl Kept {
         }
         // The world's own rule, on a copy: what the frame that carries the
         // word will do.
-        let was_free = self.free(w);
         let mut ghost = seat;
         let Some(meal) = ghost.eat_slot(i, w.frame.wrapping_add(1)) else {
             return Err(declined("no_item", format!("no item {}", i + 1), ""));

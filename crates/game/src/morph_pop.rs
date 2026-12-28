@@ -88,7 +88,6 @@ pub fn setup(
         TextLayout::new_with_justify(JustifyText::Center),
         crate::typeface::SHADOW,
         Callout,
-        crate::voice::Hushed,
     ));
 }
 

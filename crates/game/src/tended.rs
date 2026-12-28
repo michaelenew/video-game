@@ -211,8 +211,7 @@ pub fn place(
         return;
     };
     let t = time.elapsed_secs();
-    let (w, free) = (&sim.cur, k.free(&sim.cur));
-    let seat = k.seat(w);
+    let free = k.free(&sim.cur);
     for (slot, mut tr, mut vis, mut mesh, mut mat) in lying.iter_mut() {
         let Some(&(item, at)) = k.ground.get(slot.0) else {
             *vis = Visibility::Hidden;
