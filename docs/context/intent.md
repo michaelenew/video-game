@@ -28,6 +28,9 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The camera pulls in as the eye nears the floor, not at an angle** (2026-12-27): "it doesn't pull in at 0 degrees
   but as the camera itself gets close to the floor. The intent is that the camera never is inside the floor, but it
   is still possible to look up." ON BRANCH `claude/world-engine`: [engine/camera.md](engine/camera.md).
+- **Code quality is isolation first, then self-documentation; stale prose is a bug; the core is an engine the game
+  is built on** (2026-12-27). The owner's words and what follows from them: [code-health.md](code-health.md).
+- **Someone owns operational efficiency, or everyone does** (2026-12-27): [code-health.md](code-health.md).
 - **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
   then adjusted. See [places](places.md).
 - **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn
@@ -103,6 +106,17 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
 
+- **THE OBJECTIVE (2026-12-27): "We need the first hour of gameplay complete and tight, that is our objective right
+  now, and everything including and after the 'recruit...' is the first hour of gameplay."** What is paused is only
+  the intro scene, "as in everything before 'recruit, you're alive. Good'". "The class choice is after that, as is
+  the monster under the underfall that is part of gameplay."
+- **The recruit is its own class** (2026-12-27): "The recruit is its own class, otherwise this turns to spaghetti.
+  Code and concept need to be 1:1, and the game needs a proper system for changing one class to another (class
+  advancement is this, the progression is not arbitrary)."
+- **Room on the network for more classes** (2026-12-27): "Add a little extra room in the network for classes. It
+  will be needed when and if we tackle subclasses." OWED by the engine seat ([engine/open-work.md](engine/open-work.md)).
+- **The class is chosen at the top of the waterfall** (2026-12-27): "Yes I do want class choice at the top of the
+  waterfall".
 - **THE CURRENT GOAL (2026-12-27): the first hunt and the training courses, then playtest.** "let's get the first
   hunt and the first few training courses done ... then I think we can reasonably turn it loose for playtest to see
   how it lands, so we've got the intro to the classes and the first of the core cycle of the hunts in place."

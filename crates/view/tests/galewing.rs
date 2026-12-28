@@ -108,12 +108,26 @@ fn the_drawn_eye_is_the_aiming_eye_looking_up() {
     let at = spot(&w);
     for degrees in [10.0f32, 40.0, 70.0] {
         let pitch = degrees.to_radians();
-        let drawn = settled(&w, at, pitch, true, false);
         let aimed = aiming_eye(&w, at, pitch);
+        // The land alone: one point.
+        let alone = settled(&w, at, pitch, false, false);
         assert!(
-            near(drawn.eye, aimed, 0.02),
+            near(alone.eye, aimed, 0.02),
             "on the plateau at {degrees} degrees up the drawn eye is {:?} and the \
              aiming eye {aimed:?}",
+            alone.eye
+        );
+        // With the creature there too: the arm is let out of the head looking
+        // up (2026-12-27), so the drawn eye is lifted over the creature's back
+        // if it is under it, which the aimed eye, made of the land, is not.
+        // Never lower, and never off the line sideways.
+        let drawn = settled(&w, at, pitch, true, false);
+        assert!(
+            drawn.eye[1] >= aimed[1] - 0.02
+                && (drawn.eye[0] - aimed[0]).abs() < 0.02
+                && (drawn.eye[2] - aimed[2]).abs() < 0.02,
+            "on the plateau at {degrees} degrees up with the creature the drawn eye is {:?} \
+             and the aiming eye {aimed:?}",
             drawn.eye
         );
     }

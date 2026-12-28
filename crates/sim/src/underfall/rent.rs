@@ -408,11 +408,14 @@ pub fn rent_of_row(z_cm: i32, holes: &[(i32, i32)]) -> Vec<(i32, i32)> {
 /// How near, in centimetres, a rent's end and a hole's are one edge.
 const SNAP: i32 = 450;
 
+/// `z` from and to, and the hole's spans along `x` in that row.
+pub type TornRow = (i32, i32, Vec<(i32, i32)>);
+
 /// **A row of the torn rim**: `z` from and to, and the hole's `x` spans in it,
 /// west to east, all in centimetres. The ends are about a quarter
 /// of a metre apart, so no box cut to them is thinner than 24 cm, and rock narrower than a metre
 /// between two spans is left out (a rim to hang from with nowhere to stand).
-pub fn torn_rows() -> Vec<(i32, i32, Vec<(i32, i32)>)> {
+pub fn torn_rows() -> Vec<TornRow> {
     let mut out = Vec::new();
     let mut z = TORN_Z * 100;
     for deep in ROWS.iter().cycle() {

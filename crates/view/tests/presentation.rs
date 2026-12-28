@@ -652,52 +652,80 @@ fn the_crosshair_rides_just_above_the_head_at_level() {
 }
 
 #[test]
-fn aiming_up_hands_over_to_the_fighters_own_eyes() {
-    // Above the horizon the camera walks into the fighter and is theirs by the
-    // handover angle, so a skillshot aimed at the sky follows the line the
-    // crosshair draws rather than one parallel to it.
+fn aiming_up_standing_the_camera_stays_out_as_far_as_the_floor_lets_it() {
+    // **Changed 2026-12-27** (the owner: "the camera never is inside the floor,
+    // but it is still possible to look up"). Above the horizon the camera used
+    // to walk into the fighter and be theirs by the handover angle. Standing, it
+    // now stays out in third person, shortening only as far as keeps the eye off
+    // the floor under it -- so the rig has not gone first-person anywhere in
+    // the range, and the eye is out of the head until the floor leaves no room.
     let z = zones();
     assert_eq!(
         settled(0.0).0.first_person,
         0.0,
         "the handover had already started at the horizon"
     );
-    let mut last = 0.0;
+    let head = sim::tuning::body_height().to_f32_for_render();
     for step in 1..=8 {
-        let now = settled(step as f32 / 8.0 * z.head_lock).0.first_person;
+        let pitch = step as f32 / 8.0 * z.head_lock;
+        let (f, at) = settled(pitch);
+        assert_eq!(f.first_person, 0.0, "handed over at step {step}");
+        let off = ((f.eye[0] - at[0]).powi(2)
+            + (f.eye[1] - at[1] - head).powi(2)
+            + (f.eye[2] - at[2]).powi(2))
+        .sqrt();
         assert!(
-            now >= last - 0.001,
-            "the handover went backwards at step {step}"
+            off > 3.0,
+            "the eye is only {off:.2} m from the head at step {step}"
         );
-        last = now;
     }
-    assert_eq!(last, 1.0, "the eye never arrived at the fighter");
-    assert_eq!(
-        settled(z.up_limit).0.first_person,
-        1.0,
-        "the eye left the fighter again further up"
+    // Looking all the way up there is little room under the eye, but it is
+    // still off the floor.
+    let (f, at) = settled(z.up_limit);
+    assert!(
+        f.eye[1] >= at[1] + 0.25,
+        "the eye is in the floor looking straight up"
     );
 }
 
 #[test]
-fn the_handed_over_eye_is_on_the_line_the_ability_travels() {
-    // The reason that zone exists. Past the handover the sphere has shrunk onto
-    // the fighter's own head and stays there, so a shot aimed at the sky
-    // follows the line the crosshair draws rather than one parallel to it.
-    //
-    // The head, and not the point abilities actually come out of: those are a
-    // little lower, and the rig is deliberately not splitting the difference.
+fn the_eye_looking_up_is_on_the_line_the_ability_travels() {
+    // The reason the zones centre the sphere on the head: the line the
+    // crosshair draws passes through the fighter's head at every distance the
+    // eye is let out to, so a shot aimed at the sky follows that line rather
+    // than one parallel to it. (It used to be that the eye was on the head's
+    // own small sphere; now it is let out, and the line is what stays.)
     let z = zones();
     let (f, at) = settled(z.head_lock * 1.5);
     let head = sim::tuning::body_height().to_f32_for_render();
-    let off = ((f.eye[0] - at[0]).powi(2)
-        + (f.eye[1] - at[1] - head).powi(2)
-        + (f.eye[2] - at[2]).powi(2))
-    .sqrt();
+    let h = [at[0], at[1] + head, at[2]];
+    let d = [
+        f.look_at[0] - f.eye[0],
+        f.look_at[1] - f.eye[1],
+        f.look_at[2] - f.eye[2],
+    ];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    let v = [h[0] - f.eye[0], h[1] - f.eye[1], h[2] - f.eye[2]];
+    let cross = [
+        v[1] * d[2] - v[2] * d[1],
+        v[2] * d[0] - v[0] * d[2],
+        v[0] * d[1] - v[1] * d[0],
+    ];
+    let off = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt() / len;
+    // The eye is raised off the floor rather than brought in (`Eye bubble, may
+    // rise this far`), which carries the head a little *below* the line and
+    // never above it: the reticle is not on the fighter's head.
+    let rise = sim::Fx::from_raw(sim::oven::view(sim::oven::ViewKnob::EyeRise)).to_f32_for_render();
     assert!(
-        off <= z.head_sphere + 0.01,
-        "the eye is {off:.2} m from the fighter's head, past the {:.2} m sphere it should be on",
-        z.head_sphere
+        off <= rise + 0.05,
+        "the line the crosshair draws misses the head by {off:.2} m"
+    );
+    let flat = (v[0] * d[0] + v[2] * d[2]) / (d[0] * d[0] + d[2] * d[2]).sqrt();
+    let line_at_head = f.eye[1] + d[1] * flat / (d[0] * d[0] + d[2] * d[2]).sqrt();
+    assert!(
+        h[1] <= line_at_head + 0.05,
+        "the head is {:.2} m above the line the crosshair draws",
+        h[1] - line_at_head
     );
 }
 
@@ -1199,7 +1227,9 @@ fn only_a_close_eye_ever_takes_the_whole_body() {
             .map(|i| (f.eye[i] - middle[i]).powi(2))
             .sum::<f32>()
             .sqrt();
-        if reach > z.fade_near {
+        // Past the soft edge of the fade (`fade_near` to half as far again),
+        // where the whole body is only taken by the eye being close.
+        if reach > z.fade_near * 1.5 {
             assert!(
                 f.hidden < 1.0,
                 "at {:.0} deg the eye is {reach:.2} m out and the body is gone \

@@ -330,7 +330,7 @@ pub fn fill_pits(solids: &mut Vec<Solid>, region: (i32, i32, i32, i32), lane: i3
             let Shape::Round { bottom, top, .. } = s.shape else {
                 return None;
             };
-            let cm_of = |v: Fx| (v.raw() as i64 * 100 >> 16) as i32;
+            let cm_of = |v: Fx| ((v.raw() as i64 * 100) >> 16) as i32;
             let (x0, x1) = (cm_of(s.min.x), cm_of(s.max.x));
             let (z0, z1) = (cm_of(s.min.z), cm_of(s.max.z));
             let (y0, y1) = (cm_of(s.min.y), cm_of(s.max.y));

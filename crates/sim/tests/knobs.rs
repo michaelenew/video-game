@@ -321,6 +321,14 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "if edge.raw() > Fx::ratio(1, 20).raw() {",
+        "an epsilon in `camera::let_out_share`: a twentieth of a metre of room under the eye is none; not a feel number",
+    ),
+    (
+        "const STEPS: i32 = 24",
+        "the resolution of `camera::kept_out`'s march along the arm (as the drawn arm's own 24); a sampling count, not a feel number",
+    ),
+    (
         "const CHEST: Fx = Fx::ratio(3, 5)",
         "where on a fighter's body the Thorns' wound is (`state::thorns`): a place on a body",
     ),

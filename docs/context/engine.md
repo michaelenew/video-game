@@ -51,7 +51,7 @@ Unless dated otherwise, states are as of 2026-12-27.
 ## Camera (BUILT) -- details in [engine/camera.md](engine/camera.md)
 
 - `crates/view/src/camera.rs` (boom camera; `unobstructed_fraction`, `inside_geometry`, `lets_the_arm_through`); the simulation's eye is `crates/sim/src/camera.rs` (`eye`, `eye_under`).
-- 2026-12-27: the arm goes through a nearby creature, and one's own Champion weapon thins near the lens.
+- 2026-12-27: the arm goes through a nearby creature, and one's own Champion weapon thins near the lens. An arm floor was tried and reverted the same day; a low top beside the fighter is looked over, and looking up on the ground keeps a third-person arm (both ON BRANCH, offered).
 
 ## Aiming (BUILT, one model)
 

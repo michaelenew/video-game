@@ -1228,7 +1228,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "./scripts/gate.sh",
-                "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end. One PASS or FAIL line, and what each step took.",
+                "Everything a change passes before it is offered or merged, once each: format, every test, lint, the browser build's type-check, and the frame budgets alone at the end; a compiler or lint warning fails it. One PASS or FAIL line, and what each step took.",
             ),
             e(
                 "python3 scripts/check-context.py",

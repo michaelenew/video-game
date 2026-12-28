@@ -631,8 +631,8 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 let standing = p.limb[k].max(fx(1, 10));
                 for d in [&mut c, &mut s] {
                     d.surge = d.surge.add(shift);
-                    for side in 0..2 {
-                        d.feet[k][side].forward = shift.neg().div(standing);
+                    for foot in d.feet[k].iter_mut() {
+                        foot.forward = shift.neg().div(standing);
                     }
                 }
             }
@@ -1440,9 +1440,9 @@ fn gather(
                 continue;
             }
             let standing = p.limb[i].max(fx(1, 10));
-            for side in 0..2 {
-                if t.feet[i][side].lift == Fx::ZERO {
-                    t.feet[i][side].forward = t.feet[i][side].forward.add(rock.div(standing));
+            for foot in t.feet[i].iter_mut() {
+                if foot.lift == Fx::ZERO {
+                    foot.forward = foot.forward.add(rock.div(standing));
                 }
             }
         }
@@ -1818,10 +1818,9 @@ fn steady(g: &Genome, q: &Posture, spec: &MoveSpec, m: &mut Motion) {
                 continue;
             }
             let standing = p.limb[i].max(fx(1, 10));
-            for side in 0..2 {
-                if m.cocked.feet[i][side].lift == Fx::ZERO {
-                    m.cocked.feet[i][side].forward =
-                        m.cocked.feet[i][side].forward.sub(rock.div(standing));
+            for foot in m.cocked.feet[i].iter_mut() {
+                if foot.lift == Fx::ZERO {
+                    foot.forward = foot.forward.sub(rock.div(standing));
                 }
             }
         }

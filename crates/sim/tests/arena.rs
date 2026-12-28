@@ -516,17 +516,50 @@ fn the_eye_is_held_under_the_cave_vault_and_nowhere_else() {
         for pitch in (-90..=60).step_by(15) {
             let look = Input::looking_at(0, 12345, (pitch * 182) as i16);
             let pos = at(x, 0, x / 2);
-            assert_eq!(
-                eye_under(
-                    pos,
-                    look,
-                    Fx::ZERO,
-                    Fx::ZERO,
-                    Default::default(),
-                    &Terrain::bare(pg)
-                ),
-                eye(pos, look, Fx::ZERO, Fx::ZERO)
-            );
+            let ground = Terrain::bare(pg);
+            let held = eye_under(pos, look, Fx::ZERO, Fx::ZERO, Default::default(), &ground);
+            let free = eye(pos, look, Fx::ZERO, Fx::ZERO);
+            // The eye exactly, except where the arm let out of the head
+            // looking up would be in a solid (2026-12-27): then it is brought
+            // back along its line, and is out of it (or off the floor by the bubble).
+            let in_a_solid = |p: sim::V3| {
+                let kept = Fx::from_raw(sim::oven::view(sim::oven::ViewKnob::EyeStanding));
+                if p.y.raw()
+                    < ground
+                        .floor_below(sim::V3::new(p.x, pos.y, p.z))
+                        .add(kept)
+                        .raw()
+                {
+                    return true;
+                }
+                let by = sim::V3::new(Fx::ONE, Fx::ONE, Fx::ONE);
+                ground.near(p.sub(by), p.add(by)).any(|s| {
+                    p.y.raw() > s.min.y.raw()
+                        && p.y.raw() < s.max.y.raw()
+                        && s.covers_at(p.x, p.z, p.y.clamp(s.min.y, s.max.y), Fx::ZERO)
+                })
+            };
+            if held != free {
+                // Brought back along the arm: on the line from the zones' eye to
+                // the free one, no farther out than it, and out of the ground.
+                let zones = sim::camera::eye_in_the_zones(pos, look, Fx::ZERO);
+                let (a, b) = (held.sub(zones), free.sub(zones));
+                let (la, lb) = (a.len().to_f32_for_render(), b.len().to_f32_for_render());
+                assert!(
+                    la <= lb + 0.02,
+                    "{pitch} degrees at {x}: further out than free"
+                );
+                if lb > 0.05 && la > 0.05 {
+                    let cos = (a.x.mul(b.x).add(a.y.mul(b.y)).add(a.z.mul(b.z)))
+                        .to_f32_for_render()
+                        / (la * lb);
+                    assert!(cos > 0.995, "{pitch} degrees at {x}: off the arm ({cos})");
+                }
+                assert!(
+                    !in_a_solid(held),
+                    "{pitch} degrees at {x}: still in a solid"
+                );
+            }
         }
     }
     // And the aiming ray out of it starts under the rock: a shot straight up

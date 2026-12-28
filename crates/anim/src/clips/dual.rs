@@ -1708,10 +1708,6 @@ fn equinox() -> Recipe {
 // Placing keys against the phase boundaries
 // ---------------------------------------------------------------------------
 
-/// The clip's three boundaries -- last startup frame, first active frame,
-/// first recovery frame -- with a fallback for the case the contract stops
-/// calling this a move. A bake tool that panics is worse than one that is
-/// merely wrong.
 // ---------------------------------------------------------------------------
 // The Twin lance -- her ability
 // ---------------------------------------------------------------------------
@@ -1804,6 +1800,10 @@ fn twin_lance() -> Recipe {
     }
 }
 
+/// The clip's three boundaries -- last startup frame, first active frame,
+/// first recovery frame -- with a fallback for the case the contract stops
+/// calling this a move. A bake tool that panics is worse than one that is
+/// merely wrong.
 fn phases(clip: Clip) -> (u16, u16, u16) {
     clip.phases().unwrap_or_else(|| {
         let n = clip.length();

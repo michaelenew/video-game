@@ -2022,6 +2022,8 @@ impl Pool {
     /// sense, decide, move and throw. `fighters` are those in the fight, alive
     /// (their `at` is where they stand); `map_origin` is the world's, so a
     /// creature's home is the table's map point in the world's coordinates.
+    // The frame's inputs, borrowed apart from the world that owns this pool.
+    #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,
         now: i32,
@@ -2762,7 +2764,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         swims: genome_of(l.kind as usize).form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
         herd,
-        flies: super::swarm::winged(&genome_of(l.kind as usize)),
+        flies: super::swarm::winged(genome_of(l.kind as usize)),
         his: l.facing(),
     })?;
     if !herd {

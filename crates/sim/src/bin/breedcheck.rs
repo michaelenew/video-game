@@ -473,8 +473,8 @@ fn strides(args: &[String]) {
         );
         for (i, walks) in gait.walks.iter().enumerate() {
             if *walks {
-                for side in 0..2 {
-                    println!("foot {i} {side} {:.3}", f(gait.offset[i][side]));
+                for (side, &offset) in gait.offset[i].iter().enumerate() {
+                    println!("foot {i} {side} {:.3}", f(offset));
                 }
             }
         }
