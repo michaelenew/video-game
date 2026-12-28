@@ -23,10 +23,10 @@ asks for" as changed by "challenge courses"). The step list is [plan.md](../worl
 | Step | State | What is left, and where |
 | --- | --- | --- |
 | 1. Climb out of the pit | BUILT | No person's timed climb of the newest layout is recorded (state not verified). |
-| 2. Class choice at a camp at the top, all clicks at once | PAUSED, ON BRANCH `origin/claude/world-systems-choice` (2026-12-26, courses came first) | Re-land it; it lacks the long checks, a film and close looks: `docs/world/first-hour/choice-status.md` on that branch. |
+| 2. Class choice at the summit | Integrated from `world-systems-camp` | Check the view of the captain and the hunters ([choice status](../world/first-hour/choice-status.md)). |
 | 3. Appear at the camp under the city wall, with no journey | OWED (the camp is BUILT) | Nothing joins the choice to the camp; arrival by road is not built ([harrow plan](../world/first-hour/harrow/README.md)). |
-| 4. Courses: four basic and a fifth per class | BUILT, except four fifth courses ON BRANCH `claude/world-systems-fifths` | [first-hour/courses.md](first-hour/courses.md). More courses per class: ten PROPOSED to fill the gaps in [course-coverage](first-hour/course-coverage.md), none built, waiting on the owner. Nobody has played one by hand. |
-| 5. One small first hunt | OWED; outline ON BRANCH `claude/world-first-hunt` | A generated quarry with a few smaller ones of its kind; owner picked body seed 33:5 (2026-12-27). See [first-hunt.md](creatures/first-hunt.md). |
+| 4. Class courses | Basic and fifth courses integrated | Check teaching, hints and medal feedback in play ([courses](first-hour/courses.md)). |
+| 5. One small first hunt | Valley encounter built with seed 33:5 | Bring the encounter to Harrowgate and check openings for each class ([hunt](creatures/first-hunt.md)). |
 | 6. After the hunt | NOT PLANNED | The hunt is the "license to go explore"; no page says what the player then does, or how the ten minutes of the plan become an hour. |
 
 Also needed for a hand-over and not planned as steps: the story is not saved, so "Main menu" ends it
