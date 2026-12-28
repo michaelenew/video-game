@@ -94,8 +94,12 @@ pub struct Verb {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Prep {
     None,
-    /// Both of the Dual mage's bars well filled, which the majors need.
-    BarsHigh,
+    /// Both of the Dual mage's bars filled to the top: a major (Abyss on Q,
+    /// Judgement on E) needs its bar at `tuning::major_needs`, a full bar.
+    BarsFull,
+    /// The Blood mage's heart meter full: `E` plants a Heart only then
+    /// (`Player::heart_ready`).
+    HeartFull,
     /// Standing six metres from the far wall, which something thrown can bite.
     NearWall,
 }
@@ -186,6 +190,17 @@ pub fn verbs(class: Class) -> Vec<Verb> {
                         swing(l),
                         Step::Free(120),
                         hold(70, l),
+                        Step::Free(180),
+                    ],
+                ),
+                chain(
+                    "Spear, spear, then the third attack held (Heaven-piercer)",
+                    vec![
+                        swing(r),
+                        Step::Free(120),
+                        swing(r),
+                        Step::Free(120),
+                        hold(70, r),
                         Step::Free(180),
                     ],
                 ),
@@ -282,6 +297,10 @@ pub fn verbs(class: Class) -> Vec<Verb> {
                         ],
                     )
                 },
+                Verb {
+                    prep: Prep::HeartFull,
+                    ..verb("Heart (needs a full heart meter first)", tap(e))
+                },
                 verb("Coagulate", tap(q)),
                 verb("Rising rend (jump with left click)", rise(l)),
                 verb("Rising reap (jump with right click)", rise(r)),
@@ -313,6 +332,14 @@ pub fn verbs(class: Class) -> Vec<Verb> {
                     ],
                 ),
                 verb("Annihilation (both clicks)", tap(l | r)),
+                Verb {
+                    prep: Prep::BarsFull,
+                    ..verb("Abyss (needs a full dark bar first)", tap(q))
+                },
+                Verb {
+                    prep: Prep::BarsFull,
+                    ..verb("Judgement (needs a full light bar first)", tap(e))
+                },
                 verb(
                     "Twin lance (the ability)",
                     vec![Step::Ability, Step::Free(240)],
@@ -507,12 +534,16 @@ fn prepare(w: &mut World, prep: Prep) {
             p.mechanic = Mechanic::Shadow(sim::class::Shadow::attending(p.pos, p.facing));
         }
     }
-    if prep == Prep::BarsHigh
+    if prep == Prep::BarsFull
         && let Mechanic::Meter { dark, light, .. } = &mut w.players[0].mechanic
     {
-        let high = Fx::from_int(sim::tuning::meter_max() * 3 / 4);
-        *dark = high;
-        *light = high;
+        // The top of the bar, and never under what a major needs.
+        let top = sim::tuning::meter_max().max(sim::tuning::major_needs());
+        *dark = Fx::from_int(top);
+        *light = Fx::from_int(top);
+    }
+    if prep == Prep::HeartFull {
+        w.players[0].heart_meter = sim::tuning::heart_meter_full().clamp(0, u16::MAX as i32) as u16;
     }
 }
 
@@ -764,7 +795,9 @@ pub fn sheet(class: Class) -> Sheet {
                     continue;
                 }
                 // B must do something from rest too, or its first press means nothing.
-                if !starts_from(&start, b) {
+                // A gated verb is on no follow-up list: it follows nothing
+                // unless its gate is met, and its own line says what it needs.
+                if matches!(b.prep, Prep::BarsFull | Prep::HeartFull) || !starts_from(&start, b) {
                     continue;
                 }
                 if starts_from(free, b) {

@@ -252,3 +252,27 @@ fn surroundings_tell_the_floor_a_ledge_and_a_wall() {
     assert!(wall.contains("against a wall"), "{wall}");
     println!("{floor}\n{ledge}\n{wall}");
 }
+
+#[test]
+fn the_gated_abilities_are_on_the_sheet_having_started_the_move_the_gate_hides() {
+    use sim::moves::{blood, champion, dual};
+    let began = |class: Class, name: &str, slot: u8| {
+        let sheet = verbs::sheet(class);
+        let line = sheet
+            .lines
+            .iter()
+            .find(|l| l.name.starts_with(name))
+            .unwrap_or_else(|| panic!("{class:?} has no {name} on its sheet"));
+        assert!(line.name.contains("needs") || name == "Spear, spear");
+        let wanted = sim::moves::get(class, slot).name;
+        assert!(
+            line.moves.contains(&wanted),
+            "{name} began {:?}, not {wanted}",
+            line.moves
+        );
+    };
+    began(Class::DualMage, "Abyss", dual::ABYSS);
+    began(Class::DualMage, "Judgement", dual::JUDGEMENT);
+    began(Class::BloodMage, "Heart", blood::HEART);
+    began(Class::Champion, "Spear, spear", champion::HEAVEN_PIERCER);
+}
