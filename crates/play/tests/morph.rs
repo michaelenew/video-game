@@ -1,5 +1,6 @@
-//! Systems morph cut Z, played through the rig: the morph is caged in the
-//! wreck, a part frees it, and it is refused until the hunt -- and says so.
+//! The morph played through the rig: it is at heel from the first second,
+//! parts are taken and fed, and every feeding counts (`MorphFight` 0). The
+//! hunger rule when the knob is turned up is `morph_hunger.rs`.
 
 use play::Session;
 
@@ -14,8 +15,8 @@ fn walk(s: &mut Session, to: &[(f32, f32)]) {
     }
 }
 
-/// Round the cage at the Underfall's hulk (`play::morph`): the three teeth
-/// first, the feather, the egg, then the cage itself.
+/// Round the parts at the Underfall's hulk (`play::morph`): the three teeth
+/// first, the feather, the mantis's chitin, then where the cage once stood.
 const ROUND: [(f32, f32); 7] = [
     (-34.0, 82.0),
     (-33.0, 84.0),
@@ -27,35 +28,13 @@ const ROUND: [(f32, f32); 7] = [
 ];
 
 #[test]
-fn z_is_a_cage_that_a_part_opens_and_the_hunt_feeds() {
-    let mut s = Session::new();
-    s.run("start underfall morph; look 116; step 10");
-    let obs = s.run("obs");
-    assert!(obs.contains("part "), "parts in the wreck: {obs}");
-    walk(&mut s, &ROUND);
-    let obs = s.run("obs");
-    assert!(obs.contains("rattling"), "the cage answers a part: {obs}");
-    let fed = s.run("feed 1");
-    assert!(fed.contains("The bars give way"), "{fed}");
-    assert!(fed.contains("cut deeper"), "a tooth lends an edge: {fed}");
-    assert!(s.run("morph").contains("1 meals"));
-    let obs = s.run("obs");
-    assert!(obs.contains("sated (0 of 4)"), "it reads sated: {obs}");
-    s.run("step 7200");
-    let no = s.run("feed 1");
-    assert!(no.contains("not hungry yet"), "says which refusal: {no}");
-    assert!(no.contains("hunger 0 of 4"), "and how far: {no}");
-    assert!(
-        s.run("obs").contains("sated (0 of 4)"),
-        "waiting raises nothing"
-    );
-}
-
-#[test]
 fn the_old_name_is_the_same_thing() {
     let mut s = Session::new();
     s.run("start underfall morph-y; look 116; step 10");
-    assert!(s.run("obs").contains("cage"));
+    assert!(
+        s.run("obs").contains("morph d"),
+        "it is at heel from the start"
+    );
 }
 
 #[test]
@@ -133,11 +112,11 @@ fn a_part_is_taken_by_one_goto_or_by_take() {
 fn feed_by_name_lists_the_bag_it_leaves() {
     let mut s = Session::new();
     s.run("start underfall morph champion; look 116; step 10");
-    // The horn lies off the round (the cage's own parts are teeth, a feather, the egg).
+    // The horn lies off the round (the others are teeth, a feather, a mantis's chitin).
     walk(&mut s, &[(-35.0, 78.0)]);
     walk(&mut s, &ROUND);
     let bag = s.run("bag");
-    assert!(bag.contains("hornback egg"), "{bag}");
+    assert!(bag.contains("mantis chitin"), "{bag}");
     let bad = s.run("feed unicorn");
     assert!(
         bad.starts_with("error no_item") && bad.contains("bag:"),
@@ -146,15 +125,14 @@ fn feed_by_name_lists_the_bag_it_leaves() {
     let fed = s.run("feed horn");
     assert!(fed.contains("The morph cracks the hornback horn"), "{fed}");
     assert!(
-        fed.contains("bag: ") && !fed.contains("horn  ") && fed.contains("hornback egg"),
+        fed.contains("bag: ") && !fed.contains("horn  ") && fed.contains("mantis chitin"),
         "the reply lists what is left: {fed}"
     );
-    // A part named alone never picks the egg.
-    assert!(!fed.contains("starts over"), "{fed}");
-    let no = s.run("feed tooth");
+    // Every feeding counts: the next is eaten at once, never turned away.
+    let next = s.run("feed tooth");
     assert!(
-        no.contains("not hungry yet") && no.contains("bag: "),
-        "{no}"
+        next.contains("The morph") && !next.contains("not hungry") && next.contains("bag: "),
+        "{next}"
     );
 }
 
@@ -216,49 +194,4 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
         seen[1] * 3 >= seen[0],
         "the caster is within a third of the melee class's seconds: {seen:?}"
     );
-}
-
-/// Cut H, then M: a whole fight with the herd is not a meal every ten
-/// seconds -- the first meal and at most one more. It was four or five, when
-/// damage and then blows filled the morph.
-#[test]
-fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
-    let mut s = Session::new();
-    s.run("start underfall morph champion; look 116; step 10");
-    walk(&mut s, &ROUND[..6]);
-    s.run("feed tooth");
-    for _ in 0..4 {
-        s.run("do goto -5 110 30s");
-    }
-    for _ in 0..30 {
-        s.run("do attack c8 5s");
-        s.run("do attack c7 5s");
-        s.run("feed tooth");
-        s.run("feed horn");
-        s.run("feed feather");
-        s.run("feed talon");
-    }
-    let morph = s.run("morph");
-    let meals: u32 = morph
-        .split("morph: ")
-        .nth(1)
-        .and_then(|r| r.split(" meals").next())
-        .and_then(|r| r.rsplit(", ").next())
-        .and_then(|n| n.trim().parse().ok())
-        .unwrap();
-    assert!((1..=2).contains(&meals), "{morph}");
-}
-
-#[test]
-fn obs_shows_the_hunger_word_and_step_of_a_free_morph() {
-    let mut s = Session::new();
-    s.run("start underfall morph; look 116; step 10");
-    walk(&mut s, &ROUND);
-    assert!(s.run("feed 1").contains("The bars give way"));
-    let obs = s.run("obs");
-    let line = obs
-        .lines()
-        .find(|l| l.starts_with("morph d") && l.contains("follows"))
-        .unwrap_or_else(|| panic!("a follows line in obs: {obs}"));
-    assert!(line.contains("follows: sated (0 of 4)"), "{line}");
 }

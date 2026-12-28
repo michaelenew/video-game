@@ -144,7 +144,8 @@ listed at the top of the research page.
   from the game." Feeding gives "obvious but gradual change", and "some zoom in and focus or other way to
   emphasize the morph transforming immediately after the player feeds it a thing". A fault to fix: "Right now I
   can feed trophies before eggs, which iiuc does nothing and definitely contradicts the text in game." Eggs in
-  the Underfall and how feeding works long term are backlog ([roadmap](../roadmap.md) 3).
+  the Underfall and how feeding works long term are backlog ([roadmap](../roadmap.md) 3). BUILT 2026-12-28 on a
+  branch (no cage, no egg, a step a feeding): [morph-in-play](../../world/systems/morph-in-play.md).
 - **Underfall animals come in species clusters, and the ledges at the start become collapsed rubble**: asked
   "related kinds grouped with open ground between, or several of one kind together?" and "the ledges where you
   wake, or the Shelf over the pit?", the owner answered "yes and yes". Read (MINE) as: both kinds of cluster,
