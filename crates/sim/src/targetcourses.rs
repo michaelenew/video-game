@@ -1354,7 +1354,11 @@ pub static COURSES: [Course; 32] = [
                 fails: &[Fail::Below(200)],
                 hints: &[Hint {
                     name: "Ride the chain, then jump as you arrive",
-                    inputs: &[Glyph::Hold(Click::Middle), Glyph::Then, Glyph::Key("Space")],
+                    inputs: &[
+                        Glyph::Hold(Click::Middle),
+                        Glyph::Then,
+                        Glyph::Window("Space", 6),
+                    ],
                     until: Until::Broken(3),
                     before: 3,
                 }],

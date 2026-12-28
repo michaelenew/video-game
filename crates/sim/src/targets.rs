@@ -343,6 +343,10 @@ pub enum Glyph {
     Key(&'static str),
     /// The key tapped, not held.
     Tap(&'static str),
+    /// A key that counts only in the last `frames` of a ride (the Dual
+    /// mage's jump from the chain): drawn dim, and lit while the ride has
+    /// that many frames or fewer left ([`in_the_window`]).
+    Window(&'static str, u8),
     /// "then": what follows is pressed after, not with.
     Then,
 }
@@ -356,12 +360,19 @@ impl Glyph {
             Glyph::Click(Click::Left) | Glyph::Hold(Click::Left) => Some(Input::LEFT),
             Glyph::Click(Click::Middle) | Glyph::Hold(Click::Middle) => Some(Input::MIDDLE),
             Glyph::Click(Click::Right) | Glyph::Hold(Click::Right) => Some(Input::RIGHT),
-            Glyph::Key("Space") => Some(Input::SPACE),
+            Glyph::Key("Space") | Glyph::Window("Space", _) => Some(Input::SPACE),
             Glyph::Key("Shift") => Some(Input::SHIFT),
             Glyph::Key("W") | Glyph::Tap("W") => Some(Input::W),
-            Glyph::Key(_) | Glyph::Tap(_) | Glyph::Then => None,
+            Glyph::Key(_) | Glyph::Tap(_) | Glyph::Window(..) | Glyph::Then => None,
         }
     }
+}
+
+/// **Is a ride inside the last `frames` of its run**, with `haul` frames of it
+/// left (the player's own `haul` counter, nought when not riding): what a
+/// [`Glyph::Window`] key lights by. Nothing in the simulation reads it.
+pub fn in_the_window(frames: u8, haul: u16) -> bool {
+    haul > 0 && haul <= frames as u16
 }
 
 /// **When a hint is done**, and goes: the move has been made once.

@@ -504,3 +504,14 @@ fn a_checkpoint_does_not_fail_its_own_fall_rule() {
         }
     }
 }
+
+/// The window of a ride: shut with no ride, open in its last frames only.
+#[test]
+fn a_ride_window_opens_in_the_last_frames() {
+    use sim::targets::in_the_window;
+    assert!(!in_the_window(6, 0));
+    assert!(in_the_window(6, 1));
+    assert!(in_the_window(6, 6));
+    assert!(!in_the_window(6, 7));
+    assert!(!in_the_window(6, 13));
+}
