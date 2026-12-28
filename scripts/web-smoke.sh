@@ -60,7 +60,7 @@ built_from() { cat target/web-from.txt 2>/dev/null || echo "an unknown commit"; 
 # left alive by a step that stalled or was killed holds three or four gigabytes
 # and is beside the next step's, which is how a run on a 15 GB machine is
 # killed for memory (2026-12-28).
-chromes() { pgrep -u "$(id -u)" -f chrome-headless-shell | tr '\n' ' '; }
+chromes() { pgrep -u "$(id -u)" -f chrome-headless-shell | tr '\n' ' ' || true; }
 
 # A step does not start beside another browser, and what it leaves behind it
 # does not outlive it.
