@@ -4,6 +4,7 @@
 use sim::appetite::{Appetite, Lent, Virtue, virtue_of};
 use sim::breed::cross::TrophyKind;
 use sim::keep::Refusal;
+use sim::oven::{Scalar, set_scalar};
 use sim::tuning as t;
 
 #[test]
@@ -11,11 +12,24 @@ fn the_first_meal_is_free() {
     assert_eq!(Appetite::new().ask(), Ok(()));
 }
 
+/// **Shipped, every feeding counts** (the owner, 2026-12-28: feeding must
+/// never do nothing): `MorphFight` is 0, so it is always hungry. The rule of
+/// the hunt (it eats again only after `MorphFight` seconds fought) is still
+/// there for a tuner who turns the knob up; one test, because the knob is the
+/// process's.
 #[test]
-fn spamming_easy_parts_is_one_meal_and_then_the_hunt() {
+fn every_feeding_counts_and_the_hunt_rule_holds_when_the_knob_is_up() {
+    assert_eq!(t::morph_fight(), 0, "shipped: it is always hungry");
+    let mut a = Appetite::new();
+    for _ in 0..5 {
+        a.ate();
+        assert_eq!(a.ask(), Ok(()), "a meal never spends the appetite");
+        assert_eq!(a.step(), t::morph_steps());
+    }
+    set_scalar(Scalar::MorphFight, 30);
+    // Waiting is not in it at all: there is no clock to ask.
     let mut a = Appetite::new();
     a.ate();
-    // Waiting is not in it at all: there is no clock to ask.
     assert_eq!(a.ask(), Err(Refusal::Eating));
     a.fought_for(t::morph_fight() - 1);
     assert_eq!(a.ask(), Err(Refusal::Eating));
@@ -23,10 +37,8 @@ fn spamming_easy_parts_is_one_meal_and_then_the_hunt() {
     assert_eq!(a.ask(), Ok(()));
     a.ate();
     assert_eq!(a.ask(), Err(Refusal::Eating), "a meal spends the blood");
-}
 
-#[test]
-fn hunger_rises_in_steps_from_nothing_to_eating() {
+    // Hunger rises in steps from nothing to eating.
     let n = t::morph_steps();
     let mut a = Appetite::new();
     a.ate();

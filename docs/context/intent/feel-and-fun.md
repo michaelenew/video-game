@@ -33,7 +33,7 @@ listed at the top of the research page.
   because of the grown creatures. Making sure there's at least one is a good practice."
 - **"Boring happens iff there is no learning"** is doubted: "It feels too limited; surely there are kinds of
   fun that don't involve learning, but I could be wrong." (The coordinator's reading, MINE: it holds for
-  Challenge and Discovery and fails for Sensation, Fellowship and pastime. Being checked: section 6.)
+  Challenge and Discovery and fails for Sensation, Fellowship and pastime. Checked: [`juice-failure-calibration.md`](../../design/juice-failure-calibration.md) agrees.)
 - **Feel is short and long.** "Feel is definitely a short and long term thing for our purposes." The owner's
   own earlier three layers "over-focused on the moment and action, but missed considering the outcomes or
   anything that carries over from moment to moment."
@@ -144,7 +144,8 @@ listed at the top of the research page.
   from the game." Feeding gives "obvious but gradual change", and "some zoom in and focus or other way to
   emphasize the morph transforming immediately after the player feeds it a thing". A fault to fix: "Right now I
   can feed trophies before eggs, which iiuc does nothing and definitely contradicts the text in game." Eggs in
-  the Underfall and how feeding works long term are backlog ([roadmap](../roadmap.md) 3).
+  the Underfall and how feeding works long term are backlog ([roadmap](../roadmap.md) 3). BUILT 2026-12-28 on a
+  branch (no cage, no egg, a step a feeding): [morph-in-play](../../world/systems/morph-in-play.md).
 - **Underfall animals come in species clusters, and the ledges at the start become collapsed rubble**: asked
   "related kinds grouped with open ground between, or several of one kind together?" and "the ledges where you
   wake, or the Shelf over the pit?", the owner answered "yes and yes". Read (MINE) as: both kinds of cluster,

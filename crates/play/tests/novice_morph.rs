@@ -1,6 +1,6 @@
 //! `start underfall novice morph`: the Novice and the morph in one session.
-//! The kit and the wreck are the Novice's, the cage and the parts the
-//! morph's; `take`, `use`, `feed`, `bag`, `gear` and `morph` all work
+//! The kit and the wreck are the Novice's, the morph at heel and the parts
+//! the morph's; `take`, `use`, `feed`, `bag`, `gear` and `morph` all work
 //! together, and `take <name>` finds the nearest thing, piece or part.
 
 use play::Session;
@@ -14,18 +14,17 @@ fn walk(s: &mut Session, to: &[(f32, f32)]) {
 }
 
 #[test]
-fn it_wakes_a_novice_with_the_morphs_cage_and_parts() {
+fn it_wakes_a_novice_with_the_morph_at_heel_and_its_parts() {
     let mut s = Session::new();
     let said = s.run("start underfall novice morph");
     assert!(said.contains("Recruit"), "{said}");
-    assert!(said.contains("cage at the hulk"), "{said}");
     s.run("look 116; step 10");
     let obs = s.run("obs");
     assert!(
         obs.contains("loot ") || obs.contains("wreck "),
         "the wreck: {obs}"
     );
-    assert!(obs.contains("part ") || obs.contains("cage "), "{obs}");
+    assert!(obs.contains("part "), "{obs}");
     let help = s.run("help");
     assert!(help.contains("gear") && help.contains("feed"), "{help}");
     assert!(help.contains("BOTH"), "{help}");
@@ -69,7 +68,7 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
         s.run("step 5");
     }
     assert!(s.run("gear").contains("spear"), "{}", s.run("gear"));
-    // Down the terraces to the cage on the plain (`take` goes for what is
+    // Down the terraces to the parts on the plain (`take` goes for what is
     // within 30 m). A part, by name: it is gone for and put in the bag.
     walk(&mut s, &[(-30.0, 66.0)]);
     let went = s.run("take tooth");
@@ -82,7 +81,7 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     // The morph: fed from the same session.
     walk(&mut s, &[(-36.0, 82.0)]);
     let fed = s.run("feed tooth");
-    assert!(fed.contains("The bars give way"), "{fed}");
+    assert!(fed.contains("The morph "), "{fed}");
     assert!(s.run("morph").contains("1 meals"));
     assert!(s.run("gear").contains("spear"), "the kit is still held");
 }
@@ -111,7 +110,7 @@ fn a_salve_mends_a_hurt_novice_who_also_keeps_a_morph() {
     s.run("step 5");
     assert!(s.world().players[0].health > 300, "mended");
     assert!(s.run("gear").contains("salve pots 0/"), "the pot is spent");
-    assert!(s.run("morph").contains("no morph with you"), "still caged");
+    assert!(s.run("morph").contains("morph: young"), "still at heel");
     assert!(s.run("bag").starts_with("bag:"));
 }
 

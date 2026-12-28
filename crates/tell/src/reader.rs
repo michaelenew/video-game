@@ -14,6 +14,11 @@ You have only two texts: INTENT, the feel the designer meant, and NARRATION, a s
 written by a program from a recorded play, with every claim measured. Judge only from \
 those two texts. Do not guess at anything that is not in them.
 
+Where a question has one right answer, say it plainly in the fixed format asked for, with no hedging: \
+another reader given the same texts must be able to give the same answer. Where the narration itself says that \
+a split in reading is intended, there is more than one right answer on purpose: say that the narration intends \
+the split, and name the readings.
+
 Answer in exactly two parts.
 
 PART A. In under five lines, say where the narration differs from the intended feel. \
@@ -42,6 +47,11 @@ pub const COMPARE_TEMPLATE: &str = "\
 You are the reader of two narrations of the same kind of game scene. You have not seen the game, \
 and you have no tools. Each narration was written by a program from a recorded play, with every \
 claim measured. Judge only from the texts below. Do not guess at anything that is not in them.
+
+Where a question has one right answer, say it plainly in the fixed format asked for, with no hedging: \
+another reader given the same texts must be able to give the same answer. Where the narration itself says that \
+a split in reading is intended, there is more than one right answer on purpose: say that the narration intends \
+the split, and name the readings.
 
 The narrations are of one kind: {kind}. The target feel is given first, because several lines \
 reverse between profiles. Judge both narrations under that feel.
@@ -78,6 +88,11 @@ You are the reader of a game scene. You have not seen the game, and you have no 
 the INTENT, the feel the designer meant, and one narration of kind {kind}, written by a program \
 from a recorded play, with every claim measured. Judge only from those texts. Do not guess at \
 anything that is not in them.
+
+Where a question has one right answer, say it plainly in the fixed format asked for, with no hedging: \
+another reader given the same texts must be able to give the same answer. Where the narration itself says that \
+a split in reading is intended, there is more than one right answer on purpose: say that the narration intends \
+the split, and name the readings.
 
 The target feel is given first, because several lines reverse between profiles.
 
@@ -180,6 +195,8 @@ mod tests {
         assert!(p.contains("At 1.0 s they struck target 1."));
         assert!(p.contains("PART A") && p.contains("PART B"));
         assert!(p.contains("under five lines"));
+        assert!(p.contains("one right answer, say it plainly"));
+        assert!(p.contains("a split in reading is intended"));
         assert!(p.contains("engaging or lackluster"));
         assert!(!p.contains("{intent}") && !p.contains("{narration}"));
         assert!(!p.contains("{checklist}") && !p.contains("FEEL WORDS"));
@@ -194,11 +211,13 @@ mod tests {
         assert!(p.contains("the narration does not say"));
         assert!(p.contains("Do not add up a total. Do not give a score."));
         assert!(p.contains("engaging or lackluster") && p.contains("goes slack"));
+        assert!(p.contains("one right answer, say it plainly"));
         for left in ["{a}", "{b}", "{kind}", "{profile}", "{checklist}"] {
             assert!(!p.contains(left), "{left}");
         }
         let q = compare_to_intent("Told.", "Heavy.", "moment", None).unwrap();
         assert!(q.contains("No target profile was named") && q.contains("Heavy."));
+        assert!(q.contains("one right answer, say it plainly"));
         assert!(compare("a", "b", "dance", None).is_err());
     }
 

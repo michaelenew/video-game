@@ -60,6 +60,10 @@ it (below). A seventh, the **Recruit**, is the class a first-hour player starts 
 - **Blood mage**: grey health on herself, stains, bleeds, and ground she owns. `crates/sim/src/state/bleeds.rs`,
   `crates/sim/src/ground.rs`; [kit](../design/kits/blood-mage.md).
 - **Dual mage**: two bars (dark and light) plus a curse stacked on bodies. `crates/sim/src/dual.rs`.
+- **Class advancement**: BUILT 2026-12-28. `sim::advance::ADVANCES` is the one table a class changes by
+  (`from`, `to`, `at`, `keeps`; first rows: Recruit to each mover at the Underfall stop); `World::advance_class`
+  does it and the wire's `Become` goes through it. Tab, the pickers, `seat_join`, a hall's dummy and a Recruit's
+  waking are stated starts or developer tools; `tests/advance.rs` holds the list. A subclass is one more row.
 - **Recruit** (`Class::Recruit`, last in the enum, number 6): BUILT 2026-12-28; the Underfall's start
   (`Play`, `--novice`, the `Novice` word) seats one, and every label and rule reads the class, never a
   flag. Its kit is what a Novice had: the stick, a jump, a dodge and the Champion's whole grid under its own Oven

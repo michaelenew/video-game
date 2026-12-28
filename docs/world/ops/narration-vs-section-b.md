@@ -31,11 +31,11 @@ The three rules first.
 | Picture | Whether the consequence of failing was visible beforehand | not printed | |
 | Picture | What the cue looked like and whether it has meant the same verb before | not printed | The hint bar's overlap with a target is printed; the cue's look is not. |
 | World | What the geometry left possible at that instant | partly | The surroundings clause and the sheet's quickest verb; not a list of what else was possible. |
-| World | What the creature was doing | not printed | Creatures are only a body a blow can land on. |
+| World | What the creature was doing | partly | In `course` and `run` creatures are only a body a blow can land on. `tell walk` tells what a creature in view did toward her: came to face her, came on at so many m/s, lifted its head, ran; not what it intends. |
 | World | What came back: where the response was drawn | printed | The number's start, rise and place against the target's top, off-screen and overlap flags (`--detail` has the full path). |
 | World | Frames after contact, channels, whether they agree in size | partly | The freeze in frames and the sound weight are printed; the number's size is printed; no line says whether they agree with each other. |
 | World | How long the evidence stayed readable | not printed | |
-| World | On failure: what was lost, and seconds of play to repeat | not printed | A fall or a failed section is not narrated; the course's own `Why` is not read. |
+| World | On failure: what was lost, and seconds of play to repeat | partly | A failed course run ends with `tell why`'s lines: the course's own `Why` (fell, wrong target, slow), the seconds from the restart to the failure and how much of it was easy ground, and the cause and the one-press fix. Not printed for a fight or a versus run. |
 
 ## One stretch of a course
 
@@ -48,12 +48,12 @@ The three rules first.
 | Verbs | A verb introduced and never asked for again, or asked before it was introduced | not printed | The counts exist per verb in the development pass; they are not summed. |
 | Verbs | The rhythm of time between demands at running speed | partly | Pauses over 0.4 s are told ("They then walked 0.5 s ... with nothing happening"); the rhythm is not summarised. |
 | Picture | Whether the next target or goal was in view, unobstructed, before it was needed | printed | On coming up (its place on the screen, what covers it) and as it comes onto or leaves the screen. |
-| Picture | Whether a far landmark shows where the stretch is going | not printed | |
+| Picture | Whether a far landmark shows where the stretch is going | partly | `tell walk` (2026-12-28) prints it for a walk: each beat says which landmarks are on the screen, how far, their height as a share of the screen and in pixels, grown or shrunk since the last beat, and the next landmark the route promises. `course` and `run` still do not. |
 | Picture | How framing changes along the stretch | partly | The surroundings clause is told when its kind changes. |
 | Picture | Who appears to have put each sign there | not printed | |
 | World | How the verb is made necessary (space, clock, reward) | partly | "it asks for the sword" for a target; not whether the course needs the verb. |
 | World | Whether the first instance of each demand is free to fail | not printed | |
-| World | Where progress is saved and how much is repeated after a failure | not printed | |
+| World | Where progress is saved and how much is repeated after a failure | partly | `tell why` prints the seconds repeated from the checkpoint to the failure; where the checkpoint is is not printed. |
 | World | How long the player can stand still at each point | printed | "no limit on standing still" when nothing forces her, a section clock or a probe of the world when something does (`--no-safety`). A falling or collapsing box does not exist in the simulation. |
 | World | What a run without the verb achieves | partly | Each stretch is set beside the quickest verb on the sheet and a slower use is named; a run without the verb is not run. |
 | World | Whether there is more than one line through | not printed | |

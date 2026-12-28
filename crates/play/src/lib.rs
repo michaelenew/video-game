@@ -46,7 +46,7 @@ use sim::tutorial::Progress;
 use sim::{Class, Input, V3, World};
 
 pub use hand::Skill;
-pub use observe::{Ent, Landmark, View, set_test_landmarks};
+pub use observe::{Ent, Landmark, View, bred_name, set_test_landmarks, underfall_landmarks};
 pub use path::{HOP_REACH, rehearsed_frames};
 
 /// The text of `help`: the whole protocol.
@@ -57,7 +57,7 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
         start underfall recruit: the Underfall as a Novice (NOVICE below; `recruit-c` also works)
         start underfall top recruit: the same Novice, on the last stone of the climb up the fall
-        start underfall recruit morph: both at once -- a Novice with the morph's cage and parts (BOTH below)
+        start underfall recruit morph: both at once -- a Novice with the morph at heel and the parts (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
         skill <0-100> [seed <n>]: how clumsy the bot's hand is (go, climb, get away): 100 is perfect, lower
         mistimes jumps and drifts; the same seed plays the same. Also `start <scn> skill 50 seed 3`.
@@ -155,15 +155,15 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §n        with what each piece does; walk within 3 m and `take` (or `take <name>` to choose: it steps up to
 §n        that piece if another is nearer, and takes no other; a full slot is set down, and it says so); `gear` shows what is held and what is left of it; `use` takes a salve
 §n        (mends once; pots are carried, none lapse).
-§zMORPH  start underfall morph: a cage in the wreck at the hulk, far ahead; walk to parts to take them up;
-§zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the cage, or with it at heel; from up to 30 m off `feed` walks you there first); `morph`.
-§zMORPH  the morph out of its cage stays close at peace, tucks in behind you when a creature is near, and hides when something is after you (`ev pet` says each change; it wakes nothing).
-§zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); an egg restarts a grown morph only with `feed <n> yes`.
-§bBOTH   start underfall recruit morph: a Novice (the kit above) AND the morph's cage and parts, in the same
+§zMORPH  start underfall morph: a little morph at your heel from the first second, and parts lying about the wreck at the hulk, far ahead; walk to parts to take them up;
+§zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the morph; from up to 30 m off `feed` walks you there first); `morph`.
+§zMORPH  the morph stays close at peace, tucks in behind you when a creature is near, and hides when something is after you (`ev pet` says each change; it wakes nothing).
+§zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); each part you feed it changes its body.
+§bBOTH   start underfall recruit morph: a Novice (the kit above) AND the morph at heel and its parts, in the same
 §bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
 §bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
 §bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
-§bBOTH   `bag`/`feed <n|name> [yes]`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
+§bBOTH   `bag`/`feed <n|name>`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
 STRIP   strip [run]: each reply that ended time, numbered: `  7  02:10  arrived  why`
         note <n> <text>: your words on picture n.  shot <n>: picture n again, from its moment
         fork <n> [then <command>]: a new run (r1.1) from picture n, the game as it was there,
@@ -768,7 +768,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a caged morph in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph's cage and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph at heel and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }

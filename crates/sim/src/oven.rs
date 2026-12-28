@@ -1582,7 +1582,7 @@ scalars! {
     // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
     // when it eats, how its hunger is read, and what a meal lends. Appended
     // for the reason above.
-    MorphFight,           "Morph",  "It eats again after this many seconds of fighting creatures (a second counts if any damage of yours landed in it)", Int, 1, 5000;
+    MorphFight,           "Morph",  "It eats again after this many seconds of fighting creatures (a second counts if any damage of yours landed in it); 0: every feeding counts, it is always hungry", Int, 0, 5000;
     MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
     MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
     MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
@@ -1745,7 +1745,7 @@ scalars! {
     // also fed it the brackenmaw trophy and nothing happened").
     MorphSwell,       "Morph", "All it has eaten swells a morph by at most (size slider)",     Fixed, 0, fx(1,4);
     MorphSwellHalf,   "Morph", "Half that swelling is reached at this much creature eaten (m)", Fixed, fx(1,1), fx(60,1);
-    // **The first class** (`World::may_step_up`): how near the broken rock by
+    // **The first class** (`World::may_advance`): how near the broken rock by
     // the top of the Underfall's climb a Novice stands to take it. Appended,
     // as every knob above is.
     SalvageTopReach,      "Salvage",  "A Novice takes a class from within this of the top's rock (m)", Fixed, fx(1,1), fx(10,1);

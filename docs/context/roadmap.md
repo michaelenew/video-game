@@ -78,12 +78,13 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 
 - **From the owner's answer to the research, 2026-12-28** ([intent/feel-and-fun.md](intent/feel-and-fun.md)): OWED:
   a scoped plan for every row of "Broader than the rig stream" ("All your additions have a place"); the morph
-  made hard to miss, fed with a visible step each time and a close look as it changes, no egg needed, egg prose
-  removed, trophies-before-eggs fixed; species clusters and rubble at the wake ledges in the Underfall; the rig:
+  made hard to miss (BUILT 2026-12-28, ON BRANCH `claude/world-systems-morph`: at heel from the first second, a step
+  and a ring and column of light each feeding, no egg, egg prose out; the camera zoom is the Engine seat's, NOT
+  BUILT; [morph-in-play](../world/systems/morph-in-play.md)); species clusters and rubble at the wake ledges in the Underfall; the rig:
   spot checks (several readers, one narration, the same right answer), downtime and exploration told, numbers
   for fair and punishing, calibration against the owner's ratings and against published figures for other
   games; a second research pass (juice per action, failure and optional rewards, calibration figures, the
-  schools reduced to fewer principles): RUNNING 2026-12-28.
+  schools reduced to fewer principles): WRITTEN 2026-12-28, [`juice-failure-calibration.md`](../design/juice-failure-calibration.md); its eight small next steps are PROPOSED, with the Rig lead.
 - **Backlog from the same answer**: eggs placed in the Underfall and the long-term feeding of morphs; a rented
   machine with a real graphics card for profiling ("me profiling isn't going to scale"); the waterfall hole's
   slow frames ("a hard edge for the backlog"; the Engine lead's unbuilt mend: far surfaces cast no shadows

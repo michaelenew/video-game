@@ -98,6 +98,7 @@ mod marks;
 mod meal;
 mod menu;
 mod models;
+mod morph_pop;
 mod novice;
 mod onelight;
 mod online;
@@ -856,6 +857,7 @@ fn assemble(app: &mut App) {
                     (novice::place, novice::update_text, voice::update),
                     (tended::place, tended::update_text),
                     meal::place_marks,
+                    morph_pop::draw,
                 ),
             )
                 .chain()
@@ -880,7 +882,10 @@ fn assemble(app: &mut App) {
         // The bag's key, before anything asks who owns the mouse: opening
         // it is what frees the cursor.
         .add_systems(Update, keep::toggle_bag.before(palette::sample_focus))
-        .add_systems(Startup, (novice::setup, tended::setup, meal::setup))
+        .add_systems(
+            Startup,
+            (novice::setup, tended::setup, meal::setup, morph_pop::setup),
+        )
         // The reading face, and the voice set in it.
         .add_plugins(typeface::TypefacePlugin)
         // The top of the screen: names, bars, the score.
@@ -9029,7 +9034,7 @@ fn tick_sim(
         } = &mut *sim;
         // **The stop at the top of the climb**: a number picks a class off
         // the rock's list, and `X` takes it.
-        let offered = camp.is_some() && cur.may_step_up(0);
+        let offered = camp.is_some() && cur.can_advance(0);
         if offered {
             for (key, class) in novice::OFFER_KEYS.into_iter().zip(sim::class::MOVERS) {
                 if keys.just_pressed(key) {
@@ -9168,7 +9173,7 @@ fn tick_sim(
         // the world's -- changed here, on one machine only, they would split
         // the two worlds apart. Online, every seat is somebody.
         // The rock's list at the top of the climb takes the number keys.
-        let at_the_rock = sim.camp.is_some() && sim.cur.may_step_up(0);
+        let at_the_rock = sim.camp.is_some() && sim.cur.can_advance(0);
         if training && !at_the_rock && keys.just_pressed(key) {
             sim.dummy = mode;
             reseat(&mut sim);
@@ -9684,7 +9689,7 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool, Option<sim::Class>) {
         // Not on one frame only: an update may step the world more than once.
         if what.trim().eq_ignore_ascii_case("TAKE")
             && at.trim().parse::<u32>().is_ok_and(|at| frame >= at)
-            && w.may_step_up(0)
+            && w.can_advance(0)
         {
             let n: usize = arg.trim().parse().unwrap_or(1);
             take = sim::class::MOVERS.get(n.saturating_sub(1)).copied();
