@@ -99,11 +99,22 @@ fn the_last_line_counts_its_tokens_and_the_count_is_near_a_quarter_of_the_charac
     let text = told(&Options::default());
     let last = text.lines().last().unwrap();
     let n: usize = last
-        .split("[about ")
+        .split(", about ")
         .nth(1)
         .and_then(|r| r.split(' ').next())
         .and_then(|n| n.parse().ok())
         .expect("a token count");
+    let lines: usize = last
+        .split('[')
+        .nth(1)
+        .and_then(|r| r.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .expect("a line count");
+    assert_eq!(
+        lines,
+        text.lines().count(),
+        "the last line counts its lines"
+    );
     let quarter = text.chars().count() / 4;
     assert!(
         n.abs_diff(quarter) * 10 <= quarter,
@@ -291,4 +302,19 @@ fn a_weapon_tip_far_from_the_target_on_the_screen_is_flagged() {
         near.contains("the weapon's tip was") && !near.contains("over a quarter"),
         "{near}"
     );
+}
+
+#[test]
+fn the_default_of_the_longest_course_costs_what_it_is_budgeted() {
+    // The trial course, 14.5 s: the coordinator's budget is about 40 lines and
+    // 2,500 tokens for 20 s, so about 29 lines and 1,800 tokens for this one
+    // (it is dense, a blow every 0.5 s, so a margin is allowed).
+    let tape = run(20, Skill::Good, 60 * 90).tape;
+    let text = narrate(&tape, &Options::default()).expect("replays");
+    let lines = text.lines().count();
+    let tokens = (text.chars().count() + 60) / 4;
+    assert!(lines <= 30, "{lines} lines");
+    assert!(tokens <= 2400, "{tokens} tokens");
+    // Several targets struck by one blow are told once, then only what differs.
+    assert!(!text.contains("1 blows left"), "{text}");
 }

@@ -147,6 +147,16 @@ pub fn development(stretches: &[Stretch]) -> Vec<Option<String>> {
         .collect()
 }
 
+/// A development phrase in its short form: what kind of use it is, without
+/// the account of how it differs (the long form has that) or its count.
+fn brief(d: &str) -> String {
+    let d = d.split(": it ends with").next().unwrap_or(d);
+    match d.find(" (the ") {
+        Some(i) => d[..i].to_string(),
+        None => d.to_string(),
+    }
+}
+
 /// The sentence for one stretch beside the sheet, short.
 fn short_of(s: &Stretch, sheet: &Sheet) -> Option<String> {
     let c = s.compare_as(sheet, "they");
@@ -157,7 +167,7 @@ fn short_of(s: &Stretch, sheet: &Sheet) -> Option<String> {
     let tail = match (&c.verdict, &c.best) {
         (Verdict::Quickest, _) => String::new(),
         (Verdict::Quicker(d), Some(b)) => format!(
-            "the sheet has {} at {} s, {} s less",
+            "sheet: {}, {} s, {} s less",
             b.label,
             verbs::s(b.secs),
             verbs::s(*d)
@@ -202,7 +212,7 @@ impl TellHooks {
                     || d.starts_with("a use")
                     || d.starts_with("the closing")
                 {
-                    short += &format!(", {d}");
+                    short += &format!(", {}", brief(&d));
                 }
                 long += &format!("; this is {d}");
             }
@@ -242,8 +252,8 @@ impl TellHooks {
             .iter()
             .filter(|t| t.to > from && t.to <= to)
             .collect();
-        // Short, the last two are told and the rest counted.
-        let keep = if long { all.len() } else { all.len().min(2) };
+        // Short, only the last is told and the rest counted.
+        let keep = if long { all.len() } else { all.len().min(1) };
         let (early, shown) = all.split_at(all.len() - keep);
         let parts: Vec<&str> = shown
             .iter()
@@ -259,7 +269,7 @@ impl TellHooks {
             return None;
         }
         let mut out = parts.join(if long { " Then " } else { ", then " });
-        if !early.is_empty() {
+        if !early.is_empty() && long {
             out = format!(
                 "after {} earlier stretch{}, {out}",
                 early.len(),
