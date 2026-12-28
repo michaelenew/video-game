@@ -485,6 +485,76 @@ fn range_text(ratio: Ratio, (lo, hi): (f64, f64)) -> String {
 /// A reading this close outside a range's edge is on the edge, said as inside.
 const EDGE: f64 = 0.005;
 
+/// How the report grades a reading outside the range it is compared with. A
+/// reading outside by no more than a quarter of the range's width plus a pad
+/// (5 degrees, or 0.05 of a ratio) is "a little" high or low; up to three times
+/// that is "clearly too"; beyond is "far too". One constant for the rule, so it
+/// is changed in one place. It grades the wording only: the thresholds that
+/// decide whether a reading is flagged at all, and the table, are unchanged.
+const GRADE_WIDTH_SHARE: f64 = 0.25;
+/// Each grade's reach is this many times the one before ("a little", then three
+/// times that is "clearly", beyond is "far").
+const GRADE_STEP: f64 = 3.0;
+/// The pad of the grading rule, in degrees, for an angle.
+const GRADE_PAD_DEGREES: f64 = 5.0;
+/// The pad of the grading rule, for a ratio.
+const GRADE_PAD_RATIO: f64 = 0.05;
+
+/// How far outside its range a reading is, in words.
+#[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
+enum Grade {
+    Little,
+    Clearly,
+    Far,
+}
+
+impl Grade {
+    /// The grade of a reading `excess` outside a range `width` wide.
+    fn of(excess: f64, width: f64, pad: f64) -> Grade {
+        let little = GRADE_WIDTH_SHARE * width + pad;
+        if excess <= little {
+            Grade::Little
+        } else if excess <= little * GRADE_STEP {
+            Grade::Clearly
+        } else {
+            Grade::Far
+        }
+    }
+
+    /// "far too high", "clearly too high" or "a little high" (or low).
+    fn phrase(self, way: &str) -> String {
+        match self {
+            Grade::Little => format!("a little {way}"),
+            Grade::Clearly => format!("clearly too {way}"),
+            Grade::Far => format!("far too {way}"),
+        }
+    }
+}
+
+/// The grade of a neck angle against a range, in degrees; none inside it.
+fn neck_grade(v: f64, range: (f64, f64)) -> Option<(Grade, bool)> {
+    let e = outside(v, range);
+    (e > 0.0).then(|| {
+        (
+            Grade::of(e, range.1 - range.0, GRADE_PAD_DEGREES),
+            v > range.1,
+        )
+    })
+}
+
+/// The grade of a head's metres over the shoulder top against a ratio range of
+/// head over shoulder, for a shoulder `shoulder` m high.
+fn rise_grade(rise: f64, shoulder: f64, range: (f64, f64)) -> Option<(Grade, bool)> {
+    let v = 1.0 + rise / shoulder.max(0.01);
+    let e = outside(v, range);
+    (e > 0.0).then(|| {
+        (
+            Grade::of(e, range.1 - range.0, GRADE_PAD_RATIO),
+            v > range.1,
+        )
+    })
+}
+
 /// How a reading stands against the nearest animal's range, and against the
 /// whole table: "inside its range", "0.30 over it", "higher than any of the five".
 fn standing(ratio: Ratio, v: f64, i: usize) -> String {
@@ -812,7 +882,8 @@ pub fn say(plan: &Plan) -> String {
     ));
     let kin = &ANIMALS[body_type(plan)];
     let kin_range = |r: Ratio| kin.ranges[r.index()];
-    let mut too_high = false;
+    let mut too_high: Option<Grade> = None;
+    let mut worst = |g: Grade| too_high = Some(too_high.map_or(g, |w| if g > w { g } else { w }));
     for ((_, ratio, v, _), (_, line)) in rows.iter().zip(&lines) {
         let mut line = line.clone();
         if *ratio == Ratio::NeckAngle {
@@ -825,17 +896,22 @@ pub fn say(plan: &Plan) -> String {
                 degrees(range)
             );
             if *v > range.1 + 5.0 {
-                too_high = true;
+                let g = neck_grade(*v, range).map_or(Grade::Little, |(g, _)| g);
+                worst(g);
                 line += &format!(
-                    " That is {:.0} degrees above the {} range: too high a head for a {}.",
+                    " That is {:.0} degrees above the {} range: a head carried {} for a {}.",
                     v - range.1,
                     kin.kind,
+                    g.phrase("high"),
                     kin.kind
                 );
             } else if *v < range.0 - 5.0 {
+                let g = neck_grade(*v, range).map_or(Grade::Little, |(g, _)| g);
                 line += &format!(
-                    " That is {:.0} degrees below the {} range.",
+                    " That is {:.0} degrees below the {} range: a head carried {} for a {}.",
                     range.0 - v,
+                    kin.kind,
+                    g.phrase("low"),
                     kin.kind
                 );
             }
@@ -843,12 +919,26 @@ pub fn say(plan: &Plan) -> String {
         if *ratio == Ratio::HeadOverShoulder {
             let range = kin_range(Ratio::HeadOverShoulder);
             if *v > range.1 + 0.05 {
-                too_high = true;
+                let g = rise_grade(plan.head_rise, plan.shoulder, range)
+                    .map_or(Grade::Little, |(g, _)| g);
+                worst(g);
                 line += &format!(
-                    " That is {:.2} over the {} range, and the head top is {:.1} m over the shoulder top.",
+                    " That is {:.2} over the {} range, and the head top is {:.1} m over the shoulder top: {} for a {}.",
                     v - range.1,
                     kin.kind,
-                    plan.head_rise
+                    plan.head_rise,
+                    g.phrase("high"),
+                    kin.kind
+                );
+            } else if *v < range.0 - 0.05 {
+                let g = rise_grade(plan.head_rise, plan.shoulder, range)
+                    .map_or(Grade::Little, |(g, _)| g);
+                line += &format!(
+                    " That is {:.2} under the {} range: {} for a {}.",
+                    range.0 - v,
+                    kin.kind,
+                    g.phrase("low"),
+                    kin.kind
                 );
             }
         }
@@ -896,9 +986,10 @@ pub fn say(plan: &Plan) -> String {
             }
         ));
     }
-    let gait = if a.kind == "charger" && too_high {
+    let gait = if let (true, Some(g)) = (a.kind == "charger", too_high) {
         format!(
-            "it would charge on a straight line with the weight forward, but its head is carried {:.1} m over the shoulder top, which a charger does not do: it does not charge head low",
+            "it would charge on a straight line with the weight forward, but it carries its head {} for a charger ({:.1} m over the shoulder top), which a charger does not do: it does not charge head low",
+            g.phrase("high"),
             plan.head_rise
         )
     } else {
@@ -1206,7 +1297,11 @@ mod tests {
         );
         // The head is too high for a charger, in degrees, in metres and in the
         // closing line, which agrees with it.
-        assert!(text.contains("too high a head for a charger"), "{text}");
+        assert!(
+            text.contains("far too high for a charger")
+                && text.contains("a head carried far too high for a charger"),
+            "{text}"
+        );
         assert!(
             text.contains("head top 0.9 m over the shoulder top"),
             "{text}"
@@ -1231,6 +1326,29 @@ mod tests {
                 && text.contains("its moves keep it: RearSlam"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_reading_is_graded_by_how_far_outside_its_range_it_is() {
+        let charger = ANIMALS[0].ranges[Ratio::NeckAngle.index()];
+        // 45 degrees against level to 10 below: 45 out, a little is 7.5, clearly 22.5.
+        let (g, high) = neck_grade(45.0, charger).unwrap();
+        assert!(high && g == Grade::Far);
+        assert_eq!(g.phrase("high"), "far too high");
+        // 22 degrees out is 22, inside three times 7.5: clearly, only just.
+        let (g, _) = neck_grade(22.0, charger).unwrap();
+        assert_eq!(g.phrase("high"), "clearly too high");
+        assert_eq!(neck_grade(5.0, charger).unwrap().0, Grade::Little);
+        assert_eq!(
+            neck_grade(-14.0, charger).unwrap().0.phrase("low"),
+            "a little low"
+        );
+        assert!(neck_grade(-5.0, charger).is_none());
+        // Head over a 1.8 m shoulder: 0.8 m is far, 0.2 m a little.
+        let head = ANIMALS[0].ranges[Ratio::HeadOverShoulder.index()];
+        assert_eq!(rise_grade(0.8, 1.8, head).unwrap().0, Grade::Far);
+        assert_eq!(rise_grade(0.2, 1.8, head).unwrap().0, Grade::Little);
+        assert!(rise_grade(-0.2, 1.8, head).is_none());
     }
 
     #[test]

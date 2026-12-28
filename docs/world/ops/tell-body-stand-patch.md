@@ -80,6 +80,14 @@ before and after below).
          }
 ```
 
+> **Wording update (by hand).** The verdict clauses below are graded by how far a reading is outside its range
+> (`body.rs`, `GRADE_*`: a quarter of the range's width plus 5 degrees or 0.05 is "a little", three times that
+> "clearly", beyond "far"). The stood-body trees quoted here are not in this branch, so the graded lines and the
+> closing lines below are **edited by hand** from the old output with the rule applied, not re-run; the plain plan
+> `tell body 33:5` was re-run (neck 45 degrees: "far too high"; head 0.9 m over: "clearly too high"; closing "far too
+> high"). The "After" closing line, and the "Overall" line of the last table row, were not printed in the old quote
+> and are given by the rule.
+
 ## Commands, and what they print
 
     tell body 33:5 --stood --carry 0      (the head not lowered: BredHeadCarry 0)
@@ -90,10 +98,10 @@ Head top over the shoulder top, and the neck angle above level, of the stood `33
 
 | Tree | Head carry | Head top over the shoulder top | Neck angle | Narration |
 | --- | --- | --- | --- | --- |
-| `c6a15a3d9` (before; the knob does not exist yet) | none | 0.8 m | 45 degrees | too high a head for a charger |
-| `f40645c09` (after), `--carry 0` | 0 | 0.7 m | 45 degrees | too high a head for a charger |
-| `f40645c09` (after), `--carry 63` | 0.063 | 0.2 m | 22 degrees | **too high a head for a charger** (22 degrees above its range) |
-| `f53a40f3a` (`f40645c09^`, front-heavy build 1.0), `--carry 63` | 0.063 | 0.3 m **under** | 31 degrees | too high a head for a charger |
+| `c6a15a3d9` (before; the knob does not exist yet) | none | 0.8 m | 45 degrees | head clearly too high, neck far too high; closing line "far too high" |
+| `f40645c09` (after), `--carry 0` | 0 | 0.7 m | 45 degrees | head clearly too high, neck far too high; closing line "far too high" |
+| `f40645c09` (after), `--carry 63` | 0.063 | 0.2 m | 22 degrees | head a little high, neck clearly too high (22 degrees above its range); closing line "clearly too high" |
+| `f53a40f3a` (`f40645c09^`, front-heavy build 1.0), `--carry 63` | 0.063 | 0.3 m **under** | 31 degrees | neck far too high; closing line "far too high" |
 
 The first-hunt log's expectation (0.8 m and 45 degrees before, 0.2 m and 22 degrees after) is reproduced exactly. What
 is **not** met: the narration calls the after body too high for a charger as well, because `body.rs` flags a neck angle
@@ -111,8 +119,8 @@ Dominant animal: the charger (bison, rhinoceros, triceratops), nearest it in 4 o
 Departures from the charger: head over shoulder reads as the sprawler; neck angle reads as the grazer; rear leg over torso is 0.01 under its range; weight, height reads as the grazer; tail over torso reads as the stalker.
 Finding: this plan needs 4 animals (charger, stalker, grazer, sprawler) for its parts. A believable creature reminds the viewer of one species; three read as a join.
 Height: 3.1 m at the shoulder and 3.9 m at the top of the head: head top 0.8 m over the shoulder top. The head box itself is pitched 33 degrees above level.
-Head over shoulder 1.26: nearest the sprawler (lizard, crocodile, 0.85 to 1.35), inside its range. That is 0.26 over the charger range, and the head top is 0.8 m over the shoulder top.
-Neck angle 45 degrees above level: nearest the grazer (deer, 30 to 55 degrees up), inside its range. On a four-legged body of this stance a bison (a charger) carries it level to 10 degrees down. That is 45 degrees above the charger range: too high a head for a charger.
+Head over shoulder 1.26: nearest the sprawler (lizard, crocodile, 0.85 to 1.35), inside its range. That is 0.26 over the charger range, and the head top is 0.8 m over the shoulder top: clearly too high for a charger.
+Neck angle 45 degrees above level: nearest the grazer (deer, 30 to 55 degrees up), inside its range. On a four-legged body of this stance a bison (a charger) carries it level to 10 degrees down. That is 45 degrees above the charger range: a head carried far too high for a charger.
 Neck over torso 0.29: nearest the charger (bison, rhinoceros, triceratops, 0.20 to 0.45), inside its range.
 Front leg over torso 0.56: nearest the charger (bison, rhinoceros, triceratops, 0.50 to 0.80), inside its range.
 Rear leg over torso 0.49: nearest the charger (bison, rhinoceros, triceratops, 0.50 to 0.80), 0.01 under its range.
@@ -124,7 +132,7 @@ Build, hind leg: far segment 1.00 of the near (not long), thickness 0.44 of the 
 Shoulder over hip height 1.60: the front is high: built for a heavy head carried low, a push or a charge from the front.
 The body promises charge (the shoulder stands 1.60 of the hip's height and the weight sits 0.43 of the way back from the nose, on front legs 0.35 as thick as they are long); its moves keep it: RearSlam.
 The body promises bear weight (the front leg is 0.35 as thick as it is long, a pillar); its moves keep it: Stomp, RearSlam.
-Overall it is nearest the charger (bison, rhinoceros, triceratops) in 4 of 8 ratios, and it would charge on a straight line with the weight forward, but its head is carried 0.8 m over the shoulder top, which a charger does not do: it does not charge head low.
+Overall it is nearest the charger (bison, rhinoceros, triceratops) in 4 of 8 ratios, and it would charge on a straight line with the weight forward, but it carries its head far too high for a charger (0.8 m over the shoulder top), which a charger does not do: it does not charge head low.
 ```
 
 ### After (`f40645c09`, `tell body 33:5 --stood`)
@@ -134,8 +142,8 @@ A level body on four legs, 5.4 m nose to rump, tail left out. The ratios are aga
 Dominant animal: the charger (bison, rhinoceros, triceratops), nearest it in 5 of 8 ratios.
 Departures from the charger: head over shoulder reads as the stalker; neck angle reads as the stalker; rear leg over torso is 0.01 under its range; tail over torso reads as the stalker.
 Height: 3.1 m at the shoulder and 3.3 m at the top of the head: head top 0.2 m over the shoulder top. The head box itself is pitched 11 degrees below level.
-Head over shoulder 1.07: nearest the stalker (wolf, big cat, 0.90 to 1.25), inside its range. That is 0.07 over the charger range, and the head top is 0.2 m over the shoulder top.
-Neck angle 22 degrees above level: nearest the stalker (wolf, big cat, level to 30 degrees up), inside its range. On a four-legged body of this stance a bison (a charger) carries it level to 10 degrees down. That is 22 degrees above the charger range: too high a head for a charger.
+Head over shoulder 1.07: nearest the stalker (wolf, big cat, 0.90 to 1.25), inside its range. That is 0.07 over the charger range, and the head top is 0.2 m over the shoulder top: a little high for a charger.
+Neck angle 22 degrees above level: nearest the stalker (wolf, big cat, level to 30 degrees up), inside its range. On a four-legged body of this stance a bison (a charger) carries it level to 10 degrees down. That is 22 degrees above the charger range: a head carried clearly too high for a charger.
 Neck over torso 0.29: nearest the charger (bison, rhinoceros, triceratops, 0.20 to 0.45), inside its range.
 Front leg over torso 0.56: nearest the charger (bison, rhinoceros, triceratops, 0.50 to 0.80), inside its range.
 Rear leg over torso 0.49: nearest the charger (bison, rhinoceros, triceratops, 0.50 to 0.80), 0.01 under its range.
@@ -147,5 +155,5 @@ Build, hind leg: far segment 1.00 of the near (not long), thickness 0.44 of the 
 Shoulder over hip height 1.60: the front is high: built for a heavy head carried low, a push or a charge from the front.
 The body promises charge (the shoulder stands 1.60 of the hip's height and the weight sits 0.43 of the way back from the nose, on front legs 0.35 as thick as they are long); its moves keep it: RearSlam.
 The body promises bear weight (the front leg is 0.35 as thick as it is long, a pillar); its moves keep it: Stomp, RearSlam.
-Overall it is nearest the charger (bison, rhinoceros, triceratops) in 5 of 8 ratios, and it would charge on a straight line with the weight forward, but its head is carried 0.2 m over the shoulder top, which a charger does not do: it does not charge head low.
+Overall it is nearest the charger (bison, rhinoceros, triceratops) in 5 of 8 ratios, and it would charge on a straight line with the weight forward, but it carries its head clearly too high for a charger (0.2 m over the shoulder top), which a charger does not do: it does not charge head low.
 ```
