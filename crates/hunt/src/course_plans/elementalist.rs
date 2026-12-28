@@ -184,19 +184,19 @@ const RIDE: [super::Step; 23] = [
 /// second), then forward over the edge of the high top, and a jump with a
 /// carpet of fire laid from the air on the target.
 const STRUCTURE: [super::Step; 11] = [
-    super::Step(20, 0, [2220, 0, 1275]),
-    super::Step(2, Input::LEFT, [2220, 0, 1275]),
-    super::Step(1, 0, [2220, 0, 1275]),
-    super::Step(2, Input::LEFT, [2220, 0, 1275]),
-    super::Step(5, 0, [2220, 0, 1275]),
-    super::Step(36, Input::SPACE, [2220, 0, 1275]),
-    super::Step(70, Input::SPACE | Input::W, [2800, 2800, 1275]),
-    super::Step(30, 0, [2800, 2800, 1275]),
-    super::Step(6, Input::SPACE, [2800, 2800, 1275]),
+    super::Step(20, 0, [1970, 0, 1275]),
+    super::Step(2, Input::LEFT, [1970, 0, 1275]),
+    super::Step(1, 0, [1970, 0, 1275]),
+    super::Step(2, Input::LEFT, [1970, 0, 1275]),
+    super::Step(5, 0, [1970, 0, 1275]),
+    super::Step(36, Input::SPACE, [1970, 0, 1275]),
+    super::Step(70, Input::SPACE | Input::W, [2400, 2800, 1275]),
+    super::Step(30, 0, [2400, 2800, 1275]),
+    super::Step(6, Input::SPACE, [2400, 2800, 1275]),
     super::Step(
         8,
         Input::SPACE | Input::MIDDLE | Input::W,
-        [2800, 2800, 1275],
+        [2400, 2800, 1275],
     ),
-    super::Step(60, 0, [2800, 2800, 1275]),
+    super::Step(60, 0, [2400, 2800, 1275]),
 ];

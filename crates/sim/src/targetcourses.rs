@@ -1229,20 +1229,20 @@ pub static COURSES: [Course; 32] = [
         name: "The structure jump",
         class: Class::Elementalist,
         line: "Look down, raise two stones and jump as they rise to land on the high top, then jump and lay a carpet of fire on the target.",
-        start: (2200, 1275),
-        face: (2700, 1275),
-        // The high top (`arena::yard`, a tower 28 m high, x 24 to 29.5, z 10 to
+        start: (1950, 1275),
+        face: (2400, 1275),
+        // The high top (`arena::yard`, a tower 28 m high, x 21.5 to 25.4, z 10 to
         // 15.5) and a broad target on it, a few metres from where she lands.
         // Struck by fire laid from the air, which a stone raised from the floor
         // is not: a stone lands on the top of whatever is within its reach,
         // however high (`structure_top`, hunt).
         targets: &[Target {
             size: [160, 240],
-            ..of_wave(&[CARPET], 2800, 2840, 1275, 0)
+            ..of_wave(&[CARPET], 2400, 2840, 1275, 0)
         }],
         sections: &[Section {
-            at: (2200, 1275),
-            face: (2700, 1275),
+            at: (1950, 1275),
+            face: (2400, 1275),
             line: "Look down, raise two stones and jump as they rise to land on the high top, then jump and lay a carpet of fire on the target.",
             fails: &[],
             hints: &[Hint {
@@ -1255,8 +1255,8 @@ pub static COURSES: [Course; 32] = [
                     Glyph::Key("Space"),
                 ],
                 until: Until::Reached {
-                    at: (2500, 1275),
-                    within: 250,
+                    at: (2300, 1275),
+                    within: 200,
                 },
                 before: 0,
             }],

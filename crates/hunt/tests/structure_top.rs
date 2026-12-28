@@ -15,8 +15,8 @@ const R: u16 = Input::RIGHT;
 const S: u16 = Input::SPACE;
 const W: u16 = Input::W;
 /// The floor under her feet at the start, and the target's foot on the top.
-const F: [i32; 3] = [2220, 0, 1275];
-const T: [i32; 3] = [2800, 2800, 1275];
+const F: [i32; 3] = [1970, 0, 1275];
+const T: [i32; 3] = [2400, 2800, 1275];
 
 fn world() -> (sim::World, usize) {
     let n = sim::targets::named("structure").unwrap();
@@ -37,7 +37,7 @@ fn run(script: &[Step], frames: u32) -> (f32, bool, bool) {
         best = best.max(p.y.to_f32_for_render());
         let (x, z) = (p.x.to_f32_for_render(), p.z.to_f32_for_render());
         stood |= p.y.to_f32_for_render() >= TOP - 0.05
-            && (24.0..29.5).contains(&x)
+            && (21.5..25.4).contains(&x)
             && (10.0..15.5).contains(&z);
     }
     let broken = !w.critters[0].alive();
@@ -155,7 +155,7 @@ fn no_blow_from_the_floor_breaks_the_target() {
     // tower's foot.
     let aims: Vec<[i32; 3]> = [0, 500, 1500, 2800, 3500, 5000]
         .iter()
-        .flat_map(|y| [[2400, *y, 1275], [2800, *y, 1275], [2800, *y, 1000]])
+        .flat_map(|y| [[2150, *y, 1275], [2400, *y, 1275], [2400, *y, 1000]])
         .collect();
     for button in [L, M, R] {
         for hold in [2u16, 30, 70] {
@@ -207,9 +207,9 @@ fn a_seeded_sweep_of_random_presses_does_not_stand_on_the_top_without_two_stones
     let aims = [
         F,
         T,
-        [2400, 1400, 1275],
-        [2600, 0, 1275],
-        [2220, 3000, 1275],
+        [2150, 1400, 1275],
+        [2300, 0, 1275],
+        [1970, 3000, 1275],
     ];
     let (mut on, mut two) = (0, 0);
     for _ in 0..700 {
