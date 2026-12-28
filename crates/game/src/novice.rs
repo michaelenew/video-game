@@ -437,8 +437,7 @@ pub fn update_text(
 /// it is with `--novice` alone; feeding takes `F`, which a Novice's hands do
 /// not send (`sim::salvage::Carry::press` keeps its four buttons), so it
 /// costs it nothing; `X` is the one take, for whichever is nearer.
-pub const KEYS_BOTH: &str =
-    "[X take nearest, piece or part | Z salve | F feed the morph]";
+pub const KEYS_BOTH: &str = "[X take nearest, piece or part | Z salve | F feed the morph]";
 
 /// `X` with both a wreck and a morph: take whichever of the nearest piece
 /// and the nearest part is nearer (a piece when they are level) -- the same

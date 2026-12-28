@@ -194,10 +194,7 @@ pub fn place(
         ),
         (Without<Lying>, Without<Cage>),
     >,
-    mut cage: Query<
-        (&mut Transform, &mut Visibility),
-        (With<Cage>, Without<Lying>, Without<Beam>),
-    >,
+    mut cage: Query<(&mut Transform, &mut Visibility), (With<Cage>, Without<Lying>, Without<Beam>)>,
 ) {
     let morph = sim.morph.as_ref().filter(|_| !storey.bowl());
     let (Some(shapes), Some(k)) = (shapes, morph) else {

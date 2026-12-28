@@ -743,9 +743,6 @@ impl Kept {
             meal.virtue
                 .map(|v| (v, (t::morph_virtue().max(0) / 60) as u32)),
         );
-        if !was_free {
-            out.push_str(" The bars give way; it comes out after you.");
-        }
         if let Item::Trophy(_, s) = item
             && meal.was_grown
             && meal.from != s

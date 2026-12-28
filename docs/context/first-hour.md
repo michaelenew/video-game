@@ -33,7 +33,7 @@ described here is as of 2026-12-27.
 ## The Novice, looting, growth
 
 - The Novice, now `Class::Recruit` (bare kit, one click, takes weapons, armour and salve from the wreck): BUILT. `crates/sim/src/salvage.rs`, `crates/game/src/novice.rs`; flag `--novice`; `X` takes, `Z` mends.
-- The morph (a companion that eats monster parts and lends a virtue): BUILT, flag `--morph`. `crates/sim/src/morph_seat.rs`, `crates/game/src/tended.rs`. Kills drop parts.
+- The morph (a companion that eats monster parts and lends a virtue): BUILT; Play turns it on (`--morph`) since 2026-12-28: a young gnawer at heel from the first second, no cage and no egg, always hungry, every part fed is a visible step. [morph-in-play](../world/systems/morph-in-play.md); `crates/sim/src/morph_seat.rs`, `crates/game/src/morph_pop.rs`. Kills drop parts.
 - Loot design: equipment that changes your clicks plus a carried mend; no survival subsystem (provisional, [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md)). Seat log: [status/systems.md](../world/status/systems.md) (its "Running" section is not current).
 - Loot beacons are one gold colour (2026-12-24): [loot](../world/loot/README.md), `crates/look/src/beacon.rs`.
 - Gathering plants or stones: NOT DECIDED, build nothing. The owner leans to kills giving armour, weapons, enchantments, guild standing and morph food (2026-12-24, from coordinator, recorded in docs/context/intent.md).

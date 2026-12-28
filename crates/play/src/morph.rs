@@ -296,9 +296,10 @@ impl Session {
         let mut best: Option<(f32, String, V3, bool)> = None;
         // The nearest that matches but is beyond `TAKE_SEEN`.
         let mut far: Option<(f32, String)> = None;
-        let parts = self.parts_lying().into_iter().filter_map(|(i, at)| {
-            Some((item_name(i), at, false))
-        });
+        let parts = self
+            .parts_lying()
+            .into_iter()
+            .filter_map(|(i, at)| Some((item_name(i), at, false)));
         let pieces = sim::wreck::ground(&self.w)
             .into_iter()
             .map(|(pc, at)| (pc.name().to_string(), at, true));
@@ -489,31 +490,5 @@ impl Session {
             }
         }
         out
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// `feed` says nothing of a cage that has not been on the screen: not how
-    /// far, and it walks nowhere.
-    #[test]
-    fn feed_tells_nothing_of_an_unseen_cage() {
-        let mut s = Session::new();
-        s.run("start underfall morph; look 0; step 1");
-        let me = s.w.players[0].pos;
-        let home = V3::new(me.x.sub(Fx::from_int(20)), me.y, me.z);
-        s.morph.as_mut().expect("a morph").home = home;
-        let part = Item::Trophy(
-            sim::breed::cross::TrophyKind::Talon,
-            sim::species::SpeciesId::LAKESTILTS,
-        );
-        assert!(s.w.put_in_bag(0, part));
-        assert!(!s.known_thing("cage", home, s.part_listed(home)));
-        let r = s.morph_cmd("feed", &["1"]);
-        assert!(r.contains("there is nothing here to feed"), "{r}");
-        assert!(!r.contains("m off") && !r.contains("going to"), "{r}");
-        assert_eq!(s.w.players[0].pos, me);
     }
 }
