@@ -60,8 +60,8 @@ waterfall. Standard: [code-health.md](../../context/code-health.md).
 
 ## What the Engine seat must agree to
 
-The wider class word (its own commit, ahead of commit 2); `Mechanic::Bare` and its arm in the snapshot hash (commit
-2); the one-time re-pin of Novice worlds; the Oven's added rows (their flat cell numbers on the wire shifted in
+The wider class word (its own commit, ahead of commit 2); `Mechanic::Bare` and its arm in the snapshot hash (queued
+with the refactoring, see commit 2 below); the one-time re-pin of Novice worlds; the Oven's added rows (their flat cell numbers on the wire shifted in
 commit 1). No byte is added to the snapshot.
 
 ## The order of commits, each passing the gate
@@ -77,7 +77,10 @@ commit 1). No byte is added to the snapshot.
    **NOT DONE: `Mechanic::Bare`.** The Recruit still holds the Champion's `Forms`, because a Novice plays with
    what `Forms` keeps (the spear's and maul's string `chain`, the `takeoff` window, `rise_used`, `lifted`): a
    mechanic of nothing would change how the first hour plays. It needs those moved to a place of the Recruit's
-   own first, which is a decision, not a tidy.
+   own first, which is a decision, not a tidy. STATE: QUEUED with the refactoring after the playtest (the owner,
+   2026-12-28): the Recruit shares the Champion's `Forms` for its grid state, and the honest fix is a grid state
+   both own. Also OWED then: `species/mantis/habit.rs` `code()` still keys on the Champion's class number, so a
+   Recruit's mantis memory code differs (no test sees it).
    Novice tests re-pinned. The largest step: about 260 references. **Proof it is done:** a search shows no
    `is_novice` or `novice` reading left that means "a recruit" (the count goes in the report).
 3. **The advancement table.** `World::advance` replaces `may_step_up`/`stepped_up`; the Underfall's stop is the
