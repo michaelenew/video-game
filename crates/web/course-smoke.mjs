@@ -52,4 +52,4 @@ await page.waitForTimeout(3000);
 await page.keyboard.up('w');
 await hand.shot(`${prefix}-running.png`);
 await browser.close();
-finish('course-smoke: ok');
+await finish('course-smoke: ok');
