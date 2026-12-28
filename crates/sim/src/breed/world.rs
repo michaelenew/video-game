@@ -3151,15 +3151,13 @@ pub fn downed_by(prev: &crate::World, cur: &crate::World, seat: usize) -> Option
         .map(|m| m.kind);
     Some(match kind {
         Some(super::build::MoveKind::Charge) => {
-            "Its charge ran you down: when the purple lane fills, step out of it, then strike while it stands spent."
+            "Step out of the purple lane, then strike while it is spent."
         }
-        Some(super::build::MoveKind::RearSlam) => {
-            "Its rear slam caught you: keep out of its reach after it rouses, and dodge the slam as it rears."
-        }
+        Some(super::build::MoveKind::RearSlam) => "Back off when it rears, then dodge the slam.",
         Some(super::build::MoveKind::Stomp) => {
-            "Its stomp caught you: stay off its forefeet; the opening is while it stands spent after a charge."
+            "Keep clear of its forefeet, then strike while it is spent."
         }
-        _ => "It struck you down: dodge its charge, then strike it while it stands spent.",
+        _ => "Dodge its charge, then strike while it is spent.",
     })
 }
 

@@ -832,5 +832,5 @@ fn a_fall_says_why_once() {
         }
     }
     assert_eq!(told, 1, "told {told} times");
-    assert!(said.contains("charge"), "{said}");
+    assert!(said.contains("purple lane"), "{said}");
 }
