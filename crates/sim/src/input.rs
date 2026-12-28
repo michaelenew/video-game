@@ -61,7 +61,7 @@ pub struct Input {
     /// frame.** Changing arena or creature is a fresh fight, and a fresh fight
     /// built by one client on the frame it pressed the key would be built on a
     /// different frame by the other, or never. Sent as input, it is predicted,
-    /// confirmed and rolled back like a button, and `World::advance` acts on it
+    /// confirmed and rolled back like a button, and `World::advance_class` acts on it
     /// on the same frame on both machines. See `docs/design/arenas.md`.
     pub travel: Travel,
     /// **A knob of the Oven moved in a match**: nothing, nearly always. On
@@ -211,7 +211,7 @@ pub enum Destination {
     /// Once; the first frame of a Novice's tape.
     Novice,
     /// **The sender, a Novice at the stop on the top of the climb, becomes
-    /// this class** (`crate::salvage`, `World::may_step_up`): refused from
+    /// this class** (`crate::salvage`, `World::advance_class`): refused from
     /// anywhere else, by anybody else, and for the Bulwark.
     Become(crate::Class),
     /// **The sender wakes with a morph** (`crate::morph_seat`): a young,

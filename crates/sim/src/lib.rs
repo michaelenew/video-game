@@ -6,6 +6,7 @@
 //!
 //! See `docs/design/architecture.md` for why the boundary sits where it does.
 
+pub mod advance;
 pub mod aim;
 pub mod appetite;
 pub mod arena;

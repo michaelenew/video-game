@@ -17,6 +17,8 @@
 //!
 //! Everything is a pure function of the tape.
 
+use std::cell::RefCell;
+
 use sim::Class;
 use sim::replay::Tape;
 use sim::state::World;
@@ -28,6 +30,8 @@ use crate::verbs::{self, Sheet};
 /// What a stretch is told as: its sentence in the short form and in detail.
 struct Told {
     verdict: Verdict,
+    /// What the sheet names as quicker, or `off the sheet`.
+    named: Option<String>,
     to: u32,
     short: String,
     long: String,
@@ -38,6 +42,9 @@ pub struct TellHooks {
     sheet: Sheet,
     seat: usize,
     told: Vec<Told>,
+    /// What the sheet named in each stretch the short form told as slower,
+    /// in the order they were told (for the spot check).
+    slower: RefCell<Vec<String>>,
 }
 
 /// The verb a stretch is a use of, by a key and by its words.
@@ -216,8 +223,17 @@ impl TellHooks {
                 }
                 long += &format!("; this is {d}");
             }
+            let c = s.compare_as(&sheet, "they");
+            let named = match (&c.verdict, &c.best) {
+                (Verdict::Quicker(_), Some(b)) => Some(b.label.clone()),
+                (Verdict::Quicker(_), None) | (Verdict::NotOnSheet, _) => {
+                    Some("off the sheet".to_string())
+                }
+                _ => None,
+            };
             told.push(Told {
-                verdict: s.compare_as(&sheet, "they").verdict,
+                named,
+                verdict: c.verdict,
                 to: s.to,
                 short,
                 long,
@@ -227,6 +243,7 @@ impl TellHooks {
             sheet,
             seat: o.seat,
             told,
+            slower: RefCell::new(Vec::new()),
         })
     }
 
@@ -268,6 +285,10 @@ impl TellHooks {
         if parts.is_empty() {
             return None;
         }
+        if !long {
+            let mut slower = self.slower.borrow_mut();
+            slower.extend(shown.iter().filter_map(|t| t.named.clone()));
+        }
         let mut out = parts.join(if long { " Then " } else { ", then " });
         if !early.is_empty() && long {
             out = format!(
@@ -301,6 +322,10 @@ impl Hooks for TellHooks {
     fn tally(&self) -> Option<String> {
         self.counts()
     }
+
+    fn first_slower(&self) -> Option<String> {
+        self.slower.borrow().first().cloned()
+    }
 }
 
 impl Hooks for Detailed {
@@ -329,14 +354,37 @@ impl Hooks for Detailed {
     fn tally(&self) -> Option<String> {
         self.0.counts()
     }
+
+    fn first_slower(&self) -> Option<String> {
+        self.0.first_slower()
+    }
+}
+
+/// [`narrate`], and the facts the run held ([`crate::narrate::Facts`]).
+pub fn narrate_facts(tape: &Tape, o: &Options) -> Result<(String, crate::narrate::Facts), String> {
+    let hooks = TellHooks::for_tape(tape, o)?;
+    if o.detail {
+        crate::narrate::narrate_facts(tape, o, &Detailed(hooks))
+    } else {
+        crate::narrate::narrate_facts(tape, o, &hooks)
+    }
 }
 
 /// Narrate a tape with the sheet's hooks: the entry `run` and `course` use.
 pub fn narrate(tape: &Tape, o: &Options) -> Result<String, String> {
     let hooks = TellHooks::for_tape(tape, o)?;
-    if o.detail {
-        crate::narrate::narrate_with(tape, o, &Detailed(hooks))
+    let mut text = if o.detail {
+        crate::narrate::narrate_with(tape, o, &Detailed(hooks))?
     } else {
-        crate::narrate::narrate_with(tape, o, &hooks)
+        crate::narrate::narrate_with(tape, o, &hooks)?
+    };
+    // A failed course run ends with why, in numbers, and the one fix.
+    if let Some(why) = crate::why::appendix(tape, o.seat) {
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push('\n');
+        text += &why;
     }
+    Ok(text)
 }
