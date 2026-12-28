@@ -16,26 +16,46 @@ const { chromium } = createRequire(root + '/')('playwright');
 export const launch = async (minutes) => {
   const at = { step: 'starting the browser' };
   const errors = [];
-  setTimeout(() => {
+  let browser;
+  const stop = (code) => stopWith(browser, code);
+  setTimeout(async () => {
     console.error(`gave up after ${minutes} minutes, while: ${at.step}`);
     for (const e of errors.slice(0, 10)) console.error(`  ${e}`);
-    process.exit(1);
+    await stop(1);
   }, minutes * 60_000).unref();
-  const browser = await chromium.launch({
+  browser = await chromium.launch({
     args: [
       '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
       '--disable-features=WebRtcHideLocalIpsWithMdns',
     ],
   });
-  const finish = (well) => {
+  const finish = async (well) => {
     if (errors.length) {
       console.error(`${errors.length} problem(s):`);
       for (const e of errors.slice(0, 10)) console.error(`  ${e}`);
-      process.exit(1);
+      await stop(1);
     }
     console.log(well);
   };
   return { browser, step: (s) => { at.step = s; }, errors, finish };
+};
+
+// Leave with the browser closed: a process that exits with it open leaves the
+// browser alive beside the next one (2026-12-28). A browser too stuck to close
+// is not waited for.
+export const stopWith = async (browser, code) => {
+  await Promise.race([
+    browser?.close().catch(() => {}),
+    new Promise((done) => setTimeout(done, 20_000)),
+  ]);
+  process.exit(code);
+};
+
+// The browser's resident memory, in MB, summed over its processes, for a
+// step to say what it holds.
+export const resident = () => {
+  const kb = execSync("ps -eo rss,args | grep '[c]hrome-headless-shell' | awk '{s+=$1} END {print s+0}'").toString();
+  return Math.round(Number(kb) / 1024);
 };
 
 export const menuOf = (page, name, errors, step) => {
@@ -56,10 +76,20 @@ export const menuOf = (page, name, errors, step) => {
   // Wait for the page to have drawn `n` more pictures, however long it takes:
   // the game reads the mouse and keys once a picture, and here a picture can
   // be a tenth of a second or three.
-  const frames = (n) => page.evaluate((n) => new Promise((done) => {
-    const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
-    next();
-  }), n);
+  // **Bounded**: a page that has stopped drawing (killed for memory, or
+  // starved) never answers, and waiting on it is the 18 minutes a stalled run
+  // took before it gave up (2026-12-28).
+  const frames = (n) => Promise.race([
+    page.evaluate((n) => new Promise((done) => {
+      const next = () => (n-- > 0 ? requestAnimationFrame(next) : done());
+      next();
+    }), n),
+    new Promise((_, no) => setTimeout(() => no(new Error(`${name}: the page drew no ${n} pictures in 3 minutes`)), 180_000)),
+  ]).catch(async (e) => {
+    errors.push(e.message);
+    console.error(errors.join('\n'));
+    await stopWith(page.context().browser(), 1);
+  });
   const until = async (what, test, seconds = 120) => {
     step(`${name}: ${what}`);
     const end = Date.now() + seconds * 1000;
@@ -68,7 +98,7 @@ export const menuOf = (page, name, errors, step) => {
         errors.push(`${name}: waited ${seconds} s for ${what}; the menu says: ${[...spots.keys()].join(', ') || 'nothing'}`);
         await page.screenshot({ path: 'target/menu-hand-lost.png', timeout: 60_000 }).catch(() => {});
         console.error(errors.join('\n'));
-        process.exit(1);
+        await stopWith(page.context().browser(), 1);
       }
       await page.waitForTimeout(250);
     }

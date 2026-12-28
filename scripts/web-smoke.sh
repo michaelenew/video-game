@@ -56,12 +56,30 @@ PORT="${PORT:-8080}"
 
 built_from() { cat target/web-from.txt 2>/dev/null || echo "an unknown commit"; }
 
-# Each step says how long it took.
+# The browsers this user has running. Each step starts one and closes it; one
+# left alive by a step that stalled or was killed holds three or four gigabytes
+# and is beside the next step's, which is how a run on a 15 GB machine is
+# killed for memory (2026-12-28).
+chromes() { pgrep -u "$(id -u)" -f chrome-headless-shell | tr '\n' ' '; }
+
+# A step does not start beside another browser, and what it leaves behind it
+# does not outlive it.
 step() {
-  local name="$1" from=$SECONDS
+  local name="$1" from=$SECONDS before after pid code=0
   shift
+  before=$(chromes)
+  if [ -n "$before" ]; then
+    echo "web-smoke: FAIL: a browser from before is still alive (pid $before); stop it (kill $before) and run again" >&2
+    return 1
+  fi
   echo "web-smoke: $name"
-  "$@"
+  "$@" || code=$?
+  after=$(chromes)
+  for pid in $after; do
+    echo "web-smoke: $name left a browser alive (pid $pid, $(ps -o rss= -p "$pid" | tr -d ' ') kB); closing it"
+    kill "$pid" 2>/dev/null || true
+  done
+  [ "$code" = 0 ] || return "$code"
   echo "web-smoke: $name ok, $((SECONDS - from)) s"
 }
 

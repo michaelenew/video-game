@@ -9,7 +9,7 @@
 // screen is pictured. What is drawn is in a canvas, so the buttons are found
 // by where the game says they are (`menu:` lines, `front.rs`, `say`), and a
 // button that never comes is the failure.
-import { menuOf, launch } from './menu-hand.mjs';
+import { menuOf, launch, resident } from './menu-hand.mjs';
 import { mayskip, pictures } from './drawing.mjs';
 
 const [url, prefix = 'target/front-smoke', size = '1000x700'] = process.argv.slice(2);
@@ -39,6 +39,7 @@ const leave = async (n, name) => {
   if (n === 2) await shot(`${n}-${name}-sure`);
   await hand.press('Yes, to the main menu');
   await hand.sees('Story');
+  console.log(`  back at the main menu: the browser holds ${resident()} MB`);
 };
 await hand.press('Story');
 await leave(2, 'story');
@@ -61,4 +62,4 @@ await leave(8, 'valley');
 await shot('9-main-last');
 await browser.close();
 pictures(`${prefix}-*.png`);
-finish('every way in came back to the main menu');
+await finish('every way in came back to the main menu');

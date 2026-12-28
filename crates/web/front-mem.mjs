@@ -79,4 +79,4 @@ for (let i = 0; i < Number(rounds); i++) {
   await leave('valley');
 }
 await browser.close();
-finish('measured');
+await finish('measured');
