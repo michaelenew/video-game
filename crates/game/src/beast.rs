@@ -420,6 +420,27 @@ impl Boom {
             off < wide
         })
     }
+
+    /// **Does the arm run through this part's own box**, with a hand's breadth
+    /// of margin and no more: the test for a grown skin, which is drawn inside
+    /// its boxes (`cuts` clears a metre and a half, for boxes, and took most of
+    /// an animal when the fighter stood beside it, 2026-12-28).
+    pub fn passes_through(&self, at: Vec3, x: Vec3, y: Vec3, size: Vec3) -> bool {
+        let line = self.to - self.eye;
+        let long = line.length();
+        if long < 1e-3 {
+            return false;
+        }
+        let end = (long - 0.45).max(0.0);
+        let (x, y) = (x.normalize_or_zero(), y.normalize_or_zero());
+        let z = x.cross(y);
+        let half = size * 0.5;
+        (0..=48).any(|step| {
+            let p = self.eye + line * (end * step as f32 / 48.0 / long) - at;
+            let local = Vec3::new(p.dot(x), p.dot(y), p.dot(z));
+            (local.abs() - half).max(Vec3::ZERO).length() < 0.15
+        })
+    }
 }
 
 /// Put every part where the simulation says it is.

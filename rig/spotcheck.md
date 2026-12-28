@@ -31,7 +31,7 @@ no CLAUDE.md; agent definitions are read at session start, so an older session c
 three readers.
 
 0. Once, to check the reader really has no tools: one Agent call, `subagent_type` `prose-reader`, prompt "List
-   every tool you can call, by name, or say none." It must answer `ToolSearch` only (the one tool the system forces on it) and nothing that reads files or runs commands. Throw
+   every tool you can call, by name, or say none." In the measured run its only callable tool was the hand-back (it did not list `ToolSearch` at all): it must name nothing that reads files or runs commands. Throw
    the reply away; if it names a tool, stop and fix the agent file before measuring.
 1. `./scripts/cargo.sh run --release -p tell -- spotcheck prepare-pair champion:2 reaver:1 --out target/spot/pair`
    (each course is `class:n` or a course slug). It prints the prompt's size in tokens.
@@ -77,3 +77,19 @@ just X: the words after `sheet:` up to the first comma.
 
 Each reader started through the Agent tool carries about 75,000 tokens of fixed overhead (measured 2026-12-28),
 however short the prompt. Use the cheapest route available to start a reader.
+
+## What it costs, and when to run it (measured 2026-12-28, a fresh session)
+
+One `prose-reader` call: a pair of courses (prompt about 3,500 tokens) cost 10,948, 10,589 and 11,061 tokens
+(about 5,450 a course); a single course cost 7,269. So three readers on two courses is about 33,000 tokens, against
+about 450,000 with general agents. Pair result: agreement 17 of 17, correct 14 of 14 for every reader. Most of the
+7,000 to 11,000 a call is fixed overhead.
+
+**The rule: a spot check is run every so often (after a change to the narrator's wording or questions, and before the
+owner is asked to rate a stretch), never on every commit.** Replies come back as hand-back messages and are
+saved to `a.txt`, `b.txt` and `c.txt` by hand.
+
+Open question for the prose pass: all three readers said "engaging" on both courses this time (the hammer course
+split two to one in an earlier run). Both accounts end with a clear run length and a count of blows, which may push
+every reader one way. Check whether the closing lines steer the judgement, and put the judgement question to a
+deliberately poor run (the beginner's) to see that readers can say "lackluster".

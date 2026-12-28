@@ -73,6 +73,7 @@ described here is as of 2026-12-27.
 - With the hunter's orders, 3 of 3 walkers knew to go to the waterfall: [2026-12-24_hunter](../world/playtests/2026-12-24_hunter/README.md).
 - The climb by hand is where walkers stall: [round14-underfall](../world/playtests/round14-underfall/README.md), then `2026-12-24_climb` to `_climb6`.
 - Given all three clicks at once, walkers leaned on one and went straight at the biggest creature; machines cannot say whether it overwhelms: [intro-clicks/results.md](../world/intro-clicks/results.md). Courses are the plan instead of one click at a time.
+- The Underfall's walk as prose, wake ledge to the fall's foot (what is in view, what turned toward her, how long the fall was on the screen, the long empty stretches): `cargo run --release -p tell -- walk underfall` (BUILT on `claude/world-rig`, 2026-12-28; [engine](engine.md)). Its first run found 17 s and 12 s with nothing new on the last half of the walk.
 - Creature density on the opening walk: [creatures/opening.md](../world/creatures/opening.md) (measured 2026-12-22; `cargo run --release -p hunt --bin opening -- map|density|stand|walk`).
 - The owner's own play found ledge grabs failing: [2026-12-23_owner](../world/playtests/2026-12-23_owner/README.md). Rule since: every ledge can be grabbed.
 
