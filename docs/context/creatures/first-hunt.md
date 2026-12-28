@@ -13,8 +13,10 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 - `docs/world/first-hour/first-hunt/`: film and stills of rounds 1-5 of a reshaped quarry, the generator's true-scale
   sheet, 18 fresh seeds and 33 rows drawn in daylight, and seed 33:5 with its grown skin.
 - `scripts/stand-line-up.sh` with `crates/sim/src/breed/stand.rs` and `BredStand*` knobs: stands any row or fresh seed in
-  daylight with its grown skin. Its header says it grows the skin; section 6 of `contact-sheet-how.md` there still says
-  boxes (not run for this page).
+  daylight with its grown skin. It bakes each body (0.2 to 0.9 s) into the gitignored `crates/game/assets/bred/stand/`
+  and tags each tile GROWN SKIN or PAINTED BOXES. Traps: one game start per body (about 50 s); swarm kinds draw tiny;
+  a stood body is a first-hunt kind, so only the bake gives it its grown skin; the nine committed `assets/bred/*.bred`
+  came out different when re-baked, so they are stale against the builder; `SHOT_PLACES` needs an explicit y in the Underfall.
 - `scripts/bred-truescale.py` and `breedcheck truescale`: silhouettes at one scale beside a person.
 - `Menace` genes (`Genome::menace`: narrow trunk, hump, low heavy head, horns, tusks, spines, beak), note in
   `docs/world/creatures/generator/menace.md`. **Parked** ("WIP, held" commit); off for every baked row.
@@ -23,6 +25,36 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 
 ## Branch claude/world-creatures (parked 2026-12-26)
 
-- One animal with the teacher's body (row 30), its flash only, 2.5x health, 420 frames spent after
+- The first attempt: one animal with the teacher's body (row 30), its flash only, 2.5x health, 420 frames spent after
   each, on the South Bank (there: `docs/world/creatures/first-hunt.md`, `first-hunt/wip.patch.txt`, `crates/sim/tests/first_hunt.rs`). Only scripts fought it; its figures
   predate class changes. Its site (Hearth and the valley) is ruled out; the camp is the place.
+
+## State on this branch now
+
+- **The quarry's body IS 33:5 in the game** (2026-12-28, uncommitted until the coordinator commits): `homes::FIRST_HUNT`
+  (kind 65) takes `breed/first_hunt.rs` `GENOME` (the generator's seed 33:5 at 5 m, flesh gene on; its eyes are made not
+  dark, because an eye made for the dark is blind in daylight and the animal never saw the fighter), drawn with its own
+  baked grown skin `crates/game/assets/bred/65.bred` (`./scripts/bake-bred.sh 65`; the nine other committed bakes are stale
+  and left alone). Its kit is its genes' seven moves plus ONE big committed charge (stage 2, 2026-12-28): behaviour only, kind 65 by genome
+  equality (`homes::is_first_quarry`), never a pick, it opens with it in lane within 16 m; warning 90 f, run 14 m/s over 12 m, 350 dmg,
+  then the ordinary `FirstHuntRest`; every number an Oven knob `FirstCharge*`. Stage 2b: the warning marks the lane on the floor (`stone::charge_cue`, drawn by the stone creature's floor markers); the animal gives up a chase 30 m from its mark (`FirstHuntLeash`) and is not healed while a fighter is within 16 m of it (a fight drawn 40 m off used to heal it to full: that was why beginners timed out). Stage 2c: a spent animal ROUSES when it has lost `FirstRouseShare` (0.4) of its health in one rest: its own Shake first (the visible reason), then RearSlam if close, Charge if in lane, SpikeSpray beyond (`Brain::rouse`, baseline in `Lean::base`, no new bytes); the charge opens again after every rest (not just once); the warning lowers the head (kind 65 only), the lane mark is violet; `bredfight --class` refuses an unknown class. Merged the Engine's skin-near-the-camera fix (b443c32e): `arm_through` is gone, the grown body stays drawn close up; the black bars are mended too (110b49af, merged): the strike film from the play camera shows the grown skin with the arm inside the body, no bars, no boxes. Stage 2d(A): kind 65 notices a fighter standing still within `FirstNoticeLengths` (2) of its own lengths (`senses::sample`), line of sight needed. Stage 2d(B): roused, it is NOT flinchable from its Shake's first frame until its answer is over (`Lean::steady`, read by `World::flinch`; bits 6-7 of `Lean::base`). Stage 3 (failure loop): the valley already stands a fallen fighter up whole at the gate they came in by (45,0), 51 m from the mark, and the animal is mended once nobody is within 35 m; new: one sentence saying why they went down (`world::downed_by`, shown under the place line for 12 s by `Sim::hunt_note`). No camp exists yet (paused), the gate is the camp. OWED (not built): a visual for the cause of a fall, e.g. the lane that ran you down stays drawn where you fell. Open: the Elementalist still kills it in 11-15 s even so (her damage outruns the shake and the answer's windup, and she dodges the answer): needs an owner call, not a number. Film and sheets: `docs/world/first-hour/first-hunt/charge/`. Coat: `wild::coat_genome` (the generator's draw), so a mind gene does not move the colour. The old scaffolding
+  (the `FirstHunt` Size/Legs/Girth/Pitch/Mass/Glow/ForeLegs/ForeGirth/Reach knobs, `quarry_genome`, `BredFrontHeavy`) is deleted;
+  `FirstHuntHealth`, `Rest`, `Left` stay. The drawn slump (`view::wild::spent`) follows any move now, and drags the frill.
+  Worth keeping: the taper for pointed parts (`look::brood::taper`) and the per-genome coat (`look::brood::coat_of_genome`).
+- Flesh by rule: `Genome.menace.flesh` (off by default; the 24 FLESHED rows are identical); the stand path fleshes any body.
+- Surface table: `breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`; 24 open-country bodies
+  S00 to S23 with a threat score; `PLACES` not grown; no Underfall row moved. Stand tool takes `S00`..`S23`.
+- Judge animals only from their GROWN SKIN: rule at the top of `contact-sheet-how.md` on the branch.
+
+## Stage 4 plan (not started): the hunt in Harrowgate (cold start for the next window)
+
+1. **What opens the pool.** `sim::harrow` (camp, course yard, fence, wall, trees) has no bred pool: `World.bred.on` is set by the valley/hunt starts (`World::first_hunt`, `begin_first_hunt`); a Harrow start needs the same call, and `step_the_bred` runs only when `bred.on`.
+2. **Where the animal lives.** `breed::homes` lairs are points of the valley map; `FIRST_HUNT_MARK` (68,-46) is the South Bank. Harrowgate needs its own mark and gate (a new `FIRST_HUNT_MARK`/`GATE` pair read by `home`, `heading`, `first_hunt_from`), chosen on open ground 45 to 55 m from the camp.
+3. **Positions.** The hunt stays in the coordinates of its place; the pool's positions go through `Pool::shift` (world.rs, `shift`) and `World::shift`, which already cover `Live` x/y/z; the new mark is a constant (no state), so nothing new needs shifting. `tests/valley.rs::a_change_of_frame_changes_nothing` must pass with the hunt laid.
+4. **Pins.** The pool hashes only when `Pool::stirring`; a world with the hunt laid hashes differently by design, every other world must not move: run `determinism`, `bred_world`, net `ggrs_synctest` and the replay pins first.
+5. **Bytes.** `Pool` is exactly 512 B (`tests/bred_world.rs`): no new `Live` field. Everything stage 2 to 3 added fits padding (`Lean::base`). A Harrow mark is const data, zero bytes.
+6. **The meadow's mark and ground.** The hunt now stands on valley ground (South Bank) as a stand-in; Harrowgate land is `sim::harrow::land`: check `Terrain::floor_below`, the 25 m charge lane (`aim::room_along` needs open ground 12 m long, 2.5 m wide) and a 30 m leash disc free of fence and wall.
+7. **Walkability.** Camp to mark walked by every `class::MOVERS` (never the Bulwark): copy `every_mover_can_walk_from_the_gate_to_it` in `tests/first_hunt.rs`.
+8. **Camera and look.** `cargo run -p view --example camcheck`, then films from the play camera (`scripts/film2` style: `SHOT_AT`, `SHOT_PRESS`, `SHOT_REC`, Xvfb :91): warning, run, dodge, opening, fall. Check the grown skin near the camera and the violet lane on the Harrow floor colour.
+9. **Fall and retry.** `World::stand_back` stands a fallen fighter at the seam they came by; Harrowgate has the camp, so the stand-up point becomes the camp mark and the walk back should be seconds; `downed_by` already says why.
+10. **Estimate.** About half a day: pool opening 1 h, mark and ground 1-2 h, walkability and pins 1 h, camera and films 1-2 h, gate. Risk: pins of any Harrow replay (check `tests/replay*.rs` before laying the hunt on the default Harrow start).

@@ -50,9 +50,54 @@ const FLESHED: &[usize] = &[
 /// from one is no longer that row.
 pub fn worn_by(g: &Genome) -> bool {
     tuning::bred_flesh()
-        && FLESHED
-            .iter()
-            .any(|&k| TABLE[k].genome.sliders.size == g.sliders.size && TABLE[k].genome == *g)
+        && (g.menace.flesh
+            || FLESHED
+                .iter()
+                .any(|&k| TABLE[k].genome.sliders.size == g.sliders.size && TABLE[k].genome == *g))
+        || stood_row(g)
+}
+
+/// **A hunter's head is heavy**: a body that wears flesh by the gene and bites
+/// (teeth, fangs, a maw) has the heavier head, the thicker neck and chest and
+/// the fangs a collared one has. The head's weight is a constant here; it
+/// should be a function of the body's size and diet (calibration.md).
+fn hunter(g: &Genome) -> bool {
+    g.menace.flesh && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw) && !listed(g)
+}
+
+/// One of the 24 fleshed rows, at any size, with the gene or without it.
+fn listed(g: &Genome) -> bool {
+    FLESHED.iter().any(|&k| {
+        let mut row = TABLE[k].genome;
+        row.sliders.size = g.sliders.size;
+        row.menace.flesh = g.menace.flesh;
+        row == *g
+    })
+}
+
+/// **A collar**: a frill all the way round the head, on a head heavier than the
+/// plan's (the owner, 2026-12-27: 33:5 "looks better with the frill all the way
+/// around. It reads more triceratops. You can add a heavier head."). A rule for
+/// any frilled body that wears flesh by the gene or on the stand path, and
+/// never for the 24 fleshed rows, which stay as they were.
+pub(super) fn collared(g: &Genome) -> bool {
+    tuning::bred_collar()
+        && g.minors.crown == crate::breed::Crown::Frill
+        && (g.menace.flesh || stood_row(g))
+        && !listed(g)
+}
+
+/// DEV, the stand tool only (`breed::stand`, `SHOT_STAND`): **flesh by rule for
+/// any genome**. The pass reads everything from the genome (`Cut::of`); only
+/// this gate is the table's, so a stood body -- a fresh seed or a row at another
+/// length -- is fleshed as the rows are. Off unless a stand knob is set, so the
+/// world and the search never see it.
+fn stood_row(g: &Genome) -> bool {
+    let _ = g;
+    tuning::bred_flesh()
+        && (tuning::bred_stand() != 0
+            || (0..3).any(|i| tuning::bred_stand_slot(i) != 0)
+            || tuning::bred_stand_length() != 0)
 }
 
 /// The mass where a leg meets the trunk, by station and side.
@@ -274,7 +319,16 @@ fn by(k: Fx, share: Fx) -> Fx {
 /// Reshape a built body.
 pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     let one = Fx::ONE;
-    let c = Cut::of(g, p);
+    let mut c = Cut::of(g, p);
+    let collar = collared(g);
+    let heavy = collar || hunter(g);
+    if heavy {
+        // A heavier head on a thicker neck and a deeper chest.
+        let body = tuning::bred_collar_body();
+        c.head = c.head.mul(tuning::bred_head_heavy());
+        c.neck = (c.neck.0.mul(body), c.neck.1.mul(body));
+        c.chest = (c.chest.0.mul(body), c.chest.1.mul(body));
+    }
     if g.has_wings() {
         wings(r);
     }
@@ -361,11 +415,31 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     if let Some(up) = c.up {
         look_ahead(r, i, up);
     }
+    // A collar is the plan's whole disc stood up behind the skull; the rest
+    // are swept back into fans.
+    // A collared head's muzzle is level or a little down, whatever its neck's pitch
+    // is (`BredHeadNose`), so the collar stands up behind it.
+    if collar {
+        nose(r, i);
+    }
     if let Some(k) = plate {
-        frill(p, r, i, k);
+        if collar {
+            collar_plate(r, i, k, c.head);
+        } else {
+            frill(p, r, i, k);
+        }
     }
     // The skull, then its muzzle and its jaw.
-    cut(&mut r.body.parts[i], v3(c.head, c.head, c.head), V3::ZERO);
+    let deep = if heavy {
+        tuning::bred_head_deep()
+    } else {
+        Fx::ONE
+    };
+    cut(
+        &mut r.body.parts[i],
+        v3(c.head, c.head, c.head.mul(deep)),
+        V3::ZERO,
+    );
     let skull = r.body.parts[i];
     let h = half(&skull);
     let mid = skull.shape.min.add(skull.shape.max).scale(fx(1, 2));
@@ -383,6 +457,27 @@ pub(super) fn fill(g: &Genome, p: &Proportions, r: &mut Rig) {
     );
     let n = r.part(MUZZLE, skull.shape.bone, at.sub(m), at.add(m));
     r.body.axes[n] = r.body.axes[i];
+    // **A hunter's teeth** show on a collared head: two fangs hanging from the
+    // front of the muzzle (decoration, never hit).
+    if heavy
+        && tuning::bred_fang() > Fx::ZERO
+        && matches!(g.minors.jaw, Jaw::Teeth | Jaw::Fangs | Jaw::Maw)
+    {
+        let len = h.z.mul(tuning::bred_fang());
+        let w = h.x.mul(fx(1, 10));
+        let bottom = at.z.sub(m.z);
+        for side in [fx(-1, 1), fx(1, 1)] {
+            let x = at.x.add(m.x.mul(fx(7, 10)));
+            let y = at.y.add(m.y.mul(fx(3, 5)).mul(side));
+            let n = r.part(
+                "tusk",
+                skull.shape.bone,
+                v3(x.sub(w), y.sub(w), bottom.sub(len)),
+                v3(x.add(w), y.add(w), bottom.add(len.mul(fx(1, 4)))),
+            );
+            r.body.axes[n] = r.body.axes[i];
+        }
+    }
     if let Some(j) = jaw {
         let part = &mut r.body.parts[j];
         // From its hinge to the muzzle's end.
@@ -448,6 +543,58 @@ fn wings(r: &mut Rig) {
         i += seen;
     }
     r.body.part_count = to;
+}
+
+/// **A collar's plate**: the plan's disc at its full size, stood up behind the
+/// skull and leaned back over the neck (`BredCollarLean`), a thick plate
+/// with a rim, so that it is seen from the side as a broad sloping shield and
+/// from the front as a ring round the head.
+fn collar_plate(r: &mut Rig, head: usize, plate: usize, head_k: Fx) {
+    let h = half(&r.body.parts[plate]);
+    let skull = half(&r.body.parts[head]);
+    let u = r.body.axes[head];
+    // Stood up in the WORLD's up, not the head's own: a head held up on a raised
+    // neck has its own up swung back, and a collar placed by it lay behind the
+    // head at the head's height (measured: its top 0.16 m over the head's). Its
+    // middle is a head's half-height over the skull's, as the 6 m body whose
+    // collar read from the side has it (0.9).
+    let world_up = v3(Fx::ZERO, Fx::ONE, Fx::ZERO);
+    let level = v3(u.x, Fx::ZERO, u.z);
+    let fwd = if level.len() > fx(1, 100) {
+        level.normalized()
+    } else {
+        u
+    };
+    let lean = tuning::bred_collar_lean();
+    let thin = fwd
+        .scale(crate::fixed::cos_turns(lean))
+        .add(world_up.scale(crate::fixed::sin_turns(lean)));
+    let (_, rise) = super::frame(thin);
+    // Rooted at the back of the skull (`BredCollarRoot` > 0): its middle is that
+    // share of its own height up the plate from the root, so a leaned plate lies
+    // back over the neck and not forward over the face.
+    let root = tuning::bred_collar_root();
+    let from = if root > Fx::ZERO {
+        fwd.scale(skull.x.mul(head_k).neg())
+            .add(rise.scale(h.z.mul(root)))
+    } else {
+        fwd.scale(skull.x.mul(fx(-9, 10)))
+            .add(world_up.scale(skull.z.mul(tuning::bred_collar_rise())))
+    };
+    let bone = r.body.parts[plate].shape.bone;
+    let tall = h.z;
+    // Wide to both sides of the head: `BredCollarSpread` times the head's own
+    // width (the plan's disc was three times its head's), never less than the
+    // plan's.
+    let wide = skull
+        .y
+        .mul(head_k)
+        .mul(tuning::bred_collar_spread())
+        .max(h.y);
+    let top = r.along("frill", bone, from, thin, v3(h.x.mul(fx(2, 1)), tall, wide));
+    r.body.parts.swap(top, plate);
+    r.body.axes.swap(top, plate);
+    r.body.part_count = top;
 }
 
 /// **A frill** stands behind the skull and leans back over the shoulders,
@@ -555,6 +702,40 @@ fn level(r: &mut Rig, head: usize) {
         if r.body.parts[i].shape.bone == bone && a.y > Fx::ZERO {
             r.body.axes[i] = super::unit(v3(a.x, a.y.mul(keep), a.z));
         }
+    }
+}
+
+/// **A collared head's own pitch**: every part on its bone (but the collar) is
+/// turned to the same slight nose-down, `BredHeadNose` turns below level, along
+/// the way it already faces. A head held up on a neck had its muzzle pointing at
+/// the sky, 20 to 30 degrees up (measured).
+fn nose(r: &mut Rig, head: usize) {
+    // Nought is off: the head keeps the pitch its neck and `level` gave it.
+    if tuning::bred_head_nose() == Fx::ZERO {
+        return;
+    }
+    let bone = r.body.parts[head].shape.bone;
+    // The whole head turns about the bone by the angle that takes its own pitch
+    // to the wanted one: horns and tusks keep their place on it.
+    let h = r.body.axes[head];
+    let (sin0, cos0) = (h.y, Fx::ONE.sub(h.y.mul(h.y)).max(Fx::ZERO).sqrt());
+    let want = tuning::bred_head_nose().neg();
+    let (sin_t, cos_t) = (crate::fixed::sin_turns(want), crate::fixed::cos_turns(want));
+    // sin and cos of the turn, wanted minus own.
+    let sin_d = sin_t.mul(cos0).sub(cos_t.mul(sin0));
+    let cos_d = cos_t.mul(cos0).add(sin_t.mul(sin0));
+    let ahead = super::unit(v3(h.x, Fx::ZERO, h.z));
+    for i in 0..r.body.part_count {
+        if r.body.parts[i].shape.bone != bone || r.body.parts[i].name == "frill" {
+            continue;
+        }
+        let a = r.body.axes[i];
+        let p = super::dot(v3(a.x, Fx::ZERO, a.z), ahead);
+        let side = v3(a.x, Fx::ZERO, a.z).sub(ahead.scale(p));
+        let up = a.y;
+        let p2 = p.mul(cos_d).sub(up.mul(sin_d));
+        let up2 = p.mul(sin_d).add(up.mul(cos_d));
+        r.body.axes[i] = super::unit(ahead.scale(p2).add(side).add(v3(Fx::ZERO, up2, Fx::ZERO)));
     }
 }
 

@@ -63,6 +63,9 @@ pub const SLIM: Sizes = Sizes {
 pub const POISE_HIGH: f32 = 3.0;
 /// The bar's bottom edge, this far over the crown on the screen.
 pub const LIFT: f32 = 8.0;
+/// A thin bar the player's corner would move further than this from its
+/// creature (pixels at 760 tall) is not drawn.
+pub const STRAY: f32 = 40.0;
 /// Held bars keep this far from the screen's edge.
 pub const MARGIN: f32 = 10.0;
 /// The top left that is the player's own, width and height: the health bar
@@ -711,7 +714,14 @@ pub fn layout_clear(
             bar.y = steady.lift(i, &bar, room, own, frame, k);
         }
         // The corner is the player's own, for what stands over the bar too.
+        let wanted = bar.y;
         bar.y = bar.y.max(ceiling(bar.x, k) + room);
+        // A thin bar (unhurt, not fighting) that the player's own corner would
+        // push far down from its creature is left out: it would read as a bar
+        // over nothing. The creature gets its bar when it is hurt or fights.
+        if !full && bar.x < HUD[0] * k && bar.y - wanted > STRAY * k {
+            continue;
+        }
         // Stacked upward, and downward once there is no room above.
         let (mut clear, mut down) = (false, false);
         let step = bar.h + POISE_HIGH + 3.0 + between;

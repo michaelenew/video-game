@@ -20,6 +20,52 @@
 
 use super::bred::TABLE;
 use super::world::{ALL, KINDS};
+
+/// **The animal of the first small hunt** (`docs/world/creatures/first-hunt.md`):
+/// a kind of its own with the teacher's body, row [`TEACHER`], and no row of
+/// [`TABLE`]. Twice the health and its flash for its only attack. It wakes
+/// only where [`super::world::Pool::first_hunt`] asks for it
+/// (`World::begin_first_hunt`), and its death is its own, not the cavern's.
+/// Numbered past every row and the quarry's tail (`quarry::QUARRY` is
+/// [`ALL`]).
+pub const FIRST_HUNT: usize = ALL + 1;
+
+/// **The three small ones that live near the first hunt's quarry**: the
+/// teacher's own body at its own size (the quarry is the bigger, badder
+/// version of it), with no attacks at all, so they are no danger to anybody.
+/// Numbered right after [`FIRST_HUNT`], laid and woken only where it is
+/// ([`super::world::Pool::first_hunt`]). Their deaths are kept apart from the
+/// quarry's ([`super::world::Pool::first_small`]).
+pub const FIRST_SMALL: [usize; 3] = [FIRST_HUNT + 1, FIRST_HUNT + 2, FIRST_HUNT + 3];
+
+/// **Where each of the small ones lies**, metres from [`FIRST_HUNT_MARK`]
+/// (`x`, `z`): a loose group 11 to 13 m round the quarry, beside it and
+/// behind it as seen from the gate's side (the hunter comes from the west and
+/// looks east), so that two or three are in frame from 15 m back of it. All on
+/// the meadow's flat (x 40 to 80, z -34 to -60).
+pub const FIRST_SMALL_OFFSET: [(i32, i32); 3] = [(9, 7), (7, -9), (3, -12)];
+
+/// Is this kind the first hunt's quarry or one of its small ones? Every kind
+/// that is the teacher's body and no row of [`TABLE`].
+pub const fn is_first_hunt_kind(kind: usize) -> bool {
+    kind >= FIRST_HUNT && kind <= FIRST_HUNT + 3
+}
+
+/// Which of the small ones a kind is, if it is one.
+pub const fn first_small_index(kind: usize) -> Option<usize> {
+    if kind > FIRST_HUNT && kind <= FIRST_HUNT + 3 {
+        Some(kind - FIRST_HUNT - 1)
+    } else {
+        None
+    }
+}
+
+/// **Where the first hunt's animal lies**, metres of the valley map (`x`, `z`):
+/// the flat of the South Bank meadow over the shallow river (x 40 to 80, z
+/// -34 to -60; east of that the ground climbs the valley wall), seen
+/// from Hearth's valley gate. A stand-in until the Underfall's lead gives the
+/// mark; this constant is the only place it is written.
+pub const FIRST_HUNT_MARK: (i32, i32) = (68, -46);
 use super::{Diet, Genome, Medium};
 use std::sync::OnceLock;
 
@@ -298,11 +344,14 @@ pub fn haunt_in(place: usize, g: &Genome) -> Haunt {
 /// `tests/bred_world.rs` forbids by counting. For the Wood's rows the point
 /// is in the valley map's own metres.
 pub fn home(kind: usize) -> (i32, i32) {
-    match SETTLED
-        .iter()
-        .chain(KNOT_HOMES.iter())
-        .find(|s| s.0 == kind)
-    {
+    if kind == FIRST_HUNT {
+        return FIRST_HUNT_MARK;
+    }
+    if let Some(i) = first_small_index(kind) {
+        let (dx, dz) = FIRST_SMALL_OFFSET[i];
+        return (FIRST_HUNT_MARK.0 + dx, FIRST_HUNT_MARK.1 + dz);
+    }
+    match SETTLED.iter().find(|s| s.0 == kind) {
         Some(s) => s.1,
         None => super::ecology_baked::PLACED[kind].home,
     }
@@ -415,9 +464,18 @@ pub const TEACHER_HOME: (i32, i32) = (56, 94);
 
 /// Whether this is the teacher's body and no other's.
 pub fn teaches(g: &super::Genome) -> bool {
-    let t = &super::bred::TABLE[TEACHER].genome;
-    t.sliders.size == g.sliders.size && t == g
+    *g == super::bred::TABLE[TEACHER].genome
 }
+
+/// Whether this is the first hunt's quarry's body (33:5, `breed::first_hunt`):
+/// the one body that carries the hunt's charge.
+pub fn is_first_quarry(g: &super::Genome) -> bool {
+    *g == super::first_hunt::GENOME
+}
+
+/// Where the first hunt's hunter comes from, metres of the valley map: just
+/// out of Hearth's valley gate. What its animal looks toward.
+pub const FIRST_HUNT_GATE: (i32, i32) = (45, 0);
 
 /// **The lattice's own choice**, before the ecology run: the next free point
 /// of the kind's haunt's table, in the order of the rows. Kept as what the
@@ -454,7 +512,7 @@ pub fn feeding_ground(kind: usize) -> ((i32, i32), i32) {
 
 /// Which haunt the creature of row `kind` has.
 pub fn haunt_of(kind: usize) -> Haunt {
-    placed()[kind].0
+    placed()[super::world::row_of(kind)].0
 }
 
 /// **Where a clinger hangs** while it waits: on the face of the last terrace,
@@ -492,7 +550,7 @@ const PERCH: [Option<(i32, i32, i32)>; 6] = [
 /// `(x, z, rise)` and the turn its wall's normal points -- out of the cliff,
 /// toward the basin, `+z`. `None` for one that sleeps on the ground.
 pub fn perch(kind: usize) -> Option<((i32, i32, i32), i32)> {
-    let (mine, _) = placed()[kind];
+    let &(mine, _) = placed().get(kind)?;
     if mine != Haunt::Wall {
         return None;
     }

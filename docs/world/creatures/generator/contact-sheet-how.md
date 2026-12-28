@@ -1,5 +1,7 @@
 # A contact sheet of bred creatures: the cheapest honest route
 
+**STANDING RULE (the owner, 2026-12-27): no animal is proposed, ranked or judged, by anyone, from anything but its GROWN SKIN. The box sheets in this document and `scripts/bred-sheet.py`, `scripts/bred-silhouettes.py` and `scripts/bred-truescale.py` are for debugging bodies only, never for judging them. To see an animal as a player does, use `./scripts/stand-line-up.sh` (section 6): it grows the body and stands it in daylight.**
+
 Research note, read-only, 2026-12-17. Question: how to draw about a dozen
 creatures bred from `crates/sim/src/breed/` as a labelled grid, on a headless
 Linux box (Xvfb, lavapipe), where one game launch to a screenshot takes minutes.
@@ -99,3 +101,20 @@ then `art/blender.sh art/lineage.py --line <name> --stages 0,3,6`, after
 and `eye` and the game read species tables. A new route would need `game::bred` to
 take a genome as a species, or a `look` example that rasterises `breed::build::body`
 parts (the same job `crates/eye/src/raster.rs` does, made public).
+
+## 6. The game's own picture of any body (2026-12-27)
+
+`./scripts/stand-line-up.sh out.jpg U12 U26 11:3 F22.1` stands each named body on the South Bank's meadow in
+daylight, side-on with a fighter beside it, and tiles the game's pictures into one numbered sheet. A body is a baked
+Underfall row (`U12` or `12`) or a fresh one from `breedcheck truescale picks` (`11:3` or `F11.3`: seeds 11, 22 and 33,
+index 0 to 5; `crates/sim/src/breed/stand.rs`, a table of 18 fresh genomes written by that command). `LEN=5` brings
+each to that many metres by its size slider alone (`LEN=0` leaves it its own); the default is five, the length
+the true-scale box sheet (`scripts/bred-truescale.py`) uses, so the two compare.
+
+How it works: `SHOT_STAND`, `SHOT_STAND1..3` and `SHOT_STAND_LEN` (`crates/game/src/shot.rs`) set the Oven knobs
+`BredStand`, `BredStand1..3` and `BredStandLength` before the world is built; `genome_of` then returns that body for
+the first hunt's quarry (and its three small ones), so it uses **their slots** underneath, one body a start (about
+fifty seconds). The body is drawn by the renderer's painted boxes (`game::wild`, its own skin per kind, a coat made
+from its own genome by `look::brood::coat_of_genome`), **not** the grown skin: that exists only for the baked
+kinds in `bredskin::BAKED` (3, 4, 7, 17, 24, 25, 26, 29, 31), and only when the body is that kind itself. It is awake,
+so it may have turned or stepped by the time the picture is taken.

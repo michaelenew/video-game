@@ -210,3 +210,5 @@ plausible or no more apart than a level one). The sail and the frill are small a
 bar from the side, its width is in the front view, which the sheets do not draw). What did not move: most of the 64 are still a box on stick legs with a head box,
 and the new genes are what tell them apart. The neck is a stalk on a body that stays small; a giraffe wants a bigger body and a deeper chest, which is a body gene,
 not a neck's.
+
+**The menace pass** (2026-12-27) adds genes for a body that reads as a threat from the front (a hump, a head carried low, horns, tusks, spines, a beak), off for every baked row: [`menace.md`](menace.md).

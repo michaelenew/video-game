@@ -649,7 +649,15 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     let build = &sp.build;
     let look = &sp.look;
+    // **Teeth, tusks, horns and spines are hard-joined** (`digits`, below), not
+    // smoothed into the part they stand on: the smooth union (`blend`) takes a
+    // fang thinner than itself into the jaw.
+    let mut hard: Vec<usize> = Vec::new();
     for &i in &indices {
+        if matches!(sp.parts[i].name, "tusk" | "horn" | "spine") {
+            hard.push(i);
+            continue;
+        }
         let s = sp.shape(i);
         let (a, b) = (fx3(s.min), fx3(s.max));
         let mut half = ((b - a) * 0.5).max(Vec3::splat(0.005));
@@ -964,6 +972,47 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
             hi: a.max(b) + r,
         }
     };
+    // Which of `digits` are each hard part's, to paint them as that part.
+    let mut hard_digits: Vec<(usize, std::ops::Range<usize>)> = Vec::new();
+    for &i in &hard {
+        let first = digits.len();
+        let s = sp.shape(i);
+        let (a, b) = (fx3(s.min), fx3(s.max));
+        let half = ((b - a) * 0.5).max(Vec3::splat(0.005));
+        let middle = (a + b) * 0.5;
+        let long = (0..3)
+            .max_by(|&p, &q| half[p].total_cmp(&half[q]))
+            .unwrap_or(0);
+        let (u, v) = ((long + 1) % 3, (long + 2) % 3);
+        let mut axis = Vec3::ZERO;
+        axis[long] = half[long];
+        let radius = half[u].min(half[v]);
+        // **Pointed**: three capsules end to end, each thinner than the last,
+        // from the end nearest the bone (the root) to the far end (the tip), so a
+        // fang, a tusk or a horn tapers where one capsule is a peg.
+        let end = |sign: f32| {
+            let mut e = Vec3::ZERO;
+            e[long] = sign * half[long];
+            sp.frames[i].transform_point3(middle + e)
+        };
+        let bone = rest[sp.parts[i].shape.bone].transform_point3(Vec3::ZERO);
+        let (far, near) = (end(1.0), end(-1.0));
+        let (root, tip) = if (near - bone).length() <= (far - bone).length() {
+            (near, far)
+        } else {
+            (far, near)
+        };
+        let at = |t: f32| root.lerp(tip, t);
+        for (from, to, k) in [(0.0, 0.4, 1.0), (0.4, 0.75, 0.6), (0.75, 1.0, 0.3)] {
+            let r = radius * k;
+            // The ends are shortened by the radius so the tip is the box's end.
+            let reach = if to >= 1.0 { r } else { 0.0 };
+            let (a, b) = (at(from), at(to));
+            let dir = (b - a).normalize_or_zero();
+            digits.push(capsule(a, b - dir * reach.min((b - a).length() * 0.5), r));
+        }
+        hard_digits.push((i, first..digits.len()));
+    }
     // A dog's paw on every leg (`horns::paws`): the palm, and each toe a
     // knuckle that arches up and a pad that comes down to the floor.
     let paws = if build.foot == crate::species::Foot::Paw {
@@ -1604,6 +1653,12 @@ pub(crate) fn grow_with(sp: &Anatomy, cells: f32, skip: bool) -> Option<Grown> {
         }
         for e in pick.iter_mut() {
             e.1 /= sum;
+        }
+        // A fang, tusk or horn is painted as itself, pale, not as the part it stands on.
+        for (part, range) in &hard_digits {
+            if digits[range.clone()].iter().any(|s| s.distance(*p) < 0.03) {
+                pick = [(*part as u16, 1.0), (0, 0.0), (0, 0.0)];
+            }
         }
         paints.push(pick);
 

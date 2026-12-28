@@ -61,6 +61,11 @@ pub struct Rates {
     /// (curiosity, the lure). Nought in every lineage that was here before
     /// them.
     pub mutation_organ: Fx,
+    /// **Chance each menace gene mutates** (the menace pass): a hump, a head
+    /// carried low, horns, tusks, spines. Nought in every lineage and in the
+    /// committed search, so none of them drifts into one; a search for
+    /// bodies that read as a threat raises it ([`super::search::RATES_MENACE`]).
+    pub mutation_menace: Fx,
     /// How much harder a trophy pulls the sliders than the slow rate: one
     /// for a lineage, more for a morph that has to change while you watch.
     pub slider_gain: Fx,
@@ -77,6 +82,7 @@ impl Rates {
         mutation_form: Fx::ZERO,
         mutation_mind: Fx::ZERO,
         mutation_organ: Fx::ZERO,
+        mutation_menace: Fx::ZERO,
         slider_gain: Fx::ONE,
     };
 }
@@ -339,6 +345,35 @@ pub fn breed(a: &Genome, b: &Genome, rates: &Rates, rng: &mut Rng) -> Outcome {
             if own.chance(fx(1, 2)) {
                 g.form.lean = b.form.lean;
             }
+        }
+    }
+    // The menace genes, each from either parent, on a stream of their own and
+    // only when the parents differ in them.
+    if a.menace != b.menace {
+        let mut own = Rng::new(rng.0 ^ 0x3e4a_c003);
+        let (x, y) = (&mut g.menace, &b.menace);
+        for (mine, theirs) in [
+            (&mut x.narrow, y.narrow),
+            (&mut x.hump, y.hump),
+            (&mut x.carry, y.carry),
+            (&mut x.long_head, y.long_head),
+            (&mut x.jaw, y.jaw),
+            (&mut x.horns, y.horns),
+            (&mut x.horn_len, y.horn_len),
+            (&mut x.horn_rise, y.horn_rise),
+            (&mut x.horn_out, y.horn_out),
+            (&mut x.tusks, y.tusks),
+            (&mut x.tusk_curve, y.tusk_curve),
+            (&mut x.spines, y.spines),
+            (&mut x.spine_height, y.spine_height),
+            (&mut x.beak, y.beak),
+        ] {
+            if own.chance(fx(1, 2)) {
+                *mine = theirs;
+            }
+        }
+        if own.chance(fx(1, 2)) {
+            x.flesh = y.flesh;
         }
     }
     // The minds likewise: each gene from either parent, drawn only when
@@ -1042,8 +1077,59 @@ fn mutate_organ(g: &mut Genome, rates: &Rates, seed: u64) {
     }
 }
 
+/// The menace genes drift on a stream of their own too: a rare change of
+/// each, so a body grows a weapon or loses it. Nothing is drawn when the rate
+/// is nought, so no other lineage's stream moves.
+fn mutate_menace(g: &mut Genome, rates: &Rates, seed: u64) {
+    if rates.mutation_menace == Fx::ZERO {
+        return;
+    }
+    let mut rng = Rng::new(seed ^ 0x3e4a_c001);
+    let p = rates.mutation_menace;
+    let m = &mut g.menace;
+    if rng.chance(p) {
+        m.narrow = rng.below(4) as u8;
+    }
+    if rng.chance(p) {
+        m.hump = rng.below(4) as u8;
+    }
+    if rng.chance(p) {
+        m.carry = rng.below(4) as u8;
+    }
+    if rng.chance(p) {
+        m.long_head = rng.below(4) as u8;
+    }
+    if rng.chance(p) {
+        m.jaw = rng.below(4) as u8;
+    }
+    if rng.chance(p) {
+        m.horns = rng.below(3) as u8;
+        if m.horns > 0 {
+            m.horn_len = 1 + rng.below(3) as u8;
+            m.horn_rise = rng.below(4) as u8;
+            m.horn_out = rng.below(4) as u8;
+        }
+    }
+    if rng.chance(p) {
+        m.tusks = rng.below(4) as u8;
+        m.tusk_curve = rng.below(4) as u8;
+    }
+    if rng.chance(p) {
+        m.spines = if rng.chance(fx(1, 3)) {
+            0
+        } else {
+            3 + rng.below(6) as u8
+        };
+        m.spine_height = 1 + rng.below(3) as u8;
+    }
+    if rng.chance(p.mul(fx(1, 2))) {
+        m.beak = rng.below(4) as u8;
+    }
+}
+
 fn mutate_in_place(g: &mut Genome, rates: &Rates, rng: &mut Rng, moved: &mut Moved) {
     mutate_form(g, rates, rng.0);
+    mutate_menace(g, rates, rng.0);
     mutate_mind(g, rates, rng.0);
     mutate_organ(g, rates, rng.0);
     for s in Slider::ALL {

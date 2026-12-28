@@ -179,13 +179,24 @@ const RIDE: [super::Step; 23] = [
     super::Step(40, 0, [2700, 0, 300]),
 ];
 
-const STRUCTURE: [super::Step; 8] = [
-    super::Step(20, 0, [-980, 0, -100]),
-    super::Step(2, Input::LEFT, [-980, 0, -100]),
-    super::Step(1, 0, [-980, 0, -100]),
-    super::Step(2, Input::LEFT, [-980, 0, -100]),
-    super::Step(8, 0, [-980, 0, -100]),
-    super::Step(77, Input::SPACE, [-980, 0, -100]),
-    super::Step(2, Input::RIGHT, [-765, 5400, -100]),
-    super::Step(60, 0, [-765, 5400, -100]),
+/// Two stones, the jump as they rise (the best timing of the double: the
+/// second click one frame after the first, the jump five frames after the
+/// second), then forward over the edge of the high top, and a jump with a
+/// carpet of fire laid from the air on the target.
+const STRUCTURE: [super::Step; 11] = [
+    super::Step(20, 0, [1970, 0, 1275]),
+    super::Step(2, Input::LEFT, [1970, 0, 1275]),
+    super::Step(1, 0, [1970, 0, 1275]),
+    super::Step(2, Input::LEFT, [1970, 0, 1275]),
+    super::Step(5, 0, [1970, 0, 1275]),
+    super::Step(36, Input::SPACE, [1970, 0, 1275]),
+    super::Step(70, Input::SPACE | Input::W, [2400, 2800, 1275]),
+    super::Step(30, 0, [2400, 2800, 1275]),
+    super::Step(6, Input::SPACE, [2400, 2800, 1275]),
+    super::Step(
+        8,
+        Input::SPACE | Input::MIDDLE | Input::W,
+        [2400, 2800, 1275],
+    ),
+    super::Step(60, 0, [2400, 2800, 1275]),
 ];

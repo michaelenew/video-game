@@ -116,6 +116,12 @@ pub struct Brain {
     extent: Extent,
     last: Option<usize>,
     rest_until: i32,
+    /// Frames it rests after a move over and above [`Brain::commit`]'s pause:
+    /// the first hunt's animal, standing spent for its hunter. Nought for every
+    /// other, and part of what was built, not of the state.
+    spent: i32,
+    /// [`Lean::base`].
+    base: u8,
     /// Which moves it has thrown, by kit index: its variety.
     pub thrown: [u32; build::MAX_MOVES],
     /// What it senses and decides by (generator Pass B).
@@ -220,6 +226,8 @@ impl Brain {
             extent,
             last: None,
             rest_until: 0,
+            spent: 0,
+            base: 0,
             thrown: [0; build::MAX_MOVES],
         }
     }
@@ -477,7 +485,10 @@ impl Brain {
         if now - self.last_glance <= self.gap() {
             self.pursuit.sensed();
         }
-        let t = tuning::bred_pursuit();
+        let mut t = tuning::bred_pursuit();
+        if super::homes::is_first_quarry(&me.genome) {
+            t.leash = t.leash.min(tuning::first_hunt_leash());
+        }
         let far = self.anchor.is_some_and(|home| {
             let quarry = self.believed(now).map_or(me.at, |(at, _)| at);
             Pursuit::beyond_leash(&t, home, me.at, quarry)
@@ -486,6 +497,87 @@ impl Brain {
             self.sprung = false;
             self.roused = false;
         }
+    }
+
+    /// **A spent animal that has been hurt enough rouses** (the first hunt's
+    /// quarry only): when it has lost [`tuning::first_rouse_share`] of its
+    /// whole health from the end of its last move, it plays its own Shake, which
+    /// is the whole of the announcing, and then answers -- the Charge if the
+    /// fighter is in its lane and out of reach of its slam, the RearSlam if
+    /// they are close, the SpikeSpray if beyond the charge. Nothing else about
+    /// it changes: the rest it was in is cut short by nothing but that. `None`
+    /// is "think as usual". The baseline is the health it had when it last was
+    /// not spent, kept in [`Lean::base`].
+    pub fn rouse(&mut self, me: &Actor, now: i32, health: i32, max: i32) -> Option<Choice> {
+        const OWES: u8 = 0x80;
+        const ANSWERING: u8 = 0x40;
+        let share = |h: i32| ((h.max(0) * 63 + max / 2) / max.max(1)).clamp(1, 63) as u8;
+        // The answer in hand: it stands through its blows (`World::flinch`
+        // reads [`Lean::steady`]) until the move is over, and then it is
+        // what it was.
+        if self.base & ANSWERING != 0 {
+            if me.idle() {
+                self.base = share(health);
+            }
+            return None;
+        }
+        let spent = self.last.is_some()
+            && now < self.rest_until
+            && me
+                .striking()
+                .is_none_or(|(spec, frame, _)| frame >= spec.startup + spec.active);
+        if !spent && self.base & OWES == 0 {
+            self.base = share(health);
+            return None;
+        }
+        let shake = me.kind_at(MoveKind::Shake)?;
+        if self.base & OWES == 0 {
+            let was = i32::from(self.base & 0x3f) * max / 63;
+            let lost = Fx::from_int(was - health);
+            if lost < Fx::from_int(max).mul(tuning::first_rouse_share()) {
+                return None;
+            }
+            self.base |= OWES;
+        }
+        if !me.idle() {
+            return Some(Choice::Hold);
+        }
+        let target = self.believes(now);
+        let (rel, bearing) = match target {
+            Some(t) => {
+                let rel = me.to_own(t);
+                (rel, atan2_turns(rel.z, rel.x))
+            }
+            None => (V3::ZERO, Fx::ZERO),
+        };
+        // The announcement first.
+        if self.last != Some(shake) {
+            let keep = std::mem::take(&mut self.spent);
+            let choice = self.commit(me, shake, rel, bearing, now);
+            self.spent = keep;
+            return Some(choice);
+        }
+        // Then the answer, once, and the ordinary rest after it.
+        self.base = share(health);
+        target?;
+        let dist = self.outside(rel);
+        let lands = |brain: &Brain, kind: MoveKind, far: Option<Fx>| {
+            let k = me.kind_at(kind)?;
+            let r = brain.readings[k]?;
+            (r.damaging
+                && brain.in_lane(r.lane, rel, bearing)
+                && dist <= far.unwrap_or(r.beyond)
+                && dist.add(fx(1, 2)) >= r.near)
+                .then_some(k)
+        };
+        let answer = lands(self, MoveKind::RearSlam, None)
+            .or_else(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
+            .or_else(|| lands(self, MoveKind::SpikeSpray, None));
+        let choice = answer.map(|k| self.commit(me, k, rel, bearing, now));
+        if choice.is_some() {
+            self.base |= ANSWERING;
+        }
+        choice
     }
 
     /// How near it lets somebody it keeps from: twice as far once struck, so
@@ -555,6 +647,11 @@ impl Brain {
             share: Fx::ZERO,
             turn: round(off),
         })
+    }
+
+    /// Stand spent for this many frames more after every move.
+    pub fn rests_after(&mut self, frames: i32) {
+        self.spent = frames.max(0);
     }
 
     /// A blow of its landed: the one thing that gives a chase more time.
@@ -657,6 +754,19 @@ impl Brain {
         {
             return self.commit(me, k, rel, bearing, now);
         }
+        // **The first hunt's quarry opens with its charge**, from as far off as
+        // its knob says, with the fighter in its lane (the same `in_lane` the
+        // stone creature's opening asks): a long warning, a run, and then its
+        // rest, and again after every one for as long as they are in its lane and out of reach of its other moves.
+        if super::homes::is_first_quarry(&me.genome)
+            && let Some(k) = me.kind_at(MoveKind::Charge)
+            && let Some(r) = self.readings[k]
+            && self.in_lane(r.lane, rel, bearing)
+            && dist <= tuning::first_charge_from()
+            && dist >= super::strike::mark_radius(len).add(super::strike::mark_radius(len))
+        {
+            return self.commit(me, k, rel, bearing, now);
+        }
         // How far its stone reaches, if it is a stone creature with a stone
         // that hurts: past it, it walks in rather than rushing.
         let stone_far = (me.genome.organ.magic == super::Magic::Stone)
@@ -688,6 +798,10 @@ impl Brain {
                 continue;
             }
             if !r.damaging || r.lane == Lane::Aboard || spec.kind == MoveKind::Erupt {
+                continue;
+            }
+            // The first hunt's charge is its opening above, never a pick.
+            if spec.kind == MoveKind::Charge && super::homes::is_first_quarry(&me.genome) {
                 continue;
             }
             // **A stone creature walks in heavy; it does not charge** (design
@@ -727,8 +841,13 @@ impl Brain {
         // aggressive it is -- so a spider with a web and a bite does not
         // stand off spitting forever.
         let closer = (0..me.kit_len).any(|k| {
-            self.readings[k]
-                .is_some_and(|r| r.damaging && r.beyond < dist && r.lane != Lane::Aboard)
+            self.readings[k].is_some_and(|r| {
+                r.damaging
+                    && r.beyond < dist
+                    && r.lane != Lane::Aboard
+                    && !(me.kit[k].is_some_and(|(s, _)| s.kind == MoveKind::Charge)
+                        && super::homes::is_first_quarry(&me.genome))
+            })
         });
         let approach = if closer {
             me.genome.sliders.aggression.mul(fx(1, 2)).max(fx(1, 10))
@@ -1188,7 +1307,7 @@ impl Brain {
         let pause = Fx::from_int(crate::tuning::breed_pause())
             .mul(Fx::ONE.sub(aggression))
             .to_int();
-        self.rest_until = now + super::strike::frames(&spec) + pause;
+        self.rest_until = now + super::strike::frames(&spec) + pause + self.spent;
         Choice::Strike {
             index: k,
             bearing: aim,
@@ -1257,12 +1376,23 @@ pub struct Lean {
     /// struck, and not yet looked round. Bit 3: roused by a blow. Bits 4 to
     /// 7: which way round a rock it is going ([`super::girth::Round`]).
     pub flags: u8,
+    /// The first hunt's animal only: bits 0 to 5, its health as it stood when
+    /// its last move was over (63rds of its whole); bit 7, roused, and owes
+    /// its answer; bit 6, answering ([`Brain::rouse`]). Nought for every other.
+    pub base: u8,
     /// How its chase is going ([`crate::pursuit`]): nought for none.
     pub pursuit: Pursuit,
 }
 
 impl Lean {
     pub const NO_MOVE: u8 = u8::MAX;
+
+    /// **Roused, and standing through it**: from the first frame of its Shake
+    /// until its answer is over, blows hurt it and do not stop it
+    /// ([`Brain::rouse`]). Nought for every creature but the first hunt's.
+    pub fn steady(&self) -> bool {
+        self.base & 0xC0 != 0
+    }
 
     /// **It has been struck**, and knows it: it looks round for who did it
     /// ([`Brain::notice`]) and is roused, and if it had given a chase up and
@@ -1344,6 +1474,7 @@ impl Brain {
                 | (self.struck as u8) << 2
                 | (self.roused as u8) << 3
                 | self.round.bits() << 4,
+            base: self.base,
             pursuit: self.pursuit,
         }
     }
@@ -1384,6 +1515,7 @@ impl Brain {
         self.sprung = l.flags & 2 != 0;
         self.struck = l.flags & 4 != 0;
         self.roused = l.flags & 8 != 0;
+        self.base = l.base;
         self.round = super::girth::Round::of(l.flags >> 4);
         self.bound = None;
         self.fury = Fx::ZERO;
