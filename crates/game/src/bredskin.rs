@@ -698,7 +698,15 @@ pub(crate) fn place(
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
                     let joint = if mask >> i & 1 == 1 {
-                        Joint::HIDDEN
+                        // Hidden where the part IS, not at the world's origin:
+                        // a vertex weighted partly to this joint and partly to
+                        // its neighbour is pulled toward the joint, and from
+                        // the origin that was a black slab across the screen
+                        // (2026-12-28, the first-hunt quarry's flank).
+                        Frame::of(b).zip(rest).map_or(Joint::HIDDEN, |(f, r)| Joint {
+                            scale: [0.02; 3],
+                            ..f.joint(r)
+                        })
                     } else {
                         Frame::of(b)
                             .zip(rest)
