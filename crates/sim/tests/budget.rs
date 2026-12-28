@@ -1417,9 +1417,8 @@ fn what_a_save_costs() {
                 std::hint::black_box(w.checksum());
                 sum.push(t.elapsed_ns());
                 let t = frame_clock::now();
-                let back = std::hint::black_box(s);
+                std::hint::black_box(s);
                 load.push(t.elapsed_ns());
-                std::mem::drop(back);
             }
         }
         let a = pct(&mut adv.clone(), 50);
