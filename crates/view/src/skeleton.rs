@@ -948,7 +948,7 @@ pub fn build_for(class: sim::Class) -> Build {
             head: 0.94,
         },
         // The reference middleweight.
-        Champion => Build::REFERENCE,
+        Champion | Recruit => Build::REFERENCE,
         // Lean and long-limbed: the most mobile thing in the arena reads as
         // the lightest.
         ShadowReaver => Build {

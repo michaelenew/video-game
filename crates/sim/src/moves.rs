@@ -534,7 +534,7 @@ impl Move {
 ///
 /// Storage is packed to these counts, so a class that does not have a slot does
 /// not have knobs for one either -- see [`slots`] and [`bound`].
-pub(crate) const NAMES: [&[&str]; 6] = [
+pub(crate) const NAMES: [&[&str]; 7] = [
     // Bulwark -- committed, not slow. Wins by denying space.
     //   Bash: fast poke, slightly minus on block so it is not a free mash.
     //   Slam: the overhead. Heavily punishable if read, heavily rewarding if not.
@@ -726,6 +726,8 @@ pub(crate) const NAMES: [&[&str]; 6] = [
         // Her ability, on no button: `moves::ability`.
         "Twin lance",
     ],
+    // Recruit -- the one cut, on left click: see [`recruit`].
+    &["Sword"],
 ];
 
 /// The slots every class has: poke, committed, special. Two classes have more.
@@ -1105,6 +1107,24 @@ pub mod bulwark {
     pub const fn is_takeoff(kind: u8) -> bool {
         matches!(kind, RAM | UNLOAD | SHIELD_STEP)
     }
+}
+
+// ---------------------------------------------------------------------------
+// The Recruit's one
+// ---------------------------------------------------------------------------
+
+/// **The Recruit's move list: one click** (`docs/world/first-hour/class-advancement.md`).
+/// The stick, a jump and a dodge are every fighter's and are not moves; the one
+/// thing a Recruit throws is the Champion's sword's first cut, at the numbers the
+/// Champion's own has (the Oven's `Recruit.Sword` row begins as a copy of
+/// `Champion.Sword`), on the left click and nothing else. What a Novice has
+/// today is that cut by a remap in `salvage::Carry::press`; this is the same
+/// cut declared where a kit is.
+pub mod recruit {
+    /// The cut: the left click.
+    pub const SWORD: u8 = 0;
+
+    pub const COUNT: usize = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -1665,6 +1685,13 @@ const fn thrown(class: Class, kind: u8, does: &'static str) -> Click {
     }
 }
 
+/// A button the class has nothing on.
+const NO_CLICK: Click = Click {
+    kind: None,
+    name: "",
+    does: "",
+};
+
 const fn instant(name: &'static str, does: &'static str) -> Click {
     Click {
         kind: None,
@@ -1702,6 +1729,7 @@ pub const fn clicks(class: Class) -> [Click; 3] {
             thrown(class, dual::CHAIN, "on self"),
             thrown(class, dual::LIGHT_AUTO, "on ground"),
         ],
+        C::Recruit => [thrown(class, recruit::SWORD, "a cut"), NO_CLICK, NO_CLICK],
         C::Bulwark => [
             thrown(class, SLOT_POKE, "quick poke"),
             thrown(class, SLOT_COMMITTED, "spends weight"),
@@ -1761,6 +1789,8 @@ pub const fn slots(class: Class) -> usize {
         // Seven: his three, and the air's strike and the three takeoffs. See
         // [`bulwark`].
         Class::Bulwark => bulwark::COUNT,
+        // One: the cut. See [`recruit`].
+        Class::Recruit => recruit::COUNT,
         // Fifteen: the wing autos, three takeoffs, Binary and Phase, the two
         // spells on `F` and `R`, the two majors, and four with no button.
         // See [`dual`].
@@ -1806,8 +1836,8 @@ pub const fn on_e(class: Class) -> Option<u8> {
 pub const TOTAL_SLOTS: usize = {
     let mut n = 0;
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        n += slots(crate::class::ALL_CLASSES[i]);
+    while i < crate::class::KITTED.len() {
+        n += slots(crate::class::KITTED[i]);
         i += 1;
     }
     n
@@ -1822,8 +1852,8 @@ pub const TOTAL_SLOTS: usize = {
 pub const MAX_SLOTS: usize = {
     let mut n = 0;
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        let s = slots(crate::class::ALL_CLASSES[i]);
+    while i < crate::class::KITTED.len() {
+        let s = slots(crate::class::KITTED[i]);
         if s > n {
             n = s;
         }
@@ -1842,8 +1872,8 @@ pub const LOCKED_SLOTS: usize = champion::FULL as usize;
 
 const _: () = {
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        let class = crate::class::ALL_CLASSES[i];
+    while i < crate::class::KITTED.len() {
+        let class = crate::class::KITTED[i];
         assert!(matches!(class, Class::Champion) || slots(class) <= LOCKED_SLOTS);
         i += 1;
     }
@@ -1853,11 +1883,11 @@ const _: () = {
 pub const fn base_slot(class: Class) -> usize {
     let mut n = 0;
     let mut i = 0;
-    while i < crate::class::ALL_CLASSES.len() {
-        if crate::class::ALL_CLASSES[i] as usize == class as usize {
+    while i < crate::class::KITTED.len() {
+        if crate::class::KITTED[i] as usize == class as usize {
             return n;
         }
-        n += slots(crate::class::ALL_CLASSES[i]);
+        n += slots(crate::class::KITTED[i]);
         i += 1;
     }
     n
@@ -2011,6 +2041,7 @@ pub const fn binding(class: Class, slot: usize) -> &'static str {
             5 => "Space+MMB",
             _ => "Space+RMB",
         },
+        Class::Recruit => "LMB",
     }
 }
 
@@ -2203,6 +2234,8 @@ pub const fn shape(class: Class, kind: u8) -> Shape {
             bulwark::SHIELD_STEP => Shape::None,
             _ => Shape::Cylinder,
         },
+        // The Champion's first cut, corner to corner (`champion::SWORD_GROUND`).
+        Class::Recruit => Shape::Swing(Plane::Diagonal(Hand::Right)),
     }
 }
 

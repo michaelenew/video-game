@@ -97,7 +97,7 @@ const HEAVIEST_FREEZE: f32 = 13.0;
 fn edge(class: Class) -> f32 {
     match class {
         Class::Bulwark => 0.1,
-        Class::Champion => 0.55,
+        Class::Champion | Class::Recruit => 0.55,
         Class::ShadowReaver => 0.9,
         Class::Elementalist => 0.3,
         Class::BloodMage => 0.8,

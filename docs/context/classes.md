@@ -4,7 +4,7 @@ Five classes are played: **Champion, Shadow Reaver, Elementalist, Blood mage, Du
 fights with three mouse "clicks", a few keys, a class mechanic and, since 2026-12-26, one big
 ability that is on no player button yet. Nearly everything is built and very little has been
 played by a person. A sixth class, the Bulwark, is still in the code but the owner does not count
-it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.md).
+it (below). A seventh, the **Recruit**, exists as a class that nothing starts as yet (below). Per-class state, documents and code: [classes/kits.md](classes/kits.md).
 
 ## Words and rules that are easy to get wrong
 
@@ -43,7 +43,7 @@ it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.
 
 | What | Where |
 | --- | --- |
-| Move table, one module per class, with `keys` (which button is which verb) | `crates/sim/src/moves.rs`; `champion` ~774, `reaver` ~962, `dual` ~1144, `blood` ~1337, `elementalist` ~1540; `moves::ability`, `moves::binding` |
+| Move table, one module per class (the Recruit's is `recruit`, one cut), with `keys` (which button is which verb) | `crates/sim/src/moves.rs`; `champion` ~774, `reaver` ~962, `dual` ~1144, `blood` ~1337, `elementalist` ~1540; `moves::ability`, `moves::binding` |
 | Fighter and world, one frame | `state.rs` `Player` ~480, `World` ~1841, `World::advance` ~3696 |
 | The one description of an attack's volume (overlay, sandbox, creatures read it) | `state::hitbox`, `state.rs` ~6029 |
 | A blow landing on a fighter | `state::apply_hit`, `state.rs` ~6882 |
@@ -60,6 +60,13 @@ it (below). Per-class state, documents and code: [classes/kits.md](classes/kits.
 - **Blood mage**: grey health on herself, stains, bleeds, and ground she owns. `crates/sim/src/state/bleeds.rs`,
   `crates/sim/src/ground.rs`; [kit](../design/kits/blood-mage.md).
 - **Dual mage**: two bars (dark and light) plus a curse stacked on bodies. `crates/sim/src/dual.rs`.
+- **Recruit** (`Class::Recruit`, last in the enum, number 6): BUILT 2026-12-28 as a class, used by
+  nothing -- no start, label or test world seats one but `crates/sim/tests/recruit_kit.rs`. Its kit
+  is a Novice's today: the stick, a jump, a dodge and one click (the Champion's first cut, its own
+  Oven row copied from the Champion's). On `class::KITTED` (the Oven's tables) and on neither
+  `ALL_CLASSES` (the wire's three bits), `ROTATION` nor `MOVERS`. Its mechanic is still the
+  Champion's `Forms`. The plan and the next four commits:
+  [class-advancement](../world/first-hour/class-advancement.md).
 - **Champion**: momentum, a meter on himself, spent by any finisher; the true link on the beat.
 - **Damage numbers and "!"**: BUILT 2026-12-27. One stream on the body struck, one running total per
   player at the top; no other place for numbers without the owner's word. A "!" needs a cause the

@@ -17,6 +17,11 @@ pub enum Class {
     Elementalist,
     BloodMage,
     DualMage,
+    /// **The class a player starts as** (`docs/world/first-hour/class-advancement.md`):
+    /// the stick, a jump, a dodge and one click. Last, so every other class keeps
+    /// its number; on neither [`ALL_CLASSES`] (the wire's three bits), [`ROTATION`]
+    /// nor [`MOVERS`].
+    Recruit,
 }
 
 pub const ALL_CLASSES: [Class; 6] = [
@@ -26,6 +31,20 @@ pub const ALL_CLASSES: [Class; 6] = [
     Class::Elementalist,
     Class::BloodMage,
     Class::DualMage,
+];
+
+/// **Every class that has a kit: the six on the wire and the Recruit.** What
+/// the tables the Oven keeps, and the move store packed to each class's count,
+/// are walked by. Not [`ALL_CLASSES`], which is the wire's order and may hold
+/// six at most.
+pub const KITTED: [Class; 7] = [
+    Class::Bulwark,
+    Class::Champion,
+    Class::ShadowReaver,
+    Class::Elementalist,
+    Class::BloodMage,
+    Class::DualMage,
+    Class::Recruit,
 ];
 
 /// **The classes a player can choose, in the order they step through them**
@@ -128,6 +147,7 @@ impl Class {
     pub const fn name(self) -> &'static str {
         match self {
             Class::Bulwark => "Bulwark",
+            Class::Recruit => "Recruit",
             Class::Champion => "Champion",
             Class::ShadowReaver => "Shadow Reaver",
             Class::Elementalist => "Elementalist",
@@ -140,6 +160,7 @@ impl Class {
     pub const fn resource(self) -> &'static str {
         match self {
             Class::Bulwark => "shield position",
+            Class::Recruit => "nothing but frames",
             Class::Champion => "a rush charge, and which weapon is in hand",
             Class::ShadowReaver => "shadow position",
             Class::Elementalist => "structure slots",
@@ -180,7 +201,10 @@ impl Class {
     pub fn starting_mechanic(self) -> Mechanic {
         match self {
             Class::Bulwark => Mechanic::Shield(Shield::Held { weight: Fx::ZERO }),
-            Class::Champion => Mechanic::Forms {
+            // The Recruit's is the Champion's, as a Novice's is today: it is
+            // a Champion's state with one click's worth of it read, until a
+            // mechanic of nothing is declared (`class-advancement.md`).
+            Class::Champion | Class::Recruit => Mechanic::Forms {
                 form: Form::Sword,
                 rush: 0,
                 recharge: 0,

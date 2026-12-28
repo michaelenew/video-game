@@ -10733,6 +10733,9 @@ fn clicked_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
         // And on three clicks since 2026-10-10, the last of the six: see
         // `bulwark_move`. No class is on the shared grammar any more.
         Class::Bulwark => bulwark_move(p, input),
+        // The Recruit has one click: the left button is the cut, on the floor
+        // and off it, and no other button is anything.
+        Class::Recruit => input.has(Input::LEFT).then_some(moves::recruit::SWORD),
     }
 }
 
