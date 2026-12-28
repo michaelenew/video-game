@@ -61,6 +61,7 @@ Unless dated otherwise, states are as of 2026-12-27.
 ## Tuning: the Oven (BUILT)
 
 - Every feel number is a knob (`crates/sim/src/oven.rs`), edited live with F7, baked into `crates/sim/src/tuned.rs` and species files with `cargo run -p sim --bin bake_tuning`. `tests/{knobs,oven}.rs`.
+- What is known about feel and engagement (the schools, a vocabulary of feel words with causes, checklists; most sources read only as excerpts, each claim tagged): [feel-and-engagement.md](../design/feel-and-engagement.md), 2026-12-28. Its last section lists findings wider than the rig; none is adopted until the owner says.
 - Feel relationships: `crates/sim/tests/feel.rs`; record what was tried in [feel-log.md](../design/feel-log.md).
 
 ## Measuring tools that already exist (`cargo run -p sim --bin <name>`)
