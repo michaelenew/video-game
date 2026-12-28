@@ -1036,6 +1036,10 @@ pub const SECTIONS: &[Section] = &[
                 "The game told in prose: a scripted run of a challenge course (the class's nth course, or a course's own name) replayed and narrated as a short scene, each sentence carrying its measured cause -- metres from the fighter, how far a blow's volume ended from the middle of what it struck, where and how big the target sat on the fighter's own screen (a speck under --px pixels, small under 3 % of the height), the time a move and a pause took, the freeze, the number and the sound. Each beat is one sentence in three clauses in order: the verbs as a story (each stretch of the run set beside the quickest verb on the class's sheet, and which beat of its verb's development it is), the picture (what is under and around her, and the target's place and size on the screen, and how long it was in clear view before the press) and the world (what the place forces, what answered). The default is short, and its last line counts its tokens; --detail tells every blow, every figure and the sheet's own lines. --no-space, --no-screen, --no-time, --no-world turn a reader off; --no-development, --no-safety, --no-plan, --no-help turn off the verb's development beat, how long she could stand still, what was on screen before the press, and what the game did for her (the jump and wall-jump buffers and ledge catches); --run-by script|bot|first-attempt says whose run it is (a tape from hunt::course is a script, any other unknown); --seat N whose camera (from 1); --screen-size WxH (1280x760); --save FILE keeps the tape. docs/design/exploration/0047_the_game_told_in_prose.md.",
             ),
             e(
+                "cargo run --release -p tell -- first-hour",
+                "Stage the summit-to-first-quarry live observer: verify the accepted class choice, Harrowgate travel, and a control walk to the quarry's warning. It starts at the summit hunter and does not cover the climb or camp approach. docs/context/first-hour.md.",
+            ),
+            e(
                 "cargo run --release -p tell -- run <tape-file>",
                 "Narrate a saved replay the same way (the flags of `tell course`).",
             ),
@@ -1261,6 +1265,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
+            ),
+            e(
+                "python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N] [--columns N] [--width PX]",
+                "Make a timestamped chronological sheet from an existing GIF or video. Frame ranges are zero-based and end-exclusive; --every samples within the range. GIF timestamps use cumulative encoded delays, while videos use ffprobe presentation timestamps and ffmpeg for selected, resized frames. docs/context/operations.md.",
             ),
             e(
                 "./scripts/p2p-localhost.sh",

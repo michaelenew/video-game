@@ -39,7 +39,7 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 | `./scripts/screenshot.sh [out.png] [seconds]` | Headless screenshot (`SHOT_FRAME=N`, `DEBUG_OVERLAY=1`). Use for hand-over pictures. TRAP (2026-12-28): on a container whose processor has `avx512_vnni` but no `avx_vnni` the software graphics driver dies with an illegal instruction and no picture can be taken; `./scripts/setup-tools.sh shot` says so. Mesa has no CPU override and the image's SwiftShader cannot draw to a window; ask for another container. |
 | `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...' [args]` | Several places from one game start, for looking only. |
 | `./scripts/reel.sh <name> <display> <frames> <interval> [VAR=v] -- [args]` | Frames, a GIF and a contact sheet. |
-| `python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N]` | Timestamped chronological frames for visual QA; GIF labels follow encoded delays, video labels use ffprobe presentation timestamps. Frame ranges are zero-based and end-exclusive. |
+| `python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N]` | Listed in the manual alongside the film tools. Timestamped chronological frames for visual QA; GIF labels follow encoded delays, video labels use ffprobe presentation timestamps. Frame ranges are zero-based and end-exclusive. |
 | `./scripts/profile.sh [log] [seconds] [args]` | Frame cost under a software GPU. |
 | `./scripts/web-smoke.sh [--full] [shot.png]` | Build, load and drive the browser page. |
 | `./scripts/room-desktop.sh` | A desktop build joins a page's room through a local broker. |
