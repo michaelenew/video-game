@@ -731,3 +731,24 @@ fn it_rouses_only_when_hurt_enough_and_shakes_first() {
         "it answered before it shook: {moves_begun:?}"
     );
 }
+
+/// **It notices a fighter standing still beside it** (`senses::sample`): 3 m
+/// off and motionless it comes for them, where before it stood for ever.
+#[test]
+fn it_notices_a_fighter_standing_still_close_by() {
+    let mut w = met(Class::Champion, 6.0);
+    let (x, z) = mark();
+    let (mut begun, mut was) = (0, false);
+    stand(&mut w, x, z + 6.0);
+    for _ in 0..3000 {
+        w.players[0].health = 3000;
+        w.advance([Input::default(); 2]);
+        let now = animal(&w).is_some_and(|l| l.act == 3);
+        begun += (now && !was) as i32;
+        was = now;
+    }
+    assert!(
+        begun >= 3,
+        "it began {begun} moves in 50 s with a fighter 6 m off standing still"
+    );
+}

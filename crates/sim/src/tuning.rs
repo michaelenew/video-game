@@ -8145,3 +8145,9 @@ pub fn first_hunt_leash() -> Fx {
 pub fn first_rouse_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRouseShare))
 }
+
+/// How many of its own lengths off the first hunt's animal notices a fighter
+/// standing still.
+pub fn first_notice_lengths() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstNoticeLengths))
+}

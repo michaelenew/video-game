@@ -87,6 +87,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("GraspHaulSpeed", 1769472), // blood_mage.grasp_haul,_speed = 27
     ("LeverClose", 58982), // shadow_reaver.lever,_stands_this_close_to_what_she_is_on_(m) = 0.9
     ("TornadoSpeed", 917504), // elementalist.fire_tornado_speed = 14
+    ("FirstNoticeLengths", 131072), // bred_creatures.the_first_hunt's_animal_notices_a_fighter,_still_or_not,_within_this_many_of_its_own_lengths = 2
     ("SweepDip", 1966), // champion.sweep_travels_below_level = 0.03
     ("HeaveThrowShare", 131072), // heave.thrown_with_this_much_of_its_upward_speed_(x) = 2
     ("BreedLureEvery", 120), // breeding.a_lure's_glow_dangles_on_this_cycle = 120
