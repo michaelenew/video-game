@@ -567,7 +567,7 @@ pub fn questions(f: &Facts) -> Vec<Question> {
             let s = secs(*p);
             add(
                 false,
-                "Some lines say \"They then walked/stood N s\". What is the longest N, in seconds? Give a number, or \"none\" if there are none.",
+                "Some lines say \"They then walked/stood N s\", or, for a long run folded into one clause, \"the longest N s\". What is the longest N of either kind, in seconds? Give a number, or \"none\" if there are none.",
                 &format!("{s}"),
                 &[],
                 Some((s, 0.1)),
@@ -586,7 +586,7 @@ pub fn questions(f: &Facts) -> Vec<Question> {
         }
         None => add(
             false,
-            "Some lines say \"They then walked/stood N s\". What is the longest N, in seconds? Give a number, or \"none\" if there are none.",
+            "Some lines say \"They then walked/stood N s\", or, for a long run folded into one clause, \"the longest N s\". What is the longest N of either kind, in seconds? Give a number, or \"none\" if there are none.",
             "none",
             &["none", "0"],
             None,
