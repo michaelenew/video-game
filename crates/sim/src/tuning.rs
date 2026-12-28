@@ -5642,6 +5642,11 @@ pub fn bred_collar_root() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarRoot))
 }
 
+/// How far lower a collared head is carried on its neck, in turns.
+pub fn bred_head_carry() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadCarry))
+}
+
 /// How many times its head's width a collar spans.
 pub fn bred_collar_spread() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredCollarSpread))

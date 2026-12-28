@@ -80,7 +80,7 @@ fn listed(g: &Genome) -> bool {
 /// around. It reads more triceratops. You can add a heavier head."). A rule for
 /// any frilled body that wears flesh by the gene or on the stand path, and
 /// never for the 24 fleshed rows, which stay as they were.
-fn collared(g: &Genome) -> bool {
+pub(super) fn collared(g: &Genome) -> bool {
     tuning::bred_collar()
         && g.minors.crown == crate::breed::Crown::Frill
         && (g.menace.flesh || stood_row(g))

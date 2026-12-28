@@ -501,7 +501,7 @@ fn load(
         let eye_out = rest_boxes(kind)
             .iter()
             .position(|b| b.name == "head")
-            .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head]));
+            .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head], head));
         let own = herd.kinds.len();
         let bodies = std::array::from_fn(|g| Body {
             entity: commands
@@ -541,15 +541,24 @@ fn load(
 /// The boxes' eyes sit on the box's side (`wild::place`: forward and high,
 /// at 0.47 of its width); a grown head is fuller or leaner than its box, so
 /// its eyes go where its skin is there. A share of the box's width.
-pub fn eye_out(g: &Grid, head: &Frame) -> f32 {
+pub fn eye_out(g: &Grid, head: &Frame, part: usize) -> f32 {
     let at = [
         head.half[0] * 2.0 * EYE_AT[0],
         head.half[1] * 2.0 * EYE_AT[1],
     ];
     let near = head.half[1].min(head.half[2]) * 0.3;
+    // Only the head's own skin: a collar standing behind the skull is wider than
+    // the head and was measured as its face, which put the eye on the collar.
     let out =
         g.at.iter()
-            .map(|&p| head.inverse_point(p))
+            .enumerate()
+            .filter(|(i, _)| {
+                g.joints[*i]
+                    .iter()
+                    .zip(g.weights[*i])
+                    .any(|(j, w)| *j as usize == part && w > 0.5)
+            })
+            .map(|(_, &p)| head.inverse_point(p))
             .filter(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < near)
             .map(|q| q[2].abs())
             .filter(|&z| z < head.half[2] * 2.0)

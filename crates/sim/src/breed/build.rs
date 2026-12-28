@@ -1089,7 +1089,13 @@ fn build_body(g: &Genome, q: &super::posture::Posture, d: &Drive) -> Body {
     let neck_pitch = pitch
         .add(q.neck_rise)
         .add(d.neck_pitch)
-        .sub(carry.mul(fx(1, 20)));
+        .sub(carry.mul(fx(1, 20)))
+        // A collared head is carried low, muzzle forward (`BredHeadCarry`).
+        .sub(if flesh::collared(g) {
+            crate::tuning::bred_head_carry()
+        } else {
+            Fx::ZERO
+        });
     let neck_dir = v3(
         cos_turns(neck_pitch).mul(cos_turns(neck_yaw)),
         sin_turns(neck_pitch),
