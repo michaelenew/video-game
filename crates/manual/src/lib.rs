@@ -1299,6 +1299,14 @@ pub const SECTIONS: &[Section] = &[
                 "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
             ),
             e(
+                "./scripts/stand-line-up.sh out.jpg BODY...",
+                "A dev tool for judging the creature generator: stands bodies (U<row>, <seed>:<index>, F<..>) on open ground in daylight, side-on, a fighter beside each, and tiles the pictures into one numbered sheet. A body not yet baked is drawn as boxes; set BAKE_STAND (a comma list of picks, with BAKE_STAND_LEN for the length in metres) to bake the grown skin of a stood body first.",
+            ),
+            e(
+                "python3 scripts/bred-truescale.py",
+                "One sheet of side silhouettes of the generator's bodies at true scale with a 1.8 m person in every cell, read from `breedcheck truescale`. A dev tool for judging size.",
+            ),
+            e(
                 "scripts\\play-windows.cmd [args]",
                 "Windows, from nothing: double-click it. Installs the C++ build tools, Git and Rust if missing, clones the game into %USERPROFILE%\\video-game (or pulls the latest), then hands over to the launcher in that version, which plays it in release mode, passing on its arguments. Inside a checkout it plays that checkout and leaves git alone.",
             ),
