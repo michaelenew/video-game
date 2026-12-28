@@ -207,7 +207,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
   decisions", says so, and the owner may overrule.
 - **Usage:** stop at 90% of the five-hour window and 98% of the week; read the meter only on turns
   that already happen. If a lead fails on a usage limit, stop everything and tell the owner.
-- **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn.
+- **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn. **Animals in knots** (owner via coordinator, 2026-12-28: "a monster every couple of meters ... but no species clusters"): kin in groups with open ground between, `homes::KNOTS`.
 - **Pull requests to main only when the owner asks;** the full page test runs before main.
 - **When a permission check refuses an action, do not work around it;** tell the owner.
 - **Deleting local files in the cloud containers is allowed** (never anything on GitHub; save

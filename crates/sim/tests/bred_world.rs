@@ -210,7 +210,10 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
     // east bank, 2026-12-23, and at x 0 exactly four were left in reach. West
     // of the wreck since 2026-12-24: two lairs left the east for it,
     // `homes::SETTLED`.)
-    let (ax, az) = (Fx::from_int(-72), Fx::from_int(130));
+    // Between the west hunters' knot and the scavengers' (the knots,
+    // 2026-12-28, `homes::KNOTS`: kin in groups with open ground between,
+    // so the middle of the floor is no longer in reach of everything).
+    let (ax, az) = (Fx::from_int(-60), Fx::from_int(180));
     stand(&mut w, ax, az);
     let here = w.players[0].pos;
     let in_reach = homes
@@ -1268,9 +1271,8 @@ fn a_wound_outlasts_a_rest() {
             V3::new(h.x, Fx::ZERO, h.z)
         })
         .collect();
-    // Where more homes are in reach than the pool holds (eight since
-    // 2026-12-28; the middle of the floor held more than four): by home 26.
-    stand(&mut w, homes[26].x, homes[26].z);
+    // The middle of the floor: more than four homes in reach (between two knots, 2026-12-28).
+    stand(&mut w, Fx::from_int(-60), Fx::from_int(180));
     w.advance(idle);
     let here = w.players[0].pos;
     let awake: Vec<usize> = w
@@ -1310,7 +1312,7 @@ fn a_wound_outlasts_a_rest() {
     assert_eq!(w.bred.wound_of(far_one), 2, "half is two quarters");
 
     // Back it comes, as hurt as it went.
-    stand(&mut w, homes[26].x, homes[26].z);
+    stand(&mut w, Fx::from_int(-60), Fx::from_int(180));
     w.advance(idle);
     if let Some(s) = w.bred.slot_of(far_one) {
         let h = w.bred.live[s].health as i32;
@@ -1330,7 +1332,7 @@ fn a_wound_outlasts_a_rest() {
     w.advance(idle);
     assert!(w.bred.live.iter().all(|l| !l.here()), "they did not rest");
     assert!(w.bred.wound_of(far_one) >= 2);
-    stand(&mut w, homes[26].x, homes[26].z);
+    stand(&mut w, Fx::from_int(-60), Fx::from_int(180));
     w.advance(idle);
     if let Some(s) = w.bred.slot_of(far_one) {
         let h = w.bred.live[s].health as i32;
@@ -1433,7 +1435,7 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
 #[test]
 fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
     const MITES: usize = 0;
-    const OTHER: usize = 15;
+    const OTHER: usize = 12;
     assert!(world::genome_of(MITES).mind.flocks_to_the_dead());
     let flat = |a: V3, b: V3| sim::math::wide_flat_dist(a, b);
     for (metres, seconds) in [(12, 20), (28, 40)] {
@@ -1572,5 +1574,59 @@ fn a_curious_scavenger_eats_goes_home_and_still_fights() {
             moved || gone > Fx::from_int(5),
             "{kind}: ate on through a blow"
         );
+    }
+}
+
+/// **Kin are met together** (`homes::KNOTS`, 2026-12-28): the Underfall's kinds
+/// lie in groups, each tight (the median kind's nearest group-mate is within
+/// fifteen metres), with open ground between (no two groups' middles within
+/// seventy metres, and the median group's nearest neighbour eighty or so).
+#[test]
+fn kin_lie_together_with_open_ground_between() {
+    let at = |k: usize| homes::home(k);
+    let d =
+        |a: (i32, i32), b: (i32, i32)| (((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)) as f64).sqrt();
+    let mut near = Vec::new();
+    let mut middles = Vec::new();
+    for g in homes::KNOTS {
+        for &k in g {
+            let nearest = g
+                .iter()
+                .filter(|&&j| j != k)
+                .map(|&j| d(at(k), at(j)))
+                .fold(f64::MAX, f64::min);
+            near.push(nearest);
+        }
+        let n = g.len() as f64;
+        middles.push((
+            (g.iter().map(|&k| at(k).0 as f64).sum::<f64>() / n) as i32,
+            (g.iter().map(|&k| at(k).1 as f64).sum::<f64>() / n) as i32,
+        ));
+    }
+    near.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let inside = near[near.len() / 2];
+    let mut gaps: Vec<f64> = (0..middles.len())
+        .map(|i| {
+            (0..middles.len())
+                .filter(|&j| j != i)
+                .map(|j| d(middles[i], middles[j]))
+                .fold(f64::MAX, f64::min)
+        })
+        .collect();
+    gaps.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    println!("knots: median nearest group-mate {inside:.1} m, nearest middles {gaps:.0?}");
+    assert!(inside <= 15.0, "median nearest group-mate {inside} m");
+    assert!(gaps[0] >= 70.0, "two groups' middles {} m apart", gaps[0]);
+    assert!(gaps[gaps.len() / 2] >= 70.0);
+    // Every kind is in at most one group, and each swarm kind is in one.
+    let mut seen = Vec::new();
+    for g in homes::KNOTS {
+        for &k in g {
+            assert!(!seen.contains(&k), "{k} is in two groups");
+            seen.push(k);
+        }
+    }
+    for k in [0, 5, 8, 19] {
+        assert!(seen.contains(&k), "swarm {k} is in no group");
     }
 }

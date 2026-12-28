@@ -19,7 +19,10 @@ fn every_row_has_a_baked_place_and_homes_reads_it() {
     assert_eq!(PLACED.len(), ALL);
     for k in 0..ALL {
         // (Three are put somewhere by hand: `homes::SETTLED`.)
-        let by_hand = homes::SETTLED.iter().find(|s| s.0 == k);
+        let by_hand = homes::SETTLED
+            .iter()
+            .chain(homes::KNOT_HOMES.iter())
+            .find(|s| s.0 == k);
         assert_eq!(homes::home(k), by_hand.map_or(PLACED[k].home, |s| s.1));
         assert_eq!(homes::count(k), PLACED[k].count);
         assert_eq!(PLACED[k].lives, PLACED[k].count > 0, "row {k}");
