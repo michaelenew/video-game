@@ -4341,8 +4341,7 @@ fn setup(
         .collect();
     let forged_blade = meshes.add(fx::blade());
     let forged_point = meshes.add(fx::point());
-    for owner in 0..MAX_PLAYERS {
-        let stuff_handles = &per_seat[owner];
+    for (owner, stuff_handles) in per_seat.iter().enumerate().take(MAX_PLAYERS) {
         for weapon in 0..view::arms::WEAPONS {
             for piece in 0..view::arms::PIECES {
                 let (shape, made_of) = view::arms::MAKE[weapon][piece];
@@ -5348,6 +5347,8 @@ fn place_scythes(
 /// Like the scythe, **the renderer decides nothing about the reach**: the tip
 /// of the weapon out comes from the same `state::hitbox` the hit test reads,
 /// and the only things added here are where the hands and torso are drawn.
+// A Bevy system: each parameter is a resource or query the engine passes in.
+#[allow(clippy::too_many_arguments)]
 fn place_champion_arms(
     sim: Res<Sim>,
     inside: Res<InsideOwnHead>,

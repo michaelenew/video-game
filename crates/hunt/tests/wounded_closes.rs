@@ -8,7 +8,7 @@
 //! Every hand-made creature with that knob above nothing, in its own arena on
 //! dry land, at half its health, with a fighter standing 25 m off.
 
-use sim::monster::{Doing, MAX_MONSTERS};
+use sim::monster::Doing;
 use sim::species::{self, Species};
 use sim::state::Phase;
 use sim::{Class, Input, V3, World, fixed::Fx};
@@ -28,9 +28,7 @@ struct Reading {
 fn stand_off(sp: &'static Species, hurt: i32) -> Option<Reading> {
     let mut w = World::hunt_of([Class::Champion; 2], sp.id);
     w.monsters[0]?;
-    for slot in 1..MAX_MONSTERS {
-        w.monsters[slot] = None;
-    }
+    w.monsters[1..].fill(None);
     w.players[1].health = 0;
     for _ in 0..30 {
         w.advance([Input::default(); 2]);

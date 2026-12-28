@@ -231,8 +231,10 @@ fn a_thrown_shot_is_on_the_picture_and_in_the_words() {
         opts.look = Some(look);
         let mut most = 0;
         for i in 0..40 {
-            let mut input = Input::default();
-            input.aim = look.aim;
+            let mut input = Input {
+                aim: look.aim,
+                ..Default::default()
+            };
             // In the air: the Elementalist's wind is thrown from there.
             if i < 8 {
                 input.bits |= Input::SPACE;

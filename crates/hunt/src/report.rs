@@ -551,8 +551,8 @@ impl Report {
                 && b.state != critter::is::STARTUP
                 && sp.attack(a.act).damage > 0
             {
-                for who in 0..MAX_PLAYERS {
-                    self.seen_commit[i][who] = match bots.iter().find(|h| h.who == who) {
+                for (who, seen) in self.seen_commit[i].iter_mut().enumerate().take(MAX_PLAYERS) {
+                    *seen = match bots.iter().find(|h| h.who == who) {
                         Some(h) => {
                             sim::aim::in_view(who, h.last, a.body(sp).middle(), HALF_VIEW, &scene)
                         }

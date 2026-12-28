@@ -43,8 +43,6 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
 
 use sim::input::Input as In;
 
-const AHEAD: [i32; 3] = [3000, 100, 0];
-
 /// **The cut**: cut, shadow ahead, dash to it, jump out, dive, cut, drive up,
 /// shadow ahead again, dash, cut.
 const CUT: [super::Step; 19] = [
