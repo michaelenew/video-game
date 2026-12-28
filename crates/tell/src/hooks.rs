@@ -373,9 +373,18 @@ pub fn narrate_facts(tape: &Tape, o: &Options) -> Result<(String, crate::narrate
 /// Narrate a tape with the sheet's hooks: the entry `run` and `course` use.
 pub fn narrate(tape: &Tape, o: &Options) -> Result<String, String> {
     let hooks = TellHooks::for_tape(tape, o)?;
-    if o.detail {
-        crate::narrate::narrate_with(tape, o, &Detailed(hooks))
+    let mut text = if o.detail {
+        crate::narrate::narrate_with(tape, o, &Detailed(hooks))?
     } else {
-        crate::narrate::narrate_with(tape, o, &hooks)
+        crate::narrate::narrate_with(tape, o, &hooks)?
+    };
+    // A failed course run ends with why, in numbers, and the one fix.
+    if let Some(why) = crate::why::appendix(tape, o.seat) {
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push('\n');
+        text += &why;
     }
+    Ok(text)
 }

@@ -35,7 +35,7 @@ The three rules first.
 | World | What came back: where the response was drawn | printed | The number's start, rise and place against the target's top, off-screen and overlap flags (`--detail` has the full path). |
 | World | Frames after contact, channels, whether they agree in size | partly | The freeze in frames and the sound weight are printed; the number's size is printed; no line says whether they agree with each other. |
 | World | How long the evidence stayed readable | not printed | |
-| World | On failure: what was lost, and seconds of play to repeat | not printed | A fall or a failed section is not narrated; the course's own `Why` is not read. |
+| World | On failure: what was lost, and seconds of play to repeat | partly | A failed course run ends with `tell why`'s lines: the course's own `Why` (fell, wrong target, slow), the seconds from the restart to the failure and how much of it was easy ground, and the cause and the one-press fix. Not printed for a fight or a versus run. |
 
 ## One stretch of a course
 
@@ -53,7 +53,7 @@ The three rules first.
 | Picture | Who appears to have put each sign there | not printed | |
 | World | How the verb is made necessary (space, clock, reward) | partly | "it asks for the sword" for a target; not whether the course needs the verb. |
 | World | Whether the first instance of each demand is free to fail | not printed | |
-| World | Where progress is saved and how much is repeated after a failure | not printed | |
+| World | Where progress is saved and how much is repeated after a failure | partly | `tell why` prints the seconds repeated from the checkpoint to the failure; where the checkpoint is is not printed. |
 | World | How long the player can stand still at each point | printed | "no limit on standing still" when nothing forces her, a section clock or a probe of the world when something does (`--no-safety`). A falling or collapsing box does not exist in the simulation. |
 | World | What a run without the verb achieves | partly | Each stretch is set beside the quickest verb on the sheet and a slower use is named; a run without the verb is not run. |
 | World | Whether there is more than one line through | not printed | |
