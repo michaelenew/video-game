@@ -42,9 +42,11 @@ waterfall. Standard: [code-health.md](../../context/code-health.md).
   hold at most six). The other crates are not counted by the compiler until `sim` builds; the nearest honest
   proxy is the sixth class's mentions: `Class::Bulwark` appears 58 times in 17 files of `sim/src`, 21 in 5 of
   `game`, 20 in 4 of `view`, 14 in 7 of `hunt`, 4 in `sound`, 1 in `net` (357 in 128 files with the tests).
-- **The wire.** The Recruit is never picked with Tab nor sent as a `Become` target, so it can stay out of
-  `ALL_CLASSES` (six, the wire's order) and `ROTATION`; tables that are indexed by class use a seven-long
-  `Class::index`. This is the Engine seat's call (below).
+- **The wire.** The class word is widened first, by the Engine seat, with room for subclasses (the owner: "Add a
+  little extra room in the network for classes. It will be needed when and if we tackle subclasses"). The
+  Recruit is then named on the wire like any class and joins `ALL_CLASSES`; `ROTATION` (what Tab steps through)
+  and `MOVERS` leave it out by their own meaning. Until then the Recruit is off `ALL_CLASSES`, and the Oven walks
+  `class::KITTED` (seven).
 - **`MOVERS`** stays five: no movement section is built for a Recruit, as for the Bulwark.
 
 ## The snapshot and the pins
@@ -58,21 +60,27 @@ waterfall. Standard: [code-health.md](../../context/code-health.md).
 
 ## What the Engine seat must agree to
 
-The new enum value; the wire decision above (the Recruit off the three-bit class word, seven-long tables by
-`Class::index`); the one-time re-pin of Novice worlds; the Oven's added row. No byte is added to the snapshot.
+The wider class word (its own commit, ahead of commit 2); `Mechanic::Bare` and its arm in the snapshot hash (commit
+2); the one-time re-pin of Novice worlds; the Oven's added rows (their flat cell numbers on the wire shifted in
+commit 1). No byte is added to the snapshot.
 
 ## The order of commits, each passing the gate
 
-1. **`Class::Recruit` and its kit, used by nothing.** The 14 matches answered (the Recruit's own rows), the
-   assertion kept true. No pin moves. Small.
+0. **The wider class word** (the Engine seat's own small commit, ahead of commit 2).
+1. **`Class::Recruit` and its kit, used by nothing.** BUILT 2026-12-28 on `claude/world-systems-recruit`: the
+   Recruit's own 26-slot move table and Oven rows, held equal to a Novice by a same-tape test. No pin moved.
 2. **The Underfall start makes a Recruit.** `Play` and `--novice` seat `Class::Recruit` instead of a Champion with
-   a flag; the label and every `is_novice` reading become a read of the class, crate by crate (sim, then game,
-   view, play, sound); Novice tests re-pinned. The largest step: about 260 references.
+   a flag; the Recruit gets its own empty mechanic (`Mechanic::Bare`) instead of the Champion's `Forms`; the label
+   and every `is_novice` reading become a read of the class, crate by crate (sim, then game, view, play, sound);
+   Novice tests re-pinned. The largest step: about 260 references. **Proof it is done:** a search shows no
+   `is_novice` or `novice` reading left that means "a recruit" (the count goes in the report).
 3. **The advancement table.** `World::advance` replaces `may_step_up`/`stepped_up`; the Underfall's stop is the
-   first row. Medium.
+   first row. The table is shaped `from class, to class, where, keeps`, so a subclass is one more row.
+   **It is the only place a class change is allowed from:** Tab rotation in dev, the wire's `Become` and the fire
+   all go through `World::advance`, or are stated as developer tools. Medium.
 4. **Land the class choice** (branch `claude/world-systems-choice`) on it: merge the line, gate it, carry the
    chosen class into the camp, the courses and the hunt (the camp's start, `front.rs` courses by class). Saving
-   the chosen class (`records.rs` holds none today) is a separate step I leave out unless asked. Medium; the
+   the chosen class (`records.rs` holds none today) is a separate step, left out unless asked. Medium; the
    branch has never been through the gate.
 5. **The Recruit's body** (below), a Look commit, independent of 1 to 4 and can go any time after 1.
 
