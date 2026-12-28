@@ -347,7 +347,7 @@ fn limb(name: &str) -> bool {
 
 /// A box of the head and what it wears.
 fn headed(name: &str) -> bool {
-    ["head", "horns", "jaw", "frill", "crest"]
+    ["head", "horn", "tusk", "jaw", "frill", "crest"]
         .iter()
         .any(|h| name.starts_with(h))
 }
@@ -721,6 +721,116 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
         if limb(stood.name) && under > 0.0 {
             b.centre = back(add(three(b.centre), [0.0, under, 0.0]));
         }
+    }
+}
+
+/// Frames the first hunt's animal takes to sag once its flash is over.
+pub const SAG: f32 = 18.0;
+/// And the last frames of its rest, through which it gathers itself.
+pub const GATHER: f32 = 75.0;
+/// Frames of one slow breath while it is spent.
+const BREATH: u16 = 90;
+
+/// How slack it is, nought to one: the body, and the head, which comes up
+/// first as it gathers.
+pub fn slackness(s: world::Spent) -> (f32, f32) {
+    let ease = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let sag = ease(f32::from(s.since) / SAG);
+    let left = f32::from(s.left);
+    let body = ease(left / (GATHER * 0.6));
+    let head = ease((left - GATHER * 0.4) / (GATHER * 0.6));
+    (sag * body, sag * head)
+}
+
+/// **The first hunt's animal spent** (`world::spent_cue`), laid over the
+/// standing body the simulation gives: its trunk down, its legs splayed, its
+/// head on the ground, its plates fallen open, and a slow heavy breath. The
+/// drawing's alone: what a blow strikes does not move. A pure function of the
+/// record, and nothing for any other creature.
+pub fn spent(l: &world::Live, boxes: &mut [world::PartBox]) {
+    let Some(cue) = world::spent_cue(l) else {
+        return;
+    };
+    let (body, head) = slackness(cue);
+    if body <= 0.0 && head <= 0.0 {
+        return;
+    }
+    let turn = l.facing().raw() as f32 / 65536.0 * std::f32::consts::TAU;
+    let ahead = [turn.cos(), 0.0, turn.sin()];
+    let side = [-turn.sin(), 0.0, turn.cos()];
+    let at = three(l.pos());
+    let dot = |a: P, b: P| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let breath = (f32::from(cue.left % BREATH) / f32::from(BREATH) * std::f32::consts::TAU).sin();
+    let drop = 0.24 * body - 0.06 * breath * body;
+    // Where the neck leaves the trunk: what the head hangs from.
+    let pivot = boxes
+        .iter()
+        .find(|b| b.name == "neck")
+        .map(|b| add(three(b.centre), times(ahead, -0.12)));
+    // A turn in the plane of "ahead" and "up" round `on`, nose down for a
+    // positive angle.
+    let nod = |v: P, angle: f32| {
+        let (a, u) = (dot(v, ahead), v[1]);
+        let (s, c) = angle.sin_cos();
+        let (a2, u2) = (a * c + u * s, u * c - a * s);
+        add(add(v, times(ahead, a2 - a)), [0.0, u2 - u, 0.0])
+    };
+    for b in boxes.iter_mut() {
+        let centre = three(b.centre);
+        let out = dot(add(centre, times(at, -1.0)), side).signum();
+        let fore = if b.name.starts_with("fore") {
+            1.0
+        } else {
+            -1.0
+        };
+        let leg = b.name.starts_with("fore") || b.name.starts_with("hind");
+        let hung = b.name.starts_with("neck")
+            || b.name.starts_with("head")
+            || b.name == "crest"
+            || b.name == "frill"
+            || b.name.starts_with("horn")
+            || b.name == "tusk"
+            || b.name == "jaw"
+            || b.name == "look.light.halo";
+        let mut to = centre;
+        if leg {
+            // Splayed: the further down the leg, the further out. The feet
+            // stay on the ground.
+            let (far, down) = if b.name.ends_with(".foot") {
+                (0.42, 0.0)
+            } else if b.name.ends_with(".lower") {
+                (0.34, 0.15)
+            } else if b.name.ends_with(".root") {
+                (0.12, 1.0)
+            } else {
+                (0.24, 0.5)
+            };
+            to = add(to, times(side, out * far * body));
+            to = add(to, times(ahead, fore * far * 0.8 * body));
+            to[1] -= drop * down;
+        } else if hung {
+            if let Some(pivot) = pivot {
+                let angle = 1.15 * head;
+                to = add(pivot, nod(add(centre, times(pivot, -1.0)), angle));
+                b.axes = b.axes.map(|x| back(nod(three(x), angle)));
+            }
+            to[1] -= drop;
+        } else {
+            to[1] -= drop;
+            if b.name == "look.light.facet_plates" {
+                // Fallen back and flat.
+                let angle = -body;
+                to = add(to, [0.0, -0.22 * body, 0.0]);
+                to = add(to, times(ahead, -0.2 * body));
+                b.axes = b.axes.map(|x| back(nod(three(x), angle)));
+            }
+        }
+        // Nothing through the ground.
+        to[1] = to[1].max(at[1] + 0.06);
+        b.centre = back(to);
     }
 }
 

@@ -20,7 +20,11 @@ const HORN: Item = Item::Trophy(TrophyKind::Horn, SpeciesId::HORNBACK);
 const FEATHER: Item = Item::Trophy(TrophyKind::Feather, SpeciesId::GALEWING);
 
 /// A valley place with a creature in it, one seat, a morph woken in seat 0.
+/// **These tests are of the hunt rule** (it eats again after `MorphFight`
+/// seconds fought), which ships at 0 -- every feeding counts: each pins the
+/// knob to its old 30, the same in every test, as the process's.
 fn range_of(s: SpeciesId) -> World {
+    sim::oven::set_scalar(sim::oven::Scalar::MorphFight, 30);
     let r = ranges::RANGES.iter().find(|r| r.species == s).unwrap();
     let mut w = World::arrive(
         [Class::Champion],

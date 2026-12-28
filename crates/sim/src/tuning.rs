@@ -5635,6 +5635,66 @@ pub fn bred_frill_cap() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFrillCap))
 }
 
+/// How far a collar leans back, in turns.
+pub fn bred_collar_lean() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarLean))
+}
+
+/// Where a collar is rooted: the share of its height its middle is up the plate (0 off).
+pub fn bred_collar_root() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarRoot))
+}
+
+/// Whether a collared body has a horn on its nose.
+pub fn bred_nose_horn() -> bool {
+    oven::scalar(Scalar::BredNoseHorn) != 0
+}
+
+/// How many turns below level a collared head's muzzle points.
+pub fn bred_head_nose() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadNose))
+}
+
+/// How far lower a collared head is carried on its neck, in turns.
+pub fn bred_head_carry() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadCarry))
+}
+
+/// How many times its head's width a collar spans.
+pub fn bred_collar_spread() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarSpread))
+}
+
+/// How many skull half-heights over the skull a collar's middle stands.
+pub fn bred_collar_rise() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarRise))
+}
+
+/// How many times deeper again a collared head is.
+pub fn bred_head_deep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadDeep))
+}
+
+/// How many times thicker a collared body's neck and chest are.
+pub fn bred_collar_body() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredCollarBody))
+}
+
+/// A collared hunter's fangs, as a share of its head's height.
+pub fn bred_fang() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredFang))
+}
+
+/// Whether a frilled body keeps its frill whole.
+pub fn bred_collar() -> bool {
+    oven::scalar(Scalar::BredCollar) != 0
+}
+
+/// How many times its plan's size a collared head is.
+pub fn bred_head_heavy() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredHeadHeavy))
+}
+
 /// How far back a frill leans, in turns.
 pub fn bred_frill_lean() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredFrillLean))
@@ -7341,6 +7401,40 @@ pub fn teach_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::TeachFrom))
 }
 
+/// The first small hunt's animal's health, as a multiple of the teacher's.
+pub fn first_hunt_health() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntHealth))
+}
+
+/// DEV: the length a stood body is brought to, metres, 0 its own.
+pub fn bred_stand_length() -> i32 {
+    oven::scalar(Scalar::BredStandLength)
+}
+
+/// SCAFFOLDING: the pick the quarry shows (`stand`), 0 none.
+pub fn bred_stand() -> i32 {
+    oven::scalar(Scalar::BredStand)
+}
+
+/// SCAFFOLDING: the pick the `i`th small one shows.
+pub fn bred_stand_slot(i: usize) -> i32 {
+    oven::scalar(match i {
+        0 => Scalar::BredStand1,
+        1 => Scalar::BredStand2,
+        _ => Scalar::BredStand3,
+    })
+}
+
+/// The frames it stands spent after each flash, over its pause.
+pub fn first_hunt_rest() -> i32 {
+    oven::scalar(Scalar::FirstHuntRest)
+}
+
+/// How near its mark somebody has to stand for it to keep its wounds, metres.
+pub fn first_hunt_left() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntLeft))
+}
+
 /// What the teacher's flash deals.
 pub fn teach_damage() -> i32 {
     oven::scalar(Scalar::TeachDamage)
@@ -8008,4 +8102,46 @@ pub fn lever_high() -> Fx {
 /// Lever, goes to a cracked plate within (m) of the one met.
 pub fn lever_seek() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LeverSeek))
+}
+
+/// The first hunt's quarry's charge: its warning, in frames.
+pub fn first_charge_warning() -> i32 {
+    oven::scalar(Scalar::FirstChargeWarning)
+}
+
+/// How fast it runs, metres a second.
+pub fn first_charge_speed() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeSpeed))
+}
+
+/// How far it runs, metres.
+pub fn first_charge_length() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeLength))
+}
+
+/// What it deals.
+pub fn first_charge_damage() -> i32 {
+    oven::scalar(Scalar::FirstChargeDamage)
+}
+
+/// How near the fighter is when it begins, metres.
+pub fn first_charge_from() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstChargeFrom))
+}
+
+/// How far from its mark the first hunt's animal follows anybody before it gives up.
+pub fn first_hunt_leash() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstHuntLeash))
+}
+
+/// The share of its whole health the first hunt's animal loses in one rest
+/// before it rouses.
+pub fn first_rouse_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstRouseShare))
+}
+
+/// How many of its own lengths off the first hunt's animal notices a fighter
+/// standing still.
+pub fn first_notice_lengths() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstNoticeLengths))
 }

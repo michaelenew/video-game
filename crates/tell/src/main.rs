@@ -12,6 +12,18 @@
 //! 12), `--screen-size WxH` (default 1280x760), `--save FILE` (keep the tape
 //! a `course` recorded).
 //!
+//! `walk` narrates a walk: `walk underfall` records the bot's walk from the wake
+//! ledge to the great waterfall's foot, `walk --tape FILE` one already recorded
+//! (`--save FILE` keeps the tape): what is in view, what turned toward her, what
+//! the route promises, the clock (`walk.rs`).
+//!
+//! `spotcheck prepare <class n | slug | --tape FILE> --out DIR` writes a run's
+//! narration, the readers' prompt and the questions with their known answers;
+//! `spotcheck prepare-pair A B --out DIR` does it for two courses in one prompt
+//! (questions labelled A1.. and B1..; each course `class:n` or a slug).
+//! `spotcheck score DIR a.txt b.txt c.txt [--min-agreement F] [--min-correct F]`
+//! scores three readers' replies (`rig/spotcheck.md`).
+//!
 //! `reader-prompt` prints the exact prompt for the reader, a cheap model that
 //! is given only the intended feel and the narration (`rig/reader-prompt.md`).
 
@@ -24,10 +36,15 @@ use tell::reader;
 const USAGE: &str = "usage:
   tell run <tape-file> [flags]
   tell course <class> <number> [--skill good|beginner] [flags]
+  tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
+  tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell verbs <class>
   tell body <cast-name|seed>
-  tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]
+  tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
   tell reader-prompt --compare <a.txt> --intent <intent.txt> [--kind ...] [--profile name]
+  tell spotcheck prepare <class> <number> | <course-slug> | --tape <file> --out <dir> [flags]
+  tell spotcheck prepare-pair <class:n | slug> <class:n | slug> --out <dir> [flags]
+  tell spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]
   tell reader-prompt <intent.txt> <narration.txt> [--profile heavy|fluid|kind|exact] [--checklist FILE]
 flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
        --no-development  --no-safety  --no-plan  --no-help  --run-by script|bot|first-attempt
@@ -35,6 +52,9 @@ flags: --seat N  --detail  --no-space  --no-screen  --no-time  --no-world
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("spotcheck") {
+        std::process::exit(spotcheck(&args[1..]));
+    }
     match go(&args) {
         Ok(text) => print!("{text}"),
         Err(e) => {
@@ -57,7 +77,14 @@ fn has(args: &[String], flag: &str) -> bool {
 }
 
 /// The flags every narration takes.
-const WITH_VALUE: [&str; 10] = [
+const WITH_VALUE: [&str; 17] = [
+    "--tape",
+    "--out",
+    "--min-agreement",
+    "--min-correct",
+    "--shift",
+    "--press",
+    "--limit",
     "--kind",
     "--profile",
     "--intent",
@@ -166,6 +193,70 @@ fn go(args: &[String]) -> Result<String, String> {
             }
             narrate(&ran.tape, &o)
         }
+        "why" => {
+            let p = plain(rest);
+            let seat = options(rest)?.seat;
+            let tape = match value(rest, "--tape") {
+                Some(file) => {
+                    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                    Tape::from_text(&text)?
+                }
+                None => {
+                    let which = p.first().ok_or(USAGE)?;
+                    let skill = match value(rest, "--skill") {
+                        None | Some("good") => Skill::Good,
+                        Some("beginner") => Skill::Beginner,
+                        Some(other) => {
+                            return Err(format!("--skill is good or beginner, not {other}"));
+                        }
+                    };
+                    let n = course_number(which, p.get(1).copied())?;
+                    let limit = match value(rest, "--limit") {
+                        Some(l) => l
+                            .parse()
+                            .map_err(|_| format!("--limit wants frames, not {l}"))?,
+                        None if skill == Skill::Good => 60 * 90,
+                        None => 60 * 240,
+                    };
+                    run(n, skill, limit).tape
+                }
+            };
+            // A handmade failure: every press of a button moved by N frames.
+            let tape = match value(rest, "--shift") {
+                Some(n) => {
+                    let by: i32 = n
+                        .parse()
+                        .map_err(|_| format!("--shift wants frames, not {n}"))?;
+                    let word = value(rest, "--press").unwrap_or("jump");
+                    let bit = tell::why::button_named(word).ok_or_else(|| {
+                        format!(
+                            "--press is jump, left, right, middle, mechanic or dodge, not {word}"
+                        )
+                    })?;
+                    tell::why::shifted(&tape, seat, bit, by)
+                }
+                None => tape,
+            };
+            Ok(tell::why::appendix(&tape, seat)
+                .unwrap_or_else(|| "The run did not fail: nothing to explain.\n".to_string()))
+        }
+        "walk" => {
+            let o = options(rest)?;
+            let tape = match value(rest, "--tape") {
+                Some(file) => {
+                    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                    Tape::from_text(&text)?
+                }
+                None => match plain(rest).first().copied() {
+                    Some("underfall") => tell::walk::record_underfall()?,
+                    _ => return Err(USAGE.to_string()),
+                },
+            };
+            if let Some(file) = value(rest, "--save") {
+                std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
+            }
+            tell::walk::tell_walk(&tape, &o).map(|(text, _)| text)
+        }
         "verbs" => {
             let which = *plain(rest).first().ok_or(USAGE)?;
             let class = class_named(which).ok_or_else(|| {
@@ -222,6 +313,85 @@ fn go(args: &[String]) -> Result<String, String> {
                 &read(narration)?,
                 list.as_deref(),
             ))
+        }
+        _ => Err(USAGE.to_string()),
+    }
+}
+
+/// `spotcheck prepare` and `spotcheck score`: the exit code. A score below a
+/// threshold flag prints its report and exits 1; a mistake exits 2.
+fn spotcheck(args: &[String]) -> i32 {
+    match spotcheck_go(args) {
+        Ok((text, ok)) => {
+            print!("{text}");
+            i32::from(!ok)
+        }
+        Err(e) => {
+            eprintln!("tell: {e}");
+            2
+        }
+    }
+}
+
+fn spotcheck_go(args: &[String]) -> Result<(String, bool), String> {
+    let (sub, rest) = args.split_first().ok_or(USAGE)?;
+    let p = plain(rest);
+    match sub.as_str() {
+        "prepare" => {
+            let o = options(rest)?;
+            let dir = value(rest, "--out").ok_or("spotcheck prepare wants --out DIR")?;
+            let tape = if let Some(file) = value(rest, "--tape") {
+                let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                Tape::from_text(&text)?
+            } else {
+                let n = course_number(p.first().ok_or(USAGE)?, p.get(1).copied())?;
+                run(n, Skill::Good, 60 * 90).tape
+            };
+            let said = tell::spotcheck::prepare(&tape, &o, std::path::Path::new(dir))?;
+            Ok((said, true))
+        }
+        "prepare-pair" => {
+            let o = options(rest)?;
+            let dir = value(rest, "--out").ok_or("spotcheck prepare-pair wants --out DIR")?;
+            let [a, b] = p[..] else {
+                return Err(USAGE.to_string());
+            };
+            let course = |spec: &str| -> Result<Tape, String> {
+                let (which, n) = match spec.split_once([':', '+']) {
+                    Some((w, n)) => (w, Some(n)),
+                    None => (spec, None),
+                };
+                Ok(run(course_number(which, n)?, Skill::Good, 60 * 90).tape)
+            };
+            let (ta, tb) = (course(a)?, course(b)?);
+            let said = tell::spotcheck::prepare_pair([&ta, &tb], &o, std::path::Path::new(dir))?;
+            Ok((said, true))
+        }
+        "score" => {
+            let [dir, a, b, c] = p[..] else {
+                return Err(USAGE.to_string());
+            };
+            let at = |f: &str| std::path::Path::new(f).to_path_buf();
+            let (a, b, c) = (at(a), at(b), at(c));
+            let s = tell::spotcheck::score(std::path::Path::new(dir), [&a, &b, &c])?;
+            let bar = |flag: &str| -> Result<f64, String> {
+                value(rest, flag).map_or(Ok(0.0), |v| {
+                    v.parse()
+                        .map_err(|_| format!("{flag} wants a number from 0 to 1, not {v}"))
+                })
+            };
+            let (need_a, need_c) = (bar("--min-agreement")?, bar("--min-correct")?);
+            let mut text = s.report.clone();
+            let mut ok = true;
+            if s.agreement() + 1e-9 < need_a {
+                text += &format!("BELOW --min-agreement {need_a}: {:.2}\n", s.agreement());
+                ok = false;
+            }
+            if s.correctness() + 1e-9 < need_c {
+                text += &format!("BELOW --min-correct {need_c}: {:.2}\n", s.correctness());
+                ok = false;
+            }
+            Ok((text, ok))
         }
         _ => Err(USAGE.to_string()),
     }

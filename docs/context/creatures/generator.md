@@ -17,6 +17,8 @@ A genome is discrete genes (stance, head, body segments, up to four limb pairs) 
 | Search that bakes the table | `search.rs` (`CONFIG`, `run`, `emit`) |
 | Brain, senses, temperament | `brain.rs`, `senses.rs`, `mind.rs`; chase rules in `crates/sim/src/pursuit.rs` |
 | Organs, magic, stone attacks | `organ.rs`, `stone.rs` |
+| Menace genes (`Genome.menace`: narrow trunk, hump, low heavy head, jaw, horns, tusks, spines, beak) and the flesh gene `menace.flesh`, off for every baked row (ON BRANCH claude/world-first-hunt) | `mod.rs` `Menace`, `build.rs`, `build/flesh.rs`; `tests/menace.rs`, `tests/flesh.rs` there |
+| Surface table: open-country search with a threat score and a stance variety key, flesh on (ON BRANCH claude/world-first-hunt) | `surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`, `tests/surface.rs`; design `surface.md` there |
 | Special bodies | `swarm.rs`, `herd.rs`, `climb.rs`, `rear.rs`, `girth.rs` (kept out of rock), `marks.rs`, `quarry.rs`, `morph.rs` |
 
 ## Commands

@@ -130,6 +130,11 @@ fn cases() -> Vec<Case> {
     );
     add("crossing", Box::new(at_the_gate), walking());
     add(
+        "first hunt",
+        Box::new(|| World::first_hunt(CLASSES)),
+        walking(),
+    );
+    add(
         "bred woken",
         Box::new(|| World::bred_hunt(CLASSES, 20, 30)),
         {

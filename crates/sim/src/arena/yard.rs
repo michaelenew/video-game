@@ -41,7 +41,7 @@ pub static ARENA: Arena = Arena {
 
 /// **The yard's own things**, each with what it is. Its fence is the map's
 /// (`crate::harrow::fence`).
-pub const ROWS: [Row; 9] = [
+pub const ROWS: [Row; 10] = [
     // Two walls that break sight.
     Row::cm(Kind::Screen, [-500, 0, -1100], [-440, 250, -450], Wood),
     Row::cm(Kind::Screen, [900, 0, 450], [960, 250, 1100], Wood),
@@ -49,6 +49,11 @@ pub const ROWS: [Row; 9] = [
     Row::cm(Kind::Top, [-1100, 0, 600], [-700, 150, 1000], Rock),
     Row::cm(Kind::Top, [100, 0, -1100], [500, 300, -700], Rock),
     Row::cm(Kind::Top, [1700, 0, -900], [2100, 500, -500], Rock),
+    // The high top: a tower 28 m high and 3.9 by 5.5 m in the north-east
+    // corner, which no other course crosses, with the structure jump's start
+    // two metres from its foot. Only the double stone jump's good timing lifts
+    // the Elementalist above it (`structure_ceilings`, hunt).
+    Row::cm(Kind::Top, [2150, 0, 1000], [2540, 2800, 1550], Rock),
     // The post.
     Row::cm(Kind::Post, [1370, 0, 570], [1430, 800, 630], Wood),
     // The time board, on two posts, read from the camp.

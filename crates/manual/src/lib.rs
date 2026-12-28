@@ -221,7 +221,7 @@ pub const SECTIONS: &[Section] = &[
             e("Mouse", "Aim. Where you look is where you are pointed."),
             e(
                 "The front screen",
-                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall), Courses (every class's challenge courses, each with your best time and the hunter's; one click starts one), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
+                "What the game opens on when it is started with nothing asked for: Play (a recruit in the Underfall, with a little morph at heel that every part you feed it changes), Courses (every class's challenge courses, each with your best time and the hunter's; one click starts one), Hunts (any creature, temper and class), Versus (any stage and class, against a bot), With a friend, More (the valley, and a hall to learn each class) and Settings (mouse speed, field of view, sound, dev mode). Back, or Esc, goes up one.",
             ),
             e(
                 "--picked, ?picked",
@@ -638,6 +638,10 @@ pub const SECTIONS: &[Section] = &[
                 "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
+                "--first-hunt, ?first-hunt",
+                "Start the first small hunt: just out of the town's east gate, with one small animal lying on the meadow over the river, ahead and to the right. Its only attack is a flash of light, told for about a second.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
@@ -807,7 +811,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "B",
-                "In the valley: open or shut your bag. Click an egg or a trophy, then Feed to morph. An egg makes your morph that creature's young; a trophy grows it a generation. The bag says why when it will not eat something. Esc shuts it too. With --dev, a second window beside it lists every item in the game under a search box, and Add puts one in your bag.",
+                "In the valley: open or shut your bag. Click a part, then Feed to morph: a trophy grows it a generation. The bag says why when it will not eat something. Esc shuts it too. With --dev, a second window beside it lists every item in the game under a search box, and Add puts one in your bag.",
             ),
             e(
                 "Backspace",
@@ -857,11 +861,11 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The morph",
         in_browser: true,
-        blurb: "The Underfall with a caged morph in the wreck (docs/world/systems/morph-n.md). Parts lie under coloured columns of light; it eats only after you have fought.",
+        blurb: "The Underfall with a little morph at your heel from the first second (docs/world/systems/morph-in-play.md). Parts lie under coloured columns of light; every part you feed it changes its body, with a ring and a column of light.",
         entries: &[
             e(
                 "--morph, ?morph",
-                "Start the Underfall with a cage at the hulk. Parts stand under golden columns of light. The line at the bottom left says what the morph is, how hungry (a word and n of 4), its meals, its stage and what it leans toward, what you carry, and which way the cage is.",
+                "Start the Underfall with a young gnawer at your heel; this is on in Play. Parts stand under golden columns of light. The line at the bottom left says what the morph is, its meals, its stage and what it leans toward, and what you carry.",
             ),
             e(
                 "X",
@@ -869,15 +873,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Z",
-                "With --morph, feed the morph the first part in your bag, near the cage or with it at heel. The first meal frees it; after that it eats only when it is hungry, and says so when it is not. Hold Shift to let an egg start a grown morph over. (With --novice too, Z is the salve; feeding is F.)",
+                "With --morph, feed the morph the first part in your bag. It always eats: it pops, a ring and a column of light open round it in the colour of what it ate, and it takes on one new thing (claws, a crest, fur) that the screen names in a word or two. (With --novice too, Z is the salve; feeding is F.)",
             ),
             e(
                 "--novice --morph, ?novice&morph",
-                "Both at once: the Novice's kit and the wreck, and the morph's cage and parts at the same hulk, in one text at the bottom left (the kit, then the morph, its bag and the cage, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph (Shift+F: yes, even an egg). A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
+                "Both at once: the Novice's kit and the wreck, and the morph at your heel and its parts at the same hulk, in one text at the bottom left (the kit, then the morph and its bag, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph. A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
             ),
             e(
                 "F",
-                "With --novice --morph, feed the morph the first part in your bag (Shift+F: yes, let an egg start a grown morph over).",
+                "With --novice --morph, feed the morph the first part in your bag.",
             ),
         ],
     },
@@ -1036,6 +1040,14 @@ pub const SECTIONS: &[Section] = &[
                 "Narrate a saved replay the same way (the flags of `tell course`).",
             ),
             e(
+                "cargo run --release -p tell -- walk underfall | walk --tape FILE [--save FILE]",
+                "A walk told as a scene (the moments between action; `course` and `run` are blow-centred and say little of a walk with no blows). `walk underfall` records the testers' bot walking the Recruit from the wake ledge to the great waterfall's foot (about 1:36, a quarter of a minute to record); `--tape` narrates one already recorded. The unit is the stretch of travel, a beat is a new thing, and a beat is two lines on four layers: the picture (what is in view and how far, its height on the screen as a share and in pixels, grown or shrunk since the last beat; `--no-screen`), what turned toward her (a creature that came to face her, came on at so many m/s, lifted its head or ran, with kind, distance and bearing; `--no-world`), what the route promises (the next landmark and what the straight line to it crosses, climb, descent, water; `--no-space`) and the clock (seconds since anything new, her pace against her free pace, slowed by water or slope or by neither; `--no-time`). A stretch over 10 s with nothing new is told as a long empty stretch. The last lines have the numbers with no pass marks: new things and a minute, the longest stretch with nothing new, how many creatures turned toward her, when the great waterfall was first in view and what share of the walk it was on the screen, and the tokens. --detail adds the second and third creatures in view and more of each list. docs/design/exploration/0047_the_game_told_in_prose.md.",
+            ),
+            e(
+                "cargo run --release -p tell -- why <class|course> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE",
+                "Why a course run failed, in one sentence, and the one change that would have fixed it. A failed run is one the course sent back to a checkpoint (a fall, the wrong target, a section's clock) or that ended unfinished. The cause is read from the simulation: too early, too late, too short (the ledge's gap read through the terrain), wrong direction (aim against the target's bearing) or ran out of time (the seconds lost, against the verb sheet). The fix is a counterfactual: the failing attempt is replayed from its checkpoint with one press moved up to 30 frames, held up to 24 longer, or the aim turned, and the smallest change that gets past the failure is told, with the window of shifts that work, the seconds repeated and how much of it was easy ground. --shift makes a handmade failure by moving every press of a button. The narrator ends a failed course run with the same lines. No pass marks.",
+            ),
+            e(
                 "cargo run --release -p tell -- verbs <class>",
                 "The verb sheet of a class: about a dozen verbs (a move, or a chain the owner names), each measured by running the real simulation on open flat ground -- metres flat, height, seconds to settle and to act, what it leaves her in and spends, which verbs can follow. A Dual mage's Q and E and a Blood mage's E are not on it: they need a full bar or a full heart meter first.",
             ),
@@ -1048,7 +1060,19 @@ pub const SECTIONS: &[Section] = &[
                 "Print the exact prompt for the reader: a cheap model given only the intended feel and the narration, asked where they differ and at which beat the scene goes slack. --profile puts one of the four target feels first, with every feel word read under it (the vocabulary is crates/tell/data/feel.txt, a hypothesis to correct against the owner's ratings). rig/reader-prompt.md says how to run it.",
             ),
             e(
-                "cargo run -p tell -- reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body] [--profile name]",
+                "cargo run --release -p tell -- spotcheck prepare <class> <number> | <course-slug> | --tape FILE --out DIR",
+                "Prepare the spot check: narrate a run and write DIR/narration.txt, DIR/prompt.txt (only the narration and the questions: what three fresh cheap readers are given) and DIR/questions.json (each question's known answer, read from the simulation, or marked split where reasonable readers differ). rig/spotcheck.md says how to run the readers.",
+            ),
+            e(
+                "cargo run --release -p tell -- spotcheck prepare-pair <class:n | slug> <class:n | slug> --out DIR",
+                "Prepare the spot check for two courses in one prompt (about half the cost of a reader call per course): DIR/prompt.txt holds ACCOUNT A and ACCOUNT B with their lines numbered, and both sets of questions labelled A1.. and B1..; DIR/questions.json the same labels. Each split question also asks the reader for `cites: <line numbers>`, which `spotcheck score DIR a.txt b.txt c.txt` prints per reader with whether they overlap, and scores per course and in total. The one command and the three reader calls are in rig/spotcheck.md, THE ONE MEASUREMENT.",
+            ),
+            e(
+                "cargo run -p tell -- spotcheck score <dir> <a.txt> <b.txt> <c.txt> [--min-agreement F] [--min-correct F]",
+                "Score three readers' replies: per question the three answers, whether they agree and are right; totals for agreement and correctness, split questions apart, and the tokens the narration and prompt cost. Exits 1 below a threshold flag (a fraction from 0 to 1).",
+            ),
+            e(
+                "cargo run -p tell -- reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]",
                 "Print the prompt that ranks two narrations of one kind: the reader answers each line of the section D checklist (crates/tell/data/checklists.txt) with yes, partly, no or the narration does not say, then says which narration is ahead on which lines and which two or three lines separate them most, and whether each scene is engaging or lackluster and at which beat it goes slack. No total and no score. With --intent FILE in place of the second narration, one narration is judged against the intent.",
             ),
             e(
@@ -1277,6 +1301,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/bake-bred.sh [rows|all]",
                 "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
+            ),
+            e(
+                "./scripts/stand-line-up.sh out.jpg BODY...",
+                "A dev tool for judging the creature generator: stands bodies (U<row>, <seed>:<index>, F<..>) on open ground in daylight, side-on, a fighter beside each, and tiles the pictures into one numbered sheet. A body not yet baked is drawn as boxes; set BAKE_STAND (a comma list of picks, with BAKE_STAND_LEN for the length in metres) to bake the grown skin of a stood body first.",
+            ),
+            e(
+                "python3 scripts/bred-truescale.py",
+                "One sheet of side silhouettes of the generator's bodies at true scale with a 1.8 m person in every cell, read from `breedcheck truescale`. A dev tool for judging size.",
             ),
             e(
                 "scripts\\play-windows.cmd [args]",

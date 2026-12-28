@@ -58,7 +58,7 @@ pub const BAG: usize = 8;
 /// part (what a spammer would feed), a feather and a horn. A seat's
 /// [`MorphSeat::taken`] says which it has taken.
 pub const WRECK: [Item; 6] = [
-    Item::Egg(SpeciesId::HORNBACK),
+    Item::Trophy(crate::breed::cross::TrophyKind::Chitin, SpeciesId::MANTIS),
     Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
     Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
     Item::Trophy(crate::breed::cross::TrophyKind::Tooth, SpeciesId::GNAWERS),
@@ -197,15 +197,18 @@ impl MorphSeat {
         taken: 0,
     };
 
-    /// A morph that has eaten no egg, in the seat: the smallest body there
-    /// is, young, drawn as a blob until it eats one.
+    /// A morph in the seat: **a young gnawer, never a blob** (the owner,
+    /// 2026-12-28: it is at heel from the first second and every part it is
+    /// fed changes it), small, hungry, with an empty bag.
     pub fn wake(seat: usize) -> MorphSeat {
         let base = archetypes::of_species(SpeciesId::GNAWERS)
             .copied()
             .unwrap_or(archetypes::RIDGEBACK);
+        let mut morph = Morph::hatch(&base, seat.min(MAX_PLAYERS - 1) as u8);
+        morph.of = SpeciesId::GNAWERS.0;
         MorphSeat {
             has: true,
-            morph: Morph::hatch(&base, seat.min(MAX_PLAYERS - 1) as u8),
+            morph,
             ..MorphSeat::NONE
         }
     }
@@ -252,7 +255,9 @@ impl MorphSeat {
     /// Put a part in the bag (an egg or a trophy: never the Novice's gear);
     /// whether it fit.
     pub fn put(&mut self, item: Item) -> bool {
-        if matches!(item, Item::Gear(_)) {
+        // Gear is never eaten, and **an egg is not food for a morph in the
+        // world**: it has no egg to start over from (2026-12-28).
+        if matches!(item, Item::Gear(_) | Item::Egg(_)) {
             return false;
         }
         match self.bag.iter_mut().find(|s| s.is_none()) {

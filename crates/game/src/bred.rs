@@ -460,12 +460,21 @@ fn contour_of(g: &Genome, bones: &[sim::beast::Bone], p: &Part) -> Option<Contou
         "abdomen" => Contour::of(Kind::Barrel).between_const(Kind::Whip, 0.55),
         "head" | "jaw" => Contour::of(Kind::Wedge),
         "neck" => Contour::of(Kind::Column).between_const(Kind::Taper, 0.5),
+        // **A tail's three boxes are one chain**, thinning to one point: each
+        // its own share of the Whip's taper, not each a taper of its own (a
+        // tail that ends in a thick cut-off tube).
+        "tail" => Contour::of(Kind::Whip).span(0.0, 0.4),
+        "tail, middle" => Contour::of(Kind::Whip).span(0.4, 0.75),
+        "tail tip" => Contour::of(Kind::Whip).span(0.75, 1.0),
         n if n.starts_with("tail") => Contour::of(Kind::Whip),
         "haunch" | "barrel" | "shoulders" | "segment" | "rump" | "thorax" => {
             if g.minors.hide == Hide::Feathers {
                 Contour::of(Kind::Keel).between_const(Kind::Barrel, 0.5)
             } else {
-                Contour::of(Kind::Barrel)
+                // **A trunk is round in section and drawn in at its ends**, as
+                // the Brackenmaw's is (`brackenmaw.rs`): a deep box of a
+                // trunk was a flat-sided board with square corners.
+                Contour::of(Kind::Barrel).fat(0.55).rounded(0.9, 0.42)
             }
         }
         _ => return None,

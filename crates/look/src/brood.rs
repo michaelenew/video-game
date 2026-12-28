@@ -35,7 +35,7 @@ use crate::tint::{self, Lch, mix};
 use sim::beast::MAX_PARTS;
 use sim::breed::homes::{self, Haunt};
 use sim::breed::world::{self, ALL, KINDS, PartBox, genome_of};
-use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, TailTip, Tip};
+use sim::breed::{Eyes, Genome, Hide, Jaw, Magic, Menace, TailTip, Tip};
 
 /// The least Oklab distance, on screen, from a body colour to the floor the
 /// kind lives on.
@@ -84,6 +84,8 @@ pub enum Part {
     Sac,
     /// A light it carries.
     Lamp,
+    /// A horn or a tusk: pale bone, to a point.
+    Bone,
     /// The structure a school of magic shows on it.
     Magic(Magic),
 }
@@ -111,6 +113,7 @@ impl Part {
             "tail tip" => Part::Tip,
             "horns" | "crest" | "frill" => Part::Crown,
             "shell" | "ridge" => Part::Armour,
+            "horn" | "tusk" | "spine" | "beak" | "claw" => Part::Bone,
             "sacs" => Part::Sac,
             "sail" => Part::Wing,
             "lamp" => Part::Lamp,
@@ -339,6 +342,24 @@ const PLACE_WANT: (f32, f32) = (0.038, 0.012);
 /// out takes seconds in a browser and a coat is asked for in play.
 pub fn coats() -> &'static [Coat] {
     crate::brood_coats::COATS
+}
+
+/// **A coat for a body that is no row of the table** (the dev picks of
+/// `breed::stand`): a body colour from the genome's own fingerprint,
+/// mid-light and well coloured, dressed in its hide as the rows' are. The rows'
+/// coats are shared out over the roster (`work_out_coats`); a lone body has no
+/// neighbours to be told apart from, so its colour is simply its own.
+pub fn coat_of_genome(g: &Genome) -> Coat {
+    // The fingerprint's bits spread (a multiply and the high end), so near genomes differ.
+    // Only what the body is, not how it is dressed: the menace and flesh genes
+    // are looks, and a body that gets one keeps its colour.
+    let mut key = *g;
+    key.menace = sim::breed::Menace::NONE;
+    let f = key.fingerprint().wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 24;
+    let hue = (f % 36) as f32 / 36.0;
+    let light = 0.42 + ((f >> 8) % 5) as f32 * 0.06;
+    let chroma = 0.06 + ((f >> 16) % 4) as f32 * 0.01;
+    Coat::dressed(g.minors.hide, Lch::new(light, chroma, hue))
 }
 
 /// **The coats worked out**, shared out over the roster: each kind takes the body
@@ -1081,11 +1102,25 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
         }
         // Its own light: white, and no school's.
         Part::Lamp => c = [0.94, 0.97, 0.93],
+        // Bone, pale and a little warm, darker at the root: the brightest
+        // thing on the animal.
+        Part::Bone => {
+            let tip = smooth(-0.6, 0.8, u);
+            c = mix([0.50, 0.44, 0.34], [0.93, 0.89, 0.76], tip);
+        }
         Part::Magic(m) => {
             // Solid in the school's colour, so it carries across a fight;
             // only its root is the animal's, and its ribs are its own colour
             // a shade down.
             let own = school(m);
+            // The first hunt's quarry (the shield) wears its light panel dark
+            // at rest, so its horns and tusks are the brightest things on it:
+            // the gland's warning glow is drawn by the game, not painted.
+            let own = if g.menace != Menace::NONE {
+                mix(coat.crease, own, 0.1)
+            } else {
+                own
+            };
             let shade = darker(own, 0.14);
             if fan(p.size) {
                 c = membrane(shade, own, own, coat.crease, grain, p);
@@ -1100,7 +1135,13 @@ pub fn paint(coat: &Coat, g: &Genome, part: Part, p: Point) -> Rgb {
     }
     // The school's colour, worn beside its parts (`marks`).
     match p.worn {
-        Some((m, Worn::Colour)) => c = school(m),
+        Some((m, Worn::Colour)) => {
+            c = school(m);
+            // The first hunt's quarry wears it dark at rest, as its light panel.
+            if g.menace != Menace::NONE {
+                c = mix(coat.crease, c, 0.1);
+            }
+        }
         Some((_, Worn::Rim)) => c = coat.crease,
         None => {}
     }
@@ -1136,6 +1177,21 @@ fn membrane(root: Rgb, body: Rgb, edge: Rgb, rim: Rgb, grain: f32, p: Point) -> 
 fn darker(c: Rgb, by: f32) -> Rgb {
     let l = Lch::of(c);
     l.lighter(-by).rgb()
+}
+
+/// **A horn, a tusk or a spine drawn to a point**: a point of the unit box
+/// (its `x` along the part's axis, root at `-0.5`, tip at `0.5`) with its
+/// cross-section shrunk toward the tip until it is nearly nothing. Never outside
+/// the box, and the tip on the axis.
+pub fn taper(p: [f32; 3]) -> [f32; 3] {
+    let along = (p[0] + 0.5).clamp(0.0, 1.0);
+    let s = (1.0 - along).max(0.02);
+    [p[0], p[1] * s, p[2] * s]
+}
+
+/// Whether a part is drawn to a point (by its name).
+pub fn pointed(name: &str) -> bool {
+    matches!(name, "horn" | "tusk" | "spine" | "beak" | "claw")
 }
 
 /// The colour of an eye: one of three, so the renderer can hold a material
@@ -1255,7 +1311,29 @@ fn noise(p: [f32; 3]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const PARTS: [Part; 12] = [
+    /// **A pointed part stays inside its box and comes to a point on its axis.**
+    #[test]
+    fn a_tapered_part_stays_in_its_box_and_ends_on_its_axis() {
+        let mut tip_widest: f32 = 0.0;
+        for i in 0..=20 {
+            for j in 0..=20 {
+                for k in 0..=20 {
+                    let p = [i, j, k].map(|n| n as f32 / 20.0 - 0.5);
+                    let q = taper(p);
+                    assert_eq!(q[0], p[0]);
+                    assert!(q[1].abs() <= p[1].abs() + 1e-6 && q[2].abs() <= p[2].abs() + 1e-6);
+                    assert!(q.iter().all(|c| c.abs() <= 0.5 + 1e-6));
+                    if p[0] > 0.49 {
+                        tip_widest = tip_widest.max(q[1].abs()).max(q[2].abs());
+                    }
+                }
+            }
+        }
+        assert!(tip_widest < 0.015, "the tip is {tip_widest} wide");
+        assert!(pointed("horn") && pointed("tusk") && pointed("spine") && !pointed("horns"));
+    }
+
+    const PARTS: [Part; 13] = [
         Part::Body,
         Part::Head,
         Part::Jaw,
@@ -1268,6 +1346,7 @@ mod tests {
         Part::Armour,
         Part::Sac,
         Part::Lamp,
+        Part::Bone,
     ];
 
     #[test]

@@ -1582,7 +1582,7 @@ scalars! {
     // **The morph's appetite** (systems morph cut Z, `crate::appetite`):
     // when it eats, how its hunger is read, and what a meal lends. Appended
     // for the reason above.
-    MorphFight,           "Morph",  "It eats again after this many seconds of fighting creatures (a second counts if any damage of yours landed in it)", Int, 1, 5000;
+    MorphFight,           "Morph",  "It eats again after this many seconds of fighting creatures (a second counts if any damage of yours landed in it); 0: every feeding counts, it is always hungry", Int, 0, 5000;
     MorphSteps,           "Morph",  "Its hunger is read in this many steps up to eating",  Int, 2, 8;
     MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
     MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
@@ -1836,6 +1836,18 @@ scalars! {
     BredFrillWide,    "Bred creatures", "A frill is this share of the plan's width", Fixed, fx(1,5), fx(1,1);
     BredFrillTall,    "Bred creatures", "A frill is this share of the plan's height", Fixed, fx(1,5), fx(1,1);
     BredFrillCap,     "Bred creatures", "A frill is never wider or taller than this many times the trunk's width", Fixed, fx(1,5), fx(3,1);
+    BredCollar,       "Bred creatures", "A frilled body that wears flesh by the gene keeps its frill whole, all the way round (1), or swept back into fans (0)", Int, 0, 1;
+    BredCollarLean,   "Bred creatures", "A collar leans back over the neck by (turns)", Fixed, 0, fx(1,4);
+    BredCollarRise,   "Bred creatures", "A collar's middle stands this many times the skull's half-height over the skull's middle", Fixed, 0, fx(2,1);
+    BredCollarSpread, "Bred creatures", "A collar is this many times its head's width (and never narrower than the plan's)", Fixed, fx(1,1), fx(5,1);
+    BredCollarRoot,   "Bred creatures", "A collar is rooted at the back of the skull, its middle this share of its height up the plate (0 stands it by the collar rise instead)", Fixed, 0, fx(3,2);
+    BredHeadCarry,    "Bred creatures", "A collared head is carried this many turns lower on its neck (muzzle forward, not raised)", Fixed, 0, fx(1,4);
+    BredHeadNose,     "Bred creatures", "A collared head's muzzle is this many turns below level (its own pitch, whatever its neck's)", Fixed, 0, fx(1,8);
+    BredNoseHorn,     "Bred creatures", "A collared body also has a horn on its nose (1) or not (0)", Int, 0, 1;
+    BredHeadDeep,     "Bred creatures", "A collared head is this many times deeper again than it is long and wide", Fixed, fx(1,1), fx(2,1);
+    BredCollarBody,   "Bred creatures", "A collared body's neck and chest are this many times thicker", Fixed, fx(1,1), fx(2,1);
+    BredFang,         "Bred creatures", "A collared hunter's fangs are this share of its head's height long (0 none)", Fixed, 0, fx(1,1);
+    BredHeadHeavy,    "Bred creatures", "A collared head (a frill all the way round, on a body that wears flesh by the gene) is this many times its plan's size", Fixed, fx(1,1), fx(2,1);
     BredFrillLean,    "Bred creatures", "A frill leans back over the shoulders by (turns)", Fixed, 0, fx(1,5);
     BredShinLeast,    "Bred creatures", "No shin is thinner than this many times its leg's own thickness", Fixed, fx(1,5), fx(1,1);
     BredBellyHang,    "Bred creatures", "The share of a belly's added depth that hangs under it", Fixed, 0, fx(1,1);
@@ -1885,6 +1897,22 @@ scalars! {
     TeachWarning,     "Bred creatures", "The one that teaches the dodge: its flash gathers for this many frames", Frames, 15, 180;
     TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
     TeachFrom,        "Bred creatures", "The one that teaches the dodge: it opens with its flash at anybody this near (m)", Fixed, 0, fx(30,1);
+    FirstHuntHealth,  "Bred creatures", "The first small hunt's animal: its health, in times the teacher's", Fixed, fx(1,2), fx(6,1);
+    BredStand,        "Bred creatures", "DEV: stand a body of the generator's in the quarry's place (1 to 33 the Underfall's rows, 34 to 51 the fresh bodies, six to a seed, 52 to 75 the surface table; SHOT_STAND=U12, 11:3 or S05), still, for pictures", Int, 0, 75;
+    BredStand1,       "Bred creatures", "DEV: the first small one's body, as BredStand (SHOT_STAND1)", Int, 0, 75;
+    BredStand2,       "Bred creatures", "DEV: the second small one's body (SHOT_STAND2)", Int, 0, 75;
+    BredStand3,       "Bred creatures", "DEV: the third small one's body (SHOT_STAND3)", Int, 0, 75;
+    BredStandLength,  "Bred creatures", "DEV: a stood body is brought to this many metres by its size slider alone (0 its own; SHOT_STAND_LEN)", Int, 0, 30;
+    FirstChargeWarning, "Bred creatures", "The first hunt's quarry's charge: its warning (the head drops, a foot paws), in frames", Frames, 30, 300;
+    FirstChargeSpeed, "Bred creatures", "The first hunt's quarry's charge: how fast it runs (m/s)", Fixed, fx(2,1), fx(40,1);
+    FirstChargeLength, "Bred creatures", "The first hunt's quarry's charge: how far it runs, in a straight line (m)", Fixed, fx(2,1), fx(40,1);
+    FirstChargeDamage, "Bred creatures", "The first hunt's quarry's charge: what it deals to one who stays in its lane", Int, 0, 2000;
+    FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
+    FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
+    FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
+    FirstHuntLeash,   "Bred creatures", "The first hunt's animal gives up a chase this far from its mark (m)", Fixed, fx(10,1), fx(100,1);
+    FirstHuntRest,    "Bred creatures", "The first small hunt's animal stands spent for this many frames after its flash", Frames, 0, 600;
+    FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
     QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);
     QuarryTapers,           "The quarry's tail", "How much of that is gone at the tip (m)", Fixed, 0, fx(6,1);
     QuarryHealth,           "The quarry's tail", "Its health", Int, 1, 30000;
