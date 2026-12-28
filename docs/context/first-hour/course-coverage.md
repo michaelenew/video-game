@@ -192,11 +192,11 @@ The owner's words are in [intent.md](../intent.md) section 5. The list reads cla
 
 | mechanic | class | course that teaches it today |
 | --- | --- | --- |
-| (a) Jump out of the dash | Reaver | none. S in reave, tumble, shadow and gauntlet parts 1 and 3 (Space straight after the dash); hints name only "Send your shadow, then dash to it"; `tower` dashes with no jump |
-| (b) Structure jump | Elementalist (a stone raised under your feet, Space as it rises, then the double) | none. The stone script's Space + left is the earth jump, a different thing |
-| (c) The third attack held | Champion | none by mark or hint. L in sword, hammer, spear lines; S in their scripts. A held-hammer mark accepts a hold on any link |
-| (d) Dash to scythe: the zip | Blood mage (left tap while the head is out, per the manual and the hall task; an older kit section says right pressed again) | none: no mark, hint or script step |
-| (e) Jump out of the chain, and its holds | Dual mage | holds: ride M in chain and span, lance M in light and span, storm none. Jump out of the ride: none required; S in chain and span |
+| (a) Jump out of the dash | Reaver | `dash_jump` (ON BRANCH `origin/claude/world-systems-mechanics`): a 110-frame clock for a far post that only the dash jump beats; hint "Dash to your shadow, then jump as you arrive". On the line: none required (S in reave, tumble, shadow and gauntlet) |
+| (b) Structure jump | Elementalist (a stone raised under your feet, Space as it rises, then the double) | `structure` (ON BRANCH): one target 54 m up that only the double reaches; hint "Raise two stones, jump as they rise, then throw a gale". On the line: none. The stone script's Space + left is the earth jump, a different thing |
+| (c) The third attack held | Champion | `finisher` (ON BRANCH): the new mark `Use::Third` takes a held third link only, one post for each weapon; hint "Tap twice, then hold the sword/hammer/spear". On the line a held mark accepts a hold on any link |
+| (d) Dash to scythe: the zip | Blood mage (left tap while the head is out; right calls the head home; the kit page says so) | `zip` (ON BRANCH): a 12 m gap the zip crosses, a fall rule below it; hints "Cast the scythe, then tap the left button to zip" and "Press Space as you arrive". On the line: none |
+| (e) Jump out of the chain, and its holds | Dual mage | `chain_jump` (ON BRANCH): the jump off the ride, in its last 6 frames, to a post hung 7 m up; hint "Ride the chain, then jump as you arrive" with the Space key lit in the window. Holds: ride M in chain and span, lance M in light and span, storm none |
 
 General fine points:
 
@@ -211,7 +211,5 @@ General fine points:
 
 ## Not verified
 
-- The Blood zip's button (above): the manual and hall task were followed.
-- Whether the Dual script's Space after the ride falls in the arrival window.
 - G entries (a target's height needs the move) are inferred from heights, not measured.
-- STALE: `docs/design/tutorials.md` section 3 against the code tables (the code was used); the manual's "Challenge courses" paragraph lists only four Champion courses.
+- Ideas, not built: a line of four targets that can all be hit from the top of a structure jump (perhaps in the fastest course); a marker that shows where the 54 m target is.
