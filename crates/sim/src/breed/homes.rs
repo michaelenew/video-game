@@ -309,30 +309,30 @@ pub fn home(kind: usize) -> (i32, i32) {
 }
 
 /// **The knots** (the owner, 2026-12-28: "a monster every couple of meters ...
-/// but no species clusters"): the Underfall's kinds are met in **eight groups
-/// of kin**, with open ground between, rather than one animal every twenty
-/// metres. Kin is the generator's cell (band, feeding, mode,
-/// `bred::TABLE[k].cell`); a swarm kind is the middle of its group, so three
-/// are a swarm and its cousins. Each is about fifteen metres across (the
-/// islands' knot, whose members are [`SETTLED`], and the west giants', which
-/// the den rule keeps forty-five metres apart, are looser), and one's middle is
-/// at least seventy metres from the next's, down the walk: the mites (0 with 12,
-/// a tiny scavenger), the west hunters (19 with 27, 13, 17), the
-/// scavengers (8 with 6, 18, 10, 16), the lake (5 with 15, 4), the east grazers (23, 9,
-/// 29), the islands (20, 7, 21, 25), the east giants (14, 28) and the west
-/// giants (24, 31, 32). Left alone: the teacher (30) and the lairs on the way
-/// (1, 22), the wall's two clingers (2, 3, which a perch holds to [`WALL`]), 11 by the
-/// ledge, and 26. Placement only: a kind's body, mind and
-/// count are the generator's.
-pub const KNOTS: [&[usize]; 8] = [
+/// but no species clusters"): the Underfall's kinds are met in **six groups of
+/// kin**, with open ground between, rather than one animal every twenty metres.
+/// Kin is the generator's cell (band, feeding, mode, `bred::TABLE[k].cell`): the
+/// same role in the web, **not** a shared body plan (legs, head and tail differ
+/// inside every group) and **not** a shared colour (`look::brood::coats` spreads
+/// colour so that kinds that live near each other are far apart on screen), so
+/// a walker sees a crowd of one role, a swarm and its cousins, not a family.
+/// A swarm kind is the middle of its group. Each is 15 to 30 metres across
+/// and one's middle is at least seventy metres from the next's, down the walk:
+/// the mites (0 with 12), the west hunters (19 with 27, 13, 17), the
+/// scavengers (8 with 6, 18, 10, 16, the loosest, 50 m), the lake (5 with 15,
+/// 4), the east grazers (23, 9, 29) and the east giants (14, 28).
+/// **Lone**, not a knot: the islands' four (20, 7, 21, 25, [`SETTLED`], about
+/// 55 m across), the west giants (24, 31, 32, huge dens kept 45 m apart by the
+/// den rule), the teacher (30) and the lairs on the way (1, 22), the wall's two
+/// clingers (2, 3, which a perch holds to [`WALL`]), 11 by the ledge, and 26.
+/// Placement only: a kind's body, mind and count are the generator's.
+pub const KNOTS: [&[usize]; 6] = [
     &[0, 12],
     &[19, 27, 13, 17],
     &[8, 6, 18, 10, 16],
     &[5, 15, 4],
-    &[20, 7, 21, 25],
     &[23, 9, 29],
     &[14, 28],
-    &[24, 31, 32],
 ];
 
 /// **Where the knots' other members lie** (x, z), over the ecology's choice:
@@ -359,7 +359,7 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 17] = [
     (28, (162, 330)),
     (31, (-120, 360)),
     (32, (-120, 414)),
-    (26, (-102, 186)),
+    (26, (-84, 222)),
 ];
 
 /// **The lairs that are put somewhere by hand**, over the ecology's choice
