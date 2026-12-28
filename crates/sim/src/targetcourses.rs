@@ -187,7 +187,7 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 30] = [
+pub static COURSES: [Course; 31] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -1253,5 +1253,62 @@ pub static COURSES: [Course; 30] = [
             }],
         }],
         measured: 167,
+    },
+    Course {
+        slug: "zip",
+        name: "The zip",
+        class: Class::BloodMage,
+        line: "Hold the right button to cast the scythe at the far top, tap the left button to zip to it, then rake the post.",
+        start: (300, -900),
+        face: (1900, -700),
+        targets: &[
+            // Across the gap: the scythe cast at the far face, and a rake on
+            // the top it hauls her up onto.
+            of_wave(&[CAST_OUT], 1880, 500, -690, 0),
+            of_wave(&[RAKE], 1980, 500, -640, 0),
+            // Down and south: a sweep, then a rake.
+            of_wave(&[SWEPT], 1900, 40, -150, 1),
+            of_wave(&[RAKE], 1450, 40, 130, 1),
+        ],
+        sections: &[
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Cast the scythe at the far top, zip to it and rake the post. If you fall, you go back to the start of this part.",
+                fails: &[Fail::Below(200)],
+                hints: &[
+                    Hint {
+                        name: "Cast the scythe, then tap the left button to zip",
+                        inputs: &[
+                            Glyph::Hold(Click::Right),
+                            Glyph::Then,
+                            Glyph::Click(Click::Left),
+                        ],
+                        until: Until::Reached {
+                            at: (1650, -700),
+                            within: 200,
+                        },
+                        before: 1,
+                    },
+                    Hint {
+                        name: "Press Space as you arrive",
+                        inputs: &[Glyph::Key("Space")],
+                        until: Until::Reached {
+                            at: (1900, -700),
+                            within: 250,
+                        },
+                        before: 1,
+                    },
+                ],
+            },
+            Section {
+                at: (1950, -700),
+                face: (1900, -150),
+                line: "Step off the top, sweep with the right button, then rake the post with the left.",
+                fails: &[],
+                hints: &[],
+            },
+        ],
+        measured: 276,
     },
 ];

@@ -34,6 +34,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "scythe" => Some(&SCYTHE),
         "bleed_and_spike" => Some(&BLEED),
         "climb" => Some(&CLIMB),
+        "zip" => Some(&ZIP),
         _ => None,
     }
 }
@@ -157,4 +158,20 @@ const CLIMB: [super::Step; 21] = [
     super::Step(60, W, [1900, 100, 100]),
     super::Step(40, RH, [2400, 0, 200]),
     super::Step(40, 0, [2400, 0, 200]),
+];
+
+const ZIP: [super::Step; 13] = [
+    super::Step(20, 0, [1800, 500, -700]),
+    super::Step(40, RH, [1800, 500, -700]),
+    super::Step(2, LH, [1800, 500, -700]),
+    super::Step(12, 0, [1800, 500, -700]),
+    super::Step(26, Input::SPACE, [1800, 500, -700]),
+    super::Step(14, 0, [1980, 500, -640]),
+    super::Step(2, LH, [1980, 500, -640]),
+    super::Step(30, 0, [1980, 500, -640]),
+    super::Step(30, W, [1950, 500, -300]),
+    super::Step(40, W, [1900, 0, -150]),
+    super::Step(2, R, [1900, 40, -150]),
+    super::Step(70, W, [1450, 40, 130]),
+    super::Step(2, L, [1450, 40, 130]),
 ];
