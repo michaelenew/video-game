@@ -79,7 +79,7 @@ pub struct View {
 /// A bred creature as a first-time player names it, from its body alone: how
 /// long it is and how many legs it has. Never its row, its genes or what
 /// kind of animal the generator made of it.
-fn bred_name(kind: usize, herd: bool) -> String {
+pub fn bred_name(kind: usize, herd: bool) -> String {
     use sim::breed::{shape::Shape, world};
     let sh = Shape::of(world::genome_of(kind));
     let (len, _) = world::size_of(kind);
@@ -178,7 +178,7 @@ fn fx_m(v: f32) -> Fx {
 /// **The Underfall's large things**, from what `sim` says of them: the great
 /// fall (its foot to the lid's hole it pours from), the builder's crag on the
 /// crossing, the hole in the lid, and the trees that stand on the way down.
-fn underfall_landmarks() -> Vec<Landmark> {
+pub fn underfall_landmarks() -> Vec<Landmark> {
     use sim::underfall::{columns, course, layout, rent, spray};
     let floor = cm(spray::FLOOR);
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to

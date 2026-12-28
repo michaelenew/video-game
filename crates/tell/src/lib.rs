@@ -12,4 +12,5 @@ pub mod space;
 pub mod spotcheck;
 pub mod stretch;
 pub mod verbs;
+pub mod walk;
 pub mod why;
