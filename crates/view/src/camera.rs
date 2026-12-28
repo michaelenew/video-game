@@ -454,7 +454,7 @@ impl CameraRig {
         let stood = sim::V3::new(fx_of(self.focus[0]), fx_of(feet), fx_of(self.focus[2]));
         // Held under a cave's vault exactly as the aimed-from eye is, so the
         // two stay one point there too.
-        let eye = sim::camera::eye_under(
+        let eye = sim::camera::eye_for_drawing(
             stood,
             look,
             fx_of(around.aloft),
@@ -590,7 +590,7 @@ impl CameraRig {
             }
         }
         let want = lerp(
-            unobstructed_fraction(self.focus, offset, &blockers, &around.arena),
+            unobstructed_fraction(self.focus, offset, &blockers, &around.arena, feet),
             1.0,
             sky,
         );
@@ -642,7 +642,8 @@ impl CameraRig {
         // past a corner by a hand's width). The focus trails the body, and the
         // arm has a least length, so close by a wall both can end in it. The
         // fighter's own chest is where the fighter is, and that is clear.
-        if inside_geometry(eye, 0.0, &around.arena) && !inside_geometry(target, 0.0, &around.arena)
+        if inside_geometry(eye, 0.0, &around.arena, None)
+            && !inside_geometry(target, 0.0, &around.arena, None)
         {
             eye = target;
         }
@@ -800,6 +801,42 @@ fn unobstructed_fraction(
     offset: [f32; 3],
     beasts: &[Option<&sim::Monster>],
     arena: &sim::arena::Terrain,
+    feet: f32,
+) -> f32 {
+    // **A low solid is ridden over, not walked into.** A stack no higher than
+    // a fighter's head, beside him, took the arm in to a hand's width and put
+    // the eye in his chest (the trial's second part: the Champion gone from the
+    // screen, an empty yard in front of him). The arm that ends clear above it,
+    // beyond it, passes it by: the fighter is seen over it, as over a fence.
+    // Only if that end is itself in nothing; else the arm is as strict as ever.
+    let top = feet + LOW_TOP;
+    let strict = march(focus, offset, beasts, arena, None);
+    if strict >= 1.0 {
+        return strict;
+    }
+    let over = march(focus, offset, beasts, arena, Some(top));
+    let end = [
+        focus[0] + offset[0] * over,
+        focus[1] + offset[1] * over,
+        focus[2] + offset[2] * over,
+    ];
+    if over > strict && !inside_geometry(end, PADDING, arena, None) {
+        over
+    } else {
+        strict
+    }
+}
+
+/// How high a solid may stand and still be looked over rather than held off,
+/// metres over the feet: under a fighter's head.
+const LOW_TOP: f32 = 1.7;
+
+fn march(
+    focus: [f32; 3],
+    offset: [f32; 3],
+    beasts: &[Option<&sim::Monster>],
+    arena: &sim::arena::Terrain,
+    ignoring_under: Option<f32>,
 ) -> f32 {
     const STEPS: usize = 24;
     // Deliberately tiny. An arm that refuses to shorten past a comfortable
@@ -816,7 +853,7 @@ fn unobstructed_fraction(
             focus[1] + offset[1] * t,
             focus[2] + offset[2] * t,
         ];
-        let blocked = inside_geometry(p, PADDING, arena)
+        let blocked = inside_geometry(p, PADDING, arena, ignoring_under)
             || beasts.iter().flatten().any(|b| {
                 b.contains(
                     sim::V3::new(fx_of(p[0]), fx_of(p[1]), fx_of(p[2])),
@@ -830,7 +867,12 @@ fn unobstructed_fraction(
     1.0
 }
 
-fn inside_geometry(p: [f32; 3], pad: f32, arena: &sim::arena::Terrain) -> bool {
+fn inside_geometry(
+    p: [f32; 3],
+    pad: f32,
+    arena: &sim::arena::Terrain,
+    ignoring_under: Option<f32>,
+) -> bool {
     // On a map, only the tiles round the point: the arm is a few metres long.
     let at = sim::V3::new(fx_of(p[0]), fx_of(p[1]), fx_of(p[2]));
     let pad = fx_of(pad);
@@ -838,6 +880,9 @@ fn inside_geometry(p: [f32; 3], pad: f32, arena: &sim::arena::Terrain) -> bool {
     // and not a platform, a post or a branch, which are cut away round the
     // line to the fighter instead (`Terrain::seen_around`).
     arena.seen_around(at, pad.add(sim::Fx::ONE)).any(|s| {
+        if ignoring_under.is_some_and(|top| s.max.y.to_f32_for_render() <= top) {
+            return false;
+        }
         // **The solid's own shape, not its box.** A round one is a disc in
         // its box, and the box's corners are air: the Needle's dome is a
         // stack of rings ninety metres across, and a fighter on a ledge in

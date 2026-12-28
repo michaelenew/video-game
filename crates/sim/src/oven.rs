@@ -2219,6 +2219,11 @@ view_knobs! {
     EyeBubble,      "Eye bubble, kept off the floor (m)", Fixed, 0, fx(4,1);
     EyeBubbleSoft,  "Eye bubble, soft edge (m)",          Fixed, fx(1,10), fx(6,1);
     EyeBubbleRate,  "Eye bubble, most it opens a frame (m)", Fixed, fx(1,100), fx(2,1);
+    // **Standing** (2026-12-27, the owner: the camera is never inside the floor,
+    // but it is still possible to look up): the eye on the ground is kept this
+    // far off the floor under it and no more, rather than held in the head.
+    // It grows to `Eye bubble` as the feet leave the floor.
+    EyeStanding,    "Eye bubble, kept off the floor standing (m)", Fixed, 0, fx(2,1);
     // **What holds the camera off** (2026-10-20), appended for the same
     // reason. A box keeps the eye out of it -- the drawn arm pulled in, the
     // aimed-from eye held under it -- only if it is both this thick on its
