@@ -199,7 +199,7 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 27] = [
+pub static COURSES: [Course; 28] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -1144,5 +1144,59 @@ pub static COURSES: [Course; 27] = [
             },
         ],
         measured: 639,
+    },
+    Course {
+        slug: "dash_jump",
+        name: "The dash jump",
+        class: Class::ShadowReaver,
+        line: "Use Space and the left button together to drive up onto the low top.",
+        start: (-300, 1300),
+        face: (300, -900),
+        targets: &[
+            // The drive, up onto the three metre top, then off it and the dive.
+            of_wave(&[DRIVE], 300, 580, -900, 0),
+            of_wave(&[DIVE], 750, 0, -1040, 1),
+            // Across the floor: the shadow sent, its cut on the first post,
+            // and the dash to it with a jump as you arrive, out to the far one.
+            of_wave(&[BLADE], 1140, 40, -710, 2),
+            of_wave(&[BLADE], 2830, 40, 770, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-300, 1300),
+                face: (300, -900),
+                line: "Use Space and the left button together to drive up onto the low top.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (900, -900),
+                line: "Step off the low top and press the left button in the air to dive.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (760, -1040),
+                face: (2500, 450),
+                line: "Send your shadow, throw a blade, then dash and jump as you arrive. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(110)],
+                hints: &[Hint {
+                    name: "Dash to your shadow, then jump as you arrive",
+                    inputs: &[
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                        Glyph::Then,
+                        Glyph::Key("Space"),
+                    ],
+                    until: Until::Reached {
+                        at: (2600, 600),
+                        within: 300,
+                    },
+                    before: 3,
+                }],
+            },
+        ],
+        measured: 400,
     },
 ];

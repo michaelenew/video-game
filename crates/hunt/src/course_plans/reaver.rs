@@ -38,6 +38,7 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
         "shadow" => Some(&SHADOW),
         "mark_and_cut" => Some(&MARKS),
         "tower" => Some(&TOWER),
+        "dash_jump" => Some(&DASHJUMP),
         _ => None,
     }
 }
@@ -195,6 +196,27 @@ const GAUNTLET_THREE: [super::Step; 17] = [
     super::Step(36, 0, [1650, 500, -650]),
     super::Step(50, In::SPACE | In::LEFT, [1650, 500, -650]),
     super::Step(60, 0, [1650, 500, -650]),
+];
+
+const DASHJUMP: [super::Step; 18] = [
+    super::Step(20, 0, [300, 0, -550]),
+    super::Step(135, In::W, [300, 0, -550]),
+    super::Step(4, 0, [300, 300, -900]),
+    super::Step(40, In::SPACE | In::LEFT, [300, 300, -900]),
+    super::Step(40, 0, [300, 100, -900]),
+    super::Step(30, In::W, [900, 100, -1000]),
+    super::Step(2, In::LEFT, [760, 0, -1040]),
+    super::Step(40, 0, [760, 0, -1040]),
+    super::Step(30, In::W, [2500, 100, 450]),
+    super::Step(8, In::RIGHT, [2500, 0, 450]),
+    super::Step(16, 0, [1700, 40, -240]),
+    super::Step(3, In::LEFT, [1140, 40, -710]),
+    super::Step(23, 0, [2500, 0, 450]),
+    super::Step(5, In::SHIFT | In::W, [2500, 0, 450]),
+    super::Step(3, In::SPACE | In::W, [2830, 40, 770]),
+    super::Step(20, 0, [2830, 40, 770]),
+    super::Step(4, In::LEFT, [2830, 40, 770]),
+    super::Step(60, 0, [2830, 40, 770]),
 ];
 
 const TOWER: [super::Step; 21] = [
