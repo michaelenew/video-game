@@ -1052,6 +1052,10 @@ pub const SECTIONS: &[Section] = &[
                 "Fair and punishing as numbers, for the six mechanic courses (Champion crossing, Dual mage span and chain_jump, Blood mage zip, Shadow Reaver dash_jump, Elementalist structure), one row per course and source (the good run, handmade jump-shifted tapes of it, the beginner run): the failures, how many have a cause and a fix named by `tell why`, the redo seconds per failure (mean, median, worst), the longest wait to the next attempt, and the narrowest timing window found in frames. No pass marks. What it cannot measure: docs/world/ops/fair-and-punishing-2026-12-28.md.",
             ),
             e(
+                "cargo run --release -p tell -- sheet --out FILE",
+                "The owner's rating sheet: ten stretches of narration (five course runs, three cuts of the Underfall walk, two stand-ins for First-hunt openings, which `tell` cannot narrate yet), each under 300 words and cut at a beat boundary, each followed by `How did this feel (1 to 5): _` and `Why, in a few words: _`, and a block marked FOR THE RIG with the narrator's known answers. The owner's numbers are set beside the readers'. Nothing is reworded for the sheet. The generated one: docs/world/ops/owner-rating-sheet-2026-12-28.md.",
+            ),
+            e(
                 "cargo run --release -p tell -- verbs <class>",
                 "The verb sheet of a class: about a dozen verbs (a move, or a chain the owner names), each measured by running the real simulation on open flat ground -- metres flat, height, seconds to settle and to act, what it leaves her in and spends, which verbs can follow. A Dual mage's Q and E and a Blood mage's E are not on it: they need a full bar or a full heart meter first.",
             ),

@@ -10,6 +10,7 @@ pub mod narrate;
 pub mod reader;
 pub mod safety;
 pub mod screen;
+pub mod sheet;
 pub mod space;
 pub mod spotcheck;
 pub mod stretch;

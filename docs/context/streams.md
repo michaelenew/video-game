@@ -42,6 +42,7 @@ point them at [intent](intent.md).
 
 ## Waiting on the owner
 
+- Rate the ten stretches of narration, 1 (a slog) to 5 (a joy), with a few words why: [owner-rating-sheet-2026-12-28](../world/ops/owner-rating-sheet-2026-12-28.md) (`tell sheet --out FILE` regenerates it; on branch `claude/world-rig`). Their numbers are to be set beside the readers'. Two of the ten are stand-ins for First-hunt openings (no hunt tape exists).
 - Where the hint bar sits (lower middle with overlap, above the fighter, or off the middle).
 - Whether to re-bake the generator's committed table and the nine saved skins, which no longer
   match what the current code writes (see [creatures](creatures.md)).

@@ -17,6 +17,9 @@
 //! (`--save FILE` keeps the tape): what is in view, what turned toward her, what
 //! the route promises, the clock (`walk.rs`).
 //!
+//! `sheet --out FILE` writes the owner's rating sheet: ten stretches to rate 1 to 5
+//! (`sheet.rs`).
+//!
 //! `spotcheck prepare <class n | slug | --tape FILE> --out DIR` writes a run's
 //! narration, the readers' prompt and the questions with their known answers;
 //! `spotcheck prepare-pair A B --out DIR` does it for two courses in one prompt
@@ -39,6 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
+  tell sheet --out FILE
   tell verbs <class>
   tell body <cast-name|seed>
   tell reader-prompt --compare <a.txt> <b.txt> [--kind moment|course|fight|attack|body|between] [--profile name]
@@ -271,6 +275,16 @@ fn go(args: &[String]) -> Result<String, String> {
                 std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }
             tell::walk::tell_walk(&tape, &o).map(|(text, _)| text)
+        }
+        "sheet" => {
+            let text = tell::sheet::sheet()?;
+            match value(rest, "--out") {
+                Some(file) => {
+                    std::fs::write(file, &text).map_err(|e| format!("{file}: {e}"))?;
+                    Ok(format!("wrote {file}\n"))
+                }
+                None => Ok(text),
+            }
         }
         "verbs" => {
             let which = *plain(rest).first().ok_or(USAGE)?;
