@@ -14,7 +14,7 @@ fn stand(s: &mut Session, x: f32, y: f32, z: f32) {
     s.run("step 30");
 }
 
-fn novice() -> Session {
+fn recruit() -> Session {
     let mut s = Session::new();
     s.run("start underfall novice");
     s.world_mut().bred.on = false;
@@ -22,7 +22,7 @@ fn novice() -> Session {
 }
 
 fn apron() -> Session {
-    let mut s = novice();
+    let mut s = recruit();
     let a = sim::underfall::layout::APRON;
     stand(
         &mut s,
@@ -71,7 +71,7 @@ fn the_pilot_runs_only_when_switched_on() {
 
 /// A flat floor with room to jump along +x, on the apron.
 fn floor() -> Session {
-    let mut s = novice();
+    let mut s = recruit();
     stand(&mut s, 21.0, 190.0, 405.0);
     s.run("look 0 -20; step 60");
     s
@@ -134,7 +134,7 @@ fn a_hop_at_a_place_not_on_the_screen_is_refused() {
 
 #[test]
 fn a_hop_into_deep_water_says_water() {
-    let mut s = novice();
+    let mut s = recruit();
     let deep = sim::tuning::water_swim_from().to_f32_for_render();
     let depth = |s: &Session, x: f32, z: f32| {
         let o = s.world().map_origin();
@@ -157,7 +157,7 @@ fn a_hop_into_deep_water_says_water() {
     }
     let mut said = String::new();
     for (x, z) in shores.into_iter().take(12) {
-        let mut s = novice();
+        let mut s = recruit();
         stand(&mut s, 0.0, 6.0, 330.0);
         let y = ground_at(&s, x, z);
         stand(&mut s, x, y, z);
@@ -232,7 +232,7 @@ fn hands_mode_refuses_the_climb_and_never_jumps() {
     assert!(r.contains("woke: cannot"), "{r}");
     assert_eq!(y, s.world().players[0].pos.y, "{r}");
     // By the wreck a hop is on the way, and is the tester's.
-    let mut s = novice();
+    let mut s = recruit();
     s.set_hands(true);
     s.run("wake -new");
     let mut said = String::new();
@@ -284,7 +284,7 @@ fn a_run_up_longer_than_the_stone_jumps_at_its_edge() {
     let cm = |v: i32| v as f32 / 100.0;
     for (i, look) in [(1, 0), (1, 90), (1, 210), (5, 45), (5, 180)] {
         let one = &sim::underfall::seam::STONES[i];
-        let mut s = novice();
+        let mut s = recruit();
         stand(&mut s, cm(one.at.0), cm(one.top), cm(one.at.1));
         s.run(&format!("look {look} -20; step 30"));
         let said = s.run("hop run 9m");

@@ -88,7 +88,7 @@ pub fn legs() -> [&'static [(i32, i32)]; 3] {
 /// **Does the way leave this solid standing**: nothing of it comes within
 /// [`CLEAR`] of the line.
 pub fn leaves(s: &Solid) -> bool {
-    let cm_of = |v: crate::fixed::Fx| (v.raw() as i64 * 100 >> 16) as i32;
+    let cm_of = |v: crate::fixed::Fx| ((v.raw() as i64 * 100) >> 16) as i32;
     let (x0, x1) = (cm_of(s.min.x), cm_of(s.max.x));
     let (z0, z1) = (cm_of(s.min.z), cm_of(s.max.z));
     let mid = ((x0 + x1) / 2, (z0 + z1) / 2);

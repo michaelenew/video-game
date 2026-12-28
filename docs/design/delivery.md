@@ -4,6 +4,8 @@ status: standard -- the owner's, 2026-11-02
 
 # Delivery -- how broad and exploratory work is built and handed over
 
+> **Why these rules hold, and what the owner has ruled about feel, failure and fun** (2026-12-28): [`docs/context/intent/feel-and-fun.md`](../context/intent/feel-and-fun.md), with the evidence in [`feel-and-engagement.md`](feel-and-engagement.md). A hand-over is judged against both.
+
 The owner's time is the scarce thing. They do not have the time to give
 precise direction on something that is not close, so nothing reaches them
 until it has been played -- by a check that plays it, or by the builder

@@ -29,7 +29,7 @@ fn world(class: Option<Class>) -> World {
         1,
     );
     if class.is_none() {
-        w.players[0].kit = sim::salvage::Carry::novice();
+        w.recruited(0);
     }
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w

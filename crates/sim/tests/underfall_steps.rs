@@ -22,7 +22,7 @@ use std::collections::HashMap;
 /// trunk, which forks at 11 m or more, so there is no step to be seen there.
 const TRUNKS: [(f64, f64); 1] = [(67.6, 171.2)];
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -30,7 +30,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 fn f(v: Fx) -> f64 {
@@ -172,7 +172,7 @@ fn body(w: &mut World, l: (f64, f64, f64), u: (f64, f64, f64)) -> bool {
 
 #[test]
 fn a_novice_makes_every_step_that_stands_alone() {
-    let mut w = novice();
+    let mut w = recruit();
     let o = w.map_origin();
     let (ox, oy, oz) = (f(o.x), f(o.y), f(o.z));
     let lo = V3::new(fx(-1150.0 - ox), Fx::ZERO, fx(-400.0 - oz));

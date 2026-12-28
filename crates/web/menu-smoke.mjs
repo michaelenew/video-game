@@ -87,4 +87,4 @@ console.log(`first tab:  ${a}`);
 console.log(`second tab: ${b}`);
 if (!a.includes('in a group')) errors.push(`the tab that made the room should be in a group; it says: ${a}`);
 if (!b.includes('in a group')) errors.push(`the tab that joined should be in a group; it says: ${b}`);
-finish('a room made in the menu was joined from the menu');
+await finish('a room made in the menu was joined from the menu');

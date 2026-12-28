@@ -738,6 +738,8 @@ pub fn killed(pack: &mut Pack, critters: &mut Critters, i: usize) {
 /// Critter `i` took a blow worth `dealt`, with `shove` along `dir` and a
 /// `launch` upward, as a fighter's move would have shoved a fighter. Light
 /// things are knocked out of what they are doing.
+// One blow's facts, beside the two halves of the pack borrowed apart.
+#[allow(clippy::too_many_arguments)]
 pub fn struck(
     pack: &mut Pack,
     critters: &mut Critters,
@@ -842,6 +844,8 @@ impl BredPrey<'_> {
 /// swing -- a bolt, a beam, a shard, a field -- and what it dealt. The one
 /// door every one of them goes through, so a critter is hurt the same way by
 /// all of them: [`struck`], on the world's pack.
+// One blow's facts, beside the two halves of the pack borrowed apart.
+#[allow(clippy::too_many_arguments)]
 pub fn hurt(
     pack: &mut Option<Pack>,
     critters: &mut Critters,

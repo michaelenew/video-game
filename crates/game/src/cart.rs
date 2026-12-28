@@ -1063,7 +1063,7 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
     } else {
         0.0
     };
-    for i in 0..=PIECES {
+    for (i, point) in run.points.iter_mut().enumerate().take(PIECES + 1) {
         let u = i as f32 / PIECES as f32;
         let bow = 4.0 * u * (1.0 - u);
         let mut p = mouth.lerp(end, u) - Vec3::Y * (sag * bow);
@@ -1083,7 +1083,7 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
                 .to_f32_for_render();
             p.y = p.y.max(floor + 0.06);
         }
-        run.points[i] = p;
+        *point = p;
     }
     if b.state == IronState::Cut {
         run.feed.1 = run.feed.0;

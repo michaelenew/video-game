@@ -1064,7 +1064,7 @@ pub fn stream(
     let after = st.opened && !hold.held();
     let grass = match storey.bowl() && atlas.upper.is_some() {
         true => Some(crate::country::Country::Bowl),
-        false => Some(crate::country::Country::Camp).filter(|_| camp && after),
+        false => (camp && after).then_some(crate::country::Country::Camp),
     };
     if let Some(country) = grass {
         behind |= crate::bowl_grass::tiles(

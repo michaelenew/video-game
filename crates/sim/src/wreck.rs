@@ -98,6 +98,7 @@ pub fn offer_line(class: Class) -> &'static str {
         Class::BloodMage => "cut to bleed them; blink to the blood you spill",
         Class::DualMage => "light and dark aimed at yourself; dodge your own spells onto them",
         Class::Bulwark => "not offered",
+        Class::Recruit => "not offered",
     }
 }
 

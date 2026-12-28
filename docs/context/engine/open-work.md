@@ -17,6 +17,25 @@ Items are as that log left them; "not re-checked" is implied unless a date says 
 - Set aside: covering every start (`docs/world/engine-wip/cover-any-start.patch`).
 - With the owner: Quake and Tremor never hurt a creature; Cataclysm hurts only a creature.
 
+## Close camera (2026-12-27)
+
+- OFFERED, accepted (e49800c15): a low top beside the fighter is looked over. Wall numbers: 977 stands in the training yard, 495 with an arm under 2.5 m beside a low top before, 0 after (`crates/view/tests/camera_by_a_wall.rs`).
+- OPEN FAULT, not to be mended now: the eye can end inside a floating platform slab (15 of 327 stands at the yard's far edge; 4 before the mend).
+- OWED: the weapon fade for the model classes (Reaver first), about 60 to 80 lines; no close-weapon case found yet. Not measured: where the fighter stands on screen facing a 5 m body at sword reach.
+
+- BUILT, ON BRANCH `claude/world-engine`, offered (2026-12-27): standing, looking up no longer shuts the camera onto the head at 10 degrees: the arm is shortened only as far as keeps the eye off the floor (`crates/sim/src/camera.rs` `room`, `kept_off`, `kept_out`; knob `Eye bubble, kept off the floor standing` = 0.3 m). Open ground arm 7.5 m at +0.3 rad (was 0.9); facing down a slope 3.1 m. The aimed eye moves for upward looks (aim, the movement search's fixtures and `tests/eye_bubble.rs` restated). Open: his head sits on the crosshair at +0.15 to +0.3 rad (dimmed); the eye can still be in land at a LEVEL look facing down a slope (the aimed eye, as before). Numbers: `camera_looking_up`, `camera_up_the_land` examples; feel log 2026-12-27.
+
+## Classes on the wire (2026-12-28)
+
+- OFFERED (own commit): a class word names any of 2,047 classes (the owner: "a little extra room in the network for classes"). `sim::input::Travel` is a `u32`: its low 16 bits are every request as before, bits 16 to 23 are the class code above its low three (`class_code`, `class_of_code`; code 7 stays "ready", so the seventh class, the Recruit, is code 6 and still fits the old three bits, the eighth is code 8). Change, admit and become words carry it; anything else with bits above 16 is no request. On the wire the high half rides in `NetInput`'s second word's top sixteen bits (zero for every input today, so no more bytes after GGRS's delta); replay text is unchanged for every word that existed (old replays read); the group and region packets write one byte more after a class word's low half and nothing more for any other word (same-build peers only, as every sim change). `crates/sim/tests/recast.rs` `a_class_word_names_more_classes_than_there_are`, `net/tests/rollback.rs` round trip.
+- FAILS ON THE LINE, not from this: `ggrs_synctest_finds_no_desync_fighting_the_quarrys_tail` (`ggrs_glue.rs` `assertion failed: seats.is_some() || frame == world.frame`) at line head 22f049bde-ish; it fails the same way with my change taken out.
+
+## The page's memory on a slow machine (2026-12-28, FOUND: a headless-browser artifact; mended in the smokes)
+
+- `node crates/web/slow-entry.mjs URL 4 80` reproduces it (CPU throttled four times): entering a world, the renderer and browser grew 100 MB/s each until the tab died. A Chrome trace of the stall (toplevel, ipc, mojom) showed 85,000 `blink.mojom.WidgetInputHandler` messages a second (380 MB in eight seconds) from the browser to the renderer: the **mouse events a headless browser sends for a locked pointer**. A page that keeps up reads them; a slow one queues them. With `requestPointerLock` made a no-op the same throttled entry is flat (renderer 980 MB, 130 frames per 20 s). A person's mouse does not do this; the smoke does, and so did the coordinator's slow machine.
+- Mend: `menuOf` makes `requestPointerLock` a no-op in every smoke (`POINTER_LOCK=1` puts it back); the full front smoke then passes here with the browser at 2.1 to 2.8 GB. Nothing in the game changed. Not tried: whether a real browser with a real mouse on a slow machine queues enough ordinary mouse events to matter (an ordinary mouse is about 125 to 1,000 events a second, not 85,000).
+- Also found on the way, and kept: `hand.settle`, `collect`, fewer pictures, the pace line.
+
 ## Water (BUILT, 2026-12-20 to 23)
 
 - `crates/sim/src/water.rs`; documents in [water-bodies](../../world/water-bodies/README.md). Swimmers fight, shots and fire are weakened, bred creatures wade or dive.

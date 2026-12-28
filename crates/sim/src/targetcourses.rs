@@ -89,18 +89,6 @@ const TUMBLED: Mark = Mark::of(Click::Middle, Use::Takeoff);
 const SENT: Mark = Mark::of(Click::Right, Use::Tap);
 const WHIRLED: Mark = Mark::of(Click::Right, Use::Air);
 
-/// A tall one: seen over a wall.
-const fn post(marks: &'static [Mark], x: i32, z: i32) -> Target {
-    Target {
-        at: [x, 40, z],
-        size: [90, 250],
-        marks,
-        blows: 1,
-        mend: 0,
-        wave: 0,
-    }
-}
-
 /// One blade, one blade, the cut.
 const fn marked(x: i32, z: i32) -> Target {
     Target {
@@ -136,6 +124,7 @@ const RACED: Mark = Mark::of(Click::Left, Use::Held);
 const FLAME: Mark = Mark::of(Click::Middle, Use::Any);
 const CARPET: Mark = Mark::of(Click::Middle, Use::Air);
 const WIND: Mark = Mark::of(Click::Right, Use::Any);
+const UPDRAFTED: Mark = Mark::of(Click::Right, Use::Takeoff);
 const GALE: Mark = Mark::of(Click::Right, Use::Air);
 const BURNING: Mark = Mark::of(Click::Right, Use::Lit);
 
@@ -198,7 +187,7 @@ pub fn bare_hints(slug: &str) -> &'static [Hint] {
     }
 }
 
-pub static COURSES: [Course; 23] = [
+pub static COURSES: [Course; 32] = [
     Course {
         slug: "sword",
         name: "The sword",
@@ -893,5 +882,488 @@ pub static COURSES: [Course; 23] = [
             },
         ],
         measured: 640,
+    },
+    // **The Elementalist's fifth**: a place only her updraft crosses. The
+    // yard's three metre top, and the five metre top 12 m past it, with the
+    // floor between them the drop.
+    Course {
+        slug: "ride",
+        name: "The ride",
+        class: Class::Elementalist,
+        line: "Press Space and the right button together to fly up and across the gap.",
+        start: (-1000, -100),
+        face: (0, 0),
+        targets: &[
+            // The pillar, and the updraft up onto the low top.
+            of_wave(&[FLAME], -270, 40, 0, 0),
+            of_wave(&[FLAME], -190, 40, -80, 0),
+            of_wave(&[UPDRAFTED], 320, 40, -620, 0),
+            // On the top: a ball. Then the updraft across, a gale from the top
+            // of it.
+            of_wave(&[WIND], 470, 300, -900, 0),
+            of_wave(&[UPDRAFTED], 570, 700, -870, 1),
+            of_wave(&[GALE], 1440, 610, -760, 1),
+            // On the five metre top: a pillar; then down, a ball, and one to
+            // leave be.
+            of_wave(&[FLAME], 1900, 500, -700, 2),
+            of_wave(&[WIND], 2720, 40, 320, 2),
+            of_wave(&[Mark::WRONG], 2580, 40, 560, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (-300, 0),
+                line: "Light a pillar with the middle button, then fly up onto the low top.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Fly across the gap and throw a gale at the top. If you fall or are too slow, you go back to the start of this part.",
+                fails: &[Fail::Below(250), Fail::Slow(240)],
+                hints: &[Hint {
+                    name: "Run, then jump with the updraft",
+                    inputs: &[
+                        Glyph::Key("W"),
+                        Glyph::Key("Space"),
+                        Glyph::Click(Click::Right),
+                    ],
+                    until: Until::Reached {
+                        at: (1900, -700),
+                        within: 300,
+                    },
+                    before: 4,
+                }],
+            },
+            Section {
+                at: (1900, -700),
+                face: (2700, 300),
+                line: "Light a pillar, jump down and roll a ball. Leave the crossed one. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(200)],
+                hints: &[],
+            },
+        ],
+        measured: 684,
+    },
+    Course {
+        slug: "climb",
+        name: "The climb",
+        class: Class::BloodMage,
+        line: "Raise a spike with the middle button, stand on its pool, then press Space with the middle button to be thrown up.",
+        start: (-1000, -100),
+        face: (100, -400),
+        targets: &[
+            // A spike, and the rising spike out of its pool, up onto the top.
+            of_wave(&[SPIKE], 290, 0, -670, 0),
+            of_wave(&[RISEN], 150, 0, -620, 0),
+            of_wave(&[SWEPT], 400, 300, -800, 0),
+            // On the top: the floor bled, the spike out of it.
+            Target {
+                at: [440, 300, -870],
+                wave: 1,
+                ..bled(0, 0)
+            },
+            // Down and across: a sweep, a rising reap, and the scythe cast.
+            of_wave(&[SWEPT], 1160, 40, -270, 2),
+            of_wave(&[REAPED], 1480, 40, -140, 2),
+            of_wave(&[CAST_OUT], 1960, 100, 0, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (100, -400),
+                line: "Raise a spike with the middle button, stand on its pool, then press Space with the middle button to be thrown up.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (450, -900),
+                line: "Sweep the top so it bleeds, then raise a spike from it. If you fall or are too slow, you go back to the start of this part.",
+                fails: &[Fail::Below(250), Fail::Slow(330)],
+                hints: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (1100, -300),
+                line: "Sweep, rise with Space and the right button, then hold it to cast. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(420)],
+                hints: &[],
+            },
+        ],
+        measured: 680,
+    },
+    Course {
+        slug: "tower",
+        name: "The tower",
+        class: Class::ShadowReaver,
+        line: "Use Space and the left button together to drive up onto the low top.",
+        start: (-1000, -100),
+        face: (100, -400),
+        targets: &[
+            // The drive, up onto the three metre top.
+            of_wave(&[DRIVE], 300, 580, -900, 0),
+            // On it: the tumble, the whirl in the air, then off the edge and
+            // the dive.
+            of_wave(&[TUMBLED], 430, 300, -1100, 1),
+            of_wave(&[WHIRLED], 430, 480, -1100, 1),
+            of_wave(&[DIVE], 750, 0, -1040, 1),
+            // Across the floor: a blade thrown, the shadow sent and the dash
+            // to it, then the drive up onto the five metre top.
+            of_wave(&[THROWN], 1400, 40, -800, 2),
+            of_wave(&[DRIVE], 1650, 660, -710, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (100, -400),
+                line: "Use Space and the left button together to drive up onto the low top.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (900, -900),
+                line: "Tumble, whirl in the air, then step off and dive. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(300)],
+                hints: &[],
+            },
+            Section {
+                at: (750, -1040),
+                face: (1900, -700),
+                line: "Throw a blade, dash to your shadow, then drive up the high top. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(300)],
+                hints: &[Hint {
+                    name: "Send your shadow, then dash to it",
+                    inputs: &[
+                        Glyph::Click(Click::Right),
+                        Glyph::Then,
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                    ],
+                    until: Until::Reached {
+                        at: (1610, -730),
+                        within: 300,
+                    },
+                    before: 5,
+                }],
+            },
+        ],
+        measured: 438,
+    },
+    Course {
+        slug: "span",
+        name: "The span",
+        class: Class::DualMage,
+        line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+        start: (-1000, -100),
+        face: (300, -500),
+        targets: &[
+            // Hop up onto the three metre top: dark, light, and one on it.
+            of_wave(&[DARK], 300, 420, -700, 0),
+            of_wave(&[LIGHT], 300, 520, -900, 0),
+            of_wave(&[LIGHT], 500, 300, -900, 0),
+            // Across: jump, hold the middle button and ride the chain over
+            // the gap, then hop up the face of the five metre top.
+            of_wave(&[RIDDEN], 1100, 450, -790, 1),
+            of_wave(&[DARK], 1900, 550, -700, 1),
+            // Down the far side: light, dark, and the lance for the last.
+            of_wave(&[LIGHT], 2400, 40, -280, 2),
+            of_wave(&[DARK], 2450, 40, -370, 2),
+            of_wave(&[LANCED], 2800, 40, -120, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (300, -500),
+                line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+                fails: &[],
+                hints: &[Hint {
+                    name: "Hop with the buttons in turn",
+                    inputs: &[
+                        Glyph::Click(Click::Left),
+                        Glyph::Then,
+                        Glyph::Click(Click::Right),
+                    ],
+                    until: Until::Reached {
+                        at: (300, -900),
+                        within: 300,
+                    },
+                    before: 0,
+                }],
+            },
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Ride the chain across the gap, then hop up the high top. If you fall or are too slow, you go back to the start of this part.",
+                fails: &[Fail::Below(60), Fail::Slow(330)],
+                hints: &[
+                    Hint {
+                        name: "Jump, then ride the chain",
+                        inputs: &[Glyph::Key("Space"), Glyph::Then, Glyph::Hold(Click::Middle)],
+                        until: Until::Reached {
+                            at: (1640, -720),
+                            within: 300,
+                        },
+                        before: 3,
+                    },
+                    Hint {
+                        name: "Hop with the buttons in turn",
+                        inputs: &[
+                            Glyph::Click(Click::Left),
+                            Glyph::Then,
+                            Glyph::Click(Click::Right),
+                        ],
+                        until: Until::Reached {
+                            at: (1900, -700),
+                            within: 300,
+                        },
+                        before: 4,
+                    },
+                ],
+            },
+            Section {
+                at: (1900, -700),
+                face: (2500, -300),
+                line: "Hop down, then light, dark and the lance. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(330)],
+                hints: &[],
+            },
+        ],
+        measured: 639,
+    },
+    Course {
+        slug: "dash_jump",
+        name: "The dash jump",
+        class: Class::ShadowReaver,
+        line: "Use Space and the left button together to drive up onto the low top.",
+        start: (-300, 1300),
+        face: (300, -900),
+        targets: &[
+            // The drive, up onto the three metre top, then off it and the dive.
+            of_wave(&[DRIVE], 300, 580, -900, 0),
+            of_wave(&[DIVE], 750, 0, -1040, 1),
+            // Across the floor: the shadow sent, its cut on the first post,
+            // and the dash to it with a jump as you arrive, out to the far one.
+            of_wave(&[BLADE], 1140, 40, -710, 2),
+            of_wave(&[BLADE], 2830, 40, 770, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-300, 1300),
+                face: (300, -900),
+                line: "Use Space and the left button together to drive up onto the low top.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (300, -900),
+                face: (900, -900),
+                line: "Step off the low top and press the left button in the air to dive.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (760, -1040),
+                face: (2500, 450),
+                line: "Send your shadow, throw a blade, then dash and jump as you arrive. If you are too slow, you go back to the start of this part.",
+                fails: &[Fail::Slow(110)],
+                hints: &[Hint {
+                    name: "Dash to your shadow, then jump as you arrive",
+                    inputs: &[
+                        Glyph::Key("Shift"),
+                        Glyph::Key("W"),
+                        Glyph::Then,
+                        Glyph::Key("Space"),
+                    ],
+                    until: Until::Reached {
+                        at: (2600, 600),
+                        within: 300,
+                    },
+                    before: 2,
+                }],
+            },
+        ],
+        measured: 400,
+    },
+    Course {
+        slug: "finisher",
+        name: "The finisher",
+        class: Class::Champion,
+        line: "Tap the left button twice, then hold it to finish with the sword.",
+        start: (-2700, 0),
+        face: (0, 0),
+        targets: &[
+            of_wave(&[Mark::of(Click::Left, Use::Third)], -1050, 40, 360, 0),
+            of_wave(&[Mark::of(Click::Middle, Use::Third)], 450, 40, -390, 1),
+            of_wave(&[Mark::of(Click::Right, Use::Third)], 2220, 175, 650, 2),
+        ],
+        sections: &[
+            Section {
+                at: (-2700, 0),
+                face: (-1050, 360),
+                line: "Tap the left button twice, then hold it to finish with the sword.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (-1100, 340),
+                face: (450, -390),
+                line: "Tap the middle button twice, then hold it to finish with the hammer.",
+                fails: &[],
+                hints: &[],
+            },
+            Section {
+                at: (560, -90),
+                face: (2220, 650),
+                line: "Tap the right button twice, then hold it to finish with the spear.",
+                fails: &[],
+                hints: &[],
+            },
+        ],
+        measured: 483,
+    },
+    Course {
+        slug: "structure",
+        name: "The structure jump",
+        class: Class::Elementalist,
+        line: "Look down, raise two stones and jump as they rise, then throw a gale at the target far above.",
+        start: (-1000, -100),
+        face: (0, 0),
+        targets: &[of_wave(&[GALE], -765, 5400, -100, 0)],
+        sections: &[Section {
+            at: (-1000, -100),
+            face: (0, 0),
+            line: "Look down, raise two stones and jump as they rise, then throw a gale at the target far above.",
+            fails: &[],
+            hints: &[Hint {
+                name: "Raise two stones, jump as they rise, then throw a gale",
+                inputs: &[
+                    Glyph::Click(Click::Left),
+                    Glyph::Then,
+                    Glyph::Click(Click::Left),
+                    Glyph::Then,
+                    Glyph::Key("Space"),
+                    Glyph::Then,
+                    Glyph::Click(Click::Right),
+                ],
+                until: Until::Broken(0),
+                before: 0,
+            }],
+        }],
+        measured: 167,
+    },
+    Course {
+        slug: "zip",
+        name: "The zip",
+        class: Class::BloodMage,
+        line: "Hold the right button to cast the scythe at the far top, tap the left button to zip to it, then rake the post.",
+        start: (300, -900),
+        face: (1900, -700),
+        targets: &[
+            // Across the gap: the scythe cast at the far face, and a rake on
+            // the top it hauls her up onto.
+            of_wave(&[CAST_OUT], 1880, 500, -690, 0),
+            of_wave(&[RAKE], 1980, 500, -640, 0),
+            // Down and south: a sweep, then a rake.
+            of_wave(&[SWEPT], 1900, 40, -150, 1),
+            of_wave(&[RAKE], 1450, 40, 130, 1),
+        ],
+        sections: &[
+            Section {
+                at: (300, -900),
+                face: (1900, -700),
+                line: "Cast the scythe at the far top, zip to it and rake the post. If you fall, you go back to the start of this part.",
+                fails: &[Fail::Below(200)],
+                hints: &[
+                    Hint {
+                        name: "Cast the scythe, then tap the left button to zip",
+                        inputs: &[
+                            Glyph::Hold(Click::Right),
+                            Glyph::Then,
+                            Glyph::Click(Click::Left),
+                        ],
+                        until: Until::Reached {
+                            at: (1650, -700),
+                            within: 200,
+                        },
+                        before: 1,
+                    },
+                    Hint {
+                        name: "Press Space as you arrive",
+                        inputs: &[Glyph::Key("Space")],
+                        until: Until::Reached {
+                            at: (1900, -700),
+                            within: 250,
+                        },
+                        before: 1,
+                    },
+                ],
+            },
+            Section {
+                at: (1950, -700),
+                face: (1900, -150),
+                line: "Step off the top, sweep with the right button, then rake the post with the left.",
+                fails: &[],
+                hints: &[],
+            },
+        ],
+        measured: 276,
+    },
+    Course {
+        slug: "chain_jump",
+        name: "The jump from the chain",
+        class: Class::DualMage,
+        line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+        start: (-1000, -100),
+        face: (300, -500),
+        targets: &[
+            // Hop up onto the three metre top: dark, light, and one on it.
+            of_wave(&[DARK], 300, 420, -700, 0),
+            of_wave(&[LIGHT], 300, 520, -900, 0),
+            of_wave(&[LIGHT], 500, 300, -900, 0),
+            // Out over the far side: one hung in the air, past what a ride and
+            // a plain jump reach.
+            of_wave(&[DARK], 2750, 730, -1150, 1),
+        ],
+        sections: &[
+            Section {
+                at: (-1000, -100),
+                face: (300, -500),
+                line: "Jump and alternate the left and right buttons to hop up onto the low top.",
+                fails: &[],
+                hints: &[Hint {
+                    name: "Hop with the buttons in turn",
+                    inputs: &[
+                        Glyph::Click(Click::Left),
+                        Glyph::Then,
+                        Glyph::Click(Click::Right),
+                    ],
+                    until: Until::Reached {
+                        at: (300, -900),
+                        within: 300,
+                    },
+                    before: 0,
+                }],
+            },
+            Section {
+                at: (300, -900),
+                face: (2750, -1150),
+                line: "Ride the chain, jump as you arrive, then strike the post in the air. If you fall, you go back to the start of this part.",
+                fails: &[Fail::Below(200)],
+                hints: &[Hint {
+                    name: "Ride the chain, then jump as you arrive",
+                    inputs: &[
+                        Glyph::Hold(Click::Middle),
+                        Glyph::Then,
+                        Glyph::Window("Space", 12),
+                    ],
+                    until: Until::Broken(3),
+                    before: 3,
+                }],
+            },
+        ],
+        measured: 343,
     },
 ];

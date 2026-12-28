@@ -195,7 +195,7 @@ fn main() {
                 "{name:36}{}",
                 row.map(|c| format!("{:>10}", cell(c))).concat()
             );
-            if row.iter().any(|c| *c == Some(0)) && row.iter().any(|c| c.is_some_and(|n| n > 0)) {
+            if row.contains(&Some(0)) && row.iter().any(|c| c.is_some_and(|n| n > 0)) {
                 never.push(format!("{class:?} {name}"));
             }
         }

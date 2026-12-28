@@ -883,7 +883,7 @@ pub fn heavy_of(class: Class) -> u16 {
 fn ranged(class: Class) -> Fx {
     match class {
         Class::Elementalist => Fx::from_int(22),
-        Class::Champion => Fx::ZERO,
+        Class::Champion | Class::Recruit => Fx::ZERO,
         Class::Bulwark => Fx::from_int(9),
         Class::ShadowReaver => Fx::from_int(9),
         Class::BloodMage => Fx::from_int(12),
@@ -1209,8 +1209,8 @@ impl Tally for GaleTally {
         }
         // Its own counts, read at the end.
         let lore = &after.lore;
-        for c in 0..4 {
-            self.crashes[c] = fight::byte_of(lore, fight::word::CRASHES, c);
+        for (c, n) in self.crashes.iter_mut().enumerate().take(4) {
+            *n = fight::byte_of(lore, fight::word::CRASHES, c);
         }
         let carries = lore.word(fight::word::CARRIES);
         self.carries = carries & 0xFFFF;

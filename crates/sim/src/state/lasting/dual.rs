@@ -235,8 +235,8 @@ impl World {
                 }
             }
         }
-        for slot in 0..crate::monster::MAX_MONSTERS {
-            let Some(mut beast) = self.monsters[slot] else {
+        for held in self.monsters.iter_mut() {
+            let Some(mut beast) = *held else {
                 continue;
             };
             if !beast.alive()
@@ -250,7 +250,7 @@ impl World {
             if cursing {
                 dual::lay_curse(&mut beast.curse, &mut beast.curse_clock, owner, 1);
             }
-            self.monsters[slot] = Some(beast);
+            *held = Some(beast);
         }
         if effect.ticks_now() {
             let cut = self.gore_each(effect, 0, effect.pos, radius, Fx::ONE);

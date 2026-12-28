@@ -28,6 +28,9 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The camera pulls in as the eye nears the floor, not at an angle** (2026-12-27): "it doesn't pull in at 0 degrees
   but as the camera itself gets close to the floor. The intent is that the camera never is inside the floor, but it
   is still possible to look up." ON BRANCH `claude/world-engine`: [engine/camera.md](engine/camera.md).
+- **Code quality is isolation first, then self-documentation; stale prose is a bug; the core is an engine the game
+  is built on** (2026-12-27). The owner's words and what follows from them: [code-health.md](code-health.md).
+- **Someone owns operational efficiency, or everyone does** (2026-12-27): [code-health.md](code-health.md).
 - **Build by algorithm, then tune.** A place is filled by rules with knobs, as the great wood was,
   then adjusted. See [places](places.md).
 - **Many cheap throwaway ideas, tested, then cut.** "Throw a bunch of things at the wall, spawn
@@ -103,6 +106,41 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
 
+- **THE OBJECTIVE (2026-12-27): "We need the first hour of gameplay complete and tight, that is our objective right
+  now, and everything including and after the 'recruit...' is the first hour of gameplay."** What is paused is only
+  the intro scene, "as in everything before 'recruit, you're alive. Good'". "The class choice is after that, as is
+  the monster under the underfall that is part of gameplay."
+- **The recruit is its own class** (2026-12-27): "The recruit is its own class, otherwise this turns to spaghetti.
+  Code and concept need to be 1:1, and the game needs a proper system for changing one class to another (class
+  advancement is this, the progression is not arbitrary)."
+- **The game told in prose, both ways, so agents can judge feel without the owner** (2026-12-28). The fault: "neither
+  you nor the subagents have good sense for spatial problem solving ... a lot of time and iteration to rediscover
+  basic concepts like 'put it higher'. The courses canonical paths are pretty meh ... pauses and the use of two moves
+  where one would do"; on creatures "The AIs fixate on true details but miss the intuitive picture: is this about
+  right, what does the body plan say about the movement". The answer: "some intermediate layer, a prose to game
+  element transformer and the inverse". "The prose mode needs to have flags for various things being evaluated, among
+  them screen placements for things that are rendered ... evaluate how the screen looks at each moment in prose
+  without an image. We use sensible defaults and opt in or out flags". "True spatial distances also need to be in
+  play." "Your proposal is to offer a logic puzzle. That is good. I also need it to offer a novel ... A game is the
+  story its motion tells, moment to moment including the impact a move has ... That description is the feel, and a
+  tight loop without me in it, where I set the intent, you clarify the feel, then the AI can self correct ... on
+  every front: creatures, moves, story". The test: "some reason to believe that the 'how will it feel when someone
+  plays it' question will be in the affirmative". "It needs to be low token cost." STATE: [streams.md](streams.md).
+  The unit is the VERB, not pairs of moves: "Verbs are better, and the net of the verbs as a story is part of the
+  moment to moment feel. 'demanding', 'punishing', 'precise', 'interesting', 'basic', 'boring', 'engaging', etc.
+  Another part is the visuals: a jump over a pit feels different than a jump over the floor, even if both are a kill
+  plane. The third part is the world itself, what the geometry forces and allows, what the creatures forecast and
+  demand in response, and what the world does in response to you." A synthesis of the best outside writing on game
+  design, feel, storytelling and engagement is ORDERED ("distilled, recorded, and applied to our current rig
+  workstream. This is the time to get this right"), and anything in it broader than this stream is reported to the
+  owner "with a plan for how it plays into what we're doing".
+- **Refactoring is queued until there is real feedback** (2026-12-28): "Queue the refactoring. This is a moment to
+  incur some tech debt. Some of what we built may get scrapped, so let's get it live now and refactor after we get
+  real feedback". The queue is [code-health.md](code-health.md) "Hot spots"; new work still follows the standard.
+- **Room on the network for more classes** (2026-12-27): "Add a little extra room in the network for classes. It
+  will be needed when and if we tackle subclasses." OWED by the engine seat ([engine/open-work.md](engine/open-work.md)).
+- **The class is chosen at the top of the waterfall** (2026-12-27): "Yes I do want class choice at the top of the
+  waterfall".
 - **THE CURRENT GOAL (2026-12-27): the first hunt and the training courses, then playtest.** "let's get the first
   hunt and the first few training courses done ... then I think we can reasonably turn it loose for playtest to see
   how it lands, so we've got the intro to the classes and the first of the core cycle of the hunts in place."
@@ -127,9 +165,29 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The first hunt** is "the player's license to go explore"; its quarry is generated, "a generic
   and simple exemplar fight", with a few smaller ones of its kind around. The owner's pick of
   2026-12-27 is seed 33:5 ("between a dinosaur and a mantis").
+  Its look, in the owner's words: "looks better with the frill all the way around. It reads more triceratops";
+  the eyes "aren't on the frill"; the head "a little lower so the frill is vertical. This is a charging beast so
+  give it horns. Its shoulders are large but its hind legs are smaller, like a buffalo or something that digs,
+  implying it may (may) rear and slam too. Other than that, I think it looks fine for a first cut" (2026-12-28).
+  THE ORDER in that is two things only: tilt the head and frill down, and add horns. The shoulders and hind legs are
+  the owner describing the animal as it is, not a change: "All you were supposed to do was lower its head and frill,
+  as in tilt them down, and add horns ... It should have been one number tweak (head pitch) and a few minor
+  inclusions for horns. Should be fast. And no color change." (2026-12-28, after the coordinator briefed a rebuild.)
 - **Generated animals in open daylight** should lose the insect and spider forms, which "read
   strange" there and "feel repetitive more quickly"; a review to cluster like animals and add
   missing body types (lizards, crocodilians, moles) is owed "at some point" (2026-12-27).
+
+- **The owner played the Underfall and the climb (2026-12-28).** Works: "a sense of wonder and interest finding animals that
+  turn towards you"; the Champion's weapons reused solo; "little outposts of interest"; the climb "not too punishing but a
+  little sense of risk"; "a waterfall you see in the distance is a promise, not a pretty picture". OWED, their words:
+  monsters' "spacing doesn't feel natural ... a monster every couple of meters ... no species clusters"; "The shelves at
+  the start need to be made into more of a collapsed rubble pile per our proposed intro"; "introduce the bag system a
+  little better"; "I wasn't clear on how to get the morph"; seed pods need "a more obvious way to utilize them for someone
+  just touching the game"; "the hole of the waterfall is quite framy ... whole game slows down".
+- **Feel, fun, failure, juice, medals, the rig, the morph, what follows the first hour** (2026-12-28): RULED, on
+  its own page: **[intent/feel-and-fun.md](intent/feel-and-fun.md)**. **Creature modes** (rage, in heat, territorial, guarding young) are FLOATED: [roadmap](roadmap.md) 5.
+- **Structure jump** (2026-12-28): "pick what you think is right per the intent of teaching the player how to play the
+  class". Picked: she lands somewhere high, the target close by. **"Testing a finished course is fine"** (no route search).
 
 ## 6. What the player sees (see [first-hour](first-hour.md), [look-and-sound](look-and-sound.md))
 

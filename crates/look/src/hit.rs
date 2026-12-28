@@ -246,6 +246,7 @@ const KINDS: [&[u8]; 6] = [
 /// The kind of move `kind` of `class`. `bare`: a Novice's empty hands, which
 /// send the Champion's sword and hit like a fist.
 pub fn kind_of(class: Class, kind: u8, bare: bool) -> Kind {
+    let class = class.drawn_as();
     if bare {
         return Kind::Blunt;
     }
@@ -276,6 +277,7 @@ pub fn row_of(by: Option<(Class, u8, bool)>) -> usize {
     let Some((class, kind, bare)) = by else {
         return 0;
     };
+    let class = class.drawn_as();
     let blow = kind_of(class, kind, bare);
     if !DRAWN.contains(&blow) {
         return 0;

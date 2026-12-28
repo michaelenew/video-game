@@ -616,7 +616,7 @@ session on the machine. So:
 ./scripts/gate.sh
 ```
 
-`gate.sh` is format, every test (but the testers' tool's, `crates/play`, unless this
+A compiler or clippy warning fails the gate, so leave none. `gate.sh` is format, every test (but the testers' tool's, `crates/play`, unless this
 change touches `crates/play`, `eye`, `tend`, `hunt`, `regions` or `sound`, or `GATE_PLAY=1`: whoever merges runs
 `./scripts/test-all.py -p play`), lint, the browser build's type-check and the
 frame budgets, once each; its last line is PASS or FAIL. While working, run the

@@ -36,9 +36,8 @@ fn a_ground_effect_under_a_tall_body_meets_it_below_its_middle() {
         effect: Some(0),
     };
     let p = place(&w, 0, Some(by)).unwrap();
-    let fire = w.effects[0].take();
+    w.effects[0] = None;
     let crown = place(&w, 0, None).unwrap().at[1];
-    w.effects[0] = fire;
     let feet = under.y.to_f32_for_render();
     assert!(p.ground, "{p:?}");
     assert!(p.at[1] - feet < (crown - feet) * 0.5, "{p:?} under {crown}");

@@ -131,18 +131,8 @@ fn main() {
                     was[slot] = *now;
                 }
             };
-            let _ = hunt::play_card_dressed(
-                card,
-                None,
-                0,
-                class,
-                1,
-                18_000,
-                seed,
-                true,
-                Default::default(),
-                watch,
-            );
+            let _ =
+                hunt::play_card_dressed(card, None, 0, class, 1, 18_000, seed, true, None, watch);
         }
         for (kind, t) in tally.iter().enumerate().filter(|(_, t)| t.n > 0) {
             let of = t.n as f32;

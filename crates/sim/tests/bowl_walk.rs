@@ -46,7 +46,7 @@ fn world(who: Who) -> World {
         1,
     );
     if matches!(who, Who::Recruit) {
-        w.players[0].kit = sim::salvage::Carry::novice();
+        w.recruited(0);
     }
     w
 }

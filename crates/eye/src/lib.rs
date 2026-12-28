@@ -40,6 +40,10 @@ pub mod words;
 
 pub use distant::{Distant, distant, id_of_critter};
 
+/// The pinhole camera the picture is drawn from, for reading where a world
+/// point falls on it without drawing (`tell`'s narrator).
+pub use raster::Canvas;
+
 pub use scene::Label;
 pub use spells::Bright;
 

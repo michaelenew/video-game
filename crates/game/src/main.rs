@@ -282,6 +282,8 @@ fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
         opts.value(&format!("--p{}", i + 1))
             .and_then(parse_class)
             .or_else(|| (i == 0).then(|| chosen_tutorial(opts)).flatten())
+            // `--novice` (Play on the front screen): player one is a Recruit.
+            .or_else(|| (i == 0 && novice::wanted(opts)).then_some(sim::Class::Recruit))
             .unwrap_or(sim::class::ROTATION[0])
     });
     let played = chosen_players(opts) as usize;
@@ -4341,8 +4343,7 @@ fn setup(
         .collect();
     let forged_blade = meshes.add(fx::blade());
     let forged_point = meshes.add(fx::point());
-    for owner in 0..MAX_PLAYERS {
-        let stuff_handles = &per_seat[owner];
+    for (owner, stuff_handles) in per_seat.iter().enumerate().take(MAX_PLAYERS) {
         for weapon in 0..view::arms::WEAPONS {
             for piece in 0..view::arms::PIECES {
                 let (shape, made_of) = view::arms::MAKE[weapon][piece];
@@ -4916,7 +4917,7 @@ fn place_beams(sim: Res<Sim>, mut meshes: Query<(&BeamMesh, &mut Transform, &mut
             )
         });
         let shot = sim::state::hitbox(p).filter(|hb| {
-            !matches!(p.class, sim::Class::Champion | sim::Class::ShadowReaver)
+            !(p.class.uses_the_grid() || p.class == sim::Class::ShadowReaver)
                 && hb.is_a_beam()
                 && !orb_out(p)
                 && !swung
@@ -5348,6 +5349,8 @@ fn place_scythes(
 /// Like the scythe, **the renderer decides nothing about the reach**: the tip
 /// of the weapon out comes from the same `state::hitbox` the hit test reads,
 /// and the only things added here are where the hands and torso are drawn.
+// A Bevy system: each parameter is a resource or query the engine passes in.
+#[allow(clippy::too_many_arguments)]
 fn place_champion_arms(
     sim: Res<Sim>,
     inside: Res<InsideOwnHead>,
@@ -5633,7 +5636,7 @@ fn place_third_flare(
 /// running is the string's third.
 fn third_flare_size(p: &sim::state::Player) -> f32 {
     use sim::state::Action;
-    if p.class != sim::Class::Champion {
+    if !p.class.uses_the_grid() {
         return 0.0;
     }
     let third =
@@ -9007,11 +9010,11 @@ fn tick_sim(
         };
         // Once a class is taken at the top, a Novice's keys are over: the
         // morph is fed as it is without `--novice`.
-        let novice = sim.camp.is_some() && !sim.cur.players[0].kit.is_graduated();
-        let both = novice && sim.morph.is_some();
+        let recruit = sim.camp.is_some() && sim.cur.players[0].class == sim::Class::Recruit;
+        let both = recruit && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         let take = keys.just_pressed(KeyCode::KeyX) || novice_x || novice_take.is_some() || morph_x;
-        let salve = novice && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
+        let salve = recruit && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
         let me = sim.cur.players[0].pos;

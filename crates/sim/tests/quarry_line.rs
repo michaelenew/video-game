@@ -258,12 +258,8 @@ fn the_shake_finds_them_on_the_ridge_at_any_height() {
             for _ in 0..2 {
                 w.advance([Input::default(); 2]);
             }
-            for i in 0..2 {
-                assert_eq!(
-                    w.players[i].health < 1000,
-                    felt,
-                    "fighter {i}, jumps {jumps}"
-                );
+            for (i, p) in w.players.iter().enumerate().take(2) {
+                assert_eq!(p.health < 1000, felt, "fighter {i}, jumps {jumps}");
                 at_all += 1;
             }
         }

@@ -14,6 +14,7 @@ add the line.
 | Page | What it answers |
 | --- | --- |
 | [intent.md](intent.md) | What the owner wants and how they want it built, in their words, newest ruling winning. |
+| [intent/feel-and-fun.md](intent/feel-and-fun.md) | **What makes this game good to play, as the owner ruled it (2026-12-28):** what the game is for, failure, commitment, juice, the numbers, medals, creatures' warnings, what the prose rig must do. Read before designing anything a player touches; the evidence is [`docs/design/feel-and-engagement.md`](../design/feel-and-engagement.md), which opens with where the game applies it and where it is weak. |
 | [streams.md](streams.md) | Which streams of work are open, who holds each, their state, what waits on the owner. |
 | [MAINTAINING.md](MAINTAINING.md) | How every agent keeps this index true: what to edit before each commit, how to write an entry, what to do when git reports a conflict here. |
 
@@ -23,6 +24,7 @@ add the line.
 | --- | --- |
 | [coordinating.md](coordinating.md) | How to take the coordinator's seat from nothing: what to read, what the seat decides, how leads and workers are used, how to talk to the owner. |
 | [roadmap.md](roadmap.md) | What comes next: agreed and ordered, owed, proposed, floated but not decided, parked. |
+| [code-health.md](code-health.md) | The owner's standard for code (isolation, self-documentation, an engine under the game), who owns operational efficiency, measured check times, and the hot spots owed a clean-up. |
 | [documents.md](documents.md) | Every document in the repository with its state, and the traps in them. |
 | [operations.md](operations.md) | How work is run and checked: every script, the checks before a push and before `main`, the blind-playtest rig, the leads and their branches. |
 

@@ -20,7 +20,7 @@
 use sim::arena::ArenaId;
 use sim::{Class, Fx, Input, V3, World, valley};
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -28,7 +28,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     w
 }
 
@@ -44,7 +44,7 @@ fn cm(v: Fx) -> i32 {
 /// of `step` each way), in four directions; the ones that end hanging from
 /// an edge a push into its wall does not climb: `(x, z, tier, y)` of each.
 fn hangs(xs: (i32, i32), zs: (i32, i32), step: (usize, usize)) -> (u32, Vec<(i32, i32, i32, i32)>) {
-    let mut w = novice();
+    let mut w = recruit();
     // Nobody else in it: the Brackenmaw on its loop is a third of a frame
     // and no part of the question.
     w.monsters = [None; sim::monster::MAX_MONSTERS];
@@ -141,7 +141,7 @@ fn nobody_hangs_from_the_heaps() {
 /// the edge (-24.76, 11.36, 64.02) for as long as it was left. It lands now.
 #[test]
 fn the_walk_that_hung_a_blind_walker_lands() {
-    let mut w = novice();
+    let mut w = recruit();
     let o = w.map_origin();
     let p = &mut w.players[0];
     p.pos = V3::new(m(-3096).sub(o.x), m(1810).sub(o.y), m(5850).sub(o.z));
@@ -165,7 +165,7 @@ fn the_walk_that_hung_a_blind_walker_lands() {
 /// none ends still holding an edge after being pushed into it.
 #[test]
 fn nothing_hangs_under_the_perch_by_the_heap() {
-    let mut w = novice();
+    let mut w = recruit();
     let o = w.map_origin();
     let (tx, tz) = (8907, 6974);
     let (mut walks, mut stuck) = (0, Vec::new());

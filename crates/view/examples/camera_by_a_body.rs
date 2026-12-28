@@ -11,7 +11,7 @@ use view::camera::{CameraRig, RigConfig, Surroundings};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let kind: usize = args.first().and_then(|k| k.parse().ok()).unwrap_or(63);
+    let kind: usize = args.first().and_then(|k| k.parse().ok()).unwrap_or(25);
     let gap: f32 = args.get(1).and_then(|k| k.parse().ok()).unwrap_or(2.0);
     // 100 and up is a creature of the herd, by species number.
     if kind >= 100 {

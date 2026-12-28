@@ -374,7 +374,7 @@ pub fn emit_volume_swings(sim: Res<Sim>, mut emits: ResMut<Emits>) {
     let same_frame = sim.prev.map_origin() == sim.cur.map_origin();
     for owner in 0..sim::state::MAX_PLAYERS {
         let p = &sim.cur.players[owner];
-        if p.class == sim::Class::Champion {
+        if p.class.uses_the_grid() {
             continue;
         }
         let Some((kind, glow)) = view::trail::strike(p, alpha) else {

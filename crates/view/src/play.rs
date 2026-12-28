@@ -934,7 +934,9 @@ pub fn move_clip(class: Class, slot: u8) -> Clip {
     // weapon-by-stance grid. A slot a class does not have falls back to its
     // special.
     let slot = slot.min(sim::moves::slots(class) as u8 - 1);
-    match (class, slot) {
+    match (class.drawn_as(), slot) {
+        // `drawn_as` never returns it: the Champion's clips are its own.
+        (Class::Recruit, _) => Clip::ChampionSword,
         (Class::Bulwark, 0) => Clip::BulwarkPoke,
         (Class::Bulwark, 1) => Clip::BulwarkCommitted,
         (Class::Bulwark, 2) => Clip::BulwarkSpecial,

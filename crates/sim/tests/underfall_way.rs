@@ -16,11 +16,15 @@ fn bodies() -> Vec<(Class, bool)> {
     out
 }
 
-fn name((class, novice): (Class, bool)) -> &'static str {
-    if novice { "Novice" } else { class.name() }
+fn name((class, recruit): (Class, bool)) -> &'static str {
+    if recruit {
+        Class::Recruit.name()
+    } else {
+        class.name()
+    }
 }
 
-fn world((class, novice): (Class, bool)) -> World {
+fn world((class, recruit): (Class, bool)) -> World {
     let mut w = World::arrive(
         [class, Class::Champion],
         valley::Journey::default(),
@@ -28,8 +32,8 @@ fn world((class, novice): (Class, bool)) -> World {
         None,
         1,
     );
-    if novice {
-        w.players[0].kit = sim::salvage::Carry::novice();
+    if recruit {
+        w.recruited(0);
     }
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w
@@ -827,14 +831,14 @@ fn walk_off(w: &mut World, who: (Class, bool), from: V3, to: V3) -> Result<i32, 
                     f(b.z) - 640.0
                 );
             }
-            return Ok((full - pl.health) as i32);
+            return Ok(full - pl.health);
         }
     }
     let pl = &w.players[0];
     if pl.ledge.is_some() {
         Err(format!("left hanging at {:?}", pl.pos))
     } else if !fell {
-        Ok((full - pl.health).max(0) as i32)
+        Ok((full - pl.health).max(0))
     } else {
         Err(format!("still falling at {:?}", pl.pos))
     }

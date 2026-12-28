@@ -25,7 +25,7 @@ asks for" as changed by "challenge courses"). The step list is [plan.md](../worl
 | 1. Climb out of the pit | BUILT | No person's timed climb of the newest layout is recorded (state not verified). |
 | 2. Class choice at a camp at the top, all clicks at once | PAUSED, ON BRANCH `origin/claude/world-systems-choice` (2026-12-26, courses came first) | Re-land it; it lacks the long checks, a film and close looks: `docs/world/first-hour/choice-status.md` on that branch. |
 | 3. Appear at the camp under the city wall, with no journey | OWED (the camp is BUILT) | Nothing joins the choice to the camp; arrival by road is not built ([harrow plan](../world/first-hour/harrow/README.md)). |
-| 4. Courses: four basic and a fifth per class | BUILT, except four fifth courses ON BRANCH `claude/world-systems-fifths` | [first-hour/courses.md](first-hour/courses.md). More courses per class "in time". Nobody has played one by hand. |
+| 4. Courses: four basic and a fifth per class | BUILT, except four fifth courses ON BRANCH `claude/world-systems-fifths` | [first-hour/courses.md](first-hour/courses.md). More courses per class: ten PROPOSED to fill the gaps in [course-coverage](first-hour/course-coverage.md), none built, waiting on the owner. Nobody has played one by hand. |
 | 5. One small first hunt | OWED; outline ON BRANCH `claude/world-first-hunt` | A generated quarry with a few smaller ones of its kind; owner picked body seed 33:5 (2026-12-27). See [first-hunt.md](creatures/first-hunt.md). |
 | 6. After the hunt | NOT PLANNED | The hunt is the "license to go explore"; no page says what the player then does, or how the ten minutes of the plan become an hour. |
 
@@ -36,8 +36,9 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 ## 3. Owed: agreed or asked for by the owner, no order
 
 - **The creature moves under the earth as the player crosses the Underfall** (the owner, 2026-12-27; NOT BUILT in
-  the Underfall; NEXT after the first hunt and the courses: "another piece we need to bring in after the first hunt
-  and courses are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
+  the Underfall; part of the first hour, which is the objective: "the monster under the underfall that is part of gameplay";
+  in order after the first hunt and the courses: "another piece we need to bring in after the first hunt and courses
+  are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
   through carved new hills into the terrain". The parts exist behind developer switches for the paused intro
   (`--quarry`, `--heave`: [first-hour/intro-scene.md](first-hour/intro-scene.md)); nothing places them in the
   Underfall, and what is built cracks ground into plates along a fixed line, it does not raise a new hill.
@@ -69,6 +70,26 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 | The Underfall loads in "a second or two" | Owner (quoted 2026-12-27) | OWED. Smaller mends and a one-page proposal: [load-at-build-time.md](../world/engine-wip/load-at-build-time.md) |
 | Older requests: water creatures, a cave made by simulation, animals' marks, day and night, a morph that feels alive, the rig taking intent | Owner 2026-12-19 and 20 | Mostly OWED: [backlog table](roadmap/proposals.md#the-owners-backlog) |
 | Housekeeping: screenshot tool install fix, worktree cleanup, a warm-up measure | Rig | OWED. [streams.md](streams.md) |
+
+- **From the owner's play of the Underfall, 2026-12-28** ([intent](intent.md) section 5): species clusters in place of an
+  animal every few metres; the start's shelves as a collapsed rubble pile; the bag introduced better; how to get the
+  morph made clear; the seed pods made obvious to a new player; the slow frames coming up through the waterfall's hole.
+  NOT STARTED.
+
+- **From the owner's answer to the research, 2026-12-28** ([intent/feel-and-fun.md](intent/feel-and-fun.md)): OWED:
+  a scoped plan for every row of "Broader than the rig stream" ("All your additions have a place"); the morph
+  made hard to miss, fed with a visible step each time and a close look as it changes, no egg needed, egg prose
+  removed, trophies-before-eggs fixed; species clusters and rubble at the wake ledges in the Underfall; the rig:
+  spot checks (several readers, one narration, the same right answer), downtime and exploration told, numbers
+  for fair and punishing, calibration against the owner's ratings and against published figures for other
+  games; a second research pass (juice per action, failure and optional rewards, calibration figures, the
+  schools reduced to fewer principles): RUNNING 2026-12-28.
+- **Backlog from the same answer**: eggs placed in the Underfall and the long-term feeding of morphs; a rented
+  machine with a real graphics card for profiling ("me profiling isn't going to scale"); the waterfall hole's
+  slow frames ("a hard edge for the backlog"; the Engine lead's unbuilt mend: far surfaces cast no shadows
+  while the fighter is above); trees poking through the Underfall's ceiling and other continuity holes.
+- **After the first hour is polished** (the owner, 2026-12-28): the first cut of the abilities system, the intro
+  cutscene with all it needs, and abilities working well between players, together.
 
 ## 4. Proposed, waiting on the owner's decision
 
@@ -106,6 +127,9 @@ course); they are not repeated here.
 | The progression model itself (sidegrades, gear with an early ceiling, or new parts of the character) | open | [intent](../design/intent.md) §4, [parked.md](../design/parked.md) |
 | Shared world change ("many players' actions affect the next expansion"); a living, changing world | 2026-12-23 | [intent.md](intent.md) §3 |
 
+- **Creature modes** (rage, in heat, territorial, guarding young): a binary change of state that changes the fight in
+  kind and stays intelligible. The owner, 2026-12-28: "a binary change that qualitatively means 'more fighty' but changes the fight in a way that is more than just a dial ... on some creatures or all ... as long as we keep it intelligible."
+
 ## 6. Parked, paused or ruled out
 
 | What | State, and why | Pointer |
@@ -116,3 +140,4 @@ course); they are not repeated here.
 | Hearth and the valley as the place to build on | SCRAP (2026-12-26): "Hearth sucks" | [places.md](places.md) |
 | Thrown debris on hits | Ruled out 2026-12-25: the owner found it ugly | [hits](../world/hits/README.md) |
 | Sizing any movement section to the Bulwark | Ruled out (2026-10-20); "not a real class" | `CLAUDE.md` |
+- **Refactoring the hot spots** (one declaration per knob, a course declared in one place, moves per class): QUEUED until after the playtest's feedback, by the owner 2026-12-28; the list is [code-health.md](code-health.md). Includes: the Recruit shares the Champion's `Forms` for its grid state (the fix is a grid state both own, `Mechanic::Bare`) and the mantis habit code keys on the Champion's class number: [plan](../world/first-hour/class-advancement.md).

@@ -256,8 +256,8 @@ fn every_mover_against_the_brackenmaw() {
 fn it_can_be_beaten_on_the_shore() {
     use hunt::shore::{End, SHE, hunt};
     for (who, kit) in [
-        ("the Champion", sim::salvage::Carry::NONE),
-        ("a bare-handed Novice", sim::salvage::Carry::novice()),
+        ("the Champion", None),
+        ("a bare-handed Recruit", Some(sim::salvage::Carry::NONE)),
     ] {
         let won = (1..=16u32)
             .filter(|seed| {

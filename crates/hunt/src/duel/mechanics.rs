@@ -229,7 +229,7 @@ impl Duelist {
                 bias
             }
             Class::DualMage => dual_bias(me, t.kind),
-            Class::Champion => 100,
+            Class::Champion | Class::Recruit => 100,
         }
     }
 

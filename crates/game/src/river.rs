@@ -203,8 +203,11 @@ fn course() -> Vec<Station> {
     course_of(&tables().0, crate::storey::FLOOR)
 }
 
+/// One table of the river, and how deep its bed is.
+type RiverTable<'a> = (&'a [(i32, i32, i32, i32)], i32);
+
 /// A course through `reaches`, their beds' heights over `floor`.
-fn course_of(reaches: &[(&[(i32, i32, i32, i32)], i32)], floor: f32) -> Vec<Station> {
+fn course_of(reaches: &[RiverTable], floor: f32) -> Vec<Station> {
     let mut knots: Vec<Station> = Vec::new();
     for &(reach, deep) in reaches {
         for &(x, z, bed, half) in reach {

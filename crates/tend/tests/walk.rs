@@ -225,7 +225,7 @@ fn hunted_it_hides_where_the_creature_cannot_see_stays_and_comes_back() {
             out = Some(f);
         }
     }
-    let out = out.expect("it comes out") as i32;
+    let out = out.expect("it comes out");
     assert!(out >= t::heel_caution(), "no beat of caution: {out}");
     assert_eq!(walker.mood, Mood::Safe);
     assert!(

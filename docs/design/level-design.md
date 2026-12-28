@@ -4,6 +4,8 @@ status: standard -- the owner's, from play, 2026-11-02
 
 # Level design -- the standard every place is built to
 
+> **Why these rules hold, and what the owner has ruled about feel, failure and fun** (2026-12-28): [`docs/context/intent/feel-and-fun.md`](../context/intent/feel-and-fun.md), with the evidence in [`feel-and-engagement.md`](feel-and-engagement.md). A place is judged against both.
+
 What a place has to be before anybody is asked to load it. Written after
 the opening's first blockout ([opening.md](opening.md)) reached the owner
 with a camera that jumped, walls cut away round the fighter, a cramped climb

@@ -11,7 +11,7 @@ use sim::arena::ArenaId;
 use sim::underfall::course::{self, Stand};
 use sim::{Class, Fx, Input, V3, World, valley};
 
-fn novice() -> World {
+fn recruit() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
         valley::Journey::default(),
@@ -19,7 +19,7 @@ fn novice() -> World {
         None,
         1,
     );
-    w.players[0].kit = sim::salvage::Carry::novice();
+    w.recruited(0);
     // The Brackenmaw on its loop is no part of the question.
     w.monsters = [None; sim::monster::MAX_MONSTERS];
     w
@@ -98,7 +98,7 @@ const STUMBLE: i32 = 250;
 pub fn fall_off(k: usize, dir: usize, run: bool) -> Landing {
     let c = course::course();
     let s = c.stands[c.line[k]];
-    let mut w = novice();
+    let mut w = recruit();
     let o = w.map_origin();
     let ang = Fx::ratio(dir as i32, DIRS as i32);
     let (sn, cs) = (sim::fixed::sin_turns(ang), sim::fixed::cos_turns(ang));
@@ -311,7 +311,7 @@ fn water_map() {
     if std::env::var("LINE_MAP").is_err() {
         return;
     }
-    let w = novice();
+    let w = recruit();
     let g = w.terrain();
     let o = w.map_origin();
     let (x0, x1, z0, z1) = (-4000, 4400, 51000, 61000);
@@ -512,7 +512,7 @@ fn the_dead() {
     let all = all();
     let mut v: Vec<&Landing> = all.iter().filter(|l| l.dead || l.lost >= 150).collect();
     v.sort_by_key(|l| (l.at.2 / 300, l.at.0 / 300));
-    let w = novice();
+    let w = recruit();
     let g = w.terrain();
     let o = w.map_origin();
     for l in v
