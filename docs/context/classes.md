@@ -90,6 +90,8 @@ it (below). A seventh, the **Recruit**, exists as a class that nothing starts as
 | `cargo run -p hunt --bin targets` | every challenge course run by a scripted player, good and hunter's times |
 | `cargo run -p hunt --bin replay` | judges a fight a person played and saved with `Y`; [replays.md](../design/replays.md) |
 | `./crates/web/build-sandbox.sh` | a self-contained page with hitboxes and frame stepping |
+| `crates/tell/src/verbs.rs` `sheet(class)`, `Sheet::to_text` (the CLI subcommand `tell verbs <class>` is wired by the narrator's worker) | **The verb sheet**: about a dozen lines a class (one move, or a chain the owner names), each measured by running the real simulation on open flat ground: flat metres, height, seconds to settle and to act again, the state it leaves her in, what it spends, which verbs can follow. Generated, never typed. ON BRANCH (the rig lead's `claude/world-rig` line), 2026-12-28; `crates/tell/tests/sheet.rs` |
+| `crates/tell/src/stretch.rs` `stretches`, `Stretch::compare`, `surroundings` | Cuts a run into stretches (beat to beat), states each need in numbers, and writes one sentence setting what she did against the quickest verb on the sheet; `surroundings` says what is under and around her (pit, floor, ledge, wall, roof, kill plane). ON BRANCH, 2026-12-28 |
 
 `CLASS-1` to `CLASS-5` in [review.md](../design/review.md) are open findings of classes against
 creatures (measured 2026-10-01, before most kit rewrites, so re-measure before acting).

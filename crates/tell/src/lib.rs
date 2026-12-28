@@ -2,3 +2,5 @@
 
 pub mod body;
 pub mod narrate;
+pub mod stretch;
+pub mod verbs;
