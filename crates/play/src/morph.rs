@@ -299,7 +299,7 @@ impl Session {
         let parts = self
             .parts_lying()
             .into_iter()
-            .filter_map(|(i, at)| Some((item_name(i), at, false)));
+            .map(|(i, at)| (item_name(i), at, false));
         let pieces = sim::wreck::ground(&self.w)
             .into_iter()
             .map(|(pc, at)| (pc.name().to_string(), at, true));
