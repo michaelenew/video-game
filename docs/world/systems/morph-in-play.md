@@ -10,7 +10,18 @@ names the one new thing in at most three words (`meal::what_changed`, `morph_pop
 (the Engine seat's; no camera code was written), a full-screen vignette (refused: it would blind a mid-fight player), the
 callout anchored at the morph's screen position (it is fixed near the top of the screen), egg prose in the valley's `--range`
 manual entries (the valley's egg-and-bag mechanic is left alone). Found while building: the game drew a ball for the world's
-morph, never a creature, because `heel.rs` skipped seats with a world morph. The rest of this page is the plan as written.
+morph, never a creature, because `heel.rs` skipped seats with a world morph. 
+**Second pass, 2026-12-28 (it did not read in the dusk):** the young one now stands at least knee high (0.6 m,
+`meal::KNEE`) and is lit from inside in electric magenta (`meal::PET`, `[1.0, 0.1, 0.75]`): the Underfall is teal and
+green land, blue crystals, a periwinkle sky, gold for what can be taken, the pod's peach-coral and pale pink birds, and
+magenta is none of them and is the opposite of the grass. The ring and the column are the same magenta, bright for the 0.6 s
+of the pop; the callout is projected over the morph's head, outlined, and clamped inside the screen. Stills from the play
+camera, in [morph-in-play/](morph-in-play/): `sheet_waking_and_meals.jpg` (2x2) and `1_waking.jpg`, `2_first_meal.jpg`,
+`3_second_meal.jpg`, `4_third_meal.jpg`. **No fifth-meal still**: in three runs the feeding stopped after two or three meals
+(the morph hides or the key press is refused; not diagnosed). The Recruit's body is not in the play camera's frame in any
+still, which was not changed (no camera work).
+
+The rest of this page is the plan as written.
 
 # Morph: from the start, no egg, one clear step a feeding (read-only research)
 
