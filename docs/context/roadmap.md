@@ -143,4 +143,4 @@ course); they are not repeated here.
 | Sizing any movement section to the Bulwark | Ruled out (2026-10-20); "not a real class" | `CLAUDE.md` |
 - **Refactoring the hot spots** (one declaration per knob, a course declared in one place, moves per class): QUEUED until after the playtest's feedback, by the owner 2026-12-28; the list is [code-health.md](code-health.md). Includes: the Recruit shares the Champion's `Forms` for its grid state (the fix is a grid state both own, `Mechanic::Bare`) and the mantis habit code keys on the Champion's class number: [plan](../world/first-hour/class-advancement.md).
 
-- **Owner 2026-12-28 (later): a mark where any move touches any surface**, as water splashes do now; and **measure sparse saving** (one saved state, longer replay) against today's save-every-frame before deciding anything. Both QUEUED; words in `intent/feel-and-fun.md` section 8.
+- **Owner 2026-12-28 (later): a mark where any move touches any surface**, as water splashes do now; and **measure sparse saving** (one saved state, longer replay) against today's save-every-frame before deciding anything. Both QUEUED; words in `intent/late-december.md`.
