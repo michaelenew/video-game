@@ -538,10 +538,17 @@ impl Brain {
             return None;
         }
         let shake = me.kind_at(MoveKind::Shake)?;
+        // (`nearest` is the truth, the flat distance to the nearest fighter
+        // from its middle; what it believes lags a glance behind.)
+        let afar = nearest.is_some_and(|d| d.sub(self.extent.nose) > tuning::first_rouse_range());
         if self.base & OWES == 0 {
             let was = i32::from(self.base & 0x1f) * max / 31;
             let lost = Fx::from_int(was - health);
-            if lost < Fx::from_int(max).mul(tuning::first_rouse_share()) {
+            // **The rest belongs to whoever stood the charge**: a blow from
+            // afar, any blow, ends it; near, it takes the share.
+            let enough = lost >= Fx::from_int(max).mul(tuning::first_rouse_share());
+            let from_afar = afar && was - health > 0;
+            if !enough && !from_afar {
                 return None;
             }
             self.base |= OWES;
@@ -557,13 +564,8 @@ impl Brain {
             }
             None => (V3::ZERO, Fx::ZERO),
         };
-        // **Hurt from afar, it spits at once**: beyond `FirstRouseRange` of
-        // whoever it believes is there it does not stand to announce
-        // itself; the Shake is for what is near enough to be charged or
-        // slammed.
-        // (`nearest` is the truth, the flat distance to the nearest fighter\n        // from its middle; what it believes lags a glance behind.)
-        let afar = nearest.is_some_and(|d| d.sub(self.extent.nose) > tuning::first_rouse_range());
-        // The announcement first.
+        // The announcement first, for what is near: the Shake. Far off it
+        // does not stand to announce itself: it turns to them, and goes.
         if self.last != Some(shake) && !afar {
             let keep = std::mem::take(&mut self.spent);
             let choice = self.commit(me, shake, rel, bearing, now);
@@ -585,28 +587,38 @@ impl Brain {
                 && dist.add(fx(1, 2)) >= r.near)
                 .then_some(k)
         };
-        // Roused from afar with its back to them, it turns to face them
-        // first (and stands through it), then spits.
-        if afar
-            && let Some(k) = me.kind_at(MoveKind::SpikeSpray)
-            && let Some(r) = self.readings[k]
-            && r.damaging
-            && dist <= r.beyond
-            && !self.in_lane(r.lane, rel, bearing)
-        {
-            let turn = if bearing > Fx::ZERO {
-                Fx::ONE
-            } else {
-                Fx::ONE.neg()
-            };
-            return Some(Choice::Go {
-                share: Fx::ZERO,
-                turn,
-            });
+        // Roused from afar with its back to them it turns to face them
+        // first (a visible turn, and it stands through it), then closes with
+        // the charge -- warned by its lane as ever -- or, where a charge
+        // cannot reach them, spits.
+        if afar {
+            for (kind, far) in [
+                (MoveKind::Charge, Some(tuning::first_charge_length())),
+                (MoveKind::SpikeSpray, None),
+            ] {
+                if let Some(k) = me.kind_at(kind)
+                    && let Some(r) = self.readings[k]
+                    && r.damaging
+                    && dist <= far.unwrap_or(r.beyond)
+                {
+                    if self.in_lane(r.lane, rel, bearing) {
+                        break;
+                    }
+                    let turn = if bearing > Fx::ZERO {
+                        Fx::ONE
+                    } else {
+                        Fx::ONE.neg()
+                    };
+                    return Some(Choice::Go {
+                        share: Fx::ZERO,
+                        turn,
+                    });
+                }
+            }
         }
         self.base = share(health);
         let answer = afar
-            .then(|| lands(self, MoveKind::SpikeSpray, None))
+            .then(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
             .flatten()
             .or_else(|| lands(self, MoveKind::RearSlam, None))
             .or_else(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
