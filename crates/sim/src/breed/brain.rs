@@ -508,10 +508,17 @@ impl Brain {
     /// it changes: the rest it was in is cut short by nothing but that. `None`
     /// is "think as usual". The baseline is the health it had when it last was
     /// not spent, kept in [`Lean::base`].
-    pub fn rouse(&mut self, me: &Actor, now: i32, health: i32, max: i32) -> Option<Choice> {
+    pub fn rouse(
+        &mut self,
+        me: &Actor,
+        now: i32,
+        health: i32,
+        max: i32,
+        nearest: Option<Fx>,
+    ) -> Option<Choice> {
         const OWES: u8 = 0x80;
         const ANSWERING: u8 = 0x40;
-        let share = |h: i32| ((h.max(0) * 63 + max / 2) / max.max(1)).clamp(1, 63) as u8;
+        let share = |h: i32| ((h.max(0) * 31 + max / 2) / max.max(1)).clamp(1, 31) as u8;
         // The answer in hand: it stands through its blows (`World::flinch`
         // reads [`Lean::steady`]) until the move is over, and then it is
         // what it was.
@@ -532,7 +539,7 @@ impl Brain {
         }
         let shake = me.kind_at(MoveKind::Shake)?;
         if self.base & OWES == 0 {
-            let was = i32::from(self.base & 0x3f) * max / 63;
+            let was = i32::from(self.base & 0x1f) * max / 31;
             let lost = Fx::from_int(was - health);
             if lost < Fx::from_int(max).mul(tuning::first_rouse_share()) {
                 return None;
@@ -550,16 +557,24 @@ impl Brain {
             }
             None => (V3::ZERO, Fx::ZERO),
         };
+        // **Hurt from afar, it spits at once**: beyond `FirstRouseRange` of
+        // whoever it believes is there it does not stand to announce
+        // itself; the Shake is for what is near enough to be charged or
+        // slammed.
+        // (`nearest` is the truth, the flat distance to the nearest fighter\n        // from its middle; what it believes lags a glance behind.)
+        let afar = nearest.is_some_and(|d| d.sub(self.extent.nose) > tuning::first_rouse_range());
         // The announcement first.
-        if self.last != Some(shake) {
+        if self.last != Some(shake) && !afar {
             let keep = std::mem::take(&mut self.spent);
             let choice = self.commit(me, shake, rel, bearing, now);
             self.spent = keep;
             return Some(choice);
         }
         // Then the answer, once, and the ordinary rest after it.
-        self.base = share(health);
-        target?;
+        if target.is_none() {
+            self.base = share(health);
+            return None;
+        }
         let dist = self.outside(rel);
         let lands = |brain: &Brain, kind: MoveKind, far: Option<Fx>| {
             let k = me.kind_at(kind)?;
@@ -570,7 +585,30 @@ impl Brain {
                 && dist.add(fx(1, 2)) >= r.near)
                 .then_some(k)
         };
-        let answer = lands(self, MoveKind::RearSlam, None)
+        // Roused from afar with its back to them, it turns to face them
+        // first (and stands through it), then spits.
+        if afar
+            && let Some(k) = me.kind_at(MoveKind::SpikeSpray)
+            && let Some(r) = self.readings[k]
+            && r.damaging
+            && dist <= r.beyond
+            && !self.in_lane(r.lane, rel, bearing)
+        {
+            let turn = if bearing > Fx::ZERO {
+                Fx::ONE
+            } else {
+                Fx::ONE.neg()
+            };
+            return Some(Choice::Go {
+                share: Fx::ZERO,
+                turn,
+            });
+        }
+        self.base = share(health);
+        let answer = afar
+            .then(|| lands(self, MoveKind::SpikeSpray, None))
+            .flatten()
+            .or_else(|| lands(self, MoveKind::RearSlam, None))
             .or_else(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
             .or_else(|| lands(self, MoveKind::SpikeSpray, None));
         let choice = answer.map(|k| self.commit(me, k, rel, bearing, now));
@@ -1377,7 +1415,7 @@ pub struct Lean {
     /// 7: which way round a rock it is going ([`super::girth::Round`]).
     pub flags: u8,
     /// The first hunt's animal only: bits 0 to 5, its health as it stood when
-    /// its last move was over (63rds of its whole); bit 7, roused, and owes
+    /// its last move was over (31sts of its whole); bit 7, roused, and owes
     /// its answer; bit 6, answering ([`Brain::rouse`]). Nought for every other.
     pub base: u8,
     /// How its chase is going ([`crate::pursuit`]): nought for none.

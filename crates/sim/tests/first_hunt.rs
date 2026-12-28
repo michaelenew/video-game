@@ -282,7 +282,7 @@ fn it_stands_spent_after_each_move() {
     let (mut ended, mut gaps, mut was_flashing) = (None, Vec::new(), false);
     for _ in 0..6000 {
         w.players[0].health = 1000;
-        let at = animal(&w).expect("awake").pos().add(w.map_origin());
+        let at = body_at(&w);
         stand(&mut w, f(at.x), f(at.z) + 3.0);
         w.advance([Input::default(); 2]);
         let flashing = animal(&w).is_some_and(|l| l.act == 3);
@@ -663,15 +663,33 @@ fn spent_after_charge() -> World {
     panic!("it never charged");
 }
 
+/// Where its body really is (mid-move the record's place is where the move
+/// began), in map coordinates.
+fn body_at(w: &World) -> V3 {
+    let ground = w.terrain();
+    w.bred
+        .body_of(FIRST_HUNT, w.frame as i32, w.map_origin(), &ground, false)
+        .expect("awake")
+        .pos()
+        .add(w.map_origin())
+}
+
 /// Hurt it `share` of its health, then watch `frames`: which moves it begins.
-fn begun_after(w: &mut World, hurt: i32, frames: i32) -> Vec<usize> {
-    let (x, z) = mark();
+fn begun_after(w: &mut World, hurt: i32, frames: i32, off: f32) -> Vec<usize> {
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    // Stood where it will be hurt from long enough to have been seen there.
+    for _ in 0..40 {
+        w.players[0].health = 3000;
+        let at = body_at(w);
+        stand(w, f(at.x), f(at.z) + off);
+        w.advance([Input::default(); 2]);
+    }
     w.bred.hurt(slot, hurt);
     let (mut began, mut was) = (Vec::new(), None);
     for _ in 0..frames {
         w.players[0].health = 3000;
-        stand(w, x, z + 14.0);
+        let at = body_at(w);
+        stand(w, f(at.x), f(at.z) + off);
         w.advance([Input::default(); 2]);
         let l = animal(w).expect("awake");
         let now = (l.act == 3).then_some((l.index, l.act_a));
@@ -707,16 +725,16 @@ fn it_rouses_only_when_hurt_enough_and_shakes_first() {
         .collect();
     // Not enough: nothing is begun through the rest, though it is hurt.
     let mut w = spent_after_charge();
-    let quiet = begun_after(&mut w, small, 200);
+    let quiet = begun_after(&mut w, small, 200, 3.0);
     assert!(
         !quiet.contains(&shake),
         "roused short of the share: {quiet:?}"
     );
     // Enough over two blows in one rest: it shakes, and then answers.
     let mut w = spent_after_charge();
-    let mut moves_begun = begun_after(&mut w, small, 20);
-    moves_begun.extend(begun_after(&mut w, small, 5));
-    moves_begun.extend(begun_after(&mut w, 10, 300));
+    let mut moves_begun = begun_after(&mut w, small, 20, 3.0);
+    moves_begun.extend(begun_after(&mut w, small, 5, 3.0));
+    moves_begun.extend(begun_after(&mut w, 10, 300, 3.0));
     let first = moves_begun
         .iter()
         .position(|&m| m == shake)
@@ -774,11 +792,11 @@ fn a_roused_animal_is_not_interrupted() {
     let mut w = spent_after_charge();
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
     w.bred.hurt(slot, share + 20);
-    let (x, z) = mark();
     let (mut began, mut was, mut stunned) = (Vec::new(), None, false);
     for _ in 0..400 {
         w.players[0].health = 3000;
-        stand(&mut w, x, z + 14.0);
+        let at = animal(&w).expect("awake").pos().add(w.map_origin());
+        stand(&mut w, f(at.x), f(at.z) + 3.0);
         w.advance([Input::default(); 2]);
         let l = animal(&w).expect("awake");
         // Every frame, a blow that would flinch it, and health put back.
@@ -833,4 +851,26 @@ fn a_fall_says_why_once() {
     }
     assert_eq!(told, 1, "told {told} times");
     assert!(said.contains("purple lane"), "{said}");
+}
+
+/// **Hurt from afar, it spits at once** (`FirstRouseRange`): roused with the
+/// fighter further off than that, it does not shake first; it answers.
+#[test]
+fn hurt_from_afar_it_spits_without_shaking() {
+    let full = world::health_of(FIRST_HUNT);
+    let share = Fx::from_int(full).mul(tuning::first_rouse_share()).to_int();
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let at = |k: MoveKind| {
+        moves[..n]
+            .iter()
+            .position(|m| m.is_some_and(|m| m.kind == k))
+    };
+    let shake = at(MoveKind::Shake).expect("a shake");
+    let mut w = spent_after_charge();
+    let began = begun_after(&mut w, share + 20, 400, 9.0);
+    assert!(
+        !began.contains(&shake),
+        "it shook for somebody 9 m off: {began:?}"
+    );
+    assert!(!began.is_empty(), "it never answered: {began:?}");
 }

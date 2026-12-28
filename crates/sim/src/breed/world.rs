@@ -2041,6 +2041,10 @@ impl Pool {
                 n += 1;
             }
             let subjects = &mine[..n];
+            let nearest = fighters
+                .iter()
+                .map(|f| crate::math::wide_flat_dist(f.at, l.pos()))
+                .min();
             let top = if kind == homes::FIRST_HUNT {
                 health_of(kind)
             } else {
@@ -2095,7 +2099,10 @@ impl Pool {
                     Choice::Stand
                 } else {
                     let roused = (l.kind as usize == homes::FIRST_HUNT)
-                        .then(|| k.brain.rouse(&k.actor, now, i32::from(l.health), top))
+                        .then(|| {
+                            k.brain
+                                .rouse(&k.actor, now, i32::from(l.health), top, nearest)
+                        })
                         .flatten();
                     let choice = match roused {
                         Some(c) => c,
