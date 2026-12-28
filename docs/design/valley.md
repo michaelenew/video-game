@@ -16,14 +16,16 @@ rules), `crates/sim/src/arena/{hearth,ring,mouth,bank,shelves,pinewood,saddle}.r
 `crates/sim/src/valley/{ranges,sight}.rs` (the creatures on the land), and
 `crates/game/src/{valley,sighted}.rs` (what is drawn and said).*
 
-**The valley is where the game starts.** `cargo run -p game` puts both
-players in Hearth's square. `--versus` is the proving ground as it always
+**The valley is under the front screen's More**, and is a parts bin rather than
+the base for new work (the owner, 2026-12-26). `cargo run -p game -- --valley`
+puts both players in Hearth's square; a run with no settings opens the front
+screen, whose Play is the Underfall. `--versus` is the proving ground as it always
 was; `--hunt <creature>` and `--arena <name>` start what they always
 started. In the browser the query string does the same (`?versus`).
 
 | Key or flag | What it does |
 | --- | --- |
-| *(nothing)* | Start in Hearth |
+| `--valley` | Start in Hearth |
 | `V` | Back to Hearth from anywhere, both of you, with the journey kept |
 | `--dev` | Also shows how much of the map is loaded, under the place's name |
 | `--versus` | Start in the proving ground instead |

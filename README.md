@@ -13,7 +13,9 @@ to update and play. The [release](https://github.com/michaelenew/video-game/rele
 says what to click past the first time; `.github/workflows/launcher.yml` keeps it
 current with `scripts/`.
 
-Run it with `cargo run -p game`; `cargo run -p game -- --help` lists everything
+Run it with `cargo run -p game`: with no settings it opens a front screen, where Play is a recruit
+in the Underfall, and Courses, Hunts, Versus, friends' rooms, the valley and Settings are the other
+entries; `cargo run -p game -- --help` lists everything
 you can type. `--hunt` starts a hunt (`--hunt <creature>` for any creature that
 is built, in its own arena, and `H` / `Shift+H` switch in game; a creature's
 second mode is `--hunt <creature>-<mode>`, as `--hunt hornback-escort` is the

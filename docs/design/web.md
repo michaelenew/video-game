@@ -565,7 +565,8 @@ with the mouse facing the way your fighter stands.
 - **The brokers still see who is talking.** A sealed room hides what the notes
   say, not that two network addresses connected to a broker at the same time.
   And the link is the key: whoever has it can join.
-- **Rooms are two players.** A third visitor waits until one of the two leaves.
+- **A room holds what its link says** (`players=`, up to four): people come and go, and one past the
+  size is told it is full ([versus.md](versus.md) §6).
 - **A desktop and a browser on one home network: expected to work, not yet
   seen to.** Chrome hides a page's local address behind a `.local` name that a
   desktop cannot look up, so the connection rests on the page reaching the

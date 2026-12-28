@@ -737,6 +737,8 @@ pub fn place(
     mut coats: ResMut<Coats>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkinMaterial>>,
+    boom: Res<crate::beast::Boom>,
+    mut cut: Local<Vec<bool>>,
     mut worn: Local<[Option<StoneTell>; LIVE]>,
     mut kept: Local<Bodies>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
@@ -850,7 +852,10 @@ pub fn place(
                 .map_or(0, |s| s.parts.len());
             // A grown body arriving for the kind hides its boxes, resting
             // or not.
-            let grown = herd.draws(l.kind as usize) as usize * 2 * MAX_PARTS;
+            let grown = (herd.draws(l.kind as usize) && !crate::bredskin::arm_through(&l, &boom))
+                as usize
+                * 2
+                * MAX_PARTS;
             (
                 l,
                 origin,
@@ -885,11 +890,37 @@ pub fn place(
             }
         }
     }
+    cut.resize(MOST_DRAWN * MAX_PARTS, false);
     for (piece, mut transform, mut visible, mut mesh, mut material) in pieces.iter_mut() {
         let Piece(body, part) = *piece;
+        let at = body * MAX_PARTS + part;
+        // **Drawn away where the camera's arm runs through it**, so a body
+        // beside the fighter does not fill the screen between the eye and them
+        // (the owner's close-range camera). Not the gland, which is the
+        // flash's warning, and not a part this frame did not put anywhere
+        // unless the arm has moved on it.
+        let through = |t: &Transform| {
+            boom.cuts(
+                t.translation,
+                t.rotation * Vec3::X,
+                t.rotation * Vec3::Y,
+                t.scale,
+            ) && !boxes[body].0[part.min(MAX_PARTS - 1)]
+                .name
+                .starts_with("gland")
+        };
         if !moved[body] {
+            // Not put anywhere afresh: only the arm can have changed.
+            if cut[at] && !through(&transform) {
+                *visible = Visibility::Inherited;
+                cut[at] = false;
+            } else if !cut[at] && *visible == Visibility::Inherited && through(&transform) {
+                *visible = Visibility::Hidden;
+                cut[at] = true;
+            }
             continue;
         }
+        cut[at] = false;
         let Some(live) = shown[body].as_ref().filter(|_| part < boxes[body].1) else {
             if *visible != Visibility::Hidden {
                 *visible = Visibility::Hidden;
@@ -911,7 +942,10 @@ pub fn place(
         let kind = (live.kind as usize).min(ALL - 1);
         // A grown body stands in for every box but the stone's
         // (`crate::bredskin`).
-        if herd.draws(kind) && !b.name.starts_with("look.stone.") {
+        if herd.draws(kind)
+            && !crate::bredskin::arm_through(live, &boom)
+            && !b.name.starts_with("look.stone.")
+        {
             *visible = Visibility::Hidden;
             continue;
         }
@@ -948,6 +982,10 @@ pub fn place(
             coats.plain[kind].clone()
         };
         *visible = Visibility::Inherited;
+        if through(&transform) {
+            *visible = Visibility::Hidden;
+            cut[at] = true;
+        }
     }
     // Two eyes on the head of each creature that stands as one body.
     for (eye, mut transform, mut visible, mut material) in eyes.iter_mut() {

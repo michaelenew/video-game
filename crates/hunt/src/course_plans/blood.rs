@@ -43,7 +43,6 @@ const M: u16 = Input::W | Input::MIDDLE;
 const R: u16 = Input::W | Input::RIGHT;
 const UP: u16 = Input::W | Input::SPACE;
 const LH: u16 = Input::LEFT;
-const MH: u16 = Input::MIDDLE;
 const RH: u16 = Input::RIGHT;
 
 const CLAW: [super::Step; 23] = [

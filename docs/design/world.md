@@ -5,6 +5,9 @@ decided: 2026-09-30
 built: 2026-10-01 (W0), 2026-10-01 (W1, W2)
 ---
 
+> **SUPERSEDED IN PART (2026-12-26):** the world being built is in [plans/world-engagement.md](plans/world-engagement.md);
+> the valley described here is a parts bin, not the base for new work.
+
 *2026-10-22: in the valley as built, the creatures are no longer in rooms off
 the road: plain-ground ones are ranges beside it, odd-ground arenas are
 stations on jump sections, and the Highlands are gone (the Ridgeback is met on

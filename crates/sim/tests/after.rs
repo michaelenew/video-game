@@ -287,7 +287,7 @@ fn a_sentinel_watches_less_with_the_hunter_dead_or_resting() {
     let frames = 6000;
     let abroad = sentinel_watch(|_| {}, frames);
     let dead = sentinel_watch(kill, frames);
-    let denned = sentinel_watch(|w| resting(w), frames);
+    let denned = sentinel_watch(resting, frames);
     println!(
         "head up {:.0}% of {frames} frames abroad, {:.0}% dead, {:.0}% with the hunter resting",
         abroad * 100.0,

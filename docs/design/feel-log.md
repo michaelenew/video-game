@@ -12057,3 +12057,12 @@ line left than it needs to pull up in from a full run (13 m). Held by
 `an_iron_in_it_at_the_end_of_its_line_it_stands_and_fights`.
 Not done: what an iron is worth to a crew once it has pulled up there; its wind
 does not tire while it stands.
+
+## 2026-12-26 — Marks are a small fixed number, and the true link says "!"
+**Changed** A spent mark adds 14 and the fifth 42 to the finisher (it was a multiple of the hit, x4 full), and the true link 1.2x to 1.3x, shown "!"; one running total, the player's own, at the top. The owner: "Go with 14, truly small. More than double damage is material, plus the eventual utility of powering abilities makes it quite strong still."
+The owner chose small fixed marks (14, the fifth 42) so as not to "over-incentivize going for the most damaging finisher every time"; the marks' worth is to come from powering abilities. The feel property that a full cash-in is the biggest hit in the game is removed.
+
+## 2026-12-27 — A five is reachable in 10 of 12 bouts, not every one
+**Changed** `reaver_battery` R1 asked a five in every one of twelve 60 s bouts against each mover; it asks it in at least 10 of 12, and at least one five in all, per mover. Marks are real damage since 0f6b66a6 (14 each, the fifth 42), so a round can end with four on him.
+**Found** Bout twelve against the Champion: three rounds, the bot wins each; he died at frame 1,340 with at most four marks (220 health left at the third, 180 at the fourth), and again near 3,300 with three. On the line the same seed had a five in its second round. 11 of 12 bouts and 35 fives in all still have one. The bot and the owner's numbers are unchanged.
+**Ruling** The coordinator's, pending the owner.

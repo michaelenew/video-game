@@ -43,8 +43,6 @@ pub fn script(slug: &str) -> Option<&'static [super::Step]> {
 
 use sim::input::Input as In;
 
-const AHEAD: [i32; 3] = [3000, 100, 0];
-
 /// **The cut**: cut, shadow ahead, dash to it, jump out, dive, cut, drive up,
 /// shadow ahead again, dash, cut.
 const CUT: [super::Step; 19] = [
@@ -138,4 +136,60 @@ const MARKS: [super::Step; 20] = [
     super::Step(30, 0, [1726, 100, 1017]),
     super::Step(1, 0, [1726, 100, 1017]),
     super::Step(1, 0, [1726, 100, 1017]),
+];
+
+/// **The gauntlet's**, a script a part, each from where its send-back puts
+/// her. A part begun by a send-back is the same script again.
+pub fn parts(section: u8) -> Option<&'static [super::Step]> {
+    match section {
+        0 => Some(&GAUNTLET_ONE),
+        1 => Some(&GAUNTLET_TWO),
+        2 => Some(&GAUNTLET_THREE),
+        _ => None,
+    }
+}
+
+const GAUNTLET_ONE: [super::Step; 10] = [
+    super::Step(20, 0, [1713, 100, -3535]),
+    super::Step(30, In::LEFT, [1713, 100, -3535]),
+    super::Step(30, In::RIGHT, [-1619, 0, 418]),
+    super::Step(7, In::SHIFT | In::W, [-1619, 100, 418]),
+    super::Step(8, In::SPACE | In::W, [1713, 100, 3214]),
+    super::Step(20, In::LEFT, [-49, 0, 1736]),
+    super::Step(30, 0, [1713, 100, 3214]),
+    super::Step(30, In::LEFT, [1713, 100, 3214]),
+    super::Step(50, In::SPACE | In::LEFT, [1713, 100, -1556]),
+    super::Step(60, 0, [1713, 100, -1556]),
+];
+
+const GAUNTLET_TWO: [super::Step; 9] = [
+    super::Step(64, 0, [-300, 100, 0]),
+    super::Step(30, In::RIGHT, [-450, 0, -150]),
+    super::Step(30, 0, [-450, 100, -150]),
+    super::Step(8, In::SHIFT | In::W, [-450, 100, -150]),
+    super::Step(30, 0, [-100, 100, -450]),
+    super::Step(30, In::MIDDLE, [-100, 90, -450]),
+    super::Step(30, 0, [-250, 340, -420]),
+    super::Step(30, In::SPACE | In::MIDDLE, [-250, 340, -420]),
+    super::Step(60, 0, [300, 100, -850]),
+];
+
+const GAUNTLET_THREE: [super::Step; 17] = [
+    super::Step(64, 0, [400, 100, 300]),
+    super::Step(30, In::RIGHT, [400, 0, 250]),
+    super::Step(30, 0, [400, 100, 250]),
+    super::Step(8, In::SHIFT | In::W, [400, 100, 250]),
+    super::Step(30, 0, [500, 90, 290]),
+    super::Step(36, In::MIDDLE, [500, 90, 290]),
+    super::Step(36, In::MIDDLE, [500, 90, 290]),
+    super::Step(36, In::LEFT, [500, 90, 290]),
+    super::Step(4, 0, [1350, 0, -450]),
+    super::Step(30, In::RIGHT, [1350, 0, -450]),
+    super::Step(30, 0, [1350, 100, -450]),
+    super::Step(7, In::SHIFT | In::W, [1350, 100, -450]),
+    super::Step(8, In::SPACE | In::W, [1500, 100, -600]),
+    super::Step(20, In::LEFT, [1500, 0, -600]),
+    super::Step(36, 0, [1650, 500, -650]),
+    super::Step(50, In::SPACE | In::LEFT, [1650, 500, -650]),
+    super::Step(60, 0, [1650, 500, -650]),
 ];

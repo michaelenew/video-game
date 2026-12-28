@@ -132,21 +132,19 @@ fn main() {
         // her swings -- beside the rest of her numbers because the cash-in is
         // a multiplier on moves listed below. See `sim::shadow`.
         if class == sim::class::Class::ShadowReaver {
-            let full = sim::shadow::cash_multiple(t::mark_cap());
-            let curve: Vec<String> = (1..=t::mark_cap())
-                .map(|m| format!("x{}", hundredths(sim::shadow::cash_multiple(m))))
-                .collect();
+            let full = sim::shadow::cash_bonus(t::mark_cap());
             let swings: Vec<String> = sim::moves::table(class)
                 .iter()
                 .enumerate()
                 .filter(|(slot, m)| sim::moves::reaver::cashes(*slot as u8) && m.damage > 0)
-                .map(|(_, m)| format!("{} {}", m.name, Fx::from_int(m.damage).mul(full).to_int()))
+                .map(|(_, m)| format!("{} {}", m.name, m.damage))
                 .collect();
             println!(
-                "  tally: cap {}, one fades every {}f  |  her finishers cash it, {} a mark; full: {}, and staggers {}f",
+                "  tally: cap {}, one fades every {}f  |  her finishers spend it: {} a mark and {} the fifth ({full} for a full one) on top of {}, and staggers {}f",
                 t::mark_cap(),
                 t::mark_fade(),
-                curve.join(" "),
+                t::mark_worth(),
+                t::mark_fifth(),
                 swings.join(", "),
                 t::cash_stagger(),
             );

@@ -9,9 +9,9 @@ I actually adore the system the more I think through it because it can
 highlight things like slight damage boosts and gives a visual indicator for
 slight timing differences."
 
-**Being built (Systems, `claude/world-systems-special`):** the Champion's
-true link, 1.2 to 1.3 times and a "!"; the Reaver's marks one number each,
-the fifth a "!" worth more.
+**Built (2026-12-27):** the Champion's true link with a "!", and the Reaver's
+marks one number each, the fifth a "!" worth more. The Elementalist's "!" is on
+hold ([streams](../../context/streams.md)).
 
 ## Proposed by the coordinator; none built until the owner chooses
 

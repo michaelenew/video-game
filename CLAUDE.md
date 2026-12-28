@@ -1,8 +1,48 @@
 # Working in this repository
 
-Read [`docs/design/README.md`](docs/design/README.md) first — it is the map. The
-design documents are the specification; the code is meant to match them, and
-when it does not, one of the two is wrong and both get fixed.
+## The context index: read it first, keep it true in every commit
+
+**Start at [`docs/context/README.md`](docs/context/README.md).** It is the one
+shared statement of what is true about this project: what is built and where,
+every open stream of work and its state, what the owner wants in their own
+words, what is planned, and what used to be true. One line and a pointer per
+thing, each page one level deeper. The project is far too large to hold in one
+head, and the cost of not looking is asking for work that is already done. It
+is written so that any agent can take any seat, the coordinator's included
+([`docs/context/coordinating.md`](docs/context/coordinating.md)).
+
+**Every agent that works in this repository does these, unasked** (the owner,
+2026-12-27: "self-perpetuating by any agent that touches this repo"):
+
+1. **Before you search for, design or build anything, look it up there**, and
+   point others at what exists rather than asking them to find it.
+2. **Before each commit, update the index in that same commit:**
+   - you built, finished, changed, paused or removed something others will use
+     (a feature, tool, generator, test, place, creature, flag): its line on
+     the subject page, with its state;
+   - you learned something that would have saved time (a trap, "this already
+     exists", "this document is stale"): one line where the next reader looks;
+   - the owner gave direction on what or how we build:
+     `docs/context/intent.md`, with the date and their words;
+   - a stream started, paused, merged or finished, or a question for the
+     owner was raised or settled: `docs/context/streams.md`;
+   - something was agreed for later or dropped: `docs/context/roadmap.md`.
+3. **The index says what is true now:** change the line, do not append a
+   second. One or two lines, a state, a pointer.
+4. **A git conflict inside `docs/context/` means two threads diverged on a
+   truth.** Never keep both sides and never take one unread: find which is
+   true now, write that, and say in your report what had diverged.
+5. Run `python3 scripts/check-context.py` (the gate runs it): it fails on a
+   pointer that leads nowhere.
+
+The whole procedure, with how to write an entry, is
+[`docs/context/MAINTAINING.md`](docs/context/MAINTAINING.md). A change that
+should have touched the index and did not is sent back. (The blind
+playtesters are the one exception: they read nothing.)
+
+Then read [`docs/design/README.md`](docs/design/README.md) — it is the map of
+the design. The design documents are the specification; the code is meant to
+match them, and when it does not, one of the two is wrong and both get fixed.
 
 ## Building a place, a creature or anything broad: the standards
 
@@ -174,7 +214,7 @@ The full specification is [`docs/design/aiming.md`](docs/design/aiming.md).
 
 ## The valley is one map: ask the terrain, never walk a table
 
-Since 2026-10-09 the valley is one map of eighteen places
+Since 2026-10-09 the valley is one map of some forty places
 ([`docs/design/atlas.md`](docs/design/atlas.md)), indexed in 16 m tiles by
 [`crates/sim/src/atlas.rs`](crates/sim/src/atlas.rs). **Any question about
 the ground goes through `arena::Terrain`** -- `World::terrain()`, or
@@ -264,10 +304,10 @@ promises (`Stage::ways`) is walked by every mover in `tests/versus.rs`.
 
 ## Bred creatures are two halves: a record in the snapshot, a body outside it
 
-The Underfall's dozen (`crates/sim/src/breed/world.rs`,
+The bred creatures, the Underfall's 33 kinds and the Great Wood's (`crates/sim/src/breed/world.rs`,
 [`docs/world/creatures/generator/into-the-world.md`](docs/world/creatures/generator/into-the-world.md))
-are in the `World` as **four `Live` records and a bit per kind that has died (a
-`u64`) -- 448 bytes, `World::bred`, under the engine lead's 512 B ceiling** -- and
+are in the `World` as **four `Live` records, a bit per kind that has died, their
+wounds and two carcasses -- `World::bred`, at most the engine lead's 512 B ceiling** -- and
 a dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
 has no position to shift. **The four awake are the four nearest a fighter**
 (`Pool::tend`); a swarm is one record drawn as many (`world::swarm_of`). The derived half (the `Actor`, 31 KB, and the lean
@@ -576,7 +616,7 @@ session on the machine. So:
 ./scripts/gate.sh
 ```
 
-`gate.sh` is format, every test (but the testers' tool's, `crates/play`, unless this
+A compiler or clippy warning fails the gate, so leave none. `gate.sh` is format, every test (but the testers' tool's, `crates/play`, unless this
 change touches `crates/play`, `eye`, `tend`, `hunt`, `regions` or `sound`, or `GATE_PLAY=1`: whoever merges runs
 `./scripts/test-all.py -p play`), lint, the browser build's type-check and the
 frame budgets, once each; its last line is PASS or FAIL. While working, run the

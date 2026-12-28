@@ -1,5 +1,5 @@
 ---
-status: design note, nothing built; the spike that decides it is named in section 7 and is not written
+status: design note; the Meadow (`crates/sim/src/meadow.rs`) was built after it, how closely it follows this is not verified
 started: 2026-12-07
 scope: the MIDDLE TIER only (animals further than about 150 m from every fighter), designed against the Underfall's herd. Animals fighting each other, far-tier persistence and more than one hunt at once are out of this slice (plan 3d lists them; they come after).
 reads: docs/design/plans/world-engagement.md 3d; docs/world/engine-wip/manylives/ (facts, design A, design B, critique); docs/world/budgets/frame.md

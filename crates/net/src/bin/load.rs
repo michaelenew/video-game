@@ -95,7 +95,7 @@ fn town(n: usize, gap: i32) -> World {
     // Together, a row; apart, a grid of three by three, from the town's
     // south-west so every point is on the map at up to 450 m.
     let (x0, z0) = if gap > 50 { (-300, -450) } else { (0, 0) };
-    for i in 0..n {
+    for (i, p) in w.players.iter_mut().enumerate().take(n) {
         let (cx, cz) = if gap > 50 {
             ((i % 3) as i32 * gap, (i / 3) as i32 * gap)
         } else {
@@ -104,7 +104,7 @@ fn town(n: usize, gap: i32) -> World {
         let x = origin.x.add(Fx::from_int(x0 + cx));
         let z = origin.z.add(Fx::from_int(z0 + cz));
         let up = V3::new(x, Fx::from_int(1000), z);
-        w.players[i].pos = V3::new(x, ground.floor_below(up), z);
+        p.pos = V3::new(x, ground.floor_below(up), z);
     }
     w
 }

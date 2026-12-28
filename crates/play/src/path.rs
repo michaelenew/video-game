@@ -1609,12 +1609,9 @@ mod tests {
         assert!(!keep.is_empty(), "a creature to keep from: {me:?}");
         // Tops to land on are looked for round the fighter on rings out to 9 m,
         // so with the hunter 18 m off some of them are inside the margin.
-        let spots = candidates(
-            &w,
-            goal,
-            &Opts::walk(&w, goal.add(w.map_origin())),
-            &mut f32::INFINITY,
-        );
+        let spots = candidates(&w, goal, &Opts::walk(&w, goal.add(w.map_origin())), &mut {
+            f32::INFINITY
+        });
         assert!(spots.len() > 3, "tops to try");
         for (at, _) in spots {
             assert!(
@@ -1692,7 +1689,7 @@ mod tests {
             let mut o = Opts::walk(&w, goal.add(w.map_origin()));
             for rise in [o.rise, 4.0] {
                 o.rise = rise;
-                for (there, gap) in candidates(&w, goal, &o, &mut f32::INFINITY) {
+                for (there, gap) in candidates(&w, goal, &o, &mut { f32::INFINITY }) {
                     let legs = legs_to(&w, there, gap, rise > 2.0);
                     for full in [100_000, 260, 90, 35] {
                         let (mut one, mut all) = (full, full);

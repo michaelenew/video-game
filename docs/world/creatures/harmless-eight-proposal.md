@@ -1,6 +1,6 @@
 # The eight harmless animals of the cavern: a proposal (2026-12-24)
 
-**Nothing here is built. It waits for the owner's yes.** Eight of the cavern's 33 animals are no danger to anybody
+**Partly built** (2026-12-24: the mites and the lone curious scavengers eat what is killed; the rest not verified). Eight of the cavern's 33 animals are no danger to anybody
 ([hunts-2026-12-24-people.md](hunts-2026-12-24-people.md)). Harmless is not the fault. The question is what makes meeting each one worth something.
 
 ![The eight, as the boxes a blow is tested against, 20 m and 5 m from the eye; the dark bar is a 1.8 m person](harmless-eight-sheet.png)

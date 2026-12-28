@@ -1,6 +1,6 @@
 # The front door: a landing screen, a menu you can go back in, and a smaller HUD
 
-**A plan, 2026-12-23. Nothing is built, and nothing here is settled: the look and the flow are the owner's.** The owner's words are in
+**The plan of 2026-12-23. The front screen is built** ([built/](built/README.md), `crates/game/src/front.rs`); "today" below means 2026-12-23. The look and the flow are the owner's. The owner's words are in
 [`world-engagement.md`](../../design/plans/world-engagement.md), "2026-12-23 (later): the front door". What exists today, in pictures:
 [`today/`](today/README.md); every way in, from the code: [`today/ways-in.md`](today/ways-in.md).
 

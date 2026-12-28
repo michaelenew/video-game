@@ -1,6 +1,6 @@
-//! **Bred creatures in the world** (the Underfall's kinds: a dozen in the first
-//! slice, [`KINDS`] since round four; the Great Wood's [`WOOD_KINDS`] since round five,
-//! in the same pool: [`kinds_of`] says which place's rows may wake).
+//! **Bred creatures in the world** (the Underfall's [`KINDS`] kinds and the
+//! Great Wood's [`WOOD_KINDS`], in the same pool: [`kinds_of`] says which
+//! place's rows may wake).
 //!
 //! A bred creature is two halves, and only one of them is state:
 //!
@@ -13,11 +13,12 @@
 //!   ([`warm`]), and rebuilt only if a knob moves. A frame never builds it and
 //!   never allocates; **a rollback cannot tell whether it was warm**, because
 //!   every field of it a step reads is overwritten from the record first.
-//! - **The state half** is a [`Live`] record, 108 bytes: where it stands, its
+//! - **The state half** is a [`Live`] record: where it stands, its
 //!   health, the move it is in, and the brain's [`Lean`] state -- three glances
 //!   and a few words. The world holds four of them ([`LIVE`]) and a bit per
-//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), and two bits a kind
-//!   for the wounds they went to rest with ([`Pool::wounds`], two words): 464 bytes in all.
+//!   kind for the ones that are dead ([`Pool::slain`], a `u64`), two bits a kind
+//!   for the wounds they went to rest with ([`Pool::wounds`], two words) and
+//!   [`CARCASSES`] carcasses: under the 512 B ceiling (`tests/bred_world.rs`).
 //!
 //! **Asleep and awake** go by the Meadow's rule at its smallest. A creature that
 //! is not live is **dormant**, and dormant it is nothing but its row in
@@ -42,8 +43,8 @@
 //! glances, not thirty-two, and glances no oftener than every
 //! `ceil(15 / 2)` frames (so one a reaction old is always in the ring); it does
 //! not keep how often it has thrown each move. A creature's hits on a fighter
-//! go through the same `apply_hit` a species' do; a fighter's **melee blows**
-//! hit it, and its other abilities (effects, bolts, gusts) do not yet.
+//! go through the same `apply_hit` a species' do; a fighter's blows and
+//! abilities reach it through [`Pool::hurt`] (`tests/bred_abilities.rs`).
 
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
@@ -1785,6 +1786,8 @@ impl Pool {
     /// sense, decide, move and throw. `fighters` are those in the fight, alive
     /// (their `at` is where they stand); `map_origin` is the world's, so a
     /// creature's home is the table's map point in the world's coordinates.
+    // The frame's inputs, borrowed apart from the world that owns this pool.
+    #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,
         now: i32,
@@ -2502,7 +2505,7 @@ pub fn swarm_of(l: &Live) -> Option<super::swarm::SwarmRecord> {
         swims: genome_of(l.kind as usize).form.medium != super::Medium::Land,
         note: if herd { l.dist } else { 0 },
         herd,
-        flies: super::swarm::winged(&genome_of(l.kind as usize)),
+        flies: super::swarm::winged(genome_of(l.kind as usize)),
         his: l.facing(),
     })?;
     if !herd {

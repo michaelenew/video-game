@@ -5,6 +5,9 @@ supersedes: the input map, the air row and the "Fissure has no button" state of 
 sources: kits/elementalist.md, controls.md, exploration/0001–0004, docs/archive/combat-design/elementalist-skills.md
 ---
 
+> **SUPERSEDED IN PART (2026-10-09):** her inputs are three clicks; see [kits/elementalist.md](kits/elementalist.md)
+> §"On three clicks", which wins where the two differ.
+
 # Elementalist — v2: space into damage
 
 **Identity.** Terrain author, as before. What v2 adds is the payoff for authoring it well:

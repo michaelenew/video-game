@@ -44,7 +44,7 @@ use crate::species::SpeciesId;
 use crate::stones::{self, Field};
 use crate::tuning as t;
 use crate::water;
-use strikes::{EffectReach, FighterReach};
+use strikes::{EffectReach, FighterReach, Owes};
 
 /// **Fighter slots in a world** (2026-10-26): eight, the fight the open
 /// world is sized for (exploration 0029, NET-2: tens in a world, eight to a
@@ -7622,11 +7622,10 @@ impl World {
         let timed = effect.age < effect.vise_slam().saturating_add(t::vise_pin());
         if timed {
             held |= effect.banked & vise::CRITTER != 0;
-            for i in 0..MAX_PLAYERS {
-                let p = self.players[i];
+            for (i, q) in self.players.iter_mut().enumerate() {
+                let p = *q;
                 let alone = std::array::from_fn::<_, 1, _>(|_| Some(*effect));
                 if p.health > 0 && vise::pins(&alone, i, p.pos) {
-                    let q = &mut self.players[i];
                     // The root's own slow (`tuning::root_slow`), and nothing
                     // carries them off while the fingers have them.
                     q.slow(2, t::root_slow());
@@ -7635,14 +7634,13 @@ impl World {
                 }
             }
         }
-        for slot in 0..MAX_MONSTERS {
+        for (slot, beast) in self.monsters.iter().enumerate() {
             if effect.banked & vise::beast_bit(slot) != 0 {
-                held |= self.monsters[slot].is_some_and(|b| b.alive() && b.rooted > 0);
+                held |= beast.is_some_and(|b| b.alive() && b.rooted > 0);
             }
         }
-        for slot in 0..crate::breed::world::LIVE {
+        for (slot, &l) in self.bred.live.iter().enumerate() {
             if effect.banked & vise::bred_bit(slot) != 0 {
-                let l = self.bred.live[slot];
                 held |= l.alive()
                     && if crate::breed::quarry::is(&l) {
                         crate::breed::quarry::Tail::of(&l).doing()
@@ -7809,10 +7807,7 @@ impl World {
             if by != QUARRY {
                 continue;
             }
-            for slot in 0..MAX_MONSTERS {
-                let Some(beast) = self.monsters[slot].as_mut() else {
-                    continue;
-                };
+            for beast in self.monsters.iter_mut().flatten() {
                 if beast.alive()
                     && matches!(beast.doing, Doing::Active { .. })
                     && beast.reaches(p.pos, p.hurt_height(), t::body_radius())
@@ -15019,6 +15014,10 @@ fn hash_monster(h: &mut Fnv, slot: usize, m: &crate::monster::Monster) {
     h.write_u32(m.rooted as u32);
     h.write_u32(m.marks as u32);
     h.write_u32(m.mark_clock as u32);
+    // Only while marks are going off.
+    if m.cashed_for != 0 {
+        h.write_u32(u32::from(m.cashed) | u32::from(m.cashed_for) << 8);
+    }
     // A bleed on a creature, since 2026-10-09: only when there is
     // one, so a hunt nobody bled hashes as it always did.
     if m.bleeding != 0 {
@@ -16040,19 +16039,9 @@ fn cash_the_tally(
         return false;
     }
     // **Each finisher cashes differently** (2026-12-15, 0040). The Reave and
-    // the Plunge spend the lot for the burst. Gallows pays a share of the
-    // bonus and leaves some of the tally on him: the drive up carries it.
+    // the Plunge spend the lot. Gallows leaves some of the tally on him: the
+    // drive up carries it. A spent mark adds the same whichever spent it.
     let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
-    let multiple = if gallows {
-        Fx::ONE.add(
-            shadow::cash_multiple(marks)
-                .sub(Fx::ONE)
-                .mul(t::gallows_pays()),
-        )
-    } else {
-        shadow::cash_multiple(marks)
-    };
-    hit.damage = Fx::from_int(hit.damage).mul(multiple).to_int();
     let kept = if gallows {
         (marks as i32 * t::gallows_keeps() / 100) as u8
     } else {
@@ -16061,7 +16050,7 @@ fn cash_the_tally(
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
-    players[defender].cashed = marks - kept;
+    players[defender].cashed = shadow::cashed(marks - kept, attacker);
     players[defender].cashed_for = shadow::PICTURE_FOR;
     shadow::full_tally(marks)
 }
@@ -16370,6 +16359,25 @@ impl World {
             // tail because it is the same kind of thing: a count on the victim
             // that whatever set it refreshes, and that runs down otherwise.
             shadow::fade_mark(p, cashed);
+        }
+        self.marks_go_off();
+    }
+
+    /// **A spent mark going off**: her damage, on the body it was spent on,
+    /// on a fighter and on a creature. Nothing else of a blow: it was spent,
+    /// so no guard stops it.
+    fn marks_go_off(&mut self) {
+        for p in self.players.iter_mut() {
+            if let Some(mark) = shadow::going_off(p.cashed, p.cashed_for) {
+                p.wound(shadow::mark_adds(mark));
+            }
+        }
+        for beast in self.monsters.iter_mut().flatten() {
+            beast.cashed_for = beast.cashed_for.saturating_sub(1);
+            if let Some(mark) = shadow::going_off(beast.cashed, beast.cashed_for) {
+                let adds = shadow::mark_adds(mark);
+                beast.take_extra(t::creature_worth(Class::ShadowReaver, adds));
+            }
         }
     }
 
@@ -16956,22 +16964,19 @@ impl World {
             Fx::ZERO,
             pack::By::of(effect.owner, effect.class, effect.slot | set_alight(effect)),
         );
-        if dealt > 0 && effect.spills_nothing() {
-            self.credit(effect.owner, dealt);
-        }
-        if dealt > 0 && !effect.spills_nothing() {
-            let m = effect.source();
-            self.drink_over(effect.owner as usize, &m, from, from, None, effect.age);
-            // A small body bleeds what the blow was worth, not the little
-            // it had left to lose.
-            self.spill(
-                effect.owner,
-                effect.class,
-                effect.slot,
-                floor_under(&self.terrain(), body.pos),
-                dealt.max(raw),
-            );
-        }
+        // A small body bleeds what the blow was worth, not the little it had
+        // left to lose.
+        self.pay_for_a_blow(
+            effect,
+            Owes {
+                dealt,
+                raw,
+                from,
+                at: body.pos,
+                drinks: true,
+                opens: dealt > 0,
+            },
+        );
         dealt
     }
 
@@ -17093,18 +17098,17 @@ impl World {
         // **Every hit on a creature leaves a stain** (2026-10-12), sized by
         // what the blow was worth rather than by what its hide let through:
         // a hit on a plate still opens it.
-        if dealt > 0 && effect.spills_nothing() {
-            self.credit(effect.owner, dealt);
-        }
-        if (dealt > 0 || (raw > 0 && !guarded.turned())) && !effect.spills_nothing() {
-            self.spill(
-                effect.owner,
-                effect.class,
-                effect.slot,
-                floor_under(&self.terrain(), at),
-                dealt.max(raw),
-            );
-        }
+        self.pay_for_a_blow(
+            effect,
+            Owes {
+                dealt,
+                raw,
+                from: at,
+                at,
+                drinks: false,
+                opens: dealt > 0 || (raw > 0 && !guarded.turned()),
+            },
+        );
         dealt
     }
 }
@@ -19098,12 +19102,12 @@ impl World {
         self.effects[draft] = None;
         let (radius, height) = (t::body_radius(), t::body_height());
         let mut burned = false;
-        for slot in 0..MAX_EFFECTS {
-            let Some(e) = self.effects[slot] else {
+        for held in self.effects.iter_mut() {
+            let Some(e) = *held else {
                 continue;
             };
             if body_in_fire(&e, p.pos, radius, height) {
-                self.effects[slot] = None;
+                *held = None;
                 burned = true;
             }
         }
@@ -19547,8 +19551,8 @@ impl World {
             self.players[vines.owner as usize].heal(vines.leeched(dealt));
         }
         if tick {
-            for slot in 0..crate::monster::MAX_MONSTERS {
-                let Some(mut beast) = self.monsters[slot] else {
+            for held in self.monsters.iter_mut() {
+                let Some(mut beast) = *held else {
                     continue;
                 };
                 if !beast.alive()
@@ -19561,7 +19565,7 @@ impl World {
                 beast.bleeding = beast.bleeding.max(t::bleed_lasts());
                 beast.bled_by = vines.owner;
                 beast.take_control(vines.control());
-                self.monsters[slot] = Some(beast);
+                *held = Some(beast);
             }
         }
     }
@@ -20153,11 +20157,10 @@ impl World {
                 .normalized()
                 .scale(t::yank_lands()),
         );
-        for v in 0..MAX_PLAYERS {
-            if chained & (1 << v) == 0 || v == i || self.players[v].health <= 0 {
+        for (v, q) in self.players.iter_mut().enumerate() {
+            if chained & (1 << v) == 0 || v == i || q.health <= 0 {
                 continue;
             }
-            let q = &mut self.players[v];
             let far = front.sub(q.pos).len();
             let speed = t::yank_speed();
             let frames = far.div(speed.mul(DT)).to_int().clamp(1, 60) as u16 + 1;
@@ -20942,8 +20945,8 @@ impl World {
 
         let holds = effect.reach.raw() >= t::air_ball_holds().raw();
         let mut carrying = false;
-        for i in 0..MAX_PLAYERS {
-            let p = self.players[i];
+        for (i, q) in self.players.iter_mut().enumerate() {
+            let p = *q;
             let apart = V3::new(
                 p.pos.x.sub(effect.pos.x),
                 Fx::ZERO,
@@ -20962,7 +20965,6 @@ impl World {
             // with it. Getting out is jumping out, or walking out the side.
             effect.take_hit(0, i);
             carrying = true;
-            let q = &mut self.players[i];
             // Held up by it where there is no floor: off an edge, a body
             // standing in it stands on it, and sinks with it.
             let held = !q.grounded
@@ -21181,8 +21183,8 @@ impl World {
         let foot = effect.pos;
         let crown = V3::new(foot.x, foot.y.add(t::draft_height()), foot.z);
         let mut fire = None;
-        for slot in 0..MAX_EFFECTS {
-            let Some(e) = self.effects[slot] else {
+        for (slot, held) in self.effects.iter().enumerate() {
+            let Some(e) = *held else {
                 continue;
             };
             if e.owner != effect.owner {
@@ -21400,11 +21402,11 @@ impl World {
             }
 
             // Then the creatures.
-            for slot in 0..MAX_MONSTERS {
+            for (slot, held) in self.monsters.iter_mut().enumerate() {
                 if hit && outbound {
                     break;
                 }
-                let Some(mut beast) = self.monsters[slot] else {
+                let Some(mut beast) = *held else {
                     continue;
                 };
                 if !beast.alive() || met.creatures.has(slot) {
@@ -21429,7 +21431,7 @@ impl World {
                         kind: monster::Blow::NO_MOVE,
                     },
                 );
-                self.monsters[slot] = Some(beast);
+                *held = Some(beast);
             }
 
             // And the dozen's: the same volume against each body as balls,
@@ -21907,23 +21909,11 @@ impl World {
             let finisher = attacker.class == Class::ShadowReaver && moves::reaver::cashes(kind);
             let full = finisher && shadow::full_tally(beast.marks);
             let gallows = finisher && kind == moves::reaver::GALLOWS;
-            let cash = if gallows {
-                Fx::ONE.add(
-                    shadow::cash_multiple(beast.marks)
-                        .sub(Fx::ONE)
-                        .mul(t::gallows_pays()),
-                )
-            } else if finisher {
-                shadow::cash_multiple(beast.marks)
-            } else {
-                Fx::ONE
-            };
             let sweet = reave_sweet(&attacker, kind, &box_out, |c, r| {
                 beast.part_struck(c, r, attacker.hurt_height()).is_some()
             });
             let raw = Fx::from_int(bulwark::slam_damage(&attacker, kind, m.damage))
                 .mul(preying(attacker.class, beast.disabled()))
-                .mul(cash)
                 .mul(sweet)
                 .mul(true_link_mul(&attacker))
                 .mul(Fx::ONE.add(spent_share_of(&attacker, kind)))
@@ -21972,12 +21962,19 @@ impl World {
             // turned spends nothing.
             if finisher && !guarded.turned() {
                 let had = beast.spend_marks();
-                if gallows {
-                    // Gallows carries what it did not spend, as on a fighter.
-                    let kept = (had as i32 * t::gallows_keeps() / 100) as u8;
-                    for _ in 0..kept {
-                        beast.mark();
-                    }
+                // Gallows carries what it did not spend, as on a fighter.
+                let kept = if gallows {
+                    (had as i32 * t::gallows_keeps() / 100) as u8
+                } else {
+                    0
+                };
+                for _ in 0..kept {
+                    beast.mark();
+                }
+                // What was spent goes off from here, as on a fighter.
+                if had > kept {
+                    beast.cashed = shadow::cashed(had - kept, i);
+                    beast.cashed_for = shadow::PICTURE_FOR;
                 }
                 // On the creature, the Reaping is round the place the blow
                 // met, outside the part it met: a leg, a flank, the whole

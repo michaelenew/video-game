@@ -12,8 +12,8 @@ use sim::breed::{Magic, bred::TABLE, build::MoveKind, world};
 fn the_underfalls_stone_creatures_open_with_their_stone() {
     let mut fought = 0;
     let mut opened = 0;
-    for kind in 0..world::KINDS {
-        if TABLE[kind].genome.organ.magic != Magic::Stone {
+    for (kind, row) in TABLE.iter().enumerate().take(world::KINDS) {
+        if row.genome.organ.magic != Magic::Stone {
             continue;
         }
         let f = bred::play_as(kind, sim::Class::Champion, true, 0, 60 * 120);

@@ -1,5 +1,7 @@
 # The generator, first proof: a dozen creatures for each of two places
 
+> The counts here are the first proof's. The table now holds 33 Underfall and 31 Great Wood kinds.
+
 2026-12-17. The owner's ask: "build the thing that builds the thing", baked, with much more variety of body, limb and
 behaviour, so the creatures do not go stale. This is the first proof that it can be done offline: a place written as a
 few numbers, a grid of kinds of creature, a score in three parts, a search, and a baked table of the winners. It is built

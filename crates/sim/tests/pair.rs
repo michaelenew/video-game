@@ -566,8 +566,8 @@ fn twin_coiled() -> World {
     w.monsters[1] = Some(other);
     let mid = me(&w).pos;
     let ground = w.terrain();
-    for s in 0..2 {
-        let m = w.monsters[s].as_mut().unwrap();
+    for held in &mut w.monsters[..2] {
+        let m = held.as_mut().unwrap();
         m.brain.seen = mid;
         m.doing = Doing::Startup {
             kind: pair::TWIN,

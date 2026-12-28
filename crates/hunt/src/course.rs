@@ -238,11 +238,11 @@ impl Runner {
             None => BUTTONS.to_vec(),
         };
         let good = self.skill == Skill::Good;
-        // **The Champion's walker makes the blows a target asks for** (tap,
+        // **Every class's walker makes the blows a target asks for** (tap,
         // held, in the air) and moves by walking and jumping only: no takeoff
         // (a jump and a click as one move), no run-through of a held third,
-        // no spear jump.
-        let walker = !good && class == Class::Champion;
+        // no spear jump, no dash, no class gesture.
+        let walker = !good;
         if mark.using == Use::Beat {
             // When to press is found by trying: the beat is a stretch of it.
             for button in buttons {
@@ -442,6 +442,18 @@ impl Runner {
             self.played += 1;
             return script.input(f, &mut self.aim);
         }
+        // The gauntlet's parts: each its own script, again after a send-back.
+        if self.skill == Skill::Good
+            && let Some(script) = crate::course_plans::gauntlet(now.course.slug, now.section)
+        {
+            if self.part != (now.section, now.failures) {
+                self.part = (now.section, now.failures);
+                self.played = 0;
+            }
+            let input = crate::course_plans::play(script, self.played as u32, w, self.who);
+            self.played += 1;
+            return input;
+        }
         // The good runner of a course with a script plays the script.
         if self.skill == Skill::Good
             && let Some(script) = crate::course_plans::script(now.course.slug)
@@ -496,7 +508,7 @@ impl Runner {
         );
         let far = flat.flat_len();
         // In reach of something? Looked at every few frames.
-        if far.raw() < Fx::from_int(14).raw() && w.frame.is_multiple_of(3) {
+        if far.raw() < Fx::from_int(14).raw() && w.frame % 3 == 0 {
             let mark = self.mark_of(w, i);
             let mut best: Option<(i32, Gesture)> = None;
             for g in self.gestures(now.course.class, mark) {
@@ -531,7 +543,7 @@ impl Runner {
         } else if far.raw() > Fx::ratio(12, 10).raw() {
             bits |= Input::W;
         }
-        if w.frame.is_multiple_of(20) {
+        if w.frame % 20 == 0 {
             let moved = p.pos.sub(self.was).flat_len();
             self.stuck = if moved.raw() < Fx::ONE.raw() && bits != 0 {
                 self.stuck + 1
@@ -547,7 +559,7 @@ impl Runner {
                 bits |= Input::SPACE;
             }
             if self.stuck > 2 {
-                bits |= if (self.stuck / 4).is_multiple_of(2) {
+                bits |= if (self.stuck / 4) % 2 == 0 {
                     Input::A
                 } else {
                     Input::D
