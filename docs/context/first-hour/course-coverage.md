@@ -196,7 +196,7 @@ The owner's words are in [intent.md](../intent.md) section 5. The list reads cla
 | (b) Structure jump | Elementalist (a stone raised under your feet, Space as it rises, then the double) | `structure` (ON BRANCH): one target 54 m up that only the double reaches; hint "Raise two stones, jump as they rise, then throw a gale". On the line: none. The stone script's Space + left is the earth jump, a different thing |
 | (c) The third attack held | Champion | `finisher` (ON BRANCH): the new mark `Use::Third` takes a held third link only, one post for each weapon; hint "Tap twice, then hold the sword/hammer/spear". On the line a held mark accepts a hold on any link |
 | (d) Dash to scythe: the zip | Blood mage (left tap while the head is out; right calls the head home; the kit page says so) | `zip` (ON BRANCH): a 12 m gap the zip crosses, a fall rule below it; hints "Cast the scythe, then tap the left button to zip" and "Press Space as you arrive". On the line: none |
-| (e) Jump out of the chain, and its holds | Dual mage | `chain_jump` (ON BRANCH): the jump off the ride, in its last 6 frames, to a post hung 7 m up; hint "Ride the chain, then jump as you arrive" with the Space key lit in the window. Holds: ride M in chain and span, lance M in light and span, storm none |
+| (e) Jump out of the chain, and its holds | Dual mage | `chain_jump` (ON BRANCH): the jump off the ride, in its last 6 frames, to a post hung 7 m up; hint "Ride the chain, then jump as you arrive" with the Space key pale in the lead and bright while a press counts. Holds: ride M in chain and span, lance M in light and span, storm none |
 
 General fine points:
 

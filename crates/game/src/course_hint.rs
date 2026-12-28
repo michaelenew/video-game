@@ -211,7 +211,7 @@ fn update(
 /// A windowed key while its window is shut.
 const UNLIT: Color = Color::srgba(0.75, 0.7, 0.55, 0.35);
 /// And in the lead before it opens: pale, to get ready.
-const READY: Color = Color::srgba(0.95, 0.85, 0.5, 0.7);
+const READY: Color = Color::srgba(0.92, 0.92, 0.88, 0.55);
 
 /// **Light the keys that count only now**: dark, pale in the lead, bright while
 /// a press counts, read each frame from the runner's own state.
