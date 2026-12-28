@@ -219,7 +219,9 @@ impl TellHooks {
                     || d.starts_with("a use")
                     || d.starts_with("the closing")
                 {
-                    short += &format!(", {}", brief(&d));
+                    // A new line: what the verb was new for is a sentence
+                    // of its own, told after this one.
+                    short += &format!("\nit was {}", brief(&d));
                 }
                 long += &format!("; this is {d}");
             }

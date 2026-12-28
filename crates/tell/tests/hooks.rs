@@ -20,32 +20,33 @@ fn told(o: &Options) -> String {
 }
 
 #[test]
-fn a_blow_is_told_as_verbs_then_picture_then_world_in_one_sentence() {
+fn a_blow_is_told_as_verbs_then_picture_then_world_in_short_sentences() {
     let text = told(&Options::default());
     let blow = text
         .lines()
         .find(|l| l.starts_with("At 1.0 s they struck target 1"))
         .expect("the first blow");
-    // One sentence: a head, then clauses divided by semicolons.
-    let (head, rest) = blow.split_once(": ").expect("a head and clauses");
+    // The head and the verbs, then what the verb was new for, where it
+    // landed, how it looked and what came back: each a sentence of its own.
+    let (head, rest) = blow.split_once(": ").expect("a head and its verbs");
     assert!(head.contains("struck target 1"));
-    let clauses: Vec<&str> = rest.split("; ").collect();
-    assert!(clauses.len() >= 3, "{blow}");
-    let at = |needle: &str| clauses.iter().position(|c| c.contains(needle));
-    let verbs = at("the first use of the jump")
-        .or(at("they "))
-        .expect("verbs");
+    let sentences: Vec<&str> = rest.split(". ").collect();
+    assert!(sentences.len() >= 4, "{blow}");
+    let at = |needle: &str| sentences.iter().position(|c| c.contains(needle));
+    let verbs = at("they ").expect("verbs");
+    let news = at("the first use of");
     let picture = at("the volume ended").expect("the picture");
     let world = at("broke").expect("the world");
     assert!(verbs < picture && picture < world, "{blow}");
+    assert!(news.is_none_or(|n| verbs < n && n < picture), "{blow}");
 }
 
 #[test]
 fn each_addition_switches_off() {
     let on = told(&Options::default());
-    assert!(on.contains("the first use of"), "{on}");
+    assert!(on.contains("first use of"), "{on}");
     assert!(on.contains("in clear view for"), "{on}");
-    assert!(on.contains("no limit on standing still"), "{on}");
+    assert!(on.contains("No limit on standing still"), "{on}");
     assert!(on.contains("Help counted"), "{on}");
     assert!(on.contains("It was a scripted run"), "{on}");
     let off = |o: Options| narrate(&sword(), &o).unwrap();
@@ -53,7 +54,7 @@ fn each_addition_switches_off() {
         development: false,
         ..Options::default()
     });
-    assert!(!no_dev.contains("the first use of"), "{no_dev}");
+    assert!(!no_dev.contains("first use of"), "{no_dev}");
     let no_plan = off(Options {
         plan: false,
         ..Options::default()
@@ -250,7 +251,9 @@ fn every_blow_prints_a_gap_or_says_why_it_cannot() {
         let text = narrate(&course_of(class, nth), &Options::default()).unwrap();
         for line in text.lines().filter(|l| l.contains(" they struck ")) {
             assert!(
-                line.contains("the volume ended")
+                line.contains("The volume ended")
+                    || line.contains("the volume ended")
+                    || line.contains("The move has no volume")
                     || line.contains("the move has no volume")
                     || line.contains("there is no gap to tell")
                     || line.contains("no volume to measure against")
@@ -268,16 +271,16 @@ fn a_blow_from_outside_its_volume_is_flagged_in_metres() {
     let text = narrate(&course_of(Class::Champion, 2), &Options::default()).unwrap();
     let line = text
         .lines()
-        .find(|l| l.contains("struck from ") && l.contains("outside its volume"))
+        .find(|l| l.contains("outside its volume") && l.contains("they struck"))
         .expect("a blow struck from outside its volume");
     assert!(
-        line.contains("the volume ended") && line.contains(" short of the middle"),
+        line.to_lowercase().contains("the volume ended") && line.contains(" short of the middle"),
         "{line}"
     );
     // A move with no volume says so and says how far the target was.
     let fissure = narrate(&course_of(Class::Elementalist, 1), &Options::default()).unwrap();
     assert!(
-        fissure.contains("the move has no volume: the middle of the target was"),
+        fissure.contains("The move has no volume: the middle of the target was"),
         "{fissure}"
     );
     assert!(fissure.contains("outside its reach of"), "{fissure}");
@@ -314,7 +317,7 @@ fn the_default_of_the_longest_course_costs_what_it_is_budgeted() {
     let lines = text.lines().count();
     let tokens = (text.chars().count() + 60) / 4;
     assert!(lines <= 30, "{lines} lines");
-    assert!(tokens <= 2400, "{tokens} tokens");
+    assert!(tokens <= 2500, "{tokens} tokens");
     // Several targets struck by one blow are told once, then only what differs.
     assert!(!text.contains("1 blows left"), "{text}");
 }
@@ -348,4 +351,19 @@ fn a_target_broken_through_no_volume_says_what_broke_it() {
         }
     }
     assert!(said > 0, "no break from outside a volume was probed");
+}
+
+#[test]
+fn the_sentence_shapes_cost_at_most_a_fifth_more_and_never_vary_by_chance() {
+    // Champion 2 told as one clause chain was 1,869 tokens; short sentences
+    // with their connecting words may not cost more than 20 % over that.
+    let tape = course_of(Class::Champion, 2);
+    let text = narrate(&tape, &Options::default()).unwrap();
+    let tokens = (text.chars().count() + 60) / 4;
+    assert!(tokens <= 1869 * 12 / 10, "{tokens} tokens");
+    // The shape is chosen from the facts: the same tape, the same words.
+    assert_eq!(text, narrate(&tape, &Options::default()).unwrap());
+    // And the shapes are there: a gap led with, a blow close behind another.
+    assert!(text.contains("From ") && text.contains(" outside its volume, at "));
+    assert!(text.contains("Then, at ") || text.contains("A moment later, at "));
 }

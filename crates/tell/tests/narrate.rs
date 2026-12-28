@@ -13,7 +13,7 @@ fn the_sentences_carry_distances_in_metres() {
     assert!(text.contains("At 1.0 s they struck target 1"), "{text}");
     let blow = text.lines().find(|l| l.contains("they struck")).unwrap();
     assert!(blow.contains(" m "), "a blow with no metres: {blow}");
-    assert!(blow.contains("the volume ended"), "{blow}");
+    assert!(blow.to_lowercase().contains("the volume ended"), "{blow}");
     assert!(blow.contains("px wide"), "{blow}");
     assert!(text.contains("The clock stopped at"), "{text}");
 }
@@ -54,7 +54,10 @@ fn each_reader_turns_off() {
         },
     )
     .unwrap();
-    assert!(on.contains("the volume ended") && !no_space.contains("the volume ended"));
+    assert!(
+        on.to_lowercase().contains("the volume ended")
+            && !no_space.to_lowercase().contains("the volume ended")
+    );
     let no_time = narrate(
         &tape,
         &Options {
@@ -72,7 +75,7 @@ fn each_reader_turns_off() {
         },
     )
     .unwrap();
-    assert!(on.contains("it sounded like") && !no_world.contains("it sounded like"));
+    assert!(on.contains("It sounded like") && !no_world.contains("It sounded like"));
 }
 
 #[test]
