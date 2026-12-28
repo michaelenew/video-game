@@ -9658,17 +9658,31 @@ fn shot_novice(w: &mut World, frame: u32) -> (bool, bool) {
         return (false, false);
     };
     let (mut x, mut z) = (false, false);
-    for step in spec.split(',') {
+    // A key step fires once, on the first update at or after its frame (an
+    // update may step the world more than once, and skip the frame itself); two
+    // presses never share an update.
+    static FIRED: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+    for (n, step) in spec.split(',').enumerate() {
         let Some((what, at)) = step.trim().split_once('@') else {
             continue;
         };
         let (at, arg) = at.split_once(':').unwrap_or((at, ""));
+        let what = what.trim().to_uppercase();
+        if matches!(what.as_str(), "X" | "Z") {
+            let mut fired = FIRED.lock().expect("the hook's list");
+            if at.trim().parse::<u32>().is_ok_and(|at| frame >= at)
+                && !fired.contains(&n)
+                && !(x || z)
+            {
+                fired.push(n);
+                (x, z) = (what == "X", what == "Z");
+            }
+            continue;
+        }
         if at.trim().parse::<u32>() != Ok(frame) {
             continue;
         }
-        match what.trim().to_uppercase().as_str() {
-            "X" => x = true,
-            "Z" => z = true,
+        match what.as_str() {
             "HURT" => w.players[0].health = arg.trim().parse().unwrap_or(30),
             "NEAR" => {
                 if let Some(&(_, at)) = sim::wreck::ground(w).get(arg.trim().parse().unwrap_or(0)) {

@@ -304,6 +304,9 @@ struct Walk {
     c: Camp,
     frames: u32,
     heard: Vec<(&'static str, &'static str)>,
+    /// Every frame's feet and look, for `film_the_choice`.
+    trail: Vec<[f32; 5]>,
+    look: f32,
 }
 
 impl Walk {
@@ -313,6 +316,8 @@ impl Walk {
             c: Camp::wake(w),
             frames: 0,
             heard: Vec::new(),
+            trail: Vec::new(),
+            look: 0.0,
         }
     }
 
@@ -323,6 +328,17 @@ impl Walk {
             Input::new(0),
         ]);
         self.frames += 1;
+        if aim != 0 {
+            self.look = aim as f32 / 65536.0 * std::f32::consts::TAU;
+        }
+        let at = self.w.players[0].pos.add(self.w.map_origin());
+        self.trail.push([
+            at.x.to_f32_for_render(),
+            at.y.to_f32_for_render(),
+            at.z.to_f32_for_render(),
+            self.look,
+            -0.12,
+        ]);
         if let Some(said) = self.c.hear(&self.w) {
             self.heard.push((said.who, said.says));
         }
@@ -481,4 +497,50 @@ fn the_captain_waits_for_the_view() {
     up.step(0, 0);
     assert!(hailed(&up), "walking up to him was not a hail");
     assert!(up.frames < camp::BREATH + 600);
+}
+
+/// **The film's path** (`SHOT_PATH`): the whole moment from the climb's last
+/// step -- the view, the captain, the walk to a hunter, `X`, `X` -- one line a
+/// frame, written to `$FILM_OUT`. `cargo test -p sim --test underfall_camp --
+/// --ignored film_the_choice`, with `FILM_OUT=target/choice.path` and
+/// `FILM_CLASS=elementalist`; it prints the frames `X` is pressed on.
+#[test]
+#[ignore = "writes a film's path, only when asked"]
+fn film_the_choice() {
+    let Ok(out) = std::env::var("FILM_OUT") else {
+        return;
+    };
+    let class = std::env::var("FILM_CLASS")
+        .ok()
+        .and_then(|n| sim::replay::class_named(&n))
+        .unwrap_or(Class::Elementalist);
+    let captain = camp::at(camp::CAPTAIN.at);
+    let mut w = Walk::new(&out_of_the_climb());
+    // The view: a breath out on the lid, turning a little to take it in.
+    let face = {
+        let here = w.w.players[0].pos.add(w.w.map_origin());
+        sim::math::atan2_turns(captain.z.sub(here.z), captain.x.sub(here.x)).raw() as u16
+    };
+    for k in 0..240u32 {
+        let sway = (k as i32 * 60).min(14000) - 7000;
+        w.step(0, face.wrapping_add(sway as u16).max(1));
+    }
+    w.to(captain, 6.0);
+    w.wait(660);
+    w.to(before(class), 0.7);
+    w.wait(100);
+    let first = w.frames;
+    assert_eq!(w.c.choose(&w.w), Some(Pressed::Asked(class)));
+    w.wait(90);
+    let second = w.frames;
+    assert_eq!(w.c.choose(&w.w), Some(Pressed::Taking(class)));
+    w.wait(300);
+    assert_eq!(w.w.players[0].class, class);
+    let text: String = w
+        .trail
+        .iter()
+        .map(|[x, y, z, a, b]| format!("{x} {y} {z} {a} {b}\n"))
+        .collect();
+    std::fs::write(&out, text).unwrap();
+    println!("X@{first},X@{second} ({} frames)", w.frames);
 }

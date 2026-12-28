@@ -94,7 +94,7 @@ impl Model {
     /// Whether this model is shown while its seat plays `class`.
     pub fn shown_as(&self, class: sim::Class) -> bool {
         match self.body {
-            Body::Her(m) => MODELS[m].0 == class,
+            Body::Her(m) => MODELS[m].0 == class.drawn_as(),
             Body::Shadow | Body::Copy(_) => class == sim::Class::ShadowReaver,
         }
     }
