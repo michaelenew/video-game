@@ -97,3 +97,19 @@ hunt arena, and decisions about waking or drawing a dead quarry.
 - `HarrowWon` means the hunter has a loose plate to collect.
 - `HarrowPlate` means the party holds that plate.
 - `HarrowNotched` means the party also has the first notch on its token.
+
+The [hand-in](../../../crates/sim/src/harrow/proof.rs) uses the ordinary Take
+word on the input tape. X beside the kill lifts one plate. X again by the
+hunter at the west shoulder of the camp road shows it. The hunter wears the
+same class as the one who accepted the Recruit at the summit, cuts the notch
+and speaks the [release line](../../world/first-hour/first-hunt/outline.md).
+If the carcass was put away on a restart, its loose plate returns to the
+hunter. [Checks](../../../crates/sim/tests/harrow_proof.rs) exercise wrong
+locations, repeat presses, all five hunters, restarting and taking a lesson.
+
+The old proposal put the animal beyond the [saddle](../../../crates/sim/src/harrow/land.rs).
+The road reaches its crest at (−178, 58), only about ten metres inside
+[the western boundary](../../../crates/sim/src/harrow/wall.rs). The meadow
+at (−230, 66) is outside. Keep the playable field and use the road's shoulder
+as the place to see the hunter before the fight and find them on return.
+A sightline check from the actual camera is still needed.

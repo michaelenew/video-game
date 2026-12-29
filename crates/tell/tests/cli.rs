@@ -131,6 +131,8 @@ fn journey_reaches_a_kill_and_replays_the_saved_inputs() {
         "I fall",
         "My attack lands in an opening",
         "The quarry falls",
+        "I take the loose plate",
+        "cuts the first notch",
         "Replay from the start matched",
     ] {
         assert!(out.contains(event), "{event} missing in {out}");
