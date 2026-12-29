@@ -229,11 +229,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: courses, hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: characters, courses, hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
                 "--hits <how>, ?hits=<how>",
                 "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair warms to amber for a moment for a hit. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
+            ),
+            e(
+                "Characters",
+                "Give your recruit a name and shield. Keep and play saves them on this device. Pick their name to play again. Choose a class at the summit to save your place at Harrowgate with your companion. Story on its own starts a guest run.",
             ),
             e(
                 "Click / Esc",
@@ -602,8 +606,8 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
-                "0",
-                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise, the Blood mage's Thorns): a developer's key until abilities are earned.",
+                "1",
+                "Your first ability, after the summit choice or in a standalone fight. Aim and tap for Bear, Lever, Twin lance, Vise or Thorns. Commit to the wind-up and recovery. Courses keep their own moves. In dev mode 0 also calls the ability. Press 8 to idle the training dummy.",
             ),
             e(
                 "V",
@@ -636,6 +640,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "--ride, ?ride",
                 "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
+            ),
+            e(
+                "--scene [luck], ?scene[=luck]",
+                "A developer's opening scene: eight scripted hunters fight the quarry's tail, open and haul the cart, and lash to the mast. The camera follows the Recruit's inputs. The shown run uses luck 2; pass a number to try another turn of the tail's luck. The front screen's Story choice keeps its regular start.",
             ),
             e(
                 "--first-hunt, ?first-hunt",
@@ -786,7 +794,10 @@ pub const SECTIONS: &[Section] = &[
         in_browser: true,
         blurb: "What the other fighter does while you work on something.",
         entries: &[
-            e("1", "Dummy stands still."),
+            e(
+                "8",
+                "Dummy stands still. Press 1 to use your first ability.",
+            ),
             e("2", "Dummy blocks."),
             e(
                 "3",
@@ -1263,6 +1274,14 @@ pub const SECTIONS: &[Section] = &[
                 "Print a game built from exactly this source, building one only if no checkout has yet. The screenshot, reel and profile scripts use it.",
             ),
             e(
+                "./scripts/bowl-capture.sh <game> <new-directory> [from to step width]",
+                "Film the recorded attack with its camera track. Set TAKE=column for the march. Supply a native game binary and a working display. The script checks the frames and writes contact.jpg and take.mp4.",
+            ),
+            e(
+                "python3 scripts/bowl-resume.py <game> <directory> <column|bowl> [--width W] [--step N]",
+                "Capture the march or attack in chunks on a working display. Repeat the same command with the same game build and recording to resume after an interruption. The finished film is take.mp4.",
+            ),
+            e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
@@ -1407,6 +1426,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_PATH=<file>",
                 "Walk player one along a path already walked, a line a simulation frame: x y z yaw pitch, the feet in map metres and the look in radians, laid over each frame after it is run. With SHOT_FILM it films a climb the simulation made elsewhere. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_TRACK=<path>",
+                "Read a camera track with one row per simulation tick, starting at tick zero. Each row contains six space-separated numbers giving the eye x y z and the target x y z. Use distinct points and finite coordinates.",
             ),
             e(
                 "SHOT_REC=<from>,<to>,<step>",

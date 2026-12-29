@@ -76,6 +76,15 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
         let (h, r) = (high as f32 / 100.0, thick as f32 / 100.0);
         out.push(plant(Kind::Tree, at, r, h, variant, k as u32));
     }
+    let (x, z) = sim::underfall::root::AXIS;
+    out.push(plant(
+        Kind::Tree,
+        Vec3::new(x as f32, bowl::SHOULDER as f32, z as f32) / 100.,
+        bowl::GIRTH as f32 / 100.,
+        255.,
+        4,
+        1701,
+    ));
     // The groves' floor: bushes, thick enough to be walked among.
     for (g, &(x, z, r)) in bowl::GROVES.iter().enumerate() {
         let (mid, r) = (Vec2::new(x as f32, z as f32) / 100.0, r as f32 / 100.0);

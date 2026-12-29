@@ -70,6 +70,14 @@ pub fn row(from: Class, to: Class) -> Option<&'static Advance> {
 }
 
 impl World {
+    /// A Recruit in the pit and a graduate on the road change class only
+    /// through the advancement table. A practice start is still freely cast.
+    pub fn progression_class(&self, seat: usize) -> bool {
+        self.players.get(seat).is_some_and(|p| {
+            p.kit.is_graduated() || (p.class == Class::Recruit && crate::underfall::is(self.arena))
+        })
+    }
+
     /// **Whose hunter seat `i` stands before** at the camp: on its feet and
     /// alive, within the radius of that hunter's mark -- and only for a seat
     /// that has a way on from a hunter (a row of the table), so a hunter has

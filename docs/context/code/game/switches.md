@@ -25,7 +25,7 @@ Back to [game.md](../game.md). The full wording is `crates/manual/src/lib.rs` (`
 | `--quarry [m]`, `--ride`, `--crew` | The quarry's tail hunt; ride already begun; five classes at once. | `main.rs` |
 | `--cart` | A war sledge ahead of player one (dev words are Home, End, Delete). | `main.rs` |
 | `--heave` | Two fighters beside a line of ground about to break. | `main.rs` |
-| `--novice`, `--morph` | The Underfall as the Novice with a wreck; a morph at heel (both are on in Play). | `novice.rs`, `tended.rs` |
+| `--novice`, `--morph` | Story starts a Recruit at the wreck. An unformed creature waits nearby until the player offers a hand. | `novice.rs`, `tended.rs` |
 | `--picked`, `--front <screen>` | Skip the class pick; open on a front-door screen. | `main.rs`, `front.rs` |
 | `--record`, `--replay <file>` | Save a replay each round; play one back (desktop only). | `main.rs` |
 | `--hits both\|body\|stream\|rise\|off` | How a hit is shown (default both). | `hits.rs` |
@@ -60,6 +60,8 @@ Set-ups are the `shot_*` functions in `main.rs`; render-side timing is `shot.rs`
 | `FILM=from,to,step`, `REC=from,to,step`, `SLOW=n[,from]` | Hold frames for a screen grabber; film at game pace; slow motion. |
 | `AT=x,z`, `AT2`, `AT3`, `AT4`, `FACE=a,b`, `FALL=1` | Stand fighters somewhere; turn them; leave one falling. (`AT3`, `AT4` are not in the manual.) |
 | `YAW`, `PITCH`, `LOOK`, `LOOK2` | Camera bearing and pitch; pitch for a `PRESS` script. |
+| `TRACK=path`, `WIDTH=w` | Native file with eye x y z and target x y z in metres per line for each simulation frame from zero. Overrides EYE while supplied. Optional width 320–3840 selects 16:9. |
+| `PREROLL=n` | With REC and replay, step through recorded inputs in batches to frame n before returning to ordinary speed. Leave time for animation to settle. |
 | `EYE=x,y,z,tx,ty,tz`, `CART_EYE=x,y,z[,h]` | Free camera; camera riding with the cart. |
 | `PORTRAIT=seat,angle,dist,height`, `BEAST=angle,dist,height`, `SPIN=deg/s` | Camera round a fighter or the hunt's creature; turntable. |
 | `HUNTER=deg,m,h`, `NO_HUNTER=1` | Camera round the dying hunter; leave him out. |
@@ -100,7 +102,7 @@ Set-ups are the `shot_*` functions in `main.rs`; render-side timing is `shot.rs`
 | F8 | Dev: class name buttons on or off. | `hud.rs` |
 | F9 | Animation hub: edit every clip live. | `hub.rs` |
 | F10 | Dev mode on or off mid-run. | `main.rs` `tick_sim` |
-| `0` | Dev: your class's ability (no player button has it yet). | `main.rs` `tick_sim` |
+| `1` | First ability after graduation or in a standalone fight. Dev `0` sends the same word. Idle dummy moved to `8`. | `main.rs` `tick_sim`, `view::hud::ability` |
 | Tab | Change your class where classes are chosen. | `main.rs` `tick_sim` |
 | `H`, Shift+`H`, `T` | Dev: hunt or not, next creature, next temper. | `picker.rs` |
 | `N`, Shift+`N`, `V` | Dev: next jump course, next versus stage, back to the valley. | `picker.rs`, `main.rs` |

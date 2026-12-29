@@ -10,8 +10,14 @@ out as the Recruit, choose any class, find the teacher, try a lesson, leave it, 
 quarry, read the warning, survive an opening, fail and retry, then finish the hunt.
 Check that the companion and kit survive the trip. Record where a player stops or needs help.
 
-The tests cover portions of this. [The route](../first-hour.md) has a staged summit start
-in `tell first-hour`. It walks to the warning. It skips the climb, menu discovery and the kill.
+[The route](../first-hour.md) has a continuous simulation check. Run
+`tell journey champion --save story.replay` for the Recruit's wake through the first notch,
+including the climb, teacher, defeat and retry. The pilot knows the route, the course and the fight.
+The shorter `tell first-hour` still stages the summit and stops at the warning.
+[The two guided tapes and human check](../../world/playtests/2026-12-29_first_hour/README.md)
+predate the plate return and record victories at 4m55s and 4m39s including a deliberate loss. The hunt itself
+lasts about a minute. The very short approach, discovery of the loose plate and hunter and
+the chance that the player leaves before the second upheaval need playtest attention.
 Use `tell walk underfall`, `tell course`, the [visual review tool](../operations.md) and a
 blind playtest together. A passing simulation alone does not establish readiness or an hour of play.
 Check loss of progress on leaving the game before asking someone to invest an hour.
@@ -24,12 +30,12 @@ is visible to players and verified in the joined game.
 
 | Lead | Reuse | What finishes the work |
 | --- | --- | --- |
-| Companion and camera | [Morph in Play](../../world/systems/morph-in-play.md), `game/src/meal.rs` | Wire the unused `pull_in_request` into the camera. Diagnose the missing fifth meal. Film the feedings in dusk, verify each body change reads without callout text and control returns cleanly. Preserve the companion through training and hunting. |
+| Companion and camera | [Morph in Play](../../world/systems/morph-in-play.md), `game/src/meal.rs` | The feeding camera is wired. The earlier film collected only four parts. Verify six pickups before feeding. Film the feedings in dusk, verify each body change reads without callout text and control returns cleanly. Preserve the companion through training and hunting. |
 | Underfall and world art | [Bowl, Shelf and pass](../intent/late-december.md), [Underfall](../places/underfall.md) | Connect the giant trunks and roots below to the woods above. Check the ceiling from both sides for missing trees and unintended clipping. Match broken rock and Shelf scars to the monster's collapse of the pass. |
 | World simulation | [Burrowing quarry and ground breakage](../first-hour/intro-scene.md) | During ordinary traversal, let the player see and feel the monster travel beneath the ground and carve moving hills. Check footing, routes, camera and replay through the disturbance. The fixed fracture demo and the separate Harrowgate hunt do not cover this. |
-| Opening scene | [Script, staging, and existing fight](../first-hour/intro-scene.md) | Port the scripted fight against current simulation rules. Direct the camera and dialogue, show the attack and collapse, and hand control to the Recruit in the same place. Ask a new viewer who they are, what attacked, who sent them and why they would go on. |
-| Character builder | [Front door §5](../../world/front-door/README.md), existing class models and Recruit progression | Give players a way to create, preview, keep and select characters. Verify separate saves, reload and the waterfall choice. Exact customization options are open. The art build scripts alone do not supply this experience. |
-| Abilities and combat | [Class designs](../classes.md), [ability layer](../../design/exploration/0041_the_ability_layer.md), five prototype moves | Make the first abilities earnable and usable in ordinary play. Decide inputs, costs and unlocks. Exercise counters and balance in PvP and show the same moves in the opening. Keep basic class actions useful. |
+| Opening scene | [Script, staging, and existing fight](../first-hour/intro-scene.md) | Guest Story and a named Recruit replay the recorded crew fight, then fall into the playable pit. Space skips it. Restart goes to gameplay, and saved graduates go straight to camp. Check the attack, camera, collapse and handoff with a new viewer. |
+| Character builder | [Front door §5](../../world/front-door/README.md), existing class models and Recruit progression | [Characters](../first-hour.md#keeping-a-hunter) gives a Recruit a name and crest, keeps local slots and saves the summit choice at camp. Check guest vs saved play, persistence after a reload and whether the crest feels like enough customization. |
+| Abilities and combat | [Class designs](../classes.md), [ability layer](../../design/exploration/0041_the_ability_layer.md), five prototype moves | First pass on 1 after class choice or in standalone fights, paid for in startup and recovery. Exercise counters and balance in PvP and show the same moves in the opening. Keep basic class actions useful. |
 
 ## Carry forward alongside the main route
 

@@ -68,7 +68,15 @@ impl Session {
     /// `hp_before` is the fighter's health going into the frame.
     pub(crate) fn morph_frame(&mut self, before: &sim::World, hp_before: i32) -> Vec<String> {
         match self.morph.as_mut() {
-            Some(p) => p.tick(before, &self.w, hp_before),
+            Some(p) => {
+                let mut events = p.tick(before, &self.w, hp_before);
+                // Reaching out is its own discovery. The standalone feeding
+                // trial still needs hunger measurements.
+                if self.camp.is_some() && !before.morphs[0].has {
+                    events.clear();
+                }
+                events
+            }
             None => Vec::new(),
         }
     }
@@ -84,6 +92,9 @@ impl Session {
         let Some(p) = self.morph.as_ref() else {
             return Vec::new();
         };
+        if !p.free(&self.w) {
+            return Vec::new();
+        }
         let fallen = self
             .w
             .loose
@@ -104,10 +115,10 @@ impl Session {
             .map(|(i, at)| (item_name(i), at))
             .collect();
         if let Some(p) = self.morph.as_ref()
-            && !p.free(&self.w)
+            && self.w.waiting_morph(0).is_some()
             && self.part_listed(p.home)
         {
-            out.push(("cage".to_string(), p.home));
+            out.push(("little pink creature".to_string(), p.home));
         }
         if self.camp.is_some() {
             out.extend(
@@ -135,6 +146,9 @@ impl Session {
         let Some(p) = self.morph.as_mut() else {
             return err("no_morph", "you have no morph", "`start underfall morph`");
         };
+        if !p.free(&self.w) {
+            return "Nothing follows you.".into();
+        }
         match cmd {
             "bag" => p.bag_text(&self.w),
             "morph" => p.morph_text(&self.w),
@@ -258,15 +272,6 @@ impl Session {
         let (x, z) = (m(at.x), m(at.z));
         let go = self.do_intent(&["goto", &format!("{x:.1}"), &format!("{z:.1}"), "8s"]);
         format!("going for the {} ({gap:.0} m).\n{go}", item_name(item))
-    }
-
-    /// What the wake adds when the Novice has the morph too: nothing for
-    /// either alone (the Novice's own words, or the opening's `obs`).
-    pub(crate) fn morph_waking(&self) -> String {
-        if self.camp.is_none() || self.morph.is_none() {
-            return String::new();
-        }
-        "\nSomething else was in the wreck: a little morph at your heel, and parts lying about the hulk -- teeth, feathers, a horn (`obs` lists them as `part`). `take` picks the nearest of anything, piece or part; `bag`, `feed <n|name>` and `morph` are the morph's; `gear` and `use` are yours.".to_string()
     }
 
     /// **`take [name]` for the Novice with the morph**: the nearest thing,
@@ -393,7 +398,22 @@ impl Session {
         let me = self.w.players[0].pos;
         let seat = p.seat(&self.w);
         let free = p.free(&self.w);
-        let up = |a: V3| a.add(V3::new(Fx::ZERO, Fx::ratio(1, 2), Fx::ZERO));
+        if !free {
+            let Some(at) = self.w.waiting_morph(0) else {
+                return String::new();
+            };
+            if self.w.can_befriend(0) {
+                return "\nThe pink creature looks up. Hold out your hand (`take`).".into();
+            }
+            return if self.part_listed(at) {
+                format!(
+                    "\nA little pink creature bobs above a glow by the broken wagon, {}.",
+                    bearing_text(self.off_look(at.sub(me)))
+                )
+            } else {
+                String::new()
+            };
+        }
         let mut out = String::new();
         let mut seen: Vec<(f32, String)> = Vec::new();
         // A part is taken into the bag, and a full bag leaves it where it lies
@@ -426,31 +446,19 @@ impl Session {
                 ),
             ));
         }
-        if !free {
-            let gap = flat_gap(p.home, me);
-            let sees = self.visible(up(p.home));
-            if sees && gap <= PART_SIGHT {
-                let carrying = seat.carried() > 0;
-                let what = if carrying && gap <= m(t::morph_sense()) {
-                    "rattling: something inside strains at what you carry"
-                } else {
-                    "still: a shape inside"
-                };
-                seen.push((
-                    gap,
-                    format!(
-                        "\n{} d{gap:.0} {} @{:.1},{:.1} {what}",
-                        "cage",
-                        bearing_text(self.off_look(p.home.sub(me))),
-                        m(p.home.x),
-                        m(p.home.z)
-                    ),
-                ));
-            }
-        }
         seen.sort_by(|a, b| a.0.total_cmp(&b.0));
         out.extend(seen.into_iter().map(|s| s.1));
         if free {
+            if self.camp.is_some() {
+                out.push_str("\nThe little creature follows.");
+                if seat.carried() > 0
+                    && seat.ask().is_ok()
+                    && tend::flat(p.at, me) <= t::morph_reach()
+                {
+                    out.push_str(" It eyes your pack (`feed 1`).");
+                }
+                return out;
+            }
             let gap = flat_gap(p.at, me);
             let (step, n) = (seat.appetite.step(), t::morph_steps().max(1));
             let pose = if seat.appetite.hungry() {

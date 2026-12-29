@@ -56,9 +56,10 @@ fn node_names(json: &str) -> Vec<String> {
 
 /// The models the game draws (`models::MODELS`, which the test cannot see:
 /// the game is a binary). A class added there is added here.
-const FILES: [&str; 5] = [
+const FILES: [&str; 6] = [
     "reaver.glb",
     "champion.glb",
+    "recruit.glb",
     "elementalist.glb",
     "blood_mage.glb",
     "dual_mage.glb",

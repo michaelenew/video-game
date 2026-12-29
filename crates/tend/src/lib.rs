@@ -102,6 +102,18 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// Story starts with a creature waiting at the hulk. Only reaching
+    /// out sends a word. Standalone morph trials still start at heel.
+    pub fn waiting(w: &World, walk_over: bool) -> Self {
+        let mut k = Self::wake(w, walk_over);
+        k.words.clear();
+        if let Some(at) = w.waiting_morph(0) {
+            k.home = at;
+            k.at = at;
+        }
+        k
+    }
+
     /// **Wake the morph in seat 0**: a young gnawer, at heel, and the
     /// wreck's parts laid round it. The seat is set in the world by the first
     /// word it sends ([`Travel::MORPH`]), on the first frame, so that a tape
@@ -143,6 +155,23 @@ impl Kept {
             // The world wakes the morph on a word, so that a tape has it.
             words: vec![(Travel::MORPH, None)],
         }
+    }
+
+    /// A companion already present in a saved hunt. Do not send a wake
+    /// word (which replaces its body), or bring the wreck's loot along.
+    pub fn at_camp(w: &World) -> Kept {
+        let mut kept = Self::wake(w, false);
+        kept.arrive_at_camp(w);
+        kept
+    }
+
+    fn arrive_at_camp(&mut self, w: &World) {
+        self.ground.clear();
+        self.which.clear();
+        self.words.clear();
+        self.home = w.players[self.seat].pos;
+        self.at = self.home;
+        self.walker = walk::Walker::default();
     }
 
     /// The morph's seat, **as the world will have it once the words queued
@@ -258,7 +287,7 @@ impl Kept {
     /// does; the rig walks onto them instead (`walk_over`). A full bag takes
     /// nothing.
     pub fn take_near(&mut self, w: &World, me: V3, reach: Fx) -> Option<Item> {
-        if !self.seat(w).has_room() {
+        if !self.free(w) || !self.seat(w).has_room() {
             return None;
         }
         // The world takes only from `morph_reach`, whatever is asked here.
@@ -415,8 +444,18 @@ impl Kept {
     /// the fighter's health going in. (The wreck's parts are handed over as words.)
     pub fn tick(&mut self, before: &World, w: &World, hp_before: i32) -> Vec<String> {
         let mut said = Vec::new();
+        // The player crossed maps. Keep the companion's actual body and bag
+        // in the world, but leave the wreck behind and start walking here.
+        let arrived = before.arena != w.arena && w.harrow_hunt_laid();
+        if arrived {
+            self.arrive_at_camp(w);
+        }
         let me = w.players[0].pos;
         let reach = t::morph_reach();
+        if let Some(at) = w.waiting_morph(self.seat) {
+            self.home = at;
+            self.at = at;
+        }
         // What the world says was taken is gone from the floor.
         let taken = w.morphs[self.seat].taken;
         if taken != 0 {
@@ -431,7 +470,7 @@ impl Kept {
         }
 
         // What is underfoot.
-        if self.walk_over {
+        if self.walk_over && self.free(w) {
             while self.seat(w).has_room()
                 && let Some(k) = self.nearest_within(me, reach)
             {
@@ -454,9 +493,14 @@ impl Kept {
                 // It starts beside its player, a little behind.
                 let me = w.players[self.seat];
                 let back = V3::new(me.facing.x, Fx::ZERO, me.facing.z).normalized();
-                let at = me.pos.sub(back.scale(Fx::from_int(2)));
+                let at = if !before.morphs[self.seat].has && before.can_befriend(self.seat) {
+                    self.home
+                } else {
+                    me.pos.sub(back.scale(Fx::from_int(2)))
+                };
                 self.at = at;
-                self.walker.place(before, at, me.facing);
+                self.walker
+                    .place(if arrived { w } else { before }, at, me.facing);
             }
             let body = self.body(w);
             let lying = self.ground.iter().map(|(_, at)| *at);

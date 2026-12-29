@@ -602,3 +602,22 @@ fn a_rider_holds_the_steepest_deck() {
         }
     }
 }
+
+#[test]
+fn a_turn_moves_bow_and_stern_in_opposite_directions() {
+    let mut cart = Cart::new(V3::ZERO, Fx::ZERO);
+    cart.vel = V3::new(metres(2), Fx::ZERO, Fx::ZERO);
+    let at = |along| V3::new(metres(along), shape::DECK, Fx::ZERO);
+    assert_eq!(cart.deck_velocity(at(5)), cart.vel);
+    cart.turn = Fx::ratio(1, 4);
+    assert_eq!(cart.deck_velocity(at(0)), cart.vel);
+    // A quarter turn per second gives a tangential speed of pi m/s at 2 m.
+    let bow = cart.deck_velocity(at(2)).sub(cart.vel);
+    let stern = cart.deck_velocity(at(-2)).sub(cart.vel);
+    assert!(bow.z > cm(313) && bow.z < cm(315));
+    assert!(wide_flat_len(bow.add(stern)) < cm(1));
+    cart.heading = Fx::ratio(1, 4);
+    let rotated = cart.deck_velocity(at(2)).sub(cart.vel);
+    assert!(rotated.x < cm(-313) && rotated.x > cm(-315));
+    assert!(rotated.z.abs() < cm(1));
+}

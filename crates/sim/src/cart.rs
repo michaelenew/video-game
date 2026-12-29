@@ -152,6 +152,15 @@ impl Cart {
         out
     }
 
+    /// Speed at a point on the deck. When the nose swings round, a
+    /// rider near the stern feels a different pull from one amidships.
+    pub fn deck_velocity(&self, local: V3) -> V3 {
+        let offset = self.at(local).sub(self.pos);
+        let tangent = V3::new(offset.z.neg(), Fx::ZERO, offset.x);
+        self.vel
+            .add(tangent.scale(crate::math::turns_to_radians(self.turn)))
+    }
+
     /// The other way: a point of the world in the cart's frame.
     pub fn local(&self, p: V3) -> V3 {
         let (fwd, side) = self.axes();
@@ -472,6 +481,8 @@ impl World {
                 if cart.lashed & bit != 0 {
                     self.cart.lashed &= !bit;
                 } else if at_mast {
+                    // The mast now holds the rider. Release any prior grip.
+                    self.players[seat].ledge = crate::state::Ledge::NONE;
                     self.cart.lashed |= bit;
                     self.cart.hauling &= !bit;
                 }
@@ -563,7 +574,7 @@ impl World {
         // giving under the strain.
         let mut irons = V3::ZERO;
         for k in 0..2 {
-            irons = irons.add(cart.tend_the_line(k));
+            irons = irons.add(cart.tend_the_line(k, self.heave.line == crate::heave::BODY_LINE));
         }
         pull = pull.add(irons);
 
@@ -648,8 +659,6 @@ impl World {
         }
         // A hard jerk (a line snapping taut, a wall) throws whoever is only
         // standing: they keep the speed the deck had, and are flung against the jerk.
-        let jerk = now.vel.sub(was.vel);
-        let thrown = wide_flat_len(jerk).raw() > t::cart_throw_jerk().raw();
         for i in self.drift_seats() {
             if now.lashed & (1 << i) != 0 {
                 continue;
@@ -658,15 +667,17 @@ impl World {
             if !was.holds(p) {
                 continue;
             }
-            if thrown && !p.ledge.is_some() {
-                p.vel = was.vel.sub(jerk.normalized().scale(t::cart_throw_back()));
+            let on = was.local(p.pos);
+            let before = was.deck_velocity(on);
+            let jerk = now.deck_velocity(on).sub(before);
+            if wide_flat_len(jerk) > t::cart_throw_jerk() && !p.ledge.is_some() {
+                p.vel = before.sub(jerk.normalized().scale(t::cart_throw_back()));
                 p.vel.y = t::cart_throw_up();
                 p.grounded = false;
                 continue;
             }
             // The difference of the point's two places, so that the rounding
             // of turning there and back cancels and a rider does not creep.
-            let on = was.local(p.pos);
             let step = now.at(on).sub(was.at(on));
             crate::drift::carry(p, step);
             carried[i] = Some(step.scale(Fx::from_int(crate::TICK_HZ as i32)));

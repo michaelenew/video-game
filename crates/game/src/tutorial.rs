@@ -78,6 +78,10 @@ pub fn steer(sim: &mut crate::Sim, coach: &mut Coach) {
     }
     let me = sim.local_player();
     let class = sim.cur.players[me].class;
+    if sim.cur.progression_class(me) {
+        coach.want = None;
+        return;
+    }
     if let Some(want) = coach.want {
         if class == want {
             coach.want = None;
@@ -97,6 +101,9 @@ pub fn steer(sim: &mut crate::Sim, coach: &mut Coach) {
 
 /// **The Esc menu's tutorials**: a hall for every class on offer.
 pub fn menu(ui: &mut egui::Ui, sim: &mut crate::Sim, coach: &mut Coach) {
+    if sim.cur.progression_class(sim.local_player()) {
+        return;
+    }
     ui.heading("Tutorials");
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {

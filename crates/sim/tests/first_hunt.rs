@@ -393,6 +393,38 @@ fn every_mover_can_walk_from_harrow_arrival_to_quarry() {
     }
 }
 
+/// Simply being seen from the road must not spend the quarry's chase
+/// before the fighter has even reached its lane.
+#[test]
+fn harrowgate_warns_on_approach_from_the_road() {
+    let mut w = World::versus_in([Class::Champion; 2], sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    stand(
+        &mut w,
+        sim::harrow::ARRIVAL.x as f32 / 100.,
+        sim::harrow::ARRIVAL.z as f32 / 100.,
+    );
+    let (mx, mz) = homes::HARROW_HUNT_MARK;
+    let mark = V3::new(Fx::from_int(mx), Fx::ZERO, Fx::from_int(mz));
+    let (moves, _) = world::moves_of(homes::FIRST_HUNT);
+    for _ in 0..600 {
+        let d = mark.sub(w.players[0].pos.add(w.map_origin()));
+        let keys = if f(d.flat_len()) > 11. { Input::W } else { 0 };
+        let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        w.advance([Input::looking_at(keys, aim, 0), Input::default()]);
+        if let Some(l) = animal(&w)
+            && l.act == 3
+        {
+            assert_eq!(moves[l.index as usize].unwrap().kind, MoveKind::Charge);
+            return;
+        }
+    }
+    panic!(
+        "no attack from the road, pursuit {:?}",
+        animal(&w).map(|l| l.brain.pursuit)
+    );
+}
+
 /// How far a map point is from a segment, metres.
 fn off_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     let (dx, dz) = (b.0 - a.0, b.1 - a.1);
@@ -969,4 +1001,55 @@ fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
         100,
         "in its recovery a blow is in full"
     );
+}
+
+/// Once the quarry has walked back from a lost chase it should face its
+/// gate again. A caster waiting in the lane can be out of hearing range.
+#[test]
+fn retry_at_bolt_distance_draws_another_warning() {
+    use sim::{arena::ArenaId, input::Travel, salvage::Carry};
+    let mut w = World::versus_in([Class::Elementalist; 2], ArenaId::UNDERFALL).seated(1);
+    w.advance([Input::default().travelling(Travel::MORPH)]);
+    w.players[0].kit = Carry::GRADUATED;
+    w.advance([Input::default().travelling(Travel::arena(ArenaId::YARD))]);
+    assert!(w.harrow_hunt_laid());
+    let mut retry = None;
+    let mut held = false;
+    for _ in 0..180 * 60 {
+        let p = w.players[0];
+        let Some(l) = animal(&w) else {
+            w.advance([Input::default()]);
+            continue;
+        };
+        let d = l.pos().sub(p.pos);
+        if let Some(back) = retry {
+            held |= d.flat_len() <= Fx::from_int(14);
+            assert!(
+                w.frame - back < 20 * 60,
+                "no warning after returning. distance {:?}, facing {:?}, pursuit {:?}",
+                d.flat_len(),
+                l.facing(),
+                l.brain.pursuit
+            );
+            if l.act == 3 && l.act_a == 1 && held {
+                println!("new attack {} frames after defeat", w.frame - back);
+                return;
+            }
+        }
+        let reach = if retry.is_some() { 14 } else { 4 };
+        let keys = if d.flat_len() > Fx::from_int(reach) {
+            Input::W
+        } else {
+            0
+        };
+        let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        w.advance([Input::looking_at(keys, yaw, 0)]);
+        if w.players[0].health > p.health
+            && w.players[0].pos.sub(p.pos).flat_len() > Fx::from_int(4)
+        {
+            assert!(retry.is_none());
+            retry = Some(w.frame);
+        }
+    }
+    panic!("did not exercise defeat and return");
 }

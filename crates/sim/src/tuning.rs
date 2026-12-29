@@ -7124,6 +7124,28 @@ pub fn morph_ward() -> i32 {
 pub fn morph_edge() -> i32 {
     oven::scalar(Scalar::MorphEdge)
 }
+/// First offer by the wagon, before the companion has joined. The original
+/// two-metre reach is shorter than collecting a loose part.
+pub fn morph_offer_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphOfferReach))
+}
+/// Keep a hand on the landing from reaching through the tier above.
+pub fn morph_offer_height() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::MorphOfferHeight))
+}
+/// Both plate and witness use the original two-metre vertical allowance.
+pub fn proof_height() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ProofHeight))
+}
+/// Three metres toward the witness leaves the plate clear of the frill.
+pub fn proof_offset() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::ProofOffset))
+}
+/// The first swell leads the breach by four minutes (intro script, scene 3).
+/// Keep it inside the six-minute approach with time to wake before it starts.
+pub fn pit_warning_lead() -> i32 {
+    oven::scalar(Scalar::PitWarningLead)
+}
 /// How near a part, or the morph, must be to be taken up.
 pub fn morph_reach() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::MorphReach))

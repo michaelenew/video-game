@@ -538,6 +538,9 @@ impl Drawn {
 /// **The morph that is seat `seat`'s**: the world's own when it has one
 /// (`--morph`, PLAY), else this game's (`crate::bag`).
 pub fn morph_of<'a>(w: &'a sim::World, keeping: &'a crate::bag::Keeping, seat: usize) -> &'a Morph {
+    if w.waiting_morph(seat).is_some() {
+        return &w.morphs[seat].morph;
+    }
     w.morph_of(seat)
         .map_or(&keeping.held().morphs[seat], |m| &m.morph)
 }
@@ -839,14 +842,21 @@ pub fn place_blobs(
         let m = morph_of(&sim.cur, &keeping, seat);
         let full = 1.0 + m.swell().to_f32_for_render() * 14.0;
         let pose = meals.pose(seat);
-        let size = BLOB_SIZE * left * full;
+        let story = sim.cur.waiting_morph(seat).is_some() || sim.cur.morphs[seat].has;
+        let size = BLOB_SIZE * left * full * if story { 1.65 } else { 1.0 };
         let body = Vec3::new(1.0 + squash, 1.0 - squash, 1.0 + squash * 0.5) * pose.scale * size;
         // A refusal: the whole of it turns away, being mostly head.
         let yaw = heel.facing * std::f32::consts::TAU + pose.turn;
         let tilt = if heel.going { -0.12 } else { 0.0 };
         let turn = Quat::from_rotation_y(-yaw) * Quat::from_rotation_x(tilt + sway);
         // Hiding, it sinks to the floor and keeps still.
-        let lift = if heel.low { 0.35 } else { 1.0 };
+        let lift = if heel.low {
+            0.35
+        } else if sim.cur.waiting_morph(seat).is_some() {
+            0.55
+        } else {
+            1.0
+        };
         let centre = heel.at + pose.shake + Vec3::Y * ((BLOB_FLOAT + bob) * lift);
         *frame = Some((centre, turn, body, size));
         if left >= 1.0 {
@@ -1084,7 +1094,11 @@ pub fn update_text(
     // feed and a bag to fill have no place in its first frame.
     // Nor in the training yard, where the clock has the screen
     // (`course_hud`).
-    if !w.valley.on || w.arena == sim::arena::ArenaId::UNDERFALL || w.standing_course().is_some() {
+    if !w.valley.on
+        || w.arena == sim::arena::ArenaId::UNDERFALL
+        || w.harrow_hunt_laid()
+        || w.standing_course().is_some()
+    {
         if shown.take().is_some() {
             *t = Text::new("");
         }

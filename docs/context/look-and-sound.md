@@ -11,6 +11,9 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 
 ## Already exists: check here before asking for it
 
+- The [live opening fight](first-hour/intro-scene.md) tracks the first sweep and cuts above the cart for the Vise (`view::rehearsal`).
+  The earlier `introcut.rs` covers stand-ins. The original Look handoff at `1e6404e96` says no live camera code was waiting.
+
 - **Creatures have grown skins**, not only boxes. BUILT. The cast is grown from species tables by
   `crates/game/src/grown.rs` and `contour.rs`; a crossbreed by the same growth
   (`crates/game/src/bred.rs`); nine bred Underfall kinds have a baked skin
@@ -58,9 +61,16 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 
 ## Characters (a script, not a file)
 
-- Five classes are skinned models built by `art/<class>/build.py` on `art/lib/`; never edit a `.glb`.
+- Six classes are skinned models built by `art/<class>/build.py` on `art/lib/`; never edit a `.glb`.
   BUILT 2026-10-20/21. `art/blender.sh art/reaver/build.py`; [art/README.md](../../art/README.md);
   [0024](../design/exploration/0024_a_character_done_properly.md); loading `crates/game/src/models.rs`.
+- The Recruit wears an undyed smock, a waist sash and brown trousers. The reference body
+  shares the Champion’s clips, but `models::model_of` and `Model::shown_as` use the actual class.
+  Rebuild with `art/blender.sh art/recruit/build.py --size 1024`. The first asset used Blender 4.3
+  with the garment shell taken at the cloth gap on a 5.8 mm distance grid, then smoothed.
+  The standard Blender 5.2 builder also bridges small hollows, so check folds on regeneration.
+  `crates/game/tests/model.rs` checks the skeleton and dye material. `view::arms` reads the
+  Recruit’s carried weapon directly, even during attacks.
 - Judge lit, in the game: F6 walks round a fighter; `SHOT_PORTRAIT`, `SHOT_SPIN` with
   `./scripts/reel.sh` ([cast-look.md](../design/cast-look.md) §5 has the commands).
 - Creature models (`ridgeback`, `galewing`, `mantis`): `art/<name>/build.py`, skeleton from
@@ -104,9 +114,11 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 - A sound is computed from the simulation's numbers; nothing recorded. BUILT 2026-10-08. **Nearly all
   unheard by a person** (only footfalls were reported and remade). [sound.md](../design/sound.md) §7 is
   the listening list, the parry chime first.
-- `cargo run -p sound --example sheet` renders every sound to WAVs and spectrograms.
-  `sound/src/cue.rs` reads the simulation, `patch.rs` makes waveforms, `game/src/sound.rs` only plays.
-- OWED: sound for the quarry's tail (roll, run).
+- `cargo run -p sound --example sheet` renders the original palette to WAVs and spectrograms.
+  Use [the sound lead’s review commands](sound.md) for live opening and gameplay effects.
+  `sound/src/cue.rs` reads the simulation, `patch.rs` and `foley.rs` make waveforms, `game/src/sound.rs` only plays.
+- [Quarry warnings, roll, plate sounds and run](../design/sound.md) ported from `7abdb71be` and `6078bbbbb`.
+  See `cue::quarry_tail` and the [sound sheet](../world/creatures/quarry/sound_sheet.jpg). Human listening is still owed.
 
 ## Screenshots and films
 

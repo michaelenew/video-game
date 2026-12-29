@@ -197,9 +197,14 @@ impl MorphSeat {
         taken: 0,
     };
 
-    /// A morph in the seat: **a young gnawer, never a blob** (the owner,
-    /// 2026-12-28: it is at heel from the first second and every part it is
-    /// fed changes it), small, hungry, with an empty bag.
+    /// The wreck rescue has no species until it eats.
+    pub fn unformed(seat: usize) -> Self {
+        let mut m = Self::wake(seat);
+        m.morph.of = Morph::UNFORMED;
+        m
+    }
+
+    /// Standalone morph trials and older saves start with a young gnawer.
     pub fn wake(seat: usize) -> MorphSeat {
         let base = archetypes::of_species(SpeciesId::GNAWERS)
             .copied()
@@ -363,6 +368,9 @@ impl MorphSeat {
                 let own = donor_genome(from).1;
                 let tier = self.morph.tier;
                 meal.feeding = self.morph.eat_part(k, s, from);
+                if self.morph.of == Morph::UNFORMED {
+                    self.morph.of = s.0;
+                }
                 meal.passed = self.morph.tier > tier;
                 meal.from = from;
                 meal.own = own;
@@ -435,6 +443,36 @@ pub(crate) struct Seen {
 }
 
 impl World {
+    /// On the landing between the wagon tongue and the scattered crates.
+    pub fn waiting_morph(&self, seat: usize) -> Option<V3> {
+        let p = self.players.get(seat)?;
+        if self.arena != crate::arena::ArenaId::UNDERFALL
+            || p.class != crate::Class::Recruit
+            || self.morphs[seat].has
+        {
+            return None;
+        }
+        use crate::underfall::wreck::{HULK, HULK_FLOOR};
+        Some(
+            V3::new(
+                Fx::from_int(HULK.0 - 6),
+                Fx::from_int(HULK_FLOOR),
+                Fx::from_int(HULK.1 - 2),
+            )
+            .sub(self.map_origin()),
+        )
+    }
+
+    pub fn can_befriend(&self, seat: usize) -> bool {
+        self.waiting_morph(seat).is_some_and(|at| {
+            let p = self.players[seat];
+            let gap = p.pos.sub(at);
+            p.health > 0
+                && gap.flat_len() <= crate::tuning::morph_offer_reach()
+                && gap.y.abs() <= crate::tuning::morph_offer_height()
+        })
+    }
+
     /// Whether any seat has a morph: when none does, the frame does nothing
     /// for them and costs nothing.
     pub fn any_morph(&self) -> bool {

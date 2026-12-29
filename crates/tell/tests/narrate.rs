@@ -197,7 +197,7 @@ fn an_ordinary_beat_carries_no_pixels_or_percent_and_an_odd_one_carries_its_own(
     // And one that broke from outside its volume carries the gap.
     let odd = text
         .lines()
-        .find(|l| l.contains("they struck target 9"))
+        .find(|l| l.contains("target 9 took damage"))
         .unwrap();
     assert!(
         odd.contains("broke though")

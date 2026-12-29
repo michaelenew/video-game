@@ -1,7 +1,7 @@
 //! **The classes drawn as characters** rather than as mannequins
 //! (`docs/design/exploration/0024_a_character_done_properly.md`): the Shadow
 //! Reaver first, and since 2026-10-20 the Champion, the Elementalist, the
-//! Blood mage and the Dual mage. The Bulwark is still the mannequin.
+//! Blood mage, the Dual mage and the Recruit. The Bulwark is still the mannequin.
 //!
 //! Each model is `assets/<class>.glb`, built by `art/<class>/build.py` from
 //! MakeHuman's CC0 body: a skinned mesh whose twenty-one joints are exactly
@@ -43,16 +43,17 @@ use crate::{REAP_COPIES, still};
 pub const MODELS: [(sim::Class, &str); MODELLED] = [
     (sim::Class::ShadowReaver, "reaver.glb"),
     (sim::Class::Champion, "champion.glb"),
+    (sim::Class::Recruit, "recruit.glb"),
     (sim::Class::Elementalist, "elementalist.glb"),
     (sim::Class::BloodMage, "blood_mage.glb"),
     (sim::Class::DualMage, "dual_mage.glb"),
 ];
 /// How many classes have a model.
-pub const MODELLED: usize = 5;
+pub const MODELLED: usize = 6;
 
 /// Which entry of [`MODELS`] a class is, if it has a model.
 pub fn model_of(class: sim::Class) -> Option<usize> {
-    MODELS.iter().position(|(c, _)| *c == class.drawn_as())
+    MODELS.iter().position(|(c, _)| *c == class)
 }
 
 pub struct ModelsPlugin;
@@ -94,7 +95,7 @@ impl Model {
     /// Whether this model is shown while its seat plays `class`.
     pub fn shown_as(&self, class: sim::Class) -> bool {
         match self.body {
-            Body::Her(m) => MODELS[m].0 == class.drawn_as(),
+            Body::Her(m) => MODELS[m].0 == class,
             Body::Shadow | Body::Copy(_) => class == sim::Class::ShadowReaver,
         }
     }
@@ -364,6 +365,36 @@ pub fn fade_copy(
             if let Some(m) = inks.get_mut(handle) {
                 m.extension.look.fade.x = solid;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waking_and_graduating_swap_models_even_on_the_same_seat() {
+        let recruit = model_of(sim::Class::Recruit).unwrap();
+        let champion = model_of(sim::Class::Champion).unwrap();
+        assert_eq!(MODELS[recruit].1, "recruit.glb");
+        assert_ne!(recruit, champion);
+        for (slot, class) in [
+            (recruit, sim::Class::Recruit),
+            (champion, sim::Class::Champion),
+        ] {
+            let model = Model {
+                owner: 0,
+                body: Body::Her(slot),
+            };
+            assert_eq!(
+                model.shown_as(sim::Class::Recruit),
+                class == sim::Class::Recruit
+            );
+            assert_eq!(
+                model.shown_as(sim::Class::Champion),
+                class == sim::Class::Champion
+            );
         }
     }
 }

@@ -969,24 +969,25 @@ impl World {
     /// encounter's field, not a target course. Keep the yard's course word
     /// from `hunt_in`, but leave no targets or active clock on this trip.
     pub(crate) fn stand_harrowgate(&mut self, classes: [Class; MAX_PLAYERS]) {
-        let kits = self.players.map(|player| player.kit);
         self.clear_the_yard();
         self.pack = None;
         self.critters = crate::critter::Critters::NONE;
         self.course = [crate::course::Run::default(); MAX_PLAYERS];
         self.phase = Phase::Fighting;
-        let origin = self.map_origin();
-        let spot = crate::harrow::ARRIVAL;
-        let base = V3::new(cm(spot.x), Fx::ZERO, cm(spot.z)).sub(origin);
         for (i, class) in classes.into_iter().enumerate() {
-            // Each seat takes one arrival radius along the camp's road. The
-            // spot's own tolerance sets the spacing; no separate scale does.
-            let aside = cm(spot.radius).mul(Fx::from_int(i as i32));
-            let at = base.add(V3::new(Fx::ZERO, Fx::ZERO, aside));
-            self.stand_fresh(i, class, at, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
-            self.players[i].kit = kits[i];
+            self.stand_on_camp_road(i, class);
         }
         self.park_absent();
+    }
+
+    /// One seat on the road, both on arrival and after defeat.
+    pub(crate) fn stand_on_camp_road(&mut self, i: usize, class: Class) {
+        let spot = crate::harrow::ARRIVAL;
+        let aside = cm(spot.radius).mul(Fx::from_int(i as i32));
+        let at = V3::new(cm(spot.x), Fx::ZERO, cm(spot.z).add(aside)).sub(self.map_origin());
+        let kit = self.players[i].kit.kept_through_death();
+        self.stand_fresh(i, class, at, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
+        self.players[i].kit = kit;
     }
 
     /// **A yard with course `number` standing in it**, its runner on the

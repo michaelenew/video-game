@@ -576,3 +576,28 @@ fn nobody_else_carries_the_champions_weapons() {
         assert!(arms::cut(&p, 0.0).is_none());
     }
 }
+
+#[test]
+fn recruit_shows_only_real_salvage_from_pickup_to_break() {
+    use sim::salvage::{Piece, Weapon};
+    let mut world = sim::World::with_classes([sim::Class::Recruit, sim::Class::Bulwark]);
+    let mut attacked = false;
+    for frame in 0..60 {
+        press(&mut world, if frame == 0 { sim::Input::LEFT } else { 0 });
+        let p = &world.players[0];
+        attacked |= p.action.attack_kind().is_some();
+        assert!(arms::liquid(p).is_none());
+        assert!(arms::cut(p, 0.0).is_none());
+    }
+    assert!(attacked);
+    let mut p = sim::state::Player::new(sim::Class::Recruit);
+    for (weapon, index) in [(Weapon::Maul, c::HAMMER), (Weapon::Spear, c::SPEAR)] {
+        p.kit.take(Piece::Weapon(weapon)).unwrap();
+        for _ in 0..sim::salvage::weapon_worth(weapon) {
+            let liquid = arms::liquid(&p).unwrap();
+            assert_eq!(liquid.weights()[index as usize], 1.0);
+            p.kit.landed_blow();
+        }
+        assert!(arms::liquid(&p).is_none());
+    }
+}

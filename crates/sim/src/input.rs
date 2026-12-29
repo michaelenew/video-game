@@ -219,6 +219,8 @@ pub enum Destination {
     /// formless one with an empty bag. Once; the first frame of a morph
     /// session's tape, so that the tape reproduces it.
     Morph,
+    /// Hold out a hand to the little creature beside the wreck.
+    Befriend,
     /// **The sender presses their class's ability** (`crate::moves::ability`):
     /// begun on the frame it arrives if their fighter could begin a move then,
     /// and dropped if not -- it is not kept through an impact freeze or a
@@ -377,6 +379,7 @@ impl Travel {
     const TAKE_HIGH: u16 = 1;
     const NOVICE_HIGH: u16 = 2;
     const MORPH_HIGH: u16 = 3;
+    const BEFRIEND_HIGH: u16 = 5;
     const ABILITY_HIGH: u16 = 4;
     /// `0x10` and the class's index: [`Destination::Become`].
     const BECOME_HIGH: u16 = 0x10;
@@ -386,6 +389,7 @@ impl Travel {
     pub const TAKE: Travel = Travel::low(Travel::MEND_BYTE | Travel::TAKE_HIGH << 8);
     /// See [`Destination::Novice`].
     pub const NOVICE: Travel = Travel::low(Travel::MEND_BYTE | Travel::NOVICE_HIGH << 8);
+    pub const BEFRIEND: Travel = Travel::low(Travel::MEND_BYTE | Travel::BEFRIEND_HIGH << 8);
     /// See [`Destination::Morph`].
     pub const MORPH: Travel = Travel::low(Travel::MEND_BYTE | Travel::MORPH_HIGH << 8);
     /// See [`Destination::Ability`].
@@ -589,6 +593,7 @@ impl Travel {
                 0 => Some(Destination::Mend),
                 Travel::TAKE_HIGH => Some(Destination::Take),
                 Travel::NOVICE_HIGH => Some(Destination::Novice),
+                Travel::BEFRIEND_HIGH => Some(Destination::Befriend),
                 Travel::MORPH_HIGH => Some(Destination::Morph),
                 Travel::ABILITY_HIGH => Some(Destination::Ability),
                 h if h & !Travel::CLASS_INDEX == Travel::BECOME_HIGH => {

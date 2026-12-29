@@ -4,21 +4,13 @@
 //! The rules and the kit are the world's (`sim::salvage`, `Player::kit`,
 //! `World::loose`); `sim::wreck` reads them and queues the words a Novice
 //! sends -- `Novice`, `Take`, `Mend` (`Sim::camp`, in `tick_sim`) -- the same
-//! copy `play`'s `start underfall novice` uses. This file only draws:
-//! one stand-in shape and a column of light per piece lying about, a line of
-//! kit, and the wagon's cue. The Look lead's real art replaces the shapes.
-//!
-//! Keys: `X` takes the nearest piece in reach, `Z` uses a salve. With
-//! `--morph` too (the morph's cage and parts, `tended`): `X` takes whichever
-//! of a piece or a part is nearer, `Z` is still the salve, and `F` feeds the
-//! morph -- a Novice's hands send no `F`, so it is
-//! free, where the morph alone has `Z` for feeding.
+//! copy the play rig uses. Light marks available salvage. When both Story
+//! options are on, X can also offer a hand by the wagon and F offers food.
+//! The action tiles carry one short cue while in reach.
 
 use bevy::prelude::*;
 use look::beacon;
 
-use crate::typeface;
-use crate::voice::Hushed;
 use sim::salvage::{Armour, Broke, Piece, Weapon};
 use sim::wreck::{NoSalve, NoTake, Note};
 
@@ -31,8 +23,6 @@ const BEAM: f32 = 16.0;
 pub struct Lying(usize);
 #[derive(Component)]
 pub struct Beam(usize);
-#[derive(Component)]
-pub struct KitText;
 #[derive(Resource)]
 pub struct Shapes {
     long: Handle<Mesh>,
@@ -117,21 +107,6 @@ pub fn setup(
         ));
     }
     commands.insert_resource(shapes);
-    commands.spawn((
-        Text::new(""),
-        typeface::reading(typeface::SMALL),
-        TextColor(typeface::CREAM),
-        Node {
-            position_type: PositionType::Absolute,
-            bottom: Val::Px(140.0),
-            left: Val::Px(18.0),
-            max_width: Val::Px(640.0),
-            ..default()
-        },
-        typeface::SHADOW,
-        KitText,
-        Hushed,
-    ));
 }
 
 pub(crate) fn fx3(v: sim::V3) -> Vec3 {
@@ -235,13 +210,23 @@ pub fn place(
             mat.0 = k.clone();
         }
     }
+    let player = &sim.cur.players[sim.local_player()];
+    let unarmed = player.class == sim::Class::Recruit && player.kit.weapon().is_none();
     for (slot, mut tr, mut vis, mut mat) in beams.iter_mut() {
-        let Some(&(_, at)) = ground.get(slot.0) else {
+        let Some(&(piece, at)) = ground.get(slot.0) else {
             *vis = Visibility::Hidden;
             continue;
         };
-        let from = fx3(sim.cur.players[sim.local_player()].pos) - fx3(at);
-        let Some(column) = beacon::column(Vec2::new(from.x, from.z).length()) else {
+        let from = fx3(player.pos) - fx3(at);
+        let away = Vec2::new(from.x, from.z).length();
+        // The maul is the weapon on the near corner of the wagon. Keep the
+        // spear and armour on their usual fade so they don't form a fence.
+        let light = if unarmed && piece == Piece::Weapon(Weapon::Maul) {
+            beacon::first_weapon(away)
+        } else {
+            beacon::column(away)
+        };
+        let Some(column) = light else {
             *vis = Visibility::Hidden;
             continue;
         };
@@ -258,116 +243,58 @@ pub fn place(
     }
 }
 
-/// Which way the wagon lies from where the Novice stands and faces.
-pub(crate) fn bearing(to: Vec3, facing: Vec3) -> &'static str {
-    let (fwd, right) = (
-        Vec2::new(facing.x, facing.z),
-        Vec2::new(-facing.z, facing.x),
-    );
-    let d = Vec2::new(to.x, to.z);
-    let (f, r) = (d.dot(fwd), d.dot(right));
-    if f.abs() >= r.abs() {
-        if f >= 0.0 { "ahead" } else { "behind you" }
-    } else if r >= 0.0 {
-        "to your right"
-    } else {
-        "to your left"
+/// A single prompt above the action tiles, while the relevant object is
+/// within reach. The waiting animal owns X before any nearby wreck piece.
+pub fn prompt(sim: &crate::Sim) -> Option<String> {
+    let w = &sim.cur;
+    let camp = sim.camp.as_ref()?;
+    if w.players[0].class != sim::Class::Recruit {
+        return None;
     }
-}
-
-/// What the Novice carries, in a sentence.
-fn kit_line(kit: sim::salvage::Carry, both: bool) -> String {
-    let (w, a) = kit.left();
-    let weapon = match (kit.weapon(), w) {
-        (Some(Weapon::Spear), Some(l)) => format!("guard's spear, {l} blows left"),
-        (Some(Weapon::Maul), Some(l)) => format!("wheelwright's maul, {l} blows left"),
-        _ => "bare hands".into(),
-    };
-    let armour = match (kit.armour(), a) {
-        (Some(Armour::Jerkin), Some(l)) => format!("boiled jerkin, turns {l} more"),
-        (Some(Armour::Mail), Some(l)) => format!("mail coat, turns {l} more"),
-        _ => "no armour".into(),
-    };
-    format!(
-        "Kit: {weapon} | {armour} | salves {}/{}{}",
-        kit.salves(),
-        sim::tuning::salvage_salve_carry(),
-        if both { "" } else { "   [X take  Z salve]" }
-    )
-}
-
-/// The wagon's cue and the last thing that happened; in dev mode, the kit.
-pub fn update_text(
-    sim: Res<crate::Sim>,
-    storey: Res<crate::storey::Storey>,
-    mut text: Query<&mut Text, With<KitText>>,
-) {
-    let Ok(mut t) = text.single_mut() else {
-        return;
-    };
-    let Some(c) = sim.camp.as_ref().filter(|_| !storey.bowl()) else {
-        // Another game is open, or the eye is over the bowl: nothing of the recruit's is left up.
-        if !t.0.is_empty() {
-            *t = Text::new("");
-        }
-        return;
-    };
-    let kit = sim.cur.players[0].kit;
-    // A class taken: the Novice's lines are over, and one says who you are.
-    if kit.is_graduated() {
-        let class = sim.cur.players[0].class;
-        let mut lines = vec![format!("You are the {}.", class.name())];
-        lines.extend(crate::tended::lines(&sim, ""));
-        let s = typeface::set(&lines.join("\n"));
-        if t.0 != s {
-            *t = Text::new(s);
-        }
-        return;
+    if w.players[0].health <= 0 {
+        return Some(String::new());
     }
-    // **The kit's sentence is dev mode's**: the weapon is its tile's, and
-    // what can be taken or used is the line over the tiles (`tiles`).
-    let both = sim.morph.is_some();
-    let mut lines = Vec::new();
-    if crate::dev_mode() {
-        lines.push(kit_line(kit, both));
+    if sim.morph.is_some() && w.can_befriend(0) {
+        return Some("[X] Hold out your hand".into());
     }
-    // With the morph's cage and parts too, its lines follow, and one hint
-    // line says the three keys.
-    lines.extend(crate::tended::lines(&sim, ""));
-    let me = sim.cur.players[0].pos;
-    let gap = fx3(c.wagon) - fx3(me);
-    let metres = Vec2::new(gap.x, gap.z).length();
-    if !sim::wreck::ground(&sim.cur).is_empty() && c.wagon_heard(me) {
-        lines.push(format!(
-            "A wheel creaks on the expedition's wagon, {metres:.0} m {}.",
-            bearing(gap, fx3(sim.cur.players[0].facing))
-        ));
+    if let Some((_, piece)) = w.piece_within_reach(0) {
+        return Some(format!("[X] Take {}", piece.name()));
     }
-    if let Some((said, until)) = &sim.camp_note
-        && sim.cur.frame < *until
+    if camp.salve_check(w).is_ok() {
+        return Some("[Z] Use salve".into());
+    }
+    let Some(k) = sim.morph.as_ref() else {
+        return Some(String::new());
+    };
+    let seat = &w.morphs[0];
+    if !seat.has {
+        return Some(String::new());
+    }
+    let me = w.players[0].pos;
+    if seat.has_room()
+        && k.ground
+            .iter()
+            .any(|(_, at)| tend::flat(*at, me) <= sim::tuning::morph_reach())
     {
-        lines.push(said.clone());
+        return Some("[X] Pick up".into());
     }
-    if both {
-        lines.push(KEYS_BOTH.to_string());
+    if seat.carried() > 0
+        && seat.ask().is_ok()
+        && tend::flat(k.at, me) <= sim::tuning::morph_reach()
+    {
+        return Some("[F] Offer food".into());
     }
-    let s = typeface::set(&lines.join("\n"));
-    if t.0 != s {
-        *t = Text::new(s);
-    }
+    Some(String::new())
 }
-
-/// The hint line when the Novice has the morph too. `Z` stays the salve, as
-/// it is with `--novice` alone; feeding takes `F`, which a Novice's hands do
-/// not send (`sim::salvage::Carry::press` keeps its four buttons), so it
-/// costs it nothing; `X` is the one take, for whichever is nearer.
-pub const KEYS_BOTH: &str = "[X take nearest, piece or part | Z salve | F feed the morph]";
 
 /// `X` with both a wreck and a morph: take whichever of the nearest piece
 /// and the nearest part is nearer (a piece when they are level) -- the same
 /// reaches as each alone -- and say what happened.
 pub fn take_either(c: &mut sim::wreck::Camp, k: &mut tend::Kept, w: &sim::World) -> String {
     let me = w.players[0].pos;
+    if !k.free(w) {
+        return said_take(c.take_nearest(w));
+    }
     let piece = w
         .piece_within_reach(0)
         .and_then(|(i, _)| w.loose[i])

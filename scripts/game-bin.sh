@@ -31,7 +31,8 @@
 #
 # Everything else needs one: Rust, every .wgsl shader, paper.jpg, the fonts
 # (assets/fonts/), tuned.rs (a
-# tuning number changed by hand), and the simulation's data files.
+# tuning number changed by hand), the simulation's data files and Story's
+# embedded recordings, camera tracks and subtitles.
 #
 # The commit the binary calls itself (ARENA_BUILD, used to match two players
 # online) is that of its first build, so do not play online with one.
@@ -55,7 +56,8 @@ key() {
     sort -u)
   [ -n "$dirs" ] || { echo "game-bin: cargo tree named no crates" >&2; return 1; }
   files=$(git -c core.quotepath=off ls-files --cached --others --exclude-standard -- \
-    $dirs Cargo.toml Cargo.lock rust-toolchain.toml |
+    $dirs Cargo.toml Cargo.lock rust-toolchain.toml \
+    'docs/world/intro/scene/*.replay' 'docs/world/intro/scene/*.track' 'docs/world/intro/scene/*.srt' |
     awk -v dirs="$dirs" '
       BEGIN { n = split(dirs, d, "\n") }
       { for (i = 1; i <= n; i++) {

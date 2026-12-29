@@ -659,7 +659,7 @@ pub(crate) fn spawn_momentum(parent: &mut ChildSpawnerCommands, who: usize, widt
 /// of a full meter, and 0 to 3. `None` for every other class.
 fn momentum_of(p: &sim::state::Player) -> Option<(f32, u8)> {
     match p.mechanic {
-        sim::class::Mechanic::Forms { fury, .. } => {
+        sim::class::Mechanic::Forms { fury, .. } if p.class == sim::Class::Champion => {
             let max = sim::tuning::momentum_max().max(1) as f32;
             Some(((fury.momentum as f32 / max).clamp(0.0, 1.0), fury.tier()))
         }
@@ -1320,17 +1320,12 @@ fn meter_of(p: &sim::state::Player) -> Option<(f32, f32, sim::class::Force, u16)
 /// The class mechanic in one line -- where the shield is, which form is out,
 /// where the two bars stand. Without it the mechanics are invisible.
 ///
-/// A Recruit has the Champion's body, but the
-/// Champion's line names a form and a Rush charge the Novice does not have:
-/// its form is whatever it last swung, so a fresh Novice read "sword" holding
-/// nothing, and Rush is on E, which the Novice's buttons do not include. Its
-/// line names the weapon it holds instead.
+/// The Recruit's weapon comes from salvage, independent of the shared
+/// attack grid's last swing.
 fn mechanic(p: &sim::state::Player) -> String {
     use sim::class::alloc_free::Summary;
     if p.class == sim::Class::Recruit {
-        if let Some(line) = novice_mechanic(p) {
-            return line;
-        }
+        return recruit_mechanic(p);
     }
     match p.mechanic.summary() {
         Summary::Text(t) => t.to_string(),
@@ -1344,37 +1339,23 @@ fn mechanic(p: &sim::state::Player) -> String {
     }
 }
 
-/// The Novice's mechanic line: what it holds, and the chain if one is open.
-/// `None` if the body is not a Champion's, which a Novice always is.
-///
-/// The weapon is the kit's (`Carry::weapon`), not the form, so bare hands
-/// read "bare hands" and the spear and maul read as what they are. The chain
-/// count is the Champion's own and still applies to bare hands, which are
-/// the Champion's sword. Rush is left out: the Novice has no Rush button.
-fn novice_mechanic(p: &sim::state::Player) -> Option<String> {
-    use sim::class::Mechanic;
-    let Mechanic::Forms {
-        rush,
-        chain,
-        chain_left,
-        ..
-    } = &p.mechanic
-    else {
-        return None;
-    };
+fn recruit_mechanic(p: &sim::state::Player) -> String {
     let held = match p.kit.weapon() {
         Some(sim::salvage::Weapon::Spear) => "spear",
         Some(sim::salvage::Weapon::Maul) => "maul",
         None => "bare hands",
     };
-    Some(if *rush > 0 {
-        "RUSHING".into()
-    } else if *chain_left > 0 && *chain > 0 {
-        let hit = if *chain == 1 { "2nd" } else { "3rd" };
+    if let sim::class::Mechanic::Forms {
+        chain, chain_left, ..
+    } = p.mechanic
+        && chain_left > 0
+        && chain > 0
+    {
+        let hit = if chain == 1 { "2nd" } else { "3rd" };
         format!("{held} / {hit} hit")
     } else {
         held.into()
-    })
+    }
 }
 
 /// The action, and how many frames of it remain. `4/3/10` alongside it is the
@@ -1666,6 +1647,9 @@ pub fn class_buttons(
         // Asked for on the wire, as Tab is, so a peer recasts on the same
         // frame.
         let who = seat(&sim, button.0);
+        if sim.cur.progression_class(who) {
+            continue;
+        }
         let classes = cycle_class(sim.cur.players.map(|p| p.class), who);
         sim.travel = sim::input::Travel::class(who, classes[who]);
     }
@@ -1865,10 +1849,6 @@ mod tests {
 
     #[test]
     fn a_novice_names_what_it_holds_and_never_offers_a_rush() {
-        // The Novice is a Champion body: its line was "sword / rush ready"
-        // whatever it held. Now it names the kit's weapon, and Rush is gone
-        // from it, because the Novice has no Rush button (E is not in its
-        // `salvage::has`). The Champion's own line is unchanged.
         use sim::salvage::{Piece, Weapon};
         let mut p = sim::state::Player::new(Class::Recruit);
         assert_eq!(mechanic(&p), "bare hands");
@@ -1888,8 +1868,7 @@ mod tests {
             *chain_left = 30;
         }
         assert_eq!(mechanic(&p), "maul / 2nd hit");
-        p.class = Class::Champion;
-        assert_eq!(mechanic(&p), "sword / 2nd hit");
+        assert_eq!(momentum_of(&p), None);
         let fresh = sim::state::Player::new(Class::Champion);
         assert_eq!(mechanic(&fresh), "sword / rush ready");
     }
@@ -1929,7 +1908,7 @@ mod tests {
 
     #[test]
     fn only_the_champion_has_momentum() {
-        for class in sim::class::ALL_CLASSES {
+        for class in sim::class::KITTED {
             let p = sim::state::Player::new(class);
             assert_eq!(
                 momentum_of(&p).is_some(),

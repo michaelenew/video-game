@@ -787,20 +787,210 @@ pub fn spawn(
         bevy::pbr::NotShadowCaster,
         scenery.clone(),
     ));
+    breakage::spawn(commands, meshes, materials, origin, scenery.clone());
     for (k, line) in outlines().iter().enumerate() {
-        commands.spawn((
+        let mut rim = commands.spawn((
             Mesh3d(meshes.add(clods(atlas, line, 241 + k as u32 * 16))),
             MeshMaterial3d(materials.paint.add(crate::paint::Paint::white())),
             Transform::from_translation(-origin),
             scenery.clone(),
         ));
-        commands.spawn((
+        if k == 0 {
+            rim.insert(breakage::FreshRim);
+        }
+        let mut wall = commands.spawn((
             Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16, k == 0))),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(-origin),
             bevy::pbr::NotShadowCaster,
             scenery.clone(),
         ));
+        if k == 0 {
+            wall.insert(breakage::FreshRim);
+        }
+    }
+}
+
+/// The original film's rings, fitted to the real upper plates. No film
+/// clock, root path or animated pose is used here. Each ring samples the
+/// lift under its own cross section, including on a replay or rewind.
+#[derive(Component)]
+pub(crate) struct Back {
+    line: u8,
+    along: sim::Fx,
+    radius: f32,
+    spacing: f32,
+}
+
+/// Small overlapping disturbances in the shallows, ahead of either pass.
+#[derive(Component)]
+pub(crate) struct BankRipple {
+    centre: Vec3,
+    phase: f32,
+}
+
+pub(crate) fn grow_back(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    scenery: impl Bundle + Clone,
+    line: u8,
+) {
+    if line == sim::heave::PIT_LINE {
+        let ring = meshes.add(Torus::new(0.985, 1.));
+        let water = materials.standard.add(StandardMaterial {
+            base_color: Color::srgba(0.67, 0.88, 0.92, 0.34),
+            alpha_mode: AlphaMode::Blend,
+            unlit: true,
+            ..default()
+        });
+        for (i, (x, z)) in [(17., 227.), (25., 248.), (18., 270.), (86., 258.)]
+            .into_iter()
+            .enumerate()
+        {
+            for k in 0..3 {
+                commands.spawn((
+                    Mesh3d(ring.clone()),
+                    MeshMaterial3d(water.clone()),
+                    BankRipple {
+                        centre: Vec3::new(x, 0.025, z),
+                        phase: i as f32 * 0.21 + k as f32 / 3.,
+                    },
+                    Transform::default(),
+                    Visibility::Hidden,
+                    bevy::pbr::NotShadowCaster,
+                    scenery.clone(),
+                ));
+            }
+        }
+    }
+    let material = materials.standard.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    });
+    let rings: [Handle<Mesh>; 4] =
+        std::array::from_fn(|n| meshes.add(crate::introland::segment(n % 2 == 1, n >= 2).mesh()));
+    let length = sim::heave::length(line).to_f32_for_render();
+    let mut s = 0.0;
+    let mut n = 0;
+    while s < length {
+        let radius = crate::introland::girth(s, length);
+        let spacing = radius * 0.78;
+        commands.spawn((
+            Mesh3d(rings[n % 4].clone()),
+            MeshMaterial3d(material.clone()),
+            Back {
+                line,
+                along: sim::Fx::from_raw((s * 65536.) as i32),
+                radius,
+                spacing,
+            },
+            Transform::default(),
+            Visibility::Hidden,
+            scenery.clone(),
+        ));
+        s += spacing;
+        n += 1;
+    }
+}
+
+pub(crate) fn lift_back(
+    sim: Res<crate::Sim>,
+    mut back: Query<(&Back, &mut Transform, &mut Visibility)>,
+    mut ripples: Query<(&BankRipple, &mut Transform, &mut Visibility), Without<Back>>,
+) {
+    let w = &sim.cur;
+    let strength = w.heave.pit_rumble().to_f32_for_render();
+    for (ring, mut tf, mut vis) in &mut ripples {
+        if strength <= 0. {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        let phase = ((w.frame % 110) as f32 / 110. + ring.phase).fract();
+        let r = phase * strength * 6.;
+        tf.translation = ring.centre - crate::fx3(w.map_origin());
+        tf.scale = Vec3::new(r, 1., r);
+        *vis = if r > 0.08 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+    for (ring, mut tf, mut vis) in &mut back {
+        if w.heave.line != ring.line || w.heave.head() < ring.along {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        // Join the descending root to the upper plates. Orient each
+        // ring along the chord, keeping neighbours lapped on steep bends.
+        let radius = ring.radius;
+        let sample = |s: sim::Fx| {
+            let p = sim::heave::along(w.heave.line, s).0;
+            let lift = w.heave.lift(w.frame, p.x, p.z).to_f32_for_render();
+            if ring.line == sim::heave::PIT_LINE {
+                // This section passes under the lower storey. Sample the
+                // dry bank, then expose only the back through the split.
+                let bank = sim::V3::new(p.x, sim::Fx::from_int(50), p.z);
+                let y = sim::atlas::underfall().relief_at(bank).to_f32_for_render();
+                let above = w.heave.pit_back(s).to_f32_for_render();
+                return Vec3::new(
+                    p.x.to_f32_for_render(),
+                    y + lift - radius * (1.5 - 0.95 * above),
+                    p.z.to_f32_for_render(),
+                ) - crate::fx3(w.map_origin());
+            }
+            let at = sim::V3::new(p.x, sim::Fx::from_int(500), p.z);
+            let floor = sim::atlas::underfall()
+                .relief_at(at)
+                .to_f32_for_render()
+                .max(sim::underfall::bowl::DATUM as f32 / 100.);
+            let risen = (w.heave.head().sub(s).to_f32_for_render() / 25.).clamp(0., 1.);
+            let base = floor + lift - radius * (1.6 - risen);
+            let root = crate::fx3(w.bred.live[0].pos());
+            let join = (s.to_f32_for_render() / 70.).clamp(0., 1.);
+            root.lerp(
+                Vec3::new(p.x.to_f32_for_render(), base, p.z.to_f32_for_render()),
+                join,
+            )
+        };
+        // As the bank opens each section slides forwards through it.
+        // Use the head's travel for both ends so adjoining rings stay joined.
+        let start = if ring.line == sim::heave::PIT_LINE {
+            ring.along.add(w.heave.head().mul(sim::Fx::ratio(1, 6)))
+        } else {
+            ring.along
+        };
+        let end = start.add(sim::Fx::from_raw((ring.spacing * 65536.) as i32));
+        if ring.line == sim::heave::PIT_LINE
+            && w.heave.pit_back(start) == sim::Fx::ZERO
+            && w.heave.pit_back(end) == sim::Fx::ZERO
+        {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        let a = sample(start);
+        let b = sample(end);
+        let d = (b - a).normalize_or(Vec3::Z);
+        let up = (Vec3::Y - d * d.y).normalize_or(Vec3::X);
+        tf.translation = (a + b) * 0.5;
+        tf.rotation = Quat::from_mat3(&Mat3::from_cols(up.cross(d), up, d));
+        tf.scale = Vec3::new(radius, radius, a.distance(b).max(0.1));
+        *vis = Visibility::Inherited;
+    }
+}
+
+mod breakage;
+pub(crate) use breakage::{Furrow, show_roof};
+
+/// The old waterfall may show torn earth. The fresh lip has its own clods
+/// and walls, uncovered only when the quarry actually hits.
+pub(crate) fn old_edge(x: f32, z: f32) -> f32 {
+    if (Z[0][0]..Z[0][1]).contains(&z) {
+        1000.0
+    } else {
+        edge_off(x, z)
     }
 }
 

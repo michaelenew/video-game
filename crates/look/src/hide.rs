@@ -161,16 +161,16 @@ impl Carapace {
 // The quarry's tail
 // ---------------------------------------------------------------------------
 
-/// **The one colour the quarry's tail is named for** (sRGB): a dark umber, as
-/// old horn that has lain in the ground.
-pub const QUARRY: Rgb = [0.36, 0.24, 0.17];
+/// **The one colour the quarry's tail is named for** (sRGB): the plum of
+/// the exposed back under the broken roof.
+pub const QUARRY: Rgb = [0.36, 0.27, 0.40];
 
 /// The earth it comes up out of, and what clings to it.
 pub const EARTH: Rgb = [0.53, 0.36, 0.16];
 
 /// **The three lightnesses it is read by** (Oklab): its back, its flank and
 /// its belly. A step between each that is still there with no colour at all.
-const BACK: f32 = 0.21;
+const BACK: f32 = 0.30;
 const FLANK: f32 = 0.52;
 const BELLY: f32 = 0.78;
 
@@ -221,8 +221,8 @@ pub fn tail(part: Tailpiece, facet: Facet, u: f32, grit: f32) -> Rgb {
     let horn = |l: f32, c: f32| Lch { l, c, ..named }.rgb();
     // Toward the tip it hardens: darker.
     let tip = smooth(0.45, 1.0, u);
-    let back = horn(BACK - 0.03 * tip, 0.032);
-    let flank = horn(FLANK - 0.06 * tip, 0.055);
+    let back = horn(BACK - 0.03 * tip, 0.071);
+    let flank = horn(FLANK - 0.06 * tip, 0.083);
     let belly = Lch::new(BELLY, 0.03, 0.21).rgb();
     if part == Tailpiece::Socket {
         let raw = [0.86, 0.09, 0.05];

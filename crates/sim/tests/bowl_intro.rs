@@ -1,0 +1,296 @@
+//! Exercise the recorded attack on the upper map, including replay from disk.
+use sim::{
+    World,
+    breed::quarry::{self, Doing, Tail},
+    cart::IronState,
+    fixed::Fx,
+    heave::BODY_LINE,
+    input::{CrewWord, Travel},
+    math::wide_flat_dist,
+    replay::{Tape, Unfed},
+    scene::{Crew, DACE, REAVER, SHOWN},
+    underfall::bowl,
+};
+
+// Check the smoothed camera rows actually shipped with Story. A clear
+// ray to the target does not prove the rendered pose reads on screen.
+fn check_shot(w: &World, hunters: &[usize], paw: Option<sim::V3>) {
+    let row = include_str!("../../../docs/world/intro/scene/bowl.track")
+        .lines()
+        .nth(w.frame as usize)
+        .unwrap();
+    let mut parts = row
+        .split_whitespace()
+        .map(|n| Fx::from_raw((n.parse::<f32>().unwrap() * Fx::ONE.raw() as f32).round() as i32));
+    let mut read = || {
+        sim::V3::new(
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+        )
+    };
+    let eye = read();
+    let dir = sim::math::wide_normalized(read().sub(eye));
+    if (740..=768).contains(&w.frame) {
+        // The ordinary camera can fade the quarry. A tracked shot keeps
+        // it solid, so check the line to Dace against the oriented boxes.
+        let chest = w.players[DACE]
+            .pos
+            .add(sim::V3::new(Fx::ZERO, Fx::ratio(6, 5), Fx::ZERO));
+        let mut boxes = [sim::breed::world::PartBox {
+            centre: sim::V3::ZERO,
+            axes: [sim::V3::ZERO; 3],
+            half: sim::V3::ZERO,
+            name: "",
+        }; sim::beast::MAX_PARTS];
+        let count =
+            sim::breed::world::boxes(&w.bred.live[0], w.frame as i32, w.map_origin(), &mut boxes);
+        for b in &boxes[..count] {
+            let local = |p: sim::V3| {
+                let v = p.sub(b.centre);
+                sim::V3::new(v.dot(b.axes[0]), v.dot(b.axes[1]), v.dot(b.axes[2]))
+            };
+            assert!(
+                sim::math::segment_box_gap(
+                    local(eye),
+                    local(chest),
+                    sim::V3::ZERO.sub(b.half),
+                    b.half
+                ) > Fx::ZERO,
+                "Dace hidden at {}",
+                w.frame
+            );
+        }
+    }
+    let ground = w.terrain();
+    assert!(ground.inside(eye) && ground.relief_at(eye) < eye.y);
+    let stones = sim::stones::gather(&w.players);
+    let scene = w.scene(&stones, &ground);
+    for target in hunters
+        .iter()
+        .map(|&i| {
+            w.players[i]
+                .pos
+                .add(sim::V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO))
+        })
+        .chain(paw)
+    {
+        assert!(
+            sim::aim::in_view_of(eye, dir, target, Fx::ratio(29, 360), &scene),
+            "lost {target:?} at {}",
+            w.frame
+        );
+    }
+}
+
+#[test]
+fn hunt_in_the_bowl() {
+    let mut w = World::bowl_intro(SHOWN);
+    let mut tape = Tape::begin(&w, "bowl");
+    let mut crew = Crew::new();
+    let root = w.bred.live[0].pos();
+    assert_eq!(root.x, Fx::ratio(bowl::TAIL.0, 100));
+    assert_eq!(root.z, Fx::ratio(bowl::TAIL.1, 100));
+    assert!(w.terrain().on_upper(w.players[0].pos));
+    assert!(w.roof_intact());
+    let (x, z) = bowl::BODY[0];
+    let mouth = sim::V3::new(Fx::ratio(x, 100), Fx::from_int(190), Fx::ratio(z, 100));
+    assert!(w.terrain().on_upper(mouth));
+
+    let mut controls = None;
+    let mut evade = None;
+    let mut roll_control = None;
+    let mut contact = None;
+    let mut ran = false;
+    let mut all_aboard = false;
+    let mut cut = false;
+    let mut escaped: Option<Box<World>> = None;
+    let mut free = false;
+    let mut final_bear = None;
+    for _ in 0..4500 {
+        let commands = crew.inputs(&w);
+        let tail = Tail::of(&w.bred.live[0]);
+        if w.frame == 805 {
+            assert_eq!(tail.doing(), Doing::Slam);
+            assert_eq!(tail.after(), REAVER);
+            evade = Some(Box::new(w.clone()));
+        }
+        if let Some(open) = &mut evade {
+            let mut same = commands;
+            same[REAVER] = sim::Input::default();
+            open.advance(same);
+        }
+        if w.frame == 878 {
+            let open = evade.take().unwrap();
+            println!(
+                "Reaver after baiting slam, actual {}, stationary {}",
+                w.players[REAVER].health, open.players[REAVER].health
+            );
+            assert_eq!(w.players[REAVER].health - open.players[REAVER].health, 180);
+        }
+        // Keep the live jump, but run straight west into the rolling
+        // flank instead of circling across its radius.
+        if w.frame == 1028 {
+            assert_eq!(tail.doing(), Doing::RollBack);
+            assert_eq!(tail.after(), REAVER);
+            roll_control = Some(Box::new(w.clone()));
+        }
+        if let Some(other) = &mut roll_control {
+            let mut straight = commands;
+            straight[REAVER].aim = 1 << 15;
+            other.advance(straight);
+        }
+        if w.frame == 1172 {
+            let other = roll_control.take().unwrap();
+            let lost = w.players[REAVER].health - other.players[REAVER].health;
+            println!("Reaver circling the roll preserves {lost} health");
+            assert_eq!(lost, 290);
+        }
+        tape.record(w.frame, commands);
+        let l = &w.bred.live[0];
+        let before = l.pos();
+        let impact = Tail::of(l).beating() == Some(quarry::lands_at());
+        let intact = w.roof_intact();
+        // Fork at the start of the return sweep and feed identical commands
+        // except for a single held button in each of the two controls.
+        if w.frame == 680 {
+            controls = Some((Box::new(w.clone()), Box::new(w.clone())));
+        }
+        if let Some((stay, open)) = &mut controls {
+            let mut same = commands;
+            same[REAVER].bits &= !sim::Input::SPACE;
+            stay.advance(same);
+            same = commands;
+            same[DACE].bits &= !sim::Input::LEFT;
+            open.advance(same);
+        }
+        w.advance(commands);
+        for (seat, p) in w.players.iter().enumerate() {
+            if w.cart.lashed & (1 << seat) != 0 {
+                assert!(
+                    !p.ledge.is_some(),
+                    "seat {seat} caught the rim while lashed on tick {}",
+                    w.frame
+                );
+            }
+        }
+        let live = &w.bred.live[0];
+        let tail = Tail::of(live);
+        if matches!(w.frame, 719 | 735) {
+            check_shot(&w, &[REAVER, DACE], None);
+        }
+        match w.frame {
+            744..=768 if w.frame.is_multiple_of(4) => check_shot(&w, &[DACE], None),
+            805 | 873 | 878 => check_shot(&w, &[REAVER], None),
+            1030 | 1090 | 1110 | 1149 => check_shot(&w, &[REAVER], None),
+            1555 => check_shot(&w, &[sim::scene::GUNNERS[0]], None),
+            1564 => check_shot(&w, &[sim::scene::GUNNERS[1]], None),
+            1568 => check_shot(&w, &[], Some(w.cart.irons[0].at)),
+            1571 => check_shot(&w, &[], Some(w.cart.irons[1].at)),
+            _ => {}
+        }
+        if let Some(stopped) = tail.repelled_at() {
+            let plate = quarry::pieces(live)[11].at;
+            match tail.frame() - stopped {
+                0 => {
+                    assert_eq!(w.frame, 740);
+                    assert_ne!(live.struck & (1 << DACE), 0);
+                    assert_eq!(live.struck & (1 << REAVER), 0);
+                    assert!(w.players[DACE].parried > 0);
+                    check_shot(&w, &[DACE], Some(plate));
+                    contact = Some(plate);
+                }
+                19 => assert_eq!(wide_flat_dist(contact.unwrap(), plate), Fx::ZERO),
+                31 => assert!(wide_flat_dist(contact.unwrap(), plate) > Fx::ONE),
+                _ => {}
+            }
+        }
+        if w.frame == 790 {
+            assert!(contact.is_some());
+            let (stay, open) = controls.take().unwrap();
+            for (seat, control) in [(REAVER, stay), (DACE, open)] {
+                let hp = w.players[seat].health;
+                let other = control.players[seat].health;
+                println!("Seat {seat} actual {hp}, single input removed {other}");
+                assert_eq!(hp - other, 130);
+            }
+        }
+        let after = w.bred.live[0].pos();
+        // A root must swim back to its line, and descend into the breach.
+        // Neither transition may jump to a distant target in a single tick.
+        assert!(
+            wide_flat_dist(before, after) < Fx::ONE,
+            "horizontal jump at {}",
+            w.frame
+        );
+        assert!(
+            after.y.sub(before.y).abs() < Fx::ONE,
+            "vertical jump at {}",
+            w.frame
+        );
+        ran |= Tail::of(&w.bred.live[0]).doing() == Doing::Run;
+        all_aboard |= w.cart.lashed == u8::MAX;
+        if intact && !w.roof_intact() {
+            assert!(impact && ran && all_aboard);
+            assert_eq!(w.heave.line, BODY_LINE);
+            assert!(!w.terrain().on_upper(mouth));
+            println!("Roof opens at frame {}", w.frame);
+            escaped = Some(Box::new(w.clone()));
+            continue;
+        }
+        if let Some(other) = &mut escaped {
+            // The nearer Dace tries the second drum too. Only an ordinary
+            // input differs. If both lines go, does the cart still fall?
+            let mut save = commands;
+            if commands[sim::scene::GUNNERS[1]].travel == Travel::crew(CrewWord::CutTwo) {
+                save[DACE].travel = Travel::crew(CrewWord::CutTwo);
+                println!("Axes at frame {}", w.frame);
+                check_shot(&w, &sim::scene::GUNNERS, None);
+            }
+            other.advance(save);
+            free |= other.cart.irons.iter().all(|i| i.state == IronState::Cut);
+            cut |= w.cart.irons[0].state == IronState::Cut
+                && matches!(w.cart.irons[1].state, IronState::Fast | IronState::Taut);
+            if let Some(bear) = w
+                .effects
+                .iter()
+                .flatten()
+                .find(|e| e.kind == sim::effects::EffectKind::Bear && e.owner as usize == DACE)
+            {
+                if final_bear.is_none() {
+                    check_shot(&w, &[DACE, sim::scene::RECRUIT], Some(bear.home));
+                    let local = w.cart.local(bear.home);
+                    println!(
+                        "Bear at frame {}, paw relative to cart {:?}",
+                        w.frame, local
+                    );
+                    assert!(local.x.abs() <= sim::cart_shape::DECK_HALF);
+                    assert!(local.z.abs() <= sim::cart_shape::DECK_HALF_WIDE);
+                    assert!(local.y > Fx::ZERO && local.y < Fx::from_int(6));
+                }
+                final_bear = Some(w.frame);
+            }
+            if w.into_the_pit() {
+                break;
+            }
+        }
+    }
+    tape.finish(&w);
+    let text = tape.to_text();
+    if let Some(path) = std::env::var_os("BOWL_TAPE") {
+        std::fs::write(path, &text).unwrap();
+    }
+    let other = escaped.expect("no collapse");
+    println!(
+        "frame {} cart {:?} Recruit {:?} released cart {:?} cut={cut} free={free}",
+        w.frame, w.cart.pos, w.players[0].pos, other.cart.pos
+    );
+    assert!(cut && free);
+    assert_eq!(final_bear, Some(w.frame));
+    assert!(w.into_the_pit() && !other.into_the_pit());
+    assert!(w.heave.head() > Fx::from_int(100));
+    let restored = Tape::from_text(&text).unwrap();
+    let end = restored.play(&mut Unfed, |_, _, _| {}).unwrap();
+    assert_eq!(restored.matched(&end), Some(true));
+    assert!(end.into_the_pit());
+}

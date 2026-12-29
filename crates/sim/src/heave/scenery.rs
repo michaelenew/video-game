@@ -222,6 +222,7 @@ fn lift_at(line: u8, x: i64, z: i64, since: i64) -> i64 {
         return 0;
     }
     let m = super::Moving {
+        pulse: false,
         line: l,
         c: plate.c,
         id: plate.id,
@@ -375,6 +376,7 @@ fn stand_tree(line: u8, tree: &Tree) -> Stands {
             break;
         };
         let m = super::Moving {
+            pulse: false,
             line: l,
             c: plate.c,
             id: plate.id,
@@ -736,7 +738,7 @@ impl World {
     /// everything else: nearest first, as many as there is room for. Returns
     /// how far off the nearest left out was, squared, if any was.
     pub(crate) fn raise_scenery(&self, ground: &mut Terrain, now: u32) -> Option<i64> {
-        if self.heave.line == 0 {
+        if self.heave.line == 0 || self.heave.pit_quiet() {
             return None;
         }
         ground.scenery_begins();
@@ -842,7 +844,7 @@ impl World {
     /// puts whom it strikes off to the side he is on, out of its way. Nobody's
     /// blow for now (`QUARRY`'s, so that it can be the burrower's).
     pub(crate) fn strike_with_earth(&mut self) {
-        if self.heave.line == 0 {
+        if self.heave.line == 0 || self.heave.pit_quiet() {
             return;
         }
         let (now, was) = (self.frame, self.frame.wrapping_sub(1));
@@ -943,7 +945,11 @@ impl World {
             crate::state::apply_hit(
                 &mut self.players[i],
                 Hit {
-                    damage: b.damage,
+                    damage: if self.heave.line == super::PIT_LINE {
+                        b.damage.min((p.health - 1).max(0))
+                    } else {
+                        b.damage
+                    },
                     hitstun: b.stun,
                     blockstun: b.stun / 2,
                     knockback: b.push,

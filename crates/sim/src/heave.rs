@@ -23,6 +23,7 @@
 //! that brakes hard under a fighter throws them ([`thrown`]), and a plate's
 //! edge is a ledge (`Terrain::ledge_near`).
 
+mod pit;
 pub mod scenery;
 
 use std::cell::{Cell, RefCell};
@@ -234,15 +235,90 @@ pub(crate) fn range_spot(seat: usize) -> V3 {
 }
 
 /// The lines there are. [`Heave::line`] is one more than the index.
-static LINES: [Line; 1] = [Line {
-    points: &RANGE_POINTS,
-    upper: false,
-    speed: 1000,
-    lead: 2000,
-    crossings: &RANGE_CROSSINGS,
-    trees: &RANGE_TREES,
-    laid: OnceLock::new(),
-}];
+static LINES: [Line; 4] = [
+    Line {
+        points: &RANGE_POINTS,
+        upper: false,
+        speed: 1000,
+        lead: 2000,
+        crossings: &RANGE_CROSSINGS,
+        trees: &RANGE_TREES,
+        laid: OnceLock::new(),
+    },
+    Line {
+        points: &BOWL_POINTS,
+        upper: true,
+        speed: 1000,
+        lead: 0,
+        crossings: &[],
+        trees: &[],
+        laid: OnceLock::new(),
+    },
+    Line {
+        points: &BODY_POINTS,
+        upper: true,
+        speed: 5000,
+        lead: 0,
+        crossings: &[],
+        trees: &[],
+        laid: OnceLock::new(),
+    },
+    Line {
+        points: &pit::BANK,
+        upper: false,
+        speed: pit::SPEED,
+        lead: pit::LEAD,
+        crossings: &[
+            Crossing {
+                at: 1650,
+                half: 460,
+            },
+            Crossing {
+                at: 9600,
+                half: 650,
+            },
+        ],
+        trees: &[],
+        laid: OnceLock::new(),
+    },
+];
+
+/// The lower bank during ordinary play after the cart falls.
+pub const PIT_LINE: u8 = 4;
+
+/// The rising back, starting under the broken roof.
+pub const BODY_LINE: u8 = 3;
+const BODY_POINTS: [Knot; crate::underfall::bowl::BODY.len()] = {
+    let mut points = [Knot {
+        x: 0,
+        z: 0,
+        high: 1200,
+        wide: 2400,
+    }; crate::underfall::bowl::BODY.len()];
+    let mut i = 0;
+    while i < points.len() {
+        (points[i].x, points[i].z) = crate::underfall::bowl::BODY[i];
+        i += 1;
+    }
+    points
+};
+
+/// The tail's escape line over the Underfall.
+pub const BOWL_LINE: u8 = 2;
+const BOWL_POINTS: [Knot; crate::underfall::bowl::RUN.len()] = {
+    let mut points = [Knot {
+        x: 0,
+        z: 0,
+        high: 0,
+        wide: 1100,
+    }; crate::underfall::bowl::RUN.len()];
+    let mut i = 0;
+    while i < points.len() {
+        (points[i].x, points[i].z) = crate::underfall::bowl::RUN[i];
+        i += 1;
+    }
+    points
+};
 
 /// The High Plane's trial line ([`World::heave_range`]).
 pub const RANGE_LINE: u8 = 1;
@@ -956,6 +1032,7 @@ fn level_at(line: &Line, s: i64) -> i64 {
 /// plate under a body past the plate's own edge.
 #[derive(Clone, Copy)]
 pub struct Moving {
+    pulse: bool,
     line: &'static Line,
     c: (i64, i64),
     id: u32,
@@ -966,6 +1043,9 @@ pub struct Moving {
 impl Moving {
     /// Has it come to rest for good: risen, settled and its crown opened?
     pub fn settled(&self) -> bool {
+        if self.pulse {
+            return false;
+        }
         let rest = (t::heave_rise_frames() as i64 + t::heave_settle_frames() as i64)
             .max(t::heave_open_after() as i64 + t::heave_open_frames() as i64);
         self.since >= rest
@@ -997,6 +1077,15 @@ impl Moving {
         };
         let mut up = mul(share, mul(at.high, bump));
         let mut tilt = mul(share, slope(k, at.high, at.wide));
+        // The back's first pass rolls the bank without breaking the crown.
+        // The plate rises and comes fully to rest before the second pass.
+        if self.pulse {
+            let half = pit::PULSE_FRAMES / 2;
+            let rise = eased((half - (self.since - half).abs()).clamp(0, half) * ONE / half);
+            let across = mul(x - self.c.0, at.across.0) + mul(z - self.c.1, at.across.1);
+            let y = mul(at.high, bump) + mul(slope(k, at.high, at.wide), across * at.side);
+            return Fx::from_raw((mul(rise, y) / 4) as i32);
+        }
         // **Split along the crown**: once it has stood, the bow opens like a
         // pair of doors. A plate by the crown is stood on its outer edge, its
         // inner one up; on the crown itself there is nothing left to stand on
@@ -1052,12 +1141,18 @@ impl Heave {
         }
         let plate = plate_under(self.line, laid, px, pz);
         let stand = plate.stands?;
+        let pulse = self.line == PIT_LINE && self.head < 0;
         Some(Moving {
+            pulse,
             line,
             c: plate.c,
             id: plate.id,
             at: stand.at,
-            since: self.since(stand.from, now)?,
+            since: if pulse {
+                self.pulse_age(stand.from)?
+            } else {
+                self.since(stand.from, now)?
+            },
         })
     }
 
@@ -1326,6 +1421,19 @@ impl World {
     /// it ([`thrown`]).
     pub(crate) fn step_the_heave(&mut self) {
         if self.heave.line == 0 {
+            if self.breaks_the_roof() {
+                self.heave = Heave::begin(BODY_LINE, self.frame);
+            } else if self.arena == crate::underfall::START
+                && !self.cart.there
+                && self.players[0].class == crate::Class::Recruit
+            {
+                self.heave = Heave::begin(PIT_LINE, self.frame);
+            } else {
+                return;
+            }
+        }
+        if self.heave.pit_quiet() {
+            self.heave.advance(self.frame, None);
             return;
         }
         let was = self.terrain_on(self.frame.wrapping_sub(1));

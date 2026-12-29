@@ -7,6 +7,8 @@ Testers who have never seen the repository play the game through a text interfac
 
 Deeper page: [branches and fleet logs](operations/branches.md). The machinery itself is in [engine](engine.md).
 
+- [Record the eight-seat opening rehearsal](../world/intro/scene/README.md) with `SCENE_TAPE="$PWD/opening.replay" cargo test --release -p sim --test scene -- --nocapture`. The replay checks each frame and can be watched with `--replay opening.replay`.
+
 ## Before you push, and before main
 
 1. `./scripts/cargo.sh fmt --all`, then `./scripts/gate.sh` (last line PASS or FAIL). That is format, every test, versus pins, lint, the browser type-check, frame budgets. The workspace has no warnings and the gate fails on one (`CARGO_BUILD_WARNINGS=deny`). The compiler is pinned (`rust-toolchain.toml`, 1.100.1, the version the cloud containers ship), because the gate fails on any warning and a newer stable brings lints an older one does not (2026-12-28: 1.101 saw two that 1.100 passed). To move it: a deliberate commit that changes `channel`, fixes what the new clippy says, and passes the gate; a machine with another version downloads the pinned one once (about 0.7 GB).
@@ -35,10 +37,11 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 | `./scripts/clean-targets.sh [--go]` | List, or delete, build output that can be remade. |
 | `./scripts/one-build.sh` | Fail if tests and game ask for different library features (in the gate). |
 | `./scripts/setup-tools.sh web|shot|browser|broker|desktop|art|all` | Install optional tools. Start it in the background early. |
-| `"$(./scripts/game-bin.sh)" <args>` | Path of a game binary built from this source (simulation runs at half speed; `GAME_BIN_EXACT=1` to measure). |
+| `"$(./scripts/game-bin.sh)" <args>` | The cache key includes both embedded Story tapes, camera tracks and subtitles. GLB models load at runtime (simulation runs at half speed; `GAME_BIN_EXACT=1` to measure). |
 | `./scripts/screenshot.sh [out.png] [seconds]` | Headless screenshot (`SHOT_FRAME=N`, `DEBUG_OVERLAY=1`). Use for hand-over pictures. TRAP (2026-12-28): on a container whose processor has `avx512_vnni` but no `avx_vnni` the software graphics driver dies with an illegal instruction and no picture can be taken; `./scripts/setup-tools.sh shot` says so. Mesa has no CPU override and the image's SwiftShader cannot draw to a window; ask for another container. |
 | `./scripts/places.sh target/p 'x,z[,y][@yaw,pitch];...' [args]` | Several places from one game start, for looking only. |
 | `./scripts/reel.sh <name> <display> <frames> <interval> [VAR=v] -- [args]` | Frames, a GIF and a contact sheet. |
+| `cargo test --release -p manual` | Check the reference and browser help against the controls and capture tools. Training uses 8 for the idle dummy and 1 for the first ability. The reference covers SHOT_TRACK, bowl-capture.sh and bowl-resume.py. |
 | `python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N]` | Listed in the manual alongside the film tools. Timestamped chronological frames for visual QA; GIF labels follow encoded delays, video labels use ffprobe presentation timestamps. Frame ranges are zero-based and end-exclusive. |
 | `./scripts/profile.sh [log] [seconds] [args]` | Frame cost under a software GPU. |
 | `./scripts/web-smoke.sh [--full] [shot.png]` | Build, load and drive the browser page. The replay step waits for the cover-lift signal, then ten animation callbacks (bounded at 120 seconds) before saving; the tape's existing minimum-frame check still decides whether enough game ran. |

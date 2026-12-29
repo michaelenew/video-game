@@ -1587,6 +1587,11 @@ scalars! {
     MorphVirtue,          "Morph",  "A meal's virtue is lent for",                         Frames, 60, 7200;
     MorphWard,            "Morph",  "A hide part turns this share of every hit (%)",       Percent, 0, 100;
     MorphEdge,            "Morph",  "Another part adds this share to every blow (%)",      Percent, 0, 100;
+    MorphOfferReach,      "Morph",   "Offering a hand at the wreck, distance (m)", Fixed, fx(1,2), fx(4,1);
+    MorphOfferHeight,     "Morph",   "Offering a hand at the wreck, height difference (m)", Fixed, fx(1,2), fx(3,1);
+    ProofHeight,          "Salvage", "Taking or returning a plate, height difference (m)", Fixed, fx(1,2), fx(4,1);
+    ProofOffset,          "Salvage", "Plate drop towards the road from the carcass (m)", Fixed, fx(1,1), fx(6,1);
+    PitWarningLead,       "Underfall", "Seconds between the first swell and the breach", Int, 60, 330;
     MorphReach,           "Morph",  "A part or the morph is taken up from within (m)",     Fixed, fx(1,1), fx(8,1);
     MorphSense,           "Morph",  "Near enough to strain at a part, or for a blow to be yours (m)", Fixed, fx(2,1), fx(30,1);
     // **A salve is not wasted** (the Novice's kit in the world): the world

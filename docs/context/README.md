@@ -4,6 +4,8 @@
 commit every important fact and direction with its scope. Read the rules on showing
 before telling, contextual prompts, the wreck, combat roles and real class advancement.
 
+[Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
+
 This is the index for whoever coordinates this project, and for any lead. The project is too large
 to hold in one head: by the end of 2026 it was more than half a million lines. So this index holds
 **one line and a pointer** for each thing, and each page under it does the same one level down.
@@ -43,7 +45,7 @@ add the line.
 | --- | --- |
 | [creatures.md](creatures.md) | Every animal and what makes them: the generator, body detail ("flesh"), the grown skin, hand-built monsters, magic, tools that draw sheets. |
 | [places.md](places.md) | Every place and what makes places: the Underfall, the Shelf, the camp, the valley (scrap), terrain, the standards a place is built to, tools for looking at one. |
-| [first-hour.md](first-hour.md) | What a new player meets: the opening, class choice, the challenge courses, hints, medals, the first hunt; damage numbers, bars and the screen. |
+| [first-hour.md](first-hour.md) | What a new player meets: the opening, [waking orders](first-hour.md#waking-orders), class choice, the challenge courses, hints, medals, the first hunt; damage numbers, bars and the screen. |
 | [classes.md](classes.md) | The five classes and combat: kits, clicks and abilities, aiming, feel, the bots that play them. |
 | [look-and-sound.md](look-and-sound.md) | How things look and sound: colour and sky, the painted look, characters, animation, hit effects, sound, screenshots. |
 | [engine.md](engine.md) | The machinery: the crates, the deterministic simulation, the camera, budgets, the browser build. |

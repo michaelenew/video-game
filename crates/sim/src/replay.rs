@@ -77,6 +77,9 @@ pub struct Start {
     pub scene: Option<Scene>,
 }
 
+mod camp;
+pub use camp::Camp;
+
 /// A start of its own: see [`Start::scene`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scene {
@@ -85,12 +88,40 @@ pub enum Scene {
     /// A challenge course that is not the first (`--course`,
     /// [`World::yard`]).
     Course(u8),
+    /// A saved hunter, back at the first hunt.
+    Harrow(Camp),
+    /// The opening rehearsal. Store the tail's initial random state, since
+    /// two command-line seeds can produce the same state at birth.
+    Opening(u32),
+    /// The column hauling the cart before the attack.
+    Column,
+    /// The same crew on the last bend of the trail.
+    Approach,
 }
 
 impl Start {
     /// **The one way a world is built from its settings.** The game's picker
     /// calls this, and so does a replay, so the two cannot drift.
     pub fn world(&self) -> World {
+        if let Some(Scene::Harrow(camp)) = self.scene {
+            return camp.world(self);
+        }
+        if let Some(Scene::Opening(luck)) = self.scene {
+            let mut w = if self.arena == Some(ArenaId::UNDERFALL) {
+                World::bowl_intro(crate::scene::SHOWN)
+            } else {
+                World::intro_scene(crate::scene::SHOWN)
+            }
+            .developer(self.dev);
+            w.bred.live[0].brain.rng[0] = luck;
+            return w;
+        }
+        if self.scene == Some(Scene::Approach) {
+            return crate::scene::column::approach().developer(self.dev);
+        }
+        if self.scene == Some(Scene::Column) {
+            return crate::scene::column::world().developer(self.dev);
+        }
         if self.scene == Some(Scene::Heave) {
             return World::heave_range([self.classes[0], self.classes[1]])
                 .seated(self.seats)
@@ -140,7 +171,19 @@ impl Start {
             dev: w.dev,
             scene: match w.standing_course() {
                 Some(s) if s.number > 0 => Some(Scene::Course(s.number as u8)),
-                _ => (w.heave.line != 0).then_some(Scene::Heave),
+                _ if crate::scene::column::is(w) => Some(if crate::scene::column::at_bend(w) {
+                    Scene::Approach
+                } else {
+                    Scene::Column
+                }),
+                _ if matches!(w.arena, ArenaId::HIGH_PLANE | ArenaId::UNDERFALL)
+                    && w.cart.there
+                    && w.players.map(|p| p.class) == crate::scene::CLASSES
+                    && crate::breed::quarry::is(&w.bred.live[0]) =>
+                {
+                    Some(Scene::Opening(w.bred.live[0].brain.rng[0]))
+                }
+                _ => (w.heave.line == crate::heave::RANGE_LINE).then_some(Scene::Heave),
             },
         }
         .tidied()
@@ -189,6 +232,10 @@ impl Start {
             out.push_str(" dev=1");
         }
         match self.scene {
+            Some(Scene::Harrow(camp)) => out.push_str(&format!(" scene=harrow-{}", camp.encode())),
+            Some(Scene::Opening(luck)) => out.push_str(&format!(" scene=opening-{luck}")),
+            Some(Scene::Approach) => out.push_str(" scene=approach"),
+            Some(Scene::Column) => out.push_str(" scene=column"),
             Some(Scene::Heave) => out.push_str(" scene=heave"),
             Some(Scene::Course(k)) => {
                 out.push_str(" scene=");
@@ -217,9 +264,14 @@ impl Start {
                 continue;
             };
             match key {
-                "p1" | "p2" | "p3" | "p4" => {
-                    let class = class_named(value)
-                        .ok_or_else(|| format!("no class is called {value:?}"))?;
+                "p1" | "p2" | "p3" | "p4" | "p5" | "p6" | "p7" | "p8" => {
+                    // A Recruit can be recorded without becoming a class
+                    // that versus and the class picker offer players.
+                    let class = if value == "recruit" {
+                        Class::Recruit
+                    } else {
+                        class_named(value).ok_or_else(|| format!("no class is called {value:?}"))?
+                    };
                     let seat = usize::from(key.as_bytes()[1] - b'1');
                     start.classes[seat.min(MAX_PLAYERS - 1)] = class;
                 }
@@ -243,7 +295,17 @@ impl Start {
                 "dev" => start.dev = value == "1",
                 "scene" => {
                     start.scene = Some(match value {
+                        "column" => Scene::Column,
+                        "approach" => Scene::Approach,
                         "heave" => Scene::Heave,
+                        name if name.starts_with("harrow-") => {
+                            Scene::Harrow(Camp::parse(&name[7..]).ok_or("bad camp")?)
+                        }
+                        other if other.starts_with("opening-") => Scene::Opening(
+                            other["opening-".len()..]
+                                .parse()
+                                .map_err(|_| "bad opening luck")?,
+                        ),
                         other => match crate::targets::named(other) {
                             Some(k) => Scene::Course(k as u8),
                             None => return Err(format!("no scene is called {value:?}")),

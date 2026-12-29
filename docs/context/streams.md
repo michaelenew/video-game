@@ -1,23 +1,45 @@
 # Work streams: who holds what, and its state
 
-**Current playtest branch** is `codex/intro-playtest`. Use Story for the full recording
-and Space to skip to the wreck. The [opening review](intent/intro-review.md) assigns
-ongoing responsibility for effects to the sound lead. Terrain and opening leads own
-ground response, timing and reveal. Continue first-hour playtests in parallel.
+[Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
-The branch notes below describe earlier integration work, beginning with
-`codex/first-hour` after PR #255.
+**Current combined playtest** on `codex/intro-playtest` (2026-12-29, follow the branch tip).
+Run `cargo run --release -p game` and choose **Story**. The coordinator verifies the
+joined client and promotes tested changes. Keep the two streams active until their
+own checks below pass. A request to see footage does not close either stream.
 
 ## Integrated work and open checks
 
 | Stream | What is in the integration branch | What to check next |
 | --- | --- | --- |
-| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Test the Harrowgate fight and retry for each class. |
+| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Check how first-time hunters read the warning and whether ranged players can exploit recovery. |
 | [Engine](engine.md) | Whole animal bodies at close range, eight live slots and the first pack records | Measure the view cost. Pack records alone do not make a group fight together. |
-| [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | Check the merged placement against the pack records. |
-| [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | Exercise the journey to training and hunting. Check persistence separately. |
-| [Morph](../world/systems/morph-in-play.md) | Third visual pass and camera pull-in request | Verify the actual zoom and investigate the missing fifth meal. |
-| [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Two identical `tell first-hour` runs saw the first charge at 14 m, approach frame 1872. Compare against human play. The run starts at the summit. |
+| [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | The west bank heaves twice and splits. Check what a player sees and hears on a normal climb that may miss the second event. |
+| [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | After victory, X by the loose plate and X at the class hunter earn a notch. Test discovery and reload at each stage. |
+| [Morph](../world/systems/morph-in-play.md) | The standalone rig fed six meals. Story now starts alone, with an optional unformed companion at the wreck. | Check unaided discovery, walking past, first feeding, camera return and solo reload. |
+| [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Use `tell journey champion` for wake to notch and `tell first-hour` for a staged summit to first warning. Compare with blind play. |
+
+## Parallel work
+
+[Owner review of the complete take](intent/intro-review.md) sets the next priorities.
+The sound lead owns game-wide effects quality, starting with the intro. The terrain
+lead owns the live plough scar, break and aftermath. The opening lead owns pacing,
+danger, reveal and how these results read together. Camera corrections alone leave
+these obligations open.
+
+- [First-hour gameplay](first-hour.md) owns the wreck, [Recruit advancement](classes.md),
+  companion, world continuity, underground activity, training, abilities, hunt and saves.
+  Check the guest path and a named hunter, preserve an optional companion and verify
+  separate reloads at each proof stage. The practiced Champion journey to a notch took
+  313.6 seconds. Assess discovery, pacing and enjoyment with fresh players. A short
+  automated route does not establish an hour of compelling play.
+- [Opening scene](first-hour/intro-scene.md) owns the recorded march, real upper-bowl fight,
+  collapse and handoff. Story plays both recordings. Space skips to a lone Recruit.
+  Check the full render, the unskipped transition and the first playable input.
+  `--scene` alone opens the old High Plane rehearsal.
+- Each lead commits and pushes verified milestones. On interruption inspect the latest
+  branches, running jobs, tapes and checkpoints before resuming. Avoid duplicate builds.
+  Exercise real inputs, [prose](operations.md) and rendered footage. The [standing
+  principles](principles.md) apply to all three reviews.
 
 ## After the gameplay handoff
 

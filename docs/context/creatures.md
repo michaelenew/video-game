@@ -49,7 +49,7 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | Herds on the Shelf, a two-hunter "run", a scavenging swarm, a dodge-teaching animal (row 30) | BUILT 2026-12-24 | [creatures log](../world/status/creatures.md) |
 | Den mouths as marks animals leave | BUILT (dens only) | [marks.md](../world/creatures/marks.md) |
 | The quarry's tail (a huge line animal: plates, roll, ride) | BUILT behind `--quarry`; a player never meets it | [design](../world/creatures/quarry/design.md), `breed/quarry.rs` |
-| Morph (a companion bred from what you feed it) | BUILT. On in Play since 2026-12-28: a young gnawer at heel from the first second, no egg, every part changes it (a pop, a ring and column of light, a word or two); Systems' stream | [morph-in-play](../world/systems/morph-in-play.md), `breed/morph.rs`, [exploration 0022](../design/exploration/0022_crossbreeding.md) |
+| Morph (a companion bred from what you feed it) | Story leaves an unformed creature at the wreck until the Recruit offers a hand. The first meal gives it form and each part changes it. | [morph-in-play](../world/systems/morph-in-play.md), `breed/morph.rs`, [exploration 0022](../design/exploration/0022_crossbreeding.md) |
 | Hand-built monsters, Brackenmaw, Lakestilts, the sculpted models | BUILT | [hand-built](creatures/hand-built.md) |
 | The body sister: a plan read back as one dominant real animal (of five: charger, stalker, grazer, sprawler, runner) and its departures, with a finding when it needs three; the build ratios from the skeleton; what the body promises and whether its moves keep it; `tell body <kind\|seed>` | ON BRANCH `claude/world-rig` (judges the plain plan, not yet the stood and fleshed body the game draws: the `BredStandLength`/`BredHeadCarry` knobs are on another branch; the patch that reads the stood body, tried on three commits of `claude/world-first-hunt`, is [tell-body-stand-patch](../world/ops/tell-body-stand-patch.md), for when it merges) | `crates/tell/src/body.rs`, [exploration 0047](../design/exploration/0047_the_game_told_in_prose.md) |
 
@@ -76,8 +76,8 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
   mark, road walkability and full camera/play checks remain. The background creature-building work remains on
   `claude/world-first-hunt` (2026-12-27). See [first hunt](creatures/first-hunt.md).
   A second attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
-- **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
-  built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).
+- **The quarry:** the tail drives the [opening rehearsal](first-hour/intro-scene.md) with
+  [sound cues](look-and-sound.md) in `cue::quarry_tail`. Full body and tuning remain open. The owner decides roll strength.
   [design](../world/creatures/quarry/design.md), [creatures log](../world/status/creatures.md) head entry.
 - **The pool that refills:** OWED, planned, waits for the owner's go-ahead ([pool-plan.md](../world/creatures/pool-plan.md)).
 - **Drops from animals:** proposal, waits for the owner ([drops-proposal.md](../world/creatures/drops-proposal.md)).

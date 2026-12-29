@@ -52,7 +52,7 @@ const CODE_SHIFT: u32 = 20;
 pub fn code(class: Class, kind: u8) -> i32 {
     use crate::moves::champion as c;
     let kind = match (class, c::link_of(kind)) {
-        (Class::Champion, Some(_)) => c::FIRST + c::weapon(kind),
+        (owner, Some(_)) if owner.uses_the_grid() => c::FIRST + c::weapon(kind),
         _ => kind,
     };
     ((class as i32 + 1) << 8) | kind as i32
@@ -64,7 +64,9 @@ pub fn decode(code: i32) -> Option<(Class, u8)> {
     if c == 0 {
         return None;
     }
-    let class = *crate::class::ALL_CLASSES.get(c as usize - 1)?;
+    // The move belongs to a combat kit, including the Recruit. The
+    // pre-match wire picker deliberately lists fewer classes.
+    let class = *crate::class::KITTED.get(c as usize - 1)?;
     Some((class, (code & 0xFF) as u8))
 }
 

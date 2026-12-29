@@ -368,6 +368,63 @@ pub struct Roar {
 /// read as a pattern; every swell's cycle divides it.
 pub const ROAR_SECONDS: f32 = 12.0;
 
+/// **Something huge winding up**: the telegraph of the quarry's tail, exactly
+/// `frames` long and cut. What it is winding up for is heard from its first
+/// frames ([`Hauls`]), because each wants its own answer. All three sit above
+/// the thuds of a fight, so they are heard with the back turned.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Strain {
+    pub frames: u16,
+    pub hauls: Hauls,
+}
+
+/// Which way the tail is winding up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hauls {
+    /// **About its own length, for a roll**: the lowest. A grinding turn, and
+    /// plates ratcheting past one another in even clicks that quicken.
+    Turn,
+    /// **Up, for a slam**: a strained groan drawn upward, a few creaks, a held
+    /// breath, and the air of it falling over the last `fall` frames.
+    Rear { fall: u16 },
+    /// **Back to one side, for a sweep**: a short dry scrape, the brightest
+    /// and thinnest, and then held.
+    Draw,
+}
+
+/// The least a rear lasts for a breath to be held at the top of it, and how
+/// long that is, frames.
+const HUSHES_FROM: f32 = 36.0;
+const HUSH: f32 = 10.0;
+
+/// **A great mass coming down and over**: the earth takes it on the first
+/// instant, and its plates hit one after another for `frames`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tumble {
+    pub frames: u16,
+    /// How hard, nought to one.
+    pub weight: f32,
+}
+
+/// **Ground ploughed by something running through it**: one piece of a
+/// continuous sound. It fades in and out over [`PLOUGH_OVER`] frames, so that
+/// pieces laid `frames - PLOUGH_OVER` apart are heard as one; the faster it
+/// goes the louder and brighter it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plough {
+    /// Metres a second along the ground.
+    pub speed: f32,
+    pub frames: u16,
+    /// Which piece this is, so two in a row are not the same sample.
+    pub seed: u8,
+}
+
+/// How long two pieces of a plough overlap, in frames.
+pub const PLOUGH_OVER: u16 = 6;
+
+/// The speed at which a plough is at its loudest and brightest, m/s.
+const PLOUGH_FULL: f32 = 21.0;
+
 /// Every instrument the game has.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Patch {
@@ -383,6 +440,10 @@ pub enum Patch {
     Scrape(Scrape),
     Roar(Roar),
     Splash(Splash),
+    Strain(Strain),
+    Tumble(Tumble),
+    Plough(Plough),
+    Foley(crate::foley::Foley),
 }
 
 /// **Something going into water** (`sim::state::water_shots`): a shot through
@@ -426,6 +487,10 @@ impl Patch {
             Patch::Scrape(s) => scrape(s),
             Patch::Roar(r) => roar(r),
             Patch::Splash(s) => splash(s),
+            Patch::Strain(s) => strain(s),
+            Patch::Tumble(s) => tumble(s),
+            Patch::Plough(s) => plough(s),
+            Patch::Foley(s) => s.render(),
         }
     }
 
@@ -459,6 +524,10 @@ impl Patch {
                 s.speed,
                 s.frames
             ),
+            Patch::Strain(s) => format!("strain {}f", s.frames),
+            Patch::Tumble(s) => format!("tumble {}f w{:.1}", s.frames, s.weight),
+            Patch::Plough(s) => format!("plough {:.0}mps", s.speed),
+            Patch::Foley(s) => format!("foley {:?} {:.2}", s.kind, s.load),
             Patch::Roar(r) => format!(
                 "roar {:.0}m {}",
                 r.width,
@@ -747,6 +816,230 @@ fn rumble(r: &Rumble) -> Vec<f32> {
         *out = y;
     }
     synth::finish(&mut out, 0.7);
+    out
+}
+
+fn strain(s: &Strain) -> Vec<f32> {
+    let len = frames(s.frames.max(6));
+    let n = samples(len + 0.05);
+    let mut out = vec![0.0f32; n];
+    match s.hauls {
+        Hauls::Turn => turns(&mut out, len),
+        Hauls::Rear { fall } => rears(&mut out, len, frames(fall).min(len)),
+        Hauls::Draw => draws(&mut out, len),
+    }
+    // Cut where the warning ends.
+    for (i, x) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        *x *= rise(t, 0.02) * if t < len { 1.0 } else { decay(t - len, 0.012) };
+    }
+    // Pressed, so it is loud all through and not only at its spikes.
+    synth::finish(&mut out, 1.6);
+    out.iter_mut().for_each(|x| *x = x.tanh());
+    synth::finish(&mut out, 0.95);
+    out
+}
+
+/// A roll's gathering.
+fn turns(out: &mut [f32], len: f32) {
+    let mut noise = Noise::new(0x5EED_0021);
+    let mut plates: Vec<Resonator> = [(310.0, 0.022), (620.0, 0.018), (1050.0, 0.008)]
+        .iter()
+        .map(|&(f, tau): &(f32, f32)| Resonator::new(f, std::f32::consts::PI * f * tau))
+        .collect();
+    let mut grind = LowPass::new(170.0);
+    let mut deep = Sine::default();
+    // The ratchet: how far to the next click, one being a whole one.
+    let mut tooth = 1.0f32;
+    let mut since = 0;
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        let u = (t / len).min(1.0);
+        // Eight clicks a second, to twenty-six, with nothing uneven in them.
+        tooth += glide(t, len, 8.0, 26.0) / synth::RATE as f32;
+        since += 1;
+        if tooth >= 1.0 {
+            tooth -= 1.0;
+            since = 0;
+        }
+        let x = noise.sample() * if since < samples(0.003) { 1.0 } else { 0.0 };
+        let clicks: f32 = plates.iter_mut().map(|p| p.tick(x)).sum();
+        let turning = 0.7 + 0.3 * (t * 31.0).sin();
+        let low =
+            grind.tick(noise.sample()) * 0.7 * turning + deep.tick(glide(t, len, 48.0, 76.0)) * 0.1;
+        *out = (clicks * 7.0 + low) * (0.6 + 0.4 * u);
+    }
+}
+
+/// A slam's rear, and the fall of it.
+fn rears(out: &mut [f32], len: f32, fall: f32) {
+    let up = (len - fall).max(0.05);
+    let hush = if up >= frames(HUSHES_FROM as u16) {
+        frames(HUSH as u16)
+    } else {
+        0.0
+    };
+    let drawn = up - hush;
+    let mut noise = Noise::new(0x5EED_0024);
+    let mut throat = Pulse::default();
+    let mut groan = Resonator::new(600.0, 9.0);
+    let mut upper = Resonator::new(1100.0, 12.0);
+    let mut creak = Resonator::new(1900.0, 25.0);
+    let mut rush = Resonator::new(1500.0, 1.5);
+    let mut slip = 0.0f32;
+    let mut creaks = [0.12f32, 0.45, 0.72].map(|at| at * drawn).into_iter();
+    let mut next = creaks.next();
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        let u = (t / drawn).min(1.0);
+        if next.is_some_and(|at| t >= at) {
+            slip = 1.0;
+            next = creaks.next();
+        }
+        slip *= 0.997;
+        groan.set(glide(t, drawn, 600.0, 1500.0), 9.0);
+        upper.set(glide(t, drawn, 1150.0, 2600.0), 12.0);
+        let x = throat.tick(glide(t, drawn, 95.0, 290.0));
+        let strained = groan.tick(x) * 7.0 + upper.tick(x) * 3.5;
+        let creaking = creak.tick(noise.sample() * slip * slip) * 4.0;
+        // Full until the breath; next to nothing through it.
+        let held = if t < drawn {
+            0.7 + 0.3 * u * u
+        } else {
+            decay(t - drawn, 0.012).max(0.03)
+        };
+        let k = ((t - up) / fall.max(0.01)).clamp(0.0, 1.0);
+        rush.set(glide(k, 1.0, 1800.0, 350.0), 1.5);
+        let falling = rush.tick(noise.sample()) * if t < up { 0.0 } else { 0.3 + 1.2 * k * k };
+        let drawing = if t < up { strained + creaking } else { 0.0 };
+        *out = drawing * held + falling;
+    }
+}
+
+/// A sweep's drawing back.
+fn draws(out: &mut [f32], len: f32) {
+    let drawn = len * 2.0 / 3.0;
+    let mut noise = Noise::new(0x5EED_0025);
+    let mut dry = Resonator::new(3000.0, 2.5);
+    let mut thin = Resonator::new(5600.0, 4.0);
+    let mut high = HighPass::new(1800.0);
+    let mut grain = 0.0f32;
+    let mut left = 0;
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        // Jagged: a new roughness every few thousandths.
+        if left == 0 {
+            grain = noise.sample().abs().powi(2);
+            left = samples(0.002 + 0.004 * noise.sample().abs());
+        }
+        left -= 1;
+        dry.set(glide(t, drawn, 2500.0, 3900.0), 2.5);
+        let x = high.tick(noise.sample()) * grain;
+        let scrape = dry.tick(x) * 2.2 + thin.tick(x) * 0.8;
+        let env = if t < drawn {
+            0.75 + 0.25 * t / drawn
+        } else {
+            0.22
+        };
+        *out = scrape * env;
+    }
+}
+
+fn tumble(s: &Tumble) -> Vec<f32> {
+    let len = frames(s.frames.max(4));
+    let weight = s.weight.clamp(0.0, 1.0);
+    let n = samples(len + 0.4);
+    let mut out = vec![0.0f32; n];
+    let mut noise = Noise::new(0x5EED_0022 ^ s.frames as u32);
+    let mut earth = LowPass::new(380.0);
+    let mut dirt = Resonator::new(900.0, 1.2);
+    let mut thud = Sine::default();
+    let mut second = Sine::default();
+    let mut plates: Vec<Resonator> = [(210.0, 0.07), (480.0, 0.055), (800.0, 0.04)]
+        .iter()
+        .map(|&(f, tau): &(f32, f32)| Resonator::new(f, std::f32::consts::PI * f * tau))
+        .collect();
+    // The plates hit: one on the first instant, then unevenly to the end.
+    let gap = (len / 8.0).max(0.03);
+    let mut next = 0.0f32;
+    let mut hit = 0.0f32;
+    let mut slam = 0.0f32;
+    for (i, out) in out.iter_mut().enumerate() {
+        let t = i as f32 / synth::RATE as f32;
+        let n0 = noise.sample();
+        if t >= next && next < len {
+            hit = if next == 0.0 {
+                1.0
+            } else {
+                0.45 + 0.25 * n0.abs()
+            };
+            slam = t;
+            next += gap * (1.0 + 0.45 * noise.sample());
+        }
+        let x = noise.sample() * hit;
+        hit *= 0.992;
+        let body = rise(t, 0.004)
+            * if t < len {
+                1.0 - 0.4 * t / len
+            } else {
+                0.6 * decay(t - len, 0.1)
+            };
+        let mut y = thud.tick(glide(t, 0.2, 75.0, 34.0)) * decay(t, 0.22) * 1.6;
+        // Each later hit is the ground taking another length of it.
+        y += second.tick(52.0) * decay(t - slam, 0.06) * 0.6 * if t < len { 1.0 } else { 0.0 };
+        y += earth.tick(n0) * body * 2.2;
+        y += dirt.tick(n0 * n0 * n0) * body * 2.0;
+        for p in plates.iter_mut() {
+            y += p.tick(x) * 4.5;
+        }
+        *out = y;
+    }
+    synth::finish(&mut out, 0.5 + 0.5 * weight);
+    out
+}
+
+fn plough(s: &Plough) -> Vec<f32> {
+    let fast = (s.speed / PLOUGH_FULL).clamp(0.0, 1.0);
+    let n = samples(frames(s.frames));
+    let fade = samples(frames(PLOUGH_OVER)).min(n / 2).max(1);
+    let mut out = vec![0.0f32; n];
+    let mut noise = Noise::new(0x5EED_0023 ^ (s.seed as u32).wrapping_mul(0x9E37_79B9));
+    let mut low = LowPass::new(90.0 + 170.0 * fast);
+    let mut lower = LowPass::new(90.0 + 170.0 * fast);
+    let mut tear = LowPass::new(350.0 + 1100.0 * fast);
+    let mut torn = LowPass::new(350.0 + 1100.0 * fast);
+    let mut thin = HighPass::new(220.0);
+    let mut clod = Resonator::new(350.0 + 500.0 * fast, 3.0);
+    let mut chance = 0.0f32;
+    let per_sample = (25.0 + 90.0 * fast) / synth::RATE as f32;
+    // Run the filters in before the first sample, so a piece starts whole.
+    for _ in 0..512 {
+        let x = noise.sample();
+        lower.tick(low.tick(x));
+        thin.tick(torn.tick(tear.tick(x)));
+    }
+    for out in out.iter_mut() {
+        let x = noise.sample();
+        chance += per_sample;
+        let grain = if chance >= 1.0 {
+            chance -= 1.0 + 0.8 * noise.sample();
+            noise.sample() * 14.0
+        } else {
+            0.0
+        };
+        *out = lower.tick(low.tick(x)) * 3.0
+            + thin.tick(torn.tick(tear.tick(x))) * (0.3 + 0.9 * fast)
+            + clod.tick(grain) * 0.5;
+    }
+    // To a level by its speed, the same for every piece, so that the joins do
+    // not pump; then the equal-power ends.
+    let rms = (out.iter().map(|x| x * x).sum::<f32>() / n as f32).sqrt();
+    let gain = (0.08 + 0.22 * fast) / rms.max(1e-6);
+    for (i, out) in out.iter_mut().enumerate() {
+        let from_end = i.min(n - 1 - i);
+        let u = (from_end as f32 / fade as f32).min(1.0);
+        *out = (*out * gain).clamp(-0.9, 0.9) * (u * std::f32::consts::FRAC_PI_2).sin();
+    }
     out
 }
 
@@ -1225,6 +1518,19 @@ mod tests {
     #[test]
     fn every_patch_renders_something_finite_at_its_peak() {
         let all = [
+            Patch::Strain(Strain {
+                frames: 75,
+                hauls: Hauls::Turn,
+            }),
+            Patch::Tumble(Tumble {
+                frames: 30,
+                weight: 1.0,
+            }),
+            Patch::Plough(Plough {
+                speed: 21.0,
+                frames: 18,
+                seed: 3,
+            }),
             Patch::Strike(Strike {
                 weight: 0.5,
                 sharp: 0.5,
@@ -1418,6 +1724,97 @@ mod tests {
             );
             assert!(after < before * 0.3, "{f} frames: {after} after the cut");
         }
+    }
+
+    /// The tail's three warnings, at the lengths it ships with.
+    fn warnings() -> [(Hauls, u16); 3] {
+        let fall = sim::breed::quarry::STRIKES as u16;
+        let t = |v: i32| v as u16;
+        [
+            (Hauls::Turn, t(sim::tuning::quarry_roll_warns())),
+            (Hauls::Rear { fall }, t(sim::breed::quarry::lands_at())),
+            (Hauls::Draw, t(sim::tuning::quarry_cocks())),
+        ]
+    }
+
+    /// **Which blow is coming is told in the first third of its warning**, by
+    /// where the sound sits and not by how long it goes on: the roll's under
+    /// the slam's and the slam's under the sweep's, each by 1.7 times in
+    /// centroid, and each heard from the start.
+    #[test]
+    fn the_three_warnings_differ_in_their_first_third() {
+        let [turn, rear, draw] = warnings().map(|(hauls, f)| {
+            let v = strain(&Strain { frames: f, hauls });
+            let third = v[..samples(frames(f) / 3.0)].to_vec();
+            assert!(loudest(&third) > 0.1, "{hauls:?} is faint at first");
+            centroid(&third)
+        });
+        println!("first thirds: roll {turn:.0}, slam {rear:.0}, sweep {draw:.0} Hz");
+        assert!(rear > 1.7 * turn, "roll {turn}, slam {rear}");
+        assert!(draw > 1.7 * rear, "slam {rear}, sweep {draw}");
+        let lengths = warnings().map(|w| w.1);
+        assert!(lengths[0] > lengths[1] && lengths[1] > lengths[2]);
+    }
+
+    #[test]
+    fn a_warning_is_cut_where_it_ends_and_a_rear_holds_its_breath() {
+        for (hauls, f) in warnings() {
+            let v = strain(&Strain { frames: f, hauls });
+            let len = frames(f);
+            assert!(v.len() <= samples(len + 0.05) + 1);
+            assert!(peak(&v[samples(len + 0.04)..]) < 0.1, "{hauls:?} runs on");
+        }
+        let (rear, f) = warnings()[1];
+        let v = strain(&Strain {
+            frames: f,
+            hauls: rear,
+        });
+        let at = |from: u16, to: u16| loudest(&v[samples(frames(from))..samples(frames(to))]);
+        let top = f - sim::breed::quarry::STRIKES as u16;
+        // The breath at the top of it, between the rise and the fall.
+        assert!(at(top - 6, top) < 0.2 * at(top - 30, top - 14));
+        assert!(at(top - 6, top) < 0.2 * at(f - 8, f));
+    }
+
+    #[test]
+    fn the_crossing_is_heavier_than_a_landing_and_under_its_warning() {
+        let tumble = |frames, weight| tumble(&Tumble { frames, weight });
+        let (cross, slam) = (tumble(30, 1.0), tumble(10, 0.7));
+        assert!(loudest(&cross) > loudest(&slam));
+        assert!(cross.len() > slam.len());
+        let (hauls, frames) = warnings()[0];
+        assert!(centroid(&strain(&Strain { frames, hauls })) > centroid(&cross));
+    }
+
+    #[test]
+    fn a_plough_joins_itself_and_grows_with_speed() {
+        let piece = |speed, seed| {
+            plough(&Plough {
+                speed,
+                frames: 18,
+                seed,
+            })
+        };
+        let (slow, fast) = (piece(4.0, 1), piece(21.0, 1));
+        assert!(loudest(&fast) > 1.5 * loudest(&slow));
+        assert!(centroid(&fast) > centroid(&slow));
+        // Laid end to end as the cues lay them, it never drops away.
+        let every = samples(frames(12));
+        let mut run = vec![0.0f32; every * 20 + fast.len()];
+        for k in 0..20 {
+            for (i, x) in piece(21.0, k as u8).iter().enumerate() {
+                run[k * every + i] += x;
+            }
+        }
+        let n = samples(0.05);
+        let levels: Vec<f32> = run[every..every * 19]
+            .chunks(n)
+            .filter(|w| w.len() == n)
+            .map(|w| (w.iter().map(|x| x * x).sum::<f32>() / n as f32).sqrt())
+            .collect();
+        let most = levels.iter().fold(0.0f32, |m, &x| m.max(x));
+        let least = levels.iter().fold(f32::MAX, |m, &x| m.min(x));
+        assert!(least > most * 0.45, "{least} to {most}");
     }
 
     /// The share of a sound's energy that comes after `t` seconds.

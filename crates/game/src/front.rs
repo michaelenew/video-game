@@ -25,6 +25,8 @@
 //! is what a run with no settings at all opens on ([`lands`]); every flag,
 //! link and capture hook works as it did.
 
+mod roster;
+
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, egui};
 use sim::Class;
@@ -39,6 +41,7 @@ const TITLE: &str = "Arena";
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Landing,
+    Characters,
     /// Every class's challenge courses (`sim::targets`), and in one the way
     /// round them.
     Courses,
@@ -99,8 +102,7 @@ pub fn settings_for(pick: Pick) -> Options {
     let class = |c: Class| c.name().to_lowercase().replace(' ', "");
     let mut o = Options::default();
     match pick {
-        // **The morph is part of Play** (2026-12-28): at heel from the
-        // first second, and every part it is fed changes it.
+        // Story puts an optional companion among the wreckage.
         Pick::Play => {
             o.set("novice", "1");
             o.set("morph", "1");
@@ -151,6 +153,7 @@ pub fn behind() -> Options {
 
 #[derive(Resource)]
 pub struct Front {
+    roster: roster::Roster,
     /// The screens up, the one shown last. Empty: the game.
     stack: Vec<Screen>,
     /// A game was opened, and can be gone back to.
@@ -192,8 +195,14 @@ impl Default for Front {
         let opts = platform::options();
         let stage = sim::versus::STAGES[0];
         Front {
+            roster: if lands(opts) {
+                roster::Roster::load(platform::load_characters())
+            } else {
+                roster::Roster::default()
+            },
             stack: if lands(opts) {
                 match opts.value("--front") {
+                    Some("characters") => vec![Screen::Landing, Screen::Characters],
                     Some("courses") => vec![Screen::Landing, Screen::Courses],
                     Some("hunts") => vec![Screen::Landing, Screen::Hunts],
                     Some("versus") => vec![Screen::Landing, Screen::Versus],
@@ -292,6 +301,7 @@ impl Front {
 
     /// Out of the game, to the landing screen.
     fn leave(&mut self) {
+        self.roster.active = None;
         self.playing = false;
         self.stack = vec![Screen::Landing];
     }
@@ -307,6 +317,7 @@ impl Front {
     /// Into a room just made or joined: over the game it is for, with the
     /// room's own screen up and its link to send.
     fn host(&mut self) {
+        self.roster.active = None;
         self.opened = None;
         self.playing = true;
         self.stack = vec![Screen::Paused, Screen::Friends];
@@ -469,6 +480,136 @@ fn note(ui: &mut egui::Ui, text: &str, size: f32) {
     plain(ui, egui::RichText::new(text).font(words(size)).color(DIM));
 }
 
+fn story(h: &roster::Hunter) -> Options {
+    let mut opts = settings_for(Pick::Play);
+    if let Some(start) = h.camp {
+        opts.set("camp-save", &start.to_line());
+    }
+    opts
+}
+
+/// A little painted shield, both in the preview and beside its wearer.
+fn crest(ui: &mut egui::Ui, h: &roster::Hunter, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    let at = |x: f32, y: f32| rect.center() + egui::vec2(x * size, y * size);
+    let paint = ui.painter();
+    let tint = [
+        GOLD,
+        egui::Color32::from_rgb(92, 204, 168),
+        egui::Color32::from_rgb(235, 137, 141),
+    ][h.color];
+    let ink = egui::Color32::from_rgb(33, 32, 41);
+    paint.add(egui::Shape::convex_polygon(
+        vec![
+            at(-0.39, -0.43),
+            at(0.39, -0.43),
+            at(0.35, 0.16),
+            at(0.0, 0.47),
+            at(-0.35, 0.16),
+        ],
+        tint,
+        egui::Stroke::new(1.0_f32, CREAM),
+    ));
+    match h.sign {
+        0 => {
+            paint.circle_stroke(
+                at(0.0, -0.05),
+                size * 0.18,
+                egui::Stroke::new(size * 0.07, ink),
+            );
+        }
+        1 => {
+            paint.add(egui::Shape::line(
+                vec![at(-0.23, 0.09), at(0.0, -0.24), at(0.23, 0.09)],
+                egui::Stroke::new(size * 0.08, ink),
+            ));
+        }
+        _ => {
+            for (x, y) in [(0.0, 0.22), (0.22, 0.0), (0.15, 0.15), (-0.15, 0.15)] {
+                paint.line_segment(
+                    [at(x, y - 0.05), at(-x, -y - 0.05)],
+                    egui::Stroke::new(size * 0.05, ink),
+                );
+            }
+        }
+    }
+}
+
+fn characters(ui: &mut egui::Ui, r: &mut roster::Roster, k: f32, asked: &mut Asked) {
+    let small = 18.0 * k;
+    heading(ui, "Characters", 42.0 * k);
+    note(
+        ui,
+        "Saved here. Reach the summit to choose a class and keep your place at camp.",
+        small,
+    );
+    if !r.hunters.is_empty() {
+        egui::ScrollArea::vertical()
+            .max_height(160.0 * k)
+            .show(ui, |ui| {
+                for (i, h) in r.hunters.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        crest(ui, h, 36.0 * k);
+                        if choice(ui, &h.name, 24.0 * k, false).clicked() {
+                            asked.character = Some(i);
+                        }
+                        if let Some(c) = h.camp {
+                            note(ui, &format!("{} · Harrowgate", c.classes[0].name()), small);
+                        } else {
+                            note(ui, "Recruit · Underfall", small);
+                        }
+                    });
+                }
+            });
+    }
+    ui.add_space(12.0 * k);
+    heading(ui, "New recruit", 29.0 * k);
+    let h = &mut r.draft;
+    ui.horizontal(|ui| {
+        crest(ui, h, 80.0 * k);
+        ui.vertical(|ui| {
+            let name = ui.add(
+                egui::TextEdit::singleline(&mut h.name)
+                    .char_limit(roster::NAME)
+                    .hint_text("Name")
+                    .font(words(23.0 * k))
+                    .desired_width(260.0 * k),
+            );
+            spot(ui, "Name", name.rect);
+            note(
+                ui,
+                &format!(
+                    "{} {} · Recruit · Empty hands",
+                    roster::COLORS[h.color],
+                    roster::SIGNS[h.sign]
+                ),
+                small,
+            );
+        });
+    });
+    for (values, slot) in [(roster::COLORS, &mut h.color), (roster::SIGNS, &mut h.sign)] {
+        ui.horizontal(|ui| {
+            for (i, label) in values.iter().enumerate() {
+                if choice(ui, label, 22.0 * k, *slot == i).clicked() {
+                    *slot = i;
+                }
+            }
+        });
+    }
+    if choice(ui, "Keep and play", 29.0 * k, false).clicked() {
+        match r.keep() {
+            Ok(i) => {
+                r.warning = None;
+                asked.character = Some(i);
+            }
+            Err(e) => r.warning = Some(e),
+        }
+    }
+    if let Some(warning) = r.warning {
+        note(ui, warning, small);
+    }
+}
+
 fn classes(ui: &mut egui::Ui, class: &mut Class, k: f32) {
     note(ui, "Fight as", 17.0 * k);
     ui.horizontal_wrapped(|ui| {
@@ -483,6 +624,7 @@ fn classes(ui: &mut egui::Ui, class: &mut Class, k: f32) {
 /// What a screen asked for.
 #[derive(Default)]
 struct Asked {
+    character: Option<usize>,
     open: Option<Pick>,
     go: Option<Screen>,
     back: bool,
@@ -499,6 +641,14 @@ struct Asked {
     word: Option<sim::input::Travel>,
     quit: bool,
     dev: bool,
+}
+
+impl Asked {
+    fn starts_story(&self, opts: &Options) -> bool {
+        !self.again
+            && (self.open == Some(Pick::Play) || self.character.is_some())
+            && opts.value("--camp-save").is_none()
+    }
 }
 
 #[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are its resources
@@ -518,6 +668,27 @@ pub fn draw(
     mut quit: EventWriter<AppExit>,
 ) {
     let online = sim.driver.online();
+    if !online
+        && let Some(i) = front.roster.active
+        && sim.cur.standing_course().is_none()
+        && sim.cur.harrow_hunt_laid()
+        && sim.cur.players[0].kit.is_graduated()
+    {
+        let changed = if let Some(start) = front.roster.hunters[i].camp.as_mut() {
+            sim::replay::Camp::record_hunt(start, &sim.cur)
+        } else if let Some(start) = sim::replay::Camp::arrival(&sim.cur, &sim.meals) {
+            front.roster.hunters[i].camp = Some(start);
+            true
+        } else {
+            front.roster.warning =
+                Some("Could not save this companion. Your old save is unchanged.");
+            false
+        };
+        if changed {
+            front.opened = Some(story(&front.roster.hunters[i]));
+            front.roster.warning = front.roster.save().err();
+        }
+    }
     if front.up() && (online && !front.playing || !online && sim.travel != sim::input::Travel::NONE)
     {
         front.carried_off();
@@ -535,6 +706,9 @@ pub fn draw(
         return;
     }
     let Some(screen) = front.screen() else {
+        if crate::story::active(&sim) && !opening.held() {
+            crate::story::dialogue(ctx, &sim);
+        }
         if !front.said.is_empty() {
             front.said.clear();
             platform::log("menu: closed");
@@ -632,13 +806,25 @@ pub fn draw(
         front.stack.clear();
         front.take_mouse = true;
     }
-    let opened = if asked.again {
+    let opened = if let Some(i) = asked.character {
+        front.roster.active = Some(i);
+        Some(story(&front.roster.hunters[i]))
+    } else if asked.again {
         front.opened.clone()
     } else {
+        if asked.open.is_some() {
+            front.roster.active = None;
+        }
         asked.open.map(settings_for)
     };
     if let Some(opts) = opened {
-        crate::open(&mut sim, &mut look, &opts);
+        // Begin Story with the recorded hunt. Remember the playable pit
+        // as the restart so the player never has to repeat the film.
+        if asked.starts_story(&opts) {
+            crate::story::begin(&mut sim, &mut look);
+        } else {
+            crate::open(&mut sim, &mut look, &opts);
+        }
         front.enter(opts);
     }
     if asked.room {
@@ -699,6 +885,7 @@ fn screen_of(
     let small = 17.0 * k;
     let online = sim.driver.online();
     match screen {
+        Screen::Characters => characters(ui, &mut front.roster, k, asked),
         Screen::Landing => {
             ui.add_space(8.0 * k);
             plain(
@@ -706,12 +893,17 @@ fn screen_of(
                 egui::RichText::new(TITLE).font(caps(92.0 * k)).color(CREAM),
             );
             ui.add_space(14.0 * k);
-            if choice(ui, "Story", 48.0 * k, false).clicked() {
-                asked.open = Some(Pick::Play);
-            }
+            ui.horizontal(|ui| {
+                if choice(ui, "Story", 48.0 * k, false).clicked() {
+                    asked.open = Some(Pick::Play);
+                }
+                if choice(ui, "Characters", 30.0 * k, false).clicked() {
+                    asked.go = Some(Screen::Characters);
+                }
+            });
             note(
                 ui,
-                "You wake at the bottom of the Underfall. Get out.",
+                "Wake under the falls. Play as a guest or keep a character.",
                 small,
             );
             ui.add_space(8.0 * k);
@@ -935,7 +1127,24 @@ fn screen_of(
         }
         Screen::Everything => return,
         Screen::Paused => {
-            ui.add_space(70.0 * k);
+            if let Some(i) = front.roster.active {
+                let h = &front.roster.hunters[i];
+                ui.horizontal(|ui| {
+                    crest(ui, h, 42.0 * k);
+                    heading(ui, &h.name, 30.0 * k);
+                    note(
+                        ui,
+                        front.roster.warning.unwrap_or(if h.camp.is_some() {
+                            "Saved at Harrowgate"
+                        } else {
+                            "Reach the summit to save at camp."
+                        }),
+                        small,
+                    );
+                });
+            } else {
+                ui.add_space(70.0 * k);
+            }
             heading(
                 ui,
                 if online {
@@ -1334,6 +1543,37 @@ mod tests {
             playing,
             ..Front::default()
         }
+    }
+
+    #[test]
+    fn only_a_guest_or_recruit_starts_the_recording() {
+        let mut opts = settings_for(Pick::Play);
+        let guest = Asked {
+            open: Some(Pick::Play),
+            ..Default::default()
+        };
+        let recruit = Asked {
+            character: Some(0),
+            ..Default::default()
+        };
+        assert!(guest.starts_story(&opts));
+        assert!(recruit.starts_story(&opts));
+        assert!(
+            !Asked {
+                again: true,
+                ..Default::default()
+            }
+            .starts_story(&opts)
+        );
+        assert!(
+            !Asked {
+                open: Some(Pick::Valley),
+                ..Default::default()
+            }
+            .starts_story(&opts)
+        );
+        opts.set("camp-save", "saved");
+        assert!(!recruit.starts_story(&opts));
     }
 
     /// Back is always up one, and the landing is the top.

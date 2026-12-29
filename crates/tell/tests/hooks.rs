@@ -295,7 +295,10 @@ fn every_blow_prints_a_gap_or_says_why_it_cannot() {
             ..Options::default()
         };
         let text = narrate(&course_of(class, nth), &all).unwrap();
-        for line in text.lines().filter(|l| l.contains(" they struck ")) {
+        for line in text
+            .lines()
+            .filter(|l| l.contains(" they struck ") || l.contains(" took damage"))
+        {
             assert!(
                 line.contains("The volume ended")
                     || line.contains("the volume ended")
@@ -317,7 +320,7 @@ fn a_blow_from_outside_its_volume_is_flagged_in_metres() {
     let text = narrate(&course_of(Class::Champion, 2), &Options::default()).unwrap();
     let line = text
         .lines()
-        .find(|l| l.contains("did not reach it") && l.contains("they struck"))
+        .find(|l| l.contains("did not reach it") && l.contains("took damage"))
         .expect("a blow struck from outside its volume");
     assert!(
         line.contains(" broke though ")
@@ -393,7 +396,10 @@ fn a_target_broken_through_no_volume_says_what_broke_it() {
         (Class::DualMage, 1),
     ] {
         let text = narrate(&course_of(class, nth), &Options::default()).unwrap();
-        for line in text.lines().filter(|l| l.contains(" they struck ")) {
+        for line in text
+            .lines()
+            .filter(|l| l.contains(" they struck ") || l.contains(" took damage"))
+        {
             let outside = line.contains("the move has no volume")
                 || line.contains("did not reach it")
                 || line.contains("own volume ended");
@@ -438,4 +444,43 @@ fn the_reaver_account_says_plainly_that_target_3_broke_though_the_move_did_not_r
         "{text}"
     );
     assert!(!text.contains("From 1.0 m outside"), "{text}");
+}
+
+#[test]
+fn thousand_cuts_travel_does_not_spend_a_rush() {
+    let text = told(&Options::default());
+    assert!(text.contains("Thousand Cuts"), "{text}");
+    assert!(!text.contains("first use of the Rush"), "{text}");
+    assert!(!text.contains("then rushed"), "{text}");
+}
+
+#[test]
+fn a_break_beyond_the_sword_is_not_credited_to_it() {
+    let tape = run(0, Skill::Beginner, 60 * 8).tape;
+    for detail in [false, true] {
+        let (text, facts) = tell::hooks::narrate_facts(
+            &tape,
+            &Options {
+                detail,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        for target in [2, 3] {
+            let broken = facts.breaks.iter().find(|b| b.target == target).unwrap();
+            assert_eq!(
+                broken.by, None,
+                "an out-of-reach move must not be a spot-check answer"
+            );
+            let line = text
+                .lines()
+                .find(|l| l.contains(&format!("target {target} took damage")))
+                .unwrap_or_else(|| panic!("{text}"));
+            assert!(!line.contains("they struck"), "{line}");
+            assert!(
+                line.contains("the simulation does not say what broke it"),
+                "{line}"
+            );
+        }
+    }
 }

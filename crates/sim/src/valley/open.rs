@@ -59,7 +59,11 @@ impl World {
     /// The ground this frame, in the valley: the map around the place, and
     /// every waystone door that is shut raised across its doorway.
     pub(crate) fn valley_ground(&self) -> Terrain {
-        let atlas = atlas::of(self.arena);
+        let atlas = if self.roof_intact() {
+            crate::underfall::bowl::intact()
+        } else {
+            atlas::of(self.arena)
+        };
         let mut ground = Terrain::placed(atlas, self.arena.get());
         let origin = ground.origin();
         for door in &atlas.doors {

@@ -378,8 +378,30 @@ mod host {
         write_to(&p, text, "trophies");
     }
 
-    /// The best times of the challenge courses (`crate::records`): a file
-    /// beside the trophies.
+    /// Missing is a fresh roster, while unreadable must block an overwrite.
+    pub fn load_characters() -> Option<String> {
+        let p = path("characters.conf", "ARENA_CHARACTERS")?;
+        match std::fs::read_to_string(p) {
+            Ok(s) => Some(s),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(String::new()),
+            Err(_) => None,
+        }
+    }
+
+    pub fn save_characters(text: &str) -> bool {
+        let Some(p) = path("characters.conf", "ARENA_CHARACTERS") else {
+            return false;
+        };
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
+        std::fs::write(&tmp, text)
+            .and_then(|_| std::fs::rename(&tmp, &p))
+            .is_ok()
+    }
+
+    /// The best times of the challenge courses, beside the trophies.
     pub fn load_times() -> Option<String> {
         read_from(&path("times.conf", "ARENA_TIMES")?)
     }
@@ -554,7 +576,21 @@ mod host {
         }
     }
 
-    /// The best times of the challenge courses, beside the trophies.
+    /// Local Story characters, shared between tabs for this origin.
+    const CHARACTERS_KEY: &str = "arena.characters";
+    pub fn load_characters() -> Option<String> {
+        Some(
+            storage()?
+                .get_item(CHARACTERS_KEY)
+                .ok()?
+                .unwrap_or_default(),
+        )
+    }
+
+    pub fn save_characters(text: &str) -> bool {
+        storage().is_some_and(|s| s.set_item(CHARACTERS_KEY, text).is_ok())
+    }
+
     const TIMES_KEY: &str = "arena.times";
 
     pub fn load_times() -> Option<String> {
@@ -768,9 +804,10 @@ mod host {
 
 use host::read_options;
 pub use host::{
-    announce, fault, fewer_pixels, load_cairns, load_replay, load_settings, load_times,
-    load_trophies, log, one_move_an_event, page_url, pointer_lock_lost, report_panics, save_cairns,
-    save_replay, save_settings, save_times, save_trophies, say, show_room,
+    announce, fault, fewer_pixels, load_cairns, load_characters, load_replay, load_settings,
+    load_times, load_trophies, log, one_move_an_event, page_url, pointer_lock_lost, report_panics,
+    save_cairns, save_characters, save_replay, save_settings, save_times, save_trophies, say,
+    show_room,
 };
 
 /// A sheet a test draws, written where a person can look at it.

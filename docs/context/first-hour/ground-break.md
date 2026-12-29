@@ -25,3 +25,23 @@ text, and never just switch off a lid.
 Start with [the live roof](../../../crates/sim/src/underfall/bowl.rs),
 [the quarry's core](../../../crates/sim/src/breed/quarry.rs) and
 [the ground renderer](../../../crates/game/src/bowl_holes.rs).
+
+## Implementation and checks
+
+[Breakage](../../../crates/game/src/bowl_holes/breakage.rs) clips the grass to the
+same unsupported spans used by the bowl renderer. A raw plug also covers permanent
+ledges, which must stay after the fall. The world removes footing on the slam.
+The fracture front moves across the falling blocks and ejects angular debris
+over roughly 0.7 seconds. Throw more soil at the strike and less at the far
+bank so the body stays readable. Keep the grass in small meadow facets even
+on broad slabs. Gravity is the Oven's heave clod gravity.
+
+Record the wake in the local simulation loop, including every shot pre-roll tick.
+The two banks and dark centre are scenery on the original walkable ground.
+A complete recording carries the wake into the playable pit. A fresh start,
+a skip or a save load does not reconstruct unobserved contacts. Check with
+`cargo test -p game bowl_holes::breakage` and watch the full recording on Story.
+
+In `show_roof`, the fresh rim, falling slabs and loose earth each change visibility.
+Keep their Bevy queries disjoint. The clod colour selection uses remainder to
+support the workspace's Rust 1.85 minimum.

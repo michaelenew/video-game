@@ -425,7 +425,16 @@ impl Stream {
         self.broken.as_ref()
     }
 
-    /// The entity everything streamed hangs off, while the valley is drawn.
+    /// A camera cut between storeys of the same map needs a fresh first
+    /// view. Keep the resident map and meshes, but discard the distance
+    /// shortcut and use the opening budget until the new view is complete.
+    pub(crate) fn reopen_view(&mut self) {
+        self.opened = false;
+        self.settled = false;
+        self.at = None;
+        self.opening_began = None;
+    }
+
     /// Whether everything within reach of the camera is built: the last
     /// pass left nothing waiting.
     pub fn is_opened(&self) -> bool {
@@ -436,6 +445,7 @@ impl Stream {
         self.settled
     }
 
+    /// The entity everything streamed hangs off, while the valley is drawn.
     pub fn root(&self) -> Option<Entity> {
         self.root
     }
@@ -508,7 +518,9 @@ pub fn stream(
     // on the map it came from, so none of it says anything about this one.
     // The cover goes up again, and the first view waits for the camera to
     // have been driven to where this one starts.
-    let line = w.heave.line;
+    // Broken cuts lower-land tiles only. The upper back uses its own rings
+    // above the pit. Do not cut the lake below it or reload on impact.
+    let line = if w.heave.upper() { 0 } else { w.heave.line };
     let map = (std::ptr::from_ref(atlas) as usize, line);
     if st.map != Some(map) {
         let another = st.map.is_some();
@@ -2316,6 +2328,32 @@ fn append(to: &mut VertexAttributeValues, from: &VertexAttributeValues, by: Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn story_waits_for_the_upper_road_and_the_return_to_the_pit() {
+        let mut hold = crate::opening::Hold::default();
+        let mut was_story = false;
+        let mut st = Stream {
+            map: Some((27, 0)),
+            ..Default::default()
+        };
+        // A settled menu, Story, continued march and fight, skip or fall.
+        for (now, cut) in [(false, false), (true, true), (true, false), (false, true)] {
+            hold.camera_driven = true;
+            st.at = Some(Vec3::ZERO);
+            st.opening_began = Some(Instant::now());
+            st.opened = true;
+            st.settled = true;
+            crate::opening::story_cut(&mut was_story, now, &mut st, &mut hold);
+            assert_eq!(st.map, Some((27, 0)));
+            assert_eq!(was_story, now);
+            assert_eq!(hold.camera_driven, !cut);
+            assert_eq!(st.is_opened(), !cut);
+            assert_eq!(st.is_settled(), !cut);
+            assert_eq!(st.at.is_none(), cut);
+            assert_eq!(st.opening_began.is_none(), cut);
+        }
+    }
 
     /// **Every box a far block merges keeps all it carries**: each of its
     /// mesh's attributes is a kind [`append`] appends, so a merged block is

@@ -2392,9 +2392,17 @@ impl World {
             }
             .developer(self.dev)
             .with_kit_of(self);
+            // The Yard normally starts on course zero. A Story hunter who
+            // presses Backspace in the field returns to the camp road instead.
+            // Course restarts are consumed earlier by hear_the_yard.
+            if self.harrow_hunt_laid() && self.standing_course().is_none() {
+                again.stand_harrowgate(classes);
+                again.begin_harrow_hunt();
+                again.bred.first_hunt = self.bred.first_hunt;
+            }
             // Trying broken ground, a restart is the burrower setting out
             // again.
-            if self.heave.line != 0 {
+            if self.heave.line == crate::heave::RANGE_LINE {
                 again.set_the_heave_range();
                 if self.quarry_here() {
                     again.lay_the_quarry_on_the_line();
@@ -2583,7 +2591,7 @@ impl World {
     /// else is touched. Applied to the same world by every machine of a
     /// match as its seats change (`net`'s lineup), so they agree.
     pub fn seat_join(&mut self, seat: usize, class: Class) {
-        if seat >= MAX_PLAYERS {
+        if seat >= MAX_PLAYERS || (self.is_present(seat) && self.progression_class(seat)) {
             return;
         }
         let seats = self.seats.max(seat as u8 + 1);
@@ -2716,7 +2724,9 @@ impl World {
             self.raise_drifts(&mut g);
             g
         };
-        ground.heave = self.heave;
+        if !self.heave.pit_quiet() {
+            ground.heave = self.heave;
+        }
         ground.now = now;
         if self.lore.owner.is_none() {
             return ground;
@@ -2756,6 +2766,7 @@ impl World {
             | Destination::Mend
             | Destination::Take
             | Destination::Novice
+            | Destination::Befriend
             | Destination::Morph
             | Destination::Ability
             | Destination::Crew(_)
@@ -2802,7 +2813,8 @@ impl World {
                 // starts its hunt there on that same transition.
                 if place == arena::ArenaId::YARD
                     && crate::underfall::is(self.arena)
-                    && classes[0] != Class::Recruit
+                    && self.players[0].kit.is_graduated()
+                    && crate::class::MOVERS.contains(&classes[0])
                 {
                     world.stand_harrowgate(classes);
                     world = world.with_kit_of(self);
@@ -2839,6 +2851,7 @@ impl World {
         for input in wire {
             if let Some(Destination::Class { seat, class }) = input.travel.destination()
                 && seat < MAX_PLAYERS
+                && !self.progression_class(seat)
             {
                 classes[seat] = class;
                 any = true;
@@ -3158,6 +3171,12 @@ impl World {
     }
 
     fn stand_back(&mut self, i: usize, place: &crate::valley::Place) {
+        // A failed hunt returns this hunter to the road they came in on.
+        // Leave other seats and the living quarry to the ordinary world rules.
+        if self.harrow_hunt_laid() && self.standing_course().is_none() {
+            self.stand_on_camp_road(i, self.players[i].class);
+            return;
+        }
         let here = self.terrain();
         let on_mark = |m: &arena::Mark| {
             let up = here.over_the_lower(m.at.x, m.at.z);
@@ -3695,7 +3714,7 @@ impl World {
         }
         // Trying broken ground, a round begins as the first did: the fighters
         // beside the line and the burrower setting out.
-        if self.heave.line != 0 {
+        if self.heave.line == crate::heave::RANGE_LINE {
             self.set_the_heave_range();
             if self.quarry_here() {
                 self.lay_the_quarry_on_the_line();
@@ -3829,6 +3848,9 @@ impl World {
             match input.travel.destination() {
                 Some(Destination::Novice) => self.woken(i),
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
+                Some(Destination::Befriend) if self.can_befriend(i) => {
+                    self.morphs[i] = crate::morph_seat::MorphSeat::unformed(i);
+                }
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
                 Some(Destination::Become(class)) => {
@@ -4337,7 +4359,8 @@ impl World {
                 bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
                 arena: here,
             };
-            step_player(p, i, input, &field, &beast, &scene, carrying[i]);
+            let lashed = self.cart.there && self.cart.lashed & (1 << i) != 0;
+            step_player(p, i, input, &beast, &scene, carrying[i], lashed);
             let afloat = water::buoy(p, here);
             advance_clocks(p, afloat);
             step_aloft(p, &field, here, Some(input), afloat);
@@ -8762,11 +8785,12 @@ fn step_player(
     p: &mut Player,
     who: usize,
     input: Input,
-    field: &Field,
     herd: &Herd,
     scene: &Scene,
     carrying: bool,
+    lashed: bool,
 ) {
+    let field = scene.stones;
     // The repeat lockouts run down first, and above the rider branch so they
     // run exactly once a frame on either tick. Before the input is read rather
     // than after, so a lockout of `n` costs `n` frames and not `n + 1`.
@@ -9964,7 +9988,9 @@ fn step_player(
         meet_the_critters(p, scene.critters);
     }
     // A swimmer climbs out (`water::climb_out`) and catches no ledge.
-    if !p.aboard() && !fighting {
+    // A lash carries the rider past the lip. An automatic catch would
+    // leave their hands hanging there even after the deck descended.
+    if !p.aboard() && !fighting && !lashed {
         catch_a_ledge(p, input, scene.arena);
     }
     if p.grounded {
@@ -12769,6 +12795,10 @@ pub(crate) fn rushing(p: &Player) -> Option<V3> {
 /// sidestep, and it looked and felt like it was going somewhere he was not
 /// pointing; turn the camera to retreat.
 fn start_rush(p: &mut Player, who: usize, input: Input, scene: &Scene) -> bool {
+    // The Recruit uses the same chain and jump timing, but never owns Rush.
+    if p.class != Class::Champion {
+        return false;
+    }
     let Mechanic::Forms { recharge: 0, .. } = p.mechanic else {
         return false;
     };

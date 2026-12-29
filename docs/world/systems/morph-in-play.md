@@ -26,10 +26,10 @@ still, which was not changed (no camera work).
 - **The body is the change**: it wears the colour of what it ate last on every part (`keep::place_morphs`, `colours.hide`,
   lit a little from inside), takes the grafted shape (the genome, as built), and a **magenta rim**, not magenta all over: each
   box is drawn again a little bigger, inside out and unlit (`keep::MorphRim`, `Kit::rim`), so only its edge shows.
-- **The camera's hook, not built**: `meal::pull_in_request(meals, heels, seat) -> Option<PullIn { at, strength, frames }>`
-  is set for 72 simulation frames from the frame `meals` rises (`at` is the morph's middle as drawn, `strength` 1.0 at the pop
-  easing to 0). It is pure, draws nothing and writes no camera code: the Engine lead's camera calls it every frame and eases
-  toward `at`. Marked `allow(dead_code)` until then.
+- **The local feeding camera** uses the drawn companion's position and the age of the last accepted meal.
+  It eases in, holds, then returns over 72 simulation ticks. It leaves aim alone, respects the existing
+  shortened camera arm and yields to combat, hiding and first-person views. A new world clears old bursts.
+  The previous film missed a fifth meal because only four parts had reached the bag, as detailed below.
 - **Feeding was not stopping for want of trophies**: six parts are six meals (`play/tests/morph.rs`
   `the_wrecks_parts_are_five_meals_and_a_sixth`). The film stopped after two or three because a hiding morph refused a feeding
   "hiding, 4 m off, feed reaches 4 m" (`Kept::feed_at`), and the same refusal failed the line's join test. A hiding morph now
