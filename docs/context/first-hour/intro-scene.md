@@ -1,7 +1,17 @@
 # The opening attack and the handoff to the Recruit
 
-The owner scheduled completion after the game is ready for others to try
-([first-hour delivery](../roadmap/first-hour-delivery.md)). The camera follows a real fight.
+**Story** on [the joined branch](../streams.md) plays 3,069 ticks of hauling and 3,687
+ticks of fighting and falling in the bowl. At 60 Hz this is 112.6 seconds. Both
+recordings pass the local driver with matching checksums. See [the rules](../principles.md)
+and [delivery checks](../roadmap/first-hour-delivery.md).
+
+The Reaver clears the returning sweep and draws the next slam. Dace meets the sweep
+with a held sword at tick 740. Remove the jump or charge separately and the respective
+fighter loses 130 HP. Standing in the aimed slam costs the Reaver 180 HP. One line
+pulls the cart into the breach. Releasing both leaves it above. A lashed fighter cannot
+also grip the lip. Check the late Bear before the fall and Maren at the wreck.
+Reproduce the controls with `cargo test --release -p sim --test bowl_intro`.
+The camera test checks sight lines. Review the rendered motion separately.
 
 **Developer rehearsal.** `--scene` or `?scene` follows the bare-handed Recruit in a live
 eight-seat fight on the High Plane. Use `--scene 7` or `?scene=7` for another tail.

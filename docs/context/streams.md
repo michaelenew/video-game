@@ -2,9 +2,10 @@
 
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
-Follow `codex/pit-life` for the first-hour simulation. It brings `codex/first-hour`
-together with the bowl recording at `b008c5a5e`. The coordinator owns joined
-builds and promotion to main. These are branch checks pending a human playtest.
+**Current combined playtest** on `codex/intro-playtest` at `79c436b17` (2026-12-29).
+Run `cargo run --release -p game` and choose **Story**. The coordinator verifies the
+joined client and promotes tested changes. Keep the two streams active until their
+own checks below pass. A request to see footage does not close either stream.
 
 ## Integrated work and open checks
 
@@ -19,9 +20,20 @@ builds and promotion to main. These are branch checks pending a human playtest.
 
 ## Parallel work
 
-- `codex/characters` includes character selection, morph camera and shelf canopy. `codex/plate-save` adds camp reloads for loose, carried and shown proof. Check the joined save in an actual client after the simulation tests.
-
-- [Opening scene](first-hour/intro-scene.md) on `codex/cinema-joined` takes the column and attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story plays both recordings and enters the living pit. Space skips to the Recruit and companion. This branch now includes the first guild notch. Verify the rendered sequence and first playable input before merging.
+- [First-hour gameplay](first-hour.md) owns the wreck, [Recruit advancement](classes.md),
+  companion, world continuity, underground activity, training, abilities, hunt and saves.
+  Check the guest path and a named hunter, preserve an optional companion and verify
+  separate reloads at each proof stage. The practiced Champion journey to a notch took
+  313.6 seconds. Assess discovery, pacing and enjoyment with fresh players. A short
+  automated route does not establish an hour of compelling play.
+- [Opening scene](first-hour/intro-scene.md) owns the recorded march, real upper-bowl fight,
+  collapse and handoff. Story plays both recordings. Space skips to a lone Recruit.
+  Check the full render, the unskipped transition and the first playable input.
+  `--scene` alone opens the old High Plane rehearsal.
+- Each lead commits and pushes verified milestones. On interruption inspect the latest
+  branches, running jobs, tapes and checkpoints before resuming. Avoid duplicate builds.
+  Exercise real inputs, [prose](operations.md) and rendered footage. The [standing
+  principles](principles.md) apply to all three reviews.
 
 ## After the gameplay handoff
 

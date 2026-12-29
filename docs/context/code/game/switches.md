@@ -25,7 +25,7 @@ Back to [game.md](../game.md). The full wording is `crates/manual/src/lib.rs` (`
 | `--quarry [m]`, `--ride`, `--crew` | The quarry's tail hunt; ride already begun; five classes at once. | `main.rs` |
 | `--cart` | A war sledge ahead of player one (dev words are Home, End, Delete). | `main.rs` |
 | `--heave` | Two fighters beside a line of ground about to break. | `main.rs` |
-| `--novice`, `--morph` | The Underfall as the Novice with a wreck; a morph at heel (both are on in Play). | `novice.rs`, `tended.rs` |
+| `--novice`, `--morph` | Story starts a Recruit at the wreck. An unformed creature waits nearby until the player offers a hand. | `novice.rs`, `tended.rs` |
 | `--picked`, `--front <screen>` | Skip the class pick; open on a front-door screen. | `main.rs`, `front.rs` |
 | `--record`, `--replay <file>` | Save a replay each round; play one back (desktop only). | `main.rs` |
 | `--hits both\|body\|stream\|rise\|off` | How a hit is shown (default both). | `hits.rs` |
