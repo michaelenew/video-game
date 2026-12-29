@@ -25,7 +25,7 @@ fn idle(w: &mut World) {
 
 fn staged_summit() -> World {
     let mut w = Start {
-        classes: [Class::Champion; MAX_PLAYERS],
+        classes: [Class::Recruit; MAX_PLAYERS],
         hunt: None,
         arena: Some(ArenaId::UNDERFALL),
         temper: 0,
@@ -80,7 +80,8 @@ pub fn run() -> Result<String, String> {
     let mut w = staged_summit();
     writeln!(out, "Staged start: already at the Shadow Reaver hunter on the Underfall summit; the climb and approach to camp are not part of this run.").unwrap();
 
-    ask(&mut w, Travel::MORPH);
+    // Staged at the summit with an unformed companion already rescued.
+    w.morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
     let before = w.clone();
     let before_class = before.players[0].class;
     ask(&mut w, Travel::step_up(Class::ShadowReaver));

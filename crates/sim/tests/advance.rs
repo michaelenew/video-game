@@ -260,3 +260,83 @@ fn a_kept_hunter_returns_with_their_morph_and_uses_the_earned_move_on_tape() {
         assert_eq!(tape.matched(&replay), Some(true));
     }
 }
+
+#[test]
+fn a_picker_cannot_replace_a_recruit_or_overwrite_an_earned_class() {
+    for class in MOVERS {
+        let mut w = at_hunter(class).developer(true);
+        w.advance([Input::default().travelling(Travel::admit(0, class))]);
+        assert_eq!(w.players[0].class, Class::Recruit);
+        let before = w.clone();
+        w.advance([Input::default().travelling(Travel::class(0, class))]);
+        assert_eq!(w.players[0].class, Class::Recruit);
+        assert!(camp::after_choice(&before, &w).is_none());
+        let before = w.clone();
+        let other = MOVERS.into_iter().find(|&c| c != class).unwrap();
+        w.advance([
+            ask(class)[0],
+            Input::default().travelling(Travel::class(0, other)),
+        ]);
+        assert_eq!(w.players[0].class, class);
+        let road = camp::after_choice(&before, &w).unwrap();
+        w.advance([
+            Input::default().travelling(road),
+            Input::default().travelling(Travel::class(0, other)),
+        ]);
+        assert_eq!(w.players[0].class, class);
+        assert!(w.harrow_hunt_laid());
+        assert_eq!(w.players[0].kit, Carry::GRADUATED);
+    }
+}
+
+#[test]
+fn a_class_difference_or_arena_jump_cannot_create_a_graduation() {
+    let before = at_hunter(Class::Champion);
+    let mut stale = before.clone();
+    stale.players[0].class = Class::Champion;
+    assert!(camp::after_choice(&before, &stale).is_none());
+    stale.players[0].kit = Carry::GRADUATED;
+    assert!(camp::after_choice(&start(), &stale).is_none());
+    let mut practice =
+        World::versus_in([Class::Champion; 2], sim::arena::ArenaId::UNDERFALL).seated(1);
+    practice.advance([Input::default().travelling(Travel::class(0, Class::DualMage))]);
+    assert_eq!(practice.players[0].class, Class::DualMage);
+    practice.advance([Input::default().travelling(Travel::arena(sim::arena::ArenaId::YARD))]);
+    assert!(!practice.harrow_hunt_laid());
+}
+
+#[test]
+fn the_mantis_reads_recruit_weapons_without_mistaking_their_owner_for_a_champion() {
+    use sim::{moves::champion as c, species::mantis::habit};
+    let code = habit::code(Class::Recruit, c::FIRST);
+    assert_eq!(habit::decode(code), Some((Class::Recruit, c::FIRST)));
+    assert_ne!(code, habit::code(Class::Champion, c::FIRST));
+    assert_eq!(code, habit::code(Class::Recruit, c::SECOND));
+}
+
+#[test]
+fn choosing_champion_rebuilds_the_grid_instead_of_changing_a_label() {
+    use sim::salvage::{Piece, Weapon};
+    let mut w = at_hunter(Class::Champion);
+    let p = &mut w.players[0];
+    p.kit.take(Piece::Weapon(Weapon::Maul)).unwrap();
+    p.kit.take(Piece::Salve).unwrap();
+    p.rounds_won = 2;
+    if let sim::Mechanic::Forms {
+        chain, chain_left, ..
+    } = &mut p.mechanic
+    {
+        *chain = 1;
+        *chain_left = 30;
+    }
+    assert_ne!(p.mechanic, Class::Champion.starting_mechanic());
+    let before = w.clone();
+    w.advance(ask(Class::Champion));
+    assert_eq!(w.players[0].rounds_won, 2);
+    assert_eq!(w.players[0].kit, Carry::GRADUATED);
+    assert_eq!(w.players[0].kit.weapon(), None);
+    assert_eq!(w.players[0].kit.salves(), 0);
+    assert_eq!(w.players[0].mechanic, Class::Champion.starting_mechanic());
+    assert!(camp::after_choice(&before, &w).is_some());
+    assert!(!w.morphs[0].has);
+}

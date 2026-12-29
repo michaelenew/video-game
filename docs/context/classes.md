@@ -52,6 +52,45 @@ it (below). A seventh, the **Recruit**, is the class a first-hour player starts 
 | Every snapshot field and what is done with it | `crates/sim/src/state/fields.rs` |
 | Numbers | the Oven `crates/sim/src/oven.rs` (F7 in game), baked to `tuned.rs` by `cargo run -p sim --bin bake_tuning` |
 
+## Recruit and class advancement
+
+The [original plan](../world/first-hour/class-advancement.md) opens with a historical description
+of a Champion carrying a flag. Claude added a distinct class in `62782aa47`, its move rows in
+`878b5bb82`, the start in `3d9f6efcb`, and the advancement table and hunters in `648f1b2ba`
+and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) and
+[advancement rules](../../crates/sim/src/advance.rs) before changing progression.
+
+- Both Story recordings start with `p1=recruit`. A fresh pit, a skipped film and the prose rig
+  also start as `Class::Recruit` (number 6). The Novice word lays salvage and supports old
+  starts. A weapon changes the Recruit's click. A meal changes its optional companion.
+  Neither changes its class. The Recruit has its own body and move rows. Its bare attack
+  borrows a swing animation. Shared `Forms` storage keeps chain, jump and takeoff timing
+  compatible with existing recordings. Only a Champion can start Rush.
+- The first X at a hunter asks for an offer. A second X confirms it. Walking away cancels
+  the question. On the wire the confirmation is `Travel::step_up`. The simulation checks
+  a live, grounded Recruit at the matching hunter before rebuilding the fighter. Position,
+  facing, wins, health fraction and any companion survive this change. Carried gear goes,
+  the move state starts fresh and the kit records graduation. Choosing Champion resets the
+  chain even though the two classes use the same grid.
+- The game checks the actual confirmation and [accepted transition](../../crates/sim/src/underfall/camp.rs)
+  before sending the arena travel word. Harrowgate stands the graduate on the road for a
+  fresh attempt. [Camp saves](../../crates/sim/src/replay/camp.rs) keep the class and optional
+  companion. The teacher runs that class's courses. Tab, the debug picker, tutorial switching
+  and a second seat's request cannot grant or overwrite a Story class. Standalone training
+  and pre-match selection remain available.
+- A future subclass needs a real class identity and a `from`, `to`, `at`, `keeps` row.
+  Check input encoding, the eligibility condition, replay and save parsing, the new class's
+  own moves and body, and what its destination carries forward. The current five summit
+  choices are the only earned transitions. The generic picker list omits Recruit. The
+  combat kit list includes it, including when the mantis remembers who swung a weapon.
+
+Run `./scripts/cargo.sh test --release -p sim --test advance --test recruit_kit --test underfall_camp --test teacher_course --test recast --test mantis`.
+[Advancement tests](../../crates/sim/tests/advance.rs) include rejected switches, a simultaneous
+second seat, Champion chain reset, five earned abilities after reload and replay.
+[The summit tests](../../crates/sim/tests/underfall_camp.rs) cover the offer, cancellation and
+handoff. In a client, try Tab before and after the choice and compare the available buttons
+after a lesson and after reopening a named hunter.
+
 ## Marks, bleeds, curses: each class's ledger on a body
 
 - **Reaver marks (the tally)**: shadow blades mark, only finishers cash; a full five goes off by
@@ -60,19 +99,6 @@ it (below). A seventh, the **Recruit**, is the class a first-hour player starts 
 - **Blood mage**: grey health on herself, stains, bleeds, and ground she owns. `crates/sim/src/state/bleeds.rs`,
   `crates/sim/src/ground.rs`; [kit](../design/kits/blood-mage.md).
 - **Dual mage**: two bars (dark and light) plus a curse stacked on bodies. `crates/sim/src/dual.rs`.
-- **Class advancement**: BUILT 2026-12-28. `sim::advance::ADVANCES` is the one table a class changes by
-  (`from`, `to`, `at`, `keeps`; first rows: Recruit to each mover, before that class's hunter at the relief party's camp, `Where::Hunter`); `World::advance_class`
-  does it and the wire's `Become` goes through it. Tab, the pickers, `seat_join`, a hall's dummy and a Recruit's
-  waking are stated starts or developer tools; `tests/advance.rs` holds the list. A subclass is one more row.
-- **Recruit** (`Class::Recruit`, last in the enum, number 6): BUILT 2026-12-28; the Underfall's start
-  (`Play`, `--novice`, the `Novice` word) seats one, and every label and rule reads the class, never a
-  flag. Its kit is what a Novice had: the stick, a jump, a dodge and the Champion's whole grid under its own Oven
-  rows (`moves::recruit`, same slot numbers; `Class::uses_the_grid` is the one test of "throws the
-  grid"), reached by the left click with the sword forced by `Carry` (what it carries: weapon, armour,
-  salves). A test holds it frame for frame to the line before it was a class. On `class::KITTED` (the Oven's tables) and on neither
-  `ALL_CLASSES` (the wire's three bits), `ROTATION` nor `MOVERS`. Its mechanic is still the
-  Champion's `Forms` (NOT DONE: `Mechanic::Bare`, see the plan). The plan and the next four commits:
-  [class-advancement](../world/first-hour/class-advancement.md).
 - **Champion**: momentum, a meter on himself, spent by any finisher; the true link on the beat.
 - **Damage numbers and "!"**: BUILT 2026-12-27. One stream on the body struck, one running total per
   player at the top; no other place for numbers without the owner's word. A "!" needs a cause the

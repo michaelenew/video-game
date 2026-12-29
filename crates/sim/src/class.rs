@@ -219,9 +219,8 @@ impl Class {
     pub fn starting_mechanic(self) -> Mechanic {
         match self {
             Class::Bulwark => Mechanic::Shield(Shield::Held { weight: Fx::ZERO }),
-            // The Recruit keeps the Champion's `Forms` for now, as a Novice's
-            // body does today; `Mechanic::Bare`, a mechanic of nothing, is
-            // commit 2's (`docs/world/first-hour/class-advancement.md`).
+            // Shared weapon grid state. Recruit inputs come from salvage,
+            // and the Champion alone may spend the Rush charge.
             Class::Champion | Class::Recruit => Mechanic::Forms {
                 form: Form::Sword,
                 rush: 0,
@@ -1037,7 +1036,7 @@ impl Garden {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mechanic {
     Shield(Shield),
-    /// The Champion: which weapon was last swung, and where Rush is.
+    /// Weapon grid timing for the Champion and Recruit. Rush is Champion-only.
     ///
     /// Rush is one stored charge that dashes and, spent from a recovery,
     /// cancels it -- so the whole of it is "how many frames of dash are left"

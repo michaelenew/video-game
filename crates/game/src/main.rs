@@ -282,11 +282,12 @@ fn seats_of(dummy: Dummy) -> u8 {
 /// was refused by its own start checksum (2026-10-24).
 fn chosen_classes(opts: &platform::Options) -> [sim::Class; MAX_PLAYERS] {
     let named: [sim::Class; MAX_PLAYERS] = std::array::from_fn(|i| {
+        if i == 0 && novice::wanted(opts) {
+            return sim::Class::Recruit;
+        }
         opts.value(&format!("--p{}", i + 1))
             .and_then(parse_class)
             .or_else(|| (i == 0).then(|| chosen_tutorial(opts)).flatten())
-            // `--novice` (Play on the front screen): player one is a Recruit.
-            .or_else(|| (i == 0 && novice::wanted(opts)).then_some(sim::Class::Recruit))
             .unwrap_or(sim::class::ROTATION[0])
     });
     let played = chosen_players(opts) as usize;
@@ -5653,6 +5654,10 @@ fn place_champion_glow(
 ) {
     for (tag, mut tf, mut vis, mut mat) in meshes.iter_mut() {
         let p = &sim.cur.players[tag.owner];
+        if p.class != sim::Class::Champion {
+            *vis = Visibility::Hidden;
+            continue;
+        }
         let sim::class::Mechanic::Forms { fury, .. } = p.mechanic else {
             *vis = Visibility::Hidden;
             continue;
@@ -9599,6 +9604,8 @@ fn tick_sim(
             // training yard on the next frame. `Travel::arena` keeps the
             // newly chosen class, kit and morph as the seat's progress.
             if sim.camp.is_some()
+                && pair[0].travel.destination()
+                    == Some(sim::input::Destination::Become(sim.cur.players[0].class))
                 && let Some(travel) = sim::underfall::camp::after_choice(&sim.prev, &sim.cur)
             {
                 sim.travel = travel;
@@ -9873,6 +9880,9 @@ fn rehearsal(since: u32, w: &World) -> SimInput {
 /// chosen Tab still does it: a match's pick, the halls that teach them, a room
 /// of friends, whose link says only what each came in as, and dev mode.
 fn may_change_class(sim: &Sim) -> bool {
+    if sim.cur.progression_class(sim.local_player()) {
+        return false;
+    }
     dev_mode()
         || front::company(sim)
         || sim::tutorial::of(sim.cur.arena).is_some()
