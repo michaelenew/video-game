@@ -40,6 +40,7 @@ See [first-hour delivery](roadmap/first-hour-delivery.md) for the remaining play
 ## The Novice, looting, growth
 
 - The Novice, now `Class::Recruit` (bare kit, one click, takes weapons, armour and salve from the wreck): BUILT. `crates/sim/src/salvage.rs`, `crates/game/src/novice.rs`; flag `--novice`; `X` takes, `Z` mends.
+- Recruit hands read `Player::kit` directly in `view::arms`. Bare blows share a move slot with the Champion but draw no sword, coil or blade arc. A salvaged spear or maul stays solid until it breaks. The regression in `crates/view/tests/arms.rs` exercises a bare attack and wears both weapons out.
 - The morph (a companion that eats monster parts and lends a virtue): BUILT; Play turns it on (`--morph`) since 2026-12-28: a young gnawer at heel from the first second, no cage and no egg, always hungry, every part fed is a visible step. [morph-in-play](../world/systems/morph-in-play.md); `crates/sim/src/morph_seat.rs`, `crates/game/src/morph_pop.rs`. Kills drop parts.
 - Loot design: equipment that changes your clicks plus a carried mend; no survival subsystem (provisional, [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md)). Seat log: [status/systems.md](../world/status/systems.md) (its "Running" section is not current).
 - Loot beacons are one gold colour (2026-12-24): [loot](../world/loot/README.md), `crates/look/src/beacon.rs`.

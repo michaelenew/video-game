@@ -281,6 +281,15 @@ fn index(form: Form) -> u8 {
 /// How much of which weapon the Champion's liquid is in, this frame.
 pub fn liquid(p: &Player) -> Option<Liquid> {
     let weapon = in_hand(p)?;
+    // Salvage is solid from pickup to break. It never winds round the wrist.
+    if p.class == sim::Class::Recruit {
+        return Some(Liquid {
+            weapon,
+            solid: 1.0,
+            was: None,
+            was_solid: 0.0,
+        });
+    }
     let (formed, q) = match p.mechanic {
         Mechanic::Forms { form, liquid, .. } => (index(form), liquid),
         _ => (weapon, Quicksilver::AT_REST),
@@ -395,6 +404,14 @@ const PAST_THE_HAND: f32 = 0.12;
 
 /// Which weapon is in her hands: the running move's, or the last one thrown.
 pub fn in_hand(p: &Player) -> Option<u8> {
+    // The Recruit borrows the Champion's moves, including the sword slot
+    // for a bare blow. Only the carried kit says what is actually visible.
+    if p.class == sim::Class::Recruit {
+        return p.kit.weapon().map(|w| match w {
+            sim::salvage::Weapon::Spear => SPEAR,
+            sim::salvage::Weapon::Maul => HAMMER,
+        });
+    }
     if !p.class.uses_the_grid() {
         return None;
     }
@@ -985,7 +1002,7 @@ pub fn cut(p: &Player, alpha: f32) -> Option<Cut> {
     // The first hit's never quite solid.
     let most = if place == 0 { 0.7 } else { 1.0 };
     Some(Cut {
-        which: champion::weapon(kind),
+        which: in_hand(p)?,
         place,
         glow: glow * most,
     })
