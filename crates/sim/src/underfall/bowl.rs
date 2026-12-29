@@ -2201,8 +2201,9 @@ impl World {
     pub fn roof_intact(&self) -> bool {
         self.arena == super::START
             && self.heave.line == 0
-            && crate::breed::quarry::on_the_line(&self.bred.live[0])
-                .is_some_and(|(line, _)| line == crate::heave::BOWL_LINE)
+            && (crate::scene::column::is(self)
+                || crate::breed::quarry::on_the_line(&self.bred.live[0])
+                    .is_some_and(|(line, _)| line == crate::heave::BOWL_LINE))
     }
 
     pub(crate) fn breaks_the_roof(&self) -> bool {

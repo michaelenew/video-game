@@ -5,6 +5,9 @@ use bevy::prelude::*;
 use bevy_egui::egui;
 use sim::replay::Tape;
 
+const MARCH: &str = include_str!("../../../docs/world/intro/scene/column.replay");
+const MARCH_TRACK: &str = include_str!("../../../docs/world/intro/scene/column.track");
+const MARCH_LINES: &str = include_str!("../../../docs/world/intro/scene/column.srt");
 const RECORDING: &str = include_str!("../../../docs/world/intro/scene/bowl.replay");
 const TRACK: &str = include_str!("../../../docs/world/intro/scene/bowl.track");
 const LINES: &str = include_str!("../../../docs/world/intro/scene/bowl.srt");
@@ -14,7 +17,11 @@ pub fn active(sim: &Sim) -> bool {
 }
 
 pub fn begin(sim: &mut Sim, look: &mut Look) {
-    match Tape::from_text(RECORDING).and_then(|t| t.world().map(|w| (t, w))) {
+    play(sim, look, MARCH);
+}
+
+fn play(sim: &mut Sim, look: &mut Look, recording: &str) {
+    match Tape::from_text(recording).and_then(|t| t.world().map(|w| (t, w))) {
         Ok((tape, w)) if w.roof_intact() => {
             let mut opts = platform::Options::default();
             opts.set("scene", "bowl");
@@ -25,6 +32,7 @@ pub fn begin(sim: &mut Sim, look: &mut Look) {
                 at: 0,
                 story: true,
             });
+            platform::log("story: recording started");
         }
         _ => {
             platform::log(
@@ -35,8 +43,35 @@ pub fn begin(sim: &mut Sim, look: &mut Look) {
     }
 }
 
+fn approaching(sim: &Sim) -> bool {
+    sim.playing
+        .as_ref()
+        .is_some_and(|p| p.tape.start.scene == Some(sim::replay::Scene::Column))
+}
+
+/// Only a complete, verified march queues the second take. An invalid
+/// recording should never strand a player with the wrong controls.
+pub fn next(sim: &mut Sim, look: &mut Look) {
+    let matched = sim
+        .playing
+        .as_ref()
+        .is_some_and(|p| p.tape.matched(&sim.cur) == Some(true));
+    if matched && approaching(sim) && sim::scene::column::arrived(&sim.cur) {
+        play(sim, look, RECORDING);
+        return;
+    }
+    if !matched || !sim.cur.into_the_pit() {
+        platform::log("Opening replay diverged. Loading a fresh Recruit.");
+    }
+    enter_pit(sim, look);
+}
+
 pub fn enter_pit(sim: &mut Sim, look: &mut Look) {
     crate::open(sim, look, &front::settings_for(front::Pick::Play));
+    if sim.camp.is_some() && sim.morph.is_some() && sim.cur.players[0].class == sim::Class::Recruit
+    {
+        platform::log("story: recruit and companion ready");
+    }
 }
 
 pub fn eye(sim: &Sim) -> Option<(Vec3, Vec3)> {
@@ -45,8 +80,14 @@ pub fn eye(sim: &Sim) -> Option<(Vec3, Vec3)> {
     }
     type Track = Vec<(Vec3, Vec3)>;
     static SHOTS: std::sync::OnceLock<Option<Track>> = std::sync::OnceLock::new();
-    SHOTS
-        .get_or_init(|| crate::parse_track(TRACK))
+    static ROAD: std::sync::OnceLock<Option<Track>> = std::sync::OnceLock::new();
+    let (track, data) = if approaching(sim) {
+        (&ROAD, MARCH_TRACK)
+    } else {
+        (&SHOTS, TRACK)
+    };
+    track
+        .get_or_init(|| crate::parse_track(data))
         .as_ref()?
         .get(sim.cur.frame as usize)
         .copied()
@@ -60,9 +101,9 @@ fn millis(t: &str) -> Option<u32> {
     )
 }
 
-fn caption(frame: u32) -> Option<(&'static str, &'static str)> {
+fn caption(lines: &'static str, frame: u32) -> Option<(&'static str, &'static str)> {
     let now = frame * 1000 / 60;
-    LINES.split("\n\n").find_map(|cue| {
+    lines.split("\n\n").find_map(|cue| {
         let mut lines = cue.lines().skip(1);
         let (start, end) = lines.next()?.split_once(" --> ")?;
         (millis(start)?..millis(end)?)
@@ -71,7 +112,8 @@ fn caption(frame: u32) -> Option<(&'static str, &'static str)> {
     })
 }
 
-pub fn dialogue(ctx: &egui::Context, frame: u32) {
+pub fn dialogue(ctx: &egui::Context, sim: &Sim) {
+    let lines = if approaching(sim) { MARCH_LINES } else { LINES };
     let screen = ctx.screen_rect();
     let k = (screen.height() / 760.)
         .min(screen.width() / 940.)
@@ -92,7 +134,7 @@ pub fn dialogue(ctx: &egui::Context, frame: u32) {
         );
         ink.text(pos, egui::Align2::CENTER_CENTER, text, font, colour);
     };
-    if let Some((who, line)) = caption(frame) {
+    if let Some((who, line)) = caption(lines, sim.cur.frame) {
         let strip = egui::Rect::from_center_size(
             egui::pos2(screen.center().x, screen.bottom() - 90. * k),
             egui::vec2(660. * k, 76. * k),
@@ -109,11 +151,20 @@ mod tests {
     use super::*;
     #[test]
     fn the_recording_ends_at_the_playable_cut() {
+        let march = Tape::from_text(MARCH).unwrap();
+        assert_eq!(
+            crate::parse_track(MARCH_TRACK).unwrap().len(),
+            march.len() + 1
+        );
+        assert_eq!(caption(MARCH_LINES, 240).unwrap().0, "DACE");
+        let road = march.play(&mut sim::replay::Unfed, |_, _, _| {}).unwrap();
+        assert_eq!(march.matched(&road), Some(true));
+        assert!(sim::scene::column::arrived(&road));
         let tape = Tape::from_text(RECORDING).unwrap();
         assert_eq!(crate::parse_track(TRACK).unwrap().len(), tape.len() + 1);
-        assert_eq!(caption(61).unwrap().0, "DACE");
-        assert_eq!(caption(2621).unwrap().0, "MAREN");
-        assert_eq!(caption(3300), None);
+        assert_eq!(caption(LINES, 61).unwrap().0, "DACE");
+        assert_eq!(caption(LINES, 2621).unwrap().0, "MAREN");
+        assert_eq!(caption(LINES, 3300), None);
         let end = tape.play(&mut sim::replay::Unfed, |_, _, _| {}).unwrap();
         assert_eq!(tape.matched(&end), Some(true));
         assert!(end.into_the_pit());

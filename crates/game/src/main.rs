@@ -9341,10 +9341,7 @@ fn tick_sim(
                 && p.story
                 && p.at == p.tape.len()
             {
-                if !sim.cur.into_the_pit() || p.tape.matched(&sim.cur) != Some(true) {
-                    platform::log("Opening replay diverged. Loading a fresh Recruit.");
-                }
-                story::enter_pit(&mut sim, &mut look);
+                story::next(&mut sim, &mut look);
                 return;
             }
             // Live rehearsal has no recorded end. Require the physical drop.

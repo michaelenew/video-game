@@ -18,6 +18,8 @@
 //! The places and times here are level data, as an arena's table of boxes is.
 //! What the fight *starts* with is [`World::intro_scene`], and only that.
 
+pub mod column;
+
 use crate::aim;
 use crate::breed::quarry::{self, Doing, Plate, Tail};
 use crate::cart::{FarEnd, IronState};

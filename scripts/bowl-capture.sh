@@ -4,16 +4,21 @@
 set -euo pipefail
 game=$(realpath "${1:?path to native game}")
 out=$(realpath -m "${2:?new output directory}")
-from=${3:-4}
-to=${4:-3628}
+cd "$(dirname "$0")/.."
+case "${TAKE:-bowl}" in
+    bowl|column) take="$PWD/docs/world/intro/scene/${TAKE:-bowl}" ;;
+    *) echo "Use TAKE=bowl or TAKE=column" >&2; exit 2 ;;
+esac
+limit=$(( $(wc -l < "$take.track") - 1 ))
 step=${5:-4}
+from=${3:-4}
+to=${4:-$limit}
 width=${6:-960}
-if (( from < 1 || from > to || to > 3630 || step < 1 || width < 320 || width > 3840 )); then
-    echo 'Expected frames 1..3630, a positive step and width 320..3840.' >&2
+if (( from < 1 || from > to || to > limit || step < 1 || width < 320 || width > 3840 )); then
+    echo "Expected frames 1..$limit, a positive step and width 320..3840." >&2
     exit 2
 fi
-cd "$(dirname "$0")/.."
-take="$PWD/docs/world/intro/scene/bowl"
+to=$(( from + (to-from)/step*step ))
 mkdir -p "$(dirname "$out")"
 mkdir "$out"
 export ARENA_CHECKOUT="$PWD" SHOT_BARE=1 SHOT_WIDTH="$width" SHOT_TRACK="$take.track"
@@ -23,7 +28,7 @@ export SHOT_PREROLL=$(( from > 60 ? from - 60 : 0 ))
     tail -30 "$out/render.log" >&2
     exit 1
 }
-grep -q 'replaying .*bowl.replay' "$out/render.log" || {
+grep -Fq "replaying $take.replay" "$out/render.log" || {
     echo 'The game did not load the recorded fight.' >&2
     exit 1
 }

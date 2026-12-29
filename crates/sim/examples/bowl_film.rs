@@ -34,6 +34,54 @@ struct Shot {
     eye: Point,
     at: Point,
 }
+/// Come down along the last stretch of the trail, behind the Recruit.
+/// Cut to the two people speaking. Let the sledge pass the eye, then
+/// follow on foot as the haulers stop at the site of the next take.
+fn march(w: &World) -> Shot {
+    let cart = point(w.cart.pos);
+    let hunter = |i: usize| add(point(w.players[i].pos), [0., 1.3, 0.]);
+    let (a, b) = w.cart.axes();
+    let (a, b) = (point(a), point(b));
+    let relative =
+        |p: Point, x: f32, y: f32, z: f32| add(p, [a[0] * x + b[0] * z, y, a[2] * x + b[2] * z]);
+    let progress = 190. - cart[0];
+    let recruit = hunter(RECRUIT);
+    let dace = hunter(DACE);
+    let (id, eye, at) = if progress < 84. {
+        let k = ease(progress / 80.);
+        (
+            0,
+            mix(
+                relative(cart, -43., 24., -30.5),
+                relative(recruit, -4.5, 1.7, -2.1),
+                k,
+            ),
+            mix(
+                relative(cart, 22., 0., 0.),
+                mix(recruit, add(cart, [0., 2.4, 0.]), 0.6),
+                k,
+            ),
+        )
+    } else if progress < 147. {
+        (
+            1,
+            relative(dace, 6.7, 2.1, 7.4),
+            mix(dace, hunter(MAREN), 0.4),
+        )
+    } else if progress < 187. {
+        (2, relative(cart, 5.2, 3.2, -14.2), add(cart, [0., 2.8, 0.]))
+    } else if progress < 245. {
+        (3, relative(cart, -13.5, 3.7, 10.5), mix(dace, recruit, 0.4))
+    } else {
+        (
+            4,
+            add(recruit, [1., 1.8, 4.3]),
+            add(recruit, [-1.8, 0., -1.8]),
+        )
+    };
+    Shot { id, eye, at }
+}
+
 fn shot(w: &World) -> Shot {
     let f = w.frame as usize;
     let cart = point(w.cart.pos);
@@ -140,10 +188,17 @@ fn main() -> Result<(), String> {
     if !start.roof_intact() {
         return Err("expected an intact upper bowl".into());
     }
-    let mut shots = vec![shot(&start)];
-    let end = tape.play(&mut Unfed, |_, _, w| shots.push(shot(w)))?;
-    if tape.matched(&end) != Some(true) || !end.into_the_pit() || end.frame != 3630 {
-        return Err("the shot list requires the verified 60.5s fall".into());
+    let approaching = tape.start.scene == Some(sim::replay::Scene::Column);
+    let direct = if approaching { march } else { shot };
+    let mut shots = vec![direct(&start)];
+    let end = tape.play(&mut Unfed, |_, _, w| shots.push(direct(w)))?;
+    let arrived = if approaching {
+        column::arrived(&end)
+    } else {
+        end.into_the_pit() && end.frame == 3630
+    };
+    if tape.matched(&end) != Some(true) || !arrived {
+        return Err("the track requires a verified approach or 60.5s fall".into());
     }
     let mut track = String::new();
     let mut largest = 0f32;
