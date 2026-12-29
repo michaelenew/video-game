@@ -10,8 +10,10 @@ out as the Recruit, choose any class, find the teacher, try a lesson, leave it, 
 quarry, read the warning, survive an opening, fail and retry, then finish the hunt.
 Check that the companion and kit survive the trip. Record where a player stops or needs help.
 
-The tests cover portions of this. [The route](../first-hour.md) has a staged summit start
-in `tell first-hour`. It walks to the warning. It skips the climb, menu discovery and the kill.
+[The route](../first-hour.md) has a continuous simulation check. Run
+`tell journey champion --save story.replay` for the Recruit's wake through victory,
+including the climb, teacher, defeat and retry. The pilot knows the route, the course and the fight.
+The shorter `tell first-hour` still stages the summit and stops at the warning.
 Use `tell walk underfall`, `tell course`, the [visual review tool](../operations.md) and a
 blind playtest together. A passing simulation alone does not establish readiness or an hour of play.
 Check loss of progress on leaving the game before asking someone to invest an hour.

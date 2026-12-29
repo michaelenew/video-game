@@ -393,6 +393,38 @@ fn every_mover_can_walk_from_harrow_arrival_to_quarry() {
     }
 }
 
+/// Simply being seen from the road must not spend the quarry's chase
+/// before the fighter has even reached its lane.
+#[test]
+fn harrowgate_warns_on_approach_from_the_road() {
+    let mut w = World::versus_in([Class::Champion; 2], sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    stand(
+        &mut w,
+        sim::harrow::ARRIVAL.x as f32 / 100.,
+        sim::harrow::ARRIVAL.z as f32 / 100.,
+    );
+    let (mx, mz) = homes::HARROW_HUNT_MARK;
+    let mark = V3::new(Fx::from_int(mx), Fx::ZERO, Fx::from_int(mz));
+    let (moves, _) = world::moves_of(homes::FIRST_HUNT);
+    for _ in 0..600 {
+        let d = mark.sub(w.players[0].pos.add(w.map_origin()));
+        let keys = if f(d.flat_len()) > 11. { Input::W } else { 0 };
+        let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        w.advance([Input::looking_at(keys, aim, 0), Input::default()]);
+        if let Some(l) = animal(&w)
+            && l.act == 3
+        {
+            assert_eq!(moves[l.index as usize].unwrap().kind, MoveKind::Charge);
+            return;
+        }
+    }
+    panic!(
+        "no attack from the road, pursuit {:?}",
+        animal(&w).map(|l| l.brain.pursuit)
+    );
+}
+
 /// How far a map point is from a segment, metres.
 fn off_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     let (dx, dz) = (b.0 - a.0, b.1 - a.1);

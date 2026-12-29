@@ -27,7 +27,7 @@ The opening and character builder are scheduled after the first playable handoff
 | Class choice at a camp at the top | BUILT | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; the accepted advancement queues the ordinary arena travel to Harrowgate. The selected class, graduated kit and morph carry through. The first-hour decision is shared by game and walk observer as `sim::underfall::camp::after_choice`. |
 | Arrive at the camp under the wall | BUILT as the course yard; auto-arrival from the summit choice is wired. Seats spread along the road by the arrival marker's own radius. | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
 | Timed target courses | BUILT; optional teacher route from free Harrowgate camp added | [first-hour/courses.md](first-hour/courses.md) |
-| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | The accepted summit choice's `Travel::arena(YARD)` transition calls `World::begin_harrow_hunt` in simulation, keeping the chosen fighter's progression. |
+| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | A defeat returns the fallen hunter to the camp road. Backspace in the field restarts there with the chosen class, kit, companion and victory status. In a lesson it still retries the course. See [retry tests](../../crates/sim/tests/teacher_course.rs). |
 
 ## The Novice, looting, growth
 
@@ -42,8 +42,11 @@ The opening and character builder are scheduled after the first playable handoff
 
 ## The first hunt
 
+- Harrowgate uses [the place label](../../crates/game/src/valley.rs) for directions and victory. It drops the directions near the quarry. The existing `downed_by` hint explains a defeat. Rendering and discoverability still need a player check.
+
 - Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.
+- The quarry can see farther than it pursues. Starting a chase when the hunter was still on the camp road spent the chase in a frame, leaving a silent half-minute before any warning. It now waits for the hunter to cross the leash. Leaving the hunt fully resets both its health and its pursuit. [Regression from the road](../../crates/sim/tests/first_hunt.rs) expects an opening charge within ten seconds.
 - ON BRANCH `origin/claude/world-creatures`, parked: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs`. Its body and single warned flash are worth keeping; its site is ruled out.
 - The older Underfall hunt (the Brackenmaw) is playable. Blind walks on it: [2026-12-23_hunt](../world/playtests/2026-12-23_hunt/README.md), [2026-12-24_hunt1](../world/playtests/2026-12-24_hunt1/README.md).
 
@@ -73,6 +76,7 @@ The opening and character builder are scheduled after the first playable handoff
 - The climb by hand is where walkers stall: [round14-underfall](../world/playtests/round14-underfall/README.md), then `2026-12-24_climb` to `_climb6`.
 - Given all three clicks at once, walkers leaned on one and went straight at the biggest creature; machines cannot say whether it overwhelms: [intro-clicks/results.md](../world/intro-clicks/results.md). Courses are the plan instead of one click at a time.
 - The Underfall's walk as prose, wake ledge to the fall's foot (what is in view, what turned toward her, how long the fall was on the screen, the long empty stretches): `cargo run --release -p tell -- walk underfall` (BUILT on `claude/world-rig`, 2026-12-28; [engine](engine.md)). Its first run found 17 s and 12 s with nothing new on the last half of the walk.
+- `cargo run --release -p tell -- journey champion --save story.replay` walks from the Recruit’s wake to a first kill. It takes the first optional lesson, returns, deliberately takes hits until defeated, then walks back to fight. `--skip-lesson` goes straight to the hunt. A saved run has passed a second simulation from frame zero with the same final checksum. This guided check knows the climb and the enemy. A fresh reader still needs to find the path and judge the prompts, challenge and pace. It does not exercise the title screen, opening fight, rendered camera or reloading a save.
 - The staged summit-to-first-quarry live observer: `cargo run --release -p tell -- first-hour` (BUILT; source starts at the summit hunter, then verifies the real accepted class choice, Harrowgate travel, and a live control walk to the quarry's warning). It reports the staged start explicitly; it does not claim to cover the climb or camp approach.
 - Creature density on the opening walk: [creatures/opening.md](../world/creatures/opening.md) (measured 2026-12-22; `cargo run --release -p hunt --bin opening -- map|density|stand|walk`).
 - The owner's own play found ledge grabs failing: [2026-12-23_owner](../world/playtests/2026-12-23_owner/README.md). Rule since: every ledge can be grabbed.

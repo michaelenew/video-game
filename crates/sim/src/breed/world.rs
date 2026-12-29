@@ -2415,6 +2415,9 @@ impl Pool {
                     crate::math::wide_flat_dist(f.at, mark) <= reach
                         || crate::math::wide_flat_dist(f.at, at) <= by
                 }) {
+                    // A fresh bout resets the chase as well as health. A
+                    // hunter downed here can walk back immediately.
+                    self.live[slot].brain.pursuit = crate::pursuit::Pursuit::NONE;
                     self.live[slot].health = health_of(l.kind as usize) as i16;
                     *home = send(&self.live[slot], true);
                 }
