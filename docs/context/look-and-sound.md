@@ -7,6 +7,8 @@ it is **derived by code** (no painted textures, no recorded sounds), decided in 
 engine (`look`, `view`, `anim`, `sound`) and only drawn or played by `crates/game`. The Look lead's
 own log, latest offers and known faults: [look-and-sound/look-stream.md](look-and-sound/look-stream.md).
 
+- [Sound lead, effects and listening checks](sound.md) covers sourcing, auditioning and revising effects, starting with the opening.
+
 ## Already exists: check here before asking for it
 
 - **Creatures have grown skins**, not only boxes. BUILT. The cast is grown from species tables by
