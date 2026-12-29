@@ -5,8 +5,9 @@
 //! fought: the simulation's own boxes, moved each frame, and **the armour is
 //! what is seen**: a back plate and a plate down each flank of every piece,
 //! each a flat-cut scute whose chipped trailing edge stands over the one after
-//! it, on a hide that is pale underneath. Every colour of it is
-//! `look::hide`'s, painted into the vertices here at startup. A cracked
+//! it, on a hide that is pale underneath. Its colours come from
+//! `look::hide` and the ochre of the terminal scales from `look::swatch`,
+//! painted into the vertices at startup. A cracked
 //! piece's three plates are split wide across, dark between broad pale lips:
 //! **on a plate, pale means cracked**. One whose plate is off is raw red all
 //! round, which is told from any side. The ground works before the tail comes
@@ -23,6 +24,8 @@
 //! The body is spawned at startup, hidden, in the fighters' own material
 //! type, so it is warmed with the rest (`crate::warm`) and nothing is made in
 //! a fight.
+
+mod tip;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -46,6 +49,8 @@ pub enum Part {
     Box(usize),
     /// The flank plates the boxes have no room for: piece and side.
     Flank(usize, usize),
+    /// The crown and the two movable fans on the very last scute.
+    Tip(i8),
     /// Where the shake reaches: the line of it, and the dust along it.
     Ring,
     Puff(usize),
@@ -410,6 +415,10 @@ fn setup(
             }
         }
     }
+    spawn(&meshes.add(tip::crown()), &plate[0], Part::Tip(0));
+    for side in [-1, 1] {
+        spawn(&meshes.add(tip::fan(side)), &plate[0], Part::Tip(side));
+    }
     spawn(&ring, &dust[0], Part::Ring);
     for i in 0..PUFFS {
         spawn(&cube, &dust[0], Part::Puff(i));
@@ -592,6 +601,11 @@ fn place(
                 wear(armour(n));
                 shaped(&shapes.flank[n][side][split(n)]);
                 (!under && !gone(n)).then(|| at(&flank(n, side)))
+            }
+            Part::Tip(side) => {
+                let n = PLATES - 1;
+                wear(armour(n));
+                (!under && !gone(n)).then(|| tip::placed(&boxes[n], &pieces[n - 1], side))
             }
             Part::Ring => shaken.map(|_| Transform::from_translation(middle + Vec3::Y * 0.25)),
             Part::Puff(i) => shaken.map(|since| {

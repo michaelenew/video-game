@@ -33,6 +33,25 @@ the trap out of HUD text.
   stores the actual distance, random state and classes in `scene=ambush-…`.
   Only a fresh hunt is a recording start. A retry retains the clearing and range.
 
+## Reading the tip from the player's camera
+
+At 34 m the first Reaver recording exposed a blunt dark octagon instead
+of believable bait. At tick 280 the hunter was nearly looking straight
+into the end of the last segment. The [terminal scute](../../../crates/game/src/quarry/tip.rs)
+now carries two ochre slashes, low digging hooks and paired folding scales.
+The false head belongs to the same tail in every hunt, warning, eruption
+and sweep. It goes with the last plate when that armour is stripped.
+The two scales hinge at the final joint. Their opening follows the bend
+and extension of the real body, without a separate animation clock.
+
+Check the silhouettes on approach, at the moment of provocation and on the
+raised tail. The warm slashes repeat on the side scales. They should suggest
+a small armoured animal without glowing or signalling a weak spot. They add
+no targets or damage. In a 765-tick replay check each mesh remained attached
+through the submerged fold, emergence and slam. The [geometry test](../../../crates/game/src/quarry/tip.rs)
+checks normal vectors and attachment at three lengths. The most compressed
+fold is only 6 cm long. A fixed offset from the end could detach a scale there.
+
 ## Hunter and replay checks
 
 The [hunter](../../../crates/hunt/src/quarry.rs) moves toward actual exposed
