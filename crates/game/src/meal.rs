@@ -114,6 +114,7 @@ pub fn diet(w: &sim::World, keeping: &crate::bag::Keeping, seat: usize) -> Diet 
 /// Each seat's reaction, and the line a refusal left.
 #[derive(Resource, Default)]
 pub struct Meals {
+    pub opened: u32,
     seen: [Option<u32>; MAX_PLAYERS],
     ate: [Option<f32>; MAX_PLAYERS],
     balked: [Option<f32>; MAX_PLAYERS],
@@ -215,13 +216,16 @@ pub fn watch(
     let w = &sim.cur;
     // Told by the simulation's frames, so that a pause holds the gulp where
     // it is, and a picture can be taken in the middle of it.
-    meals.now = w.frame as f32 / sim::TICK_HZ as f32;
-    let fresh = w.frame.saturating_add(REWIND) < meals.frame;
-    meals.frame = w.frame;
-    if fresh {
-        meals.seen = [None; MAX_PLAYERS];
-        meals.refusals = 0;
+    // Changing characters can replace a very short run. A frame rewind
+    // alone cannot tell it apart from a first feeding in that old run.
+    if sim.opened != meals.opened || w.frame.saturating_add(REWIND) < meals.frame {
+        *meals = Meals {
+            opened: sim.opened,
+            ..Meals::default()
+        };
     }
+    meals.now = w.frame as f32 / sim::TICK_HZ as f32;
+    meals.frame = w.frame;
     for seat in 0..MAX_PLAYERS {
         let d = diet(w, &keeping, seat);
         let Some(seen) = meals.seen[seat] else {
@@ -552,37 +556,23 @@ pub fn shot(mut sim: ResMut<crate::Sim>, mut next: Local<usize>) {
     };
 }
 
-/// **A request for the camera to pull in on the morph** (the Engine seat's to
-/// answer; nothing here touches the camera). On the frame a meal is noticed
-/// (`meals` rising) and for `frames` simulation frames after, this says where
-/// the morph is, how strongly to pull (1.0 at the moment of the pop, easing
-/// to 0 at the end) and for how long the request lasts in all. A camera calls
-/// it every frame and eases toward `at`; `None` is no request. Pure: a
-/// function of the seen meal and where the morph stands, so a rollback that
-/// replays the frame asks the same thing.
+/// The local companion and the age of the meal in simulation ticks.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[allow(dead_code)] // the Engine seat's camera calls it
 pub struct PullIn {
-    /// The morph's middle, in the world's coordinates as drawn.
     pub at: Vec3,
-    /// 1.0 at the pop, easing to 0.0 over `frames`.
-    pub strength: f32,
-    /// How many simulation frames the whole request lasts.
+    pub age_frames: f32,
     pub frames: u32,
 }
 
-/// How long a pull-in request lasts (frames): the pop, and a beat.
-#[allow(dead_code)]
 pub const PULL_FRAMES: u32 = 72;
 
-#[allow(dead_code)]
 pub fn pull_in_request(meals: &Meals, heels: &crate::heel::Heels, seat: usize) -> Option<PullIn> {
     let (age, _) = meals.burst(seat)?;
     let heel = heels.seat.get(seat).filter(|h| h.placed)?;
     let spent = age * sim::TICK_HZ as f32 / PULL_FRAMES as f32;
     (spent < 1.0).then(|| PullIn {
         at: heel.at + Vec3::Y * 0.4,
-        strength: 1.0 - spent * spent,
+        age_frames: age * sim::TICK_HZ as f32,
         frames: PULL_FRAMES,
     })
 }

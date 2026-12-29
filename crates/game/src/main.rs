@@ -10690,6 +10690,8 @@ fn drive_camera(
     time: Res<Time>,
     look: Res<Look>,
     settings: Res<settings::Settings>,
+    meals: Res<meal::Meals>,
+    heels: Res<heel::Heels>,
     mut rig: ResMut<Rig>,
     mut inside: ResMut<InsideOwnHead>,
     mut boom: ResMut<beast::Boom>,
@@ -10763,6 +10765,37 @@ fn drive_camera(
         tf.translation = Vec3::from_array(framing.eye);
         tf.look_at(Vec3::from_array(framing.look_at), Vec3::Y);
         opening.camera_driven = true;
+        // Only the local, visible companion gets a close-up. The rig still
+        // tracks mouse input underneath, so returning restores current aim.
+        if sim.opened == meals.opened
+            && let Some(pull) = meal::pull_in_request(&meals, &heels, me)
+            && !heels.seat[me].low
+            && sim.cur.players[me].action.actionable()
+            && sim.cur.players[me].health > 0
+            && pull.at.distance(boom.to) < 6.0
+        {
+            let arm = boom.eye.distance(boom.to);
+            let (weight, shift) = view::meal_camera::focus(
+                pull.age_frames,
+                pull.frames as f32,
+                arm,
+                framing.first_person,
+            );
+            if weight > 0.0 {
+                let eye = boom.eye.lerp(boom.to, shift / arm);
+                let focus = pull.at - eye;
+                let forward = *tf.forward();
+                if let Some(dir) = focus.try_normalize()
+                    && dir.dot(forward) > 0.15
+                    && view::camera::clear_eye(eye.to_array(), &sim.cur.terrain())
+                {
+                    let towards = forward.lerp(dir, weight * 0.9);
+                    tf.translation = eye;
+                    tf.look_to(towards, Vec3::Y);
+                    boom.eye = eye;
+                }
+            }
+        }
         // A close look at somebody (F6): round them, and nobody faded.
         let seat = inspect.seat.unwrap_or(me).min(MAX_PLAYERS - 1);
         if let Some((eye, at)) = inspect.frame(frame.players[seat].pos) {

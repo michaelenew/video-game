@@ -867,6 +867,21 @@ fn march(
     1.0
 }
 
+/// A brief close-up moves the eye between the ends of the rig's arm.
+/// The arm can pass over a low wall while either endpoint is clear.
+pub fn clear_eye(eye: [f32; 3], arena: &sim::arena::Terrain) -> bool {
+    let at = sim::V3::new(fx_of(eye[0]), fx_of(eye[1]), fx_of(eye[2]));
+    let pad = fx_of(PADDING);
+    // All nearby solids matter here, even the low walls the normal arm
+    // can look over and the trunks cut away along a player's sight line.
+    eye[1] > crate::fx(arena.relief_at(at)) + FLOOR_CLEARANCE
+        && !arena.around(at, pad).any(|s| {
+            at.y > s.min.y.sub(pad)
+                && at.y < s.max.y.add(pad)
+                && s.covers_at(at.x, at.z, at.y.clamp(s.min.y, s.max.y), pad)
+        })
+}
+
 fn inside_geometry(
     p: [f32; 3],
     pad: f32,
