@@ -2018,6 +2018,26 @@ pub fn plug() -> Vec<Solid> {
 
 // ---- what stands on it ---------------------------------------------------
 
+/// The only one of the five stems inside the crest. The others rise
+/// beyond the mountains. Keep this out of the numbered, breakable trees.
+/// From the buried shoulder to the fork, centimetres above the lake.
+pub const FORK: i32 = DATUM + 9200;
+pub const SHOULDER: i32 = DATUM - 1000;
+pub const GIRTH: i32 = super::layout::STEMS[0].2 * super::layout::STEMS[0].3;
+
+pub fn great_tree() -> Solid {
+    let (x, z) = super::root::AXIS;
+    Solid::round(
+        cm(x),
+        cm(z),
+        cm(SHOULDER),
+        cm(FORK),
+        cm(GIRTH),
+        cm(GIRTH / 2),
+        Material::Wood,
+    )
+}
+
 /// **Every tree as a plain trunk**, in [`TREES`]' order, so a tree's number
 /// is its place here: they can be thrown down one at a time. Map coordinates.
 pub fn trees(land: &Land) -> Vec<Solid> {
@@ -2162,6 +2182,7 @@ pub fn put(plan: &mut Plan) {
     plan.extras.extend(cover(&land));
     plan.extras.extend(trees(&land));
     plan.extras.extend(rocks(&land));
+    plan.extras.push(great_tree());
     let holes = holes()
         .into_iter()
         .map(|(x0, z0, x1, z1)| Hole {

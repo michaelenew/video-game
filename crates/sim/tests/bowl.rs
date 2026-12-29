@@ -565,3 +565,19 @@ fn what_stands_keeps_out_of_the_lines_and_the_grounds() {
         bowl::CROSSINGS.len()
     );
 }
+
+#[test]
+fn the_shaft_continues_above_the_shelf() {
+    use sim::underfall::{layout::STEMS, root};
+    let land = bowl::land();
+    let trunk = bowl::great_tree();
+    let (x, z) = trunk.middle();
+    assert_eq!((x, z), (q(STEMS[0].0 as f64), q(STEMS[0].1 as f64)));
+    assert_eq!(root::shaft_radius(root::ROOF, 0), bowl::GIRTH);
+    for i in 0..128 {
+        let a = std::f64::consts::TAU * i as f64 / 128.;
+        let r = bowl::GIRTH as f64 / 100.;
+        let y = q(190.).add(land.height(x.add(q(r * a.cos())), z.add(q(r * a.sin()))));
+        assert!(trunk.min.y.raw() < y.raw() && y.raw() < trunk.max.y.raw());
+    }
+}

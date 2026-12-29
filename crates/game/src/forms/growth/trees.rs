@@ -190,6 +190,7 @@ fn grow(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool, bowl: bool
         1 => conifer(kit, &tr),
         2 => gnarled(kit, &tr),
         3 => willow(kit, &tr),
+        4 if bowl => great_tree(kit, &tr),
         _ => broadleaf(kit, &tr),
     }
     // What the crown's underside and the trunk are lent: the shade's light,
@@ -201,6 +202,46 @@ fn broadleaf(kit: &mut Kit, t: &Tree) {
     let h = t.h;
     let bole = h * (0.34 + 0.08 * t.hash(2, 2));
     let fork = t.trunk(kit, bole, h * (0.02 + 0.05 * t.hash(1, 1)), h * 0.012, 1.0);
+    canopy(kit, t, fork, bole);
+}
+
+// A normal tree flares to 170% of its radius. At the scale of the
+// pit's shaft that would bury a walking player in metres of bark.
+fn great_tree(kit: &mut Kit, t: &Tree) {
+    use sim::underfall::bowl::{FORK, SHOULDER};
+    let bole = (FORK - SHOULDER) as f32 / 100.;
+    let fork = t.base + Vec3::Y * bole;
+    let mut last = [0; 2];
+    let centre = t.base.lerp(fork, 0.5);
+    let cap = kit.vert(fork, Vec3::Y, t.bark, 1.);
+    for i in 0..=128 {
+        let a = TAU * (i % 128) as f32 / 128.;
+        let out = Vec3::new(a.cos(), 0., a.sin());
+        let k = t.hash(i % 128, 52);
+        let bottom = kit.vert(
+            t.base + out * t.r,
+            out,
+            look::cover::bark_at(t.pal, t.bark, 0.3, 1., k),
+            1.,
+        );
+        let top = kit.vert(
+            fork + out * t.r * 0.5,
+            out,
+            look::cover::bark_at(t.pal, t.bark, 0.3, 0., k),
+            1.,
+        );
+        if i > 0 {
+            kit.tri_about(last[0], bottom, top, centre);
+            kit.tri_about(last[0], top, last[1], centre);
+            kit.tri_about(last[1], top, cap, centre);
+        }
+        last = [bottom, top];
+    }
+    canopy(kit, t, fork, bole);
+}
+
+fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32) {
+    let h = t.h;
     // The crown: wider than a fighter would guess, a dome with a flat-ish
     // floor, a heart in it.
     let rad = h * (0.27 + 0.07 * t.hash(3, 3));
