@@ -17,7 +17,8 @@ pub fn advance(
         t.online.is_none()
             && matches!(
                 (t.build.as_str(), t.start.scene),
-                ("column", Some(Scene::Column)) | ("bowl", Some(Scene::Opening(_)))
+                ("column", Some(Scene::Column | Scene::Approach))
+                    | ("bowl", Some(Scene::Opening(_)))
             )
     }) {
         cur.advance(inputs);
@@ -47,7 +48,7 @@ mod tests {
                 ledger.confirm_through(w.frame, &w);
             }
             assert_eq!(tape.matched(&w), Some(true), "{}", tape.build);
-            if tape.start.scene == Some(Scene::Column) {
+            if matches!(tape.start.scene, Some(Scene::Column | Scene::Approach)) {
                 assert!(sim::scene::column::arrived(&w));
             } else {
                 assert!(w.into_the_pit());

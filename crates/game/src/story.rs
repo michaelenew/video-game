@@ -48,7 +48,7 @@ fn play(sim: &mut Sim, look: &mut Look, recording: &str) {
 fn approaching(sim: &Sim) -> bool {
     sim.playing
         .as_ref()
-        .is_some_and(|p| p.tape.start.scene == Some(sim::replay::Scene::Column))
+        .is_some_and(|p| p.tape.start.scene == Some(sim::replay::Scene::Approach))
 }
 
 /// Only a complete, verified march queues the second take. An invalid

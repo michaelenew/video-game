@@ -99,6 +99,7 @@ fn hunt_in_the_bowl() {
 
     let mut controls = None;
     let mut evade = None;
+    let mut roll_control = None;
     let mut contact = None;
     let mut ran = false;
     let mut all_aboard = false;
@@ -126,6 +127,24 @@ fn hunt_in_the_bowl() {
                 w.players[REAVER].health, open.players[REAVER].health
             );
             assert_eq!(w.players[REAVER].health - open.players[REAVER].health, 180);
+        }
+        // Keep the live jump, but run straight west into the rolling
+        // flank instead of circling across its radius.
+        if w.frame == 1028 {
+            assert_eq!(tail.doing(), Doing::RollBack);
+            assert_eq!(tail.after(), REAVER);
+            roll_control = Some(Box::new(w.clone()));
+        }
+        if let Some(other) = &mut roll_control {
+            let mut straight = commands;
+            straight[REAVER].aim = 1 << 15;
+            other.advance(straight);
+        }
+        if w.frame == 1172 {
+            let other = roll_control.take().unwrap();
+            let lost = w.players[REAVER].health - other.players[REAVER].health;
+            println!("Reaver circling the roll preserves {lost} health");
+            assert_eq!(lost, 290);
         }
         tape.record(w.frame, commands);
         let l = &w.bred.live[0];
@@ -163,10 +182,11 @@ fn hunt_in_the_bowl() {
         match w.frame {
             744..=768 if w.frame.is_multiple_of(4) => check_shot(&w, &[DACE], None),
             805 | 873 | 878 => check_shot(&w, &[REAVER], None),
-            1170 => check_shot(&w, &[sim::scene::GUNNERS[0]], None),
-            1181 => check_shot(&w, &[sim::scene::GUNNERS[1]], None),
-            1187 => check_shot(&w, &[], Some(w.cart.irons[0].at)),
-            1190 => check_shot(&w, &[], Some(w.cart.irons[1].at)),
+            1030 | 1090 | 1110 | 1149 => check_shot(&w, &[REAVER], None),
+            1555 => check_shot(&w, &[sim::scene::GUNNERS[0]], None),
+            1564 => check_shot(&w, &[sim::scene::GUNNERS[1]], None),
+            1568 => check_shot(&w, &[], Some(w.cart.irons[0].at)),
+            1571 => check_shot(&w, &[], Some(w.cart.irons[1].at)),
             _ => {}
         }
         if let Some(stopped) = tail.repelled_at() {

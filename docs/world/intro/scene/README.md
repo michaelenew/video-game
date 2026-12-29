@@ -2,7 +2,7 @@
 
 ## The approach
 
-Menu Story plays two recorded takes. The [first](column.replay) follows the company down the old trail. The camera comes down behind the Recruit, follows the exchange between Dace and Maren, then follows the Recruit to the front on foot. The [subtitles](column.srt) use lines from the first scene. Skip either take with Space to start the pit with the Recruit and morph.
+Menu Story plays two recorded takes. The [first](column.replay) begins at the last bend of the old trail, 895 ticks before the attack. The camera comes down behind the Recruit, follows the exchange between Dace and Maren, then follows the Recruit to the front on foot. The [subtitles](column.srt) use lines from the first scene. Skip either take with Space to start the pit with the Recruit and morph.
 
 Rebuild the march and its track from the repository root with
 
@@ -30,9 +30,9 @@ cargo run --release -p game -- --replay /tmp/bowl/take.replay
 
 Each picture spans four sixtieths of a second. Pair the 15 fps output with
 [the script excerpts](bowl.srt). To inspect only the reveal, set
-`SHOT_PREROLL=2570` and `SHOT_REC=2600,3250,10`. The track starts at frame
+`SHOT_PREROLL=2800` and `SHOT_REC=2860,3540,4`. The track starts at frame
 zero even for an insert. It follows the last approach to the tail, the
-five abilities, both lines and the sinking cart. It requires the 61.45 s
+five abilities, both lines and the sinking cart. It requires the 68.13 s
 recording, validates the end checksum and leaves the inputs untouched.
 A standalone replay stops at the recording. Menu Story continues into the existing
 playable pit. Space skips the recording.

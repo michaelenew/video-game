@@ -68,7 +68,7 @@ pub const MAREN: usize = 5;
 pub const GUNNERS: [usize; 2] = [6, 7];
 
 /// The axe hands' cue: how far along the bowl the crest has travelled.
-pub const CUT_AT: Fx = Fx::from_int(40);
+pub const CUT_AT: Fx = Fx::from_int(120);
 
 /// **The luck the scene is shown with** (`--scene`): the tail's own dice, one
 /// draw of them that slams first and lies where the crew can work it.
@@ -517,6 +517,7 @@ pub struct Crew {
     /// The tail has got back up or rolled after its first slam.
     exchanged: bool,
     rolled: bool,
+    drew_roll: bool,
     meeting: bool,
     rushed: bool,
     cut_ordered: bool,
@@ -565,6 +566,22 @@ impl Crew {
             self.off_for = self.off_for.saturating_add(1);
         }
         let mut inputs = std::array::from_fn(|seat| self.play(w, seat));
+        // When the quarry singles out the Reaver after the first roll,
+        // keep the stone down until she can lead the next counter away.
+        // The next attack on a different hunter can be pinned at once.
+        if w.arena == crate::underfall::START && self.rolled && tail.after() == REAVER {
+            if tail.doing() == Doing::Slam && tail.down() && !self.drew_roll {
+                inputs[ELEMENTALIST] = Input::default();
+            }
+            if tail.doing().rolls().is_some() {
+                self.drew_roll = true;
+                // Run across its radius, retaining the ordinary jump reflex.
+                let away = flat(w.players[REAVER].pos.sub(quarry.pos()));
+                let across = V3::new(away.z.neg(), Fx::ZERO, away.x);
+                let jump = inputs[REAVER].bits & Input::SPACE;
+                inputs[REAVER] = Input::looking_at(Input::W | jump, yaw_to(across), 0);
+            }
+        }
         // After the roll, Dace takes the crossing sweep on a held Sword
         // instead of jumping with the others. Aim inside the socket so
         // Maren can still reach it. Read the wind-up, not the film clock.

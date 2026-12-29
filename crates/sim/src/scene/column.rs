@@ -19,7 +19,7 @@ fn target(x: Fx) -> V3 {
     }
     point(i)
 }
-const START: usize = 4;
+const BEND: usize = 7;
 const CREW: [(i32, i32); 8] = [
     (-11, 2),
     (9, -5),
@@ -36,6 +36,20 @@ fn yaw(v: V3) -> Fx {
 /// The quarry enters in the next take. No stage creature or fight runs
 /// beneath this one. All initial positions are on the upper map.
 pub fn world() -> World {
+    from(4)
+}
+
+/// Begin the recorded approach on the last bend. The longer trail
+/// remains available to the original column replays.
+pub fn approach() -> World {
+    from(BEND)
+}
+
+pub(crate) fn at_bend(w: &World) -> bool {
+    w.cart.pos.x == point(BEND).x
+}
+
+fn from(index: usize) -> World {
     let mut w = World::bowl_intro(crate::scene::SHOWN);
     w.bred.live[0] = crate::breed::world::Live::EMPTY;
     let land = w.terrain();
@@ -46,8 +60,8 @@ pub fn world() -> World {
             v.z,
         )
     };
-    let start = ground(point(START));
-    let facing = yaw(point(START + 1).sub(start));
+    let start = ground(point(index));
+    let facing = yaw(point(index + 1).sub(start));
     w.put_cart(start, facing);
     w.cart.hauling = GUNNERS.iter().fold(0, |mask, i| mask | 1 << i);
     for (i, p) in w.players.iter_mut().enumerate() {

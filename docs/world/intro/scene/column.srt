@@ -1,29 +1,24 @@
 1
-00:00:03,200 --> 00:00:06,200
+00:00:00,900 --> 00:00:02,900
 DACE
 Keep up, Recruit.
 
 2
-00:00:14,500 --> 00:00:17,800
+00:00:03,100 --> 00:00:05,600
 DACE
 That's today's. It's slowing.
 
 3
-00:00:18,100 --> 00:00:20,600
+00:00:05,800 --> 00:00:07,800
 MAREN
 Or it's stopped running.
 
 4
-00:00:22,100 --> 00:00:25,600
-DACE
-Hear that? Stay behind the cart when it starts.
-
-5
-00:00:26,100 --> 00:00:29,600
+00:00:08,100 --> 00:00:10,700
 DACE
 You carry, you watch, you live.
 
-6
-00:00:29,800 --> 00:00:32,900
+5
+00:00:10,850 --> 00:00:13,450
 DACE
 That's how you earn the first notch.

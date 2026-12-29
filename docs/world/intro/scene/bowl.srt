@@ -14,16 +14,16 @@ MAREN
 Recruit, on the cart and hold on to something.
 
 4
-00:00:19,300 --> 00:00:20,450
+00:00:25,550 --> 00:00:26,800
 MAREN
 Irons!
 
 5
-00:00:22,000 --> 00:00:24,400
+00:00:28,200 --> 00:00:30,750
 DACE
 First notch, Recruit! Hold on to it!
 
 6
-00:00:42,450 --> 00:00:45,300
+00:00:50,700 --> 00:00:53,000
 MAREN
 Cut the lines. Cut them! Axes, cut us loose!

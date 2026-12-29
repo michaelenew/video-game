@@ -60,6 +60,7 @@ fn main() -> Result<(), String> {
     let mut last = 0;
     let mut in_sight = false;
     let mut rolling = false;
+    let mut roll_start = None;
     let mut pinned = false;
     let mut attempts = 0;
     let mut contacts = 0;
@@ -344,10 +345,21 @@ fn main() -> Result<(), String> {
                 what.into(),
             );
         }
+        let reaver = &w.players[sim::scene::REAVER];
+        let reaver_visible = view(reaver.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)));
+        if old.doing() != tail.doing() && tail.doing().rolls().is_some() {
+            roll_start = (visible && reaver_visible).then_some(reaver.pos);
+        }
         if matches!(tail.doing(), Doing::RollOn | Doing::RollBack)
             && tail.frame() == sim::tuning::quarry_roll_warns()
         {
             note(visible, "The tail rolls sideways across the ground.".into());
+            if let Some(start) = roll_start.take() {
+                let moved = wide_flat_dist(start, reaver.pos).to_f32_for_render();
+                if moved > 1. {
+                    note(visible && reaver_visible, format!("The Reaver is {moved:.1} m from where she stood at the warning."));
+                }
+            }
             note(false, format!("Roll direction in the simulation: {:?}.", tail.doing()));
         }
         if tail.doing() == Doing::Slam && tail.frame() == quarry::lands_at() {
@@ -448,7 +460,10 @@ fn main() -> Result<(), String> {
         }
         for (k, iron) in w.cart.irons.iter().enumerate() {
             if iron.state == IronState::Cut && before.cart.irons[k].state != IronState::Cut {
-                let drum = w.cart.at(sim::cart_shape::DRUMS[k]);
+                // The anchor is inside the drum collision box. Sight the
+                // upper face from the axe insert, clear of its own solid.
+                let top = sim::cart_shape::DRUM_HIGH.add(Fx::ratio(1, 20));
+                let drum = w.cart.at(sim::cart_shape::DRUMS[k].add(V3::new(Fx::ZERO, top, Fx::ZERO)));
                 note(view(drum),format!("Harpoon line {} parts at the cart.", k+1));
             }
             if iron.state == IronState::Flying && before.cart.irons[k].state != IronState::Flying {
@@ -494,6 +509,22 @@ fn main() -> Result<(), String> {
                 wide_flat_dist(impact,w.cart.pos).to_f32_for_render()));
         }
         if w.heave.line == sim::heave::BODY_LINE {
+            // Sample the actual uplift along the path. The test can
+            // establish a visible crest, not the colour of its mesh.
+            for metres in [80, 160, 240, 320, 400, 480] {
+                let at = Fx::from_int(metres);
+                let past = at.add(Fx::from_int(25));
+                if before.heave.head() < past && w.heave.head() >= past {
+                    let mut p = sim::heave::along(w.heave.line, at).0;
+                    let lift = w.heave.lift(w.frame, p.x, p.z);
+                    p.y = Fx::from_int(500);
+                    p.y = terrain.relief_at(p).add(Fx::ONE);
+                    if lift > Fx::ONE {
+                        let rise = lift.to_f32_for_render();
+                        note(view(p), format!("A ridge rises {rise:.1} m above the ground, {metres} m along the track of the breach."));
+                    }
+                }
+            }
             for level in [185, 175, 160] {
                 let y = Fx::from_int(level);
                 if was.pos.y >= y && you.pos.y < y {

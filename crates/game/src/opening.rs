@@ -171,7 +171,7 @@ fn hold(
     idle: Res<PipelinesIdle>,
     loading: Res<crate::load::Loading>,
     bodies: Option<Res<crate::beast::Bodies>>,
-    mut words: Query<&mut Text, With<Words>>,
+    mut words: Query<(&mut Text, &mut TextColor), With<Words>>,
     rigs: Res<crate::models::Rigs>,
     hunter: Res<crate::hunter::Hunter>,
     real: Res<Time<Real>>,
@@ -205,7 +205,7 @@ fn hold(
     if wanted && hold.began.is_none() {
         hold.began = Some(real.elapsed_secs());
     }
-    if wanted {
+    if wanted && crate::dev_mode() {
         let (places, boxes, tiles) = st.loaded();
         let pieces = loading.pieces as usize + places + boxes + tiles;
         let said = if lacks || !loading.bodies_grown() {
@@ -215,10 +215,21 @@ fn hold(
         } else {
             format!("Almost there: {pieces} pieces built")
         };
-        for mut text in &mut words {
+        for (mut text, mut colour) in &mut words {
+            colour.0 = Color::srgb(0.62, 0.66, 0.72);
             if text.0 != said {
                 text.0.clone_from(&said);
             }
+        }
+    } else if wanted {
+        // Keep the mark still. Only its brightness changes, even when
+        // individual terrain passes take longer than a frame.
+        let alpha = 0.66 + 0.26 * (real.elapsed_secs() * 3.).sin();
+        for (mut text, mut colour) in &mut words {
+            if text.0 != ". . ." {
+                text.0 = ". . .".into();
+            }
+            colour.0 = Color::srgba(0.62, 0.66, 0.72, alpha);
         }
     }
     if wanted && streamed && loading.done() {

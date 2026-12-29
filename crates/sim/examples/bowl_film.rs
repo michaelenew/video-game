@@ -44,49 +44,30 @@ fn march(w: &World) -> Shot {
     let (a, b) = (point(a), point(b));
     let relative =
         |p: Point, x: f32, y: f32, z: f32| add(p, [a[0] * x + b[0] * z, y, a[2] * x + b[2] * z]);
-    let progress = 190. - cart[0];
     let recruit = hunter(RECRUIT);
     let dace = hunter(DACE);
-    let (id, eye, at) = if progress < 84. {
-        let k = ease(progress / 80.);
-        (
-            0,
-            mix(
-                relative(cart, -43., 24., -3.),
-                relative(recruit, -4.5, 1.7, -2.1),
-                k,
-            ),
-            mix(
-                relative(cart, 22., 0., 0.),
-                mix(recruit, add(cart, [0., 2.4, 0.]), 0.6),
-                k,
-            ),
-        )
-    } else if progress < 147. {
-        (
-            1,
-            relative(dace, 6.7, 2.1, 7.4),
-            mix(dace, hunter(MAREN), 0.4),
-        )
-    } else if progress < 187. {
-        (2, relative(cart, 5.2, 3.2, -14.2), add(cart, [0., 2.8, 0.]))
-    } else if progress < 245. {
-        let past_grove = ease((progress - 213.) / 23.);
-        (
+    let maren = hunter(MAREN);
+    let (id, eye, at) = match w.frame {
+        0..=178 => {
+            let k = ease(w.frame as f32 / 178.);
+            (
+                0,
+                mix(
+                    relative(cart, -24., 15., 4.),
+                    relative(recruit, -4., 1.5, 2.),
+                    k,
+                ),
+                mix(relative(cart, 16., 0., 0.), mix(recruit, cart, 0.2), k),
+            )
+        }
+        179..=345 => (1, relative(dace, 3., 0.7, -4.2), mix(dace, maren, 0.2)),
+        346..=465 => (2, relative(maren, 3., 0.4, -3.5), maren),
+        466..=655 => (
             3,
-            mix(
-                relative(cart, -15.5, 5.5, -4.5),
-                relative(cart, -13.5, 3.7, 10.5),
-                past_grove,
-            ),
-            relative(mix(dace, recruit, 0.4), 0., 0., -2.5 * (1. - past_grove)),
-        )
-    } else {
-        (
-            4,
-            add(recruit, [1., 1.8, 4.3]),
-            add(recruit, [-1.8, 0., -1.8]),
-        )
+            relative(recruit, -4., 0.7, 3.5),
+            mix(recruit, dace, 0.25),
+        ),
+        _ => (4, add(recruit, [3., 0.4, 2.5]), mix(recruit, dace, 0.25)),
     };
     Shot { id, eye, at }
 }
@@ -134,18 +115,20 @@ fn shot(w: &World) -> Shot {
         }
     };
     match f {
-        // Descend down the last stretch of the trail behind the crew.
-        0..=118 => shot(
-            0,
-            mix(recruit, add(root, [0., 2., 0.]), 0.3),
-            mix([36., 16., 35.], [20., 8., 23.], arc(0, 118)),
-        ),
-        119..=291 => shot(
+        // Dace has just stopped. Stay at human height as the warning
+        // reaches the Recruit. Keep the first sweep and the deck together.
+        0..=72 => shot(0, mix(hunter(DACE), recruit, 0.6), [5., 1., 6.]),
+        73..=183 => shot(
             1,
-            mix(recruit, add(root, [0., 6., 0.]), 0.55),
-            [22., 11., -20.],
+            mix(recruit, add(root, [0., 7., 0.]), 0.58),
+            [15., 4., 11.],
         ),
-        292..=401 => shot(
+        184..=325 => shot(
+            21,
+            mix(hunter(GUNNERS[1]), add(root, [0., 5., 0.]), 0.27),
+            [19., 8., -10.],
+        ),
+        326..=401 => shot(
             2,
             mix(hunter(DACE), plate(10), 0.5),
             mix([14., 8., -13.], [8., 4., -7.], arc(345, 418)),
@@ -176,42 +159,65 @@ fn shot(w: &World) -> Shot {
             mix(hunter(REAVER), add(root, [0., 28., 0.]), 0.42),
             [27., 10., -19.],
         ),
-        895..=986 => shot(
+        // The first opening is unsafe. The Reaver leads the roll off
+        // the line and the next overhead comes down towards the gunner.
+        895..=1027 => shot(22, mix(hunter(REAVER), plate(PLATE), 0.5), [5., 3., 10.]),
+        1028..=1172 => shot(
+            23,
+            mix(
+                hunter(REAVER),
+                plate(GRIPPED),
+                0.43 - 0.30 * arc(1106, 1135),
+            ),
+            [-1., 6., 16.],
+        ),
+        1173..=1234 => shot(
+            24,
+            mix(hunter(GUNNERS[1]), add(root, [0., 22., 0.]), 0.36),
+            [20., 5., 9.],
+        ),
+        1235..=1363 => shot(
             5,
             mix(hunter(ELEMENTALIST), plate(GRIPPED), 0.5),
-            [12., 10., -14.],
+            [11., 8., -11.],
         ),
-        987..=1063 => shot(6, mix(hunter(REAVER), plate(PLATE), 0.62), [16., 12., -16.]),
-        1064..=1163 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
-        1164..=1310 => shot(8, mix(cart, plate(GRIPPED), 0.50), [15., 18., 10.]),
-        1311..=1530 => deck(
+        1364..=1440 => shot(6, mix(hunter(REAVER), plate(PLATE), 0.62), [15., 11., -14.]),
+        1441..=1540 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [15., 8., -14.]),
+        1541..=1687 => shot(8, mix(cart, plate(GRIPPED), 0.50), [15., 18., 0.]),
+        // The first tug exceeds the throw threshold. Keep the deck's own
+        // pitch in the foreground before pulling wide to show what pulls it.
+        1688..=1850 => deck(
             9,
-            [-6., 3.5, 5.],
-            mix(recruit, add(cart, [0., 2., 0.]), 0.5),
+            [-5., 3., 4.],
+            mix(recruit, add(cart, [0., 2., 0.]), 0.45),
         ),
-        1531..=1799 => shot(10, mix(cart, root, 0.51), [83., 45., 16.]),
-        1800..=2100 => deck(11, [-11., 5., -5.], mix(cart, root, 0.16)),
-        2101..=2399 => shot(12, mix(cart, root, 0.50), [72., 49., 46.]),
-        // Establish the roof under the striking half, then cut to the drums.
-        2400..=2620 => shot(
+        1851..=2050 => shot(10, mix(cart, root, 0.45), [64., 24., 10.]),
+        2051..=2230 => deck(11, [-9., 4., -4.], mix(cart, root, 0.13)),
+        2231..=2430 => deck(25, [8., 3., -4.], add(cart, [0., 2.7, 0.])),
+        2431..=2640 => shot(12, mix(cart, root, 0.43), [-58., 30., -19.]),
+        2641..=2854 => deck(26, [6., 3.8, 2.], mix(cart, add(root, [0., 6., 0.]), 0.38)),
+        // Keep the blow, the roof tearing beneath it and the rising back
+        // together. Maren has time to see the crest before calling the cut.
+        2855..=3101 => shot(
             13,
             mix(add(root, [0., 4., 0.]), [-69., 191., 63.], 0.55),
-            [34., 28., 28.],
+            mix([34., 28., 28.], [43., 39., 55.], arc(2988, 3101)),
         ),
-        2621..=2719 => aboard(14, [4, 85, -17], [0, 25, 0]),
-        2720..=3220 => {
-            // Follow the same moving crest the game's terrain uses. The
-            // camera backs out to hold the curve between tail and mountain.
+        3102..=3192 => aboard(14, [4, 85, -17], [0, 25, 0]),
+        3193..=3530 => {
             let s = w.heave.head().sub(Fx::from_int(27)).max(Fx::ZERO);
             let front = point(heave::along(heave::BODY_LINE, s).0);
             let at = mix([-34., 192., 30.], [front[0], 198., front[2]], 0.73);
             shot(
                 15,
                 at,
-                mix([38., 36., 52.], [144., 130., 164.], arc(2720, 3200)),
+                mix([44., 42., 60.], [144., 130., 164.], arc(3193, 3520)),
             )
         }
-        3221..=3499 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
+        // The surviving rope now points down. Give its angle a beat on
+        // deck, then hold the pit edge and the runners in the same shot.
+        3531..=3680 => deck(27, [0., 5., -4.], mix(cart, [-65., 172., 63.], 0.32)),
+        3681..=3900 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
         _ => aboard(17, [80, 100, -60], [14, 26, 10]),
     }
 }
@@ -242,17 +248,17 @@ fn main() -> Result<(), String> {
     if !start.roof_intact() {
         return Err("expected an intact upper bowl".into());
     }
-    let approaching = tape.start.scene == Some(sim::replay::Scene::Column);
+    let approaching = tape.start.scene == Some(sim::replay::Scene::Approach);
     let direct = if approaching { march } else { shot };
     let mut shots = vec![direct(&start)];
     let end = tape.play(&mut Unfed, |_, _, w| shots.push(direct(w)))?;
     let arrived = if approaching {
         column::arrived(&end)
     } else {
-        end.into_the_pit() && end.frame == 3687
+        end.into_the_pit() && end.frame == 4088
     };
     if tape.matched(&end) != Some(true) || !arrived {
-        return Err("the track requires a verified approach or 61.45s fall".into());
+        return Err("the track requires a verified approach or recorded fall".into());
     }
     let mut track = String::new();
     let mut largest = 0f32;
