@@ -9559,8 +9559,13 @@ fn tick_sim(
             // frame, off the ledger.
             sim.prev = sim.cur.clone();
             {
-                let Sim { cur, ledger, .. } = &mut *sim;
-                ledger.advance(cur, pair);
+                let Sim {
+                    cur,
+                    ledger,
+                    playing,
+                    ..
+                } = &mut *sim;
+                story::feed::advance(cur, ledger, playing.as_ref().map(|p| &p.tape), pair);
             }
             if sim.cur.arena == sim::arena::ArenaId::UNDERFALL && sim.camp.is_some() {
                 let count = usize::from(sim.prev.morphs[0].meals);

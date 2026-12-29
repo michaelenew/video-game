@@ -1,5 +1,7 @@
 //! The menu Story choice replays the recorded attack. A direct novice
 //! start (including a restart after the fall) still opens in the pit.
+pub mod feed;
+
 use crate::{Look, Playback, Sim, front, platform};
 use bevy::prelude::*;
 use bevy_egui::egui;
