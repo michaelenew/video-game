@@ -60,3 +60,11 @@ to move its mounds is [bowl32](../../world/bowl32/README.md). The intro scene it
 - On a machine with no graphics card the page's cover lifts in about 70 s (2026-12-27). No time from a real graphics card exists. See [status/engine.md](../../world/status/engine.md) "The core cleanup and the Underfall's load".
 - A table built on first use freezes a frame: build it through `sim::lazy` where loading already happens (`tests/cold_start.rs`).
 - Page size work (2026-12-24): [budgets/page.md](../../world/budgets/page.md); frame budgets: [budgets/frame.md](../../world/budgets/frame.md).
+
+### Where the great trunk emerges
+
+The shaft at (−250, 640) is inside the bowl. The other four axes are beyond
+the crest. Its upper trunk uses the roof radius and axis from the pit, starts
+under the turf and tapers to the fork. It is solid wood, separate from the
+numbered trees the attack can topple. Check the ring of terrain in
+`the_shaft_continues_above_the_shelf` and look from the western grove.
