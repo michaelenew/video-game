@@ -2,7 +2,6 @@
 //! aftermath, in map coordinates so that a change of camera cannot erase it.
 use super::*;
 use sim::{Fx, V3, World, breed::quarry, heave, underfall::bowl};
-use std::collections::BTreeMap;
 
 const TOP: f32 = bowl::DATUM as f32 / 100.;
 const UP: Vec3 = Vec3::Y;
@@ -14,158 +13,8 @@ fn gravity() -> f32 {
     sim::tuning::heave_clod_gravity().to_f32_for_render()
 }
 
-// A jittered metre lattice. A vertex stores how deep into the wake it is.
-// The banks are high only at the outside of the union of the cuts. A second
-// pass ploughs them flat again. No piles of intersecting stamped circles.
-type Key = (i32, i32);
-fn point((x, z): Key) -> Vec2 {
-    let h = |i| hash01(x as u32, z as u32, i);
-    Vec2::new(x as f32 + 0.44 * h(1), z as f32 + 0.44 * h(2))
-}
-
-#[derive(Default)]
-pub(crate) struct Furrow {
-    cut: BTreeMap<Key, (f32, f32)>, // penetration and original surface y
-    cast: Vec<(u32, Vec3, Vec3)>,
-    last: [Option<Vec3>; quarry::PLATES],
-    breach: Option<(u32, Vec3)>,
-    changed: u32,
-}
-
-impl Furrow {
-    pub(crate) fn open(&mut self, old: &World, new: &World) {
-        if old.into_the_pit() && new.arena == sim::underfall::START && !new.roof_intact() {
-            self.cast.clear();
-            self.breach = None;
-        } else {
-            *self = Self::default();
-        }
-    }
-
-    /// Called for every recorded simulation step, even in a batch of 120
-    /// pre-roll ticks. A dry or stationary plate throws nothing.
-    pub(crate) fn record(&mut self, w: &World) {
-        if w.arena != sim::underfall::START {
-            return;
-        }
-        self.cast
-            .retain(|(at, ..)| w.frame.saturating_sub(*at) < 2 * sim::TICK_HZ);
-        let l = &w.bred.live[0];
-        if !l.alive() || quarry::on_the_line(l).is_none_or(|(line, _)| line != heave::BOWL_LINE) {
-            return;
-        }
-        let origin = w.map_origin();
-        let atlas = sim::atlas::underfall();
-        let pieces = quarry::pieces(l);
-        if w.heave.line == heave::BODY_LINE && self.breach.is_none() {
-            // Same tip half and open ground as World::breaks_the_roof.
-            let hit = pieces[quarry::PLATES / 2..]
-                .iter()
-                .rev()
-                .map(|p| p.at.add(origin))
-                .find(|p| atlas.in_hole(p.x, p.z))
-                .unwrap_or(pieces[0].at.add(origin));
-            self.breach = Some((w.frame, flat(crate::fx3(hit).xz())));
-        }
-        for (i, p) in pieces.iter().enumerate() {
-            let at = p.at.add(origin);
-            let y = atlas
-                .relief_at(V3::new(at.x, Fx::from_int(500), at.z))
-                .max(Fx::ratio(bowl::DATUM, 100))
-                .add(w.heave.lift(w.frame, at.x, at.z))
-                .sub(origin.y);
-            let Some(hit) = quarry::ground_contact(p, y) else {
-                self.last[i] = None;
-                continue;
-            };
-            let hit = crate::fx3(hit.add(origin));
-            let open = self.breach.is_some();
-            if open && edge_off(hit.x, hit.z) <= 0. {
-                self.last[i] = None;
-                continue;
-            }
-            if self.last[i].is_some_and(|q| q.distance_squared(hit) < 0.35 * 0.35) {
-                continue;
-            }
-            self.last[i] = Some(hit);
-            let width = p.girth.to_f32_for_render();
-            let side = crate::fx3(p.along).cross(UP).normalize_or(Vec3::X);
-            let x = hit.x.floor() as i32;
-            let z = hit.z.floor() as i32;
-            let r = width + 1.55;
-            let n = r.ceil() as i32;
-            for a in x - n..=x + n {
-                for b in z - n..=z + n {
-                    let key = (a, b);
-                    let depth = r - point(key).distance(hit.xz());
-                    if depth > -1.5 {
-                        // A low skirt on both sides of the ridge. Sample
-                        // the undisturbed land only once per lattice point.
-                        let (old, _) = self.cut.entry(key).or_insert_with(|| {
-                            let at = point(key);
-                            (0., crate::storey::upper_height(atlas, at.x, at.y))
-                        });
-                        if depth > *old {
-                            *old = depth;
-                            self.changed = w.frame;
-                        }
-                    }
-                }
-            }
-            for sign in [-1., 1.] {
-                let h = |k| hash01(i as u32, w.frame, k);
-                let dir = side * sign;
-                self.cast.push((
-                    w.frame,
-                    hit + dir * (0.72 * width),
-                    dir * (3. + h(4) * 4.)
-                        + UP * (4. + h(7) * 7.)
-                        + UP.cross(dir) * (h(8) * 4. - 2.),
-                ));
-            }
-        }
-    }
-
-    fn ground(&self, intact: bool) -> Tris {
-        let mut tris = Tris::default();
-        let at = |key| {
-            let (d, y) = self.cut.get(&key).copied().unwrap_or((0., TOP));
-            let p = point(key);
-            let h = hash01(key.0 as u32, key.1 as u32, 53);
-            let bank = (1. - (d - 0.84).abs()).max(0.);
-            let height = if d == 0. {
-                -0.15
-            } else {
-                0.055 + h * 0.16 + bank * (0.45 + h * 0.93)
-            };
-            let tone = if d < 0.65 && h > 0.42 {
-                look::bowl::MEADOW
-            } else if d < 1.4 {
-                ROOT
-            } else {
-                CUT[2]
-            };
-            (
-                Vec3::new(p.x, y + height, p.y),
-                shaded(tone, 0.62 + 0.75 * h),
-                d,
-            )
-        };
-        for &(x, z) in self.cut.keys() {
-            let v = [(x, z), (x, z + 1), (x + 1, z + 1), (x + 1, z)].map(at);
-            if v.iter().all(|(_, _, d)| *d == 0.) {
-                continue;
-            }
-            if !intact && v.iter().any(|(p, _, _)| edge_off(p.x, p.z) < 0.) {
-                continue;
-            }
-            for idx in [[0, 1, 2], [0, 2, 3]] {
-                tris.tri(idx.map(|i| v[i].0), idx.map(|i| v[i].1));
-            }
-        }
-        tris
-    }
-}
+mod wake;
+pub(crate) use wake::Furrow;
 
 #[derive(Component)]
 pub(crate) struct FreshRim;
@@ -330,15 +179,26 @@ pub(super) fn spawn(
             scenery.clone(),
         ));
     }
+}
+
+// Both the live hunt and the High Plane test field use this pair of
+// meshes. They follow the map origin rather than a single arena's scenery.
+pub(crate) fn spawn_wake(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    paints: &mut Assets<crate::paint::Paint>,
+) {
+    let mut paint = crate::paint::Paint::white();
+    paint.two_sided = true;
+    let skin = paints.add(paint);
     for part in [Moving::Scar(None), Moving::Ejecta] {
         commands.spawn((
             Mesh3d(meshes.reserve_handle()),
             MeshMaterial3d(skin.clone()),
-            Transform::from_translation(-origin),
+            Transform::IDENTITY,
             Visibility::Hidden,
             bevy::render::view::NoFrustumCulling,
             part,
-            scenery.clone(),
         ));
     }
 }
@@ -400,21 +260,29 @@ impl Shard {
 }
 
 // The moving meshes share Visibility with the two other queries.
-type LooseEarth = (Without<FreshRim>, Without<Shard>);
+type LooseEarth<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut Moving,
+        &'static Mesh3d,
+        &'static mut Transform,
+        &'static mut Visibility,
+    ),
+    (Without<FreshRim>, Without<Shard>),
+>;
 
 pub(crate) fn show_roof(
     sim: Res<crate::Sim>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut rim: Query<&mut Visibility, With<FreshRim>>,
     mut pieces: Query<(&Shard, &mut Transform, &mut Visibility), Without<FreshRim>>,
-    mut moving: Query<(&mut Moving, &Mesh3d, &mut Visibility), LooseEarth>,
+    mut moving: LooseEarth,
 ) {
-    if pieces.is_empty() {
-        return;
-    }
     let w = &sim.cur;
     let wake = &sim.furrow;
     let intact = w.roof_intact();
+    let mouth = w.arena == sim::underfall::START && !intact;
     let origin = crate::fx3(w.map_origin());
     for mut vis in &mut rim {
         *vis = if intact {
@@ -445,22 +313,23 @@ pub(crate) fn show_roof(
         *tf = pose;
         *vis = Visibility::Inherited;
     }
-    for &(at, start, v) in &wake.cast {
+    for &(at, start, v, size) in &wake.cast {
         let t = seconds(at);
         let p = start + v * t - UP * (0.5 * gravity() * t * t);
-        if at <= w.frame && (p.y > start.y || (!intact && edge_off(p.x, p.z) < 0.)) {
-            clod(&mut debris, p, 0.22 + 0.56 * hash01(at, 4, 27), t * 9., at);
+        if at <= w.frame && (p.y > start.y || (mouth && edge_off(p.x, p.z) < 0.)) {
+            clod(&mut debris, p, size, t * 9., at);
         }
     }
-    for (mut part, mesh, mut vis) in &mut moving {
+    for (mut part, mesh, mut tf, mut vis) in &mut moving {
+        tf.set_if_neq(Transform::from_translation(-origin));
         let tris = match &mut *part {
             Moving::Scar(last) => {
-                let key = (wake.changed, intact, sim.opened);
+                let key = (wake.revision(w.frame), mouth, sim.opened);
                 if *last == Some(key) {
                     continue;
                 }
                 *last = Some(key);
-                wake.ground(intact)
+                wake.ground(w.frame, mouth)
             }
             Moving::Ejecta => std::mem::take(&mut debris),
         };
@@ -541,7 +410,7 @@ mod tests {
         .unwrap();
         let mut w = tape.world().unwrap();
         let mut wake = Furrow::default();
-        let mut lengths = Vec::new();
+        let mut pressure_only = false;
         let mut before = None;
         for batch in tape.frames.chunks(120) {
             for &inputs in batch {
@@ -553,11 +422,13 @@ mod tests {
                     before = Some(wake.cut.len());
                 }
             }
-            lengths.push(wake.cut.len());
+            if w.frame == 120 {
+                pressure_only = !wake.cut.is_empty() && wake.cast.is_empty();
+            }
         }
         assert_eq!(tape.matched(&w), Some(true));
-        assert!(lengths[0] == 0 && before.unwrap() > 1000);
-        let ground = wake.ground(false);
+        assert!(pressure_only && before.unwrap() > 1000);
+        let ground = wake.ground(w.frame, true);
         assert!(ground.at.iter().all(|p| edge_off(p[0], p[2]) >= 0.));
         let peak = ground.at.iter().map(|p| p[1]).fold(TOP, f32::max);
         assert!(peak > TOP + 1.);
@@ -577,6 +448,7 @@ mod tests {
             1,
         );
         wake.open(&w, &pit);
+        wake.record(&pit);
         assert_eq!(wake.cut.len(), count);
         assert!(wake.cast.is_empty() && wake.breach.is_none());
         wake.open(&w, &tape.world().unwrap());

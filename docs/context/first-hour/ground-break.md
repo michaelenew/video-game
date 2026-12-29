@@ -1,6 +1,39 @@
 # Upper bowl ground break
 
-Scope is the recorded quarry attack above the Underfall and the ground inherited by play.
+The [live quarry hunt](quarry.md) comes first. The same creature drives the
+ground on the High Plane test field and in recordings above the Underfall.
+Follow the [owner decision](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
+before revisiting camera work.
+
+## Read the ground in play
+
+- Follow the buried root. The soil rises in place and settles half a second
+  after pressure passes, leaving a crease through the turn. The moving rise
+  should suggest a mass much larger than the feeding tip. A stationary,
+  buried creature cannot keep throwing earth.
+- Only a solid plate crossing the ground ploughs up banks. The girth sets
+  the width and how much soil flies out. A fishing tip makes a small scuff.
+  Do not draw a broad dark disc or a ring of blocks following the root.
+- As the creature commits, watch the patch swell over the real burst radius.
+  The root eruption and an unopposed slam throw fragments along radial cracks
+  that stay at the hit. The slam uses the tip, even when the root is many
+  metres away. A repelled strike must not leave a false impact.
+- These minor creases and loose fragments carry no collision. The actual
+  attack, its knockback and the position of solid footing belong to the
+  simulation. Keep the range's physical heave plates and the bowl collapse.
+- Try `--ambush 40` for a long trail and `--ambush 24` to watch the bait.
+  Wait and then retreat, close or fire. Check that the old ground remembers
+  the pass and the eruption stays where the hunter committed. Compare the
+  landing tip with the new cracks on the next slam. No directed camera,
+  dialogue or cart is needed.
+
+[Wake sampling](../../../crates/game/src/bowl_holes/breakage/wake.rs) runs
+once per local simulation step. Both the live and replay paths submit these
+meshes through [the quarry](../../../crates/game/src/quarry.rs). Map coordinates
+keep marks anchored through a world origin change. A restart or rewinding
+behind the latest disturbance clears this presentation history.
+
+## The opening and its aftermath
 The original film sold the surprise with apparently sound grass, turf splitting under
 the blow, slabs pitching down and earth torn up behind the burrower. Keep those causes
 visible in the game. Never mark the future opening with a brown patch, a cutaway or
@@ -9,10 +42,11 @@ text, and never just switch off a lid.
 - The new hole and the waterfall are different. The waterfall stays open. Use the
   simulation's intact plug rows, the surrounding meadow's palette and the normal
   ground material right up to rupture. Keep the fresh lip and debris out of sight.
-- Use the recorded tail. Where the moving solid actually crosses the surface, it
+- Use the same ground response in the recording. Where the moving solid actually crosses the surface, it
   should look like an enormous plough. Throw angular earth, roll up both banks and
-  leave a dark, irregular track through turns, camera cuts and the handoff. A buried
-  piece, empty air or a hole cannot churn fresh ground. No particles on a timer.
+  leave a dark, irregular track through turns, camera cuts and the handoff. The
+  buried approach leaves pressure marks. Empty air or an open hole cannot
+  churn fresh ground. No particles on a timer.
 - The landing blow that starts the body's rise removes support. Break from that
   contact outwards, exposing side strata and the actual pit between moving pieces.
   Earth in flight falls under gravity. The falling debris is scenery and does not
