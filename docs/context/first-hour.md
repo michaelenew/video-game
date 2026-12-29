@@ -27,7 +27,7 @@ The opening and character builder are scheduled after the first playable handoff
 | Class choice at a camp at the top | BUILT | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; the accepted advancement queues the ordinary arena travel to Harrowgate. The selected class, graduated kit and morph carry through. The first-hour decision is shared by game and walk observer as `sim::underfall::camp::after_choice`. |
 | Arrive at the camp under the wall | BUILT as the course yard; auto-arrival from the summit choice is wired. Seats spread along the road by the arrival marker's own radius. | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
 | Timed target courses | BUILT; optional teacher route from free Harrowgate camp added | [first-hour/courses.md](first-hour/courses.md) |
-| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | The accepted summit choice's `Travel::arena(YARD)` transition calls `World::begin_harrow_hunt` in simulation, keeping the chosen fighter's progression. |
+| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | A defeat returns the fallen hunter to the camp road. Backspace in the field restarts there with the chosen class, kit, companion and victory status. In a lesson it still retries the course. See [retry tests](../../crates/sim/tests/teacher_course.rs). |
 
 ## The Novice, looting, growth
 
@@ -41,6 +41,8 @@ The opening and character builder are scheduled after the first playable handoff
 - Trap: `docs/world/growth/` is pictures of how plants and boulders grow, not player progression.
 
 ## The first hunt
+
+- Harrowgate uses [the place label](../../crates/game/src/valley.rs) for directions and victory. It drops the directions near the quarry. The existing `downed_by` hint explains a defeat. Rendering and discoverability still need a player check.
 
 - Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.

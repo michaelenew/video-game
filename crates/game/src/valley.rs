@@ -328,6 +328,27 @@ pub fn text(w: &sim::World, me: usize) -> String {
     if !w.valley.on || w.standing_course().is_some() {
         return String::new();
     }
+    // The story camp has one quarry. The valley's trophy total counts
+    // unrelated arena fights and cannot acknowledge this kill.
+    if w.harrow_hunt_laid() {
+        return if w.first_hunt_won() {
+            "Harrowgate  --  First hunt complete".into()
+        } else if w
+            .bred
+            .slot_of(sim::breed::homes::FIRST_HUNT)
+            .is_some_and(|slot| {
+                w.bred.live[slot].pos().sub(w.players[me].pos).flat_len()
+                    <= sim::tuning::first_hunt_leash()
+            })
+        {
+            // Do not cover the charge lane or a recovery with directions.
+            String::new()
+        } else if sim::targets::near_teacher(w, me) {
+            "Harrowgate  --  Training yard".into()
+        } else {
+            "Harrowgate  --  Train by the board or hunt west of camp.".into()
+        };
+    }
     // Where this machine's fighter stands: during a chase the world's frame
     // is the nearest place with an origin of its own, not always the one you
     // are in (exploration 0023), and anybody may be anywhere (2026-10-25).
