@@ -21,6 +21,10 @@ fi
 to=$(( from + (to-from)/step*step ))
 mkdir -p "$(dirname "$out")"
 mkdir "$out"
+# Bevy normally resolves assets relative to the compiled executable, which
+# can live outside this checkout during a headless review.
+export CARGO_MANIFEST_DIR="$PWD/crates/game" BEVY_ASSET_ROOT="$PWD/crates/game"
+export DEMO=0 RUST_LOG="${RUST_LOG:-warn}"
 export ARENA_CHECKOUT="$PWD" SHOT_BARE=1 SHOT_WIDTH="$width" SHOT_TRACK="$take.track"
 export SHOT_REC="$from,$to,$step" SHOT_OUT="$out/frame"
 export SHOT_PREROLL=$(( from > 60 ? from - 60 : 0 ))
@@ -28,7 +32,7 @@ export SHOT_PREROLL=$(( from > 60 ? from - 60 : 0 ))
     tail -30 "$out/render.log" >&2
     exit 1
 }
-grep -Fq "replaying $take.replay" "$out/render.log" || {
+grep -Fq "replaying $take.replay: $limit frames of " "$out/render.log" || {
     echo 'The game did not load the recorded fight.' >&2
     exit 1
 }

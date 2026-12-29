@@ -19,9 +19,9 @@ builds and promotion to main. These are branch checks pending a human playtest.
 
 ## Parallel work
 
-- [Opening scene](first-hour/intro-scene.md) on `codex/column-intro` takes the column and the attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story now plays the recording on this branch. Verify on screen before merging. Space goes straight to the Recruit.
 - `codex/characters` includes character selection, morph camera and shelf canopy. `codex/plate-save` adds camp reloads for loose, carried and shown proof. Check the joined save in an actual client after the simulation tests.
 
+- [Opening scene](first-hour/intro-scene.md) on `codex/cinema-joined` takes the column and attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story plays both recordings and enters the living pit. Space skips to the Recruit and companion. This branch now includes the first guild notch. Verify the rendered sequence and first playable input before merging.
 
 ## After the gameplay handoff
 

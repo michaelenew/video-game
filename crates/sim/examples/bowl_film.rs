@@ -142,9 +142,28 @@ fn shot(w: &World) -> Shot {
             mix([14., 8., -13.], [8., 4., -7.], arc(345, 418)),
         ),
         505..=658 => shot(3, mix(hunter(MAREN), plate(10), 0.48), [0., 13.2, 22.]),
-        659..=867 => shot(
+        // Hold both hunters across the path of the sweep. Cut on the
+        // Reaver clearing it to see the edge meet Dace's sword.
+        659..=736 => shot(
             4,
-            mix(hunter(REAVER), add(root, [0., 6., 0.]), 0.45),
+            mix(hunter(REAVER), hunter(DACE), 0.50),
+            mix([2., 8., 22.], [0., 5., 15.], arc(659, 736)),
+        ),
+        737..=770 => {
+            let tail = quarry::Tail::of(body);
+            let kick = tail.repelled_at().map_or(0., |when| {
+                let age = (tail.frame() - when) as f32;
+                0.62 * (1. - (age / 20.).min(1.))
+            });
+            shot(
+                18,
+                add(hunter(DACE), [0., 0., -0.60]),
+                [6.8 + kick, 2.45, 1.20],
+            )
+        }
+        771..=867 => shot(
+            19,
+            mix(hunter(DACE), add(root, [0., 6., 0.]), 0.45),
             [21., 9., -16.],
         ),
         868..=986 => shot(

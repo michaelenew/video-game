@@ -509,7 +509,7 @@ fn crest(ui: &mut egui::Ui, h: &roster::Hunter, size: f32) {
             at(-0.35, 0.16),
         ],
         tint,
-        egui::Stroke::new(1.0, CREAM),
+        egui::Stroke::new(1.0_f32, CREAM),
     ));
     match h.sign {
         0 => {

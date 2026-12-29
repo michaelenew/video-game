@@ -1,5 +1,5 @@
 //! Read a saved opening through the Recruit's sight cone.
-//! cargo run --release -p view --example opening_read -- opening.replay [--recorded-look]
+//! cargo run --release -p view --example opening_read -- opening.replay [--recorded-look | --track bowl.track]
 use sim::breed::quarry::{self, Doing, Tail};
 use sim::cart::{FarEnd, IronState};
 use sim::effects::EffectKind;
@@ -10,6 +10,33 @@ use sim::scene::{ELEMENTALIST, NAMES, RECRUIT};
 use sim::state::Action;
 use sim::{Fx, V3, aim, moves, stones};
 
+/// Estimate the view from the same smoothed camera rows the game consumes.
+fn camera(path: String, rows: usize) -> Result<Vec<(V3, V3)>, String> {
+    let data = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let mut track = Vec::new();
+    for row in data.lines() {
+        let mut parts = row.split_whitespace();
+        let mut read = || {
+            parts
+                .next()
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite() && v.abs() < 32768.)
+                .map(|v| Fx::from_raw((v * Fx::ONE.raw() as f32).round() as i32))
+                .ok_or("invalid camera coordinate")
+        };
+        let eye = V3::new(read()?, read()?, read()?);
+        let at = V3::new(read()?, read()?, read()?);
+        if eye == at || parts.next().is_some() {
+            return Err("invalid camera row".into());
+        }
+        track.push((eye, at));
+    }
+    if track.len() != rows {
+        return Err("camera length does not match recording".into());
+    }
+    Ok(track)
+}
+
 fn main() -> Result<(), String> {
     let path = std::env::args().nth(1).ok_or("expected opening.replay")?;
     let tape = Tape::from_text(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
@@ -17,6 +44,17 @@ fn main() -> Result<(), String> {
         return Err("expected a recording of the eight-seat opening".into());
     }
     let raw = std::env::args().any(|arg| arg == "--recorded-look");
+    let track = if let Some(i) = std::env::args().position(|x| x == "--track") {
+        if raw {
+            return Err("use either the recorded look or the camera track".into());
+        }
+        Some(camera(
+            std::env::args().nth(i + 1).ok_or("missing track")?,
+            tape.len() + 1,
+        )?)
+    } else {
+        None
+    };
     let mut seen = Vec::new();
     let mut audit = Vec::new();
     let mut last = 0;
@@ -65,7 +103,7 @@ fn main() -> Result<(), String> {
         };
         let angle = Fx::ratio(29, 360);
         let shoulder = aim::in_view_all(RECRUIT, look, angle, &scene);
-        let insert = if raw {
+        let insert = if let Some(track)=&track { Some(track[frame as usize]) } else if raw {
             None
         } else {
             view::rehearsal::cart_shot(w)
@@ -102,7 +140,7 @@ fn main() -> Result<(), String> {
                 audit.push(line);
             }
         };
-        if insert.is_some() != elevated {
+        if track.is_none() && insert.is_some() != elevated {
             elevated = insert.is_some();
             note(
                 true,
@@ -152,10 +190,16 @@ fn main() -> Result<(), String> {
         for (i, p) in w.players.iter().enumerate() {
             let prev = &before.players[i];
             let at = p.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
-            let here = i == RECRUIT || view(at);
+            let here = (track.is_none() && i == RECRUIT) || view(at);
             let bit = 1 << i;
             let name = NAMES[i];
             let hit = live.struck & !prior.struck & bit != 0;
+            if hit && p.parried > prev.parried && tail.repelled_at()==Some(tail.frame()) {
+                let near=pieces.iter().min_by_key(|q|sim::math::wide_len(q.at.sub(at)));
+                let read=here&&near.is_some_and(|q|view(q.at));
+                note(read,format!("Clash. {name} meets the low sweep with a heavy blow. The tail stops against the weapon."));
+                note(false,format!("Clash witness {name} HP {} → {}, attack {:?}, through tick {} of the sweep.",prev.health,p.health,p.action,tail.frame()));
+            }
             if hit {
                 hit_during |= bit;
             }
@@ -182,7 +226,19 @@ fn main() -> Result<(), String> {
                     note(here, if i == RECRUIT { "You dodge.".into() } else { format!("{name} dodges.") });
                 }
             }
-            if let Some(kind) = p.action.attack_kind()
+            if inputs[i].has(sim::Input::MECHANIC)
+                && matches!(prev.mechanic, sim::Mechanic::Forms { rush: 0, .. })
+                && matches!(p.mechanic, sim::Mechanic::Forms { rush, .. } if rush > 0)
+            {
+                note(here, format!("{name} uses Rush."));
+            }
+            if p.class.uses_the_grid()
+                && let Some(kind) = p.action.attack_kind()
+                && prev.action.attack_kind().and_then(moves::champion::full_charge) == Some(kind)
+            {
+                let movement = moves::get(p.class, kind).name;
+                note(here, format!("{name} turns the held strike into {movement}."));
+            } else if let Some(kind) = p.action.attack_kind()
                 && prev.action.attack_kind() != Some(kind)
                 && moves::ability(p.class) != Some(kind)
             {
@@ -196,7 +252,11 @@ fn main() -> Result<(), String> {
                     let gap = sim::math::wide_len(q.at.sub(at)).to_f32_for_render();
                     format!(", {gap:.1} m from the nearest exposed plate centre")
                 });
-                note(here, format!("{name} starts {movement}{range}."));
+                if matches!(p.action, Action::Channel { .. }) || (p.class.uses_the_grid() && moves::champion::full_charge(kind).is_some() && old.doing() == Doing::Sweep) {
+                    note(here, format!("{name} winds up {movement}."));
+                } else {
+                    note(here, format!("{name} starts {movement}{range}."));
+                }
             }
             let swing = live.swung & !prior.swung & bit != 0;
             let effect = live.seared & !prior.seared & bit != 0;
@@ -211,6 +271,10 @@ fn main() -> Result<(), String> {
             if effect {
                 note(here && visible, format!("{name}’s effect reaches the tail."));
             }
+        }
+        if let Some(t)=tail.repelled_at()
+            && tail.frame()==t+i32::from(sim::tuning::clash_freeze())+1 {
+            note(visible,"The tail pulls back from the stopped sweep.".into());
         }
         if old.doing() != tail.doing() && is_attack(old.doing()) && moved != 0 {
             let report = |mask: u8| {
@@ -499,7 +563,12 @@ fn main() -> Result<(), String> {
         return Err("replay end checksum mismatch".into());
     }
     println!(
-        "RECRUIT VIEW • {:.1} seconds\n{}",
+        "{} • {:.1} seconds\n{}",
+        if track.is_some() {
+            "DIRECTED VIEW"
+        } else {
+            "RECRUIT VIEW"
+        },
         end.frame as f32 / 60.0,
         seen.join("\n")
     );

@@ -40,7 +40,7 @@ pub struct Lie {
 
 impl Lie {
     pub fn skeleton() -> Skeleton {
-        skeleton_for(sim::Class::ShadowReaver)
+        skeleton_for(sim::scene::CLASSES[sim::scene::MAREN])
     }
 
     /// A point of character space in the hunter's frame.
@@ -180,6 +180,12 @@ fn straight(frame: f32, aim: V3, watch: V3) -> Lie {
     );
     let elbow = add(shoulder, scale(lifted, sk.bone(Joint::ArmR).length));
     let hand = add(elbow, scale(way, sk.bone(Joint::ForearmR).length));
+    // After the last order Maren lowers the hand holding her token.
+    let until = sim::underfall::orders::QUIET as f32;
+    let t = ((frame - until + 60.) / 60.).clamp(0., 1.);
+    let t = t * t * (3. - 2. * t);
+    let rest = add(shoulder, [0.22, -0.45, 0.21]);
+    let hand = add(hand, scale(sub(rest, hand), t));
     let mid = scale(add(shoulder, hand), 0.5);
     ik::reach(
         &mut pose,
@@ -270,6 +276,17 @@ mod tests {
             let want = normalize_or(sub(AIM, s), [0.0; 3]);
             let off = math::dot(way, want).acos().to_degrees();
             assert!(off < 12.0, "the forearm is {off} degrees off");
+        }
+    }
+
+    #[test]
+    fn lowers_the_token_at_the_last_order() {
+        let until = sim::underfall::orders::QUIET;
+        let hand = |f: u32| joint(&lie(f as f32, AIM, WATCH), Joint::HandR);
+        assert!(hand(until - 60)[1] - hand(until)[1] > 0.30);
+        for f in until - 60..=until {
+            assert!(hand(f)[1] > 0.06);
+            assert!(math::length(sub(hand(f), hand(f + 1))) < 0.035);
         }
     }
 

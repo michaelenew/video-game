@@ -13,9 +13,15 @@ came from `3a4fda42a`. The staged film remains available separately.
 inputs, tail state and five ability effects. The upper-map take uses the same tail AI and real attacks on the terrain above the pit.
 
 **Prose check.** `cargo run --release -p view --example opening_read -- opening.replay`
-estimates the directed view. Append `--recorded-look` for the original. The shown take
+estimates the Recruit view. Append `--recorded-look` for the original input or `--track docs/world/intro/scene/bowl.track` for the shipped camera with the matching bowl recording. The shown take
 now frames the caster, Vise origin and target plate together for 48 of 48 frames, up
 from zero. These are simulation sight checks. Rendered occlusion and comprehension are open.
+
+## The return sweep
+
+The owner wants the Champion to meet the blow with a distinct Clash. The Reaver baits, dodges and earns the Lever. In the old recording both jumped and the camera lost the sweep. In the revised bowl take the Reaver jumps at 11.98 s. The tail aims at Maren and crosses the Reaver's path. The bait does not guarantee a target. Dace reads the sweep after a roll and holds Sword into Crescent only if a plate is due to reach him. His full charge meets plate 11 at 12.33 s. The sweep stops through hitstop, recoils and can no longer hit anyone. The crossed glint and ring follow contact. Dace uses Rush to leave recovery at 12.73 s. Bear opens the line and the Reaver uses Lever at 17.62 s. Thorns follows the wrench on 10 and Lance sheds 12.
+
+`bowl_intro` forks the upper-map recording twice before that sweep. Removing the jump alone drops Reaver from 750 to 620 health. Removing the hold alone drops Dace from 1,000 to 870. The test checks the sight lines to both hunters and to Dace and plate 11 on contact, plus the hold and withdrawal of the plate. The reader checks the actual charge transition, contact and recoil. The recording still opens the roof on tick 2620, cuts at 2669, casts the last Bear at 3610 and falls on 3630. Both local playback checksums pass. Inspect rendered ticks 719, 735, 740, 750 and 763 for weapon occlusion and the readability of the ring.
 
 ## The Story button
 
@@ -23,13 +29,17 @@ On `codex/column-intro`, a fresh Story selection plays the [march](../../world/i
 
 The camera follows the deck pitch and roll at the cut and the final cast. The bowl test reads the shipped camera rows and checks both axe hands on the cut and Dace, the Recruit and the paw at the last Bear. The drum centres are inside their own collision volumes. Check the actual edges, recoil and faces in rendered frames.
 
+For a long render, use `scripts/bowl-resume.py /path/to/game /scratch/frames column`, then repeat for `bowl`. The same command resumes after an interruption. Each 45-frame MP4 is verified before publishing. `capture.json` checks the build, tape, track and timing before reuse. Keep the output directory intact. Each take ends with `contact.jpg` and a silent `take.mp4`. Resume runs the entire input prefix and lets the poses settle for the last 60 ticks. Purely visual effects seeded by render time may differ at a restart.
+
+The capture helper sets the game asset root even when the binary lives outside the checkout and checks for the exact recording length in the successful load message.
+
 For a mono review mix, run `cargo run -p sound --release --example opening_fx -- column column.wav` and repeat with `bowl bowl.wav`. This checks the recording and camera length, applies the game’s distance falloff to real cues heard from that camera, and omits the continuous bed and stereo panning. Keep the corresponding SRT files next to the silent captures for the script lines.
 
 ## Approach
 
 Scene 1 uses the actual sledge and two hauling lines. The other hunters follow at its pace, starting the Recruit behind the cart. Follow the [authored route](../../../crates/sim/src/scene/column.rs) through the bends on TRAIL. At the last bend the haulers slow and the Recruit comes forward on foot. The take ends only after both arrive. It lasts 3069 frames (51.15 seconds). The cart centre finishes 32 cm from its attack start and the Recruit 1.8 m away. The two takes cut between camera angles. The crew face and spacing differ slightly and the cart changes heading at the cut. The tail is present only in the attack take.
 
-Both tapes must replay with matching checksums. The column has its own replay marker (`scene=column`), camera and dialogue. The test in `crates/sim/tests/column.rs` checks that all eight remain alive, both haulers stay attached, the cart covers 260 metres and both the cart and the Recruit reach the next set of marks within three metres. Keep Pell, the cage, physical tracks under the trees and the full party-count exchange on the remaining list.
+Both tapes must replay with matching checksums. The offline recorders saved inputs without regional reports. Playing the march with the normal regional feed changed its checksum and skipped the attack. `game/src/story/feed.rs` selects the original advance method for just those two offline scene/build combinations, including capture. The local driver test also runs the actual ledger gate, input history and confirmation around every step. Normal games and other replays retain their feeds. The column has its own replay marker (`scene=column`), camera and dialogue. The test in `crates/sim/tests/column.rs` checks that all eight remain alive, both haulers stay attached, the cart covers 260 metres and both the cart and the Recruit reach the next set of marks within three metres. Keep Pell, the cage, physical tracks under the trees and the full party-count exchange on the remaining list.
 
 ## On the upper map
 
@@ -47,6 +57,8 @@ The shown take opens the roof on frame 2620. Both gunners try once after the bac
 **First directed take.** The [camera plan and dialogue](../../world/intro/scene/README.md#upper-bowl-take) follow the real fight. The Recruit read missed the line parting and left 11.4 s blank after the tail vanished. The new track cuts to the drums and follows the back as the ground lifts. Its rings use the original purple meshes in `introland`, each fitted to the simulation's moving crest and joined to the descending root. The render mesh has no independent hits. Collision is the lifting land. The old lower-land broken-ground renderer must stay off here or it cuts the lake and reloads on impact.
 
 Dace aims along the cart as its centre falls below 164 m. The Bear appears on frame 3610 with the paw 5.70 m forward and 1.20 m to the side, over the deck. This is a real cast. It does not yet shield anyone from impact. The prose reader now reports repeat casts and the downward speed at the lip.
+
+The wake ledge uses the same Maren name, Dual mage model, seat colours and skeleton as the fighting crew. The four orders stay on the original clock. Over the last second her right hand lowers with a three-notch token. The token is a prop on her wrist. Picking it up and presenting it at the summit still need gameplay work and must stay separate from the Recruit earning the first notch at Harrowgate.
 
 **Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, hand contact with the axe handles, a gameplay consequence for the last Bear, water cut and the approach from camp to the start of the torn trail. Check the roof material, streaming, view, sound and first playable input in the game before promoting the branch.
 

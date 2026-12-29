@@ -295,6 +295,32 @@ impl Tail {
         l.facing = l.act_b;
     }
 
+    /// A Champion has caught this low sweep. Record the actual contact
+    /// stage as the start of the recoil. The tail must still recover before
+    /// choosing its next attack. No hit on the ground is undone.
+    pub(crate) fn repel_sweep(l: &mut Live) -> bool {
+        if !is(l) {
+            return false;
+        }
+        let mut tail = Self::of(l);
+        if tail.now.doing != Doing::Sweep || tail.repelled_at().is_some() {
+            return false;
+        }
+        tail.was = tail.now;
+        tail.keep(l);
+        true
+    }
+
+    /// A normal sweep starts from Loom. A snapshot of a live sweep followed
+    /// by the same sweep means the two bodies met partway through the arc.
+    pub fn repelled_at(&self) -> Option<i32> {
+        let from = t::quarry_cocks();
+        (self.now.doing == Doing::Sweep
+            && self.was.doing == Doing::Sweep
+            && (from + 3..from + SWINGS - 3).contains(&self.was.frame))
+        .then_some(self.was.frame)
+    }
+
     pub fn doing(&self) -> Doing {
         self.now.doing
     }
@@ -861,6 +887,16 @@ const OVER: i32 = 16;
 /// [`points`], as if the ground were still.
 fn flat_points(tail: &Tail) -> Pose {
     let wind = tail.wind();
+    if let Some(contact) = tail.repelled_at() {
+        // Hold the actual point of impact through shared hitstop, then
+        // withdraw from that side. The same curve drives mesh and contacts.
+        let end = t::quarry_cocks() + SWINGS + RISES;
+        let pause = (t::clash_freeze() as i32).min((end - contact) / 2);
+        let elapsed = (tail.now.frame - contact - pause).max(0);
+        let t = smoothstep(Fx::ratio(elapsed, end - contact - pause).min(Fx::ONE));
+        let raised = looms(tail.now.far, 0);
+        return swung(&mixed(&pose(&tail.was, wind), &raised, t), tail.now.aim);
+    }
     let now = swung(&pose(&tail.now, wind), tail.now.aim);
     let Some(k) = blend(tail) else {
         return now;
@@ -1926,6 +1962,9 @@ pub fn lands_at() -> i32 {
 /// landed on shake, so whoever it falls on is struck by the tail and not by
 /// the dust.
 fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
+    if tail.repelled_at().is_some() {
+        return None;
+    }
     let f = tail.now.frame;
     let mut slam = tail.now.doing == Doing::Slam;
     let (first, damage) = match tail.now.doing {

@@ -1,9 +1,8 @@
 //! **The dying hunter on the Underfall's wake ledge** (`sim::underfall::
-//! orders`): the Reaver's model with her blades taken off, her coat dyed to
-//! old buff leather with a stain on the side, half lying on the ground by a
-//! small lantern, pointing the way. Drawn only: not a fighter, no seat
-//! colour, nothing in the simulation. The pose is `view::hunter`'s, the
-//! colours `look::hunter`'s.
+//! orders`): Maren in the Dual mage coat she wore on the cart, with a stain
+//! on the side. She lies beside a small lantern, pointing the way.
+//! The wrist token follows the pose in `view::hunter`. It has no collision
+//! and grants no inventory item.
 //!
 //! **Made only in the Underfall**, the first time the game is in it, and
 //! hidden anywhere else.
@@ -21,7 +20,7 @@ use bevy::scene::SceneInstanceReady;
 use view::skeleton::{JOINT_COUNT, JOINTS};
 
 use crate::coat::TAIL_NAMES;
-use crate::still::{self, Dye, SkinMaterial};
+use crate::still::{self, SkinMaterial};
 
 /// Where the lantern stands and where the recruit wakes, in the hunter's
 /// frame (metres).
@@ -110,8 +109,9 @@ pub fn spawn(
     if hunter.root.is_some() || !wanted(&sim.cur) || storey.bowl() {
         return;
     }
-    let reaver = crate::models::model_of(sim::Class::ShadowReaver).expect("the Reaver has a model");
-    let scene = server.load(GltfAssetLabel::Scene(0).from_asset(crate::models::MODELS[reaver].1));
+    let maren =
+        crate::models::model_of(sim::scene::CLASSES[sim::scene::MAREN]).expect("Maren has a model");
+    let scene = server.load(GltfAssetLabel::Scene(0).from_asset(crate::models::MODELS[maren].1));
     let root = commands
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
@@ -261,33 +261,14 @@ fn pool_mesh(radius: f32) -> Mesh {
     .with_inserted_indices(Indices::U32(index))
 }
 
-/// The model's own copy of a mesh: her blades cut away (every triangle held
-/// wholly by a hand) and the stain written into the vertex alpha.
-fn dressed(mesh: &Mesh, hands: [u16; 2]) -> Mesh {
+/// Keep the mage's cloth, hands and face. Darken the wound on her own
+/// copy of the costume, leaving the fighter's shared mesh untouched.
+fn dressed(mesh: &Mesh) -> Mesh {
     let mut mesh = mesh.clone();
-    let (
-        Some(VertexAttributeValues::Float32x3(at)),
-        Some(VertexAttributeValues::Uint16x4(joint)),
-        Some(VertexAttributeValues::Float32x4(weight)),
-    ) = (
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION),
-        mesh.attribute(Mesh::ATTRIBUTE_JOINT_INDEX),
-        mesh.attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT),
-    )
+    let Some(VertexAttributeValues::Float32x3(at)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION)
     else {
         return mesh;
     };
-    let held: Vec<bool> = joint
-        .iter()
-        .zip(weight)
-        .map(|(j, w)| {
-            (0..4)
-                .filter(|&k| hands.contains(&j[k]))
-                .map(|k| w[k])
-                .sum::<f32>()
-                > 0.99
-        })
-        .collect();
     // The stain: the left side of the jerkin as bound, below the ribs,
     // ragged at its edge.
     let colour: Vec<[f32; 4]> = at
@@ -297,47 +278,14 @@ fn dressed(mesh: &Mesh, hands: [u16; 2]) -> Mesh {
             let ragged = (p.y * 97.0).sin() * (p.z * 83.0).sin() * 0.22;
             let d = ((p - Vec3::new(0.12, 1.16, 0.07)) / Vec3::new(0.08, 0.12, 0.11)).length();
             let stained = ((1.0 + ragged - d) * 4.0).clamp(0.0, 1.0);
-            [1.0, 1.0, 1.0, 1.0 - stained]
-        })
-        .zip(joint.iter().zip(weight))
-        .map(|([r, g, b, a], (j, w))| {
-            let _ = (r, g, b);
-            let most = (0..4).max_by(|&x, &y| w[x].total_cmp(&w[y])).unwrap_or(0);
-            (j[most] as usize, a)
-        })
-        .zip(at)
-        .map(|((j, a), p)| {
-            let legs = JOINTS.get(j).is_some_and(|j| {
-                use view::Joint::*;
-                matches!(
-                    j,
-                    ThighL | ThighR | ShinL | ShinR | FootL | FootR | ToeL | ToeR
-                )
-            });
-            let head = j == view::Joint::Head.index();
-            // As bound: the mask is the front of the head under the eyes.
-            let part = if legs {
-                look::hunter::LEGS
-            } else if head && p[1] < 1.722 && p[2] > 0.035 {
-                look::hunter::BEARD
-            } else if head {
-                look::hunter::HOOD
-            } else {
-                [1.0; 3]
-            };
-            [part[0], part[1], part[2], a]
+            [
+                1. - 0.62 * stained,
+                1. - 0.96 * stained,
+                1. - 0.97 * stained,
+                1.,
+            ]
         })
         .collect();
-    let kept: Option<Vec<u32>> = mesh.indices().map(|all| {
-        let all: Vec<usize> = all.iter().collect();
-        all.chunks_exact(3)
-            .filter(|t| !t.iter().all(|&v| held[v]))
-            .flat_map(|t| t.iter().map(|&v| v as u32))
-            .collect()
-    });
-    if let Some(kept) = kept {
-        mesh.insert_indices(Indices::U32(kept));
-    }
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colour);
     mesh
 }
@@ -356,7 +304,7 @@ pub fn ready(
         &MeshMaterial3d<StandardMaterial>,
         Option<&GltfMaterialName>,
     )>,
-    standard: Res<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<StandardMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<SkinMaterial>>,
     mut squeeze: ResMut<crate::squeeze::Squeeze>,
@@ -390,45 +338,46 @@ pub fn ready(
         let mut base = base.clone();
         squeeze.take(&base);
         base.reflectance = 0.12;
-        // No blades, so nothing of theirs glows or is steel.
-        base.emissive = LinearRgba::BLACK;
-        base.metallic = 0.0;
         let name = material.map_or("", |m| m.0.as_str());
-        let linear = |c: [f32; 3], w: f32| {
-            let c = Color::srgb(c[0], c[1], c[2]).to_linear();
-            Vec4::new(c.red, c.green, c.blue, w)
-        };
-        let mut skin = still::skin(base);
-        let dyed = match name {
-            "costume" => Some((look::hunter::BUFF_LIGHT, look::hunter::BUFF_DARK)),
-            "team" => Some((look::hunter::SASH_LIGHT, look::hunter::SASH_DARK)),
-            _ => None,
-        };
-        if let Some((light, dark)) = dyed {
-            skin.extension.dye = Dye {
-                light: linear(light, 1.0),
-                dark: linear(dark, look::hunter::DYE_FULL),
-                stain: linear(look::hunter::STAIN, 1.0),
-                leather: linear(look::hunter::LEATHER, 1.0),
-            };
+        if name == "team" {
+            base.base_color = crate::hud::SEAT_COLOURS[sim::scene::MAREN];
         }
-        let skin = skins.add(skin);
+        let skin = skins.add(still::skin(base));
         hunter.looks.push(skin.clone());
         let mut e = commands.entity(entity);
         e.remove::<MeshMaterial3d<StandardMaterial>>()
             .insert(MeshMaterial3d(skin));
-        // The hands are the skin's ninth and thirteenth joints, as
-        // `view::skeleton::JOINTS` orders them.
-        let hands = [
-            view::Joint::HandL.index() as u16,
-            view::Joint::HandR.index() as u16,
-        ];
-        if let Some(m) = meshes.get(&mesh.0) {
-            let mine = dressed(m, hands);
+        if name == "costume"
+            && let Some(m) = meshes.get(&mesh.0)
+        {
+            let mine = dressed(m);
             e.insert(Mesh3d(meshes.add(mine)));
         }
     }
     if joints.iter().all(|e| *e != Entity::PLACEHOLDER) {
+        // A senior's three notches are cuts in the long edge. These pieces
+        // follow the same wrist as the pointing arm when the order ends.
+        let brass = standard.add(StandardMaterial {
+            base_color: Color::srgb(0.97, 0.7, 0.21),
+            metallic: 0.57,
+            perceptual_roughness: 0.39,
+            ..default()
+        });
+        let palm = joints[view::Joint::HandR.index()];
+        let mut piece = |x, y, w, h| {
+            let part = commands
+                .spawn((
+                    Mesh3d(meshes.add(Cuboid::new(w, h, 0.017))),
+                    MeshMaterial3d(brass.clone()),
+                    Transform::from_xyz(x, y, 0.033),
+                ))
+                .id();
+            commands.entity(palm).add_child(part);
+        };
+        piece(0., -0.109, 0.052, 0.134);
+        for i in 0..4 {
+            piece(0.035, -0.053 - i as f32 * 0.037, 0.018, 0.023);
+        }
         hunter.joints = Some(joints);
         if crate::platform::flag("--profile") {
             eprintln!("the hunter is ready");

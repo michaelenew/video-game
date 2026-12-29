@@ -222,6 +222,14 @@ impl World {
                     impact_freeze(t::creature_freeze(), guarding && !parried),
                 );
                 self.bred.live[slot].struck |= 1 << i;
+                // The global hit rule already settled the Champion's
+                // side. Stop this particular tail's sweep at the contact.
+                if clashing(&victim)
+                    && matches!(self.players[i].mechanic, Mechanic::Forms { fury, .. } if fury.clash_by == QUARRY)
+                    && crate::breed::quarry::Tail::repel_sweep(&mut self.bred.live[slot])
+                {
+                    break;
+                }
             }
         }
 

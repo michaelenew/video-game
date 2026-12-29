@@ -8,7 +8,7 @@ use sim::{
     input::{CrewWord, Travel},
     math::wide_flat_dist,
     replay::{Tape, Unfed},
-    scene::{Crew, DACE, SHOWN},
+    scene::{Crew, DACE, REAVER, SHOWN},
     underfall::bowl,
 };
 
@@ -66,6 +66,8 @@ fn hunt_in_the_bowl() {
     let mouth = sim::V3::new(Fx::ratio(x, 100), Fx::from_int(190), Fx::ratio(z, 100));
     assert!(w.terrain().on_upper(mouth));
 
+    let mut controls = None;
+    let mut contact = None;
     let mut ran = false;
     let mut all_aboard = false;
     let mut cut = false;
@@ -79,7 +81,51 @@ fn hunt_in_the_bowl() {
         let before = l.pos();
         let impact = Tail::of(l).beating() == Some(quarry::lands_at());
         let intact = w.roof_intact();
+        // Fork at the start of the return sweep and feed identical commands
+        // except for a single held button in each of the two controls.
+        if w.frame == 680 {
+            controls = Some((Box::new(w.clone()), Box::new(w.clone())));
+        }
+        if let Some((stay, open)) = &mut controls {
+            let mut same = commands;
+            same[REAVER].bits &= !sim::Input::SPACE;
+            stay.advance(same);
+            same = commands;
+            same[DACE].bits &= !sim::Input::LEFT;
+            open.advance(same);
+        }
         w.advance(commands);
+        let live = &w.bred.live[0];
+        let tail = Tail::of(live);
+        if matches!(w.frame, 719 | 735) {
+            check_shot(&w, &[REAVER, DACE], None);
+        }
+        if let Some(stopped) = tail.repelled_at() {
+            let plate = quarry::pieces(live)[11].at;
+            match tail.frame() - stopped {
+                0 => {
+                    assert_eq!(w.frame, 740);
+                    assert_ne!(live.struck & (1 << DACE), 0);
+                    assert_eq!(live.struck & (1 << REAVER), 0);
+                    assert!(w.players[DACE].parried > 0);
+                    check_shot(&w, &[DACE], Some(plate));
+                    contact = Some(plate);
+                }
+                19 => assert_eq!(wide_flat_dist(contact.unwrap(), plate), Fx::ZERO),
+                31 => assert!(wide_flat_dist(contact.unwrap(), plate) > Fx::ONE),
+                _ => {}
+            }
+        }
+        if w.frame == 790 {
+            assert!(contact.is_some());
+            let (stay, open) = controls.take().unwrap();
+            for (seat, control) in [(REAVER, stay), (DACE, open)] {
+                let hp = w.players[seat].health;
+                let other = control.players[seat].health;
+                println!("Seat {seat} actual {hp}, single input removed {other}");
+                assert_eq!(hp - other, 130);
+            }
+        }
         let after = w.bred.live[0].pos();
         // A root must swim back to its line, and descend into the breach.
         // Neither transition may jump to a distant target in a single tick.
