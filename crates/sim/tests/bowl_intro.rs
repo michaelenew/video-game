@@ -31,6 +31,7 @@ fn hunt_in_the_bowl() {
     let mut cut = false;
     let mut escaped: Option<Box<World>> = None;
     let mut free = false;
+    let mut final_bear = None;
     for _ in 0..4500 {
         let commands = crew.inputs(&w);
         tape.record(w.frame, commands);
@@ -66,11 +67,32 @@ fn hunt_in_the_bowl() {
             // The nearer Dace tries the second drum too. Only an ordinary
             // input differs. If both lines go, does the cart still fall?
             let mut save = commands;
-            save[DACE].travel = Travel::crew(CrewWord::CutTwo);
+            if commands[sim::scene::GUNNERS[1]].travel == Travel::crew(CrewWord::CutTwo) {
+                save[DACE].travel = Travel::crew(CrewWord::CutTwo);
+                println!("Axes at frame {}", w.frame);
+            }
             other.advance(save);
             free |= other.cart.irons.iter().all(|i| i.state == IronState::Cut);
             cut |= w.cart.irons[0].state == IronState::Cut
                 && matches!(w.cart.irons[1].state, IronState::Fast | IronState::Taut);
+            if let Some(bear) = w
+                .effects
+                .iter()
+                .flatten()
+                .find(|e| e.kind == sim::effects::EffectKind::Bear && e.owner as usize == DACE)
+            {
+                if final_bear.is_none() {
+                    let local = w.cart.local(bear.home);
+                    println!(
+                        "Bear at frame {}, paw relative to cart {:?}",
+                        w.frame, local
+                    );
+                    assert!(local.x.abs() <= sim::cart_shape::DECK_HALF);
+                    assert!(local.z.abs() <= sim::cart_shape::DECK_HALF_WIDE);
+                    assert!(local.y > Fx::ZERO && local.y < Fx::from_int(6));
+                }
+                final_bear = Some(w.frame);
+            }
             if w.into_the_pit() {
                 break;
             }
@@ -87,6 +109,7 @@ fn hunt_in_the_bowl() {
         w.frame, w.cart.pos, w.players[0].pos, other.cart.pos
     );
     assert!(cut && free);
+    assert_eq!(final_bear, Some(w.frame));
     assert!(w.into_the_pit() && !other.into_the_pit());
     assert!(w.heave.head() > Fx::from_int(100));
     let restored = Tape::from_text(&text).unwrap();

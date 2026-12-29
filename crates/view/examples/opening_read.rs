@@ -47,7 +47,6 @@ fn main() -> Result<(), String> {
     let mut flung = false;
     let mut left_deck = false;
     let mut elevated = false;
-    let mut effects = [false; NAMES.len()];
     let mut hidden = 0;
     let mut exposed = 0;
     let mut lost = 0;
@@ -355,7 +354,7 @@ fn main() -> Result<(), String> {
                 EffectKind::TwinLance => "casts the Twin lance",
                 _ => continue,
             };
-            if n < effects.len() && !effects[n] {
+            if n < NAMES.len() && !before.effects.iter().flatten().any(|old| old.owner == e.owner && old.kind == e.kind) {
                 let at = w.players[n].pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
                 note(
                     view(at) && view(e.pos),
@@ -365,7 +364,6 @@ fn main() -> Result<(), String> {
                         wide_flat_dist(at, you.pos).to_f32_for_render()
                     ),
                 );
-                effects[n] = true;
             }
         }
         for (i, p) in pieces.iter().enumerate() {
@@ -487,14 +485,13 @@ fn main() -> Result<(), String> {
                 note(true,"The cart slows to a crawl. The tail is out of sight.".into());
             }
             if frame as usize == tape.len() {
-                note(
-                    true,
-                    format!(
-                        "You have ridden {:.0} m. The cart is moving at {:.0} m/s.",
-                        dragged.to_f32_for_render(),
-                        wide_flat_len(w.cart.vel).to_f32_for_render()
-                    ),
-                );
+                let drop = (before.cart.pos.y.to_f32_for_render() - w.cart.pos.y.to_f32_for_render()) * 60.;
+                let distance = dragged.to_f32_for_render();
+                if drop > 1. && w.cart.lashed & 1 != 0 {
+                    note(true, format!("You have ridden {distance:.0} m across the bowl. The deck is dropping at {drop:.0} m/s."));
+                } else {
+                    note(true, format!("You have ridden {distance:.0} m. The cart is moving at {:.0} m/s.", wide_flat_len(w.cart.vel).to_f32_for_render()));
+                }
             }
         }
     })?;

@@ -175,7 +175,7 @@ fn shot(w: &World) -> Shot {
             )
         }
         3221..=3499 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
-        _ => shot(17, recruit, [4.24, 7.2, -4.24]),
+        _ => deck(17, [8., 10., -6.], mix(recruit, hunter(DACE), 0.45)),
     }
 }
 
