@@ -67,6 +67,28 @@ await look('7-explore');
 await hand.press('The valley');
 await leave(8, 'valley');
 await look('9-main-last');
+// Optional longer run. Type into the actual canvas, keep two independent
+// recruits, reload from disk and select the first again.
+if (process.env.FRONT_CHARACTERS === '1') {
+  for (const [n, name, color, sign] of [[10, 'River', 'Jade', 'Peak'], [11, 'Sol', 'Rose', 'Star']]) {
+    await hand.press('Characters');
+    await hand.press('Name');
+    await page.keyboard.type(name);
+    await hand.frames(4);
+    await hand.press(color);
+    await hand.press(sign);
+    await shot(`${n}-preview`);
+    await hand.press('Keep and play');
+    await leave(n, name);
+  }
+  await page.reload({ waitUntil: 'load', timeout: 120_000 });
+  await hand.press('Characters');
+  await hand.sees('River');
+  await hand.sees('Sol');
+  await shot('12-reloaded');
+  await hand.press('River');
+  await leave(13, 'selected');
+}
 await browser.close();
 pictures(`${prefix}-*.png`);
 await finish('every way in came back to the main menu');

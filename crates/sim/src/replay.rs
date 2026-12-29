@@ -77,6 +77,9 @@ pub struct Start {
     pub scene: Option<Scene>,
 }
 
+mod camp;
+pub use camp::Camp;
+
 /// A start of its own: see [`Start::scene`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scene {
@@ -85,12 +88,17 @@ pub enum Scene {
     /// A challenge course that is not the first (`--course`,
     /// [`World::yard`]).
     Course(u8),
+    /// A saved hunter, back at the first hunt.
+    Harrow(Camp),
 }
 
 impl Start {
     /// **The one way a world is built from its settings.** The game's picker
     /// calls this, and so does a replay, so the two cannot drift.
     pub fn world(&self) -> World {
+        if let Some(Scene::Harrow(camp)) = self.scene {
+            return camp.world(self);
+        }
         if self.scene == Some(Scene::Heave) {
             return World::heave_range([self.classes[0], self.classes[1]])
                 .seated(self.seats)
@@ -189,6 +197,7 @@ impl Start {
             out.push_str(" dev=1");
         }
         match self.scene {
+            Some(Scene::Harrow(camp)) => out.push_str(&format!(" scene=harrow-{}", camp.encode())),
             Some(Scene::Heave) => out.push_str(" scene=heave"),
             Some(Scene::Course(k)) => {
                 out.push_str(" scene=");
@@ -244,6 +253,9 @@ impl Start {
                 "scene" => {
                     start.scene = Some(match value {
                         "heave" => Scene::Heave,
+                        name if name.starts_with("harrow-") => {
+                            Scene::Harrow(Camp::parse(&name[7..]).ok_or("bad camp")?)
+                        }
                         other => match crate::targets::named(other) {
                             Some(k) => Scene::Course(k as u8),
                             None => return Err(format!("no scene is called {value:?}")),

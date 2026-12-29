@@ -229,11 +229,15 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "--front <screen>, ?front=<screen>",
-                "Open on a screen of it: courses, hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
+                "Open on a screen of it: characters, courses, hunts, versus, friends, more or settings; nothing after it is the first one, and paused is the one Esc brings up in a game.",
             ),
             e(
                 "--hits <how>, ?hits=<how>",
                 "How a hit is shown: both, body, stream, rise or off; both without it. stream throws a number off whatever you strike -- it starts big, hops about the body's height, drifting to the right, and shrinks away, all in one stream and sized to the creature as it is seen, a heavy one orange and hanging at the top, the one that kills red -- keeps a yellow running total over the creature's bar while hits keep landing, thins the creatures' bars and keeps them off your own fighter; the crosshair warms to amber for a moment for a hit. body has the struck body show it, both does both, rise is stream's numbers going straight up with no total, as they first were, for comparison, and off is as it was before.",
+            ),
+            e(
+                "Characters",
+                "Give your recruit a name and shield. Keep and play saves them on this device. Pick their name to play again. Choose a class at the summit to save your place at Harrowgate with your companion. Story on its own starts a guest run.",
             ),
             e(
                 "Click / Esc",
@@ -603,7 +607,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "1",
-                "Your first ability, after the summit choice or in a standalone fight. Aim and tap for Bear, Lever, Twin lance, Vise or Thorns. Commit to the wind-up and recovery. Courses keep their own moves. In dev mode 0 also calls the ability.",
+                "Your first ability, after the summit choice or in a standalone fight. Aim and tap for Bear, Lever, Twin lance, Vise or Thorns. Commit to the wind-up and recovery. Courses keep their own moves. In dev mode 0 also calls the ability. Press 8 to idle the training dummy.",
             ),
             e(
                 "V",

@@ -1039,6 +1039,8 @@ pub struct Sim {
     /// and the words. The morph itself, its bag, its hunger and what a meal
     /// lent are in the world (`sim::morph_seat`); this only reads them.
     pub morph: Option<tend::Kept>,
+    /// Successful meals from the climb, in order, for a saved companion.
+    meals: Vec<sim::keep::Item>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
     /// How many games have been opened from inside this one ([`open`]): what
@@ -1318,6 +1320,7 @@ impl Default for Sim {
             camp_note: None,
             hunt_note: None,
             morph: kept_for(opts, &seed),
+            meals: Vec::new(),
             morph_note: None,
             rehearsing: None,
             travel: sim::input::Travel::NONE,
@@ -1341,6 +1344,9 @@ fn camp_for(opts: &platform::Options, w: &World) -> Option<sim::wreck::Camp> {
 
 /// The cage and its parts (`--morph`), in a game opened with these settings.
 fn kept_for(opts: &platform::Options, w: &World) -> Option<tend::Kept> {
+    if w.harrow_hunt_laid() && w.morphs[0].has {
+        return Some(tend::Kept::at_camp(w));
+    }
     (tended::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL)
         .then(|| tend::Kept::wake(w, false))
 }
@@ -1359,7 +1365,13 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
         online::leave(sim);
     }
     let dummy = starting_dummy(opts);
-    let w = start_world(opts, dummy).developer(dev_mode());
+    let saved = opts
+        .value("--camp-save")
+        .and_then(|s| sim::replay::Start::parse(s).ok())
+        .filter(|start| matches!(start.scene, Some(sim::replay::Scene::Harrow(_))));
+    let w = saved
+        .map_or_else(|| start_world(opts, dummy), |s| s.world())
+        .developer(dev_mode());
     sim.prev = w.clone();
     sim.clock = TickClock::new();
     sim.paused = false;
@@ -1374,11 +1386,18 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
     sim.camp_note = None;
     sim.hunt_note = None;
     sim.morph = kept_for(opts, &w);
+    sim.meals.clear();
     sim.morph_note = None;
     sim.rehearsing = None;
     sim.travel = sim::input::Travel::NONE;
     sim.tunes = palette::Moved::default();
     sim.tape = sim::replay::Tape::begin(&w, build());
+    if let Some(start) = saved {
+        sim.tape.start = sim::replay::Start {
+            dev: w.dev,
+            ..start
+        };
+    }
     sim.playing = None;
     sim.round_saved = false;
     sim.opened = sim.opened.wrapping_add(1);
@@ -9399,6 +9418,15 @@ fn tick_sim(
                 let Sim { cur, ledger, .. } = &mut *sim;
                 ledger.advance(cur, pair);
             }
+            if sim.cur.arena == sim::arena::ArenaId::UNDERFALL && sim.camp.is_some() {
+                let count = usize::from(sim.prev.morphs[0].meals);
+                sim.meals.truncate(count);
+                if usize::from(sim.cur.morphs[0].meals) > count
+                    && let Some(sim::input::Destination::Feed(item)) = pair[0].travel.destination()
+                {
+                    sim.meals.push(item);
+                }
+            }
             // **The class choice is the walk's handoff**: the second X at a
             // summit hunter advances the Recruit on the simulation wire. On
             // that accepted change, take the chosen fighter to Harrowgate's
@@ -9419,8 +9447,12 @@ fn tick_sim(
             // **The morph's frame**: at heel, what was struck, what a meal
             // lent -- or a restart, which wakes the cage again.
             if asked == sim::input::Travel::RESTART && sim.morph.is_some() {
-                sim.morph = (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
-                    .then(|| tend::Kept::wake(&sim.cur, false));
+                sim.morph = if sim.cur.harrow_hunt_laid() && sim.cur.morphs[0].has {
+                    Some(tend::Kept::at_camp(&sim.cur))
+                } else {
+                    (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
+                        .then(|| tend::Kept::wake(&sim.cur, false))
+                };
             } else {
                 let Sim {
                     morph,

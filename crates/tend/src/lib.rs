@@ -145,6 +145,18 @@ impl Kept {
         }
     }
 
+    /// A companion already present in a saved hunt. Do not send a wake
+    /// word (which replaces its body), or bring the wreck's loot along.
+    pub fn at_camp(w: &World) -> Kept {
+        let mut kept = Self::wake(w, false);
+        kept.ground.clear();
+        kept.which.clear();
+        kept.words.clear();
+        kept.home = w.players[0].pos;
+        kept.at = kept.home;
+        kept
+    }
+
     /// The morph's seat, **as the world will have it once the words queued
     /// here have been sent**: a feeding or a part handed over takes a frame to
     /// land, and the player is told of it at once. What is in the world is

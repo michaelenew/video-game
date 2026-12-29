@@ -3,7 +3,15 @@
 The goal is one hour of play the owner finds compelling. The order now: climb out of the pit, choose a class
 at the top, arrive at a camp under a city wall, run timed target courses, then one small hunt. The playable
 summit choice leads to Harrowgate with optional training and a live first hunt.
-The opening and character builder are scheduled after the first playable handoff. See [first-hour delivery](roadmap/first-hour-delivery.md).
+See [first-hour delivery](roadmap/first-hour-delivery.md) for the remaining playtest gates.
+
+## Keeping a hunter
+
+**Story** stays a guest run. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that Recruit with a young gnawer. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.
+
+- Before graduation a saved character starts at the wreck. On the first arrival at Harrowgate, save a fresh attempt there with the chosen class, graduated kit, companion and bag. A rest clears combat effects. Victory, temporary buffs and mid-climb positions are not checkpoints. **1** calls the first class ability, named above the clicks.
+- `game/src/front.rs` and `front/roster.rs` own the selection and local profiles. `platform.rs` stores them in `~/.config/arena/characters.conf` (`ARENA_CHARACTERS`) or browser `arena.characters`. A malformed save or another writer blocks an overwrite. Guest Story stays available.
+- `sim/src/replay/camp.rs` rebuilds the morph from the ordered feedings the world accepted and checks its body before saving. The checkpoint format is bounded to one bag of meals on the climb. `tend::Kept::at_camp` reattaches the companion without a second wake. `sim/tests/advance.rs` exercises each summit choice, camp reload and first move on tape. Run the optional longer `FRONT_CHARACTERS=1` mode of `crates/web/front-smoke.mjs` to create two recruits through the canvas, reload and select the first.
 
 ## Read these first
 
