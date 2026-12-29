@@ -170,3 +170,7 @@ listed at the top of the research page.
 
 A new ruling on any of these replaces the line here, with its date. A ruling that settles one of the FLOATED
 items moves it out of section 2 or 6 into the section it belongs to.
+
+## 8. Later rulings
+
+From 2026-12-28 on (surface marks, packs, show before telling, pacing by openings, no seeing through animals): [`late-december.md`](late-december.md).

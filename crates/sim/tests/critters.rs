@@ -62,7 +62,7 @@ fn a_critter_is_sixty_bytes_and_a_full_pack_fits_the_snapshot() {
     // fighters struck is as wide as the slots.
     assert_eq!(std::mem::size_of::<Critter>(), 60);
     let world = std::mem::size_of::<World>();
-    assert!(world <= 26 * 1024, "a World is {world} bytes");
+    assert!(world <= 27 * 1024, "a World is {world} bytes");
     // Every slot full: the Gnawers' coop pack is ten, the most there is.
     let mut w = gnats(Class::Champion);
     for i in 0..MAX_CRITTERS {

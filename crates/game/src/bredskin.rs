@@ -35,7 +35,18 @@ use crate::wild::Coats;
 /// about 0.7 MB for a browser to fetch. 2, 3, 5, 13, 15, 16, 22 and 25
 /// pass the tests too and look much as their boxes do
 /// (`docs/world/look19/grown/`).
-pub const BAKED: &[usize] = &[3, 4, 7, 17, 24, 25, 26, 29, 31];
+pub const BAKED: &[usize] = &[
+    3,
+    4,
+    7,
+    17,
+    24,
+    25,
+    26,
+    29,
+    31,
+    sim::breed::homes::FIRST_HUNT,
+];
 
 #[cfg(test)]
 /// The grids a body is grown on, across its longest side.
@@ -109,6 +120,15 @@ pub fn hash_of(kind: usize) -> u64 {
         }
     }
     h
+}
+
+/// The file of a dev stand's body (`BAKE_STAND`): its pick and the length it is
+/// stood at, which are what it is a body of.
+pub fn stand_path(pick: i32) -> String {
+    format!(
+        "bred/stand/{pick:02}_{}.bred",
+        sim::tuning::bred_stand_length()
+    )
 }
 
 /// The file of a kind, under the assets.
@@ -342,7 +362,7 @@ struct Kind {
     /// A body a grid.
     bodies: [Body; LODS],
     /// What its joints were last put to: the same again is the same picture.
-    posed: Option<(Live, sim::V3, u64)>,
+    posed: Option<(Live, sim::V3)>,
 }
 
 #[derive(Resource)]
@@ -430,6 +450,32 @@ fn load(
             herd.asked.push((kind, server.load(path_of(kind))));
         }
     }
+    // **The first hunt's quarry** is drawn grown from its own baked file (its body
+    // is the generator's, `breed::first_hunt`), unless a dev pick stands another
+    // body in its place (below).
+    let quarry = sim::breed::homes::FIRST_HUNT;
+    if w.bred.first_hunt != world::FirstHunt::Off
+        && sim::breed::stand::pick_of(quarry) == 0
+        && BAKED.contains(&quarry)
+        && !herd.kinds.iter().any(|k| k.kind == quarry)
+        && !herd.asked.iter().any(|(k, _)| *k == quarry)
+    {
+        herd.asked.push((quarry, server.load(path_of(quarry))));
+    }
+    // **A dev stand** (`scripts/stand-line-up.sh`): a body of the generator's
+    // standing in the first hunt's quarry's place or a small one's is drawn
+    // grown if its file was baked (`BAKE_STAND`), not as its boxes.
+    if w.bred.first_hunt != world::FirstHunt::Off {
+        for kind in sim::breed::homes::FIRST_HUNT..=sim::breed::homes::FIRST_SMALL[2] {
+            let pick = sim::breed::stand::pick_of(kind);
+            if pick > 0
+                && !herd.kinds.iter().any(|k| k.kind == kind)
+                && !herd.asked.iter().any(|(k, _)| *k == kind)
+            {
+                herd.asked.push((kind, server.load(stand_path(pick))));
+            }
+        }
+    }
     while let Some(i) = herd.asked.iter().position(|(_, h)| files.contains(h)) {
         let (kind, handle) = herd.asked.swap_remove(i);
         let Some(file) = files.remove(&handle) else {
@@ -468,7 +514,7 @@ fn load(
         let eye_out = rest_boxes(kind)
             .iter()
             .position(|b| b.name == "head")
-            .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head]));
+            .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head], head));
         let own = herd.kinds.len();
         let bodies = std::array::from_fn(|g| Body {
             entity: commands
@@ -508,15 +554,24 @@ fn load(
 /// The boxes' eyes sit on the box's side (`wild::place`: forward and high,
 /// at 0.47 of its width); a grown head is fuller or leaner than its box, so
 /// its eyes go where its skin is there. A share of the box's width.
-pub fn eye_out(g: &Grid, head: &Frame) -> f32 {
+pub fn eye_out(g: &Grid, head: &Frame, part: usize) -> f32 {
     let at = [
         head.half[0] * 2.0 * EYE_AT[0],
         head.half[1] * 2.0 * EYE_AT[1],
     ];
     let near = head.half[1].min(head.half[2]) * 0.3;
+    // Only the head's own skin: a collar standing behind the skull is wider than
+    // the head and was measured as its face, which put the eye on the collar.
     let out =
         g.at.iter()
-            .map(|&p| head.inverse_point(p))
+            .enumerate()
+            .filter(|(i, _)| {
+                g.joints[*i]
+                    .iter()
+                    .zip(g.weights[*i])
+                    .any(|(j, w)| *j as usize == part && w > 0.5)
+            })
+            .map(|(_, &p)| head.inverse_point(p))
             .filter(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < near)
             .map(|q| q[2].abs())
             .filter(|&z| z < head.half[2] * 2.0)
@@ -536,47 +591,6 @@ fn rest_matrix(f: &Frame) -> Mat4 {
         Vec3::from(f.turn[2]).extend(0.0),
         Vec3::from(f.at).extend(1.0),
     )
-}
-
-/// **Is the camera's arm near this body at all**: within the body's reach and
-/// the cut-away's of the line from the eye to the fighter. Only then are its
-/// parts tested against the arm (`cut_parts`).
-fn arm_near(l: &Live, boom: &crate::beast::Boom) -> bool {
-    let bound = world::bound_at(l).to_f32_for_render();
-    let p = world::stands(l);
-    let at = Vec3::new(
-        p.x.to_f32_for_render(),
-        p.y.to_f32_for_render(),
-        p.z.to_f32_for_render(),
-    );
-    let arm = boom.to - boom.eye;
-    if arm.length_squared() < 1e-4 {
-        return false;
-    }
-    let along = ((at - boom.eye).dot(arm) / arm.length_squared()).clamp(0.0, 1.0);
-    (boom.eye + arm * along).distance(at) < bound + crate::beast::ARM_CLEAR
-}
-
-/// **Which parts the arm runs through**, one bit each (the same test the boxes
-/// are cut by, `Boom::cuts`; not the gland, the flash's warning).
-fn cut_parts(boxes: &[world::PartBox], boom: &crate::beast::Boom) -> u64 {
-    let mut mask = 0u64;
-    for (i, b) in boxes.iter().enumerate().take(64) {
-        if b.name.starts_with("gland") {
-            continue;
-        }
-        let (turn, size) = crate::wild::placed(b);
-        let p = b.centre;
-        let at = Vec3::new(
-            p.x.to_f32_for_render(),
-            p.y.to_f32_for_render(),
-            p.z.to_f32_for_render(),
-        );
-        if boom.passes_through(at, turn * Vec3::X, turn * Vec3::Y, size) {
-            mask |= 1 << i;
-        }
-    }
-    mask
 }
 
 fn transform_of(j: &Joint) -> Transform {
@@ -599,7 +613,6 @@ pub(crate) fn place(
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut transforms: Query<&mut Transform>,
     mut bodies: Query<(&mut Visibility, &mut MeshMaterial3d<SkinMaterial>)>,
-    boom: Res<crate::beast::Boom>,
     mut lines: Gizmos,
     stricken: Res<crate::hitfx::Stricken>,
     storey: Res<crate::storey::Storey>,
@@ -644,13 +657,11 @@ pub(crate) fn place(
     let high = world::on_the_lid(w);
     let mut boxes = [BLANK; MAX_PARTS];
     for (own, kind) in herd.kinds.iter_mut().enumerate() {
+        let of = kind.kind;
         // A living swarm is drawn as its members (`wild::place_mites`); a
         // resting body as far off as the simulation counts one as seen.
-        let live = (w.bred.on && !storey.bowl() && world::drawn_in(w.arena).contains(&kind.kind))
-            .then(|| {
-                w.bred
-                    .body_of(kind.kind, w.frame as i32, origin, &ground, high)
-            })
+        let live = (w.bred.on && !storey.bowl() && w.bred.drawn(w.arena).any(|k| k == of))
+            .then(|| w.bred.body_of(of, w.frame as i32, origin, &ground, high))
             .flatten()
             .filter(|l| world::swarm_of(l).is_none());
         let at = live.map_or(Vec3::ZERO, |l| {
@@ -662,58 +673,31 @@ pub(crate) fn place(
             )
         });
         let d = eye.distance(at);
-        let awake = w.bred.slot_of(kind.kind).is_some();
+        let awake = w.bred.slot_of(of).is_some();
         let live = live.filter(|_| awake || d < world::SEEN_FROM.to_f32_for_render());
         let here = live.is_some();
         if let Some(l) = &live {
             herd.lod[own] = view::bred::grid(herd.lod[own], d, kind.length);
             // Struck, it rocks away from the blow about its foot, and is
             // posed afresh each picture until it is back.
-            let jolt = stricken.bred(w, kind.kind);
+            let jolt = stricken.bred(w, of);
             let rocking = jolt.stamp != 0;
-            // **Parts the camera's arm runs through are drawn away**, the grown
-            // skin staying (2026-12-28: it fell to its boxes whenever the arm
-            // came within about thirteen metres, so a fight looked at its
-            // quarry as boxes). The body is skinned, so a part's joint scaled
-            // to nothing takes that part's skin with it. Only asked when the
-            // arm is near the body at all.
-            let mut mask = 0u64;
-            let mut known = None;
-            if arm_near(l, &boom) {
+            // **A grown body is drawn whole at every distance** (the owner,
+            // 2026-12-28: no seeing through animals for now; the one
+            // see-through is the Great Wood's window, `docs/context/engine/camera.md`).
+            // No joint is scaled and no part hidden for the camera's arm.
+            if rocking || kind.posed != Some((*l, origin)) {
+                kind.posed = (!rocking).then_some((*l, origin));
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
+                // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
+                view::wild::spent(l, &mut boxes[..n]);
                 crate::flash::swell_gland(w, l, &mut boxes[..n]);
-                mask = cut_parts(&boxes[..n], &boom);
-                known = Some(n);
-            }
-            if rocking || kind.posed != Some((*l, origin, mask)) {
-                kind.posed = (!rocking).then_some((*l, origin, mask));
-                let n = known.unwrap_or_else(|| {
-                    let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
-                    // Dead, it falls as its boxes do.
-                    view::wild::fall(l, &ground, &mut boxes[..n]);
-                    crate::flash::swell_gland(w, l, &mut boxes[..n]);
-                    n
-                });
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
-                    let joint = if mask >> i & 1 == 1 {
-                        // Hidden where the part IS, not at the world's origin:
-                        // a vertex weighted partly to this joint and partly to
-                        // its neighbour is pulled toward the joint, and from
-                        // the origin that was a black slab across the screen
-                        // (2026-12-28, the first-hunt quarry's flank).
-                        Frame::of(b)
-                            .zip(rest)
-                            .map_or(Joint::HIDDEN, |(f, r)| Joint {
-                                scale: [0.02; 3],
-                                ..f.joint(r)
-                            })
-                    } else {
-                        Frame::of(b)
-                            .zip(rest)
-                            .map_or(Joint::HIDDEN, |(f, r)| f.joint(r))
-                    };
+                    let joint = Frame::of(b)
+                        .zip(rest)
+                        .map_or(Joint::HIDDEN, |(f, r)| f.joint(r));
                     if let Ok(mut t) = transforms.get_mut(herd.joints[own][i]) {
                         *t = transform_of(&joint);
                         if rocking {
@@ -744,8 +728,8 @@ pub(crate) fn place(
             let dim = live
                 .as_ref()
                 .filter(|l| crate::flash::body_dim(w, l).is_some())
-                .and_then(|_| w.bred.slot_of(kind.kind));
-            let skin = match (stricken.bred(w, kind.kind).pale, dim) {
+                .and_then(|_| w.bred.slot_of(of));
+            let skin = match (stricken.bred(w, of).pale, dim) {
                 (0, None) => coats.skin_of(kind.kind),
                 (0, Some(slot)) => &coats.dim[slot],
                 (n, _) => &kind.pale[usize::from(n.min(2)) - 1],
@@ -918,7 +902,11 @@ pub fn bake(kind: usize) -> Option<BredFile> {
             })
         })
         .collect();
-    let coat = *brood::coats().get(kind)?;
+    // A dev stand's body is no row of the table: its coat is its own genome's.
+    let coat = match brood::coats().get(kind) {
+        Some(c) => *c,
+        None => brood::coat_of_genome(&crate::wild::coat_genome(kind)),
+    };
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for f in &rest {
         let m = Mat3::from_cols(f.turn[0].into(), f.turn[1].into(), f.turn[2].into());
@@ -1230,6 +1218,47 @@ mod tests {
     /// with kinds named, `./scripts/bake-bred.sh 3 7`, or `all`.
     #[test]
     fn bake_bred() {
+        // `BAKE_STAND=34,36 BAKE_STAND_LEN=5`: bodies of the generator's (`stand`),
+        // grown for the dev stand to `assets/bred/stand/<pick>_<length>.bred`.
+        if let Some(list) = crate::platform::env("BAKE_STAND") {
+            let len = crate::platform::env_parsed::<i32>("BAKE_STAND_LEN").unwrap_or_default();
+            sim::oven::set_scalar(sim::oven::Scalar::BredStandLength, len);
+            if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_NOSE_HORN") {
+                sim::oven::set_scalar(sim::oven::Scalar::BredNoseHorn, n);
+            }
+            if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_COLLAR_LEAN") {
+                sim::oven::set_scalar(sim::oven::Scalar::BredCollarLean, n * 65536 / 1000);
+            }
+            if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_COLLAR_ROOT") {
+                sim::oven::set_scalar(sim::oven::Scalar::BredCollarRoot, n * 65536 / 1000);
+            }
+            if let Some(n) = crate::platform::env_parsed::<i32>("BAKE_COLLAR") {
+                sim::oven::set_scalar(sim::oven::Scalar::BredCollar, n);
+            }
+            let kind = sim::breed::homes::FIRST_HUNT;
+            for pick in list.split(',').filter_map(|k| k.trim().parse::<i32>().ok()) {
+                sim::oven::set_scalar(sim::oven::Scalar::BredStand, pick);
+                let from = std::time::Instant::now();
+                let Some(file) = bake(kind) else {
+                    eprintln!("stand {pick}: no body to grow");
+                    continue;
+                };
+                let bytes = encode(&file);
+                eprintln!(
+                    "stand {pick}: {} bytes, {:.1} s",
+                    bytes.len(),
+                    from.elapsed().as_secs_f32()
+                );
+                crate::platform::write_bytes(
+                    &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("assets")
+                        .join(stand_path(pick)),
+                    &bytes,
+                    "a stood body",
+                );
+            }
+            return;
+        }
         let Some(what) = crate::platform::env("BAKE_BRED") else {
             return;
         };
@@ -1288,6 +1317,10 @@ mod tests {
     fn every_file_there_is_has_its_kind_on_the_list() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/bred");
         for name in crate::platform::files_in(&dir) {
+            // The dev stand's folder (`BAKE_STAND`) is not a kind's.
+            if name == "stand" {
+                continue;
+            }
             assert!(
                 BAKED.iter().any(|&k| path_of(k) == format!("bred/{name}")),
                 "assets/bred/{name} is not in BAKED"

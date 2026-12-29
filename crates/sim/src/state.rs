@@ -2791,16 +2791,24 @@ impl World {
             // stages through this same destination.
             Destination::Arena(place) => {
                 arena::lookup(place)?;
-                let world = World::versus_in(classes, place);
-                if crate::versus::of(place).is_some() {
-                    world
-                } else {
-                    World {
-                        morphs: self.morphs,
-                        ..world
-                    }
-                    .with_kit_of(self)
+                let mut world = World::versus_in(classes, place);
+                if crate::versus::of(place).is_none() {
+                    world.morphs = self.morphs;
+                    world = world.with_kit_of(self);
                 }
+                // **The first journey's quarry is laid on arrival**: the
+                // summit choice's ordinary arena travel brings the chosen
+                // fighter, kit and morph to Harrowgate, and the simulation
+                // starts its hunt there on that same transition.
+                if place == arena::ArenaId::YARD
+                    && crate::underfall::is(self.arena)
+                    && classes[0] != Class::Recruit
+                {
+                    world.stand_harrowgate(classes);
+                    world = world.with_kit_of(self);
+                    world.begin_harrow_hunt();
+                }
+                world
             }
         };
         Some(

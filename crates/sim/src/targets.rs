@@ -71,6 +71,24 @@ pub fn is_yard(arena: ArenaId) -> bool {
     arena == ArenaId::YARD
 }
 
+/// Whether fighter `who` is inside the Harrowgate teacher's marked spot.
+/// The game uses this same test to show and send the contextual prompt.
+pub fn near_teacher(world: &World, who: usize) -> bool {
+    if !crate::harrow::is(world.arena) || !world.harrow_hunt_laid() || !world.is_present(who) {
+        return false;
+    }
+    let origin = world.map_origin();
+    let teacher = V3::new(
+        cm(crate::harrow::TEACHER.x),
+        Fx::ZERO,
+        cm(crate::harrow::TEACHER.z),
+    )
+    .sub(origin);
+    let delta = world.players[who].pos.sub(teacher);
+    let radius = cm(crate::harrow::TEACHER.radius);
+    delta.x.raw().abs() <= radius.raw() && delta.z.raw().abs() <= radius.raw()
+}
+
 // ---------------------------------------------------------------------------
 // What a target asks for
 // ---------------------------------------------------------------------------
@@ -569,6 +587,87 @@ impl Why {
     }
 }
 
+/// **What to say after a part goes wrong**, one table for every course: the
+/// instruction names the move *that part* needs, in the class's own words,
+/// and says nothing the game does not do. Keyed by course slug, part and why;
+/// what is not here gets [`says_after`]'s plain default. `crates/sim/tests/
+/// targets.rs` holds every part with a fall line to an entry of its own that
+/// names no other class's move.
+const SAYS_AFTER: [(&str, u8, Why, &str); 8] = [
+    (
+        "crossing",
+        1,
+        Why::Fell,
+        "You touched the ground. Use a spear jump to cross the gap.",
+    ),
+    (
+        "ride",
+        1,
+        Why::Fell,
+        "You fell. Run, then press Space and the right button together to fly across the gap.",
+    ),
+    (
+        "climb",
+        1,
+        Why::Fell,
+        "You fell. Sweep the top with the right button so it bleeds, then raise a spike from it with the middle button.",
+    ),
+    (
+        "span",
+        1,
+        Why::Fell,
+        "You fell. Jump, then hold the middle button to ride the chain across the gap.",
+    ),
+    (
+        "zip",
+        0,
+        Why::Fell,
+        "You fell. Hold the right button to cast the scythe at the far top, tap the left button to zip, then press Space as you arrive.",
+    ),
+    (
+        "chain_jump",
+        1,
+        Why::Fell,
+        "You fell. Hold the middle button to ride the chain, then press Space as you arrive.",
+    ),
+    (
+        "dash_jump",
+        2,
+        Why::Slow,
+        "You ran out of time. Dash to your shadow and press Space as you arrive.",
+    ),
+    (
+        "structure",
+        0,
+        Why::Slow,
+        "The stones were not high enough. Raise two stones, then press Space as they rise.",
+    ),
+];
+
+/// The words for `why` after part `part` of the course `slug`.
+pub fn says_after(slug: &str, part: u8, why: Why) -> &'static str {
+    SAYS_AFTER
+        .iter()
+        .find(|(s, p, w, _)| *s == slug && *p == part && *w == why)
+        .map(|e| e.3)
+        .unwrap_or(match why {
+            Why::Slow => {
+                "You ran out of time for this part. Keep hitting, and do not stop between blows."
+            }
+            Why::Wrong => {
+                "You hit the crossed target. Break only the others, and leave it standing."
+            }
+            Why::Fell => "You touched the ground. Cross the gap with the move the bar shows.",
+        })
+}
+
+/// Is there a table entry of its own for this?
+pub fn has_own_says(slug: &str, part: u8, why: Why) -> bool {
+    SAYS_AFTER
+        .iter()
+        .any(|(s, p, w, _)| *s == slug && *p == part && *w == why)
+}
+
 /// **One section of a course**: the targets of the wave with its number.
 #[derive(Clone, Copy, Debug)]
 pub struct Section {
@@ -866,6 +965,30 @@ pub struct Standing {
 }
 
 impl World {
+    /// **A free arrival at the hunters' camp**: Harrowgate is the first
+    /// encounter's field, not a target course. Keep the yard's course word
+    /// from `hunt_in`, but leave no targets or active clock on this trip.
+    pub(crate) fn stand_harrowgate(&mut self, classes: [Class; MAX_PLAYERS]) {
+        let kits = self.players.map(|player| player.kit);
+        self.clear_the_yard();
+        self.pack = None;
+        self.critters = crate::critter::Critters::NONE;
+        self.course = [crate::course::Run::default(); MAX_PLAYERS];
+        self.phase = Phase::Fighting;
+        let origin = self.map_origin();
+        let spot = crate::harrow::ARRIVAL;
+        let base = V3::new(cm(spot.x), Fx::ZERO, cm(spot.z)).sub(origin);
+        for (i, class) in classes.into_iter().enumerate() {
+            // Each seat takes one arrival radius along the camp's road. The
+            // spot's own tolerance sets the spacing; no separate scale does.
+            let aside = cm(spot.radius).mul(Fx::from_int(i as i32));
+            let at = base.add(V3::new(Fx::ZERO, Fx::ZERO, aside));
+            self.stand_fresh(i, class, at, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
+            self.players[i].kit = kits[i];
+        }
+        self.park_absent();
+    }
+
     /// **A yard with course `number` standing in it**, its runner on the
     /// mark: what `--course` starts.
     pub fn yard<const N: usize>(classes: [Class; N], number: usize) -> World {
@@ -911,6 +1034,7 @@ impl World {
     /// every fighter fresh, everything anybody had out taken back, the
     /// targets whole, the clock at nought. The frame counter goes on.
     pub(crate) fn stand_course(&mut self, number: usize, runner: usize) {
+        let kits = self.players.map(|player| player.kit);
         let number = number % COURSES.len();
         let course = course(number);
         let runner = runner.min(MAX_PLAYERS - 1);
@@ -928,6 +1052,7 @@ impl World {
                 let class = self.players[i].class;
                 self.stand_fresh(i, class, mark.at.add(aside), mark.facing);
             }
+            self.players[i].kit = kits[i];
         }
         let mut pack = Pack::new(PACK_OF, V3::ZERO);
         pack.mood = pack::mood::CALM;
@@ -1086,26 +1211,87 @@ impl World {
     /// watcher's only when no run is under way, and it makes them the runner.
     pub(crate) fn hear_the_yard(&mut self, wire: &mut [Input; MAX_PLAYERS]) {
         let Some(now) = self.standing_course() else {
+            // The existing course words are also the small, local lesson at
+            // Harrowgate: X at the teacher starts this fighter's first course.
+            // This is deliberately scoped to the camp and its teacher, so a
+            // course word sent in another place has no new meaning.
+            for (i, input) in wire.iter_mut().enumerate() {
+                if !self.is_present(i)
+                    || input.travel.destination() != Some(Destination::Course(CourseWord::Next))
+                {
+                    continue;
+                }
+                if !near_teacher(self, i) {
+                    continue;
+                }
+                let class = self.players[i].class;
+                if let Some(number) = COURSES.iter().position(|course| course.class == class) {
+                    input.travel = Travel::NONE;
+                    self.stand_course(number, i);
+                    // The first hunt is paused while the lesson is under way;
+                    // its creatures and state stay in the world for the return.
+                    self.bred.on = false;
+                }
+                return;
+            }
             return;
         };
         let under_way = now.started && now.time.is_none();
         let n = COURSES.len();
+        let story_courses = self.harrow_hunt_laid();
+        let first_for_class = || {
+            COURSES
+                .iter()
+                .position(|course| course.class == now.course.class)
+        };
+        let previous_for_class = || {
+            COURSES[..now.number]
+                .iter()
+                .rposition(|course| course.class == now.course.class)
+        };
+        let next_for_class = || {
+            COURSES
+                .iter()
+                .enumerate()
+                .skip(now.number + 1)
+                .find_map(|(i, course)| (course.class == now.course.class).then_some(i))
+                .or_else(first_for_class)
+        };
         let mut asked = None;
         for (i, input) in wire.iter_mut().enumerate() {
-            let number = match input.travel.destination() {
+            let destination = input.travel.destination();
+            let number = match destination {
                 Some(Destination::Restart) => now.number,
                 Some(Destination::Course(CourseWord::Again)) => now.number,
+                Some(Destination::Course(CourseWord::Next)) if story_courses => {
+                    next_for_class().unwrap_or(now.number)
+                }
+                Some(Destination::Course(CourseWord::Previous)) if story_courses => {
+                    previous_for_class().unwrap_or(now.number)
+                }
                 Some(Destination::Course(CourseWord::Next)) => (now.number + 1) % n,
                 Some(Destination::Course(CourseWord::Previous)) => (now.number + n - 1) % n,
                 _ => continue,
             };
             input.travel = Travel::NONE;
             if asked.is_none() && self.is_present(i) && (i == now.runner || !under_way) {
-                asked = Some((number, i));
+                asked = Some((number, i, destination));
             }
         }
-        if let Some((number, runner)) = asked {
-            self.stand_course(number, runner);
+        if let Some((number, runner, destination)) = asked {
+            if self.harrow_hunt_laid()
+                && first_for_class() == Some(now.number)
+                && destination == Some(Destination::Course(CourseWord::Previous))
+            {
+                let mut classes = [Class::Recruit; MAX_PLAYERS];
+                for (i, player) in self.players.iter().enumerate() {
+                    classes[i] = player.class;
+                }
+                self.bred.on = true;
+                self.stand_harrowgate(classes);
+            } else {
+                self.stand_course(number, runner);
+            }
         }
     }
 

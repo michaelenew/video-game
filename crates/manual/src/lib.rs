@@ -638,6 +638,10 @@ pub const SECTIONS: &[Section] = &[
                 "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
+                "--first-hunt, ?first-hunt",
+                "Start the first small hunt: just out of the town's east gate, with one small animal lying on the meadow over the river, ahead and to the right. Its only attack is a flash of light, told for about a second.",
+            ),
+            e(
                 "--underfall, ?underfall",
                 "Start on the Underfall's own map instead of the valley's: the sunken forest under the falls, with its creatures.",
             ),
@@ -842,7 +846,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "X",
-                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand.",
+                "Take the nearest piece of the wreck in reach. A piece for a slot already full sets down what was in it, where you stand. Standing before one of the five hunters at the top of the climb, it chooses their class instead: once to ask, once more to confirm; walking away cancels.",
+            ),
+            e(
+                "The camp at the top",
+                "Where the climb comes out, a relief party waits by a small fire: a captain in a pale coat, who speaks as you come near (walk on whenever you like), and five hunters, one for each class. Walk up to one to hear their line; X, then X again, and you are that class. The Bulwark is not offered.",
             ),
             e(
                 "Z",
@@ -1028,6 +1036,10 @@ pub const SECTIONS: &[Section] = &[
                 "The game told in prose: a scripted run of a challenge course (the class's nth course, or a course's own name) replayed and narrated as a short scene, each sentence carrying its measured cause -- metres from the fighter, how far a blow's volume ended from the middle of what it struck, where and how big the target sat on the fighter's own screen (a speck under --px pixels, small under 3 % of the height), the time a move and a pause took, the freeze, the number and the sound. Each beat is one sentence in three clauses in order: the verbs as a story (each stretch of the run set beside the quickest verb on the class's sheet, and which beat of its verb's development it is), the picture (what is under and around her, and the target's place and size on the screen, and how long it was in clear view before the press) and the world (what the place forces, what answered). The default is short, and its last line counts its tokens; --detail tells every blow, every figure and the sheet's own lines. --no-space, --no-screen, --no-time, --no-world turn a reader off; --no-development, --no-safety, --no-plan, --no-help turn off the verb's development beat, how long she could stand still, what was on screen before the press, and what the game did for her (the jump and wall-jump buffers and ledge catches); --run-by script|bot|first-attempt says whose run it is (a tape from hunt::course is a script, any other unknown); --seat N whose camera (from 1); --screen-size WxH (1280x760); --save FILE keeps the tape. docs/design/exploration/0047_the_game_told_in_prose.md.",
             ),
             e(
+                "cargo run --release -p tell -- first-hour",
+                "Stage the summit-to-first-quarry live observer: verify the accepted class choice, Harrowgate travel, and a control walk to the quarry's warning. It starts at the summit hunter and does not cover the climb or camp approach. docs/context/first-hour.md.",
+            ),
+            e(
                 "cargo run --release -p tell -- run <tape-file>",
                 "Narrate a saved replay the same way (the flags of `tell course`).",
             ),
@@ -1038,6 +1050,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "cargo run --release -p tell -- why <class|course> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE",
                 "Why a course run failed, in one sentence, and the one change that would have fixed it. A failed run is one the course sent back to a checkpoint (a fall, the wrong target, a section's clock) or that ended unfinished. The cause is read from the simulation: too early, too late, too short (the ledge's gap read through the terrain), wrong direction (aim against the target's bearing) or ran out of time (the seconds lost, against the verb sheet). The fix is a counterfactual: the failing attempt is replayed from its checkpoint with one press moved up to 30 frames, held up to 24 longer, or the aim turned, and the smallest change that gets past the failure is told, with the window of shifts that work, the seconds repeated and how much of it was easy ground. --shift makes a handmade failure by moving every press of a button. The narrator ends a failed course run with the same lines. No pass marks.",
+            ),
+            e(
+                "cargo run --release -p tell -- fair <class|course> [--skill good|beginner] | fair --all-mechanic",
+                "Fair and punishing as numbers, for the six mechanic courses (Champion crossing, Dual mage span and chain_jump, Blood mage zip, Shadow Reaver dash_jump, Elementalist structure), one row per course and source (the good run, handmade jump-shifted tapes of it, the beginner run): the failures, how many have a cause and a fix named by `tell why`, the redo seconds per failure (mean, median, worst), the longest wait to the next attempt, and the narrowest timing window found in frames. No pass marks. What it cannot measure: docs/world/ops/fair-and-punishing-2026-12-28.md.",
+            ),
+            e(
+                "cargo run --release -p tell -- sheet --out FILE",
+                "The owner's rating sheet: ten stretches of narration (five course runs, three cuts of the Underfall walk, two stand-ins for First-hunt openings, which `tell` cannot narrate yet), each under 300 words and cut at a beat boundary, each followed by `How did this feel (1 to 5): _` and `Why, in a few words: _`, and a block marked FOR THE RIG with the narrator's known answers. The owner's numbers are set beside the readers'. Nothing is reworded for the sheet. The generated one: docs/world/ops/owner-rating-sheet-2026-12-28.md.",
             ),
             e(
                 "cargo run --release -p tell -- verbs <class>",
@@ -1247,6 +1267,10 @@ pub const SECTIONS: &[Section] = &[
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
+                "python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N] [--columns N] [--width PX]",
+                "Make a timestamped chronological sheet from an existing GIF or video. Frame ranges are zero-based and end-exclusive; --every samples within the range. GIF timestamps use cumulative encoded delays, while videos use ffprobe presentation timestamps and ffmpeg for selected, resized frames. docs/context/operations.md.",
+            ),
+            e(
                 "./scripts/p2p-localhost.sh",
                 "Two game windows playing each other locally.",
             ),
@@ -1293,6 +1317,14 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/bake-bred.sh [rows|all]",
                 "Grow the Underfall's bred creatures' bodies and write them to crates/game/assets/bred/, a file a kind: the kinds the game ships, or the rows named, or all. Run it when a test says a kind was bred again. It sets BAKE_BRED, which the baking test reads.",
+            ),
+            e(
+                "./scripts/stand-line-up.sh out.jpg BODY...",
+                "A dev tool for judging the creature generator: stands bodies (U<row>, <seed>:<index>, F<..>) on open ground in daylight, side-on, a fighter beside each, and tiles the pictures into one numbered sheet. A body not yet baked is drawn as boxes; set BAKE_STAND (a comma list of picks, with BAKE_STAND_LEN for the length in metres) to bake the grown skin of a stood body first.",
+            ),
+            e(
+                "python3 scripts/bred-truescale.py",
+                "One sheet of side silhouettes of the generator's bodies at true scale with a 1.8 m person in every cell, read from `breedcheck truescale`. A dev tool for judging size.",
             ),
             e(
                 "scripts\\play-windows.cmd [args]",
@@ -1514,7 +1546,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "SHOT_NOVICE=X@60,HURT@100:30,Z@150",
-                "With --novice, press the Novice's X (take) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
+                "With --novice, press the Novice's X (take; before a hunter at the top, ask and then confirm) and Z (salve) at those simulation frames, set player one's health to the number after the colon (HURT), or stand player one a metre off the nth piece lying about (NEAR@5:4 is the fifth, facing it -- the wreck is laid on the first frames, so give it a frame after 1): a capture of a take and a salve without a person at the keys. SHOT_NOVICE=NEAR@5:4,X@600,HURT@800:30,Z@900 DEMO=1 SHOT_PRESS=_:99999 SHOT_RENDER=150,200,270. A capture hook only; the simulation does not read it.",
             ),
             e(
                 "SHOT_MEAL=GIVE@120:16,FEED@300:16",

@@ -1,0 +1,45 @@
+# First hour and the next playable build
+
+The owner, 2026-12-28: “I want to make sure we aren't dropping anything. There was morph work, continuity work (trees poking through), initial cutscene work, the monster under the underfall, and a few other streams to complete the first hour. Your gameplay plan is fine, but I want those, the cutscene finished, a character builder, and first pass abilities once the gameplay is in good enough shape I can have others try it”
+
+## First handoff to other players
+
+The immediate question is whether somebody can discover the route and enjoy a hunt without
+developer help. The coordinator's proposed check is a fresh start in the actual build. Climb
+out as the Recruit, choose any class, find the teacher, try a lesson, leave it, find the
+quarry, read the warning, survive an opening, fail and retry, then finish the hunt.
+Check that the companion and kit survive the trip. Record where a player stops or needs help.
+
+The tests cover portions of this. [The route](../first-hour.md) has a staged summit start
+in `tell first-hour`. It walks to the warning. It skips the climb, menu discovery and the kill.
+Use `tell walk underfall`, `tell course`, the [visual review tool](../operations.md) and a
+blind playtest together. A passing simulation alone does not establish readiness or an hour of play.
+Check loss of progress on leaving the game before asking someone to invest an hour.
+
+## Committed work once the route is ready to share
+
+The earlier pause on the opening and character selection no longer means to omit them.
+The rows below can proceed together where dependencies allow. Keep a row until its result
+is visible to players and verified in the joined game.
+
+| Lead | Reuse | What finishes the work |
+| --- | --- | --- |
+| Companion and camera | [Morph in Play](../../world/systems/morph-in-play.md), `game/src/meal.rs` | Wire the unused `pull_in_request` into the camera. Diagnose the missing fifth meal. Film the feedings in dusk, verify each body change reads without callout text and control returns cleanly. Preserve the companion through training and hunting. |
+| Underfall and world art | [Bowl, Shelf and pass](../intent/late-december.md), [Underfall](../places/underfall.md) | Connect the giant trunks and roots below to the woods above. Check the ceiling from both sides for missing trees and unintended clipping. Match broken rock and Shelf scars to the monster's collapse of the pass. |
+| World simulation | [Burrowing quarry and ground breakage](../first-hour/intro-scene.md) | During ordinary traversal, let the player see and feel the monster travel beneath the ground and carve moving hills. Check footing, routes, camera and replay through the disturbance. The fixed fracture demo and the separate Harrowgate hunt do not cover this. |
+| Opening scene | [Script, staging, and existing fight](../first-hour/intro-scene.md) | Port the scripted fight against current simulation rules. Direct the camera and dialogue, show the attack and collapse, and hand control to the Recruit in the same place. Ask a new viewer who they are, what attacked, who sent them and why they would go on. |
+| Character builder | [Front door §5](../../world/front-door/README.md), existing class models and Recruit progression | Give players a way to create, preview, keep and select characters. Verify separate saves, reload and the waterfall choice. Exact customization options are open. The art build scripts alone do not supply this experience. |
+| Abilities and combat | [Class designs](../classes.md), [ability layer](../../design/exploration/0041_the_ability_layer.md), five prototype moves | Make the first abilities earnable and usable in ordinary play. Decide inputs, costs and unlocks. Exercise counters and balance in PvP and show the same moves in the opening. Keep basic class actions useful. |
+
+## Carry forward alongside the main route
+
+- [Training](../first-hour/courses.md) needs human difficulty and hint checks. Medals are feedback.
+  Verify the remaining tutorial coverage, retry messages and screen occlusion at actual play speed.
+- [First hunt](../creatures/first-hunt.md) needs comparison across classes, clear openings,
+  recoverable defeat and a readable victory. The next activity after the hunt remains undecided.
+- [Creatures](../creatures.md) still need coordinated packs of related individuals, a replenishing
+  population, and a decision on the drift between generated tables and saved skins.
+- [Feedback](../intent/late-december.md) includes visible contact on surfaces beyond water.
+  Retain the [camera and performance backlog](../roadmap.md), including the waterfall slowdown.
+- [Playtest calibration](../intent/feel-and-fun.md) still needs owner ratings, blind readings,
+  and comparison of on-screen evidence with what the prose claims.

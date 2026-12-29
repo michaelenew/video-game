@@ -81,7 +81,7 @@ const ADVANCE_BUDGET_NS: u128 = FRAME_NS / 48;
 /// KiB. **Twenty-six for eight fighter slots** (2026-10-26, the owner's
 /// call: exploration 0029, eight to a fight): 2,608 bytes of four more
 /// fighters, the pools they fill held at four fighters' worth.
-const SNAPSHOT_CAP: usize = 26 * 1024;
+const SNAPSHOT_CAP: usize = 27 * 1024;
 
 /// Frames per timed run. Ten seconds of play, so a move's whole lifecycle --
 /// startup, active, recovery, and whatever it leaves on the field -- is inside
@@ -1365,4 +1365,135 @@ fn every_frame_everywhere() {
         all.iter().filter(|&&x| x > 250_000).count(),
         all.iter().filter(|&&x| x > ADVANCE_BUDGET_NS).count(),
     );
+}
+
+/// **What one save costs against one `advance`** (ignored: a reading, not a
+/// guard). A rollback today is a load, then for every frame re-run an
+/// `advance` AND a save (clone + checksum, `net::ggrs_glue`). GGRS's sparse
+/// saving would keep only the last confirmed frame and re-run `advance`
+/// alone from it. This prints the median and the p99 of each part, quiet (a
+/// hunt) and crowded (the Underfall's crowded homes), and a rollback of 4,
+/// 8 and 12 frames both ways.
+///
+/// `cargo test --release -p sim --test budget what_a_save_costs -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn what_a_save_costs() {
+    fn pct(v: &mut [u128], p: usize) -> u128 {
+        v.sort_unstable();
+        v[(v.len() - 1) * p / 100]
+    }
+    let mut cases: Vec<(String, World, Vec<[Input; 2]>)> = vec![(
+        "quiet: hunt, Shadow Reaver".into(),
+        World::hunt([Class::ShadowReaver; 2]),
+        input_script(FRAMES),
+    )];
+    for home in CROWDED_HOMES {
+        let (x, z) = sim::breed::homes::home(home);
+        cases.push((
+            format!("crowded: Underfall home {home}, Dual mage"),
+            stood_at(
+                Class::DualMage,
+                sim::arena::ArenaId::UNDERFALL,
+                x * 100 + 800,
+                z * 100,
+                None,
+            ),
+            input_script(FRAMES),
+        ));
+    }
+    for (name, start, script) in cases {
+        let (mut adv, mut clone, mut sum, mut load) = (vec![], vec![], vec![], vec![]);
+        for _ in 0..3 {
+            let mut w = start.clone();
+            for inputs in &script {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                adv.push(t.elapsed_ns());
+                let t = frame_clock::now();
+                let s = std::hint::black_box(w.clone());
+                clone.push(t.elapsed_ns());
+                let t = frame_clock::now();
+                std::hint::black_box(w.checksum());
+                sum.push(t.elapsed_ns());
+                let t = frame_clock::now();
+                std::hint::black_box(s);
+                load.push(t.elapsed_ns());
+            }
+        }
+        let a = pct(&mut adv.clone(), 50);
+        let c = pct(&mut clone.clone(), 50);
+        let k = pct(&mut sum.clone(), 50);
+        let l = pct(&mut load.clone(), 50);
+        println!(
+            "{name}: advance p50 {a} p99 {} | clone p50 {c} p99 {} | checksum p50 {k} p99 {} | load (clone+move) p50 {l}",
+            pct(&mut adv, 99),
+            pct(&mut clone, 99),
+            pct(&mut sum, 99)
+        );
+        let save = c + k;
+        for n in [4u128, 8, 12] {
+            let now = l + n * (a + save);
+            let sparse = l + n * a;
+            println!(
+                "   rollback of {n:2}: now {now} ns, sparse {sparse} ns ({}% of now); one save is {}% of one advance",
+                sparse * 100 / now.max(1),
+                save * 100 / a.max(1)
+            );
+        }
+    }
+    println!(
+        "frame {FRAME_NS} ns; one rollback burst gets {} ns",
+        FRAME_NS / 4
+    );
+}
+
+/// **What awake bred animals cost**, one at a time (ignored: a reading). Stands
+/// a Dual mage at each Underfall home, counts the records awake after a second,
+/// and times `advance` there; the pool is one record per KIND, so "more awake"
+/// means more kinds near a fighter at once.
+///
+/// `cargo test --release -p sim --test budget what_awake_animals_cost -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn what_awake_animals_cost() {
+    let script = input_script(FRAMES);
+    let mut rows: Vec<(usize, usize, u128, u128, usize)> = vec![];
+    for home in 0..sim::breed::world::KINDS {
+        let (x, z) = sim::breed::homes::home(home);
+        let start = stood_at(
+            Class::DualMage,
+            sim::arena::ArenaId::UNDERFALL,
+            x * 100 + 800,
+            z * 100,
+            None,
+        );
+        let mut best = vec![u128::MAX; script.len()];
+        let mut awake = 0;
+        for _ in 0..2 {
+            let mut w = start.clone();
+            for (i, (q, inputs)) in best.iter_mut().zip(&script).enumerate() {
+                let t = frame_clock::now();
+                w.advance(*inputs);
+                *q = (*q).min(t.elapsed_ns());
+                if i == 120 {
+                    awake = (0..sim::breed::world::KINDS)
+                        .filter(|&k| w.bred.slot_of(k).is_some())
+                        .count();
+                }
+            }
+        }
+        best.sort_unstable();
+        rows.push((
+            home,
+            awake,
+            best[best.len() / 2],
+            best[(best.len() - 1) * 99 / 100],
+            0,
+        ));
+    }
+    for (home, awake, p50, p99, _) in &rows {
+        println!("home {home}: awake {awake}, advance p50 {p50} p99 {p99} ns");
+    }
+    println!("budget one advance {ADVANCE_BUDGET_NS} ns");
 }

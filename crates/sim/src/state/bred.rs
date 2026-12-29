@@ -4,6 +4,7 @@
 //! the rest of the fighters' machinery rather than growing a second copy.
 
 use super::*;
+use crate::breed::homes;
 use crate::breed::senses::Subject;
 use crate::breed::world::{self, MAX_BALLS, Stepped};
 
@@ -558,6 +559,9 @@ impl World {
     /// tool does not start one: it starts the Underfall, and a creature wakes
     /// when a fighter comes within reach of its home.
     pub fn bred_hunt<const N: usize>(classes: [Class; N], kind: usize, standoff: i32) -> World {
+        if kind == homes::FIRST_HUNT {
+            return World::first_hunt_from(classes, standoff);
+        }
         assert!(
             kind < world::KINDS,
             "bred_hunt fights the Underfall's rows; row {kind} is the Wood's"
@@ -610,6 +614,103 @@ impl World {
             bred: self.bred_view(),
             arena: ground,
         }
+    }
+
+    /// **The first small hunt** (`docs/world/creatures/first-hunt.md`): the
+    /// valley, stood just out of Hearth's gate, with the animal lying on the
+    /// South Bank ([`homes::FIRST_HUNT_MARK`]). What `--first-hunt` starts.
+    pub fn first_hunt<const N: usize>(classes: [Class; N]) -> World {
+        let mut w = World::arrive(
+            classes,
+            crate::valley::Journey::default(),
+            ArenaId::MOUTH,
+            Some(0),
+            N as u8,
+        );
+        w.begin_first_hunt();
+        w
+    }
+
+    /// **Lay the first small hunt in a valley already under way**: its animal
+    /// lies on its mark, whole and not dead whatever happened to it before,
+    /// and the South Bank's gnawers are away (their hunt ended, if it was
+    /// on). Nothing happens outside the valley. A world built afresh
+    /// (`arrive`, a restart) has to be asked again.
+    pub fn begin_first_hunt(&mut self) {
+        if !self.valley.on || crate::underfall::is(self.arena) {
+            return;
+        }
+        self.keep_the_wood();
+        self.bred.first_hunt = world::FirstHunt::Laid;
+        self.bred.first_small = 0;
+        for kind in homes::FIRST_HUNT..=homes::FIRST_SMALL[2] {
+            self.bred.forget(kind, self.map_origin());
+        }
+        if self.hunting() && self.den_id() == crate::valley::ranges::SOUTH_BANK {
+            self.calm();
+        }
+    }
+
+    /// Lay the first quarry on Harrowgate's open field. The call is safe on
+    /// every frame and only succeeds in the camp's yard map.
+    pub fn begin_harrow_hunt(&mut self) -> bool {
+        if !crate::harrow::is(self.arena) {
+            return false;
+        }
+        self.keep_the_wood();
+        self.bred.on = true;
+        self.bred.first_hunt = world::FirstHunt::HarrowLaid;
+        self.bred.first_small = 0;
+        self.bred.forget(homes::FIRST_HUNT, self.map_origin());
+        for kind in homes::FIRST_SMALL {
+            self.bred.forget(kind, self.map_origin());
+        }
+        true
+    }
+
+    /// Whether the Harrowgate hunt has been laid and remains unfinished.
+    pub fn harrow_hunt_laid(&self) -> bool {
+        matches!(
+            self.bred.first_hunt,
+            world::FirstHunt::HarrowLaid | world::FirstHunt::HarrowWon
+        )
+    }
+
+    /// **Is the first hunt's animal dead?** For whoever ends the hunt: false
+    /// until the frame it dies and true from then on, so it changes once.
+    /// False in a world where the hunt is not laid, and
+    /// [`World::begin_first_hunt`] makes it false again.
+    pub fn first_hunt_won(&self) -> bool {
+        matches!(
+            self.bred.first_hunt,
+            world::FirstHunt::Won | world::FirstHunt::HarrowWon
+        )
+    }
+
+    /// The first hunt with fighter one `standoff` metres from the mark, on the
+    /// gate's side of it, facing it, and every other seat beside: what the
+    /// scripted hunter fights.
+    fn first_hunt_from<const N: usize>(classes: [Class; N], standoff: i32) -> World {
+        let mut w = World::first_hunt(classes);
+        let ground = w.terrain();
+        let home = world::home_in(homes::FIRST_HUNT, w.map_origin(), &ground);
+        let (mx, mz) = homes::FIRST_HUNT_MARK;
+        let (gx, gz) = homes::FIRST_HUNT_GATE;
+        let out = V3::new(Fx::from_int(gx - mx), Fx::ZERO, Fx::from_int(gz - mz)).normalized();
+        for (i, p) in w.players.iter_mut().enumerate().take(N.min(MAX_PLAYERS)) {
+            let back = Fx::from_int(standoff);
+            let side = V3::new(out.z.neg(), Fx::ZERO, out.x).scale(Fx::from_int(3 * i as i32));
+            let x = home.x.add(out.x.mul(back)).add(side.x);
+            let z = home.z.add(out.z.mul(back)).add(side.z);
+            let y = ground.floor_below(ground.over_the_lower(x, z));
+            p.pos = V3::new(x, y, z);
+            p.vel = V3::ZERO;
+            p.facing = V3::new(out.x.neg(), Fx::ZERO, out.z.neg());
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(crate::class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+        w
     }
 
     /// **The live dozen as a path meets them** (`aim::Scene::bred`): empty

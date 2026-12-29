@@ -41,6 +41,16 @@ fn show(f: &Fight) {
         ),
     };
     println!("  {outcome}; woke at {:?}", f.woke_at);
+    if f.kind == sim::breed::homes::FIRST_HUNT {
+        println!(
+            "  openings used {} of {} offered, longest stretch with no warning and no opening {:.1} s, guarded {:.1} s of {:.1} s",
+            f.openings,
+            f.offered,
+            f.longest_dead as f32 / 60.0,
+            f.guarded_frames as f32 / 60.0,
+            f.frames as f32 / 60.0
+        );
+    }
     println!(
         "  damage: creature {} -> {} (dealt {}), fighter {} -> {} (taken {})",
         f.creature_health.0,
@@ -221,12 +231,7 @@ fn reach(kinds: &[usize]) {
 
 fn main() {
     let class = arg("--class")
-        .and_then(|n| {
-            sim::class::ALL_CLASSES
-                .iter()
-                .copied()
-                .find(|c| c.name().to_lowercase().contains(&n.to_lowercase()))
-        })
+        .map(|n| hunt::class::named_or_exit(&n))
         .unwrap_or(sim::Class::Champion);
     let kinds: Vec<usize> = match arg("--kind") {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
@@ -272,7 +277,7 @@ fn main() {
         .map(|v| v.split(',').filter_map(|s| s.trim().parse().ok()).collect())
         .unwrap_or(vec![24]);
     for kind in kinds {
-        let row = &sim::breed::bred::TABLE[kind];
+        let row = &sim::breed::bred::TABLE[sim::breed::world::row_of(kind)];
         println!("kind {kind}: {}", row.description);
         for seed in 0..repeats {
             for &standoff in &standoffs {

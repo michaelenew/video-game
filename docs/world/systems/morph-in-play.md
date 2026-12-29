@@ -10,7 +10,39 @@ names the one new thing in at most three words (`meal::what_changed`, `morph_pop
 (the Engine seat's; no camera code was written), a full-screen vignette (refused: it would blind a mid-fight player), the
 callout anchored at the morph's screen position (it is fixed near the top of the screen), egg prose in the valley's `--range`
 manual entries (the valley's egg-and-bag mechanic is left alone). Found while building: the game drew a ball for the world's
-morph, never a creature, because `heel.rs` skipped seats with a world morph. The rest of this page is the plan as written.
+morph, never a creature, because `heel.rs` skipped seats with a world morph. 
+**Second pass, 2026-12-28 (it did not read in the dusk):** the young one now stands at least knee high (0.6 m,
+`meal::KNEE`) and is lit from inside in electric magenta (`meal::PET`, `[1.0, 0.1, 0.75]`): the Underfall is teal and
+green land, blue crystals, a periwinkle sky, gold for what can be taken, the pod's peach-coral and pale pink birds, and
+magenta is none of them and is the opposite of the grass. The ring and the column are the same magenta, bright for the 0.6 s
+of the pop; the callout is projected over the morph's head, outlined, and clamped inside the screen. Stills from the play
+camera, in [morph-in-play/](morph-in-play/): `sheet_waking_and_meals.jpg` (2x2) and `1_waking.jpg`, `2_first_meal.jpg`,
+`3_second_meal.jpg`, `4_third_meal.jpg`. **No fifth-meal still**: in three runs the feeding stopped after two or three meals
+(the morph hides or the key press is refused; not diagnosed). The Recruit's body is not in the play camera's frame in any
+still, which was not changed (no camera work).
+
+**Third pass, 2026-12-28 (the owner: "'Bigger' and 'new head' aren't reading right. Just zoom in and show the change"):**
+- **No text at a feeding**: the callout is gone. The ring and the column of light stay (magenta, `meal::PET`).
+- **The body is the change**: it wears the colour of what it ate last on every part (`keep::place_morphs`, `colours.hide`,
+  lit a little from inside), takes the grafted shape (the genome, as built), and a **magenta rim**, not magenta all over: each
+  box is drawn again a little bigger, inside out and unlit (`keep::MorphRim`, `Kit::rim`), so only its edge shows.
+- **The camera's hook, not built**: `meal::pull_in_request(meals, heels, seat) -> Option<PullIn { at, strength, frames }>`
+  is set for 72 simulation frames from the frame `meals` rises (`at` is the morph's middle as drawn, `strength` 1.0 at the pop
+  easing to 0). It is pure, draws nothing and writes no camera code: the Engine lead's camera calls it every frame and eases
+  toward `at`. Marked `allow(dead_code)` until then.
+- **Feeding was not stopping for want of trophies**: six parts are six meals (`play/tests/morph.rs`
+  `the_wrecks_parts_are_five_meals_and_a_sixth`). The film stopped after two or three because a hiding morph refused a feeding
+  "hiding, 4 m off, feed reaches 4 m" (`Kept::feed_at`), and the same refusal failed the line's join test. A hiding morph now
+  holds a spot on a leash of `HeelCover` (`tend::walk`), and `feed_at` no longer refuses for distance
+  (`tend/tests/walk.rs`).
+- **Stills of the third pass** (steep play camera, `SHOT_PITCH=-1.0`): `third_pass_sheet_closeups.jpg` (2x2 crops: waking,
+  first meal with ring and column, then the body after four meals twice) and the full frames `third_pass_full_f*.jpg`, all in
+  `morph-in-play/`. Not captured: five consecutive meals from one camera. **The fifth meal never came because the film's
+  script took only four of the six parts** (the bag read "empty" in the later frames' text); it was not a refusal in the
+  last run. The morph sits at the player's side, low in the play camera's frame, so a sheet of consecutive meals needs a
+  hook that frames it (or the Engine lead's pull-in, `meal::pull_in_request`).
+
+The rest of this page is the plan as written.
 
 # Morph: from the start, no egg, one clear step a feeding (read-only research)
 

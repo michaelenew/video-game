@@ -192,11 +192,11 @@ The owner's words are in [intent.md](../intent.md) section 5. The list reads cla
 
 | mechanic | class | course that teaches it today |
 | --- | --- | --- |
-| (a) Jump out of the dash | Reaver | `dash_jump` (ON BRANCH `origin/claude/world-systems-mechanics`): a 110-frame clock for a far post that only the dash jump beats; hint "Dash to your shadow, then jump as you arrive". On the line: none required (S in reave, tumble, shadow and gauntlet) |
-| (b) Structure jump | Elementalist (a stone raised under your feet, Space as it rises, then the double) | `structure` (ON BRANCH): one target 54 m up that only the double reaches; hint "Raise two stones, jump as they rise, then throw a gale". On the line: none. The stone script's Space + left is the earth jump, a different thing |
-| (c) The third attack held | Champion | `finisher` (ON BRANCH): the new mark `Use::Third` takes a held third link only, one post for each weapon; hint "Tap twice, then hold the sword/hammer/spear". On the line a held mark accepts a hold on any link |
-| (d) Dash to scythe: the zip | Blood mage (left tap while the head is out; right calls the head home; the kit page says so) | `zip` (ON BRANCH): a 12 m gap the zip crosses, a fall rule below it; hints "Cast the scythe, then tap the left button to zip" and "Press Space as you arrive". On the line: none |
-| (e) Jump out of the chain, and its holds | Dual mage | `chain_jump` (ON BRANCH): the jump off the ride, in its last 6 frames, to a post hung 7 m up; hint "Ride the chain, then jump as you arrive" with the Space key pale in the lead and bright while a press counts. Holds: ride M in chain and span, lance M in light and span, storm none |
+| (a) Jump out of the dash | Reaver | `dash_jump` (BUILT): a 110-frame clock for a far post that only the dash jump beats; hint "Dash to your shadow, then jump as you arrive". On the line: none required (S in reave, tumble, shadow and gauntlet) |
+| (b) Structure jump | Elementalist (a stone raised under your feet, Space as it rises, then the double) | `structure` (BUILT, rebuilt 2026-12-28): the double stone jump lands her on a tower 28 m up (the yard's tenth box, NE corner), where a broad target is struck by fire laid from the air; hint "Raise two stones, jump as they rise" (then the target's own blow hint). A stone, fissure or gale from the floor cannot do it (`crates/hunt/tests/structure_top.rs`). The stone script's Space + left is the earth jump, a different thing |
+| (c) The third attack held | Champion | `finisher` (BUILT): the new mark `Use::Third` takes a held third link only, one post for each weapon; hint "Tap twice, then hold the sword/hammer/spear". On the line a held mark accepts a hold on any link |
+| (d) Dash to scythe: the zip | Blood mage (left tap while the head is out; right calls the head home; the kit page says so) | `zip` (BUILT): a 12 m gap the zip crosses, a fall rule below it; hints "Cast the scythe, then tap the left button to zip" and "Press Space as you arrive". On the line: none |
+| (e) Jump out of the chain, and its holds | Dual mage | `chain_jump` (BUILT): the jump off the ride, in its last 6 frames, to a post hung 7 m up; hint "Ride the chain, then jump as you arrive" with the Space key a filled cap: dim grey, pale cream in the lead, solid gold with a thick border while a press counts (stills `chain_jump_tile_*.png`). Each of the five is held to its mechanic by `crates/hunt/tests/withheld.rs` (the script with the taught input withheld does not finish). Holds: ride M in chain and span, lance M in light and span, storm none |
 
 General fine points:
 
@@ -212,4 +212,4 @@ General fine points:
 ## Not verified
 
 - G entries (a target's height needs the move) are inferred from heights, not measured.
-- Ideas, not built: a line of four targets that can all be hit from the top of a structure jump (perhaps in the fastest course); a marker that shows where the 54 m target is.
+- Ideas, not built: a line of four targets that can all be hit from the top of a structure jump (perhaps in the fastest course); (the 54 m target and its marker are gone).

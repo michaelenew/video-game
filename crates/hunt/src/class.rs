@@ -1649,3 +1649,26 @@ pub(crate) fn rekey(me: &Player, plan: Input, wire: u16) -> u16 {
     let new = me.carry_yaw.add(Fx::from_raw(wire as i32));
     steer(new, dir)
 }
+
+/// **A class named on a command line**: the first whose name holds `name`,
+/// any case, or a refusal that lists every valid one. Never a quiet default:
+/// a misspelt class once ran the Champion's fights under another name.
+pub fn named(name: &str) -> Result<sim::Class, String> {
+    let lower = name.to_lowercase();
+    sim::class::ALL_CLASSES
+        .iter()
+        .copied()
+        .find(|c| c.name().to_lowercase().contains(&lower))
+        .ok_or_else(|| {
+            let all: Vec<&str> = sim::class::ALL_CLASSES.iter().map(|c| c.name()).collect();
+            format!("--class {name}: no such class; one of {}", all.join(", "))
+        })
+}
+
+/// [`named`] for a binary: says why and exits on a name that is not a class.
+pub fn named_or_exit(name: &str) -> sim::Class {
+    named(name).unwrap_or_else(|why| {
+        eprintln!("{why}");
+        std::process::exit(2);
+    })
+}

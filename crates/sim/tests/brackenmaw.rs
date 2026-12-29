@@ -381,7 +381,7 @@ fn it_turns_fast_to_its_right_and_slowly_to_its_left() {
 #[test]
 fn cost_at_the_shore_and_the_size_of_the_world() {
     let bytes = std::mem::size_of::<World>();
-    assert!(bytes <= 26 * 1024, "World is {bytes} bytes");
+    assert!(bytes <= 27 * 1024, "World is {bytes} bytes");
     let mut best = std::time::Duration::MAX;
     for _ in 0..5 {
         let mut w = underfall();
@@ -396,7 +396,7 @@ fn cost_at_the_shore_and_the_size_of_the_world() {
     }
     println!(
         "World is {bytes} bytes of {}; advance on the shore, herd + Brackenmaw: {:.1} us",
-        26 * 1024,
+        27 * 1024,
         best.as_secs_f64() * 1e6 / 600.0
     );
 }

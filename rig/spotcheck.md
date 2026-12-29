@@ -54,12 +54,25 @@ the same reader on ONE course (`prepare champion 2 --out target/spot/c2`, one `p
 
 ## The questions
 
-`exact` ones have a known answer (a name in its spellings, a count, a number within a tolerance):
-what broke a target; whether she fell into a pit; how many moves struck nothing, and which first; which target
-was fewest pixels when announced next; what the sheet names as quicker in the first slower stretch; the longest
-told pause. `split` ones are scored for agreement only and say why in `why` (taste: engaging or lackluster; a
-pause too long). A fault of a wrong exact answer is the narration's wording or the question's: read the three
-answers against `questions.json` `read`, and fix the one that misled.
+`exact` ones have a known answer (a name in its spellings, a count, a number within a tolerance), read from the
+simulation and not from the words. **The default text tells only what was unusual about a beat** (2026-12-28, the
+owner: the rig reads "very mechanical"; the bands are in `crates/tell/src/bands.rs`), so each question is asked of
+what the default text says, as follows.
+
+| Question | Lives on | Known answer |
+| --- | --- | --- |
+| Which move or effect broke target N | the head of the blow's line (`with the X`) and, for a break from outside, `broke by the X` | the move out at the blow, or `narrate::breaker` |
+| Did she fall into a pit; when | the line of the fall | `course[seat].falls` |
+| How many moves struck nothing; which first | the `struck nothing` lines | the narrator's count of misses |
+| Which target, if any, is called a speck or small | a target's `(a speck)` or `(small)` clause (the default tells size only of a target that is one) | `Facts::small`: the first target told so, or `none` |
+| **Did anything break that the move did not touch?** Name the target (for example `target 9`), or answer none | the plain sentence of a blow's beat, `Target N broke though the X did not reach it: its volume ended Y m short, ...` (or `In the same frame, target N broke too, though ...`) | `Facts::outside`: **every** target told this way; the question is `exact` and any one of them is right (`accepted` in `questions.json`), `none` when there is none. Many can qualify (champion 2: 5, 9, 8, 10, 7, 11, 6, 12, 13) |
+| What the sheet names as quicker in the first slower stretch | the `(sheet: X, ...)` clause, told only where something was quicker | the first stretch the short form told as slower |
+| The longest told pause | `They then walked/stood N s` (told only when longer than the course's median pause, or 1 s with fewer than 3) or the folded `the longest N s` | the longest pause the narration tells |
+
+The old question "which target had the fewest pixels" read a pixel count the default no longer tells; it became the
+speck-or-small question above. `split` ones are scored for agreement only and say why in `why` (taste: engaging or
+lackluster; a pause too long). A fault of a wrong exact answer is the narration's wording or the question's: read the
+three answers against `questions.json` `read`, and fix the one that misled.
 
 ## What agree and correct mean (2026-12-28)
 
@@ -70,7 +83,7 @@ ring", "The Plunge (via its shadow ring)" and "The shadow ring (the Plunge's sha
 `["plunge", "shadow ring"]`, and "walking, 0.3 s, 0.2 s less" is correct and agrees with "walking". An answer that
 maps to no accepted answer agrees only if equal after normalising. A split question is scored for agreement only,
 and agree there means equal after normalising ("Engaging" and "engaging" agree; "lackluster" differs). The score
-prints, per exact question, the accepted answers each reader matched, and the number right per reader. Q6 asks for
+prints, per exact question, the accepted answers each reader matched, and the number right per reader. The sheet question asks for
 just X: the words after `sheet:` up to the first comma.
 
 ## Cost

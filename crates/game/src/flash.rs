@@ -27,6 +27,9 @@ pub enum Phase {
     /// The burst, so many frames old.
     Burst(usize),
     Dull,
+    /// The first hunt's animal spent: nought, dark and slack, to one, its
+    /// colour back.
+    Spent(f32),
 }
 
 /// What the creature in this record is doing with its light, if it has one.
@@ -37,10 +40,11 @@ pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
     if world::genome_of(l.kind as usize).organ.magic != Magic::Light {
         return None;
     }
+    let spent = world::spent_cue(l).map(|s| Phase::Spent(1.0 - view::wild::slackness(s).0));
     let ground = w.terrain();
     let cue = |l: &Live| world::light_cue(l, w.frame as i32, w.map_origin(), &ground);
     let Some(now) = cue(l) else {
-        return world::light_spent(l).then_some(Phase::Dull);
+        return spent.or_else(|| world::light_spent(l).then_some(Phase::Dull));
     };
     if now.live || now.spent {
         // How long since it went off: ask what it was doing just before.
@@ -51,7 +55,7 @@ pub fn phase(w: &sim::World, l: &Live) -> Option<Phase> {
                 return Some(Phase::Burst(back));
             }
         }
-        return Some(Phase::Dull);
+        return spent.or(Some(Phase::Dull));
     }
     Some(Phase::Gathering(
         now.progress.to_f32_for_render().clamp(0.0, 1.0),
@@ -64,6 +68,7 @@ fn swell(phase: Phase) -> f32 {
         Phase::Gathering(p) => flash::swell(p),
         Phase::Burst(_) => flash::FULL,
         Phase::Dull => 0.95,
+        Phase::Spent(back) => 0.7 + 0.3 * back,
     }
 }
 
@@ -85,6 +90,8 @@ pub fn body_dim(w: &sim::World, l: &Live) -> Option<f32> {
         Phase::Gathering(p) => Some(flash::body(p)),
         Phase::Burst(_) => Some(flash::BODY_DIM),
         Phase::Dull => None,
+        // The whole body greys with it.
+        Phase::Spent(back) => Some(0.45 + 0.55 * back),
     }
 }
 
@@ -295,6 +302,7 @@ pub fn draw(
         let phase = w.bred.on.then(|| phase(w, l)).flatten()?;
         let mut boxes = [blank; MAX_PARTS];
         let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
+        view::wild::spent(l, &mut boxes[..n]);
         let b = boxes[..n].iter().find(|b| b.name.starts_with("gland"))?;
         let (turn, size) = crate::wild::placed(b);
         let burst = world::light_cue(l, w.frame as i32, origin, &ground)
@@ -315,6 +323,9 @@ pub fn draw(
             Phase::Gathering(p) => flash::colour(p),
             Phase::Burst(_) => flash::WHITE,
             Phase::Dull => flash::DULL,
+            Phase::Spent(back) => std::array::from_fn(|k| {
+                flash::DULL[k] * 0.55 + (flash::YELLOW[k] - flash::DULL[k] * 0.55) * back
+            }),
         });
         // Looked at before it is taken mutably, so an unchanged gland is not
         // sent to the card again.
@@ -347,7 +358,7 @@ pub fn draw(
                     let r = match d.phase {
                         Phase::Gathering(p) => flash::halo(p, across)?,
                         Phase::Burst(age) => flash::halo(1.0, across)? * (1.0 - 0.1 * age as f32),
-                        Phase::Dull => return None,
+                        Phase::Dull | Phase::Spent(_) => return None,
                     };
                     Some(Transform::from_translation(centre).with_scale(Vec3::splat(r)))
                 }
@@ -383,7 +394,7 @@ pub fn draw(
                     let share = match d.phase {
                         Phase::Gathering(p) => flash::ring(p)?,
                         Phase::Burst(_) => 1.0,
-                        Phase::Dull => return None,
+                        Phase::Dull | Phase::Spent(_) => return None,
                     };
                     let r = d.burst.1 * share;
                     let step = std::f32::consts::TAU / DASHES as f32;

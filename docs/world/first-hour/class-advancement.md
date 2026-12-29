@@ -89,7 +89,7 @@ commit 1). No byte is added to the snapshot.
    first row. The table is shaped `from class, to class, where, keeps`, so a subclass is one more row.
    **It is the only place a class change is allowed from:** Tab rotation in dev, the wire's `Become` and the fire
    all go through `World::advance`, or are stated as developer tools. Medium.
-4. **Land the class choice** (branch `claude/world-systems-choice`) on it: merge the line, gate it, carry the
+4. **Land the class choice** BUILT 2026-12-28 on `claude/world-systems-camp` (the branch merged onto the table: `Where::Hunter`, the five Recruit rows there; the captain's hail waits `camp::BREATH` frames of the view or until the recruit is within `camp::PAST` m of him, whichever is first; the hunters' lines are plain descriptions; no saving between sessions). Was: (branch `claude/world-systems-choice`) on it: merge the line, gate it, carry the
    chosen class into the camp, the courses and the hunt (the camp's start, `front.rs` courses by class). Saving
    the chosen class (`records.rs` holds none today) is a separate step, left out unless asked. Medium; the
    branch has never been through the gate.

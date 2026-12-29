@@ -26,6 +26,10 @@ of the boxes. Back to [creatures](../creatures.md).
 - About 0.7 MB a file for the browser. Some kinds were left out because the skin looks as their boxes do
   ([look.md](../../world/status/look.md), offer 17; [PLAN](../../world/look18/grown/PLAN.md); pictures in
   `docs/world/look18/grown/`, `docs/world/look19/grown/`).
+- **Frill collar** (ON BRANCH claude/world-first-hunt): a frilled body that wears flesh by the gene or on the stand path
+  keeps its frill as a whole collar (`flesh::collar_plate`, `flesh::collared`) stood above the skull by `BredCollarRise`,
+  tipped back `BredCollarLean`, on a head `BredHeadHeavy` times the plan's, with fangs (`BredFang`). The skin does not
+  smooth a collar away (drawn height 1.04 times the box's); how a part shows depends on where its box sits.
 
 ## Boxes and colour (every other body)
 

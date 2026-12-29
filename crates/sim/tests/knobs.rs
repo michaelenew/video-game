@@ -70,6 +70,10 @@ const LEVEL_DATA: &[&str] = &[
     "targetcourses.rs",
     // The yard they are run in is an arena table like any other.
     "yard.rs",
+    // **The dev stand's table** (`breed/stand.rs`, `scripts/stand-line-up.sh`): eighteen
+    // genomes the generator bred, written by `breedcheck truescale picks` as data -- genes
+    // of bodies, not tuning numbers; every one of them is judged by looking at its picture.
+    "stand.rs",
     // **The one-minute climb** (`underfall/seam.rs`): where its rests and
     // slabs stand, how big and how high, in centimetres of the map -- level
     // data, walked by `tests/underfall_seam.rs`. Its feel numbers are knobs.
@@ -164,6 +168,14 @@ const LEVEL_DATA: &[&str] = &[
     // proportions of the slab, judged by `tests/generate.rs` and the sheets.
     "shape.rs",
     "bred.rs",
+    // The first hunt's quarry's genome (`first_hunt.rs`): a creature's genes as the
+    // generator drew them (seed 33:5), data like a baked row, judged by looking.
+    "first_hunt.rs",
+    // The surface search and its baked table (`docs/world/creatures/generator/surface.md`):
+    // the threat's weights and floor are constants of an offline search like
+    // `habitat.rs`'s, judged by `tests/surface.rs` and by looking.
+    "surface.rs",
+    "bred_surface.rs",
     // **The ecology run** (`ecology*.rs`, the `ecology` bin,
     // `docs/world/creatures/generator/ecology.md`): the food web's rules, the
     // population model's rates and the baked placement are creature and place
@@ -311,6 +323,14 @@ const LEVEL_DATA: &[&str] = &[
 /// Magnitudes that are deliberately not knobs. The reason is the point: an
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
+    (
+        "pub const EARSHOT: i32 = 35",
+        "how far off the relief captain is still heard, metres: a mark of the camp's layout, like every number in `underfall/camp.rs` (the Underfall lead's real camp replaces them); not a feel number",
+    ),
+    (
+        "pub const PAST: i32 = 10",
+        "how near the captain a recruit may walk before he hails without the breath, metres: a mark of the camp's layout, as above; the breath's length is the frames beside it",
+    ),
     (
         "if edge.raw() > Fx::ratio(1, 20).raw() {",
         "an epsilon in `camera::let_out_share`: a twentieth of a metre of room under the eye is none; not a feel number",

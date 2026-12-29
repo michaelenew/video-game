@@ -195,3 +195,24 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
         "the caster is within a third of the melee class's seconds: {seen:?}"
     );
 }
+
+/// **Five parts are five meals** (the owner's film stopped after two or three:
+/// a morph that hid refused a feeding "4 m off, feed reaches 4 m"). Every part
+/// of the wreck but the egg's old place is a trophy now, and every one is eaten.
+#[test]
+fn the_wrecks_parts_are_five_meals_and_a_sixth() {
+    let mut s = Session::new();
+    s.run("start underfall morph champion; look 116; step 10");
+    walk(&mut s, &[(-35.0, 78.0)]);
+    walk(&mut s, &ROUND[..6]);
+    let bag = s.run("bag");
+    let mut said = Vec::new();
+    for _ in 0..6 {
+        said.push(s.run("feed 1"));
+    }
+    let morph = s.run("morph");
+    assert!(
+        morph.contains("6 meals"),
+        "bag was {bag}; feeds said {said:#?}; {morph}"
+    );
+}

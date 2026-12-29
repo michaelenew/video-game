@@ -44,15 +44,14 @@ use sim::math::{V3, atan2_turns, wrap_turns};
 use sim::replay::{Tape, Unfed};
 use sim::state::{MAX_PLAYERS, World};
 
+use crate::bands;
 use crate::narrate::Options;
 use crate::screen::{self, Camera};
 
 /// Frames between looks: half a second.
 pub const SAMPLE: u32 = 30;
 /// Seconds with nothing new, over which a stretch is a long empty one.
-pub const EMPTY: f32 = 10.0;
-/// Seconds out of view after which a landmark's return is new again.
-pub const ABSENT: f32 = 10.0;
+pub const EMPTY: f32 = bands::EMPTY;
 /// A body further than this (metres, flat) is not asked about.
 const NOTICE: f32 = 150.0;
 /// A kind of creature is first in view when it is this near (a speck beyond).
@@ -98,6 +97,37 @@ struct Body {
     alert: bool,
     /// What it shows, in words.
     shows: &'static str,
+    /// Its length and height, metres, where the simulation has them.
+    size: Option<(f32, f32)>,
+    /// What its kind does about what it senses, where the simulation says.
+    role: Role,
+}
+
+/// What a creature's kind does, from the genome's behaviour genes (never a
+/// feeling). `Unknown` is every creature whose kind the simulation does not
+/// describe that way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role {
+    Unknown,
+    /// It fights what it senses (no prey's fear, no scavenger's restraint).
+    Hunts,
+    /// It lies still and springs on what comes within reach.
+    Ambush,
+    /// It feeds on the dead.
+    Scavenges,
+    /// It runs from what outmatches it.
+    Flees,
+}
+
+/// A block lying in her way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Block {
+    /// Metres ahead along her way.
+    ahead: f32,
+    /// Metres off her line, right positive.
+    aside: f32,
+    wide: f32,
+    high: f32,
 }
 
 /// The ground between her and the landmark she is going toward.
@@ -116,6 +146,10 @@ struct Smp {
     t: f32,
     pos: [f32; 3],
     wet: bool,
+    /// Where she looks (turns raw), for counting the look's swings.
+    aim: u16,
+    /// The nearest block in her way, if any.
+    block: Option<Block>,
     lms: Vec<Lm>,
     bodies: Vec<Body>,
     route: Route,
@@ -227,7 +261,9 @@ fn bodies_of(w: &World, seat: usize, input: Input, cam: &Camera) -> Vec<Body> {
                     facing: Option<Fx>,
                     pace: u8,
                     alert: bool,
-                    shows: &'static str| {
+                    shows: &'static str,
+                    size: Option<(f32, f32)>,
+                    role: Role| {
         let gap = flat(pos, me);
         if gap > NOTICE || !screen::in_view(w, seat, input, point) {
             return;
@@ -245,6 +281,8 @@ fn bodies_of(w: &World, seat: usize, input: Input, cam: &Camera) -> Vec<Body> {
             pace,
             alert,
             shows,
+            size,
+            role,
         });
     };
     for (i, mon) in w.monsters.iter().enumerate() {
@@ -270,6 +308,8 @@ fn bodies_of(w: &World, seat: usize, input: Input, cam: &Camera) -> Vec<Body> {
             u8::from(moving),
             alert,
             shows,
+            Some(monster_size(&mon)),
+            Role::Unknown,
         );
     }
     let sp = w.critters.sp();
@@ -302,6 +342,8 @@ fn bodies_of(w: &World, seat: usize, input: Input, cam: &Camera) -> Vec<Body> {
             pace,
             alert,
             shows,
+            None,
+            Role::Unknown,
         );
     }
     if w.bred.on {
@@ -318,6 +360,17 @@ fn bodies_of(w: &World, seat: usize, input: Input, cam: &Camera) -> Vec<Body> {
             let at = l.pos();
             let point = at.add(V3::new(Fx::ZERO, Fx::from_raw(top.raw() / 2), Fx::ZERO));
             let herd = sim::breed::world::is_herd(&l);
+            let mind = sim::breed::world::genome_of(kind).mind;
+            let role = if mind.hunts() {
+                Role::Hunts
+            } else if mind.ambush {
+                Role::Ambush
+            } else if mind.scavenger {
+                Role::Scavenges
+            } else {
+                Role::Flees
+            };
+            let (len, high) = sim::breed::world::size_of(kind);
             let (pace, shows) = match l.act {
                 1 if l.share > 1 << 14 => (2, "running"),
                 1 => (1, "walking"),
@@ -334,10 +387,92 @@ fn bodies_of(w: &World, seat: usize, input: Input, cam: &Camera) -> Vec<Body> {
                 pace,
                 pace > 0,
                 shows,
+                Some((f(len), f(high))),
+                role,
             );
         }
     }
     out
+}
+
+/// How long and how high a creature stands, metres: the box round its parts
+/// as the rig has them now.
+fn monster_size(mon: &sim::monster::Monster) -> (f32, f32) {
+    let rig = mon.rig();
+    let sp = mon.sp();
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for index in 0..sp.parts.len() {
+        if !rig.there(index) {
+            continue;
+        }
+        let (sh, frame) = (sp.shape(index), rig.of(index));
+        for cx in [sh.min.x, sh.max.x] {
+            for cy in [sh.min.y, sh.max.y] {
+                for cz in [sh.min.z, sh.max.z] {
+                    let p = frame.local_to_world(V3::new(cx, cy, cz));
+                    for (k, v) in [f(p.x), f(p.y), f(p.z)].into_iter().enumerate() {
+                        lo[k] = lo[k].min(v);
+                        hi[k] = hi[k].max(v);
+                    }
+                }
+            }
+        }
+    }
+    if lo[0] > hi[0] {
+        return (0.0, 0.0);
+    }
+    ((hi[0] - lo[0]).max(hi[2] - lo[2]), hi[1] - lo[1])
+}
+
+/// **What lies in her way**: the nearest solid within [`bands::BLOCK_BESIDE`]
+/// metres of the line she is walking, in the next [`bands::BLOCK_AHEAD`], that
+/// stands higher than a step and reaches her height. Asked of the terrain
+/// near the line (`Terrain::along`), never of the table.
+fn block_ahead(w: &World, from: V3, to: V3) -> Option<Block> {
+    let (dx, dz) = (f(to.x) - f(from.x), f(to.z) - f(from.z));
+    let len = (dx * dx + dz * dz).sqrt();
+    if len < 0.5 {
+        return None;
+    }
+    let (ux, uz) = (dx / len, dz / len);
+    let t = w.terrain();
+    let feet = f(from.y);
+    let mut best: Option<Block> = None;
+    let dir = V3::new(fx(ux), Fx::ZERO, fx(uz));
+    let pad = fx(bands::BLOCK_BESIDE);
+    for s in t.along(from, dir, fx(bands::BLOCK_AHEAD), pad) {
+        let (lo, hi) = (
+            [f(s.min.x), f(s.min.y), f(s.min.z)],
+            [f(s.max.x), f(s.max.y), f(s.max.z)],
+        );
+        if hi[1] - feet < bands::BLOCK_STEP || lo[1] > feet + bands::BLOCK_STEP {
+            continue;
+        }
+        // The box's nearest point to her line, in her frame (ahead, right).
+        let (cx, cz) = (
+            (lo[0] + hi[0]) * 0.5 - f(from.x),
+            (lo[2] + hi[2]) * 0.5 - f(from.z),
+        );
+        let hw = ((hi[0] - lo[0]) * 0.5, (hi[2] - lo[2]) * 0.5);
+        let ahead_c = cx * ux + cz * uz;
+        let aside_c = -cx * uz + cz * ux;
+        let reach = hw.0 * ux.abs() + hw.1 * uz.abs();
+        let beside = hw.0 * uz.abs() + hw.1 * ux.abs();
+        let near = ahead_c - reach;
+        let off = (aside_c.abs() - beside).max(0.0);
+        if near < 0.0 || near > bands::BLOCK_AHEAD || off > bands::BLOCK_BESIDE {
+            continue;
+        }
+        if best.is_none_or(|b| near < b.ahead) {
+            best = Some(Block {
+                ahead: near,
+                aside: aside_c,
+                wide: 2.0 * beside,
+                high: hi[1] - feet,
+            });
+        }
+    }
+    best
 }
 
 fn aim_chest(me: V3) -> V3 {
@@ -381,6 +516,7 @@ fn sample(tape: &Tape, o: &Options) -> Result<(Vec<Smp>, f32), String> {
     let (w, h) = o.size;
     let mut out: Vec<Smp> = Vec::new();
     let first = start.frame;
+    let mut prev: Option<V3> = None;
     let mut watch = |_: &World, inputs: [Input; MAX_PLAYERS], after: &World| {
         let n = after.frame.saturating_sub(first);
         if n % SAMPLE != 0 {
@@ -404,10 +540,14 @@ fn sample(tape: &Tape, o: &Options) -> Result<(Vec<Smp>, f32), String> {
         let t = after.terrain();
         let wet =
             after.players[seat].swimming() || t.water_depth_at(me).is_some_and(|d| f(d) > 0.3);
+        let block = prev.and_then(|p| block_ahead(after, me, me.add(me.sub(p))));
+        prev = Some(me);
         out.push(Smp {
             t: n as f32 / 60.0,
             pos: [f(me.x), f(me.y), f(me.z)],
             wet,
+            aim: input.aim,
+            block,
             lms,
             bodies,
             route: Route {
@@ -452,6 +592,8 @@ enum Kind {
     Lost,
     Payoff,
     Sighted,
+    Near,
+    Block,
     Turned,
     Ground,
     Arrive,
@@ -464,6 +606,8 @@ struct Ev {
     text: String,
     /// Bodies it was about (for the count of what turned toward her).
     who: Vec<String>,
+    /// Counted but not told: a small creature far off that turned.
+    quiet: bool,
 }
 
 fn clock(t: f32) -> String {
@@ -478,6 +622,49 @@ fn the(name: &str) -> String {
     } else {
         format!("the {name}")
     }
+}
+
+/// What is known of a creature, from the simulation's facts and not from how
+/// it feels: its size against her, what its kind does about what it senses,
+/// and what it has done. `her` is her height, metres.
+fn danger_words(b: &Body, her: f32) -> String {
+    let name = b.name.split(", about ").next().unwrap_or(&b.name);
+    let mut s = format!(
+        "{} is {}, {} {}",
+        the(name),
+        b.shows,
+        metres(b.gap),
+        side(b.bearing)
+    );
+    let mut weighty = true;
+    if let Some((len, high)) = b.size {
+        let big = len.max(high);
+        weighty = big >= bands::HUNTER_FROM * her;
+        if weighty {
+            let _ = write!(s, "; about {big:.1} m, {:.1} times her height", big / her);
+        } else {
+            let _ = write!(s, "; about {big:.1} m");
+        }
+    }
+    let kind = match b.role {
+        Role::Unknown => "nothing shows whether it is a threat",
+        Role::Hunts => "its kind fights what it senses",
+        Role::Ambush => "its kind lies still and springs on what comes within reach",
+        Role::Scavenges => "its kind feeds on the dead",
+        Role::Flees => "its kind runs from what outmatches it",
+    };
+    let done = match (b.pace, b.facing_off) {
+        (2, _) => "it is running".to_string(),
+        (1, _) => "it is moving".to_string(),
+        (_, Some(d)) if d <= 30.0 => "it has not moved and faces her".to_string(),
+        _ => "it has not moved".to_string(),
+    };
+    if weighty {
+        let _ = write!(s, "; {kind}; {done}");
+    } else {
+        let _ = write!(s, "; {done}");
+    }
+    s
 }
 
 fn plural(n: usize, one: &str, many: &str) -> String {
@@ -528,14 +715,44 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
     let mut told: HashMap<(String, u8), usize> = HashMap::new();
     let mut ground_state = 0u8; // 0 open, 1 water, 2 climb, 3 descent
     let mut ground_since = 0usize;
-    let back = (ABSENT / (SAMPLE as f32 / 60.0)) as usize;
-    let refract = (REFRACT / (SAMPLE as f32 / 60.0)) as usize;
+    let per = SAMPLE as f32 / 60.0;
+    let back = (bands::LOST_FOR_GOOD / per) as usize;
+    let refract = (REFRACT / per) as usize;
+    let block_again = (bands::BLOCK_AGAIN / per) as usize;
     let look = 4usize; // two seconds
+    // By selection (the default) a landmark is new once, by the world: a
+    // return after the look swung is not told. The full form tells it again.
+    let sel = !o.detail;
+    let mut ref_gap: HashMap<usize, f32> = HashMap::new();
+    let mut near_named: Vec<String> = Vec::new();
+    let mut block_told: Option<usize> = None;
+    let mut final_seen: HashMap<usize, usize> = HashMap::new();
+    for (s, now) in smp.iter().enumerate() {
+        for lm in &now.lms {
+            final_seen.insert(lm.id, s);
+        }
+    }
+    let her_height = f(sim::tuning::body_height());
+    let notable = |b: &Body| {
+        b.size
+            .is_some_and(|(l, h)| l.max(h) >= bands::BIG_OVER_HER * her_height)
+            || (matches!(b.role, Role::Hunts | Role::Ambush)
+                && b.size
+                    .is_some_and(|(l, h)| l.max(h) >= bands::HUNTER_FROM * her_height))
+            || b.gap <= bands::NEAR_NEW
+    };
     for (s, now) in smp.iter().enumerate() {
         // Landmarks in view.
         for lm in &now.lms {
             let first = !last_seen.contains_key(&lm.id);
-            let gone = last_seen.get(&lm.id).is_some_and(|&p| s - p > back);
+            let gone = !sel && last_seen.get(&lm.id).is_some_and(|&p| s - p > back);
+            if sel && lm.name == "tree" {
+                last_seen.insert(lm.id, s);
+                continue;
+            }
+            if first {
+                ref_gap.insert(lm.id, lm.gap);
+            }
             if first || gone {
                 size_at.insert(lm.id, lm.h_px);
                 let who = lm_words(lm.name);
@@ -553,6 +770,7 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                     kind: Kind::View,
                     text,
                     who: Vec::new(),
+                    quiet: false,
                 });
             } else if lm.h_share >= 1.0 && lm.name != "tree" && filled.insert(lm.id) {
                 evs.push(Ev {
@@ -565,8 +783,33 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                         metres(lm.gap)
                     ),
                     who: Vec::new(),
+                    quiet: false,
                 });
-            } else if let Some(&was) = size_at.get(&lm.id)
+            } else if sel
+                && lm.name != "tree"
+                && !filled.contains(&lm.id)
+                && ref_gap
+                    .get(&lm.id)
+                    .is_some_and(|&g| lm.gap * bands::DOUBLED <= g)
+            {
+                // By the world: it is twice as near as when last told.
+                let was = ref_gap.insert(lm.id, lm.gap).unwrap_or(lm.gap);
+                evs.push(Ev {
+                    s,
+                    kind: Kind::Payoff,
+                    text: format!(
+                        "{} has doubled on the screen ({:.0} px, {}), now {} off (was {})",
+                        lm_words(lm.name),
+                        lm.h_px,
+                        pct(lm.h_share),
+                        metres(lm.gap),
+                        metres(was)
+                    ),
+                    who: Vec::new(),
+                    quiet: false,
+                });
+            } else if !sel
+                && let Some(&was) = size_at.get(&lm.id)
                 && lm.h_px >= was * 2.0
                 && lm.h_share < 1.0
                 && !filled.contains(&lm.id)
@@ -585,6 +828,7 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                         metres(lm.gap)
                     ),
                     who: Vec::new(),
+                    quiet: false,
                 });
             }
             last_seen.insert(lm.id, s);
@@ -594,7 +838,21 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
         seen_ids.sort();
         for (id, p) in seen_ids {
             let name = table[id].name;
-            if (name == "waterfall" || name == "course")
+            if sel && name != "tree" && final_seen.get(&id) == Some(&p) && p + back == s {
+                evs.push(Ev {
+                    s,
+                    kind: Kind::Lost,
+                    text: format!(
+                        "{} has been off the screen since {} and was not seen again",
+                        lm_words(name),
+                        clock(smp[p].t)
+                    ),
+                    who: Vec::new(),
+                    quiet: false,
+                });
+            }
+            if !sel
+                && (name == "waterfall" || name == "course")
                 && p + back / 2 == s
                 && !now.lms.iter().any(|l| l.id == id)
             {
@@ -603,6 +861,7 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                     kind: Kind::Lost,
                     text: format!("{} has left the screen", lm_words(name)),
                     who: Vec::new(),
+                    quiet: false,
                 });
             }
         }
@@ -614,17 +873,39 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
             for b in by_gap {
                 if !named.contains(&b.name) && b.gap <= SEEN_AS {
                     named.push(b.name.clone());
+                    if !sel {
+                        evs.push(Ev {
+                            s,
+                            kind: Kind::Sighted,
+                            text: format!(
+                                "{} in view, {} {}, {}",
+                                the(&b.name),
+                                metres(b.gap),
+                                side(b.bearing),
+                                b.shows
+                            ),
+                            who: Vec::new(),
+                            quiet: false,
+                        });
+                    } else if notable(b) {
+                        near_named.push(b.name.clone());
+                        evs.push(Ev {
+                            s,
+                            kind: Kind::Sighted,
+                            text: danger_words(b, her_height),
+                            who: Vec::new(),
+                            quiet: false,
+                        });
+                    }
+                }
+                if sel && b.gap <= bands::NEAR_NEW && !near_named.contains(&b.name) {
+                    near_named.push(b.name.clone());
                     evs.push(Ev {
                         s,
-                        kind: Kind::Sighted,
-                        text: format!(
-                            "{} in view, {} {}, {}",
-                            the(&b.name),
-                            metres(b.gap),
-                            side(b.bearing),
-                            b.shows
-                        ),
+                        kind: Kind::Near,
+                        text: danger_words(b, her_height),
                         who: Vec::new(),
+                        quiet: false,
                     });
                 }
                 let Some(old) = s.checked_sub(look).map(|p| &smp[p]) else {
@@ -699,8 +980,37 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                         side(near.bearing)
                     ),
                     who: g.iter().map(|x| x.0.key.clone()).collect(),
+                    quiet: sel && k.1 != 0 && !g.iter().any(|x| notable(x.0)),
                 });
             }
+        }
+        // What lies in her way.
+        if sel
+            && let Some(bl) = now.block
+            && block_told.is_none_or(|p| s - p > block_again)
+        {
+            block_told = Some(s);
+            let off = if bl.aside.abs() < 0.5 {
+                "on her line".to_string()
+            } else {
+                format!(
+                    "{:.0} m {} of her line",
+                    bl.aside.abs(),
+                    if bl.aside > 0.0 { "right" } else { "left" }
+                )
+            };
+            evs.push(Ev {
+                s,
+                kind: Kind::Block,
+                text: format!(
+                    "something solid {:.0} m ahead, {:.0} m wide and {:.1} m high, {off}; she must go round it",
+                    bl.ahead.max(1.0),
+                    bl.wide,
+                    bl.high
+                ),
+                who: Vec::new(),
+                quiet: false,
+            });
         }
         // The ground: water, a climb, a descent.
         if s >= look {
@@ -728,6 +1038,7 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                     kind: Kind::Ground,
                     text: words,
                     who: Vec::new(),
+                    quiet: false,
                 });
             }
             if state != ground_state {
@@ -752,6 +1063,7 @@ fn events(smp: &[Smp], table: &[play::Landmark], o: &Options) -> Vec<Ev> {
                 )
             },
             who: Vec::new(),
+            quiet: false,
         });
     }
     evs
@@ -802,7 +1114,7 @@ fn pace_words(p: &Pace, free: f32, detail: bool) -> String {
     } else {
         "over level dry ground".to_string()
     };
-    let slowed = if free > 0.0 && p.speed < 0.8 * free {
+    let slowed = if free > 0.0 && p.speed < bands::SLOW * free {
         if p.wet >= 0.3 {
             format!(
                 ", slowed by the water to {:.0} percent of her pace",
@@ -834,6 +1146,18 @@ fn pace_words(p: &Pace, free: f32, detail: bool) -> String {
         "She covered {:.0} m in {:.0} s{rate}, {ground}{slowed}.",
         p.metres, p.secs
     )
+}
+
+/// How she moved, as a walker would say it: plainly "she walked on" unless
+/// the ground or her pace was unusual (water, a slope, under [`bands::SLOW`]
+/// of her free pace). The full form tells every one.
+fn pace_told(p: &Pace, free: f32, o: &Options) -> String {
+    let slow = free > 0.0 && p.speed < bands::SLOW * free;
+    let slope = p.rise.abs() > 0.15 * p.metres.max(1.0) && p.rise.abs() > 2.0;
+    if o.detail || slow || slope || p.wet >= 0.3 || p.secs < 1.0 {
+        return pace_words(p, free, o.detail);
+    }
+    format!("She walked on, {:.0} m in {:.0} s.", p.metres, p.secs)
 }
 
 fn route_words(r: &Route) -> String {
@@ -922,6 +1246,9 @@ pub struct Numbers {
     pub fall_in_view: f32,
     pub fall_fraction: f32,
     pub empty_stretches: usize,
+    /// How many times the look swung further than [`bands::LOOK_SWUNG`]
+    /// between two looks. Counted, never told, never new.
+    pub look_swings: usize,
 }
 
 /// The walk told, and its numbers.
@@ -950,7 +1277,9 @@ fn scene(
         .iter()
         .filter(|e| e.s == 0 && e.kind != Kind::Arrive)
         .collect();
-    let evs: Vec<Ev> = evs.iter().filter(|e| e.s > 0).cloned().collect();
+    let all: Vec<Ev> = evs.iter().filter(|e| e.s > 0).cloned().collect();
+    // What is told and counted as new; a quiet one was counted as turning only.
+    let evs: Vec<Ev> = all.iter().filter(|e| !e.quiet).cloned().collect();
 
     // New things, grouped into beats.
     let mut beats: Vec<Vec<&Ev>> = Vec::new();
@@ -966,10 +1295,17 @@ fn scene(
         per_minute: evs.len() as f32 / (secs / 60.0).max(1e-3),
         ..Numbers::default()
     };
-    let mut who: Vec<&String> = evs.iter().flat_map(|e| e.who.iter()).collect();
+    let mut who: Vec<&String> = all.iter().flat_map(|e| e.who.iter()).collect();
     who.sort();
     who.dedup();
     n.turned = who.len();
+    n.look_swings = smp
+        .windows(2)
+        .filter(|p| {
+            let d = p[1].aim.wrapping_sub(p[0].aim) as i16;
+            (d as f32 / 65536.0 * 360.0).abs() > bands::LOOK_SWUNG
+        })
+        .count();
     // The fall in view.
     let fall = table.iter().position(|l| l.name == "waterfall");
     let in_view = |s: &Smp| fall.is_some_and(|id| s.lms.iter().any(|l| l.id == id));
@@ -992,7 +1328,7 @@ fn scene(
                 Kind::View if !e.text.starts_with("a tree") => {
                     seen_lm.push(e.text.replace(" comes into view", ""))
                 }
-                Kind::Sighted => kinds.push(e.text.clone()),
+                Kind::Sighted | Kind::Near => kinds.push(e.text.clone()),
                 _ => {}
             }
         }
@@ -1002,7 +1338,9 @@ fn scene(
         } else {
             let _ = write!(line, " {}", seen_lm.join("; "));
         }
-        if o.world && !kinds.is_empty() {
+        if o.world && !kinds.is_empty() && !o.detail {
+            let _ = write!(line, "; {}", kinds.join("; "));
+        } else if o.world && !kinds.is_empty() {
             let show = if o.detail { 5 } else { 2 };
             let _ = write!(
                 line,
@@ -1040,20 +1378,29 @@ fn scene(
         }
         n.empty_stretches += 1;
         let p = pace_between(smp, from, to);
-        let mut line = format!(
-            "[{}-{}] {:.0} s with nothing new, a long empty stretch: nothing came into view, turned toward her or paid off.",
-            clock(smp[from].t),
-            clock(smp[to].t),
-            len
-        );
+        let mut line = if o.detail {
+            format!(
+                "[{}-{}] {:.0} s with nothing new, a long empty stretch: nothing came into view, turned toward her or paid off.",
+                clock(smp[from].t),
+                clock(smp[to].t),
+                len
+            )
+        } else {
+            format!(
+                "[{}-{}] {:.0} s with nothing new, a long empty stretch.",
+                clock(smp[from].t),
+                clock(smp[to].t),
+                len
+            )
+        };
         if o.time {
-            let _ = write!(line, " {}", pace_words(&p, free, o.detail));
+            let _ = write!(line, " {}", pace_told(&p, free, o));
         }
         let mut second = String::new();
-        if o.screen {
+        if o.screen && o.detail {
             let _ = write!(second, " {}", picture_words(&smp[to], Some(&smp[from]), o));
         }
-        if o.space {
+        if o.space && o.detail {
             let _ = write!(second, " {}", route_words(&smp[to].route));
         }
         let _ = writeln!(text, "{line}");
@@ -1070,10 +1417,13 @@ fn scene(
         }
         let now = &smp[s];
         // Creatures first in view are folded into one clause when there are several.
-        let sighted: Vec<&&Ev> = b.iter().filter(|e| e.kind == Kind::Sighted).collect();
+        let sighted: Vec<&&Ev> = b
+            .iter()
+            .filter(|e| e.kind == Kind::Sighted && o.detail)
+            .collect();
         let mut head: Vec<String> = b
             .iter()
-            .filter(|e| e.kind != Kind::Sighted || sighted.len() <= 2)
+            .filter(|e| e.kind != Kind::Sighted || sighted.len() <= 2 || !o.detail)
             .map(|e| e.text.clone())
             .collect();
         if sighted.len() > 2 {
@@ -1083,8 +1433,25 @@ fn scene(
                 sighted[0].text.replace(" in view", "")
             ));
         }
-        let mut line = format!("[{}] New: {}.", clock(now.t), head.join("; "));
-        if o.time {
+        let mut line = if o.detail {
+            format!("[{}] New: {}.", clock(now.t), head.join("; "))
+        } else {
+            let joined = head.join("; ");
+            let mut c = joined.chars();
+            let cap: String = c
+                .next()
+                .map(|x| x.to_uppercase().chain(c).collect())
+                .unwrap_or_default();
+            format!("[{}] {cap}.", clock(now.t))
+        };
+        if o.time && !o.detail {
+            let from = if last_told < s {
+                last_told
+            } else {
+                s.saturating_sub(1)
+            };
+            let _ = write!(line, " {}", pace_told(&pace_between(smp, from, s), free, o));
+        } else if o.time {
             let _ = write!(
                 line,
                 " {:.0} s since the last new thing. {}",
@@ -1105,7 +1472,7 @@ fn scene(
             );
         }
         let mut second = String::new();
-        if o.screen {
+        if o.screen && o.detail {
             let _ = write!(second, " {}", picture_words(now, smp.get(last_told), o));
         }
         if o.world && o.detail {
@@ -1131,7 +1498,10 @@ fn scene(
                 let _ = write!(second, " Also in view: {}.", w.join("; "));
             }
         }
-        if o.space {
+        let ground_changed = b
+            .iter()
+            .any(|e| matches!(e.kind, Kind::Ground | Kind::Arrive));
+        if o.space && (o.detail || ground_changed) {
             let _ = write!(second, " {}", route_words(&now.route));
         }
         let _ = writeln!(text, "{line}");
@@ -1256,6 +1626,8 @@ mod tests {
             t,
             pos: [t * 6.0, 0.0, 0.0],
             wet: false,
+            aim: 0,
+            block: None,
             lms,
             bodies,
             route: Route {
@@ -1277,6 +1649,8 @@ mod tests {
             pace: 0,
             alert: false,
             shows,
+            size: None,
+            role: Role::Unknown,
         }
     }
 
@@ -1342,11 +1716,19 @@ mod tests {
             b.pace = 1;
             at(t, vec![], vec![b])
         });
-        let (text, _) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        let full = Options {
+            detail: true,
+            ..Options::default()
+        };
+        let (text, _) = scene(&smp, &table(), 6.0, &full).unwrap();
         assert!(
             text.contains("came on toward her, closing 6.0 m/s"),
             "{text}"
         );
+        // By selection a small creature far off that came on is counted, not told.
+        let (short, n) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        assert!(!short.contains("came on toward her"), "{short}");
+        assert_eq!(n.turned, 1, "{short}");
     }
 
     #[test]
@@ -1377,7 +1759,11 @@ mod tests {
                 vec![],
             )
         });
-        let (text, _) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        let full = Options {
+            detail: true,
+            ..Options::default()
+        };
+        let (text, _) = scene(&smp, &table(), 6.0, &full).unwrap();
         assert!(text.contains("has doubled on the screen"), "{text}");
         assert!(
             text.contains("In view:") && text.contains("Ahead:"),
@@ -1385,6 +1771,7 @@ mod tests {
         );
         assert!(text.contains("s since the last new thing"), "{text}");
         let bare = Options {
+            detail: true,
             screen: false,
             space: false,
             time: false,
@@ -1393,6 +1780,111 @@ mod tests {
         let (b, _) = scene(&smp, &table(), 6.0, &bare).unwrap();
         assert!(!b.contains("In view:") && !b.contains("Ahead:"), "{b}");
         assert!(!b.contains("since the last new thing"), "{b}");
+    }
+
+    #[test]
+    fn a_landmark_that_returns_after_the_look_swung_is_not_new() {
+        // In view for 5 s, off the screen for 15 s while the look swings away, then
+        // back: told once as coming into view, never as back; the swings are counted.
+        let smp = walk(25.0, |t| {
+            let on = t >= 2.0 && !(5.0..20.0).contains(&t);
+            let lms = if on {
+                vec![fall(300.0 - t * 4.0, 100.0)]
+            } else {
+                vec![]
+            };
+            let mut x = at(t, lms, vec![]);
+            x.aim = if (5.0..20.0).contains(&t) { 0x4000 } else { 0 };
+            x
+        });
+        let (text, n) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        assert_eq!(text.matches("comes into view").count(), 1, "{text}");
+        assert!(!text.contains("back in view"), "{text}");
+        assert_eq!(n.look_swings, 2, "{text}");
+        assert!(!text.contains("swung"), "{text}");
+        // The full form keeps the old telling of the return.
+        let full = Options {
+            detail: true,
+            ..Options::default()
+        };
+        let (old, _) = scene(&smp, &table(), 6.0, &full).unwrap();
+        assert!(old.contains("back in view"), "{old}");
+    }
+
+    #[test]
+    fn a_big_still_creature_says_what_is_known_and_what_is_not() {
+        let mut b = beast(77.0, 100.0, "frozen flat");
+        b.name = "brackenmaw".to_string();
+        b.size = Some((3.9, 2.0));
+        let smp = walk(8.0, |t| at(t, vec![], vec![b.clone()]));
+        let (text, _) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        assert!(
+            text.contains("nothing shows whether it is a threat"),
+            "{text}"
+        );
+        assert!(text.contains("it has not moved"), "{text}");
+        assert!(text.contains("times her height"), "{text}");
+        assert!(!text.contains("dangerous") && !text.contains("frightening"));
+    }
+
+    #[test]
+    fn a_hunters_kind_is_said_from_its_genes_and_what_it_has_done() {
+        let mut b = beast(60.0, 10.0, "standing");
+        b.size = Some((4.0, 2.0));
+        b.role = Role::Hunts;
+        b.pace = 2;
+        let smp = walk(6.0, |t| at(t, vec![], vec![b.clone()]));
+        let (text, _) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        assert!(text.contains("its kind fights what it senses"), "{text}");
+        assert!(text.contains("it is running"), "{text}");
+    }
+
+    #[test]
+    fn a_block_in_her_way_is_told_once_and_plainly() {
+        let smp = walk(8.0, |t| {
+            let mut x = at(t, vec![], vec![]);
+            if (2.0..4.0).contains(&t) {
+                x.block = Some(Block {
+                    ahead: 9.0,
+                    aside: 1.0,
+                    wide: 3.0,
+                    high: 1.5,
+                });
+            }
+            x
+        });
+        let (text, _) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        assert_eq!(text.matches("she must go round it").count(), 1, "{text}");
+    }
+
+    #[test]
+    fn an_ordinary_beat_is_a_short_clause() {
+        let smp = walk(10.0, |t| {
+            at(t, vec![fall(400.0 - t * 6.0, 100.0 + t * 8.0)], vec![])
+        });
+        let (text, _) = scene(&smp, &table(), 6.0, &Options::default()).unwrap();
+        assert!(text.contains("She walked on, "), "{text}");
+        assert!(!text.contains("In view:"), "{text}");
+        assert!(!text.contains("since the last new thing"), "{text}");
+    }
+
+    #[test]
+    fn the_underfall_walk_by_default_is_shorter_than_before() {
+        // The bot's whole walk: it was 2,433 tokens as a log of every half second.
+        let tape = record_underfall().unwrap();
+        let (text, n) = tell_walk(&tape, &Options::default()).unwrap();
+        let tokens = (text.chars().count() + 60) / 4;
+        assert!(tokens < 2430, "{tokens} tokens\n{text}");
+        assert!(n.look_swings < 1000);
+        let (full, _) = tell_walk(
+            &tape,
+            &Options {
+                detail: true,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        assert!(full.len() > text.len());
     }
 
     #[test]

@@ -1,8 +1,13 @@
-# The intro's cutscene and attack (PAUSED)
+# The opening attack and the handoff to the Recruit
 
-The owner paused this on 2026-12-26: "I don't think it will be ready this week". Nobody builds on it until
-they say. Much is already on the working line behind developer flags, so do not rebuild it. The aim, when it
-resumes: the film is camera work over a real in-game scene, and the fight could be played later.
+The owner scheduled completion after the game is ready for others to try
+([first-hour delivery](../roadmap/first-hour-delivery.md)). The camera follows a real fight.
+
+**Recover the branch work first.** The unmerged `claude/world-systems-scene` at
+`3a4fda42a` holds eight scripted players, `World::intro_scene(seed)` and `--scene`.
+Read `git show 3a4fda42a:docs/world/intro/scene/README.md` before porting it.
+That branch reports 18 trials across six seeds and three timings. Rerun them against
+today's game. The branch is far behind, so check its changes individually.
 
 ## Documents
 
@@ -28,7 +33,7 @@ resumes: the film is camera work over a real in-game scene, and the fight could 
 ## Not done (state from the logs; verify before relying)
 
 - Cameras and words over the live scene, and the cut from the scene into the pit.
-- The class choice with the relief party: PAUSED on `origin/claude/world-systems-choice`.
+- Check the handoff through the climb into the [existing class choice](../first-hour.md).
 - "Moving hills" and shaking ground in the pit as ongoing life after the intro.
 
 ## The owner's measure, when it resumes

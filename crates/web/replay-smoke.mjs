@@ -42,7 +42,28 @@ await page.goto(`${url}${url.includes('?') ? '&' : '?'}board=tabs`, { waitUntil:
 // so the while starts when the cover lifts.
 const lifted = Date.now() + 240_000;
 while (Date.now() < lifted && !logs.some((l) => l.includes('cover lifts'))) await page.waitForTimeout(1_000);
-await page.waitForTimeout(20_000);
+// Do not use wall time as a proxy for drawn game frames. Once the opening
+// reports that the cover lifted, count actual render-loop animation callbacks.
+// Bound the wait so a stalled renderer fails instead of saving a short replay.
+const coverLifted = logs.some((l) => l.includes('cover lifts'));
+if (!coverLifted) errors.push('the opening cover never lifted');
+else {
+  const drawn = await page.evaluate(() => new Promise((resolve) => {
+    let frames = 0;
+    let timer;
+    const tick = () => {
+      frames += 1;
+      if (frames >= 10) {
+        clearTimeout(timer);
+        resolve({ frames, timedOut: false });
+      } else requestAnimationFrame(tick);
+    };
+    timer = setTimeout(() => resolve({ frames, timedOut: true }), 120_000);
+    requestAnimationFrame(tick);
+  }));
+  console.log(`observed ${drawn.frames} animation frames after the cover lifted`);
+  if (drawn.timedOut) errors.push(`only ${drawn.frames} animation frames arrived after the cover lifted`);
+}
 // A software renderer compiles its shaders on the page's own thread, and the
 // page answers nothing until it has: 47 s on four cores (2026-12-22).
 await page.locator('canvas').focus({ timeout: 180_000 });

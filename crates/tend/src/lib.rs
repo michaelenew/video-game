@@ -694,20 +694,10 @@ impl Kept {
                 "walk to the cage (or let the morph out to follow you), then `feed`",
             ));
         }
-        // **Hiding, it is fed where it is and nowhere else**: a meal out of
-        // sight would tell you nothing.
-        if let Some(off) = self.hiding_from(w, me) {
-            let reach = t::morph_reach()
-                .add(self.body(w).radius)
-                .to_f32_for_render();
-            return Err(declined(
-                "hiding",
-                format!(
-                    "the morph is hiding, {off:.0} m off, and feed reaches {reach:.0} m from where it is"
-                ),
-                "go to it, or wait until it comes out, then `feed`",
-            ));
-        }
+        // **Hiding or not, a morph at heel is fed** (2026-12-28: "the morph is
+        // hiding, 4 m off, feed reaches 4 m" refused a feeding for being 1 m
+        // short): it is on a leash of `HeelCover` (`walk`), always near, and the
+        // meal is the world's, wherever it stands.
         let seat = self.seat(w);
         let Some(item) = seat.items().nth(i) else {
             return Err(declined("no_item", format!("no item {}", i + 1), ""));

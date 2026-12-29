@@ -24,6 +24,7 @@ use crate::math::V3;
 use crate::valley::{Kind, Place};
 
 pub mod bowl;
+pub mod camp;
 pub mod cart_trail;
 pub mod columns;
 pub mod course;
@@ -47,7 +48,6 @@ pub mod scramble;
 pub mod seam;
 pub mod signs;
 pub mod spray;
-pub mod step_up;
 pub mod stops;
 pub mod summit;
 pub mod trail;

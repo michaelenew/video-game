@@ -1,13 +1,17 @@
 //! The game told in prose: [`narrate`] reads a run, [`body`] reads a creature's plan.
 
+pub mod bands;
 pub mod body;
 pub mod checklist;
+pub mod fair;
 pub mod feel;
+pub mod first_hour;
 pub mod hooks;
 pub mod narrate;
 pub mod reader;
 pub mod safety;
 pub mod screen;
+pub mod sheet;
 pub mod space;
 pub mod spotcheck;
 pub mod stretch;

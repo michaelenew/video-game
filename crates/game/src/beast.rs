@@ -393,12 +393,6 @@ pub struct Boom {
 /// frame that is wanted, not a hole just wide enough for the line.
 pub const ARM_CLEAR: f32 = 1.5;
 
-/// How far outside a grown part's box the arm still counts as through it: a
-/// fighter's half width, so what stands between the lens and any of the
-/// fighter is taken (2026-12-28: at 0.15 m an animal between the camera and
-/// its attacker hid them and nothing was cut).
-pub const PASS_MARGIN: f32 = 0.45;
-
 impl Boom {
     /// **Is a box in the way of the fighter**: centred at `at`, with axes `x` and
     /// `y` and extents `size`, is any of it within [`ARM_CLEAR`] of the arm from
@@ -424,27 +418,6 @@ impl Boom {
             let off = (local.abs() - half).max(Vec3::ZERO).length();
             let wide = (0.3 + 0.5 * (long - along)).min(ARM_CLEAR);
             off < wide
-        })
-    }
-
-    /// **Does the arm run through this part's own box**, with a fighter's
-    /// half width of margin and no more: the test for a grown skin, which is drawn inside
-    /// its boxes (`cuts` clears a metre and a half, for boxes, and took most of
-    /// an animal when the fighter stood beside it, 2026-12-28).
-    pub fn passes_through(&self, at: Vec3, x: Vec3, y: Vec3, size: Vec3) -> bool {
-        let line = self.to - self.eye;
-        let long = line.length();
-        if long < 1e-3 {
-            return false;
-        }
-        let end = (long - 0.45).max(0.0);
-        let (x, y) = (x.normalize_or_zero(), y.normalize_or_zero());
-        let z = x.cross(y);
-        let half = size * 0.5;
-        (0..=48).any(|step| {
-            let p = self.eye + line * (end * step as f32 / 48.0 / long) - at;
-            let local = Vec3::new(p.dot(x), p.dot(y), p.dot(z));
-            (local.abs() - half).max(Vec3::ZERO).length() < PASS_MARGIN
         })
     }
 }
@@ -845,6 +818,10 @@ pub struct Signs {
     area: Handle<MarkMaterial>,
     fill: Handle<MarkMaterial>,
     live: Handle<MarkMaterial>,
+    /// The first hunt's charge lane while it is told: violet, a colour neither
+    /// the meadow nor the path is (the orange was the path's).
+    lane_area: Handle<MarkMaterial>,
+    lane_fill: Handle<MarkMaterial>,
 }
 
 fn make_signs(
@@ -869,6 +846,8 @@ fn make_signs(
         area: tint(Color::srgba(1.0, 0.72, 0.22, 0.16)),
         fill: tint(Color::srgba(1.0, 0.55, 0.12, 0.42)),
         live: tint(Color::srgba(1.0, 0.16, 0.18, 0.55)),
+        lane_area: tint(Color::srgba(0.78, 0.24, 1.0, 0.22)),
+        lane_fill: tint(Color::srgba(0.78, 0.24, 1.0, 0.5)),
     };
     // Both shapes lie flat on the floor: built in the XY plane, turned down.
     let disc = meshes.add(Circle::new(1.0));
@@ -1061,9 +1040,15 @@ pub fn signs(
         }
         *transform = place;
         *visible = Visibility::Inherited;
+        // The first hunt's animal's marks are its charge's lane.
+        let charging = (BRED_FIRST..BRED_FIRST + 2 * world::LIVE).contains(&of.0)
+            && sim.cur.bred.live[(of.0 - BRED_FIRST) / 2].kind as usize
+                == sim::breed::homes::FIRST_HUNT;
         let wanted = match (mark, t.live) {
             (_, true) => &signs.live,
+            (Mark::Fill | Mark::FillLane, false) if charging => &signs.lane_fill,
             (Mark::Fill | Mark::FillLane, false) => &signs.fill,
+            _ if charging => &signs.lane_area,
             _ => &signs.area,
         };
         if material.0 != *wanted {

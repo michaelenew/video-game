@@ -790,3 +790,9 @@ either hole and live: tested. **18 sim tests fail** (2,537 pass, at 65396418): 3
 on the bowl), 15 that ask for the pit's floor from y 500 or 1000 (Creature's: ask from 130). **For a green base use eb6d314a or the line.** Costs: a step on the
 bowl 30 to 39 us (22 to 25 before), in the pit unchanged; map 16.4 MB (9.8). Waiting for: Engine's mend, the long mound, falling water; Look's open day (their
 `forms` find the lid by `SHELF_TOP`: now `ROOF_TOP`). Next here: the shaping (`docs/world/bowl30/README.md`, "Wrong, the land's"), near third first.
+
+## 12-28: pod C and the knots are on the branch (f90c5814e + this note); OWED next window
+
+Pod C (low, over the long root's nose) and six knots of kin are on `claude/world-underfall`. **Owed, one piece of work:** knot members re-chosen by body plan
+and colour (about 2 h; today "same role, not same look"), with the owner's open question on real packs (second lairs per kind). Not started: the rubble at the wake
+ledges (owner: the ledges you climb down where you wake, not the Shelf over the pit), the first bag item with its beacon (not the egg).

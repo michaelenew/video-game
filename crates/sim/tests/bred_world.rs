@@ -44,6 +44,33 @@ fn allocations_during(body: impl FnOnce()) -> u64 {
     ALLOCATIONS.with(Cell::get) - before
 }
 
+/// A stable place to exercise the full awake limit as home tables move. Try
+/// each home and pair midpoint, then keep the point with the most homes in
+/// reach.
+fn densest_home_spot(homes: &[V3], near: Fx) -> V3 {
+    let mut best = homes[0];
+    let mut most = 0;
+    let mut consider = |at: V3| {
+        let count = homes
+            .iter()
+            .filter(|&&home| sim::math::wide_flat_dist(at, home) <= near)
+            .count();
+        if count > most {
+            most = count;
+            best = at;
+        }
+    };
+    for &a in homes {
+        consider(a);
+    }
+    for (i, &a) in homes.iter().enumerate() {
+        for &b in &homes[i + 1..] {
+            consider(a.add(b).scale(Fx::ratio(1, 2)));
+        }
+    }
+    best
+}
+
 /// **The kind these tests fight when any hunter will do**: a huge hunter of
 /// the Underfall that goes by sight (row 14 of the magic round's table:
 /// huge/hunt/charge, sees in the dark, a frill; a large body to hit and to be
@@ -87,10 +114,10 @@ fn the_dozen_are_the_first_rows_and_the_record_fits_the_grant() {
         "Live {live} B, Pool {pool} B, World {} B",
         std::mem::size_of::<World>()
     );
-    assert!(pool <= 512, "{pool} B is over the 512 B grant");
-    assert_eq!(LIVE, 4);
+    assert!(pool <= 1024, "{pool} B is over the 1 KiB grant");
+    assert_eq!(LIVE, 8);
     assert!(
-        std::mem::size_of::<World>() <= 26 * 1024,
+        std::mem::size_of::<World>() <= 27 * 1024,
         "the snapshot cap"
     );
 }
@@ -168,7 +195,7 @@ fn the_table_has_a_home_for_every_kind_and_no_two_are_stacked() {
 }
 
 #[test]
-fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest() {
+fn the_eight_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest() {
     let mut w = World::arrive(
         [Class::Champion; 2],
         sim::valley::Journey::default(),
@@ -205,23 +232,57 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
         v
     };
 
-    // In the middle of the floor, more than four homes are in reach. (A few
+    // Across two fighters' nearby home clusters, at least eight homes are in
+    // reach. (A few
     // steps east of where this stood: the den rule moved the huge ones off the
-    // east bank, 2026-12-23, and at x 0 exactly four were left in reach. West
+    // east bank, 2026-12-23, and at x 0 fewer were left in reach. West
     // of the wreck since 2026-12-24: two lairs left the east for it,
     // `homes::SETTLED`.)
-    let (ax, az) = (Fx::from_int(-72), Fx::from_int(130));
+    // Between the west hunters' knot and the scavengers' (the knots,
+    // 2026-12-28, `homes::KNOTS`: kin in groups with open ground between,
+    // so the middle of the floor is no longer in reach of everything).
+    let densest = densest_home_spot(&homes, near);
+    let (ax, az) = (densest.x, densest.z);
     stand(&mut w, ax, az);
+    let first = w.players[0].pos;
+    let second_home = homes
+        .iter()
+        .filter(|h| sim::math::wide_len(first.sub(**h)) > near)
+        .min_by_key(|h| sim::math::wide_len(first.sub(**h)).raw())
+        .copied()
+        .expect("a second cluster home");
+    let second_x = second_home.x.add(Fx::from_int(2));
+    w.players[1].pos = V3::new(
+        second_x,
+        t.floor_below(V3::new(second_x, Fx::from_int(130), second_home.z)),
+        second_home.z,
+    );
     let here = w.players[0].pos;
     let in_reach = homes
         .iter()
-        .filter(|h| sim::math::wide_len(here.sub(**h)) <= near)
+        .filter(|h| {
+            sim::math::wide_len(here.sub(**h)) <= near
+                || sim::math::wide_len(w.players[1].pos.sub(**h)) <= near
+        })
         .count();
-    assert!(in_reach > LIVE, "only {in_reach} homes in reach");
+    assert!(
+        in_reach >= LIVE,
+        "only {in_reach} homes in reach of both fighters"
+    );
     w.advance(idle);
     let mut want: Vec<(i32, usize)> = (0..KINDS)
-        .filter(|&k| sim::math::wide_len(here.sub(homes[k])) <= near)
-        .map(|k| (sim::math::wide_len(here.sub(homes[k])).raw(), k))
+        .filter(|&k| {
+            sim::math::wide_len(here.sub(homes[k])) <= near
+                || sim::math::wide_len(w.players[1].pos.sub(homes[k])) <= near
+        })
+        .map(|k| {
+            (
+                sim::math::wide_len(here.sub(homes[k]))
+                    .min(sim::math::wide_len(w.players[1].pos.sub(homes[k])))
+                    .raw(),
+                k,
+            )
+        })
         .collect();
     want.sort();
     let mut want: Vec<usize> = want.iter().take(LIVE).map(|p| p.1).collect();
@@ -229,11 +290,11 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
     assert_eq!(
         awake_of(&w),
         want,
-        "the four nearest homes are the four awake"
+        "the eight nearest homes are the eight awake"
     );
 
     // Walk to the home of a sleeper that is not among them: it is now the
-    // nearest, the slots are full, and the farthest of the four goes back.
+    // nearest, the slots are full, and the farthest of the eight goes back.
     let newcomer = (0..KINDS)
         .filter(|k| !want.contains(k))
         .min_by_key(|&k| sim::math::wide_len(here.sub(homes[k])).raw())
@@ -289,7 +350,7 @@ fn the_four_nearest_are_awake_and_a_nearer_one_sends_the_farthest_back_to_rest()
         assert_eq!(l.health as i32, world::health_of(l.kind as usize));
         assert_eq!(l.act, 0, "a creature woke in the middle of a move");
     }
-    // The pool at its size and the rule at its most: never more than four.
+    // The pool at its size and the rule at its most: never more than eight.
     assert!(w.bred.live.iter().filter(|l| l.here()).count() <= LIVE);
 }
 
@@ -1268,10 +1329,26 @@ fn a_wound_outlasts_a_rest() {
             V3::new(h.x, Fx::ZERO, h.z)
         })
         .collect();
-    // The middle of the floor: more than four homes in reach.
-    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    // Two nearby home clusters give the eight awake slots enough candidates.
+    let densest = densest_home_spot(&homes, sim::tuning::bred_near());
+    stand(&mut w, densest.x, densest.z);
+    let near = sim::tuning::bred_near();
+    let first = w.players[0].pos;
+    let second_home = homes
+        .iter()
+        .filter(|h| sim::math::wide_len(first.sub(**h)) > near)
+        .min_by_key(|h| sim::math::wide_len(first.sub(**h)).raw())
+        .copied()
+        .expect("a second cluster home");
+    let second_x = second_home.x.add(Fx::from_int(2));
+    w.players[1].pos = V3::new(
+        second_x,
+        t.floor_below(V3::new(second_x, Fx::from_int(130), second_home.z)),
+        second_home.z,
+    );
     w.advance(idle);
     let here = w.players[0].pos;
+    let there = w.players[1].pos;
     let awake: Vec<usize> = w
         .bred
         .live
@@ -1281,7 +1358,7 @@ fn a_wound_outlasts_a_rest() {
         .collect();
     assert_eq!(awake.len(), LIVE);
     // The nearest sleeper not awake: standing at its home, it is nearer than
-    // any of the four, so the farthest of them goes back.
+    // any of the eight, so the farthest of them goes back.
     let newcomer = (0..KINDS)
         .filter(|k| !awake.contains(k))
         .min_by_key(|&k| sim::math::wide_len(here.sub(homes[k])).raw())
@@ -1309,7 +1386,8 @@ fn a_wound_outlasts_a_rest() {
     assert_eq!(w.bred.wound_of(far_one), 2, "half is two quarters");
 
     // Back it comes, as hurt as it went.
-    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.players[0].pos = here;
+    w.players[1].pos = there;
     w.advance(idle);
     if let Some(s) = w.bred.slot_of(far_one) {
         let h = w.bred.live[s].health as i32;
@@ -1329,7 +1407,8 @@ fn a_wound_outlasts_a_rest() {
     w.advance(idle);
     assert!(w.bred.live.iter().all(|l| !l.here()), "they did not rest");
     assert!(w.bred.wound_of(far_one) >= 2);
-    stand(&mut w, Fx::from_int(0), Fx::from_int(99));
+    w.players[0].pos = here;
+    w.players[1].pos = there;
     w.advance(idle);
     if let Some(s) = w.bred.slot_of(far_one) {
         let h = w.bred.live[s].health as i32;
@@ -1338,7 +1417,7 @@ fn a_wound_outlasts_a_rest() {
     }
 
     // The record is two bits a kind and costs the pool eight bytes.
-    assert!(std::mem::size_of::<Pool>() <= 512);
+    assert!(std::mem::size_of::<Pool>() <= 1024);
     // And a wound the pool holds is hashed (a rest nobody can undo).
     let mut c = w.clone();
     c.bred.wounds = [0; 2];
@@ -1423,7 +1502,7 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
         "{:?}",
         lies.pos()
     );
-    assert!(std::mem::size_of::<Pool>() <= 512);
+    assert!(std::mem::size_of::<Pool>() <= 1024);
 }
 
 /// **The mites eat what you kill** (row 0, a scavenging swarm): a carcass
@@ -1432,7 +1511,7 @@ fn the_dead_lie_where_they_fell_and_their_clock_runs() {
 #[test]
 fn a_scavenging_swarm_goes_to_a_carcass_and_home_again() {
     const MITES: usize = 0;
-    const OTHER: usize = 15;
+    const OTHER: usize = 12;
     assert!(world::genome_of(MITES).mind.flocks_to_the_dead());
     let flat = |a: V3, b: V3| sim::math::wide_flat_dist(a, b);
     for (metres, seconds) in [(12, 20), (28, 40)] {
@@ -1571,5 +1650,59 @@ fn a_curious_scavenger_eats_goes_home_and_still_fights() {
             moved || gone > Fx::from_int(5),
             "{kind}: ate on through a blow"
         );
+    }
+}
+
+/// **Kin are met together** (`homes::KNOTS`, 2026-12-28): the Underfall's kinds
+/// lie in groups, each tight (the median kind's nearest group-mate is within
+/// fifteen metres), with open ground between (no two groups' middles within
+/// seventy metres, and the median group's nearest neighbour eighty or so).
+#[test]
+fn kin_lie_together_with_open_ground_between() {
+    let at = |k: usize| homes::home(k);
+    let d =
+        |a: (i32, i32), b: (i32, i32)| (((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)) as f64).sqrt();
+    let mut near = Vec::new();
+    let mut middles = Vec::new();
+    for g in homes::KNOTS {
+        for &k in g {
+            let nearest = g
+                .iter()
+                .filter(|&&j| j != k)
+                .map(|&j| d(at(k), at(j)))
+                .fold(f64::MAX, f64::min);
+            near.push(nearest);
+        }
+        let n = g.len() as f64;
+        middles.push((
+            (g.iter().map(|&k| at(k).0 as f64).sum::<f64>() / n) as i32,
+            (g.iter().map(|&k| at(k).1 as f64).sum::<f64>() / n) as i32,
+        ));
+    }
+    near.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let inside = near[near.len() / 2];
+    let mut gaps: Vec<f64> = (0..middles.len())
+        .map(|i| {
+            (0..middles.len())
+                .filter(|&j| j != i)
+                .map(|j| d(middles[i], middles[j]))
+                .fold(f64::MAX, f64::min)
+        })
+        .collect();
+    gaps.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    println!("knots: median nearest group-mate {inside:.1} m, nearest middles {gaps:.0?}");
+    assert!(inside <= 15.0, "median nearest group-mate {inside} m");
+    assert!(gaps[0] >= 70.0, "two groups' middles {} m apart", gaps[0]);
+    assert!(gaps[gaps.len() / 2] >= 70.0);
+    // Every kind is in at most one group, and each swarm kind is in one.
+    let mut seen = Vec::new();
+    for g in homes::KNOTS {
+        for &k in g {
+            assert!(!seen.contains(&k), "{k} is in two groups");
+            seen.push(k);
+        }
+    }
+    for k in [0, 5, 8, 19] {
+        assert!(seen.contains(&k), "swarm {k} is in no group");
     }
 }

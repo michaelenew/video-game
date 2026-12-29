@@ -459,7 +459,7 @@ fn one_jab_hurts_the_young_and_it_lives_and_two_make_the_take_fail() {
 #[test]
 fn cost_through_the_stalk_and_the_feed() {
     let bytes = std::mem::size_of::<World>();
-    assert!(bytes <= 26 * 1024, "World is {bytes} bytes");
+    assert!(bytes <= 27 * 1024, "World is {bytes} bytes");
     // The wait for a witness, with the fighter looking straight at it (the
     // look is asked every `WitnessEvery` frames, in view).
     {
@@ -497,7 +497,7 @@ fn cost_through_the_stalk_and_the_feed() {
         }
         println!(
             "World is {bytes} bytes of {}; advance during the {name}: {:.1} us",
-            26 * 1024,
+            27 * 1024,
             best.as_secs_f64() * 1e6 / 600.0
         );
     }

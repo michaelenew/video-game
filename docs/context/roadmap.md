@@ -3,8 +3,7 @@
 What comes next, what is owed, what waits on the owner, and what must not be started. The near goal
 is the owner's: "an hour of gameplay that I want to play and find compelling" (2026-12-23). The
 planned first hour is only partly joined up, and nothing is planned yet for what follows the first
-hunt. Built things are on the subject pages; this page is about what is not done. Last brought up to
-date 2026-12-27.
+hunt. Built things are on the subject pages; this page is about what is not done. See [first-hour delivery](roadmap/first-hour-delivery.md) for the current commitments and checks.
 
 Deeper pages: [the accepted world plan, what is left of it](roadmap/world-plan.md) ·
 [proposals and requests not yet built, by subject](roadmap/proposals.md).
@@ -23,10 +22,10 @@ asks for" as changed by "challenge courses"). The step list is [plan.md](../worl
 | Step | State | What is left, and where |
 | --- | --- | --- |
 | 1. Climb out of the pit | BUILT | No person's timed climb of the newest layout is recorded (state not verified). |
-| 2. Class choice at a camp at the top, all clicks at once | PAUSED, ON BRANCH `origin/claude/world-systems-choice` (2026-12-26, courses came first) | Re-land it; it lacks the long checks, a film and close looks: `docs/world/first-hour/choice-status.md` on that branch. |
-| 3. Appear at the camp under the city wall, with no journey | OWED (the camp is BUILT) | Nothing joins the choice to the camp; arrival by road is not built ([harrow plan](../world/first-hour/harrow/README.md)). |
-| 4. Courses: four basic and a fifth per class | BUILT, except four fifth courses ON BRANCH `claude/world-systems-fifths` | [first-hour/courses.md](first-hour/courses.md). More courses per class: ten PROPOSED to fill the gaps in [course-coverage](first-hour/course-coverage.md), none built, waiting on the owner. Nobody has played one by hand. |
-| 5. One small first hunt | OWED; outline ON BRANCH `claude/world-first-hunt` | A generated quarry with a few smaller ones of its kind; owner picked body seed 33:5 (2026-12-27). See [first-hunt.md](creatures/first-hunt.md). |
+| 2. Class choice at the summit | Integrated from `world-systems-camp` | Check the view of the captain and the hunters ([choice status](../world/first-hour/choice-status.md)). |
+| 3. Arrive at the camp under the wall | Connected on the first-hour branch | Verify the camera and the route from arrival to the teacher in a human run ([Harrowgate](../world/first-hour/harrow/README.md)). |
+| 4. Class courses | Basic and fifth courses integrated | Check teaching, hints and medal feedback in play ([courses](first-hour/courses.md)). |
+| 5. One small first hunt | Seed 33:5 is placed on arrival in Harrowgate | Check the warning, openings and recovery after defeat for each class ([hunt](creatures/first-hunt.md)). |
 | 6. After the hunt | NOT PLANNED | The hunt is the "license to go explore"; no page says what the player then does, or how the ten minutes of the plan become an hour. |
 
 Also needed for a hand-over and not planned as steps: the story is not saved, so "Main menu" ends it
@@ -39,7 +38,7 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
   the Underfall; part of the first hour, which is the objective: "the monster under the underfall that is part of gameplay";
   in order after the first hunt and the courses: "another piece we need to bring in after the first hunt and courses
   are in a decent state"): "the traces as the player traverses the underfall. They're bopping around and suddenly it moving
-  through carved new hills into the terrain". The parts exist behind developer switches for the paused intro
+  through carved new hills into the terrain". The parts exist behind developer switches for the opening scene
   (`--quarry`, `--heave`: [first-hour/intro-scene.md](first-hour/intro-scene.md)); nothing places them in the
   Underfall, and what is built cracks ground into plates along a fixed line, it does not raise a new hill.
 - **The ground over the Underfall is a wood of giant trees** (the owner, 2026-12-27; backlog, not started): "we need
@@ -89,7 +88,7 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
   machine with a real graphics card for profiling ("me profiling isn't going to scale"); the waterfall hole's
   slow frames ("a hard edge for the backlog"; the Engine lead's unbuilt mend: far surfaces cast no shadows
   while the fighter is above); trees poking through the Underfall's ceiling and other continuity holes.
-- **After the first hour is polished** (the owner, 2026-12-28): the first cut of the abilities system, the intro
+- **Once the gameplay is ready for others to try** (the owner, 2026-12-28): the first cut of the abilities system, the intro
   cutscene with all it needs, and abilities working well between players, together.
 
 ## 4. Proposed, waiting on the owner's decision
@@ -108,7 +107,7 @@ course); they are not repeated here.
 | How hard the Brackenmaw is; the Blood mage's 160% against creatures | 2026-12-23 | [creatures log](../world/status/creatures.md) |
 | The hurt hunter: may you give them a salve, and a line for one who climbs out; low hill or tall | 2026-12-24 | [underfall log](../world/status/underfall.md) |
 | Quake and Tremor never hurt a creature; Cataclysm hurts only a creature | 2026-12-26 | [engine log](../world/status/engine.md) "The core cleanup" |
-| How strong the quarry's roll is (the quarry itself is paused) | 2026-12-26 | [0046](../design/exploration/0046_ground_that_breaks.md) |
+| How strong the quarry's roll is (the quarry is scheduled after the playtest milestone) | 2026-12-26 | [0046](../design/exploration/0046_ground_that_breaks.md) |
 | The town's name ("Harrowgate" is a placeholder, as are other names) | 2026-12-26 | [intro script](../world/intro/script.md), end |
 | What the place means (the story); the game still has no sense of "forward" | 2026-12-06 | [underfall-story.md](../world/underfall-story.md), [intent](../design/intent.md) §5 |
 
@@ -120,7 +119,6 @@ course); they are not repeated here.
 | Hunter ranks and the hunter's guild; earning your way up with drops | 2026-12-23, 24 | [world-engagement.md](../design/plans/world-engagement.md), "the fantasy is the hunt" |
 | Training monsters; deserting the hunt as a sandbox; advancing a class through creatures; several storylines colliding | 2026-12-23, "not for now" | same section |
 | Breakable walls that need one large hit (bait a monster into them) | 2026-12-24, "future idea" | [intent.md](intent.md) §3 |
-| A character screen; several characters | 2026-12-24 | [front-door](../world/front-door/README.md) §5; on hold |
 | How advancement works with friends (can a late player carry you) | 2026-12-23, open | world-engagement.md, same section |
 | Multiplayer as an item earned in the world (portals) | 2026-12-15, proposal | world-engagement.md §2g |
 | A basic survival subsystem ("unclear yet"; the lead's call is provisionally none) | 2026-12-15 | [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md) |
@@ -135,10 +133,11 @@ course); they are not repeated here.
 
 | What | State, and why | Pointer |
 | --- | --- | --- |
-| The intro's cutscene, the quarry under the ground, the collapse into the pit | PAUSED by the owner 2026-12-26: not ready that week | [intro-scene.md](first-hour/intro-scene.md), [engine open work](engine/open-work.md) |
 | The Shelf (second tier) and its premise "the Moorings" | PAUSED 2026-12-23 | [world-plan.md](roadmap/world-plan.md) |
 | Equipment and progression design; a bow | PARKED 2026-09-09: classes first | [parked.md](../design/parked.md) |
 | Hearth and the valley as the place to build on | SCRAP (2026-12-26): "Hearth sucks" | [places.md](places.md) |
 | Thrown debris on hits | Ruled out 2026-12-25: the owner found it ugly | [hits](../world/hits/README.md) |
 | Sizing any movement section to the Bulwark | Ruled out (2026-10-20); "not a real class" | `CLAUDE.md` |
 - **Refactoring the hot spots** (one declaration per knob, a course declared in one place, moves per class): QUEUED until after the playtest's feedback, by the owner 2026-12-28; the list is [code-health.md](code-health.md). Includes: the Recruit shares the Champion's `Forms` for its grid state (the fix is a grid state both own, `Mechanic::Bare`) and the mantis habit code keys on the Champion's class number: [plan](../world/first-hour/class-advancement.md).
+
+- **Owner 2026-12-28 (later): a mark where any move touches any surface**, as water splashes do now; and **measure sparse saving** (one saved state, longer replay) against today's save-every-frame before deciding anything. Both QUEUED; words in `intent/late-december.md`.

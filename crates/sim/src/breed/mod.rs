@@ -65,6 +65,7 @@ pub mod actor;
 pub mod archetypes;
 pub mod brain;
 pub mod bred;
+pub mod bred_surface;
 pub mod build;
 pub mod climb;
 pub mod cross;
@@ -73,6 +74,7 @@ pub mod ecology;
 pub mod ecology_bake;
 pub mod ecology_baked;
 pub mod ecology_place;
+pub mod first_hunt;
 pub mod girth;
 pub mod habitat;
 pub mod herd;
@@ -90,8 +92,10 @@ pub mod rear;
 pub mod search;
 pub mod senses;
 pub mod shape;
+pub mod stand;
 pub mod stone;
 pub mod strike;
+pub mod surface;
 pub mod swarm;
 pub mod verdict;
 pub mod world;
@@ -690,7 +694,7 @@ pub fn unit(v: Fx) -> Fx {
 // ---------------------------------------------------------------------------
 
 /// One creature, as the choices that make it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Genome {
     pub stance: Stance,
     pub head: HeadKind,
@@ -705,6 +709,111 @@ pub struct Genome {
     pub mind: Mind,
     /// What it shows (generator Pass C): [`Organ::NONE`] for the cast.
     pub organ: Organ,
+    /// How threatening it is built (the menace pass, `docs/world/creatures/
+    /// generator/menace.md`): [`Menace::NONE`] for the cast and every baked
+    /// row, which are bodies exactly as they were.
+    pub menace: Menace,
+}
+
+/// **A genome prints as it did before the menace pass**: the field is left out
+/// while it is [`Menace::NONE`]. Every baked body's file is held to a hash of
+/// this print (`game::bredskin::hash_of`), so a new gene that is off must not
+/// change what a row prints, or nine files that were never touched read as
+/// "bred again since baked".
+impl std::fmt::Debug for Genome {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut s = f.debug_struct("Genome");
+        s.field("stance", &self.stance)
+            .field("head", &self.head)
+            .field("segments", &self.segments)
+            .field("limbs", &self.limbs)
+            .field("minors", &self.minors)
+            .field("sliders", &self.sliders)
+            .field("form", &self.form)
+            .field("mind", &self.mind)
+            .field("organ", &self.organ);
+        if self.menace != Menace::NONE {
+            s.field("menace", &self.menace);
+        }
+        s.finish()
+    }
+}
+
+/// **The menace pass**: genes that make a body read as dangerous from the
+/// front of it -- a long heavy head carried low, a deep narrow trunk with
+/// a hump over the shoulders, horns that rise up and forward, tusks that
+/// curve out past the snout, a row of spines, a beak. Every field is a small
+/// step and nought is off, so [`Menace::NONE`] builds the body the other
+/// genes build, byte for byte, and hashes to nothing. The horns, tusks,
+/// spines and beak are **decoration** ([`strike::decoration`]): drawn,
+/// never hit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct Menace {
+    /// A deep narrow trunk: `0` is the rule as it was (a low body four times
+    /// as wide as it is deep); `1` to `3` narrower, and a little longer.
+    pub narrow: u8,
+    /// A hump: the shoulders stand `hump` quarters of the body's depth over
+    /// the hips (`0` level, at most 3).
+    pub hump: u8,
+    /// The head carried low and heavy: down on its neck, the neck longer
+    /// and thicker, the head bigger (`0` as it was, at most 3).
+    pub carry: u8,
+    /// A longer head, a quarter of its length a step (at most 3).
+    pub long_head: u8,
+    /// A jaw that shows: deeper and longer (`0` as it was, at most 3).
+    pub jaw: u8,
+    /// Horn pairs, at most two.
+    pub horns: u8,
+    /// How long a horn is, `1` to `3` (about a head's length at `2`).
+    pub horn_len: u8,
+    /// How steeply horns rise, `0` to `3`.
+    pub horn_rise: u8,
+    /// How far horns spread out, `0` to `3`.
+    pub horn_out: u8,
+    /// Tusk length, `0` none to `3` long.
+    pub tusks: u8,
+    /// How far a tusk curves up, `0` to `3`.
+    pub tusk_curve: u8,
+    /// Spines along the back, at most eight.
+    pub spines: u8,
+    /// How tall they are, `1` to `3`.
+    pub spine_height: u8,
+    /// A beak plate on the front of the head, `0` none to `3` long.
+    pub beak: u8,
+    /// **Flesh** (`build::flesh`): the body wears the taper the 24 fleshed
+    /// rows do -- haunches, shoulders, a muzzle, a neck that narrows -- read off
+    /// its own genes. Off for every baked row (the rows that wear it are a list,
+    /// `flesh::FLESHED`); on for what the surface search breeds.
+    pub flesh: bool,
+}
+
+impl Menace {
+    /// Off: the cast, and every baked row.
+    pub const NONE: Menace = Menace {
+        narrow: 0,
+        hump: 0,
+        carry: 0,
+        long_head: 0,
+        jaw: 0,
+        horns: 0,
+        horn_len: 0,
+        horn_rise: 0,
+        horn_out: 0,
+        tusks: 0,
+        tusk_curve: 0,
+        spines: 0,
+        spine_height: 0,
+        beak: 0,
+        flesh: false,
+    };
+
+    /// The weapon parts it adds: horns (a pair is two), tusks, spines, a beak.
+    pub const fn parts(&self) -> usize {
+        self.horns as usize * 2
+            + (self.tusks > 0) as usize * 2
+            + self.spines as usize
+            + (self.beak > 0) as usize
+    }
 }
 
 impl Genome {
@@ -801,6 +910,30 @@ impl Genome {
             h.word(self.form.burrow as u32);
             h.word(self.form.medium as u32);
             h.word(self.form.ball as u32);
+        }
+        // The menace pass hashes only when on, so the cast and every baked
+        // row are what they were.
+        if self.menace != Menace::NONE {
+            h.word(0x0c00_0020);
+            for v in [
+                self.menace.narrow,
+                self.menace.hump,
+                self.menace.carry,
+                self.menace.long_head,
+                self.menace.jaw,
+                self.menace.horns,
+                self.menace.horn_len,
+                self.menace.horn_rise,
+                self.menace.horn_out,
+                self.menace.tusks,
+                self.menace.tusk_curve,
+                self.menace.spines,
+                self.menace.spine_height,
+                self.menace.beak,
+                self.menace.flesh as u8,
+            ] {
+                h.word(v as u32);
+            }
         }
         // The vocabulary round's two form genes hash only when on, so a row
         // that has neither is the row it was.

@@ -630,9 +630,9 @@ fn the_way_home_and_the_rest_allocate_nothing_and_the_world_stays_under_its_cap(
     println!(
         "World is {bytes} bytes ({} of them the thread); cap {}",
         trail::Trail::BYTES,
-        26 * 1024
+        27 * 1024
     );
-    assert!(bytes <= 26 * 1024, "World is {bytes} bytes");
+    assert!(bytes <= 27 * 1024, "World is {bytes} bytes");
     let mut w = awake_at(20, 8);
     // Frames to break off, and then a few to be on the way.
     for _ in 0..40 {

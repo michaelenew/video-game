@@ -6,7 +6,7 @@ use sim::breed::{homes, world};
 use sim::{Class, Fx, Input, V3, World};
 
 const MITES: usize = 0;
-const OTHER: usize = 15;
+const OTHER: usize = 12;
 
 #[test]
 fn a_kill_lies_dead_and_the_mites_crowd_over_it() {

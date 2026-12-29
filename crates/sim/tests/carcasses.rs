@@ -8,9 +8,11 @@ use sim::arena::ArenaId;
 use sim::breed::world::{self as bw, LIVE};
 use sim::{Class, Fx, Input, V3, World};
 
-/// How many are killed: more than the four records and the two places, and one
-/// fewer than sleep in reach.
-const KILLS: usize = 9;
+/// How many are killed: more than the four records and the two places, and
+/// as many as sleep within reach of one home, less the one left alive
+/// (four since the knots, 2026-12-28: kin lie together with open ground between,
+/// so no home has ten within reach; it was nine).
+const KILLS: usize = 4;
 
 fn f(v: Fx) -> f32 {
     v.to_f32_for_render()
@@ -31,7 +33,7 @@ fn thick() -> (i32, i32) {
 }
 
 #[test]
-fn nine_dead_in_one_view_all_lie_on_and_the_living_still_wake() {
+fn four_dead_in_one_view_all_lie_on_and_the_living_still_wake() {
     let mut w = World::arrive(
         [Class::Champion],
         sim::valley::Journey::default(),
@@ -119,7 +121,7 @@ fn nine_dead_in_one_view_all_lie_on_and_the_living_still_wake() {
     }
     let swarms = dead.iter().filter(|d| !d.2.is_empty()).count();
     println!("{swarms} of them swarms; at most {most} records with the dead");
-    assert!(std::mem::size_of::<bw::Pool>() <= 512);
+    assert!(std::mem::size_of::<bw::Pool>() <= 1024);
 }
 
 /// **Out of sight they make way**: the two places and the records are not

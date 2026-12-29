@@ -20,6 +20,57 @@
 
 use super::bred::TABLE;
 use super::world::{ALL, KINDS};
+
+/// **The animal of the first small hunt** (`docs/world/creatures/first-hunt.md`):
+/// a kind of its own with the teacher's body, row [`TEACHER`], and no row of
+/// [`TABLE`]. Twice the health and its flash for its only attack. It wakes
+/// only where [`super::world::Pool::first_hunt`] asks for it
+/// (`World::begin_first_hunt`), and its death is its own, not the cavern's.
+/// Numbered past every row and the quarry's tail (`quarry::QUARRY` is
+/// [`ALL`]).
+pub const FIRST_HUNT: usize = ALL + 1;
+
+/// **The three small ones that live near the first hunt's quarry**: the
+/// teacher's own body at its own size (the quarry is the bigger, badder
+/// version of it), with no attacks at all, so they are no danger to anybody.
+/// Numbered right after [`FIRST_HUNT`], laid and woken only where it is
+/// ([`super::world::Pool::first_hunt`]). Their deaths are kept apart from the
+/// quarry's ([`super::world::Pool::first_small`]).
+pub const FIRST_SMALL: [usize; 3] = [FIRST_HUNT + 1, FIRST_HUNT + 2, FIRST_HUNT + 3];
+
+/// **Where each of the small ones lies**, metres from [`FIRST_HUNT_MARK`]
+/// (`x`, `z`): a loose group 11 to 13 m round the quarry, beside it and
+/// behind it as seen from the gate's side (the hunter comes from the west and
+/// looks east), so that two or three are in frame from 15 m back of it. All on
+/// the meadow's flat (x 40 to 80, z -34 to -60).
+pub const FIRST_SMALL_OFFSET: [(i32, i32); 3] = [(9, 7), (7, -9), (3, -12)];
+
+/// Is this kind the first hunt's quarry or one of its small ones? Every kind
+/// that is the teacher's body and no row of [`TABLE`].
+pub const fn is_first_hunt_kind(kind: usize) -> bool {
+    kind >= FIRST_HUNT && kind <= FIRST_HUNT + 3
+}
+
+/// Which of the small ones a kind is, if it is one.
+pub const fn first_small_index(kind: usize) -> Option<usize> {
+    if kind > FIRST_HUNT && kind <= FIRST_HUNT + 3 {
+        Some(kind - FIRST_HUNT - 1)
+    } else {
+        None
+    }
+}
+
+/// **Where the first hunt's animal lies**, metres of the valley map (`x`, `z`):
+/// the flat of the South Bank meadow over the shallow river (x 40 to 80, z
+/// -34 to -60; east of that the ground climbs the valley wall), seen
+/// from Hearth's valley gate. A stand-in until the Underfall's lead gives the
+/// mark; this constant is the only place it is written.
+pub const FIRST_HUNT_MARK: (i32, i32) = (68, -46);
+/// Harrowgate's open field, about 47 m from the camp fire and clear of the
+/// fence, forecourt and wall. Coordinates are metres in the camp map.
+pub const HARROW_HUNT_MARK: (i32, i32) = (-100, 2);
+/// The camp side from which the quarry faces the hunter.
+pub const HARROW_HUNT_GATE: (i32, i32) = (-46, 2);
 use super::{Diet, Genome, Medium};
 use std::sync::OnceLock;
 
@@ -298,11 +349,137 @@ pub fn haunt_in(place: usize, g: &Genome) -> Haunt {
 /// `tests/bred_world.rs` forbids by counting. For the Wood's rows the point
 /// is in the valley map's own metres.
 pub fn home(kind: usize) -> (i32, i32) {
+    if kind == FIRST_HUNT {
+        return FIRST_HUNT_MARK;
+    }
+    if let Some(i) = first_small_index(kind) {
+        let (dx, dz) = FIRST_SMALL_OFFSET[i];
+        return (FIRST_HUNT_MARK.0 + dx, FIRST_HUNT_MARK.1 + dz);
+    }
+    if let Some(r) = pack_of(kind) {
+        return PACKS[r].home_of(0);
+    }
+    if let Some(s) = KNOT_HOMES.iter().find(|s| s.0 == kind) {
+        return s.1;
+    }
     match SETTLED.iter().find(|s| s.0 == kind) {
         Some(s) => s.1,
         None => super::ecology_baked::PLACED[kind].home,
     }
 }
+
+/// **A pack: several individuals of one kind awake together** (2026-12-28, the
+/// owner: "we need more than 4 animals live at once"). One row of the kind
+/// table stays one kind (its genome, its mind, its `slain` bit); a pack row
+/// says it has `count` members, each its own record in the pool, each its own
+/// health, at a home of its own round `centre`. What differs between members
+/// is **derived from the row and the member's number, never stored**: a size
+/// dial (0 to 15, 0.85 to 1.15 of the kind's size), and the young and sex
+/// bits (`FLAG_*`), so a rollback has nothing of it to get wrong.
+///
+/// A kind with no row keeps exactly today's single home and bit. The Underfall
+/// lead owns this table; the first row is three of kind 9.
+#[derive(Clone, Copy, Debug)]
+pub struct PackRow {
+    pub kind: u8,
+    /// 2 to [`PACK_MOST`].
+    pub count: u8,
+    /// Map metres, `x` and `z`: the middle of the ring the members sleep on.
+    pub centre: (i32, i32),
+    /// A size dial a member (0 to 15; 7.5 is the kind's own size).
+    pub dial: [u8; PACK_MOST],
+    /// Bit 0 [`FLAG_FEMALE`], bit 1 [`FLAG_YOUNG`], a member.
+    pub flags: [u8; PACK_MOST],
+}
+
+/// The most members a pack has.
+pub const PACK_MOST: usize = 5;
+/// A member's sex bit: a small size and colour difference.
+pub const FLAG_FEMALE: u8 = 1;
+/// A member's young bit: smaller and faster.
+pub const FLAG_YOUNG: u8 = 2;
+
+/// Where member `m` of a pack sleeps, metres from the row's `centre`: a ring
+/// within six metres. (Snapped to flat dry ground by whoever writes a row.)
+pub const RING: [(i32, i32); PACK_MOST] = [(0, 0), (4, 0), (-4, 0), (0, 4), (0, -4)];
+
+/// **The packs**: the table the Underfall lead adds rows to. Rows are in the
+/// order of `PackRow::kind` not required; at most one row a kind.
+pub const PACKS: [PackRow; 1] = [PackRow {
+    kind: 9,
+    count: 3,
+    // Kind 9 is the middle of the east grazers' knot; member zero sleeps
+    // on its marked home and the other pack members ring it.
+    centre: (102, 150),
+    dial: [6, 8, 10, 0, 0],
+    flags: [0, FLAG_FEMALE, FLAG_YOUNG, 0, 0],
+}];
+
+/// The pack row of a kind, if it has one: its index in [`PACKS`].
+pub fn pack_of(kind: usize) -> Option<usize> {
+    PACKS.iter().position(|r| r.kind as usize == kind)
+}
+
+impl PackRow {
+    /// Where member `m` sleeps: map metres.
+    pub const fn home_of(&self, m: usize) -> (i32, i32) {
+        (self.centre.0 + RING[m].0, self.centre.1 + RING[m].1)
+    }
+}
+
+/// **The knots** (the owner, 2026-12-28: "a monster every couple of meters ...
+/// but no species clusters"): the Underfall's kinds are met in **six groups of
+/// kin**, with open ground between, rather than one animal every twenty metres.
+/// Kin is the generator's cell (band, feeding, mode, `bred::TABLE[k].cell`): the
+/// same role in the web, **not** a shared body plan (legs, head and tail differ
+/// inside every group) and **not** a shared colour (`look::brood::coats` spreads
+/// colour so that kinds that live near each other are far apart on screen), so
+/// a walker sees a crowd of one role, a swarm and its cousins, not a family.
+/// A swarm kind is the middle of its group. Each is 15 to 30 metres across
+/// and one's middle is at least seventy metres from the next's, down the walk:
+/// the mites (0 with 12), the west hunters (19 with 27, 13, 17), the
+/// scavengers (8 with 6, 18, 10, 16, the loosest, 50 m), the lake (5 with 15,
+/// 4), the east grazers (23, 9, 29) and the east giants (14, 28).
+/// **Lone**, not a knot: the islands' four (20, 7, 21, 25, [`SETTLED`], about
+/// 55 m across), the west giants (24, 31, 32, huge dens kept 45 m apart by the
+/// den rule), the teacher (30) and the lairs on the way (1, 22), the wall's two
+/// clingers (2, 3, which a perch holds to [`WALL`]), 11 by the ledge, and 26.
+/// Placement only: a kind's body, mind and count are the generator's.
+pub const KNOTS: [&[usize]; 6] = [
+    &[0, 12],
+    &[19, 27, 13, 17],
+    &[8, 6, 18, 10, 16],
+    &[5, 15, 4],
+    &[23, 9, 29],
+    &[14, 28],
+];
+
+/// **Where the knots' other members lie** (x, z), over the ecology's choice:
+/// snapped to ground the baked placement itself offers (dry for a land animal,
+/// wet for a swimmer, level, nothing over it, outside the wreck's fifty metres
+/// and the teacher's thirty, a huge one thirty metres off every way and
+/// forty-five from another huge; the hurler 26 on a flat seven-metre square,
+/// which `tests/stone.rs` stages its blows on). Level data, like [`SETTLED`], which wins
+/// where a kind is in both.
+pub const KNOT_HOMES: [(usize, (i32, i32)); 17] = [
+    (12, (42, 121)),
+    (10, (-66, 198)),
+    (13, (-66, 138)),
+    (17, (-78, 132)),
+    (8, (-42, 204)),
+    (6, (-30, 204)),
+    (18, (-54, 204)),
+    (16, (-18, 204)),
+    (15, (36, 186)),
+    (4, (48, 186)),
+    (23, (96, 138)),
+    (9, (102, 150)),
+    (29, (102, 162)),
+    (28, (162, 330)),
+    (31, (-120, 360)),
+    (32, (-120, 414)),
+    (26, (-84, 222)),
+];
 
 /// **The lairs that are put somewhere by hand**, over the ecology's choice
 /// (the ground is `opening ground`'s, `ecology_place::Ground::wayside`). The
@@ -357,9 +534,18 @@ pub const TEACHER_HOME: (i32, i32) = (56, 94);
 
 /// Whether this is the teacher's body and no other's.
 pub fn teaches(g: &super::Genome) -> bool {
-    let t = &super::bred::TABLE[TEACHER].genome;
-    t.sliders.size == g.sliders.size && t == g
+    *g == super::bred::TABLE[TEACHER].genome
 }
+
+/// Whether this is the first hunt's quarry's body (33:5, `breed::first_hunt`):
+/// the one body that carries the hunt's charge.
+pub fn is_first_quarry(g: &super::Genome) -> bool {
+    *g == super::first_hunt::GENOME
+}
+
+/// Where the first hunt's hunter comes from, metres of the valley map: just
+/// out of Hearth's valley gate. What its animal looks toward.
+pub const FIRST_HUNT_GATE: (i32, i32) = (45, 0);
 
 /// **The lattice's own choice**, before the ecology run: the next free point
 /// of the kind's haunt's table, in the order of the rows. Kept as what the
@@ -396,7 +582,7 @@ pub fn feeding_ground(kind: usize) -> ((i32, i32), i32) {
 
 /// Which haunt the creature of row `kind` has.
 pub fn haunt_of(kind: usize) -> Haunt {
-    placed()[kind].0
+    placed()[super::world::row_of(kind)].0
 }
 
 /// **Where a clinger hangs** while it waits: on the face of the last terrace,
@@ -434,7 +620,7 @@ const PERCH: [Option<(i32, i32, i32)>; 6] = [
 /// `(x, z, rise)` and the turn its wall's normal points -- out of the cliff,
 /// toward the basin, `+z`. `None` for one that sleeps on the ground.
 pub fn perch(kind: usize) -> Option<((i32, i32, i32), i32)> {
-    let (mine, _) = placed()[kind];
+    let &(mine, _) = placed().get(kind)?;
     if mine != Haunt::Wall {
         return None;
     }

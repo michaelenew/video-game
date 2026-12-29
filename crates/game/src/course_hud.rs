@@ -5,7 +5,7 @@
 //! how you did.
 
 use bevy::prelude::*;
-use sim::targets::{Click, Mark, Medal, Use, Why};
+use sim::targets::{Click, Mark, Medal, Use};
 
 use crate::records::Records;
 use crate::{Sim, typeface};
@@ -45,12 +45,15 @@ impl Plugin for CourseHudPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Records::load())
             .add_systems(Startup, setup)
-            .add_systems(Update, (update, disc));
+            .add_systems(Update, (update, disc, teacher));
     }
 }
 
 #[derive(Component)]
 struct Panel;
+
+#[derive(Component)]
+struct TeacherPrompt;
 
 /// The medal disc by the clock, and its parts: rim (the disc itself), face
 /// and shine.
@@ -163,16 +166,38 @@ fn setup(mut commands: Commands) {
                 }
             });
         });
+    commands.spawn((
+        TeacherPrompt,
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(28.0),
+            left: Val::Percent(50.0),
+            display: Display::None,
+            padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
+            ..default()
+        },
+        BackgroundColor(BACK),
+        BorderRadius::all(Val::Px(8.0)),
+        Text::new(""),
+        typeface::reading(18.0),
+        typeface::SHADOW,
+        TextColor(WON),
+        TextLayout::new_with_justify(JustifyText::Center),
+    ));
 }
 
-/// What to do about what sent you back.
-pub fn sent_back(why: Why) -> &'static str {
-    match why {
-        Why::Slow => {
-            "You ran out of time for this part. Keep hitting, and do not stop between blows."
+/// Whether a fighter is at the Harrowgate training teacher.
+pub fn near_teacher(world: &sim::state::World, who: usize) -> bool {
+    sim::targets::near_teacher(world, who)
+}
+
+fn teacher(sim: Res<Sim>, mut prompt: Query<(&mut Node, &mut Text), With<TeacherPrompt>>) {
+    let show = sim.cur.standing_course().is_none() && near_teacher(&sim.cur, sim.local_player());
+    for (mut node, mut text) in &mut prompt {
+        node.display = if show { Display::Flex } else { Display::None };
+        if show && text.0 != "X  train with the teacher" {
+            *text = Text::new(typeface::set("X  train with the teacher"));
         }
-        Why::Wrong => "You hit the crossed target. Break only the others, and leave it standing.",
-        Why::Fell => "You touched the ground. Use a spear jump to cross the gap.",
     }
 }
 
@@ -203,6 +228,12 @@ pub fn wants(class: sim::Class, mark: Mark) -> Option<String> {
             format!("Blow wind through a flame with the {button} button to hit that target.")
         }
     })
+}
+
+/// What a part's line says that the bar's move does not: the sentence that
+/// begins "If you" (the send-back), or nothing.
+fn consequence(line: &str) -> &str {
+    line.find("If you").map_or("", |at| &line[at..])
 }
 
 /// Seconds and hundredths.
@@ -257,6 +288,8 @@ fn update(
     sim: Res<Sim>,
     mut records: ResMut<Records>,
     front: Res<crate::front::Front>,
+    bar: Res<crate::course_hint::Bar>,
+    mut spent: Local<(bool, u32)>,
     mut panel: Query<&mut Node, With<Panel>>,
     mut lines: Query<(&Line, &mut Text, &mut Node, &mut TextColor, &mut TextFont), Without<Panel>>,
 ) {
@@ -300,8 +333,27 @@ fn update(
     let back = s
         .failed
         .filter(|(_, since)| *since < SAYS && s.time.is_none())
-        .map(|(why, _)| sent_back(why).to_string());
-    let wanted = back.or(wanted);
+        .map(|(why, _)| sim::targets::says_after(s.course.slug, s.section, why).to_string());
+    // **A failed structure jump has no send-back**: she rose on her stones and
+    // is back on the floor. For a second after she lands, say what to do (the
+    // message only; nothing in the simulation changes).
+    let runner = &sim.cur.players[s.runner];
+    let stones = matches!(
+        runner.mechanic,
+        sim::class::Mechanic::Structures(slots) if slots.iter().any(Option::is_some)
+    );
+    let height = runner.pos.y.to_f32_for_render();
+    if stones && height > 2.0 {
+        *spent = (true, 0);
+    } else if spent.0 && height < 0.5 {
+        spent.1 += 1;
+    }
+    let missed = (s.course.slug == "structure" && spent.0 && height < 0.5 && spent.1 < SAYS)
+        .then(|| sim::targets::says_after("structure", 0, sim::targets::Why::Slow).to_string());
+    if s.course.slug != "structure" || s.time.is_some() || height > 20.0 {
+        *spent = (false, 0);
+    }
+    let wanted = back.or(missed).or(wanted);
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
             font.font_size = CLOCK + CLOCK * 0.45 * beat;
@@ -369,13 +421,36 @@ fn update(
                 } else if watching {
                     "You are watching. Press Z to take the next turn.".to_string()
                 } else {
-                    s.course.says(s.section).to_string()
+                    // **Printed once**: while the bar says the move, the panel
+                    // keeps to its consequence.
+                    let line = s.course.says(s.section);
+                    if bar.0 {
+                        consequence(line).to_string()
+                    } else {
+                        line.to_string()
+                    }
                 },
                 WON,
             ),
             Line::Keys => (
                 if s.time.is_some() {
-                    "X  next course      Z  again".to_string()
+                    if sim.cur.harrow_hunt_laid()
+                        && sim::targetcourses::COURSES
+                            .iter()
+                            .position(|course| course.class == s.course.class)
+                            == Some(s.number)
+                    {
+                        "X  next course    Z  again    Shift+X  return to camp".to_string()
+                    } else {
+                        "X  next course      Z  again".to_string()
+                    }
+                } else if sim.cur.harrow_hunt_laid()
+                    && sim::targetcourses::COURSES
+                        .iter()
+                        .position(|course| course.class == s.course.class)
+                        == Some(s.number)
+                {
+                    "Z  again    X  next    Shift+X  return to camp".to_string()
                 } else {
                     "Z  again    X  next    Shift+X  previous".to_string()
                 },

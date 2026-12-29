@@ -30,13 +30,19 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | --- | --- | --- |
 | Generator: genome, builder, posture, shape, crossing, search, verdict | BUILT | [generator](creatures/generator.md) |
 | The baked table `bred::TABLE`, 66 rows (33 Underfall, 31 Wood, 2 stand-ins) | BUILT, out of date with the search (below) | `crates/sim/src/breed/bred.rs` |
-| Bred creatures in the world: pool, four awake, homes, brains, swarms, chases, wounds | BUILT | [generator](creatures/generator.md#in-the-world) |
+| Bred creatures in the world: pool, eight awake, homes, brains, swarms, chases, wounds | BUILT | [generator](creatures/generator.md#in-the-world) |
 | Ecology: food web, head counts, dens and feeding grounds | BUILT, rates are guesses | [ecology.md](../world/creatures/generator/ecology.md) |
+| Knots: the Underfall's 33 kinds: 6 knots of one role (a swarm and its cousins, not a family by body or colour), 70 m or more apart; the rest are lone | ON BRANCH `wt/clusters` 2026-12-28 | `crates/sim/src/breed/homes.rs` `KNOTS`, `KNOT_HOMES`; [before and after](../world/creatures/generator/into-the-world.md#knots-2026-12-28) |
+| OWED (next window, one piece of work, 2026-12-28): re-choose each knot's members by body plan and colour so a walker reads "a family" (about 2 h; today they share a role, not a look), together with the owner's open question on real packs (two or three lairs of one kind: needs a second record and a second set of dead bits; three plus cousins can exceed the eight awake) | OWED | [`docs/world/status/underfall.md`](../world/status/underfall.md) |
 | Flesh pass: muscle, haunches, bellies, necks, muzzles on the hit boxes | BUILT, 24 of the rows | [drawing](creatures/drawing.md#flesh) |
 | Grown skins (one smooth body over the boxes) | BUILT for rows 3, 4, 7, 17, 24, 25, 26, 29, 31; others draw as boxes | [drawing](creatures/drawing.md#grown-skin) |
-| Coats and colour from genes | BUILT | `crates/look/src/brood.rs`, [drawing](creatures/drawing.md) |
+| Coats and colour from genes, worked out with current home placements | BUILT; committed coat table refreshed after home changes with `cargo run -p look --example bake_coats` | `crates/look/src/brood.rs`, `crates/look/src/brood_coats.rs`, [drawing](creatures/drawing.md) |
 | Sheet and picture tools | BUILT | [drawing](creatures/drawing.md#sheet-and-picture-tools) |
-| Stand any body in daylight with its grown skin | ON BRANCH claude/world-first-hunt | `scripts/stand-line-up.sh` there |
+| Stand any body in daylight with its grown skin (a baked row `U<n>`, a fresh seed `<seed>:<i>`, or `S<n>`): bakes it (0.2 to 0.9 s) then shoots | ON BRANCH claude/world-first-hunt | `./scripts/stand-line-up.sh out.jpg U26 11:3 S05` (`LEN` m, 0 = own size; `GROWN=0` boxes; tiles tagged GROWN SKIN / PAINTED BOXES); `SHOT_STAND*`, Oven `BredStand*`, `crates/sim/src/breed/stand.rs`; how: `contact-sheet-how.md` there |
+| Flesh for any genome: gene `Genome.menace.flesh` (off by default; the 24 rows identical), the frill collar rule (`flesh::collar_plate`, `BredCollar`, `BredCollarRise`, `BredCollarLean`, `BredHeadHeavy`) and fangs (`BredFang`) | ON BRANCH claude/world-first-hunt | `breed/build/flesh.rs`, `tests/flesh.rs` there |
+| Menace genes (`Genome.menace`: narrow trunk, hump, low heavy head, jaw, horns, tusks, spines, beak; off for every baked row) and the taper that draws them pointed | ON BRANCH claude/world-first-hunt | `menace.md`, `look::brood::taper` there |
+| Surface table: 24 open-country bodies `S00`..`S23` chosen by a threat score and a variety key (stance); `PLACES` not grown, no Underfall row moved | ON BRANCH claude/world-first-hunt | `breed/surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`, `tests/surface.rs`, `surface.md` there |
+| Calibration log: every owner judgment and hand tuning of a generated animal, with numbers and the generator-side reading | BUILT, on the line | [calibration.md](../world/creatures/generator/calibration.md) |
 | Magic schools on bodies (8), place themes | BUILT as genes and parts; only stone attacks and is drawn | [design.md](../world/creatures/magic/design.md), [stone.md](../world/creatures/magic/stone.md) |
 | Herds on the Shelf, a two-hunter "run", a scavenging swarm, a dodge-teaching animal (row 30) | BUILT 2026-12-24 | [creatures log](../world/status/creatures.md) |
 | Den mouths as marks animals leave | BUILT (dens only) | [marks.md](../world/creatures/marks.md) |
@@ -54,18 +60,19 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 - **Flesh is a rule, but gated by a hand list.** `Cut::of(g, p)` and `fill` in `breed/build/flesh.rs` flesh ANY genome
   from its stance, diet, jaw, neck, mass and speed; only the gate `worn_by` limits it to the 24 `FLESHED` rows on an
   exact match (size included). So a fresh seed, a cross, or a row rescaled for a sheet is built as plain tubes. Eyes,
-  claws and teeth are a second rule, `game::bred::anatomy_of`, which shows once the head has a muzzle. A `Genome.flesh`
-  gene that lifts the gate (off by default) is being built ON BRANCH `claude/world-first-hunt` (2026-12-27).
+  claws and teeth are a second rule, `game::bred::anatomy_of`, which shows once the head has a muzzle. On branch `claude/world-first-hunt`
+  `Genome.menace.flesh` lifts the gate (off by default), and the stand tool fleshes any body.
 - **Skins are per row too** (`BAKED` in `crates/game/src/bredskin.rs`); any other body draws as painted boxes, so a
   picture of a new genome on the working line does not show what an animal could look like.
 - **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
-- All 33 Underfall kinds are stocked; four are awake at once.
-- The bred pool's size is not measured: about 512 B by hand from the structs, and the tests cap it at 512, so there may be no room for another field.
+- All 33 Underfall kinds are stocked; eight are awake at once. Kind 9's three-member pack is centred on its east-grazer knot home; `home()` also resolves the other knot homes.
+- The bred pool is 976 B with eight awake, capped at 1 KiB by `tests/bred_world.rs`; adding another field may exceed the grant.
 
 ## Open streams
 
-- **First small hunt** (one animal, one attack, after the target courses): ON BRANCH claude/world-first-hunt
-  (2026-12-27). Plan only for the hunt itself; holds the stand tool, a parked `Menace` gene and 33:5 grown pictures.
+- **First small hunt** (one animal, one attack, after the target courses): Harrowgate simulation activation and summit route are built;
+  mark, road walkability and full camera/play checks remain. The background creature-building work remains on
+  `claude/world-first-hunt` (2026-12-27). See [first hunt](creatures/first-hunt.md).
   A second attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
 - **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
   built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).
@@ -86,3 +93,9 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 - [coordinator.md](../world/status/coordinator.md): long; grep it.
 - `docs/world/creatures/`: one page per animal and per question; `notes/` holds measurements and spikes,
   `drafts/` blind-reader drafts, `generator/` and `magic/` the generator's documents.
+- **Traps of the stand tool** (ON BRANCH claude/world-first-hunt): one game start per body (about 50 s); swarm kinds draw tiny;
+  a stood body is a first-hunt kind, so only the bake gives it the grown skin; the nine committed `assets/bred/*.bred` came out
+  different when re-baked (stale against the builder); `SHOT_PLACES` needs an explicit y in the Underfall; picks `S08`, `S09`,
+  `U08`, `U09` read as octal in older versions of the script (fixed with `10#`), so older sheets show them as boxes.
+- **Judge a generated animal only from its grown skin** (the owner, 2026-12-27); box sheets (`breedcheck truescale`,
+  `scripts/bred-truescale.py`) are for debugging bodies, never for judging.

@@ -88,6 +88,27 @@ fn places_of(list: &str) -> Vec<(String, Option<(f32, f32)>)> {
         .collect()
 }
 
+/// A `SHOT_STAND` body as its number: `U12`, `12` a row (1 + the row); `11:3`,
+/// `F11.3` a fresh body (33 + 1 + six to a seed + the index).
+fn stand_of(spec: &str) -> Option<i32> {
+    // `S05` is the surface table's sixth body (picks 52 to 75).
+    if let Some(n) = spec.trim().strip_prefix(['S', 's']) {
+        return n.parse::<i32>().ok().map(|i| 52 + i);
+    }
+    let s = spec.trim().trim_start_matches(['U', 'u']);
+    if let Some(f) = s.strip_prefix(['F', 'f']) {
+        return stand_of(&f.replace('.', ":"));
+    }
+    match s.split_once(':') {
+        Some((seed, i)) => {
+            let seed: i32 = seed.parse().ok()?;
+            let i: i32 = i.parse().ok()?;
+            Some(34 + (seed - 11) / 11 * 6 + i)
+        }
+        None => s.parse::<i32>().ok().map(|r| r + 1),
+    }
+}
+
 pub struct ShotPlugin;
 
 impl Plugin for ShotPlugin {
@@ -101,6 +122,44 @@ impl Plugin for ShotPlugin {
             sim::oven::set_view(sim::oven::ViewKnob::EyeBubbleBehind, 0);
             sim::oven::set_view(sim::oven::ViewKnob::EyeRise, 0);
             sim::oven::set_view(sim::oven::ViewKnob::EyeRiseShare, 0);
+        }
+        // **`SHOT_STAND=<body>`** stands a body of the generator's in the first
+        // hunt's quarry's place (`SHOT_STAND1..3` the small ones'), still, for
+        // pictures: `U12` or `12` a baked row, `11:3` or `F11.3` a fresh body
+        // (seed 11, 22 or 33, index 0 to 5). `SHOT_STAND_LEN=5` brings it to
+        // that many metres. See `scripts/stand-line-up.sh`.
+        for (name, knob) in [
+            ("SHOT_STAND", sim::oven::Scalar::BredStand),
+            ("SHOT_STAND1", sim::oven::Scalar::BredStand1),
+            ("SHOT_STAND2", sim::oven::Scalar::BredStand2),
+            ("SHOT_STAND3", sim::oven::Scalar::BredStand3),
+        ] {
+            if let Some(n) = platform::env(name).and_then(|v| stand_of(&v)) {
+                sim::oven::set_scalar(knob, n);
+            }
+        }
+        // `SHOT_FLESH=0` draws the plan's boxes, with no flesh (the picture before flesh).
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_FLESH") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, n);
+        }
+        // `SHOT_NOSE_HORN=1` gives a collared body a third horn, on the nose.
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_NOSE_HORN") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredNoseHorn, n);
+        }
+        // `SHOT_COLLAR_LEAN=139` (thousandths of a turn) and `SHOT_COLLAR_ROOT=800`
+        // (thousandths): a collar leaned back and rooted at the skull, for pictures.
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_COLLAR_LEAN") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredCollarLean, n * 65536 / 1000);
+        }
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_COLLAR_ROOT") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredCollarRoot, n * 65536 / 1000);
+        }
+        // `SHOT_COLLAR=0` is the frill swept back into fans (the before picture).
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_COLLAR") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredCollar, n);
+        }
+        if let Some(n) = platform::env_parsed::<i32>("SHOT_STAND_LEN") {
+            sim::oven::set_scalar(sim::oven::Scalar::BredStandLength, n);
         }
         // `SHOT_NOWATER=1` is the build before the water (2026-12-20): no
         // slowing and no swimming, whatever the depth, for a before picture
