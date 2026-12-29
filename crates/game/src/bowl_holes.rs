@@ -833,9 +833,17 @@ pub fn spawn(
 /// lift under its own cross section, including on a replay or rewind.
 #[derive(Component)]
 pub(crate) struct Back {
+    line: u8,
     along: sim::Fx,
     radius: f32,
     spacing: f32,
+}
+
+/// Small overlapping disturbances in the shallows, ahead of either pass.
+#[derive(Component)]
+pub(crate) struct BankRipple {
+    centre: Vec3,
+    phase: f32,
 }
 
 pub(crate) fn grow_back(
@@ -843,7 +851,36 @@ pub(crate) fn grow_back(
     meshes: &mut Assets<Mesh>,
     materials: &mut Materials,
     scenery: impl Bundle + Clone,
+    line: u8,
 ) {
+    if line == sim::heave::PIT_LINE {
+        let ring = meshes.add(Torus::new(0.985, 1.));
+        let water = materials.standard.add(StandardMaterial {
+            base_color: Color::srgba(0.67, 0.88, 0.92, 0.34),
+            alpha_mode: AlphaMode::Blend,
+            unlit: true,
+            ..default()
+        });
+        for (i, (x, z)) in [(17., 227.), (25., 248.), (18., 270.), (86., 258.)]
+            .into_iter()
+            .enumerate()
+        {
+            for k in 0..3 {
+                commands.spawn((
+                    Mesh3d(ring.clone()),
+                    MeshMaterial3d(water.clone()),
+                    BankRipple {
+                        centre: Vec3::new(x, 0.025, z),
+                        phase: i as f32 * 0.21 + k as f32 / 3.,
+                    },
+                    Transform::default(),
+                    Visibility::Hidden,
+                    bevy::pbr::NotShadowCaster,
+                    scenery.clone(),
+                ));
+            }
+        }
+    }
     let material = materials.standard.add(StandardMaterial {
         base_color: Color::WHITE,
         unlit: true,
@@ -852,7 +889,7 @@ pub(crate) fn grow_back(
     });
     let rings: [Handle<Mesh>; 4] =
         std::array::from_fn(|n| meshes.add(crate::introland::segment(n % 2 == 1, n >= 2).mesh()));
-    let length = sim::heave::length(sim::heave::BODY_LINE).to_f32_for_render();
+    let length = sim::heave::length(line).to_f32_for_render();
     let mut s = 0.0;
     let mut n = 0;
     while s < length {
@@ -862,6 +899,7 @@ pub(crate) fn grow_back(
             Mesh3d(rings[n % 4].clone()),
             MeshMaterial3d(material.clone()),
             Back {
+                line,
                 along: sim::Fx::from_raw((s * 65536.) as i32),
                 radius,
                 spacing,
@@ -878,10 +916,27 @@ pub(crate) fn grow_back(
 pub(crate) fn lift_back(
     sim: Res<crate::Sim>,
     mut back: Query<(&Back, &mut Transform, &mut Visibility)>,
+    mut ripples: Query<(&BankRipple, &mut Transform, &mut Visibility), Without<Back>>,
 ) {
     let w = &sim.cur;
+    let strength = w.heave.pit_rumble().to_f32_for_render();
+    for (ring, mut tf, mut vis) in &mut ripples {
+        if strength <= 0. {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        let phase = ((w.frame % 110) as f32 / 110. + ring.phase).fract();
+        let r = phase * strength * 6.;
+        tf.translation = ring.centre - crate::fx3(w.map_origin());
+        tf.scale = Vec3::new(r, 1., r);
+        *vis = if r > 0.08 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
     for (ring, mut tf, mut vis) in &mut back {
-        if w.heave.line != sim::heave::BODY_LINE || w.heave.head() < ring.along {
+        if w.heave.line != ring.line || w.heave.head() < ring.along {
             *vis = Visibility::Hidden;
             continue;
         }
@@ -891,6 +946,18 @@ pub(crate) fn lift_back(
         let sample = |s: sim::Fx| {
             let p = sim::heave::along(w.heave.line, s).0;
             let lift = w.heave.lift(w.frame, p.x, p.z).to_f32_for_render();
+            if ring.line == sim::heave::PIT_LINE {
+                // This section passes under the lower storey. Sample the
+                // dry bank, then expose only the back through the split.
+                let bank = sim::V3::new(p.x, sim::Fx::from_int(50), p.z);
+                let y = sim::atlas::underfall().relief_at(bank).to_f32_for_render();
+                let above = w.heave.pit_back(s).to_f32_for_render();
+                return Vec3::new(
+                    p.x.to_f32_for_render(),
+                    y + lift - radius * (1.5 - 0.95 * above),
+                    p.z.to_f32_for_render(),
+                ) - crate::fx3(w.map_origin());
+            }
             let at = sim::V3::new(p.x, sim::Fx::from_int(500), p.z);
             let floor = sim::atlas::underfall()
                 .relief_at(at)
@@ -905,11 +972,23 @@ pub(crate) fn lift_back(
                 join,
             )
         };
-        let a = sample(ring.along);
-        let b = sample(
+        // As the bank opens each section slides forwards through it.
+        // Use the head's travel for both ends so adjoining rings stay joined.
+        let start = if ring.line == sim::heave::PIT_LINE {
+            ring.along.add(w.heave.head().mul(sim::Fx::ratio(1, 6)))
+        } else {
             ring.along
-                .add(sim::Fx::from_raw((ring.spacing * 65536.) as i32)),
-        );
+        };
+        let end = start.add(sim::Fx::from_raw((ring.spacing * 65536.) as i32));
+        if ring.line == sim::heave::PIT_LINE
+            && w.heave.pit_back(start) == sim::Fx::ZERO
+            && w.heave.pit_back(end) == sim::Fx::ZERO
+        {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        let a = sample(start);
+        let b = sample(end);
         let d = (b - a).normalize_or(Vec3::Z);
         let up = (Vec3::Y - d * d.y).normalize_or(Vec3::X);
         tf.translation = (a + b) * 0.5;

@@ -216,6 +216,20 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         }
     }
 
+    // A low warning felt underfoot across the entire basin. Only the
+    // rising edge sounds, including when reading a recorded input tape.
+    if before.heave.pit_rumble() == Fx::ZERO && after.heave.pit_rumble() > Fx::ZERO {
+        let size = if after.heave.head() < Fx::from_int(-100) {
+            5.
+        } else {
+            12.
+        };
+        out.push(
+            Patch::Rumble(Rumble { frames: 240, size }),
+            after.players[0].pos,
+        );
+    }
+
     // The round itself.
     if matches!(before.phase, Phase::Fighting) && matches!(after.phase, Phase::RoundOver { .. }) {
         // A low gong: the end of it.
@@ -1616,6 +1630,36 @@ pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn both_passes_warn_once_before_the_bank_moves() {
+        let mut w = underfall();
+        w.heave = sim::heave::Heave::begin(sim::heave::PIT_LINE, 0);
+        let mut sizes = vec![];
+        let mut out = Cues::default();
+        for frame in 1..380 * 60 {
+            let prev = w.heave;
+            w.heave.advance(frame, None);
+            if prev.pit_rumble() == Fx::ZERO && w.heave.pit_rumble() > Fx::ZERO {
+                let mut before = w.clone();
+                before.heave = prev;
+                cues(&before, &w, &mut out);
+                for cue in out.iter() {
+                    if let Patch::Rumble(r) = cue.patch {
+                        sizes.push(r.size);
+                        let samples = cue.patch.render();
+                        assert!(
+                            samples.iter().all(|v| v.is_finite())
+                                && samples.iter().any(|v| v.abs() > 0.01)
+                        );
+                    }
+                }
+                cues(&w, &w, &mut out);
+                assert!(!has(&out, |p| matches!(p, Patch::Rumble(_))));
+            }
+        }
+        assert_eq!(sizes, [5., 12.]);
+    }
+
     /// Taking a first class is heard on the frame it happens, and not after.
     #[test]
     fn a_class_taken_is_heard_once() {

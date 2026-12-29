@@ -384,6 +384,17 @@ impl PackMind for Mind {
                     face: None,
                 }
             }
+            // The lake birds stop before the bank rises. Do not interrupt
+            // a flight from a predator or the defence of a calf.
+            Mood::Calm | Mood::Uneasy if look.arena.heave.pit_rumble() > Fx::ZERO => Steer {
+                to: c.pos,
+                speed: Fx::ZERO,
+                face: Some(
+                    crate::heave::along(crate::heave::PIT_LINE, Fx::from_int(45))
+                        .0
+                        .sub(look.arena.origin()),
+                ),
+            },
             Mood::Calm | Mood::Uneasy | Mood::Mourning => {
                 let post = pack
                     .home

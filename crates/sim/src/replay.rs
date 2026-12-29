@@ -160,7 +160,7 @@ impl Start {
                 {
                     Some(Scene::Opening(w.bred.live[0].brain.rng[0]))
                 }
-                _ => (w.heave.line != 0).then_some(Scene::Heave),
+                _ => (w.heave.line == crate::heave::RANGE_LINE).then_some(Scene::Heave),
             },
         }
         .tidied()
