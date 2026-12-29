@@ -70,9 +70,8 @@ pub fn next(sim: &mut Sim, look: &mut Look) {
 
 pub fn enter_pit(sim: &mut Sim, look: &mut Look) {
     crate::open(sim, look, &front::settings_for(front::Pick::Play));
-    if sim.camp.is_some() && sim.morph.is_some() && sim.cur.players[0].class == sim::Class::Recruit
-    {
-        platform::log("story: recruit and companion ready");
+    if sim.camp.is_some() && sim.morph.is_some() && sim.cur.waiting_morph(0).is_some() {
+        platform::log("story: recruit ready");
     }
 }
 

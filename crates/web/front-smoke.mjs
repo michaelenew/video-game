@@ -48,7 +48,7 @@ const leave = async (n, name, opening = false) => {
     await look(`${n}-opening`);
     await page.keyboard.press('Space');
     await hand.frames(6);
-    if (story.shift() !== 'story: recruit and companion ready') errors.push(`${name}: skip did not open a Recruit with a morph`);
+    if (story.shift() !== 'story: recruit ready') errors.push(`${name}: skip did not open a solo Recruit`);
   }
   await page.waitForTimeout(6_000);
   await hand.settle(`${name}'s first frame`);

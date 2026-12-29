@@ -1,26 +1,16 @@
 //! **`--morph`: the morph in the Underfall's wreck, in the real game**
 //! (systems morph cut N, `docs/world/systems/morph-n.md`).
 //!
-//! The rules are the world's and `tend`'s: when it eats
-//! (`sim::appetite`), what a meal does (`sim::breed::morph`), what lies where,
-//! the counting of fighting seconds and the words. This file only draws, as
-//! `novice` does: a cage at the hulk with a shape in it, a stand-in shape and
-//! a column of light per part lying about, the morph out at heel once the
-//! bars give way (a ball sized by how grown it is), and a line of text. The
-//! Look lead's real morph (`keep::place_morphs`) replaces the ball.
-//!
-//! Keys: `X` takes the nearest part in reach, `Z` feeds the morph the first
-//! part in the bag (`Shift+Z` is the yes an egg wants to start a grown morph
-//! over). Nothing else is bound. **With `--novice` too** the Novice's `Z` is
-//! its salve, so feeding moves to `F` (`Shift+F` the yes) and `X` takes
-//! whichever of a wreck piece or a part is nearer (`novice::take_either`).
+//! Story renders the unformed creature through the normal body renderer.
+//! This system draws its light and, after acquisition, the available food.
+//! Standalone morph trials retain their detailed readout.
 
 use bevy::prelude::*;
 use look::beacon;
 use sim::keep::Item;
 use tend::{Kept, hunger_word, item_name, species_name};
 
-use crate::novice::{bearing, fx3};
+use crate::novice::fx3;
 
 /// Parts that can lie about at once (the wreck's six, and what kills drop
 /// are the world's own and drawn by `keep::place_loose`).
@@ -33,7 +23,7 @@ pub struct Lying(usize);
 #[derive(Component)]
 pub struct Beam(usize);
 #[derive(Component)]
-pub struct Cage;
+pub struct Halo;
 #[derive(Component)]
 pub struct LineText;
 
@@ -42,11 +32,11 @@ pub struct Shapes {
     part: Handle<Mesh>,
     egg: Handle<Mesh>,
     beam: Handle<Mesh>,
-    cage: Handle<Mesh>,
+    halo: Handle<Mesh>,
     ward: Handle<StandardMaterial>,
     edge: Handle<StandardMaterial>,
     shell: Handle<StandardMaterial>,
-    bars: Handle<StandardMaterial>,
+    glow: Handle<StandardMaterial>,
     beams: [Handle<StandardMaterial>; beacon::STEPS],
 }
 
@@ -81,7 +71,7 @@ fn beam(
     })
 }
 
-/// Whether a game opened with these settings has the morph's cage:
+/// Whether a game opened with these settings has the morph's halo:
 /// `--morph`, `?morph`.
 pub fn wanted(opts: &crate::platform::Options) -> bool {
     opts.flag("--morph")
@@ -97,13 +87,13 @@ pub fn setup(
         part: meshes.add(Cuboid::new(0.2, 0.2, 0.7)),
         egg: meshes.add(Sphere::new(0.3).mesh().ico(2).unwrap()),
         beam: meshes.add(Cylinder::new(0.12, 1.0)),
-        cage: meshes.add(Cuboid::new(2.2, 1.7, 2.2)),
+        halo: meshes.add(Torus::new(0.54, 0.60)),
         ward: solid(&mut materials, [0.45, 0.65, 0.95]),
         edge: solid(&mut materials, [0.95, 0.7, 0.3]),
         shell: solid(&mut materials, [0.92, 0.9, 0.8]),
-        bars: materials.add(StandardMaterial {
-            base_color: Color::srgba(0.55, 0.45, 0.35, 0.6),
-            emissive: LinearRgba::rgb(0.25, 0.2, 0.15),
+        glow: materials.add(StandardMaterial {
+            base_color: Color::srgba(1.0, 0.62, 0.4, 0.76),
+            emissive: LinearRgba::rgb(4.5, 1.6, 0.8),
             alpha_mode: AlphaMode::Blend,
             perceptual_roughness: 0.8,
             ..default()
@@ -128,12 +118,12 @@ pub fn setup(
         ));
     }
     commands.spawn((
-        Mesh3d(shapes.cage.clone()),
-        MeshMaterial3d(shapes.bars.clone()),
+        Mesh3d(shapes.halo.clone()),
+        MeshMaterial3d(shapes.glow.clone()),
         Transform::default(),
         Visibility::Hidden,
         bevy::pbr::NotShadowCaster,
-        Cage,
+        Halo,
     ));
     commands.insert_resource(shapes);
     commands.spawn((
@@ -168,7 +158,7 @@ fn kind_of(item: Item) -> (bool, usize) {
     }
 }
 
-/// The cage, the parts lying about and the morph, drawn.
+/// The halo, the parts lying about and the morph, drawn.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn place(
     sim: Res<crate::Sim>,
@@ -183,7 +173,7 @@ pub fn place(
             &mut Mesh3d,
             &mut MeshMaterial3d<StandardMaterial>,
         ),
-        (Without<Beam>, Without<Cage>),
+        (Without<Beam>, Without<Halo>),
     >,
     mut beams: Query<
         (
@@ -192,9 +182,9 @@ pub fn place(
             &mut Visibility,
             &mut MeshMaterial3d<StandardMaterial>,
         ),
-        (Without<Lying>, Without<Cage>),
+        (Without<Lying>, Without<Halo>),
     >,
-    mut cage: Query<(&mut Transform, &mut Visibility), (With<Cage>, Without<Lying>, Without<Beam>)>,
+    mut halo: Query<(&mut Transform, &mut Visibility), (With<Halo>, Without<Lying>, Without<Beam>)>,
 ) {
     let morph = sim.morph.as_ref().filter(|_| !storey.bowl());
     let (Some(shapes), Some(k)) = (shapes, morph) else {
@@ -205,15 +195,16 @@ pub fn place(
         for (_, _, mut vis, _) in beams.iter_mut() {
             vis.set_if_neq(Visibility::Hidden);
         }
-        if let Ok((_, mut vis)) = cage.single_mut() {
+        if let Ok((_, mut vis)) = halo.single_mut() {
             vis.set_if_neq(Visibility::Hidden);
         }
         return;
     };
     let t = time.elapsed_secs();
     let free = k.free(&sim.cur);
+    let ground = if free { k.ground.as_slice() } else { &[] };
     for (slot, mut tr, mut vis, mut mesh, mut mat) in lying.iter_mut() {
-        let Some(&(item, at)) = k.ground.get(slot.0) else {
+        let Some(&(item, at)) = ground.get(slot.0) else {
             *vis = Visibility::Hidden;
             continue;
         };
@@ -240,7 +231,7 @@ pub fn place(
         }
     }
     for (slot, mut tr, mut vis, mut mat) in beams.iter_mut() {
-        let Some(&(_, at)) = k.ground.get(slot.0) else {
+        let Some(&(_, at)) = ground.get(slot.0) else {
             *vis = Visibility::Hidden;
             continue;
         };
@@ -260,30 +251,24 @@ pub fn place(
             mat.0 = want.clone();
         }
     }
-    // The cage, until the bars give way.
-    if let Ok((mut tr, mut vis)) = cage.single_mut() {
-        if free {
-            *vis = Visibility::Hidden;
-        } else {
-            *tr = Transform::from_translation(fx3(k.home) + Vec3::new(0.0, 0.85, 0.0));
+    if let Ok((mut tr, mut vis)) = halo.single_mut() {
+        if !free && let Some(at) = sim.cur.waiting_morph(0) {
+            *tr = Transform::from_translation(fx3(at) + Vec3::Y * 0.08)
+                .with_scale(Vec3::splat(1.0 + (t * 2.3).sin() * 0.09));
             *vis = Visibility::Inherited;
+        } else {
+            *vis = Visibility::Hidden;
         }
     }
-    // The morph itself is drawn as what it is (`keep::place_morphs`, from
-    // `heel::follow`): the breeder's own body, a young gnawer from the first
-    // second. The stand-in ball is gone (2026-12-28).
 }
 
-/// The line about the morph and what you carry, the cage's cue, and the
-/// last thing that happened. Alone (`--morph`) it has a text of its own; as
-/// the Novice's (`--novice --morph`) its lines are told in the Novice's
-/// text (`novice::update_text`), because two texts in one corner overlap.
+/// Reserve the diagnostic line for standalone trials.
 pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineText>>) {
     let Ok(mut t) = text.single_mut() else {
         return;
     };
     // The Novice's text tells the morph too (`lines`).
-    if sim.morph.is_none() || sim.camp.is_some() {
+    if sim.morph.is_none() || sim.camp.is_some() || sim.cur.harrow_hunt_laid() {
         if !t.0.is_empty() {
             *t = Text::new("");
         }
@@ -296,12 +281,11 @@ pub fn update_text(sim: Res<crate::Sim>, mut text: Query<&mut Text, With<LineTex
 }
 
 /// What the morph tells: its headline, the bag (with `keys` after it, or
-/// none), the cage's cue and the last thing said of it.
+/// none) and the last thing said of it.
 pub fn lines(sim: &crate::Sim, keys: &str) -> Vec<String> {
     let Some(k) = sim.morph.as_ref() else {
         return Vec::new();
     };
-    let me = sim.cur.players[0].pos;
     let mut lines = Vec::new();
     lines.push(headline(k, &sim.cur));
     let bag = k.bag_text(&sim.cur);
@@ -310,14 +294,6 @@ pub fn lines(sim: &crate::Sim, keys: &str) -> Vec<String> {
     } else {
         format!("{bag}   {keys}")
     });
-    if !k.free(&sim.cur) {
-        let gap = fx3(k.home) - fx3(me);
-        let metres = Vec2::new(gap.x, gap.z).length();
-        lines.push(format!(
-            "A cage at the hulk, {metres:.0} m {}: something inside strains at what you carry.",
-            bearing(gap, fx3(sim.cur.players[0].facing))
-        ));
-    }
     if let Some((said, until)) = &sim.morph_note
         && sim.cur.frame < *until
     {
@@ -330,11 +306,8 @@ pub fn lines(sim: &crate::Sim, keys: &str) -> Vec<String> {
 }
 
 /// `Morph: young gnawers | hungry (4 of 4) | 2 meals | stage 1 of 3 | leans
-/// toward lakestilts`, or what the cage holds.
+/// toward lakestilts`.
 pub fn headline(k: &Kept, w: &sim::World) -> String {
-    if !k.free(w) {
-        return "Morph: caged -- feed it a part to let it out".to_string();
-    }
     let (frame, seat) = (w.frame, k.seat(w));
     let (step, n) = (seat.appetite.step(), sim::tuning::morph_steps().max(1));
     let kind = if seat.morph.of == sim::breed::morph::Morph::UNFORMED {

@@ -102,6 +102,18 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// Story starts with a creature waiting at the hulk. Only reaching
+    /// out sends a word. Standalone morph trials still start at heel.
+    pub fn waiting(w: &World, walk_over: bool) -> Self {
+        let mut k = Self::wake(w, walk_over);
+        k.words.clear();
+        if let Some(at) = w.waiting_morph(0) {
+            k.home = at;
+            k.at = at;
+        }
+        k
+    }
+
     /// **Wake the morph in seat 0**: a young gnawer, at heel, and the
     /// wreck's parts laid round it. The seat is set in the world by the first
     /// word it sends ([`Travel::MORPH`]), on the first frame, so that a tape
@@ -275,7 +287,7 @@ impl Kept {
     /// does; the rig walks onto them instead (`walk_over`). A full bag takes
     /// nothing.
     pub fn take_near(&mut self, w: &World, me: V3, reach: Fx) -> Option<Item> {
-        if !self.seat(w).has_room() {
+        if !self.free(w) || !self.seat(w).has_room() {
             return None;
         }
         // The world takes only from `morph_reach`, whatever is asked here.
@@ -440,6 +452,10 @@ impl Kept {
         }
         let me = w.players[0].pos;
         let reach = t::morph_reach();
+        if let Some(at) = w.waiting_morph(self.seat) {
+            self.home = at;
+            self.at = at;
+        }
         // What the world says was taken is gone from the floor.
         let taken = w.morphs[self.seat].taken;
         if taken != 0 {
@@ -454,7 +470,7 @@ impl Kept {
         }
 
         // What is underfoot.
-        if self.walk_over {
+        if self.walk_over && self.free(w) {
             while self.seat(w).has_room()
                 && let Some(k) = self.nearest_within(me, reach)
             {
@@ -477,7 +493,11 @@ impl Kept {
                 // It starts beside its player, a little behind.
                 let me = w.players[self.seat];
                 let back = V3::new(me.facing.x, Fx::ZERO, me.facing.z).normalized();
-                let at = me.pos.sub(back.scale(Fx::from_int(2)));
+                let at = if !before.morphs[self.seat].has && before.can_befriend(self.seat) {
+                    self.home
+                } else {
+                    me.pos.sub(back.scale(Fx::from_int(2)))
+                };
                 self.at = at;
                 self.walker
                     .place(if arrived { w } else { before }, at, me.facing);

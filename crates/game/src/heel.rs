@@ -130,6 +130,22 @@ pub fn follow(
             walker[i].placed = false;
             continue;
         }
+        // Never borrow a valley pet for a solo Story hunter. Until the
+        // Recruit reaches out, the same unformed body waits at the wagon.
+        if !w.morphs[i].has && (sim.camp.is_some() || w.harrow_hunt_laid()) {
+            walker[i].placed = false;
+            *h = Heel::default();
+            if i == 0
+                && sim.morph.is_some()
+                && let Some(at) = w.waiting_morph(i)
+            {
+                h.placed = true;
+                h.at = v3(at);
+                let to = v3(w.players[i].pos) - h.at;
+                h.facing = -to.x.atan2(to.z) / std::f32::consts::TAU;
+            }
+            continue;
+        }
         // **A seat whose morph is in the world** (`--morph`, and PLAY) is
         // walked by `tend::Kept`, the same walker the rig reads: this only
         // takes where it stands and how it goes, and draws the real body

@@ -14,7 +14,7 @@ builds and promotion to main. These are branch checks pending a human playtest.
 | [Engine](engine.md) | Whole animal bodies at close range, eight live slots and the first pack records | Measure the view cost. Pack records alone do not make a group fight together. |
 | [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | The west bank heaves twice and splits. Check what a player sees and hears on a normal climb that may miss the second event. |
 | [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | After victory, X by the loose plate and X at the class hunter earn a notch. Test discovery and reload at each stage. |
-| [Morph](../world/systems/morph-in-play.md) | The separate rig run found and fed all six meals, reaching full growth and a 45 s Ward. | Verify zoom, feeding and tree clearance on the joined build. |
+| [Morph](../world/systems/morph-in-play.md) | The standalone rig fed six meals. Story now starts alone, with an optional unformed companion at the wreck. | Check unaided discovery, walking past, first feeding, camera return and solo reload. |
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Use `tell journey champion` for wake to notch and `tell first-hour` for a staged summit to first warning. Compare with blind play. |
 
 ## Parallel work

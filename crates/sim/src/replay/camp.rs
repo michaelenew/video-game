@@ -20,6 +20,14 @@ pub struct Camp {
     held: [u32; BAG],
     taken: u8,
     hunt: FirstHunt,
+    origin: Origin,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Origin {
+    Alone,
+    Wreck,
+    Gnawer,
 }
 
 fn part(word: u32) -> Option<Item> {
@@ -39,7 +47,6 @@ impl Camp {
         if !w.harrow_hunt_laid()
             || !w.players[0].kit.is_graduated()
             || !MOVERS.contains(&class)
-            || !m.has
             || meals.len() != usize::from(m.meals)
             || meals.len() > BAG
         {
@@ -50,12 +57,16 @@ impl Camp {
             held: [0; BAG],
             taken: m.taken,
             hunt: w.bred.first_hunt,
+            origin: if m.has { Origin::Gnawer } else { Origin::Alone },
         };
         for (slot, &item) in camp.eaten.iter_mut().zip(meals) {
             *slot = Travel::feed(item).0;
         }
         for (slot, item) in camp.held.iter_mut().zip(m.items()) {
             *slot = Travel::feed(item).0;
+        }
+        if m.has && camp.companion()?.morph != m.morph {
+            camp.origin = Origin::Wreck;
         }
         let back = camp.companion()?;
         if back.morph != m.morph || !back.items().eq(m.items()) {
@@ -101,7 +112,14 @@ impl Camp {
     }
 
     fn companion(self) -> Option<MorphSeat> {
-        let mut m = MorphSeat::wake(0);
+        let mut m = match self.origin {
+            Origin::Alone => {
+                return (self.taken == 0 && self.eaten == [0; BAG] && self.held == [0; BAG])
+                    .then_some(MorphSeat::NONE);
+            }
+            Origin::Gnawer => MorphSeat::wake(0),
+            Origin::Wreck => MorphSeat::unformed(0),
+        };
         m.taken = self.taken;
         for word in self.eaten.into_iter().filter(|&n| n != 0) {
             m.put(part(word)?);
@@ -132,6 +150,11 @@ impl Camp {
             .collect::<Vec<_>>()
             .join(".");
         // Leave a fresh camp byte-for-byte compatible with existing rosters.
+        text.push_str(match self.origin {
+            Origin::Alone => ".alone",
+            Origin::Wreck => ".wreck",
+            Origin::Gnawer => "",
+        });
         text.push_str(match self.hunt {
             FirstHunt::HarrowWon => ".won",
             FirstHunt::HarrowPlate => ".plate",
@@ -146,13 +169,23 @@ impl Camp {
         let mut camp = Camp {
             taken: fields.next()?.parse().ok()?,
             hunt: FirstHunt::HarrowLaid,
+            origin: Origin::Gnawer,
             eaten: [0; BAG],
             held: [0; BAG],
         };
         for slot in camp.eaten.iter_mut().chain(&mut camp.held) {
             *slot = fields.next()?.parse().ok()?;
         }
-        camp.hunt = match fields.next() {
+        let mut next = fields.next();
+        if let Some(mode @ ("alone" | "wreck")) = next {
+            camp.origin = if mode == "alone" {
+                Origin::Alone
+            } else {
+                Origin::Wreck
+            };
+            next = fields.next();
+        }
+        camp.hunt = match next {
             None => FirstHunt::HarrowLaid,
             Some("won") => FirstHunt::HarrowWon,
             Some("plate") => FirstHunt::HarrowPlate,

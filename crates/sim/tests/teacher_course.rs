@@ -19,6 +19,12 @@ fn at_teacher(w: &World) -> V3 {
 }
 
 fn story_start(class: Class) -> World {
+    story_with(class, |w| {
+        w.advance([Input::default().travelling(Travel::MORPH), Input::default()])
+    })
+}
+
+fn story_with(class: Class, before_climb: impl FnOnce(&mut World)) -> World {
     let mut w = Start {
         classes: [Class::Champion; MAX_PLAYERS],
         hunt: None,
@@ -37,7 +43,7 @@ fn story_start(class: Class) -> World {
     ]);
     w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     w.players[0].kit.take(Piece::Salve).unwrap();
-    w.advance([Input::default().travelling(Travel::MORPH), Input::default()]);
+    before_climb(&mut w);
     let hunter = camp::hunter(class).unwrap();
     w.players[0].pos = camp::at(hunter.mark.at).sub(w.map_origin());
     let before = w.clone();
@@ -218,5 +224,57 @@ fn the_loose_plate_carried_plate_and_notch_survive_reloading_in_order() {
             &mut saved,
             &Start::parse(&original).unwrap().world()
         ));
+    }
+}
+
+#[test]
+fn the_recruit_may_leave_alone_or_reach_for_the_unformed_morph() {
+    use sim::{breed::morph::Morph, morph_seat::WRECK, replay::Camp};
+    for mode in 0..3 {
+        let mut meals = Vec::new();
+        let w = story_with(Class::Champion, |w| {
+            let ask = |w: &mut World| {
+                w.advance([
+                    Input::default().travelling(Travel::BEFRIEND),
+                    Input::default(),
+                ])
+            };
+            ask(w);
+            assert!(!w.morphs[0].has);
+            let at = w.waiting_morph(0).unwrap();
+            w.players[0].pos = at.add(V3::new(Fx::ZERO, Fx::from_int(3), Fx::ZERO));
+            assert!(!w.can_befriend(0));
+            w.players[0].pos = at;
+            w.advance([Input::default(); 2]);
+            assert!(w.can_befriend(0));
+            assert!(!w.morphs[0].has);
+            if mode == 0 {
+                return;
+            }
+            ask(w);
+            assert!(w.morphs[0].has);
+            assert_eq!(w.morphs[0].morph.of, Morph::UNFORMED);
+            assert!(!w.can_befriend(0));
+            if mode == 2 {
+                let item = WRECK[0];
+                w.players[0].pos = sim::underfall::wreck::parts()[0].sub(w.map_origin());
+                for word in [Travel::TAKE, Travel::feed(item), Travel::BEFRIEND] {
+                    w.advance([Input::default().travelling(word), Input::default()]);
+                }
+                assert_eq!(w.morphs[0].meals, 1);
+                assert_ne!(w.morphs[0].morph.of, Morph::UNFORMED);
+                meals.push(item);
+            }
+        });
+        assert_eq!(w.morphs[0].has, mode != 0);
+        assert!(w.waiting_morph(0).is_none());
+        let text = Camp::arrival(&w, &meals).unwrap().to_line();
+        let mut back = Start::parse(&text).unwrap().world();
+        back.advance([
+            Input::default().travelling(Travel::RESTART),
+            Input::default(),
+        ]);
+        assert_eq!(back.morphs[0].has, mode != 0);
+        assert_eq!(back.morphs[0].morph, w.morphs[0].morph);
     }
 }
