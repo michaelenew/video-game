@@ -214,6 +214,8 @@ pub enum Until {
     Cracked(usize),
     /// Cracked and prised some way open, or off.
     Open(usize),
+    /// The Reaver has wrenched the drill plate wider or torn it free.
+    Pried,
     Off(usize),
     /// The plate is off and the thorns have been into where it was (or have
     /// had their chance, long since).
@@ -341,9 +343,8 @@ static BLOODS: [Cue; 4] = [
     MARCH,
     scatter(root(320, -130)),
     strike(
-        // Her threads are a second coming: she reaches as soon as there is
-        // a crack, and they go back in after the Reaver has opened it.
-        Until::Cracked(PLATE),
+        // The blade going in already widens a crack. Wait for the heave.
+        Until::Pried,
         piece(PLATE, -80, -20),
         30,
         At::Short(PLATE),
@@ -452,6 +453,8 @@ pub struct Crew {
     /// The drill's plate has been seen to stand open: it closes again in a
     /// moment, and is remembered.
     opened: bool,
+    pried: bool,
+    previous_gap: Fx,
     /// Frames the sockets have lain waiting for the irons.
     waited: u16,
     /// Frames the second engine holds its iron after the first is away, so
@@ -477,8 +480,20 @@ impl Crew {
 
     /// **This frame's eight inputs**, from what is on the screen.
     pub fn inputs(&mut self, w: &World) -> [Input; MAX_PLAYERS] {
-        self.opened |= Tail::of(&w.bred.live[0]).open(PLATE) > Fx::ZERO;
-        let tail = Tail::of(&w.bred.live[0]);
+        let quarry = &w.bred.live[0];
+        let tail = Tail::of(quarry);
+        let gap = tail.open(PLATE);
+        self.opened |= gap > Fx::ZERO;
+        if gap > self.previous_gap || (tail.plate(PLATE) == Plate::Off && self.off_for == 0) {
+            self.pried |= w.effects.iter().flatten().any(|e| {
+                e.owner as usize == REAVER
+                    && e.kind == EffectKind::Lever
+                    && e.age == crate::effects::LeverPhase::wrenches()
+                    && aim::LeverHold::from_code(e.banked) == aim::LeverHold::Plate(PLATE)
+                    && quarry::piece_at(quarry, e.home.add(e.dir)) == PLATE
+            });
+        }
+        self.previous_gap = gap;
         self.down_for = if tail.down() {
             self.down_for.saturating_add(1)
         } else {
@@ -579,6 +594,7 @@ impl Crew {
         let cues = script(seat);
         let seen = Seen {
             opened: self.opened,
+            pried: self.pried,
             thorned: self.off_for > 0 && (self.thorned || self.off_for > THORNS_BY),
             just_down: (1..=JUST_DOWN).contains(&self.down_for),
         };
@@ -617,6 +633,7 @@ impl Crew {
 #[derive(Clone, Copy)]
 struct Seen {
     opened: bool,
+    pried: bool,
     thorned: bool,
     /// The tail has this moment come down.
     just_down: bool,
@@ -637,6 +654,7 @@ fn holds(w: &World, until: Until, seen: Seen) -> bool {
         Until::Held => tail.doing() == Doing::Held,
         Until::Cracked(n) => tail.plate(n) != Plate::Whole,
         Until::Open(n) => open(n),
+        Until::Pried => seen.pried,
         Until::Off(n) => tail.plate(n) == Plate::Off,
         Until::Thorned => seen.thorned,
         Until::CartOpen => w.cart.openness() >= Fx::ONE,

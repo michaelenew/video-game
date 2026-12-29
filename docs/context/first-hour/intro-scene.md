@@ -62,6 +62,14 @@ The owner on the staged cut, “Probably the only thing that really lands is the
 
 Keep the [cut's](../../world/intro/film1/cut1.mp4) sequence in the bowl above the Underfall, the scale of the purple creature's reveal and the ground moving at the caster's feet. Use the [individual gameplay captures](../../world/intro/abilities/) to judge the moves. The Lever was fifth to land. All five still need a readability pass.
 
-Proposed first check in ordinary gameplay and then the recorded view. Can a fresh viewer see the Vise travel from the hunter to the tail, the Bear crack a plate and the Reaver exploit that crack before Thorns starts? The rehearsal starts Lever at 8.13 s and Thorns at 8.17 s. Try delaying the second input until the pry is visible, then retest against the moving tail. Preserve failure if the crew misses. Show what the opening lets the next hunter do.
+### What the fight actually does
 
-The frame 430 browser capture exposed a small caster and overlapping tutorial and combat text even with shot_bare. Model loading timed out. Check the rendered motion again with loaded models. Keep the High Plane as a mechanics test only.
+The first Lever hit widens the crack a little. The Blood mage now waits for the Reaver’s **wrench** to move or shed plate 10. The scene test withholds the Reaver’s input and sees a crack without a Thorns input. Across six seeds and three rest timings it checks the input and effect order, health loss on the marked wound, second plate removal, both irons, eight riders and the recorded replay.
+
+In the shown take the Lever appears at 8.13 s. At 8.73 s the wrench tears plate 10 off. Thorns starts at 8.97 s (formerly 8.17 s) and bursts at 9.87 s on exposed flesh for 221 damage. At 10.40 s Maren casts and at 10.42 s **a different plate**, 12, comes off. The [script](../../world/intro/script.md) still calls for spikes through a crack and a lance finishing that same opening. The current take cannot show that claim. The reader now reports the wrench, burst and second plate separately.
+
+Aiming at 10 from Maren’s usual station hit intervening armor or missed. Moving her station and aim to 10 with ordinary inputs dealt 195 there in six normal-timing seeds. Plate 12 stayed cracked and neither iron fired. Keep her on 12 while testing how to let a single wound feed the second shot. Both irons can still share one socket in this rehearsal. The new timing puts the first gunner’s launch at 10.52 s outside the estimated sightline. Frame both engines for the volley next. Check what a fresh viewer sees in ordinary gameplay and again on film before judging the handoff.
+
+### On screen
+
+The frame 430 Chromium capture (7.17 s, before this timing change) shows the raised stones around the tail and cart, but the caster is tiny. Even with `shot_bare=1`, the High Plane title, morph tutorial and Bare Hands controls overlap the fight. The web mouse hint was separately hidden. Model loading timed out under software rendering. Clear the overlays for playback, bring the caster and first stones closer, then watch the motion with models loaded. The prose cone cannot prove visual legibility. Keep the High Plane as a mechanics test only.

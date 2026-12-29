@@ -21,6 +21,7 @@ fn main() -> Result<(), String> {
     let mut in_sight = false;
     let mut rolling = false;
     let mut pinned = false;
+    let mut seen_off = None;
     let mut vise_frames = 0;
     let mut framed = 0;
     let mut lines_tight = false;
@@ -196,6 +197,28 @@ fn main() -> Result<(), String> {
                 }
                 pinned = tail.doing() == Doing::Held;
             }
+            if e.kind == EffectKind::Lever
+                && let aim::LeverHold::Plate(i) = aim::LeverHold::from_code(e.banked)
+                && let Some(p) = pieces.get(i)
+                && e.age == sim::effects::LeverPhase::wrenches()
+                && old.plate(i) == quarry::Plate::Cracked
+                && (tail.open(i) > old.open(i) || tail.plate(i) == quarry::Plate::Off)
+            {
+                let at = w.players[n].pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+                note(above(p) && view(p.at) && view(at), format!("{} wrenches the cracked plate up.", NAMES[n]));
+            }
+            if e.kind == EffectKind::Thorns && !e.thorns_broken()
+                && e.age == e.thorns_burst()
+                && let Some(mark) = e.thorn_mark()
+                && mark.body == sim::thorns::Body::Tail
+            {
+                let where_at = if old.plate(mark.part) == quarry::Plate::Off {
+                    "the exposed tail"
+                } else {
+                    "the tail"
+                };
+                note(view(e.pos), format!("Thorns burst from {where_at}."));
+            }
             let action = match e.kind {
                 EffectKind::Vise => "raises the Vise",
                 EffectKind::Bear => "calls up the Bear",
@@ -221,7 +244,13 @@ fn main() -> Result<(), String> {
             if tail.plate(i) != old.plate(i) {
                 let what = match tail.plate(i) {
                     quarry::Plate::Cracked => "A plate cracks.",
-                    quarry::Plate::Off => "A plate tears free.",
+                    quarry::Plate::Off => {
+                        let another = seen_off.is_some_and(|previous| previous != i);
+                        if above(p) && view(p.at) {
+                            seen_off = Some(i);
+                        }
+                        if another { "A different plate tears free." } else { "A plate tears free." }
+                    }
                     quarry::Plate::Whole => continue,
                 };
                 note(above(p) && view(p.at), what.into());

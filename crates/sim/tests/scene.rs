@@ -8,7 +8,7 @@ use sim::breed::quarry::{self, Plate, Tail};
 use sim::cart::IronState;
 use sim::effects::EffectKind;
 use sim::fixed::Fx;
-use sim::input::{Destination, Tune};
+use sim::input::{Destination, Travel, Tune};
 use sim::moves;
 use sim::oven::Knob;
 use sim::oven::Scalar;
@@ -80,6 +80,14 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
         cast: [false; MAX_PLAYERS],
         effects: [false; MAX_PLAYERS],
     };
+    let mut reach = None;
+    let mut lever = None;
+    let mut pry = None;
+    let mut press = None;
+    let mut threads = None;
+    let mut burst = None;
+    let mut lance = None;
+    let mut strip = None;
     let mut was_kind = [None; MAX_PLAYERS];
     let mut was_tail = String::new();
     let mut was_plates = [Plate::Whole; quarry::PLATES];
@@ -99,11 +107,54 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
                     .push(format!("{t:6.2}  {}: says {word:?}", NAMES[i]));
             }
         }
+        let prior = Tail::of(&w.bred.live[0]);
+        let health = w.bred.live[0].health;
+        if inputs[REAVER].travel == Travel::ABILITY {
+            reach.get_or_insert(frame);
+        }
+        if inputs[BLOOD].travel == Travel::ABILITY {
+            press.get_or_insert(frame);
+        }
         tape.record(w.frame, inputs);
         w.advance(inputs);
         frames.push(w.state_checksum());
         for e in w.effects.iter().flatten() {
             let owner = e.owner as usize;
+            if owner == REAVER && e.kind == EffectKind::Lever {
+                lever.get_or_insert(frame);
+                let now = Tail::of(&w.bred.live[0]);
+                if e.age == sim::effects::LeverPhase::wrenches()
+                    && quarry::piece_at(&w.bred.live[0], e.home.add(e.dir)) == PLATE
+                    && prior.plate(PLATE) == Plate::Cracked
+                    && (now.open(PLATE) > prior.open(PLATE) || now.plate(PLATE) == Plate::Off)
+                {
+                    pry.get_or_insert(frame);
+                }
+            }
+            if owner == MAREN && e.kind == EffectKind::TwinLance {
+                lance.get_or_insert(frame);
+                if let Some((from, _, _)) = e.twin_lance()
+                    && prior.plate(GRIPPED) == Plate::Cracked
+                    && Tail::of(&w.bred.live[0]).plate(GRIPPED) == Plate::Off
+                    && quarry::piece_at(&w.bred.live[0], from) == GRIPPED
+                    && health > w.bred.live[0].health
+                {
+                    strip.get_or_insert(frame);
+                }
+            }
+            if owner == BLOOD && e.kind == EffectKind::Thorns {
+                threads.get_or_insert(frame);
+                if e.age == e.thorns_burst() && !e.thorns_broken() {
+                    let damage = health - w.bred.live[0].health;
+                    let mark = e.thorn_mark().expect("Thorns need a target");
+                    assert_eq!(mark.body, sim::thorns::Body::Tail);
+                    assert_eq!((mark.slot, mark.part), (0, PLATE));
+                    if damage > 0 && prior.plate(PLATE) == Plate::Off {
+                        println!("Thorns on exposed plate {PLATE} site, damage {damage}");
+                        burst.get_or_insert(frame);
+                    }
+                }
+            }
             if matches!(
                 (owner, e.kind),
                 (ELEMENTALIST, EffectKind::Vise)
@@ -211,6 +262,20 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
             }
         }
     }
+    // The first strike can widen the crack too. Only the later wrench
+    // hands it over. Measure the button presses and their visible effects.
+    let handoff = [reach, lever, pry, press, threads, burst, lance, strip];
+    println!(
+        "seed {seed} rest {quarters}/4, frames (zero-based): Lever input, effect, wrench on {PLATE}, Thorns input, effect, burst on {PLATE}, Lance effect, strip {GRIPPED}: {handoff:?}"
+    );
+    assert!(
+        handoff.iter().all(Option::is_some),
+        "missing handoff: seed {seed}, rest {quarters}/4"
+    );
+    assert!(
+        handoff.windows(2).all(|pair| pair[0] < pair[1]),
+        "out of order: seed {seed}, rest {quarters}/4"
+    );
     for tune in &tunes {
         let edit = tune.edit().expect("an edit");
         assert_eq!(w.edits.get(edit.0), Some(edit.1), "the knob did not move");
@@ -261,6 +326,21 @@ fn it_plays_itself() {
     let recruit = &clean.players[sim::scene::RECRUIT];
     assert_eq!(recruit.class, sim::class::Class::Recruit);
     assert_eq!(recruit.kit, sim::salvage::Carry::NONE);
+    // Without the Reaver's button press the Bear still cracks the
+    // plate, but the Blood mage must not fire just because time passed.
+    let mut missed = clean.clone();
+    let mut crew = Crew::new();
+    let mut cracked = false;
+    for _ in 0..12 * 60 {
+        let mut inputs = crew.inputs(&missed);
+        if inputs[REAVER].travel == Travel::ABILITY {
+            inputs[REAVER].travel = Travel::default();
+        }
+        assert_ne!(inputs[BLOOD].travel, Travel::ABILITY);
+        missed.advance(inputs);
+        cracked |= Tail::of(&missed.bred.live[0]).plate(PLATE) == Plate::Cracked;
+    }
+    assert!(cracked);
     for quarters in [4, 3, 5] {
         holds_the_order(&clean, quarters, &SEEDS);
     }
