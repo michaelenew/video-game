@@ -517,6 +517,8 @@ pub struct Crew {
     /// The tail has got back up or rolled after its first slam.
     exchanged: bool,
     rolled: bool,
+    meeting: bool,
+    rushed: bool,
     cut_ordered: bool,
     last_bear: bool,
 }
@@ -563,6 +565,43 @@ impl Crew {
             self.off_for = self.off_for.saturating_add(1);
         }
         let mut inputs = std::array::from_fn(|seat| self.play(w, seat));
+        // After the roll, Dace takes the crossing sweep on a held Sword
+        // instead of jumping with the others. Aim inside the socket so
+        // Maren can still reach it. Read the wind-up, not the film clock.
+        if self.rolled && tail.doing() == Doing::Sweep {
+            let cock = t::quarry_cocks();
+            let now = tail.frame();
+            let p = &w.players[DACE];
+            let meet = cock + 22;
+            if now == cock + 2 && p.grounded && p.action.actionable() {
+                self.meeting = quarry::pieces(&quarry::foreseen(quarry, meet - now))
+                    .iter()
+                    .skip(quarry::PLATES / 3)
+                    .any(|q| {
+                        wide_flat_len(flat(q.at.sub(p.pos)))
+                            < q.girth.max(q.long).add(t::body_radius())
+                    });
+            }
+            if self.meeting && now <= meet + 3 {
+                let future = quarry::foreseen(quarry, (meet - now).max(0));
+                let inside = quarry::pieces(&future)[PLATE - 1].at;
+                inputs[DACE] = look(w, DACE, inside).with(Input::LEFT);
+            }
+            if tail.repelled_at().is_some()
+                && self.meeting
+                && !self.rushed
+                && matches!(p.action, Action::Recovery { .. })
+            {
+                // Cancel recovery only after actual contact. Rush back out
+                // to draw the slam lengthwise along the cart's line.
+                let flank = where_is(w, root(280, 90));
+                inputs[DACE] = Input::looking_at(Input::MECHANIC, yaw_to(flank.sub(p.pos)), 0);
+                self.rushed = true;
+            }
+        } else {
+            self.meeting = false;
+            self.rushed = false;
+        }
         self.volley(w, &mut inputs);
         // The two axe hands try their own drums from where they're lashed.
         // Reach and the iron's actual state decide whether either parts.

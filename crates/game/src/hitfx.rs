@@ -514,9 +514,17 @@ enum Part {
 
 pub struct HitFxPlugin;
 
+mod clash;
 impl Plugin for HitFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Stricken>()
+            .add_systems(Startup, clash::spawn)
+            .add_systems(
+                PostUpdate,
+                clash::draw
+                    .before(bevy::transform::TransformSystem::TransformPropagate)
+                    .before(bevy::render::view::VisibilitySystems::VisibilityPropagate),
+            )
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,

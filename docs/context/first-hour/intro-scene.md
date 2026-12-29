@@ -13,9 +13,15 @@ came from `3a4fda42a`. The staged film remains available separately.
 inputs, tail state and five ability effects. The upper-map take uses the same tail AI and real attacks on the terrain above the pit.
 
 **Prose check.** `cargo run --release -p view --example opening_read -- opening.replay`
-estimates the directed view. Append `--recorded-look` for the original. The shown take
+estimates the Recruit view. Append `--recorded-look` for the original input or `--track docs/world/intro/scene/bowl.track` for the shipped camera with the matching bowl recording. The shown take
 now frames the caster, Vise origin and target plate together for 48 of 48 frames, up
 from zero. These are simulation sight checks. Rendered occlusion and comprehension are open.
+
+## The return sweep
+
+The owner wants the Champion to meet the blow with a distinct Clash. The Reaver baits, dodges and earns the Lever. In the old recording both jumped and the camera lost the sweep. In the revised bowl take the Reaver jumps at 11.98 s. The tail aims at Maren and crosses the Reaver's path. The bait does not guarantee a target. Dace reads the sweep after a roll and holds Sword into Crescent only if a plate is due to reach him. His full charge meets plate 11 at 12.33 s. The sweep stops through hitstop, recoils and can no longer hit anyone. The crossed glint and ring follow contact. Dace uses Rush to leave recovery at 12.73 s. Bear opens the line and the Reaver uses Lever at 17.62 s. Thorns follows the wrench on 10 and Lance sheds 12.
+
+`bowl_intro` forks the upper-map recording twice before that sweep. Removing the jump alone drops Reaver from 750 to 620 health. Removing the hold alone drops Dace from 1,000 to 870. The test checks the sight lines to both hunters and to Dace and plate 11 on contact, plus the hold and withdrawal of the plate. The reader checks the actual charge transition, contact and recoil. The recording still opens the roof on tick 2620, cuts at 2669, casts the last Bear at 3610 and falls on 3630. Both local playback checksums pass. Inspect rendered ticks 719, 735, 740, 750 and 763 for weapon occlusion and the readability of the ring.
 
 ## The Story button
 
