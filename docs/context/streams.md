@@ -2,7 +2,7 @@
 
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
-**Current combined playtest** on `codex/intro-playtest` at `79c436b17` (2026-12-29).
+**Current combined playtest** on `codex/intro-playtest` (2026-12-29, follow the branch tip).
 Run `cargo run --release -p game` and choose **Story**. The coordinator verifies the
 joined client and promotes tested changes. Keep the two streams active until their
 own checks below pass. A request to see footage does not close either stream.
@@ -19,6 +19,12 @@ own checks below pass. A request to see footage does not close either stream.
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Use `tell journey champion` for wake to notch and `tell first-hour` for a staged summit to first warning. Compare with blind play. |
 
 ## Parallel work
+
+[Owner review of the complete take](intent/intro-review.md) sets the next priorities.
+The sound lead owns game-wide effects quality, starting with the intro. The terrain
+lead owns the live plough scar, break and aftermath. The opening lead owns pacing,
+danger, reveal and how these results read together. Camera corrections alone leave
+these obligations open.
 
 - [First-hour gameplay](first-hour.md) owns the wreck, [Recruit advancement](classes.md),
   companion, world continuity, underground activity, training, abilities, hunt and saves.

@@ -8,6 +8,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 §2g on); the game's identity, [`docs/design/intent.md`](../design/intent.md); the first hour, [`docs/world/first-hour/direction.md`](../world/first-hour/direction.md); the coordinator's log, [`docs/world/status/coordinator.md`](../world/status/coordinator.md) (grep a date or a word).
 
 ## 1. How we build (method)
+- [2026-12-29 opening review](intent/intro-review.md) assigns a standing sound lead and records the owner’s direction on danger, surprise, churned earth and collapse.
 
 - **2026-12-29, owner.** [Standing principles and exact words](principles.md) govern repository memory, contextual text, the wreck, combat roles and class progression.
 
