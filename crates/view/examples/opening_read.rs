@@ -1,5 +1,8 @@
-//! Read a saved opening through the Recruit's sight cone.
+//! Read a saved opening through the Recruit's sight cone or an ambush through the first hunter’s.
 //! cargo run --release -p view --example opening_read -- opening.replay [--recorded-look | --track bowl.track]
+#[path = "opening_read/ambush.rs"]
+mod ambush;
+
 use sim::breed::quarry::{self, Doing, Tail};
 use sim::cart::{FarEnd, IronState};
 use sim::effects::EffectKind;
@@ -40,8 +43,11 @@ fn camera(path: String, rows: usize) -> Result<Vec<(V3, V3)>, String> {
 fn main() -> Result<(), String> {
     let path = std::env::args().nth(1).ok_or("expected opening.replay")?;
     let tape = Tape::from_text(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
-    if !matches!(tape.start.scene, Some(Scene::Opening(_))) {
-        return Err("expected a recording of the eight-seat opening".into());
+    if !matches!(
+        tape.start.scene,
+        Some(Scene::Opening(_) | Scene::Ambush { .. })
+    ) {
+        return Err("expected an opening or an Underfall ambush recording".into());
     }
     let raw = std::env::args().any(|arg| arg == "--recorded-look");
     let track = if let Some(i) = std::env::args().position(|x| x == "--track") {
@@ -55,6 +61,9 @@ fn main() -> Result<(), String> {
     } else {
         None
     };
+    if matches!(tape.start.scene, Some(Scene::Ambush { .. })) {
+        return ambush::read(&tape, track.as_deref());
+    }
     let mut seen = Vec::new();
     let mut audit = Vec::new();
     let mut last = 0;

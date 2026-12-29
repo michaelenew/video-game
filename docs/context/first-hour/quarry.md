@@ -94,6 +94,33 @@ the hunter's channel choices and the long recovery between chances before
 adjusting damage. Normal bot success across all classes was 4/20. This is
 one seed, one encounter and no evidence of human players' success rates.
 
+## Reading an ambush tape
+
+Run `cargo run --release -p view --example opening_read -- hunt.replay`.
+The [ambush reader](../../../crates/view/examples/opening_read/ambush.rs)
+uses the first hunter’s recorded look unless given `--track path.track`.
+The eight-seat Story report still uses its own camera and Recruit. Both
+paths check the replay checksum before reporting. A point in the 29° cone
+with terrain clearance can be tiny, hidden by a body or hard to recognise.
+Check the rendering and audio separately.
+
+On the 34 m Reaver take, the tip endpoint entered view at tick 90, 19.7 m
+away, and was in the estimate for all 228 above-ground lure ticks. The
+hunter was 3.7 m from the root at commitment. The centre did not drift
+during the warning. At tick 378 the dodging hunter was 9.4 m from it.
+The sweep later caught the hunter. The slam landed at x −111, z 260.6,
+4.0 m from the hunter. Ground impact and body contact are different events.
+
+Controlled replays of the same approach, re-recorded and checked through
+tick 406, show what the dodge alone cannot tell us.
+
+- Releasing all buttons from commitment left the hunter 3.7 m from the
+  eruption and cost 200 health.
+- Removing only Shift while backing away left 8.9 m and cost no health.
+  A dodge is optional with this lead time.
+- Also turning away on ticks 131–160 of the stationary control removed
+  exactly 30 of the 228 sight samples.
+
 ## Verification and remaining work
 
 Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the
