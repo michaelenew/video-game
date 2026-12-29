@@ -324,6 +324,9 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // every seat pressed by `sim::scene`'s players. This is an explicit
     // developer entry; the front door's Story choice keeps its normal start.
     if opts.flag("--scene") {
+        if opts.value("--scene") == Some("bowl") {
+            return World::bowl_intro(sim::scene::SHOWN);
+        }
         let luck = opts.value("--scene").and_then(|n| n.parse().ok());
         return World::intro_scene(luck.unwrap_or(sim::scene::SHOWN));
     }
@@ -656,6 +659,7 @@ fn assemble(app: &mut App) {
         .add_plugins(course_signs::CourseSignsPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
+        .add_systems(PostUpdate, bowl_holes::show_roof)
         .add_plugins(earth::EarthPlugin)
         .add_plugins(heavedust::HeaveDustPlugin)
         .add_plugins(opening::OpeningPlugin)
@@ -9253,6 +9257,13 @@ fn tick_sim(
             sim.clock.advance(time.delta_secs())
         };
         for _ in 0..ticks {
+            // Only the live rehearsal hands over control. A tape must be
+            // allowed to reach its end and verify its recorded checksum.
+            if scripted.3.is_some() && sim.playing.is_none() && sim.cur.into_the_pit() {
+                scripted.3 = None;
+                open(&mut sim, &mut look, &front::settings_for(front::Pick::Play));
+                return;
+            }
             if sim.stop_at.is_some_and(|n| sim.cur.frame >= n) {
                 sim.paused = true;
                 // `SHOT_ALPHA=a` draws the stopped frame `a` of the way on
@@ -10949,6 +10960,12 @@ fn fx3(v: sim::V3) -> Vec3 {
 mod tests {
     #[test]
     fn opening_rehearsal_uses_the_requested_tail_seed() {
+        let bowl = super::platform::Options::from_query("scene=bowl");
+        assert!(!super::front::lands(&bowl));
+        assert_eq!(
+            super::start_world(&bowl, super::Dummy::Idle).checksum(),
+            sim::World::bowl_intro(sim::scene::SHOWN).checksum()
+        );
         for (query, expected) in [("scene", sim::scene::SHOWN), ("scene=7", 7)] {
             let opts = super::platform::Options::from_query(query);
             assert!(!super::front::lands(&opts));

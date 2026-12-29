@@ -787,6 +787,30 @@ pub fn spawn(
         bevy::pbr::NotShadowCaster,
         scenery.clone(),
     ));
+    // The same row spans as the intact roof. Only the attack ever
+    // shows it, and the waterfall is always open.
+    let mut roof = Tris::default();
+    for slab in sim::underfall::bowl::plug() {
+        let (a, b) = (slab.min, slab.max);
+        let at = |x: sim::Fx, z: sim::Fx| {
+            Vec3::new(
+                x.to_f32_for_render(),
+                b.y.to_f32_for_render(),
+                z.to_f32_for_render(),
+            )
+        };
+        let [p, q, r, s] = [at(a.x, a.z), at(a.x, b.z), at(b.x, b.z), at(b.x, a.z)];
+        roof.tri([p, q, r], [ROOT; 3]);
+        roof.tri([p, r, s], [ROOT; 3]);
+    }
+    commands.spawn((
+        Mesh3d(meshes.add(roof.mesh())),
+        MeshMaterial3d(material.clone()),
+        Transform::from_translation(-origin),
+        Visibility::Hidden,
+        Roof,
+        scenery.clone(),
+    ));
     for (k, line) in outlines().iter().enumerate() {
         commands.spawn((
             Mesh3d(meshes.add(clods(atlas, line, 241 + k as u32 * 16))),
@@ -801,6 +825,19 @@ pub fn spawn(
             bevy::pbr::NotShadowCaster,
             scenery.clone(),
         ));
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct Roof;
+
+pub(crate) fn show_roof(sim: Res<crate::Sim>, mut roofs: Query<&mut Visibility, With<Roof>>) {
+    for mut vis in &mut roofs {
+        *vis = if sim.cur.roof_intact() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
     }
 }
 

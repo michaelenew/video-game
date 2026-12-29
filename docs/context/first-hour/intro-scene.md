@@ -18,6 +18,21 @@ estimates the directed view. Append `--recorded-look` for the original. The show
 now frames the caster, Vise origin and target plate together for 48 of 48 frames, up
 from zero. These are simulation sight checks. Rendered occlusion and comprehension are open.
 
+## On the upper map
+
+Use `--scene bowl` or `?scene=bowl` to run the crew on the upper map. Record and check it with
+`BOWL_TAPE=/tmp/bowl.replay cargo test --release -p sim --test bowl_intro -- --nocapture`,
+then run the prose check above with that path. The tape identifies the opening and
+`arena=underfall` separately. Older High Plane takes still start on their own map.
+
+- The formation faces back down the [trail](../../../crates/sim/src/underfall/bowl.rs). The quarry hunts freely underground. After an iron bites it must swim back to the start of RUN, then follow the escape route under its own power. A replay with a stable checksum once stalled within millimetres of the route. Require progress as well as equality.
+- The intact upper land spans the future breach. A running slam has to land with the striking half over the weak roof before it opens. The ordinary map then supplies the hole, the back lifts ground along BODY, and the tail descends at its swim speed. The two axe hands use ordinary drum inputs from their own positions. After the breach, line tension accounts for the vertical drop.
+- Only the live rehearsal opens the existing Story start with the Recruit and morph. The handoff requires both the living Recruit and the cart below the dividing height. Playback stays on the tape through its checksum. Test the released-cart control too.
+
+The shown take opens the roof on frame 2620. The nearer hand cuts on 2621. The other drum stays connected, pulling the cart below the lip on frame 3630 (60.50 s). With Dace helping on the second drum from his position, both lines part and the released cart remains at 191.49 m instead of 158.41 m on that same frame. The simulation test compares both and checks the saved take’s final checksum.
+
+**Remaining direction.** The ground lift is the physical broken-ground system. It still needs the exposed creature's articulated back, continuous tree displacement and the full scale of the reveal. The breach currently initiates the lift. In the script the crew see the back before the final blow. Add the warning, audible order, axe work, last Bear, water cut and the approach from camp. Check the roof material, streaming, view, sound and first playable input in the game before enabling this in Story.
+
 ## Documents
 
 - [intro/script.md](../../world/intro/script.md): fourth draft of the script, who is in it, what the player should understand.

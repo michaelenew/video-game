@@ -572,7 +572,7 @@ impl World {
         // giving under the strain.
         let mut irons = V3::ZERO;
         for k in 0..2 {
-            irons = irons.add(cart.tend_the_line(k));
+            irons = irons.add(cart.tend_the_line(k, self.heave.line == crate::heave::BODY_LINE));
         }
         pull = pull.add(irons);
 

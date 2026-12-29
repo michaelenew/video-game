@@ -68,15 +68,29 @@ pub struct CartPull {
     pub irons: [IronPull; 2],
 }
 
+fn cable(on: V3, end: V3, paid: Fx, suspended: bool) -> Option<(V3, Fx)> {
+    if !suspended {
+        return line(on, end, paid);
+    }
+    let d = end.sub(on);
+    let long = wide_len(d);
+    (long > paid && long > Fx::ZERO).then(|| (crate::math::wide_normalized(d), long.sub(paid)))
+}
+
 impl Cart {
     /// The pull of line `k` on the cart as the record stands, and nothing from
     /// a line that is not taut.
     pub fn line_pull(&self, k: usize) -> V3 {
+        self.cable_pull(k, false)
+    }
+
+    fn cable_pull(&self, k: usize, suspended: bool) -> V3 {
         let iron = &self.irons[k];
         if iron.state != IronState::Taut {
             return V3::ZERO;
         }
-        let Some((dir, over)) = line(self.at(shape::PIVOTS[k]), iron.at, iron.paid) else {
+        let Some((dir, over)) = cable(self.at(shape::PIVOTS[k]), iron.at, iron.paid, suspended)
+        else {
             return V3::ZERO;
         };
         let closing = iron.vel.dot(dir).sub(self.vel.dot(dir));
@@ -119,13 +133,13 @@ impl Cart {
 
     /// **Line `k`'s frame**: it goes taut or slack, jerks the cart as it goes
     /// taut, the drum gives under strain, and what it pulls comes back.
-    pub(crate) fn tend_the_line(&mut self, k: usize) -> V3 {
+    pub(crate) fn tend_the_line(&mut self, k: usize, suspended: bool) -> V3 {
         let iron = self.irons[k];
         if !matches!(iron.state, IronState::Fast | IronState::Taut) {
             return V3::ZERO;
         }
         let on = self.at(shape::PIVOTS[k]);
-        match line(on, iron.at, iron.paid) {
+        match cable(on, iron.at, iron.paid, suspended) {
             Some((dir, over)) => {
                 if iron.state == IronState::Fast {
                     self.irons[k].state = IronState::Taut;
@@ -144,7 +158,11 @@ impl Cart {
             None => {
                 // Slack again only once it has come in a little.
                 let d = V3::new(iron.at.x.sub(on.x), Fx::ZERO, iron.at.z.sub(on.z));
-                let long = wide_flat_len(d);
+                let long = if suspended {
+                    wide_len(iron.at.sub(on))
+                } else {
+                    wide_flat_len(d)
+                };
                 if iron.paid.sub(long).raw() > Fx::ratio(1, 2).raw() {
                     self.irons[k].state = IronState::Fast;
                 }
@@ -157,7 +175,7 @@ impl Cart {
                 self.irons[k].paid = iron.paid.sub(t::cart_line_reel().mul(DT)).max(least);
             }
         }
-        self.line_pull(k)
+        self.cable_pull(k, suspended)
     }
 
     /// A direction of the world in the cart's frame, flat axes.
@@ -237,7 +255,7 @@ impl World {
             if !whole {
                 return IronPull::default();
             }
-            let pull = cart.line_pull(k);
+            let pull = cart.cable_pull(k, self.heave.line == crate::heave::BODY_LINE);
             IronPull {
                 whole,
                 taut: i.state == IronState::Taut,

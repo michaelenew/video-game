@@ -113,16 +113,59 @@ impl World {
     /// bare-handed Recruit. The tail has its whole health for eight and
     /// every plate whole.
     pub fn intro_scene(seed: u32) -> World {
+        Self::column(seed, false)
+    }
+
+    /// The same hunters in the upper bowl, where the trail meets the run.
+    pub fn bowl_intro(seed: u32) -> World {
+        Self::column(seed, true)
+    }
+
+    /// The cut to the pit is earned only by the Recruit actually falling
+    /// with the cart below the upper land's dividing height.
+    pub fn into_the_pit(&self) -> bool {
+        let lip = Fx::ratio(crate::underfall::bowl::ABOVE, 100);
+        self.arena == crate::underfall::START
+            && self.heave.line == crate::heave::BODY_LINE
+            && self.cart.there
+            && self.cart.pos.y < lip
+            && self.players[RECRUIT].class == Class::Recruit
+            && self.players[RECRUIT].health > 0
+            && self.players[RECRUIT].pos.y < lip
+    }
+
+    fn column(seed: u32, bowl: bool) -> World {
         let mut w = World::quarry_hunt(CLASSES, 30, seed);
+        if bowl {
+            w.arena = crate::underfall::START;
+            crate::heave::Heave::begin(crate::heave::BODY_LINE, 0);
+        }
         let ground = w.terrain();
         let on =
             |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
         let l = &mut w.bred.live[0];
-        let root = on(TAIL_AT.0, TAIL_AT.1);
+        let (root, at, yaw) = if bowl {
+            let (x, z) = crate::underfall::bowl::TAIL;
+            let root = on(Fx::ratio(x, 100), Fx::ratio(z, 100));
+            let at = on(root.x.add(dm(390)), root.z.add(dm(300)));
+            (root, at, Fx::ratio(1, 2))
+        } else {
+            (on(TAIL_AT.0, TAIL_AT.1), on(CART_AT.0, CART_AT.1), Fx::ZERO)
+        };
         (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
-        w.put_cart(on(CART_AT.0, CART_AT.1), Fx::ZERO);
+        if bowl {
+            *l = quarry::born_on(
+                crate::heave::BOWL_LINE,
+                Fx::ZERO,
+                seed,
+                MAX_PLAYERS,
+                V3::ZERO,
+                |_| root.y,
+            );
+        }
+        w.put_cart(at, yaw);
         let cart = w.cart;
-        let ahead = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+        let ahead = V3::from_turns(yaw);
         for (i, p) in w.players.iter_mut().enumerate() {
             let at = cart.at(V3::new(COLUMN[i].0, Fx::ZERO, COLUMN[i].1));
             p.pos = on(at.x, at.z);
@@ -514,6 +557,17 @@ impl Crew {
         }
         let mut inputs = std::array::from_fn(|seat| self.play(w, seat));
         self.volley(w, &mut inputs);
+        // The two axe hands try their own drums from where they're lashed.
+        // Reach and the iron's actual state decide whether either parts.
+        if w.heave.line == crate::heave::BODY_LINE {
+            for (k, seat) in GUNNERS.into_iter().enumerate() {
+                let iron = w.cart.irons[k];
+                if matches!(iron.state, IronState::Fast | IronState::Taut) {
+                    let cut = [CrewWord::CutOne, CrewWord::CutTwo][k];
+                    inputs[seat].travel = Travel::crew(cut);
+                }
+            }
+        }
         inputs
     }
 

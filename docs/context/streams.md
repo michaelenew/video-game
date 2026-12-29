@@ -20,7 +20,7 @@ the waterfall to the first hunt, with agents exercising it before the human play
 
 ## Parallel work
 
-- [Opening scene](first-hour/intro-scene.md) on `codex/opening-cutscene` recovers the eight-hunter attack through the ride. Check camera direction, dialogue, collapse and handoff before changing Story.
+- [Opening scene](first-hour/intro-scene.md) on `codex/bowl-intro` takes the attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Keep Story independent until the directed film and handoff are verified on screen.
 
 ## After the gameplay handoff
 

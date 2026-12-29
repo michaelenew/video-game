@@ -385,6 +385,10 @@ fn main() -> Result<(), String> {
             }
         }
         for (k, iron) in w.cart.irons.iter().enumerate() {
+            if iron.state == IronState::Cut && before.cart.irons[k].state != IronState::Cut {
+                let drum = w.cart.at(sim::cart_shape::DRUMS[k]);
+                note(view(drum),format!("Harpoon line {} parts at the cart.", k+1));
+            }
             if iron.state == IronState::Flying && before.cart.irons[k].state != IronState::Flying {
                 let n = iron.slot as usize;
                 let at = w.players[n].pos.add(V3::new(Fx::ZERO,Fx::ONE,Fx::ZERO));
@@ -422,6 +426,24 @@ fn main() -> Result<(), String> {
         }
         let was = &before.players[RECRUIT];
         let strapped = w.cart.lashed & 1 != 0;
+        if before.roof_intact() && w.heave.line == sim::heave::BODY_LINE {
+            let impact = quarry::pieces(&before.bred.live[0])[quarry::PLATES / 2].at;
+            note(view(impact),format!("The ground opens under the striking tail, {:.0} m from the cart.",
+                wide_flat_dist(impact,w.cart.pos).to_f32_for_render()));
+        }
+        if w.heave.line == sim::heave::BODY_LINE {
+            for level in [185, 175, 160] {
+                let y = Fx::from_int(level);
+                if was.pos.y >= y && you.pos.y < y {
+                    note(strapped,match level {
+                        185 => "The deck drops under you.".into(),
+                        175 => "Still lashed to the mast, you keep falling.".into(),
+                        _ => "You drop below the roof of the pit.".into(),
+                    });
+                    note(false,format!("Recruit below {level} m, cart height {:.1} m.", w.cart.pos.y.to_f32_for_render()));
+                }
+            }
+        }
         if before.cart.under_foot(was) && was.grounded && w.cart.irons.iter()
             .zip(before.cart.irons).any(|(now,old)| now.state == IronState::Taut && old.state != IronState::Taut)
         {

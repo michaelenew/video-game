@@ -95,7 +95,12 @@ impl Start {
     /// calls this, and so does a replay, so the two cannot drift.
     pub fn world(&self) -> World {
         if let Some(Scene::Opening(luck)) = self.scene {
-            let mut w = World::intro_scene(crate::scene::SHOWN).developer(self.dev);
+            let mut w = if self.arena == Some(ArenaId::UNDERFALL) {
+                World::bowl_intro(crate::scene::SHOWN)
+            } else {
+                World::intro_scene(crate::scene::SHOWN)
+            }
+            .developer(self.dev);
             w.bred.live[0].brain.rng[0] = luck;
             return w;
         }
@@ -148,7 +153,7 @@ impl Start {
             dev: w.dev,
             scene: match w.standing_course() {
                 Some(s) if s.number > 0 => Some(Scene::Course(s.number as u8)),
-                _ if w.arena == ArenaId::HIGH_PLANE
+                _ if matches!(w.arena, ArenaId::HIGH_PLANE | ArenaId::UNDERFALL)
                     && w.cart.there
                     && w.players.map(|p| p.class) == crate::scene::CLASSES
                     && crate::breed::quarry::is(&w.bred.live[0]) =>
