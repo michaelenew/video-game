@@ -328,6 +328,22 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const WITNESS_PROBE_Y: Fx = Fx::from_int(12)",
+        "Harrowgate terrain query starts above the road at the witness mark. The floor sets the actual height, and ProofHeight governs interaction.",
+    ),
+    (
+        "const PLATE_PROBE_LIFT: Fx = Fx::from_int(4)",
+        "Harrowgate floor query starts clear of the frill. The plate lands on terrain, with its spacing from the kill set by ProofOffset.",
+    ),
+    (
+        "land.floor_below(V3::new(v.x, Fx::from_int(500), v.z))",
+        "Opening column placement traces down from above the bowl roof to find the upper trail, rather than the cavern floor below it.",
+    ),
+    (
+        "let guide = target(cart.x.sub(Fx::from_int(14)))",
+        "The recorded approach director samples a waypoint ahead along the authored trail to steer its two haulers. This selects recorded inputs and has no effect on cart physics or playback.",
+    ),
+    (
         "pub const EARSHOT: i32 = 35",
         "how far off the relief captain is still heard, metres: a mark of the camp's layout, like every number in `underfall/camp.rs` (the Underfall lead's real camp replaces them); not a feel number",
     ),

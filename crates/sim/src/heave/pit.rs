@@ -6,7 +6,9 @@ use super::{Fx, Heave, Knot, ONE, PIT_LINE, cm, eased, length, mul};
 
 pub(super) const SPEED: i32 = 1000;
 pub(super) const LEAD: i32 = SPEED * 360;
-const EARLIER: i32 = SPEED * 240;
+fn warning_offset() -> i64 {
+    cm(SPEED * crate::tuning::pit_warning_lead())
+}
 pub(super) const PULSE_FRAMES: i64 = 180;
 
 // Dry ground west of the water. A low way across the final ridge near
@@ -50,13 +52,13 @@ impl Heave {
         if self.line != PIT_LINE || self.head >= 0 {
             return false;
         }
-        let front = self.head as i64 + cm(EARLIER);
+        let front = self.head as i64 + warning_offset();
         (front < 0 || front > length(PIT_LINE).raw() as i64 + cm(SPEED * 4))
             && self.pit_rumble() == Fx::ZERO
     }
 
     pub(super) fn pulse_age(&self, from: i64) -> Option<i64> {
-        let distance = self.head as i64 + cm(EARLIER) - from;
+        let distance = self.head as i64 + warning_offset() - from;
         if distance < 0 {
             return None;
         }
@@ -76,7 +78,7 @@ impl Heave {
             eased((before.min(after) * ONE / cm(SPEED * 4)).clamp(0, ONE))
         };
         Fx::from_raw(
-            (envelope(self.head as i64 + cm(EARLIER)) / 2 + envelope(self.head as i64)) as i32,
+            (envelope(self.head as i64 + warning_offset()) / 2 + envelope(self.head as i64)) as i32,
         )
     }
 

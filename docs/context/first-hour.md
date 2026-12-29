@@ -24,6 +24,28 @@ and the fade in `look/src/beacon.rs`. A fresh rendered walk must still show
 whether the gold catches the eye before the first step, whether the player
 arms at the wagon and can name the way out within two minutes without coaching.
 
+If a newcomer misses the wagon, let them continue without giving directions.
+Record where they first look back, whether they find the wreck and how they
+return to Maren. The rock heap below her at map x = −21 m allows a Recruit to
+jump back from the wagon. The [runner and return tests](../../crates/sim/tests/underfall_orders.rs)
+check hearing distance and physical access. They cannot establish whether a
+player can see the route back from below. Check that separately from the
+success of the first instruction.
+
+### First-hour Oven settings
+
+On 2026-12-29 the [Oven](../../crates/sim/src/oven.rs) took over the existing
+values without changing the defaults. Offering a hand at the wreck has its own
+reach and height (2 m and 1.5 m), distinct from collecting parts. The plate
+drops 3 m toward the road to clear the frill. Both taking and returning it
+allow 2 m vertically. The first swell precedes the breach by 240 seconds.
+Keep the three floor probes and the column director’s trail waypoint separate
+from these gameplay values. See the [gate reasons](../../crates/sim/tests/knobs.rs).
+After a bake, check the Oven, `teacher_course`, `harrow_proof`, `underfall_pit`
+and both opening replays. Adding controls changes the Oven fingerprint. The
+replays check world state separately, so keep the original inputs and compare
+the original final state hashes.
+
 ## Keeping a hunter
 
 **Story** stays a guest run. Both guest and named Recruit play the recorded opening. Space skips to the pit. The Recruit wakes alone. Start again goes directly to gameplay and a saved graduate returns to camp. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that same solo Recruit. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.

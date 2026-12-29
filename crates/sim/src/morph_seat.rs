@@ -467,7 +467,9 @@ impl World {
         self.waiting_morph(seat).is_some_and(|at| {
             let p = self.players[seat];
             let gap = p.pos.sub(at);
-            p.health > 0 && gap.flat_len() <= Fx::from_int(2) && gap.y.abs() <= Fx::ratio(3, 2)
+            p.health > 0
+                && gap.flat_len() <= crate::tuning::morph_offer_reach()
+                && gap.y.abs() <= crate::tuning::morph_offer_height()
         })
     }
 

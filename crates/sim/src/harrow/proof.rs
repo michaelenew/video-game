@@ -13,6 +13,11 @@ pub const WATCH: super::Spot = super::Spot {
     radius: 280,
 };
 
+/// Start the floor ray above the watch on the west shoulder.
+const WITNESS_PROBE_Y: Fx = Fx::from_int(12);
+/// Trace from above the frill onto the uneven roadside.
+const PLATE_PROBE_LIFT: Fx = Fx::from_int(4);
+
 pub const RELEASE: &str = "That's a kill. The country's yours. Bring back what you find.";
 
 impl World {
@@ -20,7 +25,7 @@ impl World {
     pub fn harrow_witness(&self) -> V3 {
         let p = V3::new(
             crate::arena::cm(WATCH.x),
-            Fx::from_int(12),
+            WITNESS_PROBE_Y,
             crate::arena::cm(WATCH.z),
         )
         .sub(self.map_origin());
@@ -39,13 +44,13 @@ impl World {
                 let p = self.bred.live[i].pos();
                 let d = home.sub(p);
                 let toward = V3::new(d.x, Fx::ZERO, d.z).normalized();
-                p.add(toward.scale(Fx::from_int(3)))
+                p.add(toward.scale(crate::tuning::proof_offset()))
             }
             None => home.add(V3::new(Fx::from_int(-1), Fx::ZERO, Fx::ZERO)),
         };
         at.y = self
             .terrain()
-            .ground_under(at.add(V3::new(Fx::ZERO, Fx::from_int(4), Fx::ZERO)));
+            .ground_under(at.add(V3::new(Fx::ZERO, PLATE_PROBE_LIFT, Fx::ZERO)));
         Some(at)
     }
 
@@ -66,7 +71,8 @@ impl World {
             && self.players[who].health > 0
             && self.harrow_proof_target().is_some_and(|at| {
                 let d = at.sub(self.players[who].pos);
-                d.flat_len() <= crate::arena::cm(WATCH.radius) && d.y.abs() <= Fx::from_int(2)
+                d.flat_len() <= crate::arena::cm(WATCH.radius)
+                    && d.y.abs() <= crate::tuning::proof_height()
             })
     }
 
