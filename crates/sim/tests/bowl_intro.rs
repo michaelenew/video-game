@@ -67,6 +67,7 @@ fn hunt_in_the_bowl() {
     assert!(w.terrain().on_upper(mouth));
 
     let mut controls = None;
+    let mut evade = None;
     let mut contact = None;
     let mut ran = false;
     let mut all_aboard = false;
@@ -76,6 +77,25 @@ fn hunt_in_the_bowl() {
     let mut final_bear = None;
     for _ in 0..4500 {
         let commands = crew.inputs(&w);
+        let tail = Tail::of(&w.bred.live[0]);
+        if w.frame == 805 {
+            assert_eq!(tail.doing(), Doing::Slam);
+            assert_eq!(tail.after(), REAVER);
+            evade = Some(Box::new(w.clone()));
+        }
+        if let Some(open) = &mut evade {
+            let mut same = commands;
+            same[REAVER] = sim::Input::default();
+            open.advance(same);
+        }
+        if w.frame == 878 {
+            let open = evade.take().unwrap();
+            println!(
+                "Reaver after baiting slam, actual {}, stationary {}",
+                w.players[REAVER].health, open.players[REAVER].health
+            );
+            assert_eq!(w.players[REAVER].health - open.players[REAVER].health, 180);
+        }
         tape.record(w.frame, commands);
         let l = &w.bred.live[0];
         let before = l.pos();
@@ -95,6 +115,15 @@ fn hunt_in_the_bowl() {
             open.advance(same);
         }
         w.advance(commands);
+        for (seat, p) in w.players.iter().enumerate() {
+            if w.cart.lashed & (1 << seat) != 0 {
+                assert!(
+                    !p.ledge.is_some(),
+                    "seat {seat} caught the rim while lashed on tick {}",
+                    w.frame
+                );
+            }
+        }
         let live = &w.bred.live[0];
         let tail = Tail::of(live);
         if matches!(w.frame, 719 | 735) {

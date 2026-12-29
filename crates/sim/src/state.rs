@@ -4357,7 +4357,8 @@ impl World {
                 bred: aim::BredView::of(&bred_pool, bred_now, bred_origin),
                 arena: here,
             };
-            step_player(p, i, input, &field, &beast, &scene, carrying[i]);
+            let lashed = self.cart.there && self.cart.lashed & (1 << i) != 0;
+            step_player(p, i, input, &beast, &scene, carrying[i], lashed);
             let afloat = water::buoy(p, here);
             advance_clocks(p, afloat);
             step_aloft(p, &field, here, Some(input), afloat);
@@ -8782,11 +8783,12 @@ fn step_player(
     p: &mut Player,
     who: usize,
     input: Input,
-    field: &Field,
     herd: &Herd,
     scene: &Scene,
     carrying: bool,
+    lashed: bool,
 ) {
+    let field = scene.stones;
     // The repeat lockouts run down first, and above the rider branch so they
     // run exactly once a frame on either tick. Before the input is read rather
     // than after, so a lockout of `n` costs `n` frames and not `n + 1`.
@@ -9984,7 +9986,9 @@ fn step_player(
         meet_the_critters(p, scene.critters);
     }
     // A swimmer climbs out (`water::climb_out`) and catches no ledge.
-    if !p.aboard() && !fighting {
+    // A lash carries the rider past the lip. An automatic catch would
+    // leave their hands hanging there even after the deck descended.
+    if !p.aboard() && !fighting && !lashed {
         catch_a_ledge(p, input, scene.arena);
     }
     if p.grounded {

@@ -481,6 +481,8 @@ impl World {
                 if cart.lashed & bit != 0 {
                     self.cart.lashed &= !bit;
                 } else if at_mast {
+                    // The mast now holds the rider. Release any prior grip.
+                    self.players[seat].ledge = crate::state::Ledge::NONE;
                     self.cart.lashed |= bit;
                     self.cart.hauling &= !bit;
                 }
