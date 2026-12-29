@@ -332,6 +332,14 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         let luck = opts.value("--scene").and_then(|n| n.parse().ok());
         return World::intro_scene(luck.unwrap_or(sim::scene::SHOWN));
     }
+    // Live hunt in the upper bowl, controlled by the player from the first step.
+    if opts.flag("--ambush") {
+        let metres = opts
+            .value("--ambush")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(24);
+        return World::quarry_ambush([chosen_classes(opts)[0]], metres, 1);
+    }
     // `--cart`: a shut cart a few metres ahead of player one (`sim::cart`), on
     // the lab's long open floor unless somewhere else was asked for.
     if opts.flag("--cart") && !opts.flag("--quarry") {
@@ -3088,7 +3096,7 @@ impl Look {
                 let ahead = fx3(ahead);
                 ahead.z.atan2(ahead.x)
             }
-            _ if opts.flag("--quarry") => std::f32::consts::FRAC_PI_2,
+            _ if opts.flag("--quarry") || opts.flag("--ambush") => std::f32::consts::FRAC_PI_2,
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
         };
@@ -11169,6 +11177,19 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ambush_starts_on_foot_facing_the_live_hunt() {
+        for (query, metres) in [("ambush", 24), ("ambush=32", 32)] {
+            let opts = super::platform::Options::from_query(query);
+            assert!(!super::front::lands(&opts));
+            let live = super::start_world(&opts, super::Dummy::Idle);
+            let expected = sim::World::quarry_ambush([super::chosen_classes(&opts)[0]], metres, 1);
+            assert_eq!(live.checksum(), expected.checksum());
+            assert!(!live.cart.there);
+            assert_eq!(super::Look::opening(&opts).yaw, std::f32::consts::FRAC_PI_2);
+        }
+    }
+
     #[test]
     fn opening_rehearsal_uses_the_requested_tail_seed() {
         let bowl = super::platform::Options::from_query("scene=bowl");
