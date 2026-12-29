@@ -14,6 +14,10 @@ Check that the companion and kit survive the trip. Record where a player stops o
 `tell journey champion --save story.replay` for the Recruit's wake through victory,
 including the climb, teacher, defeat and retry. The pilot knows the route, the course and the fight.
 The shorter `tell first-hour` still stages the summit and stops at the warning.
+[The two guided tapes and human check](../../world/playtests/2026-12-29_first_hour/README.md)
+record victories at 4m55s and 4m39s including a deliberate loss. The hunt itself
+lasts about a minute. The very short approach, missing post-kill payoff and
+the chance that the player leaves before the second upheaval need playtest attention.
 Use `tell walk underfall`, `tell course`, the [visual review tool](../operations.md) and a
 blind playtest together. A passing simulation alone does not establish readiness or an hour of play.
 Check loss of progress on leaving the game before asking someone to invest an hour.
