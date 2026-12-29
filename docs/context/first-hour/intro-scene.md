@@ -85,8 +85,11 @@ distance in the recorded heave drives both passes.
 - The rumble reaches the Recruit wherever they stand. The water rings, the view
   shivers and calm Lakestilts face the bank. A hunter already fleeing can still run.
 
-Inspect the rise and
-remnant in [the simulation checks](../../../crates/sim/tests/underfall_pit.rs).
+Run `tell journey champion --bank --save bank.replay` to visit the west bank,
+wait for both passes and cross before resuming the climb. A guided run on
+2026-12-29 reached the bank at 43.7 seconds, crossed at 392, climbed out,
+took the lesson, lost and then won the hunt. Replay matched at frame 37,905.
+The long deliberate wait is a test fixture. Inspect the rise and remnant in [the simulation checks](../../../crates/sim/tests/underfall_pit.rs).
 On a sample plate 42 m along, the passing swell reached 1.61 m, the crest
 rose 4.94 m, and 1.48 m remained. The back rose above half height there for
 234 frames. The rider was launched and survived. The [sound test](../../../crates/sound/src/cue.rs)
