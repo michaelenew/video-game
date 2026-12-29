@@ -6,6 +6,7 @@ use super::{Scene, Start};
 use crate::{
     World,
     arena::ArenaId,
+    breed::world::FirstHunt,
     class::MOVERS,
     input::{Destination, Travel},
     keep::Item,
@@ -18,6 +19,7 @@ pub struct Camp {
     eaten: [u32; BAG],
     held: [u32; BAG],
     taken: u8,
+    hunt: FirstHunt,
 }
 
 fn part(word: u32) -> Option<Item> {
@@ -47,6 +49,7 @@ impl Camp {
             eaten: [0; BAG],
             held: [0; BAG],
             taken: m.taken,
+            hunt: w.bred.first_hunt,
         };
         for (slot, &item) in camp.eaten.iter_mut().zip(meals) {
             *slot = Travel::feed(item).0;
@@ -70,6 +73,33 @@ impl Camp {
         })
     }
 
+    /// Advance the saved trophy without replacing the companion or the
+    /// summit choice. A retry, a rewind or a lesson cannot undo a hand-in.
+    pub fn record_hunt(start: &mut Start, w: &World) -> bool {
+        use FirstHunt::{HarrowLaid, HarrowNotched, HarrowPlate, HarrowWon};
+        let Some(Scene::Harrow(camp)) = &mut start.scene else {
+            return false;
+        };
+        if w.standing_course().is_some()
+            || w.players[0].class != start.classes[0]
+            || !w.players[0].kit.is_graduated()
+            || !w.harrow_hunt_laid()
+        {
+            return false;
+        }
+        let next = w.bred.first_hunt;
+        if !matches!(
+            (camp.hunt, next),
+            (HarrowLaid, HarrowWon | HarrowPlate | HarrowNotched)
+                | (HarrowWon, HarrowPlate | HarrowNotched)
+                | (HarrowPlate, HarrowNotched)
+        ) {
+            return false;
+        }
+        camp.hunt = next;
+        true
+    }
+
     fn companion(self) -> Option<MorphSeat> {
         let mut m = MorphSeat::wake(0);
         m.taken = self.taken;
@@ -90,28 +120,45 @@ impl Camp {
         w.players[0].kit = Carry::GRADUATED;
         w.morphs[0] = self.companion().expect("validated camp");
         w.begin_harrow_hunt();
+        w.bred.first_hunt = self.hunt;
         w.developer(start.dev)
     }
 
     pub(super) fn encode(self) -> String {
-        std::iter::once(u32::from(self.taken))
+        let mut text = std::iter::once(u32::from(self.taken))
             .chain(self.eaten)
             .chain(self.held)
             .map(|n| n.to_string())
             .collect::<Vec<_>>()
-            .join(".")
+            .join(".");
+        // Leave a fresh camp byte-for-byte compatible with existing rosters.
+        text.push_str(match self.hunt {
+            FirstHunt::HarrowWon => ".won",
+            FirstHunt::HarrowPlate => ".plate",
+            FirstHunt::HarrowNotched => ".notched",
+            _ => "",
+        });
+        text
     }
 
     pub(super) fn parse(text: &str) -> Option<Self> {
         let mut fields = text.split('.');
         let mut camp = Camp {
             taken: fields.next()?.parse().ok()?,
+            hunt: FirstHunt::HarrowLaid,
             eaten: [0; BAG],
             held: [0; BAG],
         };
         for slot in camp.eaten.iter_mut().chain(&mut camp.held) {
             *slot = fields.next()?.parse().ok()?;
         }
+        camp.hunt = match fields.next() {
+            None => FirstHunt::HarrowLaid,
+            Some("won") => FirstHunt::HarrowWon,
+            Some("plate") => FirstHunt::HarrowPlate,
+            Some("notched") => FirstHunt::HarrowNotched,
+            _ => return None,
+        };
         camp.companion()?;
         fields.next().is_none().then_some(camp)
     }

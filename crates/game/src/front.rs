@@ -671,17 +671,23 @@ pub fn draw(
     let online = sim.driver.online();
     if !online
         && let Some(i) = front.roster.active
-        && front.roster.hunters[i].camp.is_none()
+        && sim.cur.standing_course().is_none()
         && sim.cur.harrow_hunt_laid()
         && sim.cur.players[0].kit.is_graduated()
     {
-        if let Some(start) = sim::replay::Camp::arrival(&sim.cur, &sim.meals) {
+        let changed = if let Some(start) = front.roster.hunters[i].camp.as_mut() {
+            sim::replay::Camp::record_hunt(start, &sim.cur)
+        } else if let Some(start) = sim::replay::Camp::arrival(&sim.cur, &sim.meals) {
             front.roster.hunters[i].camp = Some(start);
-            front.opened = Some(story(&front.roster.hunters[i]));
-            front.roster.warning = front.roster.save().err();
+            true
         } else {
             front.roster.warning =
                 Some("Could not save this companion. Your old save is unchanged.");
+            false
+        };
+        if changed {
+            front.opened = Some(story(&front.roster.hunters[i]));
+            front.roster.warning = front.roster.save().err();
         }
     }
     if front.up() && (online && !front.playing || !online && sim.travel != sim::input::Travel::NONE)

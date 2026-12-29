@@ -172,3 +172,51 @@ fn a_reloaded_character_retries_with_the_same_companion_and_bag() {
         }
     }
 }
+
+#[test]
+fn the_loose_plate_carried_plate_and_notch_survive_reloading_in_order() {
+    use sim::{
+        breed::world::FirstHunt::*,
+        morph_seat::WRECK,
+        replay::{Camp, Tape, Unfed},
+    };
+    let mut w = story_start(Class::BloodMage);
+    assert!(w.morphs[0].put(WRECK[4]));
+    let mut saved = Camp::arrival(&w, &[]).expect("fresh camp");
+    let original = saved.to_line();
+    assert!(
+        original.ends_with(".0"),
+        "existing fresh saves have no suffix"
+    );
+    assert!(Start::parse(&format!("{original}.unknown")).is_err());
+    assert!(!Camp::record_hunt(&mut saved, &w));
+    for (state, label) in [
+        (HarrowWon, ".won"),
+        (HarrowPlate, ".plate"),
+        (HarrowNotched, ".notched"),
+    ] {
+        w.bred.first_hunt = state;
+        assert!(Camp::record_hunt(&mut saved, &w));
+        assert!(!Camp::record_hunt(&mut saved, &w));
+        assert_eq!(saved.to_line(), format!("{original}{label}"));
+        saved = Start::parse(&saved.to_line()).unwrap();
+        let mut back = saved.world();
+        assert_eq!(back.bred.first_hunt, state);
+        assert!(back.first_hunt_won());
+        assert_eq!(back.morphs[0].bag, w.morphs[0].bag);
+        let mut tape = Tape::begin(&back, "reward");
+        tape.start = saved;
+        let restart = [Input::default().travelling(Travel::RESTART)];
+        tape.record(back.frame, restart);
+        back.advance(restart);
+        tape.finish(&back);
+        let tape = Tape::from_text(&tape.to_text()).unwrap();
+        let played = tape.play(&mut Unfed, |_, _, _| {}).unwrap();
+        assert_eq!(tape.matched(&played), Some(true));
+        assert_eq!(played.bred.first_hunt, state);
+        assert!(!Camp::record_hunt(
+            &mut saved,
+            &Start::parse(&original).unwrap().world()
+        ));
+    }
+}
