@@ -1,5 +1,7 @@
 # Creatures: animals, monsters and everything that makes them
 
+**First priority for the opening** — [the playable tail lure](intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29). Make the later hunt convincing before recording the trap again.
+
 [Owner direction, 2026-12-29](principles.md) — The unformed morph waits in the wreck. Older descriptions of a starting follower describe superseded behaviour.
 
 There is a working **creature generator**: genomes in, bodies, moves, brains, homes and boxes out, baked to a table of
