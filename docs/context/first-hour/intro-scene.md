@@ -37,6 +37,8 @@ The owner wants the Champion to meet the blow with a distinct Clash. The Reaver 
 
 ## The Story button
 
+The handoff regression in `crates/game/src/story.rs` checks the ordinary Play settings, the Recruit, camp and companion. It holds the normal forward input for 60 ticks and requires the Recruit to move after the recording ends.
+
 On `codex/column-intro`, a fresh Story selection plays the [march](../../world/intro/scene/column.replay) then the [fight](../../world/intro/scene/bowl.replay) with a shot track and subtitles for each. Space skips to the existing Recruit with camp and morph. Direct `?novice&morph` and a restart still begin there. Start incompatibility or end divergence logs a warning and opens the normal pit. Review `crates/game/src/story.rs` and the offline tick loop when changing the handoff. Check it with the game test `the_recording_ends_at_the_playable_cut` and on screen before merging.
 
 The camera follows the deck pitch and roll at the cut and the final cast. The bowl test reads the shipped camera rows and checks both axe hands on the cut and Dace, the Recruit and the paw at the last Bear. The drum centres are inside their own collision volumes. Check the actual edges, recoil and faces in rendered frames.

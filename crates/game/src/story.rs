@@ -176,8 +176,7 @@ mod tests {
         assert_eq!(pit.players[0].class, sim::Class::Recruit);
         assert!(!pit.cart.there);
         let start = pit.players[0].pos;
-        let mut walk = sim::Input::default();
-        walk.bits = sim::Input::W;
+        let walk = sim::Input::new(sim::Input::W);
         for _ in 0..60 {
             pit.advance([walk, sim::Input::default()]);
         }
