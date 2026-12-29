@@ -472,7 +472,18 @@ impl Brain {
             }
         }
         // Going after somebody: a chase begins (unless it is cooling).
-        if self.believed(now).is_some() {
+        if let Some((at, _)) = self.believed(now) {
+            // The first quarry sees the road beyond its short leash. Starting
+            // a chase there gives up on the next frame and ignores the actual
+            // approach for half a minute. Let the hunter come into range.
+            if !self.pursuit.chasing()
+                && super::homes::is_first_quarry(&me.genome)
+                && self.anchor.is_some_and(|home| {
+                    crate::math::wide_flat_dist(home, at) > tuning::first_hunt_leash()
+                })
+            {
+                return self.retreat(me);
+            }
             self.pursuit.begin();
         }
         self.fight(me, now)
