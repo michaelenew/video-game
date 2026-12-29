@@ -57,9 +57,16 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 
 ## Characters (a script, not a file)
 
-- Five classes are skinned models built by `art/<class>/build.py` on `art/lib/`; never edit a `.glb`.
+- Six classes are skinned models built by `art/<class>/build.py` on `art/lib/`; never edit a `.glb`.
   BUILT 2026-10-20/21. `art/blender.sh art/reaver/build.py`; [art/README.md](../../art/README.md);
   [0024](../design/exploration/0024_a_character_done_properly.md); loading `crates/game/src/models.rs`.
+- The Recruit wears an undyed smock, a waist sash and brown trousers. The reference body
+  shares the Champion’s clips, but `models::model_of` and `Model::shown_as` use the actual class.
+  Rebuild with `art/blender.sh art/recruit/build.py --size 1024`. The first asset used Blender 4.3
+  with the garment shell taken at the cloth gap on a 5.8 mm distance grid, then smoothed.
+  The standard Blender 5.2 builder also bridges small hollows, so check folds on regeneration.
+  `crates/game/tests/model.rs` checks the skeleton and dye material. `view::arms` reads the
+  Recruit’s carried weapon directly, even during attacks.
 - Judge lit, in the game: F6 walks round a fighter; `SHOT_PORTRAIT`, `SHOT_SPIN` with
   `./scripts/reel.sh` ([cast-look.md](../design/cast-look.md) §5 has the commands).
 - Creature models (`ridgeback`, `galewing`, `mantis`): `art/<name>/build.py`, skeleton from

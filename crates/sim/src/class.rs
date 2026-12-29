@@ -153,10 +153,8 @@ impl Class {
         matches!(self, Class::Champion | Class::Recruit)
     }
 
-    /// **The class whose art stands for this one**: its model, its blows'
-    /// kinds and its clips are the Champion's until the Recruit has a body of
-    /// its own (`docs/world/first-hour/class-advancement.md`, the look
-    /// commit). Every other class is its own.
+    /// The class that supplies the attack clips and hit effects. The
+    /// Recruit shares the Champion’s grid but wears a separate model.
     pub const fn drawn_as(self) -> Class {
         match self {
             Class::Recruit => Class::Champion,
