@@ -18,7 +18,7 @@ fn at_teacher(w: &World) -> V3 {
     V3::new(cm(TEACHER.x), Fx::ZERO, cm(TEACHER.z)).sub(w.map_origin())
 }
 
-fn story_start() -> World {
+fn story_start(class: Class) -> World {
     let mut w = Start {
         classes: [Class::Champion; MAX_PLAYERS],
         hunt: None,
@@ -38,11 +38,11 @@ fn story_start() -> World {
     w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     w.players[0].kit.take(Piece::Salve).unwrap();
     w.advance([Input::default().travelling(Travel::MORPH), Input::default()]);
-    let hunter = camp::hunter(Class::Champion).unwrap();
+    let hunter = camp::hunter(class).unwrap();
     w.players[0].pos = camp::at(hunter.mark.at).sub(w.map_origin());
     let before = w.clone();
     w.advance([
-        Input::default().travelling(Travel::step_up(Class::Champion)),
+        Input::default().travelling(Travel::step_up(class)),
         Input::default(),
     ]);
     let trip = camp::after_choice(&before, &w).expect("accepted summit choice");
@@ -55,7 +55,7 @@ fn story_start() -> World {
 
 #[test]
 fn teacher_starts_first_course_and_previous_returns_to_harrowgate() {
-    let mut w = story_start();
+    let mut w = story_start(Class::Champion);
     w.players[0].pos = at_teacher(&w);
 
     let start = Input::default().travelling(Travel::course(CourseWord::Next));
@@ -108,4 +108,40 @@ fn standalone_course_previous_keeps_cycling_courses() {
         .standing_course()
         .expect("standalone course remains active");
     assert_eq!(course.number, (first + COURSES.len() - 1) % COURSES.len());
+}
+
+#[test]
+fn defeat_and_backspace_return_each_class_to_the_camp_road() {
+    for class in sim::class::MOVERS {
+        let mut w = story_start(class);
+        let arrival = w.players[0].pos;
+        w.players[0].health = 0;
+        for input in [Travel::NONE, Travel::RESTART] {
+            w.advance([Input::default().travelling(input)]);
+            assert!(
+                w.standing_course().is_none(),
+                "death is not a course selection"
+            );
+            assert!(w.harrow_hunt_laid() && w.bred.on && !w.first_hunt_won());
+            assert_eq!(w.players[0].pos.sub(arrival).flat_len(), Fx::ZERO);
+            assert_eq!(w.players[0].health, w.players[0].full_health());
+            assert_eq!(w.players[0].class, class);
+            assert_eq!(w.players[0].kit, Carry::GRADUATED);
+            assert!(w.morphs[0].has);
+        }
+    }
+}
+
+#[test]
+fn backspace_keeps_a_hunt_won_and_retries_a_lesson_in_place() {
+    let mut w = story_start(Class::ShadowReaver);
+    w.bred.first_hunt = sim::breed::world::FirstHunt::HarrowWon;
+    w.advance([Input::default().travelling(Travel::RESTART)]);
+    assert!(w.first_hunt_won());
+    w.players[0].pos = at_teacher(&w);
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+    let number = w.standing_course().unwrap().number;
+    w.advance([Input::default().travelling(Travel::RESTART)]);
+    assert_eq!(w.standing_course().unwrap().number, number);
+    assert!(w.first_hunt_won());
 }

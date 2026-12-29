@@ -2392,6 +2392,14 @@ impl World {
             }
             .developer(self.dev)
             .with_kit_of(self);
+            // The Yard normally starts on course zero. A Story hunter who
+            // presses Backspace in the field returns to the camp road instead.
+            // Course restarts are consumed earlier by hear_the_yard.
+            if self.harrow_hunt_laid() && self.standing_course().is_none() {
+                again.stand_harrowgate(classes);
+                again.begin_harrow_hunt();
+                again.bred.first_hunt = self.bred.first_hunt;
+            }
             // Trying broken ground, a restart is the burrower setting out
             // again.
             if self.heave.line != 0 {
@@ -3158,6 +3166,12 @@ impl World {
     }
 
     fn stand_back(&mut self, i: usize, place: &crate::valley::Place) {
+        // A failed hunt returns this hunter to the road they came in on.
+        // Leave other seats and the living quarry to the ordinary world rules.
+        if self.harrow_hunt_laid() && self.standing_course().is_none() {
+            self.stand_on_camp_road(i, self.players[i].class);
+            return;
+        }
         let here = self.terrain();
         let on_mark = |m: &arena::Mark| {
             let up = here.over_the_lower(m.at.x, m.at.z);

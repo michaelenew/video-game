@@ -1,7 +1,6 @@
-# The first small hunt, and the unmerged creature work
+# The first small hunt and earlier creature branches
 
-Back to [creatures](../creatures.md). Direction: [direction.md](../../world/first-hour/direction.md). Nothing here is
-on the working line.
+Back to [creatures](../creatures.md). Direction: [direction.md](../../world/first-hour/direction.md). The historical branch notes below predate the integration. See “State on this branch now” for the active hunt.
 
 ## Branch claude/world-first-hunt (last commit 2026-12-27)
 
@@ -31,7 +30,7 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 
 ## State on this branch now
 
-- **The quarry's body IS 33:5 in the game** (2026-12-28, uncommitted until the coordinator commits): `homes::FIRST_HUNT`
+- **The quarry's body IS 33:5 in the game** (2026-12-28): `homes::FIRST_HUNT`
   (kind 65) takes `breed/first_hunt.rs` `GENOME` (the generator's seed 33:5 at 5 m, flesh gene on; its eyes are made not
   dark, because an eye made for the dark is blind in daylight and the animal never saw the fighter), drawn with its own
   baked grown skin `crates/game/assets/bred/65.bred` (`./scripts/bake-bred.sh 65`; the nine other committed bakes are stale
@@ -66,9 +65,9 @@ regression is in `crates/sim/tests/first_hunt.rs`.
 2. **Place-specific homes and facing:** built. `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry at (-100,2), on the road about 54 m from the fire, beyond the yard's open west side. No new `Live` field was added.
 3. **Positions:** Harrow homes use the arena's constants while the pool's `Live` positions still follow `Pool::shift` and `World::shift`; run `tests/valley.rs::a_change_of_frame_changes_nothing` with the hunt laid.
 4. **Pins:** still to run `determinism`, `bred_world`, net `ggrs_synctest` and replay pins. A laid hunt has its own enum discriminant and intentionally changes that world's hash.
-5. **Bytes:** no new `Live` or pool field; confirm `Pool` remains 512 B with `tests/bred_world.rs`.
+5. **Bytes:** no new `Live` or pool field; check the eight-slot `Pool` against its 1 KiB cap with `tests/bred_world.rs`.
 6. **Mark and ground:** test the mark's floor, the 25 m charge lane (`aim::room_along`, 12 m long and 2.5 m wide), and a 30 m leash disc free of the fence and wall.
 7. **Walkability.** Camp to mark walked by every `class::MOVERS` (never the Bulwark): copy `every_mover_can_walk_from_the_gate_to_it` in `tests/first_hunt.rs`.
 8. **Camera and look.** `cargo run -p view --example camcheck`, then films from the play camera (`scripts/film2` style: `SHOT_AT`, `SHOT_PRESS`, `SHOT_REC`, Xvfb :91): warning, run, dodge, opening, fall. Check the grown skin near the camera and the violet lane on the Harrow floor colour.
-9. **Fall and retry.** `World::stand_back` stands a fallen fighter at the seam they came by; Harrowgate has the camp, so the stand-up point becomes the camp mark and the walk back should be seconds; `downed_by` already says why.
+9. **Fall and retry.** `stand_on_camp_road` uses the same arrival spot after defeat and on Backspace. The previous return was the yard spawn and Backspace silently switched to the first target course. See [retry tests](../../../crates/sim/tests/teacher_course.rs).
 10. **Estimate.** The simulation and route wiring are in place; the remaining work is the ground/walkability and pin checks, then camera films and the fall/retry review.
