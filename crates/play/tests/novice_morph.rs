@@ -13,8 +13,17 @@ fn walk(s: &mut Session, to: &[(f32, f32)]) {
     }
 }
 
+// Isolate the post-rescue inventory rules. The real walk and Take are
+// exercised separately by wake_morph.rs and the joined journey.
+fn after_rescue() -> Session {
+    let mut s = Session::new();
+    s.run("start underfall novice morph; look 116; step 10");
+    s.world_mut().morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
+    s
+}
+
 #[test]
-fn it_wakes_a_novice_with_the_morph_at_heel_and_its_parts() {
+fn it_wakes_a_solo_recruit_without_part_prompts() {
     let mut s = Session::new();
     let said = s.run("start underfall novice morph");
     assert!(said.contains("Recruit"), "{said}");
@@ -24,7 +33,8 @@ fn it_wakes_a_novice_with_the_morph_at_heel_and_its_parts() {
         obs.contains("loot ") || obs.contains("wreck "),
         "the wreck: {obs}"
     );
-    assert!(obs.contains("part "), "{obs}");
+    assert!(!s.world().morphs[0].has);
+    assert!(!obs.contains("\npart "), "{obs}");
     let help = s.run("help");
     assert!(help.contains("gear") && help.contains("feed"), "{help}");
     assert!(help.contains("BOTH"), "{help}");
@@ -40,17 +50,14 @@ fn it_wakes_a_novice_with_the_morph_at_heel_and_its_parts() {
 
 #[test]
 fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
-    let mut s = Session::new();
-    s.run("start underfall novice morph; look 116; step 10");
-    // A test of taking and feeding, not of the bred creatures (round four:
-    // twenty-nine homes on this floor, one of which wakes and fights a Novice
-    // walking to the hulk's pieces): they are put to sleep for it.
-    s.world_mut().bred.on = false;
+    let mut s = after_rescue();
+    s.run("step 2; wake -new -seen");
     // A piece, by name, first: the wagon lies on the landing, 16 m from where
     // you wake (round eight), so the spear is in reach from the start.
     // `take` speaks only of what has been on the screen: walk until the
     // spear is near enough to be listed.
     walk(&mut s, &[(-28.0, 31.0)]);
+    s.run("look round");
     let went = s.run("take spear");
     assert!(
         went.contains("going for the guard's spear") || went.contains("taking the"),
@@ -71,6 +78,7 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     // Down the terraces to the parts on the plain (`take` goes for what is
     // within 30 m). A part, by name: it is gone for and put in the bag.
     walk(&mut s, &[(-30.0, 66.0)]);
+    s.run("look round");
     let went = s.run("take tooth");
     assert!(went.contains("going for the gnawers tooth"), "{went}");
     walk(&mut s, &[(-34.0, 82.0)]);
@@ -88,8 +96,8 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
 
 #[test]
 fn a_salve_mends_a_hurt_novice_who_also_keeps_a_morph() {
-    let mut s = Session::new();
-    s.run("start underfall novice morph; look 116; step 10");
+    let mut s = after_rescue();
+    s.run("step 2; wake -new -seen");
     walk(&mut s, &[(-30.0, 66.0)]);
     let mut got = false;
     for _ in 0..6 {

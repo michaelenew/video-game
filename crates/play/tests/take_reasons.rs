@@ -32,10 +32,18 @@ fn fill_bag(s: &mut Session) {
     }
 }
 
-#[test]
-fn a_part_near_with_a_full_bag_is_refused_for_the_bag() {
+// Isolate the post-rescue inventory rules. The real walk and Take are
+// exercised separately by wake_morph.rs and the joined journey.
+fn after_rescue() -> Session {
     let mut s = Session::new();
     s.run("start underfall novice morph; look 116; step 10");
+    s.world_mut().morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
+    s
+}
+
+#[test]
+fn a_part_near_with_a_full_bag_is_refused_for_the_bag() {
+    let mut s = after_rescue();
     fill_bag(&mut s);
     lay_talon(&mut s, 1.0, 0.0);
     let said = s.run("take lakestilts talon");
@@ -52,8 +60,7 @@ fn a_part_near_with_a_full_bag_is_refused_for_the_bag() {
 
 #[test]
 fn a_part_near_with_room_is_taken_and_in_the_bag() {
-    let mut s = Session::new();
-    s.run("start underfall novice morph; look 116; step 10");
+    let mut s = after_rescue();
     lay_talon(&mut s, 1.0, 0.0);
     let said = s.run("take lakestilts talon");
     assert!(said.contains("going for the lakestilts talon"), "{said}");
@@ -67,8 +74,7 @@ fn a_part_near_with_room_is_taken_and_in_the_bag() {
 
 #[test]
 fn a_part_beyond_take_reach_is_said_with_its_distance() {
-    let mut s = Session::new();
-    s.run("start underfall novice morph; look 116; step 10");
+    let mut s = after_rescue();
     lay_talon(&mut s, 40.0, 0.0);
     // It has to have been on the screen to be spoken of.
     s.run("look at near; look 0 -5; step 30; obs");
@@ -79,8 +85,7 @@ fn a_part_beyond_take_reach_is_said_with_its_distance() {
 
 #[test]
 fn a_name_nothing_matches_is_nothing_near() {
-    let mut s = Session::new();
-    s.run("start underfall novice morph; look 116; step 10");
+    let mut s = after_rescue();
     let said = s.run("take unicorn");
     assert!(said.starts_with("error nothing_near"), "{said}");
     assert!(said.contains("unicorn"), "{said}");
@@ -90,8 +95,7 @@ fn a_name_nothing_matches_is_nothing_near() {
 /// frame there is room again: the same test `take` makes.
 #[test]
 fn obs_marks_a_part_that_cannot_be_taken_and_unmarks_it_when_there_is_room() {
-    let mut s = Session::new();
-    s.run("start underfall novice morph; look 116; step 10");
+    let mut s = after_rescue();
     lay_talon(&mut s, 1.0, 0.0);
     fill_bag(&mut s);
     let line = |s: &mut Session| {
