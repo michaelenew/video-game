@@ -432,6 +432,59 @@ impl World {
         w
     }
 
+    /// A live hunt on the upper bowl's unbroken turf. No crew inputs, cart
+    /// or scripted reveal. The hunter decides whether to take the bait.
+    pub fn quarry_ambush<const N: usize>(classes: [Class; N], standoff: i32, seed: u32) -> World {
+        World::ambush_with_seats(World::seats_of(classes), N as u8, standoff, seed)
+    }
+
+    pub(crate) fn ambush_with_seats(
+        classes: [Class; MAX_PLAYERS],
+        seats: u8,
+        standoff: i32,
+        seed: u32,
+    ) -> World {
+        let metres = standoff.clamp(1, crate::underfall::bowl::TAIL_CLEAR / 100);
+        let mut w = World::quarry_hunt(classes, metres, seed).seated(seats);
+        w.arena = crate::underfall::START;
+        w.lay_ambush(metres as u8, seed);
+        w.park_absent();
+        w
+    }
+
+    fn lay_ambush(&mut self, standoff: u8, seed: u32) {
+        use crate::breed::quarry;
+        let (x, z) = crate::underfall::bowl::TAIL;
+        // Placing it selects the intact upper land before querying heights.
+        self.bred.live[0] = quarry::baited(V3::ZERO, seed, self.seats as usize, standoff);
+        let ground = self.terrain();
+        let on =
+            |x: Fx, z: Fx| V3::new(x, ground.floor_below(V3::new(x, Fx::from_int(1000), z)), z);
+        let root = on(Fx::ratio(x, 100), Fx::ratio(z, 100));
+        let l = &mut self.bred.live[0];
+        (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
+        let z = root.z.sub(Fx::from_int(standoff as i32));
+        for (i, p) in self
+            .players
+            .iter_mut()
+            .take(self.seats as usize)
+            .enumerate()
+        {
+            // Alternate sides so even the last seat stays in the clearing.
+            let file = if i % 2 == 0 {
+                -(i as i32 / 2)
+            } else {
+                (i as i32 + 1) / 2
+            };
+            p.pos = on(root.x.add(Fx::from_int(3 * file)), z);
+            p.vel = V3::ZERO;
+            p.facing = V3::new(Fx::ZERO, Fx::ZERO, Fx::ONE);
+            if let Mechanic::Shadow(_) = p.mechanic {
+                p.mechanic = Mechanic::Shadow(class::Shadow::attending(p.pos, p.facing));
+            }
+        }
+    }
+
     /// The tail under the ground, and `seats` fighters `standoff` metres off.
     fn lay_the_quarry(&mut self, standoff: i32, seed: u32, seats: usize) {
         use crate::breed::quarry;
@@ -555,8 +608,13 @@ impl World {
 
     /// **The fight over, it starts again**: fresh fighters, a fresh tail.
     pub(super) fn quarry_again(&mut self) {
+        let ambush = crate::breed::quarry::ambush(&self.bred.live[0]);
         self.begin_round();
-        self.lay_the_quarry(24, self.frame, self.seats as usize);
+        if let Some(standoff) = ambush {
+            self.lay_ambush(standoff, self.frame);
+        } else {
+            self.lay_the_quarry(24, self.frame, self.seats as usize);
+        }
     }
 
     /// **A fight with one of the Underfall's dozen**: the basin as it is, with

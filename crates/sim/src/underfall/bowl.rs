@@ -2223,6 +2223,7 @@ impl World {
         self.arena == super::START
             && self.heave.line == 0
             && (crate::scene::column::is(self)
+                || crate::breed::quarry::ambush(&self.bred.live[0]).is_some()
                 || crate::breed::quarry::on_the_line(&self.bred.live[0])
                     .is_some_and(|(line, _)| line == crate::heave::BOWL_LINE))
     }

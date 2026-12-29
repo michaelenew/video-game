@@ -1,0 +1,89 @@
+# The Underfall ambush
+
+[Owner direction](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29) · [Creature design](../../world/creatures/quarry/design.md) · [Ground](ground-break.md) · [Sound](../sound.md)
+
+The hunter sees small feeding movements at the end of a much heavier wake.
+Is it safe to approach? The returning hunter can recognise the mismatch,
+provoke the animal from a distance or draw the eruption and step clear.
+Let motion, traces and sound carry that information. Keep the species and
+the trap out of HUD text.
+
+## Live hunt
+
+- Start with `cargo run --release -p game -- --ambush 24`. This is the upper
+  bowl at the same clearing as the cart fight. Metres are measured from the
+  initial root and clamped to 1–40. The normal starting distance gives a few
+  metres of unseen approach before the tip surfaces. Try 40 for a longer trail.
+  The [constructor](../../../crates/sim/src/state/bred.rs) seats only the hunters
+  requested. No crew, director, cart, dialogue, other monsters or forced target.
+- [The tail](../../../crates/sim/src/breed/quarry.rs) stalks underground and
+  offers a low, twitching tip. The exposed plates belong to the same continuous
+  body as the weapon. Their actual hit volumes, health and damage persist.
+  The tip tugs twice and rests, swaying to either side over three seconds.
+  Wait and it keeps fishing. Retreat beyond its reach plus 8 m and it withdraws,
+  swims after the hunters and tries again.
+- Closing onto the ground that will break (3.9 m from the root at default tuning)
+  or striking the exposed plates spoils the lure. It withdraws the tip and
+  commits to that patch of ground. The eruption gives one second to get out.
+  It does not pull the explosion along after a dodging player. Now the whole
+  tail comes out. The existing sweeps, slams, openings and dives run under
+  the animal's own control. Each later dive lets it fish again.
+- The spare flag byte on the first plate record stores the ambush distance.
+  Zero preserves previous hunts and opening replays. The [replay start](../../../crates/sim/src/replay.rs)
+  stores the actual distance, random state and classes in `scene=ambush-…`.
+  Only a fresh hunt is a recording start. A retry retains the clearing and range.
+
+## Hunter and replay checks
+
+The [hunter](../../../crates/hunt/src/quarry.rs) moves toward actual exposed
+collision volumes seen a reaction ago. The old plan waited 18 m away forever
+if a class had no attack in range. A hunter who can reach the bait may attack
+before closing. Run `cargo run --release -p hunt --bin quarryfight -- --ambush --fights 4`.
+Keep `--line` and `--swapped` for the older trials. Add `--crew 2` for two hunters.
+
+Observed in the [input tests](../../../crates/sim/tests/quarry_ambush.rs)
+and a 34 m Reaver recording made on 2026-12-29:
+
+- After seven seconds of watching, the animal was still offering only its tip.
+  A Dual Mage walking partway and firing once triggered it from outside 5 m.
+  A fighter who retreated without taking the bait made it pursue underground
+  and offer the tip again. A second hunter could spring it with the first still.
+- A Reaver who walked into the trap and stopped was struck. Starting back after
+  15 ticks escaped the committed eruption. The input tape replayed identically.
+  In the separate 34 m take with a backward dodge, the lure started at tick 78,
+  the trap closed at 318, the eruption at 378 missed, the sweep at 517 cost
+  130 health and the slam at 699 cost 180. Both original Story tapes still
+  matched their checksums, including the cart and Recruit falling into the pit.
+
+The [hunter report](../../../crates/hunt/src/bin/quarryfight.rs) on 2026-12-29
+ran 80 fights, four approaches per class and skill at 14, 20, 28 and 36 m
+on seed zero. Each row below has four attempts per skill. Damage dealt
+is a mean from the normal bot against a 4,500-health animal. Full plan time
+is the mean in seconds, capped at 180.
+
+| Class | Normal wins | Damage dealt | Full plan wins | Full plan time |
+| --- | ---: | ---: | ---: | ---: |
+| Champion | 1 | 3,688 | 4 | 65 |
+| Shadow Reaver | 0 | 2,966 | 4 | 96 |
+| Elementalist | 3 | 4,384 | 4 | 42 |
+| Blood mage | 0 | 1,393 | 4 | 73 |
+| Dual mage | 0 | 354 | 0 | 180 |
+
+All four Dual mage full-plan attempts ran out of time. Extending the 14 m
+attempt to 360 seconds produced a win in 234 seconds. Check access to plates,
+the hunter's channel choices and the long recovery between chances before
+adjusting damage. Normal bot success across all classes was 4/20. This is
+one seed, one encounter and no evidence of human players' success rates.
+
+## Verification and remaining work
+
+Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the
+[behaviour checks](../../../crates/sim/tests/quarry_ambush.rs). Review from
+the player's own camera before tuning. Can a hunter distinguish the small
+movements above ground from what travels underneath? Does the earth give
+away scale without revealing the trap too early? Is the escape readable?
+
+This is a playable test encounter. A campaign return path, the whole animal
+beyond its fighting tail, tuning across every class, and a new [Story recording](intro-scene.md)
+of the hunters taking the bait remain open. The old opening and `--quarry`
+range start with a discovered animal. Neither is evidence for the new ambush.

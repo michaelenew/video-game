@@ -330,6 +330,7 @@ fn main() -> Result<(), String> {
             }
             let what = match tail.doing() {
                 Doing::Under => "The tail is underground.",
+                Doing::Lure => "Only the tip stirs above the soil.",
                 Doing::Burst => "The buried tail begins its emergence warning.",
                 Doing::Slam => "The tail winds up for a slam.",
                 Doing::Sweep => "The tail draws back for a low sweep.",
