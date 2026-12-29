@@ -949,7 +949,10 @@ fn assemble(app: &mut App) {
 fn window() -> Window {
     Window {
         title: "Arena — prototype".into(),
-        resolution: (1280.0_f32, 760.0_f32).into(),
+        resolution: match platform::env_parsed::<u32>("SHOT_WIDTH") {
+            Some(w @ 320..=3840) => (w as f32, (w * 9 / 16) as f32).into(),
+            _ => (1280.0_f32, 760.0_f32).into(),
+        },
         #[cfg(target_arch = "wasm32")]
         canvas: Some("#arena".into()),
         #[cfg(target_arch = "wasm32")]
@@ -2859,6 +2862,31 @@ fn slow_motion(clock: &mut TickClock, slow: u32) -> u32 {
     u32::from(k == 0)
 }
 
+/// One eye and target per simulation tick, starting at frame zero.
+/// Read only by the renderer, so the same camera can frame two replays.
+fn tracked_eye(frame: u32) -> Option<(Vec3, Vec3)> {
+    type Track = Vec<(Vec3, Vec3)>;
+    static TRACK: std::sync::OnceLock<Option<Track>> = std::sync::OnceLock::new();
+    let track = TRACK
+        .get_or_init(|| {
+            let path = platform::env("SHOT_TRACK")?;
+            let data = platform::load_replay(&path)?;
+            data.lines()
+                .map(|line| {
+                    let mut numbers = line
+                        .split_whitespace()
+                        .map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()));
+                    let eye = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
+                    let at = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
+                    (numbers.next().is_none() && eye.distance_squared(at) > 0.0001)
+                        .then_some((eye, at))
+                })
+                .collect()
+        })
+        .as_ref()?;
+    track.get(frame as usize).copied()
+}
+
 /// `SHOT_EYE=x,y,z,tx,ty,tz` puts the camera at (x, y, z) looking at
 /// (tx, ty, tz), in metres in the place the world is in, whatever the
 /// fighter is doing: a capture of something no fighter's camera frames,
@@ -2878,11 +2906,12 @@ fn shot_eye() -> Option<(Vec3, Vec3)> {
 
 /// `SHOT_BARE=1` hides every piece of the HUD: a screenshot of the place
 /// and the people in it, nothing laid over them.
-fn shot_bare(mut ui: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>) {
+fn shot_bare(mut ui: Query<(&mut Visibility, &mut Node), Without<ChildOf>>) {
     if platform::env("SHOT_BARE").is_none() {
         return;
     }
-    for mut v in &mut ui {
+    for (mut v, mut node) in &mut ui {
+        node.display = bevy::ui::Display::None;
         *v = Visibility::Hidden;
     }
 }
@@ -9252,6 +9281,19 @@ fn tick_sim(
         } else {
             sim.clock.advance(time.delta_secs())
         };
+        // For an insert, run the normal replay loop in batches. Leave a
+        // pre-roll interval for poses and trails before the first saved frame.
+        let ticks = if ticks > 0 && sim.playing.is_some() && platform::env("SHOT_REC").is_some() {
+            let until = platform::env_parsed::<u32>("SHOT_PREROLL").unwrap_or_default();
+            let left = until.saturating_sub(sim.cur.frame);
+            let available = sim
+                .playing
+                .as_ref()
+                .map_or(0, |p| p.tape.len().saturating_sub(p.at));
+            ticks.max(left.min(120).min(available as u32))
+        } else {
+            ticks
+        };
         for _ in 0..ticks {
             if sim.stop_at.is_some_and(|n| sim.cur.frame >= n) {
                 sim.paused = true;
@@ -10859,6 +10901,13 @@ fn drive_camera(
         if let Some((eye, at)) = shot_eye().or_else(|| cart::shot_eye(&sim)) {
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
+        }
+        if let Some((eye, at)) = tracked_eye(sim.cur.frame) {
+            tf.translation = eye;
+            tf.look_at(at, Vec3::Y);
+            inside.0 = 0.0;
+            boom.eye = eye;
+            boom.to = at;
         }
         if settings.is_changed() {
             if let Projection::Perspective(p) = projection.as_mut() {
