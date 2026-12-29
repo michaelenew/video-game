@@ -145,3 +145,30 @@ fn backspace_keeps_a_hunt_won_and_retries_a_lesson_in_place() {
     assert_eq!(w.standing_course().unwrap().number, number);
     assert!(w.first_hunt_won());
 }
+
+#[test]
+fn a_reloaded_character_retries_with_the_same_companion_and_bag() {
+    use sim::{morph_seat::WRECK, replay::Camp};
+    for class in sim::class::MOVERS {
+        let mut first = story_start(class);
+        let meal = WRECK[4];
+        assert!(first.morphs[0].put(meal));
+        first.advance([Input::default().travelling(Travel::feed(meal))]);
+        assert_eq!(first.morphs[0].meals, 1);
+        assert!(first.morphs[0].put(WRECK[5]));
+        let saved = Camp::arrival(&first, &[meal]).unwrap().to_line();
+        let mut w = sim::replay::Start::parse(&saved).unwrap().world();
+        let arrival = w.players[0].pos;
+        w.players[0].health = 0;
+        for word in [Travel::NONE, Travel::RESTART] {
+            w.advance([Input::default().travelling(word)]);
+            assert_eq!(w.players[0].pos.sub(arrival).flat_len(), Fx::ZERO);
+            assert_eq!(w.players[0].class, class);
+            assert_eq!(w.players[0].kit, Carry::GRADUATED);
+            assert!(w.harrow_hunt_laid() && w.standing_course().is_none());
+            assert_eq!(w.morphs[0].morph, first.morphs[0].morph);
+            assert_eq!(w.morphs[0].bag, first.morphs[0].bag);
+            assert_eq!(w.morphs[0].meals, 1);
+        }
+    }
+}

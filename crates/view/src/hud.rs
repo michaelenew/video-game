@@ -285,4 +285,5 @@ fn the_named_ability_is_the_move_that_starts_and_takes_time() {
         assert_eq!(w.players[0].action.attack_kind(), Some(kind));
     }
     assert_eq!(ability(&World::with_classes([Class::Recruit; 2]), 0), None);
+    assert_eq!(ability(&World::yard([Class::Champion; 2], 0), 0), None);
 }

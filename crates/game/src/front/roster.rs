@@ -148,9 +148,11 @@ mod tests {
     use super::*;
     #[test]
     fn one_recruit_graduating_keeps_the_other_at_the_wreck() {
-        use sim::{Class, World, arena::ArenaId, replay::Camp, salvage::Carry};
+        use sim::{Class, World, replay::Camp, salvage::Carry, targetcourses::COURSES};
         let class = Class::DualMage;
-        let mut world = World::versus_in([class; 2], ArenaId::YARD).seated(1);
+        // A bare Yard always starts the Champion's first course.
+        let lesson = COURSES.iter().position(|c| c.class == class).unwrap();
+        let mut world = World::yard([class; 2], lesson).seated(1);
         world.begin_harrow_hunt();
         world.players[0].kit = Carry::GRADUATED;
         world.wake_morph(0);

@@ -98,7 +98,7 @@ Set-ups are the `shot_*` functions in `main.rs`; render-side timing is `shot.rs`
 | F8 | Dev: class name buttons on or off. | `hud.rs` |
 | F9 | Animation hub: edit every clip live. | `hub.rs` |
 | F10 | Dev mode on or off mid-run. | `main.rs` `tick_sim` |
-| `0` | Dev: your class's ability (no player button has it yet). | `main.rs` `tick_sim` |
+| `1` | First ability after graduation or in a standalone fight. Dev `0` sends the same word. Idle dummy moved to `8`. | `main.rs` `tick_sim`, `view::hud::ability` |
 | Tab | Change your class where classes are chosen. | `main.rs` `tick_sim` |
 | `H`, Shift+`H`, `T` | Dev: hunt or not, next creature, next temper. | `picker.rs` |
 | `N`, Shift+`N`, `V` | Dev: next jump course, next versus stage, back to the valley. | `picker.rs`, `main.rs` |
