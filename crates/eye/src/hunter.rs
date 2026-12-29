@@ -52,7 +52,7 @@ pub(crate) fn draw(cv: &mut Canvas, w: &World) {
         {
             look::hunter::LEGS
         } else {
-            look::hunter::BUFF_LIGHT
+            look::class::colour(sim::scene::CLASSES[sim::scene::MAREN])
         };
         obox(cv, world(lie.place(mid)), axis(0), axis(1), axis(2), tone);
     }

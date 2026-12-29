@@ -26,7 +26,7 @@ pub const HUNTER: (i32, i32, i32) = (-2325, 4500, 2390);
 pub const POINTS_AT: (i32, i32, i32) = (350, 2400, 55200);
 
 /// Who speaks, for the words on the screen.
-pub const SPEAKER: &str = "Senior hunter";
+pub const SPEAKER: &str = crate::scene::NAMES[crate::scene::MAREN];
 
 /// One line: the frame of the world it begins on, and the words. It stays up
 /// until the next begins; the last until [`QUIET`].

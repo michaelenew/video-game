@@ -9,7 +9,10 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
     let mut s = Session::new();
     let opening = s.run("start underfall top novice");
     assert!(!opening.contains("expedition"), "{opening}");
-    assert!(!opening.contains("Senior hunter"), "{opening}");
+    assert!(
+        !opening.contains(sim::underfall::orders::SPEAKER),
+        "{opening}"
+    );
     let far = s.run("obs");
     assert!(
         !far.contains("`take` to choose"),

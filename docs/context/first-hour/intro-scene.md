@@ -48,6 +48,8 @@ The shown take opens the roof on frame 2620. Both gunners try once after the bac
 
 Dace aims along the cart as its centre falls below 164 m. The Bear appears on frame 3610 with the paw 5.70 m forward and 1.20 m to the side, over the deck. This is a real cast. It does not yet shield anyone from impact. The prose reader now reports repeat casts and the downward speed at the lip.
 
+The wake ledge uses the same Maren name, Dual mage model, seat colours and skeleton as the fighting crew. The four orders stay on the original clock. Over the last second her right hand lowers with a three-notch token. The token is a prop on her wrist. Picking it up and presenting it at the summit still need gameplay work and must stay separate from the Recruit earning the first notch at Harrowgate.
+
 **Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, hand contact with the axe handles, a gameplay consequence for the last Bear, water cut and the approach from camp to the start of the torn trail. Check the roof material, streaming, view, sound and first playable input in the game before promoting the branch.
 
 ## Documents
