@@ -15,6 +15,8 @@ add the line.
 
 ## Read these first, every time
 
+[Opening review and standing sound lead](intent/intro-review.md) covers pace, danger, reveal, ground breakage, effects and the required playtest evidence.
+
 | Page | What it answers |
 | --- | --- |
 | [intent.md](intent.md) | What the owner wants and how they want it built, in their words, newest ruling winning. |

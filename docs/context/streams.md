@@ -1,9 +1,12 @@
 # Work streams: who holds what, and its state
 
-The local integration branch is `codex/first-hour`. It starts at the coordinator's
-`eff566966` and brings together the following work after main's PR #255.
-Use the branch records below for details. The next milestone is a playable trip from
-the waterfall to the first hunt, with agents exercising it before the human playtest.
+**Current playtest branch** is `codex/intro-playtest`. Use Story for the full recording
+and Space to skip to the wreck. The [opening review](intent/intro-review.md) assigns
+ongoing responsibility for effects to the sound lead. Terrain and opening leads own
+ground response, timing and reveal. Continue first-hour playtests in parallel.
+
+The branch notes below describe earlier integration work, beginning with
+`codex/first-hour` after PR #255.
 
 ## Integrated work and open checks
 
