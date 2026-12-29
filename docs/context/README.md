@@ -17,7 +17,10 @@ add the line.
 
 ## Read these first, every time
 
+[Sound lead](sound.md) owns gameplay sounds across the game. First priority is the opening cutscene and the gameplay elements that support it.
+
 [Opening review and standing sound lead](intent/intro-review.md) covers pace, danger, reveal, ground breakage, effects and the required playtest evidence.
+[Ground break](first-hour/ground-break.md) covers the moving tail, furrow, intact turf and collapse into the Underfall.
 
 | Page | What it answers |
 | --- | --- |
