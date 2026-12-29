@@ -52,6 +52,14 @@ the dust settles. A painted route or a disappearing cover fails this direction.
 > effect work we need into this intro, and make a sound lead responsible for
 > finding or making the right sounds.
 
+Owner clarification, 2026-12-29, binding across the game.
+
+> The sound lead should also be responsible for gameplay sounds, but its focus for now is the opening cutscene and the gameplay elements that support it.
+
+Keep the [sound lead’s brief](../sound.md) current. Work first on the actions in this
+sequence. The same gameplay events must sound convincing with direct player input.
+Defer unrelated audio work until this priority is met.
+
 The sound lead owns finding or making suitable effects, evaluating them in context,
 and documenting their sources, parameters and reuse. Story is the first proving
 ground. Keep [the game sound architecture](../../design/sound.md) in view. Carry
