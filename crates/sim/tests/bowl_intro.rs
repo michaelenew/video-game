@@ -12,6 +12,46 @@ use sim::{
     underfall::bowl,
 };
 
+// Check the smoothed camera rows actually shipped with Story. A clear
+// ray to the target does not prove the rendered pose reads on screen.
+fn check_shot(w: &World, hunters: &[usize], paw: Option<sim::V3>) {
+    let row = include_str!("../../../docs/world/intro/scene/bowl.track")
+        .lines()
+        .nth(w.frame as usize)
+        .unwrap();
+    let mut parts = row
+        .split_whitespace()
+        .map(|n| Fx::from_raw((n.parse::<f32>().unwrap() * Fx::ONE.raw() as f32).round() as i32));
+    let mut read = || {
+        sim::V3::new(
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+            parts.next().unwrap(),
+        )
+    };
+    let eye = read();
+    let dir = sim::math::wide_normalized(read().sub(eye));
+    let ground = w.terrain();
+    assert!(ground.inside(eye) && ground.relief_at(eye) < eye.y);
+    let stones = sim::stones::gather(&w.players);
+    let scene = w.scene(&stones, &ground);
+    for target in hunters
+        .iter()
+        .map(|&i| {
+            w.players[i]
+                .pos
+                .add(sim::V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO))
+        })
+        .chain(paw)
+    {
+        assert!(
+            sim::aim::in_view_of(eye, dir, target, Fx::ratio(29, 360), &scene),
+            "lost {target:?} at {}",
+            w.frame
+        );
+    }
+}
+
 #[test]
 fn hunt_in_the_bowl() {
     let mut w = World::bowl_intro(SHOWN);
@@ -70,6 +110,7 @@ fn hunt_in_the_bowl() {
             if commands[sim::scene::GUNNERS[1]].travel == Travel::crew(CrewWord::CutTwo) {
                 save[DACE].travel = Travel::crew(CrewWord::CutTwo);
                 println!("Axes at frame {}", w.frame);
+                check_shot(&w, &sim::scene::GUNNERS, None);
             }
             other.advance(save);
             free |= other.cart.irons.iter().all(|i| i.state == IronState::Cut);
@@ -82,6 +123,7 @@ fn hunt_in_the_bowl() {
                 .find(|e| e.kind == sim::effects::EffectKind::Bear && e.owner as usize == DACE)
             {
                 if final_bear.is_none() {
+                    check_shot(&w, &[DACE, sim::scene::RECRUIT], Some(bear.home));
                     let local = w.cart.local(bear.home);
                     println!(
                         "Bear at frame {}, paw relative to cart {:?}",

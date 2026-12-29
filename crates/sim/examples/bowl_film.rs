@@ -108,6 +108,22 @@ fn shot(w: &World) -> Shot {
             eye: add(cart, [a[0] * x + b[0] * z, y, a[2] * x + b[2] * z]),
         }
     };
+    // Keep the gunners and the falling prow in the same deck frame,
+    // including the pitch and roll measured by the simulation.
+    let aboard = |id, from: [i32; 3], to: [i32; 3]| {
+        let local = |[x, y, z]: [i32; 3]| {
+            point(w.cart.at(V3::new(
+                Fx::ratio(x, 10),
+                Fx::ratio(y, 10),
+                Fx::ratio(z, 10),
+            )))
+        };
+        Shot {
+            id,
+            eye: local(from),
+            at: local(to),
+        }
+    };
     match f {
         // Descend down the last stretch of the trail behind the crew.
         0..=118 => shot(
@@ -157,11 +173,7 @@ fn shot(w: &World) -> Shot {
             mix(add(root, [0., 4., 0.]), [-69., 191., 63.], 0.55),
             [34., 28., 28.],
         ),
-        2621..=2719 => deck(
-            14,
-            [0., 8., -2.],
-            mix(hunter(GUNNERS[0]), add(cart, [2., 2.4, 0.]), 0.6),
-        ),
+        2621..=2719 => aboard(14, [4, 85, -17], [0, 25, 0]),
         2720..=3220 => {
             // Follow the same moving crest the game's terrain uses. The
             // camera backs out to hold the curve between tail and mountain.
@@ -175,7 +187,7 @@ fn shot(w: &World) -> Shot {
             )
         }
         3221..=3499 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
-        _ => deck(17, [8., 10., -6.], mix(recruit, hunter(DACE), 0.45)),
+        _ => aboard(17, [80, 100, -60], [14, 26, 10]),
     }
 }
 

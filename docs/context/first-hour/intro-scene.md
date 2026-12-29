@@ -21,7 +21,9 @@ from zero. These are simulation sight checks. Rendered occlusion and comprehensi
 
 On `codex/column-intro`, a fresh Story selection plays the [march](../../world/intro/scene/column.replay) then the [fight](../../world/intro/scene/bowl.replay) with a shot track and subtitles for each. Space skips to the existing Recruit with camp and morph. Direct `?novice&morph` and a restart still begin there. Start incompatibility or end divergence logs a warning and opens the normal pit. Review `crates/game/src/story.rs` and the offline tick loop when changing the handoff. Check it with the game test `the_recording_ends_at_the_playable_cut` and on screen before merging.
 
-The second track changes the roll, Bear, harpoons, cut and fall. Sight probes at ticks 592, 1047, 1242, 2669 and 3500 now see Maren, Dace, both gunners, the first axe hand and the Recruit respectively. Drum centres remain occluded in the probe. Angles alone do not prove the action reads.
+The camera follows the deck pitch and roll at the cut and the final cast. The bowl test reads the shipped camera rows and checks both axe hands on the cut and Dace, the Recruit and the paw at the last Bear. The drum centres are inside their own collision volumes. Check the actual edges, recoil and faces in rendered frames.
+
+For a mono review mix, run `cargo run -p sound --release --example opening_fx -- column column.wav` and repeat with `bowl bowl.wav`. This checks the recording and camera length, applies the game’s distance falloff to real cues heard from that camera, and omits the continuous bed and stereo panning. Keep the corresponding SRT files next to the silent captures for the script lines.
 
 ## Approach
 
@@ -79,7 +81,33 @@ Dace aims along the cart as its centre falls below 164 m. The Bear appears on fr
   The new sweep and Vise shots are in `crates/view/src/rehearsal.rs`. Verify them on screen,
   finish directing the attacks and ride, add dialogue and cut into the pit.
 - Check the handoff through the climb into the [existing class choice](../first-hour.md).
-- "Moving hills" and shaking ground in the pit as ongoing life after the intro.
+## Scene 3 during ordinary play
+
+[The script](../../world/intro/script.md) asks for two signs after the fall.
+[The west bank](../../../crates/sim/src/heave/pit.rs) uses the same plates,
+footing, throws and camera clearance as the heave trials. Its buried path runs
+east from (−124, 243) to (−8, 261), on the dry side of the lake. The lead
+distance in the recorded heave drives both passes.
+
+- At about two minutes a short warning precedes the swell. The bank rolls and settles.
+- Four minutes later the bank breaks. The opening's purple ring meshes slide
+  up through the seam and sink. Cross near either end where the crown settles low.
+- The rumble reaches the Recruit wherever they stand. The water rings, the view
+  shivers and calm Lakestilts face the bank. A hunter already fleeing can still run.
+
+Inspect the rise and
+remnant in [the simulation checks](../../../crates/sim/tests/underfall_pit.rs).
+On a sample plate 42 m along, the passing swell reached 1.61 m, the crest
+rose 4.94 m, and 1.48 m remained. The back rose above half height there for
+234 frames. The rider was launched and survived. The [sound test](../../../crates/sound/src/cue.rs)
+rendered two non-silent warnings.
+Judge the warning under the roar of the waterfall, the silhouette of the
+back, the footing, foliage and the path onward in the rendered build.
+The automatic pilot can reach the summit well before the second pass.
+Check whether a new player sees either event without being told to wait.
+The exposed back uses the heave as its path and has no independent combat
+body here. The herd reaction does not cover every roaming species. A reward
+from the seam and tree animation remain open.
 
 ## The owner's measure, when it resumes
 

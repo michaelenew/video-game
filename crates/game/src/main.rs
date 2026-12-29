@@ -11019,6 +11019,14 @@ fn drive_camera(
                 inside.0 = 0.0;
             }
         }
+        // The buried back is felt before the first plate moves. Translate
+        // the ordinary view a few centimetres without changing the aim.
+        let tremor = sim.cur.heave.pit_rumble().to_f32_for_render();
+        if tremor > 0. {
+            let tick = sim.prev.frame as f32 + sim.clock.alpha();
+            tf.translation.y +=
+                tremor * (0.026 * (tick * 0.59).sin() + 0.014 * (tick * 1.13).sin());
+        }
         // `SHOT_EYE`: the camera anywhere, looking at a point -- last, so
         // it wins over the rest.
         if let Some((eye, at)) = shot_eye().or_else(|| cart::shot_eye(&sim)) {

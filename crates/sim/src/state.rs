@@ -2402,7 +2402,7 @@ impl World {
             }
             // Trying broken ground, a restart is the burrower setting out
             // again.
-            if self.heave.line != 0 {
+            if self.heave.line == crate::heave::RANGE_LINE {
                 again.set_the_heave_range();
                 if self.quarry_here() {
                     again.lay_the_quarry_on_the_line();
@@ -2724,7 +2724,9 @@ impl World {
             self.raise_drifts(&mut g);
             g
         };
-        ground.heave = self.heave;
+        if !self.heave.pit_quiet() {
+            ground.heave = self.heave;
+        }
         ground.now = now;
         if self.lore.owner.is_none() {
             return ground;
@@ -3709,7 +3711,7 @@ impl World {
         }
         // Trying broken ground, a round begins as the first did: the fighters
         // beside the line and the burrower setting out.
-        if self.heave.line != 0 {
+        if self.heave.line == crate::heave::RANGE_LINE {
             self.set_the_heave_range();
             if self.quarry_here() {
                 self.lay_the_quarry_on_the_line();
