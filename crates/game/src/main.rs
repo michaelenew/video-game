@@ -11186,6 +11186,7 @@ mod tests {
             let expected = sim::World::quarry_ambush([super::chosen_classes(&opts)[0]], metres, 1);
             assert_eq!(live.checksum(), expected.checksum());
             assert!(!live.cart.there);
+            assert!(super::valley::text(&live, 0).is_empty());
             assert_eq!(super::Look::opening(&opts).yaw, std::f32::consts::FRAC_PI_2);
         }
     }
