@@ -980,6 +980,35 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
     })
 }
 
+impl Piece {
+    fn core_half(&self) -> V3 {
+        let g = self.girth.mul(fx(43, 50));
+        V3::new(self.long.mul(fx(27, 25)), g, g)
+    }
+}
+
+/// Where the solid core cuts a horizontal surface, in the piece's space.
+/// Join opposite supporting points of its oriented box. A horizontal axis
+/// contributes no offset, so a level tail ploughs down the centre.
+pub fn ground_contact(piece: &Piece, ground_y: Fx) -> Option<V3> {
+    let half = piece.core_half();
+    let rising = |axis: V3, size: Fx| match axis.y.cmp(&Fx::ZERO) {
+        std::cmp::Ordering::Greater => axis.scale(size),
+        std::cmp::Ordering::Less => axis.scale(size.neg()),
+        std::cmp::Ordering::Equal => V3::ZERO,
+    };
+    let high = rising(piece.along, half.x)
+        .add(rising(piece.along.cross(piece.up), half.y))
+        .add(rising(piece.up, half.z));
+    let dy = ground_y.sub(piece.at.y);
+    if high.y == Fx::ZERO || dy.abs() > high.y {
+        return None;
+    }
+    let mut hit = piece.at.add(high.scale(dy.div(high.y)));
+    hit.y = ground_y;
+    Some(hit)
+}
+
 /// How many boxes it is drawn as, always the same number.
 pub const BOXES: usize = PLATES * 3 + 4;
 const _: () = assert!(BOXES <= MAX_PARTS);
@@ -1025,13 +1054,7 @@ pub fn boxes(l: &Live, out: &mut [PartBox; MAX_PARTS]) -> usize {
     };
     for p in &pieces {
         let side = p.along.cross(p.up);
-        let g = p.girth.mul(fx(43, 50));
-        put(
-            p.at,
-            [p.along, side, p.up],
-            V3::new(p.long.mul(fx(27, 25)), g, g),
-            "tail",
-        );
+        put(p.at, [p.along, side, p.up], p.core_half(), "tail");
     }
     for (i, p) in pieces.iter().enumerate() {
         let side = p.along.cross(p.up);

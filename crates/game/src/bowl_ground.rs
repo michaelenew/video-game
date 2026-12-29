@@ -214,7 +214,7 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     let trail = outside(Vec2::new(x, z), bowl::TRAIL.iter().map(|&(x, z)| (x, z, 0)));
     let kind = look::bowl::kind(&look::bowl::Point {
         slope,
-        hole: crate::bowl_holes::edge_off(x, z),
+        hole: crate::bowl_holes::old_edge(x, z),
         trail,
         bank: lie.bank,
         wet: lie.wet > 0.5,

@@ -979,6 +979,7 @@ fn window() -> Window {
 /// The simulation, plus the previous snapshot so the renderer can interpolate.
 #[derive(Resource)]
 pub struct Sim {
+    furrow: bowl_holes::Furrow,
     pub prev: World,
     pub cur: World,
     pub clock: TickClock,
@@ -1320,6 +1321,7 @@ impl Default for Sim {
         let seed = w.clone();
         let driver = online::start(opts, &w, w.players[0].class);
         Sim {
+            furrow: default(),
             prev: w.clone(),
             cur: w,
             clock: TickClock::new(),
@@ -1434,6 +1436,7 @@ fn open_world(sim: &mut Sim, look: &mut Look, opts: &platform::Options, w: World
     sim.playing = None;
     sim.round_saved = false;
     sim.opened = sim.opened.wrapping_add(1);
+    sim.furrow.open(&sim.cur, &w);
     sim.cur = w;
     let grabbed = look.grabbed;
     *look = Look {
@@ -9585,9 +9588,11 @@ fn tick_sim(
                     cur,
                     ledger,
                     playing,
+                    furrow,
                     ..
                 } = &mut *sim;
                 story::feed::advance(cur, ledger, playing.as_ref().map(|p| &p.tape), pair);
+                furrow.record(cur);
             }
             if sim.cur.arena == sim::arena::ArenaId::UNDERFALL && sim.camp.is_some() {
                 let count = usize::from(sim.prev.morphs[0].meals);

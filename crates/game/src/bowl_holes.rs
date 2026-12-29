@@ -787,44 +787,27 @@ pub fn spawn(
         bevy::pbr::NotShadowCaster,
         scenery.clone(),
     ));
-    // The same row spans as the intact roof. Only the attack ever
-    // shows it, and the waterfall is always open.
-    let mut roof = Tris::default();
-    for slab in sim::underfall::bowl::plug() {
-        let (a, b) = (slab.min, slab.max);
-        let at = |x: sim::Fx, z: sim::Fx| {
-            Vec3::new(
-                x.to_f32_for_render(),
-                b.y.to_f32_for_render(),
-                z.to_f32_for_render(),
-            )
-        };
-        let [p, q, r, s] = [at(a.x, a.z), at(a.x, b.z), at(b.x, b.z), at(b.x, a.z)];
-        roof.tri([p, q, r], [ROOT; 3]);
-        roof.tri([p, r, s], [ROOT; 3]);
-    }
-    commands.spawn((
-        Mesh3d(meshes.add(roof.mesh())),
-        MeshMaterial3d(material.clone()),
-        Transform::from_translation(-origin),
-        Visibility::Hidden,
-        Roof,
-        scenery.clone(),
-    ));
+    breakage::spawn(commands, meshes, materials, origin, scenery.clone());
     for (k, line) in outlines().iter().enumerate() {
-        commands.spawn((
+        let mut rim = commands.spawn((
             Mesh3d(meshes.add(clods(atlas, line, 241 + k as u32 * 16))),
             MeshMaterial3d(materials.paint.add(crate::paint::Paint::white())),
             Transform::from_translation(-origin),
             scenery.clone(),
         ));
-        commands.spawn((
+        if k == 0 {
+            rim.insert(breakage::FreshRim);
+        }
+        let mut wall = commands.spawn((
             Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16, k == 0))),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(-origin),
             bevy::pbr::NotShadowCaster,
             scenery.clone(),
         ));
+        if k == 0 {
+            wall.insert(breakage::FreshRim);
+        }
     }
 }
 
@@ -998,16 +981,16 @@ pub(crate) fn lift_back(
     }
 }
 
-#[derive(Component)]
-pub(crate) struct Roof;
+mod breakage;
+pub(crate) use breakage::{Furrow, show_roof};
 
-pub(crate) fn show_roof(sim: Res<crate::Sim>, mut roofs: Query<&mut Visibility, With<Roof>>) {
-    for mut vis in &mut roofs {
-        *vis = if sim.cur.roof_intact() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
+/// The old waterfall may show torn earth. The fresh lip has its own clods
+/// and walls, uncovered only when the quarry actually hits.
+pub(crate) fn old_edge(x: f32, z: f32) -> f32 {
+    if (Z[0][0]..Z[0][1]).contains(&z) {
+        1000.0
+    } else {
+        edge_off(x, z)
     }
 }
 
