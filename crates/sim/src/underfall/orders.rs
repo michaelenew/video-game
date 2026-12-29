@@ -35,21 +35,20 @@ pub struct Line {
     pub says: &'static str,
 }
 
-/// **The orders**, in the order they are said: the way out first, since it is
-/// the one a player must not miss. Long enough apart to read each
-/// at an easy pace.
+/// **The orders**. A player may move on the first direction, before the next
+/// line. Give the immediate task and its bearing together, before the exit.
 pub const LINES: [Line; 4] = [
     Line {
         from: 0,
-        says: "Recruit... you're alive. Good.",
+        says: "Recruit! Arm yourself. The wagon, down on your right.",
     },
     Line {
-        from: 180,
+        from: 288,
         says: "See the waterfall? The stones beside it go all the way up. It's the only way out.",
     },
     Line {
-        from: 600,
-        says: "But what hit us is still down here. Arm yourself first. The wagon, there.",
+        from: 720,
+        says: "What hit us is still down here.",
     },
     Line {
         from: 990,

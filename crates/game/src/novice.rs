@@ -210,13 +210,23 @@ pub fn place(
             mat.0 = k.clone();
         }
     }
+    let player = &sim.cur.players[sim.local_player()];
+    let unarmed = player.class == sim::Class::Recruit && player.kit.weapon().is_none();
     for (slot, mut tr, mut vis, mut mat) in beams.iter_mut() {
-        let Some(&(_, at)) = ground.get(slot.0) else {
+        let Some(&(piece, at)) = ground.get(slot.0) else {
             *vis = Visibility::Hidden;
             continue;
         };
-        let from = fx3(sim.cur.players[sim.local_player()].pos) - fx3(at);
-        let Some(column) = beacon::column(Vec2::new(from.x, from.z).length()) else {
+        let from = fx3(player.pos) - fx3(at);
+        let away = Vec2::new(from.x, from.z).length();
+        // The maul is the weapon on the near corner of the wagon. Keep the
+        // spear and armour on their usual fade so they don't form a fence.
+        let light = if unarmed && piece == Piece::Weapon(Weapon::Maul) {
+            beacon::first_weapon(away)
+        } else {
+            beacon::column(away)
+        };
+        let Some(column) = light else {
             *vis = Visibility::Hidden;
             continue;
         };

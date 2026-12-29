@@ -7,6 +7,23 @@ at the top, arrive at a camp under a city wall, run timed target courses, then o
 summit choice leads to Harrowgate with optional training and a live first hunt.
 See [first-hour delivery](roadmap/first-hour-delivery.md) for the remaining playtest gates.
 
+## Waking orders
+
+Gameplay decision, 2026-12-29. A blind Story player ran over the lip on Maren’s
+waterfall line. The wagon order came midair at ten seconds. The near weapon was
+11.8 m away horizontally, inside the 25 m cutoff for salvage light. The earlier
+[three prose walks](../world/playtests/2026-12-24_hunter/README.md) missed this.
+
+Keep the [script’s four lines and token gesture](../world/intro/script.md).
+[Orders](../../crates/sim/src/underfall/orders.rs) now give the Recruit the wagon
+and its bearing on frame zero. The exit follows at 4.8 seconds. One
+[gold light](../../crates/game/src/novice.rs) marks the maul while unarmed,
+fading from ten metres to three. Other loot keeps its usual fade. No additional
+HUD directions. Check the runner and reading time in `sim/tests/underfall_orders.rs`
+and the fade in `look/src/beacon.rs`. A fresh rendered walk must still show
+whether the gold catches the eye before the first step, whether the player
+arms at the wagon and can name the way out within two minutes without coaching.
+
 ## Keeping a hunter
 
 **Story** stays a guest run. Both guest and named Recruit play the recorded opening. Space skips to the pit. The Recruit wakes alone. Start again goes directly to gameplay and a saved graduate returns to camp. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that same solo Recruit. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.

@@ -37,9 +37,19 @@ pub fn alpha(step: usize) -> f32 {
     ALPHA * (step + 1) as f32 / STEPS as f32
 }
 
+/// The wreck lies one ledge below the Recruit. Keep just one weapon lit
+/// across that drop. Fade it to the usual pickup cue on the landing.
+pub fn first_weapon(away: f32) -> Option<Column> {
+    faded(away, 3.0, 10.0)
+}
+
 /// The column at `away` metres, or none at all.
 pub fn column(away: f32) -> Option<Column> {
-    let near = ((away - GONE) / (FULL - GONE)).clamp(0.0, 1.0);
+    faded(away, GONE, FULL)
+}
+
+fn faded(away: f32, gone: f32, full: f32) -> Option<Column> {
+    let near = ((away - gone) / (full - gone)).clamp(0.0, 1.0);
     let far = ((away - FAR) / (GLINT - FAR)).clamp(0.0, 1.0);
     if near <= 0.0 {
         return None;
@@ -54,6 +64,16 @@ pub fn column(away: f32) -> Option<Column> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_weapon_shines_from_the_ledge_and_fades_on_approach() {
+        let wake = 10.0_f32.hypot(6.2);
+        assert_eq!(column(wake), None);
+        assert_eq!(first_weapon(wake), column(FULL));
+        assert!(first_weapon(6.0).unwrap().step < STEPS - 1);
+        assert_eq!(first_weapon(3.0), None);
+        assert_eq!(first_weapon(GLINT), column(GLINT));
+    }
 
     #[test]
     fn a_column_is_gone_near_whole_at_a_distance_and_thin_far_off() {

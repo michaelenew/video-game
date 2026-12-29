@@ -117,9 +117,14 @@ fn a_runner_hears_the_way_out() {
         said.extend(camp.hear(&w).map(|s| s.says));
         w.advance([Input::looking_at(Input::W, 16384, 0), Input::default()]);
     }
-    assert!(said.contains(&LINES[1].says), "{said:?}");
+    assert_eq!(said.first(), Some(&LINES[0].says));
     assert!(said.contains(&LINES[2].says), "{said:?}");
-    assert!(LINES[1].says.contains("waterfall") && LINES[2].says.contains("Arm yourself"));
+    let first = said[0];
+    for cue in ["Recruit", "Arm yourself", "wagon", "right"] {
+        assert!(first.contains(cue), "{first:?} missing {cue}");
+    }
+    assert!(!first.contains("waterfall"));
+    assert!(said[1].contains("waterfall"));
 }
 
 /// **A player can go back to them**: from the wreck's ledge under them, a
