@@ -71,3 +71,45 @@ regression is in `crates/sim/tests/first_hunt.rs`.
 8. **Camera and look.** `cargo run -p view --example camcheck`, then films from the play camera (`scripts/film2` style: `SHOT_AT`, `SHOT_PRESS`, `SHOT_REC`, Xvfb :91): warning, run, dodge, opening, fall. Check the grown skin near the camera and the violet lane on the Harrow floor colour.
 9. **Fall and retry.** `stand_on_camp_road` uses the same arrival spot after defeat and on Backspace. The previous return was the yard spawn and Backspace silently switched to the first target course. See [retry tests](../../../crates/sim/tests/teacher_course.rs).
 10. **Estimate.** The simulation and route wiring are in place; the remaining work is the ground/walkability and pin checks, then camera films and the fall/retry review.
+
+## Ranged retry checks in Harrowgate
+
+A caster who returned straight after a loss could stand 14 m behind the
+animal forever. The retreat ended facing away from camp. The first quarry
+now turns at home to face the gate and resumes watching when it has settled.
+The [road test](../../../crates/sim/tests/first_hunt.rs) saw another windup
+652 frames after falling. It previously saw none in 20 seconds.
+
+A [caster test](../../../crates/hunt/tests/first_hunt_caster.rs) stages a
+graduated Elementalist both fresh and after a deliberate loss. At maximum
+casting distance the retry took 221 seconds and dealt just 8 of 1,425
+damage during openings. With a 4 m approach measured from the target's body,
+the pilot landed 1,189 in openings and won in 33.5 seconds. Removing evasion
+in a separate probe cost 534 HP. Only the pilot changes where it plants its
+pillar. The player retains the full range of the spell.
+
+## The kill and what follows
+
+`breed::world::FirstHunt` stores the state shared by the bout. A save can
+distinguish these stages. Each is still a win, including for restarts, the
+hunt arena, and decisions about waking or drawing a dead quarry.
+
+- `HarrowWon` means the hunter has a loose plate to collect.
+- `HarrowPlate` means the party holds that plate.
+- `HarrowNotched` means the party also has the first notch on its token.
+
+The [hand-in](../../../crates/sim/src/harrow/proof.rs) uses the ordinary Take
+word on the input tape. X beside the kill lifts one plate. X again by the
+hunter at the west shoulder of the camp road shows it. The hunter wears the
+same class as the one who accepted the Recruit at the summit, cuts the notch
+and speaks the [release line](../../world/first-hour/first-hunt/outline.md).
+If the carcass was put away on a restart, its loose plate returns to the
+hunter. [Checks](../../../crates/sim/tests/harrow_proof.rs) exercise wrong
+locations, repeat presses, all five hunters, restarting and taking a lesson.
+
+The old proposal put the animal beyond the [saddle](../../../crates/sim/src/harrow/land.rs).
+The road reaches its crest at (−178, 58), only about ten metres inside
+[the western boundary](../../../crates/sim/src/harrow/wall.rs). The meadow
+at (−230, 66) is outside. Keep the playable field and use the road's shoulder
+as the place to see the hunter before the fight and find them on return.
+A sightline check from the actual camera is still needed.

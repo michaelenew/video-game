@@ -261,6 +261,40 @@ impl Run {
         ))
     }
 
+    fn claim(&mut self) -> Result<(), String> {
+        use sim::breed::world::FirstHunt;
+        if self.w.bred.first_hunt != FirstHunt::HarrowWon
+            || self.w.bred.slot_of(FIRST_HUNT).is_none()
+        {
+            return Err("The loose plate did not start beside a real kill".into());
+        }
+        for phase in [FirstHunt::HarrowPlate, FirstHunt::HarrowNotched] {
+            let at = self
+                .w
+                .harrow_proof_target()
+                .ok_or("Lost track of the first plate")?;
+            self.walk(at.add(self.w.map_origin()), 1.7)?;
+            self.ask(Travel::TAKE);
+            if self.w.bred.first_hunt != phase || !self.w.first_hunt_won() {
+                return Err(format!(
+                    "X failed to reach {phase:?} at {}",
+                    metres(position(&self.w))
+                ));
+            }
+            let message = if phase == FirstHunt::HarrowPlate {
+                String::from("I take the loose plate by the kill. My hunter is back by the road.")
+            } else {
+                format!(
+                    "I show the plate. The {} cuts the first notch in my token. “{}”",
+                    self.class.name(),
+                    sim::harrow::proof::RELEASE
+                )
+            };
+            note(&mut self.log, &self.w, &message);
+        }
+        self.at_camp()
+    }
+
     fn fight(&mut self) -> Result<(), String> {
         let start = self.w.frame;
         let mut plan = BredPlan::new(0, FIRST_HUNT, 1);
@@ -375,8 +409,106 @@ impl Run {
     }
 }
 
+/// A deliberate stop on the west bank. The pilot knows where to stand.
+/// Record the warning and the floor under the crest separately from
+/// the rider's position. A raised crest alone says nothing about footing.
+fn watch_bank(s: &mut play::Session, log: &mut String) -> Result<(), String> {
+    use sim::heave::{PIT_LINE, along};
+    go(s, "go -78 247 120s")?;
+    s.run("look at -84 250");
+    let point = along(PIT_LINE, Fx::from_int(42)).0;
+    let initial = position(s.world());
+    note(
+        log,
+        s.world(),
+        &format!("I stop on the west bank at {}.", metres(initial)),
+    );
+    let mut warnings = 0;
+    let mut rumbling = false;
+    let mut swell = 0f32;
+    let mut ridge = 0f32;
+    let mut high = 0f32;
+    let mut revealed = false;
+    while s.world().frame < 380 * 60 {
+        let w = s.world();
+        if w.heave.line != PIT_LINE
+            || w.players[0].health <= 0
+            || position(w).sub(initial).flat_len() > Fx::from_int(30)
+        {
+            return Err(format!("{log}Lost the watch at {}.", metres(position(w))));
+        }
+        let now = w.frame;
+        let lift = w.heave.lift(now, point.x, point.z).to_f32_for_render();
+        if now < 180 * 60 {
+            swell = swell.max(lift);
+        } else {
+            ridge = ridge.max(lift);
+        }
+        if now / 60 == 160 && lift.abs() > 0.01 {
+            return Err("The first swell left a ridge".into());
+        }
+        let active = w.heave.pit_rumble() > Fx::ZERO;
+        if active && !rumbling {
+            warnings += 1;
+            note(log, w, "The low warning begins.");
+        }
+        rumbling = active;
+        high = high.max(position(w).y.sub(initial.y).to_f32_for_render());
+        if !revealed && w.heave.pit_back(Fx::from_int(42)) > Fx::ratio(1, 2) {
+            note(
+                log,
+                w,
+                &format!(
+                    "The bank has split. The back rises at the sampled crest. My feet are at {}.",
+                    metres(position(w))
+                ),
+            );
+            revealed = true;
+        }
+        // Observe every quarter second during the movement.
+        let step = if (115..145).contains(&(now / 60)) || now >= 355 * 60 {
+            15
+        } else {
+            60
+        };
+        let result = s.run(&format!("step {step}"));
+        if s.world().frame == now {
+            return Err(format!("Stopped on the bank: {result}"));
+        }
+    }
+    let w = s.world();
+    let left = w.heave.lift(w.frame, point.x, point.z).to_f32_for_render();
+    note(
+        log,
+        w,
+        &format!(
+            "The swell peaked at {swell:.1} m, the ridge at {ridge:.1} m. The crest still stands {left:.1} m higher. My feet rose by up to {high:.1} m."
+        ),
+    );
+    if warnings != 2
+        || !revealed
+        || swell <= 0.
+        || ridge <= swell
+        || left <= 0.
+        || w.heave.pit_back(Fx::from_int(42)) != Fx::ZERO
+    {
+        return Err(format!(
+            "{log}Incomplete bank sequence, observed {warnings} warnings"
+        ));
+    }
+    // Cross near the low eastern saddle before resuming the ordinary way up.
+    go(s, "go -30 241 30s")?;
+    go(s, "go -30 279 30s")?;
+    note(
+        log,
+        s.world(),
+        "I cross through the low part of the new ridge.",
+    );
+    Ok(())
+}
+
 /// Walk, climb and make the actual two-press choice through the play rig.
-fn summit(class: Class) -> Result<Run, String> {
+fn summit(class: Class, watch: bool) -> Result<Run, String> {
     let mut log = String::from(
         "Story simulation from the Recruit’s wake. The pilot knows the climb and the hunter knows the quarry. The course runner has practiced.\n",
     );
@@ -393,6 +525,9 @@ fn summit(class: Class) -> Result<Run, String> {
         s.world(),
         "I wake in the Underfall as a Recruit. My morph is here.",
     );
+    if watch {
+        watch_bank(&mut s, &mut log)?;
+    }
     go(&mut s, "go waterfall 120s")?;
     let apron = sim::underfall::layout::APRON;
     go(
@@ -511,10 +646,10 @@ fn go(s: &mut play::Session, goal: &str) -> Result<(), String> {
     Err(format!("No progress toward {goal}"))
 }
 
-/// Run a class from wake to victory, checking that replay from frame zero
+/// Run a class from wake to the first notch, checking that replay from frame zero
 /// reproduces the joined route, including an optional lesson and a defeat.
-pub fn run(class: Class, train: bool) -> Result<(String, Tape), String> {
-    let mut r = summit(class)?;
+pub fn run(class: Class, train: bool, watch: bool) -> Result<(String, Tape), String> {
+    let mut r = summit(class, watch)?;
     let route = |r: &mut Run| -> Result<(), String> {
         if train {
             r.lesson()?;
@@ -523,7 +658,8 @@ pub fn run(class: Class, train: bool) -> Result<(String, Tape), String> {
         r.lose_and_retry()?;
         // Walk back immediately. The last attack may still be in recovery
         // near the road, so a fresh charge is not guaranteed on the retry.
-        r.fight()
+        r.fight()?;
+        r.claim()
     };
     route(&mut r).map_err(|e| format!("{}{e}", r.log))?;
     r.tape.finish(&r.w);

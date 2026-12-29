@@ -164,6 +164,19 @@ pub enum FirstHunt {
     HarrowLaid,
     /// Its Harrowgate quarry is dead.
     HarrowWon,
+    /// The loose plate has been lifted and can be shown to the hunter.
+    HarrowPlate,
+    /// The hunter has cut the first notch. The plate stays with the party.
+    HarrowNotched,
+}
+
+impl FirstHunt {
+    pub fn at_harrowgate(self) -> bool {
+        matches!(
+            self,
+            Self::HarrowLaid | Self::HarrowWon | Self::HarrowPlate | Self::HarrowNotched
+        )
+    }
 }
 
 /// The most bodies there are to draw in one place: a row each, and the first
@@ -544,7 +557,13 @@ impl Pool {
     /// Is this kind dead?
     pub fn is_slain(&self, kind: usize) -> bool {
         if kind == homes::FIRST_HUNT {
-            matches!(self.first_hunt, FirstHunt::Won | FirstHunt::HarrowWon)
+            matches!(
+                self.first_hunt,
+                FirstHunt::Won
+                    | FirstHunt::HarrowWon
+                    | FirstHunt::HarrowPlate
+                    | FirstHunt::HarrowNotched
+            )
         } else if let Some(i) = homes::first_small_index(kind) {
             self.first_small >> i & 1 != 0
         } else {
@@ -2056,10 +2075,7 @@ struct Homeward {
 
 impl Pool {
     fn hunt_arena(&self) -> crate::arena::ArenaId {
-        if matches!(
-            self.first_hunt,
-            FirstHunt::HarrowLaid | FirstHunt::HarrowWon
-        ) {
+        if self.first_hunt.at_harrowgate() {
             crate::arena::ArenaId::YARD
         } else {
             crate::arena::ArenaId::MOUTH
@@ -2420,6 +2436,11 @@ impl Pool {
                     self.live[slot].brain.pursuit = crate::pursuit::Pursuit::NONE;
                     self.live[slot].health = health_of(l.kind as usize) as i16;
                     *home = send(&self.live[slot], true);
+                } else if l.kind as usize == homes::FIRST_HUNT && !l.brain.pursuit.chasing() {
+                    // A returning hunter can be close behind the retreat.
+                    // Finish settling towards the gate even then. Seeing a
+                    // target or being struck still interrupts this walk.
+                    *home = send(&l, false);
                 }
             }
             if !l.here() || quarry::is(&l) || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {

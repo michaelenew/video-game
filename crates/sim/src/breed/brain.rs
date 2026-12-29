@@ -707,6 +707,12 @@ impl Brain {
         }
         let off = wrap_half(heading.sub(me.facing));
         if off.abs() <= fx(1, 256) {
+            // For the first hunt, walking back and turning to face the road
+            // ends the retreat. A caster already in the lane can be seen
+            // again even if they came straight back after being downed.
+            if self.pursuit.cooling() && super::homes::is_first_quarry(&me.genome) {
+                self.pursuit = Pursuit::NONE;
+            }
             return Some(Choice::Stand);
         }
         Some(Choice::Settle {

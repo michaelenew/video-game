@@ -413,7 +413,16 @@ impl BredPlan {
 
         // 2. Swing when in reach, and nothing is about to land.
         let poke = sim::moves::get(me.class, sim::state::SLOT_POKE);
+        // At full Bolt range the caster's pillar burns empty ground after
+        // a charge. Close to the edge of the recovery before planting it.
+        // This is a choice of footing, not a change to the spell's range.
         let reach = self.hands.reach(&me);
+        let reach = if me.class == Class::Elementalist && self.kind == sim::breed::homes::FIRST_HUNT
+        {
+            reach.min(Fx::from_int(4))
+        } else {
+            reach
+        };
         let open =
             !threatened || recovering || contact > (poke.startup + poke.active) as i32 + EXIT;
         let mut go =

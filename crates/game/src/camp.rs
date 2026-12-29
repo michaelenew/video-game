@@ -85,6 +85,7 @@ pub struct Flicker(f32);
 pub struct Camp {
     /// The fire, and each person's root and model, once made.
     fire: Option<Entity>,
+    plate: Option<Entity>,
     roots: [Option<Entity>; PEOPLE],
     joints: [Option<[Entity; JOINT_COUNT]>; PEOPLE],
     /// The ground under each and under the fire, map metres, once asked.
@@ -210,6 +211,29 @@ pub fn spawn(
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
     here.fire = Some(fire);
+    // One loose scute with a warm broken edge. It belongs to the kill,
+    // independently of the fire and the model's asynchronously loaded skin.
+    let scute = meshes.add(Sphere::new(0.60).mesh().ico(1).unwrap());
+    let plate = commands
+        .spawn((
+            Mesh3d(scute.clone()),
+            MeshMaterial3d(solid(&mut materials, [0.38, 0.20, 0.41], 0.28)),
+            Transform::default(),
+            Visibility::Hidden,
+        ))
+        .id();
+    here.plate = Some(plate);
+    let edge = glow(&mut materials, [0.99, 0.75, 0.32], 1.35);
+    for i in [-1.0, 0.0, 1.0] {
+        let chip = commands
+            .spawn((
+                Mesh3d(scute.clone()),
+                MeshMaterial3d(edge.clone()),
+                Transform::from_xyz(0.30, 0.30, i * 0.28).with_scale(Vec3::new(0.61, 0.55, 0.24)),
+            ))
+            .id();
+        commands.entity(plate).add_child(chip);
+    }
     let log = meshes.add(Cylinder::new(0.09, 0.95));
     let bark = solid(&mut materials, c::LOG, 0.0);
     for k in 0..4 {
@@ -497,9 +521,9 @@ pub fn ready(
     }
 }
 
-/// The camp is the recruit's, in the Underfall.
+/// The five at the summit also supply the one who witnesses this kill.
 fn wanted(sim: &crate::Sim) -> bool {
-    sim.camp.is_some() && sim::underfall::is(sim.cur.arena)
+    (sim.camp.is_some() && sim::underfall::is(sim.cur.arena)) || sim.cur.harrow_hunt_laid()
 }
 
 /// The ground under each mark and under the fire, map metres.
@@ -529,31 +553,59 @@ pub fn update(
     let Some(fire) = here.fire else {
         return;
     };
-    let shown = wanted(&sim) && storey.bowl();
+    let field = sim.cur.harrow_hunt_laid() && sim.cur.standing_course().is_none();
+    let shown = field || (sim.camp.is_some() && sim::underfall::is(sim.cur.arena) && storey.bowl());
+    if let Some(id) = here.plate {
+        let loose = sim.cur.harrow_plate();
+        if let Ok(mut v) = seen.get_mut(id) {
+            v.set_if_neq(if loose.is_some() {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
+        }
+        if let Some(at) = loose
+            && let Ok(mut tf) = places.get_mut(id)
+        {
+            tf.translation = crate::fx3(at) + Vec3::Y * 0.24;
+            tf.rotation = Quat::from_rotation_z(0.25);
+            tf.scale = Vec3::new(1.0, 0.32, 0.76);
+        }
+    }
     let want = if shown {
         Visibility::Inherited
     } else {
         Visibility::Hidden
     };
     if let Ok(mut v) = seen.get_mut(fire) {
-        v.set_if_neq(want);
+        v.set_if_neq(if field { Visibility::Hidden } else { want });
     }
     for i in 0..PEOPLE {
         // Nobody stands about as a mannequin's bind pose.
         if let Some(root) = here.roots[i]
             && let Ok(mut v) = seen.get_mut(root)
         {
-            v.set_if_neq(if here.joints[i].is_some() {
-                want
-            } else {
-                Visibility::Hidden
-            });
+            v.set_if_neq(
+                if here.joints[i].is_some()
+                    && (!field
+                        || (i > 0 && class_of(i) == sim.cur.players[sim.local_player()].class))
+                {
+                    want
+                } else {
+                    Visibility::Hidden
+                },
+            );
         }
     }
     if !shown {
         return;
     }
-    let ground = *here.ground.get_or_insert_with(|| grounds(&sim.cur));
+    let witness = field.then(|| crate::fx3(sim.cur.harrow_witness()));
+    let ground = if field {
+        [0.; PEOPLE + 1]
+    } else {
+        *here.ground.get_or_insert_with(|| grounds(&sim.cur))
+    };
     let o = sim.cur.map_origin();
     let origin = Vec3::new(
         o.x.to_f32_for_render(),
@@ -585,8 +637,15 @@ pub fn update(
     let mut skins: [Option<Skin>; PEOPLE] = [None; PEOPLE];
     for i in 0..PEOPLE {
         let mark = mark_of(i);
-        let at = stood(spot_of(i), ground[i]);
-        let facing = facing_of(mark);
+        if field && (i == 0 || class_of(i) != sim.cur.players[sim.local_player()].class) {
+            continue;
+        }
+        let at = witness.unwrap_or_else(|| stood(spot_of(i), ground[i]));
+        let facing = if field {
+            yaw_of(Vec2::NEG_X)
+        } else {
+            facing_of(mark)
+        };
         let to = Vec2::new(player.x - at.x, player.z - at.z);
         let off = if to.length() < NOTICE && to.length() > 0.2 {
             wrap(yaw_of(to) - facing)

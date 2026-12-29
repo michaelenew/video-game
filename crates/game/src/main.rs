@@ -9134,6 +9134,12 @@ fn tick_sim(
         let both = recruit && sim.morph.is_some();
         let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         let take = keys.just_pressed(KeyCode::KeyX) || novice_x || morph_x;
+        // The plate and the token use the same recorded Take word as the
+        // wreck. Do not also take a fallen part for the morph with that X.
+        let proof = take && sim.cur.near_proof(sim.local_player());
+        if proof {
+            sim.travel = sim::input::Travel::TAKE;
+        }
         let salve = recruit && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
         let feed = keys.just_pressed(if both { KeyCode::KeyF } else { KeyCode::KeyZ }) || morph_z;
         let hp = sim.cur.players[0].health;
@@ -9154,7 +9160,7 @@ fn tick_sim(
                 c.choose(cur);
                 *camp_note = None;
             }
-        } else if take {
+        } else if take && !proof {
             match (camp.as_mut(), morph.as_mut()) {
                 (Some(c), Some(k)) => {
                     *camp_note = Some((novice::take_either(c, k, cur), frame + 60 * 6));

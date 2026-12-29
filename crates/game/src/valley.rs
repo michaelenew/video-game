@@ -331,8 +331,38 @@ pub fn text(w: &sim::World, me: usize) -> String {
     // The story camp has one quarry. The valley's trophy total counts
     // unrelated arena fights and cannot acknowledge this kill.
     if w.harrow_hunt_laid() {
-        return if w.first_hunt_won() {
-            "Harrowgate  --  First hunt complete".into()
+        use sim::breed::world::FirstHunt;
+        let player = w.players[me];
+        let hunter = player.class.name();
+        if let Some(at) = w.harrow_proof_target() {
+            let loose = w.bred.first_hunt == FirstHunt::HarrowWon;
+            if w.near_proof(me) {
+                return if loose {
+                    "First kill  --  X  Take the loose plate".into()
+                } else {
+                    format!("{hunter}  --  X  Show the plate for your first notch")
+                };
+            }
+            let d = at.sub(player.pos);
+            let way = if d.x.abs() > d.z.abs() {
+                if d.x < sim::Fx::ZERO { "west" } else { "east" }
+            } else if d.z < sim::Fx::ZERO {
+                "north"
+            } else {
+                "south"
+            };
+            return if loose {
+                format!("First kill  --  Loose plate {way} of you")
+            } else {
+                format!("Plate in hand  --  Your {hunter} waits {way} by the road")
+            };
+        }
+        return if w.bred.first_hunt == FirstHunt::HarrowNotched {
+            if w.harrow_witness().sub(player.pos).flat_len() <= sim::Fx::from_int(6) {
+                format!("First notch  --  {}", sim::harrow::proof::RELEASE)
+            } else {
+                "Harrowgate  --  Quarry plate and guild token with one notch".into()
+            }
         } else if w
             .bred
             .slot_of(sim::breed::homes::FIRST_HUNT)
@@ -343,6 +373,8 @@ pub fn text(w: &sim::World, me: usize) -> String {
         {
             // Do not cover the charge lane or a recovery with directions.
             String::new()
+        } else if w.harrow_witness().sub(player.pos).flat_len() <= sim::Fx::from_int(4) {
+            format!("{hunter}  --  There's one west of camp. It's yours.")
         } else if sim::targets::near_teacher(w, me) {
             "Harrowgate  --  Training yard".into()
         } else {
