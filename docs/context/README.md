@@ -1,5 +1,9 @@
 # Context index: start here
 
+**Every agent starts with [standing principles](principles.md).** Maintain this Index and
+commit every important fact and direction with its scope. Read the rules on showing
+before telling, contextual prompts, the wreck, combat roles and real class advancement.
+
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
 This is the index for whoever coordinates this project, and for any lead. The project is too large

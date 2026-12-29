@@ -1,5 +1,7 @@
 # Roadmap: what is planned and not built
 
+[Owner direction, 2026-12-29](principles.md) — The unformed morph waits in the wreck. Older descriptions of a starting follower describe superseded behaviour.
+
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
 What comes next, what is owed, what waits on the owner, and what must not be started. The near goal

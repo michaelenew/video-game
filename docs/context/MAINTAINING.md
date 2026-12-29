@@ -1,5 +1,11 @@
 # Maintaining the index: the whole procedure
 
+Read [standing principles](principles.md) first. Every agent records every important
+direction, including decisions made during exploration or review. For each principle
+give scope, source, date, rationale and verification. Mark superseded advice. Commit
+direction even when it is the entire change. Verify that a new reader can find it
+from the Index without chat history.
+
 Every agent that changes this repository maintains `docs/context/`. Nobody is asked to; it is part
 of the change, like formatting. The owner's words (2026-12-27): "The index should be 0 effort on my
 part, self-contained instructions for maintenance, self-perpetuating by any agent that touches this

@@ -1,5 +1,7 @@
 # How the game looks and sounds
 
+[Owner direction, 2026-12-29](principles.md) — Show by default. Restrict player-facing text to what the current context requires.
+
 Colour, surfaces, shapes, characters, animation, hit effects, ground cover and sound. Almost all of
 it is **derived by code** (no painted textures, no recorded sounds), decided in small crates with no
 engine (`look`, `view`, `anim`, `sound`) and only drawn or played by `crates/game`. The Look lead's

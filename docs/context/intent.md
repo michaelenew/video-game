@@ -4,13 +4,12 @@ This page is the owner's direction, one or two lines each, newest ruling winning
 owner's words. A line marked MINE is the coordinator's reading, not the owner's. Each entry points
 to the fuller record. Read the section that bears on the work in hand before briefing anyone.
 
-**Where the full record is:** the accepted plan,
-[`docs/design/plans/world-engagement.md`](../design/plans/world-engagement.md) (dated rulings from
-§2g on); the game's identity, [`docs/design/intent.md`](../design/intent.md); the first hour,
-[`docs/world/first-hour/direction.md`](../world/first-hour/direction.md); the coordinator's log,
-[`docs/world/status/coordinator.md`](../world/status/coordinator.md) (grep a date or a word).
+**Where the full record is:** the accepted plan, [`docs/design/plans/world-engagement.md`](../design/plans/world-engagement.md) (dated rulings from
+§2g on); the game's identity, [`docs/design/intent.md`](../design/intent.md); the first hour, [`docs/world/first-hour/direction.md`](../world/first-hour/direction.md); the coordinator's log, [`docs/world/status/coordinator.md`](../world/status/coordinator.md) (grep a date or a word).
 
 ## 1. How we build (method)
+
+- **2026-12-29, owner.** [Standing principles and exact words](principles.md) govern repository memory, contextual text, the wreck, combat roles and class progression.
 
 - **Build the thing that builds the thing.** "We write a generator for creatures. We will do the
   same for places, leaning on the lessons of the underfall. If the generated creature isn't good
@@ -38,7 +37,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
   [`docs/world/lures.md`](../world/lures.md).
 - **The smallest GOOD change.** Do what was asked, add nothing unasked (no second system, no rework
   nobody asked for); but "the smallest possible change and the smallest good change are different,
-  and we need good" (2026-12-27). What a player sees is drawn, not a word of text.
+  and we need good" (2026-12-27). Show by default. Apply the [contextual text rule](principles.md).
 - **Script first for courses.** "A known fast script around which the targets are placed. No out and
   back." No machine search. See [first hour](first-hour.md).
 - **No part is complete until it is performant.** Plan §7f; budgets in [engine](engine.md).

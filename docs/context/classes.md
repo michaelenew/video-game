@@ -1,5 +1,7 @@
 # Player classes and combat
 
+[Owner direction, 2026-12-29](principles.md) — The Recruit has its own class and advances through explicit transitions.
+
 Five classes are played: **Champion, Shadow Reaver, Elementalist, Blood mage, Dual mage**. Each
 fights with three mouse "clicks", a few keys, a class mechanic and, since 2026-12-26, one big
 ability on **1** after graduation or in a standalone fight. Nearly everything is built and very little has been
