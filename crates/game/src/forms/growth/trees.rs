@@ -1,9 +1,10 @@
 //! **Trees**, by habit (`Plant::variant`: 0 broadleaf, 1 conifer, 2 old and
-//! gnarled, 3 willow), each in two forms that are one tree: the near form
+//! gnarled, 3 willow, 4 the bowl’s giant), each in two forms that are one tree: the near form
 //! (a trunk that flares into roots and forks into limbs, a crown of twenty
 //! clumps with gaps and a dark heart showing through them; a conifer's
 //! drooping tiers) and the far form (the same crown at a fifth of the
 //! clumps, no limbs: the same silhouette, a handful of lumps on a stick).
+//! The one giant keeps its limbs and crown at either distance.
 //!
 //! **Budget, vertices a tree** (`tests::a_tree_stays_in_its_budget` holds
 //! it): near 800, far 140 -- today's were 570 and 220. A near tree costs a
@@ -182,7 +183,9 @@ fn grow(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool, bowl: bool
             },
             0.8 + 0.4 * hash01(seed, 2, 1),
         ),
-        near,
+        // The great fork is skyline even from the far side of the bowl.
+        // Losing its boughs there left a gap of tens of metres under the crown.
+        near: near || (bowl && p.variant == 4),
         bowl,
     };
     let from = kit.len();
@@ -202,7 +205,7 @@ fn broadleaf(kit: &mut Kit, t: &Tree) {
     let h = t.h;
     let bole = h * (0.34 + 0.08 * t.hash(2, 2));
     let fork = t.trunk(kit, bole, h * (0.02 + 0.05 * t.hash(1, 1)), h * 0.012, 1.0);
-    canopy(kit, t, fork, bole);
+    canopy(kit, t, fork, bole, false);
 }
 
 // A normal tree flares to 170% of its radius. At the scale of the
@@ -237,10 +240,10 @@ fn great_tree(kit: &mut Kit, t: &Tree) {
         }
         last = [bottom, top];
     }
-    canopy(kit, t, fork, bole);
+    canopy(kit, t, fork, bole, true);
 }
 
-fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32) {
+fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32, giant: bool) {
     let h = t.h;
     // The crown: wider than a fighter would guess, a dome with a flat-ish
     // floor, a heart in it.
@@ -310,7 +313,15 @@ fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32) {
         for i in 0..l {
             let tip = tips[(i * n / l) as usize];
             let end = tip.lerp(heart, 0.25);
-            t.bough(kit, fork, end, 1.0 - 0.1 * i as f32, h * 0.03, i);
+            // The metre-scale flare on a sapling would protrude through
+            // the giant's narrow fork. Seat each limb in the tapered bole
+            // and fan the lower boughs out before the flat cap is in view.
+            let (start, thick) = if giant {
+                (fork - Vec3::Y * t.r * (0.38 + 0.12 * i as f32), 0.61)
+            } else {
+                (fork, 1.0 - 0.1 * i as f32)
+            };
+            t.bough(kit, start, end, thick, h * 0.03, i);
         }
     }
 }
@@ -532,4 +543,45 @@ fn conifer(kit: &mut Kit, t: &Tree) {
     // The leader: a last small skirt, nearly a spike.
     let c = t.base + Vec3::Y * h * 0.96 + lean;
     skirt(kit, c, h * 0.035, h * 0.03, 5, t.seed ^ 17, &needles);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn giant_keeps_the_fork_in_the_distance() {
+        use sim::underfall::{bowl, growth::Kind};
+        let p = Plant {
+            kind: Kind::Tree,
+            x: 0,
+            z: 0,
+            y: bowl::SHOULDER,
+            r: bowl::GIRTH,
+            h: 25500,
+            yaw: 0,
+            variant: 4,
+            sink: 0,
+            hard: false,
+        };
+        let pal = look::palette::of(sim::arena::ArenaId::UNDERFALL);
+        let make = |near| {
+            let mut kit = Kit::new();
+            bowl_tree(&mut kit, Vec3::ZERO, &p, &pal, near);
+            kit.p
+        };
+        let vertices = make(false);
+        assert_eq!(vertices, make(true));
+        let y = bowl::FORK as f32 / 100.;
+        // The low camera sees the stretch immediately above the fork.
+        // No isolated cap followed by empty sky before the leafy crown.
+        for band in 0..3 {
+            let bottom = y + 10. * band as f32;
+            assert!(
+                vertices
+                    .iter()
+                    .any(|p| p[1] > bottom && p[1] <= bottom + 10.)
+            );
+        }
+    }
 }

@@ -68,3 +68,8 @@ the crest. Its upper trunk uses the roof radius and axis from the pit, starts
 under the turf and tapers to the fork. It is solid wood, separate from the
 numbered trees the attack can topple. Check the ring of terrain in
 `the_shaft_continues_above_the_shelf` and look from the western grove.
+The far form must keep the boughs connecting this giant's crown. A camera
+on the approach can crop out the entire crown and expose a flat cap if the
+limbs disappear at distance. Check `giant_keeps_the_fork_in_the_distance`
+in [the tree forms](../../../crates/game/src/forms/growth/trees.rs) and the
+opening road view. For the two holes see [ground break](../first-hour/ground-break.md).
