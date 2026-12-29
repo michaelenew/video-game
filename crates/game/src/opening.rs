@@ -149,12 +149,24 @@ fn spawn_cover(mut commands: Commands) {
         ));
 }
 
+/// The landing menu looks into the pit. Starting Story moves the eye
+/// hundreds of metres to the upper road on the very same atlas. Neither
+/// that cut nor the return to the Recruit changes the map cache key.
+pub(crate) fn story_cut(was: &mut bool, now: bool, stream: &mut Stream, hold: &mut Hold) {
+    if *was != now {
+        *was = now;
+        stream.reopen_view();
+        hold.again();
+    }
+}
+
 /// Raise the cover while the valley's first view is not built and warm;
 /// lower it for good once it is.
 #[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 fn hold(
     sim: Res<crate::Sim>,
-    st: Res<Stream>,
+    mut st: ResMut<Stream>,
+    mut was_story: Local<bool>,
     maps: Res<crate::still::Maps>,
     idle: Res<PipelinesIdle>,
     loading: Res<crate::load::Loading>,
@@ -168,6 +180,14 @@ fn hold(
     eye: Query<Entity, With<crate::MainCamera>>,
     mut commands: Commands,
 ) {
+    // The menu chooses Story after the Update camera pass. Rearm the
+    // cover here, before the next tick, and wait for the new camera.
+    story_cut(
+        &mut was_story,
+        crate::story::active(&sim),
+        &mut st,
+        &mut hold,
+    );
     // A place come to before its creature's file, a hunt as much as the
     // valley: the cover goes up, and stays until the creature is there.
     let lacks = bodies.is_some_and(|b| crate::beast::lacks_bodies(&sim.cur, &b));
