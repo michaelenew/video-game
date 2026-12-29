@@ -46,6 +46,7 @@ The opening and character builder are scheduled after the first playable handoff
 
 - Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.
+- The quarry can see farther than it pursues. Starting a chase when the hunter was still on the camp road spent the chase in a frame, leaving a silent half-minute before any warning. It now waits for the hunter to cross the leash. Leaving the hunt fully resets both its health and its pursuit. [Regression from the road](../../crates/sim/tests/first_hunt.rs) expects an opening charge within ten seconds.
 - ON BRANCH `origin/claude/world-creatures`, parked: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs`. Its body and single warned flash are worth keeping; its site is ruled out.
 - The older Underfall hunt (the Brackenmaw) is playable. Blind walks on it: [2026-12-23_hunt](../world/playtests/2026-12-23_hunt/README.md), [2026-12-24_hunt1](../world/playtests/2026-12-24_hunt1/README.md).
 
