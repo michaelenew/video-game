@@ -668,12 +668,9 @@ impl World {
         true
     }
 
-    /// Whether the Harrowgate hunt has been laid and remains unfinished.
+    /// Whether this is the Harrowgate hunt, including its return to camp.
     pub fn harrow_hunt_laid(&self) -> bool {
-        matches!(
-            self.bred.first_hunt,
-            world::FirstHunt::HarrowLaid | world::FirstHunt::HarrowWon
-        )
+        self.bred.first_hunt.at_harrowgate()
     }
 
     /// **Is the first hunt's animal dead?** For whoever ends the hunt: false
@@ -681,10 +678,7 @@ impl World {
     /// False in a world where the hunt is not laid, and
     /// [`World::begin_first_hunt`] makes it false again.
     pub fn first_hunt_won(&self) -> bool {
-        matches!(
-            self.bred.first_hunt,
-            world::FirstHunt::Won | world::FirstHunt::HarrowWon
-        )
+        self.bred.is_slain(homes::FIRST_HUNT)
     }
 
     /// The first hunt with fighter one `standoff` metres from the mark, on the

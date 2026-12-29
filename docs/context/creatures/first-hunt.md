@@ -87,3 +87,13 @@ damage during openings. With a 4 m approach measured from the target's body,
 the pilot landed 1,189 in openings and won in 33.5 seconds. Removing evasion
 in a separate probe cost 534 HP. Only the pilot changes where it plants its
 pillar. The player retains the full range of the spell.
+
+## The kill and what follows
+
+`breed::world::FirstHunt` stores the state shared by the bout. A save can
+distinguish these stages. Each is still a win, including for restarts, the
+hunt arena, and decisions about waking or drawing a dead quarry.
+
+- `HarrowWon` means the hunter has a loose plate to collect.
+- `HarrowPlate` means the party holds that plate.
+- `HarrowNotched` means the party also has the first notch on its token.
