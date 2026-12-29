@@ -23,6 +23,8 @@ On `codex/column-intro`, a fresh Story selection plays the [march](../../world/i
 
 The camera follows the deck pitch and roll at the cut and the final cast. The bowl test reads the shipped camera rows and checks both axe hands on the cut and Dace, the Recruit and the paw at the last Bear. The drum centres are inside their own collision volumes. Check the actual edges, recoil and faces in rendered frames.
 
+The capture helper sets the game asset root even when the binary lives outside the checkout and checks for the exact recording length in the successful load message.
+
 For a mono review mix, run `cargo run -p sound --release --example opening_fx -- column column.wav` and repeat with `bowl bowl.wav`. This checks the recording and camera length, applies the game’s distance falloff to real cues heard from that camera, and omits the continuous bed and stereo panning. Keep the corresponding SRT files next to the silent captures for the script lines.
 
 ## Approach
