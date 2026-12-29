@@ -92,6 +92,18 @@ impl Heels {
     }
 }
 
+/// The opening uses a valley map and eight real seats. They are the
+/// recorded crew. Leave local bag pets out of the shot.
+fn opening_crew(w: &sim::World, scene: Option<sim::replay::Scene>) -> bool {
+    use sim::replay::Scene;
+    w.arena == sim::underfall::START
+        && w.cart.there
+        && matches!(
+            scene,
+            Some(Scene::Column | Scene::Approach | Scene::Opening(_))
+        )
+}
+
 /// Each seat's morph moved on a frame.
 pub fn follow(
     sim: Res<crate::Sim>,
@@ -106,6 +118,11 @@ pub fn follow(
         *heels = Heels::default();
     }
     let w = &sim.cur;
+    let scene = sim
+        .playing
+        .as_ref()
+        .map_or(sim.tape.start.scene, |p| p.tape.start.scene);
+    let crew = opening_crew(w, scene);
     let Heels {
         seat,
         walker,
@@ -125,7 +142,7 @@ pub fn follow(
     let seats = (w.seats as usize).clamp(1, MAX_PLAYERS);
     let dt = time.delta_secs().min(0.1);
     for (i, h) in seat.iter_mut().enumerate() {
-        if !w.valley.on || i >= seats {
+        if !w.valley.on || i >= seats || (crew && !w.morphs[i].has) {
             h.placed = false;
             walker[i].placed = false;
             continue;
@@ -285,4 +302,33 @@ impl Walk {
 /// Its stride, as the builder takes it.
 pub fn phase(h: &Heel) -> sim::Fx {
     fx(h.phase)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::opening_crew;
+    use sim::{
+        Class, World,
+        replay::Start,
+        scene::{SHOWN, column},
+    };
+
+    #[test]
+    fn no_borrowed_followers_for_the_recorded_crew() {
+        for start in [column::world, column::approach, || World::bowl_intro(SHOWN)] {
+            let w = start();
+            assert!(w.valley.on);
+            assert!(opening_crew(&w, Start::of(&w).scene));
+            assert!(!opening_crew(&w, None));
+        }
+        let pit = World::arrive(
+            [Class::Recruit; 2],
+            sim::valley::Journey::default(),
+            sim::underfall::START,
+            None,
+            1,
+        );
+        assert!(!opening_crew(&pit, Start::of(&pit).scene));
+        assert!(pit.waiting_morph(0).is_some());
+    }
 }

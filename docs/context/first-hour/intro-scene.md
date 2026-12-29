@@ -5,6 +5,13 @@ ticks of fighting and falling in the bowl. At 60 Hz this is 83.05 seconds. Both
 recordings must pass the local driver with matching checksums. See [the rules](../principles.md)
 and [delivery checks](../roadmap/first-hour-delivery.md).
 
+The recorded crew has no ambient followers. The valley map also serves ordinary
+play, where each local bag can supply a pet. Keep that fallback off for the
+original column, the last-bend approach and the bowl fight through the fall,
+including direct replay and rehearsal. Check the road at the hunters’ feet
+and the first view of the wreck. Only there should the Recruit find the
+unformed morph waiting. See [heel placement](../../../crates/game/src/heel.rs).
+
 The Reaver clears the returning sweep and draws the next slam. Dace meets the sweep
 with a held sword at tick 740. Remove the jump or charge separately and the respective
 fighter loses 130 HP. Standing in the aimed slam costs the Reaver 180 HP. One line
