@@ -459,3 +459,18 @@ fn neither_the_climb_nor_letting_go_is_drawn_as_landing_from_the_hang() {
     assert!(!holding(&w));
     assert!(w.players[0].air_frames <= 1, "{}", w.players[0].air_frames);
 }
+
+/// Tying into the mast while hanging must release the stationary wall.
+/// Otherwise the next ability is swallowed by the hang, even on the deck.
+#[test]
+fn taking_the_lash_releases_a_grip() {
+    use sim::input::{CrewWord, Travel};
+    let mut w = hanging();
+    let mast = w.players[0].pos;
+    w.put_cart(mast, Fx::ZERO);
+    w.cart.pos = w.cart.pos.add(mast.sub(w.cart.at(sim::cart_shape::MAST)));
+    let lash = Input::default().travelling(Travel::crew(CrewWord::Lash));
+    w.advance([lash, Input::default()]);
+    assert_eq!(w.cart.lashed & 1, 1);
+    assert!(!holding(&w));
+}

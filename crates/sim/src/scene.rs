@@ -602,6 +602,19 @@ impl Crew {
             self.meeting = false;
             self.rushed = false;
         }
+        // In the bowl Maren carries the low sweep out of reach, leaving
+        // the Reaver in the gap. The tail's own dice decide whom it follows.
+        if w.arena == crate::underfall::START
+            && self.rolled
+            && tail.doing() == Doing::Sweep
+            && tail.after() == MAREN
+        {
+            let away = flat(w.players[MAREN].pos.sub(quarry.pos()));
+            if wide_flat_len(away) < t::quarry_reach().add(dm(87)) {
+                let jump = inputs[MAREN].bits & Input::SPACE;
+                inputs[MAREN] = Input::looking_at(Input::W | jump, yaw_to(away), 0);
+            }
+        }
         self.volley(w, &mut inputs);
         // The two axe hands try their own drums from where they're lashed.
         // Reach and the iron's actual state decide whether either parts.

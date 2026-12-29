@@ -14,7 +14,7 @@ MAREN
 Recruit, on the cart and hold on to something.
 
 4
-00:00:19,950 --> 00:00:21,100
+00:00:19,300 --> 00:00:20,450
 MAREN
 Irons!
 

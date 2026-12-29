@@ -161,23 +161,19 @@ fn shot(w: &World) -> Shot {
                 [6.8 + kick, 2.45, 1.20],
             )
         }
-        771..=867 => shot(
+        771..=894 => shot(
             19,
-            mix(hunter(DACE), add(root, [0., 6., 0.]), 0.45),
-            [21., 9., -16.],
+            mix(hunter(REAVER), add(root, [0., 5., 0.]), 0.30),
+            [19., 12., -17.],
         ),
-        868..=986 => shot(
+        895..=986 => shot(
             5,
             mix(hunter(ELEMENTALIST), plate(GRIPPED), 0.5),
             [12., 10., -14.],
         ),
-        987..=1101 => shot(
-            6,
-            mix(hunter(REAVER), plate(PLATE), 0.62),
-            [11.3, 9.6, -11.3],
-        ),
-        1102..=1211 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
-        1212..=1310 => shot(8, mix(cart, plate(GRIPPED), 0.32), [10.6, 9., -10.6]),
+        987..=1063 => shot(6, mix(hunter(REAVER), plate(PLATE), 0.62), [16., 12., -16.]),
+        1064..=1172 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
+        1173..=1310 => shot(8, mix(cart, plate(GRIPPED), 0.32), [10.6, 9., -10.6]),
         1311..=1530 => deck(
             9,
             [-6., 3.5, 5.],
@@ -226,10 +222,10 @@ fn main() -> Result<(), String> {
     let arrived = if approaching {
         column::arrived(&end)
     } else {
-        end.into_the_pit() && end.frame == 3630
+        end.into_the_pit() && end.frame == 3687
     };
     if tape.matched(&end) != Some(true) || !arrived {
-        return Err("the track requires a verified approach or 60.5s fall".into());
+        return Err("the track requires a verified approach or 61.45s fall".into());
     }
     let mut track = String::new();
     let mut largest = 0f32;
