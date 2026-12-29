@@ -149,12 +149,17 @@ impl Kept {
     /// word (which replaces its body), or bring the wreck's loot along.
     pub fn at_camp(w: &World) -> Kept {
         let mut kept = Self::wake(w, false);
-        kept.ground.clear();
-        kept.which.clear();
-        kept.words.clear();
-        kept.home = w.players[0].pos;
-        kept.at = kept.home;
+        kept.arrive_at_camp(w);
         kept
+    }
+
+    fn arrive_at_camp(&mut self, w: &World) {
+        self.ground.clear();
+        self.which.clear();
+        self.words.clear();
+        self.home = w.players[self.seat].pos;
+        self.at = self.home;
+        self.walker = walk::Walker::default();
     }
 
     /// The morph's seat, **as the world will have it once the words queued
@@ -427,6 +432,12 @@ impl Kept {
     /// the fighter's health going in. (The wreck's parts are handed over as words.)
     pub fn tick(&mut self, before: &World, w: &World, hp_before: i32) -> Vec<String> {
         let mut said = Vec::new();
+        // The player crossed maps. Keep the companion's actual body and bag
+        // in the world, but leave the wreck behind and start walking here.
+        let arrived = before.arena != w.arena && w.harrow_hunt_laid();
+        if arrived {
+            self.arrive_at_camp(w);
+        }
         let me = w.players[0].pos;
         let reach = t::morph_reach();
         // What the world says was taken is gone from the floor.
@@ -468,7 +479,8 @@ impl Kept {
                 let back = V3::new(me.facing.x, Fx::ZERO, me.facing.z).normalized();
                 let at = me.pos.sub(back.scale(Fx::from_int(2)));
                 self.at = at;
-                self.walker.place(before, at, me.facing);
+                self.walker
+                    .place(if arrived { w } else { before }, at, me.facing);
             }
             let body = self.body(w);
             let lying = self.ground.iter().map(|(_, at)| *at);
