@@ -794,7 +794,10 @@ pub const SECTIONS: &[Section] = &[
         in_browser: true,
         blurb: "What the other fighter does while you work on something.",
         entries: &[
-            e("1", "Dummy stands still."),
+            e(
+                "8",
+                "Dummy stands still. Press 1 to use your first ability.",
+            ),
             e("2", "Dummy blocks."),
             e(
                 "3",
@@ -1271,6 +1274,14 @@ pub const SECTIONS: &[Section] = &[
                 "Print a game built from exactly this source, building one only if no checkout has yet. The screenshot, reel and profile scripts use it.",
             ),
             e(
+                "./scripts/bowl-capture.sh <game> <new-directory> [from to step width]",
+                "Film the recorded attack with its camera track. Set TAKE=column for the march. Supply a native game binary and a working display. The script checks the frames and writes contact.jpg and take.mp4.",
+            ),
+            e(
+                "python3 scripts/bowl-resume.py <game> <directory> <column|bowl> [--width W] [--step N]",
+                "Capture the march or attack in chunks on a working display. Repeat the same command with the same game build and recording to resume after an interruption. The finished film is take.mp4.",
+            ),
+            e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
@@ -1415,6 +1426,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "SHOT_PATH=<file>",
                 "Walk player one along a path already walked, a line a simulation frame: x y z yaw pitch, the feet in map metres and the look in radians, laid over each frame after it is run. With SHOT_FILM it films a climb the simulation made elsewhere. A capture hook only, as SHOT_AT is.",
+            ),
+            e(
+                "SHOT_TRACK=<path>",
+                "Read a camera track with one row per simulation tick, starting at tick zero. Each row contains six space-separated numbers giving the eye x y z and the target x y z. Use distinct points and finite coordinates.",
             ),
             e(
                 "SHOT_REC=<from>,<to>,<step>",
