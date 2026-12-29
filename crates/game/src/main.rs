@@ -8,7 +8,7 @@
 //! Controls, per `docs/design/controls.md`:
 //!   WASD move · Space jump · Shift+direction dodge (airdodge once per jump)
 //!   J bash · Shift+J slam · K guard · L shield throw/recall · Shift+L grapple
-//!   1-4 dummy mode · 5-7 sparring bot · F1 debug overlay · P pause · ] step one frame · R reset
+//!   1 ability · 8/2-4 dummy mode · 5-7 sparring bot · F1 debug overlay · P pause · ] step one frame · R reset
 //!   H hunt the Ridgeback, or fight the other player
 //!
 //! Player two: arrows, RCtrl, Period, Comma, Slash, RShift.
@@ -9140,9 +9140,12 @@ fn tick_sim(
             picker::toggle(&sim.cur)
         };
     }
-    // `0`: your class's ability (`sim::moves::ability`), a developer's key
-    // while no player's button has it.
-    if dev_mode() && keys.just_pressed(KeyCode::Digit0) {
+    // The same wire word as the rehearsal. Don't eat a trip already asked for.
+    if sim.travel == sim::input::Travel::NONE
+        && ((keys.just_pressed(KeyCode::Digit1)
+            && view::hud::ability(&sim.cur, sim.local_player()).is_some())
+            || (dev_mode() && keys.just_pressed(KeyCode::Digit0)))
+    {
         sim.travel = sim::input::Travel::ABILITY;
     }
     // `V`: back to the valley -- Hearth's square, with the journey kept.
@@ -9172,7 +9175,7 @@ fn tick_sim(
         }
     }
     for (key, mode) in [
-        (KeyCode::Digit1, Dummy::Idle),
+        (KeyCode::Digit8, Dummy::Idle),
         (KeyCode::Digit2, Dummy::Block),
         (KeyCode::Digit3, Dummy::Attack),
         (KeyCode::Digit4, Dummy::Human),

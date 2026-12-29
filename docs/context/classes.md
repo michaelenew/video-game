@@ -2,7 +2,7 @@
 
 Five classes are played: **Champion, Shadow Reaver, Elementalist, Blood mage, Dual mage**. Each
 fights with three mouse "clicks", a few keys, a class mechanic and, since 2026-12-26, one big
-ability that is on no player button yet. Nearly everything is built and very little has been
+ability on **1** after graduation or in a standalone fight. Nearly everything is built and very little has been
 played by a person. A sixth class, the Bulwark, is still in the code but the owner does not count
 it (below). A seventh, the **Recruit**, is the class a first-hour player starts as (below). Per-class state, documents and code: [classes/kits.md](classes/kits.md).
 
@@ -138,7 +138,7 @@ medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
 
 ## Open and owed
 
-- Balance, cost and unlocking of the five abilities: OWED ("for later").
+- **First pass**: the HUD names the ability over the clicks. Tap 1 for the same Travel::ABILITY used in rehearsal. Its price is commitment (wind-up and recovery), with no new meter or cooldown. The Recruit and challenge courses have no prompt. Dev 0 remains, idle dummy moved to 8. Human balance and long-term unlocks remain open.
 - Nobody has played most kits since their last rewrite; treat every number as a first guess.
 - ON BRANCH `claude/dual-mage-celestial-visuals-97cmjk` (2026-11-02): a second look for the Dual
   mage's two beings as giant arms. State not verified; the kit has been rewritten since.

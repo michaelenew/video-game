@@ -602,8 +602,8 @@ pub const SECTIONS: &[Section] = &[
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
             ),
             e(
-                "0",
-                "Dev mode only. Your class's ability, where it has one yet (the Champion's Bear, the Dual mage's Twin lance, the Elementalist's Vise, the Blood mage's Thorns): a developer's key until abilities are earned.",
+                "1",
+                "Your first ability, after the summit choice or in a standalone fight. Aim and tap for Bear, Lever, Twin lance, Vise or Thorns. Commit to the wind-up and recovery. Courses keep their own moves. In dev mode 0 also calls the ability.",
             ),
             e(
                 "V",

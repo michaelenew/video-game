@@ -77,6 +77,17 @@ pub fn champion_meters(p: &Player, dev: bool) -> bool {
     matches!(p.mechanic, Mechanic::Forms { .. }) && (dev || p.class != Class::Recruit)
 }
 
+/// In Story the class arrives with graduation. A standalone fight
+/// starts with that kit available. Courses keep their prescribed moves.
+pub fn ability(w: &World, seat: usize) -> Option<&'static str> {
+    let p = &w.players[seat];
+    if w.standing_course().is_some() || (w.harrow_hunt_laid() && !p.kit.is_graduated()) {
+        return None;
+    }
+    let kind = moves::ability(p.class)?;
+    Some(moves::get(p.class, kind).name)
+}
+
 /// **The small line over the tiles**, only what is true now: something in
 /// reach to take, a salve held; and the two things the old readout said that
 /// no tile or bar does -- what the Blood mage's vessel holds and the weight on
@@ -84,6 +95,9 @@ pub fn champion_meters(p: &Player, dev: bool) -> bool {
 pub fn line(w: &World, seat: usize, versus: bool) -> String {
     let p = &w.players[seat];
     let mut parts = Vec::new();
+    if let Some(name) = ability(w, seat) {
+        parts.push(format!("[1] {name}"));
+    }
     if p.class == Class::Recruit {
         if let Some((_, piece)) = w.piece_within_reach(seat) {
             parts.push(format!("[X] take the {}", piece.name()));
@@ -237,4 +251,38 @@ mod tests {
     fn the_line_says_only_what_is_true() {
         assert_eq!(line(&recruit(), 0, false), "");
     }
+}
+
+#[test]
+fn the_named_ability_is_the_move_that_starts_and_takes_time() {
+    use sim::{Input, input::Travel};
+    for class in [
+        Class::Champion,
+        Class::DualMage,
+        Class::BloodMage,
+        Class::ShadowReaver,
+        Class::Elementalist,
+    ] {
+        let mut w = World::with_classes([class, Class::Bulwark]);
+        for _ in 0..30 {
+            w.advance([Input::default(); 2]);
+        }
+        assert_eq!(ability(&w, 1), None);
+        let name = ability(&w, 0).unwrap();
+        assert!(line(&w, 0, true).contains(&format!("[1] {name}")));
+        w.advance([
+            Input::default().travelling(Travel::ABILITY),
+            Input::default(),
+        ]);
+        let kind = w.players[0].action.attack_kind().unwrap();
+        assert_eq!(moves::get(class, kind).name, name);
+        let started = w.players[0].action;
+        w.advance([
+            Input::default().travelling(Travel::ABILITY),
+            Input::default(),
+        ]);
+        assert_ne!(w.players[0].action, started);
+        assert_eq!(w.players[0].action.attack_kind(), Some(kind));
+    }
+    assert_eq!(ability(&World::with_classes([Class::Recruit; 2]), 0), None);
 }
