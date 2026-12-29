@@ -164,9 +164,27 @@ mod tests {
         let tape = Tape::from_text(RECORDING).unwrap();
         assert_eq!(crate::parse_track(TRACK).unwrap().len(), tape.len() + 1);
         assert_eq!(caption(LINES, 61).unwrap().0, "DACE");
-        assert_eq!(caption(LINES, 2621).unwrap().0, "MAREN");
         assert_eq!(caption(LINES, 3300), None);
-        let end = tape.play(&mut sim::replay::Unfed, |_, _, _| {}).unwrap();
+        // Pace changes can move the axe shot. Read Maren's order when
+        // the first rope actually parts, in the bowl's own time.
+        let mut cut = None;
+        let end = tape
+            .play(&mut sim::replay::Unfed, |_, _, w| {
+                if cut.is_none()
+                    && w.cart
+                        .irons
+                        .iter()
+                        .any(|i| i.state == sim::cart::IronState::Cut)
+                {
+                    cut = Some(w.frame);
+                }
+            })
+            .unwrap();
+        let frame = cut.expect("the crew cuts a line during the recorded attack");
+        assert!(
+            matches!(caption(LINES, frame), Some(("MAREN", line)) if line.starts_with("Cut the lines")),
+            "Maren's cut order missing on bowl tick {frame}"
+        );
         assert_eq!(tape.matched(&end), Some(true));
         assert!(end.into_the_pit());
         let opts = front::settings_for(front::Pick::Play);

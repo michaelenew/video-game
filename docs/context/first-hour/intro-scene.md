@@ -20,6 +20,11 @@ also grip the lip. Check the late Bear before the fall and Maren at the wreck.
 Reproduce the controls with `cargo test --release -p sim --test bowl_intro`.
 The camera test checks sight lines. Review the rendered motion separately.
 
+Subtitle time starts at zero on each recording. Maren’s order to cut the
+lines must still be visible as the first rope parts. The Story handoff test
+reads the drum state from the replay to locate this shot. Check both subtitle
+tracks against their own cameras after changing the pace.
+
 **Developer rehearsal.** `--scene` or `?scene` follows the bare-handed Recruit in a live
 eight-seat fight on the High Plane. Use `--scene 7` or `?scene=7` for another tail.
 The [port notes and original timing sheet](../../world/intro/scene/README.md) record what
