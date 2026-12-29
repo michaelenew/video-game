@@ -232,16 +232,22 @@ fn shards() -> Vec<(Shard, Tris)> {
             for (j, &u) in poly.iter().enumerate() {
                 let v = poly[(j + 1) % poly.len()];
                 let (p, q) = (flat(u), flat(v));
-                let soil = UP * 1.35;
-                face(&mut tris, p, q, q - soil, p - soil, ROOT);
-                face(
-                    &mut tris,
-                    p - soil,
-                    q - soil,
-                    q - bottom,
-                    p - bottom,
-                    CUT[2],
-                );
+                // Internal row seams are not cracks. Only build a wall
+                // against the exposed perimeter or another shard.
+                let edge = v - u;
+                let out = u.midpoint(v) + edge.perp().normalize_or_zero() * 0.01;
+                if (edge.x != 0. && edge.y != 0.) || edge_off(out.x, out.y) >= 0. {
+                    let soil = UP * 1.35;
+                    face(&mut tris, p, q, q - soil, p - soil, ROOT);
+                    face(
+                        &mut tris,
+                        p - soil,
+                        q - soil,
+                        q - bottom,
+                        p - bottom,
+                        CUT[2],
+                    );
+                }
                 if j == 0 || j + 1 == poly.len() {
                     continue;
                 }
@@ -250,17 +256,33 @@ fn shards() -> Vec<(Shard, Tris)> {
                 let area = (q - p).cross(r - p).length();
                 centre += mid * area;
                 total += area;
-                let lie = crate::bowl_ground::Lie {
-                    bank: 100.,
-                    ford: 100.,
-                    ..default()
-                };
-                let kind = crate::bowl_ground::kind(mid.x, mid.z, 0., lie);
-                let (_, mine) = crate::bowl_ground::patch(mid.x, mid.z);
-                let rgb =
-                    look::bowl::ground(kind, mine, hash01(seed, j as u32, mid.z as i32 as u32));
-                tris.tri([p, q, r], [rgb; 3]);
                 tris.tri([r - bottom, q - bottom, p - bottom], [CUT[3]; 3]);
+            }
+            // Match the meadow's small facets. A whole row as one face
+            // turns even the right shades into visible parallel stripes.
+            let lo = poly.iter().map(|p| p.x).fold(f32::MAX, f32::min);
+            let hi = poly.iter().map(|p| p.x).fold(f32::MIN, f32::max);
+            let mut x = lo;
+            while x < hi {
+                let turf = half(&half(&poly, |p| p.x - x), |p| x + 2.5 - p.x);
+                x += 2.5;
+                for j in 2..turf.len() {
+                    let [p, q, r] = [turf[0], turf[j - 1], turf[j]].map(flat);
+                    let mid = (p + q + r) / 3.;
+                    let lie = crate::bowl_ground::Lie {
+                        bank: 100.,
+                        ford: 100.,
+                        ..default()
+                    };
+                    let kind = crate::bowl_ground::kind(mid.x, mid.z, 0., lie);
+                    let (_, mine) = crate::bowl_ground::patch(mid.x, mid.z);
+                    let rgb = look::bowl::ground(
+                        kind,
+                        mine,
+                        hash01(seed, mid.x.to_bits(), mid.z.to_bits()),
+                    );
+                    tris.tri([p, q, r], [rgb; 3]);
+                }
             }
         }
         if total > 0.001 {
@@ -352,7 +374,10 @@ impl Shard {
             t * (h(1) * 2.8 - 1.4),
         );
         let kick = radial * (1. + 3. * h(2)) + UP * (h(3) * 9. - 7.);
-        for i in 0..8 {
+        // A dense throw at the strike, only a few fragments as the
+        // fracture reaches the far bank. Leave air around the reveal.
+        let count = 2 + (5. * (1. - offset.length() / 55.).max(0.)) as u32;
+        for i in 0..count {
             let direction = Quat::from_rotation_y(h(10 + i) * std::f32::consts::TAU) * Vec3::X;
             let v = direction * (4. + 13. * h(30 + i)) + UP * (6. + 16. * h(40 + i));
             let p = self.centre + direction * 3. + v * t - UP * (0.5 * g * t * t);
@@ -472,11 +497,11 @@ mod tests {
 
     #[test]
     fn intact_shards_tile_plug_then_fall_below_the_roof() {
-        let expected: f32 = Open::get()
+        let expected: f64 = Open::get()
             .rects
             .iter()
             .filter(|r| r[2] >= Z[0][0] && r[3] <= Z[0][1])
-            .map(|r| (r[1] - r[0]) * (r[3] - r[2]))
+            .map(|r| f64::from((r[1] - r[0]) * (r[3] - r[2])))
             .sum();
         let mut grass = 0.;
         let pieces = shards();
@@ -486,7 +511,7 @@ mod tests {
             for t in tris.at.chunks_exact(3) {
                 let [a, b, c] = [0, 1, 2].map(|i| Vec3::from(t[i]) + s.centre);
                 if [a, b, c].iter().all(|p| (p.y - TOP).abs() < 0.001) {
-                    grass += (b - a).cross(c - a).length() * 0.5;
+                    grass += f64::from((b - a).cross(c - a).length()) * 0.5;
                     let p = (a + b + c) / 3.;
                     assert!(edge_off(p.x, p.z) <= 0.01, "grass outside plug at {p:?}");
                 }

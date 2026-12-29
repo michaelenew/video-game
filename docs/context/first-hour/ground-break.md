@@ -32,7 +32,9 @@ Start with [the live roof](../../../crates/sim/src/underfall/bowl.rs),
 same unsupported spans used by the bowl renderer. A raw plug also covers permanent
 ledges, which must stay after the fall. The world removes footing on the slam.
 The fracture front moves across the falling blocks and ejects angular debris
-over roughly 0.7 seconds. Gravity is the Oven's heave clod gravity.
+over roughly 0.7 seconds. Throw more soil at the strike and less at the far
+bank so the body stays readable. Keep the grass in small meadow facets even
+on broad slabs. Gravity is the Oven's heave clod gravity.
 
 Record the wake in the local simulation loop, including every shot pre-roll tick.
 The two banks and dark centre are scenery on the original walkable ground.
