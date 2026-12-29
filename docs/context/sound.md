@@ -103,3 +103,12 @@ Human and full in-game mix review remain open.
 Both simulation checksums matched. Bowl trace had one eruption at 121, one Clash at 740,
 two launches and eight riders securing themselves. The roof gives at 2997, the line parts
 at 3142. These numbers are observations for this take, never triggers.
+
+For the playback boundary, run `cargo test -p game sound::tests` and
+`cargo test -p tell --lib narrate::`. In the first pass the equivalent targeted
+tests ran via direct Rust builds against the available dependencies. A temporary headless
+Bevy check also replayed the bowl, positioned the listener from its track and ran
+`Soundscape::observe`, `play` and `roar` at 121, 740, 1555, 1767, 2997 and 3142.
+Rodio decoded non-silent samples from 2, 4, 1, 1, 1 and 1 spatial one-shots respectively,
+plus both bed sources each time. This checks emission and decoding. Device playback,
+balance with the bed and the owner's listening judgement still need a live playtest.
