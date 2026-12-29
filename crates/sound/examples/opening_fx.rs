@@ -8,11 +8,14 @@ use std::{env, fs, path::Path};
 
 fn main() -> Result<(), String> {
     let mut args = env::args().skip(1);
-    let name = args.next().ok_or("expected column, approach or bowl")?;
+    let name = args
+        .next()
+        .ok_or("expected column, approach, bowl or ambush")?;
     let output = args.next().ok_or("expected output WAV")?;
-    if !matches!(name.as_str(), "column" | "approach" | "bowl") {
-        return Err("expected column, approach or bowl".into());
+    if !matches!(name.as_str(), "column" | "approach" | "bowl" | "ambush") {
+        return Err("expected column, approach, bowl or ambush".into());
     }
+    let follow = name == "ambush";
     let stem = args
         .next()
         .map(std::path::PathBuf::from)
@@ -27,7 +30,12 @@ fn main() -> Result<(), String> {
     let read = |ext| fs::read_to_string(stem.with_extension(ext)).map_err(|e| e.to_string());
     let tape = Tape::from_text(&read("replay")?)?;
     let mut ears = vec![];
-    for row in read("track")?.lines() {
+    let track = if follow {
+        String::new()
+    } else {
+        read("track")?
+    };
+    for row in track.lines() {
         let mut parts = row.split_whitespace();
         let mut coord = || {
             parts
@@ -43,7 +51,7 @@ fn main() -> Result<(), String> {
         let norm = dx.hypot(dz).max(0.001);
         ears.push((eye, [-dz / norm, dx / norm]));
     }
-    if ears.len() != tape.len() + 1 {
+    if !follow && ears.len() != tape.len() + 1 {
         return Err("camera and recording lengths disagree".into());
     }
     let mut mix = vec![0f32; 2 * tape.len() * RATE as usize / 60];
@@ -54,7 +62,7 @@ fn main() -> Result<(), String> {
     let mut voices = 0;
     let mut per_tick = 0;
     let trace = std::env::var_os("SOUND_TRACE").is_some();
-    let end = tape.play(&mut Unfed, |before, _, after| {
+    let end = tape.play(&mut Unfed, |before, inputs, after| {
         pending.clear();
         cues(before, after, &mut pending);
         let at = after.frame as usize;
@@ -62,7 +70,30 @@ fn main() -> Result<(), String> {
             return;
         }
         let start = before.frame as usize * RATE as usize / 60;
-        let (eye, right) = ears[at];
+        // No prescribed camera in live hunts. Follow the first hunter's
+        // simulated eye and aim, without the renderer's shake or smoothing.
+        let (eye, right) = if follow {
+            let p = &after.players[0];
+            let look = inputs[0];
+            let e = sim::camera::eye_for_drawing(
+                p.pos,
+                look,
+                p.aloft,
+                p.clear,
+                p.over,
+                &after.terrain(),
+            );
+            let dir = look.look_dir();
+            let dx = dir.x.to_f32_for_render();
+            let dz = dir.z.to_f32_for_render();
+            let n = dx.hypot(dz).max(0.001);
+            (
+                [e.x, e.y, e.z].map(sim::Fx::to_f32_for_render),
+                [-dz / n, dx / n],
+            )
+        } else {
+            ears[at]
+        };
         live.retain(|&end| end > start);
         dropped += pending.len().saturating_sub(12);
         per_tick = per_tick.max(pending.len());

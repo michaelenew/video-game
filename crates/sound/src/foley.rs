@@ -8,6 +8,7 @@ use crate::synth::{HighPass, LowPass, Noise, RATE, Resonator, finish, frames, ri
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Load { ticks: u16, direction: Hauls },
+    Rustle,
     Wrench,
     Boot,
     Runners,
@@ -159,6 +160,7 @@ impl Foley {
         let load = self.load.clamp(0., 1.);
         let length = match self.kind {
             Load { ticks, .. } => frames(ticks),
+            Rustle => 0.34,
             Boot => 0.24,
             Runners | Gravel => 0.36,
             Rush | Burrow => 1.36,
@@ -207,6 +209,14 @@ impl Foley {
                 b.scatter([0.033, 0.48], 28, 830., 0.54);
                 b.ring(0.071, 467. * tone, 0.078, 0.4);
                 0.67
+            }
+            Rustle => {
+                // A handful of dry stems bending apart, without the mass
+                // or pitched creak of the thing beneath them.
+                b.burst(0., [720., 3650. * tone], 0.046, 0.047, 0.46);
+                b.scatter([0.02, 0.147], 19, 2400., 0.61);
+                b.burst(0.11, [510., 2240. * tone], 0.034, 0.049, 0.31);
+                0.044 + 0.053 * load
             }
             Boot => {
                 let toe = 0.035 + b.unit() * 0.055;
