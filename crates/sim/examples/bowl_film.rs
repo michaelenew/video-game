@@ -163,8 +163,8 @@ fn shot(w: &World) -> Shot {
         }
         771..=894 => shot(
             19,
-            mix(hunter(REAVER), add(root, [0., 5., 0.]), 0.30),
-            [19., 12., -17.],
+            mix(hunter(REAVER), add(root, [0., 28., 0.]), 0.42),
+            [27., 10., -19.],
         ),
         895..=986 => shot(
             5,
@@ -172,8 +172,8 @@ fn shot(w: &World) -> Shot {
             [12., 10., -14.],
         ),
         987..=1063 => shot(6, mix(hunter(REAVER), plate(PLATE), 0.62), [16., 12., -16.]),
-        1064..=1172 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
-        1173..=1310 => shot(8, mix(cart, plate(GRIPPED), 0.32), [10.6, 9., -10.6]),
+        1064..=1163 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
+        1164..=1310 => shot(8, mix(cart, plate(GRIPPED), 0.50), [15., 18., 10.]),
         1311..=1530 => deck(
             9,
             [-6., 3.5, 5.],

@@ -129,6 +129,14 @@ fn hunt_in_the_bowl() {
         if matches!(w.frame, 719 | 735) {
             check_shot(&w, &[REAVER, DACE], None);
         }
+        match w.frame {
+            805 | 873 | 878 => check_shot(&w, &[REAVER], None),
+            1170 => check_shot(&w, &[sim::scene::GUNNERS[0]], None),
+            1181 => check_shot(&w, &[sim::scene::GUNNERS[1]], None),
+            1187 => check_shot(&w, &[], Some(w.cart.irons[0].at)),
+            1190 => check_shot(&w, &[], Some(w.cart.irons[1].at)),
+            _ => {}
+        }
         if let Some(stopped) = tail.repelled_at() {
             let plate = quarry::pieces(live)[11].at;
             match tail.frame() - stopped {
