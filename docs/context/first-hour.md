@@ -27,7 +27,7 @@ The opening and character builder are scheduled after the first playable handoff
 | Class choice at a camp at the top | BUILT | The relief captain and five hunters (`sim::underfall::camp`, `game::camp`); walk to a hunter, `X`, `X`; the accepted advancement queues the ordinary arena travel to Harrowgate. The selected class, graduated kit and morph carry through. The first-hour decision is shared by game and walk observer as `sim::underfall::camp::after_choice`. |
 | Arrive at the camp under the wall | BUILT as the course yard; auto-arrival from the summit choice is wired. Seats spread along the road by the arrival marker's own radius. | `crates/sim/src/harrow/`, [harrow plan](../world/first-hour/harrow/README.md) |
 | Timed target courses | BUILT; optional teacher route from free Harrowgate camp added | [first-hour/courses.md](first-hour/courses.md) |
-| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | A defeat returns the fallen hunter to the camp road. Backspace in the field restarts there with the chosen class, kit, companion and victory status. In a lesson it still retries the course. See [retry tests](../../crates/sim/tests/teacher_course.rs). |
+| One small first hunt | Built in simulation, and laid on arrival at Harrowgate | X beside the kill lifts a [loose plate](creatures/first-hunt.md). X by the class hunter on the camp road earns the first notch. A defeat returns the fallen hunter to the camp road. Backspace in the field restarts there with the chosen class, kit, companion and victory status. In a lesson it still retries the course. See [retry tests](../../crates/sim/tests/teacher_course.rs). |
 
 ## The Novice, looting, growth
 

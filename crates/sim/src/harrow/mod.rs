@@ -22,6 +22,7 @@ use crate::valley::{Kind as PlaceKind, Place};
 pub mod camp;
 pub mod fence;
 pub mod land;
+pub mod proof;
 pub mod trees;
 pub mod wall;
 

@@ -573,6 +573,9 @@ impl World {
     /// for a slot already filled sets the old one down where the seat stands,
     /// in the slot the new one has just left: a swap always has room.
     pub(crate) fn taken(&mut self, i: usize) {
+        if self.take_proof(i) {
+            return;
+        }
         let Some(p) = self.players.get(i) else {
             return;
         };
