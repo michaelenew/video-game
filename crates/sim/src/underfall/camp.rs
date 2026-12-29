@@ -28,6 +28,8 @@ pub fn after_choice(before: &World, after: &World) -> Option<Travel> {
     (super::is(before.arena)
         && super::is(after.arena)
         && before.players[0].class == Class::Recruit
+        && before.may_advance(0, after.players[0].class)
+        && after.players[0].kit.is_graduated()
         && MOVERS.contains(&after.players[0].class))
     .then_some(Travel::arena(crate::arena::ArenaId::YARD))
 }

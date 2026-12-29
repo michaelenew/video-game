@@ -2591,7 +2591,7 @@ impl World {
     /// else is touched. Applied to the same world by every machine of a
     /// match as its seats change (`net`'s lineup), so they agree.
     pub fn seat_join(&mut self, seat: usize, class: Class) {
-        if seat >= MAX_PLAYERS {
+        if seat >= MAX_PLAYERS || (self.is_present(seat) && self.progression_class(seat)) {
             return;
         }
         let seats = self.seats.max(seat as u8 + 1);
@@ -2813,7 +2813,8 @@ impl World {
                 // starts its hunt there on that same transition.
                 if place == arena::ArenaId::YARD
                     && crate::underfall::is(self.arena)
-                    && classes[0] != Class::Recruit
+                    && self.players[0].kit.is_graduated()
+                    && crate::class::MOVERS.contains(&classes[0])
                 {
                     world.stand_harrowgate(classes);
                     world = world.with_kit_of(self);
@@ -2850,6 +2851,7 @@ impl World {
         for input in wire {
             if let Some(Destination::Class { seat, class }) = input.travel.destination()
                 && seat < MAX_PLAYERS
+                && !self.progression_class(seat)
             {
                 classes[seat] = class;
                 any = true;
@@ -12793,6 +12795,10 @@ pub(crate) fn rushing(p: &Player) -> Option<V3> {
 /// sidestep, and it looked and felt like it was going somewhere he was not
 /// pointing; turn the camera to retreat.
 fn start_rush(p: &mut Player, who: usize, input: Input, scene: &Scene) -> bool {
+    // The Recruit uses the same chain and jump timing, but never owns Rush.
+    if p.class != Class::Champion {
+        return false;
+    }
     let Mechanic::Forms { recharge: 0, .. } = p.mechanic else {
         return false;
     };

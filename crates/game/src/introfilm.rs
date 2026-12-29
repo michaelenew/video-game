@@ -36,7 +36,7 @@ const MAREN: usize = 5;
 const AXE_A: usize = 6;
 const AXE_B: usize = 7;
 const CREW: [Class; MAX_PLAYERS] = [
-    Class::Champion,
+    Class::Recruit,
     Class::Elementalist,
     Class::Champion,
     Class::ShadowReaver,
@@ -1687,7 +1687,6 @@ fn drive(
     if film.frame == 0 && sim.cur.frame == 0 {
         sim.cur = World::with_classes(CREW);
         sim.cur.arena = sim::arena::ArenaId::LAB;
-        sim.cur.recruited(RECRUIT);
         sim.prev = sim.cur.clone();
     }
     if platform::env("INTRO_CHECK").is_some() {

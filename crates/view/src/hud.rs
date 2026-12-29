@@ -71,8 +71,7 @@ pub fn low(health: i32, full: i32) -> bool {
 }
 
 /// Whether the Champion's momentum, tempo and `Hit:` pips are this fighter's
-/// to see. A recruit is a Champion's body and has been taught none of it.
-/// Dev mode keeps them.
+/// to see. Dev mode may inspect the Recruit's shared timing counters.
 pub fn champion_meters(p: &Player, dev: bool) -> bool {
     matches!(p.mechanic, Mechanic::Forms { .. }) && (dev || p.class != Class::Recruit)
 }
@@ -214,8 +213,7 @@ mod tests {
     }
 
     fn recruit() -> World {
-        let mut w = World::new();
-        w.recruited(0);
+        let w = World::with_classes([Class::Recruit, Class::Champion]);
         assert_eq!(w.players[0].class, Class::Recruit);
         w
     }
@@ -232,12 +230,11 @@ mod tests {
 
     #[test]
     fn a_recruit_has_no_meters_and_a_champion_has() {
-        let mut w = recruit();
+        let w = recruit();
         assert!(!champion_meters(&w.players[0], false));
         assert!(champion_meters(&w.players[0], true), "dev keeps them");
-        w.players[0].class = Class::Champion;
-        assert!(champion_meters(&w.players[0], false));
-        assert_eq!(tiles(&w, 0)[3].unwrap().name, "Rush");
+        assert!(champion_meters(&w.players[1], false));
+        assert_eq!(tiles(&w, 1)[3].unwrap().name, "Rush");
     }
 
     #[test]
