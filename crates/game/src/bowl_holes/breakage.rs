@@ -349,7 +349,7 @@ fn clod(tris: &mut Tris, p: Vec3, size: f32, spin: f32, seed: u32) {
     let a = rot * Vec3::X * size;
     let b = rot * UP * size * 0.72;
     let c = rot * Vec3::Z * size * 0.8;
-    let top = if seed.is_multiple_of(3) {
+    let top = if seed % 3 == 0 {
         look::bowl::MEADOW
     } else {
         ROOT
@@ -399,12 +399,15 @@ impl Shard {
     }
 }
 
+// The moving meshes share Visibility with the two other queries.
+type LooseEarth = (Without<FreshRim>, Without<Shard>);
+
 pub(crate) fn show_roof(
     sim: Res<crate::Sim>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut rim: Query<&mut Visibility, With<FreshRim>>,
     mut pieces: Query<(&Shard, &mut Transform, &mut Visibility), Without<FreshRim>>,
-    mut moving: Query<(&mut Moving, &Mesh3d, &mut Visibility), (Without<FreshRim>, Without<Shard>)>,
+    mut moving: Query<(&mut Moving, &Mesh3d, &mut Visibility), LooseEarth>,
 ) {
     if pieces.is_empty() {
         return;
