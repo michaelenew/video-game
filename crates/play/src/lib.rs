@@ -1400,7 +1400,11 @@ impl Session {
         let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let mut input = self.gov[0].step(&self.w.players[0], want);
-        input.travel = self.camp_word();
+        input.travel = if want.travel == sim::input::Travel::TAKE && self.w.near_proof(0) {
+            want.travel
+        } else {
+            self.camp_word()
+        };
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
         let inputs = [input, other];
@@ -1762,6 +1766,13 @@ impl Session {
         if self.chain.need_obs && self.started {
             out.push(self.observe());
         }
+        if self.started && (self.chain.need_obs || asked) && self.w.near_proof(0) {
+            out.push(if self.w.harrow_plate().is_some() {
+                "A loose plate lies at your feet. Use `take`.".into()
+            } else {
+                "Your hunter holds out a hand. Use `take` to show the plate.".into()
+            });
+        }
         if pic {
             // Not the `eye` command's picture: a player's, with no name tags.
             out.push(match self.sight() {
@@ -1866,6 +1877,26 @@ impl Session {
             }
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
+            "take" if args.is_empty() && self.w.near_proof(0) => {
+                if let Err(e) = self.can_run() {
+                    return e;
+                }
+                let evs = self.frame(
+                    Input::looking_at(0, self.want.0, self.want.1)
+                        .travelling(sim::input::Travel::TAKE),
+                );
+                self.settle("time", 1, evs.first(), None);
+                match self.w.bred.first_hunt {
+                    sim::breed::world::FirstHunt::HarrowPlate => {
+                        "You lift the quarry plate. Take it to your hunter by the road.".into()
+                    }
+                    sim::breed::world::FirstHunt::HarrowNotched => format!(
+                        "Your hunter cuts a notch in your token. “{}”",
+                        sim::harrow::proof::RELEASE
+                    ),
+                    _ => "The plate stays where it is.".into(),
+                }
+            }
             "take" if self.at_the_offer(args) => self.take_class(args),
             "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),
             "take" if self.morph.is_some() => self.take_any(args),

@@ -2,23 +2,24 @@
 
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
-The local integration branch is `codex/first-hour`. It starts at the coordinator's
-`eff566966` and brings together the following work after main's PR #255.
-Use the branch records below for details. The next milestone is a playable trip from
-the waterfall to the first hunt, with agents exercising it before the human playtest.
+Follow `codex/pit-life` for the first-hour simulation. It brings `codex/first-hour`
+together with the bowl recording at `b008c5a5e`. The coordinator owns joined
+builds and promotion to main. These are branch checks pending a human playtest.
 
 ## Integrated work and open checks
 
 | Stream | What is in the integration branch | What to check next |
 | --- | --- | --- |
-| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Test the Harrowgate fight and retry for each class. |
+| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Check how first-time hunters read the warning and whether ranged players can exploit recovery. |
 | [Engine](engine.md) | Whole animal bodies at close range, eight live slots and the first pack records | Measure the view cost. Pack records alone do not make a group fight together. |
-| [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | Check the merged placement against the pack records. |
-| [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | Exercise the journey to training and hunting. Check persistence separately. |
-| [Morph](../world/systems/morph-in-play.md) | Third visual pass and camera pull-in request | Verify the actual zoom and investigate the missing fifth meal. |
-| [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Two identical `tell first-hour` runs saw the first charge at 14 m, approach frame 1872. Compare against human play. The run starts at the summit. |
+| [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | The west bank heaves twice and splits. Check what a player sees and hears on a normal climb that may miss the second event. |
+| [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | After victory, X by the loose plate and X at the class hunter earn a notch. Test discovery and reload at each stage. |
+| [Morph](../world/systems/morph-in-play.md) | The separate rig run found and fed all six meals, reaching full growth and a 45 s Ward. | Verify zoom, feeding and tree clearance on the joined build. |
+| [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Use `tell journey champion` for wake to notch and `tell first-hour` for a staged summit to first warning. Compare with blind play. |
 
 ## Parallel work
+
+- `codex/characters` includes character selection, morph camera and shelf canopy. `codex/plate-save` adds camp reloads for loose, carried and shown proof. Check the joined save in an actual client after the simulation tests.
 
 - [Opening scene](first-hour/intro-scene.md) on `codex/bowl-intro` takes the attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story now plays the recording on this branch. Verify on screen before merging. Space goes straight to the Recruit.
 

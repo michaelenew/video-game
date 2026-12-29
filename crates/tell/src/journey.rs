@@ -261,6 +261,40 @@ impl Run {
         ))
     }
 
+    fn claim(&mut self) -> Result<(), String> {
+        use sim::breed::world::FirstHunt;
+        if self.w.bred.first_hunt != FirstHunt::HarrowWon
+            || self.w.bred.slot_of(FIRST_HUNT).is_none()
+        {
+            return Err("The loose plate did not start beside a real kill".into());
+        }
+        for phase in [FirstHunt::HarrowPlate, FirstHunt::HarrowNotched] {
+            let at = self
+                .w
+                .harrow_proof_target()
+                .ok_or("Lost track of the first plate")?;
+            self.walk(at.add(self.w.map_origin()), 1.7)?;
+            self.ask(Travel::TAKE);
+            if self.w.bred.first_hunt != phase || !self.w.first_hunt_won() {
+                return Err(format!(
+                    "X failed to reach {phase:?} at {}",
+                    metres(position(&self.w))
+                ));
+            }
+            let message = if phase == FirstHunt::HarrowPlate {
+                String::from("I take the loose plate by the kill. My hunter is back by the road.")
+            } else {
+                format!(
+                    "I show the plate. The {} cuts the first notch in my token. “{}”",
+                    self.class.name(),
+                    sim::harrow::proof::RELEASE
+                )
+            };
+            note(&mut self.log, &self.w, &message);
+        }
+        self.at_camp()
+    }
+
     fn fight(&mut self) -> Result<(), String> {
         let start = self.w.frame;
         let mut plan = BredPlan::new(0, FIRST_HUNT, 1);
@@ -612,7 +646,7 @@ fn go(s: &mut play::Session, goal: &str) -> Result<(), String> {
     Err(format!("No progress toward {goal}"))
 }
 
-/// Run a class from wake to victory, checking that replay from frame zero
+/// Run a class from wake to the first notch, checking that replay from frame zero
 /// reproduces the joined route, including an optional lesson and a defeat.
 pub fn run(class: Class, train: bool, watch: bool) -> Result<(String, Tape), String> {
     let mut r = summit(class, watch)?;
@@ -624,7 +658,8 @@ pub fn run(class: Class, train: bool, watch: bool) -> Result<(String, Tape), Str
         r.lose_and_retry()?;
         // Walk back immediately. The last attack may still be in recovery
         // near the road, so a fresh charge is not guaranteed on the retry.
-        r.fight()
+        r.fight()?;
+        r.claim()
     };
     route(&mut r).map_err(|e| format!("{}{e}", r.log))?;
     r.tape.finish(&r.w);
