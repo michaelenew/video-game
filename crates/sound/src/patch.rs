@@ -443,6 +443,7 @@ pub enum Patch {
     Strain(Strain),
     Tumble(Tumble),
     Plough(Plough),
+    Foley(crate::foley::Foley),
 }
 
 /// **Something going into water** (`sim::state::water_shots`): a shot through
@@ -489,6 +490,7 @@ impl Patch {
             Patch::Strain(s) => strain(s),
             Patch::Tumble(s) => tumble(s),
             Patch::Plough(s) => plough(s),
+            Patch::Foley(s) => s.render(),
         }
     }
 
@@ -525,6 +527,7 @@ impl Patch {
             Patch::Strain(s) => format!("strain {}f", s.frames),
             Patch::Tumble(s) => format!("tumble {}f w{:.1}", s.frames, s.weight),
             Patch::Plough(s) => format!("plough {:.0}mps", s.speed),
+            Patch::Foley(s) => format!("foley {:?} {:.2}", s.kind, s.load),
             Patch::Roar(r) => format!(
                 "roar {:.0}m {}",
                 r.width,

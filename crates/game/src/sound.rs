@@ -14,10 +14,8 @@
 //! confirmation -- would put the whole rollback window between a parry and
 //! its chime. See `docs/design/sound.md`.
 //!
-//! Every source is rendered on the spot from its patch: a blow is a few
-//! hundred milliseconds of samples, well under a millisecond to make, and a
-//! fight makes a few a second. A bank, keyed by a patch's rounded numbers,
-//! is the obvious next step if that ever shows in the profile.
+//! Event patches render on demand. The long beds for the waterfall and
+//! fracturing earth are prepared during loading to keep impacts responsive.
 
 use bevy::prelude::*;
 use sound::{Cue, Cues};
@@ -138,15 +136,9 @@ pub fn setup(mut commands: Commands, cameras: Query<Entity, Added<crate::MainCam
 /// ear gets instead.
 const SPATIAL_SCALE: f32 = 0.08;
 
-/// How loud a cue is at a distance from the ears: full to eight metres, then
-/// down to a quarter at forty.
-fn falloff(distance: f32) -> f32 {
-    if distance <= 8.0 {
-        1.0
-    } else {
-        (1.0 - (distance - 8.0) / 32.0 * 0.75).max(0.25)
-    }
-}
+// Foley has its own material-dependent distance curve, including sources
+// beyond arena scale. Avoid a second inverse-square loss inside the bowl.
+const OUTDOOR_SCALE: f32 = 0.006;
 
 /// Sound the pending cues: one source each, at its place, despawned when it
 /// has played.
@@ -178,7 +170,12 @@ pub fn play(
             bytes: bytes.into(),
         });
         let at = Vec3::new(cue.at[0], cue.at[1], cue.at[2]);
-        let gain = falloff(at.distance(at_ears)) * master;
+        let gain = cue.gain(at.distance(at_ears)) * master;
+        let scale = if matches!(cue.patch, sound::Patch::Foley(_)) {
+            OUTDOOR_SCALE
+        } else {
+            SPATIAL_SCALE
+        };
         let at = at_ears + as_panned(turn, at - at_ears);
         commands.spawn((
             AudioPlayer::new(handle),
@@ -186,7 +183,7 @@ pub fn play(
                 mode: bevy::audio::PlaybackMode::Despawn,
                 volume: bevy::audio::Volume::Linear(gain),
                 spatial: true,
-                spatial_scale: Some(bevy::audio::SpatialScale::new(SPATIAL_SCALE)),
+                spatial_scale: Some(bevy::audio::SpatialScale::new(scale)),
                 ..PlaybackSettings::DESPAWN
             },
             Transform::from_translation(at),
@@ -281,6 +278,7 @@ pub fn prepare_roar(
     settings: Res<crate::settings::Settings>,
 ) {
     if settings.volume > 0.0 {
+        sound::foley::prepare();
         render_roar(&mut bed, &mut sources);
     }
 }
@@ -391,6 +389,7 @@ mod tests {
 
     #[test]
     fn the_falloff_is_full_close_and_never_silent() {
+        use sound::cue::falloff;
         assert_eq!(falloff(2.0), 1.0);
         assert!(falloff(20.0) < 1.0 && falloff(20.0) > 0.25);
         assert_eq!(falloff(100.0), 0.25);
@@ -428,6 +427,7 @@ mod tests {
                 (ROAR_OFFSET, ROAR_SCALE),
                 (12.0, SPATIAL_SCALE),
                 (30.0, SPATIAL_SCALE),
+                (80., OUTDOOR_SCALE),
             ] {
                 let (l, r) = heard(turn, left, metres, scale);
                 assert!(l > r, "on the left at {metres} m: left {l}, right {r}");

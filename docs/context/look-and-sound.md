@@ -114,8 +114,9 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 - A sound is computed from the simulation's numbers; nothing recorded. BUILT 2026-10-08. **Nearly all
   unheard by a person** (only footfalls were reported and remade). [sound.md](../design/sound.md) §7 is
   the listening list, the parry chime first.
-- `cargo run -p sound --example sheet` renders every sound to WAVs and spectrograms.
-  `sound/src/cue.rs` reads the simulation, `patch.rs` makes waveforms, `game/src/sound.rs` only plays.
+- `cargo run -p sound --example sheet` renders the original palette to WAVs and spectrograms.
+  Use [the sound lead’s review commands](sound.md) for live opening and gameplay effects.
+  `sound/src/cue.rs` reads the simulation, `patch.rs` and `foley.rs` make waveforms, `game/src/sound.rs` only plays.
 - [Quarry warnings, roll, plate sounds and run](../design/sound.md) ported from `7abdb71be` and `6078bbbbb`.
   See `cue::quarry_tail` and the [sound sheet](../world/creatures/quarry/sound_sheet.jpg). Human listening is still owed.
 

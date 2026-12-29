@@ -22,6 +22,7 @@
 //! `docs/design/sound.md`.
 
 pub mod cue;
+pub mod foley;
 pub mod patch;
 pub mod spectrum;
 pub mod synth;

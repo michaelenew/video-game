@@ -53,7 +53,7 @@ For a long render, use `scripts/bowl-resume.py /path/to/game /scratch/frames col
 
 The capture helper sets the game asset root even when the binary lives outside the checkout and checks for the exact recording length in the successful load message.
 
-For a mono review mix, run `cargo run -p sound --release --example opening_fx -- column column.wav` and repeat with `bowl bowl.wav`. This checks the recording and camera length, applies the game’s distance falloff to real cues heard from that camera, and omits the continuous bed and stereo panning. Keep the corresponding SRT files next to the silent captures for the script lines.
+For the [stereo effects review](../sound.md), run `cargo run -p sound --release --example opening_fx -- column column.wav` and repeat with `bowl bowl.wav`. This checks the recording and camera length, applies the game’s distance falloff, approximates camera pan and omits the continuous bed. Join at unity gain. Use `SOUND_TRACE=1` for event timing and `SOUND_SOLO=<tick>` to hear just the cues starting on a tick. Keep the corresponding SRT files next to the silent captures for the script lines.
 
 ## Approach
 

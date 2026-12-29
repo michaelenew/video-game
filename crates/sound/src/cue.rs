@@ -17,6 +17,7 @@
 //! Fixed size, no allocation: this runs once per simulation tick, inside the
 //! frame.
 
+use crate::foley::{Foley, Kind};
 use crate::patch::{
     Crackle, FIGHTER, Growl, Gust, Hauls, Material, PLOUGH_OVER, Patch, Plough, Ring, Rumble,
     Scrape, Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
@@ -28,12 +29,44 @@ use sim::monster::Doing;
 use sim::state::{Action, PARRY_FLOURISH, Phase};
 use sim::{Class, Fx, V3, World};
 
+fn foley(kind: Kind, seed: u32, load: f32) -> Patch {
+    Patch::Foley(Foley {
+        kind,
+        seed,
+        load: load.clamp(0., 1.),
+    })
+}
+
 /// One sound to play: what, and where.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cue {
     pub patch: Patch,
     /// Where it comes from, in the arena, as the renderer's floats.
     pub at: [f32; 3],
+}
+
+/// Full to eight metres, then down to a quarter at forty.
+pub fn falloff(distance: f32) -> f32 {
+    (1. - (distance - 8.) / 32. * 0.75).clamp(0.25, 1.)
+}
+
+impl Cue {
+    /// A landslide can carry across the bowl. Keep its weight on a wide
+    /// shot while a distant person's gear can sink into the background.
+    pub fn gain(&self, distance: f32) -> f32 {
+        match self.patch {
+            Patch::Foley(f) => match f.kind {
+                Kind::Collapse | Kind::Erupt => falloff(distance * 0.18),
+                Kind::Clash | Kind::Part | Kind::Slam | Kind::Launch => falloff(distance * 0.37),
+                Kind::Boot | Kind::Rig => falloff(distance * 0.85),
+                _ => falloff(distance * 0.56),
+            },
+            Patch::Whoosh(w) if w.size <= FIGHTER => {
+                falloff(distance) * if w.rising { 0.33 } else { 0.5 }
+            }
+            _ => falloff(distance),
+        }
+    }
 }
 
 /// The most cues one tick can produce. Two fighters, two creatures, a pack
@@ -212,7 +245,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     // nowhere.
     for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
         if was.alive() && now.kind == was.kind && quarry::is(now) {
-            quarry_tail(was, now, floor(now.pos()), out);
+            quarry_tail(was, now, floor(now.pos()), after.frame, out);
         }
     }
 
@@ -318,36 +351,47 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             );
             swim_off(after, now, out);
         }
-        // Leaving the floor, and coming back to it.
-        if was.grounded && !now.grounded && now.vel.y.raw() > 0 {
-            out.push(
+        // The high pasture is outside the arena floor lookup. Spread the
+        // convoy across the stride. During a mass haul, rotate the audible
+        // runners, leaving space for the wood and rope between their boots.
+        let pasture = after.cart.there
+            && after.arena == sim::underfall::START
+            && now.pos.add(after.map_origin()).y > Fx::ratio(sim::underfall::bowl::ABOVE, 100);
+        let seed = after.frame ^ ((i as u32 + 1) * 0x01f293dd);
+        let foot = |weight, material| {
+            if pasture {
+                foley(Kind::Boot, seed, weight)
+            } else {
                 Patch::Step(Step {
-                    weight: 0.15,
-                    material: floor(was.pos),
+                    weight,
+                    material,
                     size: FIGHTER,
                     seed: after.frame as u8 ^ i as u8,
-                }),
-                now.pos,
-            );
+                })
+            }
+        };
+        // Leaving the floor, and coming back to it.
+        if was.grounded && !now.grounded && now.vel.y.raw() > 0 {
+            out.push(foot(0.15, floor(was.pos)), now.pos);
         }
         if !was.grounded && now.grounded && !now.aboard() {
             let fall = was.vel.y.to_f32_for_render().abs();
-            out.push(
-                Patch::Step(Step {
-                    weight: (0.2 + fall / 25.0).min(1.0),
-                    material: floor(now.pos),
-                    size: FIGHTER,
-                    seed: after.frame as u8 ^ i as u8,
-                }),
-                now.pos,
-            );
+            out.push(foot((0.2 + fall / 25.).min(1.), floor(now.pos)), now.pos);
         }
         // Footfalls: a fighter on the floor and moving. A cadence from the
         // frame count rather than a gait clock the snapshot does not keep.
         let speed = now.vel.flat_len().to_f32_for_render();
         if now.grounded && was.grounded && speed > 1.5 && !now.aboard() {
             let period = (90.0 / speed.max(2.0)).clamp(9.0, 24.0) as u32;
-            if (after.frame + (i as u32) * (period / 2)) % period == 0 {
+            if pasture {
+                let stride = period.max(15) + (i % 3) as u32;
+                let offset = after.frame.wrapping_add(7 * i as u32);
+                if offset % stride == 0
+                    && (after.cart.hauling == 0 || (offset / stride + i as u32) % 3 == 0)
+                {
+                    out.push(foley(Kind::Boot, seed, speed / 13.), now.pos);
+                }
+            } else if (after.frame + (i as u32) * (period / 2)) % period == 0 {
                 out.push(
                     Patch::Step(Step {
                         weight: (0.12 + speed / 40.0).min(0.45),
@@ -408,9 +452,27 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 );
             }
         }
-        // A parry: the one chime.
+        // Steel on a repelled tail has its own voice.
         if now.parried == PARRY_FLOURISH && was.parried != PARRY_FLOURISH {
-            out.push(Patch::Ring(Ring { pitch: 1760.0 }), chest(now));
+            let clash = before
+                .bred
+                .live
+                .iter()
+                .zip(after.bred.live.iter())
+                .any(|(prior, live)| {
+                    quarry::is(live) && live.struck & !prior.struck & (1 << i) != 0 && {
+                        let tail = Tail::of(live);
+                        tail.repelled_at() == Some(tail.frame())
+                    }
+                });
+            out.push(
+                if clash {
+                    foley(Kind::Clash, after.frame, 1.)
+                } else {
+                    Patch::Ring(Ring { pitch: 1760.0 })
+                },
+                chest(now),
+            );
         }
         // A first class taken (the rock at the top of the climb): a long soft
         // rush and a low clear note.
@@ -441,6 +503,8 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     }
 
     cart_irons(before, after, out);
+    cart_motion(before, after, out);
+    earth(before, after, out);
 
     // The creatures.
     for slot in 0..sim::monster::MAX_MONSTERS {
@@ -550,6 +614,11 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             .to_f32_for_render()
             .max(0.3);
         let died = !now.alive();
+        if quarry::is(now) && !died {
+            let damage = (i32::from(was.health) - i32::from(now.health)) as f32;
+            out.push(foley(Kind::Blow, after.frame, damage / 250.), now.pos());
+            continue;
+        }
         out.push(
             Patch::Strike(Strike {
                 weight: if died { 0.7 } else { 0.35 },
@@ -641,15 +710,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 }
             }
             if passed(e.vise_slam()) {
-                out.push(
-                    Patch::Strike(Strike {
-                        weight: 1.0,
-                        sharp: 0.05,
-                        material: Material::Stone,
-                        size: 6.0,
-                    }),
-                    e.home,
-                );
+                out.push(foley(Kind::Slam, after.frame, 0.96), e.home);
             }
             continue;
         }
@@ -916,35 +977,10 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         let at = e.home.add(e.dir);
         let crossed = |age: u16| w.age < age && e.age >= age;
         if crossed(sim::effects::LeverPhase::arrives()) {
-            out.push(
-                Patch::Strike(Strike {
-                    weight: 0.7,
-                    sharp: 0.9,
-                    material: Material::Plate,
-                    size: FIGHTER,
-                }),
-                at,
-            );
+            out.push(foley(Kind::Catch, after.frame, 0.68), at);
         }
         if crossed(sim::effects::LeverPhase::wrenches()) {
-            out.push(
-                Patch::Scrape(Scrape {
-                    speed: 5.0,
-                    material: Material::Plate,
-                    frames: 16,
-                    seed: 1,
-                }),
-                at,
-            );
-            out.push(
-                Patch::Strike(Strike {
-                    weight: 1.0,
-                    sharp: 0.4,
-                    material: Material::Plate,
-                    size: 3.0,
-                }),
-                at,
-            );
+            out.push(foley(Kind::Wrench, after.frame, 1.), at);
         }
     }
 }
@@ -955,13 +991,15 @@ pub const PLOUGH_EVERY: u16 = 12;
 
 /// **The quarry's tail** (`sim::breed::quarry`): the whole of what it is heard
 /// to do, read off its move and the frame of it, at the piece of it that
-/// moves. Each warning is a [`Strain`] exactly as long as the warning is.
+/// moves. Both [`Strain`] and [`Kind::Load`] last for the full warning.
 fn quarry_tail(
     was: &sim::breed::world::Live,
     now: &sim::breed::world::Live,
     ground: Material,
+    frame: u32,
     out: &mut Cues,
 ) {
+    let bowl = quarry::on_the_line(now).is_some_and(|(line, _)| line == sim::heave::BOWL_LINE);
     let (old, new) = (Tail::of(was), Tail::of(now));
     let doing = new.doing();
     let entered = doing != old.doing();
@@ -970,6 +1008,16 @@ fn quarry_tail(
     // Where piece `n` of it is. Worked out only when something sounds.
     let piece = |n: usize| quarry::pieces(now)[n].at;
     let warn = |frames: i32, hauls| {
+        if bowl {
+            return foley(
+                Kind::Load {
+                    ticks: frames.clamp(1, u16::MAX as i32) as u16,
+                    direction: hauls,
+                },
+                frame,
+                1.,
+            );
+        }
         Patch::Strain(Strain {
             frames: frames.clamp(1, u16::MAX as i32) as u16,
             hauls,
@@ -980,6 +1028,9 @@ fn quarry_tail(
         fall: quarry::STRIKES as u16,
     };
     let tumble = |frames: i32, weight: f32| {
+        if bowl {
+            return foley(Kind::Slam, frame, weight);
+        }
         Patch::Tumble(Tumble {
             frames: frames as u16,
             weight,
@@ -1023,7 +1074,9 @@ fn quarry_tail(
         }
         Tailing::Burst => {
             let warns = sim::tuning::quarry_warns();
-            if entered {
+            if entered && bowl {
+                out.push(foley(Kind::Burrow, frame, 0.43), now.pos());
+            } else if entered {
                 out.push(
                     Patch::Rumble(Rumble {
                         frames: warns as u16,
@@ -1033,7 +1086,14 @@ fn quarry_tail(
                 );
             }
             if reached(warns) {
-                out.push(tumble(20, 0.75), now.pos());
+                out.push(
+                    if bowl {
+                        foley(Kind::Erupt, frame, 1.)
+                    } else {
+                        tumble(20, 0.75)
+                    },
+                    now.pos(),
+                );
             }
         }
         // Tearing loose.
@@ -1062,7 +1122,8 @@ fn quarry_tail(
         }
     }
     // The ground it ploughs, a piece at a time for as long as it does.
-    if let Some(speed) = new.ploughing()
+    if !bowl
+        && let Some(speed) = new.ploughing()
         && (entered || new.frame() % PLOUGH_EVERY as i32 == 0)
     {
         out.push(
@@ -1094,6 +1155,17 @@ fn quarry_tail(
             continue;
         }
         let off = plate == Plate::Off;
+        if bowl {
+            out.push(
+                foley(
+                    if off { Kind::Wrench } else { Kind::Blow },
+                    frame ^ ((n as u32 + 1) * 0x02f691bd),
+                    0.66,
+                ),
+                piece(n),
+            );
+            continue;
+        }
         out.push(
             Patch::Strike(Strike {
                 weight: if off { 0.95 } else { 0.6 },
@@ -1139,59 +1211,115 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
         if was == now {
             continue;
         }
-        let knock = |weight, sharp, material, size| {
-            Patch::Strike(Strike {
-                weight,
-                sharp,
-                material,
-                size,
-            })
-        };
-        match (was, now) {
-            (IronState::Loose, IronState::Flying) => {
-                // The bow's arms let go, and the line runs out behind.
-                out.push(knock(1.0, 0.25, Material::Wood, 3.5), engine);
-                out.push(Patch::Ring(Ring { pitch: 98.0 }), engine);
-                out.push(
-                    Patch::Whoosh(Whoosh {
-                        frames: 24,
-                        size: FIGHTER,
-                        rising: false,
-                        weight: 0.9,
-                    }),
-                    engine,
-                );
-            }
-            (IronState::Flying, IronState::Fast) => {
-                let into = match iron.far {
-                    FarEnd::Ground => Material::Earth,
-                    _ => Material::Hide,
-                };
-                out.push(knock(1.0, 0.75, into, 3.0), iron.at);
-                out.push(knock(0.8, 0.9, Material::Plate, 1.5), iron.at);
-            }
+        let seed = after.frame ^ ((k as u32) << 28);
+        let (kind, at, load) = match (was, now) {
+            (IronState::Loose, IronState::Flying) => (Kind::Launch, engine, 1.),
+            (IronState::Flying, IronState::Fast) => (
+                Kind::Catch,
+                iron.at,
+                if matches!(iron.far, FarEnd::Ground) {
+                    0.55
+                } else {
+                    1.
+                },
+            ),
             (IronState::Fast, IronState::Taut) => {
-                // The whole length of it snaps up, heard at the drum.
-                out.push(knock(0.9, 0.3, Material::Wood, 5.0), engine);
-                out.push(Patch::Ring(Ring { pitch: 147.0 }), engine);
+                (Kind::Taut, engine, iron.paid.to_f32_for_render() / 40.)
             }
             (IronState::Flying | IronState::Fast | IronState::Taut, IronState::Cut) => {
-                out.push(knock(0.6, 0.9, Material::Wood, 1.5), engine);
-                out.push(
-                    Patch::Whoosh(Whoosh {
-                        frames: 18,
-                        size: FIGHTER,
-                        rising: false,
-                        weight: 0.5,
-                    }),
-                    engine,
-                );
+                (Kind::Part, engine, 1.)
             }
-            (IronState::Cut, IronState::Loose) => {
-                out.push(knock(0.35, 0.4, Material::Wood, 2.0), engine);
-            }
-            _ => {}
+            (IronState::Cut, IronState::Loose) => (Kind::Rig, engine, 0.62),
+            _ => continue,
+        };
+        out.push(foley(kind, seed, load), at);
+    }
+}
+
+fn cart_motion(before: &World, after: &World, out: &mut Cues) {
+    let c = &after.cart;
+    if !c.there {
+        return;
+    }
+    let f = after.frame;
+    let pace = c.vel.flat_len().to_f32_for_render();
+    // The floor can carry the sled down without imparting velocity.
+    let drop = before.cart.pos.y.sub(c.pos.y).to_f32_for_render() * sim::TICK_HZ as f32;
+    let secured = c.lashed & !before.cart.lashed;
+    if secured != 0 {
+        out.push(
+            foley(Kind::Lash, f, secured.count_ones() as f32 / 2.),
+            after.players[secured.trailing_zeros() as usize].pos,
+        );
+    }
+    if pace > 0.65 && f % 13 == 0 {
+        out.push(foley(Kind::Runners, f, pace / 19.), c.pos);
+    }
+    if (c.open > 0 && before.cart.open == 0) || (pace > 1. && (f % 47 == 7 || f % 67 == 34)) {
+        out.push(foley(Kind::Rig, f, pace / 12.), c.pos);
+    }
+    if f % 50 == 1 && (pace > 2. || drop > 2. || c.hauling != 0) {
+        out.push(foley(Kind::Rush, f, pace.max(2.7 * drop) / 18.), c.pos);
+    }
+}
+
+/// Probe the same upper surface as the visible furrow. The arena floor
+/// lookup alone gives stone far below the pasture, even before the breach.
+fn earth(before: &World, after: &World, out: &mut Cues) {
+    use sim::heave::{BODY_LINE, BOWL_LINE, along};
+    if after.arena != sim::underfall::START {
+        return;
+    }
+    let f = after.frame;
+    let broken = after.heave.line == BODY_LINE;
+    let origin = after.map_origin();
+    let surface = |at: V3| {
+        sim::atlas::underfall()
+            .relief_at(V3::new(at.x, Fx::from_int(500), at.z))
+            .max(Fx::ratio(sim::underfall::bowl::DATUM, 100))
+            .add(after.heave.lift(f, at.x, at.z))
+    };
+    if broken && f % 49 == 0 && after.heave.head() > before.heave.head() {
+        let mut at = along(BODY_LINE, after.heave.head()).0;
+        at.y = surface(at);
+        out.push(foley(Kind::Burrow, f, 1.), at.sub(origin));
+    }
+    let breaks = broken && before.roof_intact();
+    if !breaks && f % PLOUGH_EVERY as u32 != 0 {
+        return;
+    }
+    let live = &after.bred.live[0];
+    if !live.alive() || !quarry::on_the_line(live).is_some_and(|(line, _)| line == BOWL_LINE) {
+        return;
+    }
+    let pieces = quarry::pieces(live);
+    let hole = |at: V3| sim::atlas::underfall().in_hole(at.x, at.z);
+    if breaks {
+        let impact = pieces[PLATES / 2..]
+            .iter()
+            .rev()
+            .find(|p| hole(p.at.add(origin)))
+            .unwrap_or(&pieces[0]);
+        out.push(foley(Kind::Collapse, f, 1.), impact.at);
+        return;
+    }
+    // One voice at the fastest moving piece in contact. No regular thump
+    // at the buried root, and no more churning in midair over the hole.
+    let old = quarry::pieces(&before.bred.live[0]);
+    let mut fastest = 0.55;
+    let mut source = None;
+    for (p, q) in pieces.iter().zip(old) {
+        let speed = p.at.sub(q.at).len().to_f32_for_render() * sim::TICK_HZ as f32;
+        if speed > fastest
+            && let Some(hit) = quarry::ground_contact(p, surface(p.at.add(origin)).sub(origin.y))
+            && !(broken && hole(hit.add(origin)))
+        {
+            fastest = speed;
+            source = Some(hit);
         }
+    }
+    if let Some(at) = source {
+        out.push(foley(Kind::Gravel, f, fastest / 21.), at);
     }
 }
 
@@ -1630,6 +1758,30 @@ pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cart_makes_each_line_sound_only_on_its_transition() {
+        use sim::cart::IronState::*;
+        let mut a = sim::scene::column::world();
+        let mut out = Cues::default();
+        for (state, kind) in [
+            (Flying, Kind::Launch),
+            (Fast, Kind::Catch),
+            (Taut, Kind::Taut),
+            (Cut, Kind::Part),
+            (Loose, Kind::Rig),
+        ] {
+            let mut b = a.clone();
+            b.frame += 1;
+            b.cart.irons[0].state = state;
+            cues(&a, &b, &mut out);
+            let heard = |p: &Patch| matches!(p,Patch::Foley(f) if f.kind==kind);
+            assert!(has(&out, heard), "{kind:?}");
+            cues(&b, &b, &mut out);
+            assert!(!has(&out, heard), "repeated {kind:?}");
+            a = b;
+        }
+    }
+
     #[test]
     fn both_passes_warn_once_before_the_bank_moves() {
         let mut w = underfall();

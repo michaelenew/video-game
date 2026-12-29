@@ -482,9 +482,58 @@ fn digits(n: i32) -> usize {
     n.unsigned_abs().to_string().len()
 }
 
+/// Give the Champion's defence precedence over a plate that cracks
+/// simultaneously, even if the shell impact appears first in the cue list.
+fn impact_words(cues: &sound::Cues, detail: bool) -> Option<String> {
+    let clash = cues
+        .iter()
+        .find(|c| matches!(c.patch,sound::Patch::Foley(f) if f.kind==sound::foley::Kind::Clash));
+    clash
+        .into_iter()
+        .chain(cues.iter())
+        .find_map(|c| cue_words(&c.patch, detail))
+}
+
+#[test]
+fn a_clash_reads_through_the_falling_shell() {
+    use sound::foley::{Foley, Kind};
+    let mut cues = sound::Cues::default();
+    for kind in [Kind::Boot, Kind::Blow, Kind::Clash] {
+        cues.push(
+            sound::Patch::Foley(Foley {
+                kind,
+                seed: 1,
+                load: 1.,
+            }),
+            sim::V3::ZERO,
+        );
+    }
+    assert_eq!(
+        impact_words(&cues, false).as_deref(),
+        Some("steel clashing against a plate")
+    );
+    assert!(impact_words(&cues, true).unwrap().contains("load 1.00"));
+}
+
 /// The sound cue's wording: what struck, how hard, on what.
 fn cue_words(p: &sound::Patch, detail: bool) -> Option<String> {
     match p {
+        sound::Patch::Foley(f) => {
+            use sound::foley::Kind;
+            let what = match f.kind {
+                Kind::Clash => "steel clashing against a plate",
+                Kind::Blow => "a hard knock on the shell",
+                Kind::Catch => "a point biting in",
+                Kind::Wrench => "a plate tearing loose",
+                Kind::Slam => "a heavy impact through the earth",
+                _ => return None,
+            };
+            Some(if detail {
+                format!("{what} (load {:.2})", f.load)
+            } else {
+                what.into()
+            })
+        }
         sound::Patch::Strike(s) => {
             let hard = if s.weight < 0.35 {
                 "light"
@@ -2023,7 +2072,7 @@ impl<'a> Narrator<'a> {
                     })
                 ));
             }
-            if let Some(words) = cues.iter().find_map(|c| cue_words(&c.patch, detail)) {
+            if let Some(words) = impact_words(cues, detail) {
                 // The same sound as the last blow's is told once, and the
                 // short form tells the sound of the blow that finishes a
                 // target (or lands on a body that is not one).
