@@ -1,5 +1,7 @@
 # Work streams: who holds what, and its state
 
+[Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
+
 The local integration branch is `codex/first-hour`. It starts at the coordinator's
 `eff566966` and brings together the following work after main's PR #255.
 Use the branch records below for details. The next milestone is a playable trip from
