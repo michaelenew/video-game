@@ -83,5 +83,5 @@ Details and states: [creatures/drawing.md](../../creatures/drawing.md).
 | `meal.rs` 526 | A morph's meal, seen and heard. |
 | `novice.rs` 464 | `--novice`: wreck salvage ([cut-c](../../../world/systems/cut-c.md)). |
 | `tended.rs` | `--morph` (on in Play): the parts lying about and the text; no cage and no ball since 2026-12-28, the body is `keep::place_morphs` ([morph-in-play](../../../world/systems/morph-in-play.md)). |
-| `morph_pop.rs` | A meal you cannot miss: a magenta ring and column of light, no text. The camera's hook is `meal::pull_in_request` (not built on the camera side). |
+| `morph_pop.rs` | A meal you cannot miss: a magenta ring and column of light, no text. The local camera uses `meal::pull_in_request` and `view::meal_camera::focus` for a 72-tick close-up on a nearby companion. The new eye passes a separate check against low walls, nearby trunks and ground (`view::camera::clear_eye`). Camera motion leaves player aim alone. Changing character clears old bursts. Check framing in dusk. |
 | `thread.rs` 338 | The wounded hunter's blood and drag trail (shapes in `view::thread`). |

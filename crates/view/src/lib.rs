@@ -26,6 +26,7 @@ pub mod interp;
 pub mod lean;
 pub mod ledge;
 pub mod math;
+pub mod meal_camera;
 pub mod opening;
 pub mod play;
 pub mod pose;
