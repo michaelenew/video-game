@@ -1,0 +1,544 @@
+//! One recorded Story run, with the play rig's route-aware climber and hunt's
+//! class runners. Inputs only. This tests continuity, not human discovery.
+
+use std::fmt::Write;
+
+use hunt::bred::{BredPlan, stood_up};
+use hunt::course::{Runner, Skill};
+use sim::arena::{ArenaId, cm};
+use sim::breed::homes::{FIRST_HUNT, HARROW_HUNT_MARK};
+use sim::breed::world;
+use sim::harrow::TEACHER;
+use sim::input::{CourseWord, Travel};
+use sim::math::atan2_turns;
+use sim::replay::Tape;
+use sim::salvage::Carry;
+use sim::underfall::camp;
+use sim::{Class, Fx, Input, V3, World};
+
+fn position(w: &World) -> V3 {
+    w.players[0].pos.add(w.map_origin())
+}
+
+fn metres(p: V3) -> String {
+    format!(
+        "({:.1}, {:.1}, {:.1})",
+        p.x.to_f32_for_render(),
+        p.y.to_f32_for_render(),
+        p.z.to_f32_for_render()
+    )
+}
+
+fn seconds(frame: u32) -> f32 {
+    frame as f32 / 60.
+}
+
+fn note(log: &mut String, w: &World, event: &str) {
+    writeln!(log, "{:6.1}s  {event}", seconds(w.frame)).unwrap();
+}
+
+/// All subsequent movement and combat continue the same input tape and the
+/// same crowd history as the walk to the summit.
+struct Run {
+    w: World,
+    tape: Tape,
+    books: regions::Ledger,
+    log: String,
+    class: Class,
+}
+
+impl Run {
+    fn step(&mut self, input: Input) {
+        let mut wire = [Input::default(); sim::state::MAX_PLAYERS];
+        wire[0] = input;
+        self.tape.record(self.w.frame, wire);
+        self.books.record(&self.w, wire);
+        self.books.advance(&mut self.w, wire);
+        self.books.confirm_through(self.w.frame, &self.w);
+    }
+
+    fn ask(&mut self, travel: Travel) {
+        self.step(Input::default().travelling(travel));
+    }
+
+    fn at_camp(&self) -> Result<(), String> {
+        let w = &self.w;
+        if w.arena != ArenaId::YARD
+            || !w.harrow_hunt_laid()
+            || w.standing_course().is_some()
+            || w.players[0].class != self.class
+            || w.players[0].kit != Carry::GRADUATED
+            || !w.morphs[0].has
+        {
+            return Err(format!(
+                "Lost Story progression at frame {}. Class {:?}, kit {:?}, morph {}, hunt {:?}.",
+                w.frame, w.players[0].class, w.players[0].kit, w.morphs[0].has, w.bred.first_hunt
+            ));
+        }
+        Ok(())
+    }
+
+    fn walk(&mut self, goal: V3, near: f32) -> Result<(), String> {
+        let mut best = f32::MAX;
+        let mut since = 0;
+        for f in 0..3600 {
+            let d = goal.sub(position(&self.w));
+            let gap = d.flat_len().to_f32_for_render();
+            if gap <= near {
+                return Ok(());
+            }
+            if gap < best - 0.5 {
+                best = gap;
+                since = f;
+            }
+            let keys = if f - since > 60 {
+                Input::W | Input::A
+            } else {
+                Input::W
+            };
+            self.step(Input::looking_at(
+                keys,
+                atan2_turns(d.z, d.x).raw() as u16,
+                0,
+            ));
+        }
+        Err(format!(
+            "Blocked at {} on the way to {}",
+            metres(position(&self.w)),
+            metres(goal)
+        ))
+    }
+
+    fn lesson(&mut self) -> Result<(), String> {
+        // Pass the tents on the outside, then enter through the opening
+        // in the west fence before turning toward the time board.
+        for (x, z) in [
+            (-3300, sim::harrow::ARRIVAL.z),
+            (-3300, 0),
+            (TEACHER.x, 0),
+            (TEACHER.x, TEACHER.z),
+        ] {
+            self.walk(V3::new(cm(x), Fx::ZERO, cm(z)), 1.0)?;
+        }
+        if !sim::targets::near_teacher(&self.w, 0) {
+            return Err("The teacher is out of reach".into());
+        }
+        self.ask(Travel::course(CourseWord::Next));
+        let lesson = self.w.standing_course().ok_or("X did not start a lesson")?;
+        if lesson.course.class != self.class || self.w.bred.on {
+            return Err("Wrong lesson or hunt still active".into());
+        }
+        note(
+            &mut self.log,
+            &self.w,
+            &format!("At the teacher, X starts {}.", lesson.course.slug),
+        );
+        let mut runner = Runner::new(0, Skill::Good);
+        for _ in 0..3600 {
+            let input = runner.input(&self.w);
+            self.step(input);
+            if self.w.standing_course().is_some_and(|s| s.time.is_some()) {
+                note(&mut self.log, &self.w, "The last target breaks.");
+                self.ask(Travel::course(CourseWord::Previous));
+                self.at_camp()?;
+                note(
+                    &mut self.log,
+                    &self.w,
+                    "Shift+X returns to camp with class, kit and morph intact.",
+                );
+                return Ok(());
+            }
+        }
+        Err("The teacher's first lesson did not finish in 60 s".into())
+    }
+
+    fn meet(&mut self) -> Result<(), String> {
+        let (x, z) = HARROW_HUNT_MARK;
+        let mark = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
+        let (moves, _) = world::moves_of(FIRST_HUNT);
+        for _ in 0..900 {
+            let quarry = self.w.bred.slot_of(FIRST_HUNT).map(|i| self.w.bred.live[i]);
+            let d = quarry.map_or_else(
+                || mark.sub(position(&self.w)),
+                |l| l.pos().sub(self.w.players[0].pos),
+            );
+            if let Some(live) = quarry
+                && live.act == 3
+                && moves[live.index as usize].is_some_and(|m| {
+                    m.kind == sim::breed::build::MoveKind::Charge
+                        && i32::from(live.act_a) < m.startup
+                })
+            {
+                note(
+                    &mut self.log,
+                    &self.w,
+                    &format!(
+                        "The quarry winds up to charge, {:.1} m away.",
+                        d.flat_len().to_f32_for_render()
+                    ),
+                );
+                return Ok(());
+            }
+            let keys = if d.flat_len() > Fx::from_int(11) {
+                Input::W
+            } else {
+                0
+            };
+            self.step(Input::looking_at(
+                keys,
+                atan2_turns(d.z, d.x).raw() as u16,
+                0,
+            ));
+        }
+        Err("The quarry never warned of a charge".into())
+    }
+
+    fn lose_and_retry(&mut self) -> Result<(), String> {
+        let mut hits = 0;
+        for _ in 0..10800 {
+            let previous = self.w.clone();
+            let before = previous.players[0];
+            let i = self
+                .w
+                .bred
+                .slot_of(FIRST_HUNT)
+                .ok_or("The quarry disappeared before defeat")?;
+            let d = self.w.bred.live[i].pos().sub(before.pos);
+            // Deliberately walk back into range and never dodge or strike.
+            let keys = if d.flat_len() > Fx::from_int(4) {
+                Input::W
+            } else {
+                0
+            };
+            self.step(Input::looking_at(
+                keys,
+                atan2_turns(d.z, d.x).raw() as u16,
+                0,
+            ));
+            let now = self.w.players[0];
+            if now.health < before.health {
+                hits += 1;
+                if hits == 1 {
+                    note(
+                        &mut self.log,
+                        &self.w,
+                        &format!(
+                            "I stay in range. My health drops from {} to {}.",
+                            before.health, now.health
+                        ),
+                    );
+                }
+            }
+            if let Some(hint) = world::downed_by(&previous, &self.w, 0) {
+                note(
+                    &mut self.log,
+                    &self.w,
+                    &format!(
+                        "I keep walking into attacks. I fall and the game advises me to try again. “{hint}”"
+                    ),
+                );
+                self.at_camp()?;
+                if self.w.first_hunt_won()
+                    || self.w.players[0].health != self.w.players[0].full_health()
+                {
+                    return Err("Retry failed to restore the hunter and hunt".into());
+                }
+                note(
+                    &mut self.log,
+                    &self.w,
+                    &format!(
+                        "Back on my feet at {}, carrying the same class, kit and companion.",
+                        metres(position(&self.w))
+                    ),
+                );
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "Could not exercise defeat in 180 s. {hits} damaging frames, {} HP left at {}.",
+            self.w.players[0].health,
+            metres(position(&self.w))
+        ))
+    }
+
+    fn fight(&mut self) -> Result<(), String> {
+        let start = self.w.frame;
+        let mut plan = BredPlan::new(0, FIRST_HUNT, 1);
+        let mut openings = 0;
+        let mut used = 0;
+        let mut hit = false;
+        let mut open = false;
+        let mut first_blow = true;
+        let mut warned = false;
+        let (moves, _) = world::moves_of(FIRST_HUNT);
+        let mut last_damage = start;
+        let mut quiet = 0;
+        for _ in 0..14400 {
+            let i = self
+                .w
+                .bred
+                .slot_of(FIRST_HUNT)
+                .ok_or("Lost sight of the live quarry")?;
+            let live = self.w.bred.live[i];
+            let before = self.w.players[0];
+            if !warned
+                && live.act == 3
+                && let Some(m) = moves[live.index as usize]
+                && i32::from(live.act_a) < m.startup
+                && m.damage > 0
+            {
+                note(
+                    &mut self.log,
+                    &self.w,
+                    &format!(
+                        "I see the next windup ({:?}) {:.1} s after falling.",
+                        m.kind,
+                        seconds(self.w.frame - start)
+                    ),
+                );
+                warned = true;
+            }
+            plan.watch(&self.w);
+            self.step(plan.act(&self.w));
+            let p = self.w.players[0];
+            if p.health <= 0 || stood_up(&before, &p) {
+                return Err(format!(
+                    "Defeated on the retry after {openings} openings. Quarry HP {}.",
+                    live.health
+                ));
+            }
+            let current = self.w.bred.live[i];
+            if current.health < live.health || p.health < before.health {
+                if first_blow {
+                    note(
+                        &mut self.log,
+                        &self.w,
+                        &format!(
+                            "The first blow lands {:.1} s after falling. My health changes by {}, the quarry’s by {}.",
+                            seconds(self.w.frame - start),
+                            p.health - before.health,
+                            current.health - live.health
+                        ),
+                    );
+                    first_blow = false;
+                }
+                quiet = quiet.max(self.w.frame - last_damage);
+                last_damage = self.w.frame;
+            }
+            let exposed = world::open(&current);
+            if exposed && !open {
+                openings += 1;
+                hit = false;
+                if openings == 1 {
+                    note(
+                        &mut self.log,
+                        &self.w,
+                        "The quarry recovers from its attack. There is an opening.",
+                    );
+                }
+            }
+            if (exposed || open) && !hit && current.health < live.health {
+                used += 1;
+                hit = true;
+                if used == 1 {
+                    note(&mut self.log, &self.w, "My attack lands in an opening.");
+                }
+            }
+            open = exposed;
+            if self.w.first_hunt_won() {
+                note(
+                    &mut self.log,
+                    &self.w,
+                    &format!(
+                        "The quarry falls {:.1} s after I fell. I hit during {used} of {openings} openings. I have {} HP left.",
+                        seconds(self.w.frame - start),
+                        p.health
+                    ),
+                );
+                writeln!(self.log,"         The longest gap between damaging blows, counting from the return to the road, was {:.1} s.",seconds(quiet)).unwrap();
+                for _ in 0..60 {
+                    self.step(Input::default());
+                }
+                self.at_camp()?;
+                if used == 0 {
+                    return Err("No opening was used in the retry".into());
+                }
+                if !self.w.first_hunt_won() {
+                    return Err("Victory failed to persist".into());
+                }
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "Hunt unfinished after 240 s and {openings} openings."
+        ))
+    }
+}
+
+/// Walk, climb and make the actual two-press choice through the play rig.
+fn summit(class: Class) -> Result<Run, String> {
+    let mut log = String::from(
+        "Story simulation from the Recruit’s wake. The pilot knows the climb and the hunter knows the quarry. The course runner has practiced.\n",
+    );
+    let mut s = play::Session::new();
+    s.pilot(true);
+    s.run("start underfall novice morph");
+    s.run("wake new=off");
+    s.run("look round");
+    if s.world().players[0].class != Class::Recruit || !s.world().morphs[0].has {
+        return Err("Did not wake as the Recruit with a morph".into());
+    }
+    note(
+        &mut log,
+        s.world(),
+        "I wake in the Underfall as a Recruit. My morph is here.",
+    );
+    go(&mut s, "go waterfall 120s")?;
+    let apron = sim::underfall::layout::APRON;
+    go(
+        &mut s,
+        &format!("go {} {} 15s", apron.x as f32 / 100., apron.z as f32 / 100.),
+    )?;
+    note(
+        &mut log,
+        s.world(),
+        &format!(
+            "I reach the first step by the waterfall at {}.",
+            metres(position(s.world()))
+        ),
+    );
+    let mut last = String::new();
+    for _ in 0..12 {
+        last = s.run("climb course 90s");
+        if last.contains("out on the lid") {
+            break;
+        }
+    }
+    if !last.contains("out on the lid") {
+        return Err(format!(
+            "Climb stopped at {}: {last}",
+            metres(position(s.world()))
+        ));
+    }
+    note(
+        &mut log,
+        s.world(),
+        &format!(
+            "The last lift carries me up. I step onto the roof at {}.",
+            metres(position(s.world()))
+        ),
+    );
+    let hunter = camp::hunter(class).ok_or("No hunter for this class")?;
+    let (x, z) = hunter.mark.at;
+    go(
+        &mut s,
+        &format!("go {} {} 30s", x as f32 / 100., z as f32 / 100.),
+    )?;
+    // The walker stops a pace outside some conversation circles.
+    if s.world().at_hunter(0) != Some(class) {
+        s.run(&format!("look at {} {}", x as f32 / 100., z as f32 / 100.));
+        s.run("step 20");
+        s.run("raw w 8");
+    }
+    if s.world().at_hunter(0) != Some(class) {
+        return Err(format!(
+            "Missed {} at {}",
+            class.name(),
+            metres(position(s.world()))
+        ));
+    }
+    let before = s.world().clone();
+    let offer = s.run("take");
+    let choice = s.run("take");
+    let trip = camp::after_choice(&before, s.world())
+        .ok_or_else(|| format!("Choice failed: {offer} / {choice}"))?;
+    note(
+        &mut log,
+        s.world(),
+        &format!("I confirm the offer and become the {}.", class.name()),
+    );
+    let tape = s.tape();
+    let mut books = regions::Ledger::for_tape(&tape, &tape.world()?, false);
+    let w = tape.play(&mut books, |_, _, _| {})?;
+    if tape.matched(&w) != Some(true) {
+        return Err("Summit replay diverged".into());
+    }
+    let mut r = Run {
+        w,
+        tape,
+        books,
+        log,
+        class,
+    };
+    r.ask(trip);
+    r.step(Input::default());
+    r.at_camp()?;
+    note(
+        &mut r.log,
+        &r.w,
+        "The road opens into Harrowgate. My new class, kit and morph came through.",
+    );
+    Ok(r)
+}
+
+fn go(s: &mut play::Session, goal: &str) -> Result<(), String> {
+    let mut next = goal;
+    for _ in 0..40 {
+        let result = s.run(next);
+        let wake = result
+            .lines()
+            .rev()
+            .find(|x| x.starts_with("woke:"))
+            .unwrap_or("");
+        if wake.starts_with("woke: arrived") {
+            return Ok(());
+        }
+        if wake.starts_with("woke: unseen") {
+            s.run("look round");
+            next = goal;
+        } else if wake.starts_with("woke: dead")
+            || wake.starts_with("woke: cannot")
+            || result.starts_with("error")
+        {
+            return Err(format!(
+                "Could not reach {goal} from {}: {result}",
+                metres(position(s.world()))
+            ));
+        } else {
+            next = "go on 120s";
+        }
+    }
+    Err(format!("No progress toward {goal}"))
+}
+
+/// Run a class from wake to victory, checking that replay from frame zero
+/// reproduces the joined route, including an optional lesson and a defeat.
+pub fn run(class: Class, train: bool) -> Result<(String, Tape), String> {
+    let mut r = summit(class)?;
+    let route = |r: &mut Run| -> Result<(), String> {
+        if train {
+            r.lesson()?;
+        }
+        r.meet()?;
+        r.lose_and_retry()?;
+        // Walk back immediately. The last attack may still be in recovery
+        // near the road, so a fresh charge is not guaranteed on the retry.
+        r.fight()
+    };
+    route(&mut r).map_err(|e| format!("{}{e}", r.log))?;
+    r.tape.finish(&r.w);
+    // Check the file representation too. A tape usable only in memory
+    // would not let another reader reproduce a decision.
+    let saved = Tape::from_text(&r.tape.to_text())?;
+    let end = saved.play(&mut r.books, |_, _, _| {})?;
+    if saved.matched(&end) != Some(true) || end.state_checksum() != r.w.state_checksum() {
+        return Err("Final replay diverged".into());
+    }
+    writeln!(
+        r.log,
+        "Replay from the start matched at frame {}.",
+        end.frame
+    )
+    .unwrap();
+    Ok((r.log, r.tape))
+}

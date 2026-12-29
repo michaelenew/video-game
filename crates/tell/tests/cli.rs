@@ -110,3 +110,32 @@ fn compare_ranks_two_narrations_or_one_against_the_intent() {
     let (_, err, ok) = tell(&["reader-prompt", "--compare", &a]);
     assert!(!ok && err.contains("two narrations"), "{err}");
 }
+
+#[test]
+fn journey_requires_a_summit_class() {
+    let (_, err, ok) = tell(&["journey", "recruit"]);
+    assert!(!ok && err.contains("five summit classes"), "{err}");
+}
+
+#[test]
+#[ignore = "plays the full climb, class choice, lesson and hunt twice in release mode"]
+fn journey_reaches_a_kill_and_replays_the_saved_inputs() {
+    let path = std::env::temp_dir().join(format!("story-{}.replay", std::process::id()));
+    let (out, err, ok) = tell(&["journey", "champion", "--save", path.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    println!("{out}");
+    for event in [
+        "wake in the Underfall",
+        "become the Champion",
+        "The last target breaks",
+        "I fall",
+        "My attack lands in an opening",
+        "The quarry falls",
+        "Replay from the start matched",
+    ] {
+        assert!(out.contains(event), "{event} missing in {out}");
+    }
+    let saved = std::fs::read_to_string(&path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    sim::replay::Tape::from_text(&saved).unwrap();
+}

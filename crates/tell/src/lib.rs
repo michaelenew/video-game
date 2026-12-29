@@ -7,6 +7,7 @@ pub mod fair;
 pub mod feel;
 pub mod first_hour;
 pub mod hooks;
+pub mod journey;
 pub mod narrate;
 pub mod reader;
 pub mod safety;

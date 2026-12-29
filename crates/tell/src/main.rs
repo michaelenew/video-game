@@ -42,6 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell first-hour
+  tell journey <class> [--skip-lesson] [--save FILE]
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
   tell sheet --out FILE
   tell verbs <class>
@@ -172,6 +173,17 @@ fn go(args: &[String]) -> Result<String, String> {
     let rest = &args[1..];
     match command.as_str() {
         "first-hour" => tell::first_hour::run(),
+        "journey" => {
+            let name = plain(rest).first().copied().ok_or(USAGE)?;
+            let class = sim::replay::class_named(name)
+                .filter(|c| sim::class::MOVERS.contains(c))
+                .ok_or_else(|| format!("Choose one of the five summit classes, got {name}"))?;
+            let (text, tape) = tell::journey::run(class, !has(rest, "--skip-lesson"))?;
+            if let Some(file) = value(rest, "--save") {
+                std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
+            }
+            Ok(text)
+        }
         "run" => {
             let o = options(rest)?;
             let path = *plain(rest).first().ok_or(USAGE)?;
