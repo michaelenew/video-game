@@ -55,3 +55,13 @@ from zero. These are simulation sight checks. Rendered occlusion and comprehensi
 
 Blind first-time players are asked who they are, what attacked, who sent them and whether they would go on.
 The cutscene should make this clear "without just straight up telling the user".
+
+## What the next take must show
+
+The owner on the staged cut, “Probably the only thing that really lands is the reveal of the monster, and a bit of the elementalist's portion with the earth coming up around their feet before the ability comes out. It has the beats though, and the idea is the gameplay needs to look good enough and read well enough that it belongs in a cinematic”.
+
+Keep the [cut's](../../world/intro/film1/cut1.mp4) sequence in the bowl above the Underfall, the scale of the purple creature's reveal and the ground moving at the caster's feet. Use the [individual gameplay captures](../../world/intro/abilities/) to judge the moves. The Lever was fifth to land. All five still need a readability pass.
+
+Proposed first check in ordinary gameplay and then the recorded view. Can a fresh viewer see the Vise travel from the hunter to the tail, the Bear crack a plate and the Reaver exploit that crack before Thorns starts? The rehearsal starts Lever at 8.13 s and Thorns at 8.17 s. Try delaying the second input until the pry is visible, then retest against the moving tail. Preserve failure if the crew misses. Show what the opening lets the next hunter do.
+
+The frame 430 browser capture exposed a small caster and overlapping tutorial and combat text even with shot_bare. Model loading timed out. Check the rendered motion again with loaded models. Keep the High Plane as a mechanics test only.
