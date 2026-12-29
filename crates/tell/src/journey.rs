@@ -517,13 +517,33 @@ fn summit(class: Class, watch: bool) -> Result<Run, String> {
     s.run("start underfall novice morph");
     s.run("wake new=off");
     s.run("look round");
-    if s.world().players[0].class != Class::Recruit || !s.world().morphs[0].has {
-        return Err("Did not wake as the Recruit with a morph".into());
+    if s.world().players[0].class != Class::Recruit || s.world().morphs[0].has {
+        return Err("Expected the Recruit to wake alone".into());
     }
     note(
         &mut log,
         s.world(),
-        "I wake in the Underfall as a Recruit. My morph is here.",
+        "I wake in the Underfall as a Recruit. I am alone.",
+    );
+    go(&mut s, "go -41 32 15s")?;
+    // The navigation command stops about 2.5 m short. Step into arm’s reach.
+    s.run("raw w 10");
+    let seen = s.run("obs");
+    if !seen.contains("Hold out your hand") || s.world().morphs[0].has {
+        return Err(format!(
+            "No choice by the wreck at {}: {seen}",
+            metres(position(s.world()))
+        ));
+    }
+    let found = s.run("take");
+    let m = &s.world().morphs[0];
+    if !m.has || m.morph.of != sim::breed::morph::Morph::UNFORMED {
+        return Err(format!("Failed to pick up the unformed morph: {found}"));
+    }
+    note(
+        &mut log,
+        s.world(),
+        "I hold out my hand by the wagon. A little pink creature follows.",
     );
     if watch {
         watch_bank(&mut s, &mut log)?;

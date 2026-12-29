@@ -57,7 +57,7 @@ SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class
         start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
         start underfall recruit: the Underfall as a Novice (NOVICE below; `recruit-c` also works)
         start underfall top recruit: the same Novice, on the last stone of the climb up the fall
-        start underfall recruit morph: both at once -- a Novice with the morph at heel and the parts (BOTH below)
+        start underfall recruit morph: a Recruit alone near the wreck (BOTH below)
         kit | save <path> | score | help | knob <id> <raw> (try an Oven number; ids are in tuned.rs)
         skill <0-100> [seed <n>]: how clumsy the bot's hand is (go, climb, get away): 100 is perfect, lower
         mistimes jumps and drifts; the same seed plays the same. Also `start <scn> skill 50 seed 3`.
@@ -159,8 +159,8 @@ STDIN   each reply ends with a line `.` .  CLI: play --log FILE 'cmd; cmd'  keep
 §zMORPH  what you carry is `bag`; `feed <n>` or `feed <name>` (`feed talon`) gives the morph that item (within {reach} m of the morph; from up to 30 m off `feed` walks you there first); `morph`.
 §zMORPH  the morph stays close at peace, tucks in behind you when a creature is near, and hides when something is after you (`ev pet` says each change; it wakes nothing).
 §zMORPH  `take [name]` goes for the nearest part you can see (a part is taken within 3 m of it); each part you feed it changes its body.
-§bBOTH   start underfall recruit morph: a Novice (the kit above) AND the morph at heel and its parts, in the same
-§bBOTH   wreck at the hulk; `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
+§bBOTH   start underfall recruit morph: an optional creature waits at the wreck. Use `take` beside it.
+§bBOTH   Once it follows, `obs` lists `loot` (pieces) and `part` lines. `take [name]` picks the NEAREST thing
 §bBOTH   whose name holds every word, piece or part: a piece in reach is taken; anything further, or a part, is
 §bBOTH   walked to, and taken on arrival (a part or a piece: one `take <name>` walks and takes). `gear`/`use` are the Novice's,
 §bBOTH   `bag`/`feed <n|name>`/`morph` the morph's; they work together. In the game: X take, Z salve, F feed.
@@ -768,7 +768,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the camp, `take` twice before a hunter\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = both: a Novice with the morph at heel and parts in the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the camp, `take` twice before a hunter\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = a Recruit at the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -1031,6 +1031,10 @@ impl Session {
             return err("usage", "only the Underfall has a `top` start", usage);
         }
         start.classes = [class; MAX_PLAYERS];
+        // Match Story even in the frame before the Novice word lays the gear.
+        if recruit && start.arena == Some(sim::arena::ArenaId::UNDERFALL) {
+            start.classes[0] = Class::Recruit;
+        }
         let start = start.tidied();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
@@ -1091,9 +1095,15 @@ impl Session {
         if root {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
         }
-        self.class = class;
+        self.class = self.w.players[0].class;
         self.camp = recruit.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = morph_on.then(|| morph::Play::wake(&self.w, true));
+        self.morph = morph_on.then(|| {
+            if recruit {
+                morph::Play::waiting(&self.w, true)
+            } else {
+                morph::Play::wake(&self.w, true)
+            }
+        });
         self.scn = label.clone();
         self.started = true;
         self.progress = Progress::default();
@@ -1174,7 +1184,7 @@ impl Session {
             },
             self.camp_waking(),
             first_order,
-        ) + &self.morph_waking();
+        );
         if self.sight_round {
             let round = self.round_lines();
             return format!("{opening}\n{round}");
@@ -1400,7 +1410,9 @@ impl Session {
         let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let mut input = self.gov[0].step(&self.w.players[0], want);
-        input.travel = if want.travel == sim::input::Travel::TAKE && self.w.near_proof(0) {
+        input.travel = if (want.travel == sim::input::Travel::TAKE && self.w.near_proof(0))
+            || (want.travel == sim::input::Travel::BEFRIEND && self.w.can_befriend(0))
+        {
             want.travel
         } else {
             self.camp_word()
@@ -1877,6 +1889,25 @@ impl Session {
             }
             "bag" | "feed" | "morph" => self.morph_cmd(cmd, args),
             "gear" => self.camp_gear(),
+            "take"
+                if self.morph.is_some()
+                    && self.w.can_befriend(0)
+                    && (args.is_empty() || args == ["morph"]) =>
+            {
+                if let Err(e) = self.can_run() {
+                    return e;
+                }
+                let evs = self.frame(
+                    Input::looking_at(0, self.want.0, self.want.1)
+                        .travelling(sim::input::Travel::BEFRIEND),
+                );
+                self.settle("time", 1, evs.first(), None);
+                if self.w.morphs[0].has {
+                    "It bobs up to your palm and follows you.".into()
+                } else {
+                    "It stays by the wagon.".into()
+                }
+            }
             "take" if args.is_empty() && self.w.near_proof(0) => {
                 if let Err(e) = self.can_run() {
                     return e;
