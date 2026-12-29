@@ -3,11 +3,42 @@
 The owner scheduled completion after the game is ready for others to try
 ([first-hour delivery](../roadmap/first-hour-delivery.md)). The camera follows a real fight.
 
-**Recover the branch work first.** The unmerged `claude/world-systems-scene` at
-`3a4fda42a` holds eight scripted players, `World::intro_scene(seed)` and `--scene`.
-Read `git show 3a4fda42a:docs/world/intro/scene/README.md` before porting it.
-That branch reports 18 trials across six seeds and three timings. Rerun them against
-today's game. The branch is far behind, so check its changes individually.
+**Developer rehearsal.** `--scene` or `?scene` follows the bare-handed Recruit in a live
+eight-seat fight on the High Plane. Use `--scene 7` or `?scene=7` for another tail.
+The [port notes and original timing sheet](../../world/intro/scene/README.md) record what
+came from `3a4fda42a`. The staged film remains available separately.
+
+**The film must use a recorded fight** ([owner ruling](../intent.md)). The
+[recording instructions and audit](../../world/intro/scene/README.md) cover the eight
+inputs, tail state and five ability effects. The upper-map take uses the same tail AI and real attacks on the terrain above the pit.
+
+**Prose check.** `cargo run --release -p view --example opening_read -- opening.replay`
+estimates the directed view. Append `--recorded-look` for the original. The shown take
+now frames the caster, Vise origin and target plate together for 48 of 48 frames, up
+from zero. These are simulation sight checks. Rendered occlusion and comprehension are open.
+
+## The Story button
+
+On `codex/bowl-intro`, a fresh Story selection plays the [saved inputs](../../world/intro/scene/bowl.replay), shot track and subtitles in the game. Space skips to the existing Recruit with camp and morph. Direct `?novice&morph` and a restart still begin there. Start incompatibility or end divergence logs a warning and opens the normal pit. Review `crates/game/src/story.rs` and the offline tick loop when changing the handoff. Check it with the game test `the_recording_ends_at_the_playable_cut` and on screen before merging.
+
+The second track changes the roll, Bear, harpoons, cut and fall. Sight probes at ticks 592, 1047, 1242, 2621 and 3500 now see Maren, Dace, both gunners, the first axe hand and the Recruit respectively. Drum centres remain occluded in the probe. Angles alone do not prove the action reads.
+
+## On the upper map
+
+Use `--scene bowl` or `?scene=bowl` to run the crew on the upper map. Record and check it with
+`BOWL_TAPE=/tmp/bowl.replay cargo test --release -p sim --test bowl_intro -- --nocapture`,
+then run the prose check above with that path. The tape identifies the opening and
+`arena=underfall` separately. Older High Plane takes still start on their own map.
+
+- The formation faces back down the [trail](../../../crates/sim/src/underfall/bowl.rs). The quarry hunts freely underground. After an iron bites it must swim back to the start of RUN, then follow the escape route under its own power. A replay with a stable checksum once stalled within millimetres of the route. Require progress as well as equality.
+- The intact upper land spans the future breach. A running slam has to land with the striking half over the weak roof before it opens. The ordinary map then supplies the hole, the back lifts ground along BODY, and the tail descends at its swim speed. The two axe hands use ordinary drum inputs from their own positions. After the breach, line tension accounts for the vertical drop.
+- The live rehearsal and menu Story both open the existing Recruit and morph start. The handoff requires both the living Recruit and the cart below the dividing height. Playback stays on the tape through its checksum. Test the released-cart control too.
+
+The shown take opens the roof on frame 2620. The nearer hand cuts on 2621. The other drum stays connected, pulling the cart below the lip on frame 3630 (60.50 s). With Dace helping on the second drum from his position, both lines part and the released cart remains at 191.49 m instead of 158.41 m on that same frame. The simulation test compares both and checks the saved take’s final checksum.
+
+**First directed take.** The [camera plan and dialogue](../../world/intro/scene/README.md#upper-bowl-take) follow the real fight. The Recruit read missed the line parting and left 11.4 s blank after the tail vanished. The new track cuts to the drums and follows the back as the ground lifts. Its rings use the original purple meshes in `introland`, each fitted to the simulation's moving crest and joined to the descending root. The render mesh has no independent hits. Collision is the lifting land. The old lower-land broken-ground renderer must stay off here or it cuts the lake and reloads on impact.
+
+**Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, axe animation, last Bear, water cut and the full approach from camp. The take starts on the final few metres of the march. Check the roof material, streaming, view, sound and first playable input in the game before promoting the branch.
 
 ## Documents
 
@@ -20,9 +51,12 @@ today's game. The branch is far behind, so check its changes individually.
 
 ## Built, on the working line, behind flags
 
-| Piece | State (2026-12-26) | Where / how to see |
+| Piece | State | Where / how to see |
 | --- | --- | --- |
+| Live eight-hunter attack | Developer rehearsal, through the ride | `crates/sim/src/scene.rs`, `crates/sim/tests/scene.rs`, `--scene` |
 | The staged film (stand-ins, not the simulation) | BUILT, reference only; the owner liked the third flow | `crates/game/src/introfilm.rs`, `introland.rs`, `introcast.rs`, `introcut.rs`; `--introfilm`; films in [intro/film1](../../world/intro/film1) |
+| Buried approach | `burrow::approach` stops at the surfacing radius. Hidden collision, warning and emerging hit volumes are checked on the High Plane. | `crates/sim/tests/quarry_burrow.rs`. Solid avoidance and moving ground remain open. |
+| Tail sounds | Procedural warnings, impacts, breaking plates and running | [Sound index](../look-and-sound.md), [roll](../../world/creatures/quarry/sound_roll.wav), [run](../../world/creatures/quarry/sound_run.wav) |
 | The quarry's tail | BUILT | `--quarry [metres]`, with `--crew` (five scripted hunters) or `--ride`; tests `crates/sim/tests/quarry.rs` |
 | Ground that breaks | BUILT | `crates/sim/src/heave.rs` and `heave/`; `--heave`; tests `heave*.rs` |
 | The harpoon cart | BUILT | `crates/sim/src/cart.rs`; `--cart`; films in [intro/cart](../../world/intro/cart) |
@@ -32,7 +66,10 @@ today's game. The branch is far behind, so check its changes individually.
 
 ## Not done (state from the logs; verify before relying)
 
-- Cameras and words over the live scene, and the cut from the scene into the pit.
+- The Look handoff (`git show 1e6404e96:docs/world/status/look.md`, 2026-12-26)
+  confirms directed cameras over the live scene were never begun on the old branch.
+  The new sweep and Vise shots are in `crates/view/src/rehearsal.rs`. Verify them on screen,
+  finish directing the attacks and ride, add dialogue and cut into the pit.
 - Check the handoff through the climb into the [existing class choice](../first-hour.md).
 - "Moving hills" and shaking ground in the pit as ongoing life after the intro.
 
@@ -40,3 +77,37 @@ today's game. The branch is far behind, so check its changes individually.
 
 Blind first-time players are asked who they are, what attacked, who sent them and whether they would go on.
 The cutscene should make this clear "without just straight up telling the user".
+
+## What the next take must show
+
+The owner on the staged cut, “Probably the only thing that really lands is the reveal of the monster, and a bit of the elementalist's portion with the earth coming up around their feet before the ability comes out. It has the beats though, and the idea is the gameplay needs to look good enough and read well enough that it belongs in a cinematic”.
+
+Keep the [cut's](../../world/intro/film1/cut1.mp4) sequence in the bowl above the Underfall, the scale of the purple creature's reveal and the ground moving at the caster's feet. Use the [individual gameplay captures](../../world/intro/abilities/) to judge the moves. The Lever was fifth to land. All five still need a readability pass.
+
+### Before the pin
+
+The owner, “I think the cinematic would read a lot better if the tail fought back during the fight. Bait, dodge, first hit, then a clash, a few neutral hits, the capture, then the lever. Right now the tail sits there longer than any of our monsters truly will. I think this may come from the gameplay earning the cinematic, but it's worth saying”.
+
+The Elementalist now lets the first slam play out. Dace and the Reaver close on flank plate 8 and use normal attacks. They stop on a crack or leave recovery time before a possible roll. The tail can roll into a crowd, get up early, sweep or choose another hunter. After a roll Dace crosses the sweep to draw the next attack toward the opposite flank. The Vise waits for another landing. No new timing or outcome is applied to the monster.
+
+The reader separates ordinary starts from swing contacts, damage before the Vise input from damage before the pin, and visible consequences from off-camera events. The first read caught Dace swinging five times without contact from too far away. It also missed Maren taking the roll behind the mast. The revised crew closes to four metres horizontally before attacking and the camera follows Maren and the plate from above the cart during a roll.
+
+The 54-second tape preserves the ride after a longer fight. In the shown take Dace jumps at 3.47 s. Removing only his jump during the first sweep costs him 130 health. The first slam lands at 6.07 s. Both hunters connect twice, for 87 combined damage including follow-up ticks. The roll catches Maren for 290 at 9.87 s. A second sweep and slam precede the Vise at 15.13 s and pin at 15.92 s. The insert needed another two metres of height to keep all three Vise points visible. Across 18 replay checks the quarry attacks again before the pin every time. In the six short-recovery runs it rises before the roll threshold. The other twelve include a roll. Bait remains a tactical attempt. The creature still chooses its target.
+
+### After the pin
+
+The first Lever hit widens the crack a little. The Blood mage now waits for the Reaver’s **wrench** to move or shed plate 10. The scene test withholds the Reaver’s input and sees a crack without a Thorns input. Across six seeds and three rest timings it checks the input and effect order, health loss on the marked wound, second plate removal, both irons, eight riders and the recorded replay.
+
+In the shown exchange the Lever appears at 17.65 s. At 18.25 s the wrench tears plate 10 off. Thorns starts at 18.48 s and bursts at 19.38 s on exposed flesh for 221 damage. At 19.92 s Maren casts and at 19.93 s **a different plate**, 12, comes off. The [script](../../world/intro/script.md) still calls for spikes through a crack and a lance finishing that same opening. The current take cannot show that claim. The reader now reports the wrench, burst and second plate separately.
+
+Aiming at 10 from Maren’s usual station hit intervening armor or missed. Moving her station and aim to 10 with ordinary inputs dealt 195 there in six normal-timing seeds. Plate 12 stayed cracked and neither iron fired. Keep her on 12 while testing how to let a single wound feed the second shot. Both irons can still share one socket in this rehearsal. The first gunner’s launch at 19.95 s still falls outside the estimated sightline. Both catches are visible. Frame both engines for the volley next. Check what a fresh viewer sees in ordinary gameplay and again on film before judging the handoff.
+
+### What the lash changes
+
+[Record both rides](../../world/intro/scene/README.md#compare-the-ride-with-one-input-removed) using the same commands except for a single Recruit lash. At 23.80 s the second line pulls taut. The cart turns as well as accelerates. `Cart::deck_velocity` includes the local velocity of that turn. The unlashed Recruit at the stern clears the edge at 24.00 s and lands on the ground at 24.20 s, unharmed but left behind. The lashed Recruit stays aboard. The four later slams land 35.7 to 49.2 m ahead of the cart. The opening reader now reports the separation and distinguishes the airborne and lashed outcomes. The body reveal and collapse still need real gameplay.
+
+The new boarding path exposed an early solo shot in the short-recovery seed 1000. It turned the quarry away before the second iron could land. The gunners now allow a paired shot as long as reloading a lost iron would take. The timing still depends on the actual line of fire.
+
+### On screen
+
+The frame 430 Chromium capture (7.17 s, before this timing change) shows the raised stones around the tail and cart, but the caster is tiny. Even with `shot_bare=1`, the High Plane title, morph tutorial and Bare Hands controls overlap the fight. The web mouse hint was separately hidden. Model loading timed out under software rendering. Clear the overlays for playback, bring the caster and first stones closer, then watch the motion with models loaded. The prose cone cannot prove visual legibility. Keep the High Plane as a mechanics test only.

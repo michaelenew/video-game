@@ -1,5 +1,7 @@
 # Context index: start here
 
+[Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
+
 This is the index for whoever coordinates this project, and for any lead. The project is too large
 to hold in one head: by the end of 2026 it was more than half a million lines. So this index holds
 **one line and a pointer** for each thing, and each page under it does the same one level down.

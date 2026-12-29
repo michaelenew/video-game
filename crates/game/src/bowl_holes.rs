@@ -787,6 +787,30 @@ pub fn spawn(
         bevy::pbr::NotShadowCaster,
         scenery.clone(),
     ));
+    // The same row spans as the intact roof. Only the attack ever
+    // shows it, and the waterfall is always open.
+    let mut roof = Tris::default();
+    for slab in sim::underfall::bowl::plug() {
+        let (a, b) = (slab.min, slab.max);
+        let at = |x: sim::Fx, z: sim::Fx| {
+            Vec3::new(
+                x.to_f32_for_render(),
+                b.y.to_f32_for_render(),
+                z.to_f32_for_render(),
+            )
+        };
+        let [p, q, r, s] = [at(a.x, a.z), at(a.x, b.z), at(b.x, b.z), at(b.x, a.z)];
+        roof.tri([p, q, r], [ROOT; 3]);
+        roof.tri([p, r, s], [ROOT; 3]);
+    }
+    commands.spawn((
+        Mesh3d(meshes.add(roof.mesh())),
+        MeshMaterial3d(material.clone()),
+        Transform::from_translation(-origin),
+        Visibility::Hidden,
+        Roof,
+        scenery.clone(),
+    ));
     for (k, line) in outlines().iter().enumerate() {
         commands.spawn((
             Mesh3d(meshes.add(clods(atlas, line, 241 + k as u32 * 16))),
@@ -801,6 +825,110 @@ pub fn spawn(
             bevy::pbr::NotShadowCaster,
             scenery.clone(),
         ));
+    }
+}
+
+/// The original film's rings, fitted to the real upper plates. No film
+/// clock, root path or animated pose is used here. Each ring samples the
+/// lift under its own cross section, including on a replay or rewind.
+#[derive(Component)]
+pub(crate) struct Back {
+    along: sim::Fx,
+    radius: f32,
+    spacing: f32,
+}
+
+pub(crate) fn grow_back(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Materials,
+    scenery: impl Bundle + Clone,
+) {
+    let material = materials.standard.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    });
+    let rings: [Handle<Mesh>; 4] =
+        std::array::from_fn(|n| meshes.add(crate::introland::segment(n % 2 == 1, n >= 2).mesh()));
+    let length = sim::heave::length(sim::heave::BODY_LINE).to_f32_for_render();
+    let mut s = 0.0;
+    let mut n = 0;
+    while s < length {
+        let radius = crate::introland::girth(s, length);
+        let spacing = radius * 0.78;
+        commands.spawn((
+            Mesh3d(rings[n % 4].clone()),
+            MeshMaterial3d(material.clone()),
+            Back {
+                along: sim::Fx::from_raw((s * 65536.) as i32),
+                radius,
+                spacing,
+            },
+            Transform::default(),
+            Visibility::Hidden,
+            scenery.clone(),
+        ));
+        s += spacing;
+        n += 1;
+    }
+}
+
+pub(crate) fn lift_back(
+    sim: Res<crate::Sim>,
+    mut back: Query<(&Back, &mut Transform, &mut Visibility)>,
+) {
+    let w = &sim.cur;
+    for (ring, mut tf, mut vis) in &mut back {
+        if w.heave.line != sim::heave::BODY_LINE || w.heave.head() < ring.along {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        // Join the descending root to the upper plates. Orient each
+        // ring along the chord, keeping neighbours lapped on steep bends.
+        let radius = ring.radius;
+        let sample = |s: sim::Fx| {
+            let p = sim::heave::along(w.heave.line, s).0;
+            let lift = w.heave.lift(w.frame, p.x, p.z).to_f32_for_render();
+            let at = sim::V3::new(p.x, sim::Fx::from_int(500), p.z);
+            let floor = sim::atlas::underfall()
+                .relief_at(at)
+                .to_f32_for_render()
+                .max(sim::underfall::bowl::DATUM as f32 / 100.);
+            let risen = (w.heave.head().sub(s).to_f32_for_render() / 25.).clamp(0., 1.);
+            let base = floor + lift - radius * (1.6 - risen);
+            let root = crate::fx3(w.bred.live[0].pos());
+            let join = (s.to_f32_for_render() / 70.).clamp(0., 1.);
+            root.lerp(
+                Vec3::new(p.x.to_f32_for_render(), base, p.z.to_f32_for_render()),
+                join,
+            )
+        };
+        let a = sample(ring.along);
+        let b = sample(
+            ring.along
+                .add(sim::Fx::from_raw((ring.spacing * 65536.) as i32)),
+        );
+        let d = (b - a).normalize_or(Vec3::Z);
+        let up = (Vec3::Y - d * d.y).normalize_or(Vec3::X);
+        tf.translation = (a + b) * 0.5;
+        tf.rotation = Quat::from_mat3(&Mat3::from_cols(up.cross(d), up, d));
+        tf.scale = Vec3::new(radius, radius, a.distance(b).max(0.1));
+        *vis = Visibility::Inherited;
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct Roof;
+
+pub(crate) fn show_roof(sim: Res<crate::Sim>, mut roofs: Query<&mut Visibility, With<Roof>>) {
+    for mut vis in &mut roofs {
+        *vis = if sim.cur.roof_intact() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
     }
 }
 

@@ -1563,7 +1563,7 @@ fn spline(p: &[Vec2], per: usize) -> Vec<Vec2> {
 
 /// One ring of the body, one across and one long (along +z), its back to +y:
 /// the belly, three plates lapping the next, and with `spine` a spike.
-fn segment(spine: bool, alt: bool) -> Tris {
+pub(crate) fn segment(spine: bool, alt: bool) -> Tris {
     let mut t = Tris::default();
     let plate = if alt { PLATE2 } else { PLATE };
     let ring = |z: f32, r: f32, i: usize| {
@@ -1666,7 +1666,7 @@ fn along(line: &[(Vec2, f32)], s: f32) -> (Vec2, Vec2) {
 }
 
 /// Half the body's thickness at `s` metres from the tail's root, of `all`.
-fn girth(s: f32, all: f32) -> f32 {
+pub(crate) fn girth(s: f32, all: f32) -> f32 {
     2.6 + 31.0 * (s / all).clamp(0.0, 1.0).powf(0.7)
 }
 

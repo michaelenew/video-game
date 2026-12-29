@@ -74,8 +74,8 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
   mark, road walkability and full camera/play checks remain. The background creature-building work remains on
   `claude/world-first-hunt` (2026-12-27). See [first hunt](creatures/first-hunt.md).
   A second attempt is parked on claude/world-creatures (2026-12-26). See [first hunt](creatures/first-hunt.md).
-- **The quarry:** the tail is a base, not a fight (tuning open, the roll's strength is the owner's); the body is not
-  built; the tail's sounds are not on the working line (ON BRANCH claude/world-creatures, commit `7abdb71be`, `cue::quarry_tail`).
+- **The quarry:** the tail drives the [opening rehearsal](first-hour/intro-scene.md) with
+  [sound cues](look-and-sound.md) in `cue::quarry_tail`. Full body and tuning remain open. The owner decides roll strength.
   [design](../world/creatures/quarry/design.md), [creatures log](../world/status/creatures.md) head entry.
 - **The pool that refills:** OWED, planned, waits for the owner's go-ahead ([pool-plan.md](../world/creatures/pool-plan.md)).
 - **Drops from animals:** proposal, waits for the owner ([drops-proposal.md](../world/creatures/drops-proposal.md)).

@@ -179,11 +179,16 @@ fn tally(w: &World, who: usize) -> (usize, i64) {
     (left, hurt)
 }
 
-fn rush_of(p: &Player) -> u16 {
-    match p.mechanic {
-        Mechanic::Forms { rush, .. } => rush,
-        _ => 0,
-    }
+// Thousand Cuts and Heaven Piercer use the Rush movement timer too.
+// Only a true Rush also spends the charge (sim::state::start_rush).
+fn started_rush(before: &Player, after: &Player) -> bool {
+    matches!(
+        (before.mechanic, after.mechanic),
+        (
+            Mechanic::Forms { recharge: old, .. },
+            Mechanic::Forms { rush, recharge, .. },
+        ) if rush > 0 && recharge > old
+    )
 }
 
 fn observe(
@@ -231,7 +236,7 @@ fn observe(
         blow,
         jumped: b.grounded && !a.grounded && a.vel.y.raw() > 0,
         dodged,
-        rushed: rush_of(a) > 0 && rush_of(b) == 0,
+        rushed: started_rush(b, a),
     }
 }
 

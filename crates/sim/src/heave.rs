@@ -234,15 +234,69 @@ pub(crate) fn range_spot(seat: usize) -> V3 {
 }
 
 /// The lines there are. [`Heave::line`] is one more than the index.
-static LINES: [Line; 1] = [Line {
-    points: &RANGE_POINTS,
-    upper: false,
-    speed: 1000,
-    lead: 2000,
-    crossings: &RANGE_CROSSINGS,
-    trees: &RANGE_TREES,
-    laid: OnceLock::new(),
-}];
+static LINES: [Line; 3] = [
+    Line {
+        points: &RANGE_POINTS,
+        upper: false,
+        speed: 1000,
+        lead: 2000,
+        crossings: &RANGE_CROSSINGS,
+        trees: &RANGE_TREES,
+        laid: OnceLock::new(),
+    },
+    Line {
+        points: &BOWL_POINTS,
+        upper: true,
+        speed: 1000,
+        lead: 0,
+        crossings: &[],
+        trees: &[],
+        laid: OnceLock::new(),
+    },
+    Line {
+        points: &BODY_POINTS,
+        upper: true,
+        speed: 5000,
+        lead: 0,
+        crossings: &[],
+        trees: &[],
+        laid: OnceLock::new(),
+    },
+];
+
+/// The rising back, starting under the broken roof.
+pub const BODY_LINE: u8 = 3;
+const BODY_POINTS: [Knot; crate::underfall::bowl::BODY.len()] = {
+    let mut points = [Knot {
+        x: 0,
+        z: 0,
+        high: 1200,
+        wide: 2400,
+    }; crate::underfall::bowl::BODY.len()];
+    let mut i = 0;
+    while i < points.len() {
+        (points[i].x, points[i].z) = crate::underfall::bowl::BODY[i];
+        i += 1;
+    }
+    points
+};
+
+/// The tail's escape line over the Underfall.
+pub const BOWL_LINE: u8 = 2;
+const BOWL_POINTS: [Knot; crate::underfall::bowl::RUN.len()] = {
+    let mut points = [Knot {
+        x: 0,
+        z: 0,
+        high: 0,
+        wide: 1100,
+    }; crate::underfall::bowl::RUN.len()];
+    let mut i = 0;
+    while i < points.len() {
+        (points[i].x, points[i].z) = crate::underfall::bowl::RUN[i];
+        i += 1;
+    }
+    points
+};
 
 /// The High Plane's trial line ([`World::heave_range`]).
 pub const RANGE_LINE: u8 = 1;
@@ -1326,7 +1380,10 @@ impl World {
     /// it ([`thrown`]).
     pub(crate) fn step_the_heave(&mut self) {
         if self.heave.line == 0 {
-            return;
+            if !self.breaks_the_roof() {
+                return;
+            }
+            self.heave = Heave::begin(BODY_LINE, self.frame);
         }
         let was = self.terrain_on(self.frame.wrapping_sub(1));
         // The quarry's tail, if it is on this line, leads the ground over it,

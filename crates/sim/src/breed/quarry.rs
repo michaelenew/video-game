@@ -20,6 +20,7 @@ use super::strike::{Hit, Sphere};
 use super::world::{Live, MAX_BALLS, PartBox};
 use super::*;
 use crate::beast::MAX_PARTS;
+use crate::burrow;
 use crate::cart::FarEnd;
 use crate::fixed::{cos_turns, sin_turns};
 use crate::heave;
@@ -302,6 +303,12 @@ impl Tail {
         self.now.frame
     }
 
+    /// **Which way it is laying itself**, turns, and how far off: what its
+    /// wind-up shows.
+    pub fn aimed_at(&self) -> (Fx, Fx) {
+        (self.now.aim, self.now.far)
+    }
+
     /// The seat it is after.
     pub fn after(&self) -> usize {
         self.after as usize
@@ -394,6 +401,22 @@ impl Tail {
     /// run. For a test and a picture.
     pub fn beating(&self) -> Option<i32> {
         self.beat().map(|b| b.0)
+    }
+
+    /// **How fast its root is ploughing the ground**, metres a second, while
+    /// it is running along it: on the run, going under as it runs, and pulling
+    /// up out of one. `None` otherwise. For what is heard of it.
+    pub fn ploughing(&self) -> Option<Fx> {
+        let f = self.now.frame;
+        let left = |over: i32| Fx::ONE.sub(Fx::ratio(f.clamp(0, over), over.max(1)));
+        match self.now.doing {
+            Doing::Run => Some(self.speed()),
+            Doing::Sinks if f < SINKS => Some(self.speed().mul(left(SINKS))),
+            Doing::Loom if self.was.doing == Doing::Run && f < t::quarry_stops() => {
+                Some(self.speed().mul(left(t::quarry_stops())))
+            }
+            _ => None,
+        }
     }
 
     /// Ready to be ridden: standing, its end toward `aim`, turns. For
@@ -1025,7 +1048,7 @@ pub fn balls(l: &Live, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
     for p in &pieces(l) {
         for s in [fx(-1, 2), fx(1, 2)] {
             let c = p.at.add(p.along.scale(p.long.mul(s)));
-            if c.y.add(p.girth) > l.pos().y {
+            if burrow::reaches_surface(c, p.girth, l.pos().y) {
                 out[n] = (c, p.girth);
                 n += 1;
             }
@@ -1082,6 +1105,16 @@ pub fn laid_over(l: &Live, lift: Fx) -> Live {
 /// been lifted.
 pub fn lies_at(l: &Live) -> Fx {
     l.pos().y.add(Tail::of(l).risen()[1])
+}
+
+/// **It as its wind-up says it will be `frames` from now**, going on with what
+/// it is doing: what somebody who has read it expects.
+pub fn foreseen(l: &Live, frames: i32) -> Live {
+    let mut tail = Tail::of(l);
+    tail.now.frame += frames;
+    let mut l = *l;
+    tail.keep(&mut l);
+    l
 }
 
 /// **The outer face of plate `n`** and which way it faces: where a blade
@@ -1272,6 +1305,21 @@ impl Tail {
     /// On a line of breaking ground it is that it runs along, to its end.
     fn run(&mut self, l: &mut Live, share: Fx, origin: V3, floor: &impl Fn(V3) -> Fx) {
         if self.way.line != 0 {
+            // It can have chased a hunter off the escape line underground.
+            // Swim back to the line under its own power before following it.
+            if self.way.line == heave::BOWL_LINE {
+                let target = heave::along(self.way.line, self.way.far).0.sub(origin);
+                let root = l.pos();
+                // Distance squared rounds to zero inside a few mm. Do not
+                // spend every stroke correcting the packed line's rounding.
+                if wide_flat_dist(root, target) > fx(1, 100) {
+                    let step = self.speed().mul(share).mul(crate::DT);
+                    let to = burrow::approach(root, target, step, Fx::ZERO);
+                    self.heading = turn16(atan2_turns(target.z.sub(root.z), target.x.sub(root.x)));
+                    (l.x, l.y, l.z) = (to.x.raw(), floor(to).raw(), to.z.raw());
+                    return;
+                }
+            }
             self.way = self.way.on(self.speed().mul(share));
             let along = heave::along(self.way.line, self.way.far).1;
             self.heading = turn16(atan2_turns(along.z, along.x));
@@ -1514,7 +1562,14 @@ const UNDER_PEOPLE: Fx = fx(11, 1);
 fn put(l: &mut Live, way: Way, origin: V3, floor: &impl Fn(V3) -> Fx) {
     let to = heave::along(way.line, way.far).0.sub(origin);
     (l.x, l.z) = (to.x.raw(), to.z.raw());
-    l.y = floor(V3::new(to.x, l.pos().y, to.z)).raw();
+    let was = l.pos().y;
+    let ground = floor(V3::new(to.x, was, to.z));
+    l.y = if way.line == heave::BOWL_LINE {
+        ground.max(was.sub(t::quarry_swims().mul(crate::DT)))
+    } else {
+        ground
+    }
+    .raw();
 }
 
 /// **Is it through the ground**, this frame or since it last was under? What
@@ -1654,7 +1709,14 @@ pub fn step(
         }
         // **Spent, with a line still in it, it lies low**: it does not come
         // up, nor drag anybody anywhere, until the lines are cut.
-        Doing::Under if tail.wind == 0 && lines.fast > 0 => tail.now.frame = 0,
+        Doing::Under if tail.wind == 0 && lines.fast > 0 => {
+            tail.now.frame = 0;
+            // It can cease swimming forward over the rent while the floor
+            // is still below it. Finish the descent, keeping both sockets.
+            if tail.way.line == heave::BOWL_LINE {
+                put(l, tail.way, origin, &floor);
+            }
+        }
         Doing::Under => {
             // On a line it goes where that goes, so it is whoever it comes to.
             let nearest = || {
@@ -1662,7 +1724,8 @@ pub fn step(
                     .iter()
                     .min_by_key(|f| wide_flat_dist(root, f.1).raw())
             };
-            let on_a_line = tail.way.line != 0;
+            // The bowl is an escape route. Before the chase it hunts freely.
+            let on_a_line = tail.way.line != 0 && tail.way.line != heave::BOWL_LINE;
             let him = match nearest().filter(|_| on_a_line) {
                 Some(&(seat, at)) => {
                     tail.after = seat;
@@ -1690,8 +1753,14 @@ pub fn step(
                     put(l, tail.way, origin, &floor);
                 } else if far > t::quarry_comes_up() {
                     let step = t::quarry_swims().mul(crate::DT);
-                    let to =
-                        root.add(V3::new(cos_turns(aim), Fx::ZERO, sin_turns(aim)).scale(step));
+                    // Preserve the normal swim heading. With a very short
+                    // surfacing range a single stroke can carry the root
+                    // through the target and make it turn back forever.
+                    let to = if far <= step {
+                        burrow::approach(root, him, step, t::quarry_comes_up())
+                    } else {
+                        root.add(V3::new(cos_turns(aim), Fx::ZERO, sin_turns(aim)).scale(step))
+                    };
                     (l.x, l.z) = (to.x.raw(), to.z.raw());
                     l.y = floor(to).raw();
                 } else if f > t::quarry_stays_under() {

@@ -39,7 +39,7 @@ closed; treat their exit tests as not run.
 
 | Ruling | Date | State |
 | --- | --- | --- |
-| "An opening cutscene" | 2026-12-15 | PAUSED (2026-12-26). |
+| "An opening cutscene" | 2026-12-15 | [Live fight rehearsal](../first-hour/intro-scene.md). The film and transition are open. |
 | Columns are giant trees seen from the floor above; canopies lit by crystals | 2026-12-15 | Crystals and trees built; the view from above, state not verified. |
 | Rubble that can later be cleared so the player explores more of the tunnels | 2026-12-16 | OWED, "leave room". |
 | Several stops the player can take in any order, some of which come find them | 2026-12-16 | Partly (stops by rule, `underfall/stops.rs`). |

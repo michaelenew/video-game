@@ -1,0 +1,540 @@
+//! Read a saved opening through the Recruit's sight cone.
+//! cargo run --release -p view --example opening_read -- opening.replay [--recorded-look]
+use sim::breed::quarry::{self, Doing, Tail};
+use sim::cart::{FarEnd, IronState};
+use sim::effects::EffectKind;
+use sim::input::Travel;
+use sim::math::{wide_flat_dist, wide_flat_len};
+use sim::replay::{Scene, Tape, Unfed};
+use sim::scene::{ELEMENTALIST, NAMES, RECRUIT};
+use sim::state::Action;
+use sim::{Fx, V3, aim, moves, stones};
+
+fn main() -> Result<(), String> {
+    let path = std::env::args().nth(1).ok_or("expected opening.replay")?;
+    let tape = Tape::from_text(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+    if !matches!(tape.start.scene, Some(Scene::Opening(_))) {
+        return Err("expected a recording of the eight-seat opening".into());
+    }
+    let raw = std::env::args().any(|arg| arg == "--recorded-look");
+    let mut seen = Vec::new();
+    let mut audit = Vec::new();
+    let mut last = 0;
+    let mut in_sight = false;
+    let mut rolling = false;
+    let mut pinned = false;
+    let mut attempts = 0;
+    let mut contacts = 0;
+    let mut starts_by = [0; NAMES.len()];
+    let mut swings_by = [0; NAMES.len()];
+    let mut before_vise = None;
+    let mut loss_events = 0;
+    let mut tail_loss = 0;
+    let mut threats = 0;
+    let mut moved = 0u8;
+    let mut hit_during = 0u8;
+    let mut countered = false;
+    let mut witnessed_contact = false;
+    let mut first_pin = None;
+    let mut seen_off = None;
+    let mut vise_frames = 0;
+    let mut framed = 0;
+    let mut lines_tight = false;
+    let mut boarded = false;
+    let mut halfway = false;
+    let mut stopped = false;
+    let mut shot_by = [None; 2];
+    let mut flung = false;
+    let mut left_deck = false;
+    let mut elevated = false;
+    let mut effects = [false; NAMES.len()];
+    let mut hidden = 0;
+    let mut exposed = 0;
+    let mut lost = 0;
+    let mut stretch = 0;
+    let mut dragged = Fx::ZERO;
+    let end = tape.play(&mut Unfed, |before, inputs, w| {
+        let frame = w.frame;
+        let t = frame as f32 / 60.0;
+        let terrain = w.terrain();
+        let field = stones::gather(&w.players);
+        let scene = w.scene(&field, &terrain);
+        let look = if raw {
+            inputs[RECRUIT]
+        } else {
+            view::rehearsal::recruit_look(before, inputs[RECRUIT])
+        };
+        let angle = Fx::ratio(29, 360);
+        let shoulder = aim::in_view_all(RECRUIT, look, angle, &scene);
+        let insert = if raw {
+            None
+        } else {
+            view::rehearsal::cart_shot(w)
+        };
+        let view = |at| match insert {
+            Some((eye, centre)) => aim::in_view_of(
+                eye,
+                sim::math::wide_normalized(centre.sub(eye)),
+                at,
+                angle,
+                &scene,
+            ),
+            None => shoulder(at),
+        };
+        let you = &w.players[RECRUIT];
+        let live = &w.bred.live[0];
+        let tail = Tail::of(live);
+        let old = Tail::of(&before.bred.live[0]);
+        let pieces = quarry::pieces(live);
+        let above = |p: &quarry::Piece| p.at.y > live.pos().y;
+        let visible = pieces.iter().any(|p| above(p) && view(p.at));
+        let mut note = |yes: bool, line: String| {
+            let line = format!("{t:05.2}s  {line}");
+            if yes {
+                if frame - last >= 4 * 60 {
+                    seen.push(format!(
+                        "        {:.1}s without a new observed event.",
+                        (frame - last) as f32 / 60.0
+                    ));
+                }
+                seen.push(line);
+                last = frame;
+            } else {
+                audit.push(line);
+            }
+        };
+        if insert.is_some() != elevated {
+            elevated = insert.is_some();
+            note(
+                true,
+                if elevated {
+                    "The view lifts above your cart.".into()
+                } else {
+                    "Back at your shoulder.".into()
+                },
+            );
+        }
+        if frame == 1 {
+            note(
+                true,
+                format!(
+                    "Your hands are empty. The cart is {:.0} m away.",
+                    wide_flat_dist(you.pos, w.cart.pos).to_f32_for_render()
+                ),
+            );
+        }
+        let distance = wide_flat_dist(you.pos, w.cart.pos);
+        if !halfway && distance < Fx::from_int(14) {
+            halfway = true;
+            note(true, "You close to within 14 m of the cart.".into());
+        }
+        if !boarded && w.cart.under_foot(you) && you.grounded {
+            boarded = true;
+            note(true, "Your feet land on the cart deck.".into());
+        }
+        let prior = &before.bred.live[0];
+        let exchange = first_pin.is_none() && tail.doing() != Doing::Held;
+        if tail.doing() == Doing::Held {
+            first_pin.get_or_insert(t);
+        }
+        let is_attack = |action| matches!(
+            action, Doing::Sweep | Doing::Slam | Doing::RollBack | Doing::RollOn
+        );
+        if exchange && inputs[ELEMENTALIST].travel == Travel::ABILITY {
+            before_vise.get_or_insert((t, loss_events, tail_loss));
+        }
+        if exchange && live.health < prior.health {
+            loss_events += 1;
+            let loss = i32::from(prior.health) - i32::from(live.health);
+            tail_loss += loss;
+            // Damage is a world fact. Simultaneous attacks cannot each claim it.
+            note(false, format!("Tail health {} → {} (−{loss}).", prior.health, live.health));
+        }
+        for (i, p) in w.players.iter().enumerate() {
+            let prev = &before.players[i];
+            let at = p.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+            let here = i == RECRUIT || view(at);
+            let bit = 1 << i;
+            let name = NAMES[i];
+            let hit = live.struck & !prior.struck & bit != 0;
+            if hit {
+                hit_during |= bit;
+            }
+            if p.health < prev.health {
+                let loss = prev.health - p.health;
+                if hit && visible {
+                    note(here, format!("The tail hits {name}, who loses {loss} health."));
+                } else {
+                    note(here, format!("{name} loses {loss} health."));
+                }
+            }
+            if !exchange {
+                continue;
+            }
+            // Observe executed actions. A jump during a wind-up may also be
+            // a jump onto the cart. It does not prove a hit would have landed.
+            if is_attack(old.doing()) {
+                if prev.grounded && !p.grounded && p.vel.y > Fx::ZERO && p.jump_hold > 0 {
+                    moved |= bit;
+                    note(here, if i == RECRUIT { "You jump.".into() } else { format!("{name} jumps.") });
+                }
+                if matches!(p.action, Action::Dodge { .. }) && !matches!(prev.action, Action::Dodge { .. }) {
+                    moved |= bit;
+                    note(here, if i == RECRUIT { "You dodge.".into() } else { format!("{name} dodges.") });
+                }
+            }
+            if let Some(kind) = p.action.attack_kind()
+                && prev.action.attack_kind() != Some(kind)
+                && moves::ability(p.class) != Some(kind)
+            {
+                attempts += 1;
+                starts_by[i] += 1;
+                let movement = moves::get(p.class, kind).name;
+                let nearest = pieces.iter()
+                    .filter(|q| above(q))
+                    .min_by_key(|q| sim::math::wide_len(q.at.sub(at)));
+                let range = nearest.filter(|q| view(q.at)).map_or(String::new(), |q| {
+                    let gap = sim::math::wide_len(q.at.sub(at)).to_f32_for_render();
+                    format!(", {gap:.1} m from the nearest exposed plate centre")
+                });
+                note(here, format!("{name} starts {movement}{range}."));
+            }
+            let swing = live.swung & !prior.swung & bit != 0;
+            let effect = live.seared & !prior.seared & bit != 0;
+            if swing || effect {
+                witnessed_contact |= here && visible;
+            }
+            if swing {
+                contacts += 1;
+                swings_by[i] += 1;
+                note(here && visible, format!("{name}’s swing connects with the tail."));
+            }
+            if effect {
+                note(here && visible, format!("{name}’s effect reaches the tail."));
+            }
+        }
+        if old.doing() != tail.doing() && is_attack(old.doing()) && moved != 0 {
+            let report = |mask: u8| {
+                if mask == 0 {
+                    return "none".to_string();
+                }
+                NAMES.iter().enumerate()
+                    .filter_map(|(i, name)| (mask & (1 << i) != 0).then_some(*name))
+                    .collect::<Vec<_>>().join(", ")
+            };
+            note(false, format!("{:?} ends. Jumped or dodged with no tail contact recorded [{}]. Moved but took contact [{}].",
+                old.doing(), report(moved & !hit_during), report(moved & hit_during)));
+        }
+        if old.doing() != tail.doing() {
+            moved = 0;
+            hit_during = 0;
+        }
+        if old.doing() == Doing::Sweep && tail.doing() != Doing::Sweep {
+            note(true,format!("As the sweep ends, your health is {}.",you.health));
+        }
+        if pieces.iter().any(above) {
+            exposed += 1;
+            if !visible {
+                hidden += 1;
+                stretch += 1;
+                lost = lost.max(stretch);
+            } else {
+                stretch = 0;
+            }
+        } else {
+            stretch = 0;
+        }
+        if visible != in_sight {
+            let distance = wide_flat_dist(you.pos, live.pos()).to_f32_for_render();
+            note(
+                true,
+                if visible {
+                    format!("A plated tail comes into view. Its base is {distance:.0} m away.")
+                } else {
+                    "The tail slips out of view.".into()
+                },
+            );
+            in_sight = visible;
+        }
+        if old.doing() != tail.doing() {
+            if exchange && is_attack(tail.doing()) {
+                threats += 1;
+                if witnessed_contact && !countered {
+                    countered = true;
+                    note(false, "First new tail attack after a visible contact. Sequence alone cannot establish the trigger.".into());
+                }
+            }
+            let what = match tail.doing() {
+                Doing::Under => "The tail is underground.",
+                Doing::Burst => "The buried tail begins its emergence warning.",
+                Doing::Slam => "The tail winds up for a slam.",
+                Doing::Sweep => "The tail draws back for a low sweep.",
+                Doing::Held => "The tail is pinned down.",
+                Doing::RollOn | Doing::RollBack => "The tail winds up to roll.",
+                Doing::Dive | Doing::Sinks => "The tail starts sinking.",
+                Doing::Run => "The tail pulls away.",
+                Doing::Dead => "The tail goes still.",
+                Doing::Loom => "The tail rises.",
+            };
+            note(
+                visible && !matches!(tail.doing(), Doing::Burst | Doing::Under),
+                what.into(),
+            );
+        }
+        if matches!(tail.doing(), Doing::RollOn | Doing::RollBack)
+            && tail.frame() == sim::tuning::quarry_roll_warns()
+        {
+            note(visible, "The tail rolls sideways across the ground.".into());
+            note(false, format!("Roll direction in the simulation: {:?}.", tail.doing()));
+        }
+        if tail.doing() == Doing::Slam && tail.frame() == quarry::lands_at() {
+            note(visible, "The tail slams down.".into());
+        }
+        if let Some(beat) = tail.beating() {
+            if beat == 0 {
+                note(visible, "The running tail rears up.".into());
+            } else if beat == quarry::lands_at() {
+                // The moving slam hits with the outer half (quarry::out).
+                // Measure horizontally, from the cart centre to the nearest
+                // striking section. The tip is where the shock follows.
+                let near = pieces[quarry::PLATES / 2..].iter()
+                    .min_by_key(|q| wide_flat_dist(q.at, w.cart.pos)).unwrap();
+                let gap = wide_flat_dist(near.at, w.cart.pos).to_f32_for_render();
+                let ahead = w.cart.local(near.at).x.to_f32_for_render();
+                let tip = &pieces[quarry::PLATES-1];
+                let tip_gap = wide_flat_dist(tip.at, w.cart.pos).to_f32_for_render();
+                note(false,format!("Slam from cart centre, nearest striking section {gap:.1} m horizontally ({ahead:.1} m forward), tip {tip_gap:.1} m."));
+                if w.cart.under_foot(you) && view(near.at) {
+                    let where_at = if ahead >= gap * 0.7 { "ahead of" } else { "from" };
+                    note(true,format!("The tail slams down about {gap:.0} m {where_at} the cart."));
+                } else {
+                    note(visible,"The tail slams down.".into());
+                }
+            }
+        }
+        for e in w.effects.iter().flatten() {
+            let n = e.owner as usize;
+            if e.kind == EffectKind::Vise && !pinned {
+                let caster = w.players[n].pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+                vise_frames += 1;
+                if view(caster) && view(e.pos) && view(pieces[sim::scene::GRIPPED].at) {
+                    framed += 1;
+                }
+                if e.age == e.vise_run() {
+                    note(view(e.home), "Stone rises at the end of the ridge.".into());
+                }
+                pinned = tail.doing() == Doing::Held;
+            }
+            if e.kind == EffectKind::Lever
+                && let aim::LeverHold::Plate(i) = aim::LeverHold::from_code(e.banked)
+                && let Some(p) = pieces.get(i)
+                && e.age == sim::effects::LeverPhase::wrenches()
+                && old.plate(i) == quarry::Plate::Cracked
+                && (tail.open(i) > old.open(i) || tail.plate(i) == quarry::Plate::Off)
+            {
+                let at = w.players[n].pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+                note(above(p) && view(p.at) && view(at), format!("{} wrenches the cracked plate up.", NAMES[n]));
+            }
+            if e.kind == EffectKind::Thorns && !e.thorns_broken()
+                && e.age == e.thorns_burst()
+                && let Some(mark) = e.thorn_mark()
+                && mark.body == sim::thorns::Body::Tail
+            {
+                let where_at = if old.plate(mark.part) == quarry::Plate::Off {
+                    "the exposed tail"
+                } else {
+                    "the tail"
+                };
+                note(view(e.pos), format!("Thorns burst from {where_at}."));
+            }
+            let action = match e.kind {
+                EffectKind::Vise => "raises the Vise",
+                EffectKind::Bear => "calls up the Bear",
+                EffectKind::Lever => "uses the Lever",
+                EffectKind::Thorns => "raises Thorns",
+                EffectKind::TwinLance => "casts the Twin lance",
+                _ => continue,
+            };
+            if n < effects.len() && !effects[n] {
+                let at = w.players[n].pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+                note(
+                    view(at) && view(e.pos),
+                    format!(
+                        "{} {action}, {:.0} m from you.",
+                        NAMES[n],
+                        wide_flat_dist(at, you.pos).to_f32_for_render()
+                    ),
+                );
+                effects[n] = true;
+            }
+        }
+        for (i, p) in pieces.iter().enumerate() {
+            if tail.plate(i) != old.plate(i) {
+                let what = match tail.plate(i) {
+                    quarry::Plate::Cracked => "A plate cracks.",
+                    quarry::Plate::Off => {
+                        let another = seen_off.is_some_and(|previous| previous != i);
+                        if above(p) && view(p.at) {
+                            seen_off = Some(i);
+                        }
+                        if another { "A different plate tears free." } else { "A plate tears free." }
+                    }
+                    quarry::Plate::Whole => continue,
+                };
+                note(above(p) && view(p.at), what.into());
+            }
+        }
+        for (k, iron) in w.cart.irons.iter().enumerate() {
+            if iron.state == IronState::Cut && before.cart.irons[k].state != IronState::Cut {
+                let drum = w.cart.at(sim::cart_shape::DRUMS[k]);
+                note(view(drum),format!("Harpoon line {} parts at the cart.", k+1));
+            }
+            if iron.state == IronState::Flying && before.cart.irons[k].state != IronState::Flying {
+                let n = iron.slot as usize;
+                let at = w.players[n].pos.add(V3::new(Fx::ZERO,Fx::ONE,Fx::ZERO));
+                shot_by[k] = view(at).then_some(NAMES[n]);
+                note(view(at),format!("{} fires harpoon {} from the cart.", NAMES[n], k+1));
+            }
+            let fast = |i: &sim::cart::Iron| {
+                i.far == FarEnd::Bred && matches!(i.state, IronState::Fast | IronState::Taut)
+            };
+            if fast(iron) && !fast(&before.cart.irons[k]) {
+                note(
+                    view(iron.at),
+                    match shot_by[k] {
+                        Some(name) => format!("{name}’s harpoon catches in the tail."),
+                        None => format!("Harpoon {} on a line from the cart catches in the tail.", k+1),
+                    },
+                );
+            }
+        }
+        if w.cart.lashed & 1 != 0 && before.cart.lashed & 1 == 0 {
+            note(true, "You lash yourself to the mast.".into());
+        }
+        if w.cart.lashed == u8::MAX && before.cart.lashed != u8::MAX {
+            note(false, "All eight seats are lashed.".into());
+        }
+        if !lines_tight && w.cart.irons.iter().any(|i| i.state == IronState::Taut) {
+            lines_tight = true;
+            note(
+                w.cart
+                    .irons
+                    .iter()
+                    .any(|i| i.state == IronState::Taut && view(i.at)),
+                "A harpoon line pulls tight.".into(),
+            );
+        }
+        let was = &before.players[RECRUIT];
+        let strapped = w.cart.lashed & 1 != 0;
+        if before.roof_intact() && w.heave.line == sim::heave::BODY_LINE {
+            let impact = quarry::pieces(&before.bred.live[0])[quarry::PLATES / 2].at;
+            note(view(impact),format!("The ground opens under the striking tail, {:.0} m from the cart.",
+                wide_flat_dist(impact,w.cart.pos).to_f32_for_render()));
+        }
+        if w.heave.line == sim::heave::BODY_LINE {
+            for level in [185, 175, 160] {
+                let y = Fx::from_int(level);
+                if was.pos.y >= y && you.pos.y < y {
+                    note(strapped,match level {
+                        185 => "The deck drops under you.".into(),
+                        175 => "Still lashed to the mast, you keep falling.".into(),
+                        _ => "You drop below the roof of the pit.".into(),
+                    });
+                    note(false,format!("Recruit below {level} m, cart height {:.1} m.", w.cart.pos.y.to_f32_for_render()));
+                }
+            }
+        }
+        if before.cart.under_foot(was) && was.grounded && w.cart.irons.iter()
+            .zip(before.cart.irons).any(|(now,old)| now.state == IronState::Taut && old.state != IronState::Taut)
+        {
+            let at = before.cart.local(was.pos);
+            let jump = wide_flat_len(w.cart.deck_velocity(at).sub(before.cart.deck_velocity(at)));
+            let limit = sim::tuning::cart_throw_jerk();
+            note(false,format!("Deck velocity change at your feet {:.3} m/s, throw threshold {:.3} m/s.",
+                jump.to_f32_for_render(), limit.to_f32_for_render()));
+            if jump > limit && !strapped && !you.grounded && you.vel.y > Fx::ZERO {
+                flung = true;
+                note(true,"The deck kicks you into the air.".into());
+            } else if strapped && jump > Fx::ONE {
+                note(true,"The deck jolts underfoot. You stay lashed to the mast.".into());
+            }
+        }
+        if flung && !left_deck && !w.cart.under_foot(you) {
+            left_deck = true;
+            note(true,"You clear the edge of the deck.".into());
+        }
+        if flung && you.grounded {
+            flung = false;
+            if w.cart.under_foot(you) {
+                note(true,"You land back on the deck.".into());
+            } else {
+                note(true,"You hit the ground off the cart.".into());
+                note(false,format!("Cart centre {:.1} m away at landing. Health {}.",distance.to_f32_for_render(),you.health));
+            }
+        }
+        if left_deck && frame as usize == tape.len() {
+            note(view(w.cart.pos),format!("The cart is now {:.0} m away.",distance.to_f32_for_render()));
+        }
+        let moving = wide_flat_len(w.cart.vel) > Fx::from_int(3) && w.cart.lashed & 1 != 0;
+        if moving && !rolling {
+            note(true, "The cart jerks into motion under you.".into());
+            rolling = true;
+        }
+        if rolling {
+            dragged = dragged.add(wide_flat_dist(w.cart.pos, before.cart.pos));
+            if !stopped && tail.doing() == Doing::Under && wide_flat_len(w.cart.vel) < Fx::ratio(1,2) {
+                stopped = true;
+                note(true,"The cart slows to a crawl. The tail is out of sight.".into());
+            }
+            if frame as usize == tape.len() {
+                note(
+                    true,
+                    format!(
+                        "You have ridden {:.0} m. The cart is moving at {:.0} m/s.",
+                        dragged.to_f32_for_render(),
+                        wide_flat_len(w.cart.vel).to_f32_for_render()
+                    ),
+                );
+            }
+        }
+    })?;
+    if tape.matched(&end) != Some(true) {
+        return Err("replay end checksum mismatch".into());
+    }
+    println!(
+        "RECRUIT VIEW • {:.1} seconds\n{}",
+        end.frame as f32 / 60.0,
+        seen.join("\n")
+    );
+    println!(
+        "\nAUDIT • events outside the view estimate or known only to the simulation\n{}",
+        audit.join("\n")
+    );
+    for (i, name) in NAMES.iter().enumerate() {
+        if starts_by[i] != 0 || swings_by[i] != 0 {
+            println!(
+                "{name} before pin: {} ordinary starts, {} swing contacts.",
+                starts_by[i], swings_by[i]
+            );
+        }
+    }
+    if let Some((t, count, damage)) = before_vise {
+        println!("Before the Vise input at {t:.2}s: {count} tail health drops totalling {damage}.");
+    }
+    let boundary = first_pin.map_or("through the recording".to_string(), |at| {
+        format!("before the first pin at {at:.2}s")
+    });
+    println!(
+        "Exchange {boundary}: {threats} tail attack starts, {attempts} ordinary move starts, {contacts} new swing contacts, {tail_loss} tail health lost. Contacts count new swing flags, not damage or all projectile hits. Jumps and dodges do not establish evasion."
+    );
+    println!(
+        "Vise onset through pin, caster, origin and target plate together in {framed} of {vise_frames} frames."
+    );
+    println!(
+        "\n{} of {} exposed frames outside the cone. Longest loss {:.1}s.\nReplay matched. Sight uses a 29° half-angle and terrain checks, not rendered pixels. Ability attribution requires both caster and effect origin in view at onset. Audio and body occlusion are not assessed.",
+        hidden,
+        exposed,
+        lost as f32 / 60.0
+    );
+    Ok(())
+}

@@ -58,6 +58,8 @@ Set-ups are the `shot_*` functions in `main.rs`; render-side timing is `shot.rs`
 | `FILM=from,to,step`, `REC=from,to,step`, `SLOW=n[,from]` | Hold frames for a screen grabber; film at game pace; slow motion. |
 | `AT=x,z`, `AT2`, `AT3`, `AT4`, `FACE=a,b`, `FALL=1` | Stand fighters somewhere; turn them; leave one falling. (`AT3`, `AT4` are not in the manual.) |
 | `YAW`, `PITCH`, `LOOK`, `LOOK2` | Camera bearing and pitch; pitch for a `PRESS` script. |
+| `TRACK=path`, `WIDTH=w` | Native file with eye x y z and target x y z in metres per line for each simulation frame from zero. Overrides EYE while supplied. Optional width 320–3840 selects 16:9. |
+| `PREROLL=n` | With REC and replay, step through recorded inputs in batches to frame n before returning to ordinary speed. Leave time for animation to settle. |
 | `EYE=x,y,z,tx,ty,tz`, `CART_EYE=x,y,z[,h]` | Free camera; camera riding with the cart. |
 | `PORTRAIT=seat,angle,dist,height`, `BEAST=angle,dist,height`, `SPIN=deg/s` | Camera round a fighter or the hunt's creature; turntable. |
 | `HUNTER=deg,m,h`, `NO_HUNTER=1` | Camera round the dying hunter; leave him out. |

@@ -2198,3 +2198,43 @@ pub fn put(plan: &mut Plan) {
         holes: Holes::new(holes),
     });
 }
+
+/// Before the breach only the waterfall cuts the upper land. Keep the
+/// continuous terrain under the tail as well as under the skids.
+pub(crate) fn intact() -> &'static crate::atlas::Atlas {
+    static CLOSED: std::sync::OnceLock<crate::atlas::Atlas> = std::sync::OnceLock::new();
+    crate::lazy::table(&CLOSED, || {
+        let mut plan = super::plan();
+        plan.upper.as_mut().unwrap().holes = Holes::new(
+            rows(&FALL_HOLE)
+                .into_iter()
+                .map(|r| Hole {
+                    lo: (cm(r.lo * 100), cm(r.z * 100)),
+                    hi: (cm(r.hi * 100), cm((r.z + ROW) * 100)),
+                })
+                .collect(),
+        );
+        crate::atlas::Atlas::compose(&plan)
+    })
+}
+
+impl World {
+    pub fn roof_intact(&self) -> bool {
+        self.arena == super::START
+            && self.heave.line == 0
+            && crate::breed::quarry::on_the_line(&self.bred.live[0])
+                .is_some_and(|(line, _)| line == crate::heave::BOWL_LINE)
+    }
+
+    pub(crate) fn breaks_the_roof(&self) -> bool {
+        use crate::breed::quarry;
+        let l = &self.bred.live[0];
+        self.roof_intact()
+            && l.alive()
+            && quarry::Tail::of(l).beating() == Some(quarry::lands_at())
+            && quarry::pieces(l)[quarry::PLATES / 2..].iter().any(|piece| {
+                let at = piece.at;
+                crate::atlas::underfall().in_hole(at.x, at.z) && !intact().in_hole(at.x, at.z)
+            })
+    }
+}

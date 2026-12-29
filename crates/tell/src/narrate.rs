@@ -582,8 +582,7 @@ pub fn is_idle(bits: u16, action: &Action) -> bool {
 pub struct Break {
     /// The target's number, from 1.
     pub target: usize,
-    /// The move that was out, as the narration names it (`None`: something
-    /// thrown earlier).
+    /// The candidate move, if known and not ruled out by its measured reach.
     pub by: Option<String>,
     /// The effect the world's own table says reached it (`breaker`).
     pub effect: Option<String>,
@@ -1659,30 +1658,6 @@ impl<'a> Narrator<'a> {
             (None, false)
         };
         let m = by.as_ref().map(|g| moves::get(class, g.kind));
-        if let (Some(role), false) = (sb.role, sa.alive) {
-            self.facts.breaks.push(Break {
-                target: role + 1,
-                by: m.as_ref().map(|m| m.name.to_string()),
-                effect: breaker(before, after, seat, sb).map(|(n, _)| n),
-                same_frame,
-                told_effect: false,
-            });
-        }
-        // Several targets struck by one blow are one blow: the rest say so,
-        // and say only what differs.
-        let mut tail = String::new();
-        match (&m, &by) {
-            _ if same_frame && !detail => {}
-            (Some(m), Some(g)) if thrown => {
-                tail += &format!(
-                    " with what the {} threw, {} after it began",
-                    m.name,
-                    sec(t.saturating_sub(g.began))
-                )
-            }
-            (Some(m), _) => tail += &format!(" with the {}", m.name),
-            _ => tail += " with something thrown earlier",
-        }
         let mut l = Layers::default();
 
         // ---- the verbs: the story is put in front of these at the end ---
@@ -1809,6 +1784,39 @@ impl<'a> Narrator<'a> {
                 );
                 odd_gap = true;
             }
+        }
+        if let (Some(role), false) = (sb.role, sa.alive) {
+            self.facts.breaks.push(Break {
+                target: role + 1,
+                by: m
+                    .as_ref()
+                    .filter(|_| flag.is_none())
+                    .map(|m| m.name.to_string()),
+                effect: breaker(before, after, seat, sb).map(|(n, _)| n),
+                same_frame,
+                told_effect: false,
+            });
+        }
+        // A simultaneous move is not proof of contact. Keep the observed
+        // damage and the measured gap, without crediting a move that fell short.
+        let uncertain = sb.role.is_some() && (flag.is_some() || m.is_none());
+        // Several targets struck by one blow are one blow: the rest say so,
+        // and say only what differs.
+        let mut tail = String::new();
+        match (&m, &by) {
+            _ if same_frame && !detail => {}
+            (Some(m), _) if uncertain && thrown => tail += &format!(" after the {}", m.name),
+            (Some(m), _) if uncertain => tail += &format!(" during the {}", m.name),
+            _ if uncertain => {}
+            (Some(m), Some(g)) if thrown => {
+                tail += &format!(
+                    " with what the {} threw, {} after it began",
+                    m.name,
+                    sec(t.saturating_sub(g.began))
+                )
+            }
+            (Some(m), _) => tail += &format!(" with the {}", m.name),
+            _ => tail += " with something thrown earlier",
         }
         // A target that broke from outside the move is said so plainly in the
         // lead, with the gap and the cause (the default form only).
@@ -2068,7 +2076,11 @@ impl<'a> Narrator<'a> {
         } else if same_frame && !detail {
             format!("In the same frame, {} too", sb.label())
         } else {
-            let strike = format!("they struck {}", sb.label());
+            let strike = if uncertain {
+                format!("{} took damage", sb.label())
+            } else {
+                format!("they struck {}", sb.label())
+            };
             let since = prev_blow.map(|p| t.saturating_sub(p));
             match (&flag, since) {
                 (_, Some(d)) if !detail && d <= TICK_HZ / 2 => {

@@ -644,6 +644,14 @@ struct Asked {
     dev: bool,
 }
 
+impl Asked {
+    fn starts_story(&self, opts: &Options) -> bool {
+        !self.again
+            && (self.open == Some(Pick::Play) || self.character.is_some())
+            && opts.value("--camp-save").is_none()
+    }
+}
+
 #[allow(clippy::too_many_arguments)] // a Bevy system: its arguments are its resources
 pub fn draw(
     mut contexts: EguiContexts,
@@ -693,6 +701,9 @@ pub fn draw(
         return;
     }
     let Some(screen) = front.screen() else {
+        if crate::story::active(&sim) && !opening.held() {
+            crate::story::dialogue(ctx, sim.cur.frame);
+        }
         if !front.said.is_empty() {
             front.said.clear();
             platform::log("menu: closed");
@@ -802,7 +813,13 @@ pub fn draw(
         asked.open.map(settings_for)
     };
     if let Some(opts) = opened {
-        crate::open(&mut sim, &mut look, &opts);
+        // Begin Story with the recorded hunt. Remember the playable pit
+        // as the restart so the player never has to repeat the film.
+        if asked.starts_story(&opts) {
+            crate::story::begin(&mut sim, &mut look);
+        } else {
+            crate::open(&mut sim, &mut look, &opts);
+        }
         front.enter(opts);
     }
     if asked.room {
@@ -1521,6 +1538,37 @@ mod tests {
             playing,
             ..Front::default()
         }
+    }
+
+    #[test]
+    fn only_a_guest_or_recruit_starts_the_recording() {
+        let mut opts = settings_for(Pick::Play);
+        let guest = Asked {
+            open: Some(Pick::Play),
+            ..Default::default()
+        };
+        let recruit = Asked {
+            character: Some(0),
+            ..Default::default()
+        };
+        assert!(guest.starts_story(&opts));
+        assert!(recruit.starts_story(&opts));
+        assert!(
+            !Asked {
+                again: true,
+                ..Default::default()
+            }
+            .starts_story(&opts)
+        );
+        assert!(
+            !Asked {
+                open: Some(Pick::Valley),
+                ..Default::default()
+            }
+            .starts_story(&opts)
+        );
+        opts.set("camp-save", "saved");
+        assert!(!recruit.starts_story(&opts));
     }
 
     /// Back is always up one, and the landing is the top.

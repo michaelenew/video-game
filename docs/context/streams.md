@@ -1,5 +1,7 @@
 # Work streams: who holds what, and its state
 
+[Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
+
 The local integration branch is `codex/first-hour`. It starts at the coordinator's
 `eff566966` and brings together the following work after main's PR #255.
 Use the branch records below for details. The next milestone is a playable trip from
@@ -15,6 +17,10 @@ the waterfall to the first hunt, with agents exercising it before the human play
 | [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | Exercise the journey to training and hunting. Check persistence separately. |
 | [Morph](../world/systems/morph-in-play.md) | Third visual pass and camera pull-in request | Verify the actual zoom and investigate the missing fifth meal. |
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Two identical `tell first-hour` runs saw the first charge at 14 m, approach frame 1872. Compare against human play. The run starts at the summit. |
+
+## Parallel work
+
+- [Opening scene](first-hour/intro-scene.md) on `codex/bowl-intro` takes the attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story now plays the recording on this branch. Verify on screen before merging. Space goes straight to the Recruit.
 
 ## After the gameplay handoff
 

@@ -58,6 +58,10 @@ const NOT_GAMEPLAY: &[&str] = &[
 /// against the wall jump on the bench and judged by `tests/heights.rs`
 /// kicking across them.
 const LEVEL_DATA: &[&str] = &[
+    // **The intro's scene** (`scene.rs`, `docs/world/intro/script.md`): where
+    // each hunter marches and stands, and how long a cue may wait. It drives
+    // inputs and tunes nothing; judged by `tests/scene.rs`.
+    "scene.rs",
     // **The Underfall's jump course up the fall** (`underfall/course.rs`,
     // `docs/world/course8/README.md`): where each stone stands, how far a
     // gap is, how high a bobbing one travels -- the plan's knobs in level

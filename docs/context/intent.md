@@ -106,6 +106,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 5. The first hour (see [first-hour](first-hour.md) for state)
 
+- **Opening exchange** The owner wants the tail to fight back before capture. See the [ruling and rehearsal](first-hour/intro-scene.md#before-the-pin). **Opening film (2026-12-28)** “The rule for the cutscene is that it should be a recording of a real fight. Not every move and detail must be set, but it must be a real monster and real abilities we intend to build, and we should build the parts of them we need to use in the cutscene. That includes the real creature, its burrowing, all the mid high level abilities used, and so on”. See [fight and outstanding mechanics](first-hour/intro-scene.md).
 - **THE OBJECTIVE (2026-12-27): "We need the first hour of gameplay complete and tight, that is our objective right
   now, and everything including and after the 'recruit...' is the first hour of gameplay."** The earlier pause covered only
   the intro scene, "as in everything before 'recruit, you're alive. Good'". "The class choice is after that, as is
@@ -201,6 +202,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 7. How the fleet is run (see [operations](operations.md))
 
+- **Parallel work (2026-12-28)** The owner asked, “Let's get two of this kind of session going in parallel. You decide how you'll coordinate and what the other session should start on”. “Make sure all the game design work from the Index is on gameplay threads. Make sure you're making good use of prose to judge and refine the opening cutscene” See [streams](streams.md) for the division of work.
 - **Codex handoff (2026-12-28)**: the owner asks for progressively smaller models, “targeting 10x less token usage each level down.” “Make sure changes are exercised (used) by agents to verify their correctness, including the prose harness and building any new needed tools on the harness.” Review pictures alongside the runs. The owner authorizes merging this work to main as it passes review.
 - Leads steer and workers implement, explore and verify. The coordinator makes “reasonable conservative decisions”, says so, and the owner may overrule.
 - **Usage:** stop at 90% of the five-hour window and 98% of the week; read the meter only on turns

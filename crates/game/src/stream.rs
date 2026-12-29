@@ -508,7 +508,9 @@ pub fn stream(
     // on the map it came from, so none of it says anything about this one.
     // The cover goes up again, and the first view waits for the camera to
     // have been driven to where this one starts.
-    let line = w.heave.line;
+    // Broken cuts lower-land tiles only. The upper back uses its own rings
+    // above the pit. Do not cut the lake below it or reload on impact.
+    let line = if w.heave.upper() { 0 } else { w.heave.line };
     let map = (std::ptr::from_ref(atlas) as usize, line);
     if st.map != Some(map) {
         let another = st.map.is_some();

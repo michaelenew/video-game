@@ -31,9 +31,25 @@ const shot = async (name) => { await hand.frames(3); await hand.shot(`${prefix}-
 const look = async (name) => { if (process.env.FRONT_ALL === '1') await shot(name); };
 await hand.sees('Story');
 await shot('1-main');
-const leave = async (n, name) => {
+// Collect transitions before pressing. A fast browser can start the tape
+// before the hand has finished reporting the click.
+const story = [];
+page.on('console', m => {
+  const line = m.text();
+  if (line.startsWith('story: ')) story.push(line);
+  if (line.startsWith('Opening replay diverged') || line.includes('recording is incompatible')) errors.push(line);
+});
+const leave = async (n, name, opening = false) => {
   // Into the game: no menu, and it has drawn a while.
   await hand.closed();
+  if (opening) {
+    if (story.shift() !== 'story: recording started') errors.push(`${name}: missing recording`);
+    await hand.frames(4);
+    await look(`${n}-opening`);
+    await page.keyboard.press('Space');
+    await hand.frames(6);
+    if (story.shift() !== 'story: recruit and companion ready') errors.push(`${name}: skip did not open a Recruit with a morph`);
+  }
   await page.waitForTimeout(6_000);
   await hand.settle(`${name}'s first frame`);
   await shot(`${n}-${name}`);
@@ -49,7 +65,7 @@ const leave = async (n, name) => {
   console.log(`  back at the main menu: the browser holds ${resident()} MB`);
 };
 await hand.press('Story');
-await leave(2, 'story');
+await leave(2, 'story', true);
 await look('2-main-again');
 await hand.press('Hunt');
 await hand.sees('Hunt the Ridgeback');
@@ -79,7 +95,7 @@ if (process.env.FRONT_CHARACTERS === '1') {
     await hand.press(sign);
     await shot(`${n}-preview`);
     await hand.press('Keep and play');
-    await leave(n, name);
+    await leave(n, name, true);
   }
   await page.reload({ waitUntil: 'load', timeout: 120_000 });
   await hand.press('Characters');
@@ -87,7 +103,7 @@ if (process.env.FRONT_CHARACTERS === '1') {
   await hand.sees('Sol');
   await shot('12-reloaded');
   await hand.press('River');
-  await leave(13, 'selected');
+  await leave(13, 'selected', true);
 }
 await browser.close();
 pictures(`${prefix}-*.png`);

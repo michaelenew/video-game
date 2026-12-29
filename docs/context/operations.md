@@ -7,6 +7,8 @@ Testers who have never seen the repository play the game through a text interfac
 
 Deeper page: [branches and fleet logs](operations/branches.md). The machinery itself is in [engine](engine.md).
 
+- [Record the eight-seat opening rehearsal](../world/intro/scene/README.md) with `SCENE_TAPE="$PWD/opening.replay" cargo test --release -p sim --test scene -- --nocapture`. The replay checks each frame and can be watched with `--replay opening.replay`.
+
 ## Before you push, and before main
 
 1. `./scripts/cargo.sh fmt --all`, then `./scripts/gate.sh` (last line PASS or FAIL). That is format, every test, versus pins, lint, the browser type-check, frame budgets. The workspace has no warnings and the gate fails on one (`CARGO_BUILD_WARNINGS=deny`). The compiler is pinned (`rust-toolchain.toml`, 1.100.1, the version the cloud containers ship), because the gate fails on any warning and a newer stable brings lints an older one does not (2026-12-28: 1.101 saw two that 1.100 passed). To move it: a deliberate commit that changes `channel`, fixes what the new clippy says, and passes the gate; a machine with another version downloads the pinned one once (about 0.7 GB).

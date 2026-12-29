@@ -1,5 +1,7 @@
 # Roadmap: what is planned and not built
 
+[Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
+
 What comes next, what is owed, what waits on the owner, and what must not be started. The near goal
 is the owner's: "an hour of gameplay that I want to play and find compelling" (2026-12-23). The
 planned first hour is only partly joined up, and nothing is planned yet for what follows the first

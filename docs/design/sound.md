@@ -200,3 +200,21 @@ spectrograms and by the tests that measure it. The first things to listen for:
 5. **Volume and fall-off**: a dozen metres from the fight should still be
    loud, forty should not be silent.
 6. The **three creatures** above, in that order.
+
+**The quarry's tail has a voice of its own** (2026-12-26), since it is heard
+more than seen from behind. Each warning of its is a `Strain`, exactly as
+long as the warning, and which blow it is can be told in the first third,
+because each wants its own answer (`patch::Hauls`): **the roll** (step to the
+side it leaves) is the lowest and longest, a grinding turn with plates
+ratcheting in even clicks that quicken; **the slam**, and a beat on the run
+(get off the line), a strained groan drawn upward with few creaks, a held
+breath, then the air of it falling; **the sweep** (jump, or get out of reach) a
+short dry scrape drawn back, the brightest and thinnest. A test holds their
+centroids over that first third 1.7 times apart. The crossing of a roll and every landing are a `Tumble`, the earth
+and then the plates, heaviest for the roll. Running through the ground it lays
+`Plough` pieces end to end, as a wall slide lays its scrape, louder and
+brighter with its speed; it bursts out after a rumble as long as the ground
+works, and a plate cracking or coming off is heard at that plate. All of it is
+read in `cue::quarry_tail` from the move and the frame of it.
+`docs/world/creatures/quarry/` has the sheet's two rows and a WAV of a roll and
+of a run as the cues mix them (made by the sheet).

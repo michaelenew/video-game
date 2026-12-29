@@ -423,6 +423,9 @@ pub fn dress(
             lights: &mut lights,
         };
         let o = sim.cur.map_origin();
+        if sim.cur.roof_intact() || sim.cur.heave.line == sim::heave::BODY_LINE {
+            crate::bowl_holes::grow_back(&mut commands, &mut meshes, &mut materials, Scenery);
+        }
         crate::bowl_holes::spawn(
             &mut commands,
             &mut meshes,

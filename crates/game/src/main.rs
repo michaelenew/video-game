@@ -131,6 +131,7 @@ mod splats;
 mod squeeze;
 mod still;
 mod storey;
+mod story;
 mod stream;
 mod swing;
 mod targets;
@@ -320,6 +321,16 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // the way here (`--picked`, the front screen's Versus). A room's link
     // does not carry it, so friends are asked.
     let drafting = drafts() && !opts.flag("--picked");
+    // `--scene [luck]` / `?scene[=luck]`: the intro's fight playing itself,
+    // every seat pressed by `sim::scene`'s players. This is an explicit
+    // developer entry; the front door's Story choice keeps its normal start.
+    if opts.flag("--scene") {
+        if opts.value("--scene") == Some("bowl") {
+            return World::bowl_intro(sim::scene::SHOWN);
+        }
+        let luck = opts.value("--scene").and_then(|n| n.parse().ok());
+        return World::intro_scene(luck.unwrap_or(sim::scene::SHOWN));
+    }
     // `--cart`: a shut cart a few metres ahead of player one (`sim::cart`), on
     // the lab's long open floor unless somewhere else was asked for.
     if opts.flag("--cart") && !opts.flag("--quarry") {
@@ -649,6 +660,10 @@ fn assemble(app: &mut App) {
         .add_plugins(course_signs::CourseSignsPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
+        .add_systems(
+            Update,
+            (bowl_holes::show_roof, bowl_holes::lift_back).after(tick_sim),
+        )
         .add_plugins(earth::EarthPlugin)
         .add_plugins(heavedust::HeaveDustPlugin)
         .add_plugins(opening::OpeningPlugin)
@@ -942,7 +957,10 @@ fn assemble(app: &mut App) {
 fn window() -> Window {
     Window {
         title: "Arena — prototype".into(),
-        resolution: (1280.0_f32, 760.0_f32).into(),
+        resolution: match platform::env_parsed::<u32>("SHOT_WIDTH") {
+            Some(w @ 320..=3840) => (w as f32, (w * 9 / 16) as f32).into(),
+            _ => (1280.0_f32, 760.0_f32).into(),
+        },
         #[cfg(target_arch = "wasm32")]
         canvas: Some("#arena".into()),
         #[cfg(target_arch = "wasm32")]
@@ -1055,6 +1073,7 @@ pub struct Sim {
 
 /// A tape on its way through the game. See [`Sim::playing`].
 struct Playback {
+    story: bool,
     tape: sim::replay::Tape,
     /// The next frame to play.
     at: usize,
@@ -1280,7 +1299,11 @@ impl Default for Sim {
                         tape.start.to_line()
                     ));
                     w = start;
-                    Some(Playback { tape, at: 0 })
+                    Some(Playback {
+                        tape,
+                        at: 0,
+                        story: false,
+                    })
                 }
                 Err(e) => {
                     platform::log(&format!("not replaying {path}: {e}"));
@@ -1361,17 +1384,27 @@ fn kept_for(opts: &platform::Options, w: &World) -> Option<tend::Kept> {
 /// tape with it -- and nothing of it is carried into the next. A match is
 /// not opened by this but by meeting ([`online::create`]).
 pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
-    if sim.driver.room().is_some() || sim.driver.online() {
-        online::leave(sim);
-    }
-    let dummy = starting_dummy(opts);
     let saved = opts
         .value("--camp-save")
         .and_then(|s| sim::replay::Start::parse(s).ok())
         .filter(|start| matches!(start.scene, Some(sim::replay::Scene::Harrow(_))));
     let w = saved
-        .map_or_else(|| start_world(opts, dummy), |s| s.world())
+        .map_or_else(|| start_world(opts, starting_dummy(opts)), |s| s.world())
         .developer(dev_mode());
+    open_world(sim, look, opts, w);
+    if let Some(start) = saved {
+        sim.tape.start = sim::replay::Start {
+            dev: sim.cur.dev,
+            ..start
+        };
+    }
+}
+
+fn open_world(sim: &mut Sim, look: &mut Look, opts: &platform::Options, w: World) {
+    if sim.driver.room().is_some() || sim.driver.online() {
+        online::leave(sim);
+    }
+    let dummy = starting_dummy(opts);
     sim.prev = w.clone();
     sim.clock = TickClock::new();
     sim.paused = false;
@@ -1392,12 +1425,6 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
     sim.travel = sim::input::Travel::NONE;
     sim.tunes = palette::Moved::default();
     sim.tape = sim::replay::Tape::begin(&w, build());
-    if let Some(start) = saved {
-        sim.tape.start = sim::replay::Start {
-            dev: w.dev,
-            ..start
-        };
-    }
     sim.playing = None;
     sim.round_saved = false;
     sim.opened = sim.opened.wrapping_add(1);
@@ -2831,11 +2858,15 @@ struct Scripted(
     hunt::Hunter,
     Option<hunt::quarry::QuarryPlan>,
     Vec<hunt::quarry::QuarryPlan>,
+    /// `--scene`'s eight players. Its inputs are local renderer-side state;
+    /// the simulation still receives ordinary input bytes for every seat.
+    Option<sim::scene::Crew>,
 );
 
 impl Default for Scripted {
     fn default() -> Self {
-        Scripted(hunt::Hunter::new(0), None, Vec::new())
+        let scene = platform::flag("--scene").then(sim::scene::Crew::new);
+        Scripted(hunt::Hunter::new(0), None, Vec::new(), scene)
     }
 }
 
@@ -2867,6 +2898,34 @@ fn slow_motion(clock: &mut TickClock, slow: u32) -> u32 {
     u32::from(k == 0)
 }
 
+fn parse_track(data: &str) -> Option<Vec<(Vec3, Vec3)>> {
+    data.lines()
+        .map(|line| {
+            let mut numbers = line
+                .split_whitespace()
+                .map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()));
+            let eye = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
+            let at = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
+            (numbers.next().is_none() && eye.distance_squared(at) > 0.0001).then_some((eye, at))
+        })
+        .collect()
+}
+
+/// One eye and target per simulation tick, starting at frame zero.
+/// Read only by the renderer, so the same camera can frame two replays.
+fn tracked_eye(frame: u32) -> Option<(Vec3, Vec3)> {
+    type Track = Vec<(Vec3, Vec3)>;
+    static TRACK: std::sync::OnceLock<Option<Track>> = std::sync::OnceLock::new();
+    let track = TRACK
+        .get_or_init(|| {
+            let path = platform::env("SHOT_TRACK")?;
+            let data = platform::load_replay(&path)?;
+            parse_track(&data)
+        })
+        .as_ref()?;
+    track.get(frame as usize).copied()
+}
+
 /// `SHOT_EYE=x,y,z,tx,ty,tz` puts the camera at (x, y, z) looking at
 /// (tx, ty, tz), in metres in the place the world is in, whatever the
 /// fighter is doing: a capture of something no fighter's camera frames,
@@ -2886,12 +2945,29 @@ fn shot_eye() -> Option<(Vec3, Vec3)> {
 
 /// `SHOT_BARE=1` hides every piece of the HUD: a screenshot of the place
 /// and the people in it, nothing laid over them.
-fn shot_bare(mut ui: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>) {
-    if platform::env("SHOT_BARE").is_none() {
+fn shot_bare(
+    sim: Res<Sim>,
+    mut ui: Query<(Entity, &mut Visibility, &mut Node, Has<opening::Cover>), Without<ChildOf>>,
+    mut hidden: Local<std::collections::HashMap<Entity, Display>>,
+) {
+    let bare = platform::env("SHOT_BARE").is_some();
+    if !bare && !story::active(&sim) {
+        for (e, display) in hidden.drain() {
+            if let Ok((_, _, mut node, _)) = ui.get_mut(e) {
+                node.display = display;
+            }
+        }
         return;
     }
-    for mut v in &mut ui {
-        *v = Visibility::Hidden;
+    for (e, mut v, mut node, cover) in &mut ui {
+        if bare {
+            *v = Visibility::Hidden;
+        } else if cover {
+            continue;
+        } else {
+            hidden.entry(e).or_insert(node.display);
+        }
+        node.display = Display::None;
     }
 }
 
@@ -8887,6 +8963,10 @@ fn tick_sim(
     mut coach: ResMut<tutorial::Coach>,
     opening: Res<opening::Hold>,
 ) {
+    if story::active(&sim) && !sim.held && !opening.held() && keys.just_pressed(KeyCode::Space) {
+        story::enter_pit(&mut sim, &mut look);
+        return;
+    }
     tow_for_a_picture(&mut sim);
     // A hall follows the class you are playing (`tutorial::steer`).
     tutorial::steer(&mut sim, &mut coach);
@@ -9263,7 +9343,38 @@ fn tick_sim(
         } else {
             sim.clock.advance(time.delta_secs())
         };
+        // For an insert, run the normal replay loop in batches. Leave a
+        // pre-roll interval for poses and trails before the first saved frame.
+        let ticks = if ticks > 0 && sim.playing.is_some() && platform::env("SHOT_REC").is_some() {
+            let until = platform::env_parsed::<u32>("SHOT_PREROLL").unwrap_or_default();
+            let left = until.saturating_sub(sim.cur.frame);
+            let available = sim
+                .playing
+                .as_ref()
+                .map_or(0, |p| p.tape.len().saturating_sub(p.at));
+            ticks.max(left.min(120).min(available as u32))
+        } else {
+            ticks
+        };
         for _ in 0..ticks {
+            // Story plays the complete recording. A separate --replay
+            // remains inspectable and never changes to the playable pit.
+            if let Some(p) = sim.playing.as_ref()
+                && p.story
+                && p.at == p.tape.len()
+            {
+                if !sim.cur.into_the_pit() || p.tape.matched(&sim.cur) != Some(true) {
+                    platform::log("Opening replay diverged. Loading a fresh Recruit.");
+                }
+                story::enter_pit(&mut sim, &mut look);
+                return;
+            }
+            // Live rehearsal has no recorded end. Require the physical drop.
+            if scripted.3.is_some() && sim.playing.is_none() && sim.cur.into_the_pit() {
+                scripted.3 = None;
+                open(&mut sim, &mut look, &front::settings_for(front::Pick::Play));
+                return;
+            }
             if sim.stop_at.is_some_and(|n| sim.cur.frame >= n) {
                 sim.paused = true;
                 // `SHOT_ALPHA=a` draws the stopped frame `a` of the way on
@@ -9295,6 +9406,21 @@ fn tick_sim(
             let crew = demo_mode()
                 .then(|| crew_hands(&mut scripted.2, &sim.cur))
                 .flatten();
+            // Leaving the opening through the front door can load Story or
+            // another mode in the same process. Its world has no cart, so
+            // retire this developer script instead of letting it commandeer
+            // the next game.
+            if !sim.cur.cart.there {
+                scripted.3 = None;
+            }
+            // `--scene`: sample all seats from the same pre-frame world. A
+            // restart begins the scene script again at its first input.
+            let scene_hands = scripted.3.as_mut().map(|crew| {
+                if sim.cur.frame == 0 {
+                    *crew = sim::scene::Crew::new();
+                }
+                crew.inputs(&sim.cur)
+            });
             let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
             let scripted =
                 shot_duel(&mut sparring.1, &sim.cur, time.elapsed().as_nanos() as u32).or(scripted);
@@ -9362,6 +9488,14 @@ fn tick_sim(
                 }
                 quarry::follow(&mut look, pair[0], &sim.cur);
             }
+            // The opening script has first say over live and demo inputs;
+            // replay playback below it remains authoritative. Pause/menu
+            // stops this tick loop, so the scene cannot keep advancing behind
+            // its menu.
+            if let Some(hands) = scene_hands {
+                pair = hands;
+                look.follow(pair[0]);
+            }
             // **One keyboard readies both seats**: player two, or the dummy,
             // is in this room, and a dummy cannot press Enter.
             if asked == sim::input::Travel::ready(0) && pair[1].travel == sim::input::Travel::NONE {
@@ -9394,6 +9528,19 @@ fn tick_sim(
                 for change in changes {
                     change.apply(&mut sim.cur);
                 }
+            }
+            // Camera direction never changes a recorded input or a live press.
+            let opening = sim
+                .playing
+                .as_ref()
+                .map_or(scene_hands.is_some(), |playback| {
+                    matches!(
+                        playback.tape.start.scene,
+                        Some(sim::replay::Scene::Opening(_))
+                    )
+                });
+            if opening {
+                look.follow(view::rehearsal::recruit_look(&sim.cur, pair[0]));
             }
             // Remembered before the tick, so one press of `[` lands on the
             // frame you were just looking at. Split out of the field access
@@ -9950,7 +10097,7 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     if let Some(input) = shot_press(w) {
         return input;
     }
-    let Scripted(hunter, tail, _) = scripted;
+    let Scripted(hunter, tail, ..) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
         // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
@@ -10831,6 +10978,13 @@ fn drive_camera(
                 }
             }
         }
+        if let Some((eye, at)) = view::rehearsal::cart_shot(&sim.cur) {
+            tf.translation = fx3(eye);
+            tf.look_at(fx3(at), Vec3::Y);
+            inside.0 = 0.0;
+            boom.eye = tf.translation;
+            boom.to = fx3(at);
+        }
         // A close look at somebody (F6): round them, and nobody faded.
         let seat = inspect.seat.unwrap_or(me).min(MAX_PLAYERS - 1);
         if let Some((eye, at)) = inspect.frame(frame.players[seat].pos) {
@@ -10873,6 +11027,13 @@ fn drive_camera(
         if let Some((eye, at)) = shot_eye().or_else(|| cart::shot_eye(&sim)) {
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
+        }
+        if let Some((eye, at)) = tracked_eye(sim.cur.frame).or_else(|| story::eye(&sim)) {
+            tf.translation = eye;
+            tf.look_at(at, Vec3::Y);
+            inside.0 = 0.0;
+            boom.eye = eye;
+            boom.to = at;
         }
         if settings.is_changed() {
             if let Projection::Perspective(p) = projection.as_mut() {
@@ -10961,6 +11122,25 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn opening_rehearsal_uses_the_requested_tail_seed() {
+        let bowl = super::platform::Options::from_query("scene=bowl");
+        assert!(!super::front::lands(&bowl));
+        assert_eq!(
+            super::start_world(&bowl, super::Dummy::Idle).checksum(),
+            sim::World::bowl_intro(sim::scene::SHOWN).checksum()
+        );
+        for (query, expected) in [("scene", sim::scene::SHOWN), ("scene=7", 7)] {
+            let opts = super::platform::Options::from_query(query);
+            assert!(!super::front::lands(&opts));
+            let live = super::start_world(&opts, super::Dummy::Idle);
+            assert_eq!(
+                live.checksum(),
+                sim::World::intro_scene(expected).checksum()
+            );
+        }
+    }
+
     /// **A menu opens what a link opens** (`open`): the recruit's Underfall
     /// from a town that was never asked for it, then a hunt with nothing of
     /// the recruit's left over, then the recruit's again from its first frame.

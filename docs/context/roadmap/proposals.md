@@ -11,7 +11,7 @@ struck through, so states below come from later logs.
 | --- | --- |
 | Bred creatures pop in and out, take no damage, too crowded | Partly mended ("nothing pops in", 2026-12-23); not confirmed by the owner. |
 | The morph should come close when safe, hide when not, react to any trophy | Partly (close and hiding, a meal that shows, 2026-12-23); not confirmed. |
-| Caravan wreck nearer the start; opening cutscene | Cutscene PAUSED; whether the pit's layout answers the wreck request is not verified. |
+| Caravan wreck nearer the start; opening cutscene | [Opening rehearsal](../first-hour/intro-scene.md) in progress, whether the pit's layout answers the wreck request is not verified. |
 | A cave made by a water and dripstone simulation, reusable | OWED. Roof geology is tables, not a simulation. |
 | Stalagmites and boulders as the way up the waterfall | Not verified against the climb as built. |
 | Rules of magic in the world itself (floating rocks that fade, jets of air, light paired with dark) | OWED. [magic](../../world/creatures/magic/design.md) covers animals. |
