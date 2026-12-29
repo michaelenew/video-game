@@ -1,5 +1,7 @@
 # Code map: command-line flags, `SHOT_*` and other variables, developer keys
 
+[Owner direction, 2026-12-29](../../principles.md) — The unformed morph waits in the wreck. Older descriptions of a starting follower describe superseded behaviour.
+
 Back to [game.md](../game.md). The full wording is `crates/manual/src/lib.rs` (`SECTIONS`), printed by
 `cargo run -p game -- --help` or `cargo run -p manual`. In a browser every flag is the query string
 (`?dev`, `?p1=champion`), and every variable may be spelled there too (`?shot_frame=200`) or as a flag

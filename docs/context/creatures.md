@@ -1,5 +1,7 @@
 # Creatures: animals, monsters and everything that makes them
 
+[Owner direction, 2026-12-29](principles.md) — The unformed morph waits in the wreck. Older descriptions of a starting follower describe superseded behaviour.
+
 There is a working **creature generator**: genomes in, bodies, moves, brains, homes and boxes out, baked to a table of
 66 rows that is stocked in the Underfall (33 kinds) and the Great Wood (31). On top of it are a flesh pass (24 rows),
 grown skins (9 kinds), an ecology, and magic schools (stone is the only one with its own attacks and drawing).

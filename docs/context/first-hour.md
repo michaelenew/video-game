@@ -1,5 +1,7 @@
 # The first hour: what a new player meets, and what the screen tells them
 
+[Owner direction, 2026-12-29](principles.md) — The unformed morph waits in the wreck. Older descriptions of a starting follower describe superseded behaviour.
+
 The goal is one hour of play the owner finds compelling. The order now: climb out of the pit, choose a class
 at the top, arrive at a camp under a city wall, run timed target courses, then one small hunt. The playable
 summit choice leads to Harrowgate with optional training and a live first hunt.

@@ -1,5 +1,9 @@
 # Context index: start here
 
+**Every agent starts with [standing principles](principles.md).** Maintain this Index and
+commit every important fact and direction with its scope. Read the rules on showing
+before telling, contextual prompts, the wreck, combat roles and real class advancement.
+
 This is the index for whoever coordinates this project, and for any lead. The project is too large
 to hold in one head: by the end of 2026 it was more than half a million lines. So this index holds
 **one line and a pointer** for each thing, and each page under it does the same one level down.

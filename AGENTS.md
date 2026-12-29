@@ -1,0 +1,16 @@
+# Every agent maintains this repository’s memory
+
+**Read the [Index](docs/context/README.md) and [standing principles](docs/context/principles.md)
+before investigating, planning, editing or delegating.** Follow the
+[project instructions](CLAUDE.md) and the [maintenance procedure](docs/context/MAINTAINING.md).
+This applies to coordinators, leads, workers and reviewers, across sessions and models.
+
+Record every important fact, direction, decision and principle in the repository. Say where
+it applies and link it from the Index. Commit the documentation with the work. A direction
+without code still deserves a commit. Never leave the only copy in chat, a handoff or a task.
+Correct stale guidance as you find it. Run `python3 scripts/check-context.py` and follow the
+links as a fresh reader before handing off.
+
+Show by default. Use contextual text only for information the game cannot reasonably show.
+The Recruit is a class. Use the advancement system for progression. Read the scoped examples
+and review checks in the standing principles before changing player-facing behaviour.

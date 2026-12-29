@@ -12,6 +12,8 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 1. How we build (method)
 
+- **2026-12-29, owner.** [Standing principles and exact words](principles.md) govern repository memory, contextual text, the wreck, combat roles and class progression.
+
 - **Build the thing that builds the thing.** "We write a generator for creatures. We will do the
   same for places, leaning on the lessons of the underfall. If the generated creature isn't good
   enough for a first fight, we improve the generator." (2026-12-27; first said 2026-12-17, plan
@@ -38,7 +40,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
   [`docs/world/lures.md`](../world/lures.md).
 - **The smallest GOOD change.** Do what was asked, add nothing unasked (no second system, no rework
   nobody asked for); but "the smallest possible change and the smallest good change are different,
-  and we need good" (2026-12-27). What a player sees is drawn, not a word of text.
+  and we need good" (2026-12-27). Show by default. Apply the [contextual text rule](principles.md).
 - **Script first for courses.** "A known fast script around which the targets are placed. No out and
   back." No machine search. See [first hour](first-hour.md).
 - **No part is complete until it is performant.** Plan §7f; budgets in [engine](engine.md).
