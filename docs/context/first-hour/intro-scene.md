@@ -19,9 +19,15 @@ from zero. These are simulation sight checks. Rendered occlusion and comprehensi
 
 ## The Story button
 
-On `codex/bowl-intro`, a fresh Story selection plays the [saved inputs](../../world/intro/scene/bowl.replay), shot track and subtitles in the game. Space skips to the existing Recruit with camp and morph. Direct `?novice&morph` and a restart still begin there. Start incompatibility or end divergence logs a warning and opens the normal pit. Review `crates/game/src/story.rs` and the offline tick loop when changing the handoff. Check it with the game test `the_recording_ends_at_the_playable_cut` and on screen before merging.
+On `codex/column-intro`, a fresh Story selection plays the [march](../../world/intro/scene/column.replay) then the [fight](../../world/intro/scene/bowl.replay) with a shot track and subtitles for each. Space skips to the existing Recruit with camp and morph. Direct `?novice&morph` and a restart still begin there. Start incompatibility or end divergence logs a warning and opens the normal pit. Review `crates/game/src/story.rs` and the offline tick loop when changing the handoff. Check it with the game test `the_recording_ends_at_the_playable_cut` and on screen before merging.
 
-The second track changes the roll, Bear, harpoons, cut and fall. Sight probes at ticks 592, 1047, 1242, 2621 and 3500 now see Maren, Dace, both gunners, the first axe hand and the Recruit respectively. Drum centres remain occluded in the probe. Angles alone do not prove the action reads.
+The second track changes the roll, Bear, harpoons, cut and fall. Sight probes at ticks 592, 1047, 1242, 2669 and 3500 now see Maren, Dace, both gunners, the first axe hand and the Recruit respectively. Drum centres remain occluded in the probe. Angles alone do not prove the action reads.
+
+## Approach
+
+Scene 1 uses the actual sledge and two hauling lines. The other hunters follow at its pace, starting the Recruit behind the cart. Follow the [authored route](../../../crates/sim/src/scene/column.rs) through the bends on TRAIL. At the last bend the haulers slow and the Recruit comes forward on foot. The take ends only after both arrive. It lasts 3069 frames (51.15 seconds). The cart centre finishes 32 cm from its attack start and the Recruit 1.8 m away. The two takes cut between camera angles. The crew face and spacing differ slightly and the cart changes heading at the cut. The tail is present only in the attack take.
+
+Both tapes must replay with matching checksums. The column has its own replay marker (`scene=column`), camera and dialogue. The test in `crates/sim/tests/column.rs` checks that all eight remain alive, both haulers stay attached, the cart covers 260 metres and both the cart and the Recruit reach the next set of marks within three metres. Keep Pell, the cage, physical tracks under the trees and the full party-count exchange on the remaining list.
 
 ## On the upper map
 
@@ -34,11 +40,13 @@ then run the prose check above with that path. The tape identifies the opening a
 - The intact upper land spans the future breach. A running slam has to land with the striking half over the weak roof before it opens. The ordinary map then supplies the hole, the back lifts ground along BODY, and the tail descends at its swim speed. The two axe hands use ordinary drum inputs from their own positions. After the breach, line tension accounts for the vertical drop.
 - The live rehearsal and menu Story both open the existing Recruit and morph start. The handoff requires both the living Recruit and the cart below the dividing height. Playback stays on the tape through its checksum. Test the released-cart control too.
 
-The shown take opens the roof on frame 2620. The nearer hand cuts on 2621. The other drum stays connected, pulling the cart below the lip on frame 3630 (60.50 s). With Dace helping on the second drum from his position, both lines part and the released cart remains at 191.49 m instead of 158.41 m on that same frame. The simulation test compares both and checks the saved take’s final checksum.
+The shown take opens the roof on frame 2620. Both gunners try once after the back travels 40 m. The nearer hand cuts on 2669. The replay looks ahead for the press to raise the rope axes, then follows each drum’s actual state for recoil. The other drum stays connected, pulling the cart below the lip on frame 3630 (60.50 s). With Dace helping on the second drum from his position, both lines part and the released cart remains at 191.49 m instead of 158.41 m on that same frame. The simulation test compares both and checks the saved take’s final checksum.
 
 **First directed take.** The [camera plan and dialogue](../../world/intro/scene/README.md#upper-bowl-take) follow the real fight. The Recruit read missed the line parting and left 11.4 s blank after the tail vanished. The new track cuts to the drums and follows the back as the ground lifts. Its rings use the original purple meshes in `introland`, each fitted to the simulation's moving crest and joined to the descending root. The render mesh has no independent hits. Collision is the lifting land. The old lower-land broken-ground renderer must stay off here or it cuts the lake and reloads on impact.
 
-**Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, axe animation, last Bear, water cut and the full approach from camp. The take starts on the final few metres of the march. Check the roof material, streaming, view, sound and first playable input in the game before promoting the branch.
+Dace aims along the cart as its centre falls below 164 m. The Bear appears on frame 3610 with the paw 5.70 m forward and 1.20 m to the side, over the deck. This is a real cast. It does not yet shield anyone from impact. The prose reader now reports repeat casts and the downward speed at the lip.
+
+**Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, hand contact with the axe handles, a gameplay consequence for the last Bear, water cut and the approach from camp to the start of the torn trail. Check the roof material, streaming, view, sound and first playable input in the game before promoting the branch.
 
 ## Documents
 

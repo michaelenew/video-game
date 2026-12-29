@@ -93,6 +93,8 @@ pub enum Scene {
     /// The opening rehearsal. Store the tail's initial random state, since
     /// two command-line seeds can produce the same state at birth.
     Opening(u32),
+    /// The column hauling the cart before the attack.
+    Column,
 }
 
 impl Start {
@@ -111,6 +113,9 @@ impl Start {
             .developer(self.dev);
             w.bred.live[0].brain.rng[0] = luck;
             return w;
+        }
+        if self.scene == Some(Scene::Column) {
+            return crate::scene::column::world().developer(self.dev);
         }
         if self.scene == Some(Scene::Heave) {
             return World::heave_range([self.classes[0], self.classes[1]])
@@ -161,6 +166,7 @@ impl Start {
             dev: w.dev,
             scene: match w.standing_course() {
                 Some(s) if s.number > 0 => Some(Scene::Course(s.number as u8)),
+                _ if crate::scene::column::is(w) => Some(Scene::Column),
                 _ if matches!(w.arena, ArenaId::HIGH_PLANE | ArenaId::UNDERFALL)
                     && w.cart.there
                     && w.players.map(|p| p.class) == crate::scene::CLASSES
@@ -219,6 +225,7 @@ impl Start {
         match self.scene {
             Some(Scene::Harrow(camp)) => out.push_str(&format!(" scene=harrow-{}", camp.encode())),
             Some(Scene::Opening(luck)) => out.push_str(&format!(" scene=opening-{luck}")),
+            Some(Scene::Column) => out.push_str(" scene=column"),
             Some(Scene::Heave) => out.push_str(" scene=heave"),
             Some(Scene::Course(k)) => {
                 out.push_str(" scene=");
@@ -278,6 +285,7 @@ impl Start {
                 "dev" => start.dev = value == "1",
                 "scene" => {
                     start.scene = Some(match value {
+                        "column" => Scene::Column,
                         "heave" => Scene::Heave,
                         name if name.starts_with("harrow-") => {
                             Scene::Harrow(Camp::parse(&name[7..]).ok_or("bad camp")?)

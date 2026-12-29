@@ -48,6 +48,8 @@ pub enum Part {
     Loaded(usize),
     /// A drum of line, which turns as line runs off it.
     Drum(usize),
+    /// A rope axe in the recorded crew's hands, on the drum's side.
+    Axe(usize),
 }
 
 /// A rope outside the cart's own frame, laid in the world.
@@ -301,6 +303,70 @@ fn frame() -> Mesh {
     b.done()
 }
 
+/// A two-handed rope axe, grip at the origin, cutting edge under +x.
+fn rope_axe() -> Mesh {
+    let mut b = Build::new();
+    b.rod(DARK, Vec3::X * (-0.36), Vec3::X * 2.08, 0.11);
+    for x in [-0.32, -0.12, 0.20, 1.70, 1.81] {
+        b.rod(HEMP, Vec3::X * x, Vec3::X * (x + 0.09), 0.16);
+    }
+    b.block(IRON, Vec3::new(1.99, 0.02, 0.), Vec3::new(0.33, 0.36, 0.18));
+    b.block(
+        BRIGHT,
+        Vec3::new(1.99, -0.21, 0.),
+        Vec3::new(0.52, 0.20, 0.11),
+    );
+    b.block(
+        [0.93, 0.95, 1.],
+        Vec3::new(1.99, -0.33, 0.),
+        Vec3::new(0.62, 0.07, 0.06),
+    );
+    b.done()
+}
+
+/// A replay can show the wind-up before an instantaneous crew input.
+/// Use the actual press as contact and the drum state for the recoil.
+/// A fixed-length handle leaves the farther axe hand short of the drum.
+fn axe_pose(sim: &Sim, side: usize) -> Option<Transform> {
+    use sim::input::{CrewWord, Travel};
+    let playback = sim.playing.as_ref()?;
+    let seat = sim::scene::GUNNERS[side];
+    if sim.cur.heave.line != sim::heave::BODY_LINE || sim.cur.cart.lashed & (1 << seat) == 0 {
+        return None;
+    }
+    let word = Travel::crew([CrewWord::CutOne, CrewWord::CutTwo][side]);
+    let from = playback.at.saturating_sub(36);
+    let to = (playback.at + 48).min(playback.tape.frames.len());
+    let press = from
+        + playback
+            .tape
+            .frames
+            .get(from..to)?
+            .iter()
+            .position(|hands| hands[seat].travel == word)?;
+    let time = playback.at as f32 - press as f32 - 1. + sim.clock.alpha();
+    let (x, z) = shape::LASH[seat];
+    let hand = Vec3::new(
+        x.to_f32_for_render() + 0.25,
+        DECK + 1.52,
+        z.to_f32_for_render(),
+    );
+    let to_drum = drum_at(if side == 0 { -1.4 } else { 1.4 }) - hand;
+    let bearing = (-to_drum.z).atan2(to_drum.x);
+    let cut = sim.cur.cart.irons[side].state == IronState::Cut;
+    let lift = if time < 0. {
+        0.6 + 0.9 * ramp(time, -48., -19.) - 1.46 * ramp(time, -19., 0.)
+    } else if cut {
+        0.04 + 0.53 * ramp(time, 0., 12.)
+    } else {
+        0.04 - 0.37 * ramp(time, 0., 8.) + 0.82 * ramp(time, 8., 30.)
+    };
+    Some(
+        Transform::from_translation(hand)
+            .with_rotation(Quat::from_rotation_y(bearing) * Quat::from_rotation_z(lift)),
+    )
+}
+
 fn drum_at(side: f32) -> Vec3 {
     Vec3::new(1.6, DECK + 0.75, side)
 }
@@ -519,6 +585,7 @@ pub fn setup(
     let (arm, beam, fluke) = (meshes.add(arm()), meshes.add(beam()), meshes.add(fluke()));
     let (post, head, bow) = (meshes.add(post()), meshes.add(head()), meshes.add(bow()));
     let string = meshes.add(cord(0.07, LINE));
+    let axe = meshes.add(rope_axe());
     let (drum, dart) = (meshes.add(drum()), meshes.add(iron()));
     let mut children = Vec::new();
     for side in 0..2 {
@@ -533,6 +600,7 @@ pub fn setup(
         children.push(part(&mut commands, head.clone(), Part::Head(side)));
         children.push(part(&mut commands, dart.clone(), Part::Loaded(side)));
         children.push(part(&mut commands, drum.clone(), Part::Drum(side)));
+        children.push(part(&mut commands, axe.clone(), Part::Axe(side)));
     }
     for c in children {
         commands
@@ -704,7 +772,7 @@ fn part(what: Part, s: f32) -> Transform {
         (base, pivot, fwd, up)
     };
     match what {
-        Part::Frame => Transform::default(),
+        Part::Frame | Part::Axe(_) => Transform::default(),
         Part::Drum(side) => Transform::from_translation(drum_at(1.4 * z(side))),
         Part::Loaded(side) => {
             let (_, pivot, fwd, _) = engine(side);
@@ -824,6 +892,15 @@ pub fn place(
     let laid: [Laid; 2] =
         std::array::from_fn(|side| laid_on(&sim.prev.cart, &cart, k, &pose.at, side));
     for (&what, mut tf, mut seen) in &mut parts {
+        if let Part::Axe(side) = what {
+            if let Some(pose) = axe_pose(&sim, side) {
+                *tf = pose;
+                seen.set_if_neq(Visibility::Inherited);
+            } else {
+                seen.set_if_neq(Visibility::Hidden);
+            }
+            continue;
+        }
         if let Part::Loaded(side) = what {
             seen.set_if_neq(if cart.irons[side].state == IronState::Loose {
                 Visibility::Inherited

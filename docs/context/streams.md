@@ -20,7 +20,7 @@ the waterfall to the first hunt, with agents exercising it before the human play
 
 ## Parallel work
 
-- [Opening scene](first-hour/intro-scene.md) on `codex/bowl-intro` takes the attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story now plays the recording on this branch. Verify on screen before merging. Space goes straight to the Recruit.
+- [Opening scene](first-hour/intro-scene.md) on `codex/column-intro` takes the column and the attack to the upper map. Exercise the roof, cable cuts and pit handoff with `?scene=bowl`. Story now plays the recording on this branch. Verify on screen before merging. Space goes straight to the Recruit.
 
 ## After the gameplay handoff
 

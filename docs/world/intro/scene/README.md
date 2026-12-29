@@ -1,5 +1,19 @@
 # The intro's fight, playing itself: where it stands
 
+## The approach
+
+Menu Story plays two recorded takes. The [first](column.replay) follows the company down the old trail. The camera comes down behind the Recruit, follows the exchange between Dace and Maren, then follows the Recruit to the front on foot. The [subtitles](column.srt) use lines from the first scene. Skip either take with Space to start the pit with the Recruit and morph.
+
+Rebuild the march and its track from the repository root with
+
+```sh
+COLUMN_TAPE=/tmp/column.replay cargo test -p sim --release --test column -- --nocapture
+cargo run -p sim --release --example bowl_film -- /tmp/column.replay /tmp/column
+```
+
+For a separate silent capture use `TAKE=column scripts/bowl-capture.sh /path/to/game /tmp/road`.
+Move the replay and track together when updating the bundled take. Both recordings must match their end checksums and the handoff tests.
+
 ## Upper bowl take
 
 Use `--scene bowl` or `?scene=bowl` for the live rehearsal and the playable

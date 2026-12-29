@@ -702,7 +702,7 @@ pub fn draw(
     }
     let Some(screen) = front.screen() else {
         if crate::story::active(&sim) && !opening.held() {
-            crate::story::dialogue(ctx, sim.cur.frame);
+            crate::story::dialogue(ctx, &sim);
         }
         if !front.said.is_empty() {
             front.said.clear();

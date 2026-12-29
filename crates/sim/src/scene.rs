@@ -18,6 +18,8 @@
 //! The places and times here are level data, as an arena's table of boxes is.
 //! What the fight *starts* with is [`World::intro_scene`], and only that.
 
+pub mod column;
+
 use crate::aim;
 use crate::breed::quarry::{self, Doing, Plate, Tail};
 use crate::cart::{FarEnd, IronState};
@@ -64,6 +66,9 @@ pub const REAVER: usize = 3;
 pub const BLOOD: usize = 4;
 pub const MAREN: usize = 5;
 pub const GUNNERS: [usize; 2] = [6, 7];
+
+/// The axe hands' cue: how far along the bowl the crest has travelled.
+pub const CUT_AT: Fx = Fx::from_int(40);
 
 /// **The luck the scene is shown with** (`--scene`): the tail's own dice, one
 /// draw of them that slams first and lies where the crew can work it.
@@ -512,6 +517,8 @@ pub struct Crew {
     /// The tail has got back up or rolled after its first slam.
     exchanged: bool,
     rolled: bool,
+    cut_ordered: bool,
+    last_bear: bool,
 }
 
 impl Crew {
@@ -559,13 +566,28 @@ impl Crew {
         self.volley(w, &mut inputs);
         // The two axe hands try their own drums from where they're lashed.
         // Reach and the iron's actual state decide whether either parts.
-        if w.heave.line == crate::heave::BODY_LINE {
+        // Let them see the crest approach. Each axe hand tries once.
+        if w.heave.line == crate::heave::BODY_LINE && !self.cut_ordered && w.heave.head() >= CUT_AT
+        {
+            self.cut_ordered = true;
             for (k, seat) in GUNNERS.into_iter().enumerate() {
                 let iron = w.cart.irons[k];
                 if matches!(iron.state, IronState::Fast | IronState::Taut) {
                     let cut = [CrewWord::CutOne, CrewWord::CutTwo][k];
                     inputs[seat].travel = Travel::crew(cut);
                 }
+            }
+        }
+        // Dace tries to cover the prow as the cart drops below the
+        // broken ground. His actual cast must start and find a floor.
+        if w.heave.line == crate::heave::BODY_LINE
+            && w.cart.lashed & (1 << DACE) != 0
+            && w.cart.pos.y < Fx::ratio(crate::underfall::bowl::ABOVE, 100).add(Fx::from_int(4))
+        {
+            inputs[DACE] = Input::looking_at(0, w.cart.heading.raw() as u16, 0);
+            if !self.last_bear {
+                inputs[DACE].travel = Travel::ABILITY;
+                self.last_bear = true;
             }
         }
         inputs
