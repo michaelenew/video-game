@@ -7,6 +7,9 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 
 ## Already exists: check here before asking for it
 
+- The [live opening fight](first-hour/intro-scene.md) tracks the first sweep and cuts above the cart for the Vise (`view::rehearsal`).
+  The earlier `introcut.rs` covers stand-ins. The original Look handoff at `1e6404e96` says no live camera code was waiting.
+
 - **Creatures have grown skins**, not only boxes. BUILT. The cast is grown from species tables by
   `crates/game/src/grown.rs` and `contour.rs`; a crossbreed by the same growth
   (`crates/game/src/bred.rs`); nine bred Underfall kinds have a baked skin
@@ -102,7 +105,8 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   the listening list, the parry chime first.
 - `cargo run -p sound --example sheet` renders every sound to WAVs and spectrograms.
   `sound/src/cue.rs` reads the simulation, `patch.rs` makes waveforms, `game/src/sound.rs` only plays.
-- OWED: sound for the quarry's tail (roll, run).
+- [Quarry warnings, roll, plate sounds and run](../design/sound.md) ported from `7abdb71be` and `6078bbbbb`.
+  See `cue::quarry_tail` and the [sound sheet](../world/creatures/quarry/sound_sheet.jpg). Human listening is still owed.
 
 ## Screenshots and films
 

@@ -29,6 +29,7 @@ pub mod math;
 pub mod opening;
 pub mod play;
 pub mod pose;
+pub mod rehearsal;
 pub mod scythe;
 pub mod skeleton;
 pub mod splash;

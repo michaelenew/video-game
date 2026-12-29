@@ -350,6 +350,70 @@ impl World {
         )
     }
 
+    /// **Which socket of the quarry's an iron from engine `k` would reach**,
+    /// laid by `seat` looking `look`, and in how many frames: what a gunner
+    /// judges down the engine before letting go, leading a tail that is moving
+    /// as it is moving. Changes nothing.
+    pub(crate) fn iron_would_bite(
+        &self,
+        k: usize,
+        seat: usize,
+        look: Input,
+    ) -> Option<(usize, u16)> {
+        let ground = self.terrain();
+        let field = stones::gather(&self.players);
+        // The tail as it will be so many frames on, going on with what it is
+        // doing.
+        let ahead = |frames: i32| {
+            let mut pool = self.bred;
+            for l in pool.live.iter_mut().filter(|l| quarry::is(l)) {
+                *l = quarry::foreseen(l, frames);
+            }
+            pool
+        };
+        let mut now = self.scene(&field, &ground);
+        let next = ahead(1);
+        now.bred.pool = Some(&next);
+        let path = aim::iron_path(
+            seat,
+            look,
+            self.cart.at(shape::PIVOTS[k]),
+            shape::MUZZLE,
+            t::cart_iron_range(),
+            t::cart_iron_socket(),
+            &now,
+        );
+        // Flown leg by leg as it will be, since where the iron stands when it
+        // strikes is what says which plate it has struck.
+        let (mut at, way, mut flown) = (path.from, path.dir(), Fx::ZERO);
+        for frame in 1.. {
+            let step = t::cart_iron_speed()
+                .mul(DT)
+                .min(t::cart_iron_range().sub(flown));
+            if step.raw() <= 0 {
+                break;
+            }
+            let leg = aim::Path {
+                from: at,
+                to: at.add(way.scale(step)),
+            };
+            let pool = ahead(frame);
+            let mut then = self.scene(&field, &ground);
+            then.bred.pool = Some(&pool);
+            if let Some(met) = aim::iron_meets(leg, t::cart_iron_girth(), seat as u8, &then) {
+                let Contact::Bred { slot, .. } = met else {
+                    return None;
+                };
+                let l = &pool.live[slot];
+                let n = quarry::is(l)
+                    .then(|| quarry::piece_at(l, leg.from.add(way.scale(met.dist()))))?;
+                return quarry::socket(l, n).map(|_| (n, frame as u16));
+            }
+            (at, flown) = (leg.to, flown.add(step));
+        }
+        None
+    }
+
     fn turn_engine(&mut self, k: usize, inputs: &[Input; MAX_PLAYERS], ground: &Terrain) {
         if self.cart.openness().raw() < Fx::ONE.raw() {
             return;

@@ -320,6 +320,13 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
     // the way here (`--picked`, the front screen's Versus). A room's link
     // does not carry it, so friends are asked.
     let drafting = drafts() && !opts.flag("--picked");
+    // `--scene [luck]` / `?scene[=luck]`: the intro's fight playing itself,
+    // every seat pressed by `sim::scene`'s players. This is an explicit
+    // developer entry; the front door's Story choice keeps its normal start.
+    if opts.flag("--scene") {
+        let luck = opts.value("--scene").and_then(|n| n.parse().ok());
+        return World::intro_scene(luck.unwrap_or(sim::scene::SHOWN));
+    }
     // `--cart`: a shut cart a few metres ahead of player one (`sim::cart`), on
     // the lab's long open floor unless somewhere else was asked for.
     if opts.flag("--cart") && !opts.flag("--quarry") {
@@ -2812,11 +2819,15 @@ struct Scripted(
     hunt::Hunter,
     Option<hunt::quarry::QuarryPlan>,
     Vec<hunt::quarry::QuarryPlan>,
+    /// `--scene`'s eight players. Its inputs are local renderer-side state;
+    /// the simulation still receives ordinary input bytes for every seat.
+    Option<sim::scene::Crew>,
 );
 
 impl Default for Scripted {
     fn default() -> Self {
-        Scripted(hunt::Hunter::new(0), None, Vec::new())
+        let scene = platform::flag("--scene").then(sim::scene::Crew::new);
+        Scripted(hunt::Hunter::new(0), None, Vec::new(), scene)
     }
 }
 
@@ -9273,6 +9284,21 @@ fn tick_sim(
             let crew = demo_mode()
                 .then(|| crew_hands(&mut scripted.2, &sim.cur))
                 .flatten();
+            // Leaving the opening through the front door can load Story or
+            // another mode in the same process. Its world has no cart, so
+            // retire this developer script instead of letting it commandeer
+            // the next game.
+            if !sim.cur.cart.there {
+                scripted.3 = None;
+            }
+            // `--scene`: sample all seats from the same pre-frame world. A
+            // restart begins the scene script again at its first input.
+            let scene_hands = scripted.3.as_mut().map(|crew| {
+                if sim.cur.frame == 0 {
+                    *crew = sim::scene::Crew::new();
+                }
+                crew.inputs(&sim.cur)
+            });
             let scripted = demo_mode().then(|| script(&mut scripted, &sim.cur));
             let scripted =
                 shot_duel(&mut sparring.1, &sim.cur, time.elapsed().as_nanos() as u32).or(scripted);
@@ -9340,6 +9366,14 @@ fn tick_sim(
                 }
                 quarry::follow(&mut look, pair[0], &sim.cur);
             }
+            // The opening script has first say over live and demo inputs;
+            // replay playback below it remains authoritative. Pause/menu
+            // stops this tick loop, so the scene cannot keep advancing behind
+            // its menu.
+            if let Some(hands) = scene_hands {
+                pair = hands;
+                look.follow(pair[0]);
+            }
             // **One keyboard readies both seats**: player two, or the dummy,
             // is in this room, and a dummy cannot press Enter.
             if asked == sim::input::Travel::ready(0) && pair[1].travel == sim::input::Travel::NONE {
@@ -9372,6 +9406,19 @@ fn tick_sim(
                 for change in changes {
                     change.apply(&mut sim.cur);
                 }
+            }
+            // Camera direction never changes a recorded input or a live press.
+            let opening = sim
+                .playing
+                .as_ref()
+                .map_or(scene_hands.is_some(), |playback| {
+                    matches!(
+                        playback.tape.start.scene,
+                        Some(sim::replay::Scene::Opening(_))
+                    )
+                });
+            if opening {
+                look.follow(view::rehearsal::recruit_look(&sim.cur, pair[0]));
             }
             // Remembered before the tick, so one press of `[` lands on the
             // frame you were just looking at. Split out of the field access
@@ -9915,7 +9962,7 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
     if let Some(input) = shot_press(w) {
         return input;
     }
-    let Scripted(hunter, tail, _) = scripted;
+    let Scripted(hunter, tail, ..) = scripted;
     // The quarry's tail has a plan of its own (`hunt::quarry`).
     if quarry::of(w).is_some() {
         // `SHOT_STAND=<n>`: he stands where he is till frame n, for a film of
@@ -10763,6 +10810,13 @@ fn drive_camera(
         tf.translation = Vec3::from_array(framing.eye);
         tf.look_at(Vec3::from_array(framing.look_at), Vec3::Y);
         opening.camera_driven = true;
+        if let Some((eye, at)) = view::rehearsal::vise_shot(&sim.cur) {
+            tf.translation = fx3(eye);
+            tf.look_at(fx3(at), Vec3::Y);
+            inside.0 = 0.0;
+            boom.eye = tf.translation;
+            boom.to = fx3(at);
+        }
         // A close look at somebody (F6): round them, and nobody faded.
         let seat = inspect.seat.unwrap_or(me).min(MAX_PLAYERS - 1);
         if let Some((eye, at)) = inspect.frame(frame.players[seat].pos) {
@@ -10893,6 +10947,19 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn opening_rehearsal_uses_the_requested_tail_seed() {
+        for (query, expected) in [("scene", sim::scene::SHOWN), ("scene=7", 7)] {
+            let opts = super::platform::Options::from_query(query);
+            assert!(!super::front::lands(&opts));
+            let live = super::start_world(&opts, super::Dummy::Idle);
+            assert_eq!(
+                live.checksum(),
+                sim::World::intro_scene(expected).checksum()
+            );
+        }
+    }
+
     /// **A menu opens what a link opens** (`open`): the recruit's Underfall
     /// from a town that was never asked for it, then a hunt with nothing of
     /// the recruit's left over, then the recruit's again from its first frame.

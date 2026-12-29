@@ -12117,3 +12117,24 @@ The owner chose small fixed marks (14, the fifth 42) so as not to "over-incentiv
 **Moved** The aimed eye moves for every upward look on the ground, so a skillshot or a blink aimed with the look slightly up lands elsewhere: 18 of the movement search's best lines were found again (`tests/fixtures/envelope.txt`; a few lanes now reach a few centimetres more, none shorter that a replay needs). Pictures: `docs/world/pictures/camera_looking_up_*.jpg`.
 **Not done** His head sits on the crosshair at +0.15 to +0.3 rad (the body is dimmed 0.4 to 0.6, not gone); `Eye bubble, rise at most this share of the eye's distance` was left as it was. A wall behind a fighter still holds the drawn arm in as before.
 **Tried and reverted** Bringing the whole arm back from the head for every look (not just what was let out) put a six-metre jump in the eye when sliding down a bank and turning (`back_to_a_bank`).
+## 2026-12-26 — The quarry's tail: its sound
+
+**Changed** The tail was heard only when struck or dying. Each warning is now
+heard for exactly as long as it lasts, the roll, the slam and the sweep each in
+its own character (first third: centroid about 470, 1100 and 4900 Hz), a
+roll's crossing and the
+landings tumble, the run ploughs for as long as it runs, and a plate cracking
+and coming off are heard (`sound.md`, `cue::quarry_tail`).
+**Why** A roll gathering behind a player was silent, so it was a hit from
+nowhere.
+**Tried and dropped** One rising creak for all three, told apart only by
+length: a player learns which it was when it is over, and the three want
+different answers. A roll's gathering mostly under 250 Hz: the thuds of a
+fight sit there. The ride's plough was left as it was: its root is 50 to 84 m
+from the riders, and in the mix it is still louder than everything else in two
+tenths of a second out of three.
+**Verdict** open: not heard by anybody. Judged by spectrograms and levels
+only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
+loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
+three fighters the file passes full scale, mostly from the three blows landing
+on one frame, which did so before.

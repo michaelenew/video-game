@@ -20,6 +20,7 @@ use super::strike::{Hit, Sphere};
 use super::world::{Live, MAX_BALLS, PartBox};
 use super::*;
 use crate::beast::MAX_PARTS;
+use crate::burrow;
 use crate::cart::FarEnd;
 use crate::fixed::{cos_turns, sin_turns};
 use crate::heave;
@@ -302,6 +303,12 @@ impl Tail {
         self.now.frame
     }
 
+    /// **Which way it is laying itself**, turns, and how far off: what its
+    /// wind-up shows.
+    pub fn aimed_at(&self) -> (Fx, Fx) {
+        (self.now.aim, self.now.far)
+    }
+
     /// The seat it is after.
     pub fn after(&self) -> usize {
         self.after as usize
@@ -394,6 +401,22 @@ impl Tail {
     /// run. For a test and a picture.
     pub fn beating(&self) -> Option<i32> {
         self.beat().map(|b| b.0)
+    }
+
+    /// **How fast its root is ploughing the ground**, metres a second, while
+    /// it is running along it: on the run, going under as it runs, and pulling
+    /// up out of one. `None` otherwise. For what is heard of it.
+    pub fn ploughing(&self) -> Option<Fx> {
+        let f = self.now.frame;
+        let left = |over: i32| Fx::ONE.sub(Fx::ratio(f.clamp(0, over), over.max(1)));
+        match self.now.doing {
+            Doing::Run => Some(self.speed()),
+            Doing::Sinks if f < SINKS => Some(self.speed().mul(left(SINKS))),
+            Doing::Loom if self.was.doing == Doing::Run && f < t::quarry_stops() => {
+                Some(self.speed().mul(left(t::quarry_stops())))
+            }
+            _ => None,
+        }
     }
 
     /// Ready to be ridden: standing, its end toward `aim`, turns. For
@@ -1025,7 +1048,7 @@ pub fn balls(l: &Live, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
     for p in &pieces(l) {
         for s in [fx(-1, 2), fx(1, 2)] {
             let c = p.at.add(p.along.scale(p.long.mul(s)));
-            if c.y.add(p.girth) > l.pos().y {
+            if burrow::reaches_surface(c, p.girth, l.pos().y) {
                 out[n] = (c, p.girth);
                 n += 1;
             }
@@ -1082,6 +1105,16 @@ pub fn laid_over(l: &Live, lift: Fx) -> Live {
 /// been lifted.
 pub fn lies_at(l: &Live) -> Fx {
     l.pos().y.add(Tail::of(l).risen()[1])
+}
+
+/// **It as its wind-up says it will be `frames` from now**, going on with what
+/// it is doing: what somebody who has read it expects.
+pub fn foreseen(l: &Live, frames: i32) -> Live {
+    let mut tail = Tail::of(l);
+    tail.now.frame += frames;
+    let mut l = *l;
+    tail.keep(&mut l);
+    l
 }
 
 /// **The outer face of plate `n`** and which way it faces: where a blade
@@ -1690,8 +1723,14 @@ pub fn step(
                     put(l, tail.way, origin, &floor);
                 } else if far > t::quarry_comes_up() {
                     let step = t::quarry_swims().mul(crate::DT);
-                    let to =
-                        root.add(V3::new(cos_turns(aim), Fx::ZERO, sin_turns(aim)).scale(step));
+                    // Preserve the normal swim heading. With a very short
+                    // surfacing range a single stroke can carry the root
+                    // through the target and make it turn back forever.
+                    let to = if far <= step {
+                        burrow::approach(root, him, step, t::quarry_comes_up())
+                    } else {
+                        root.add(V3::new(cos_turns(aim), Fx::ZERO, sin_turns(aim)).scale(step))
+                    };
                     (l.x, l.z) = (to.x.raw(), to.z.raw());
                     l.y = floor(to).raw();
                 } else if f > t::quarry_stays_under() {

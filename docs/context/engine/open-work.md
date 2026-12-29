@@ -3,7 +3,7 @@
 Source: the dated log [status/engine.md](../../world/status/engine.md) (newest entries at the bottom).
 Items are as that log left them; "not re-checked" is implied unless a date says otherwise.
 
-## Intro's scene and broken ground (PAUSED by the owner, 2026-12-26)
+## Intro's scene and broken ground ([live rehearsal](../first-hour/intro-scene.md), collapse still owed)
 
 - BUILT: broken ground steps 1 to 3 (`crates/sim/src/heave.rs`, `heave/`, `view/src/{heave,dust}.rs`; `--heave --quarry`), design [0046](../../design/exploration/0046_ground_that_breaks.md), films in `docs/design/exploration/0046_img/`.
 - BUILT and merged: the slot and the towed cart (`--heave --quarry --ride`). Nobody has ridden it by hand.

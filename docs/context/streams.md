@@ -16,6 +16,10 @@ the waterfall to the first hunt, with agents exercising it before the human play
 | [Morph](../world/systems/morph-in-play.md) | Third visual pass and camera pull-in request | Verify the actual zoom and investigate the missing fifth meal. |
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Two identical `tell first-hour` runs saw the first charge at 14 m, approach frame 1872. Compare against human play. The run starts at the summit. |
 
+## Parallel work
+
+- [Opening scene](first-hour/intro-scene.md) on `codex/opening-cutscene` recovers the eight-hunter attack through the ride. Check camera direction, dialogue, collapse and handoff before changing Story.
+
 ## After the gameplay handoff
 
 The owner scheduled the morph finish, continuity, underground gameplay, full opening, character builder and first abilities. See [first-hour delivery](roadmap/first-hour-delivery.md) for leads, existing work and acceptance checks.

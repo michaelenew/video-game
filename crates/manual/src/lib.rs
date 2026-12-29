@@ -638,6 +638,10 @@ pub const SECTIONS: &[Section] = &[
                 "With --quarry: the ride already begun. The tail is stood on its lane with an iron fast in each of two sockets, the cart open behind it, and one of each class that moves lashed to the mast. With --heave as well, the ride is along the line of broken ground, the cart towed down the trench the tail leaves.",
             ),
             e(
+                "--scene [luck], ?scene[=luck]",
+                "A developer's opening scene: eight scripted hunters fight the quarry's tail, open and haul the cart, and lash to the mast. The camera follows the Recruit's inputs. The shown run uses luck 2; pass a number to try another turn of the tail's luck. The front screen's Story choice keeps its regular start.",
+            ),
+            e(
                 "--first-hunt, ?first-hunt",
                 "Start the first small hunt: just out of the town's east gate, with one small animal lying on the meadow over the river, ahead and to the right. Its only attack is a flash of light, told for about a second.",
             ),
