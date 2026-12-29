@@ -52,7 +52,7 @@ fn march(w: &World) -> Shot {
         (
             0,
             mix(
-                relative(cart, -43., 24., -30.5),
+                relative(cart, -43., 24., -3.),
                 relative(recruit, -4.5, 1.7, -2.1),
                 k,
             ),
@@ -71,7 +71,16 @@ fn march(w: &World) -> Shot {
     } else if progress < 187. {
         (2, relative(cart, 5.2, 3.2, -14.2), add(cart, [0., 2.8, 0.]))
     } else if progress < 245. {
-        (3, relative(cart, -13.5, 3.7, 10.5), mix(dace, recruit, 0.4))
+        let past_grove = ease((progress - 213.) / 23.);
+        (
+            3,
+            mix(
+                relative(cart, -15.5, 5.5, -4.5),
+                relative(cart, -13.5, 3.7, 10.5),
+                past_grove,
+            ),
+            relative(mix(dace, recruit, 0.4), 0., 0., -2.5 * (1. - past_grove)),
+        )
     } else {
         (
             4,
@@ -136,11 +145,12 @@ fn shot(w: &World) -> Shot {
             mix(recruit, add(root, [0., 6., 0.]), 0.55),
             [22., 11., -20.],
         ),
-        292..=504 => shot(
+        292..=401 => shot(
             2,
             mix(hunter(DACE), plate(10), 0.5),
             mix([14., 8., -13.], [8., 4., -7.], arc(345, 418)),
         ),
+        402..=504 => shot(20, mix(hunter(DACE), hunter(REAVER), 0.5), [6.93, 7., 4.]),
         505..=658 => shot(3, mix(hunter(MAREN), plate(10), 0.48), [0., 13.2, 22.]),
         // Hold both hunters across the path of the sweep. Cut on the
         // Reaver clearing it to see the edge meet Dace's sword.
@@ -158,7 +168,7 @@ fn shot(w: &World) -> Shot {
             shot(
                 18,
                 add(hunter(DACE), [0., 0., -0.60]),
-                [6.8 + kick, 2.45, 1.20],
+                [4.0 + kick, 3., 6.93],
             )
         }
         771..=894 => shot(
@@ -206,6 +216,23 @@ fn shot(w: &World) -> Shot {
     }
 }
 
+// The collision tree is only a trunk. Keep a six metre horizontal
+// margin around the central ray in both tracking shots where the old
+// camera passed through crowns. Inspect the edges on film separately.
+fn crossing_grove(eye: Point, at: Point) -> Option<usize> {
+    let dx = at[0] - eye[0];
+    let dz = at[2] - eye[2];
+    let length2 = (dx * dx + dz * dz).max(1e-6);
+    sim::underfall::bowl::TREES
+        .iter()
+        .position(|&(x, z, _, _)| {
+            let x = x as f32 * 0.01 - eye[0];
+            let z = z as f32 * 0.01 - eye[2];
+            let t = ((dx * x + dz * z) / length2).clamp(0., 1.);
+            (x - t * dx).hypot(z - t * dz) < 6.
+        })
+}
+
 fn main() -> Result<(), String> {
     let mut args = env::args().skip(1);
     let path = args.next().ok_or("expected bowl.replay and output stem")?;
@@ -239,6 +266,12 @@ fn main() -> Result<(), String> {
                 eye = mix(eye, q.eye, 1. / n);
                 at = mix(at, q.at, 1. / n);
             }
+        }
+        if approaching
+            && matches!(framing.id, 0 | 3)
+            && let Some(tree) = crossing_grove(eye, at)
+        {
+            return Err(format!("camera crosses tree {tree} at tick {frame}"));
         }
         if let Some(Shot { id, eye: p, .. }) = prev
             && framing.id == id

@@ -31,6 +31,37 @@ fn check_shot(w: &World, hunters: &[usize], paw: Option<sim::V3>) {
     };
     let eye = read();
     let dir = sim::math::wide_normalized(read().sub(eye));
+    if (740..=768).contains(&w.frame) {
+        // The ordinary camera can fade the quarry. A tracked shot keeps
+        // it solid, so check the line to Dace against the oriented boxes.
+        let chest = w.players[DACE]
+            .pos
+            .add(sim::V3::new(Fx::ZERO, Fx::ratio(6, 5), Fx::ZERO));
+        let mut boxes = [sim::breed::world::PartBox {
+            centre: sim::V3::ZERO,
+            axes: [sim::V3::ZERO; 3],
+            half: sim::V3::ZERO,
+            name: "",
+        }; sim::beast::MAX_PARTS];
+        let count =
+            sim::breed::world::boxes(&w.bred.live[0], w.frame as i32, w.map_origin(), &mut boxes);
+        for b in &boxes[..count] {
+            let local = |p: sim::V3| {
+                let v = p.sub(b.centre);
+                sim::V3::new(v.dot(b.axes[0]), v.dot(b.axes[1]), v.dot(b.axes[2]))
+            };
+            assert!(
+                sim::math::segment_box_gap(
+                    local(eye),
+                    local(chest),
+                    sim::V3::ZERO.sub(b.half),
+                    b.half
+                ) > Fx::ZERO,
+                "Dace hidden at {}",
+                w.frame
+            );
+        }
+    }
     let ground = w.terrain();
     assert!(ground.inside(eye) && ground.relief_at(eye) < eye.y);
     let stones = sim::stones::gather(&w.players);
@@ -130,6 +161,7 @@ fn hunt_in_the_bowl() {
             check_shot(&w, &[REAVER, DACE], None);
         }
         match w.frame {
+            744..=768 if w.frame.is_multiple_of(4) => check_shot(&w, &[DACE], None),
             805 | 873 | 878 => check_shot(&w, &[REAVER], None),
             1170 => check_shot(&w, &[sim::scene::GUNNERS[0]], None),
             1181 => check_shot(&w, &[sim::scene::GUNNERS[1]], None),

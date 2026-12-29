@@ -574,7 +574,14 @@ fn place(
         half: sim::V3::ZERO,
         name: "",
     };
-    give_way(&mut given, l, w.frame, &boom);
+    // A directed eye aims at the action, often at the plate itself. Only
+    // a player-controlled camera needs a clear path back to its fighter.
+    if crate::tracked_eye(w.frame).is_some() || crate::story::eye(&sim).is_some() {
+        given.faint.fill(Faint::default());
+        given.frame = w.frame;
+    } else {
+        give_way(&mut given, l, w.frame, &boom);
+    }
     let level = |n: usize| given.faint[n].level;
     let mut boxes = [blank; MAX_PARTS];
     world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
