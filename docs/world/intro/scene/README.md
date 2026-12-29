@@ -16,7 +16,12 @@ aim routines as real shots. The crew lives outside the rollback state.
 
 Run `cargo test --release -p sim --test scene -- --nocapture` for all six seeds
 at three rest timings. Each combination is run twice to compare checksums.
-The test checks that all five hunters start their abilities, the plates come
+The current take runs for 54 seconds. On the first slam the crew closes
+for ordinary attacks and risks a counterroll. Only after the tail gets
+another attack does the Elementalist pin it. The shown seed also runs a
+control with only Dace’s first sweep jump removed. The reader reports
+swing starts and contacts separately and splits tail damage at Vise input
+and pin. The test checks that all five hunters start their abilities, the plates come
 off, both irons hold, the cart moves and the eight riders stay aboard.
 Camera direction, dialogue, the collapse and the transition into playable
 Story remain [open](../../../context/first-hour/intro-scene.md).

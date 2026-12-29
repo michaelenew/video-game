@@ -3,10 +3,12 @@
 use sim::breed::quarry::{self, Doing, Tail};
 use sim::cart::{FarEnd, IronState};
 use sim::effects::EffectKind;
+use sim::input::Travel;
 use sim::math::{wide_flat_dist, wide_flat_len};
 use sim::replay::{Scene, Tape, Unfed};
-use sim::scene::{NAMES, RECRUIT};
-use sim::{Fx, V3, aim, stones};
+use sim::scene::{ELEMENTALIST, NAMES, RECRUIT};
+use sim::state::Action;
+use sim::{Fx, V3, aim, moves, stones};
 
 fn main() -> Result<(), String> {
     let path = std::env::args().nth(1).ok_or("expected opening.replay")?;
@@ -21,6 +23,19 @@ fn main() -> Result<(), String> {
     let mut in_sight = false;
     let mut rolling = false;
     let mut pinned = false;
+    let mut attempts = 0;
+    let mut contacts = 0;
+    let mut starts_by = [0; NAMES.len()];
+    let mut swings_by = [0; NAMES.len()];
+    let mut before_vise = None;
+    let mut loss_events = 0;
+    let mut tail_loss = 0;
+    let mut threats = 0;
+    let mut moved = 0u8;
+    let mut hit_during = 0u8;
+    let mut countered = false;
+    let mut witnessed_contact = false;
+    let mut first_pin = None;
     let mut seen_off = None;
     let mut vise_frames = 0;
     let mut framed = 0;
@@ -53,7 +68,7 @@ fn main() -> Result<(), String> {
         let insert = if raw {
             None
         } else {
-            view::rehearsal::vise_shot(w)
+            view::rehearsal::cart_shot(w)
         };
         let view = |at| match insert {
             Some((eye, centre)) => aim::in_view_of(
@@ -116,11 +131,102 @@ fn main() -> Result<(), String> {
             boarded = true;
             note(true, "Your feet land on the cart deck.".into());
         }
+        let prior = &before.bred.live[0];
+        let exchange = first_pin.is_none() && tail.doing() != Doing::Held;
+        if tail.doing() == Doing::Held {
+            first_pin.get_or_insert(t);
+        }
+        let is_attack = |action| matches!(
+            action, Doing::Sweep | Doing::Slam | Doing::RollBack | Doing::RollOn
+        );
+        if exchange && inputs[ELEMENTALIST].travel == Travel::ABILITY {
+            before_vise.get_or_insert((t, loss_events, tail_loss));
+        }
+        if exchange && live.health < prior.health {
+            loss_events += 1;
+            let loss = i32::from(prior.health) - i32::from(live.health);
+            tail_loss += loss;
+            // Damage is a world fact. Simultaneous attacks cannot each claim it.
+            note(false, format!("Tail health {} → {} (−{loss}).", prior.health, live.health));
+        }
         for (i, p) in w.players.iter().enumerate() {
-            if p.health < before.players[i].health {
-                let at = p.pos.add(V3::new(Fx::ZERO,Fx::ONE,Fx::ZERO));
-                note(i == RECRUIT || view(at), format!("{} takes a hit and loses {} health.", NAMES[i], before.players[i].health - p.health));
+            let prev = &before.players[i];
+            let at = p.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO));
+            let here = i == RECRUIT || view(at);
+            let bit = 1 << i;
+            let name = NAMES[i];
+            let hit = live.struck & !prior.struck & bit != 0;
+            if hit {
+                hit_during |= bit;
             }
+            if p.health < prev.health {
+                let loss = prev.health - p.health;
+                if hit && visible {
+                    note(here, format!("The tail hits {name}, who loses {loss} health."));
+                } else {
+                    note(here, format!("{name} loses {loss} health."));
+                }
+            }
+            if !exchange {
+                continue;
+            }
+            // Observe executed actions. A jump during a wind-up may also be
+            // a jump onto the cart. It does not prove a hit would have landed.
+            if is_attack(old.doing()) {
+                if prev.grounded && !p.grounded && p.vel.y > Fx::ZERO && p.jump_hold > 0 {
+                    moved |= bit;
+                    note(here, if i == RECRUIT { "You jump.".into() } else { format!("{name} jumps.") });
+                }
+                if matches!(p.action, Action::Dodge { .. }) && !matches!(prev.action, Action::Dodge { .. }) {
+                    moved |= bit;
+                    note(here, if i == RECRUIT { "You dodge.".into() } else { format!("{name} dodges.") });
+                }
+            }
+            if let Some(kind) = p.action.attack_kind()
+                && prev.action.attack_kind() != Some(kind)
+                && moves::ability(p.class) != Some(kind)
+            {
+                attempts += 1;
+                starts_by[i] += 1;
+                let movement = moves::get(p.class, kind).name;
+                let nearest = pieces.iter()
+                    .filter(|q| above(q))
+                    .min_by_key(|q| sim::math::wide_len(q.at.sub(at)));
+                let range = nearest.filter(|q| view(q.at)).map_or(String::new(), |q| {
+                    let gap = sim::math::wide_len(q.at.sub(at)).to_f32_for_render();
+                    format!(", {gap:.1} m from the nearest exposed plate centre")
+                });
+                note(here, format!("{name} starts {movement}{range}."));
+            }
+            let swing = live.swung & !prior.swung & bit != 0;
+            let effect = live.seared & !prior.seared & bit != 0;
+            if swing || effect {
+                witnessed_contact |= here && visible;
+            }
+            if swing {
+                contacts += 1;
+                swings_by[i] += 1;
+                note(here && visible, format!("{name}’s swing connects with the tail."));
+            }
+            if effect {
+                note(here && visible, format!("{name}’s effect reaches the tail."));
+            }
+        }
+        if old.doing() != tail.doing() && is_attack(old.doing()) && moved != 0 {
+            let report = |mask: u8| {
+                if mask == 0 {
+                    return "none".to_string();
+                }
+                NAMES.iter().enumerate()
+                    .filter_map(|(i, name)| (mask & (1 << i) != 0).then_some(*name))
+                    .collect::<Vec<_>>().join(", ")
+            };
+            note(false, format!("{:?} ends. Jumped or dodged with no tail contact recorded [{}]. Moved but took contact [{}].",
+                old.doing(), report(moved & !hit_during), report(moved & hit_during)));
+        }
+        if old.doing() != tail.doing() {
+            moved = 0;
+            hit_during = 0;
         }
         if old.doing() == Doing::Sweep && tail.doing() != Doing::Sweep {
             note(true,format!("As the sweep ends, your health is {}.",you.health));
@@ -150,13 +256,20 @@ fn main() -> Result<(), String> {
             in_sight = visible;
         }
         if old.doing() != tail.doing() {
+            if exchange && is_attack(tail.doing()) {
+                threats += 1;
+                if witnessed_contact && !countered {
+                    countered = true;
+                    note(false, "First new tail attack after a visible contact. Sequence alone cannot establish the trigger.".into());
+                }
+            }
             let what = match tail.doing() {
                 Doing::Under => "The tail is underground.",
                 Doing::Burst => "The buried tail begins its emergence warning.",
                 Doing::Slam => "The tail winds up for a slam.",
                 Doing::Sweep => "The tail draws back for a low sweep.",
                 Doing::Held => "The tail is pinned down.",
-                Doing::RollOn | Doing::RollBack => "The tail starts to roll.",
+                Doing::RollOn | Doing::RollBack => "The tail winds up to roll.",
                 Doing::Dive | Doing::Sinks => "The tail starts sinking.",
                 Doing::Run => "The tail pulls away.",
                 Doing::Dead => "The tail goes still.",
@@ -166,6 +279,12 @@ fn main() -> Result<(), String> {
                 visible && !matches!(tail.doing(), Doing::Burst | Doing::Under),
                 what.into(),
             );
+        }
+        if matches!(tail.doing(), Doing::RollOn | Doing::RollBack)
+            && tail.frame() == sim::tuning::quarry_roll_warns()
+        {
+            note(visible, "The tail rolls sideways across the ground.".into());
+            note(false, format!("Roll direction in the simulation: {:?}.", tail.doing()));
         }
         if tail.doing() == Doing::Slam && tail.frame() == quarry::lands_at() {
             note(visible, "The tail slams down.".into());
@@ -326,6 +445,23 @@ fn main() -> Result<(), String> {
     println!(
         "\nAUDIT • events outside the view estimate or known only to the simulation\n{}",
         audit.join("\n")
+    );
+    for (i, name) in NAMES.iter().enumerate() {
+        if starts_by[i] != 0 || swings_by[i] != 0 {
+            println!(
+                "{name} before pin: {} ordinary starts, {} swing contacts.",
+                starts_by[i], swings_by[i]
+            );
+        }
+    }
+    if let Some((t, count, damage)) = before_vise {
+        println!("Before the Vise input at {t:.2}s: {count} tail health drops totalling {damage}.");
+    }
+    let boundary = first_pin.map_or("through the recording".to_string(), |at| {
+        format!("before the first pin at {at:.2}s")
+    });
+    println!(
+        "Exchange {boundary}: {threats} tail attack starts, {attempts} ordinary move starts, {contacts} new swing contacts, {tail_loss} tail health lost. Contacts count new swing flags, not damage or all projectile hits. Jumps and dodges do not establish evasion."
     );
     println!(
         "Vise onset through pin, caster, origin and target plate together in {framed} of {vise_frames} frames."

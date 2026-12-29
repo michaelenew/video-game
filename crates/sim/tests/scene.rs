@@ -18,7 +18,7 @@ use sim::state::{Action, MAX_PLAYERS, World};
 
 /// The frames the whole of it is given: in the slowest seeds the tail sweeps
 /// before it slams, and the crew wait for it.
-const LONG: u32 = 60 * 45;
+const LONG: u32 = 60 * 54;
 const SEEDS: [u32; 6] = [SHOWN, 1, 3, 7, 11, 1000];
 /// The beats, in the order the script has them.
 const BEATS: [&str; 10] = [
@@ -80,6 +80,14 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
         cast: [false; MAX_PLAYERS],
         effects: [false; MAX_PLAYERS],
     };
+    let mut slams = 0;
+    let mut counterroll = false;
+    let mut roll_damage = 0;
+    let mut contacts = [0; MAX_PLAYERS];
+    let mut ordinary_hits = 0;
+    let mut ordinary_damage = 0;
+    let mut answered = false;
+    let mut vise = false;
     let mut reach = None;
     let mut lever = None;
     let mut pry = None;
@@ -109,6 +117,8 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
         }
         let prior = Tail::of(&w.bred.live[0]);
         let health = w.bred.live[0].health;
+        let struck = w.bred.live[0].struck;
+        let swung = w.bred.live[0].swung;
         if inputs[REAVER].travel == Travel::ABILITY {
             reach.get_or_insert(frame);
         }
@@ -118,6 +128,34 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
         tape.record(w.frame, inputs);
         w.advance(inputs);
         frames.push(w.state_checksum());
+        let doing = Tail::of(&w.bred.live[0]).doing();
+        if !vise {
+            if doing == quarry::Doing::Slam && prior.doing() != doing {
+                slams += 1;
+            }
+            if ordinary_hits > 0 && doing != prior.doing() {
+                counterroll |= matches!(doing, quarry::Doing::RollOn | quarry::Doing::RollBack);
+                answered |=
+                    counterroll || matches!(doing, quarry::Doing::Slam | quarry::Doing::Sweep);
+            }
+            if matches!(doing, quarry::Doing::RollBack | quarry::Doing::RollOn) {
+                for (seat, p) in w.players.iter().enumerate() {
+                    if w.bred.live[0].struck & !struck & (1 << seat) != 0 {
+                        roll_damage += (was_health[seat] - p.health).max(0);
+                    }
+                }
+            }
+            vise = inputs[ELEMENTALIST].travel == Travel::ABILITY;
+            if !vise && health > w.bred.live[0].health {
+                for (seat, count) in contacts.iter_mut().enumerate() {
+                    if w.bred.live[0].swung & !swung & (1 << seat) != 0 {
+                        *count += 1;
+                    }
+                }
+                ordinary_hits += 1;
+                ordinary_damage += health - w.bred.live[0].health;
+            }
+        }
         for e in w.effects.iter().flatten() {
             let owner = e.owner as usize;
             if owner == REAVER && e.kind == EffectKind::Lever {
@@ -262,6 +300,14 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
             }
         }
     }
+    println!(
+        "exchange {seed} rest {quarters}/4: {ordinary_hits} damage events, {ordinary_damage} damage before Vise, {slams} slams, counterroll {counterroll}, roll damage {roll_damage}, swing contacts {contacts:?}"
+    );
+    assert!(slams >= 2 && answered && ordinary_hits >= 2);
+    if seed == SHOWN && quarters == 4 {
+        assert!(counterroll && roll_damage > 0);
+        assert!(contacts[DACE] > 0 && contacts[REAVER] > 0);
+    }
     // The first strike can widen the crack too. Only the later wrench
     // hands it over. Measure the button presses and their visible effects.
     let handoff = [reach, lever, pry, press, threads, burst, lance, strip];
@@ -331,7 +377,7 @@ fn it_plays_itself() {
     let mut missed = clean.clone();
     let mut crew = Crew::new();
     let mut cracked = false;
-    for _ in 0..12 * 60 {
+    for _ in 0..25 * 60 {
         let mut inputs = crew.inputs(&missed);
         if inputs[REAVER].travel == Travel::ABILITY {
             inputs[REAVER].travel = Travel::default();
@@ -341,6 +387,7 @@ fn it_plays_itself() {
         cracked |= Tail::of(&missed.bred.live[0]).plate(PLATE) == Plate::Cracked;
     }
     assert!(cracked);
+    dodge_matters(&clean);
     for quarters in [4, 3, 5] {
         holds_the_order(&clean, quarters, &SEEDS);
     }
@@ -421,4 +468,29 @@ fn holds_the_order(clean: &World, quarters: i32, seeds: &[u32]) {
         }
     }
     assert!(faults.is_empty(), "{}", faults.join("\n"));
+}
+
+/// Replay the shown sweep twice. Only remove Dace's jump in one take.
+fn dodge_matters(clean: &World) {
+    let mut jumped = clean.clone();
+    let mut stayed = clean.clone();
+    let mut crew = Crew::new();
+    let mut sweeping = false;
+    for _ in 0..10 * 60 {
+        let mut buttons = crew.inputs(&jumped);
+        let now = Tail::of(&jumped.bred.live[0]).doing();
+        if sweeping && now != quarry::Doing::Sweep {
+            break;
+        }
+        sweeping |= now == quarry::Doing::Sweep;
+        jumped.advance(buttons);
+        if sweeping {
+            buttons[DACE].bits &= !sim::Input::SPACE;
+        }
+        stayed.advance(buttons);
+    }
+    let avoided = jumped.players[DACE].health;
+    let struck = stayed.players[DACE].health;
+    println!("Dace after the sweep, jump {avoided}, same inputs without jump {struck}");
+    assert!(sweeping && avoided > struck);
 }

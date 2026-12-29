@@ -62,13 +62,23 @@ The owner on the staged cut, “Probably the only thing that really lands is the
 
 Keep the [cut's](../../world/intro/film1/cut1.mp4) sequence in the bowl above the Underfall, the scale of the purple creature's reveal and the ground moving at the caster's feet. Use the [individual gameplay captures](../../world/intro/abilities/) to judge the moves. The Lever was fifth to land. All five still need a readability pass.
 
-### What the fight actually does
+### Before the pin
+
+The owner, “I think the cinematic would read a lot better if the tail fought back during the fight. Bait, dodge, first hit, then a clash, a few neutral hits, the capture, then the lever. Right now the tail sits there longer than any of our monsters truly will. I think this may come from the gameplay earning the cinematic, but it's worth saying”.
+
+The Elementalist now lets the first slam play out. Dace and the Reaver close on flank plate 8 and use normal attacks. They stop on a crack or leave recovery time before a possible roll. The tail can roll into a crowd, get up early, sweep or choose another hunter. After a roll Dace crosses the sweep to draw the next attack toward the opposite flank. The Vise waits for another landing. No new timing or outcome is applied to the monster.
+
+The reader separates ordinary starts from swing contacts, damage before the Vise input from damage before the pin, and visible consequences from off-camera events. The first read caught Dace swinging five times without contact from too far away. It also missed Maren taking the roll behind the mast. The revised crew closes to four metres horizontally before attacking and the camera follows Maren and the plate from above the cart during a roll.
+
+The 54-second tape preserves the ride after a longer fight. In the shown take Dace jumps at 3.47 s. Removing only his jump during the first sweep costs him 130 health. The first slam lands at 6.07 s. Both hunters connect twice, for 87 combined damage including follow-up ticks. The roll catches Maren for 290 at 9.87 s. A second sweep and slam precede the Vise at 15.13 s and pin at 15.92 s. The insert needed another two metres of height to keep all three Vise points visible. Across 18 replay checks the quarry attacks again before the pin every time. In the six short-recovery runs it rises before the roll threshold. The other twelve include a roll. Bait remains a tactical attempt. The creature still chooses its target.
+
+### After the pin
 
 The first Lever hit widens the crack a little. The Blood mage now waits for the Reaver’s **wrench** to move or shed plate 10. The scene test withholds the Reaver’s input and sees a crack without a Thorns input. Across six seeds and three rest timings it checks the input and effect order, health loss on the marked wound, second plate removal, both irons, eight riders and the recorded replay.
 
-In the shown take the Lever appears at 8.13 s. At 8.73 s the wrench tears plate 10 off. Thorns starts at 8.97 s (formerly 8.17 s) and bursts at 9.87 s on exposed flesh for 221 damage. At 10.40 s Maren casts and at 10.42 s **a different plate**, 12, comes off. The [script](../../world/intro/script.md) still calls for spikes through a crack and a lance finishing that same opening. The current take cannot show that claim. The reader now reports the wrench, burst and second plate separately.
+In the shown exchange the Lever appears at 17.65 s. At 18.25 s the wrench tears plate 10 off. Thorns starts at 18.48 s and bursts at 19.38 s on exposed flesh for 221 damage. At 19.92 s Maren casts and at 19.93 s **a different plate**, 12, comes off. The [script](../../world/intro/script.md) still calls for spikes through a crack and a lance finishing that same opening. The current take cannot show that claim. The reader now reports the wrench, burst and second plate separately.
 
-Aiming at 10 from Maren’s usual station hit intervening armor or missed. Moving her station and aim to 10 with ordinary inputs dealt 195 there in six normal-timing seeds. Plate 12 stayed cracked and neither iron fired. Keep her on 12 while testing how to let a single wound feed the second shot. Both irons can still share one socket in this rehearsal. The new timing puts the first gunner’s launch at 10.52 s outside the estimated sightline. Frame both engines for the volley next. Check what a fresh viewer sees in ordinary gameplay and again on film before judging the handoff.
+Aiming at 10 from Maren’s usual station hit intervening armor or missed. Moving her station and aim to 10 with ordinary inputs dealt 195 there in six normal-timing seeds. Plate 12 stayed cracked and neither iron fired. Keep her on 12 while testing how to let a single wound feed the second shot. Both irons can still share one socket in this rehearsal. The first gunner’s launch at 19.95 s still falls outside the estimated sightline. Both catches are visible. Frame both engines for the volley next. Check what a fresh viewer sees in ordinary gameplay and again on film before judging the handoff.
 
 ### On screen
 

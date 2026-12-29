@@ -466,6 +466,9 @@ pub struct Crew {
     off_for: u16,
     /// Frames since the tail last came down, nought while it is up.
     down_for: u16,
+    /// The tail has got back up or rolled after its first slam.
+    exchanged: bool,
+    rolled: bool,
 }
 
 impl Crew {
@@ -494,6 +497,8 @@ impl Crew {
             });
         }
         self.previous_gap = gap;
+        self.rolled |= matches!(tail.doing(), Doing::RollBack | Doing::RollOn);
+        self.exchanged |= self.down_for > 0 && !tail.down();
         self.down_for = if tail.down() {
             self.down_for.saturating_add(1)
         } else {
@@ -596,6 +601,8 @@ impl Crew {
             opened: self.opened,
             pried: self.pried,
             thorned: self.off_for > 0 && (self.thorned || self.off_for > THORNS_BY),
+            exchanged: self.exchanged,
+            rolled: self.rolled,
             just_down: (1..=JUST_DOWN).contains(&self.down_for),
         };
         let hand = &mut self.hands[seat];
@@ -637,6 +644,8 @@ struct Seen {
     thorned: bool,
     /// The tail has this moment come down.
     just_down: bool,
+    exchanged: bool,
+    rolled: bool,
 }
 
 /// Has it happened?
@@ -798,6 +807,43 @@ impl Hand {
                     return (looking, false);
                 }
                 let tail = Tail::of(&w.bred.live[0]);
+                // Let the first slam play out. Cut at a lower plate while
+                // the tail lies exposed. Close to sword range first, stop
+                // on the crack or leave 40 ticks to recover before a roll.
+                // A short slam recovery can beat the roll entirely.
+                if !seen.exchanged && tail.down() {
+                    const FLANK: usize = PLATE - 2;
+                    if matches!(seat, DACE | REAVER)
+                        && tail.plate(FLANK) == Plate::Whole
+                        && tail.frame() - quarry::lands_at() <= t::quarry_roll_after() - 40
+                    {
+                        let at = target(w, seat, At::Plate(FLANK));
+                        let gap = wide_flat_len(flat(at.sub(p.pos)));
+                        let key = if gap <= dm(40) { Input::LEFT } else { Input::W };
+                        return (look(w, seat, at).with(key), false);
+                    }
+                    if seat == ELEMENTALIST {
+                        return (looking, false);
+                    }
+                }
+                // Draw the next blow back towards the cart. After a roll
+                // Dace crosses the sweep to bait it on the other flank,
+                // leaving the engines a better angle at the sockets.
+                if seen.exchanged
+                    && !tail.down()
+                    && tail.doing() != Doing::Slam
+                    && let Some(Cue {
+                        act: Act::Go(place),
+                        ..
+                    }) = script(seat).get(1).copied()
+                {
+                    let retreat = if seat == DACE && seen.rolled && tail.doing() == Doing::Sweep {
+                        root(280, 90)
+                    } else {
+                        place
+                    };
+                    return (self.walk(w, seat, retreat).0, false);
+                }
                 // Go as soon as it can be seen where the tail will lie, to be
                 // there when the moment comes.
                 if !(tail.down() || tail.doing() == Doing::Slam) {
@@ -990,7 +1036,7 @@ impl Hand {
             }
             Doing::Sweep | Doing::RollBack | Doing::RollOn => {
                 // Where the swing will be in a moment: jumped as it arrives.
-                let near = [8, 14].into_iter().any(|k| {
+                let near = [12, 18].into_iter().any(|k| {
                     quarry::pieces(&quarry::foreseen(l, k)).iter().any(|q| {
                         let d = wide_flat_len(flat(p.pos.sub(q.at)));
                         d < q.girth.add(dm(14)) && q.at.y.sub(q.girth).sub(p.pos.y) < dm(20)

@@ -10810,7 +10810,7 @@ fn drive_camera(
         tf.translation = Vec3::from_array(framing.eye);
         tf.look_at(Vec3::from_array(framing.look_at), Vec3::Y);
         opening.camera_driven = true;
-        if let Some((eye, at)) = view::rehearsal::vise_shot(&sim.cur) {
+        if let Some((eye, at)) = view::rehearsal::cart_shot(&sim.cur) {
             tf.translation = fx3(eye);
             tf.look_at(fx3(at), Vec3::Y);
             inside.0 = 0.0;
