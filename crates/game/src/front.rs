@@ -102,8 +102,7 @@ pub fn settings_for(pick: Pick) -> Options {
     let class = |c: Class| c.name().to_lowercase().replace(' ', "");
     let mut o = Options::default();
     match pick {
-        // **The morph is part of Play** (2026-12-28): at heel from the
-        // first second, and every part it is fed changes it.
+        // Story puts an optional companion among the wreckage.
         Pick::Play => {
             o.set("novice", "1");
             o.set("morph", "1");

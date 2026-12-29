@@ -2766,6 +2766,7 @@ impl World {
             | Destination::Mend
             | Destination::Take
             | Destination::Novice
+            | Destination::Befriend
             | Destination::Morph
             | Destination::Ability
             | Destination::Crew(_)
@@ -3845,6 +3846,9 @@ impl World {
             match input.travel.destination() {
                 Some(Destination::Novice) => self.woken(i),
                 Some(Destination::Morph) if !self.morphs[i].has => self.wake_morph(i),
+                Some(Destination::Befriend) if self.can_befriend(i) => {
+                    self.morphs[i] = crate::morph_seat::MorphSeat::unformed(i);
+                }
                 Some(Destination::Take) => self.taken(i),
                 Some(Destination::Mend) => self.mended(i),
                 Some(Destination::Become(class)) => {

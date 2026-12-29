@@ -882,7 +882,7 @@ fn assemble(app: &mut App) {
                     keep::place_loose,
                     keep::update_text,
                     keep::draw_bag,
-                    (novice::place, novice::update_text, voice::update),
+                    (novice::place, voice::update),
                     (tended::place, tended::update_text),
                     meal::place_marks,
                     morph_pop::draw,
@@ -1053,7 +1053,7 @@ pub struct Sim {
     /// **Why the first hunt's fighter went down**, said for a while after they
     /// are stood up again (`sim::breed::world::downed_by`).
     pub hunt_note: Option<(String, u32)>,
-    /// **`--morph`** (`tended`, `tend`): the cage, the parts lying round it
+    /// **`--morph`** (`tended`, `tend`): the waiting creature, nearby parts
     /// and the words. The morph itself, its bag, its hunger and what a meal
     /// lent are in the world (`sim::morph_seat`); this only reads them.
     pub morph: Option<tend::Kept>,
@@ -1365,13 +1365,18 @@ fn camp_for(opts: &platform::Options, w: &World) -> Option<sim::wreck::Camp> {
         .then(|| sim::wreck::Camp::wake(w))
 }
 
-/// The cage and its parts (`--morph`), in a game opened with these settings.
+/// The waiting creature and the parts (`--morph`), in a game opened with these settings.
 fn kept_for(opts: &platform::Options, w: &World) -> Option<tend::Kept> {
     if w.harrow_hunt_laid() && w.morphs[0].has {
         return Some(tend::Kept::at_camp(w));
     }
-    (tended::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL)
-        .then(|| tend::Kept::wake(w, false))
+    (tended::wanted(opts) && w.arena == sim::arena::ArenaId::UNDERFALL).then(|| {
+        if novice::wanted(opts) {
+            tend::Kept::waiting(w, false)
+        } else {
+            tend::Kept::wake(w, false)
+        }
+    })
 }
 
 /// **Open a game from its settings, now** -- the one way into anything from
@@ -9137,7 +9142,10 @@ fn tick_sim(
         // The plate and the token use the same recorded Take word as the
         // wreck. Do not also take a fallen part for the morph with that X.
         let proof = take && sim.cur.near_proof(sim.local_player());
-        if proof {
+        let befriend = take && both && sim.cur.can_befriend(0);
+        if befriend {
+            sim.travel = sim::input::Travel::BEFRIEND;
+        } else if proof {
             sim.travel = sim::input::Travel::TAKE;
         }
         let salve = recruit && (keys.just_pressed(KeyCode::KeyZ) || novice_z);
@@ -9160,7 +9168,7 @@ fn tick_sim(
                 c.choose(cur);
                 *camp_note = None;
             }
-        } else if take && !proof {
+        } else if take && !proof && !befriend {
             match (camp.as_mut(), morph.as_mut()) {
                 (Some(c), Some(k)) => {
                     *camp_note = Some((novice::take_either(c, k, cur), frame + 60 * 6));
@@ -9177,7 +9185,10 @@ fn tick_sim(
                 Err(n) => novice::said_no(n).to_string(),
             };
             *camp_note = Some((said, frame + 60 * 6));
-        } else if feed && let Some(k) = morph.as_mut() {
+        } else if feed
+            && cur.morphs[0].has
+            && let Some(k) = morph.as_mut()
+        {
             *morph_note = Some((tended::feed(k, cur, shift), frame + 60 * 8));
         }
     }
@@ -9600,13 +9611,18 @@ fn tick_sim(
             let frame = sim.cur.frame;
             sim.tunes.went(frame);
             // **The morph's frame**: at heel, what was struck, what a meal
-            // lent -- or a restart, which wakes the cage again.
+            // lent -- or a restart, which resets the wreck.
             if asked == sim::input::Travel::RESTART && sim.morph.is_some() {
                 sim.morph = if sim.cur.harrow_hunt_laid() && sim.cur.morphs[0].has {
                     Some(tend::Kept::at_camp(&sim.cur))
                 } else {
-                    (sim.cur.arena == sim::arena::ArenaId::UNDERFALL)
-                        .then(|| tend::Kept::wake(&sim.cur, false))
+                    (sim.cur.arena == sim::arena::ArenaId::UNDERFALL).then(|| {
+                        if sim.camp.is_some() {
+                            tend::Kept::waiting(&sim.cur, false)
+                        } else {
+                            tend::Kept::wake(&sim.cur, false)
+                        }
+                    })
                 };
             } else {
                 let Sim {

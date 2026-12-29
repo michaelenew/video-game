@@ -8,7 +8,6 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
 use crate::hud::Banner;
-use crate::novice::KitText;
 use crate::typeface;
 
 #[derive(Component)]
@@ -224,19 +223,9 @@ pub fn update(
     screen: Query<&Window, With<PrimaryWindow>>,
     mut line: Query<(&mut Text, &mut TextFont, &mut TextColor), (With<Line>, Without<Word>)>,
     mut banner: Query<&mut TextFont, (With<Banner>, Without<Line>, Without<Word>)>,
-    mut frames: Query<
-        (&Frame, &mut Node, &mut BorderColor),
-        (Without<KitText>, Without<Mouse>, Without<Cap>),
-    >,
-    mut cue: Query<&mut Node, With<KitText>>,
-    mut mice: Query<
-        (&Mouse, &mut Node, &mut BorderColor),
-        (Without<KitText>, Without<Cap>, Without<Frame>),
-    >,
-    mut caps: Query<
-        (&Cap, &mut Node, &mut BorderColor),
-        (Without<KitText>, Without<Mouse>, Without<Frame>),
-    >,
+    mut frames: Query<(&Frame, &mut Node, &mut BorderColor), (Without<Mouse>, Without<Cap>)>,
+    mut mice: Query<(&Mouse, &mut Node, &mut BorderColor), (Without<Cap>, Without<Frame>)>,
+    mut caps: Query<(&Cap, &mut Node, &mut BorderColor), (Without<Mouse>, Without<Frame>)>,
     mut buttons: Query<(&Button, &mut BackgroundColor)>,
     mut words: Query<
         (&Word, &mut Text, &mut TextFont, &mut TextColor),
@@ -248,17 +237,11 @@ pub fn update(
         return;
     };
     let k = scale(window.width(), window.height());
-    // The wagon's cue keeps its place above the tiles and under the
-    // crosshair on a small screen.
-    for mut node in &mut cue {
-        let up = Val::Px((140.0 * window.height() / 760.0).max(92.0).round());
-        if node.bottom != up {
-            node.bottom = up;
-        }
-    }
     let me = sim.local_player();
     let tiles = view::hud::tiles(&sim.cur, me);
-    let mut said = typeface::set(&view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)));
+    let line = crate::novice::prompt(&sim)
+        .unwrap_or_else(|| view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)));
+    let mut said = typeface::set(&line);
     coach.in_game(sim.opened);
     // What saves them is said alone.
     let dodge = coach.dodge.said(sim.cur.frame, voice.speaking());

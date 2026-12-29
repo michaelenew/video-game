@@ -79,9 +79,8 @@ next goal after "playable" is that the owner's brother wants to play it (2026-12
 
 - **From the owner's answer to the research, 2026-12-28** ([intent/feel-and-fun.md](intent/feel-and-fun.md)): OWED:
   a scoped plan for every row of "Broader than the rig stream" ("All your additions have a place"); the morph
-  made hard to miss (BUILT 2026-12-28, ON BRANCH `claude/world-systems-morph`: at heel from the first second, a step
-  and a ring and column of light each feeding, no egg, egg prose out; the camera zoom is the Engine seat's, NOT
-  BUILT; [morph-in-play](../world/systems/morph-in-play.md)); species clusters and rubble at the wake ledges in the Underfall; the rig:
+  made hard to miss (Story now starts alone, with an optional unformed creature at the wreck. Check the
+  first interaction, first meal and camera return in the joined client. See [morph-in-play](../world/systems/morph-in-play.md)); species clusters and rubble at the wake ledges in the Underfall; the rig:
   spot checks (several readers, one narration, the same right answer), downtime and exploration told, numbers
   for fair and punishing, calibration against the owner's ratings and against published figures for other
   games; a second research pass (juice per action, failure and optional rewards, calibration figures, the
