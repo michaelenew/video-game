@@ -1,0 +1,178 @@
+//! Direct the recorded bowl take without changing a single input.
+//! cargo run --release -p sim --example bowl_film -- bowl.replay take
+use sim::{
+    Fx, V3, World,
+    breed::quarry,
+    heave,
+    replay::{Tape, Unfed},
+    scene::*,
+};
+use std::{env, fmt::Write, fs};
+
+type Point = [f32; 3];
+fn point(p: V3) -> Point {
+    [
+        p.x.to_f32_for_render(),
+        p.y.to_f32_for_render(),
+        p.z.to_f32_for_render(),
+    ]
+}
+fn add(a: Point, b: Point) -> Point {
+    std::array::from_fn(|i| a[i] + b[i])
+}
+fn mix(a: Point, b: Point, u: f32) -> Point {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * u)
+}
+fn ease(k: f32) -> f32 {
+    let k = k.clamp(0., 1.);
+    k * k * (3. - 2. * k)
+}
+
+#[derive(Clone, Copy)]
+struct Shot {
+    id: usize,
+    eye: Point,
+    at: Point,
+}
+fn shot(w: &World) -> Shot {
+    let f = w.frame as usize;
+    let cart = point(w.cart.pos);
+    let hunter = |i: usize| add(point(w.players[i].pos), [0., 1.2, 0.]);
+    let recruit = hunter(RECRUIT);
+    let body = &w.bred.live[0];
+    let root = point(body.pos());
+    let plates = quarry::pieces(body);
+    let plate = |i: usize| point(plates[i].at);
+    let shot = |id, at, offset| Shot {
+        id,
+        at,
+        eye: add(at, offset),
+    };
+    let arc = |from: usize, to: usize| ease((f as f32 - from as f32) / (to - from) as f32);
+    let deck = |id, offset, at| {
+        let (ahead, side) = w.cart.axes();
+        let [x, y, z]: Point = offset;
+        let a = point(ahead);
+        let b = point(side);
+        Shot {
+            id,
+            at,
+            eye: add(cart, [a[0] * x + b[0] * z, y, a[2] * x + b[2] * z]),
+        }
+    };
+    match f {
+        // Descend down the last stretch of the trail behind the crew.
+        0..=118 => shot(
+            0,
+            mix(recruit, add(root, [0., 2., 0.]), 0.3),
+            mix([36., 16., 35.], [20., 8., 23.], arc(0, 118)),
+        ),
+        119..=291 => shot(
+            1,
+            mix(recruit, add(root, [0., 6., 0.]), 0.55),
+            [22., 11., -20.],
+        ),
+        292..=504 => shot(
+            2,
+            mix(hunter(DACE), plate(10), 0.5),
+            mix([14., 8., -13.], [8., 4., -7.], arc(345, 418)),
+        ),
+        505..=658 => shot(3, mix(hunter(MAREN), plate(10), 0.48), [17., 13., 16.]),
+        659..=867 => shot(
+            4,
+            mix(hunter(REAVER), add(root, [0., 6., 0.]), 0.45),
+            [21., 9., -16.],
+        ),
+        868..=986 => shot(
+            5,
+            mix(hunter(ELEMENTALIST), plate(GRIPPED), 0.5),
+            [12., 10., -14.],
+        ),
+        987..=1101 => shot(6, mix(hunter(REAVER), plate(PLATE), 0.62), [8., 5., -7.]),
+        1102..=1211 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
+        1212..=1310 => deck(8, [-10., 6., -7.], mix(cart, plate(GRIPPED), 0.32)),
+        1311..=1530 => deck(
+            9,
+            [-6., 3.5, 5.],
+            mix(recruit, add(cart, [0., 2., 0.]), 0.5),
+        ),
+        1531..=1799 => shot(10, mix(cart, root, 0.51), [83., 45., 16.]),
+        1800..=2100 => deck(11, [-11., 5., -5.], mix(cart, root, 0.16)),
+        2101..=2399 => shot(12, mix(cart, root, 0.50), [72., 49., 46.]),
+        // Establish the roof under the striking half, then cut to the drums.
+        2400..=2620 => shot(
+            13,
+            mix(add(root, [0., 4., 0.]), [-69., 191., 63.], 0.55),
+            [34., 28., 28.],
+        ),
+        2621..=2719 => deck(
+            14,
+            [7., 4., -5.],
+            mix(hunter(GUNNERS[0]), add(cart, [0., 1., 0.]), 0.45),
+        ),
+        2720..=3220 => {
+            // Follow the same moving crest the game's terrain uses. The
+            // camera backs out to hold the curve between tail and mountain.
+            let s = w.heave.head().sub(Fx::from_int(27)).max(Fx::ZERO);
+            let front = point(heave::along(heave::BODY_LINE, s).0);
+            let at = mix([-34., 192., 30.], [front[0], 198., front[2]], 0.73);
+            shot(
+                15,
+                at,
+                mix([38., 36., 52.], [144., 130., 164.], arc(2720, 3200)),
+            )
+        }
+        3221..=3420 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
+        _ => shot(17, recruit, [7., 6., -6.]),
+    }
+}
+
+fn main() -> Result<(), String> {
+    let mut args = env::args().skip(1);
+    let path = args.next().ok_or("expected bowl.replay and output stem")?;
+    let stem = args.next().ok_or("expected output stem")?;
+    let tape = Tape::from_text(&fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+    let start = tape.world()?;
+    if !start.roof_intact() {
+        return Err("expected an intact upper bowl".into());
+    }
+    let mut shots = vec![shot(&start)];
+    let end = tape.play(&mut Unfed, |_, _, w| shots.push(shot(w)))?;
+    if tape.matched(&end) != Some(true) || !end.into_the_pit() || end.frame != 3630 {
+        return Err("the shot list requires the verified 60.5s fall".into());
+    }
+    let mut track = String::new();
+    let mut largest = 0f32;
+    let mut prev = None;
+    for (frame, framing) in shots.iter().enumerate() {
+        // Ease tracking noise with a symmetric window, never across a cut.
+        let (mut eye, mut at, mut n) = ([0.; 3], [0.; 3], 0.);
+        for q in &shots[frame.saturating_sub(7)..(frame + 8).min(shots.len())] {
+            if q.id == framing.id {
+                n += 1.;
+                eye = mix(eye, q.eye, 1. / n);
+                at = mix(at, q.at, 1. / n);
+            }
+        }
+        if let Some(Shot { id, eye: p, .. }) = prev
+            && framing.id == id
+        {
+            largest = largest.max((0..3).map(|k| (eye[k] - p[k]).powi(2)).sum::<f32>().sqrt());
+        }
+        prev = Some(Shot {
+            id: framing.id,
+            eye,
+            at,
+        });
+        let [x, y, z] = eye;
+        let [u, v, w] = at;
+        writeln!(track, "{x:.4} {y:.4} {z:.4} {u:.4} {v:.4} {w:.4}").unwrap();
+    }
+    fs::write(format!("{stem}.track"), track).map_err(|e| e.to_string())?;
+    println!(
+        "{} frames, max within-shot movement {:.2} m/tick",
+        shots.len(),
+        largest
+    );
+    Ok(())
+}

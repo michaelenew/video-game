@@ -31,7 +31,9 @@ then run the prose check above with that path. The tape identifies the opening a
 
 The shown take opens the roof on frame 2620. The nearer hand cuts on 2621. The other drum stays connected, pulling the cart below the lip on frame 3630 (60.50 s). With Dace helping on the second drum from his position, both lines part and the released cart remains at 191.49 m instead of 158.41 m on that same frame. The simulation test compares both and checks the saved take’s final checksum.
 
-**Remaining direction.** The ground lift is the physical broken-ground system. It still needs the exposed creature's articulated back, continuous tree displacement and the full scale of the reveal. The breach currently initiates the lift. In the script the crew see the back before the final blow. Add the warning, audible order, axe work, last Bear, water cut and the approach from camp. Check the roof material, streaming, view, sound and first playable input in the game before enabling this in Story.
+**First directed take.** The [camera plan and dialogue](../../world/intro/scene/README.md#upper-bowl-take) follow the real fight. The Recruit read missed the line parting and left 11.4 s blank after the tail vanished. The new track cuts to the drums and follows the back as the ground lifts. Its rings use the original purple meshes in `introland`, each fitted to the simulation's moving crest and joined to the descending root. The render mesh has no independent hits. Collision is the lifting land. The old lower-land broken-ground renderer must stay off here or it cuts the lake and reloads on impact.
+
+**Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, axe animation, last Bear, water cut and the full approach from camp. The take starts on the final few metres of the march. Check the roof material, streaming, view, sound and first playable input in the game before enabling this in Story.
 
 ## Documents
 

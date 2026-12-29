@@ -1,5 +1,27 @@
 # The intro's fight, playing itself: where it stands
 
+## Upper bowl take
+
+Use `--scene bowl` or `?scene=bowl` for the live rehearsal and the playable
+Recruit handoff. To direct the recorded version from the repository root, run
+
+```sh
+mkdir -p /tmp/bowl
+BOWL_TAPE=/tmp/bowl/take.replay cargo test -p sim --release --test bowl_intro -- --nocapture
+cargo run --release -p sim --example bowl_film -- /tmp/bowl/take.replay /tmp/bowl/take
+SHOT_BARE=1 SHOT_WIDTH=960 SHOT_TRACK=/tmp/bowl/take.track \
+SHOT_REC=0,3628,4 SHOT_OUT=/tmp/bowl/frame \
+cargo run --release -p game -- --replay /tmp/bowl/take.replay
+```
+
+Each picture spans four sixtieths of a second. Pair the 15 fps output with
+[the script excerpts](bowl.srt). To inspect only the reveal, set
+`SHOT_PREROLL=2570` and `SHOT_REC=2600,3250,10`. The track starts at frame
+zero even for an insert. It follows the last approach to the tail, the
+five abilities, both lines and the sinking cart. It requires the 60.5 s
+recording, validates the end checksum and leaves the inputs untouched.
+Only live play continues into Story.
+
 ## Current port
 
 The fight is a separate rehearsal. Run `cargo run --release -p game -- --scene`

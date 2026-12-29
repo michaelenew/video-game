@@ -659,7 +659,10 @@ fn assemble(app: &mut App) {
         .add_plugins(course_signs::CourseSignsPlugin)
         .add_plugins(shot::ShotPlugin)
         .add_plugins(heave::HeavePlugin)
-        .add_systems(PostUpdate, bowl_holes::show_roof)
+        .add_systems(
+            Update,
+            (bowl_holes::show_roof, bowl_holes::lift_back).after(tick_sim),
+        )
         .add_plugins(earth::EarthPlugin)
         .add_plugins(heavedust::HeaveDustPlugin)
         .add_plugins(opening::OpeningPlugin)
