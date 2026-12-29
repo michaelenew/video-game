@@ -168,6 +168,10 @@ export const menuOf = (page, name, errors, step) => {
   const hand = {
     frames,
     open: async (url) => {
+      // A second visit verifies persistence. The last menu and cover
+      // belonged to the previous page, even at the very same URL.
+      shown = false;
+      spots.clear();
       const began = Date.now();
       await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
       await until('the first view', () => shown, 300);
@@ -179,12 +183,20 @@ export const menuOf = (page, name, errors, step) => {
     closed: () => until('the menu to close', () => spots.size === 0),
     // The pointer settles first: egui has to have drawn a button under it.
     press: async (words) => {
+      // A newly measured row can shift between the menu announcement
+      // and the actual click. Follow it before committing a single press.
       await hand.sees(words);
-      const b = await box();
-      const [x, y] = spots.get(words);
-      await page.mouse.move(b.x + x, b.y + y);
-      await frames(4);
+      for (let attempt = 0; ; attempt++) {
+        const b = await box();
+        const [x, y] = spots.get(words) ?? [];
+        if (x === undefined || attempt > 3) throw new Error(`${name}: lost "${words}" before click`);
+        await page.mouse.move(b.x + x, b.y + y);
+        await frames(4);
+        const now = spots.get(words);
+        if (now && now[0] === x && now[1] === y) break;
+      }
       await page.mouse.down();
+      await frames(1);
       await page.mouse.up();
       await frames(4);
     },

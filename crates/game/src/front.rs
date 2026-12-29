@@ -579,7 +579,7 @@ fn characters(ui: &mut egui::Ui, r: &mut roster::Roster, k: f32, asked: &mut Ask
             note(
                 ui,
                 &format!(
-                    "{} {} · Recruit with a young gnawer",
+                    "{} {} · Recruit · Empty hands",
                     roster::COLORS[h.color],
                     roster::SIGNS[h.sign]
                 ),

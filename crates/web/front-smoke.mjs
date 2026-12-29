@@ -97,7 +97,7 @@ if (process.env.FRONT_CHARACTERS === '1') {
     await hand.press('Keep and play');
     await leave(n, name, true);
   }
-  await page.reload({ waitUntil: 'load', timeout: 120_000 });
+  await hand.open(url);
   await hand.press('Characters');
   await hand.sees('River');
   await hand.sees('Sol');
