@@ -77,7 +77,7 @@ fn shot(w: &World) -> Shot {
             mix(hunter(DACE), plate(10), 0.5),
             mix([14., 8., -13.], [8., 4., -7.], arc(345, 418)),
         ),
-        505..=658 => shot(3, mix(hunter(MAREN), plate(10), 0.48), [17., 13., 16.]),
+        505..=658 => shot(3, mix(hunter(MAREN), plate(10), 0.48), [0., 13.2, 22.]),
         659..=867 => shot(
             4,
             mix(hunter(REAVER), add(root, [0., 6., 0.]), 0.45),
@@ -88,9 +88,13 @@ fn shot(w: &World) -> Shot {
             mix(hunter(ELEMENTALIST), plate(GRIPPED), 0.5),
             [12., 10., -14.],
         ),
-        987..=1101 => shot(6, mix(hunter(REAVER), plate(PLATE), 0.62), [8., 5., -7.]),
+        987..=1101 => shot(
+            6,
+            mix(hunter(REAVER), plate(PLATE), 0.62),
+            [11.3, 9.6, -11.3],
+        ),
         1102..=1211 => shot(7, mix(hunter(BLOOD), plate(PLATE), 0.67), [14., 7., -12.]),
-        1212..=1310 => deck(8, [-10., 6., -7.], mix(cart, plate(GRIPPED), 0.32)),
+        1212..=1310 => shot(8, mix(cart, plate(GRIPPED), 0.32), [10.6, 9., -10.6]),
         1311..=1530 => deck(
             9,
             [-6., 3.5, 5.],
@@ -107,8 +111,8 @@ fn shot(w: &World) -> Shot {
         ),
         2621..=2719 => deck(
             14,
-            [7., 4., -5.],
-            mix(hunter(GUNNERS[0]), add(cart, [0., 1., 0.]), 0.45),
+            [0., 8., -2.],
+            mix(hunter(GUNNERS[0]), add(cart, [2., 2.4, 0.]), 0.6),
         ),
         2720..=3220 => {
             // Follow the same moving crest the game's terrain uses. The
@@ -122,8 +126,8 @@ fn shot(w: &World) -> Shot {
                 mix([38., 36., 52.], [144., 130., 164.], arc(2720, 3200)),
             )
         }
-        3221..=3420 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
-        _ => shot(17, recruit, [7., 6., -6.]),
+        3221..=3499 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
+        _ => shot(17, recruit, [4.24, 7.2, -4.24]),
     }
 }
 

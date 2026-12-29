@@ -131,6 +131,7 @@ mod splats;
 mod squeeze;
 mod still;
 mod storey;
+mod story;
 mod stream;
 mod swing;
 mod targets;
@@ -1070,6 +1071,7 @@ pub struct Sim {
 
 /// A tape on its way through the game. See [`Sim::playing`].
 struct Playback {
+    story: bool,
     tape: sim::replay::Tape,
     /// The next frame to play.
     at: usize,
@@ -1295,7 +1297,11 @@ impl Default for Sim {
                         tape.start.to_line()
                     ));
                     w = start;
-                    Some(Playback { tape, at: 0 })
+                    Some(Playback {
+                        tape,
+                        at: 0,
+                        story: false,
+                    })
                 }
                 Err(e) => {
                     platform::log(&format!("not replaying {path}: {e}"));
@@ -1372,11 +1378,15 @@ fn kept_for(opts: &platform::Options, w: &World) -> Option<tend::Kept> {
 /// tape with it -- and nothing of it is carried into the next. A match is
 /// not opened by this but by meeting ([`online::create`]).
 pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
+    let w = start_world(opts, starting_dummy(opts)).developer(dev_mode());
+    open_world(sim, look, opts, w);
+}
+
+fn open_world(sim: &mut Sim, look: &mut Look, opts: &platform::Options, w: World) {
     if sim.driver.room().is_some() || sim.driver.online() {
         online::leave(sim);
     }
     let dummy = starting_dummy(opts);
-    let w = start_world(opts, dummy).developer(dev_mode());
     sim.prev = w.clone();
     sim.clock = TickClock::new();
     sim.paused = false;
@@ -2869,6 +2879,19 @@ fn slow_motion(clock: &mut TickClock, slow: u32) -> u32 {
     u32::from(k == 0)
 }
 
+fn parse_track(data: &str) -> Option<Vec<(Vec3, Vec3)>> {
+    data.lines()
+        .map(|line| {
+            let mut numbers = line
+                .split_whitespace()
+                .map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()));
+            let eye = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
+            let at = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
+            (numbers.next().is_none() && eye.distance_squared(at) > 0.0001).then_some((eye, at))
+        })
+        .collect()
+}
+
 /// One eye and target per simulation tick, starting at frame zero.
 /// Read only by the renderer, so the same camera can frame two replays.
 fn tracked_eye(frame: u32) -> Option<(Vec3, Vec3)> {
@@ -2878,17 +2901,7 @@ fn tracked_eye(frame: u32) -> Option<(Vec3, Vec3)> {
         .get_or_init(|| {
             let path = platform::env("SHOT_TRACK")?;
             let data = platform::load_replay(&path)?;
-            data.lines()
-                .map(|line| {
-                    let mut numbers = line
-                        .split_whitespace()
-                        .map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()));
-                    let eye = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
-                    let at = Vec3::new(numbers.next()??, numbers.next()??, numbers.next()??);
-                    (numbers.next().is_none() && eye.distance_squared(at) > 0.0001)
-                        .then_some((eye, at))
-                })
-                .collect()
+            parse_track(&data)
         })
         .as_ref()?;
     track.get(frame as usize).copied()
@@ -2913,13 +2926,29 @@ fn shot_eye() -> Option<(Vec3, Vec3)> {
 
 /// `SHOT_BARE=1` hides every piece of the HUD: a screenshot of the place
 /// and the people in it, nothing laid over them.
-fn shot_bare(mut ui: Query<(&mut Visibility, &mut Node), Without<ChildOf>>) {
-    if platform::env("SHOT_BARE").is_none() {
+fn shot_bare(
+    sim: Res<Sim>,
+    mut ui: Query<(Entity, &mut Visibility, &mut Node, Has<opening::Cover>), Without<ChildOf>>,
+    mut hidden: Local<std::collections::HashMap<Entity, Display>>,
+) {
+    let bare = platform::env("SHOT_BARE").is_some();
+    if !bare && !story::active(&sim) {
+        for (e, display) in hidden.drain() {
+            if let Ok((_, _, mut node, _)) = ui.get_mut(e) {
+                node.display = display;
+            }
+        }
         return;
     }
-    for (mut v, mut node) in &mut ui {
-        node.display = bevy::ui::Display::None;
-        *v = Visibility::Hidden;
+    for (e, mut v, mut node, cover) in &mut ui {
+        if bare {
+            *v = Visibility::Hidden;
+        } else if cover {
+            continue;
+        } else {
+            hidden.entry(e).or_insert(node.display);
+        }
+        node.display = Display::None;
     }
 }
 
@@ -8915,6 +8944,10 @@ fn tick_sim(
     mut coach: ResMut<tutorial::Coach>,
     opening: Res<opening::Hold>,
 ) {
+    if story::active(&sim) && !sim.held && !opening.held() && keys.just_pressed(KeyCode::Space) {
+        story::enter_pit(&mut sim, &mut look);
+        return;
+    }
     tow_for_a_picture(&mut sim);
     // A hall follows the class you are playing (`tutorial::steer`).
     tutorial::steer(&mut sim, &mut coach);
@@ -9302,8 +9335,19 @@ fn tick_sim(
             ticks
         };
         for _ in 0..ticks {
-            // Only the live rehearsal hands over control. A tape must be
-            // allowed to reach its end and verify its recorded checksum.
+            // Story plays the complete recording. A separate --replay
+            // remains inspectable and never changes to the playable pit.
+            if let Some(p) = sim.playing.as_ref()
+                && p.story
+                && p.at == p.tape.len()
+            {
+                if !sim.cur.into_the_pit() || p.tape.matched(&sim.cur) != Some(true) {
+                    platform::log("Opening replay diverged. Loading a fresh Recruit.");
+                }
+                story::enter_pit(&mut sim, &mut look);
+                return;
+            }
+            // Live rehearsal has no recorded end. Require the physical drop.
             if scripted.3.is_some() && sim.playing.is_none() && sim.cur.into_the_pit() {
                 scripted.3 = None;
                 open(&mut sim, &mut look, &front::settings_for(front::Pick::Play));
@@ -10916,7 +10960,7 @@ fn drive_camera(
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
         }
-        if let Some((eye, at)) = tracked_eye(sim.cur.frame) {
+        if let Some((eye, at)) = tracked_eye(sim.cur.frame).or_else(|| story::eye(&sim)) {
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
             inside.0 = 0.0;

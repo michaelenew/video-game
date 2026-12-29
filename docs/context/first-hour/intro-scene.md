@@ -6,17 +6,22 @@ The owner scheduled completion after the game is ready for others to try
 **Developer rehearsal.** `--scene` or `?scene` follows the bare-handed Recruit in a live
 eight-seat fight on the High Plane. Use `--scene 7` or `?scene=7` for another tail.
 The [port notes and original timing sheet](../../world/intro/scene/README.md) record what
-came from `3a4fda42a`. Normal Story still starts in the pit. The staged film remains available.
+came from `3a4fda42a`. The staged film remains available separately.
 
 **The film must use a recorded fight** ([owner ruling](../intent.md)). The
 [recording instructions and audit](../../world/intro/scene/README.md) cover the eight
-inputs, tail state and five ability effects. The rehearsal still uses the tail on the
-High Plane. The full creature and its path through deforming ground are outstanding.
+inputs, tail state and five ability effects. The upper-map take uses the same tail AI and real attacks on the terrain above the pit.
 
 **Prose check.** `cargo run --release -p view --example opening_read -- opening.replay`
 estimates the directed view. Append `--recorded-look` for the original. The shown take
 now frames the caster, Vise origin and target plate together for 48 of 48 frames, up
 from zero. These are simulation sight checks. Rendered occlusion and comprehension are open.
+
+## The Story button
+
+On `codex/bowl-intro`, a fresh Story selection plays the [saved inputs](../../world/intro/scene/bowl.replay), shot track and subtitles in the game. Space skips to the existing Recruit with camp and morph. Direct `?novice&morph` and a restart still begin there. Start incompatibility or end divergence logs a warning and opens the normal pit. Review `crates/game/src/story.rs` and the offline tick loop when changing the handoff. Check it with the game test `the_recording_ends_at_the_playable_cut` and on screen before merging.
+
+The second track changes the roll, Bear, harpoons, cut and fall. Sight probes at ticks 592, 1047, 1242, 2621 and 3500 now see Maren, Dace, both gunners, the first axe hand and the Recruit respectively. Drum centres remain occluded in the probe. Angles alone do not prove the action reads.
 
 ## On the upper map
 
@@ -27,13 +32,13 @@ then run the prose check above with that path. The tape identifies the opening a
 
 - The formation faces back down the [trail](../../../crates/sim/src/underfall/bowl.rs). The quarry hunts freely underground. After an iron bites it must swim back to the start of RUN, then follow the escape route under its own power. A replay with a stable checksum once stalled within millimetres of the route. Require progress as well as equality.
 - The intact upper land spans the future breach. A running slam has to land with the striking half over the weak roof before it opens. The ordinary map then supplies the hole, the back lifts ground along BODY, and the tail descends at its swim speed. The two axe hands use ordinary drum inputs from their own positions. After the breach, line tension accounts for the vertical drop.
-- Only the live rehearsal opens the existing Story start with the Recruit and morph. The handoff requires both the living Recruit and the cart below the dividing height. Playback stays on the tape through its checksum. Test the released-cart control too.
+- The live rehearsal and menu Story both open the existing Recruit and morph start. The handoff requires both the living Recruit and the cart below the dividing height. Playback stays on the tape through its checksum. Test the released-cart control too.
 
 The shown take opens the roof on frame 2620. The nearer hand cuts on 2621. The other drum stays connected, pulling the cart below the lip on frame 3630 (60.50 s). With Dace helping on the second drum from his position, both lines part and the released cart remains at 191.49 m instead of 158.41 m on that same frame. The simulation test compares both and checks the saved take’s final checksum.
 
 **First directed take.** The [camera plan and dialogue](../../world/intro/scene/README.md#upper-bowl-take) follow the real fight. The Recruit read missed the line parting and left 11.4 s blank after the tail vanished. The new track cuts to the drums and follows the back as the ground lifts. Its rings use the original purple meshes in `introland`, each fitted to the simulation's moving crest and joined to the descending root. The render mesh has no independent hits. Collision is the lifting land. The old lower-land broken-ground renderer must stay off here or it cuts the lake and reloads on impact.
 
-**Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, axe animation, last Bear, water cut and the full approach from camp. The take starts on the final few metres of the march. Check the roof material, streaming, view, sound and first playable input in the game before enabling this in Story.
+**Remaining direction.** Check the scale and continuity of the reveal. Add displaced turf and trees. The breach currently initiates the lift. In the script the crew see the back before the final blow. The sidecar contains dialogue from the script. Add spoken delivery, axe animation, last Bear, water cut and the full approach from camp. The take starts on the final few metres of the march. Check the roof material, streaming, view, sound and first playable input in the game before promoting the branch.
 
 ## Documents
 

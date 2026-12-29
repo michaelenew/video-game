@@ -535,6 +535,9 @@ pub fn draw(
         return;
     }
     let Some(screen) = front.screen() else {
+        if crate::story::active(&sim) && !opening.held() {
+            crate::story::dialogue(ctx, sim.cur.frame);
+        }
         if !front.said.is_empty() {
             front.said.clear();
             platform::log("menu: closed");
@@ -638,7 +641,13 @@ pub fn draw(
         asked.open.map(settings_for)
     };
     if let Some(opts) = opened {
-        crate::open(&mut sim, &mut look, &opts);
+        // Begin Story with the recorded hunt. Remember the playable pit
+        // as the restart so the player never has to repeat the film.
+        if !asked.again && asked.open == Some(Pick::Play) {
+            crate::story::begin(&mut sim, &mut look);
+        } else {
+            crate::open(&mut sim, &mut look, &opts);
+        }
         front.enter(opts);
     }
     if asked.room {

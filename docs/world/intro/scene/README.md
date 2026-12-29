@@ -20,7 +20,16 @@ Each picture spans four sixtieths of a second. Pair the 15 fps output with
 zero even for an insert. It follows the last approach to the tail, the
 five abilities, both lines and the sinking cart. It requires the 60.5 s
 recording, validates the end checksum and leaves the inputs untouched.
-Only live play continues into Story.
+A standalone replay stops at the recording. Menu Story continues into the existing
+playable pit. Space skips the recording.
+
+The menu assets are `bowl.replay`, `bowl.track` and `bowl.srt` beside this page.
+Regenerate both data files together and retime the dialogue after any fight
+change. For a native film from a built binary and a running display, use
+`scripts/bowl-capture.sh /path/to/game /tmp/take` with a fresh directory.
+Append `2600 3250 10 640` for a short reveal test. The script validates frame
+spacing and emits a silent MP4 and inspection sheet. It needs Python with
+Pillow and ffmpeg with libx264. Inspect the sheet before sharing the film.
 
 ## Current port
 
