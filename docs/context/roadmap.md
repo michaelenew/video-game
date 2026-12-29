@@ -1,5 +1,7 @@
 # Roadmap: what is planned and not built
 
+[Owner direction, 2026-12-29](principles.md) — The unformed morph waits in the wreck. Older descriptions of a starting follower describe superseded behaviour.
+
 What comes next, what is owed, what waits on the owner, and what must not be started. The near goal
 is the owner's: "an hour of gameplay that I want to play and find compelling" (2026-12-23). The
 planned first hour is only partly joined up, and nothing is planned yet for what follows the first

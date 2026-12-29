@@ -1,5 +1,10 @@
 # video-game
 
+**Every agent must read [AGENTS.md](AGENTS.md), the [Index](docs/context/README.md)
+and [standing principles](docs/context/principles.md) first.** Record every important
+fact, direction and decision in the repository, state its scope, link it from the Index
+and commit it. This obligation belongs to every contributor, including reviewers.
+
 Design notes live in [`docs/`](docs/README.md) — current design in [`docs/design/`](docs/design/README.md),
 with the original Google Drive export archived alongside it.
 

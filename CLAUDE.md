@@ -1,5 +1,10 @@
 # Working in this repository
 
+**Every agent must read [AGENTS.md](AGENTS.md), the [Index](docs/context/README.md)
+and [standing principles](docs/context/principles.md) first.** Record every important
+fact, direction and decision in the repository, state its scope, link it from the Index
+and commit it. This obligation belongs to every contributor, including reviewers.
+
 ## The context index: read it first, keep it true in every commit
 
 **Start at [`docs/context/README.md`](docs/context/README.md).** It is the one
