@@ -2420,6 +2420,11 @@ impl Pool {
                     self.live[slot].brain.pursuit = crate::pursuit::Pursuit::NONE;
                     self.live[slot].health = health_of(l.kind as usize) as i16;
                     *home = send(&self.live[slot], true);
+                } else if l.kind as usize == homes::FIRST_HUNT && !l.brain.pursuit.chasing() {
+                    // A returning hunter can be close behind the retreat.
+                    // Finish settling towards the gate even then. Seeing a
+                    // target or being struck still interrupts this walk.
+                    *home = send(&l, false);
                 }
             }
             if !l.here() || quarry::is(&l) || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
