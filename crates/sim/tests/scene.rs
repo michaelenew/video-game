@@ -351,6 +351,9 @@ fn run(clean: &World, seed: u32, quarters: i32) -> Ran {
         })
         .expect("the opening can be rebuilt from its tape");
     assert_eq!(read.matched(&end), Some(true));
+    if seed == SHOWN && quarters == 4 {
+        compare_ride(&read);
+    }
     if seed == SHOWN
         && quarters == 4
         && let Some(path) = std::env::var_os("SCENE_TAPE")
@@ -493,4 +496,81 @@ fn dodge_matters(clean: &World) {
     let struck = stayed.players[DACE].health;
     println!("Dace after the sweep, jump {avoided}, same inputs without jump {struck}");
     assert!(sweeping && avoided > struck);
+}
+
+/// Play exactly the same input stream apart from the Recruit's single
+/// lash command. Neither the cart nor the riders are repositioned.
+fn compare_ride(lashed: &Tape) {
+    use sim::input::CrewWord;
+    use sim::math::{wide_flat_dist, wide_flat_len};
+    use sim::scene::RECRUIT;
+    let mut loose = World::intro_scene(SHOWN);
+    let mut take = Tape::begin(&loose, "opening");
+    let mut removed = 0;
+    let mut launch = None;
+    let mut landing = None;
+    let mut frames = Vec::new();
+    lashed
+        .play(&mut Unfed, |_, mut buttons, safe| {
+            let button = &mut buttons[RECRUIT].travel;
+            if button.destination() == Some(Destination::Crew(CrewWord::Lash)) {
+                *button = Travel::NONE;
+                removed += 1;
+                println!("Recruit lash omitted on input frame {}", loose.frame);
+            }
+            let was = loose.cart;
+            let rider = &loose.players[RECRUIT];
+            let standing = was.under_foot(rider) && rider.grounded;
+            let at = was.local(rider.pos);
+            take.record(loose.frame, buttons);
+            loose.advance(buttons);
+            frames.push(loose.state_checksum());
+            if removed == 0 {
+                assert_eq!(safe.state_checksum(), loose.state_checksum());
+                return;
+            }
+            assert_ne!(safe.cart.lashed & 1, 0);
+            assert_eq!(loose.cart.lashed & 1, 0);
+            let now = loose.cart;
+            let p = &loose.players[RECRUIT];
+            if launch.is_none() && standing && !p.grounded && p.vel.y > Fx::ZERO {
+                let jerk = wide_flat_len(now.deck_velocity(at).sub(was.deck_velocity(at)));
+                assert!(jerk > sim::tuning::cart_throw_jerk());
+                assert!(now.irons.iter().zip(was.irons).any(|(i, old)| {
+                    old.state == IronState::Fast && i.state == IronState::Taut
+                }));
+                println!(
+                    "frame {} line snap, deck change {:.3}, centre change {:.3}, upward speed {:.3} m/s",
+                    loose.frame,
+                    jerk.to_f32_for_render(),
+                    wide_flat_len(now.vel.sub(was.vel)).to_f32_for_render(),
+                    p.vel.y.to_f32_for_render()
+                );
+                launch = Some(loose.frame);
+            }
+            if launch.is_some() && landing.is_none() && p.grounded && !now.under_foot(p) {
+                println!(
+                    "frame {} landed off deck, centre {:.1} m away",
+                    loose.frame,
+                    wide_flat_dist(p.pos, now.pos).to_f32_for_render()
+                );
+                landing = Some(loose.frame);
+            }
+        })
+        .unwrap();
+    assert_eq!(removed, 1);
+    assert!(launch.is_some() && landing.is_some());
+    take.finish(&loose);
+    let text = take.to_text();
+    let read = Tape::from_text(&text).unwrap();
+    assert_eq!(read.start, lashed.start);
+    let end = read
+        .play(&mut Unfed, |before, _, after| {
+            assert_eq!(after.state_checksum(), frames[before.frame as usize]);
+        })
+        .unwrap();
+    assert_eq!(read.matched(&end), Some(true));
+    if let Some(path) = std::env::var_os("UNLASHED_TAPE") {
+        std::fs::write(path, text).unwrap();
+    }
 }

@@ -44,7 +44,8 @@ fn main() -> Result<(), String> {
     let mut halfway = false;
     let mut stopped = false;
     let mut shot_by = [None; 2];
-    let mut ride_hit = None;
+    let mut flung = false;
+    let mut left_deck = false;
     let mut elevated = false;
     let mut effects = [false; NAMES.len()];
     let mut hidden = 0;
@@ -291,17 +292,25 @@ fn main() -> Result<(), String> {
         }
         if let Some(beat) = tail.beating() {
             if beat == 0 {
-                note(visible, "The running tail rears up beside the cart.".into());
+                note(visible, "The running tail rears up.".into());
             } else if beat == quarry::lands_at() {
-                note(visible, "The tail slams down alongside the cart.".into());
-                ride_hit = Some((frame, you.health));
+                // The moving slam hits with the outer half (quarry::out).
+                // Measure horizontally, from the cart centre to the nearest
+                // striking section. The tip is where the shock follows.
+                let near = pieces[quarry::PLATES / 2..].iter()
+                    .min_by_key(|q| wide_flat_dist(q.at, w.cart.pos)).unwrap();
+                let gap = wide_flat_dist(near.at, w.cart.pos).to_f32_for_render();
+                let ahead = w.cart.local(near.at).x.to_f32_for_render();
+                let tip = &pieces[quarry::PLATES-1];
+                let tip_gap = wide_flat_dist(tip.at, w.cart.pos).to_f32_for_render();
+                note(false,format!("Slam from cart centre, nearest striking section {gap:.1} m horizontally ({ahead:.1} m forward), tip {tip_gap:.1} m."));
+                if w.cart.under_foot(you) && view(near.at) {
+                    let where_at = if ahead >= gap * 0.7 { "ahead of" } else { "from" };
+                    note(true,format!("The tail slams down about {gap:.0} m {where_at} the cart."));
+                } else {
+                    note(visible,"The tail slams down.".into());
+                }
             }
-        }
-        if let Some((hit,health)) = ride_hit && frame >= hit + 30 {
-            if health == you.health && w.cart.lashed & 1 != 0 {
-                note(true, "You are still lashed to the mast, with no health lost in the last half-second.".into());
-            }
-            ride_hit = None;
         }
         for e in w.effects.iter().flatten() {
             let n = e.owner as usize;
@@ -410,6 +419,39 @@ fn main() -> Result<(), String> {
                     .any(|i| i.state == IronState::Taut && view(i.at)),
                 "A harpoon line pulls tight.".into(),
             );
+        }
+        let was = &before.players[RECRUIT];
+        let strapped = w.cart.lashed & 1 != 0;
+        if before.cart.under_foot(was) && was.grounded && w.cart.irons.iter()
+            .zip(before.cart.irons).any(|(now,old)| now.state == IronState::Taut && old.state != IronState::Taut)
+        {
+            let at = before.cart.local(was.pos);
+            let jump = wide_flat_len(w.cart.deck_velocity(at).sub(before.cart.deck_velocity(at)));
+            let limit = sim::tuning::cart_throw_jerk();
+            note(false,format!("Deck velocity change at your feet {:.3} m/s, throw threshold {:.3} m/s.",
+                jump.to_f32_for_render(), limit.to_f32_for_render()));
+            if jump > limit && !strapped && !you.grounded && you.vel.y > Fx::ZERO {
+                flung = true;
+                note(true,"The deck kicks you into the air.".into());
+            } else if strapped && jump > Fx::ONE {
+                note(true,"The deck jolts underfoot. You stay lashed to the mast.".into());
+            }
+        }
+        if flung && !left_deck && !w.cart.under_foot(you) {
+            left_deck = true;
+            note(true,"You clear the edge of the deck.".into());
+        }
+        if flung && you.grounded {
+            flung = false;
+            if w.cart.under_foot(you) {
+                note(true,"You land back on the deck.".into());
+            } else {
+                note(true,"You hit the ground off the cart.".into());
+                note(false,format!("Cart centre {:.1} m away at landing. Health {}.",distance.to_f32_for_render(),you.health));
+            }
+        }
+        if left_deck && frame as usize == tape.len() {
+            note(view(w.cart.pos),format!("The cart is now {:.0} m away.",distance.to_f32_for_render()));
         }
         let moving = wide_flat_len(w.cart.vel) > Fx::from_int(3) && w.cart.lashed & 1 != 0;
         if moving && !rolling {

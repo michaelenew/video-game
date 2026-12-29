@@ -80,6 +80,12 @@ In the shown exchange the Lever appears at 17.65 s. At 18.25 s the wrench tears 
 
 Aiming at 10 from Maren’s usual station hit intervening armor or missed. Moving her station and aim to 10 with ordinary inputs dealt 195 there in six normal-timing seeds. Plate 12 stayed cracked and neither iron fired. Keep her on 12 while testing how to let a single wound feed the second shot. Both irons can still share one socket in this rehearsal. The first gunner’s launch at 19.95 s still falls outside the estimated sightline. Both catches are visible. Frame both engines for the volley next. Check what a fresh viewer sees in ordinary gameplay and again on film before judging the handoff.
 
+### What the lash changes
+
+[Record both rides](../../world/intro/scene/README.md#compare-the-ride-with-one-input-removed) using the same commands except for a single Recruit lash. At 23.80 s the second line pulls taut. The cart turns as well as accelerates. `Cart::deck_velocity` includes the local velocity of that turn. The unlashed Recruit at the stern clears the edge at 24.00 s and lands on the ground at 24.20 s, unharmed but left behind. The lashed Recruit stays aboard. The four later slams land 35.7 to 49.2 m ahead of the cart. The opening reader now reports the separation and distinguishes the airborne and lashed outcomes. The body reveal and collapse still need real gameplay.
+
+The new boarding path exposed an early solo shot in the short-recovery seed 1000. It turned the quarry away before the second iron could land. The gunners now allow a paired shot as long as reloading a lost iron would take. The timing still depends on the actual line of fire.
+
 ### On screen
 
 The frame 430 Chromium capture (7.17 s, before this timing change) shows the raised stones around the tail and cart, but the caster is tiny. Even with `shot_bare=1`, the High Plane title, morph tutorial and Bare Hands controls overlap the fight. The web mouse hint was separately hidden. Model loading timed out under software rendering. Clear the overlays for playback, bring the caster and first stones closer, then watch the motion with models loaded. The prose cone cannot prove visual legibility. Keep the High Plane as a mechanics test only.

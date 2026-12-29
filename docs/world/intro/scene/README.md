@@ -45,10 +45,18 @@ audit separates observations hidden from the camera. A half-angle of 29°
 and the engine's sight checks are estimates. They cannot establish what
 rendered bodies obscure or how a first-time viewer reads the shot.
 
+### Compare the ride with one input removed
+
+Run `SCENE_TAPE="$PWD/ride.replay" UNLASHED_TAPE="$PWD/unlashed.replay" cargo test --release -p sim --test scene -- --nocapture`. Read each tape with the command above. The control reuses all eight input streams except the Recruit’s single Lash at input frame 1213. The other hunters still lash. Playback checks the control’s state at every frame.
+
+The Recruit waits 4.6 m aft, 0.8 m to the side, within the same mast reach available to a player. The line snaps taut at 23.80 s. At this position the turning cart changes deck velocity by 1.211 m/s against a 1.2 m/s throw threshold. The centre alone changes by 1.176 m/s. The unlashed Recruit clears the stern at 24.00 s and lands at 24.20 s. Someone closer to the mast can still catch the edge. The lashed take follows the cart. Its later running slams land about 36–49 m ahead. The reader measures horizontal distance to the nearest striking section from cart centre.
+
+### Earlier camera trials, before the exchange
+
 Two independent readers of the original prose saw an unexplained pin.
 The Recruit was running toward the cart when the sweep began. Later the
 cart obstructed the Elementalist even when the lens turned to her. On the
-same seed 2 recording, `view::rehearsal` now follows the sweep and lifts the
+original seed 2 recording, `view::rehearsal` followed the sweep and lifted the
 camera five metres above and three metres to the side of the Recruit for
 the Vise. The attack first enters view at 2.23 s instead of 4.03 s. The
 caster, ridge origin and target plate stay in the sight estimate for all
@@ -56,8 +64,8 @@ caster, ridge origin and target plate stay in the sight estimate for all
 before the Vise appears at 6.57 s. The pin follows at 7.35 s. The view
 returns to the shoulder at 7.72 s, before the Bear at 7.93 s.
 
-The Lever and Thorns begin only two frames apart. The ride repeats four
-blows while a lashed Recruit loses no health in the half-second after each.
+In that earlier take the Lever and Thorns began only two frames apart. The ride repeated four
+blows while a lashed Recruit lost no health in the half-second after each.
 It ends with the tail submerged and cart stopped. The reason for the stop
 is unclear on screen and the pass has not collapsed. Check the pacing,
 stakes, causal links and the real rendered view before cutting the film.

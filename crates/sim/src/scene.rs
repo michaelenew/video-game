@@ -270,7 +270,8 @@ const MARCH: Cue = cue(Act::March, Until::Burst, 900);
 /// The recruit: on the cart and hold on to something.
 static RECRUITS: [Cue; 5] = [
     MARCH,
-    go(cart(-40, 8)),
+    // Keep the path to the engines open. Still within reach of the mast.
+    go(cart(-46, 8)),
     wait(At::Root, Until::AnyFast, 3600),
     ABOARD,
     STAY,
@@ -436,7 +437,6 @@ const KEY_UP: u8 = 10;
 const HOP_HELD: u8 = 5;
 /// Frames the gunners hold out for a socket each, and then for one another.
 const SHARES_AFTER: u16 = 45;
-const ALONE_AFTER: u16 = 150;
 /// How near is there.
 const THERE: Fx = dm(7);
 /// And for a cue that only goes there: something may be in the last step.
@@ -567,7 +567,9 @@ impl Crew {
         let both = (0..2).all(|k| {
             shots[k].is_some() || fast(w, k) || w.cart.irons[k].state == IronState::Flying
         });
-        if !(both || self.waited > ALONE_AFTER) {
+        // Firing alone can turn the tail out of the second gunner’s line.
+        // Give a paired shot as long as replacing a lost iron would take.
+        if !both && i32::from(self.waited) <= t::cart_load_frames() {
             return;
         }
         // The longer flight goes first.
@@ -913,7 +915,10 @@ impl Hand {
                     return (look(w, seat, target(w, seat, At::Root)), true);
                 }
                 let mast = w.cart.at(shape::MAST);
-                let near = wide_flat_len(flat(p.pos.sub(mast))) <= t::cart_reach().sub(dm(5));
+                // The Recruit waits aft, already standing still when
+                // the first iron catches. Runners allow for overshoot.
+                let margin = if seat == RECRUIT { dm(1) } else { dm(5) };
+                let near = wide_flat_len(flat(p.pos.sub(mast))) <= t::cart_reach().sub(margin);
                 if w.cart.under_foot(p) && near && p.grounded && free {
                     let looking = look(w, seat, target(w, seat, At::Root));
                     if self.pressed > 10 {
