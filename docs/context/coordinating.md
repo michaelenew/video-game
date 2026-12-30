@@ -144,3 +144,13 @@ staffing direction in [intent.md](intent.md) §7. Keep independent review intact
 - A permission check that refuses an action is not worked around; tell the owner.
 - Require owner authorization, including standing authorization already given, the sign-off above and the checks in
   [operations.md](operations.md).
+
+## Review of this mandate · 2026-12-30
+
+An independent reader (policyreader) followed the three entry points and Index at
+`b10cc4006`. Their test case was a generic asset with successful playback and no
+Look session. All paths required the coordinator to staff Look, return the asset
+for revision and obtain independent review against the reference. The coordinator
+accepts the instructions for that purpose. The Index check covered 74 pages and
+the diff check passed. Only instructions changed, so gameplay, rendering, audio
+and performance checks do not apply. This decision approves no game content.
