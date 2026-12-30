@@ -179,9 +179,8 @@ thresholds until the lesson ends so the player can see the high targets.
 
 - Move tiles (one per mouse button, bottom centre) and the "what can be done here" line: BUILT. `crates/view/src/hud.rs`, `crates/game/src/tiles.rs`. They show the standing tap only; held, air and `Q`/`E` moves are named nowhere. Faults: [hud](../world/hud/README.md).
 - Health label at the top left (a label, not a button), the rest of the HUD: BUILT, `crates/game/src/hud.rs`.
-- Front door (Story, Courses, Hunt, Versus, Join a friend, Explore, Settings; Esc menu with "Main menu"): BUILT 2026-12-25, `crates/game/src/front.rs`. Plan and open questions: [front-door](../world/front-door/README.md).
-- Known gaps: the Story is not saved, so Main menu ends it; Versus asks five things on one screen; the title is still a placeholder. Only course best times and trophies are kept (`records.rs`, `trophies.rs`).
-- Characters: a player will build several and pick one; no class switching in play outside dev mode; no character screen yet (owner, 2026-12-24).
+- Front door (Story, Characters, Courses, Hunt, Versus, Join a friend, Explore, Settings; Esc menu with "Main menu"): BUILT 2026-12-25, `crates/game/src/front.rs`. Plan and open questions: [front-door](../world/front-door/README.md).
+- Guest Story ends at the main menu. [Characters](#keeping-a-hunter) supports multiple named hunters, summit advancement and camp checkpoints. Course records and trophies persist separately. Versus still asks five things on one screen and the title is a placeholder.
 - Class tutorial halls (a ten-room checklist per class): BUILT, `crates/sim/src/tutorial/`, `crates/game/src/tutorial.rs`, [tutorials.md](../design/tutorials.md). Not on the new player's path.
 - What happens when you lose a fight: three proposals, none chosen: [lost-fight](../world/lost-fight/README.md).
 
