@@ -413,7 +413,7 @@ impl BredPlan {
 
         // 2. Swing when in reach, and nothing is about to land.
         let poke = sim::moves::get(me.class, sim::state::SLOT_POKE);
-        // At full Bolt range the caster's pillar burns empty ground after
+        // At full casting range the caster's pillar burns empty ground after
         // a charge. Close to the edge of the recovery before planting it.
         // This is a choice of footing, not a change to the spell's range.
         let reach = self.hands.reach(&me);
@@ -427,6 +427,11 @@ impl BredPlan {
             !threatened || recovering || contact > (poke.startup + poke.active) as i32 + EXIT;
         let mut go =
             reach_to.raw() <= reach.raw() && open && self.cooldown == 0 && me.action.actionable();
+        // A pillar stays where it was planted. Commit it after seeing
+        // the frill fall, instead of spending the opening on cooldown.
+        if me.class == Class::Elementalist && self.kind == sim::breed::homes::FIRST_HUNT {
+            go &= recovering;
+        }
         let (mut think, mut off) = (0, 0);
         if go && let Some(l) = self.lapse.as_mut() {
             (think, off) = (l.between(l.skill.think_min, l.skill.think_max), l.off());

@@ -101,16 +101,23 @@ clearly. Keep the [animal whole](../engine/camera.md) through close passes.
 A caster who returned straight after a loss could stand 14 m behind the
 animal forever. The retreat ended facing away from camp. The first quarry
 now turns at home to face the gate and resumes watching when it has settled.
-The [road test](../../../crates/sim/tests/first_hunt.rs) saw another windup
-652 frames after falling. It previously saw none in 20 seconds.
+The [road test](../../../crates/sim/tests/first_hunt.rs) walks the longer
+route from safe camp. Time the hike and the combat response separately.
+The caster must cross the saddle within 20 seconds of defeat and provoke a
+fresh warning within 20 seconds of crossing, after reaching 14 m. In the
+pasture run that was 1,630 frames total, including the walk.
 
 A [caster test](../../../crates/hunt/tests/first_hunt_caster.rs) stages a
-graduated Elementalist both fresh and after a deliberate loss. At maximum
-casting distance the retry took 221 seconds and dealt just 8 of 1,425
-damage during openings. With a 4 m approach measured from the target's body,
-the pilot landed 1,189 in openings and won in 33.5 seconds. Removing evasion
-in a separate probe cost 534 HP. Only the pilot changes where it plants its
-pillar. The player retains the full range of the spell.
+graduated Elementalist both fresh and after a deliberate loss. Committing
+pillars too early on the retry landed only 433 of 950 damage in openings.
+Closing to 4 m from the body and planting on a visible recovery raised
+this to 552 on retry and 626 fresh. Only the pilot waits for the frill.
+The player retains the full range of the spell.
+
+The three smaller animals have the cavern teacher's proportions. Their
+health is the full result of that size. The teacher below the fall takes
+the Recruit encounter scale. Check both against the size formula and
+check the large quarry separately against its own hunt multiplier.
 
 ## The kill and what follows
 

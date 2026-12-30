@@ -131,7 +131,18 @@ fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
         let (l, h) = world::size_of(small);
         assert_eq!((l, h), (tl, th));
         assert!((1.9..=2.3).contains(&m(l)), "{} m long", m(l));
-        assert_eq!(world::health_of(small), world::health_of(TEACHER));
+        // The herd lives beyond graduation. Only the cavern teacher
+        // gets the Recruit's health scale.
+        let full = tuning::bred_health()
+            .add(tuning::bred_health_length().mul(tl))
+            .to_int();
+        assert_eq!(world::health_of(small), full);
+        assert_eq!(
+            world::health_of(TEACHER),
+            Fx::from_int(full)
+                .mul(tuning::underfall_health_share())
+                .to_int()
+        );
         let (moves, n) = world::moves_of(small);
         assert_eq!(n, 0, "{moves:?}");
         assert!(moves.iter().all(Option::is_none));
@@ -291,7 +302,12 @@ fn the_caverns_teacher_is_unchanged_and_shares_no_death() {
     let health = tuning::bred_health()
         .add(tuning::bred_health_length().mul(length))
         .to_int();
-    assert_eq!(world::health_of(TEACHER), health);
+    assert_eq!(
+        world::health_of(TEACHER),
+        Fx::from_int(health)
+            .mul(tuning::underfall_health_share())
+            .to_int()
+    );
     // Its own, bigger body's length, times the knob.
     let big = sim::breed::build::proportions(world::genome_of(FIRST_HUNT)).len;
     let more = tuning::bred_health()
@@ -1015,18 +1031,34 @@ fn retry_at_bolt_distance_draws_another_warning() {
     w.advance([Input::default().travelling(Travel::arena(ArenaId::YARD))]);
     assert!(w.harrow_hunt_laid());
     let mut retry = None;
+    let mut approach = None;
     let mut held = false;
     for _ in 0..180 * 60 {
         let p = w.players[0];
+        // A returning animal can remain awake after defeat. Count the
+        // hike to the crest separately from waiting in its attack lane.
+        if let Some(back) = retry {
+            if p.pos.x <= w.harrow_saddle().x {
+                approach.get_or_insert(w.frame);
+            }
+            assert!(
+                approach.is_some() || w.frame - back < 20 * 60,
+                "never reached the pasture"
+            );
+        }
         let Some(l) = animal(&w) else {
-            w.advance([Input::default()]);
+            // Both first arrival and defeat put us at the safe camp.
+            // Follow the road while the herd is still beyond sight.
+            let to = w.harrow_saddle().sub(p.pos);
+            let yaw = sim::math::atan2_turns(to.z, to.x).raw() as u16;
+            w.advance([Input::looking_at(Input::W, yaw, 0)]);
             continue;
         };
         let d = l.pos().sub(p.pos);
         if let Some(back) = retry {
             held |= d.flat_len() <= Fx::from_int(14);
             assert!(
-                w.frame - back < 20 * 60,
+                approach.is_none_or(|at| w.frame - at < 20 * 60),
                 "no warning after returning. distance {:?}, facing {:?}, pursuit {:?}",
                 d.flat_len(),
                 l.facing(),

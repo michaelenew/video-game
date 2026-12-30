@@ -20,7 +20,9 @@ fn hunt(retry: bool) {
     for _ in 0..360 * 60 {
         let p = w.players[0];
         let Some(i) = w.bred.slot_of(FIRST_HUNT) else {
-            w.advance([Input::default()]);
+            let to = w.harrow_saddle().sub(p.pos);
+            let yaw = sim::math::atan2_turns(to.z, to.x).raw() as u16;
+            w.advance([Input::looking_at(Input::W, yaw, 0)]);
             continue;
         };
         let before = w.bred.live[i];
@@ -37,7 +39,7 @@ fn hunt(retry: bool) {
             };
             Input::looking_at(keys, sim::math::atan2_turns(d.z, d.x).raw() as u16, 0)
         };
-        w.advance([input]);
+        w.advance([input.player_controls()]);
         if stood_up(&p, &w.players[0]) {
             assert!(!active, "defeated while fighting");
             active = true;
