@@ -6,7 +6,7 @@ use sim::breed::morph::Morph;
 fn a_hand_at_the_wagon_is_optional_and_only_the_first_meal_gives_shape() {
     let mut s = Session::new();
     s.pilot(true);
-    let first = s.run("start underfall novice morph");
+    let first = s.run("start underfall recruit morph");
     println!("{first}");
     assert_eq!(s.world().players[0].class, sim::Class::Recruit);
     s.run("wake new=off");
@@ -38,4 +38,24 @@ fn a_hand_at_the_wagon_is_optional_and_only_the_first_meal_gives_shape() {
     s.run("step 10");
     assert_eq!(s.world().morphs[0].meals, 1);
     assert_ne!(s.world().morphs[0].morph.of, Morph::UNFORMED);
+}
+
+#[test]
+fn documented_recruit_starts_match_legacy_walks() {
+    fn opening(prefix: &str, name: &str) -> (String, String) {
+        let mut session = Session::new();
+        let first = session.run(&format!("{prefix} {name}"));
+        assert_eq!(
+            session.world().players[0].class,
+            sim::Class::Recruit,
+            "{first}"
+        );
+        (first, session.run("gear"))
+    }
+    for prefix in ["start underfall", "start underfall top"] {
+        let old = opening(prefix, "novice");
+        for name in ["recruit", "recruit-c", "novice-c"] {
+            assert_eq!(opening(prefix, name), old);
+        }
+    }
 }

@@ -832,16 +832,21 @@ impl Session {
         }
         let args = &rest[..];
         let usage = "start <scn> [class] | start hunt <species id|name> <arena> [class]";
-        // `start underfall novice` (`novice-c` is the name it had as a cut);
+        // The Recruit start is a Story setup, outside the six wire classes.
+        // Preserve the old novice spellings for recorded walks.
         // `start underfall morph` (`morph-y` the name of the cut it came from).
-        let recruit = args.contains(&"novice") || args.contains(&"novice-c");
+        let recruit_word = |word: &str| {
+            matches!(word, "novice" | "novice-c")
+                || (args.first() == Some(&"underfall") && matches!(word, "recruit" | "recruit-c"))
+        };
+        let recruit = args.iter().any(|word| recruit_word(word));
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
         // `start underfall top novice`: at the last stone of the climb.
         let top = args.contains(&"top");
         let args: Vec<&str> = args
             .iter()
             .copied()
-            .filter(|a| !matches!(*a, "novice" | "novice-c" | "morph" | "morph-y" | "top"))
+            .filter(|a| !recruit_word(a) && !matches!(*a, "morph" | "morph-y" | "top"))
             .collect();
         let args = &args[..];
         let Some(&scn) = args.first() else {
