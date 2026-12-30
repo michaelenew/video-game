@@ -122,7 +122,12 @@ fn a_fresh_elementalist_can_fight_without_already_having_built_anything() {
     s.run("wake -windup -new -hit");
     let r = s.run("fight near 4s");
     assert!(
-        r.contains("fire pillar") && r.contains("you: landed"),
+        r.contains("fire pillar")
+            && r.lines().any(
+                |line| line.trim_start().starts_with("ev ") && line.contains(" dealt you hit ")
+            )
+            && r.lines()
+                .any(|line| line.trim_start().starts_with("you:") && line.contains("landed ")),
         "{r}"
     );
 }
