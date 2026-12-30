@@ -412,24 +412,29 @@ mod tests {
         .unwrap();
         let mut w = tape.world().unwrap();
         let mut wake = Furrow::default();
-        let mut pressure_only = false;
         let mut before = None;
         for batch in tape.frames.chunks(120) {
             for &inputs in batch {
                 let intact = w.roof_intact();
                 w.advance(inputs);
                 wake.record(&w);
+                // Tick 61 exposes the lure within the first preroll batch.
+                // Check the buried approach before it throws any turf.
+                if w.frame == 60 {
+                    assert!(!wake.cut.is_empty());
+                    assert!(wake.cast.is_empty());
+                }
                 if intact && !w.roof_intact() {
                     assert_eq!(wake.breach.map(|b| b.0), Some(w.frame));
                     before = Some(wake.cut.len());
                 }
             }
             if w.frame == 120 {
-                pressure_only = !wake.cut.is_empty() && wake.cast.is_empty();
+                assert!(!wake.cast.is_empty(), "the lure should break the surface");
             }
         }
         assert_eq!(tape.matched(&w), Some(true));
-        assert!(pressure_only && before.unwrap() > 1000);
+        assert!(before.unwrap() > 1000);
         let ground = wake.ground(w.frame, true);
         assert!(ground.at.iter().all(|p| edge_off(p[0], p[2]) >= 0.));
         let peak = ground.at.iter().map(|p| p[1]).fold(TOP, f32::max);

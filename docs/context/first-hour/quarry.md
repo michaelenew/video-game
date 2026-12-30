@@ -214,3 +214,8 @@ away scale without revealing the trap too early? Is the escape readable?
 A campaign return path, the whole animal beyond its fighting tail and tuning
 across every class remain open. The High Plane rehearsal and `--quarry`
 range still start with a discovered animal.
+
+The [preroll test](../../../crates/game/src/bowl_holes/breakage.rs) samples
+the buried wake at tick 60, before any flying soil. By the end of the first
+120-tick batch the exposed lure must already have thrown turf. The old
+recording still had a buried tail at that second sample.
