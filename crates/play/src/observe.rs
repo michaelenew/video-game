@@ -1005,6 +1005,13 @@ impl Session {
         }
         out.push_str(&fallen);
         out.push_str(&self.landmarks_text());
+        if eye::under_seed(&self.w, 0) {
+            out.push_str("\nYou reach up toward the coral pod. ");
+            out.push_str(eye::SEED_CATCH);
+            out.push('.');
+        } else if self.w.players[0].glide > 0 {
+            out.push_str("\nThe pod spreads its petals above your hands.");
+        }
         if hidden > 0 && shown > 0 {
             // No count: the agent only knows what it has seen or heard.
         }

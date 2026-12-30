@@ -797,7 +797,7 @@ fn bodies(
         // another could not tell for themselves.
         let input = view::play::PoseInput::of(&posed.players[i], p.class, &posed);
         let bones = view::skeleton::skeleton_for(p.class);
-        let pose = view::pose::beneath_seed(p.glide, view::play::pose_for(input));
+        let pose = view::pose::seed(world, i, view::play::pose_for(input));
         let skin = view::skeleton::solve(&bones, &pose);
         let facing = [f(p.facing.x), f(p.facing.z)];
         let turn = view::body_turn(facing);

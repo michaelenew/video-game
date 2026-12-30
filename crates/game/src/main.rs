@@ -10567,7 +10567,7 @@ fn apply_poses(
         }
         let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
         let pose = keep::offer_hand(&sim, owner, pose);
-        let pose = view::pose::beneath_seed(sim.cur.players[owner].glide, pose);
+        let pose = view::pose::seed(&sim.cur, owner, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
     for (owner, skin) in skins.iter().enumerate() {

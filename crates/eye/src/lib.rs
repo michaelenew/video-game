@@ -44,8 +44,10 @@ pub use distant::{Distant, distant, id_of_critter};
 /// point falls on it without drawing (`tell`'s narrator).
 pub use raster::Canvas;
 
+// Share the exact contact condition and action line with prose.
 pub use scene::Label;
 pub use spells::Bright;
+pub use view::hud::{SEED_CATCH, under_seed};
 
 use sim::{Input, World};
 

@@ -149,6 +149,37 @@ impl DodgeLesson {
     }
 }
 
+/// A ripe seed is directly over the hands. The small extra height is
+/// covered by even a tap of jump on the low root. No hint from across
+/// the water or through the canopy, or while a swing occupies the hands.
+pub fn under_seed(w: &World, seat: usize) -> bool {
+    let p = &w.players[seat];
+    if !w.valley.on
+        || !sim::underfall::is(w.arena)
+        || !p.grounded
+        || p.health <= 0
+        || p.glide > 0
+        || !p.action.actionable()
+        || p.swimming()
+        || p.aboard()
+        || p.haul != 0
+        || p.drawn != 0
+    {
+        return false;
+    }
+    let reach = sim::tuning::glide_reach();
+    let height = sim::tuning::body_height();
+    w.pods.iter().enumerate().any(|(i, &timer)| {
+        if timer != 0 {
+            return false;
+        }
+        let to = sim::glide::at(i, w.map_origin()).sub(p.pos);
+        to.y >= height && to.y <= height.add(reach).add(sim::Fx::ONE) && to.flat_len() <= reach
+    })
+}
+
+pub const SEED_CATCH: &str = "Jump without attacking to catch the pod";
+
 #[cfg(test)]
 mod tests {
     use super::*;

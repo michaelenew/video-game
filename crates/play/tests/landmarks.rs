@@ -312,3 +312,36 @@ fn a_ripe_pod_is_visible_only_on_screen() {
     s.world_mut().pods[2] = 100;
     assert!(!s.run("obs").contains("coral pod"));
 }
+
+#[test]
+fn the_pod_offers_a_free_jump_only_when_directly_overhead() {
+    let mut s = Session::new();
+    s.run("start underfall recruit");
+    use sim::salvage::{Piece, Weapon};
+    s.world_mut().players[0]
+        .kit
+        .take(Piece::Weapon(Weapon::Spear))
+        .unwrap();
+    s.stand_at(157.5, 0.7, 299.4);
+    let approaching = look_and_observe(&mut s, 0);
+    assert!(approaching.contains("coral pod"), "{approaching}");
+    assert!(!approaching.contains(eye::SEED_CATCH));
+
+    s.stand_at(161.6, 0.7, 299.3);
+    let beneath = look_and_observe(&mut s, 140);
+    assert!(beneath.contains(eye::SEED_CATCH), "{beneath}");
+    s.run("raw jump+lmb 58");
+    assert_eq!(s.world().pods[2], 0);
+    s.run("step 14");
+    let again = s.run("obs");
+    assert!(again.contains(eye::SEED_CATCH), "{again}");
+    s.run("raw jump 1");
+    s.run("step 14");
+    let caught = s.run("obs");
+    assert!(s.world().players[0].glide > 0, "{caught}");
+    assert!(
+        caught.contains("gliding") && caught.contains("petals"),
+        "{caught}"
+    );
+    assert!(!caught.contains(eye::SEED_CATCH));
+}

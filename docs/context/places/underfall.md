@@ -90,6 +90,15 @@ the eastern crossing. Keep glimpses between trees from the south and
 across the shallows, leaving the lower cover. A line of sight clear of
 collisions can still be covered by leaves. Judge the glow in the game.
 
+Under the low pod, let the hunter look up and reach with a free hand.
+A player can find the fruit and jump into it swinging, then leave
+convinced it does nothing. A held weapon is fine. An attack occupies
+the hands. Only at that contact point, pair the gesture with the
+[plain jump action](../../../crates/view/src/hud.rs) in both the game
+and the play harness. Check the missed swing and successful retry in
+[landmarks](../../../crates/play/tests/landmarks.rs). Leave the flight
+and its destination for players to discover.
+
 On catching a seed its petals open under load. Keep both hands on the
 bulb through turns and release it on landing, letting go or taking a hit.
 Use the [drawn rider](../../../crates/view/src/pose.rs) and the

@@ -785,3 +785,19 @@ pub fn beneath_seed(age: u16, otherwise: Pose) -> Pose {
         .knee_r(78. - 35. * open - 6. * sway)
         .ankles(24., 0., 0.)
 }
+
+/// A free hand stretches up while the feet are still planted. Leave
+/// locomotion, the weapon arm and any actual swing alone.
+pub fn seed(w: &sim::World, seat: usize, pose: Pose) -> Pose {
+    if !crate::hud::under_seed(w, seat) {
+        return beneath_seed(w.players[seat].glide, pose);
+    }
+    // The drawn left arm occupies the right slot (crate::drawn_joint).
+    let frame = w.frame;
+    let lift = (frame as f32 * 0.067).sin();
+    pose.head(-24., 0., 0.)
+        .neck(-12., 0., 0.)
+        .clavicle_r(6., 13. + 3. * lift)
+        .shoulder_r(141. + 7. * lift, 0., 0.)
+        .elbow_r(16. - 6. * lift)
+}

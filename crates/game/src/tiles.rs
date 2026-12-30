@@ -239,8 +239,12 @@ pub fn update(
     let k = scale(window.width(), window.height());
     let me = sim.local_player();
     let tiles = view::hud::tiles(&sim.cur, me);
-    let line = crate::novice::prompt(&sim)
-        .unwrap_or_else(|| view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)));
+    let line = if view::hud::under_seed(&sim.cur, me) {
+        format!("[Space] {}", view::hud::SEED_CATCH)
+    } else {
+        crate::novice::prompt(&sim)
+            .unwrap_or_else(|| view::hud::line(&sim.cur, me, crate::hud::versus(&sim.cur)))
+    };
     let mut said = typeface::set(&line);
     coach.in_game(sim.opened);
     // What saves them is said alone.
