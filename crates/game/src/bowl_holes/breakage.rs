@@ -19,7 +19,24 @@ mod wake;
 pub(crate) use wake::Furrow;
 
 #[derive(Component)]
-pub(crate) struct FreshRim;
+pub(crate) enum FreshRim {
+    Wall,
+    Edge(Vec2),
+}
+
+impl FreshRim {
+    fn visible(&self, intact: bool, breach: Option<(u32, V3)>, now: u32) -> bool {
+        if intact {
+            return false;
+        }
+        match (self, breach) {
+            (Self::Edge(lip), Some((at, hit))) => now >= at && now - at >= delay(hit, flat(*lip)),
+            // Once the first local shelf tears, the wall below it can
+            // already be seen. The remaining turf hides the rest of it.
+            _ => true,
+        }
+    }
+}
 
 #[derive(Component)]
 pub(crate) struct Shard {
@@ -216,7 +233,7 @@ type LooseEarth<'w, 's> = Query<
 pub(crate) fn show_roof(
     sim: Res<crate::Sim>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut rim: Query<&mut Visibility, With<FreshRim>>,
+    mut rim: Query<(&FreshRim, &mut Visibility)>,
     mut pieces: Query<(&Shard, &mut Transform, &mut Visibility), Without<FreshRim>>,
     mut moving: LooseEarth,
 ) {
@@ -225,11 +242,11 @@ pub(crate) fn show_roof(
     let intact = w.roof_intact();
     let mouth = w.arena == sim::underfall::START && !intact;
     let origin = crate::fx3(w.map_origin());
-    for mut vis in &mut rim {
-        *vis = if intact {
-            Visibility::Hidden
-        } else {
+    for (section, mut vis) in &mut rim {
+        *vis = if section.visible(intact, wake.breach, w.frame) {
             Visibility::Inherited
+        } else {
+            Visibility::Hidden
         };
     }
     let seconds = |at| w.frame.saturating_sub(at) as f32 / sim::TICK_HZ as f32;
@@ -297,6 +314,24 @@ pub(crate) fn show_roof(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_far_lip_stays_covered_while_the_struck_edge_breaks() {
+        let hit = V3::new(
+            Fx::from_int(-82),
+            Fx::ratio(bowl::DATUM, 100),
+            Fx::from_int(70),
+        );
+        let far = FreshRim::Edge(Vec2::new(10., 44.));
+        let now = 300;
+        let breach = Some((now, hit));
+        assert!(!far.visible(true, None, now));
+        assert!(FreshRim::Wall.visible(false, breach, now));
+        assert!(FreshRim::Edge(crate::fx3(hit).xz()).visible(false, breach, now));
+        assert!(!far.visible(false, breach, now));
+        assert!(far.visible(false, breach, now + 4 * sim::TICK_HZ));
+        assert!(far.visible(false, None, 0));
+    }
 
     #[test]
     fn only_the_solid_core_cutting_the_surface_ploughs() {
@@ -408,6 +443,22 @@ mod tests {
                 if w.frame == 60 {
                     assert!(!wake.cut.is_empty());
                     assert!(wake.cast.is_empty());
+                }
+                // Inspect the repeatedly struck flat patch after the
+                // active lift settles. The old banks buried standing
+                // hunters up to the waist without moving the floor.
+                if w.frame == 1196 {
+                    let scar = wake.ground(w.frame + sim::TICK_HZ, false, &Poses::new());
+                    let mut high = TOP;
+                    for &[x, y, z] in &scar.at {
+                        if (-105. ..-83.).contains(&x) && (300. ..325.).contains(&z) {
+                            high = high.max(y);
+                        }
+                    }
+                    assert!(
+                        high > TOP + 0.08 && high < TOP + 0.45,
+                        "settled sod at {high}"
+                    );
                 }
                 if intact && !w.roof_intact() {
                     assert_eq!(wake.breach, Some((w.frame, w.heave.impact().unwrap())));

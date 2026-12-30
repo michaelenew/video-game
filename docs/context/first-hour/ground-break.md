@@ -22,7 +22,11 @@ in the 800 × 450 capture. Both counts were zero before changing handles.
   buried creature cannot keep throwing earth.
 - Only a solid plate crossing the ground ploughs up banks. The girth sets
   the width and how much soil flies out. A fishing tip makes a small scuff.
-  Do not draw a broad dark disc or a ring of blocks following the root.
+  Follow a swing across the grass. The leading side should throw more
+  earth. Look for wet scrapes along the motion, strips of sod turned over
+  in clumps and broken patches of roots. Watch the outside of the turn
+  for repeating pale teeth or two matching banks. Either makes the track
+  read like a road. Do not draw a disc or a ring following the root.
 - As the creature commits, watch the patch swell over the real burst radius.
   The root eruption and an unopposed slam throw fragments along radial cracks
   that stay at the hit. The slam uses the tip, even when the root is many
@@ -90,13 +94,21 @@ sagging in unison or shrinking tiles. Any of these spoils the surprise.
 Gravity is the Oven's heave clod gravity.
 
 Record the wake in the local simulation loop, including every shot pre-roll tick.
-The two banks and dark centre are scenery on the original walkable ground.
+A contact sweeps from the previous cut of that same plate. Losing contact
+resets the stroke. Large displacements belong to the live crest and soil in
+flight. Once settled, the track remains walkable. Check a hunter stepping
+across a repeatedly struck patch from foot height. Keep the feet and attack
+readable. A lasting ditch that can trap a player would require a matching
+change to the simulation and its traversal tests.
 A complete recording carries the wake into the playable pit. A fresh start,
 a skip or a save load does not reconstruct unobserved contacts. Check with
 `cargo test -p game bowl_holes::breakage` and watch the full recording on Story.
 
 In `show_roof`, the fresh rim, falling slabs and loose earth each change visibility.
-Keep their Bevy queries disjoint. The clod colour selection uses remainder to
+Keep their Bevy queries disjoint. Surface rubble comes loose in small groups
+when the nearby lip loses support. The wall below is visible through the
+first opening. In the wide view check that the grass over the far bank hides
+its outline until the split arrives. The clod colour selection uses remainder to
 support the workspace's Rust 1.85 minimum.
 
 ## The surviving cable
