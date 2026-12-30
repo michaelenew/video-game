@@ -11,6 +11,12 @@ companion decision on a fresh camp load, after victory, after lifting the
 plate and after receiving the notch. They serialize and parse the camp save
 separately so the replay still runs uninterrupted. The save check exercises
 the camp format. It does not simulate a browser closing or a disk write.
+The checkpoint keeps the companion and bag as they were on arrival. Only
+hunt progress advances. A Champion who arrived empty and collected three
+Quill pieces after victory reloaded with an empty bag. Compare against the
+arrival snapshot at every reload and print both item counts in the journey
+report. Treat loss of later loot as a limitation when judging persistence.
+
 
 `--bank` used to stall after the wagon detour. The pilot could not see the
 west bank and kept turning on the same spot. Now it heads down toward the

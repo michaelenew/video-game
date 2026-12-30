@@ -267,15 +267,15 @@ impl Run {
     }
 
     // Reload a copy. Never replace the uninterrupted route or its history.
-    fn check_rest(&self, save: &Start) -> Result<(), String> {
+    fn check_rest(&self, save: &Start, arrival: &sim::morph_seat::MorphSeat) -> Result<(), String> {
         use sim::breed::world::FirstHunt::{HarrowPlate, HarrowWon};
         let back = Start::parse(&save.to_line())?.world();
         let phase = self.w.bred.first_hunt;
         if back.players[0].class != self.class
             || back.players[0].kit != Carry::GRADUATED
             || back.morphs[0].has != self.companion
-            || back.morphs[0].morph != self.w.morphs[0].morph
-            || !back.morphs[0].items().eq(self.w.morphs[0].items())
+            || back.morphs[0].morph != arrival.morph
+            || !back.morphs[0].items().eq(arrival.items())
             || back.bred.first_hunt != phase
             || back.harrow_proof_target().is_some() != matches!(phase, HarrowWon | HarrowPlate)
             || back
@@ -287,7 +287,11 @@ impl Run {
         Ok(())
     }
 
-    fn claim(&mut self, save: &mut Start) -> Result<(), String> {
+    fn claim(
+        &mut self,
+        save: &mut Start,
+        arrival: &sim::morph_seat::MorphSeat,
+    ) -> Result<(), String> {
         use sim::breed::world::FirstHunt;
         if self.w.bred.first_hunt != FirstHunt::HarrowWon
             || self.w.bred.slot_of(FIRST_HUNT).is_none()
@@ -310,7 +314,7 @@ impl Run {
             if !Camp::record_hunt(save, &self.w) {
                 return Err(format!("Could not save {phase:?}"));
             }
-            self.check_rest(save)?;
+            self.check_rest(save, arrival)?;
             let message = if phase == FirstHunt::HarrowPlate {
                 String::from("I take the loose plate by the kill. My hunter is back by the road.")
             } else {
@@ -729,8 +733,9 @@ pub fn travel(
 ) -> Result<(String, Tape), String> {
     let mut r = summit(class, watch, companion)?;
     let route = |r: &mut Run| -> Result<(), String> {
+        let arrival = r.w.morphs[0];
         let mut save = Camp::arrival(&r.w, &[]).ok_or("Could not save camp arrival")?;
-        r.check_rest(&save)?;
+        r.check_rest(&save, &arrival)?;
         if train {
             r.lesson()?;
         }
@@ -742,8 +747,15 @@ pub fn travel(
         if !Camp::record_hunt(&mut save, &r.w) {
             return Err("Could not save the victory".into());
         }
-        r.check_rest(&save)?;
-        r.claim(&mut save)?;
+        r.check_rest(&save, &arrival)?;
+        writeln!(
+            r.log,
+            "Camp keeps {} arrival items. Live bag after victory holds {}.",
+            arrival.items().count(),
+            r.w.morphs[0].items().count()
+        )
+        .unwrap();
+        r.claim(&mut save, &arrival)?;
         writeln!(
             r.log,
             "Reloads matched at camp arrival, victory, plate and notch."
