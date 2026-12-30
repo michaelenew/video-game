@@ -666,6 +666,20 @@ impl Crew {
                 inputs[MAREN] = Input::looking_at(Input::W | jump, yaw_to(away), 0);
             }
         }
+        // A gunner who dodges across the deck while the weapon still
+        // follows him leads the tip straight into the prow. Draw it off
+        // the gunwale first, then let the ordinary dodge carry him clear.
+        if w.arena == crate::underfall::START
+            && tail.after() == GUNNERS[1]
+            && tail.doing() == Doing::Slam
+            && tail.frame() < t::quarry_rear() - t::quarry_commits()
+        {
+            let (prow, side) = w.cart.axes();
+            let out = prow
+                .scale(Fx::from_int(25))
+                .add(side.scale(Fx::from_int(10)));
+            inputs[GUNNERS[1]] = Input::looking_at(Input::W, yaw_to(out), 0);
+        }
         self.volley(w, &mut inputs);
         // The two axe hands try their own drums from where they're lashed.
         // Reach and the iron's actual state decide whether either parts.

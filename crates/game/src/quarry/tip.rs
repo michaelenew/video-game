@@ -227,6 +227,13 @@ mod tests {
                 core.half.x = Fx::ratio(cm, 100);
                 let body = at(&core);
                 let part = placed(&core, &before, side);
+                // The bowl gunwale test reserves 1.2 diameters around
+                // the nose. Bound the entire fan swing, whatever its tilt.
+                let nose = body.translation + body.rotation * Vec3::X * (body.scale.x * 0.5);
+                let offset = part.translation.distance(nose);
+                assert!(attribute(Mesh::ATTRIBUTE_POSITION).iter().all(|v| {
+                    offset + Vec3::from(*v).length() * part.scale.x < 1.2 * body.scale.y
+                }));
                 assert!(attribute(Mesh::ATTRIBUTE_POSITION).iter().any(|v| {
                     let local = body.rotation.inverse()
                         * (part.transform_point(Vec3::from(*v)) - body.translation);
