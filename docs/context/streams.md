@@ -1,5 +1,6 @@
 # Work streams: who holds what, and its state
 
+[Independent baseline rejections and required comparisons](intent/quality-evidence.md) govern the ongoing creative pass.
 **Quality review remains open after PR 263.** [Owner feedback and review duties](intent/intro-review.md#owner-review-after-pr-263--2026-12-30) cover Look, the reveal and blind testing.
 
 **First priority for the opening** — [the playable tail lure](intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29). Make the later hunt convincing before recording the trap again.
