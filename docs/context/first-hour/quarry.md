@@ -123,6 +123,7 @@ tick 406, show what the dodge alone cannot tell us.
 
 ## Can the hunter see the ground move?
 
+The [game manual](../../../crates/manual/src/lib.rs) lists both the hunt and the visual check.
 Use [check-wake.py](../../../scripts/check-wake.py) with Pillow and a native
 build on a graphical display. The [34 m tape](../../world/playtests/ambush-34.replay)
 is the same Shadow Reaver approach used above. Run from the repository root.

@@ -634,6 +634,10 @@ pub const SECTIONS: &[Section] = &[
                 "Every waystone lit, as if everything had been beaten: for walking the whole valley without the fights.",
             ),
             e(
+                "--ambush <metres>, ?ambush=34",
+                "Enter the upper bowl on foot as a solo hunter. Start 1 to 40 metres from the burrower, default 24. Try waiting, closing on the exposed tip or striking it from range. The animal can follow a retreating hunter and offer the lure again.",
+            ),
+            e(
                 "--quarry <metres>, ?quarry=24",
                 "Start a hunt of the quarry's tail, alone on flat ground, that far from where it lies under it (24 if no number is given). With DEMO=1 the script hunts it.",
             ),
@@ -1284,6 +1288,10 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "./scripts/reel.sh <name> <display> <frames> <interval> [VAR=value ...] -- [game args]",
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
+            ),
+            e(
+                "python3 scripts/check-wake.py <frames> [--render target/release/game]",
+                "Check that the buried quarry moves the soil. With --render, record the fixed overhead view of the 34 metre hunt in a new directory. Otherwise read its raw PNGs. Requires Pillow. Review the later strikes separately.",
             ),
             e(
                 "python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N] [--columns N] [--width PX]",
