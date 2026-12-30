@@ -266,6 +266,14 @@ each kind the player can become, each plainly different at a glance in what
 they carry. They are busy. Behind them, a road, and a long way off, the
 towers of a town.
 
+**Playable summit revision.** Follow [the first job](../../context/intent/first-job.md)
+and the [live lines](../../../crates/sim/src/underfall/camp.rs). The original
+exchange below assumes a reply, a rope crew and a token. The playable captain
+acknowledges the climb and asks after the column, leaves a watch and invites
+the survivor to travel with the party. The kit is earned here. Reserve the
+first notch for the hunter who brings proof back to camp. The load cover
+accounts for the two days on the road.
+
 **The tone.** Nobody is impressed. They came for nine hunters and a clerk and
 got one recruit. They are short-handed, the thing is still down there, and
 an unarmed body is a liability. What they give you, they give because it is

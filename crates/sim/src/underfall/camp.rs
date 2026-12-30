@@ -93,7 +93,7 @@ pub const HUNTERS: [Hunter; 5] = [
             radius: 240,
         },
         body: (-5562, 58402),
-        says: "Sword, hammer and spear. What I land builds momentum, and a Rush closes.",
+        says: "Sword, hammer and spear. I meet a blow and hit back harder.",
     },
     Hunter {
         class: Class::ShadowReaver,
@@ -151,36 +151,36 @@ pub struct Line {
     pub says: &'static str,
 }
 
-/// **The captain's lines** (`script.md`, scene 4, his words; the recruit's own
-/// line, the token, and the town's name are left out).
+/// The recruit's answer and the token exchange in the original script
+/// aren't staged here. Let the captain respond to what can be seen.
 pub const LINES: [Line; 7] = [
     Line {
         from: 0,
+        says: "Easy. Sit a minute. You climbed up beside the falls?",
+    },
+    Line {
+        from: 210,
         says: "Where's the rest of your column?",
     },
     Line {
-        from: 150,
-        says: "Strike the rope. Nobody's coming up.",
+        from: 390,
+        says: "Just you, then.",
     },
     Line {
-        from: 310,
-        says: "You saw it?",
+        from: 510,
+        says: "Leave a watch here. Keep an eye on that road.",
     },
     Line {
-        from: 420,
-        says: "Then you've seen more than I have. Nobody comes out of that a recruit.",
+        from: 700,
+        says: "You got yourself out of there. You've earned a hunter's kit.",
     },
     Line {
-        from: 660,
-        says: "First notch. It's yours, I'll have it entered.",
+        from: 930,
+        says: "Two days to Harrowgate. You're coming with us.",
     },
     Line {
-        from: 850,
-        says: "And I'm not walking two days with that thing under the road and you empty-handed.",
-    },
-    Line {
-        from: 1110,
-        says: "Pick someone. They'll kit you out and show you which end to hold.",
+        from: 1120,
+        says: "Pick a hunter. They'll fit you out before we go.",
     },
 ];
 

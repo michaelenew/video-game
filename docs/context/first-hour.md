@@ -89,6 +89,13 @@ stream. Loading directly at camp hides missing ground and floating props.
 
 ## Finding training and returning proof
 
+At the summit let the [captain](../../crates/sim/src/underfall/camp.rs)
+see the survivor before asking about the others. The climb earns the kit.
+The first notch comes later, on proof of a kill. Only the live crossing
+shows [the journey](../../crates/game/src/opening.rs) on the loading cover.
+The relief party takes two days to reach Harrowgate. Check both a quick
+load and a saved graduate who should wake there without repeating the trip.
+
 A blind graduate kept the summit camera angle and followed an empty road
 to the map edge. On the live crossing to Harrowgate, turn the view once so
 the training captain and board are ahead. Leave recorded looks and later
@@ -126,7 +133,7 @@ thresholds until the lesson ends so the player can see the high targets.
 
 **Story** stays a guest run. Both guest and named Recruit play the recorded opening. Space skips to the pit. The Recruit wakes alone. Start again goes directly to gameplay and a saved graduate returns to camp. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that same solo Recruit. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.
 
-- Before graduation a saved character starts at the wreck. On the first arrival at Harrowgate, save a fresh attempt there with the chosen class, graduated kit and any acquired companion and bag. A rest clears combat effects. Keep what the hunter earns. Picking up or feeding a part updates the same save as victory, collecting the plate and receiving the notch. A reload before collecting the plate brings it to the hunter at camp. Temporary buffs and mid-climb positions do not persist. **1** calls the first class ability, named above the clicks.
+- Before graduation a saved character starts at the wreck. On the first arrival at Harrowgate, save a fresh attempt there with the chosen class, graduated kit and any acquired companion and bag. A rest clears combat effects. Keep what the hunter earns. Picking up or feeding a part updates the same save as victory, collecting the plate and receiving the notch. A reload before collecting the plate brings it to the hunter at camp. Temporary buffs and mid-climb positions do not persist. Player abilities remain [withheld](intent/first-job.md) on reload.
 - `game/src/front.rs` and `front/roster.rs` own the selection and local profiles. `platform.rs` stores them in `~/.config/arena/characters.conf` (`ARENA_CHARACTERS`) or browser `arena.characters`. A malformed save or another writer blocks an overwrite. Guest Story stays available.
 - `sim/src/replay/camp.rs` preserves a solo hunter or rebuilds the morph from the ordered feedings the world accepted and checks its body before saving. The first eight meals and eight held parts keep their original slots. For longer histories the optional `.more` list extends the recipe to 80 meals. Reject incomplete or longer recipes with a save warning, never truncate. `tend::Kept::at_camp` reattaches the companion without a second wake. A live arrival also leaves uncollected wreck props behind and restarts the walker beside the player (`tend/tests/camp.rs`). `sim/tests/advance.rs` exercises each summit choice, camp reload and first move on tape. `sim/tests/teacher_course.rs` checks death and Backspace after reloading a fed companion, plus replay and restart after each reward step, later meals across reloads and malformed saves. Run the optional longer `FRONT_CHARACTERS=1` mode of `crates/web/front-smoke.mjs` to create two recruits through the canvas, reload and select the first. The hand waits for the newly loaded menu before selecting the saved hunter, follows moving rows before pressing, and checks Space reaches the lone Recruit.
 
@@ -163,17 +170,16 @@ thresholds until the lesson ends so the player can see the high targets.
 - Loot beacons are one gold colour (2026-12-24): [loot](../world/loot/README.md), `crates/look/src/beacon.rs`.
 - Gathering plants or stones: NOT DECIDED, build nothing. The owner leans to kills giving armour, weapons, enchantments, guild standing and morph food (2026-12-24, from coordinator, recorded in docs/context/intent.md).
 - Animals that come back: OWED. A killed bred kind stays dead today; the owner wants a standing pool that refills, some not hostile (2026-12-24, from coordinator, recorded in docs/context/intent.md).
-- Class advancement ([0039](../design/exploration/0039_class_advancement.md)) and the ability layer on keys 1-3 ([0041](../design/exploration/0041_the_ability_layer.md)): direction notes, not built beyond the intro's one ability a class.
+- Class advancement ([0039](../design/exploration/0039_class_advancement.md)) and the ability layer on keys 1-3 ([0041](../design/exploration/0041_the_ability_layer.md)). The ability layer is withheld from players across classes and modes.
 - Trap: `docs/world/growth/` is pictures of how plants and boulders grow, not player progression.
 
 ## The first hunt
 
 - Harrowgate uses [world markers and nearby prompts](#finding-training-and-returning-proof). Keep the [place label](../../crates/game/src/valley.rs) empty here. The existing `downed_by` hint explains a defeat. Discoverability still needs a fresh player check.
 
-- Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
-- Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.
-- The quarry can see farther than it pursues. Starting a chase when the hunter was still on the camp road spent the chase in a frame, leaving a silent half-minute before any warning. It now waits for the hunter to cross the leash. Leaving the hunt fully resets both its health and its pursuit. [Regression from the road](../../crates/sim/tests/first_hunt.rs) expects an opening charge within ten seconds.
-- ON BRANCH `origin/claude/world-creatures`, parked: `docs/world/creatures/first-hunt.md` and `tests/first_hunt.rs`. Its body and single warned flash are worth keeping; its site is ruled out.
+- Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The quarry feeds over the saddle beyond Harrowgate. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
+- The earlier [creature branch](creatures/first-hunt.md) and menace gene studies explain the body. Its earlier site is superseded.
+- The quarry can see farther than it pursues. Starting a chase when the hunter was still on the camp road spent the chase in a frame, leaving a silent half-minute before any warning. It now waits for the hunter to cross the leash. Leaving the hunt fully resets both its health and its pursuit. [Regression from the road](../../crates/sim/tests/first_hunt.rs) checks the approach to a charge and a safe retreat.
 - The older Underfall hunt (the Brackenmaw) is playable. Blind walks on it: [2026-12-23_hunt](../world/playtests/2026-12-23_hunt/README.md), [2026-12-24_hunt1](../world/playtests/2026-12-24_hunt1/README.md).
 
 ## Hit feedback: numbers, bars, reactions (BUILT, on by default)

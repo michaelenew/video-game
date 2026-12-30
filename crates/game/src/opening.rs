@@ -160,13 +160,32 @@ pub(crate) fn story_cut(was: &mut bool, now: bool, stream: &mut Stream, hold: &m
     }
 }
 
+/// Only a live crossing needs the missing two days accounted for.
+/// A saved graduate waking at camp hasn't just made the trip again.
+#[derive(Default)]
+struct Crossings {
+    story: bool,
+    summit: bool,
+    on_road: bool,
+}
+
+impl Crossings {
+    fn observe(&mut self, summit: bool, arrived: bool) {
+        self.on_road = arrived && (self.summit || self.on_road);
+        self.summit = summit;
+    }
+}
+
+const ROAD: &str = "Two days later, the relief party reaches Harrowgate.";
+const READ_ROAD: f32 = 3.0;
+
 /// Raise the cover while the valley's first view is not built and warm;
 /// lower it for good once it is.
 #[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
 fn hold(
     sim: Res<crate::Sim>,
     mut st: ResMut<Stream>,
-    mut was_story: Local<bool>,
+    mut crossings: Local<Crossings>,
     maps: Res<crate::still::Maps>,
     idle: Res<PipelinesIdle>,
     loading: Res<crate::load::Loading>,
@@ -183,10 +202,14 @@ fn hold(
     // The menu chooses Story after the Update camera pass. Rearm the
     // cover here, before the next tick, and wait for the new camera.
     story_cut(
-        &mut was_story,
+        &mut crossings.story,
         crate::story::active(&sim),
         &mut st,
         &mut hold,
+    );
+    crossings.observe(
+        sim.playing.is_none() && sim.camp.is_some() && sim::underfall::is(sim.cur.arena),
+        sim.playing.is_none() && sim.cur.harrow_hunt_laid(),
     );
     // A place come to before its creature's file, a hunt as much as the
     // valley: the cover goes up, and stays until the creature is there.
@@ -205,7 +228,14 @@ fn hold(
     if wanted && hold.began.is_none() {
         hold.began = Some(real.elapsed_secs());
     }
-    if wanted && crate::dev_mode() {
+    if wanted && crossings.on_road {
+        for (mut text, mut colour) in &mut words {
+            if text.0 != ROAD {
+                text.0 = ROAD.into();
+            }
+            colour.0 = Color::srgb(0.92, 0.86, 0.71);
+        }
+    } else if wanted && crate::dev_mode() {
         let (places, boxes, tiles) = st.loaded();
         let pieces = loading.pieces as usize + places + boxes + tiles;
         let said = if lacks || !loading.bodies_grown() {
@@ -243,7 +273,10 @@ fn hold(
             });
         hold.settled = settle(hold.settled, models && maps.is_current());
         let idle = idle.0.load(Ordering::Relaxed);
-        if lifts(hold.settled, idle, hold.waited) {
+        let read =
+            !crossings.on_road || real.elapsed_secs() - hold.began.unwrap_or_default() >= READ_ROAD;
+        if read && lifts(hold.settled, idle, hold.waited) {
+            crossings.on_road = false;
             hold.lifted = true;
             hold.fetching = false;
             held = false;
@@ -290,4 +323,20 @@ fn hold(
     for mut node in &mut cover {
         node.display = if held { Display::Flex } else { Display::None };
     }
+}
+
+#[test]
+fn only_the_live_summit_crossing_gets_the_road_caption() {
+    let mut cuts = Crossings::default();
+    cuts.observe(false, true);
+    assert!(!cuts.on_road, "a save opens straight into camp");
+    cuts.observe(true, false);
+    assert!(!cuts.on_road);
+    for _ in 0..4 {
+        cuts.observe(false, true);
+        assert!(cuts.on_road);
+    }
+    cuts.on_road = false;
+    cuts.observe(false, true);
+    assert!(!cuts.on_road, "the next load must not repeat the crossing");
 }

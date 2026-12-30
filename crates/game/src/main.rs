@@ -9281,14 +9281,6 @@ fn tick_sim(
             picker::toggle(&sim.cur)
         };
     }
-    // The same wire word as the rehearsal. Don't eat a trip already asked for.
-    if sim.travel == sim::input::Travel::NONE
-        && ((keys.just_pressed(KeyCode::Digit1)
-            && view::hud::ability(&sim.cur, sim.local_player()).is_some())
-            || (dev_mode() && keys.just_pressed(KeyCode::Digit0)))
-    {
-        sim.travel = sim::input::Travel::ABILITY;
-    }
     // `V`: back to the valley -- Hearth's square, with the journey kept.
     if dev_mode() && keys.just_pressed(KeyCode::KeyV) {
         sim.travel = sim::input::Travel::VALLEY;
@@ -9521,6 +9513,12 @@ fn tick_sim(
             // The Novice's hands are the world's own now: it presses the
             // seat (`sim::salvage::Carry::press`), nothing is masked here.
             pair[1] = two;
+            // Filter after composing travel and both seats, before
+            // recording. Only deliberate rehearsals use hunter inputs.
+            if !demo_mode() && rehearsed.is_none() {
+                pair[0] = pair[0].player_controls();
+                pair[1] = pair[1].player_controls();
+            }
             if demo_mode() {
                 if let Some(hands) = crew {
                     pair = hands;
@@ -9735,6 +9733,7 @@ fn tick_sim(
             let local = mine
                 .travelling(word_of(travel, mine))
                 .tuning(sim.tunes.next());
+            let local = local.player_controls();
             let was = sim.cur.frame;
             online::step(&mut sim, local, &mut scape, &mut keeping, &mut coach);
             // A knob asked for goes off the queue once a frame was made with
