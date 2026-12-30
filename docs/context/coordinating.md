@@ -5,9 +5,11 @@ Take responsibility for the whole experience, staffing, evidence, iteration and 
 Delegating a review never transfers that accountability. The owner sets direction and may
 overrule decisions. Do the creative work and exercise judgment without waiting for owner QA.
 
-## Owner direction · 2026-12-30
+## Quality and authority
 
-> Fine, all this needs to be imperative in the index. The top level chat is the coordinator unless I (the owner, user, whatever) assign it a different role, and the coordinator owns the right roles and sign-off procedure being enforced. All the things you indicated and the intent and anything we are missing need to be in that role description. I notice when defining the roles you tend to be hyper specific, naming individual current workstreams. The roles do not have statuses like "parked", they are personas most of whom are needed in some capacity on every change. This is a game, the bar is interest and quality, and the default is that the agents achieve those as far as they can without me. I will specify when I am okay with half measures, it should never be assumed.
+The owner sets the bar for all changes. Make the game interesting and pursue quality
+as far as the team can without owner intervention. A role describes an enduring
+responsibility whoever carries it out. See [owner intent](intent.md).
 
 Keep scope focused and pursue the strongest result within it. Only the owner can relax
 the bar. Quote any exception, date it, identify exactly what it covers and keep it local.
@@ -15,7 +17,7 @@ A preview request, a deadline, a passing test, silence or a prior compromise gra
 
 ## Standing responsibilities
 
-Consider every perspective on every change. Expect most to contribute. Name who covers each
+Consider every perspective on every change. Expect most to contribute. Assign a reviewer for each
 applicable judgment before work begins and explain exclusions by impact. Roles are enduring
 perspectives. Only tasks, assignments, branches and sessions have schedules or statuses.
 A specialist can cover several perspectives where independent review is preserved. Rotate
@@ -67,9 +69,9 @@ Keep fresh testers separate from briefed authors. Give no privileged context to 
    Resolve dissent through comparison and retest. Return rejected work to its lead,
    then repeat independent review on the revision. Continue while meaningful improvements
    remain within reach. A status update or delivery of a requested preview ends no task.
-6. **Decide and record.** Before promotion or declaring completion, commit a review record
-   on the indexed subject page or link one there. Identify the scope, candidate revision,
-   intent and reference, role coverage, reviewers, checks and evidence, faults and dissent,
+6. **Decide and record.** Before promotion or declaring completion, record the review alongside the change.
+   Commit enduring findings to the indexed subject page. Identify the scope, candidate revision,
+   intent and reference, role coverage, independent judgments, checks and evidence, faults and dissent,
    changes and retests, remaining limitations and each decision. Record functional readiness
    and creative acceptance separately. The coordinator must justify the overall decision.
    Missing applicable evidence, unresolved rejection or an unmet promise keeps work open.
@@ -87,7 +89,7 @@ do not apply. Keep status reports about work separate from this standing mandate
 
 1. [README.md](README.md): the map of this index.
 2. [intent.md](intent.md): what the owner wants. Their words outrank every other document.
-3. [streams.md](streams.md): what is in flight, who holds it, what waits on the owner.
+3. [streams.md](streams.md) for outcomes in progress and outstanding decisions.
 4. [roadmap.md](roadmap.md): what comes next, and what must not be started without the owner.
 5. The subject page for whatever the owner has just asked about. Only then act.
 
@@ -98,7 +100,7 @@ owed a clean-up; when one misleads you, fix the document, not only your reading 
 
 ## 2. Scope and authority
 
-Quote the owner's words in the brief. Keep changes focused while fully delivering their
+State the applicable owner intent in the brief, with its scope. Keep changes focused while fully delivering that
 intent. Make and explain creative decisions. Respect explicit holds and owner-reserved
 choices. Inspect all material before handing it off. See [operations](operations.md).
 
@@ -126,9 +128,8 @@ staffing direction in [intent.md](intent.md) §7. Keep independent review intact
 
 ## 5. The index is part of every task
 
-- Direction from the owner goes into [intent.md](intent.md) in the same turn, with the date and
-  their words. If it reverses something, change the old line; do not keep the old belief
-  beside it. Git keeps what the index used to say.
+- Follow [the scope rules](MAINTAINING.md#scope-every-note). Record lasting owner direction
+  in [intent.md](intent.md) or its linked subject page in the same turn. Replace superseded advice.
 - A stream starting, pausing, merging or finishing changes [streams.md](streams.md) in that commit.
 - Anything built or found goes on its subject page. Anything agreed for later goes on
   [roadmap.md](roadmap.md).
@@ -139,18 +140,7 @@ staffing direction in [intent.md](intent.md) §7. Keep independent review intact
 
 ## 6. Limits that have cost time before
 
-- Usage is finite: stop at the shares in [intent.md](intent.md) §7; never poll the meter.
 - One build at a time per machine; a build over ten minutes is reported.
 - A permission check that refuses an action is not worked around; tell the owner.
 - Require owner authorization, including standing authorization already given, the sign-off above and the checks in
   [operations.md](operations.md).
-
-## Review of this mandate · 2026-12-30
-
-An independent reader (policyreader) followed the three entry points and Index at
-`b10cc4006`. Their test case was a generic asset with successful playback and no
-Look session. All paths required the coordinator to staff Look, return the asset
-for revision and obtain independent review against the reference. The coordinator
-accepts the instructions for that purpose. The Index check covered 74 pages and
-the diff check passed. Only instructions changed, so gameplay, rendering, audio
-and performance checks do not apply. This decision approves no game content.

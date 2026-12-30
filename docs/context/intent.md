@@ -7,7 +7,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 §2g on); the game's identity, [`docs/design/intent.md`](../design/intent.md); the first hour, [`docs/world/first-hour/direction.md`](../world/first-hour/direction.md); the coordinator's log, [`docs/world/status/coordinator.md`](../world/status/coordinator.md) (grep a date or a word).
 
 ## 1. How we build (method)
-- **2026-12-30, owner.** [Exact direction and binding coordinator mandate](coordinating.md#owner-direction--2026-12-30). Top-level chat coordinates by default. Enforce standing roles, interest, quality, autonomous iteration and independent sign-off on every change.
+- **2026-12-30, owner.** [Coordinator mandate](coordinating.md). “The top level chat is the coordinator unless I (the owner, user, whatever) assign it a different role” and “the coordinator owns the right roles and sign-off procedure being enforced.” Standing personas apply across changes. “This is a game, the bar is interest and quality, and the default is that the agents achieve those as far as they can without me. I will specify when I am okay with half measures, it should never be assumed.” [Scope every note](MAINTAINING.md#scope-every-note).
 - [2026-12-29 opening review](intent/intro-review.md) assigns a standing sound lead and records the owner’s direction on danger, surprise, churned earth and collapse.
 
 - **2026-12-29, owner.** [Standing principles and exact words](principles.md) govern repository memory, contextual text, the wreck, combat roles and class progression.
@@ -180,7 +180,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **The owner played the Underfall and the climb (2026-12-28).** Works: "a sense of wonder and interest finding animals that
   turn towards you"; the Champion's weapons reused solo; "little outposts of interest"; the climb "not too punishing but a
   little sense of risk"; "a waterfall you see in the distance is a promise, not a pretty picture". OWED, their words:
-  monsters' "spacing doesn't feel natural ... a monster every couple of meters ... no species clusters"; "The shelves at
+  monsters' "spacing doesn't feel natural ... a monster every couple of meters ... no species clusters" (group kin with open ground between, `homes::KNOTS`); "The shelves at
   the start need to be made into more of a collapsed rubble pile per our proposed intro"; "introduce the bag system a
   little better"; "I wasn't clear on how to get the morph"; seed pods need "a more obvious way to utilize them for someone
   just touching the game"; "the hole of the waterfall is quite framy ... whole game slows down".
@@ -202,12 +202,9 @@ to the fuller record. Read the section that bears on the work in hand before bri
 
 ## 7. How the fleet is run (see [operations](operations.md))
 
-- **Parallel work (2026-12-28)** The owner asked, “Let's get two of this kind of session going in parallel. You decide how you'll coordinate and what the other session should start on”. “Make sure all the game design work from the Index is on gameplay threads. Make sure you're making good use of prose to judge and refine the opening cutscene” See [streams](streams.md) for the division of work.
-- **Codex handoff (2026-12-28)**: the owner asks for progressively smaller models, “targeting 10x less token usage each level down.” “Make sure changes are exercised (used) by agents to verify their correctness, including the prose harness and building any new needed tools on the harness.” Review pictures alongside the runs. The owner authorizes merging this work to main as it passes review.
+- **Review and delivery (2026-12-28).** Keep [gameplay and cinematic objectives](streams.md) moving in parallel. “Make sure all the game design work from the Index is on gameplay threads. Make sure you're making good use of prose to judge and refine the opening cutscene” “Make sure changes are exercised (used) by agents to verify their correctness, including the prose harness and building any new needed tools on the harness.” Review pictures alongside runs. The owner authorizes merging this work to main as it passes review.
 - Leads steer and workers implement, explore and verify. The coordinator makes “reasonable conservative decisions”, says so, and the owner may overrule.
-- **Usage:** stop at 90% of the five-hour window and 98% of the week; read the meter only on turns
-  that already happen. If a lead fails on a usage limit, stop everything and tell the owner.
-- **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn. **Animals in knots** (owner via coordinator, 2026-12-28: "a monster every couple of meters ... but no species clusters"): kin in groups with open ground between, `homes::KNOTS`.
+- **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn.
 - **Pull requests to main only when the owner asks;** the full page test runs before main.
 - **When a permission check refuses an action, do not work around it;** tell the owner.
 - **Deleting local files in the cloud containers is allowed** (never anything on GitHub; save

@@ -83,7 +83,7 @@ The sheet labels each source frame with its zero-based frame number and presenta
 
 - **Plan:** [world-engagement.md](../design/plans/world-engagement.md) §7. **Every lead reads [lead-brief.md](../world/lead-brief.md)**, whose later dated sections override earlier ones on pace.
 - **Leads only steer; workers on cheaper models do the work.** How many run at once has changed often; take the coordinator's latest order, not the brief's.
-- Confirm the current integration branch for each assignment. The historical fleet line was `claude/world-engagement-plan-x5amk6`. A lead works on `claude/world-<seat>`, merges the line daily, never pushes to main, opens no pull request.
+- Confirm the current integration branch for each assignment. Reconcile changes before review. The coordinator owns promotion.
 - An offer to the coordinator: commit, what it is, what was checked, what was not, measured cost, build time. Nothing is complete until it is performant.
 - Shared ground (`World`, `aim.rs`, `arena::Terrain`, the Oven) belongs to the engine seat.
 - The owner asked (2026-12-26) for the smallest focused change that fully meets the quality bar, pictures before full checks, and each offer listing its files and why ([coordinator log](../world/status/coordinator.md)).
@@ -102,11 +102,6 @@ The sheet labels each source frame with its zero-based frame number and presenta
   at a time on a machine.
 - **Looking before merging.** Inspect the evidence, request revisions and record the decision.
   Deliver polished results and requested previews. Keep routine critique within the team.
-- **Reading the usage meter:** the coordinator's own session carries `rate_limit_event` records (five-hour and weekly
-  shares); read them with the session tools' event list, 100 at a time, only on a turn that is already happening.
-  Stops: 90% of the five-hour window, 98% of the week ([intent](intent.md) §7).
-- **Pacing the fleet:** how many leads and workers run at once has changed many times; take the owner's latest word,
-  recorded in [intent](intent.md) §7 and the plan §7g, not an older figure.
 - **Briefing a new assignment:** read the end of its log in `docs/world/status/`, then brief it with the owner's words first
   and a pointer to the index page for its subject.
 - **This index:** check that each offer touched `docs/context/` where it should have; edit
