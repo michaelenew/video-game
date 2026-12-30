@@ -87,17 +87,47 @@ pub fn hands(w: &World) -> [Input; 8] {
     let side = V3::new(way.z.neg(), Fx::ZERO, way.x);
     std::array::from_fn(|i| {
         let (front, z) = CREW[i];
-        let at = if cart.x < Fx::from_int(-52) {
-            let (x, z) = [
-                (-96, 314),
-                (-91, 331),
-                (-95, 324),
-                (-94, 329),
-                (-89, 330),
-                (-93, 326),
-                (-77, 323),
-                (-77, 325),
-            ][i];
+        // The bow sweeps through the inside of this bend. Round it
+        // before joining the line. A direct approach clipped Dace's
+        // legs through the rail for more than a second.
+        let p = w.players[i].pos;
+        let last = cart.x < Fx::from_int(-52);
+        let ready = if i == GUNNERS[0] {
+            w.players[RECRUIT].pos.x <= Fx::from_int(-86)
+        } else if i == GUNNERS[1] {
+            w.players[RECRUIT].pos.x <= Fx::from_int(-82)
+        } else {
+            i != RECRUIT
+        };
+        if last && ready {
+            // As the Recruit catches up, take up the hauling lines
+            // again and turn the nose towards the start of the hunt.
+            let (front, side) = super::COLUMN[i];
+            let goal = if i == super::DACE && p.x > Fx::from_int(-79) {
+                V3::new(Fx::from_int(-81), Fx::ZERO, Fx::from_int(310))
+            } else {
+                V3::new(
+                    Fx::from_int(-72).sub(front),
+                    Fx::ZERO,
+                    Fx::from_int(327).sub(side),
+                )
+            };
+            let d = goal.sub(p);
+            let run = wide_flat_len(d) > Fx::ratio(1, 4);
+            return Input::looking_at(
+                if run { Input::W } else { 0 },
+                if run { yaw(d).raw() as u16 } else { 32768 },
+                0,
+            );
+        }
+        let at = if last {
+            let (x, z) = if i == RECRUIT {
+                (-96, 314)
+            } else if i == GUNNERS[0] {
+                (-77, 323)
+            } else {
+                (-77, 325)
+            };
             V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z))
         } else {
             cart.add(way.scale(Fx::from_int(front)))

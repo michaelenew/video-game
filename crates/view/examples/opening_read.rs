@@ -2,6 +2,8 @@
 //! cargo run --release -p view --example opening_read -- opening.replay [--recorded-look | --track bowl.track]
 #[path = "opening_read/ambush.rs"]
 mod ambush;
+#[path = "opening_read/approach.rs"]
+mod approach;
 
 use sim::breed::quarry::{self, Doing, Tail};
 use sim::cart::{FarEnd, IronState};
@@ -45,9 +47,9 @@ fn main() -> Result<(), String> {
     let tape = Tape::from_text(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
     if !matches!(
         tape.start.scene,
-        Some(Scene::Opening(_) | Scene::Ambush { .. })
+        Some(Scene::Opening(_) | Scene::Approach | Scene::Ambush { .. })
     ) {
-        return Err("expected an opening or an Underfall ambush recording".into());
+        return Err("expected an opening, approach or Underfall ambush recording".into());
     }
     let raw = std::env::args().any(|arg| arg == "--recorded-look");
     let track = if let Some(i) = std::env::args().position(|x| x == "--track") {
@@ -61,6 +63,9 @@ fn main() -> Result<(), String> {
     } else {
         None
     };
+    if tape.start.scene == Some(Scene::Approach) {
+        return approach::read(&tape, track.as_deref());
+    }
     if matches!(tape.start.scene, Some(Scene::Ambush { .. })) {
         return ambush::read(&tape, track.as_deref());
     }

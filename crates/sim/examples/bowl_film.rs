@@ -60,16 +60,36 @@ fn march(w: &World) -> Shot {
                 mix(relative(cart, 16., 0., 0.), mix(recruit, cart, 0.2), k),
             )
         }
-        179..=345 => (1, relative(dace, 3.2, 0.6, 3.4), mix(dace, maren, 0.2)),
+        179..=345 => (1, relative(dace, 1.6, 1.3, 5.5), mix(dace, maren, 0.13)),
         346..=465 => (2, relative(maren, 3., 0.4, -3.5), maren),
         466..=655 => (
             3,
             relative(recruit, -3.9, 1.1, -4.),
             mix(recruit, dace, 0.14),
         ),
-        _ => (4, add(recruit, [3., 0.4, 2.5]), mix(recruit, dace, 0.14)),
+        _ => {
+            // Keep the cart and the waiting party on opposite sides
+            // of the road as the Recruit draws level with the haulers.
+            let k = ease((w.frame as f32 - 720.) / 175.);
+            (
+                4,
+                add(recruit, mix([4.5, 2.85, 9.], [11., 3.35, 5.5], k)),
+                add(mix(recruit, dace, 0.16 + 0.21 * k), [0., -0.15, 0.]),
+            )
+        }
     };
     Shot { id, eye, at }
+}
+
+fn sweep(w: &World) -> Shot {
+    let hunter = |i: usize| add(point(w.players[i].pos), [0., 1.2, 0.]);
+    let at = mix(hunter(REAVER), hunter(DACE), 0.50);
+    let arc = ease((w.frame as f32 - 928.) / (1005. - 928.));
+    Shot {
+        id: 4,
+        at,
+        eye: add(at, mix([2., 11., 22.], [0., 10., 16.], arc)),
+    }
 }
 
 fn shot(w: &World) -> Shot {
@@ -147,15 +167,29 @@ fn shot(w: &World) -> Shot {
             mix(hunter(DACE), plate(10), 0.5),
             mix([14., 8., -13.], [8., 4., -7.], arc(614, 687)),
         ),
-        671..=773 => shot(20, mix(hunter(DACE), hunter(REAVER), 0.5), [6.93, 7., 4.]),
-        774..=927 => shot(3, mix(hunter(MAREN), plate(10), 0.48), [0., 13.2, 22.]),
+        // The near flank of the shell hides one hunter in any
+        // broadside view. Go with Dace's blade, then cross to the
+        // Reaver trying to jump the roll. Keep the hit and landing.
+        671..=773 => shot(
+            20,
+            add(mix(hunter(DACE), hunter(REAVER), 0.48), [0., -0.05, 0.]),
+            mix([7., 4., -7.], [4., 2.7, -6.], arc(671, 720)),
+        ),
+        774..=932 => {
+            let at = mix(
+                add(hunter(REAVER), [0., -0.05, 0.]),
+                [-103., 193., 314.],
+                0.18,
+            );
+            Shot {
+                id: 3,
+                eye: add(at, mix([-11., 2., 5.], [-8., 0.45, 3.], arc(774, 854))),
+                at: add(at, [0., 0.6, 0.]),
+            }
+        }
         // Hold both hunters across the path of the sweep. Cut on the
         // Reaver clearing it to see the edge meet Dace's sword.
-        928..=1005 => shot(
-            4,
-            mix(hunter(REAVER), hunter(DACE), 0.50),
-            mix([2., 11., 22.], [0., 10., 16.], arc(928, 1005)),
-        ),
+        933..=1005 => sweep(w),
         1006..=1039 => {
             let tail = quarry::Tail::of(body);
             let kick = tail.repelled_at().map_or(0., |when| {
@@ -367,7 +401,15 @@ fn main() -> Result<(), String> {
     let approaching = tape.start.scene == Some(sim::replay::Scene::Approach);
     let direct = if approaching { march } else { shot };
     let mut shots = vec![direct(&start)];
-    let end = tape.play(&mut Unfed, |_, _, w| shots.push(direct(w)))?;
+    // Begin tracking the wide angle five ticks before the cut. This
+    // preserves its approach velocity while the close shot runs out.
+    let mut lead = Vec::new();
+    let end = tape.play(&mut Unfed, |_, _, w| {
+        if !approaching && (928..=932).contains(&w.frame) {
+            lead.push(sweep(w));
+        }
+        shots.push(direct(w))
+    })?;
     let arrived = if approaching {
         column::arrived(&end)
     } else {
@@ -378,16 +420,33 @@ fn main() -> Result<(), String> {
     }
     let mut track = String::new();
     let mut largest = 0f32;
+    // Decelerate the lateral move after the loose rider lands.
+    // Hold the eye short of the branches while the cart pulls away.
+    let mut eyes: Vec<Point> = Vec::new();
     let mut prev = None;
     for (frame, framing) in shots.iter().enumerate() {
         // Ease tracking noise with a symmetric window, never across a cut.
         let (mut eye, mut at, mut n) = ([0.; 3], [0.; 3], 0.);
-        for q in &shots[frame.saturating_sub(7)..(frame + 8).min(shots.len())] {
+        let start = frame.saturating_sub(7);
+        let window = &shots[start..(frame + 8).min(shots.len())];
+        let pre = lead.iter().skip(start.saturating_sub(928));
+        for q in pre.chain(window) {
             if q.id == framing.id {
                 n += 1.;
                 eye = mix(eye, q.eye, 1. / n);
                 at = mix(at, q.at, 1. / n);
             }
+        }
+        eyes.push(eye);
+        if !approaching && (2501..=2571).contains(&frame) {
+            let dt = (frame - 2500).min(16) as f32;
+            let t = 2500. + dt - dt * dt / 32.;
+            let i = t as usize;
+            eye = mix(eyes[i], eyes[i + 1], t - i as f32);
+            at = add(
+                at,
+                mix([0.; 3], [0., -0.7, 1.7], ease((frame - 2500) as f32 / 71.)),
+            );
         }
         if approaching
             && matches!(framing.id, 0 | 3)
