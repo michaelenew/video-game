@@ -68,6 +68,14 @@ including the fourth ride to 190 m. The cart overhead has no lit checkpoint.
 Check the approach, ascent and exit in play. Pit trees and the change of
 daylight use separate visibility rules.
 
+During the climb, [daylight](../../crates/game/src/storey.rs) follows the
+last slab through the boundary. A jump or camera bob before it rises must
+not flash the pit into day. On the way up, [stream](../../crates/game/src/stream.rs)
+the summit stonework and the bowl’s actual ridges before their fine detail.
+Keep both holes open. The trees and fittings must have visible support by
+the time the player steps onto grass. Check the ascent in motion on a cold
+stream. Loading directly at camp hides missing ground and floating props.
+
 ## Finding training and returning proof
 
 A blind graduate kept the summit camera angle and followed an empty road
