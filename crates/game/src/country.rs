@@ -200,6 +200,34 @@ fn trodden(at: Vec2) -> f32 {
         .min(path(Vec2::new(-63.0, -6.0)))
 }
 
+/// The herd crops the meadow short, then follows a narrow track down
+/// to drink. Read it in reverse on the stream route. Only the turf
+/// changes, leaving the rock, ford and human cart ruts intact.
+fn cropped(at: Vec2) -> f32 {
+    let (x, z) = sim::breed::homes::HARROW_HUNT_MARK;
+    let here = at - Vec2::new(x as f32, z as f32);
+    if here.x.abs() > 22. || !(-22.0..=63.0).contains(&here.y) {
+        return f32::MAX;
+    }
+    outside(
+        here,
+        [
+            (380, -1150, 305),
+            (710, -940, 380),
+            (260, -450, 155),
+            (0, 0, 530),
+            (670, 580, 180),
+            (920, 760, 325),
+            (790, 1280, 165),
+            (430, 2160, 87),
+            (550, 3390, 105),
+            (190, 4210, 97),
+            (80, 4920, 240),
+        ]
+        .into_iter(),
+    )
+}
+
 fn camp_kind(atlas: &Atlas, x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
     let at = Vec2::new(x, z);
     let two = |salt: u32| {
@@ -221,7 +249,7 @@ fn camp_kind(atlas: &Atlas, x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl:
         Vec2::new(m(bounds.hi_x), m(bounds.hi_z)),
     );
     let road = road_off(x, z);
-    look::camp::kind(&look::camp::Point {
+    let ground = look::camp::kind(&look::camp::Point {
         slope,
         yard,
         camp: off_rect(at, Vec2::new(-60.0, -25.0), Vec2::new(-34.0, 25.0)),
@@ -241,5 +269,15 @@ fn camp_kind(atlas: &Atlas, x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl:
         } else {
             0.0
         },
-    })
+    });
+    use look::bowl::Kind;
+    if matches!(
+        ground,
+        Kind::Meadow | Kind::Clover | Kind::Straw | Kind::Lush
+    ) && cropped(at) + wobble[0] + wobble[1] < 0.
+    {
+        Kind::Worn
+    } else {
+        ground
+    }
 }

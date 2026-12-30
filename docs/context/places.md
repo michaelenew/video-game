@@ -30,7 +30,7 @@ rule-based pieces to build it from are listed below. State words: BUILT means on
 | Underfall: the roofed pit you wake in, with the climb up the great fall out of it | BUILT; stream idle (2026-12-27) | `--underfall`, `?underfall` (add `--novice`) | `crates/sim/src/underfall/` |
 | The bowl: the land above the pit, on the same map, 190 m up | BUILT, merged 2026-12-26; faults open | walk out of the climb, or `SHOT_AT` | `underfall/bowl.rs`, [bowl33](../world/bowl33/README.md) |
 | The Shelf: mountain, peg and stair, lures and nine animals on the pit's roof | PAUSED 2026-12-23; partly overtaken by the bowl | same map | `crates/sim/src/shelf/`, [status](../world/status/shelf.md) |
-| The hunters' camp under Harrowgate's wall, with the training yard where courses run | BUILT 2026-12-27; nobody has played it by hand | `--course sword`, `?course=sword`, or Courses on the front screen | `crates/sim/src/harrow/`, `arena/yard.rs`, [plan](../world/first-hour/harrow/README.md) |
+| The hunters' camp under Harrowgate's wall, with the training yard where courses run | [Camp and western pasture](first-hour/pasture.md) | Graduate in Story for the free camp. Courses on the front screen opens training directly. | `crates/sim/src/harrow/`, `arena/yard.rs`, [plan](../world/first-hour/harrow/README.md) |
 | The valley: Hearth, reaches, Great Wood, Needle, High Plane, Deep, ranges | SCRAP (2026-12-26); still ships under "Explore" on the front screen | that menu | `crates/sim/src/valley/`, `arena/` |
 | Hunt arenas, versus stages, jump courses, dev rooms | BUILT | `--arena <name>`, `--hunt <creature>` | `crates/sim/src/arena/` |
 

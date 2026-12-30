@@ -126,7 +126,10 @@ pub(crate) fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Ve
                 if r(3) > 0.2 + 1.2 * (thick - 0.2) {
                     continue;
                 }
-                if r(5) < 0.008 {
+                // Thick drifts of flowers on the outer bank reward
+                // following the water beneath the saddle.
+                let bank = x < -175.0 && l.bank() < 8.0 && thick > 0.55;
+                if r(5) < if bank { 0.085 } else { 0.008 } {
                     (Kind::Flower, r(4))
                 } else if rise > 0.5 || l.bank() < 8.0 {
                     (Kind::Grass, 0.5 + 0.7 * thick * r(4))

@@ -48,9 +48,13 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
 ## Stage 4: Harrowgate hunt (simulation laid; review and play checks remain)
 
 `World::begin_harrow_hunt` activates the bred pool and lays the first quarry
-in `ArenaId::YARD` at `homes::HARROW_HUNT_MARK` (-100,2), with its gate side
-at `HARROW_HUNT_GATE` (-46,2). The mark is on the open road about 54 m west of
-the camp fire, beyond the training yard's open west side. The pool records
+in [the pasture beyond camp](../first-hour/pasture.md). The saddle at
+`HARROW_HUNT_GATE` (-177,58) hides the mark at (-219,57) from arrivals.
+The herd wakes within 84 m, before it can be seen from the road, and can
+sleep beyond 104 m. While unthreatened it moves between feeding patches
+on staggered clocks. The rest phase in `Live::act_a` drives the jaw and
+neck of the same body that takes hits. Ordinary alert, chase, leash,
+recovery and reset rules still apply. The pool records
 `FirstHunt::HarrowLaid`/`HarrowWon`, so the valley start and pins remain
 distinct. The accepted summit route now starts here on a free camp arrival,
 without the target course, retaining the chosen class, kit and morph. The
@@ -62,7 +66,7 @@ regression is in `crates/sim/tests/first_hunt.rs`.
 ### Remaining Stage 4 plan
 
 1. **Pool activation and arrival:** built. `World::begin_harrow_hunt` is called on the accepted summit trip; `stand_harrowgate` clears the course targets and puts fighters at Harrowgate's arrival mark before restoring their kits.
-2. **Place-specific homes and facing:** built. `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry at (-100,2), on the road about 54 m from the fire, beyond the yard's open west side. No new `Live` field was added.
+2. **Place-specific homes and facing:** built. `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry beyond the saddle. No new `Live` field was added.
 3. **Positions:** Harrow homes use the arena's constants while the pool's `Live` positions still follow `Pool::shift` and `World::shift`; run `tests/valley.rs::a_change_of_frame_changes_nothing` with the hunt laid.
 4. **Pins:** still to run `determinism`, `bred_world`, net `ggrs_synctest` and replay pins. A laid hunt has its own enum discriminant and intentionally changes that world's hash.
 5. **Bytes:** no new `Live` or pool field; check the eight-slot `Pool` against its 1 KiB cap with `tests/bred_world.rs`.

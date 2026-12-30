@@ -124,6 +124,8 @@ pub struct Actor {
     /// Frames it has been stepped: the clock a lure's glow dangles on, kept
     /// here so it is the actor's own and never the renderer's.
     pub age: i32,
+    /// Frames spent feeding at this stop. Zero while alert or moving.
+    pub(super) feeding: i16,
     cache: Option<(Drive, Body)>,
     /// How many times the body has been built, for the cache's test.
     pub builds: u32,
@@ -221,6 +223,7 @@ impl Actor {
             about: About::default(),
             roll: V3::ZERO,
             age: 0,
+            feeding: 0,
             cache: None,
             builds: 0,
         }
@@ -641,7 +644,21 @@ impl Actor {
     /// This frame's drive.
     pub fn drive(&self) -> Drive {
         match self.act {
-            Act::Stand => locomotion::rest(&self.genome),
+            Act::Stand => {
+                let mut d = locomotion::rest(&self.genome);
+                if self.feeding > 0 {
+                    // Lower the muzzle, crop a mouthful, then lift to chew.
+                    // Drive the same jaw, neck and collar used in combat.
+                    let t = i32::from(self.feeding) % 108;
+                    let down = crate::math::smoothstep(fx(t.min(108 - t).min(32), 32));
+                    let bite = sin_turns(fx(t, 27));
+                    d.neck_reach = down.mul(fx(1, 12));
+                    d.neck_pitch = down.mul(fx(-12, 100).add(bite.mul(fx(1, 100))));
+                    d.neck_yaw = sin_turns(fx(t, 108)).mul(fx(1, 22));
+                    d.jaw = down.mul(Fx::ONE.add(bite)).mul(fx(1, 5));
+                }
+                d
+            }
             Act::Under { .. } => locomotion::rest(&self.genome)
                 .plus(&strike::under_drive(&self.genome, &self.posture)),
             Act::Go { gait, phase, turn } => {

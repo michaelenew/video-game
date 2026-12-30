@@ -1,5 +1,9 @@
 # The hunters' camp under Harrowgate's wall: the plan (2026-12-26)
 
+The first job now opens [the western pasture](../../../context/first-hour/pasture.md)
+beyond the saddle. Use that route and the current simulation for the extent
+of the playable valley. The plan and sketches below predate the expansion.
+
 For the owner's words: "a camp outside city walls so we don't have to build an entire city, but not hearth, and not the valley." **The camp is built** (`crates/sim/src/harrow/`, 2026-12-27); this is the plan it was built from. The
 pictures are a stand-in drawn by `sketch.py`: shapes and sizes, not looks.
 

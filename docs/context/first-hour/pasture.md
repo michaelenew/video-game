@@ -1,0 +1,42 @@
+# The road out of Harrowgate
+
+Read [the first job](../intent/first-job.md) before changing this place.
+A hunter should be able to get interested in the city wall, turn down a lesson,
+follow the stream or look for a view from the ridge without starting a fight.
+The camp is a safe place to return to. Training and the hunt are both optional.
+
+## What to look for on foot
+
+- From the road at arrival only the captain at the training yard has a light.
+  Try a lesson or ignore the captain. The city and the valley need to feel
+  worth looking at even if you never accept a task.
+- Follow the road west. A gold diamond comes into view near the class hunter
+  on the shoulder of the road. Stop to talk. The hunter turns and light flies
+  twice toward the saddle. Keep the camera in the player's hands. A player
+  watching from behind the hunter should be able to find the way without
+  being told a bearing. Run past and there should be no flash of dialogue.
+- On the rise, look back to the wall, then down into the western meadow. Try
+  the high shoulder on one side of the track and the water on the other.
+  Look for a herd busy feeding before it sees you. The light follows the big
+  one when it comes into view, even if you passed the hunter. It shrinks
+  between twelve and eight metres and disappears at close quarters.
+- Withdraw over the rise after drawing a charge. The animal belongs to the
+  pasture. Returning to the captain should be safe. Try a defeat, a reload
+  and the same trip after a lesson. A fresh attempt should still feel like
+  setting out to hunt.
+- After a kill follow the loose plate back to the hunter. Reloading before
+  pickup brings the plate to the road. Keep **X** prompts within reach.
+  Thank the hunter once on handover. No directions or reward summaries
+  need to stay on screen.
+
+## Where the decisions live
+
+[Land](../../../crates/sim/src/harrow/land.rs) defines the shoulder, pasture,
+stream and distant country. Keep [the edge](../../../crates/sim/src/harrow/wall.rs)
+in the enclosing hills. [The watch](../../../crates/sim/src/harrow/proof.rs)
+and [animal homes](../../../crates/sim/src/breed/homes.rs) supply real world
+positions to [guidance](../../../crates/game/src/camp/guidance.rs).
+[First hunt](../creatures/first-hunt.md) explains awakening and pursuit.
+Use [the journey](../../../crates/tell/src/journey.rs) to exercise the connections
+by controls. Its pilot knows the route. Judge what a newcomer notices from
+unprompted play, including what draws them away from the markers.

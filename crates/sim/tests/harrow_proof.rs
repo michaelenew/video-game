@@ -32,6 +32,10 @@ fn loose_plate_needs_a_kill_then_a_visit_to_the_hunter() {
         at(&mut w, witness);
         press(&mut w, Travel::TAKE);
         assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
+        assert!(w.bred.slot_of(FIRST_HUNT).is_none());
+        let saddle = w.harrow_saddle();
+        at(&mut w, saddle);
+        w.advance([Input::default()]);
         // Stage the post-kill position. The joined route kills the animal.
         let slot = w.bred.slot_of(FIRST_HUNT).unwrap();
         w.bred.live[slot].health = 0;

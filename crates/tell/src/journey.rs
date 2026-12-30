@@ -157,7 +157,39 @@ impl Run {
         Err("The teacher's first lesson did not finish in 60 s".into())
     }
 
+    fn leave_camp(&mut self) -> Result<(), String> {
+        let watch = self.w.harrow_witness().add(self.w.map_origin());
+        self.walk(watch, 2.)?;
+        for _ in 0..60 {
+            self.step(Input::default());
+        }
+        if self.w.bred.slot_of(FIRST_HUNT).is_some() {
+            return Err("The quarry is already awake at the roadside hunter".into());
+        }
+        let crest = self.w.harrow_saddle().add(self.w.map_origin());
+        self.walk(crest, 1.5)?;
+        let i = self
+            .w
+            .bred
+            .slot_of(FIRST_HUNT)
+            .ok_or("No herd beyond the saddle")?;
+        let gap = self.w.bred.live[i]
+            .pos()
+            .sub(self.w.players[0].pos)
+            .flat_len();
+        note(
+            &mut self.log,
+            &self.w,
+            &format!(
+                "I pass the hunter on the west road. At the crest the quarry is {:.1} m away.",
+                gap.to_f32_for_render()
+            ),
+        );
+        Ok(())
+    }
+
     fn meet(&mut self) -> Result<(), String> {
+        self.leave_camp()?;
         let (x, z) = HARROW_HUNT_MARK;
         let mark = V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z));
         let (moves, _) = world::moves_of(FIRST_HUNT);
@@ -301,6 +333,9 @@ impl Run {
                 .w
                 .harrow_proof_target()
                 .ok_or("Lost track of the first plate")?;
+            if phase == FirstHunt::HarrowNotched {
+                self.walk(self.w.harrow_saddle().add(self.w.map_origin()), 1.5)?;
+            }
             self.walk(at.add(self.w.map_origin()), 1.7)?;
             self.ask(Travel::TAKE);
             if self.w.bred.first_hunt != phase || !self.w.first_hunt_won() {
@@ -329,6 +364,7 @@ impl Run {
 
     fn fight(&mut self) -> Result<(), String> {
         let start = self.w.frame;
+        self.leave_camp()?;
         let mut plan = BredPlan::new(0, FIRST_HUNT, 1);
         let mut openings = 0;
         let mut used = 0;
@@ -337,7 +373,7 @@ impl Run {
         let mut first_blow = true;
         let mut warned = false;
         let (moves, _) = world::moves_of(FIRST_HUNT);
-        let mut last_damage = start;
+        let mut last_damage = self.w.frame;
         let mut quiet = 0;
         for _ in 0..14400 {
             let i = self
@@ -421,7 +457,7 @@ impl Run {
                         p.health
                     ),
                 );
-                writeln!(self.log,"         The longest gap between damaging blows, counting from the return to the road, was {:.1} s.",seconds(quiet)).unwrap();
+                writeln!(self.log,"         The longest gap between damaging blows, counting from the crest, was {:.1} s.",seconds(quiet)).unwrap();
                 for _ in 0..60 {
                     self.step(Input::default());
                 }

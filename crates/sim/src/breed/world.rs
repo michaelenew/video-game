@@ -240,7 +240,7 @@ pub struct Live {
     pub health: i16,
     /// A ball's roll, raw metres a frame, east and south.
     pub roll: [i16; 2],
-    /// What it is doing: a walk's phase, a burrow's frames, a move's frame.
+    /// A walk's phase, a burrow's frames, a move's frame, or feeding time at rest.
     pub act_a: i16,
     /// A walk's or a burrow's turn (127ths), a move's bearing (raw turns).
     pub act_b: i16,
@@ -265,6 +265,7 @@ pub struct Live {
     /// Which fighters' once-a-pass effects have landed on it, one bit each,
     /// while that fighter has one out.
     pub seared: u8,
+    pub tally: crate::shadow::Tally,
     /// Frames of flinch left: held where it is, no windup in hand.
     pub stun: u8,
     /// Frames left before another blow can flinch it.
@@ -314,6 +315,7 @@ impl Live {
         struck: 0,
         swung: 0,
         seared: 0,
+        tally: crate::shadow::Tally::EMPTY,
         stun: 0,
         grace: 0,
         member: 0,
@@ -950,6 +952,9 @@ impl Pool {
         }
         for l in self.live.iter().filter(|l| l.here()) {
             put(l.kind as u64 | (l.health as u16 as u64) << 8 | (l.facing as u16 as u64) << 24);
+            if l.tally.word() != 0 {
+                put(l.tally.word());
+            }
             // Only a pack member says which, so no one else hashes differently.
             if l.member != 0 {
                 put(0xF125A | (l.member as u64) << 32);
@@ -1070,6 +1075,10 @@ impl Kind {
         let health = if kind == homes::FIRST_HUNT {
             Fx::from_int(health)
                 .mul(tuning::first_hunt_health())
+                .to_int()
+        } else if kind < KINDS {
+            Fx::from_int(health)
+                .mul(tuning::underfall_health_share())
                 .to_int()
         } else {
             health
@@ -1800,21 +1809,8 @@ pub fn home_in_arena(
     place: &dyn Place,
     arena: crate::arena::ArenaId,
 ) -> V3 {
-    let (x, z) = if homes::is_first_hunt_kind(kind) && crate::harrow::is(arena) {
-        let (mx, mz) = homes::HARROW_HUNT_MARK;
-        if kind == homes::FIRST_HUNT {
-            (mx, mz)
-        } else {
-            let (dx, dz) = homes::home(kind);
-            (
-                mx + dx - homes::FIRST_HUNT_MARK.0,
-                mz + dz - homes::FIRST_HUNT_MARK.1,
-            )
-        }
-    } else {
-        homes::home(kind)
-    };
-    let (x, z) = (Fx::from_int(x).sub(origin.x), Fx::from_int(z).sub(origin.z));
+    let flat = home_flat_in(kind, origin, arena);
+    let (x, z) = (flat.x, flat.z);
     // A home is a point of the map with no height of its own: every one is
     // on the lower land.
     V3::new(x, place.floor(crate::atlas::lower_land(x, z)), z)
@@ -1903,6 +1899,7 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         Fx::from_raw(l.roll[1] as i32),
     );
     a.age = l.age;
+    a.feeding = if l.alive() && l.act == 0 { l.act_a } else { 0 };
     a.velocity = V3::ZERO;
     a.act = match l.act {
         1 => Act::Go {
@@ -2071,6 +2068,26 @@ struct Homeward {
     /// No fighter is within `bred_far` of it: what it remembers of one does
     /// not hold it.
     left: bool,
+}
+
+fn graze_period(kind: usize) -> i32 {
+    330 + 23 * (kind - homes::FIRST_HUNT) as i32
+}
+
+/// Work round a patch of fresh shoots while nobody threatens the herd.
+/// Follow the tangent into each stop so there is no turn back to face the
+/// road between bites. Stagger both the stops and the pace across the herd.
+fn graze(h: &mut Homeward, now: i32, kind: usize) {
+    let calf = (kind - homes::FIRST_HUNT) as i32;
+    let period = graze_period(kind);
+    let patch = [(3, 1), (1, 4), (-3, 2), (-3, -2), (1, -3)];
+    let step = (now.div_euclid(period) + calf).rem_euclid(patch.len() as i32) as usize;
+    let (x, z) = patch[step];
+    let (px, pz) = patch[(step + patch.len() - 1) % patch.len()];
+    let scale = if calf == 0 { 1 } else { 2 };
+    h.at.x = h.at.x.add(Fx::ratio(x, scale));
+    h.at.z = h.at.z.add(Fx::ratio(z, scale));
+    h.facing = crate::math::atan2_turns(Fx::from_int(z - pz), Fx::from_int(x - px));
 }
 
 impl Pool {
@@ -2246,7 +2263,10 @@ impl Pool {
                         Some(c) => c,
                         None => k.brain.think_in(&k.actor, now, &around),
                     };
-                    let lies = homeward[slot].and_then(|h| {
+                    let lies = homeward[slot].and_then(|mut h| {
+                        if h.left && l.surface & HARROW_HOME != 0 {
+                            graze(&mut h, now, l.kind as usize);
+                        }
                         k.brain
                             .lie_down(&k.actor, now, h.at, h.facing, h.left, place)
                     });
@@ -2320,6 +2340,23 @@ impl Pool {
                 }
                 let note = l.dist;
                 store(k, l, share, now, origin);
+                if l.surface & HARROW_HOME != 0
+                    && l.act == 0
+                    && called
+                    && homeward[slot].is_some_and(|h| h.left)
+                {
+                    // Raise the muzzle before the next step. On an
+                    // interruption the live reaction takes over at once.
+                    let period = graze_period(l.kind as usize);
+                    let left = period - now.rem_euclid(period);
+                    let phase = k.actor.feeding % 108;
+                    l.act_a = if left <= 32 {
+                        let depth = phase.min(108 - phase).min(32);
+                        depth.min((left - 1) as i16)
+                    } else {
+                        phase + 1
+                    };
+                }
                 if k.actor.genome.mind.flocks_to_the_dead() {
                     draw_in(k, l, subjects);
                 }
@@ -2398,8 +2435,13 @@ impl Pool {
         seen: Seen,
     ) -> [Option<Homeward>; LIVE] {
         let arena = self.hunt_arena();
-        let near = tuning::bred_near();
-        let far = tuning::bred_far();
+        // Wake before the crest exposes the pasture. Beyond it the herd
+        // still sleeps well short of the camp and practice grounds.
+        let (near, far) = if crate::harrow::is(arena) {
+            (Fx::from_int(84), Fx::from_int(104))
+        } else {
+            (tuning::bred_near(), tuning::bred_far())
+        };
         let mut homeward = [None; LIVE];
         let send = |l: &Live, left: bool| {
             let kind = l.kind as usize;
@@ -2587,6 +2629,16 @@ impl Pool {
     /// [`Pool::hurt`] by a blow that met it at `point`: which of the quarry's
     /// plates it is on. Every other animal is one health, wherever it is hit.
     pub fn hurt_at(&mut self, slot: usize, damage: i32, point: V3) -> i32 {
+        self.damage_at(slot, damage, point, false)
+    }
+
+    /// The landed blow has paid for these marks already. They pass
+    /// through the guard but still count for death and hunt completion.
+    pub(crate) fn cash_in(&mut self, slot: usize, damage: i32) -> i32 {
+        self.damage_at(slot, damage, self.live[slot].pos(), true)
+    }
+
+    fn damage_at(&mut self, slot: usize, damage: i32, point: V3, internal: bool) -> i32 {
         let l = &mut self.live[slot];
         if !l.alive() {
             return 0;
@@ -2600,8 +2652,8 @@ impl Pool {
             damage
         };
         // **The first hunt's animal is open only in the recovery of its own
-        // move**: any other time its plates turn most of a blow.
-        let damage = if l.kind as usize == homes::FIRST_HUNT && !open(l) {
+        // move**: at other times its plates soften the blow.
+        let damage = if !internal && l.kind as usize == homes::FIRST_HUNT && !open(l) {
             Fx::from_int(damage)
                 .mul(tuning::first_guard_share())
                 .to_int()

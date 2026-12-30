@@ -3,7 +3,7 @@
 //! fall, the road over the western saddle, and a few mounds. Centimetres.
 
 use crate::fixed::Fx;
-use crate::valley::land::{Land, Mound, Pad, Point, Way, at, mound};
+use crate::valley::land::{Land, Mound, Pad, Point, Way, at, mound, ridge};
 
 /// The level floor, 1 cm over the yard's so that inside [`LEVEL`] the pad is
 /// strictly the lower and no noise lies on it.
@@ -29,6 +29,16 @@ pub const FIELD: [(i32, i32, i32); 4] = [
     (5000, 3500, 4200),
 ];
 
+/// A narrow neck for the drove road, then two lobes round a tongue of rock.
+/// The southern lobe follows the water out to the foot of the western hills.
+pub const PASTURE: [(i32, i32, i32); 5] = [
+    (-12300, 3800, 3600),
+    (-16500, 4900, 3500),
+    (-21800, 5300, 5900),
+    (-26000, 3800, 3700),
+    (-25900, 11000, 3100),
+];
+
 /// **The country beyond the ridges**, a ring of points each this wide
 /// ([`OUTER_HALF`]), low: the ridge's crest is where its rise meets the
 /// floor's, so the gap between the two is its height -- wide behind the city
@@ -47,13 +57,13 @@ pub const OUTER: [(i32, i32); 19] = [
     (17586, 38837),
     (8112, 42558),
     (-2000, 41200),
-    (-12612, 41603),
-    (-21905, 36476),
-    (-31918, 31918),
-    (-39490, 23645),
-    (-45496, 13655),
-    (-50600, 2000),
-    (-50615, -11026),
+    (-12612, 46300),
+    (-21905, 49200),
+    (-36300, 50900),
+    (-49900, 41800),
+    (-64800, 23600),
+    (-66200, 2000),
+    (-61700, -11026),
     (-48142, -24640),
 ];
 pub const OUTER_HALF: i32 = 27000;
@@ -67,15 +77,15 @@ pub const ROAD: [(i32, i32, i32, i32); 9] = [
     (-7000, 3800, FLOOR, 400),
     (-9600, 4200, FLOOR, 400),
     (-13000, 5200, 150, 400),
-    (-15800, 5600, 500, 500),
-    (-17800, 5800, 800, 500),
-    (-20000, 6200, 300, 600),
+    (-15800, 5600, 300, 500),
+    (-17800, 5800, 400, 500),
+    (-20000, 6200, 200, 600),
     (-23000, 6600, 0, 1000),
 ];
 
 /// **The stream**, from the fall's foot out west under the trees: its bed,
 /// `(x, z, y, half)`, falling all the way. Water [`STREAM_DEPTH`] deep.
-pub const STREAM: [(i32, i32, i32, i32); 7] = [
+pub const STREAM: [(i32, i32, i32, i32); 11] = [
     (5600, 7200, -450, 500),
     (3500, 7000, -460, 500),
     (0, 7400, -470, 400),
@@ -83,6 +93,10 @@ pub const STREAM: [(i32, i32, i32, i32); 7] = [
     (-10000, 7000, -500, 400),
     (-15000, 7800, -520, 400),
     (-16400, 8900, -540, 400),
+    (-18500, 9900, -560, 500),
+    (-21900, 11300, -580, 460),
+    (-25200, 12300, -610, 750),
+    (-30600, 11200, -630, 480),
 ];
 pub const STREAM_DEPTH: i32 = 60;
 /// How deep the fall's water lies: thin, so it keeps to its gully.
@@ -105,7 +119,12 @@ pub const SHORE: [(i32, i32, i32, i32); 3] = [
 /// **The mounds**: soft rises in the field and the green hills between the
 /// yard and the ridges (all walkable), and the uneven
 /// ground between the yard's fence and the wall's foot.
-pub const MOUNDS: [Mound; 13] = [
+pub const MOUNDS: [Mound; 18] = [
+    ridge((-15100, 1400), (-16800, 4950), (4200, 3200), (1480, 850)),
+    mound(-18500, 1200, 3200, 680),
+    mound(-26100, 1800, 4000, 740),
+    mound(-24800, 7600, 2200, 320),
+    mound(-23100, 9200, 1800, 190),
     mound(7200, 3000, 3400, 550),
     mound(7200, -800, 2600, 450),
     mound(-6000, 9800, 2800, 600),
@@ -155,6 +174,7 @@ pub fn land() -> Land {
         &[
             floor(&WALL_STRIP),
             floor(&FIELD),
+            floor(&PASTURE),
             way(
                 OUTER
                     .iter()

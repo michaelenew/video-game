@@ -84,6 +84,12 @@ fn walk(w: &mut World, line: &[P]) -> Result<u32, String> {
                 Input::looking_at(keys, heading(here, goal), 0),
                 Input::new(0),
             ]);
+            if far(here, feet(w).0) > 1. {
+                return Err(format!(
+                    "discontinuous step from {here:?} to {:?}",
+                    feet(w).0
+                ));
+            }
             frame += 1;
             if frame - began > 60 * 90 {
                 let (p, y) = feet(w);
@@ -137,6 +143,29 @@ fn every_mover_walks_the_camp() {
         println!("{said}");
     }
     assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Walk the low route out and the ridge home, including a detour to
+/// the head of the meadow. No hunt, assistance or teleport at the edge.
+#[test]
+fn the_stream_and_saddle_make_a_circuit() {
+    let mut w = world(Class::Champion);
+    put(&mut w, (-62., 24.), 0.);
+    let line = [
+        (-92., 64.),
+        (-145., 78.),
+        (-184., 99.),
+        (-220., 112.),
+        (-257., 119.),
+        (-258., 54.),
+        (-219., 57.),
+        (-177., 58.),
+        (-155., 28.),
+        (-127., 49.),
+        (-91., 40.),
+        (-62., 24.),
+    ];
+    walk(&mut w, &line).unwrap();
 }
 
 fn past(w: &World) -> bool {
@@ -280,8 +309,8 @@ fn the_walls_ends_are_not_seen() {
     let ends = [wall::RUNS[0].from, wall::RUNS[wall::RUNS.len() - 1].to];
     // Eyes: over the walkable floor at a fighter's eye, and 12 m over the yard.
     let mut eyes = Vec::new();
-    for i in -14..=9 {
-        for j in -3..=9 {
+    for i in -31..=9 {
+        for j in -3..=14 {
             let (x, z) = (f64::from(i) * 10.0, f64::from(j) * 10.0);
             if h(x, z) < 8.0 {
                 eyes.push((x, h(x, z) + 2.0, z));

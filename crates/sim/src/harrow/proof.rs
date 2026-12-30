@@ -5,10 +5,10 @@
 use crate::breed::{homes::FIRST_HUNT, world::FirstHunt};
 use crate::{Fx, V3, World};
 
-/// West shoulder of the road, in sight of both the arrival and the field.
+/// Where the road winds west out of camp.
 pub const WATCH: super::Spot = super::Spot {
-    x: -6500,
-    z: 1850,
+    x: -9100,
+    z: 4000,
     facing: 180,
     radius: 280,
 };
@@ -21,6 +21,13 @@ const PLATE_PROBE_LIFT: Fx = Fx::from_int(4);
 pub const RELEASE: &str = "That's a kill. The country's yours. Bring back what you find.";
 
 impl World {
+    /// Crest of the road before its descent to the feeding ground.
+    pub fn harrow_saddle(&self) -> V3 {
+        let (x, z) = crate::breed::homes::HARROW_HUNT_GATE;
+        let p = V3::new(Fx::from_int(x), Fx::from_int(40), Fx::from_int(z)).sub(self.map_origin());
+        V3::new(p.x, self.terrain().ground_under(p), p.z)
+    }
+
     /// The hunter and plate stand on real ground in simulation coordinates.
     pub fn harrow_witness(&self) -> V3 {
         let p = V3::new(

@@ -24,15 +24,16 @@ fn harrowgate_hunt_is_quarry_marked_and_activates_the_pool() {
     assert!(w.bred.on);
     assert!(w.harrow_hunt_laid());
     assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
-    stand(&mut w, -90., 2.);
+    let (mx, mz) = homes::HARROW_HUNT_MARK;
+    stand(&mut w, mx as f32 + 10., mz as f32);
     idle(&mut w, 1);
     let slot = w
         .bred
         .slot_of(FIRST_HUNT)
         .expect("quarry wakes near the mark");
     let quarry = w.bred.live[slot].pos();
-    assert!((quarry.x.add(Fx::from_int(100))).abs() < Fx::from_int(2));
-    assert!((quarry.z.sub(Fx::from_int(2))).abs() < Fx::from_int(2));
+    assert!((quarry.x.sub(Fx::from_int(mx))).abs() < Fx::from_int(2));
+    assert!((quarry.z.sub(Fx::from_int(mz))).abs() < Fx::from_int(2));
     let ground = w.terrain();
     let at = ground.over_the_lower(quarry.x, quarry.z);
     assert_eq!(quarry.y, ground.still_at(at));
@@ -407,7 +408,7 @@ fn harrowgate_warns_on_approach_from_the_road() {
     let (mx, mz) = homes::HARROW_HUNT_MARK;
     let mark = V3::new(Fx::from_int(mx), Fx::ZERO, Fx::from_int(mz));
     let (moves, _) = world::moves_of(homes::FIRST_HUNT);
-    for _ in 0..600 {
+    for _ in 0..2400 {
         let d = mark.sub(w.players[0].pos.add(w.map_origin()));
         let keys = if f(d.flat_len()) > 11. { Input::W } else { 0 };
         let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
@@ -1052,4 +1053,90 @@ fn retry_at_bolt_distance_draws_another_warning() {
         }
     }
     panic!("did not exercise defeat and return");
+}
+
+#[test]
+fn the_road_crests_before_the_herd_and_you_can_watch_it_feed() {
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    let (mx, mz) = homes::HARROW_HUNT_MARK;
+    // Camp and the outbound watch are places to stop, not combat zones.
+    for spot in [sim::harrow::ARRIVAL, sim::harrow::proof::WATCH] {
+        stand(&mut w, spot.x as f32 / 100., spot.z as f32 / 100.);
+        idle(&mut w, 180);
+        assert!(animal(&w).is_none());
+        // Even a camera five metres above the road cannot see a six metre
+        // silhouette in the pasture through the shoulder of the hill.
+        let land = sim::atlas::of(sim::arena::ArenaId::YARD)
+            .land
+            .as_ref()
+            .unwrap();
+        let start = w.players[0].pos.add(w.map_origin());
+        let ground = land.height(Fx::from_int(mx), Fx::from_int(mz));
+        let end = V3::new(Fx::from_int(mx), ground, Fx::from_int(mz));
+        assert!((1..100).any(|i| {
+            let point = start.add(end.sub(start).scale(Fx::ratio(i, 100)));
+            land.height(point.x, point.z) > point.y.add(Fx::from_int(6))
+        }));
+    }
+    let (x, z) = homes::HARROW_HUNT_GATE;
+    stand(&mut w, x as f32, z as f32);
+    idle(&mut w, 1);
+    let start = animal(&w).unwrap().pos();
+    let mut far = Fx::ZERO;
+    let mut bites = 0;
+    for _ in 0..900 {
+        idle(&mut w, 1);
+        let l = animal(&w).unwrap();
+        assert_ne!(l.act, 3);
+        far = far.max(l.pos().sub(start).flat_len());
+        bites += usize::from(l.act == 0 && l.act_a > 15);
+    }
+    assert!(far > Fx::from_int(2), "movement {far:?}");
+    assert!(bites > 30, "{bites} frames feeding");
+}
+
+#[test]
+fn harrowgate_retreat_from_a_charge_back_to_the_outbound_hunter() {
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    let (x, z) = homes::HARROW_HUNT_GATE;
+    stand(&mut w, x as f32, z as f32);
+    let walk = |w: &mut World, target: V3| {
+        let d = target.sub(w.players[0].pos);
+        let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        w.advance([Input::looking_at(Input::W, aim, 0), Input::default()]);
+    };
+    idle(&mut w, 1);
+    for _ in 0..900 {
+        let l = animal(&w).unwrap();
+        if l.act == 3 {
+            break;
+        }
+        walk(&mut w, l.pos());
+    }
+    assert_eq!(animal(&w).unwrap().act, 3);
+    let watch = w.harrow_witness();
+    for goal in [w.harrow_saddle(), watch] {
+        for _ in 0..1400 {
+            if let Some(l) = animal(&w) {
+                assert!(l.pos().sub(watch).flat_len() > Fx::from_int(60));
+            }
+            if w.players[0].pos.sub(goal).flat_len() < Fx::from_int(2) {
+                break;
+            }
+            walk(&mut w, goal);
+        }
+        assert!(
+            w.players[0].pos.sub(goal).flat_len() < Fx::from_int(2),
+            "stopped at {:?} before {:?}",
+            w.players[0].pos,
+            goal
+        );
+    }
+    let health = w.players[0].health;
+    assert!(health > 0);
+    idle(&mut w, 600);
+    assert_eq!(w.players[0].health, health);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
 }

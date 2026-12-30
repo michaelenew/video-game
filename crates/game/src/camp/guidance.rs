@@ -107,7 +107,7 @@ impl Conversation {
                 }
                 self.since.get_or_insert(w.frame);
                 self.invited = true;
-                "The biggest one's yours. Bring me a plate from its hide."
+                "Over the rise, grazing by the stream. Bring me a plate from the big one."
             }
             Hunt::HarrowNotched => {
                 if previous == Some(Hunt::HarrowPlate) {
@@ -242,19 +242,20 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
     let engaged = fighting(w, me);
     let yard = (!engaged
         && matches!(phase, Hunt::HarrowLaid | Hunt::HarrowNotched)
-        && !sim::targets::near_teacher(w, me))
-    .then(|| marker(teacher(w), 2.65));
+        && !sim::targets::near_teacher(w, me)
+        && w.players[me].pos.x > w.harrow_witness().x)
+        .then(|| marker(teacher(w), 2.65));
     let hunt = match phase {
         Hunt::HarrowLaid => {
             let watch = w.harrow_witness();
             let player = w.players[me].pos;
-            // Crossing into the field also picks out the quarry if the
-            // hunter was bypassed. Track the live animal, never its home.
+            let distance = watch.sub(player).flat_len();
+            let crest = w.harrow_saddle();
+            // Camp offers training first. Only the outbound road offers
+            // the hunt. The light leads to the rise before the grazing herd
+            // comes into view. Walking away leaves the offer behind.
             if let Some(at) = quarry(w)
-                && (invited
-                    || engaged
-                    || at.sub(player).flat_len().add(sim::Fx::from_int(2))
-                        < at.sub(watch).flat_len())
+                && (player.x <= crest.x || engaged)
             {
                 let range = at.sub(player).flat_len().to_f32_for_render();
                 // Shrink the diamond out before it can cover a close attack.
@@ -263,7 +264,16 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
                     mark.scale *= 1.5 * ((range - 8.) / 4.).min(1.);
                     mark
                 })
-            } else if watch.sub(player).flat_len() > sim::Fx::from_int(4) {
+            } else if invited
+                && player.x < watch.x.add(sim::Fx::from_int(6))
+                && player.x > crest.x
+                && player.z.sub(crest.z).abs() < sim::Fx::from_int(32)
+            {
+                Some(marker(crate::fx3(crest), 2.65))
+            } else if distance > sim::Fx::from_int(4)
+                && distance < sim::Fx::from_int(26)
+                && player.x > watch.x
+            {
                 Some(marker(crate::fx3(watch), 2.65))
             } else {
                 None
@@ -314,7 +324,8 @@ mod tests {
     #[test]
     fn the_yard_is_visible_until_close_and_camp_is_quiet_in_lessons() {
         let mut w = arrival(Hunt::HarrowLaid);
-        assert!(signals(&w, 0, false).iter().all(Option::is_some));
+        assert!(signals(&w, 0, false)[0].is_some());
+        assert!(signals(&w, 0, false)[1].is_none());
         assert_eq!(prompt(&w, 0), None);
         let t = sim::harrow::TEACHER;
         w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
@@ -344,15 +355,25 @@ mod tests {
     fn one_diamond_transfers_from_the_hunter_to_the_live_quarry() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.advance([Input::default()]);
-        let target = quarry(&w).unwrap();
+        let target = w.harrow_saddle();
         let watch = w.harrow_witness();
         let marked = |w: &World, invited| signals(w, 0, invited)[1].map(|m| m.translation.xz());
+        assert_eq!(marked(&w, false), None);
+        assert!(quarry(&w).is_none());
+        w.players[0].pos = watch.add(sim::V3::new(
+            sim::Fx::from_int(12),
+            sim::Fx::ZERO,
+            sim::Fx::ZERO,
+        ));
         assert_eq!(marked(&w, false), Some(crate::fx3(watch).xz()));
         let mut talk = Conversation::default();
         w.players[0].pos = watch;
         assert!(talk.hear(&w, 0).is_some());
         assert!(talk.invited);
         assert_eq!(marked(&w, talk.invited), Some(crate::fx3(target).xz()));
+        w.players[0].pos = target;
+        w.advance([Input::default()]);
+        let target = quarry(&w).unwrap();
         w.players[0].pos = target.add(sim::V3::new(
             sim::Fx::from_int(20),
             sim::Fx::ZERO,
@@ -364,11 +385,11 @@ mod tests {
     }
 
     #[test]
-    fn the_hunter_looks_then_the_light_flies_twice_towards_the_live_mark() {
+    fn the_hunter_looks_then_the_light_flies_twice_towards_the_saddle() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.advance([Input::default()]);
         let watch = w.harrow_witness();
-        let target = quarry(&w).unwrap();
+        let target = w.harrow_saddle();
         w.players[0].pos = watch;
         let mut talk = Conversation::default();
         assert!(talk.hear(&w, 0).is_some());

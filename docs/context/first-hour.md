@@ -94,22 +94,16 @@ to the map edge. On the live crossing to Harrowgate, turn the view once so
 the training captain and board are ahead. Leave recorded looks and later
 mouse movement alone. Check the first playable view before steering.
 
-At Harrowgate, guide by showing a place in the world. The captain stands at
-the training yard under a blue target. A gold diamond marks the class hunter
-on the road. A blind player heard a compass bearing, saw several animals
-and killed the wrong ones. Pause by the hunter for the invitation or head
-into the field. The same gold diamond then follows the live `FIRST_HUNT`
-creature through its ranged approach. A native Story player who earned the
-notch still had to turn to find the mark when it appeared out of view.
-During the invitation the hunter turns toward the animal and two flights
-of [gold light](../../crates/game/src/camp/guidance.rs) lead from the
-hunter to the mark. Leave the camera in the player's hands. Check from the
-road looking away from the animal. Does the player turn and pick it out
-before the line finishes? Walking on or entering combat ends the gesture.
-The diamond stays with the animal. It shrinks between twelve and eight
-metres and disappears for close combat. Keep the teacher light out of the
-fight. After the kill the gold moves to the loose plate, then back to the hunter. Reloading before pickup brings both
-the plate and its light back to the road.
+At Harrowgate, make the training yard the first invitation. The captain and
+board should be easy to find. Neither a lesson nor a hunt is required to
+explore. Check that the player can linger, leave and return in safety.
+
+See [the road out of Harrowgate](first-hour/pasture.md) for the route over
+the saddle. At the outbound hunter, show which way to travel and let the
+player look for the animal. A gesture that exposes the quarry through the
+hill would spoil the discovery. Check the approach from the stream as well
+as the road and preserve the choice to turn back. After a kill, follow the
+proof from the loose plate to the hunter and through a save and reload.
 
 Only show the **X** action in reach. The hunter acknowledges the first notch
 once at handover. Walking away, lingering or loading a notched save should

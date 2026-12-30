@@ -279,14 +279,17 @@ const LEAVES: (i32, i32) = (-14600, 11700);
 /// **The edge over the ridges**, from where it leaves the wall in the west,
 /// round to where it meets it in the east: past where the ground is too steep
 /// to walk.
-pub const RIDGES: [(i32, i32); 18] = [
+pub const RIDGES: [(i32, i32); 21] = [
     (-15800, -3000),
-    (-17200, 0),
-    (-17600, 3000),
-    (-18600, 4800),
-    (-18800, 6800),
-    (-17800, 8600),
-    (-17200, 10500),
+    (-18300, -2400),
+    (-21700, -2900),
+    (-26700, -3100),
+    (-31600, 900),
+    (-32200, 6700),
+    (-33200, 12000),
+    (-28400, 16700),
+    (-23300, 15900),
+    (-18800, 13500),
     (-15000, 11200),
     (-12000, 11000),
     (-7000, 10800),
@@ -301,7 +304,9 @@ pub const RIDGES: [(i32, i32); 18] = [
 ];
 
 /// **Where the edge sets a body down**: level dry ground, clear of trees.
-pub const LANDINGS: [(i32, i32); 12] = [
+pub const LANDINGS: [(i32, i32); 14] = [
+    (-25100, 4600),
+    (-23000, 8300),
     (-13000, -2000),
     (-13500, 2800),
     (-15000, 5500),
