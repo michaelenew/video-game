@@ -161,6 +161,10 @@ challenge. Guide players until they see something they would rather investigate,
 then let them go. Keep the thread available when they return. Plot details and
 endings can evolve within that purpose.
 
+Keep [challenge and fellowship](../context/intent/feel-and-fun.md) together.
+Freedom to choose a destination can coexist with a demanding approach. A view
+earned through a hard climb can mean more because of what it took to get there.
+
 Early players climbed simply to find out what was above them. Build on that
 impulse. A ridge can promise a view, then reveal a plausible ecology that changes
 how the valley below makes sense. A beautiful sight can repay the climb. An
