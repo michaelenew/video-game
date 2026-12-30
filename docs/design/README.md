@@ -184,7 +184,7 @@ and the trophy list. The range (`--arena range`) is the dev arena with one of ev
 
 | Document | Covers | Status |
 | --- | --- | --- |
-| [intent.md](intent.md) | **What the game is for**: soulslike draw, fighting-game mastery, MMO spectacle; fights fair but tough, mobility fair but feeling dangerous (never a rage game); progression and story open | **Intent, 2026-10-17** |
+| [intent.md](intent.md) | **What the game is for**: soulslike draw, fighting-game mastery, MMO spectacle; fights fair but tough, mobility fair but feeling dangerous (never a rage game); cultivation, earned abilities, free movement and self-directed exploration | **Intent, 2026-12-30** |
 | [combat-kernel.md](combat-kernel.md) | No cooldowns, TTK, what that breaks | Decided |
 | [controls.md](controls.md) | Input grammar, per-class schemes | Proposed |
 | [ability-spec.md](ability-spec.md) | The format kits are written in | Proposed |
@@ -268,19 +268,10 @@ creature (`CLASS-5`).
 
 ## 5 · Parked — not slated for initial implementation
 
-**Progression and equipment.** See [parked.md](parked.md), and [intent.md](intent.md) §4 for
-the owner's leaning (2026-10-17): unlocking parts of the character, perhaps as weapons that
-change what the clicks do, with any gear ramp capped early. The classes are the product; a
-build system has nothing to modify until they exist.
-
-The leading proposal is **offensive items as auto-attack modifiers** — mild buffs that change
-playstyle rather than power, letting a class spec toward offence, defence or utility without
-changing identity, with unlocks forming the early ramp. Its open risk is that some modifiers
-may be too central to be optional.
-
-Two conclusions there should only be reopened deliberately: vertical character power is
-corrosive to a skill-gates-content thesis, and competitive versus is incompatible with
-character progression.
+**Details of progression and equipment.** The [living design intent](intent.md) §§4–7
+sets the direction. Protect three-click mastery, expand the repertoire through earned
+abilities and preserve fair competitive loadouts. Exact costs, pacing and gear curves
+still need play. [Earlier proposals](parked.md) to alter the core attacks are historical.
 
 ## 6 · Implementation
 

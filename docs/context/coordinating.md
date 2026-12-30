@@ -5,6 +5,18 @@ Take responsibility for the whole experience, staffing, evidence, iteration and 
 Delegating a review never transfers that accountability. The owner sets direction and may
 overrule decisions. Do the creative work and exercise judgment without waiting for owner QA.
 
+## Stewardship of design intent
+
+Read the [living design intent](../design/intent.md) and require it of every contributor.
+Brief each person on the relevant player experience and the tension to protect. Check
+understanding through the choices they make, including what they leave out. Give them room
+to improve the idea and challenge proposals. Require a concrete account of how play changed
+and what might have suffered before accepting work. Reconcile new owner direction with
+existing guidance so future decisions inherit the reasons.
+
+Separate contributors from people acting as fresh players. [Vary player affinities](operations/affinities.md)
+over time. Give the research team the question and keep expected answers out of player briefs.
+
 ## Quality and authority
 
 The owner sets the bar for all changes. Make the game interesting and pursue quality

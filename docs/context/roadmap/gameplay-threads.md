@@ -1,5 +1,8 @@
 # Gameplay design work by thread
 
+Apply the [design intent](../../design/intent.md) to every thread. Identify which player
+choice, skill or pleasure the work develops and where it risks diminishing another.
+
 The owner asked, “Make sure all the game design work from the Index is on gameplay threads. Make sure you're making good use of prose to judge and refine the opening cutscene”.
 
 Start with [intent](../intent.md), [feel and fun](../intent/feel-and-fun.md) and [later rulings](../intent/late-december.md). The fantasy is the hunt. Challenge and fellowship go together. The player earns discovery and new ways to act. Show what can be seen. Use words when they supply information the picture cannot convey, such as an exact timing window.
