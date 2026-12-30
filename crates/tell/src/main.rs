@@ -42,7 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell first-hour
-  tell journey <class> [--bank] [--skip-lesson] [--save FILE]
+  tell journey <class> [--solo] [--bank] [--skip-lesson] [--save FILE]
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
   tell sheet --out FILE
   tell verbs <class>
@@ -178,8 +178,12 @@ fn go(args: &[String]) -> Result<String, String> {
             let class = sim::replay::class_named(name)
                 .filter(|c| sim::class::MOVERS.contains(c))
                 .ok_or_else(|| format!("Choose one of the five summit classes, got {name}"))?;
-            let (text, tape) =
-                tell::journey::run(class, !has(rest, "--skip-lesson"), has(rest, "--bank"))?;
+            let (text, tape) = tell::journey::travel(
+                class,
+                !has(rest, "--skip-lesson"),
+                has(rest, "--bank"),
+                !has(rest, "--solo"),
+            )?;
             if let Some(file) = value(rest, "--save") {
                 std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }

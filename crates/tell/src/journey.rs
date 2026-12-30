@@ -11,7 +11,7 @@ use sim::breed::world;
 use sim::harrow::TEACHER;
 use sim::input::{CourseWord, Travel};
 use sim::math::atan2_turns;
-use sim::replay::Tape;
+use sim::replay::{Camp, Start, Tape};
 use sim::salvage::Carry;
 use sim::underfall::camp;
 use sim::{Class, Fx, Input, V3, World};
@@ -45,6 +45,7 @@ struct Run {
     books: regions::Ledger,
     log: String,
     class: Class,
+    companion: bool,
 }
 
 impl Run {
@@ -68,7 +69,7 @@ impl Run {
             || w.standing_course().is_some()
             || w.players[0].class != self.class
             || w.players[0].kit != Carry::GRADUATED
-            || !w.morphs[0].has
+            || w.morphs[0].has != self.companion
         {
             return Err(format!(
                 "Lost Story progression at frame {}. Class {:?}, kit {:?}, morph {}, hunt {:?}.",
@@ -144,7 +145,11 @@ impl Run {
                 note(
                     &mut self.log,
                     &self.w,
-                    "Shift+X returns to camp with class, kit and morph intact.",
+                    if self.companion {
+                        "Shift+X returns to camp with class, kit and morph intact."
+                    } else {
+                        "Shift+X returns me to camp alone with my class and kit."
+                    },
                 );
                 return Ok(());
             }
@@ -247,7 +252,7 @@ impl Run {
                     &mut self.log,
                     &self.w,
                     &format!(
-                        "Back on my feet at {}, carrying the same class, kit and companion.",
+                        "Back on my feet at {}, carrying the same class and kit.",
                         metres(position(&self.w))
                     ),
                 );
@@ -261,7 +266,28 @@ impl Run {
         ))
     }
 
-    fn claim(&mut self) -> Result<(), String> {
+    // Reload a copy. Never replace the uninterrupted route or its history.
+    fn check_rest(&self, save: &Start) -> Result<(), String> {
+        use sim::breed::world::FirstHunt::{HarrowPlate, HarrowWon};
+        let back = Start::parse(&save.to_line())?.world();
+        let phase = self.w.bred.first_hunt;
+        if back.players[0].class != self.class
+            || back.players[0].kit != Carry::GRADUATED
+            || back.morphs[0].has != self.companion
+            || back.morphs[0].morph != self.w.morphs[0].morph
+            || !back.morphs[0].items().eq(self.w.morphs[0].items())
+            || back.bred.first_hunt != phase
+            || back.harrow_proof_target().is_some() != matches!(phase, HarrowWon | HarrowPlate)
+            || back
+                .harrow_proof_target()
+                .is_some_and(|p| p.sub(back.harrow_witness()).flat_len() > Fx::from_int(5))
+        {
+            return Err(format!("Harrowgate reload lost progress at {phase:?}"));
+        }
+        Ok(())
+    }
+
+    fn claim(&mut self, save: &mut Start) -> Result<(), String> {
         use sim::breed::world::FirstHunt;
         if self.w.bred.first_hunt != FirstHunt::HarrowWon
             || self.w.bred.slot_of(FIRST_HUNT).is_none()
@@ -281,6 +307,10 @@ impl Run {
                     metres(position(&self.w))
                 ));
             }
+            if !Camp::record_hunt(save, &self.w) {
+                return Err(format!("Could not save {phase:?}"));
+            }
+            self.check_rest(save)?;
             let message = if phase == FirstHunt::HarrowPlate {
                 String::from("I take the loose plate by the kill. My hunter is back by the road.")
             } else {
@@ -414,6 +444,11 @@ impl Run {
 /// the rider's position. A raised crest alone says nothing about footing.
 fn watch_bank(s: &mut play::Session, log: &mut String) -> Result<(), String> {
     use sim::heave::{PIT_LINE, along};
+    // The west bank is out of sight behind the wreck. Descend by the
+    // visible waterfall route and look again before choosing a bank.
+    s.run("look round");
+    s.run("go waterfall 28s");
+    s.run("look round");
     go(s, "go -78 247 120s")?;
     s.run("look at -84 250");
     let point = along(PIT_LINE, Fx::from_int(42)).0;
@@ -508,7 +543,7 @@ fn watch_bank(s: &mut play::Session, log: &mut String) -> Result<(), String> {
 }
 
 /// Walk, climb and make the actual two-press choice through the play rig.
-fn summit(class: Class, watch: bool) -> Result<Run, String> {
+fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
     let mut log = String::from(
         "Story simulation from the Recruit’s wake. The pilot knows the climb and the hunter knows the quarry. The course runner has practiced.\n",
     );
@@ -535,16 +570,24 @@ fn summit(class: Class, watch: bool) -> Result<Run, String> {
             metres(position(s.world()))
         ));
     }
-    let found = s.run("take");
-    let m = &s.world().morphs[0];
-    if !m.has || m.morph.of != sim::breed::morph::Morph::UNFORMED {
-        return Err(format!("Failed to pick up the unformed morph: {found}"));
+    if companion {
+        let found = s.run("take");
+        let m = &s.world().morphs[0];
+        if !m.has || m.morph.of != sim::breed::morph::Morph::UNFORMED {
+            return Err(format!("Failed to pick up the unformed morph: {found}"));
+        }
+        note(
+            &mut log,
+            s.world(),
+            "I hold out my hand by the wagon. A little pink creature follows.",
+        );
+    } else {
+        note(
+            &mut log,
+            s.world(),
+            "I leave the little creature by the wagon.",
+        );
     }
-    note(
-        &mut log,
-        s.world(),
-        "I hold out my hand by the wagon. A little pink creature follows.",
-    );
     if watch {
         watch_bank(&mut s, &mut log)?;
     }
@@ -624,6 +667,7 @@ fn summit(class: Class, watch: bool) -> Result<Run, String> {
         books,
         log,
         class,
+        companion,
     };
     r.ask(trip);
     r.step(Input::default());
@@ -631,7 +675,11 @@ fn summit(class: Class, watch: bool) -> Result<Run, String> {
     note(
         &mut r.log,
         &r.w,
-        "The road opens into Harrowgate. My new class, kit and morph came through.",
+        if companion {
+            "The road opens into Harrowgate. My new class, kit and morph came through."
+        } else {
+            "I reach Harrowgate alone with my new class and kit."
+        },
     );
     Ok(r)
 }
@@ -669,8 +717,20 @@ fn go(s: &mut play::Session, goal: &str) -> Result<(), String> {
 /// Run a class from wake to the first notch, checking that replay from frame zero
 /// reproduces the joined route, including an optional lesson and a defeat.
 pub fn run(class: Class, train: bool, watch: bool) -> Result<(String, Tape), String> {
-    let mut r = summit(class, watch)?;
+    travel(class, train, watch, true)
+}
+
+/// Pass the waiting morph without taking it when checking the solo route.
+pub fn travel(
+    class: Class,
+    train: bool,
+    watch: bool,
+    companion: bool,
+) -> Result<(String, Tape), String> {
+    let mut r = summit(class, watch, companion)?;
     let route = |r: &mut Run| -> Result<(), String> {
+        let mut save = Camp::arrival(&r.w, &[]).ok_or("Could not save camp arrival")?;
+        r.check_rest(&save)?;
         if train {
             r.lesson()?;
         }
@@ -679,7 +739,17 @@ pub fn run(class: Class, train: bool, watch: bool) -> Result<(String, Tape), Str
         // Walk back immediately. The last attack may still be in recovery
         // near the road, so a fresh charge is not guaranteed on the retry.
         r.fight()?;
-        r.claim()
+        if !Camp::record_hunt(&mut save, &r.w) {
+            return Err("Could not save the victory".into());
+        }
+        r.check_rest(&save)?;
+        r.claim(&mut save)?;
+        writeln!(
+            r.log,
+            "Reloads matched at camp arrival, victory, plate and notch."
+        )
+        .unwrap();
+        Ok(())
     };
     route(&mut r).map_err(|e| format!("{}{e}", r.log))?;
     r.tape.finish(&r.w);
