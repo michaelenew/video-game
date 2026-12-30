@@ -56,8 +56,18 @@ impl Cue {
     pub fn gain(&self, distance: f32) -> f32 {
         match self.patch {
             Patch::Foley(f) => match f.kind {
-                Kind::Collapse | Kind::Erupt => falloff(distance * 0.18),
-                Kind::Clash | Kind::Part | Kind::Slam | Kind::Launch => falloff(distance * 0.37),
+                Kind::Collapse
+                | Kind::Erupt
+                | Kind::Shelf
+                | Kind::Splinter
+                | Kind::Crown
+                | Kind::Ridge => falloff(distance * 0.18),
+                Kind::Clash
+                | Kind::Part
+                | Kind::Slam
+                | Kind::Launch
+                | Kind::EndStop
+                | Kind::SkidOff => falloff(distance * 0.37),
                 Kind::Boot | Kind::Rig => falloff(distance * 0.85),
                 _ => falloff(distance * 0.56),
             },
@@ -1211,6 +1221,20 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
         let (was, now) = (before.cart.irons[k].state, after.cart.irons[k].state);
         let iron = after.cart.irons[k];
         let engine = after.cart.at(sim::cart_shape::PIVOTS[k]);
+        let drum = after.cart.at(sim::cart_shape::DRUMS[k]);
+        let seed = after.frame ^ ((k as u32) << 28);
+        let old = before.cart.irons[k].paid;
+        if now == IronState::Taut && iron.paid > old {
+            // Opposite of reeling in slack. The drum is forced round under
+            // load until it runs out of line and the mount takes the pull.
+            let end = sim::tuning::cart_line_end();
+            if old < end && iron.paid >= end {
+                out.push(foley(Kind::EndStop, seed, 1.), drum);
+            } else if iron.paid.to_int() / 3 > old.to_int() / 3 {
+                let rate = iron.paid.sub(old).to_f32_for_render() * sim::TICK_HZ as f32;
+                out.push(foley(Kind::Payout, seed, rate / 36.), drum);
+            }
+        }
         // The pawl clicking as the drum winds slack back in.
         if matches!(now, IronState::Fast | IronState::Taut)
             && iron.paid.raw() < before.cart.irons[k].paid.raw()
@@ -1229,7 +1253,6 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
         if was == now {
             continue;
         }
-        let seed = after.frame ^ ((k as u32) << 28);
         let (kind, at, load) = match (was, now) {
             (IronState::Loose, IronState::Flying) => (Kind::Launch, engine, 1.),
             (IronState::Flying, IronState::Fast) => (
@@ -1244,9 +1267,11 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
             (IronState::Fast, IronState::Taut) => {
                 (Kind::Taut, engine, iron.paid.to_f32_for_render() / 40.)
             }
-            (IronState::Flying | IronState::Fast | IronState::Taut, IronState::Cut) => {
-                (Kind::Part, engine, 1.)
-            }
+            (IronState::Flying | IronState::Fast | IronState::Taut, IronState::Cut) => (
+                Kind::Part,
+                drum,
+                if was == IronState::Taut { 1. } else { 0. },
+            ),
             (IronState::Cut, IronState::Loose) => (Kind::Rig, engine, 0.62),
             _ => continue,
         };
@@ -1270,13 +1295,23 @@ fn cart_motion(before: &World, after: &World, out: &mut Cues) {
             after.players[secured.trailing_zeros() as usize].pos,
         );
     }
-    if pace > 0.65 && f % 13 == 0 {
+    // Below the upper-bowl lip the deck is still moving horizontally
+    // but the runners no longer drag over turf.
+    let under_lip = |w: &World| {
+        w.heave.breach().is_some()
+            && w.cart.pos.y.add(w.map_origin().y) < Fx::ratio(sim::underfall::bowl::DATUM, 100)
+    };
+    let falling = under_lip(after);
+    if falling && !under_lip(before) {
+        out.push(foley(Kind::SkidOff, f, pace / 18.), c.pos);
+    }
+    if !falling && pace > 0.65 && f % 13 == 0 {
         out.push(foley(Kind::Runners, f, pace / 19.), c.pos);
     }
     if (c.open > 0 && before.cart.open == 0) || (pace > 1. && (f % 47 == 7 || f % 67 == 34)) {
         out.push(foley(Kind::Rig, f, pace / 12.), c.pos);
     }
-    if f % 50 == 1 && (pace > 2. || drop > 2. || c.hauling != 0) {
+    if f % u32::from(crate::foley::RUSH_EVERY) == 1 && (pace > 2. || drop > 2. || c.hauling != 0) {
         out.push(foley(Kind::Rush, f, pace.max(2.7 * drop) / 18.), c.pos);
     }
 }
@@ -1289,7 +1324,6 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
         return;
     }
     let f = after.frame;
-    let broken = after.heave.line == BODY_LINE;
     let origin = after.map_origin();
     let surface = |at: V3| {
         sim::atlas::underfall()
@@ -1297,13 +1331,66 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
             .max(Fx::ratio(sim::underfall::bowl::DATUM, 100))
             .add(after.heave.lift(f, at.x, at.z))
     };
-    if broken && f % 49 == 0 && after.heave.head() > before.heave.head() {
-        let mut at = along(BODY_LINE, after.heave.head()).0;
-        at.y = surface(at);
-        out.push(foley(Kind::Burrow, f, 1.), at.sub(origin));
+    if after.heave.line == BODY_LINE && f > before.frame {
+        // Align the surge with ground travelled. A stopped back goes quiet.
+        let head = after.heave.head();
+        let new_line = before.heave.line != BODY_LINE;
+        let band = |s: Fx| s.to_int().div_euclid(34);
+        if new_line || band(head) > band(before.heave.head()) {
+            let mut at = along(BODY_LINE, head).0;
+            at.y = surface(at);
+            out.push(
+                foley(Kind::Ridge, f, if new_line { 1. } else { 0.54 }),
+                at.sub(origin),
+            );
+        }
+        // The roots go first. The crown hits a tree length away.
+        for k in 0..after.heave.trees() {
+            let Some(tree) = after.heave.tree(k, f) else {
+                continue;
+            };
+            let (kind, mut at) = if tree.age == 0 {
+                (Kind::Splinter, tree.foot)
+            } else if tree.age == tree.falls_in {
+                (Kind::Crown, tree.tip)
+            } else {
+                continue;
+            };
+            at.y = surface(at);
+            out.push(
+                foley(kind, f ^ ((k as u32) << 16), tree.thick.to_f32_for_render()),
+                at.sub(origin),
+            );
+        }
+        if let (Some(start), Some(hit)) = (after.heave.breach(), after.heave.impact()) {
+            if before.roof_intact() {
+                out.push(foley(Kind::Collapse, f, 1.), hit.sub(origin));
+                return;
+            }
+            // Sample the irregular lip just inside its edge. Each bank
+            // sounds only when support actually fails at that location.
+            use sim::underfall::bowl::{BODY, NEW_HOLE, failure_delay};
+            let elapsed = f.wrapping_sub(start);
+            if elapsed <= 3 * sim::TICK_HZ as u32 {
+                let (cx, cz) = BODY[0];
+                for (k, (x, z)) in NEW_HOLE.into_iter().enumerate().step_by(2) {
+                    let at = V3::new(
+                        Fx::ratio(x * 9 + cx, 1000),
+                        hit.y,
+                        Fx::ratio(z * 9 + cz, 1000),
+                    );
+                    let age = failure_delay(hit, at.x, at.z);
+                    if age > 0 && age == elapsed {
+                        out.push(
+                            foley(Kind::Shelf, f ^ ((k as u32) << 16), age as f32 / 100.),
+                            at.sub(origin),
+                        );
+                    }
+                }
+            }
+        }
     }
-    let breaks = broken && before.roof_intact();
-    if !breaks && f % PLOUGH_EVERY as u32 != 0 {
+    if f % PLOUGH_EVERY as u32 != 0 {
         return;
     }
     let live = &after.bred.live[0];
@@ -1320,16 +1407,13 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
         return;
     }
     let pieces = quarry::pieces(live);
-    let hole = |at: V3| sim::atlas::underfall().in_hole(at.x, at.z);
-    if breaks {
-        let impact = pieces[PLATES / 2..]
-            .iter()
-            .rev()
-            .find(|p| hole(p.at.add(origin)))
-            .unwrap_or(&pieces[0]);
-        out.push(foley(Kind::Collapse, f, 1.), impact.at);
-        return;
-    }
+    let unsupported = |at: V3| {
+        let (Some(start), Some(hit)) = (after.heave.breach(), after.heave.impact()) else {
+            return false;
+        };
+        sim::atlas::underfall().in_hole(at.x, at.z)
+            && f.wrapping_sub(start) >= sim::underfall::bowl::failure_delay(hit, at.x, at.z)
+    };
     // One voice at the fastest moving piece in contact. No regular thump
     // at the buried root, and no more churning in midair over the hole.
     let old = quarry::pieces(&before.bred.live[0]);
@@ -1339,7 +1423,7 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
         let speed = p.at.sub(q.at).len().to_f32_for_render() * sim::TICK_HZ as f32;
         if speed > fastest
             && let Some(hit) = quarry::ground_contact(p, surface(p.at.add(origin)).sub(origin.y))
-            && !(broken && hole(hit.add(origin)))
+            && !unsupported(hit.add(origin))
         {
             fastest = speed;
             source = Some(hit);
@@ -1828,6 +1912,62 @@ mod tests {
             assert!(!has(&out, heard), "repeated {kind:?}");
             a = b;
         }
+    }
+
+    #[test]
+    fn loaded_line_pays_out_then_meets_its_stop_once() {
+        let mut w = sim::scene::column::world();
+        let end = sim::tuning::cart_line_end();
+        w.cart.irons[1].state = sim::cart::IronState::Taut;
+        w.cart.irons[1].paid = end.sub(Fx::from_int(5));
+        let mut out = Cues::default();
+        for (left, expected) in [(1, Some(Kind::Payout)), (0, Some(Kind::EndStop)), (0, None)] {
+            let prior = w.clone();
+            w.frame += 1;
+            w.cart.irons[1].paid = end.sub(Fx::from_int(left));
+            out.clear();
+            cart_irons(&prior, &w, &mut out);
+            assert_eq!(out.len(), usize::from(expected.is_some()));
+            if let Some(k) = expected {
+                assert!(has(&out, |p| matches!(p,Patch::Foley(f) if f.kind == k)));
+            }
+        }
+    }
+
+    #[test]
+    fn crest_fells_trees_without_sounding_a_breach() {
+        use sim::heave::{BODY_LINE, Heave};
+        let mut w = underfall();
+        let mut out = Cues::default();
+        let mut splits = 0;
+        let mut crowns = 0;
+        let mut surges = 0;
+        let mut prior = w.clone();
+        w.heave = Heave::begin(BODY_LINE, w.frame);
+        for _ in 0..1500 {
+            w.frame += 1;
+            w.heave.advance(w.frame, None);
+            out.clear();
+            earth(&prior, &w, &mut out);
+            for c in out.iter() {
+                if let Patch::Foley(f) = c.patch {
+                    match f.kind {
+                        Kind::Splinter => splits += 1,
+                        Kind::Crown => crowns += 1,
+                        Kind::Ridge => surges += 1,
+                        Kind::Collapse | Kind::Shelf => panic!("the roof is intact"),
+                        _ => {}
+                    }
+                }
+            }
+            assert!(crowns <= splits);
+            prior.heave = w.heave;
+            prior.frame = w.frame;
+        }
+        assert_eq!(splits, sim::underfall::bowl::COPSE.len());
+        assert_eq!(crowns, splits);
+        assert!(surges > 1);
+        assert!(out.is_empty(), "the back has stopped");
     }
 
     #[test]

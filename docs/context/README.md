@@ -27,9 +27,9 @@ and project work independent of whoever or whatever happens to execute it.
 
 ## Read these first, every time
 
-[Sound lead](sound.md) owns gameplay sounds across the game. First priority is the opening cutscene and the gameplay elements that support it.
+[Game sound](sound.md) covers effect sources, the live mix, listening checks and review evidence.
 
-[Opening review and standing sound lead](intent/intro-review.md) covers pace, danger, reveal, ground breakage, effects and the required playtest evidence.
+[Opening review](intent/intro-review.md) covers pace, danger, reveal, ground breakage, effects and the required playtest evidence.
 [Live ambush](first-hour/quarry.md) covers the solo upper-bowl hunt, the lure and how to try it.
 [Underfall predator](intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29) — playable tail lure, ground movement and ambush before further staging.
 [Ground break](first-hour/ground-break.md) covers the moving tail, furrow, intact turf and collapse into the Underfall.

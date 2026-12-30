@@ -5,6 +5,8 @@
 use crate::patch::Hauls;
 use crate::synth::{HighPass, LowPass, Noise, RATE, Resonator, finish, frames, rise, samples};
 
+pub(crate) const RUSH_EVERY: u16 = 50;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Load { ticks: u16, direction: Hauls },
@@ -19,10 +21,17 @@ pub enum Kind {
     Catch,
     Taut,
     Part,
+    Payout,
+    EndStop,
+    SkidOff,
     Clash,
     Blow,
     Gravel,
     Burrow,
+    Ridge,
+    Splinter,
+    Crown,
+    Shelf,
     Erupt,
     Slam,
     Collapse,
@@ -163,10 +172,14 @@ impl Foley {
             Rustle => 0.34,
             Boot => 0.24,
             Runners | Gravel => 0.36,
-            Rush | Burrow => 1.36,
+            Rush => frames(2 * RUSH_EVERY),
+            Burrow | EndStop | SkidOff => 1.36,
+            Payout => 0.32,
             Erupt => 2.35,
             Slam | Clash => 1.4,
             Collapse => 4.4,
+            Ridge => 1.22,
+            Crown | Shelf => 1.08,
             _ => 0.78,
         };
         let mut b = Body {
@@ -182,14 +195,28 @@ impl Foley {
                     Hauls::Rear { fall } => {
                         let lift = (length - frames(fall)).max(0.);
                         b.burst(0., [43., 177.], lift * 0.38, lift * 0.23, 1.);
-                        b.creak(0., lift * 0.58, 95. * tone, 0.34);
+                        // Plates binding in succession as the tip lifts.
+                        // A smooth rise in friction, then air before the fall.
+                        b.burst(0., [133., 674. * tone], lift * 0.54, lift * 0.078, 0.69);
+                        for i in 0..9 {
+                            let u = (i as f32 + b.unit()) / 9.;
+                            let at = lift * (0.11 + u * 0.54);
+                            b.burst(at, [230., 680. + 1410. * u], 0.002, 0.021, 0.19 + 0.21 * u);
+                            b.ring(at, (92. + 61. * u) * tone, 0.017, 0.089);
+                        }
                         b.scatter([0., lift * 0.56], 22, 450., 0.51);
                         b.burst(lift, [47., 365.], frames(fall) * 0.83, 0.11, 1.4);
                         b.burst(lift, [193., 1870.], frames(fall) * 0.68, 0.13, 0.65);
                     }
                     Hauls::Draw => {
                         b.burst(0., [150., 1380.], length * 0.27, length * 0.21, 0.71);
-                        b.creak(0.02, length * 0.49, 241. * tone, 0.26);
+                        b.burst(
+                            0.02,
+                            [290., 2130. * tone],
+                            length * 0.41,
+                            length * 0.074,
+                            0.52,
+                        );
                         b.scatter([0., length * 0.58], 37, 1530., 0.48);
                     }
                     Hauls::Turn => {
@@ -249,55 +276,189 @@ impl Foley {
                 b.scatter([0.025, 0.14], 11, 740., 0.45);
                 0.097 + 0.145 * load
             }
-            Rush | Burrow => {
-                let deep = self.kind == Burrow;
-                let top = if deep { 87. } else { 245. };
-                b.burst(0., [29., top], 0.31, 0.83, 1.);
-                b.burst(0.16, [66., top * tone * 1.8], 0.54, 0.62, 0.74);
-                if deep {
-                    b.scatter([0.18, 1.], 23, 148., 0.6);
-                } else {
-                    b.burst(0.14, [320., 1760. * tone], 0.42, 0.47, 0.26);
+            Rush => {
+                // Two independent streams overlap by half. Sine and
+                // cosine have constant summed power, so a long fall
+                // does not pump once per grain.
+                let mut cut = HighPass::new(33.);
+                let mut bass = LowPass::new(124. + 76. * load);
+                let mut soft = bass;
+                let mut edge = LowPass::new((770. + 790. * load) * tone);
+                let mut high = HighPass::new(318.);
+                let step = std::f32::consts::PI / b.mix.len() as f32;
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let n = cut.tick(b.noise.sample());
+                    let low = soft.tick(bass.tick(n));
+                    let hiss = edge.tick(high.tick(n));
+                    *x = (i as f32 * step).sin() * (low + hiss * 0.092);
                 }
-                if deep {
-                    0.056 + 0.17 * load
-                } else {
-                    0.043 + 0.151 * load
-                }
+                0.029 + 0.119 * load
             }
-            Lash | Taut => {
-                // Hemp hisses through a buckle before it arrests. The taut
-                // hawser stops hard, then its fibres settle under tension.
-                b.burst(0., [370., 3100.], 0.074, 0.039, 0.65);
-                b.scatter([0.022, 0.113], 16, 3100., 0.23);
-                b.ring(0.106, 962. * tone, 0.012, 0.5);
-                b.ring(0.118, 1570. * tone, 0.022, 0.38);
-                b.burst(0.118, [104., 720.], 0.006, 0.053, 0.84);
-                if self.kind == Taut {
-                    b.crack(0., 0.86);
-                    b.ring(0.012, 112. * tone, 0.082, 0.67);
-                    b.creak(0.171, 0.37 * tone, 295. * tone, 0.18);
-                    b.burst(0.059, [57., 172.], 0.096, 0.137, 0.52);
-                    0.31 + 0.19 * load
-                } else {
-                    0.2 + 0.125 * load
-                }
+            Burrow => {
+                b.burst(0., [29., 87.], 0.31, 0.83, 1.);
+                b.burst(0.16, [66., 87. * tone * 1.8], 0.54, 0.62, 0.74);
+                b.scatter([0.18, 1.], 23, 148., 0.6);
+                0.056 + 0.17 * load
             }
-            Launch | Part => {
+            Lash => {
+                // Belt through the eye, a catch and a last short tug.
+                let draw = 0.07 + 0.13 * b.unit();
+                let tug = draw + 0.035 + 0.059 * b.unit();
+                b.burst(0., [320., 2110. * tone], draw * 0.67, draw * 0.20, 0.71);
+                b.scatter([0.02, draw], 13, 2180., 0.23);
+                b.ring(draw, 703. * tone, 0.008, 0.23);
+                b.burst(draw, [680., 5340.], 0.001, 0.007, 0.78);
+                b.burst(draw, [153., 630.], 0.004, 0.032, 0.71);
+                b.ring(tug, 910. * tone, 0.009, 0.193);
+                b.burst(tug, [370., 2030.], 0.002, 0.024, 0.44);
+                0.16 + 0.12 * load
+            }
+            Taut => {
+                // The loaded hawser stops hard, then settles in the drum.
+                b.burst(0., [170., 1210.], 0.017, 0.046, 0.78);
+                b.ring(0.018, 112. * tone, 0.056, 0.29);
+                b.burst(0.059, [57., 172.], 0.096, 0.137, 0.61);
+                b.scatter([0.09, 0.24], 13, 1120., 0.24);
+                b.burst(0.13, [182., 938. * tone], 0.072, 0.071, 0.42);
+                b.ring(0.244, 165. * tone, 0.024, 0.16);
+                0.22 + 0.15 * load
+            }
+            Launch => {
                 b.crack(0., 1.);
                 b.scatter([0.003, 0.105], 19, 2200., 0.65);
                 b.burst(0.018, [340., 2650.], 0.036, 0.086, 0.59);
-                if self.kind == Launch {
-                    b.ring(0.01, 143. * tone, 0.052, 0.63);
-                    b.creak(0.018, 0.29, 711. * tone, 0.26);
-                } else {
-                    b.burst(0.005, [1100., 6200.], 0.001, 0.08, 0.85);
-                    b.ring(0.039, 1720. * tone, 0.058, 0.24);
-                    b.burst(0.04, [81., 610.], 0.056, 0.124, 0.74);
-                }
+                b.ring(0.01, 143. * tone, 0.052, 0.63);
+                b.burst(0.018, [310., 3200. * tone], 0.068, 0.072, 0.53);
                 0.76
             }
-            Blow | Catch | Clash => {
+            Payout => {
+                // Slipping drum, one pin catching, hemp dragging over the eye.
+                // As the turns run together the pin chatter is buried
+                // under sliding rope. Keep separate knocks at low speed.
+                let pin = (1. - load * 2.).clamp(0.09, 1.);
+                let drag = (0.038 + 0.037 * b.unit()) * (1. + 0.45 * load);
+                b.ring(0., 152. * tone, 0.021, 0.32 * pin);
+                b.ring(0.008, 430. * tone, 0.012, 0.12 * pin);
+                b.burst(0., [152., 611.], 0.005, 0.023, 0.59 * pin);
+                b.burst(0., [215., 1430. * tone], drag, 0.084, 0.69);
+                b.scatter([0.022, 0.21], 15, 1800., 0.19);
+                0.113 - load * 0.043
+            }
+            EndStop => {
+                // Last wrap taken up. The housing kicks, the axle rattles
+                // once more and strain travels through the timbers.
+                b.ring(0., 100. * tone, 0.062, 0.69);
+                b.burst(0., [87., 610.], 0.003, 0.074, 1.21);
+                b.ring(0.004, 479. * tone, 0.041, 0.34);
+                b.ring(0.017, 693. * tone, 0.036, 0.21);
+                b.burst(0.026, [38., 177.], 0.06, 0.14, 0.85);
+                b.ring(0.09, 144. * tone, 0.032, 0.42);
+                b.scatter([0.11, 0.34], 19, 1840., 0.32);
+                b.burst(0.139, [132., 621.], 0.19, 0.19, 0.51);
+                for _ in 0..17 {
+                    let u = b.unit();
+                    b.ring(
+                        0.16 + u * 0.51,
+                        112. * tone * (1. + u * 0.34),
+                        0.022,
+                        0.13 * (1. - u),
+                    );
+                }
+                0.65
+            }
+            SkidOff => {
+                // Trailing shoe breaks soil free as the bed tips out.
+                b.burst(0., [84., 450.], 0.021, 0.087, 0.78);
+                b.ring(0.004, 117. * tone, 0.041, 0.35);
+                b.scatter([0.01, 0.36], 32, 810., 0.61);
+                b.scatter([0.07, 0.59], 57, 2110., 0.32);
+                b.burst(0.086, [44., 318.], 0.11, 0.27, 0.84);
+                0.26 + 0.32 * load
+            }
+            Part => {
+                // Rope against a wood drum. Under tension the free end
+                // whips past, followed by the drum jumping in its mount.
+                b.burst(0., [851., 4210.], 0.0008, 0.009, 0.68);
+                b.ring(0.001, 181. * tone, 0.033, 0.6);
+                b.ring(0.006, 326. * tone, 0.018, 0.21);
+                b.burst(0.003, [82., 453.], 0.003, 0.029, 0.89);
+                b.scatter([0.008, 0.077], 21, 1720., 0.31);
+                // Recoil draws out into a hiss. A second wideband hit
+                // here sounds like a second weapon being fired.
+                b.burst(0.027, [450., 2820.], 0.042, 0.031, 0.51 * load);
+                b.burst(0.063, [166., 910.], 0.072, 0.063, 0.64 * load);
+                b.burst(0.098, [670., 5190.], 0.05, 0.048, 0.43 * load);
+                b.burst(0.148, [322., 1750.], 0.027, 0.093, 0.28 * load);
+                b.ring(0.298, 112. * tone, 0.029, 0.15 * load);
+                b.ring(0.339, 305. * tone, 0.013, 0.084 * load);
+                0.27 + 0.39 * load
+            }
+            Ridge => {
+                // Pressure from below, then the rasp of scales shearing
+                // through loose earth. Keep the attack clear for trees.
+                b.burst(0., [31., 105.], 0.25 * tone, 0.46, 1.25);
+                b.burst(0.14, [82., 312.], 0.29 * tone, 0.31, 0.84);
+                b.scatter([0.24, 0.85], 44, 392., 0.27);
+                b.scatter([0.27, 0.51], 40, 1940., 0.16);
+                0.094 + 0.31 * load
+            }
+            Splinter => {
+                let wood = (231. - 127. * load) * tone;
+                let split = 0.16 + 0.34 * b.unit();
+                let mut t = 0.;
+                while t < split {
+                    let u = t / split;
+                    b.ring(t, wood * (1.1 - u * 0.4), 0.019, 0.095 + 0.19 * u);
+                    t += (0.007 + 0.01 * b.unit()) * (1.4 - u);
+                }
+                b.burst(0., [129., 845.], split * 0.81, 0.082, 0.47);
+                // Ripping fibres skip, bunch, then tear out in one snap.
+                for _ in 0..16 {
+                    let at = split * (1. - b.unit().powi(2));
+                    let f = wood * (1. + 3. * b.unit());
+                    b.ring(at, f, 0.009, 0.19 * at / split);
+                    b.burst(at, [720., 4900.], 0.0004, 0.005, 0.31);
+                }
+                b.ring(split, wood, 0.032, 0.41);
+                b.burst(split, [530., 5800.], 0.0004, 0.019, 1.21);
+                b.burst(split + 0.008, [101., 710.], 0.004, 0.062, 0.96);
+                b.scatter([split + 0.01, 0.29], 28, 1910., 0.67);
+                0.23 + 0.45 * load
+            }
+            Crown => {
+                b.burst(0., [43., 225.], 0.022, 0.12, 1.);
+                b.ring(0.009, 77. * tone, 0.044, 0.52);
+                b.scatter([0., 0.21], 13, 799., 0.57);
+                b.burst(0.014, [310., 3150.], 0.083, 0.13, 0.43);
+                b.scatter([0.035, 0.72], 77, 3310., 0.38);
+                0.15 + 0.25 * load
+            }
+            Shelf => {
+                // A slab tips and grinds, followed by smaller, brighter
+                // pieces skidding and bouncing free of the main mass.
+                let turn = 0.062 + 0.122 * b.unit();
+                b.burst(0., [75., 460. * tone], turn, 0.16, 0.94);
+                b.burst(0.02, [36., 124.], turn + 0.07, 0.18, 0.65);
+                b.burst(turn, [258., 1690. * tone], 0.08, 0.15, 0.41);
+                b.scatter([turn, 0.65], 37, 1560., 0.31);
+                let at = turn + 0.3 * b.unit();
+                b.ring(at, 315. * tone, 0.009, 0.12);
+                b.burst(at, [200., 1080.], 0.005, 0.033, 0.43);
+                b.burst(at + 0.19, [240., 1320.], 0.005, 0.024, 0.24);
+                0.15 + 0.092 * load
+            }
+            Catch => {
+                // A barb lodging in a yielding target, not a free blade.
+                // Two irons can bite in the same instant.
+                b.burst(0., [413., 3070.], 0.001, 0.019, 0.95);
+                b.burst(0.009, [73., 385.], 0.009, 0.058, 1.1);
+                b.ring(0.005, 273. * tone, 0.014, 0.29);
+                b.ring(0.021, 183. * tone, 0.027, 0.21);
+                b.scatter([0.029, 0.16], 21, 1790., 0.37);
+                b.burst(0.076, [294., 1370.], 0.025, 0.044, 0.44);
+                0.19 + 0.27 * load
+            }
+            Blow | Clash => {
                 b.crack(0., 1.);
                 b.ring(0.007, 117. * tone, 0.039, 0.39);
                 b.scatter([0.003, 0.167], 17, 1800., 0.36);
@@ -309,21 +470,37 @@ impl Foley {
                     b.burst(0.018, [44., 115.], 0.032, 0.23, 0.86);
                     0.96
                 } else {
-                    if self.kind == Catch {
-                        b.ring(0.008, 568. * tone, 0.089, 0.68);
-                    }
                     0.21 + 0.53 * load
                 }
             }
-            Slam | Erupt | Collapse => {
-                let roof = self.kind == Collapse;
+            Collapse => {
+                // The beating plate already voices the slam. Let the
+                // seam answer underneath it, then run out into the banks.
+                b.burst(0.007, [29., 108.], 0.032, 0.24, 1.56);
+                b.burst(0.031, [74., 319.], 0.074, 0.21, 0.91);
+                b.scatter([0.041, 0.32], 27, 580., 0.61);
+                b.crack(0.098, 0.79);
+                b.burst(0.182, [89., 571.], 0.084, 0.172, 0.53);
+                b.burst(0.23, [41., 189.], 0.17, 0.33, 0.67);
+                b.scatter([0.33, 1.22], 46, 1580., 0.36);
+                // Fragments knocked loose at contact skip down ledges
+                // in the shaft. A thin, distant tail leaves the deck clear.
+                b.burst(0.82, [65., 237.], 0.47, 0.58, 0.23);
+                for _ in 0..28 {
+                    let t = 0.93 + b.unit() * 2.96;
+                    let weight = (0.18 + 0.26 * b.unit()) / t;
+                    b.scatter([t, 0.24], 7, 1260., weight);
+                }
+                0.86
+            }
+            Slam | Erupt => {
                 b.crack(0., if self.kind == Slam { 0.52 } else { 1. });
                 b.burst(0.016, [29., 116.], 0.035, 0.36, 1.5);
                 b.burst(0.038, [61., 420.], 0.084, 0.22, 0.82);
                 b.scatter([0.007, 0.5], 28, 350., 0.78);
                 b.scatter([0.046, length * 0.87], 93, 1890., 0.56);
                 if self.kind != Slam {
-                    let spread = if roof { 0.7 } else { 0.25 };
+                    let spread = 0.25;
                     for _ in 0..8 {
                         let t = spread * b.unit();
                         b.crack(t, 0.77);
@@ -332,17 +509,10 @@ impl Foley {
                     b.scatter([0.27, length * 0.87], 92, 182., 1.05);
                     b.scatter([0.33, length * 0.8], 81, 710., 0.63);
                 }
-                if roof {
-                    b.scatter([0., 0.68], 42, 1870., 1.34);
-                    b.burst(0.32, [37., 185.], 0.53, 1.18, 1.7);
-                    b.scatter([0.81, 2.94], 45, 320., 0.95);
-                    0.99
+                if self.kind == Slam {
+                    0.39 + 0.29 * load
                 } else {
-                    if self.kind == Slam {
-                        0.39 + 0.29 * load
-                    } else {
-                        0.92
-                    }
+                    0.92
                 }
             }
         };
@@ -363,7 +533,8 @@ impl Foley {
         // Break up periodic joins between overlapping grains.
         let fade = samples(match self.kind {
             Runners | Gravel => 0.12,
-            Rush | Burrow => 0.42,
+            Rush => 0.,
+            Burrow => 0.42,
             _ => length * 0.1,
         });
         for (i, x) in b.mix.iter_mut().rev().take(fade).enumerate() {
@@ -403,6 +574,16 @@ mod tests {
             Kind::Runners,
             Kind::Taut,
             Kind::Gravel,
+            Kind::Part,
+            Kind::Rush,
+            Kind::Catch,
+            Kind::Payout,
+            Kind::EndStop,
+            Kind::SkidOff,
+            Kind::Ridge,
+            Kind::Splinter,
+            Kind::Crown,
+            Kind::Shelf,
             draw,
             rear,
         ] {
