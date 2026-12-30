@@ -29,7 +29,9 @@ the trap out of HUD text.
   tail comes out. The existing sweeps, slams, openings and dives run under
   the animal's own control. Each later dive lets it fish again.
 - The spare flag byte on the first plate record stores the ambush distance.
-  Zero preserves previous hunts and opening replays. The [replay start](../../../crates/sim/src/replay.rs)
+  Zero preserves discovered hunts. The convoy uses 255 so retry logic cannot
+  mistake its approach for a solo hunt. Older bowl recordings can still play
+  if their full start checksum matches the discovered quarry. The [replay start](../../../crates/sim/src/replay.rs)
   stores the actual distance, random state and classes in `scene=ambush-…`.
   Only a fresh hunt is a recording start. A retry retains the clearing and range.
 
@@ -168,15 +170,47 @@ hunters. Ask what they think is feeding, what they expect to happen if they
 close and where they would stand on a second attempt. A scripted win cannot
 answer those questions.
 
+## The convoy takes the bait
+
+[Story](intro-scene.md) uses the same ambush. The [crew](../../../crates/sim/src/scene.rs)
+respond to visible movement. The gunners put down the cart and deploy. The
+Reaver closes on the twitching tip while the rest watch. The animal decides
+when to strike, whom to attack and where to erupt. Never cue that response
+from a film timestamp, teleport the bait or substitute a second creature.
+
+In the [recording](../../world/intro/scene/bowl.replay) the lure surfaces at
+tick 61. The Reaver moves at 86, draws the eruption warning at 330 and dodges
+back. Withhold her approach and the trap waits. Hold still after committing
+and the same attack takes 200 health. She gets caught on the first roll for
+290. At 1009 Dace clashes while the Reaver jumps. Each saves 130 health.
+She draws the second slam away, then circles the roll, saving 180 and 290.
+The Vise holds at 1601. Both irons take hold and the animal runs at 1902.
+
+The [bowl controls](../../../crates/sim/tests/bowl_intro.rs) change ordinary
+inputs, never actor states. Omit just the Recruit's lash at 1842 and a taut
+line throws the Recruit at 2471. They land off the deck at 2495. The lashed
+Recruit is still aboard. Both outcomes precede the roof breaking at 3266.
+At 3411 the second drum is just out of reach. One additional cut by Dace
+saves the cart in the control. In Story the cart enters the pit at 4298.
+Re-run with `./scripts/cargo.sh test --release -p sim --test bowl_intro -- --nocapture`.
+Use `BOWL_TAPE` to save the inputs when retaking. Recheck the actual
+[track](../../world/intro/scene/bowl.track), including the approach, clash,
+irons and release. Later beats can move by different amounts.
+
+## Follow-up from the menu recording
+
+The third slam reaches through the front edge of the cart. During ticks 1528–1600 the terminal point measured about (4.52, 0.90, 2.34) m in cart coordinates, 60 cm below the deck and inside its horizontal bounds.
+
+Try drawing the blow aside with the targeted gunner. Check the [cart dimensions](../../../crates/sim/src/cart_shape.rs) against the plates and tip ornaments through the slam. Recheck Vise, both irons, lashes and fall. A camera change alone would conceal a gameplay problem.
+
 ## Verification and remaining work
 
-Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the
-[behaviour checks](../../../crates/sim/tests/quarry_ambush.rs). Review from
-the player's own camera before tuning. Can a hunter distinguish the small
-movements above ground from what travels underneath? Does the earth give
-away scale without revealing the trap too early? Is the escape readable?
+Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the [behaviour checks](../../../crates/sim/tests/quarry_ambush.rs). Review from the player camera. Can hunters distinguish the tip from movement underground? Does the earth give away scale too early? Is the escape readable?
 
-This is a playable test encounter. A campaign return path, the whole animal
-beyond its fighting tail, tuning across every class, and a new [Story recording](intro-scene.md)
-of the hunters taking the bait remain open. The old opening and `--quarry`
-range start with a discovered animal. Neither is evidence for the new ambush.
+A campaign return path, the whole animal beyond its fighting tail and tuning
+across every class remain open. The High Plane rehearsal and `--quarry`
+range still start with a discovered animal.
+
+The [preroll test](../../../crates/game/src/bowl_holes/breakage.rs) checks buried pressure at tick 60 and flying turf from the surfaced lure by tick 120. The previous recording was still underground at 120.
+
+A blind viewer saw a worm hunt, hooks, chase and collapse. They lost the Recruit in the group at the mast, missed the line cutting and doubted the crew could stay so neatly grouped in free fall. Preserve the pursuit while making those actions legible.

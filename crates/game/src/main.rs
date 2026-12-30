@@ -938,7 +938,10 @@ fn assemble(app: &mut App) {
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())
         .add_systems(Update, hunter::shot.after(drive_camera))
         .init_resource::<camp::Camp>()
-        .add_systems(Update, (camp::spawn, camp::update).chain())
+        .add_systems(
+            Update,
+            (camp::spawn, camp::update.after(voice::update)).chain(),
+        )
         .add_observer(camp::ready)
         .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over
@@ -9679,6 +9682,13 @@ fn tick_sim(
                         *camp_note = Some((novice::say(n), frame + 60 * 6));
                     }
                 }
+            }
+            if let Some(yaw) =
+                camp::guidance::graduation_yaw(sim.prev.arena, &sim.cur, sim.playing.is_some())
+            {
+                look.yaw = yaw;
+                // The shallow opening pitch leaves distant landmarks in view.
+                look.pitch = UNDERFALL_PITCH;
             }
             // The summit's dialogue and salvage belong to that map only.
             // Once its queued arena travel lands, let the Harrowgate scene

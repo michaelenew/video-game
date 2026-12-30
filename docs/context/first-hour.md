@@ -46,6 +46,62 @@ and both opening replays. Adding controls changes the Oven fingerprint. The
 replays check world state separately, so keep the original inputs and compare
 the original final state hashes.
 
+### The wagon while Maren speaks
+
+A fresh Story player reached the maul during Maren’s directions and tried
+other keys because the action tiles were hidden. **X still works while she
+speaks.** Put the [available wagon action](../../crates/game/src/novice/pickup.rs)
+under her line, then let the tiles carry it once she finishes. The waiting
+animal has priority in reach. Only a piece the kit can accept gets a Take
+prompt. Walking away or picking it up must clear or change the key immediately.
+Keep the full tile row quiet during dialogue. Test by reaching the maul before
+the waterfall line ends and checking X equips it without skipping the order.
+
+## The last lift in daylight
+
+A blind climb lost the blue stone edges, checkpoint and rising lights on
+the jumps after lift three. The camera can pass the 160 m boundary while
+the player is still crossing the 152–157 m stones. [Climb lights](../../crates/game/src/climblight.rs)
+belong to the route across both storeys. Keep them on the shared map root
+while the climber has a lit checkpoint and is still over the climb’s ground,
+including the fourth ride to 190 m. The cart overhead has no lit checkpoint.
+Check the approach, ascent and exit in play. Pit trees and the change of
+daylight use separate visibility rules.
+
+## Finding training and returning proof
+
+A blind graduate kept the summit camera angle and followed an empty road
+to the map edge. On the live crossing to Harrowgate, turn the view once so
+the training captain and board are ahead. Leave recorded looks and later
+mouse movement alone. Check the first playable view before steering.
+
+At Harrowgate, guide by showing a place in the world. The captain stands at
+the training yard under a blue target. A gold diamond marks the class hunter
+on the road. A blind player heard a compass bearing, saw several animals
+and killed the wrong ones. Pause by the hunter for the invitation or head
+into the field. The same gold diamond then follows the live `FIRST_HUNT`
+creature through its ranged approach. It shrinks between twelve and eight
+metres and disappears for close combat. Keep the teacher light out of the
+fight. After the kill the gold moves to the loose plate, then back to the hunter. Reloading before pickup brings both
+the plate and its light back to the road.
+
+Only show the **X** action in reach. The hunter acknowledges the first notch
+once at handover. Walking away, lingering or loading a notched save should
+leave the view clear. Keep permanent directions, compass bearings and reward
+summaries off the HUD. See [guidance and tests](../../crates/game/src/camp/guidance.rs),
+[proof rules](../../crates/sim/src/harrow/proof.rs) and the
+[training route](first-hour/courses.md). Exercise both the field kill and
+the reloaded roadside plate. The second can put both X actions within reach
+of the same spot.
+
+Schedule the prompt after the simulation tick. A native replay of the
+roadside pickup caught **Show the plate** over the start of the hunter’s
+thanks for one rendered frame. Check the exact frame of the handover and
+look for the gold diamond against sunlit grass. At 800 × 450, approaching
+down the centre of the yard hid the captain behind the runner. Keep the
+captain beside the board within the interaction area. Hold records and medal
+thresholds until the lesson ends so the player can see the high targets.
+
 ## Keeping a hunter
 
 **Story** stays a guest run. Both guest and named Recruit play the recorded opening. Space skips to the pit. The Recruit wakes alone. Start again goes directly to gameplay and a saved graduate returns to camp. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that same solo Recruit. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.
@@ -92,7 +148,7 @@ the original final state hashes.
 
 ## The first hunt
 
-- Harrowgate uses [the place label](../../crates/game/src/valley.rs) for directions and victory. It drops the directions near the quarry. The existing `downed_by` hint explains a defeat. Rendering and discoverability still need a player check.
+- Harrowgate uses [world markers and nearby prompts](#finding-training-and-returning-proof). Keep the [place label](../../crates/game/src/valley.rs) empty here. The existing `downed_by` hint explains a defeat. Discoverability still needs a fresh player check.
 
 - Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.

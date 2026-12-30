@@ -8,7 +8,7 @@ use sim::{
     input::{CrewWord, Travel},
     math::wide_flat_dist,
     replay::{Tape, Unfed},
-    scene::{Crew, DACE, REAVER, SHOWN},
+    scene::{Crew, DACE, REAVER, RECRUIT, SHOWN},
     underfall::bowl,
 };
 
@@ -31,7 +31,7 @@ fn check_shot(w: &World, hunters: &[usize], paw: Option<sim::V3>) {
     };
     let eye = read();
     let dir = sim::math::wide_normalized(read().sub(eye));
-    if (740..=768).contains(&w.frame) {
+    if (1009..=1037).contains(&w.frame) {
         // The ordinary camera can fade the quarry. A tracked shot keeps
         // it solid, so check the line to Dace against the oriented boxes.
         let chest = w.players[DACE]
@@ -97,6 +97,9 @@ fn hunt_in_the_bowl() {
     let mouth = sim::V3::new(Fx::ratio(x, 100), Fx::from_int(190), Fx::ratio(z, 100));
     assert!(w.terrain().on_upper(mouth));
 
+    let mut loose = None;
+    let mut thrown = false;
+    let mut landed = false;
     let mut controls = None;
     let mut evade = None;
     let mut roll_control = None;
@@ -110,7 +113,7 @@ fn hunt_in_the_bowl() {
     for _ in 0..4500 {
         let commands = crew.inputs(&w);
         let tail = Tail::of(&w.bred.live[0]);
-        if w.frame == 805 {
+        if w.frame == 1074 {
             assert_eq!(tail.doing(), Doing::Slam);
             assert_eq!(tail.after(), REAVER);
             evade = Some(Box::new(w.clone()));
@@ -120,7 +123,7 @@ fn hunt_in_the_bowl() {
             same[REAVER] = sim::Input::default();
             open.advance(same);
         }
-        if w.frame == 878 {
+        if w.frame == 1147 {
             let open = evade.take().unwrap();
             println!(
                 "Reaver after baiting slam, actual {}, stationary {}",
@@ -130,7 +133,7 @@ fn hunt_in_the_bowl() {
         }
         // Keep the live jump, but run straight west into the rolling
         // flank instead of circling across its radius.
-        if w.frame == 1028 {
+        if w.frame == 1297 {
             assert_eq!(tail.doing(), Doing::RollBack);
             assert_eq!(tail.after(), REAVER);
             roll_control = Some(Box::new(w.clone()));
@@ -140,11 +143,48 @@ fn hunt_in_the_bowl() {
             straight[REAVER].aim = 1 << 15;
             other.advance(straight);
         }
-        if w.frame == 1172 {
+        if w.frame == 1441 {
             let other = roll_control.take().unwrap();
             let lost = w.players[REAVER].health - other.players[REAVER].health;
             println!("Reaver circling the roll preserves {lost} health");
             assert_eq!(lost, 290);
+        }
+        // The second Recruit follows the same ride except for a single
+        // missing lash. Keep both branches running through the landing.
+        let mut unsafe_ride = commands;
+        if commands[RECRUIT].travel == Travel::crew(CrewWord::Lash) {
+            assert!(loose.is_none() && !landed);
+            loose = Some(Box::new(w.clone()));
+            unsafe_ride[RECRUIT].travel = Travel::NONE;
+            println!("Recruit lash input {}", w.frame);
+        }
+        if let Some(other) = &mut loose {
+            let deck = other.cart;
+            let p = &other.players[RECRUIT];
+            let aboard = p.grounded && deck.under_foot(p);
+            other.advance(unsafe_ride);
+            let p = &other.players[RECRUIT];
+            assert_eq!(other.cart.lashed & 1, 0);
+            if !thrown && aboard && !p.grounded && p.vel.y > Fx::ZERO {
+                assert!(
+                    other
+                        .cart
+                        .irons
+                        .iter()
+                        .zip(deck.irons)
+                        .any(|(now, then)| then.state == IronState::Fast
+                            && now.state == IronState::Taut)
+                );
+                println!("Loose Recruit thrown at {}", other.frame);
+                thrown = true;
+            }
+            if thrown && p.grounded && !other.cart.under_foot(p) {
+                assert_ne!(w.cart.lashed & 1, 0);
+                assert!(w.cart.under_foot(&w.players[RECRUIT]));
+                println!("Loose Recruit lands off deck at {}", other.frame);
+                landed = true;
+                loose = None;
+            }
         }
         tape.record(w.frame, commands);
         let l = &w.bred.live[0];
@@ -153,7 +193,7 @@ fn hunt_in_the_bowl() {
         let intact = w.roof_intact();
         // Fork at the start of the return sweep and feed identical commands
         // except for a single held button in each of the two controls.
-        if w.frame == 680 {
+        if w.frame == 949 {
             controls = Some((Box::new(w.clone()), Box::new(w.clone())));
         }
         if let Some((stay, open)) = &mut controls {
@@ -176,24 +216,35 @@ fn hunt_in_the_bowl() {
         }
         let live = &w.bred.live[0];
         let tail = Tail::of(live);
-        if matches!(w.frame, 719 | 735) {
+        if w.frame == 313 {
+            let bait = quarry::pieces(live)[quarry::PLATES - 1].at;
+            check_shot(&w, &[REAVER], Some(bait));
+        }
+        if matches!(w.frame, 988 | 1004) {
             check_shot(&w, &[REAVER, DACE], None);
         }
         match w.frame {
-            744..=768 if w.frame.is_multiple_of(4) => check_shot(&w, &[DACE], None),
-            805 | 873 | 878 => check_shot(&w, &[REAVER], None),
-            1030 | 1090 | 1110 | 1149 => check_shot(&w, &[REAVER], None),
-            1555 => check_shot(&w, &[sim::scene::GUNNERS[0]], None),
-            1564 => check_shot(&w, &[sim::scene::GUNNERS[1]], None),
-            1568 => check_shot(&w, &[], Some(w.cart.irons[0].at)),
-            1571 => check_shot(&w, &[], Some(w.cart.irons[1].at)),
+            1013..=1037 if (w.frame - 1013).is_multiple_of(4) => check_shot(&w, &[DACE], None),
+            1074 | 1142 | 1147 => check_shot(&w, &[REAVER], None),
+            1299 | 1359 | 1379 | 1418 => check_shot(&w, &[REAVER], None),
+            1836 | 1838 => {
+                let gun = usize::from(w.frame == 1838);
+                assert_eq!(w.cart.irons[gun].state, IronState::Flying);
+                check_shot(&w, &[sim::scene::GUNNERS[gun]], None);
+            }
+            // The second shot has a shorter flight.
+            1841 | 1842 => {
+                let iron = w.cart.irons[usize::from(w.frame == 1841)];
+                assert_eq!(iron.state, IronState::Fast);
+                check_shot(&w, &[], Some(iron.at));
+            }
             _ => {}
         }
         if let Some(stopped) = tail.repelled_at() {
             let plate = quarry::pieces(live)[11].at;
             match tail.frame() - stopped {
                 0 => {
-                    assert_eq!(w.frame, 740);
+                    assert_eq!(w.frame, 1009);
                     assert_ne!(live.struck & (1 << DACE), 0);
                     assert_eq!(live.struck & (1 << REAVER), 0);
                     assert!(w.players[DACE].parried > 0);
@@ -205,7 +256,7 @@ fn hunt_in_the_bowl() {
                 _ => {}
             }
         }
-        if w.frame == 790 {
+        if w.frame == 1059 {
             assert!(contact.is_some());
             let (stay, open) = controls.take().unwrap();
             for (seat, control) in [(REAVER, stay), (DACE, open)] {
@@ -286,6 +337,7 @@ fn hunt_in_the_bowl() {
         w.frame, w.cart.pos, w.players[0].pos, other.cart.pos
     );
     assert!(cut && free);
+    assert!(landed);
     assert_eq!(final_bear, Some(w.frame));
     assert!(w.into_the_pit() && !other.into_the_pit());
     assert!(w.heave.head() > Fx::from_int(100));
@@ -293,4 +345,42 @@ fn hunt_in_the_bowl() {
     let end = restored.play(&mut Unfed, |_, _, _| {}).unwrap();
     assert_eq!(restored.matched(&end), Some(true));
     assert!(end.into_the_pit());
+}
+
+#[test]
+fn the_trap_waits_for_the_hunter() {
+    let mut w = World::bowl_intro(SHOWN);
+    let mut crew = Crew::new();
+    let mut watching = None;
+    let mut rooted = None;
+    while w.frame < 414 {
+        let commands = crew.inputs(&w);
+        let tail = Tail::of(&w.bred.live[0]);
+        if w.frame == 86 {
+            assert_eq!(tail.doing(), Doing::Lure);
+            assert_ne!(commands[REAVER].bits & sim::Input::W, 0);
+            watching = Some(Box::new(w.clone()));
+        }
+        if let Some(other) = &mut watching {
+            let mut stay = commands;
+            stay[REAVER].bits &= !sim::Input::W;
+            other.advance(stay);
+            assert_eq!(Tail::of(&other.bred.live[0]).doing(), Doing::Lure);
+        }
+        if w.frame == 330 {
+            assert_eq!(tail.doing(), Doing::Burst);
+            assert_eq!(tail.after(), REAVER);
+            rooted = Some(Box::new(w.clone()));
+        }
+        if let Some(other) = &mut rooted {
+            let mut stay = commands;
+            stay[REAVER] = sim::Input::default();
+            other.advance(stay);
+        }
+        w.advance(commands);
+    }
+    let stayed = rooted.unwrap().players[REAVER].health;
+    let escaped = w.players[REAVER].health;
+    println!("Reaver after eruption {escaped}, standing still {stayed}");
+    assert_eq!(escaped - stayed, sim::tuning::quarry_bursts());
 }

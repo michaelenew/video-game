@@ -32,31 +32,63 @@ mod tests {
     use super::*;
     #[test]
     fn local_driver_reaches_both_transitions() {
-        for text in [
-            include_str!("../../../../docs/world/intro/scene/column.replay"),
-            include_str!("../../../../docs/world/intro/scene/bowl.replay"),
-        ] {
-            let tape = Tape::from_text(text).unwrap();
-            let mut w = tape.world().unwrap();
-            let mut ledger = regions::Ledger::for_tape(&tape, &w, false);
+        let mut client = crate::Sim::default();
+        let mut look = crate::Look::default();
+        crate::story::begin(&mut client, &mut look);
+        for expected in ["column", "bowl"] {
+            assert!(crate::story::active(&client));
+            let playback = client.playing.as_mut().unwrap();
+            let tape = &playback.tape;
+            assert_eq!(tape.build, expected);
+            assert_eq!(crate::stream::lower_line(&client.cur), 0);
             assert!(tape.events.is_empty());
+            let w = &mut client.cur;
+            let ledger = &mut client.ledger;
             for &inputs in &tape.frames {
                 ledger.tick();
                 assert!(ledger.may_advance(w.frame + 1));
-                ledger.record(&w, inputs);
-                advance(&mut w, &ledger, Some(&tape), inputs);
-                ledger.confirm_through(w.frame, &w);
+                ledger.record(w, inputs);
+                playback.at += 1;
+                advance(w, ledger, Some(tape), inputs);
+                client.furrow.record(w);
+                ledger.confirm_through(w.frame, w);
             }
-            assert_eq!(tape.matched(&w), Some(true), "{}", tape.build);
-            if matches!(tape.start.scene, Some(Scene::Column | Scene::Approach)) {
-                assert!(sim::scene::column::arrived(&w));
+            assert_eq!(tape.matched(w), Some(true), "{}", tape.build);
+            assert_eq!(crate::stream::lower_line(w), 0);
+            if expected == "column" {
+                assert!(sim::scene::column::arrived(w));
             } else {
                 assert!(w.into_the_pit());
             }
-            println!(
-                "{} • {} ticks through local playback • checksum and transition passed",
-                tape.build, w.frame
-            );
+            assert!(crate::story::eye(&client).is_some());
+            crate::story::next(&mut client, &mut look);
         }
+        assert!(client.playing.is_none());
+        assert!(crate::story::eye(&client).is_none());
+        assert!(client.camp.is_some() && client.morph.is_some());
+        assert_eq!(client.cur.players[0].class, sim::Class::Recruit);
+        assert!(client.cur.waiting_morph(0).is_some() && !client.cur.morphs[0].has);
+        assert_eq!(client.cur.frame, 0);
+        let wake = client.cur.checksum();
+        let line = crate::stream::lower_line(&client.cur);
+        assert_eq!(line, sim::heave::PIT_LINE);
+        assert_eq!(client.cur.heave.line, 0);
+        let start = client.cur.players[0].pos;
+        let mut controls = [Input::default(); MAX_PLAYERS];
+        controls[0] = Input::new(Input::W);
+        for _ in 0..60 {
+            client.ledger.tick();
+            client.ledger.record(&client.cur, controls);
+            advance(&mut client.cur, &client.ledger, None, controls);
+            client.ledger.confirm_through(client.cur.frame, &client.cur);
+            assert_eq!(client.cur.heave.line, line);
+            assert_eq!(crate::stream::lower_line(&client.cur), line);
+        }
+        assert_ne!(client.cur.players[0].pos, start);
+        crate::story::begin(&mut client, &mut look);
+        crate::story::enter_pit(&mut client, &mut look);
+        assert!(client.playing.is_none());
+        assert_eq!(client.cur.checksum(), wake);
+        assert_eq!(crate::stream::lower_line(&client.cur), line);
     }
 }

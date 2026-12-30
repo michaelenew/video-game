@@ -2,6 +2,30 @@
 
 The owner, 2026-12-28: “I want to make sure we aren't dropping anything. There was morph work, continuity work (trees poking through), initial cutscene work, the monster under the underfall, and a few other streams to complete the first hour. Your gameplay plan is fine, but I want those, the cutscene finished, a character builder, and first pass abilities once the gameplay is in good enough shape I can have others try it”
 
+## Continuous checks at the wreck and camp
+
+The [journey runner](../../../crates/tell/src/journey.rs) checks the choice by
+the wagon. Run `tell journey champion --solo` to walk away after seeing the
+offer. Leave out `--solo` to accept. Both routes check the class, kit and
+companion decision on a fresh camp load, after victory, after lifting the
+plate and after receiving the notch. They serialize and parse the camp save
+separately so the replay still runs uninterrupted. The save check exercises
+the camp format. It does not simulate a browser closing or a disk write.
+The checkpoint keeps the companion and bag as they were on arrival. Only
+hunt progress advances. A Champion who arrived empty and collected three
+Quill pieces after victory reloaded with an empty bag. Compare against the
+arrival snapshot at every reload and print both item counts in the journey
+report. Treat loss of later loot as a limitation when judging persistence.
+
+
+`--bank` used to stall after the wagon detour. The pilot could not see the
+west bank and kept turning on the same spot. Now it heads down toward the
+waterfall before looking across. A Champion with the companion reached the
+watch at 52.5 s, saw both warnings and crossed the remaining ridge. The
+first notch took 643.1 s including this deliberate wait. Without the companion
+or the bank wait, the route reached the same milestone at 322.9 s. These
+are practiced runs. Do not count waiting as more playable content.
+
 ## First handoff to other players
 
 The immediate question is whether somebody can discover the route and enjoy a hunt without

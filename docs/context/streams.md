@@ -4,7 +4,7 @@
 
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
-**Current combined playtest** on `codex/intro-playtest` (2026-12-29, follow the branch tip).
+**Combined playtest** on `main`. The first recorded fight and the solo ambush merged in #260 and #261.
 Run `cargo run --release -p game` and choose **Story**. The coordinator verifies the
 joined client and promotes tested changes. Keep the two streams active until their
 own checks below pass. A request to see footage does not close either stream.
@@ -37,6 +37,9 @@ these obligations open.
 - [Opening scene](first-hour/intro-scene.md) owns the recorded march, real upper-bowl fight,
   collapse and handoff. Story plays both recordings. Space skips to a lone Recruit.
   Check the full render, the unskipped transition and the first playable input.
+  [The handoff test](../../crates/game/src/story/feed.rs) drives both takes on one
+  client, checks the final camera samples, advances the Recruit on foot and
+  compares the wake against a skip. Keep the live input check alongside it.
   `--scene` alone opens the old High Plane rehearsal.
 - Each lead commits and pushes verified milestones. On interruption inspect the latest
   branches, running jobs, tapes and checkpoints before resuming. Avoid duplicate builds.

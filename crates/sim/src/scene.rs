@@ -167,6 +167,7 @@ impl World {
                 V3::ZERO,
                 |_| root.y,
             );
+            quarry::convoy_lure(l, true);
         }
         w.put_cart(at, yaw);
         let cart = w.cart;
@@ -538,6 +539,30 @@ impl Crew {
     pub fn inputs(&mut self, w: &World) -> [Input; MAX_PLAYERS] {
         let quarry = &w.bred.live[0];
         let tail = Tail::of(quarry);
+        if tail.doing() == Doing::Lure {
+            // The gunners set down and deploy while the outrider inspects
+            // the small moving quarry. Everybody watches the visible tip.
+            let tip = quarry::pieces(quarry)[quarry::PLATES - 1].at;
+            return std::array::from_fn(|seat| {
+                if GUNNERS.contains(&seat) {
+                    return self.play(w, seat);
+                }
+                let watch = look(w, seat, tip);
+                if seat == REAVER && tail.frame() >= 25 {
+                    watch.with(Input::W)
+                } else {
+                    watch
+                }
+            });
+        }
+        // At the eruption both gunners scramble back into formation
+        // and make a fresh approach to their stations.
+        let sprung = tail.lures() && tail.doing() == Doing::Burst;
+        if sprung && tail.frame() == 0 {
+            for seat in GUNNERS {
+                self.hands[seat] = Hand::default();
+            }
+        }
         let gap = tail.open(PLATE);
         self.opened |= gap > Fx::ZERO;
         if gap > self.previous_gap || (tail.plate(PLATE) == Plate::Off && self.off_for == 0) {
@@ -566,6 +591,15 @@ impl Crew {
             self.off_for = self.off_for.saturating_add(1);
         }
         let mut inputs = std::array::from_fn(|seat| self.play(w, seat));
+        if sprung && tail.after() == REAVER && tail.frame() < 35 {
+            // Flinch, then dodge back out of the splitting soil.
+            let back = match tail.frame() {
+                0..=9 => 0,
+                10 => Input::S | Input::SHIFT,
+                _ => Input::S,
+            };
+            inputs[REAVER] = look(w, REAVER, quarry.pos()).with(back);
+        }
         // When the quarry singles out the Reaver after the first roll,
         // keep the stone down until she can lead the next counter away.
         // The next attack on a different hunter can be pinned at once.

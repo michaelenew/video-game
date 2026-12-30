@@ -45,7 +45,7 @@ impl Plugin for CourseHudPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Records::load())
             .add_systems(Startup, setup)
-            .add_systems(Update, (update, disc, teacher));
+            .add_systems(Update, (update, disc, camp_prompt.after(crate::tick_sim)));
     }
 }
 
@@ -53,7 +53,7 @@ impl Plugin for CourseHudPlugin {
 struct Panel;
 
 #[derive(Component)]
-struct TeacherPrompt;
+struct CampPrompt;
 
 /// The medal disc by the clock, and its parts: rim (the disc itself), face
 /// and shine.
@@ -167,11 +167,12 @@ fn setup(mut commands: Commands) {
             });
         });
     commands.spawn((
-        TeacherPrompt,
+        CampPrompt,
         Node {
             position_type: PositionType::Absolute,
-            bottom: Val::Px(28.0),
-            left: Val::Percent(50.0),
+            top: Val::Percent(15.0),
+            left: Val::Percent(30.0),
+            right: Val::Percent(30.0),
             display: Display::None,
             padding: UiRect::axes(Val::Px(16.0), Val::Px(8.0)),
             ..default()
@@ -191,12 +192,18 @@ pub fn near_teacher(world: &sim::state::World, who: usize) -> bool {
     sim::targets::near_teacher(world, who)
 }
 
-fn teacher(sim: Res<Sim>, mut prompt: Query<(&mut Node, &mut Text), With<TeacherPrompt>>) {
-    let show = sim.cur.standing_course().is_none() && near_teacher(&sim.cur, sim.local_player());
+fn camp_prompt(sim: Res<Sim>, mut prompt: Query<(&mut Node, &mut Text), With<CampPrompt>>) {
+    let line = crate::camp::guidance::prompt(&sim.cur, sim.local_player());
     for (mut node, mut text) in &mut prompt {
-        node.display = if show { Display::Flex } else { Display::None };
-        if show && text.0 != "X  train with the teacher" {
-            *text = Text::new(typeface::set("X  train with the teacher"));
+        node.display = if line.is_some() {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if let Some(line) = line
+            && text.0 != line
+        {
+            *text = Text::new(typeface::set(line));
         }
     }
 }
@@ -354,11 +361,20 @@ fn update(
         *spent = (false, 0);
     }
     let wanted = back.or(missed).or(wanted);
+    // The full scorecard obscures the high targets at playtest resolution.
+    // Save medal thresholds and records for the end of a story lesson.
+    let learning = sim.cur.harrow_hunt_laid() && s.time.is_none();
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
-            font.font_size = CLOCK + CLOCK * 0.45 * beat;
+            font.font_size = if learning {
+                32.0
+            } else {
+                CLOCK + CLOCK * 0.45 * beat
+            };
         }
         let (words, ink) = match line {
+            Line::Name if learning => (format!("{}   left {}", s.course.name, s.left), SOFT),
+            Line::Times if learning => (String::new(), INK),
             Line::Name => {
                 // Which of its class's courses this is.
                 let own = |c: &&sim::targets::Course| c.class == s.course.class;
