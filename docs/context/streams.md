@@ -1,5 +1,7 @@
 # Work streams: who holds what, and its state
 
+**Quality review remains open after PR 263.** [Owner feedback and review duties](intent/intro-review.md#owner-review-after-pr-263--2026-12-30) cover Look, the reveal and blind testing.
+
 **First priority for the opening** — [the playable tail lure](intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29). Make the later hunt convincing before recording the trap again.
 
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
@@ -55,7 +57,7 @@ The owner scheduled the morph finish, continuity, underground gameplay, full ope
 | Stream | State | Record |
 | --- | --- | --- |
 | **Shelf** (the tier above) | Early; idle. | [`status/shelf.md`](../world/status/shelf.md) |
-| **Look** (art, creature skin, attack looks) | Idle. Did the grown skin and the "fuller bodies" pass of 2026-12-24. | [look-and-sound](look-and-sound.md); [`status/look.md`](../world/status/look.md) |
+| **Look** (art, creature skin, attack looks) | Review owed for tree scale, bowl composition, rupture and reveal. | [look-and-sound](look-and-sound.md); [`status/look.md`](../world/status/look.md) |
 | **Creatures** (the generator's design) | Idle; owns the generator's documents. | [creatures](creatures.md); [`status/creatures.md`](../world/status/creatures.md) |
 
 Parked leads have not been told the rules of 2026-12-27 (smallest good change; plain sentences;
