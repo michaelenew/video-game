@@ -52,17 +52,14 @@ these obligations open.
 
 The owner scheduled the morph finish, continuity, underground gameplay, full opening, character builder and first abilities. See [first-hour delivery](roadmap/first-hour-delivery.md) for leads, existing work and acceptance checks.
 
-## Parked (lead idle; work on the line unless said)
+## Additional work records
 
-| Stream | State | Record |
-| --- | --- | --- |
-| **Shelf** (the tier above) | Early; idle. | [`status/shelf.md`](../world/status/shelf.md) |
-| **Look** (art, creature skin, attack looks) | Review owed for tree scale, bowl composition, rupture and reveal. | [look-and-sound](look-and-sound.md); [`status/look.md`](../world/status/look.md) |
-| **Creatures** (the generator's design) | Idle; owns the generator's documents. | [creatures](creatures.md); [`status/creatures.md`](../world/status/creatures.md) |
+Use the [standing roles](coordinating.md#standing-responsibilities) on every change.
+These records describe work, regardless of who is currently assigned.
 
-Parked leads have not been told the rules of 2026-12-27 (smallest good change; plain sentences;
-build the generator, not the instance; animals judged with full skin). Tell them when they wake;
-point them at [intent](intent.md).
+- [Shelf](../world/status/shelf.md) records early work on the tier above.
+- [Look](look-and-sound.md) owes review of tree scale, bowl composition, rupture and reveal. See the [art log](../world/status/look.md).
+- [Creatures](creatures.md) covers generator design. See the [generator log](../world/status/creatures.md).
 
 ## On hold by the owner's word
 

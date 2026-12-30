@@ -1,5 +1,7 @@
 # Fleet logs and branches
 
+Historical snapshots of tasks and sessions only. [Standing roles](../coordinating.md#standing-responsibilities) apply regardless of assignment history.
+
 ## Seat logs (`docs/world/status/`)
 
 | Log | Stream it holds | State at its last entry |
@@ -7,10 +9,10 @@
 | [coordinator.md](../../world/status/coordinator.md) | Merges into the line, the owner's orders, what was not checked. Long: search it, read the end. Its top table and queue are old. | Courses merged and on the line (2026-12-27). |
 | [engine.md](../../world/status/engine.md) | Shared ground, performance, water, broken ground, page. | Parked intro work; load and cleanup (12-27). |
 | [systems.md](../../world/status/systems.md) | The Novice, loot, the morph, and (per the coordinator log) abilities, courses and hit numbers. | Courses; its own "Running" section was not verified as current. |
-| [creatures.md](../../world/status/creatures.md) | Generated creatures, fleshed bodies, the quarry. | Parked; first small hunt stopped (12-26). |
+| [creatures.md](../../world/status/creatures.md) | Generated creatures, fleshed bodies, the quarry. | First small hunt stopped (12-26). |
 | [underfall.md](../../world/status/underfall.md) | The Underfall level, the bowl, the camp under the city wall. | Camp offered and merged; nothing running (12-27). |
 | [look.md](../../world/status/look.md) | How everything is drawn and animated. | Valley drawn, hit looks, intro film (12-26). |
-| [shelf.md](../../world/status/shelf.md) | The roof of the Underfall: plain, mountain, tower. | Parked (12-23); crossing still called empty. |
+| [shelf.md](../../world/status/shelf.md) | The roof of the Underfall: plain, mountain, tower. | Crossing still called empty (12-23). |
 | [rig.md](../../world/status/rig.md) | The playtest tool and testers. | Read its "Now" section (dated 12-20 to 22). |
 | [attack-look.md](../../world/status/attack-look.md) | One hand-off: why `play` leaves the look on the floor after an attack. | Whether the rig mended it is not verified. |
 | `rig-wip/` | Unfinished rig patches. | State not verified. |

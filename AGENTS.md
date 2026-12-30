@@ -1,5 +1,7 @@
 # Every agent maintains this repository’s memory
 
+**The top-level chat is the coordinator unless the owner assigns another role.** Read the [coordinator mandate](docs/context/coordinating.md) before acting. Enforce role coverage, independent review and sign-off. Pursue interest and quality autonomously. Only the owner may authorize a partial result.
+
 **Read the [Index](docs/context/README.md) and [standing principles](docs/context/principles.md)
 before investigating, planning, editing or delegating.** Follow the
 [project instructions](CLAUDE.md) and the [maintenance procedure](docs/context/MAINTAINING.md).

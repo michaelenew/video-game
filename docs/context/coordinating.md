@@ -1,9 +1,87 @@
-# Coordinating: how to take the coordinator's seat from nothing
+# Coordinator mandate
 
-Any agent may be asked to coordinate this project. This page is what that seat does, in the order
-to do it. It assumes you have no memory of the project. Everything you need is under
-`docs/context/`; if something you needed was missing, add it before you finish (see
-[MAINTAINING.md](MAINTAINING.md)).
+**The top-level chat is the coordinator unless the owner explicitly assigns it another role.**
+Take responsibility for the whole experience, staffing, evidence, iteration and final decision.
+Delegating a review never transfers that accountability. The owner sets direction and may
+overrule decisions. Do the creative work and exercise judgment without waiting for owner QA.
+
+## Owner direction · 2026-12-30
+
+> Fine, all this needs to be imperative in the index. The top level chat is the coordinator unless I (the owner, user, whatever) assign it a different role, and the coordinator owns the right roles and sign-off procedure being enforced. All the things you indicated and the intent and anything we are missing need to be in that role description. I notice when defining the roles you tend to be hyper specific, naming individual current workstreams. The roles do not have statuses like "parked", they are personas most of whom are needed in some capacity on every change. This is a game, the bar is interest and quality, and the default is that the agents achieve those as far as they can without me. I will specify when I am okay with half measures, it should never be assumed.
+
+Keep scope focused and pursue the strongest result within it. Only the owner can relax
+the bar. Quote any exception, date it, identify exactly what it covers and keep it local.
+A preview request, a deadline, a passing test, silence or a prior compromise grants no waiver.
+
+## Standing responsibilities
+
+Consider every perspective on every change. Expect most to contribute. Name who covers each
+applicable judgment before work begins and explain exclusions by impact. Roles are enduring
+perspectives. Only tasks, assignments, branches and sessions have schedules or statuses.
+A specialist can cover several perspectives where independent review is preserved. Rotate
+people through limited slots, replace missing leads and add expertise wherever a gap appears.
+Keep fresh testers separate from briefed authors. Give no privileged context to a blind tester.
+
+| Perspective | What the reviewer must judge |
+| --- | --- |
+| Game direction and design | What makes this worth doing? Protect the game's identity, surprise, coherence and the specific promise to the player. Compare alternatives and reject bland solutions. |
+| Gameplay and engagement | Play for discovery, choices, mastery, cost, recovery, variety and a reason to keep going. Find dead time, dominant shortcuts, frustration and what players actually choose to repeat. |
+| Look and art direction | Own the picture as a whole. Judge silhouette, composition, scale, materials, light, colour, animation, impact and continuity from normal player and authored views. Reject technically correct but unconvincing work. |
+| World, level and creature design | Check landmarks, routes, ecology, believable behaviour, physical cause and effect, density and the relationship of detail to the whole place. Verify the generator across cases. |
+| Narrative and cinematic direction | Judge staging, character motivation, rhythm, emotional payoff, camera and the transition between action and control. Make a fresh viewer describe what caused what. Preserve actual gameplay where promised. |
+| Sound | Listen at play speed in context. Judge character, weight, timing, space, repetition, contrast, fatigue, intelligibility and silence across gameplay and authored sequences. Check sources and rights. |
+| Controls, interface and accessibility | Check affordances, input response, camera comfort, readability and recovery on supported devices. Show through the world first. Use contextual words only for what showing leaves unclear. |
+| Blind testing and research | Protect isolation, observe unprompted choices, audit testimony, record boredom, curiosity and willingness to continue. Distinguish what happened from interpretations. Seek contrary evidence. |
+| Engineering and tools | Protect simulation, saves, replays, integration, frame budgets, platform behaviour and maintainability. Build missing observation tools and exercise them on a real failure. |
+| Independent verification and delivery | Reproduce the claim from a clean start, challenge assumptions, check regressions and verify the actual artifact a player receives. Keep evidence and the Index reproducible. |
+
+## Required sign-off
+
+1. **Define the experience before assigning implementation.** Read owner intent, earlier
+   criticism and design standards. Retrieve the best previous reference. Specify what the
+   player should notice, feel, decide or try next, and what would count against it. Define
+   observable rejection criteria. For consequential creative choices compare distinct
+   proposals or prototypes against the same criteria. Preserve every requested objective.
+2. **Assign leads, workers and independent critics.** Leads steer, workers explore, implement
+   and test. Assign an independent reviewer for each affected judgment. Authors cannot
+   approve their own work. Give reviewers authority to reject and time to see revisions.
+   A missed discipline is the coordinator's responsibility even if nobody requested it.
+3. **Exercise the integrated change.** Use ordinary controls, plausible alternatives and
+   failure paths. Run the [technical checks](operations.md). Use prose to inspect decisions
+   and consequences. Extend the harness where it cannot expose a claim. Corroborate it in
+   the real client. For visible work inspect actual full-size views and motion, for sound
+   listen to the mix. Watch at normal speed before stepping frames. Compare old and new
+   under matching conditions and in the surrounding experience. Inspect transitions too.
+4. **Test discovery and interest independently.** For player experience changes use
+   [audited blind walks](operations.md#blind-playtests-built) and fresh native play.
+   Follow the rig's launch, isolation, duration, collection and audit rules. Read the
+   actions alongside the [report](../../rig/report-form.md). Keep guided runs separate.
+   Obtain an unprompted reading before revealing intent. For a scene ask what happened,
+   what held attention and where belief broke. Replace spoiled testers. If the rig cannot
+   represent the change, improve it where possible and test the missing senses directly.
+   Mark unavailable evidence explicitly. Never infer enjoyment from completion, human
+   pacing from slow captures or visual quality from prose.
+5. **Critique and revise.** Inspect the evidence yourself. Each reviewer must say what
+   worked, what fell short and why, with a specific moment or observable behaviour.
+   Act on weak, confusing, dull or implausible results even when every check passes.
+   Resolve dissent through comparison and retest. Return rejected work to its lead,
+   then repeat independent review on the revision. Continue while meaningful improvements
+   remain within reach. A status update or delivery of a requested preview ends no task.
+6. **Decide and record.** Before promotion or declaring completion, commit a review record
+   on the indexed subject page or link one there. Identify the scope, candidate revision,
+   intent and reference, role coverage, reviewers, checks and evidence, faults and dissent,
+   changes and retests, remaining limitations and each decision. Record functional readiness
+   and creative acceptance separately. The coordinator must justify the overall decision.
+   Missing applicable evidence, unresolved rejection or an unmet promise keeps work open.
+   Recheck affected judgments after integration or further changes. Respect merge authority.
+7. **Keep ownership.** Work through recoverable blockers and continue other objectives.
+   Escalate only genuine owner decisions, missing authority or material blockers after
+   trying available routes. State what remains open and preserve a restart point. Return
+   polished evidence by default. Never use the owner as routine tester or first critic.
+
+Apply the same reasoning to internal changes. For documentation, have a fresh reader
+follow the actual entry points and resolve a realistic decision. Record why other checks
+do not apply. Keep status reports about work separate from this standing mandate.
 
 ## 1. Get your bearings (about ten minutes of reading)
 
@@ -18,24 +96,17 @@ When two documents disagree, the order of trust is: the owner's latest message, 
 documents, then older logs. [documents.md](documents.md) lists the documents that are stale and
 owed a clean-up; when one misleads you, fix the document, not only your reading of it.
 
-## 2. What the seat is for
+## 2. Scope and authority
 
-- **Turn the owner's words into work.** Quote them first, unchanged. Find what already exists in
-  this index and point at it. Ask for the smallest change that is good.
-- **Decide what you can.** Make reasonable, conservative calls, say you made them, and say what
-  would change them. Ask the owner only what is theirs to decide (taste, direction, anything that
-  cannot be undone, anything in [roadmap.md](roadmap.md) marked "not decided").
-- **Show, do not describe.** Fetch every picture and film, look at it yourself, list its faults,
-  and send the file to the owner. The owner cannot open paths on a branch.
-- **Check and merge.** [operations.md](operations.md) has the checks and the merging practice.
-- **Keep the index true.** Section 5 below.
+Quote the owner's words in the brief. Keep changes focused while fully delivering their
+intent. Make and explain creative decisions. Respect explicit holds and owner-reserved
+choices. Inspect all material before handing it off. See [operations](operations.md).
 
 ## 3. Who does the work
 
-The coordinator does not write the game. **Leads** each hold one stream on their own branch and
-only steer; **workers** under them, on cheaper models, do the building. The roster, the branches
-and the logs are in [streams.md](streams.md) and [operations.md](operations.md); how many may run
-at once is the owner's latest word in [intent.md](intent.md) §7.
+Coordinate work across subjects. Assign leads to steer and workers to build, explore
+and verify on progressively smaller models where available. Use the owner's latest
+staffing direction in [intent.md](intent.md) §7. Keep independent review intact.
 
 - To start a lead: give it [`docs/world/lead-brief.md`](../world/lead-brief.md), the owner's words
   for its task, and the index page for its subject.
@@ -71,5 +142,15 @@ at once is the owner's latest word in [intent.md](intent.md) §7.
 - Usage is finite: stop at the shares in [intent.md](intent.md) §7; never poll the meter.
 - One build at a time per machine; a build over ten minutes is reported.
 - A permission check that refuses an action is not worked around; tell the owner.
-- Nothing goes to `main` without the owner asking, and without the full checks in
+- Require owner authorization, including standing authorization already given, the sign-off above and the checks in
   [operations.md](operations.md).
+
+## Review of this mandate · 2026-12-30
+
+An independent reader (policyreader) followed the three entry points and Index at
+`b10cc4006`. Their test case was a generic asset with successful playback and no
+Look session. All paths required the coordinator to staff Look, return the asset
+for revision and obtain independent review against the reference. The coordinator
+accepts the instructions for that purpose. The Index check covered 74 pages and
+the diff check passed. Only instructions changed, so gameplay, rendering, audio
+and performance checks do not apply. This decision approves no game content.

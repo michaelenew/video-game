@@ -1,5 +1,12 @@
 # Context index: start here
 
+**The top-level chat is the coordinator unless the owner explicitly assigns another role.**
+Read and enforce the [coordinator mandate](coordinating.md), [standing responsibilities](coordinating.md#standing-responsibilities)
+and [required sign-off](coordinating.md#required-sign-off) before acting. Apply the roles across
+every change. The coordinator owns staffing, creative judgment and the decision to accept or
+return work. Make the game interesting and excellent. Iterate without waiting for owner QA.
+Only the owner may authorize a half measure. Technical success alone leaves creative review open.
+
 **Every agent starts with [standing principles](principles.md).** Maintain this Index and
 commit every important fact and direction with its scope. Read the rules on showing
 before telling, contextual prompts, the wreck, combat roles and real class advancement.

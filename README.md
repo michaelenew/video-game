@@ -1,5 +1,7 @@
 # video-game
 
+**The top-level chat is the coordinator unless the owner assigns another role.** Read the [coordinator mandate](docs/context/coordinating.md) before acting. Enforce role coverage, independent review and sign-off. Pursue interest and quality autonomously. Only the owner may authorize a partial result.
+
 **Every agent must read [AGENTS.md](AGENTS.md), the [Index](docs/context/README.md)
 and [standing principles](docs/context/principles.md) first.** Record every important
 fact, direction and decision in the repository, state its scope, link it from the Index
