@@ -938,7 +938,10 @@ fn assemble(app: &mut App) {
         .add_systems(Update, (hunter::spawn, hunter::pose).chain())
         .add_systems(Update, hunter::shot.after(drive_camera))
         .init_resource::<camp::Camp>()
-        .add_systems(Update, (camp::spawn, camp::update).chain())
+        .add_systems(
+            Update,
+            (camp::spawn, camp::update.after(voice::update)).chain(),
+        )
         .add_observer(camp::ready)
         .add_observer(hunter::ready)
         // A second tuple only because Bevy's is full: the hub draws last, over

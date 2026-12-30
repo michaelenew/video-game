@@ -57,6 +57,10 @@ pub struct Voice {
 }
 
 impl Voice {
+    pub(crate) fn invited(&self) -> bool {
+        self.road.invited
+    }
+
     /// Somebody is being heard, or their words are still fading.
     pub fn speaking(&self) -> bool {
         self.level > 0.0

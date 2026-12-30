@@ -546,6 +546,7 @@ fn grounds(w: &sim::World) -> [f32; PEOPLE + 1] {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)] // a Bevy system
 pub fn update(
     sim: Res<crate::Sim>,
+    voice: Res<crate::voice::Voice>,
     storey: Res<crate::storey::Storey>,
     time: Res<Time>,
     mut here: ResMut<Camp>,
@@ -559,11 +560,11 @@ pub fn update(
     };
     let field = sim.cur.harrow_hunt_laid() && sim.cur.standing_course().is_none();
     let shown = field || (sim.camp.is_some() && sim::underfall::is(sim.cur.arena) && storey.bowl());
-    for (id, signal) in here
-        .guides
-        .into_iter()
-        .zip(guidance::signals(&sim.cur, sim.local_player()))
-    {
+    for (id, signal) in here.guides.into_iter().zip(guidance::signals(
+        &sim.cur,
+        sim.local_player(),
+        voice.invited(),
+    )) {
         let Some(id) = id else {
             continue;
         };

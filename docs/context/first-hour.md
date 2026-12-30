@@ -77,9 +77,12 @@ mouse movement alone. Check the first playable view before steering.
 
 At Harrowgate, guide by showing a place in the world. The captain stands at
 the training yard under a blue target. A gold diamond marks the class hunter
-on the road. Pause by the hunter for a short invitation. During a fight both
-lights leave the charge lane clear. After the kill the gold moves to the
-loose plate, then back to the hunter. Reloading before pickup brings both
+on the road. A blind player heard a compass bearing, saw several animals
+and killed the wrong ones. Pause by the hunter for the invitation or head
+into the field. The same gold diamond then follows the live `FIRST_HUNT`
+creature through its ranged approach. It shrinks between twelve and eight
+metres and disappears for close combat. Keep the teacher light out of the
+fight. After the kill the gold moves to the loose plate, then back to the hunter. Reloading before pickup brings both
 the plate and its light back to the road.
 
 Only show the **X** action in reach. The hunter acknowledges the first notch
