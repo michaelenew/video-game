@@ -20,14 +20,20 @@ fn stand(s: &mut Session, x: i32, z: i32) {
 }
 
 #[test]
-fn a_goal_580_m_off_behind_a_face_is_refused_at_once() {
+fn far_goals_behind_water_and_a_face_are_refused_at_once() {
     let mut s = Session::new();
     s.run("start underfall novice");
     stand(&mut s, 294, 530);
-    let r = s.run("do goto 300 -50 60s");
-    assert!(r.contains("error not_walkable"), "{r}");
-    assert!(r.contains("a face"), "{r}");
-    assert!(!r.contains("woke:"), "no time spent: {r}");
+    // From this bank, the route to 300,-50 now meets deep water. The western
+    // approach still tests a cliff. Both span more than 550 m on one axis.
+    let before = s.world().frame;
+    for (x, reason) in [(300, "deep water ("), (-200, "a face ")] {
+        let r = s.run(&format!("do goto {x} -50 60s"));
+        assert!(r.starts_with("error not_walkable"), "{r}");
+        assert!(r.contains(reason), "{r}");
+        assert!(!r.contains("woke:"), "no time spent: {r}");
+        assert_eq!(s.world().frame, before, "{r}");
+    }
 }
 
 #[test]
