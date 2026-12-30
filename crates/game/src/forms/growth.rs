@@ -328,7 +328,12 @@ pub fn bones(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette) {
 pub(super) fn lift(kit: &mut Kit, from: usize, pal: &Palette) {
     kit.recolour(from, |_, n, c| {
         let b = pal.bounce((n.y * 0.5 + 0.5).clamp(0.0, 1.0));
-        [c[0] * b.tint[0], c[1] * b.tint[1], c[2] * b.tint[2], b.gain]
+        [
+            c[0] * b.tint[0],
+            c[1] * b.tint[1],
+            c[2] * b.tint[2],
+            b.gain.copysign(c[3]),
+        ]
     });
 }
 

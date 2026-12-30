@@ -109,7 +109,10 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     d = distance(view.world_position.xz, world_from_local[3].xz + vertex.uv);
     // Both forms of one plant carry the same centre, so they draw the same
     // number (rounded, so a hair of float cannot split them).
-    luck = hash12(floor(vertex.uv * 8.0 + 0.5));
+    // Near and far tile widths differ in the bowl. Their local UVs
+    // cannot seed the swap or a whole tree can vanish between tiles.
+    centre = world_from_local[3].xz + vertex.uv;
+    luck = hash12(floor(centre * 8.0 + 0.5));
 #endif
 #else
 #ifdef VERTEX_UVS_A
@@ -189,6 +192,20 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     hidden = false;
 #endif
 
+#ifdef GROWTH_TREE_NEAR
+#ifdef VERTEX_COLORS
+    // Only the leaves and the free ends of hanging growth. Keep the
+    // entire crown still by the distance at which the far form takes over.
+    if (vertex.color.a < 0.0 && d < TREE_FADE.x) {
+        let time = f32(mesh_functions::get_tag(vertex_no_morph.instance_index) & 0xffffffu) / 60.0;
+        let phase = dot(world.xz, WIND_DIR) * 0.11 + time * WIND_RATE;
+        let flutter = sin(time * 2.7 + world.y * 0.68 + world.z * 0.44);
+        let motion = (0.084 * sin(phase) + 0.024 * flutter) * (1.0 - smoothstep(52.0, TREE_FADE.x, d));
+        world.x = world.x + WIND_DIR.x * motion;
+        world.z = world.z + WIND_DIR.y * motion;
+    }
+#endif
+#endif
 #ifndef GROWTH
     // The wind: the simulation's frame, sixty to the second.
     let t = f32(mesh_functions::get_tag(vertex_no_morph.instance_index) & 0xffffffu) / 60.0;
@@ -256,7 +273,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 #endif
 #ifdef VERTEX_COLORS
 #ifdef GROWTH
-    out.color = vertex.color;
+    out.color = vec4<f32>(vertex.color.rgb, abs(vertex.color.a));
 #else
     // The alpha was the tuft's number; the colour is opaque, as it was.
     // Laid grass is dead and pale.

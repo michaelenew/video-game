@@ -85,6 +85,17 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
         4,
         1701,
     ));
+    // Variants 5..=8 carry the index back to the fork in LEADERS.
+    for (i, (x, z, r, _, h)) in bowl::leaders().enumerate() {
+        out.push(plant(
+            Kind::Tree,
+            Vec3::new(x as f32, bowl::SHOULDER as f32, z as f32) / 100.,
+            r as f32 / 100.,
+            h as f32 / 100.,
+            5 + i as u8,
+            1702 + i as u32,
+        ));
+    }
     // The groves' floor: bushes, thick enough to be walked among.
     for (g, &(x, z, r)) in bowl::GROVES.iter().enumerate() {
         let (mid, r) = (Vec2::new(x as f32, z as f32) / 100.0, r as f32 / 100.0);

@@ -581,3 +581,28 @@ fn the_shaft_continues_above_the_shelf() {
         assert!(trunk.min.y.raw() < y.raw() && y.raw() < trunk.max.y.raw());
     }
 }
+
+#[test]
+fn the_buried_boughs_reach_daylight_clear_of_the_hunt() {
+    let land = bowl::land();
+    for (x, z, r, fork, _) in bowl::leaders() {
+        for i in 0..32 {
+            let a = std::f64::consts::TAU * i as f64 / 32.;
+            let at = |p, d| q((p as f64 + r as f64 * d) / 100.);
+            let y = 190. + f(land.height(at(x, a.cos()), at(z, a.sin())));
+            assert!(bowl::SHOULDER as f64 / 100. < y);
+            assert!(y + 10. < (bowl::SHOULDER + fork) as f64 / 100.);
+        }
+        for &(a, b, _, radius) in &bowl::TREES {
+            assert!(
+                i64::from(x - a).pow(2) + i64::from(z - b).pow(2)
+                    > i64::from(r + radius + 300).pow(2)
+            );
+        }
+        for &(a, b, radius, _) in &bowl::KNOLLS {
+            assert!(
+                i64::from(x - a).pow(2) + i64::from(z - b).pow(2) > i64::from(r + radius).pow(2)
+            );
+        }
+    }
+}

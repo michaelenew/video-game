@@ -25,7 +25,7 @@ order: read by date).
 | Shore cover, herd's signs | `cover.rs`, `signs.rs`, `trail.rs` | BUILT |
 | The climb up the fall: the braided course, then the one-minute stone-to-light version | `course.rs`, `seam.rs` | BUILT (0af43a2a, 2026-12-24); no person has climbed it |
 | Builder's hill and view; crag, den, spray way | `spray.rs`, `perch.rs`, `crag.rs` | BUILT |
-| The giant trunk, its roots; tree columns | `root.rs`, `columns.rs` | BUILT; bare trunk stopgap drawing, pods unfinished |
+| The giant trunk, its roots; tree columns | `root.rs`, `columns.rs` | BUILT; see [the living shaft](#where-the-great-trunk-emerges), pods unfinished |
 | Ways back up to the wreck | `debris.rs`, `scramble.rs` | BUILT |
 | The wreck, the cart's trail, a dying hunter's orders | `wreck.rs`, `cart_trail.rs`, `orders.rs` | BUILT |
 | First class taken at a broken rock; top of the climb | `step_up.rs`, `summit.rs` | BUILT |
@@ -66,7 +66,9 @@ to move its mounds is [bowl32](../../world/bowl32/README.md). The intro scene it
 The shaft at (−250, 640) is inside the bowl. The other four axes are beyond
 the crest. Its upper trunk uses the roof radius and axis from the pit, starts
 under the turf and tapers to the fork. It is solid wood, separate from the
-numbered trees the attack can topple. Check the ring of terrain in
+numbered trees the attack can topple. The four leaders above the lake boughs
+belong to that same tree. [Wood above the lake](../look-and-sound/trees.md)
+tracks the drawing, solid clearances and required views. Check the ring of terrain in
 `the_shaft_continues_above_the_shelf` and look from the western grove.
 The far form must keep the boughs connecting this giant's crown. A camera
 on the approach can crop out the entire crown and expose a flat cap if the

@@ -1,16 +1,12 @@
-//! **Trees**, by habit (`Plant::variant`: 0 broadleaf, 1 conifer, 2 old and
-//! gnarled, 3 willow, 4 the bowl’s giant), each in two forms that are one tree: the near form
-//! (a trunk that flares into roots and forks into limbs, a crown of twenty
-//! clumps with gaps and a dark heart showing through them; a conifer's
-//! drooping tiers) and the far form (the same crown at a fifth of the
-//! clumps, no limbs: the same silhouette, a handful of lumps on a stick).
-//! The one giant keeps its limbs and crown at either distance.
+//! **Trees**, by habit. Variants 0 broadleaf, 1 conifer, 2 gnarled,
+//! 3 willow, 4 the bowl’s giant, 5–8 its leaders. The far form of a
+//! grove keeps the forks of the near form and spends fewer leaves.
+//! The giant with its leaders keeps its full silhouette at either
+//! distance. See [`daylight`] for the wood emerging above the pit.
 //!
-//! **Budget, vertices a tree** (`tests::a_tree_stays_in_its_budget` holds
-//! it): near 800, far 140 -- today's were 570 and 220. A near tree costs a
-//! clump (`rings * sides + 2`, 26 for 3 x 8) per twenty of its leaves, and a
-//! limb costs `points * sides`. The far trees, which are most of what is
-//! drawn, are *cheaper* than they were.
+//! Ordinary trees have a budget of 800 vertices near and 140 far.
+//! A clump costs `rings * sides + 2` vertices, a limb `points * sides`
+//! plus one if closed. The giant and its leaders have separate limits.
 
 use bevy::prelude::*;
 use look::Palette;
@@ -20,6 +16,8 @@ use super::shapes::{Needles, limb, lump, skirt};
 use super::{mix, plant_at, scale, seed_of};
 use crate::forms::Kit;
 use crate::shapes::hash01;
+
+mod daylight;
 
 const TAU: f32 = std::f32::consts::TAU;
 
@@ -191,9 +189,10 @@ fn grow(kit: &mut Kit, o: Vec3, p: &Plant, pal: &Palette, near: bool, bowl: bool
     let from = kit.len();
     match p.variant {
         1 => conifer(kit, &tr),
+        0 | 2 if bowl => daylight::grove(kit, &tr, p.variant == 2),
         2 => gnarled(kit, &tr),
         3 => willow(kit, &tr),
-        4 if bowl => great_tree(kit, &tr),
+        4..=8 if bowl => daylight::old_growth(kit, &tr, p.variant),
         _ => broadleaf(kit, &tr),
     }
     // What the crown's underside and the trunk are lent: the shade's light,
@@ -205,45 +204,10 @@ fn broadleaf(kit: &mut Kit, t: &Tree) {
     let h = t.h;
     let bole = h * (0.34 + 0.08 * t.hash(2, 2));
     let fork = t.trunk(kit, bole, h * (0.02 + 0.05 * t.hash(1, 1)), h * 0.012, 1.0);
-    canopy(kit, t, fork, bole, false);
+    canopy(kit, t, fork, bole);
 }
 
-// A normal tree flares to 170% of its radius. At the scale of the
-// pit's shaft that would bury a walking player in metres of bark.
-fn great_tree(kit: &mut Kit, t: &Tree) {
-    use sim::underfall::bowl::{FORK, SHOULDER};
-    let bole = (FORK - SHOULDER) as f32 / 100.;
-    let fork = t.base + Vec3::Y * bole;
-    let mut last = [0; 2];
-    let centre = t.base.lerp(fork, 0.5);
-    let cap = kit.vert(fork, Vec3::Y, t.bark, 1.);
-    for i in 0..=128 {
-        let a = TAU * (i % 128) as f32 / 128.;
-        let out = Vec3::new(a.cos(), 0., a.sin());
-        let k = t.hash(i % 128, 52);
-        let bottom = kit.vert(
-            t.base + out * t.r,
-            out,
-            look::cover::bark_at(t.pal, t.bark, 0.3, 1., k),
-            1.,
-        );
-        let top = kit.vert(
-            fork + out * t.r * 0.5,
-            out,
-            look::cover::bark_at(t.pal, t.bark, 0.3, 0., k),
-            1.,
-        );
-        if i > 0 {
-            kit.tri_about(last[0], bottom, top, centre);
-            kit.tri_about(last[0], top, last[1], centre);
-            kit.tri_about(last[1], top, cap, centre);
-        }
-        last = [bottom, top];
-    }
-    canopy(kit, t, fork, bole, true);
-}
-
-fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32, giant: bool) {
+fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32) {
     let h = t.h;
     // The crown: wider than a fighter would guess, a dome with a flat-ish
     // floor, a heart in it.
@@ -313,15 +277,7 @@ fn canopy(kit: &mut Kit, t: &Tree, fork: Vec3, bole: f32, giant: bool) {
         for i in 0..l {
             let tip = tips[(i * n / l) as usize];
             let end = tip.lerp(heart, 0.25);
-            // The metre-scale flare on a sapling would protrude through
-            // the giant's narrow fork. Seat each limb in the tapered bole
-            // and fan the lower boughs out before the flat cap is in view.
-            let (start, thick) = if giant {
-                (fork - Vec3::Y * t.r * (0.38 + 0.12 * i as f32), 0.61)
-            } else {
-                (fork, 1.0 - 0.1 * i as f32)
-            };
-            t.bough(kit, start, end, thick, h * 0.03, i);
+            t.bough(kit, fork, end, 1. - 0.1 * i as f32, h * 0.03, i);
         }
     }
 }
@@ -466,8 +422,29 @@ fn conifer(kit: &mut Kit, t: &Tree) {
     let lean = t.way * h * 0.03;
     // The trunk runs to the tip; the tiers hide most of it.
     let up = if t.bowl { 0.78 } else { 0.9 };
-    let fork = t.trunk(kit, h * up, h * 0.03, h * 0.008, 1.0);
-    let _ = fork;
+    if t.bowl {
+        let r = t.r;
+        let y = Vec3::Y * h;
+        limb(
+            kit,
+            &[
+                t.base - Vec3::Y * 0.6,
+                t.base + y * 0.11,
+                t.base + y * 0.35,
+                t.base + y * 0.56 + lean * 0.61,
+                t.base + y * up + lean * 0.86,
+            ],
+            &[r + 0.05, r, r * 0.86, r * 0.52, r * 0.14],
+            if t.near { 8 } else { 4 },
+            t.seed,
+            false,
+            &|p, sky, k| {
+                look::cover::bark_at(t.pal, t.bark, sky, (1. - (p.y - t.base.y)).clamp(0., 1.), k)
+            },
+        );
+    } else {
+        t.trunk(kit, h * up, h * 0.03, h * 0.008, 1.0);
+    }
     let tiers = if t.near {
         8 + (h as usize / 8).min(3)
     } else {
@@ -487,8 +464,10 @@ fn conifer(kit: &mut Kit, t: &Tree) {
     // The bowl's pine: tiers laid evenly to the tip, each reaching down
     // over the one below, so no trunk shows between them.
     if t.bowl {
+        let first = kit.len();
         let tiers = if t.near { 12 } else { 5 };
-        let (foot, top) = (0.16, 0.90);
+        let sides = if t.near { sides } else { 6 };
+        let (foot, top) = (0.22, 0.94);
         let step = h * (top - foot) / (tiers - 1) as f32;
         for k in 0..tiers {
             let f = k as f32 / (tiers - 1) as f32;
@@ -513,11 +492,12 @@ fn conifer(kit: &mut Kit, t: &Tree) {
             kit,
             c,
             0.22 + h * 0.012,
-            step * 1.4,
+            step * 1.73,
             6,
             t.seed ^ 17,
             &needles,
         );
+        daylight::wind(kit, first);
         return;
     }
     for k in 0..tiers {
@@ -582,6 +562,86 @@ mod tests {
                     .iter()
                     .any(|p| p[1] > bottom && p[1] <= bottom + 10.)
             );
+        }
+    }
+
+    #[test]
+    fn bowl_groves_keep_their_reach_in_the_distance() {
+        use sim::underfall::{bowl, growth::Kind};
+        let pal = look::palette::Palette::under(&look::skies::bowl().resolved());
+        for (i, &(x, z, h, r)) in bowl::TREES.iter().enumerate() {
+            let p = Plant {
+                kind: Kind::Tree,
+                x,
+                z,
+                y: 0,
+                r,
+                h,
+                yaw: i as u16 * 101,
+                variant: (i % 3) as u8,
+                sink: 0,
+                hard: false,
+            };
+            let bounds = |near| {
+                let mut kit = Kit::new();
+                bowl_tree(&mut kit, plant_at(&p, Vec3::ZERO), &p, &pal, near);
+                assert!(kit.len() <= if near { 800 } else { 140 });
+                assert!(kit.c.iter().any(|c| c[3] < 0.));
+                assert!(kit.c.iter().any(|c| c[3] > 0.));
+                let mut span = Vec3::ZERO;
+                for v in &kit.p {
+                    let q = Vec3::from(*v);
+                    assert!(q.is_finite());
+                    span = span.max(q.abs());
+                }
+                span
+            };
+            let (near, far) = (bounds(true), bounds(false));
+            assert!(
+                (near - far).abs().max_element() < 0.14 * h as f32 / 100.,
+                "tree {i} {:?} {near} -> {far}",
+                p.variant
+            );
+        }
+    }
+
+    #[test]
+    fn daylight_bark_meets_the_solid_on_a_walk_around_it() {
+        use sim::underfall::{bowl::*, growth::Kind, root::AXIS};
+        let pal = look::palette::Palette::under(&look::skies::bowl().resolved());
+        let main = (AXIS.0, AXIS.1, GIRTH, FORK - SHOULDER, 25500);
+        for (i, (x, z, r, fork, h)) in std::iter::once(main).chain(leaders()).enumerate() {
+            let p = Plant {
+                kind: Kind::Tree,
+                x,
+                z,
+                y: SHOULDER,
+                r,
+                h,
+                yaw: 0,
+                variant: 4 + i as u8,
+                sink: 0,
+                hard: false,
+            };
+            let mut kit = Kit::new();
+            bowl_tree(&mut kit, plant_at(&p, Vec3::ZERO), &p, &pal, false);
+            assert!(kit.len() <= if i == 0 { 86_000 } else { 27_000 });
+            // Check the chords too. The concave side of a wide flat can be
+            // a long way in even when both end points pass.
+            for tri in kit.i.chunks_exact(3) {
+                let v = [0, 1, 2].map(|j| Vec3::from(kit.p[tri[j] as usize]));
+                for j in 0..3 {
+                    assert!(v[j].is_finite());
+                    for k in 0..=4 {
+                        let q = v[j].lerp(v[(j + 1) % 3], k as f32 * 0.25);
+                        if (5.0..20.0).contains(&q.y) {
+                            let radius = r as f32 / 100. - q.y * (r - r / 2) as f32 / fork as f32;
+                            let gap = q.x.hypot(q.z) - radius;
+                            assert!((-0.5..=0.15).contains(&gap), "tree {i} at {q} out {gap}");
+                        }
+                    }
+                }
+            }
         }
     }
 }

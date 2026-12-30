@@ -43,10 +43,9 @@ use crate::window::{Ghost, Windows};
 /// **A plant is drawn once, in one form**: the chunks of the two forms overlap
 /// by the fade's band ([`TREE_FADE`], [`LOW_FADE`]), and within it each
 /// *plant's own* distance from the camera, read in the vertex stage
-/// (`cover.wgsl`, `Sway::TreeNear` and the rest), sinks its near form into
-/// the ground and raises its far form out of it. Each vertex carries its
-/// plant's centre (uv); the near form sinks out of sight (a tree 40 m, the low
-/// growth 4 m) and the far form is raised from there. A chunk is
+/// (`cover.wgsl`, `Sway::TreeNear` and the rest), switches forms at a
+/// distance derived from the world centre. The near and far tiles can
+/// have different origins. Each vertex carries its local centre in UV. A chunk is
 /// loaded or dropped by its nearest and farthest points as the band asks.
 /// A tree chunk's side, and how far from the camera trees are drawn.
 const TREE_CHUNK: i32 = 32;
@@ -419,11 +418,15 @@ pub fn update(
         if layer != Layer::Trees {
             e.insert(bevy::pbr::NotShadowCaster);
         }
+        let windy = bowl && layer == Layer::Trees;
+        if windy {
+            e.insert((bevy::render::mesh::MeshTag(0), crate::cover::Swaying));
+        }
         let id = e.id();
         // The same chunk again, see-through, over its window: shown only while
         // the line from the eye to the fighter comes near the chunk
         // (`Ghost`, `window::follow`). A child, so it goes with the chunk.
-        commands.spawn((
+        let mut ghost = commands.spawn((
             Mesh3d(mesh),
             MeshMaterial3d(ghost),
             Transform::default(),
@@ -438,6 +441,9 @@ pub fn update(
             ),
             ChildOf(id),
         ));
+        if windy {
+            ghost.insert((bevy::render::mesh::MeshTag(0), crate::cover::Swaying));
+        }
         l.drawn.insert(key, (id, vertices));
     }
     behind

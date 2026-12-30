@@ -643,6 +643,112 @@ impl Skin for Shaft {
     }
 }
 
+/// The shaft in the open. Its folds follow the axes of the lake swells,
+/// turning as they climb, and swell into the four elbows of the crown.
+/// Keep the lower face against the solid until well above head height.
+pub(super) struct Shoulder {
+    base: Vec3,
+    radius: f32,
+    fork: f32,
+    turn: f32,
+    tip: f32,
+}
+
+impl Shoulder {
+    /// Continue the centre line through the topmost spray. Two kinks
+    /// where it changes course, as the large lower branches leave it.
+    pub(super) fn axis(&self, y: f32) -> Vec3 {
+        let f = (y / self.fork).min(1.);
+        let wild = ease((y - 20.) / (self.fork * 0.28));
+        let lean = self.radius * wild * Vec3::new(0.19 * f, 0., -0.13 * (4. * f).sin());
+        let u = ((y - self.fork) / (self.tip - self.fork)).clamp(0., 1.);
+        let d = Vec3::new(self.turn.cos(), 0., self.turn.sin());
+        let shift = d * (0.46 * (5. * u).sin() - 0.71 * u)
+            + d.cross(Vec3::Y) * (0.22 * (8. * u).sin() + 0.27 * u);
+        self.base + Vec3::Y * y + lean + shift * (self.tip - self.fork) * 0.26
+    }
+}
+
+/// Bearing shared by the raised grain and the bough growing out of it.
+pub(super) fn elbow(i: usize, turn: f32, fraction: f32) -> f32 {
+    let (x, z, ..) = root::SWELLS[i];
+    (z as f32).atan2(x as f32) + turn + fraction * 0.62
+}
+
+impl Skin for Shoulder {
+    const ROUND: bool = true;
+
+    fn across(&self, y: f32) -> f32 {
+        TAU * self.radius * (1. - 0.5 * (y / self.fork).min(1.))
+    }
+
+    fn bound(&self, out: f32, y: f32) -> f32 {
+        out.clamp(-0.26, OUT - 0.04) * (1. + 2. * ease((y - 20.) / 15.))
+    }
+
+    fn gather(&self, w: f32, y: f32) -> f32 {
+        w + 0.62 * y / self.fork / TAU
+    }
+
+    fn at(&self, w: f32, y: f32, out: f32) -> (Vec3, Vec3) {
+        let a = w * TAU;
+        let d = Vec3::new(a.cos(), 0., a.sin());
+        let f = y / self.fork;
+        let wild = ease((y - 20.) / (self.fork * 0.28));
+        let split = ((y - self.fork) / (self.tip - self.fork)).max(0.);
+        let mut folds = -0.08;
+        for i in 0..root::SWELLS.len() {
+            let delta = a - elbow(i, self.turn, f);
+            folds += 0.24 * (8. * (delta.cos() - 1.)).exp();
+        }
+        let taper = 1. - 0.94 * split;
+        let r = self.radius * (1. - 0.5 * f.min(1.) + wild * folds) * taper;
+        (self.axis(y) + d * (r + out * taper), d)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn shoulder(
+    kit: &mut Kit,
+    base: Vec3,
+    radius: f32,
+    fork: f32,
+    turn: f32,
+    tip: f32,
+    seed: u32,
+    moss: [f32; 3],
+) -> Shoulder {
+    let skin = Shoulder {
+        base,
+        radius,
+        fork,
+        turn,
+        tip,
+    };
+    let great = radius > 20.;
+    let tracks = if great { 80 } else { 32 };
+    let ts = rows(0., tip, |y| {
+        if y > fork {
+            if great { 9. } else { 4.7 }
+        } else if y < 20. {
+            2.
+        } else if great {
+            5.
+        } else {
+            2.5
+        }
+    });
+    let [_, high] = sheet(kit, &skin, seed, tracks, &ts, &|p, n, w, q| {
+        // Work in tree space so crossing a streaming tile cannot change
+        // the bark. Treat the first band above the soil like a damp root.
+        let mut local = p - base;
+        local.y = ((local.y - 9.).max(0.) + 2.).min(84.);
+        bark_colour(seed, moss, local, n, w, q)
+    });
+    cap(kit, &high, Vec3::Y, growth::bark_at(fork));
+    skin
+}
+
 /// A buttress root's face: from the bed on one side, over the crest, to the
 /// bed on the other.
 struct Buttress<'a> {

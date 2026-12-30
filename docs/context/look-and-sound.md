@@ -106,6 +106,7 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 
 - Grass, sedge, reeds and flowers on the Underfall, drawn only: `look/src/cover.rs`,
   `game/src/cover.rs`, `cover.wgsl`; [cover-budget.md](../world/ground/cover-budget.md). BUILT 12-09.
+- [Wood above the lake](look-and-sound/trees.md) covers the Underfall giant and the bowl groves.
 - Trees, bushes and stones by distance: `game/src/growth.rs`. Pictures `docs/world/ground/`.
 - **Owner's rules**: ground must be intricate and naturally shaped, never box edges.
 

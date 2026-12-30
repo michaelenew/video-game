@@ -2038,6 +2038,41 @@ pub fn great_tree() -> Solid {
     )
 }
 
+/// Four leaders from the buried ends of the lake boughs. In bough order,
+/// how much farther each reaches through the earth (x,z), girth at the
+/// shoulder, then fork and crown heights from there, centimetres. The
+/// latter two boughs turn back from the knolls. These are parts of the
+/// great tree and cannot be broken off like a tree from the groves.
+pub const LEADERS: [(i32, i32, i32, i32, i32); 4] = [
+    (2130, -940, 815, 4260, 11900),
+    (390, -1920, 610, 3200, 8100),
+    (-970, 430, 710, 3850, 9600),
+    (-480, 1480, 410, 2590, 5960),
+];
+
+/// Map positions, radius and heights from the shoulder, in centimetres.
+pub fn leaders() -> impl Iterator<Item = (i32, i32, i32, i32, i32)> {
+    use super::root::{AXIS, BOUGHS};
+    BOUGHS.iter().zip(LEADERS).map(|(b, (dx, dz, r, fork, h))| {
+        let (_, x, z, _) = b.rows[b.rows.len() - 1];
+        (AXIS.0 + x + dx, AXIS.1 + z + dz, r, fork, h)
+    })
+}
+
+fn leader_solids() -> impl Iterator<Item = Solid> {
+    leaders().map(|(x, z, r, fork, _)| {
+        Solid::round(
+            cm(x),
+            cm(z),
+            cm(SHOULDER),
+            cm(SHOULDER + fork),
+            cm(r),
+            cm(r / 2),
+            Material::Wood,
+        )
+    })
+}
+
 /// **Every tree as a plain trunk**, in [`TREES`]' order, so a tree's number
 /// is its place here: they can be thrown down one at a time. Map coordinates.
 pub fn trees(land: &Land) -> Vec<Solid> {
@@ -2183,6 +2218,7 @@ pub fn put(plan: &mut Plan) {
     plan.extras.extend(trees(&land));
     plan.extras.extend(rocks(&land));
     plan.extras.push(great_tree());
+    plan.extras.extend(leader_solids());
     let holes = holes()
         .into_iter()
         .map(|(x0, z0, x1, z1)| Hole {

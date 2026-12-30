@@ -488,10 +488,22 @@ pub fn tiles(
 pub fn sway(
     sim: Res<crate::Sim>,
     mut tags: Query<(&mut MeshTag, &mut bevy::pbr::NotShadowCaster), With<Swaying>>,
+    mut trees: Query<
+        (&mut MeshTag, &mut GlobalTransform),
+        (With<Swaying>, Without<bevy::pbr::NotShadowCaster>),
+    >,
 ) {
     let frame = sim.cur.frame;
     for (mut tag, mut mark) in &mut tags {
         crate::lightwell::send(&mut tag, &mut mark, frame);
+    }
+    // Near trees cast shadows. Mark a different component observed by
+    // Bevy 0.16's mesh extraction (see lightwell::send).
+    for (mut tag, mut transform) in &mut trees {
+        if tag.0 != frame {
+            tag.0 = frame;
+            transform.set_changed();
+        }
     }
 }
 
