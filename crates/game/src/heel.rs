@@ -92,10 +92,12 @@ impl Heels {
     }
 }
 
-/// The opening uses a valley map and eight real seats. They are the
-/// recorded crew. Leave local bag pets out of the shot.
-fn opening_crew(w: &sim::World, scene: Option<sim::replay::Scene>) -> bool {
+/// Neither the recorded crew nor the solo ambush hunter borrows a valley pet.
+fn underfall_hunters(w: &sim::World, scene: Option<sim::replay::Scene>) -> bool {
     use sim::replay::Scene;
+    if matches!(scene, Some(Scene::Ambush { .. })) {
+        return true;
+    }
     w.arena == sim::underfall::START
         && w.cart.there
         && matches!(
@@ -122,7 +124,7 @@ pub fn follow(
         .playing
         .as_ref()
         .map_or(sim.tape.start.scene, |p| p.tape.start.scene);
-    let crew = opening_crew(w, scene);
+    let hunters = underfall_hunters(w, scene);
     let Heels {
         seat,
         walker,
@@ -142,7 +144,7 @@ pub fn follow(
     let seats = (w.seats as usize).clamp(1, MAX_PLAYERS);
     let dt = time.delta_secs().min(0.1);
     for (i, h) in seat.iter_mut().enumerate() {
-        if !w.valley.on || i >= seats || (crew && !w.morphs[i].has) {
+        if !w.valley.on || i >= seats || (hunters && !w.morphs[i].has) {
             h.placed = false;
             walker[i].placed = false;
             continue;
@@ -306,7 +308,7 @@ pub fn phase(h: &Heel) -> sim::Fx {
 
 #[cfg(test)]
 mod tests {
-    use super::opening_crew;
+    use super::underfall_hunters;
     use sim::{
         Class, World,
         replay::Start,
@@ -318,9 +320,11 @@ mod tests {
         for start in [column::world, column::approach, || World::bowl_intro(SHOWN)] {
             let w = start();
             assert!(w.valley.on);
-            assert!(opening_crew(&w, Start::of(&w).scene));
-            assert!(!opening_crew(&w, None));
+            assert!(underfall_hunters(&w, Start::of(&w).scene));
+            assert!(!underfall_hunters(&w, None));
         }
+        let hunt = World::quarry_ambush([Class::Champion], 24, 1);
+        assert!(underfall_hunters(&hunt, Start::of(&hunt).scene));
         let pit = World::arrive(
             [Class::Recruit; 2],
             sim::valley::Journey::default(),
@@ -328,7 +332,7 @@ mod tests {
             None,
             1,
         );
-        assert!(!opening_crew(&pit, Start::of(&pit).scene));
+        assert!(!underfall_hunters(&pit, Start::of(&pit).scene));
         assert!(pit.waiting_morph(0).is_some());
     }
 }

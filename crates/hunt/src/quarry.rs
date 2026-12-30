@@ -564,6 +564,15 @@ impl QuarryPlan {
             self.cooldown = think;
         }
 
+        // Chase the exposed tip seen a reaction ago. A ranged hunter
+        // already in reach could attack it above, a melee hunter has to
+        // close first. If nothing has broken the surface, there is no bait.
+        if tail.doing() == Doing::Lure
+            && let Some((at, _)) = nearest
+        {
+            let (dir, aim, wire) = toward(at);
+            return Input::aimed(stood(steer(aim, dir)) | held, wire);
+        }
         // Otherwise: to the plate that lies there, or to where it waits.
         if let Some(i) = plate
             && tail.plate(i) != Plate::Off
@@ -620,6 +629,8 @@ pub struct How {
     /// Played as well as this person would; `None`: as well as the plan can.
     pub by: Option<Skill>,
     pub heedless: bool,
+    /// Take the bait in the upper bowl, in reach of the free animal.
+    pub ambush: bool,
     /// On the trial line, the ground breaking over it
     /// (`World::quarry_on_the_line`), and not on flat ground.
     pub line: bool,
@@ -645,6 +656,9 @@ fn place(w: &mut World, n: usize, at: impl Fn(usize) -> V3) {
 
 /// The ground they meet it on.
 fn meeting<const N: usize>(classes: [Class; N], how: How, standoff: i32, seed: u32) -> World {
+    if how.ambush {
+        return World::quarry_ambush(classes, standoff, seed);
+    }
     if !how.line {
         let mut w = World::quarry_hunt(classes, standoff, seed);
         if how.swapped {

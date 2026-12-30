@@ -80,3 +80,22 @@ terrain and sound leads share exact event times and recordings. Report evidence 
 open quality problems on their indexed pages. A newer camera or a build milestone
 does not close this review. Verify the complete joined game and the film before
 claiming a handoff.
+
+## Play the predator first — owner decision, 2026-12-29
+
+> Focus first on the gameplay of the monster. It is something a player can fight later, so it needs to have its own behavior. Its movements through the ground need to heave earth and leave traces. Its attacks shatter the ground.
+>
+> I have decided that I want this creature to use its tail as a lure, which is why the hunters didn't recognize the trap. The monster needs to be something the players would believe exists and want to fight later
+
+The purple burrower presents the end of its tail as apparent prey. Experienced
+hunters should have a good reason to close. Only on commitment should the scale
+of the animal and the trap become clear. Give a returning hunter a fair read.
+Try watching, retreating, closing and dodging. Compare the visible soil motion
+with the size and path of the buried animal. Distinguish shallow pressure from
+a surface crossing and a violent strike. The ground must remember where it passed.
+
+Judge the live hunt without seats on rails, camera cues, captions or narration.
+Record the opening from that behavior once it works. Existing recordings predate
+this decision. They are references for the fight, not proof of the deception.
+The sound lead owns the same actions in play and replay. Preserve ambiguity
+before the strike. Follow [ground response](../first-hour/ground-break.md).

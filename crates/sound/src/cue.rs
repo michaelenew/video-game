@@ -354,7 +354,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         // The high pasture is outside the arena floor lookup. Spread the
         // convoy across the stride. During a mass haul, rotate the audible
         // runners, leaving space for the wood and rope between their boots.
-        let pasture = after.cart.there
+        let pasture = (after.cart.there || ambush(&after.bred.live[0]))
             && after.arena == sim::underfall::START
             && now.pos.add(after.map_origin()).y > Fx::ratio(sim::underfall::bowl::ABOVE, 100);
         let seed = after.frame ^ ((i as u32 + 1) * 0x01f293dd);
@@ -989,6 +989,10 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
 /// lasts [`PLOUGH_OVER`] longer.
 pub const PLOUGH_EVERY: u16 = 12;
 
+fn ambush(live: &sim::breed::world::Live) -> bool {
+    quarry::is(live) && Tail::of(live).lures()
+}
+
 /// **The quarry's tail** (`sim::breed::quarry`): the whole of what it is heard
 /// to do, read off its move and the frame of it, at the piece of it that
 /// moves. Both [`Strain`] and [`Kind::Load`] last for the full warning.
@@ -999,10 +1003,24 @@ fn quarry_tail(
     frame: u32,
     out: &mut Cues,
 ) {
-    let bowl = quarry::on_the_line(now).is_some_and(|(line, _)| line == sim::heave::BOWL_LINE);
+    let bowl = ambush(now)
+        || quarry::on_the_line(now).is_some_and(|(line, _)| line == sim::heave::BOWL_LINE);
     let (old, new) = (Tail::of(was), Tail::of(now));
     let doing = new.doing();
     let entered = doing != old.doing();
+    if doing == Tailing::Lure {
+        let tip = quarry::pieces(now)[PLATES - 1].at;
+        let last = quarry::pieces(was)[PLATES - 1].at;
+        // Rustle when the tip clears the turf and when it dips back
+        // through ankle height. No looping signal during the pause.
+        let level = now.pos().y;
+        let low = level.add(Fx::ratio(1, 2));
+        if last.y <= level && tip.y > level {
+            out.push(foley(Kind::Rustle, frame, 1.), tip);
+        } else if last.y >= low && tip.y < low {
+            out.push(foley(Kind::Rustle, frame, 0.36), tip);
+        }
+    }
     // Has this frame reached `at` of the move it was already in?
     let reached = |at: i32| !entered && old.frame() < at && new.frame() >= at;
     // Where piece `n` of it is. Worked out only when something sounds.
@@ -1289,7 +1307,16 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
         return;
     }
     let live = &after.bred.live[0];
-    if !live.alive() || !quarry::on_the_line(live).is_some_and(|(line, _)| line == BOWL_LINE) {
+    if !live.alive()
+        || !(ambush(live) || quarry::on_the_line(live).is_some_and(|(line, _)| line == BOWL_LINE))
+    {
+        return;
+    }
+    let tail = Tail::of(live);
+    if ambush(live)
+        && (matches!(tail.doing(), Tailing::Under | Tailing::Lure)
+            || tail.doing() == Tailing::Burst && tail.frame() < sim::tuning::quarry_warns())
+    {
         return;
     }
     let pieces = quarry::pieces(live);
@@ -1758,6 +1785,27 @@ pub fn roar_heading(world: &World, ears: [f32; 3]) -> Option<[f32; 3]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn watching_bait_reveals_no_heavy_motion() {
+        let mut w = World::quarry_ambush([Class::DualMage], 24, 3);
+        let mut out = Cues::default();
+        let mut rustles = 0;
+        for _ in 0..260 {
+            let was = w.clone();
+            w.advance([sim::Input::aimed(0, 16384)]);
+            cues(&was, &w, &mut out);
+            for c in out.iter() {
+                if let Patch::Foley(f) = c.patch {
+                    assert_eq!(f.kind, Kind::Rustle);
+                    assert_eq!(Tail::of(&w.bred.live[0]).doing(), Tailing::Lure);
+                    rustles += 1;
+                }
+                assert!(!matches!(c.patch, Patch::Rumble(_) | Patch::Plough(_)));
+            }
+        }
+        assert!((2..12).contains(&rustles), "{rustles} rustles");
+    }
+
     #[test]
     fn cart_makes_each_line_sound_only_on_its_transition() {
         use sim::cart::IronState::*;

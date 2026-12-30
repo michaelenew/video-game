@@ -982,7 +982,7 @@ pub(crate) fn lift_back(
 }
 
 mod breakage;
-pub(crate) use breakage::{Furrow, show_roof};
+pub(crate) use breakage::{Furrow, show_roof, spawn_wake};
 
 /// The old waterfall may show torn earth. The fresh lip has its own clods
 /// and walls, uncovered only when the quarry actually hits.

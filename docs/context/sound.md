@@ -112,3 +112,23 @@ Bevy check also replayed the bowl, positioned the listener from its track and ra
 Rodio decoded non-silent samples from 2, 4, 1, 1, 1 and 1 spatial one-shots respectively,
 plus both bed sources each time. This checks emission and decoding. Device playback,
 balance with the bed and the owner's listening judgement still need a live playtest.
+
+## Live upper-bowl ambush
+
+The unhit bait should be ambiguous. Use dry stems moving when the tip surfaces or
+dips through ankle height, with space between tugs. Keep the heavy ground contact and
+the attack warning out until the actual commitment. The cart-free hunt shares pasture
+footsteps, the burst, disturbed ground, wind-ups, blows and broken plates with the
+opening. `Tail::lures()` identifies the encounter even after the trick is over.
+
+For a player capture, put the recorded tape in `/tmp/ambush.replay` and run
+`SOUND_TRACE=1 cargo run -p sound --release --example opening_fx -- ambush /tmp/hunt.wav /tmp`.
+This mode follows seat zero's simulation eye and aim each tick. It needs no camera track
+and omits renderer shake and smoothing. The WAV starts with tick 1. For 15 fps capture
+beginning on tick 4 trim the first 2205 sample frames (50 ms) and end with the picture.
+
+The 765-tick Reaver approach matched its checksum. Listening and the trace found seven
+light rustles beginning at tick 90, the first low warning at 318 and breakout at 378.
+Gravel first sounded at 396, after the reveal. The sweep and slam warnings still read
+through the churn. There were 55 cues, at most three starts per tick, six simultaneous
+voices and no dropped starts. These times describe that player's choices only.

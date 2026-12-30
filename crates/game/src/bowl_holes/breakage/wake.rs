@@ -1,0 +1,431 @@
+//! One contact history for a free quarry and one hauling a cart. Measure
+//! movement in map coordinates on simulation ticks, never camera frames.
+use super::*;
+use sim::arena::ArenaId;
+use sim::breed::quarry::{Doing, Tail};
+use sim::tuning as t;
+use std::collections::BTreeMap;
+
+type Key = (i32, i32);
+fn point((x, z): Key) -> Vec2 {
+    let h = |i| hash01(x as u32, z as u32, i);
+    Vec2::new(x as f32 + 0.44 * h(1), z as f32 + 0.44 * h(2))
+}
+
+// Turf settles back after the buried mass passes. The crease and any
+// broken banks remain. Each vertex stays on its original patch of ground.
+const SETTLE: u32 = sim::TICK_HZ / 2;
+#[derive(Default)]
+pub(super) struct Soil {
+    y: f32,
+    crease: f32,
+    lift: f32,
+    pressed: u32,
+    cut: f32,
+    bank: f32,
+    split: f32,
+}
+
+impl Soil {
+    fn height(&self, now: u32) -> f32 {
+        let left = 1. - now.saturating_sub(self.pressed).min(SETTLE) as f32 / SETTLE as f32;
+        self.lift * left * left
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Furrow {
+    pub(super) cut: BTreeMap<Key, Soil>,
+    pub(super) cast: Vec<(u32, Vec3, Vec3, f32)>,
+    last: [Option<Vec3>; quarry::PLATES],
+    root: Option<Vec3>,
+    pub(super) breach: Option<(u32, Vec3)>,
+    changed: u32,
+    settling: u32,
+    arena: Option<ArenaId>,
+}
+
+impl Furrow {
+    pub(crate) fn open(&mut self, old: &World, new: &World) {
+        if old.into_the_pit() && new.arena == sim::underfall::START && !new.roof_intact() {
+            self.cast.clear();
+            self.breach = None;
+            self.root = None;
+            self.settling = 0;
+            self.changed = 0;
+            for v in self.cut.values_mut() {
+                v.lift = 0.;
+            }
+        } else {
+            *self = Self::default();
+        }
+    }
+
+    pub(super) fn revision(&self, now: u32) -> u32 {
+        self.changed.max(now.min(self.settling))
+    }
+
+    /// Disturb only the cells near this frame's contact. Leave a low skirt
+    /// outside the ridge and sample the dry land once for each new vertex.
+    fn work(
+        &mut self,
+        at: Vec3,
+        radius: f32,
+        y: &impl Fn(Vec2) -> f32,
+        mut touch: impl FnMut(&mut Soil, Vec2),
+    ) {
+        let n = (radius + 1.5).ceil() as i32;
+        let x = at.x.floor() as i32;
+        let z = at.z.floor() as i32;
+        for a in x - n..=x + n {
+            for b in z - n..=z + n {
+                let key = (a, b);
+                let site = point(key);
+                let offset = site - at.xz();
+                let distance = offset.length();
+                if distance > radius + 1.5 {
+                    continue;
+                }
+                let soil = self.cut.entry(key).or_insert_with(|| Soil {
+                    y: y(site),
+                    ..default()
+                });
+                if distance < radius {
+                    touch(soil, offset);
+                }
+            }
+        }
+    }
+
+    fn press(&mut self, now: u32, at: Vec3, radius: f32, height: f32, y: &impl Fn(Vec2) -> f32) {
+        self.work(at, radius, y, |soil, d| {
+            let weight = 1. - d.length_squared() / (radius * radius);
+            soil.crease = soil.crease.max(weight);
+            let lift = height * weight * weight;
+            if lift > soil.height(now) {
+                soil.lift = lift;
+                soil.pressed = now;
+            }
+        });
+        self.changed = now;
+        self.settling = now.saturating_add(SETTLE);
+    }
+
+    /// Broken turf flies along the same rays as the fresh splits. A
+    /// rotating tip or a parried attack cannot move a landed impact.
+    fn shatter(&mut self, now: u32, hit: Vec3, radius: f32, y: &impl Fn(Vec2) -> f32) {
+        let rays: [_; 11] = std::array::from_fn(|j| {
+            let h = |salt| hash01(now, j as u32, salt);
+            let theta = (j as f32 + h(1) * 0.7) * std::f32::consts::TAU / 11.;
+            let dir = Vec3::new(theta.cos(), 0., theta.sin());
+            let length = radius * (0.6 + 0.4 * h(2));
+            for k in [3, 7] {
+                let mut at = hit + dir * length * h(k) * 0.64;
+                at.y = y(at.xz());
+                let velocity = dir * (2. + h(k + 1) * 4.) + UP * (5. + h(k + 2) * 6.);
+                self.cast.push((now, at, velocity, 0.23 + 0.48 * h(k + 3)));
+            }
+            (dir.xz(), length)
+        });
+        self.work(hit, radius, y, |soil, d| {
+            // The edges kick up at impact and settle into a permanent
+            // broken rim. The shake itself is still the simulation's hit.
+            let mut split = 0_f32;
+            for (dir, length) in rays {
+                let along = d.dot(dir);
+                if along >= 0. && along < length {
+                    let width = 0.85 - 0.46 * along / length;
+                    split = split.max(1. - d.perp_dot(dir).abs() / width);
+                }
+            }
+            if split > 0. {
+                soil.split = soil.split.max(split);
+                soil.lift = 0.18 + 0.46 * (1. - split);
+                soil.pressed = now;
+            }
+        });
+        self.settling = now.saturating_add(SETTLE);
+        self.changed = now;
+    }
+
+    pub(crate) fn record(&mut self, w: &World) {
+        if self.arena.is_some_and(|a| a != w.arena) || w.frame < self.changed {
+            *self = Self::default();
+        }
+        self.cast
+            .retain(|(at, ..)| w.frame.saturating_sub(*at) < 2 * sim::TICK_HZ);
+        let bowl = w.arena == sim::underfall::START;
+        if !w.bred.on || (!bowl && w.arena != ArenaId::HIGH_PLANE) {
+            return;
+        }
+        let Some(l) = w.bred.live.iter().find(|l| l.alive() && quarry::is(l)) else {
+            return;
+        };
+        // The authored test line already has moving physical plates.
+        if quarry::on_the_line(l).is_some_and(|(line, _)| line != heave::BOWL_LINE) {
+            return;
+        }
+        self.arena = Some(w.arena);
+        let origin = w.map_origin();
+        let root = crate::fx3(l.pos().add(origin));
+        let mouth = bowl && !w.roof_intact();
+        let open = |at: Vec3| mouth && edge_off(at.x, at.z) < 0.;
+        let terrain = w.terrain();
+        let ground = |at: Vec2| {
+            if bowl {
+                crate::storey::upper_height(sim::atlas::underfall(), at.x, at.y)
+            } else {
+                let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
+                terrain
+                    .still_at(V3::new(fx(at.x), Fx::ZERO, fx(at.y)).sub(origin))
+                    .add(origin.y)
+                    .to_f32_for_render()
+            }
+        };
+        let tail = Tail::of(l);
+        let moved = self
+            .root
+            .replace(root)
+            .is_some_and(|last| last.xz().distance_squared(root.xz()) > 0.);
+        let radius = t::quarry_thick().mul(Fx::ratio(3, 2)).to_f32_for_render();
+        if !open(root) && (ground(root.xz()) - root.y).abs() < radius {
+            match tail.doing() {
+                Doing::Under if moved => self.press(w.frame, root, radius, 0.55, &ground),
+                Doing::Burst if tail.frame() < t::quarry_warns() => {
+                    let warning = tail.frame() as f32 / t::quarry_warns().max(1) as f32;
+                    self.press(w.frame, root, radius, 0.2 + warning * 0.64, &ground);
+                }
+                Doing::Burst if tail.frame() == t::quarry_warns() => {
+                    self.shatter(w.frame, root, radius, &ground)
+                }
+                _ => {}
+            }
+        }
+        if tail.doing() == Doing::Under {
+            self.last = [None; quarry::PLATES];
+            return;
+        }
+        let pieces = quarry::pieces(l);
+        if bowl && w.heave.line == heave::BODY_LINE && self.breach.is_none() {
+            let hit = pieces[quarry::PLATES / 2..]
+                .iter()
+                .rev()
+                .map(|p| p.at.add(origin))
+                .find(|p| sim::atlas::underfall().in_hole(p.x, p.z))
+                .unwrap_or(pieces[0].at.add(origin));
+            self.breach = Some((w.frame, flat(crate::fx3(hit).xz())));
+        }
+        let landed = (tail.doing() == Doing::Slam && tail.frame() == quarry::lands_at())
+            || tail.beating() == Some(quarry::lands_at());
+        if landed && tail.repelled_at().is_none() {
+            let tip = pieces[quarry::PLATES - 1].at;
+            let hit = crate::fx3(V3::new(tip.x, quarry::lies_at(l), tip.z).add(origin));
+            if !open(hit) {
+                self.shatter(w.frame, hit, t::quarry_shock().to_f32_for_render(), &ground);
+            }
+        }
+        for (i, p) in pieces.iter().enumerate() {
+            let at = p.at.add(origin);
+            let y = if bowl {
+                sim::atlas::underfall()
+                    .relief_at(V3::new(at.x, Fx::from_int(500), at.z))
+                    .max(Fx::ratio(bowl::DATUM, 100))
+                    .add(w.heave.lift(w.frame, at.x, at.z))
+                    .sub(origin.y)
+            } else {
+                terrain.relief_at(p.at)
+            };
+            let Some(hit) = quarry::ground_contact(p, y) else {
+                self.last[i] = None;
+                continue;
+            };
+            let hit = crate::fx3(hit.add(origin));
+            if open(hit) {
+                self.last[i] = None;
+                continue;
+            }
+            if self.last[i].is_some_and(|q| q.distance_squared(hit) < 0.35 * 0.35) {
+                continue;
+            }
+            self.last[i] = Some(hit);
+            let width = p.girth.to_f32_for_render();
+            let scale = (width / t::quarry_thick().to_f32_for_render()).clamp(0.15, 1.);
+            let r = width + 1.55 * scale;
+            self.work(hit, r, &ground, |soil, d| {
+                soil.cut = soil.cut.max(r - d.length());
+                soil.bank = soil.bank.max(scale);
+            });
+            self.changed = w.frame;
+            let side = crate::fx3(p.along).cross(UP).normalize_or(Vec3::X);
+            for sign in [-1., 1.] {
+                let h = |k| hash01(i as u32, w.frame, k);
+                let dir = side * sign;
+                let velocity = dir * (3. + h(4) * 4.)
+                    + UP * (4. + h(7) * 7.)
+                    + UP.cross(dir) * (h(8) * 4. - 2.);
+                self.cast.push((
+                    w.frame,
+                    hit + dir * (0.72 * width),
+                    velocity * scale,
+                    scale * (0.22 + 0.56 * h(27)),
+                ));
+            }
+        }
+    }
+
+    pub(super) fn ground(&self, now: u32, mouth: bool) -> Tris {
+        let mut tris = Tris::default();
+        let at = |key: Key| {
+            let soil = &self.cut[&key];
+            let p = point(key);
+            let h = hash01(key.0 as u32, key.1 as u32, 53);
+            let d = soil.cut;
+            let bank = (1. - (d - 0.84).abs()).max(0.);
+            let (height, tone) = if d > 0. {
+                let tone = if d < 0.65 && h > 0.42 {
+                    look::bowl::MEADOW
+                } else if d < 1.4 {
+                    ROOT
+                } else {
+                    CUT[2]
+                };
+                (
+                    0.04 + soil.bank * (0.16 * h + bank * (0.45 + h * 0.93)),
+                    tone,
+                )
+            } else if soil.crease > 0. {
+                let grass = if h > 0.28 * soil.crease {
+                    look::bowl::MEADOW
+                } else {
+                    ROOT
+                };
+                (soil.crease * (0.09 + 0.08 * h) - 0.03, grass)
+            } else {
+                (-0.15, look::bowl::MEADOW)
+            };
+            let (height, tone) = if soil.split > 0. {
+                let ridge = 0.08 + (1. - soil.split) * h * 0.52;
+                (
+                    height.max(ridge),
+                    if soil.split > 0.36 { CUT[2] } else { ROOT },
+                )
+            } else {
+                (height, tone)
+            };
+            let y = soil.y + height + soil.height(now) * (0.64 + h * 0.52);
+            (Vec3::new(p.x, y, p.y), shaded(tone, 0.62 + 0.75 * h))
+        };
+        for &(x, z) in self.cut.keys() {
+            let keys = [(x, z), (x, z + 1), (x + 1, z + 1), (x + 1, z)];
+            if keys.iter().any(|k| !self.cut.contains_key(k)) {
+                continue;
+            }
+            let v = keys.map(at);
+            if mouth && v.iter().any(|(p, _)| edge_off(p.x, p.z) < 0.) {
+                continue;
+            }
+            for idx in [[0, 1, 2], [0, 2, 3]] {
+                tris.tri(idx.map(|i| v[i].0), idx.map(|i| v[i].1));
+            }
+        }
+        tris
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{Class, Input};
+
+    #[test]
+    fn waiting_near_the_lure_does_not_trigger_the_eruption() {
+        let mut w = World::quarry_ambush([Class::ShadowReaver], 24, 19);
+        let mut wake = Furrow::default();
+        for _ in 0..120 {
+            w.advance([Input::aimed(0, 16384)]);
+            wake.record(&w);
+        }
+        assert_eq!(Tail::of(&w.bred.live[0]).doing(), Doing::Lure);
+        assert!(wake.cut.values().any(|s| s.crease > 0.));
+        assert!(wake.cut.values().any(|s| s.cut > 0.));
+        assert!(
+            wake.cut
+                .values()
+                .all(|s| s.height(w.frame) == 0. && s.split == 0. && s.bank < 0.6)
+        );
+        let trace = wake.cut.len();
+        for _ in 0..360 {
+            let closing = Tail::of(&w.bred.live[0]).doing() == Doing::Lure;
+            w.advance([Input::aimed(if closing { Input::W } else { 0 }, 16384)]);
+            wake.record(&w);
+            let tail = Tail::of(&w.bred.live[0]);
+            if tail.doing() == Doing::Burst && tail.frame() == t::quarry_warns() {
+                let splits = wake.cut.values().filter(|s| s.split > 0.).count();
+                assert!(splits > 0 && wake.cast.iter().any(|(at, ..)| *at == w.frame));
+                assert!(w.roof_intact() && wake.breach.is_none());
+                println!(
+                    "Lure disturbed {trace} ground samples. At tick {} burst split {splits}",
+                    w.frame
+                );
+                return;
+            }
+            assert!(wake.cut.values().all(|s| s.split == 0.));
+        }
+        panic!("closing never triggered an eruption");
+    }
+
+    #[test]
+    fn the_live_crest_travels_and_the_slam_breaks_ground_under_the_tip() {
+        let mut w = World::quarry_hunt([Class::Champion], 36, 1);
+        w.players[1].health = 0;
+        let mut wake = Furrow::default();
+        let mut first = None;
+        let mut burst = false;
+        let mut passed = false;
+        for _ in 0..2400 {
+            w.players[0].health = 1000;
+            w.advance([Input::default(); 2]);
+            wake.record(&w);
+            let l = &w.bred.live[0];
+            let root = crate::fx3(l.pos().add(w.map_origin()));
+            let tail = Tail::of(l);
+            if tail.doing() == Doing::Under && w.frame > 2 && !burst {
+                let (&k, soil) = wake
+                    .cut
+                    .iter()
+                    .max_by(|(_, a), (_, b)| a.height(w.frame).total_cmp(&b.height(w.frame)))
+                    .unwrap();
+                assert!(soil.height(w.frame) > 0.3 && point(k).distance(root.xz()) < 1.5);
+                assert!(wake.cast.is_empty());
+                let old = *first.get_or_insert(k);
+                if point(old).distance(root.xz()) > 12. {
+                    let old = &wake.cut[&old];
+                    assert!(old.crease > 0. && old.height(w.frame) == 0. && old.cut == 0.);
+                    passed = true;
+                }
+            }
+            if tail.doing() == Doing::Burst && tail.frame() == t::quarry_warns() {
+                assert!(wake.cut.values().any(|s| s.split > 0.));
+                burst = true;
+            }
+            if tail.doing() == Doing::Slam && tail.frame() == quarry::lands_at() {
+                let tip = crate::fx3(quarry::pieces(l)[quarry::PLATES - 1].at.add(w.map_origin()));
+                assert!(passed && burst && tip.distance(root) > 8.);
+                assert!(
+                    wake.cut
+                        .iter()
+                        .any(|(&k, s)| point(k).distance(tip.xz()) < 1.5 && s.split > 0.)
+                );
+                assert!(wake.cast.iter().any(|(frame, at, v, _)| *frame == w.frame
+                    && v.y > 0.
+                    && at.xz().distance(tip.xz()) < 2.));
+                println!(
+                    "Ground broke under the live tip on tick {} at {:?}",
+                    w.frame, tip
+                );
+                return;
+            }
+        }
+        panic!("no slam");
+    }
+}

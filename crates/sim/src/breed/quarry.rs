@@ -104,6 +104,8 @@ pub enum Doing {
     /// quarter turn on.
     RollBack = 10,
     RollOn = 11,
+    /// The tip alone breaks the turf. A bite at it wakes the rest.
+    Lure = 12,
 }
 
 impl Doing {
@@ -120,6 +122,7 @@ impl Doing {
             9 => Doing::Sinks,
             10 => Doing::RollBack,
             11 => Doing::RollOn,
+            12 => Doing::Lure,
             _ => Doing::Under,
         }
     }
@@ -156,6 +159,9 @@ struct Stage {
 /// **The tail as it is worked with**: the record, unpacked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Tail {
+    /// How far from the ambush the hunters started, for a retry.
+    /// Zero for an already discovered animal (the old rehearsal and ranges).
+    ambush: u8,
     now: Stage,
     was: Stage,
     /// How much of each plate is left, 255 whole; and how far it is open.
@@ -219,6 +225,7 @@ impl Tail {
         plate.copy_from_slice(&bytes[..PLATES]);
         open.copy_from_slice(&bytes[PLATES..]);
         Tail {
+            ambush: s[0].flags,
             now: Stage {
                 doing: Doing::of(l.brain.last),
                 frame: l.act_a as i32,
@@ -266,6 +273,8 @@ impl Tail {
             g.frame = u16::from_le_bytes(word(at + 5));
             g.size = u16::from_le_bytes(word(at + 6));
         }
+        // The plates occupy two records except for their flag bytes.
+        l.brain.seen[0].flags = self.ambush;
         let s = &mut l.brain.seen[2];
         s.frame = self.hold;
         s.size = self.again;
@@ -319,6 +328,11 @@ impl Tail {
             && self.was.doing == Doing::Sweep
             && (from + 3..from + SWINGS - 3).contains(&self.was.frame))
         .then_some(self.was.frame)
+    }
+
+    /// This animal hunts by deception, including on subsequent dives.
+    pub fn lures(&self) -> bool {
+        self.ambush != 0
     }
 
     pub fn doing(&self) -> Doing {
@@ -711,6 +725,29 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
     let sway = |every: i32, by: Fx| sin_turns(Fx::ratio(f % every, every)).mul(by);
     match s.doing {
         Doing::Under => BURIED,
+        Doing::Lure => {
+            // A low, feeding shape. Two quick tugs followed by a long pause,
+            // then a glance the other way. Only the last plates are exposed.
+            // The hidden bend brings the tip back above the root, within the
+            // existing eruption disc even when the hunter stands beside it.
+            let tuck = f % COILS;
+            let tug = if tuck < COILS / 3 {
+                sin_turns(Fx::ratio(tuck * 6, COILS))
+            } else {
+                Fx::ZERO
+            };
+            let glance = sway(COILS * 2, fx(7, 10));
+            [
+                BURIED[0],
+                at(-110, -110, 0),
+                at(-30, -25, 0),
+                V3::new(
+                    fx(1, 1).add(tug.mul(fx(1, 4))),
+                    fx(9, 10).add(sway(COILS, fx(1, 5))).sub(tug.mul(fx(1, 5))),
+                    glance,
+                ),
+            ]
+        }
         Doing::Burst => mixed(&BURIED, &looms(s.far, 0), to(t::quarry_warns(), BREAKS)),
         Doing::Dive => mixed(&looms(s.far, 0), &BURIED, to(0, DIVES)),
         Doing::Loom => looms(s.far, f),
@@ -1522,6 +1559,7 @@ pub fn born(root: V3, seed: u32, seats: usize) -> Live {
         far: fx(20, 1),
     };
     Tail {
+        ambush: 0,
         now: under,
         was: under,
         plate: [255; PLATES],
@@ -1544,6 +1582,27 @@ pub fn born(root: V3, seed: u32, seats: usize) -> Live {
     }
     .keep(&mut l);
     l
+}
+
+/// A hunter who reads the false quarry can shoot it from outside the
+/// eruption. The same plate, damage and cooldowns carry into the fight.
+pub(crate) fn baited(root: V3, seed: u32, seats: usize, standoff: u8) -> Live {
+    let mut l = born(root, seed, seats);
+    let mut tail = Tail::of(&l);
+    tail.ambush = standoff;
+    tail.keep(&mut l);
+    l
+}
+
+/// A replay and a retry need to recognise this hunt even after a kill.
+pub(crate) fn ambush(l: &Live) -> Option<u8> {
+    (is(l) && l.brain.seen[0].flags != 0).then_some(l.brain.seen[0].flags)
+}
+
+/// The radius of the earth that will break. The tail waits for its prey
+/// to be standing on that very ground. No invisible extra detection range.
+fn eruption() -> Fx {
+    t::quarry_thick().mul(fx(3, 2))
 }
 
 /// How far past where it can lay itself somebody is still worth staying for,
@@ -1823,7 +1882,34 @@ pub fn step(
                     (l.x, l.z) = (to.x.raw(), to.z.raw());
                     l.y = floor(to).raw();
                 } else if f > t::quarry_stays_under() {
+                    tail.turn_to(if tail.lures() {
+                        Doing::Lure
+                    } else {
+                        Doing::Burst
+                    });
+                }
+            }
+        }
+        Doing::Lure => {
+            // The first hunter to close can be anyone, even when the
+            // animal originally approached somebody else. No tracking
+            // once it commits. Retreating out of reach makes it try again.
+            if let Some(&(seat, at)) = fighters
+                .iter()
+                .min_by_key(|(_, at)| wide_flat_dist(root, *at))
+            {
+                let gap = wide_flat_dist(root, at);
+                if gap <= eruption() && at.y.sub(root.y).abs() <= t::body_height() {
+                    tail.after = seat;
                     tail.turn_to(Doing::Burst);
+                    (tail.now.aim, tail.now.far) = aimed(root, at);
+                    l.struck = 0;
+                } else if gap > t::quarry_reach().add(PAST) {
+                    tail.after = seat;
+                    tail.turn_to(Doing::Under);
+                } else if f >= 4 * COILS {
+                    // Stay alive indefinitely without saturating the stage clock.
+                    tail.now.frame -= 2 * COILS;
                 }
             }
         }
@@ -2043,7 +2129,7 @@ fn out(l: &Live, tail: &Tail) -> Option<(Hit, i32)> {
     if tail.now.doing == Doing::Burst {
         put(Sphere {
             at: l.pos(),
-            radius: t::quarry_thick().mul(fx(3, 2)),
+            radius: eruption(),
             height: fx(4, 1),
         });
         return Some((hit, damage));
@@ -2116,6 +2202,10 @@ pub fn hurt(l: &mut Live, damage: i32, point: V3) -> i32 {
     }
     if l.health <= 0 {
         tail.turn_to(Doing::Dead);
+    } else if tail.doing() == Doing::Lure {
+        // A blow, even from outside the trap, spoils the deception.
+        tail.turn_to(Doing::Burst);
+        l.struck = 0;
     }
     tail.keep(l);
     dealt

@@ -1,5 +1,7 @@
 # Work streams: who holds what, and its state
 
+**First priority for the opening** — [the playable tail lure](intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29). Make the later hunt convincing before recording the trap again.
+
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
 **Current combined playtest** on `codex/intro-playtest` (2026-12-29, follow the branch tip).

@@ -93,6 +93,8 @@ pub enum Scene {
     /// The opening rehearsal. Store the tail's initial random state, since
     /// two command-line seeds can produce the same state at birth.
     Opening(u32),
+    /// A free hunt in the bowl. Standoff in metres and initial random state.
+    Ambush { standoff: u8, luck: u32 },
     /// The column hauling the cart before the attack.
     Column,
     /// The same crew on the last bend of the trail.
@@ -105,6 +107,12 @@ impl Start {
     pub fn world(&self) -> World {
         if let Some(Scene::Harrow(camp)) = self.scene {
             return camp.world(self);
+        }
+        if let Some(Scene::Ambush { standoff, luck }) = self.scene {
+            let mut w = World::ambush_with_seats(self.classes, self.seats, standoff as i32, 1)
+                .developer(self.dev);
+            w.bred.live[0].brain.rng[0] = luck;
+            return w;
         }
         if let Some(Scene::Opening(luck)) = self.scene {
             let mut w = if self.arena == Some(ArenaId::UNDERFALL) {
@@ -183,7 +191,12 @@ impl Start {
                 {
                     Some(Scene::Opening(w.bred.live[0].brain.rng[0]))
                 }
-                _ => (w.heave.line == crate::heave::RANGE_LINE).then_some(Scene::Heave),
+                _ => crate::breed::quarry::ambush(&w.bred.live[0])
+                    .map(|standoff| Scene::Ambush {
+                        standoff,
+                        luck: w.bred.live[0].brain.rng[0],
+                    })
+                    .or_else(|| (w.heave.line == crate::heave::RANGE_LINE).then_some(Scene::Heave)),
             },
         }
         .tidied()
@@ -234,6 +247,9 @@ impl Start {
         match self.scene {
             Some(Scene::Harrow(camp)) => out.push_str(&format!(" scene=harrow-{}", camp.encode())),
             Some(Scene::Opening(luck)) => out.push_str(&format!(" scene=opening-{luck}")),
+            Some(Scene::Ambush { standoff, luck }) => {
+                out.push_str(&format!(" scene=ambush-{standoff}-{luck}"))
+            }
             Some(Scene::Approach) => out.push_str(" scene=approach"),
             Some(Scene::Column) => out.push_str(" scene=column"),
             Some(Scene::Heave) => out.push_str(" scene=heave"),
@@ -296,6 +312,22 @@ impl Start {
                 "scene" => {
                     start.scene = Some(match value {
                         "column" => Scene::Column,
+                        name if name.starts_with("ambush-") => {
+                            let (range, luck) = name["ambush-".len()..]
+                                .split_once('-')
+                                .ok_or("bad ambush")?;
+                            let standoff =
+                                range.parse::<u8>().map_err(|_| "bad ambush distance")?;
+                            if !(1..=crate::underfall::bowl::TAIL_CLEAR / 100)
+                                .contains(&(standoff as i32))
+                            {
+                                return Err("bad ambush distance".into());
+                            }
+                            Scene::Ambush {
+                                standoff,
+                                luck: luck.parse().map_err(|_| "bad ambush luck")?,
+                            }
+                        }
                         "approach" => Scene::Approach,
                         "heave" => Scene::Heave,
                         name if name.starts_with("harrow-") => {

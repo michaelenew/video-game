@@ -2375,6 +2375,11 @@ impl World {
 
     fn restarted_without_the_cart<const N: usize>(&self, classes: [Class; N]) -> World {
         let classes = World::seats_of(classes);
+        if let Some(standoff) = crate::breed::quarry::ambush(&self.bred.live[0]) {
+            return World::ambush_with_seats(classes, self.seats, standoff as i32, 1)
+                .developer(self.dev)
+                .with_kit_of(self);
+        }
         if self.valley.on {
             // In the valley a restart is this place again, from the seam you
             // came in by, with the journey kept.
@@ -2468,7 +2473,13 @@ impl World {
     /// ([`World::park_absent`]) and plays no part in anything.
     pub fn present(&self) -> usize {
         let seats = (self.seats as usize).clamp(1, MAX_PLAYERS);
-        let played = if self.creatures_here() || self.valley.on && self.peaceful() {
+        // An ambush lives in the bred pool. It is a hunt even with no
+        // conventional monster or herd to fill a slot. Never stand a
+        // second target beside a solo hunter.
+        let played = if self.creatures_here()
+            || crate::breed::quarry::ambush(&self.bred.live[0]).is_some()
+            || self.valley.on && self.peaceful()
+        {
             seats
         } else {
             seats.max(2)

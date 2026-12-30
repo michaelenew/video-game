@@ -328,6 +328,11 @@ pub fn text(w: &sim::World, me: usize) -> String {
     if !w.valley.on || w.standing_course().is_some() {
         return String::new();
     }
+    // Keep the live bait and the committed strike clear of the place banner.
+    let live = &w.bred.live[0];
+    if sim::breed::quarry::is(live) && sim::breed::quarry::Tail::of(live).lures() {
+        return String::new();
+    }
     // The story camp has one quarry. The valley's trophy total counts
     // unrelated arena fights and cannot acknowledge this kill.
     if w.harrow_hunt_laid() {

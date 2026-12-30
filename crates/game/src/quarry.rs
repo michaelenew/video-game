@@ -5,8 +5,9 @@
 //! fought: the simulation's own boxes, moved each frame, and **the armour is
 //! what is seen**: a back plate and a plate down each flank of every piece,
 //! each a flat-cut scute whose chipped trailing edge stands over the one after
-//! it, on a hide that is pale underneath. Every colour of it is
-//! `look::hide`'s, painted into the vertices here at startup. A cracked
+//! it, on a hide that is pale underneath. Its colours come from
+//! `look::hide` and the ochre of the terminal scales from `look::swatch`,
+//! painted into the vertices at startup. A cracked
 //! piece's three plates are split wide across, dark between broad pale lips:
 //! **on a plate, pale means cracked**. One whose plate is off is raw red all
 //! round, which is told from any side. The ground works before the tail comes
@@ -18,9 +19,13 @@
 //! colours (`view::through`), so a plate still shows whole, cracked, open or
 //! off. The camera is not moved: aiming starts from it.
 //!
-//! Everything is spawned at startup, hidden, in the fighters' own material
+//! The ground itself is drawn by `bowl_holes::breakage` from every
+//! simulation step, so the trail stays behind after a turn.
+//! The body is spawned at startup, hidden, in the fighters' own material
 //! type, so it is warmed with the rest (`crate::warm`) and nothing is made in
 //! a fight.
+
+mod tip;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -38,19 +43,14 @@ use crate::still::{SkinMaterial, skin};
 /// Puffs of dust in the ring where the ground shakes, and frames they stand.
 const PUFFS: usize = 56;
 const DUST: i32 = 24;
-/// Clods in the ring round the root, and in the middle of it.
-const RING: usize = 18;
-const HEAP: usize = 8;
-
 #[derive(Component, Clone, Copy)]
 pub enum Part {
     /// One of the simulation's boxes, by its place among them.
     Box(usize),
     /// The flank plates the boxes have no room for: piece and side.
     Flank(usize, usize),
-    Clod(usize),
-    /// The dark swelling over where it is.
-    Swell,
+    /// The crown and the two movable fans on the very last scute.
+    Tip(i8),
     /// Where the shake reaches: the line of it, and the dust along it.
     Ring,
     Puff(usize),
@@ -318,7 +318,9 @@ fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut skins: ResMut<Assets<SkinMaterial>>,
+    mut paints: ResMut<Assets<crate::paint::Paint>>,
 ) {
+    crate::bowl_holes::spawn_wake(&mut commands, &mut meshes, &mut paints);
     let mut paint = |[r, g, b]: [f32; 3], glow: [f32; 3]| -> Steps {
         SHOWN.map(|shown| {
             skins.add(skin(StandardMaterial {
@@ -347,10 +349,6 @@ fn setup(
     let core = paint(white, glow);
     let bone = paint(white, glow);
     let raw = paint(white, [0.5, 0.04, 0.03]);
-    let (c, g) = flat(hide::EARTH, 0.05);
-    let earth = paint(c, g);
-    let (c, g) = flat(lit(hide::EARTH, 0.4), 0.0);
-    let dark = paint(c, g);
     let (c, g) = flat([0.66, 0.54, 0.36], 0.25);
     let dust = paint(c, g);
     let cube = meshes.add(crate::shapes::soft_box(Vec3::ONE, 0.3, 6, None));
@@ -381,7 +379,6 @@ fn setup(
         socket: meshes.add(underhide(Tailpiece::Socket, 0.5, 80)),
         keel: meshes.add(keel(0.5, 81)),
     };
-    let disc = meshes.add(Cylinder::new(1.0, 1.0).mesh().resolution(32));
     let shake = t::quarry_shock().to_f32_for_render();
     let ring = meshes.add(
         Torus::new(shake - 0.12, shake + 0.12)
@@ -418,10 +415,10 @@ fn setup(
             }
         }
     }
-    for i in 0..RING + HEAP {
-        spawn(&cube, &earth[0], Part::Clod(i));
+    spawn(&meshes.add(tip::crown()), &plate[0], Part::Tip(0));
+    for side in [-1, 1] {
+        spawn(&meshes.add(tip::fan(side)), &plate[0], Part::Tip(side));
     }
-    spawn(&disc, &dark[0], Part::Swell);
     spawn(&ring, &dust[0], Part::Ring);
     for i in 0..PUFFS {
         spawn(&cube, &dust[0], Part::Puff(i));
@@ -476,49 +473,6 @@ fn at(b: &PartBox) -> Transform {
         translation: v(b.centre),
         rotation,
         scale,
-    }
-}
-
-/// **The ground round the root**: how far through working it is, nought to
-/// one, and whether it is shaking. `None` shows nothing.
-fn ground(tail: &Tail) -> (f32, bool) {
-    let warns = t::quarry_warns().max(1);
-    match tail.doing() {
-        // A small swelling that travels with it.
-        Doing::Under => (0.25, true),
-        Doing::Burst if tail.frame() < warns => {
-            (0.3 + 0.7 * tail.frame() as f32 / warns as f32, true)
-        }
-        _ => (1.0, false),
-    }
-}
-
-/// Clod `i` of the ground, when it has worked `far` of the way.
-fn clod(i: usize, root: Vec3, far: f32, shaking: bool, frame: u32) -> Transform {
-    let radius = t::quarry_thick().to_f32_for_render() * 1.5;
-    let (turn, out, size) = if i < RING {
-        let turn = i as f32 / RING as f32 * std::f32::consts::TAU;
-        (
-            turn,
-            radius * (0.95 + 0.12 * ((i * 7) % 5) as f32 / 4.0),
-            1.1,
-        )
-    } else {
-        let k = i - RING;
-        let turn = k as f32 / HEAP as f32 * std::f32::consts::TAU + 0.4;
-        (turn, radius * (0.25 + 0.3 * (k % 3) as f32 / 2.0), 0.8)
-    };
-    let size = size * far * (0.75 + 0.5 * ((i * 5) % 4) as f32 / 3.0);
-    let jump = if shaking {
-        // A third of a second a hop, no two together.
-        ((frame as f32 * 0.31 + i as f32 * 2.3).sin()).abs() * 0.6 * far
-    } else {
-        0.0
-    };
-    Transform {
-        translation: root + Vec3::new(turn.cos() * out, size * 0.25 + jump, turn.sin() * out),
-        rotation: Quat::from_euler(EulerRot::YXZ, -turn, 0.3 + jump, 0.2 * (i % 3) as f32),
-        scale: Vec3::new(size, size * 0.6, size * 0.8),
     }
 }
 
@@ -586,8 +540,6 @@ fn place(
     let mut boxes = [blank; MAX_PARTS];
     world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
     let tail = Tail::of(l);
-    let root = v(l.pos());
-    let (far, shaking) = ground(&tail);
     // Buried, it is the ground that is seen and not the boxes under it.
     let under = tail.doing() == Doing::Under;
     let pieces = quarry::pieces(l);
@@ -596,11 +548,11 @@ fn place(
         quarry::flank(&pieces[n], sim::Fx::from_int(s))
     };
     // How long since a slam's shake struck, and where its end lies.
-    let shaken = (tail.doing() == Doing::Slam)
+    let shaken = (tail.doing() == Doing::Slam && tail.repelled_at().is_none())
         .then(|| tail.frame() - quarry::lands_at() - 1)
         .filter(|since| (0..DUST).contains(since));
     let tip = v(pieces[PLATES - 1].at);
-    let middle = Vec3::new(tip.x, root.y, tip.z);
+    let middle = Vec3::new(tip.x, quarry::lies_at(l).to_f32_for_render(), tip.z);
     let reach = t::quarry_shock().to_f32_for_render();
     let gone = |n: usize| tail.plate(n) == Plate::Off;
     let split = |n: usize| (tail.plate(n) == Plate::Cracked) as usize;
@@ -650,6 +602,11 @@ fn place(
                 shaped(&shapes.flank[n][side][split(n)]);
                 (!under && !gone(n)).then(|| at(&flank(n, side)))
             }
+            Part::Tip(side) => {
+                let n = PLATES - 1;
+                wear(armour(n));
+                (!under && !gone(n)).then(|| tip::placed(&boxes[n], &pieces[n - 1], side))
+            }
             Part::Ring => shaken.map(|_| Transform::from_translation(middle + Vec3::Y * 0.25)),
             Part::Puff(i) => shaken.map(|since| {
                 let turn = i as f32 / PUFFS as f32 * std::f32::consts::TAU;
@@ -663,15 +620,6 @@ fn place(
                     scale: Vec3::splat(size),
                 }
             }),
-            Part::Clod(i) => Some(clod(i, root, far, shaking, w.frame)),
-            Part::Swell => {
-                let r = t::quarry_thick().to_f32_for_render() * 1.5 * far;
-                Some(Transform {
-                    translation: root + Vec3::Y * 0.04,
-                    scale: Vec3::new(r, 0.08 + if shaking { 0.25 * far } else { 0.0 }, r),
-                    ..default()
-                })
-            }
         };
         match next {
             Some(next) => {

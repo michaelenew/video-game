@@ -2,6 +2,7 @@
 //!
 //!     cargo run --release -p hunt --bin quarryfight
 //!     cargo run --release -p hunt --bin quarryfight -- --class champion --fights 4
+//!     cargo run --release -p hunt --bin quarryfight -- --ambush --fights 1
 //!
 //! A row is a class played one way: `beginner` and `normal`
 //! (`hunt::duel::Level`), `plan` (as well as the plan can), and `heedless`
@@ -72,6 +73,11 @@ fn main() {
     let only = arg("--class").map(|n| n.to_lowercase());
     let line = args.iter().any(|a| a == "--line");
     let swapped = args.iter().any(|a| a == "--swapped");
+    let ambush = args.iter().any(|a| a == "--ambush");
+    if ambush && (line || swapped) {
+        eprintln!("The ambush has its own ground and formation. Omit --line and --swapped.");
+        std::process::exit(2);
+    }
     let players: [(&str, How); 4] = [
         (
             "beginner",
@@ -80,6 +86,7 @@ fn main() {
                 heedless: false,
                 line,
                 swapped,
+                ambush,
             },
         ),
         (
@@ -89,6 +96,7 @@ fn main() {
                 heedless: false,
                 line,
                 swapped,
+                ambush,
             },
         ),
         (
@@ -96,6 +104,7 @@ fn main() {
             How {
                 line,
                 swapped,
+                ambush,
                 ..How::default()
             },
         ),
@@ -106,6 +115,7 @@ fn main() {
                 heedless: true,
                 line,
                 swapped,
+                ambush,
             },
         ),
     ];
