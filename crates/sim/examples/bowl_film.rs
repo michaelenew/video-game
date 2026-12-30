@@ -288,30 +288,41 @@ fn shot(w: &World) -> Shot {
         // Return to the crew. Then look over the bow as the lure
         // itself draws back against the sky.
         3080..=3172 => aboard(33, [-55, 43, -32], [8, 30, 0]),
-        3173..=3247 => {
+        3173..=3219 => {
             let raised = mix(root, plate(quarry::PLATES - 1), 0.72);
             deck(26, [4., 3.9, -2.4], add(raised, [0., 2.5, 0.]))
         }
-        // Never cut on contact. Hold the rig, both lines and the
-        // striking plate as the fault opens beneath the descending tail.
-        3248..=3362 => {
-            // Start tight. Pull out with the spreading fault until the
-            // far ledge gives way, without losing the moving cart.
-            let k = arc(3257, 3335);
+        // Keep the raised tip in silhouette through the instant of contact.
+        // The first fracture should begin directly under the plate.
+        3220..=3297 => {
+            let k = arc(3240, 3288);
+            Shot {
+                id: 13,
+                eye: mix([-42., 207., 92.], [-39., 216., 91.], k),
+                at: mix([-75., 203., 62.], [-73., 188., 61.], k),
+            }
+        }
+        // Look down the unbroken contour of the plates below the falling
+        // shelves. Hold long enough for the opposite bank to give.
+        3298..=3362 => {
+            let k = arc(3298, 3362);
             shot(
-                13,
-                mix([-76., 197., 95.], [-54., 195., 96.], k),
-                mix([84., 47., 34.], [118., 76., 59.], k),
+                35,
+                mix([-56., 190., 52.], [-55., 183., 46.], k),
+                mix([77., 115., 29.], [86., 135., 36.], k),
             )
         }
+        // Hold the lower angle. The mast hides the second swing from above.
         3363..=3461 => aboard(14, [5, 42, -60], [4, 33, 0]),
-        // One line remains. Look across the rig to see where it leads,
-        // then over the rim into the gap the cart is being drawn across.
-        3462..=3579 => shot(
-            15,
-            mix(add(cart, [0., 2., 0.]), [-70., 184., 74.], 0.36),
-            mix([41., 38., 18.], [57., 50., 32.], arc(3462, 3579)),
-        ),
+        // Follow the remaining iron into the breach.
+        3462..=3579 => {
+            let k = arc(3462, 3579);
+            shot(
+                15,
+                mix([-75., 183., 87.], [-67., 177., 69.], k),
+                mix([66., 91., 23.], [81., 113., 17.], k),
+            )
+        }
         3580..=3699 => shot(
             34,
             mix(cart, [-52., 155., 48.], 0.29),
@@ -325,7 +336,8 @@ fn shot(w: &World) -> Shot {
             mix(cart, point(w.cart.at(sim::cart_shape::NOSE)), 0.67),
         ),
         3890..=3999 => shot(16, mix(cart, [-48., 177., 40.], 0.16), [18., 14., 10.]),
-        _ => aboard(17, [80, 100, -60], [14, 26, 10]),
+        // Across the deck, keep the descending paw and loaded pivot together.
+        _ => aboard(17, [26, 60, 95], [16, 33, 9]),
     }
 }
 
@@ -349,7 +361,8 @@ fn crossing_grove(eye: Point, at: Point) -> Option<usize> {
 // Bushes and turning crowns still need a moving review. For the fixed
 // trees, reject a tow shot whose centre crosses the bulk of a canopy.
 // Use actual root heights. A clear trunk alone misses the elevated lens.
-fn crossing_crown(eye: Point, aim: Point) -> Option<usize> {
+fn crossing_crown(eye: Point, aim: Point, include_groves: bool) -> Option<usize> {
+    use sim::underfall::{bowl, root};
     struct Crown {
         base: Point,
         height: f32,
@@ -358,7 +371,19 @@ fn crossing_crown(eye: Point, aim: Point) -> Option<usize> {
     static WOOD: std::sync::OnceLock<Vec<Crown>> = std::sync::OnceLock::new();
     let trees = WOOD.get_or_init(|| {
         let land = sim::atlas::underfall();
-        sim::underfall::bowl::TREES
+        // The giant and its four leaders rise from the buried shoulder,
+        // separate from the numbered grove trees. Height of the central
+        // crown matches the tree planted in game/src/bowl_trees.rs.
+        let (x, z) = root::AXIS;
+        let stems = bowl::leaders()
+            .map(|(x, z, r, _, h)| (x, z, r, h))
+            .chain([(x, z, bowl::GIRTH, 25500)])
+            .map(|(x, z, r, h)| Crown {
+                base: [x as f32, bowl::SHOULDER as f32, z as f32].map(|v| v / 100.),
+                height: h as f32 / 100.,
+                radius: r as f32 / 100.,
+            });
+        bowl::TREES
             .iter()
             .map(|&(x, z, h, r)| {
                 let mut p = V3::new(Fx::ratio(x, 100), Fx::from_int(500), Fx::ratio(z, 100));
@@ -369,24 +394,29 @@ fn crossing_crown(eye: Point, aim: Point) -> Option<usize> {
                     radius: r as f32 / 100.,
                 }
             })
+            .chain(stems)
             .collect()
     });
+    let first = if include_groves { 0 } else { bowl::TREES.len() };
     let (dx, dz) = (aim[0] - eye[0], aim[2] - eye[2]);
     let length2 = (dx * dx + dz * dz).max(1e-6);
-    trees.iter().position(|tree| {
-        let (x, z) = (tree.base[0] - eye[0], tree.base[2] - eye[2]);
-        let t = ((x * dx + z * dz) / length2).clamp(0., 1.);
-        let height = eye[1] + (aim[1] - eye[1]) * t - tree.base[1];
-        if !(0.0..=tree.height * 1.1).contains(&height) {
-            return false;
-        }
-        let radius = if height > tree.height * 0.36 {
-            tree.height * 0.40
-        } else {
-            tree.radius * 1.25
-        };
-        (x - t * dx).hypot(z - t * dz) < radius
-    })
+    trees[first..]
+        .iter()
+        .position(|tree| {
+            let (x, z) = (tree.base[0] - eye[0], tree.base[2] - eye[2]);
+            let t = ((x * dx + z * dz) / length2).clamp(0., 1.);
+            let height = eye[1] + (aim[1] - eye[1]) * t - tree.base[1];
+            if !(0.0..=tree.height * 1.1).contains(&height) {
+                return false;
+            }
+            let radius = if height > tree.height * 0.36 {
+                tree.height * 0.40
+            } else {
+                tree.radius * 1.25
+            };
+            (x - t * dx).hypot(z - t * dz) < radius
+        })
+        .map(|i| first + i)
 }
 
 fn main() -> Result<(), String> {
@@ -454,10 +484,7 @@ fn main() -> Result<(), String> {
         {
             return Err(format!("camera crosses tree {tree} at tick {frame}"));
         }
-        if !approaching
-            && frame >= 2572
-            && let Some(tree) = crossing_crown(eye, at)
-        {
+        if let Some(tree) = crossing_crown(eye, at, !approaching && frame >= 2572) {
             return Err(format!(
                 "camera crosses the crown or trunk of tree {tree} at tick {frame}"
             ));
