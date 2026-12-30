@@ -93,3 +93,33 @@ again. See whether the creature's behaviour helps people predict or respond to
 a change without revealing a table of outcomes. Watch attempts to offer a hand
 among overlapping equipment. Repeat from a new character in the native game
 and follow returning players before judging cultivation or high-level mastery.
+
+## Native perspectives · 2026-12-30
+
+Two fresh agents played c566e1a6c by keyboard and mouse on a silent 800 × 480
+software display. These were [preference studies](../operations/affinities.md).
+Neither was an isolated walk. The severe slowdown allowed extra thinking time,
+made traversal expensive and ruled out any judgment of normal timing and sound.
+
+**Freedom and improvisation.** Asked to bring a taste for free movement and
+unexpected uses of simple controls, the first player started in Hearth because
+a launch setting bypassed the title screen. Exclude this from Story evidence.
+They steered over a stall to reach a roof and fell through the awning. Seeing the
+companion apparently stand on the awning made the rule less plausible. They
+wanted to chain another jump toward the gatehouse. Inspect the difference
+between a surface that looks solid and one that supports the hunter.
+
+**Demanding opponents and cultivation.** A second player chose guest Story,
+skipped the opening and followed Maren's gesture to the wagon. The hand prompt
+drew them to the small creature. After accepting, they couldn't tell if it had
+joined them or fled. They tried several menus. A later glimpse of it following
+was a pleasant surprise. Test the greeting introduced in 575c2fefa without
+telling the next player what to expect. Also check the camera clipping into
+the slope on approach and the truncated Explore description on small displays.
+
+The same player left the route to watch a predator stay behind with its kill
+while the herd fled. They jumped at the warning, got hit, then rolled sideways
+and escaped damage. They stopped during that fight wanting to try the roll
+against a longer attack and find out if the creature could grow. This is evidence
+for experimentation and interest. It leaves the outcome, the climb, feeding,
+return visits, class mastery and sustained engagement open.
