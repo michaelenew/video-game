@@ -45,7 +45,7 @@ impl Plugin for CourseHudPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Records::load())
             .add_systems(Startup, setup)
-            .add_systems(Update, (update, disc, camp_prompt));
+            .add_systems(Update, (update, disc, camp_prompt.after(crate::tick_sim)));
     }
 }
 

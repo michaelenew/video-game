@@ -64,6 +64,11 @@ summaries off the HUD. See [guidance and tests](../../crates/game/src/camp/guida
 the reloaded roadside plate. The second can put both X actions within reach
 of the same spot.
 
+Schedule the prompt after the simulation tick. A native replay of the
+roadside pickup caught **Show the plate** over the start of the hunter’s
+thanks for one rendered frame. Check the exact frame of the handover and
+look for the gold diamond against sunlit grass.
+
 ## Keeping a hunter
 
 **Story** stays a guest run. Both guest and named Recruit play the recorded opening. Space skips to the pit. The Recruit wakes alone. Start again goes directly to gameplay and a saved graduate returns to camp. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that same solo Recruit. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.

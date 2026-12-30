@@ -105,8 +105,8 @@ pub(super) fn spawn(
     let rim = meshes.add(Torus::new(0.21, 0.30));
     let dot = meshes.add(Sphere::new(0.10));
     let bar = meshes.add(Cuboid::new(0.09, 0.46, 0.09));
-    let blue = super::glow(materials, [0.43, 0.88, 1.0], 1.8);
-    let gold = super::glow(materials, [1.0, 0.72, 0.17], 1.8);
+    let blue = super::glow(materials, [0.43, 0.88, 1.0], 8.0);
+    let gold = super::glow(materials, [1.0, 0.72, 0.17], 8.0);
     let yard = commands
         .spawn((Transform::default(), Visibility::Hidden))
         .with_children(|c| {
