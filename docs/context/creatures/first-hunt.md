@@ -96,6 +96,38 @@ whether a fresh player starts reserving a swing for the drop, especially
 on the shorter bite, and whether a raised frill ends the opportunity
 clearly. Keep the [animal whole](../engine/camera.md) through close passes.
 
+## Pressure after the first job
+
+Use the [first job damage targets](../intent/first-job.md) for class output.
+Tune the fight against the scaled attacks. A longer health bar alone let
+three aggressive melee pilots win more quickly than the evasive ones.
+They walked through the front of the charge before it launched. The new
+warning lasts 66 frames. Check that its head drop still reads in motion.
+Guard admits 55% damage. A rest lasts 105 frames and losing 15% of its
+health in one rest provokes a shake and answer. This puts pressure on a
+Blood Mage who stands still and heals through repeated swings.
+
+A staged graduation trial used a fresh solo arrival with the companion,
+walked to the hunter and crest, then timed from the first windup to the kill.
+It used the first-job settings through the Oven, including 0.4 times the
+quarry's size-based health. Compare the normal hunt pilot against a hunter
+who keeps walking until 4 m and taps every 18 frames in reach, aiming at
+the body. The latter uses left click, middle for the Elementalist and
+alternating hands for Dual Mage. No dodge. These are controlled probes.
+The comparison excludes the walk and cannot judge readability.
+
+| Class | Hunt pilot | Aggressive result |
+| --- | ---: | --- |
+| Champion | 25 s | 261 health left |
+| Shadow Reaver | 45 s | defeated |
+| Blood Mage | 37 s | defeated |
+| Elementalist | 29 s | 650 health left |
+| Dual Mage | 36 s | 169 health left |
+
+Watch the small hits in particular. A large number of ticks may obscure
+the value of a single input. Judge advancement in a live view as well as
+over an equal timed exchange.
+
 ## Ranged retry checks in Harrowgate
 
 A caster who returned straight after a loss could stand 14 m behind the
@@ -104,11 +136,10 @@ now turns at home to face the gate and resumes watching when it has settled.
 The [road test](../../../crates/sim/tests/first_hunt.rs) walks the longer
 route from safe camp. Time the hike and the combat response separately.
 The caster must cross the saddle within 20 seconds of defeat and provoke a
-fresh warning within 20 seconds of crossing, after reaching 14 m. In the
-pasture run that was 1,630 frames total, including the walk.
+fresh warning within 20 seconds of crossing, after reaching 14 m. Before the first-job pressure pass this was 1,630 frames including the walk.
 
 A [caster test](../../../crates/hunt/tests/first_hunt_caster.rs) stages a
-graduated Elementalist both fresh and after a deliberate loss. Committing
+graduated Elementalist both fresh and after a deliberate loss. Before the damage rescale, committing
 pillars too early on the retry landed only 433 of 950 damage in openings.
 Closing to 4 m from the body and planting on a visible recovery raised
 this to 552 on retry and 626 fresh. Only the pilot waits for the frill.

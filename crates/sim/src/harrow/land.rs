@@ -69,9 +69,9 @@ pub const OUTER: [(i32, i32); 19] = [
 pub const OUTER_HALF: i32 = 27000;
 const OUTER_UP: i32 = 200;
 
-/// **The road**, from the gate west and over the saddle, `(x, z, y, half)`.
-/// Its last forty metres run straight at the doors.
-pub const ROAD: [(i32, i32, i32, i32); 9] = [
+/// The raised bed of the old road runs out in the pasture. The live
+/// wheel tracks follow it to the crest, then skirt the grazing ground.
+const BED: [(i32, i32, i32, i32); 9] = [
     (-6200, -4400, FLOOR, 500),
     (-6200, 2400, FLOOR, 400),
     (-7000, 3800, FLOOR, 400),
@@ -82,6 +82,21 @@ pub const ROAD: [(i32, i32, i32, i32); 9] = [
     (-20000, 6200, 200, 600),
     (-23000, 6600, 0, 1000),
 ];
+
+/// The cart route in centimetres. Beyond the saddle, descend left
+/// and follow the bank to the wide shallows. Leave the herd a wide berth.
+pub const TO_WATER: [(i32, i32); 6] = [
+    (-18400, 7050),
+    (-18700, 8110),
+    (-19700, 9100),
+    (-21900, 9850),
+    (-23700, 10850),
+    (-24700, 11650),
+];
+
+pub fn road() -> impl Iterator<Item = (i32, i32)> {
+    BED[..7].iter().map(|&(x, z, ..)| (x, z)).chain(TO_WATER)
+}
 
 /// **The stream**, from the fall's foot out west under the trees: its bed,
 /// `(x, z, y, half)`, falling all the way. Water [`STREAM_DEPTH`] deep.
@@ -183,7 +198,7 @@ pub fn land() -> Land {
                 false,
                 None,
             ),
-            bed(&ROAD, true, None),
+            bed(&BED, true, None),
             bed(&SHORE, false, None),
             bed(&STREAM, false, Some(STREAM_DEPTH)),
             bed(&FALL, false, Some(FALL_DEPTH)),

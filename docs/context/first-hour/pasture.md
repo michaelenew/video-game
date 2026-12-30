@@ -16,7 +16,9 @@ The camp is a safe place to return to. Training and the hunt are both optional.
   watching from behind the hunter should be able to find the way without
   being told a bearing. Run past and there should be no flash of dialogue.
 - On the rise, look back to the wall, then down into the western meadow. Try
-  the high shoulder on one side of the track and the water on the other.
+  the high shoulder, or keep to the wheel tracks. They curve away from
+  the old raised bed and reach the shallows outside the herd's leash.
+  The short grass leading back from the water belongs to the herd.
   Look for a herd busy feeding before it sees you. The light follows the big
   one when it comes into view, even if you passed the hunter. It shrinks
   between twelve and eight metres and disappears at close quarters.

@@ -1172,3 +1172,29 @@ fn harrowgate_retreat_from_a_charge_back_to_the_outbound_hunter() {
     assert_eq!(w.players[0].health, health);
     assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
 }
+
+#[test]
+fn follow_the_wheel_tracks_to_water_without_taking_the_hunt() {
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    let (x, z) = homes::HARROW_HUNT_GATE;
+    stand(&mut w, x as f32, z as f32);
+    for (x, z) in sim::harrow::land::TO_WATER {
+        let goal = V3::new(Fx::ratio(x, 100), Fx::ZERO, Fx::ratio(z, 100));
+        for _ in 0..600 {
+            let d = goal.sub(w.players[0].pos.add(w.map_origin()));
+            if d.flat_len() < Fx::ratio(3, 2) {
+                break;
+            }
+            let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+            w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
+            let herd = animal(&w).expect("watch the herd from the road");
+            assert_ne!(herd.act, 3);
+            assert!(herd.pos().sub(w.players[0].pos).flat_len() > sim::tuning::first_hunt_leash());
+        }
+        assert!(
+            goal.sub(w.players[0].pos.add(w.map_origin())).flat_len() < Fx::ratio(3, 2),
+            "blocked before {goal:?}"
+        );
+    }
+}
