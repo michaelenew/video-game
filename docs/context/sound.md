@@ -105,7 +105,38 @@ travel volume adjustment. Peak before the soft limiter can exceed 1. Measure the
 result too. The offline camera pan approximates the spatial sink and omits the continuous
 waterfall and dialogue. Live frame batching can change the twelve-start budget.
 
-## Opening review • 2026-12-30 • camera a4d12fff4 and 4,298-tick take
+## Listening for the crew's choices • 2026-12-30 • e059b1a19
+
+Follow [the recorded opening](first-hour/intro-scene.md). What did the crew
+do before the jolt? Which line gave? Which one still pulled? Listen without
+the picture, then watch without captions. Check the small choices in the
+pause before the next blow. Reject any new effect that masks the answer.
+
+- Compare the 4,088-tick bowl replay ending `faf038a038199802` with the
+  [unsecured control](../../crates/sim/examples/no_lash.rs), same camera.
+  The Recruit's clasp at 1845 is missing in the control. On the turn at
+  2471 the mast still takes the others' weight. Listen for a heel scraping
+  over wood and the off-deck landing at 2495. The test for a violent pull
+  uses deck velocity at the rider's feet, which includes rotation.
+- The attack breaks the roof at 3266. One rope parts at 3411. The other
+  feeds over the bank, runs out at 3946, and the last skid leaves at 3968.
+  Listen for the mounted drum stopping, then the shorter rasp of dirt,
+  then clear air over the deck. The previous recording left a much longer
+  pause between these events.
+- [The Bear](../design/kits/champion.md) should read as a larger motion of
+  the Champion's own hammer. Breath gathers during the real startup. The
+  sweep fills its last seven ticks. At 4052 the weapon swings at the hands
+  and the air moves at the projected paw. Impacts on bodies remain separate.
+  In a miss or an airborne cast the paw must never announce a successful hit.
+  Test with `bear_gathers_through_startup_and_exhales_at_the_paw_once`.
+
+Stereo renders matched both checksums. Secured and loose (`c72e5bbc1c102e9d`)
+gave 1,079 and 1,081 starts respectively, −19.8 and −19.7 LUFS, both −1.4 dB
+true peak with no dropped starts per tick. The extra skid is audible in mono.
+The drum masks the landing. The Bear reaches past the hammer in stereo, but
+its identity still needs the pose. Check in motion with environmental audio.
+
+## Prior review • 2026-12-30 • camera a4d12fff4 and 4,298-tick take
 
 The earlier 4,088-tick bowl recording obscured the order of events. The break
 read as one explosion and the release as a metallic clang. Auditioning the
@@ -139,7 +170,7 @@ cuts through and the last wind no longer pumps rhythmically. Some closely spaced
 wood and earth attacks still sound alike in mono. Listen for that confusion in
 motion and recheck against the waterfall in live play before sign-off.
 
-## Earlier baseline • 895 + 4088 ticks
+## Earlier baseline • roof before back • 895 + 4088 ticks
 
 Compared the old film and revoiced old inputs in pairs. Auditioned the new recordings
 and the isolated break. Replaced the horn-like wind-up, shortened the metallic ring,

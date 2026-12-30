@@ -17,6 +17,10 @@ pub enum Kind {
     Rig,
     Rush,
     Lash,
+    Belt,
+    Slip,
+    RearBear { ticks: u16, swing: u16 },
+    Paw,
     Launch,
     Catch,
     Taut,
@@ -168,7 +172,7 @@ impl Foley {
         use Kind::*;
         let load = self.load.clamp(0., 1.);
         let length = match self.kind {
-            Load { ticks, .. } => frames(ticks),
+            Load { ticks, .. } | RearBear { ticks, .. } => frames(ticks),
             Rustle => 0.34,
             Boot => 0.24,
             Runners | Gravel => 0.36,
@@ -299,6 +303,71 @@ impl Foley {
                 b.burst(0.16, [66., 87. * tone * 1.8], 0.54, 0.62, 0.74);
                 b.scatter([0.18, 1.], 23, 148., 0.6);
                 0.056 + 0.17 * load
+            }
+            RearBear { ticks, swing } => {
+                // A single breath gathers behind the hammer. Rough
+                // air through a broad throat, no extra pitched call.
+                let gather = frames(ticks.saturating_sub(swing));
+                let fall = length - gather;
+                b.burst(0., [88., 331.], gather * 0.69, 0.061, 0.58);
+                b.burst(0., [420., 1830.], gather * 0.41, 0.059, 0.24);
+                let mut low = Resonator::new(276. * tone, 3.2);
+                let mut throat = Resonator::new(690. * tone, 4.1);
+                let mut cycle = 0.;
+                let mut hz = 51.;
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let t = i as f32 / RATE as f32;
+                    let u = (t / gather.max(0.001)).min(1.);
+                    cycle += hz / RATE as f32;
+                    if cycle >= 1. {
+                        cycle -= 1.;
+                        hz = (41. + u * 24.) * (1. + 0.23 * b.rng.sample());
+                    }
+                    let air =
+                        (1. + 0.78 * (cycle * std::f32::consts::TAU).sin()) * b.noise.sample();
+                    let gain =
+                        rise(t, gather * 0.74) * (-((t - gather * 0.81).max(0.)) / 0.071).exp();
+                    *x += (low.tick(air) + throat.tick(air) * 0.46) * gain * 7.2;
+                }
+                b.burst(gather, [133., 776.], fall * 0.81, 0.073, 1.16);
+                0.38
+            }
+            Paw => {
+                // Air pressed out under the paw. A body struck by the
+                // foreleg adds its own contact, a miss gets no hit.
+                b.burst(0., [36., 158.], 0.018, 0.117, 1.24);
+                b.burst(0., [148., 553.], 0.022, 0.068, 0.86);
+                b.burst(0.049, [262., 1360.], 0.061, 0.108, 0.28);
+                let mut t = 0.012;
+                while t < 0.32 {
+                    let hz = (93. - 106. * t) * tone;
+                    let a = 1. - t / 0.32;
+                    b.ring(t, hz, 0.021, 0.19 * a);
+                    b.burst(t, [169., 571.], 0.002, 0.009, 0.64 * a);
+                    t += (0.013 + 0.008 * b.unit()) * (1. + t * 1.65);
+                }
+                0.57
+            }
+            Belt => {
+                // A stretched weave arrests on the post. Hardware
+                // shifts once under the tug. Keep it close and short.
+                b.burst(0.017, [470., 2420.], 0.045, 0.022, 0.85);
+                b.scatter([0.02, 0.064], 17, 1380., 0.29);
+                b.ring(0.078, 172. * tone, 0.029, 0.39);
+                b.burst(0.075, [110., 675.], 0.003, 0.034, 0.88);
+                b.ring(0.097, 765. * tone, 0.008, 0.13);
+                b.burst(0.119, [640., 3140.], 0.001, 0.008, 0.42);
+                0.21 + 0.09 * load
+            }
+            Slip => {
+                // A heel skates along a board, the other foot clips
+                // the rail. Cloth trails off into air beyond the cart.
+                b.burst(0.018, [310., 1880.], 0.086, 0.048, 0.82);
+                b.scatter([0.028, 0.153], 29, 1170., 0.47);
+                b.ring(0.161, 149. * tone, 0.034, 0.44);
+                b.burst(0.16, [80., 482.], 0.008, 0.062, 0.87);
+                b.burst(0.136, [264., 2700.], 0.082, 0.071, 0.53);
+                0.47
             }
             Lash => {
                 // Belt through the eye, a catch and a last short tug.
@@ -577,6 +646,13 @@ mod tests {
             Kind::Part,
             Kind::Rush,
             Kind::Catch,
+            Kind::Belt,
+            Kind::Slip,
+            Kind::Paw,
+            Kind::RearBear {
+                ticks: 33,
+                swing: 9,
+            },
             Kind::Payout,
             Kind::EndStop,
             Kind::SkidOff,

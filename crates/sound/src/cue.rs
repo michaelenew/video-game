@@ -319,16 +319,27 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             && let Some(kind) = now.action.attack_kind()
         {
             let m = sim::moves::get(now.class, kind);
-            let (weight, _) = blow(now.class, kind);
-            out.push(
+            // The Champion draws breath with the apparition. The
+            // ordinary hammer swing still comes from the hands.
+            let warning = if now.class == Class::Champion && kind == sim::moves::champion::BEAR {
+                foley(
+                    Kind::RearBear {
+                        ticks: m.startup.max(1),
+                        swing: sim::tuning::bear_swing().max(1),
+                    },
+                    after.frame,
+                    1.,
+                )
+            } else {
+                let (weight, _) = blow(now.class, kind);
                 Patch::Whoosh(Whoosh {
                     frames: m.startup.max(3),
                     size: FIGHTER,
                     rising: true,
                     weight,
-                }),
-                chest(now),
-            );
+                })
+            };
+            out.push(warning, chest(now));
         }
         // The swing itself.
         if matches!(now.action, Action::Active { .. })
@@ -909,12 +920,12 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 frames: 24,
                 size: 3.5,
             }),
-            // The Champion's Bear: the heaviest thing a fighter's blow sounds
-            // like, the paw coming down.
-            EffectKind::Bear => Patch::Rumble(Rumble {
-                frames: 30,
-                size: 4.5,
-            }),
+            // The foreleg sweeps the air at the real projected reach,
+            // including in the air. Actual hit sounds stay independent.
+            EffectKind::Bear => {
+                out.push(foley(Kind::Paw, after.frame, 1.), e.home);
+                continue;
+            }
             // The Dual mage's Twin lance: both forces at once -- the deep
             // one under it and the bright one tearing out over it. Two cues,
             // the only effect that needs both to be itself.
@@ -1279,6 +1290,51 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
     }
 }
 
+// The mast takes a single load even when several belts catch.
+// A rider off the line can lose footing on the very same jolt.
+// Measure at the rider's station, as World::carry_on_cart does.
+fn riders(before: &World, after: &World, out: &mut Cues) {
+    let mut held = Fx::ZERO;
+    let mut slipped = None;
+    let threshold = sim::tuning::cart_throw_jerk();
+    for (i, was) in before.players.iter().enumerate() {
+        if !before.is_present(i)
+            || !was.grounded
+            || was.aboard()
+            || was.health <= 0
+            || !before.cart.under_foot(was)
+        {
+            continue;
+        }
+        let at = before.cart.local(was.pos);
+        let jerk = sim::math::wide_flat_len(
+            after
+                .cart
+                .deck_velocity(at)
+                .sub(before.cart.deck_velocity(at)),
+        );
+        if jerk <= threshold {
+            continue;
+        }
+        if after.cart.lashed & before.cart.lashed & (1 << i) != 0 {
+            held = held.max(jerk);
+        } else if !after.players[i].grounded && after.players[i].vel.y > Fx::ZERO {
+            slipped = Some(was.pos);
+        }
+    }
+    if held > Fx::ZERO {
+        let load =
+            (held.to_f32_for_render() / threshold.to_f32_for_render().max(0.01) - 1.).clamp(0., 1.);
+        out.push(
+            foley(Kind::Belt, after.frame, load),
+            after.cart.at(sim::cart_shape::MAST),
+        );
+    }
+    if let Some(at) = slipped {
+        out.push(foley(Kind::Slip, after.frame, 1.), at);
+    }
+}
+
 fn cart_motion(before: &World, after: &World, out: &mut Cues) {
     let c = &after.cart;
     if !c.there {
@@ -1288,6 +1344,9 @@ fn cart_motion(before: &World, after: &World, out: &mut Cues) {
     let pace = c.vel.flat_len().to_f32_for_render();
     // The floor can carry the sled down without imparting velocity.
     let drop = before.cart.pos.y.sub(c.pos.y).to_f32_for_render() * sim::TICK_HZ as f32;
+    if before.cart.there {
+        riders(before, after, out);
+    }
     let secured = c.lashed & !before.cart.lashed;
     if secured != 0 {
         out.push(
@@ -1915,6 +1974,49 @@ mod tests {
     }
 
     #[test]
+    fn a_hard_jerk_catches_a_belt_or_sweeps_unsecured_feet() {
+        let mut a = sim::scene::column::world();
+        a.players[0].grounded = true;
+        a.players[0].pos = a
+            .cart
+            .at(V3::new(Fx::ZERO, sim::cart_shape::DECK, Fx::ZERO));
+        a.cart.lashed = 1;
+        let mut b = a.clone();
+        let mut out = Cues::default();
+        riders(&a, &b, &mut out);
+        assert!(out.is_empty());
+        b.cart.vel.x = a
+            .cart
+            .vel
+            .x
+            .add(sim::tuning::cart_throw_jerk())
+            .add(Fx::ONE);
+        riders(&a, &b, &mut out);
+        assert!(has(
+            &out,
+            |p| matches!(p,Patch::Foley(f) if f.kind==Kind::Belt)
+        ));
+        assert!(!has(
+            &out,
+            |p| matches!(p,Patch::Foley(f) if f.kind==Kind::Slip)
+        ));
+        out.clear();
+        a.cart.lashed = 0;
+        b.cart.lashed = 0;
+        b.players[0].grounded = false;
+        b.players[0].vel.y = sim::tuning::cart_throw_up();
+        riders(&a, &b, &mut out);
+        assert!(has(
+            &out,
+            |p| matches!(p,Patch::Foley(f) if f.kind==Kind::Slip)
+        ));
+        assert!(!has(
+            &out,
+            |p| matches!(p,Patch::Foley(f) if f.kind==Kind::Belt)
+        ));
+    }
+
+    #[test]
     fn loaded_line_pays_out_then_meets_its_stop_once() {
         let mut w = sim::scene::column::world();
         let end = sim::tuning::cart_line_end();
@@ -2044,6 +2146,52 @@ mod tests {
 
     fn has(c: &Cues, f: impl Fn(&Patch) -> bool) -> bool {
         c.iter().any(|cue| f(&cue.patch))
+    }
+
+    #[test]
+    fn bear_gathers_through_startup_and_exhales_at_the_paw_once() {
+        let mut w = World::with_classes([Class::Champion; 2]);
+        let mut button = Input::aimed(0, 0).travelling(sim::input::Travel::ABILITY);
+        let ticks = sim::moves::get(Class::Champion, sim::moves::champion::BEAR).startup;
+        let mut events = vec![];
+        for _ in 0..ticks + 15 {
+            let c = step(&mut w, [button, Input::default()]);
+            button = Input::aimed(0, 0);
+            for cue in c.iter() {
+                let Patch::Foley(f) = cue.patch else {
+                    continue;
+                };
+                match f.kind {
+                    Kind::RearBear {
+                        ticks: duration,
+                        swing,
+                    } => {
+                        assert_eq!(duration, ticks);
+                        assert_eq!(swing, sim::tuning::bear_swing().max(1));
+                        assert_eq!(
+                            f.render().len(),
+                            crate::synth::samples(crate::synth::frames(ticks))
+                        );
+                        events.push("breath");
+                    }
+                    Kind::Paw => {
+                        let bear = w
+                            .effects
+                            .iter()
+                            .flatten()
+                            .find(|e| e.kind == EffectKind::Bear)
+                            .unwrap();
+                        assert_eq!(
+                            cue.at,
+                            [bear.home.x, bear.home.y, bear.home.z].map(Fx::to_f32_for_render)
+                        );
+                        events.push("paw");
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(events, ["breath", "paw"]);
     }
 
     #[test]
