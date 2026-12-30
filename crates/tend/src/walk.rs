@@ -72,6 +72,7 @@ pub enum Side {
 /// A change of mood, for whoever tells it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Word {
+    Nuzzles,
     TucksIn,
     Relaxes,
     /// Behind cover (of this stuff), or with none, well back: how far from you.
@@ -87,6 +88,7 @@ pub enum Word {
 impl Word {
     pub fn say(&self) -> String {
         match *self {
+            Word::Nuzzles => "the little creature nestles against your palm".to_string(),
             Word::TucksIn => "the morph tucks in close behind you".to_string(),
             Word::Relaxes => "the morph relaxes".to_string(),
             Word::ComesOut => "the morph comes out".to_string(),
@@ -156,6 +158,8 @@ pub struct Walker {
     /// Gone to sniff something: where, and until when.
     wander: Option<(V3, u32)>,
     wandered: u32,
+    /// Frame of the offer and the original waiting place.
+    greeting: Option<(u32, V3)>,
     /// Which way round it last went, so that it keeps to it rather than
     /// dither in front of a rock: `-1` or `1` (nought, not yet).
     round: i32,
@@ -335,11 +339,24 @@ impl Walker {
             let by = self.origin.sub(o);
             self.at = self.at.add(by);
             self.spot = self.spot.add(by);
+            if let Some((_, at)) = self.greeting.as_mut() {
+                *at = at.add(by);
+            }
             if let Some((p, _)) = self.wander.as_mut() {
                 *p = p.add(by);
             }
             self.origin = o;
         }
+    }
+
+    pub(crate) fn greet(&mut self) {
+        self.greeting = Some((self.last, self.at));
+    }
+
+    /// Seconds from the hand offer, shared by the drawn arm and floating body.
+    pub fn greeting(&self) -> Option<f32> {
+        self.greeting
+            .map(|(start, _)| (self.last - start) as f32 / sim::TICK_HZ as f32)
     }
 
     /// Find somewhere to hide from `from`, and go there.
@@ -571,6 +588,44 @@ impl Walker {
         let near = t::morph_follow().add(body.radius);
         let ahead = toward(V3::ZERO, p.facing, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
         let right = V3::new(ahead.z.neg(), Fx::ZERO, ahead.x);
+        // From the wagon to the open left hand, then out to that side
+        // where the hunter can see it follow. A hunt always takes priority.
+        if let Some((start, from)) = self.greeting {
+            let age = w.frame - start;
+            let touch = sim::TICK_HZ * 3 / 4;
+            let release = sim::TICK_HZ * 3 / 2;
+            if age < release + sim::TICK_HZ
+                && !lost
+                && self.mood != Mood::Hiding
+                && p.health > 0
+                && matches!(p.action, sim::state::Action::Free)
+                && w.morphs[seat].meals == 0
+                && p.class == sim::Class::Recruit
+            {
+                let ease = |n: u32, length: u32| {
+                    let t = Fx::ratio(n.min(length) as i32, length as i32);
+                    t.mul(t).mul(Fx::from_int(3).sub(t.add(t)))
+                };
+                let palm = me
+                    .sub(right.scale(Fx::ratio(8, 10)))
+                    .add(ahead.scale(Fx::ratio(4, 10)));
+                let side = me.sub(right.scale(near));
+                self.at = from.add(palm.sub(from).scale(ease(age, touch))).add(
+                    side.sub(palm)
+                        .scale(ease(age.saturating_sub(release), sim::TICK_HZ)),
+                );
+                let to = me.sub(self.at);
+                self.facing = atan2_turns(to.z, to.x);
+                self.going = age < touch || age > release;
+                self.urge = if self.going { Fx::ONE } else { Fx::ZERO };
+                return if age >= touch && age - touch < frames as u32 {
+                    Some(Word::Nuzzles)
+                } else {
+                    word
+                };
+            }
+            self.greeting = None;
+        }
         // **Its side of you is the one it is on**: the camera is behind you,
         // so behind is the one place a big body hides you.
         let side = if flat(self.at.sub(me)).dot(right).raw() < 0 {

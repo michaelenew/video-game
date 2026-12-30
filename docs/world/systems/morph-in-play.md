@@ -1,4 +1,13 @@
-# Morph in Play: from the start, no egg, one clear step a feeding
+# Meeting the morph in Story
+
+The first question is whether the creature chose to come with you. Let a player answer by watching it. The optional unformed creature waits in the wreck until the Recruit offers a hand. It rises from that spot, rubs its cheek against the open left hand and floats out beside the hunter. Leave the player free to move. Combat takes priority and a hunt can interrupt the greeting. It hides and later comes out again. A camp return or a standalone trial must never replay the greeting.
+
+Keep this legible with the sound off and the ordinary camera, including after taking gear at the wagon. Ask a fresh player what they think happened and what they want to do next. Check the approach, contact, following, first threat and return. A prompt disappearing alone told a player they might have scared it away. Do not add an ownership banner or pet statistics.
+
+The shared walker in `crates/tend/src/walk.rs` drives the handoff. `crates/game/src/keep.rs` uses the solved hand position. Story prose follows that same walker. Only standalone diagnostics measure hunter combat. Exercise the offer and an interrupted greeting with `cargo test -p tend --test offer`. See [first hour](../../context/first-hour.md) for the active route and [design intent](../../design/intent.md) for why voluntary cultivation matters.
+
+## Earlier standalone prototype and design history
+
 
 **STATE: BUILT 2026-12-28 on branch `claude/world-systems-morph` (not merged).** What was built, against the plan below:
 Play turns `--morph` on (`front.rs`); the morph wakes as a young gnawer (`MorphSeat::wake`, `of` = gnawers) at heel with no

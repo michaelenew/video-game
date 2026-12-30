@@ -141,6 +141,23 @@ impl Session {
                 .thing_seen(name, m(at.x.add(o.x)), m(at.z.add(o.z)))
     }
 
+    /// What a hunter can see in Story. Keep the measured readout in the lab.
+    fn companion(p: &Play) -> &'static str {
+        match p.walker.greeting() {
+            Some(t) if t < 0.75 => "The little creature rises toward your hand.",
+            Some(t) if t < 1.5 => "The little creature rubs its cheek against your palm.",
+            Some(_) => "It floats out beside you, looking up.",
+            None => match p.walker.mood {
+                Mood::Hiding if p.walker.covered => "The little creature ducks behind cover.",
+                Mood::Hiding => "The little creature hangs back, low.",
+                Mood::Caution => "The little creature stays low, watching.",
+                Mood::Wary => "The little creature tucks in behind you.",
+                Mood::Safe if p.walker.wandering() => "The little creature noses around nearby.",
+                Mood::Safe => "The little creature follows.",
+            },
+        }
+    }
+
     /// `bag`, `feed <n>`, `morph`.
     pub(crate) fn morph_cmd(&mut self, cmd: &str, args: &[&str]) -> String {
         let Some(p) = self.morph.as_mut() else {
@@ -151,6 +168,7 @@ impl Session {
         }
         match cmd {
             "bag" => p.bag_text(&self.w),
+            "morph" if self.camp.is_some() => Self::companion(p).into(),
             "morph" => p.morph_text(&self.w),
             _ => {
                 let mut walked = String::new();
@@ -450,8 +468,11 @@ impl Session {
         out.extend(seen.into_iter().map(|s| s.1));
         if free {
             if self.camp.is_some() {
-                out.push_str("\nThe little creature follows.");
-                if seat.carried() > 0
+                out.push('\n');
+                out.push_str(Self::companion(p));
+                if p.walker.greeting().is_none()
+                    && !p.walker.low()
+                    && seat.carried() > 0
                     && seat.ask().is_ok()
                     && tend::flat(p.at, me) <= t::morph_reach()
                 {

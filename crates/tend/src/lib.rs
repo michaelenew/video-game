@@ -493,7 +493,9 @@ impl Kept {
                 // It starts beside its player, a little behind.
                 let me = w.players[self.seat];
                 let back = V3::new(me.facing.x, Fx::ZERO, me.facing.z).normalized();
-                let at = if !before.morphs[self.seat].has && before.can_befriend(self.seat) {
+                let offered = before.can_befriend(self.seat)
+                    && w.morphs[self.seat].morph.of == Morph::UNFORMED;
+                let at = if offered {
                     self.home
                 } else {
                     me.pos.sub(back.scale(Fx::from_int(2)))
@@ -501,6 +503,9 @@ impl Kept {
                 self.at = at;
                 self.walker
                     .place(if arrived { w } else { before }, at, me.facing);
+                if offered {
+                    self.walker.greet();
+                }
             }
             let body = self.body(w);
             let lying = self.ground.iter().map(|(_, at)| *at);
@@ -630,7 +635,7 @@ impl Kept {
             format!("; leaning {} ({n} parts eaten)", species_name(s))
         });
         format!(
-            "morph: {} {}, {} meals, grown {}%{more}{}{}{lean}; hunger {} of {}; refused {} times; {} blows struck; {} s fought",
+            "morph: {} {}, {} meals, grown {}%{more}{}{}{lean}; hunger {} of {}; refused {} times; hunter combat; {} blows struck; {} s fought",
             s.morph.stage(),
             if s.morph.of == Morph::UNFORMED {
                 "formless".to_string()

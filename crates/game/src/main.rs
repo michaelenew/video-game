@@ -10592,6 +10592,7 @@ fn apply_poses(
             }
         }
         let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
+        let pose = keep::offer_hand(&sim, owner, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
     for (owner, skin) in skins.iter().enumerate() {

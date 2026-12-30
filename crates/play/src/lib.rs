@@ -1929,7 +1929,7 @@ impl Session {
                 );
                 self.settle("time", 1, evs.first(), None);
                 if self.w.morphs[0].has {
-                    "It bobs up to your palm and follows you.".into()
+                    "You hold out your hand. It leaves the wagon.".into()
                 } else {
                     "It stays by the wagon.".into()
                 }
