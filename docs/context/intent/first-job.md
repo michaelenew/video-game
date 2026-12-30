@@ -15,6 +15,13 @@ complexity and damage. Preserve movement, readable contact and real choices.
 Rescale the floor encounters with the Recruit. The owner found the first fight
 mostly fair. Preserve that experience as the benchmark.
 
+**Damage targets.** Aim for mid-single digits unarmed and teens with the
+Recruit hammer on ordinary unguarded hits. Each starting class should sustain
+roughly twice the armed Recruit’s damage per second. Measure over equal time
+against the same defence, counting recovery and setup. Report per-hit numbers
+separately from throughput. Check real hunts too, where reach and the timing of
+openings affect what connects.
+
 At advancement, give the player their class's core actions and a clear increase
 in effectiveness. A former hammer user should feel stronger even when choosing
 a fast class. The owner went from hundreds with a hammer to single digits as
