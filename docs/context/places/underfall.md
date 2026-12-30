@@ -98,6 +98,12 @@ Recruit using a salvaged weapon. Balance the latter through its species
 tuning and generated Underfall kinds through `UnderfallHealthShare`. The
 first hunt has a separate tuning knob.
 
+When moving a den, check that the hunter can fight on its new ground.
+[Contact tests](../../../crates/sim/tests/bred_abilities.rs) hold the animal
+as soon as it wakes. An attack during setup can stun the fighter and swallow
+the first click. Pair those checks with the live walk above so the contact
+fixture says nothing about how safe the route is.
+
 At 1,840 Brackenmaw health, a scripted Recruit in a direct hunt closed
 and tapped the maul for 38 seconds before winning with 403 HP. Rolling
 sideways on startup and waiting for openings took 28 seconds and left

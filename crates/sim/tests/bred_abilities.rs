@@ -9,7 +9,7 @@
 //! the ability and not a fight.
 
 use sim::aim;
-use sim::breed::world::{self, Live};
+use sim::breed::world;
 use sim::class::{Class, Ghost, Mechanic, Met, Shield};
 use sim::effects::{Effect, EffectKind};
 use sim::fixed::Fx;
@@ -35,12 +35,20 @@ fn the_hunter_is_the_body_these_tests_say() {
 
 fn rig(class: Class, kind: usize) -> World {
     let mut w = World::bred_hunt([class; 2], kind, 12);
+    // The den can move when the basin changes. Hold from wake-up, not
+    // only from the first button. A charge during setup used to put the
+    // fighter in hitstun just as the one-frame input arrived.
     for _ in 0..90 {
-        w.advance([Input::default(); 2]);
+        step(&mut w, kind, 0, 0);
     }
-    assert!(
-        w.bred.live.iter().any(Live::alive),
-        "kind {kind} did not wake"
+    let slot = w.bred.slot_of(kind).expect("the test animal woke up");
+    assert!(w.bred.live[slot].alive());
+    let p = &w.players[0];
+    assert_eq!(p.health, p.full_health(), "the animal struck during setup");
+    assert_eq!(
+        p.action,
+        sim::state::Action::Free,
+        "the first press must be possible"
     );
     w.players[1].health = 0;
     w
@@ -215,7 +223,10 @@ fn the_dual_mages_strikes_on_a_bred_creature_fill_her_bars() {
             step(&mut w, HUNTER, if frames == 0 { bits } else { 0 }, pitch);
             frames += 1;
         }
-        assert!(hp(&w, HUNTER) < before, "the strike missed");
+        assert!(
+            hp(&w, HUNTER) < before,
+            "the strike missed, dark hand = {dark_hand}"
+        );
         let now = bars(&w);
         let (own, other) = if dark_hand {
             ((was.0, now.0), (was.1, now.1))
