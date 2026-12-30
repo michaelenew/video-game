@@ -4,7 +4,7 @@ Use this diagnostic when a host can open a terminal but cannot restrict a fresh 
 
 ## Reserve and run
 
-Build release `play` from the revision under review. Record the revision and any local differences with the results. Use an idle checkout. The pins in `rig/slot-start` are shared across rounds even with different log directories. Keep the checkout, executable and pins fixed through collection.
+Build release `play` from the revision under review. Record the revision and any local differences with the results. Use an idle checkout. The reservation tool creates a slot-start directory inside `rig`. Its pins are shared across rounds even with different log directories. Keep the checkout, executable and pins fixed through collection.
 
 From the repository root, choose a fresh output directory and an absolute executable path. For example, to test the Recruit with the optional creature at the wreck, run
 
