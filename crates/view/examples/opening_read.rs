@@ -95,6 +95,9 @@ fn main() -> Result<(), String> {
     let mut flung = false;
     let mut left_deck = false;
     let mut elevated = false;
+    let (mut offered, mut sighted, mut together) = (0, 0, 0);
+    let mut visible_tip = false;
+    let mut approached = false;
     let mut hidden = 0;
     let mut exposed = 0;
     let mut lost = 0;
@@ -134,7 +137,12 @@ fn main() -> Result<(), String> {
         let old = Tail::of(&before.bred.live[0]);
         let pieces = quarry::pieces(live);
         let above = |p: &quarry::Piece| p.at.y > live.pos().y;
-        let visible = pieces.iter().any(|p| above(p) && view(p.at));
+        let tip = pieces[quarry::PLATES - 1];
+        let end = tip.at.add(tip.along.scale(tip.long));
+        let showing = tail.doing() == Doing::Lure
+            || (tail.doing() == Doing::Burst && tail.frame() < sim::tuning::quarry_warns());
+        let presented = showing && end.y > terrain.relief_at(V3::new(end.x, live.pos().y, end.z));
+        let visible = !showing && pieces.iter().any(|p| above(p) && view(p.at));
         let mut note = |yes: bool, line: String| {
             let line = format!("{t:05.2}s  {line}");
             if yes {
@@ -305,7 +313,34 @@ fn main() -> Result<(), String> {
         if old.doing() == Doing::Sweep && tail.doing() != Doing::Sweep {
             note(true,format!("As the sweep ends, your health is {}.",you.health));
         }
-        if pieces.iter().any(above) {
+        // The lure can clear the surface while its plate centre is buried.
+        // Judge the endpoint. Do not identify the predator before it emerges.
+        let seen_tip = presented && view(end);
+        if presented && tail.doing() == Doing::Lure {
+            offered += 1;
+            sighted += u32::from(seen_tip);
+            let (i, hunter) = w.players.iter().enumerate().min_by_key(|(_, p)| {
+                wide_flat_dist(p.pos, end)
+            }).unwrap();
+            let gap = wide_flat_dist(hunter.pos, end).to_f32_for_render();
+            let both = seen_tip && view(hunter.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)));
+            together += u32::from(both);
+            if both && !approached && gap < 6. {
+                approached = true;
+                note(true, format!("{} is {gap:.1} m from the small shape.", NAMES[i]));
+            }
+        }
+        if seen_tip && !visible_tip {
+            note(true, "A small plated shape shows above the turf.".into());
+        } else if !seen_tip && visible_tip {
+            note(true, if !presented && view(end.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO))) {
+                "The small shape slips below the surface.".into()
+            } else {
+                "The small shape is out of view.".into()
+            });
+        }
+        visible_tip = seen_tip;
+        if !showing && pieces.iter().any(above) {
             exposed += 1;
             if !visible {
                 hidden += 1;
@@ -624,6 +659,11 @@ fn main() -> Result<(), String> {
                 starts_by[i], swings_by[i]
             );
         }
+    }
+    if offered > 0 {
+        println!(
+            "Visible bait endpoint in {sighted}/{offered} offered ticks, nearest hunter framed with it in {together}."
+        );
     }
     if let Some((t, count, damage)) = before_vise {
         println!("Before the Vise input at {t:.2}s: {count} tail health drops totalling {damage}.");
