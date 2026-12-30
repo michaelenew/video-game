@@ -63,6 +63,8 @@ impl Cue {
                 | Kind::Crown
                 | Kind::Ridge => falloff(distance * 0.18),
                 Kind::Clash
+                | Kind::Roll { .. }
+                | Kind::Vise
                 | Kind::Part
                 | Kind::Slam
                 | Kind::Launch
@@ -293,6 +295,19 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         );
     }
 
+    let crowded = after.cart.there
+        && after
+            .players
+            .iter()
+            .filter(|p| {
+                p.health > 0
+                    && p.grounded
+                    && p.vel.flat_len().to_f32_for_render() > 1.5
+                    && !p.aboard()
+            })
+            .take(4)
+            .count()
+            == 4;
     for i in 0..sim::state::MAX_PLAYERS {
         let (was, now) = (&before.players[i], &after.players[i]);
         if was.health <= 0 {
@@ -405,12 +420,15 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         if now.grounded && was.grounded && speed > 1.5 && !now.aboard() {
             let period = (90.0 / speed.max(2.0)).clamp(9.0, 24.0) as u32;
             if pasture {
-                let stride = period.max(15) + (i % 3) as u32;
+                let stride = period.max(16) + (i % 3) as u32;
                 let offset = after.frame.wrapping_add(7 * i as u32);
                 if offset % stride == 0
-                    && (after.cart.hauling == 0 || (offset / stride + i as u32) % 3 == 0)
+                    && (!crowded || (after.frame / sim::TICK_HZ + i as u32) % 4 == 0)
                 {
-                    out.push(foley(Kind::Boot, seed, speed / 13.), now.pos);
+                    out.push(
+                        foley(Kind::Boot, seed, speed / if crowded { 24. } else { 13. }),
+                        now.pos,
+                    );
                 }
             } else if (after.frame + (i as u32) * (period / 2)) % period == 0 {
                 out.push(
@@ -637,7 +655,14 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
         let died = !now.alive();
         if quarry::is(now) && !died {
             let damage = (i32::from(was.health) - i32::from(now.health)) as f32;
-            out.push(foley(Kind::Blow, after.frame, damage / 250.), now.pos());
+            // A broken plate already rang at the actual contact. Do
+            // not repeat the damage at the buried root.
+            let tail = Tail::of(now);
+            let old = Tail::of(was);
+            if !(0..PLATES).any(|n| old.plate(n) != tail.plate(n) && tail.plate(n) != Plate::Whole)
+            {
+                out.push(foley(Kind::Blow, after.frame, damage / 250.), now.pos());
+            }
             continue;
         }
         out.push(
@@ -731,7 +756,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 }
             }
             if passed(e.vise_slam()) {
-                out.push(foley(Kind::Slam, after.frame, 0.96), e.home);
+                out.push(foley(Kind::Vise, after.frame, 1.), e.home);
             }
             continue;
         }
@@ -764,12 +789,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             for k in 0..sim::thorns::STEPS {
                 if passed(e.thorns_burst() + k * sim::tuning::thorns_step().max(1)) {
                     out.push(
-                        Patch::Strike(Strike {
-                            weight: 0.9 - 0.2 * f32::from(k),
-                            sharp: 0.7,
-                            material: Material::Wood,
-                            size: 2.2 - 0.5 * f32::from(k),
-                        }),
+                        foley(Kind::Thorn, after.frame, 0.9 - 0.2 * f32::from(k)),
                         e.pos,
                     );
                     if k == 0 {
@@ -1001,7 +1021,7 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             out.push(foley(Kind::Catch, after.frame, 0.68), at);
         }
         if crossed(sim::effects::LeverPhase::wrenches()) {
-            out.push(foley(Kind::Wrench, after.frame, 1.), at);
+            out.push(foley(Kind::Lever, after.frame, 1.), at);
         }
     }
 }
@@ -1082,7 +1102,18 @@ fn quarry_tail(
                 out.push(warn(warns, Hauls::Turn), piece(9));
             }
             if reached(warns) {
-                out.push(tumble(quarry::ROLLS, 1.0), piece(9));
+                let rolling = if bowl {
+                    foley(
+                        Kind::Roll {
+                            ticks: quarry::ROLLS as u16,
+                        },
+                        frame,
+                        1.,
+                    )
+                } else {
+                    tumble(quarry::ROLLS, 1.)
+                };
+                out.push(rolling, piece(9));
             }
         }
         Tailing::Slam => {
@@ -1347,6 +1378,13 @@ fn cart_motion(before: &World, after: &World, out: &mut Cues) {
     if before.cart.there {
         riders(before, after, out);
     }
+    // The upper pasture is audible on both the loaded approach
+    // and the fight beside the cart. Anchor each gust to one side of the road.
+    if after.arena == sim::underfall::START && after.roof_intact() && f % 117 == 1 {
+        let side = if (f / 117) % 2 == 0 { 1 } else { -1 };
+        let at = c.at(V3::new(Fx::from_int(2), Fx::ONE, Fx::from_int(8 * side)));
+        out.push(foley(Kind::Meadow, f, 1.), at);
+    }
     let secured = c.lashed & !before.cart.lashed;
     if secured != 0 {
         out.push(
@@ -1370,7 +1408,7 @@ fn cart_motion(before: &World, after: &World, out: &mut Cues) {
     if (c.open > 0 && before.cart.open == 0) || (pace > 1. && (f % 47 == 7 || f % 67 == 34)) {
         out.push(foley(Kind::Rig, f, pace / 12.), c.pos);
     }
-    if f % u32::from(crate::foley::RUSH_EVERY) == 1 && (pace > 2. || drop > 2. || c.hauling != 0) {
+    if f % u32::from(crate::foley::RUSH_EVERY) == 1 && (pace > 9. || drop > 2.) {
         out.push(foley(Kind::Rush, f, pace.max(2.7 * drop) / 18.), c.pos);
     }
 }
@@ -1947,6 +1985,28 @@ mod tests {
             }
         }
         assert!((2..12).contains(&rustles), "{rustles} rustles");
+    }
+
+    #[test]
+    fn stopped_haulers_leave_a_lone_runners_footfalls_clear() {
+        let mut w = sim::scene::column::approach();
+        assert_ne!(w.cart.hauling, 0);
+        w.players[0].grounded = true;
+        w.players[0].vel.x = Fx::from_int(6);
+        let mut out = Cues::default();
+        let mut contacts = 0;
+        for _ in 0..64 {
+            let was = w.clone();
+            w.frame += 1;
+            cues(&was, &w, &mut out);
+            for cue in out.iter() {
+                if let Patch::Foley(f) = cue.patch {
+                    assert_ne!(f.kind, Kind::Rush);
+                    contacts += usize::from(f.kind == Kind::Boot);
+                }
+            }
+        }
+        assert_eq!(contacts, 4);
     }
 
     #[test]

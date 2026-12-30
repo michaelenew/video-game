@@ -13,6 +13,11 @@ pub enum Kind {
     Rustle,
     Wrench,
     Boot,
+    Meadow,
+    Roll { ticks: u16 },
+    Vise,
+    Lever,
+    Thorn,
     Runners,
     Rig,
     Rush,
@@ -116,17 +121,6 @@ impl Body {
         }
     }
 
-    // Stick-slip friction as fibres load and release. Never perfectly
-    // periodic, even between left and right drums.
-    fn creak(&mut self, at: f32, span: f32, hz: f32, gain: f32) {
-        let mut u = 0.;
-        while u < 1. {
-            let f = hz * (0.95 + self.unit() * 0.1 + u * 0.28);
-            self.ring(at + span * u, f, 0.009, gain * (1. - u * u));
-            u += (0.011 + 0.023 * (1. - u) + self.unit() * 0.013) / span;
-        }
-    }
-
     fn crack(&mut self, at: f32, gain: f32) {
         self.burst(at, [800., 8500.], 0.0004, 0.012, gain * 0.53);
         self.burst(at + 0.003, [140., 1200.], 0.001, 0.041, gain * 0.75);
@@ -174,7 +168,9 @@ impl Foley {
         let length = match self.kind {
             Load { ticks, .. } | RearBear { ticks, .. } => frames(ticks),
             Rustle => 0.34,
-            Boot => 0.24,
+            Boot => 0.28,
+            Meadow => 3.,
+            Roll { ticks } => frames(ticks),
             Runners | Gravel => 0.36,
             Rush => frames(2 * RUSH_EVERY),
             Burrow | EndStop | SkidOff => 1.36,
@@ -213,7 +209,7 @@ impl Foley {
                         b.burst(lift, [193., 1870.], frames(fall) * 0.68, 0.13, 0.65);
                     }
                     Hauls::Draw => {
-                        b.burst(0., [150., 1380.], length * 0.27, length * 0.21, 0.71);
+                        b.burst(0., [183., 1290.], length * 0.21, length * 0.16, 0.61);
                         b.burst(
                             0.02,
                             [290., 2130. * tone],
@@ -221,25 +217,54 @@ impl Foley {
                             length * 0.074,
                             0.52,
                         );
-                        b.scatter([0., length * 0.58], 37, 1530., 0.48);
+                        b.scatter([0., length * 0.54], 21, 1680., 0.41);
                     }
                     Hauls::Turn => {
-                        b.burst(0., [29., 125.], length * 0.48, length * 0.47, 1.3);
-                        for i in 0..6 {
-                            let u = i as f32 / 6.;
-                            b.crack(length * (1. - (1. - u).powi(2)), 0.32 + u * 0.48);
+                        b.burst(0., [40., 141.], length * 0.45, length * 0.26, 1.);
+                        b.burst(0., [180., 841. * tone], length * 0.61, length * 0.16, 0.43);
+                        for i in 0..5 {
+                            let u = i as f32 / 5.;
+                            let at = length * (1. - (1. - u).powi(2));
+                            b.ring(at, (127. - 41. * u) * tone, 0.042, 0.24 + 0.2 * u);
+                            b.burst(at, [127., 734.], 0.009, 0.049, 0.39 + u * 0.33);
                         }
                     }
                 }
-                0.49
+                0.32
+            }
+            Lever => {
+                // The haft flexes as the edge prises under the plate.
+                // The plate coming off has its own sound at the target.
+                let mut at = 0.;
+                while at < 0.168 {
+                    let u = at / 0.168;
+                    b.ring(at, (193. + 109. * u) * tone, 0.017, 0.22 - 0.18 * u);
+                    at += 0.008 + 0.021 * u + 0.009 * b.unit();
+                }
+                b.burst(0., [229., 1670.], 0.041, 0.065, 0.6);
+                b.ring(0.134, 555. * tone, 0.062, 0.15);
+                0.264
             }
             Wrench => {
-                b.creak(0., 0.11, 223. * tone, 0.75);
-                b.crack(0.014, 1.05);
-                b.burst(0.006, [410., 3600.], 0.07, 0.064, 0.59);
-                b.scatter([0.033, 0.48], 28, 830., 0.54);
-                b.ring(0.071, 467. * tone, 0.078, 0.4);
-                0.67
+                // The separated shell clatters in two hollow voices.
+                b.burst(0., [210., 1240.], 0.003, 0.038, 0.84);
+                b.ring(0.007, 153. * tone, 0.052, 0.42);
+                b.scatter([0.026, 0.172], 21, 1730., 0.53);
+                let hop = 0.164 + 0.053 * b.unit();
+                b.ring(hop, 296. * tone, 0.032, 0.31);
+                b.ring(hop + 0.018, 413. * tone, 0.02, 0.13);
+                b.burst(hop, [90., 610.], 0.002, 0.049, 0.61);
+                0.38
+            }
+            Thorn => {
+                // Tension running out along splintering fibres, then
+                // a wet snap. Each branching step is smaller and finer.
+                let hz = (642. - 299. * load) * tone;
+                b.burst(0., [950., 4360.], 0.001, 0.017, 0.87);
+                b.ring(0.005, hz, 0.013, 0.53);
+                b.burst(0.012, [373., 1090.], 0.009, 0.032, 0.64);
+                b.scatter([0.018, 0.139], 19, 2310., 0.42);
+                0.154 + 0.23 * load
             }
             Rustle => {
                 // A handful of dry stems bending apart, without the mass
@@ -249,36 +274,84 @@ impl Foley {
                 b.burst(0.11, [510., 2240. * tone], 0.034, 0.049, 0.31);
                 0.044 + 0.053 * load
             }
-            Boot => {
-                let toe = 0.035 + b.unit() * 0.055;
-                b.burst(0., [85., 340. * tone], 0.003, 0.025, 0.93);
-                b.scatter([0., 0.041], 11, 1600. * tone, 0.28);
-                b.burst(toe, [240., 1800. * tone], 0.018, 0.035, 0.48);
-                b.scatter([toe, 0.08], 14, 3700., 0.17);
-                0.034 + 0.129 * load
-            }
-            Runners | Gravel => {
-                let deep = self.kind == Gravel;
-                let bottom = if deep { 100. } else { 210. };
-                b.burst(0., [38., bottom], 0.093, 0.64, 1.);
-                b.burst(0.013, [160., 930. * tone], 0.121, 0.44, 0.51);
-                b.scatter([0.035, 0.31], 34, 340. + 540. * load, 0.55);
-                b.scatter([0.051, 0.26], 53, 2800., 0.21);
-                if deep {
-                    0.085 + 0.136 * load
-                } else {
-                    0.041 + 0.092 * load
+            Meadow => {
+                // A gust bending high stems. Let separate straw tips
+                // and a distant insect rasp ride above the air.
+                b.burst(0., [232., 1290. * tone], 0.82, 1.19, 0.46);
+                b.burst(0.43, [1190., 4430.], 0.64 * tone, 1.23, 0.32);
+                for _ in 0..42 {
+                    let at = 0.19 + 2.12 * b.unit();
+                    let weight = 0.04 + 0.26 * b.unit().powi(3);
+                    b.burst(at, [1320., 7200.], 0.004, 0.036, weight);
                 }
+                if b.unit() < 0.54 {
+                    let at = 0.3 + 1.34 * b.unit();
+                    let hz = 2710. * tone;
+                    for k in 0..(2. + 2. * b.unit()) as u32 {
+                        let offset = at + k as f32 * 0.154 * tone;
+                        for i in 0..6 {
+                            b.ring(offset + i as f32 * 0.008, hz, 0.0026, 0.11);
+                        }
+                    }
+                }
+                0.049
+            }
+            Boot => {
+                // Softer heel in sod, weight rolling onto the ball.
+                // An uneven toe brush separates strides in long grass.
+                let toe = 0.048 + b.unit() * 0.059;
+                let dirt = b.unit();
+                b.burst(0., [90., 242. * tone], 0.019, 0.042, 0.23 + 0.31 * dirt);
+                b.burst(0.004, [270., 1360. * tone], 0.006, 0.014, 0.19);
+                b.burst(toe, [810., 3440. * tone], 0.015, 0.049, 0.56 - 0.25 * dirt);
+                b.scatter([toe * 0.55, 0.112], 9, 2650., 0.105);
+                (0.098 * load) * (0.42 + 0.56 * b.unit())
+            }
+            Runners => {
+                // Long wood bearing on turf. Only occasional grit
+                // in a glide. Heavier rattles belong to the frame.
+                b.burst(0., [146., 461. * tone], 0.102, 0.4, 0.62);
+                b.burst(0.008, [565., 1760. * tone], 0.139, 0.27, 0.38);
+                b.scatter([0.067, 0.2], 7, 2100., 0.23);
+                0.010 + 0.028 * load
+            }
+            Gravel => {
+                // A continuous shear under the tail. Peaks of speed
+                // alone carry a spray of small stones.
+                b.burst(0., [45., 116.], 0.154, 0.44, 0.83);
+                b.burst(0.013, [166., 641. * tone], 0.161, 0.39, 0.46);
+                if load > 0.55 {
+                    b.scatter([0.077, 0.23], 15, 1350., 0.29 * load);
+                }
+                0.022 + 0.077 * load
             }
             Rig => {
-                b.creak(0., 0.18 * tone, 315. * tone, 0.38);
-                b.ring(0.04, 174. * tone, 0.048, 1.);
-                if b.unit() < 0.37 {
-                    b.ring(0.092, 1270. * tone, 0.017, 0.18);
-                    b.ring(0.135, 1560. * tone, 0.013, 0.11);
+                // Longer, irregular groan as two surfaces grab and
+                // slip. Short dull stop as a crosspiece takes the load.
+                let knock = 0.092 + 0.184 * b.unit();
+                let hz = 149. * tone;
+                b.burst(0., [170., 751. * tone], knock * 0.71, 0.072, 0.19);
+                let mut pos = 0.;
+                while pos < knock {
+                    let u = pos / knock;
+                    let pitch = hz * (1.64 + 0.42 * b.unit() - 0.31 * u);
+                    let gain = 0.045 + 0.18 * b.unit();
+                    b.ring(pos, pitch, 0.014, gain);
+                    b.burst(pos, [144., 1260. * tone], 0.002, 0.013, gain * 1.8);
+                    pos += 0.004 + 0.011 * u + 0.018 * b.unit();
                 }
-                b.scatter([0.025, 0.14], 11, 740., 0.45);
-                0.097 + 0.145 * load
+                b.ring(knock, hz, 0.039, 0.58);
+                b.ring(knock + 0.012, hz * 1.7, 0.026, 0.21);
+                b.burst(knock, [74., 540.], 0.003, 0.032, 0.93);
+                b.scatter([knock + 0.004, 0.099], 17, 1200., 0.63);
+                // Loose iron fitting answering the wood.
+                if b.unit() < 0.61 {
+                    let t = knock + 0.046 + 0.079 * b.unit();
+                    b.burst(t, [280., 1830.], 0.002, 0.022, 0.43);
+                    b.ring(t, 1048. * tone, 0.045, 0.128);
+                    b.ring(t + 0.018, 876. * tone, 0.023, 0.092);
+                }
+                (0.126 + 0.203 * load) * (0.76 + 0.32 * b.unit())
             }
             Rush => {
                 // Two independent streams overlap by half. Sine and
@@ -527,20 +600,26 @@ impl Foley {
                 b.burst(0.076, [294., 1370.], 0.025, 0.044, 0.44);
                 0.19 + 0.27 * load
             }
-            Blow | Clash => {
+            Blow => {
+                // A glancing hit skims the shell. Full force brings
+                // out the hollow, short-lived note of the plate.
+                b.burst(0., [510., 2380.], 0.002, 0.021, 0.81);
+                b.ring(0.003, 349. * tone, 0.024, 0.54);
+                b.ring(0.008, 140. * tone, 0.038, 0.63 * load);
+                b.burst(0.008, [91., 412.], 0.007, 0.061, 0.81 * load);
+                b.scatter([0.021, 0.133], 9, 1170., 0.28 * load);
+                0.052 + 0.31 * load
+            }
+            Clash => {
                 b.crack(0., 1.);
                 b.ring(0.007, 117. * tone, 0.039, 0.39);
                 b.scatter([0.003, 0.167], 17, 1800., 0.36);
-                if self.kind == Clash {
-                    b.ring(0., 658. * tone, 0.115, 0.77);
-                    b.ring(0.012, 975. * tone, 0.16, 0.59);
-                    b.ring(0.029, 1275. * tone, 0.12, 0.44);
-                    b.burst(0.018, [680., 5300.], 0.042, 0.083, 0.62);
-                    b.burst(0.018, [44., 115.], 0.032, 0.23, 0.86);
-                    0.96
-                } else {
-                    0.21 + 0.53 * load
-                }
+                b.ring(0., 531. * tone, 0.088, 0.62);
+                b.ring(0.012, 975. * tone, 0.098, 0.41);
+                b.ring(0.029, 1275. * tone, 0.104, 0.41);
+                b.burst(0.018, [680., 5300.], 0.042, 0.083, 0.62);
+                b.burst(0.018, [44., 115.], 0.032, 0.23, 0.86);
+                0.67
             }
             Collapse => {
                 // The beating plate already voices the slam. Let the
@@ -562,27 +641,48 @@ impl Foley {
                 }
                 0.86
             }
-            Slam | Erupt => {
-                b.crack(0., if self.kind == Slam { 0.52 } else { 1. });
+            Roll { .. } => {
+                // A ridge passing over instead of a single overhead blow.
+                b.burst(0., [32., 126.], length * 0.33, length * 0.27, 1.);
+                b.burst(0., [133., 489.], length * 0.49, length * 0.31, 0.7);
+                for i in 0..4 {
+                    let at = (0.12 + i as f32 * 0.2) * length;
+                    b.ring(at, 94. * tone, 0.037, 0.23);
+                    b.scatter([at, 0.13], 11, 830., 0.43);
+                }
+                0.38
+            }
+            Vise => {
+                // Two stone jaws slide closed, with a single heavy seat.
+                b.burst(0., [182., 690.], 0.002, 0.042, 1.14);
+                b.ring(0., 219. * tone, 0.033, 0.62);
+                b.ring(0.014, 510. * tone, 0.014, 0.39);
+                b.burst(0.012, [66., 207.], 0.039, 0.123, 0.87);
+                b.scatter([0.05, 0.28], 36, 1270., 0.61);
+                0.46
+            }
+            Slam => {
+                b.burst(0., [87., 403.], 0.006, 0.065, 1.);
+                b.burst(0.005, [33., 124.], 0.039, 0.214, 1.43);
+                b.burst(0.037, [181., 630. * tone], 0.016, 0.091, 0.51);
+                b.scatter([0.062, 0.42], 23, 1230., 0.48);
+                0.24 + 0.232 * load
+            }
+            Erupt => {
+                b.crack(0., 1.);
                 b.burst(0.016, [29., 116.], 0.035, 0.36, 1.5);
                 b.burst(0.038, [61., 420.], 0.084, 0.22, 0.82);
                 b.scatter([0.007, 0.5], 28, 350., 0.78);
                 b.scatter([0.046, length * 0.87], 93, 1890., 0.56);
-                if self.kind != Slam {
-                    let spread = 0.25;
-                    for _ in 0..8 {
-                        let t = spread * b.unit();
-                        b.crack(t, 0.77);
-                    }
-                    b.burst(0.12, [32., 136.], spread, spread * 1.6, 1.4);
-                    b.scatter([0.27, length * 0.87], 92, 182., 1.05);
-                    b.scatter([0.33, length * 0.8], 81, 710., 0.63);
+                let spread = 0.25;
+                for _ in 0..8 {
+                    let t = spread * b.unit();
+                    b.crack(t, 0.77);
                 }
-                if self.kind == Slam {
-                    0.39 + 0.29 * load
-                } else {
-                    0.92
-                }
+                b.burst(0.12, [32., 136.], spread, spread * 1.05, 1.4);
+                b.scatter([0.27, length * 0.56], 62, 182., 0.81);
+                b.scatter([0.33, length * 0.8], 81, 710., 0.63);
+                0.697
             }
         };
         // A few diffuse returns from the valley. Never feed them back
@@ -602,6 +702,7 @@ impl Foley {
         // Break up periodic joins between overlapping grains.
         let fade = samples(match self.kind {
             Runners | Gravel => 0.12,
+            Meadow => 0.74,
             Rush => 0.,
             Burrow => 0.42,
             _ => length * 0.1,
@@ -640,6 +741,13 @@ mod tests {
         assert_eq!(render(rear, 11).len(), samples(frames(73)));
         for kind in [
             Kind::Boot,
+            Kind::Rig,
+            Kind::Meadow,
+            Kind::Roll { ticks: 30 },
+            Kind::Vise,
+            Kind::Thorn,
+            Kind::Lever,
+            Kind::Wrench,
             Kind::Runners,
             Kind::Taut,
             Kind::Gravel,

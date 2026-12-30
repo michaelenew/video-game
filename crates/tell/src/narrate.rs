@@ -525,6 +525,10 @@ fn cue_words(p: &sound::Patch, detail: bool) -> Option<String> {
                 Kind::Blow => "a hard knock on the shell",
                 Kind::Catch => "a point biting in",
                 Kind::Wrench => "a plate tearing loose",
+                Kind::Lever => "the haft creaking under strain",
+                Kind::Thorn => "thorns snapping through",
+                Kind::Vise => "stone fingers closing with a crunch",
+                Kind::Roll { .. } => "plates rolling across the ground",
                 Kind::Slam => "a heavy impact through the earth",
                 _ => return None,
             };
