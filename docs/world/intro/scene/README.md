@@ -24,7 +24,7 @@ mkdir -p /tmp/bowl
 BOWL_TAPE=/tmp/bowl/take.replay cargo test -p sim --release --test bowl_intro -- --nocapture
 cargo run --release -p sim --example bowl_film -- /tmp/bowl/take.replay /tmp/bowl/take
 SHOT_BARE=1 SHOT_WIDTH=960 SHOT_TRACK=/tmp/bowl/take.track \
-SHOT_REC=0,4296,4 SHOT_OUT=/tmp/bowl/frame \
+SHOT_REC=0,4168,4 SHOT_OUT=/tmp/bowl/frame \
 cargo run --release -p game -- --replay /tmp/bowl/take.replay
 ```
 
@@ -32,7 +32,7 @@ Each picture spans four sixtieths of a second. Pair the 15 fps output with
 [the script excerpts](bowl.srt). To inspect only the reveal, set
 `SHOT_PREROLL=2500` and `SHOT_REC=2552,3620,4`. The track starts at frame
 zero even for an insert. It follows the last approach to the tail, the
-five abilities, both lines and the sinking cart. It requires the 71.63 s
+five abilities, both lines and the sinking cart. It requires the 69.47 s
 recording, validates the end checksum and leaves the inputs untouched.
 A standalone replay stops at the recording. Menu Story continues into the existing
 playable pit. Space skips the recording.
@@ -52,7 +52,16 @@ and Dace sever both lines at input 3170 the quarry pulls up. The bank keeps
 rising, the turf holds and the crew escapes. Cutting both after the slam
 saves the crew alone. Use the same shots for a control, with the axes moving
 on the actual inputs. In the main take the gunner starts reaching at 3327,
-just after Maren calls for axes. One drum remains attached.
+just after Maren calls for axes. One drum remains attached. Watch the cable bear on the lip. It must
+lead the eye to the edge instead of disappearing straight into soil.
+The cart tips before the drum reaches its limit during the drop.
+
+The track generator checks the tow after the unlashed landing against
+the heights of 495 fixed trees. Its centre ray estimates the crown from
+the broadleaf model. It caught a lens looking through the near grove at the
+first falling trees and a later shot hidden at tick 3489 after the line
+changed the cart’s path. This is a warning about the lens, not a test of
+the final image. Check the screen edges and moving copse separately.
 
 Before approving [the camera](../../../../crates/sim/examples/bowl_film.rs),
 watch the whole take with captions off, then turn sound off. Ask someone

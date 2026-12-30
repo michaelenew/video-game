@@ -98,3 +98,9 @@ a skip or a save load does not reconstruct unobserved contacts. Check with
 In `show_roof`, the fresh rim, falling slabs and loose earth each change visibility.
 Keep their Bevy queries disjoint. The clod colour selection uses remainder to
 support the workspace's Rust 1.85 minimum.
+
+## The surviving cable
+
+The first pass drew the taut iron straight down through the road. Bending the drawing alone would have added up to 10.75 m of cable that the drum never paid out. [The line](../../../crates/sim/src/irons.rs) now bears on the last supported edge between engine and socket, then runs over the prow itself as the cart passes the edge. Both lengths contribute to the same drum’s payout, and the bend changes the direction of the pull. The renderer and the prose reader ask the simulation for the same support point. Sample the visible span beyond the muzzle, since the pivot sits inside the engine collision box. Do not infer screen visibility from the existence of a line.
+
+At tick 3480, the straight distance is 69.9 m. The loaded run is 79.5 m, of which the drum has paid 78.0 m. The difference is spring extension. The prow crosses at 3778 and the deck begins to sink at 3853. The line reaches its 150 m limit at 3997 during the drop. The [test](../../../crates/sim/tests/bowl_intro.rs) checks the road is clear of the cable and bounds the extension through the fall. Compare the earlier release and the one surviving line all the way to the handoff after any change to drag, payout or rim geometry.

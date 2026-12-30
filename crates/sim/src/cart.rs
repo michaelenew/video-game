@@ -577,7 +577,7 @@ impl World {
         // giving under the strain.
         let mut irons = V3::ZERO;
         for k in 0..2 {
-            irons = irons.add(cart.tend_the_line(k, self.heave.breach().is_some()));
+            irons = irons.add(cart.tend_the_line(k, self.suspended_span(k)));
         }
         pull = pull.add(irons);
 

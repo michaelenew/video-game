@@ -672,13 +672,23 @@ fn pivot(side: usize) -> Vec3 {
     v3(shape::PIVOTS[side])
 }
 
-fn laid_on(prev: &Cart, cur: &Cart, k: f32, pose: &Transform, side: usize) -> Laid {
+fn laid_on(
+    prev: &Cart,
+    cur: &Cart,
+    k: f32,
+    pose: &Transform,
+    side: usize,
+    lip: Option<Vec3>,
+) -> Laid {
     let ahead = Vec3::new(1.0, 0.18, 0.0).normalize();
     let way = |c: &Cart| {
         let iron = &c.irons[side];
         let local = match iron.state {
             IronState::Loose => v3(iron.vel),
-            _ => pose.rotation.inverse() * (v3(iron.at) - pose.transform_point(pivot(side))),
+            _ => {
+                pose.rotation.inverse()
+                    * (lip.unwrap_or(v3(iron.at)) - pose.transform_point(pivot(side)))
+            }
         };
         local.normalize_or(ahead)
     };
@@ -859,8 +869,14 @@ pub fn place(
     let pose = posed(&sim.prev.cart, &cart, sim.clock.alpha());
     let s = pose.open.clamp(0.0, 1.0) * 4.5;
     let k = sim.clock.alpha();
-    let laid: [Laid; 2] =
-        std::array::from_fn(|side| laid_on(&sim.prev.cart, &cart, k, &pose.at, side));
+    let ground = sim.cur.heave.breach().map(|_| sim.cur.terrain());
+    let laid: [Laid; 2] = std::array::from_fn(|side| {
+        let lip = ground
+            .as_ref()
+            .and_then(|g| sim::irons::tow_lip(&sim.cur, side, g))
+            .map(v3);
+        laid_on(&sim.prev.cart, &cart, k, &pose.at, side, lip)
+    });
     for (&what, mut tf, mut seen) in &mut parts {
         if let Part::Axe(side) = what {
             if let Some(pose) = crew::axe_pose(&sim, side, &hands, &pose.at) {
@@ -1061,7 +1077,10 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
     };
     let pivot = pose.transform_point(pivot(side));
     let drum = pose.transform_point(drum_at(if side == 0 { -1.4 } else { 1.4 }) + Vec3::Y * 0.5);
-    let toward = (at - pivot).normalize_or(Vec3::X);
+    // Sight the engine along the same loaded run that we draw to the
+    // rim. The part below it still ends at the embedded harpoon.
+    let lip = sim::irons::tow_lip(&sim.cur, side, ground).map(v3);
+    let toward = (lip.unwrap_or(at) - pivot).normalize_or(Vec3::X);
     let mouth = pivot + toward * 1.7;
     run.feed = (drum, mouth - toward * 0.6);
     // The iron: flying along its way, standing out of what it is in.
@@ -1114,7 +1133,14 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
     for (i, point) in run.points.iter_mut().enumerate().take(PIECES + 1) {
         let u = i as f32 / PIECES as f32;
         let bow = 4.0 * u * (1.0 - u);
-        let mut p = mouth.lerp(end, u) - Vec3::Y * (sag * bow);
+        // Fix a knot to the last supported point. Otherwise even a
+        // fully taut cable dives through solid earth at the muzzle.
+        let chord = match lip {
+            Some(edge) if u <= 0.5 => mouth.lerp(edge, u * 2.),
+            Some(edge) => edge.lerp(end, u * 2. - 1.),
+            None => mouth.lerp(end, u),
+        };
+        let mut p = chord - Vec3::Y * (sag * bow);
         // A taut line hums; one running out whips.
         let hum = (u * std::f32::consts::PI).sin() * (t * 47.0 + side as f32 * 2.0).sin();
         p += up * (shake * hum);

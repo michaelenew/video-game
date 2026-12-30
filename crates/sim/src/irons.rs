@@ -68,23 +68,107 @@ pub struct CartPull {
     pub irons: [IronPull; 2],
 }
 
-fn cable(on: V3, end: V3, paid: Fx, suspended: bool) -> Option<(V3, Fx)> {
-    if !suspended {
-        return line(on, end, paid);
+/// Last point on the collapsing bank under a loaded cable, or the
+/// fairlead on the prow when the sled has reached the opening.
+pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option<V3> {
+    use crate::{cart::IronState, cart_shape};
+    let iron = w.cart.irons[side];
+    if w.heave.breach().is_none() || !matches!(iron.state, IronState::Fast | IronState::Taut) {
+        return None;
     }
-    let d = end.sub(on);
-    let long = wide_len(d);
-    (long > paid && long > Fx::ZERO).then(|| (crate::math::wide_normalized(d), long.sub(paid)))
+    let from = w.cart.at(cart_shape::PIVOTS[side]);
+    let to = iron.at;
+    if from.y <= to.y || !ground.in_hole(to.x, to.z) {
+        return None;
+    }
+    // The prow is itself the last support when it overhangs the pit.
+    let fairlead = w.cart.at(V3::new(
+        cart_shape::NOSE.x,
+        Fx::from_int(2),
+        cart_shape::PIVOTS[side].z,
+    ));
+    if ground.in_hole(fairlead.x, fairlead.z) {
+        return Some(fairlead);
+    }
+    use crate::math;
+    let mut low = Fx::ZERO;
+    let mut high = Fx::ONE;
+    for _ in 0..12 {
+        let mid = low.add(high).mul(Fx::ratio(1, 2));
+        let p = math::lerp3(from, to, mid);
+        if ground.in_hole(p.x, p.z) {
+            high = mid;
+        } else {
+            low = mid;
+        }
+    }
+    let mut p = math::lerp3(from, to, low);
+    let y = ground
+        .relief_at(V3::new(p.x, from.y, p.z))
+        .add(Fx::ratio(1, 5));
+    if p.y >= y {
+        return None;
+    }
+    p.y = y;
+    let remaining = w.cart.local(p).x.sub(cart_shape::NOSE.x);
+    Some(math::lerp3(
+        fairlead,
+        p,
+        remaining.div(Fx::from_int(6)).clamp(Fx::ZERO, Fx::ONE),
+    ))
+}
+
+/// A suspended line has two pulling directions if it bends over the
+/// broken bank. Both runs must be paid out by the same drum.
+#[derive(Clone, Copy)]
+pub(crate) struct Span {
+    length: Fx,
+    near: V3,
+    far: V3,
+}
+
+impl World {
+    pub(crate) fn suspended_span(&self, k: usize) -> Option<Span> {
+        self.heave.breach()?;
+        let start = self.cart.at(shape::PIVOTS[k]);
+        let end = self.cart.irons[k].at;
+        let edge = tow_lip(self, k, &self.terrain_without_scenery());
+        let first = edge.unwrap_or(end).sub(start);
+        let last = end.sub(edge.unwrap_or(start));
+        let far = crate::math::wide_normalized(last);
+        let on_cart =
+            edge.is_some_and(|p| self.cart.local(p).x <= shape::NOSE.x.add(Fx::ratio(1, 10)));
+        Some(Span {
+            length: if edge.is_some() {
+                wide_len(first).add(wide_len(last))
+            } else {
+                wide_len(first)
+            },
+            near: if on_cart {
+                far
+            } else {
+                crate::math::wide_normalized(first)
+            },
+            far,
+        })
+    }
+}
+
+fn cable(on: V3, end: V3, paid: Fx, suspended: Option<Span>) -> Option<(V3, Fx)> {
+    let Some(span) = suspended else {
+        return line(on, end, paid);
+    };
+    (span.length > paid && span.length > Fx::ZERO).then(|| (span.near, span.length.sub(paid)))
 }
 
 impl Cart {
     /// The pull of line `k` on the cart as the record stands, and nothing from
     /// a line that is not taut.
     pub fn line_pull(&self, k: usize) -> V3 {
-        self.cable_pull(k, false)
+        self.cable_pull(k, None)
     }
 
-    fn cable_pull(&self, k: usize, suspended: bool) -> V3 {
+    fn cable_pull(&self, k: usize, suspended: Option<Span>) -> V3 {
         let iron = &self.irons[k];
         if iron.state != IronState::Taut {
             return V3::ZERO;
@@ -93,7 +177,10 @@ impl Cart {
         else {
             return V3::ZERO;
         };
-        let closing = iron.vel.dot(dir).sub(self.vel.dot(dir));
+        let closing = iron
+            .vel
+            .dot(suspended.map_or(dir, |s| s.far))
+            .sub(self.vel.dot(dir));
         // At its end it holds, and hauls the cart after it whatever that
         // takes. Short of it, a line alone pulls harder than each of two.
         let most = if iron.paid.raw() >= t::cart_line_end().raw() {
@@ -133,7 +220,7 @@ impl Cart {
 
     /// **Line `k`'s frame**: it goes taut or slack, jerks the cart as it goes
     /// taut, the drum gives under strain, and what it pulls comes back.
-    pub(crate) fn tend_the_line(&mut self, k: usize, suspended: bool) -> V3 {
+    pub(crate) fn tend_the_line(&mut self, k: usize, suspended: Option<Span>) -> V3 {
         let iron = self.irons[k];
         if !matches!(iron.state, IronState::Fast | IronState::Taut) {
             return V3::ZERO;
@@ -143,7 +230,11 @@ impl Cart {
             Some((dir, over)) => {
                 if iron.state == IronState::Fast {
                     self.irons[k].state = IronState::Taut;
-                    let closing = iron.vel.dot(dir).sub(self.vel.dot(dir)).max(Fx::ZERO);
+                    let closing = iron
+                        .vel
+                        .dot(suspended.map_or(dir, |s| s.far))
+                        .sub(self.vel.dot(dir))
+                        .max(Fx::ZERO);
                     let jerk = closing
                         .mul(Fx::ratio(t::cart_jerk_share(), 100))
                         .min(t::cart_jerk_most());
@@ -158,8 +249,8 @@ impl Cart {
             None => {
                 // Slack again only once it has come in a little.
                 let d = V3::new(iron.at.x.sub(on.x), Fx::ZERO, iron.at.z.sub(on.z));
-                let long = if suspended {
-                    wide_len(iron.at.sub(on))
+                let long = if let Some(span) = suspended {
+                    span.length
                 } else {
                     wide_flat_len(d)
                 };
@@ -255,7 +346,7 @@ impl World {
             if !whole {
                 return IronPull::default();
             }
-            let pull = cart.cable_pull(k, self.heave.breach().is_some());
+            let pull = cart.cable_pull(k, self.suspended_span(k));
             IronPull {
                 whole,
                 taut: i.state == IronState::Taut,

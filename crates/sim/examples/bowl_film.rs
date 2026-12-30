@@ -216,30 +216,30 @@ fn shot(w: &World) -> Shot {
             let centre = deck(9, aim, cart).eye;
             deck(25, from, centre)
         }
-        // Come off the loose rider at the height of the gunwale. The
-        // apparently small catch and the rising timber share a skyline.
-        2572..=2730 => {
-            let k = arc(2605, 2730);
-            deck(
-                31,
-                mix([-9., 4.7, 4.], [-12., 6.3, 6.], k),
-                mix(add(cart, [2., 4., -19.]), [-49., 209., -85.], k),
-            )
-        }
-        // Let the passing plates cross the crew's path. A low broadside
-        // view can show what is felling the trees before we see how far
-        // the animal reaches.
-        2731..=2909 => {
+        // One more apparently ordinary beat over the hunters' heads.
+        // Cut on the shock, before the tow runs behind the near grove.
+        2572..=2665 => deck(
+            31,
+            [-9., 4.7, 4.],
+            mix(
+                add(cart, [1., 4., -19.]),
+                [-133., 201., 153.],
+                arc(2603, 2655),
+            ),
+        ),
+        // Cross the bank broadside from the first trees going over.
+        // Let the moving ridge catch and overtake the camera.
+        2666..=2909 => {
             let s = w.heave.head().sub(Fx::from_int(55)).max(Fx::ZERO);
             let front = point(heave::along(heave::BODY_LINE, s).0);
-            let k = arc(2731, 2909);
+            let k = arc(2666, 2909);
             Shot {
                 id: 12,
-                eye: mix([-75., 198., -3.], [-101., 205., -6.], k),
+                eye: mix([-68., 198., -1.], [-106., 205., -6.], k),
                 at: mix(
-                    [-25., 203., -60.],
+                    [-18., 201., -47.],
                     [front[0], 207., front[2]],
-                    0.44 + 0.5 * k,
+                    0.12 + 0.84 * k,
                 ),
             }
         }
@@ -256,7 +256,7 @@ fn shot(w: &World) -> Shot {
         3080..=3172 => aboard(33, [-55, 43, -32], [8, 30, 0]),
         3173..=3247 => {
             let raised = mix(root, plate(quarry::PLATES - 1), 0.72);
-            deck(26, [4., 3.9, 2.4], add(raised, [0., 2.5, 0.]))
+            deck(26, [4., 3.9, -2.4], add(raised, [0., 2.5, 0.]))
         }
         // Never cut on contact. Hold the rig, both lines and the
         // striking plate as the fault opens beneath the descending tail.
@@ -266,27 +266,27 @@ fn shot(w: &World) -> Shot {
             let k = arc(3257, 3335);
             shot(
                 13,
-                mix([-76., 193., 95.], [-54., 191., 96.], k),
-                mix([84., 42., 34.], [118., 71., 59.], k),
+                mix([-76., 197., 95.], [-54., 195., 96.], k),
+                mix([84., 47., 34.], [118., 76., 59.], k),
             )
         }
         3363..=3461 => aboard(14, [5, 42, -60], [4, 33, 0]),
         // One line remains. Look across the rig to see where it leads,
         // then over the rim into the gap the cart is being drawn across.
-        3462..=3620 => shot(
+        3462..=3579 => shot(
             15,
             mix(add(cart, [0., 2., 0.]), [-70., 184., 74.], 0.36),
-            mix([41., 13., 18.], [57., 31., 32.], arc(3462, 3620)),
+            mix([41., 38., 18.], [57., 50., 32.], arc(3462, 3579)),
         ),
-        3621..=3799 => shot(
+        3580..=3699 => shot(
             34,
             mix(cart, [-52., 155., 48.], 0.29),
-            mix([18., 61., 26.], [32., 69., 9.], arc(3621, 3799)),
+            mix([18., 61., 26.], [32., 69., 9.], arc(3580, 3699)),
         ),
         // The surviving rope now points down. Give its angle a beat on
         // deck, then hold the pit edge and the runners in the same shot.
-        3800..=3949 => deck(27, [0., 5., -4.], mix(cart, [-65., 172., 63.], 0.32)),
-        3950..=4110 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
+        3700..=3824 => deck(27, [0., 5., -4.], mix(cart, [-65., 172., 63.], 0.32)),
+        3825..=4000 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
         _ => aboard(17, [80, 100, -60], [14, 26, 10]),
     }
 }
@@ -308,6 +308,49 @@ fn crossing_grove(eye: Point, at: Point) -> Option<usize> {
         })
 }
 
+// Bushes and turning crowns still need a moving review. For the fixed
+// trees, reject a tow shot whose centre crosses the bulk of a canopy.
+// Use actual root heights. A clear trunk alone misses the elevated lens.
+fn crossing_crown(eye: Point, aim: Point) -> Option<usize> {
+    struct Crown {
+        base: Point,
+        height: f32,
+        radius: f32,
+    }
+    static WOOD: std::sync::OnceLock<Vec<Crown>> = std::sync::OnceLock::new();
+    let trees = WOOD.get_or_init(|| {
+        let land = sim::atlas::underfall();
+        sim::underfall::bowl::TREES
+            .iter()
+            .map(|&(x, z, h, r)| {
+                let mut p = V3::new(Fx::ratio(x, 100), Fx::from_int(500), Fx::ratio(z, 100));
+                p.y = land.relief_at(p);
+                Crown {
+                    base: point(p),
+                    height: h as f32 / 100.,
+                    radius: r as f32 / 100.,
+                }
+            })
+            .collect()
+    });
+    let (dx, dz) = (aim[0] - eye[0], aim[2] - eye[2]);
+    let length2 = (dx * dx + dz * dz).max(1e-6);
+    trees.iter().position(|tree| {
+        let (x, z) = (tree.base[0] - eye[0], tree.base[2] - eye[2]);
+        let t = ((x * dx + z * dz) / length2).clamp(0., 1.);
+        let height = eye[1] + (aim[1] - eye[1]) * t - tree.base[1];
+        if !(0.0..=tree.height * 1.1).contains(&height) {
+            return false;
+        }
+        let radius = if height > tree.height * 0.36 {
+            tree.height * 0.40
+        } else {
+            tree.radius * 1.25
+        };
+        (x - t * dx).hypot(z - t * dz) < radius
+    })
+}
+
 fn main() -> Result<(), String> {
     let mut args = env::args().skip(1);
     let path = args.next().ok_or("expected bowl.replay and output stem")?;
@@ -324,7 +367,7 @@ fn main() -> Result<(), String> {
     let arrived = if approaching {
         column::arrived(&end)
     } else {
-        end.into_the_pit() && end.frame == 4298
+        end.into_the_pit() && end.frame == 4168
     };
     if tape.matched(&end) != Some(true) || !arrived {
         return Err("the track requires a verified approach or recorded fall".into());
@@ -347,6 +390,14 @@ fn main() -> Result<(), String> {
             && let Some(tree) = crossing_grove(eye, at)
         {
             return Err(format!("camera crosses tree {tree} at tick {frame}"));
+        }
+        if !approaching
+            && frame >= 2572
+            && let Some(tree) = crossing_crown(eye, at)
+        {
+            return Err(format!(
+                "camera crosses the crown or trunk of tree {tree} at tick {frame}"
+            ));
         }
         if let Some(Shot { id, eye: p, .. }) = prev
             && framing.id == id

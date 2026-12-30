@@ -154,6 +154,9 @@ fn hunt_in_the_bowl() {
     let mut shelf = None;
     let ledge = sim::V3::new(Fx::from_int(4), mouth.y, Fx::from_int(62));
     let mut final_bear = None;
+    let mut rode_the_lip = false;
+    let mut end_stop = false;
+    let mut most_stretch = Fx::ZERO;
     for _ in 0..4500 {
         let commands = crew.inputs(&w);
         let tail = Tail::of(&w.bred.live[0]);
@@ -380,6 +383,31 @@ fn hunt_in_the_bowl() {
             escaped = Some(Box::new(w.clone()));
             continue;
         }
+        if w.heave.breach().is_some() && w.cart.irons[1].state == IronState::Taut {
+            // Payment must follow the line over the bank. A straight chord
+            // to the socket cuts through the road and underpays the drum.
+            let terrain = w.terrain();
+            let iron = w.cart.irons[1];
+            let pivot = w.cart.at(sim::cart_shape::PIVOTS[1]);
+            let lip = sim::irons::tow_lip(&w, 1, &terrain).unwrap_or(iron.at);
+            let run = lip.sub(pivot).len().add(iron.at.sub(lip).len());
+            most_stretch = most_stretch.max(run.sub(iron.paid));
+            if w.frame == 3480 {
+                assert!(terrain.on_upper(lip));
+                assert!(iron.paid > iron.at.sub(pivot).len().add(Fx::from_int(3)));
+                for part in 0..=16 {
+                    let at = sim::math::lerp3(pivot, lip, Fx::ratio(part, 16));
+                    assert!(at.y >= terrain.relief_at(at));
+                }
+                rode_the_lip = true;
+                println!("Paid {:?} over {:?} at {}", iron.paid, lip, w.frame);
+            }
+            if !end_stop && iron.paid >= sim::tuning::cart_line_end() {
+                assert!(w.cart.pos.y < mouth.y);
+                end_stop = true;
+                println!("Drum runs out at {}", w.frame);
+            }
+        }
         if let Some(other) = &mut escaped {
             // The nearer Dace tries the second drum too. Only an ordinary
             // input differs. If both lines go, does the cart still fall?
@@ -428,6 +456,9 @@ fn hunt_in_the_bowl() {
         w.frame, w.cart.pos, w.players[0].pos, other.cart.pos
     );
     assert!(shelf.is_none() && early_escape.is_none());
+    assert!(rode_the_lip && end_stop);
+    println!("Maximum extension over paid length {most_stretch:?}");
+    assert!(most_stretch < Fx::from_int(12));
     assert!(cut && free);
     assert!(landed);
     assert_eq!(final_bear, Some(w.frame));

@@ -95,6 +95,12 @@ fn main() -> Result<(), String> {
     let mut flung = false;
     let mut left_deck = false;
     let mut elevated = false;
+    let mut last_tree = 0;
+    let mut loaded = None;
+    let mut last_line = false;
+    let mut saw_line = false;
+    let mut diving = false;
+    let mut over_edge = false;
     let (mut offered, mut sighted, mut together) = (0, 0, 0);
     let mut visible_tip = false;
     let mut approached = false;
@@ -553,6 +559,80 @@ fn main() -> Result<(), String> {
                 wide_flat_dist(impact,w.cart.pos).to_f32_for_render()));
         }
         if w.heave.line == sim::heave::BODY_LINE {
+            // Track the first clearly tipping crown in each stand. Trunk
+            // heights are relative to the still ground beneath the foot.
+            if frame - last_tree >= 90 {
+                for k in 0..w.heave.trees() {
+                    let Some(tree) = w.heave.tree(k, frame) else { continue };
+                    if tree.age != tree.falls_in / 2 {
+                        continue;
+                    }
+                    let mut foot = tree.foot.sub(w.map_origin());
+                    foot.y = Fx::from_int(500);
+                    let mut tip = tree.tip.sub(w.map_origin());
+                    tip.y = tip.y.add(terrain.still_at(foot));
+                    let timing = if w.roof_intact() { "The ground ahead of the tow still holds." }
+                                 else { "The roof has already broken." };
+                    note(view(tip), format!("A {:.0} m tree tips over on the rising bank. {timing}",tree.high.to_f32_for_render()));
+                    last_tree = frame;
+                    break;
+                }
+            }
+            // Sample one point out towards the far bank. Report actual
+            // support, independently of the renderer and its loose turf.
+            if let Some(hit) = w.heave.impact() {
+                if before.roof_intact() {
+                    let check = V3::new(Fx::ZERO,hit.y,Fx::from_int(55)).sub(w.map_origin());
+                    if terrain.on_upper(check) {
+                        note(view(check),"The opposite shelf still stands.".into());
+                        loaded = Some((check,frame));
+                    }
+                }
+                if let Some((at, since)) = loaded && !terrain.on_upper(at) {
+                    note(view(at),format!("The opposite shelf gives way {:.2} s after the blow.", (frame-since) as f32 / 60.));
+                    loaded = None;
+                }
+            }
+            // Follow the surviving iron after the tail has gone below
+            // the visible surface. The pivot is inside the engine's
+            // collision box. Test a real section beyond the muzzle
+            // along the same supported run the renderer uses.
+            if w.heave.breach().is_some() {
+                for (k,iron) in w.cart.irons.iter().enumerate() {
+                    if iron.state != IronState::Taut ||
+                        matches!(w.cart.irons[1-k].state,IronState::Fast|IronState::Taut) {
+                        continue;
+                    }
+                    let drum = w.cart.at(sim::cart_shape::PIVOTS[k]);
+                    let edge = sim::irons::tow_lip(w,k,&terrain).unwrap_or(iron.at);
+                    let along = sim::math::wide_normalized(edge.sub(drum));
+                    let mouth = drum.add(along.scale(sim::cart_shape::MUZZLE));
+                    let taut = view(sim::math::lerp3(mouth,edge,Fx::ratio(1,4)))
+                        && view(sim::math::lerp3(mouth,edge,Fx::ratio(3,4)));
+                    if !last_line {
+                        note(taut,format!("Line {} still pulls on the cart.",k+1));
+                        last_line = true;
+                        saw_line = taut;
+                    }
+                    if taut && !saw_line {
+                        note(true,format!("The surviving line comes into view, taut at drum {}.",k+1));
+                        saw_line = true;
+                    }
+                    let limit = sim::tuning::cart_line_end();
+                    if iron.paid >= limit && before.cart.irons[k].paid < limit {
+                        note(taut,format!("The last line runs out at {:.0} m.",limit.to_f32_for_render()));
+                    }
+                    if !diving && drum.y.sub(iron.at.y) > wide_flat_dist(drum,iron.at) {
+                        note(taut,"The iron has sunk farther than the cart is from it across the ground.".into());
+                        diving = true;
+                    }
+                }
+                let prow = w.cart.at(sim::cart_shape::NOSE);
+                if !over_edge && terrain.in_hole(prow.x,prow.z) {
+                    note(view(prow),"The prow hangs out over the opening.".into());
+                    over_edge = true;
+                }
+            }
             // Sample the actual uplift along the path. The test can
             // establish a visible crest, not the colour of its mesh.
             for metres in [80, 160, 240, 320, 400, 480] {
