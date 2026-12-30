@@ -126,7 +126,7 @@ course); they are not repeated here.
 | Multiplayer as an item earned in the world (portals) | 2026-12-15, proposal | world-engagement.md §2g |
 | A basic survival subsystem ("unclear yet"; the lead's call is provisionally none) | 2026-12-15 | [decision 0108](../world/decisions/0108_novice_and_looting_first_call.md) |
 | Class advancement: subclasses (ice and lightning Elementalist), a sixth class, the Engineer | 2026-12-15 | [0039](../design/exploration/0039_class_advancement.md) |
-| The progression model itself (sidegrades, gear with an early ceiling, or new parts of the character) | open | [intent](../design/intent.md) §4, [parked.md](../design/parked.md) |
+| Pacing and cost of ability unlocks, gear curves and build choices | details open within the 2026-12-30 direction | [intent](../design/intent.md) §4, [parked.md](../design/parked.md) |
 | Shared world change ("many players' actions affect the next expansion"); a living, changing world | 2026-12-23 | [intent.md](intent.md) §3 |
 
 - **Creature modes** (rage, in heat, territorial, guarding young): a binary change of state that changes the fight in

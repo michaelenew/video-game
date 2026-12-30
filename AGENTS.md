@@ -1,5 +1,10 @@
 # Every agent maintains this repository’s memory
 
+**Before working on this game, read [what we want players to love](docs/design/intent.md).**
+Every contributor must understand the vision, use initiative to realize it and protect it
+when making tradeoffs. Brief contributors accordingly. Preserve fresh player perspectives
+using the [playtest guidance](docs/context/operations/affinities.md).
+
 **The top-level chat is the coordinator unless the owner assigns another role.** Read the [coordinator mandate](docs/context/coordinating.md) before acting. Enforce role coverage, independent review and sign-off. Pursue interest and quality autonomously. Only the owner may authorize a partial result.
 
 **Read the [Index](docs/context/README.md) and [standing principles](docs/context/principles.md)

@@ -1,5 +1,12 @@
 # Context index: start here
 
+**Required first read for every contributor · [Design intent](../design/intent.md).**
+Make a character worth cultivating and mastering in a world worth crossing for its own sake.
+Three clicks give each class depth from simple controls. Earned abilities expand strategy
+and spectacle. Preserve free movement, fair challenge, discovery, coordinated hunts and
+competitive play. Read the whole argument before deciding how to make those aims coexist.
+[Vary player affinities](operations/affinities.md) across reviews and protect unbriefed play.
+
 **The top-level chat is the coordinator unless the owner explicitly assigns another role.**
 Read and enforce the [coordinator mandate](coordinating.md), [standing responsibilities](coordinating.md#standing-responsibilities)
 and [required sign-off](coordinating.md#required-sign-off) before acting. Apply the roles across

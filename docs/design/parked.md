@@ -5,6 +5,8 @@ parked: 2026-09-09
 
 # Parked — progression and equipment
 
+**Historical proposals.** The [current direction](intent.md) §§4–7 supersedes the proposals below wherever they differ, including modification of the clicks.
+
 Deferred until the core classes are built. Nothing here is decided. It is recorded so the
 reasoning does not have to be re-derived, and because two conclusions below are
 load-bearing enough that reopening them later should be deliberate.
