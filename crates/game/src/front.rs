@@ -675,16 +675,17 @@ pub fn draw(
         && sim.cur.players[0].kit.is_graduated()
     {
         let changed = if let Some(start) = front.roster.hunters[i].camp.as_mut() {
-            sim::replay::Camp::record_hunt(start, &sim.cur)
+            sim::replay::Camp::record(start, &sim.cur, &sim.meals)
         } else if let Some(start) = sim::replay::Camp::arrival(&sim.cur, &sim.meals) {
             front.roster.hunters[i].camp = Some(start);
-            true
+            Some(true)
         } else {
+            None
+        };
+        if changed.is_none() {
             front.roster.warning =
                 Some("Could not save this companion. Your old save is unchanged.");
-            false
-        };
-        if changed {
+        } else if changed == Some(true) {
             front.opened = Some(story(&front.roster.hunters[i]));
             front.roster.warning = front.roster.save().err();
         }

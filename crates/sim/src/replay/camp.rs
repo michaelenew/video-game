@@ -10,14 +10,19 @@ use crate::{
     class::MOVERS,
     input::{Destination, Travel},
     keep::Item,
-    morph_seat::{BAG, MorphSeat},
+    morph_seat::{BAG, MorphSeat, WRECK},
     salvage::Carry,
 };
 
+// Travel's feed word fits in 16 bits. Keep a bounded recipe separate
+// from the eight parts the player can carry at once. A replay start
+// remains Copy. This adds no bytes to World or to a rollback frame.
+const MEALS: usize = 10 * BAG;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Camp {
-    eaten: [u32; BAG],
-    held: [u32; BAG],
+    eaten: [u16; MEALS],
+    held: [u16; BAG],
     taken: u8,
     hunt: FirstHunt,
     origin: Origin,
@@ -30,17 +35,31 @@ enum Origin {
     Gnawer,
 }
 
-fn part(word: u32) -> Option<Item> {
+fn part(word: u16) -> Option<Item> {
+    let word = u32::from(word);
     let Destination::Feed(item) = Travel(word).destination()? else {
         return None;
     };
-    let (Item::Egg(s) | Item::Trophy(_, s)) = item else {
+    let Item::Trophy(_, s) = item else {
         return None;
     };
     (usize::from(s.0) < crate::species::COUNT && Travel::feed(item).0 == word).then_some(item)
 }
 
+fn word(item: Item) -> Option<u16> {
+    let n = u16::try_from(Travel::feed(item).0).ok()?;
+    (part(n)? == item).then_some(n)
+}
+
 impl Camp {
+    /// The accepted feedings, including those before the latest reload.
+    pub fn meals(&self) -> impl Iterator<Item = Item> + '_ {
+        self.eaten
+            .iter()
+            .take_while(|&&n| n != 0)
+            .map(|&n| part(n).expect("validated food"))
+    }
+
     pub fn arrival(w: &World, meals: &[Item]) -> Option<Start> {
         let m = &w.morphs[0];
         let class = w.players[0].class;
@@ -48,28 +67,32 @@ impl Camp {
             || !w.players[0].kit.is_graduated()
             || !MOVERS.contains(&class)
             || meals.len() != usize::from(m.meals)
-            || meals.len() > BAG
+            || meals.len() > MEALS
         {
             return None;
         }
         let mut camp = Camp {
-            eaten: [0; BAG],
+            eaten: [0; MEALS],
             held: [0; BAG],
             taken: m.taken,
             hunt: w.bred.first_hunt,
             origin: if m.has { Origin::Gnawer } else { Origin::Alone },
         };
         for (slot, &item) in camp.eaten.iter_mut().zip(meals) {
-            *slot = Travel::feed(item).0;
+            *slot = word(item)?;
         }
         for (slot, item) in camp.held.iter_mut().zip(m.items()) {
-            *slot = Travel::feed(item).0;
+            *slot = word(item)?;
         }
         if m.has && camp.companion()?.morph != m.morph {
             camp.origin = Origin::Wreck;
         }
         let back = camp.companion()?;
-        if back.morph != m.morph || !back.items().eq(m.items()) {
+        if back.morph != m.morph
+            || back.eaten != m.eaten
+            || back.last != m.last
+            || back.bag != m.bag
+        {
             return None;
         }
         Some(Start {
@@ -84,37 +107,69 @@ impl Camp {
         })
     }
 
-    /// Advance the saved trophy without replacing the companion or the
-    /// summit choice. A retry, a rewind or a lesson cannot undo a hand-in.
-    pub fn record_hunt(start: &mut Start, w: &World) -> bool {
+    /// Record proof, growth and carried parts together. Return None on
+    /// incompatible or incomplete history. Lessons and rewinds cannot
+    /// replace a later result. Ordinary unchanged frames need no replay.
+    pub fn record(start: &mut Start, w: &World, meals: &[Item]) -> Option<bool> {
         use FirstHunt::{HarrowLaid, HarrowNotched, HarrowPlate, HarrowWon};
-        let Some(Scene::Harrow(camp)) = &mut start.scene else {
-            return false;
+        let Some(Scene::Harrow(camp)) = &start.scene else {
+            return None;
         };
         if w.standing_course().is_some()
             || w.players[0].class != start.classes[0]
             || !w.players[0].kit.is_graduated()
             || !w.harrow_hunt_laid()
         {
-            return false;
+            return None;
         }
         let next = w.bred.first_hunt;
-        if !matches!(
-            (camp.hunt, next),
-            (HarrowLaid, HarrowWon | HarrowPlate | HarrowNotched)
-                | (HarrowWon, HarrowPlate | HarrowNotched)
-                | (HarrowPlate, HarrowNotched)
-        ) {
-            return false;
+        if next != camp.hunt
+            && !matches!(
+                (camp.hunt, next),
+                (HarrowLaid, HarrowWon | HarrowPlate | HarrowNotched)
+                    | (HarrowWon, HarrowPlate | HarrowNotched)
+                    | (HarrowPlate, HarrowNotched)
+            )
+        {
+            return None;
         }
-        camp.hunt = next;
-        true
+        let m = &w.morphs[0];
+        if m.has != (camp.origin != Origin::Alone)
+            || m.taken != camp.taken
+            || meals.len() != usize::from(m.meals)
+            || meals.len() > MEALS
+        {
+            return None;
+        }
+        // A recipe can grow but cannot change what this hunter already fed.
+        let prior = camp.eaten.partition_point(|&n| n != 0);
+        if meals.len() < prior {
+            return None;
+        }
+        if next == camp.hunt
+            && meals.len() == prior
+            && camp.held.iter().copied().map(part).eq(m.bag)
+        {
+            return Some(false);
+        }
+        let proposed = Self::arrival(w, meals)?;
+        let Some(Scene::Harrow(saved)) = proposed.scene else {
+            return None;
+        };
+        if saved.eaten[..prior] != camp.eaten[..prior] {
+            return None;
+        }
+        *start = proposed;
+        Some(true)
     }
 
     fn companion(self) -> Option<MorphSeat> {
+        if self.taken >> WRECK.len() != 0 {
+            return None;
+        }
         let mut m = match self.origin {
             Origin::Alone => {
-                return (self.taken == 0 && self.eaten == [0; BAG] && self.held == [0; BAG])
+                return (self.taken == 0 && self.eaten == [0; MEALS] && self.held == [0; BAG])
                     .then_some(MorphSeat::NONE);
             }
             Origin::Gnawer => MorphSeat::wake(0),
@@ -122,12 +177,16 @@ impl Camp {
         };
         m.taken = self.taken;
         for word in self.eaten.into_iter().filter(|&n| n != 0) {
-            m.put(part(word)?);
+            if !m.put(part(word)?) {
+                return None;
+            }
             m.eat_slot(0, 0)?;
         }
         m.lent = None;
         for word in self.held.into_iter().filter(|&n| n != 0) {
-            m.put(part(word)?);
+            if !m.put(part(word)?) {
+                return None;
+            }
         }
         Some(m)
     }
@@ -143,13 +202,22 @@ impl Camp {
     }
 
     pub(super) fn encode(self) -> String {
-        let mut text = std::iter::once(u32::from(self.taken))
-            .chain(self.eaten)
+        let mut text = std::iter::once(u16::from(self.taken))
+            .chain(self.eaten[..BAG].iter().copied())
             .chain(self.held)
             .map(|n| n.to_string())
             .collect::<Vec<_>>()
             .join(".");
-        // Leave a fresh camp byte-for-byte compatible with existing rosters.
+        // The original eight meals and eight held slots keep their positions.
+        // Count the extension so truncation cannot erase the latest meal.
+        let len = self.eaten.partition_point(|&n| n != 0);
+        if len > BAG {
+            use std::fmt::Write;
+            write!(text, ".more.{}", len - BAG).unwrap();
+            for n in &self.eaten[BAG..len] {
+                write!(text, ".{n}").unwrap();
+            }
+        }
         text.push_str(match self.origin {
             Origin::Alone => ".alone",
             Origin::Wreck => ".wreck",
@@ -170,13 +238,29 @@ impl Camp {
             taken: fields.next()?.parse().ok()?,
             hunt: FirstHunt::HarrowLaid,
             origin: Origin::Gnawer,
-            eaten: [0; BAG],
+            eaten: [0; MEALS],
             held: [0; BAG],
         };
-        for slot in camp.eaten.iter_mut().chain(&mut camp.held) {
+        for slot in camp.eaten[..BAG].iter_mut().chain(&mut camp.held) {
             *slot = fields.next()?.parse().ok()?;
         }
         let mut next = fields.next();
+        if next == Some("more") {
+            let n = fields.next()?.parse::<usize>().ok()?;
+            if n == 0 || n > MEALS - BAG || camp.eaten[..BAG].contains(&0) {
+                return None;
+            }
+            for slot in &mut camp.eaten[BAG..BAG + n] {
+                *slot = fields.next()?.parse().ok()?;
+                part(*slot)?;
+            }
+            next = fields.next();
+        }
+        for slots in [&camp.eaten[..], &camp.held[..]] {
+            if slots.windows(2).any(|p| p[0] == 0 && p[1] != 0) {
+                return None;
+            }
+        }
         if let Some(mode @ ("alone" | "wreck")) = next {
             camp.origin = if mode == "alone" {
                 Origin::Alone

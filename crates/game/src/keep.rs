@@ -779,11 +779,38 @@ pub fn place_morphs(
     }
 }
 
+fn greeting(sim: &crate::Sim, owner: usize) -> Option<f32> {
+    sim.morph
+        .as_ref()
+        .filter(|k| k.seat == owner)?
+        .walker
+        .greeting()
+}
+
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The drawn skeleton is reflected. Its R slot carries the left hand.
+pub fn offer_hand(sim: &crate::Sim, owner: usize, pose: view::Pose) -> view::Pose {
+    let Some(t) = greeting(sim, owner) else {
+        return pose;
+    };
+    let offered = pose
+        .spine(11.0, 0.0, 0.0)
+        .head(14.0, 0.0, 24.0)
+        .shoulder_r(38.0, 48.0, 0.0)
+        .elbow_r(33.0);
+    pose.blend(&offered, ease(t / 0.50) * ease((2.12 - t) / 0.55))
+}
+
 /// Each seat's blob: floating, bobbing, wobbling, turned the way its heel
 /// faces, and shrinking away as it melts into a creature; and, while it is
 /// a blob and moving, the puffs off its tail.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)] // a Bevy system
 pub fn place_blobs(
+    hands: Res<crate::Hands>,
     sim: Res<crate::Sim>,
     heels: Res<crate::heel::Heels>,
     time: Res<Time>,
@@ -848,7 +875,13 @@ pub fn place_blobs(
         // A refusal: the whole of it turns away, being mostly head.
         let yaw = heel.facing * std::f32::consts::TAU + pose.turn;
         let tilt = if heel.going { -0.12 } else { 0.0 };
-        let turn = Quat::from_rotation_y(-yaw) * Quat::from_rotation_x(tilt + sway);
+        // Waiting faces along local +Z. The walker measures from +X.
+        let offset = if w.morphs[seat].has {
+            std::f32::consts::FRAC_PI_2
+        } else {
+            0.0
+        };
+        let mut turn = Quat::from_rotation_y(offset - yaw) * Quat::from_rotation_x(tilt + sway);
         // Hiding, it sinks to the floor and keeps still.
         let lift = if heel.low {
             0.35
@@ -857,7 +890,24 @@ pub fn place_blobs(
         } else {
             1.0
         };
-        let centre = heel.at + pose.shake + Vec3::Y * ((BLOB_FLOAT + bob) * lift);
+        let mut centre = heel.at + pose.shake + Vec3::Y * ((BLOB_FLOAT + bob) * lift);
+        if let Some(t) = greeting(&sim, seat) {
+            // Rise from the waiting height. Rub the cheek along the solved
+            // palm, then peel away to the side, still watching the hunter.
+            centre.y -= BLOB_FLOAT * 0.45 * ease(1.0 - t / 0.68);
+            let touch = ease((t - 0.28) / 0.47) * ease((1.93 - t) / 0.43);
+            let rub = ((t - 0.75) * std::f32::consts::TAU / 0.75).sin();
+            let palm = hands.0[seat][0];
+            let out = (palm - fx3(w.players[seat].pos))
+                .with_y(0.0)
+                .normalize_or_zero();
+            centre = centre.lerp(
+                palm + out * (size * 0.53) + Vec3::Y * (0.09 + 0.063 * rub),
+                touch,
+            );
+            let inward = Quat::from_rotation_y((-out.x).atan2(-out.z));
+            turn = turn.slerp(inward * Quat::from_rotation_z(rub * 0.29), touch);
+        }
         *frame = Some((centre, turn, body, size));
         if left >= 1.0 {
             let mut outline = crate::meal::Outline::new(turn * Vec3::Z);

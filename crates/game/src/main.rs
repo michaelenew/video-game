@@ -1070,7 +1070,7 @@ pub struct Sim {
     /// and the words. The morph itself, its bag, its hunger and what a meal
     /// lent are in the world (`sim::morph_seat`); this only reads them.
     pub morph: Option<tend::Kept>,
-    /// Successful meals from the climb, in order, for a saved companion.
+    /// Successful meals from the climb and camp, including any saved recipe.
     meals: Vec<sim::keep::Item>,
     /// The last thing told about the morph, and the frame it fades on.
     pub morph_note: Option<(String, u32)>,
@@ -1412,6 +1412,9 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
         .developer(dev_mode());
     open_world(sim, look, opts, w);
     if let Some(start) = saved {
+        if let Some(sim::replay::Scene::Harrow(camp)) = &start.scene {
+            sim.meals.extend(camp.meals());
+        }
         sim.tape.start = sim::replay::Start {
             dev: sim.cur.dev,
             ..start
@@ -9608,7 +9611,9 @@ fn tick_sim(
                 story::feed::advance(cur, ledger, playing.as_ref().map(|p| &p.tape), pair);
                 furrow.record(cur);
             }
-            if sim.cur.arena == sim::arena::ArenaId::UNDERFALL && sim.camp.is_some() {
+            // Check every simulation tick, even when several meals occur
+            // before the next roster write. A rejected input adds nothing.
+            if sim.camp.is_some() || sim.cur.harrow_hunt_laid() {
                 let count = usize::from(sim.prev.morphs[0].meals);
                 sim.meals.truncate(count);
                 if usize::from(sim.cur.morphs[0].meals) > count
@@ -10592,6 +10597,7 @@ fn apply_poses(
             }
         }
         let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
+        let pose = keep::offer_hand(&sim, owner, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
     for (owner, skin) in skins.iter().enumerate() {

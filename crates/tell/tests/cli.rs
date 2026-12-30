@@ -133,6 +133,7 @@ fn journey_reaches_a_kill_and_replays_the_saved_inputs() {
         "The quarry falls",
         "I take the loose plate",
         "cuts the first notch",
+        "I feed one part.",
         "Reloads matched at camp arrival, victory, plate and notch.",
         "Replay from the start matched",
     ] {

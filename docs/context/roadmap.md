@@ -32,9 +32,9 @@ asks for" as changed by "challenge courses"). The step list is [plan.md](../worl
 | 5. One small first hunt | Seed 33:5 is placed on arrival in Harrowgate | Check the warning, openings and recovery after defeat for each class ([hunt](creatures/first-hunt.md)). |
 | 6. After the hunt | NOT PLANNED | The hunt is the "license to go explore"; no page says what the player then does, or how the ten minutes of the plan become an hour. |
 
-Also needed for a hand-over and not planned as steps: the story is not saved, so "Main menu" ends it
-(`front.rs`); only course best times and trophies are kept (`records.rs` holds no class choice). The
-next goal after "playable" is that the owner's brother wants to play it (2026-12-23).
+Guest Story ends at the main menu. [Named hunters](first-hour.md#keeping-a-hunter)
+resume at the wreck before graduation or at camp with their class, companion, parts and hunt progress.
+The next goal after "playable" is that the owner's brother wants to play it (2026-12-23).
 
 ## 3. Owed: agreed or asked for by the owner, no order
 
