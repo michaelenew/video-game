@@ -197,6 +197,12 @@ Use `BOWL_TAPE` to save the inputs when retaking. Recheck the actual
 [track](../../world/intro/scene/bowl.track), including the approach, clash,
 irons and release. Later beats can move by different amounts.
 
+## Follow-up from the menu recording
+
+The third slam reaches through the front edge of the cart. During ticks 1528–1600 the terminal point measured about (4.52, 0.90, 2.34) m in cart coordinates, 60 cm below the deck and inside its horizontal bounds.
+
+Try drawing the blow aside with the targeted gunner. Check the [cart dimensions](../../../crates/sim/src/cart_shape.rs) against the plates and tip ornaments through the slam. Recheck Vise, both irons, lashes and fall. A camera change alone would conceal a gameplay problem.
+
 ## Verification and remaining work
 
 Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the

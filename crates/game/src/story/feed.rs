@@ -40,6 +40,7 @@ mod tests {
             let playback = client.playing.as_mut().unwrap();
             let tape = &playback.tape;
             assert_eq!(tape.build, expected);
+            assert_eq!(crate::stream::lower_line(&client.cur), 0);
             assert!(tape.events.is_empty());
             let w = &mut client.cur;
             let ledger = &mut client.ledger;
@@ -53,6 +54,7 @@ mod tests {
                 ledger.confirm_through(w.frame, w);
             }
             assert_eq!(tape.matched(w), Some(true), "{}", tape.build);
+            assert_eq!(crate::stream::lower_line(w), 0);
             if expected == "column" {
                 assert!(sim::scene::column::arrived(w));
             } else {
@@ -68,6 +70,9 @@ mod tests {
         assert!(client.cur.waiting_morph(0).is_some() && !client.cur.morphs[0].has);
         assert_eq!(client.cur.frame, 0);
         let wake = client.cur.checksum();
+        let line = crate::stream::lower_line(&client.cur);
+        assert_eq!(line, sim::heave::PIT_LINE);
+        assert_eq!(client.cur.heave.line, 0);
         let start = client.cur.players[0].pos;
         let mut controls = [Input::default(); MAX_PLAYERS];
         controls[0] = Input::new(Input::W);
@@ -76,11 +81,14 @@ mod tests {
             client.ledger.record(&client.cur, controls);
             advance(&mut client.cur, &client.ledger, None, controls);
             client.ledger.confirm_through(client.cur.frame, &client.cur);
+            assert_eq!(client.cur.heave.line, line);
+            assert_eq!(crate::stream::lower_line(&client.cur), line);
         }
         assert_ne!(client.cur.players[0].pos, start);
         crate::story::begin(&mut client, &mut look);
         crate::story::enter_pit(&mut client, &mut look);
         assert!(client.playing.is_none());
         assert_eq!(client.cur.checksum(), wake);
+        assert_eq!(crate::stream::lower_line(&client.cur), line);
     }
 }

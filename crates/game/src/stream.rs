@@ -482,6 +482,24 @@ fn boxes_near(atlas: &Atlas, at: Vec3, reach: f32) -> HashSet<u32> {
     out
 }
 
+/// The cache holds lower-land cuts only. The upper back has its own rings.
+/// A fresh Recruit enters the pit with still ground. Reserve the tiles that
+/// World::step_the_heave will set moving on the first tick, so the first
+/// player input cannot invalidate the view that just lifted the cover.
+pub(crate) fn lower_line(w: &sim::World) -> u8 {
+    if w.heave.upper() {
+        0
+    } else if w.heave.line == 0
+        && w.arena == sim::underfall::START
+        && !w.cart.there
+        && w.players[0].class == sim::Class::Recruit
+    {
+        sim::heave::PIT_LINE
+    } else {
+        w.heave.line
+    }
+}
+
 /// **Load and drop** what is near the camera, in the valley; clear all of it
 /// outside the valley.
 #[allow(clippy::too_many_arguments)] // A Bevy system: one argument per resource it reads.
@@ -518,9 +536,7 @@ pub fn stream(
     // on the map it came from, so none of it says anything about this one.
     // The cover goes up again, and the first view waits for the camera to
     // have been driven to where this one starts.
-    // Broken cuts lower-land tiles only. The upper back uses its own rings
-    // above the pit. Do not cut the lake below it or reload on impact.
-    let line = if w.heave.upper() { 0 } else { w.heave.line };
+    let line = lower_line(w);
     let map = (std::ptr::from_ref(atlas) as usize, line);
     if st.map != Some(map) {
         let another = st.map.is_some();

@@ -169,7 +169,9 @@ fn draw(
     mut roots: Query<&mut Transform, Without<Piece>>,
     mut pieces: Query<(&Piece, &mut Transform, &mut Visibility)>,
 ) {
-    let now = stream.broken();
+    // The pit can reserve its terrain before the first step. Its clods
+    // and trees need the actual line and cannot be built from Heave::NONE.
+    let now = stream.broken().filter(|_| sim.cur.heave.line != 0);
     let same = match (&st.of, now) {
         (None, None) => true,
         (Some(a), Some(b)) => Arc::ptr_eq(a, b),

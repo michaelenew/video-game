@@ -150,8 +150,8 @@ fn spawn_cover(mut commands: Commands) {
 }
 
 /// The landing menu looks into the pit. Starting Story moves the eye
-/// hundreds of metres to the upper road on the very same atlas. Neither
-/// that cut nor the return to the Recruit changes the map cache key.
+/// hundreds of metres to the upper road on the very same atlas. Wait
+/// for the new camera on either cut, even when terrain tiles are cached.
 pub(crate) fn story_cut(was: &mut bool, now: bool, stream: &mut Stream, hold: &mut Hold) {
     if *was != now {
         *was = now;
