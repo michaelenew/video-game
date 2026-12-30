@@ -163,7 +163,7 @@ listed at the top of the research page.
 - **The size limit on the world's state is questioned, not changed**: "I am not mandating a change here. I want
   to know why the limit is what it is". Answered from [`architecture.md`](../../design/architecture.md) "The
   frame budget": the state is never sent to a peer; the cap is the cost of copying it every frame of a rollback.
-- **Usage this week**: stop at 97%; "you don't need to drop to 1 lead". **Main**: "You can merge the full line to
+- **Main** (authorization for the reviewed line only): "You can merge the full line to
   main provided you have reason to believe a human player would not be affected."
 
 ## Keeping this page true

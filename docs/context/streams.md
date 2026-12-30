@@ -1,4 +1,4 @@
-# Work streams: who holds what, and its state
+# Game outcomes and open work
 
 [Independent baseline rejections and required comparisons](intent/quality-evidence.md) govern the ongoing creative pass.
 **Quality review remains open after PR 263.** [Owner feedback and review duties](intent/intro-review.md#owner-review-after-pr-263--2026-12-30) cover Look, the reveal and blind testing.
@@ -23,31 +23,25 @@ own checks below pass. A request to see footage does not close either stream.
 | [Morph](../world/systems/morph-in-play.md) | The standalone rig fed six meals. Story now starts alone, with an optional unformed companion at the wreck. | Check unaided discovery, walking past, first feeding, camera return and solo reload. |
 | [Rig](operations.md) | Narrated walks, course diagnosis, the rating sheet, and timestamped visual review with `scripts/contact-sheet.py` | Use `tell journey champion` for wake to notch and `tell first-hour` for a staged summit to first warning. Compare with blind play. |
 
-## Parallel work
+## Player outcomes
 
-[Owner review of the complete take](intent/intro-review.md) sets the next priorities.
-The sound lead owns game-wide effects quality, starting with the intro. The terrain
-lead owns the live plough scar, break and aftermath. The opening lead owns pacing,
-danger, reveal and how these results read together. Camera corrections alone leave
+[Opening review](intent/intro-review.md) requires pacing, danger, surprise, convincing
+sound and visible physical consequences that persist. Camera corrections alone leave
 these obligations open.
 
-- [First-hour gameplay](first-hour.md) owns the wreck, [Recruit advancement](classes.md),
+- [First-hour gameplay](first-hour.md) includes the wreck, [Recruit advancement](classes.md),
   companion, world continuity, underground activity, training, abilities, hunt and saves.
   Check the guest path and a named hunter, preserve an optional companion and verify
   separate reloads at each proof stage. The practiced Champion journey to a notch took
   313.6 seconds. Assess discovery, pacing and enjoyment with fresh players. A short
   automated route does not establish an hour of compelling play.
-- [Opening scene](first-hour/intro-scene.md) owns the recorded march, real upper-bowl fight,
+- [Opening scene](first-hour/intro-scene.md) includes the recorded march, real upper-bowl fight,
   collapse and handoff. Story plays both recordings. Space skips to a lone Recruit.
   Check the full render, the unskipped transition and the first playable input.
   [The handoff test](../../crates/game/src/story/feed.rs) drives both takes on one
   client, checks the final camera samples, advances the Recruit on foot and
   compares the wake against a skip. Keep the live input check alongside it.
   `--scene` alone opens the old High Plane rehearsal.
-- Each lead commits and pushes verified milestones. On interruption inspect the latest
-  branches, running jobs, tapes and checkpoints before resuming. Avoid duplicate builds.
-  Exercise real inputs, [prose](operations.md) and rendered footage. The [standing
-  principles](principles.md) apply to all three reviews.
 
 ## After the gameplay handoff
 
@@ -59,7 +53,7 @@ Use the [standing roles](coordinating.md#standing-responsibilities) on every cha
 These records describe work, regardless of who is currently assigned.
 
 - [Shelf](../world/status/shelf.md) records early work on the tier above.
-- [Look](look-and-sound.md) owes review of tree scale, bowl composition, rupture and reveal. See the [art log](../world/status/look.md).
+- The [art review](look-and-sound.md) remains open for tree scale, bowl composition, rupture and reveal. See the [art log](../world/status/look.md).
 - [Creatures](creatures.md) covers generator design. See the [generator log](../world/status/creatures.md).
 
 ## On hold by the owner's word
@@ -80,7 +74,7 @@ These records describe work, regardless of who is currently assigned.
 
 ## Remaining gaps
 
-- Story progress is lost between sessions. What follows the hunt is undecided ([roadmap](roadmap.md)).
+- Guest Story starts fresh. [Saved characters](first-hour.md#keeping-a-hunter) resume at the wreck or camp. Hunt milestones persist, but the bag reverts to its arrival contents. What follows the hunt is undecided ([roadmap](roadmap.md)).
 - The refilling pool of animals agreed 2026-12-24 was never started ([roadmap](roadmap.md)).
 - The committed animal table and saved skins have drifted from the generator (above).
 
