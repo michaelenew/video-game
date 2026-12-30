@@ -1,5 +1,7 @@
 # First hour and the next playable build
 
+[Latest playthrough direction](../intent/first-job.md) governs the first job, tree, floor fights, safe camp and hunt. Defer the first ability pass.
+
 The owner, 2026-12-28: “I want to make sure we aren't dropping anything. There was morph work, continuity work (trees poking through), initial cutscene work, the monster under the underfall, and a few other streams to complete the first hour. Your gameplay plan is fine, but I want those, the cutscene finished, a character builder, and first pass abilities once the gameplay is in good enough shape I can have others try it”
 
 ## Continuous checks at the wreck and camp
@@ -59,7 +61,7 @@ is visible to players and verified in the joined game.
 | World simulation | [Burrowing quarry and ground breakage](../first-hour/intro-scene.md) | During ordinary traversal, let the player see and feel the monster travel beneath the ground and carve moving hills. Check footing, routes, camera and replay through the disturbance. The fixed fracture demo and the separate Harrowgate hunt do not cover this. |
 | Opening scene | [Script, staging, and existing fight](../first-hour/intro-scene.md) | Guest Story and a named Recruit replay the recorded crew fight, then fall into the playable pit. Space skips it. Restart goes to gameplay, and saved graduates go straight to camp. Check the attack, camera, collapse and handoff with a new viewer. |
 | Character builder | [Front door §5](../../world/front-door/README.md), existing class models and Recruit progression | [Characters](../first-hour.md#keeping-a-hunter) gives a Recruit a name and crest, keeps local slots and saves the summit choice at camp. Check guest vs saved play, persistence after a reload and whether the crest feels like enough customization. |
-| Abilities and combat | [Class designs](../classes.md), [ability layer](../../design/exploration/0041_the_ability_layer.md), five prototype moves | First pass on 1 after class choice or in standalone fights, paid for in startup and recovery. Exercise counters and balance in PvP and show the same moves in the opening. Keep basic class actions useful. |
+| Abilities and combat | [Class designs](../classes.md), [ability layer](../../design/exploration/0041_the_ability_layer.md), five prototype moves | Test real advancement, damage, marks and a complete three-click class without player abilities. Preserve advanced techniques for the recorded crew. |
 
 ## Carry forward alongside the main route
 
