@@ -145,47 +145,55 @@ pub fn hunter(class: Class) -> Option<&'static Hunter> {
 /// Who speaks before the choice and after it.
 pub const CAPTAIN_NAME: &str = "Relief captain";
 
-/// One of the captain's lines: the frames after the hail it begins on.
+/// One line of the exchange, timed from the hail.
 pub struct Line {
     pub from: u32,
+    pub who: &'static str,
     pub says: &'static str,
 }
 
-/// The recruit's answer and the token exchange in the original script
-/// aren't staged here. Let the captain respond to what can be seen.
+/// Report the last thing the recruit could see. Nobody here knows if the
+/// team will reach Maren in time. The token exchange isn't staged.
 pub const LINES: [Line; 7] = [
     Line {
         from: 0,
-        says: "Easy. Sit a minute. You climbed up beside the falls?",
+        who: CAPTAIN_NAME,
+        says: "Easy. You climbed up beside the falls?",
     },
     Line {
-        from: 210,
+        from: 180,
+        who: CAPTAIN_NAME,
         says: "Where's the rest of your column?",
     },
     Line {
-        from: 390,
-        says: "Just you, then.",
+        from: 330,
+        who: Class::Recruit.name(),
+        says: "Maren was bleeding. I left her on the ledge above the wreck.",
     },
     Line {
-        from: 510,
-        says: "Leave a watch here. Keep an eye on that road.",
+        from: 570,
+        who: CAPTAIN_NAME,
+        says: "Rope crew, down by the falls. Take a litter.",
     },
     Line {
-        from: 700,
+        from: 770,
+        who: CAPTAIN_NAME,
         says: "You got yourself out of there. You've earned a hunter's kit.",
     },
     Line {
-        from: 930,
+        from: 1000,
+        who: CAPTAIN_NAME,
         says: "Two days to Harrowgate. You're coming with us.",
     },
     Line {
-        from: 1120,
+        from: 1190,
+        who: CAPTAIN_NAME,
         says: "Pick a hunter. They'll fit you out before we go.",
     },
 ];
 
-/// The frames after the hail he has no more to say from.
-pub const DONE: u32 = 1380;
+/// The frame after the hail when the exchange ends.
+pub const DONE: u32 = 1450;
 
 /// What he says when the choice is made, and for how long.
 pub const AFTER: &str = "Good. We move before dark.";

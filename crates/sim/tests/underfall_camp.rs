@@ -582,3 +582,25 @@ fn film_the_choice() {
     std::fs::write(&out, text).unwrap();
     println!("X@{first},X@{second} ({} frames)", w.frames);
 }
+
+#[test]
+fn the_summit_report_and_dispatch_reach_story_and_prose_in_order() {
+    let mut w = start().world();
+    w.advance(ask(Travel::NOVICE));
+    stand(&mut w, camp::at(camp::CAPTAIN.at));
+    let mut memory = Camp::wake(&w);
+    let mut heard = Vec::new();
+    for _ in 0..camp::DONE {
+        if let Some(event) = memory.hear(&w) {
+            let visible = memory.saying(&w).unwrap();
+            assert_eq!((event.who, event.says), (visible.who, visible.says));
+            heard.push((event.who, event.says));
+        }
+        w.advance(idle());
+    }
+    assert_eq!(heard.len(), camp::LINES.len());
+    assert_eq!(heard[2].0, Class::Recruit.name());
+    assert!(heard[2].1.contains("Maren") && heard[2].1.contains("ledge"));
+    assert_eq!(heard[3].0, camp::CAPTAIN_NAME);
+    assert!(heard[3].1.contains("litter"));
+}

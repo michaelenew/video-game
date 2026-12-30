@@ -89,12 +89,11 @@ stream. Loading directly at camp hides missing ground and floating props.
 
 ## Finding training and returning proof
 
-At the summit let the [captain](../../crates/sim/src/underfall/camp.rs)
-see the survivor before asking about the others. The climb earns the kit.
-The first notch comes later, on proof of a kill. Only the live crossing
-shows [the journey](../../crates/game/src/opening.rs) on the loading cover.
-The relief party takes two days to reach Harrowgate. Check both a quick
-load and a saved graduate who should wake there without repeating the trip.
+The [summit exchange](../../crates/sim/src/underfall/camp.rs) is skippable.
+Players wanted to report Maren's wound. The captain sends a rope crew with
+a litter. Leave [her fate](../world/intro/script.md) open. The climb earns
+the kit, the first kill's proof earns a notch. Show [two days on the road](../../crates/game/src/opening.rs)
+only on the live crossing. Check quick loads and saved graduates.
 
 A blind graduate kept the summit camera angle and followed an empty road
 to the map edge. On the live crossing to Harrowgate, turn the view once so

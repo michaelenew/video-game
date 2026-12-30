@@ -281,9 +281,12 @@ towers of a town.
 
 **Playable summit revision.** Follow [the first job](../../context/intent/first-job.md)
 and the [live lines](../../../crates/sim/src/underfall/camp.rs). The original
-exchange below assumes a reply, a rope crew and a token. The playable captain
-acknowledges the climb and asks after the column, leaves a watch and invites
-the survivor to travel with the party. The kit is earned here. Reserve the
+exchange below assumes the recruit knows the column's fate. At the playable
+summit, the captain acknowledges the climb and asks after the column. The
+recruit reports Maren's bleeding and where they last saw her. The captain
+orders the rope crew down with a litter before offering the recruit a place
+in the party. The crew's descent is offstage. Leave Maren's fate unknown
+to the recruit at this point. The kit is earned here. Reserve the
 first notch for the hunter who brings proof back to camp. The load cover
 accounts for the two days on the road.
 

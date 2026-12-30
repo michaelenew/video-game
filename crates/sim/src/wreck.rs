@@ -181,7 +181,7 @@ impl Camp {
             if let Some(i) = self.captain_line(w).filter(|&i| i >= self.told) {
                 self.told = i + 1;
                 return Some(Said {
-                    who: camp::CAPTAIN_NAME,
+                    who: camp::LINES[i].who,
                     says: camp::LINES[i].says,
                 });
             }
@@ -201,7 +201,7 @@ impl Camp {
             && camp::gap(feet, camp::CAPTAIN.at) <= crate::fixed::Fx::from_int(metres)
     }
 
-    /// Which of the captain's lines is due, once he has hailed.
+    /// Which line of the summit exchange is due after the hail.
     fn captain_line(&self, w: &World) -> Option<usize> {
         let since = w.frame.checked_sub(self.hailed?)?;
         if since >= camp::DONE || !self.captain_within(w, camp::EARSHOT) {
@@ -233,7 +233,7 @@ impl Camp {
             && let Some(i) = self.captain_line(w)
         {
             return Some(Said {
-                who: camp::CAPTAIN_NAME,
+                who: camp::LINES[i].who,
                 says: camp::LINES[i].says,
             });
         }

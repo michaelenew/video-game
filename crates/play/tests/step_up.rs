@@ -21,12 +21,19 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
     let tape = s.tape();
     assert!(!tape.events.is_empty(), "the start is on the tape");
     // The captain first, who is in the way, then the Elementalist.
-    let past = s.run("go -44.4 587.1 30s");
+    // Sight of a distant animal can interrupt the approach.
+    let mut past = s.run("go -49.7 574.5 30s");
+    if !past.contains("says Relief captain") {
+        past.push_str(&s.run("go -49.7 574.5 30s"));
+    }
     // The view first: he hails after the breath, or when walked up to.
-    let rested = s.run("step 200");
+    let rested = s.run("step 800");
     let walked = s.run("go -63 582 30s");
     let seen = format!("{past}\n{rested}\n{walked}\n{}", s.run("obs"));
     assert!(seen.contains("Where's the rest of your column?"), "{seen}");
+    let report = seen.find("Recruit: \"Maren was bleeding").expect(&seen);
+    let dispatch = seen.find("Relief captain: \"Rope crew").expect(&seen);
+    assert!(report < dispatch, "{seen}");
     assert!(seen.contains("before the Elementalist"), "{seen}");
     let no = s.run("take bulwark");
     assert!(no.starts_with("error"), "{no}");
