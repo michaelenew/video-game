@@ -299,10 +299,15 @@ fn a_swimmer_can_scramble_onto_the_rock_they_looked_at() {
 #[test]
 fn a_ripe_pod_is_visible_only_on_screen() {
     let mut s = start();
-    let (x, _, z) = sim::glide::PODS[2];
-    s.stand_at(x as f32 / 100. - 3., 0.7, z as f32 / 100.);
-    assert!(!look_and_observe(&mut s, 180).contains("coral pod"));
+    // Use the eastern crossing. At the root itself the trailing camera
+    // can still see a pod three metres behind the player.
+    s.stand_at(126., 1., 299.);
+    let pod = sim::glide::at(2, s.world().map_origin());
+    let away = look_and_observe(&mut s, 180);
+    assert!(!s.sees(pod));
+    assert!(!away.contains("coral pod"), "{away}");
     let facing = look_and_observe(&mut s, 0);
+    assert!(s.sees(pod));
     assert!(facing.contains("coral pod"), "{facing}");
     s.world_mut().pods[2] = 100;
     assert!(!s.run("obs").contains("coral pod"));
