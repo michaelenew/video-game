@@ -121,6 +121,35 @@ tick 406, show what the dodge alone cannot tell us.
 - Also turning away on ticks 131–160 of the stationary control removed
   exactly 30 of the 228 sight samples.
 
+## Can the hunter see the ground move?
+
+Use [check-wake.py](../../../scripts/check-wake.py) with Pillow and a native
+build on a graphical display. The [34 m tape](../../world/playtests/ambush-34.replay)
+is the same Shadow Reaver approach used above. Run from the repository root.
+Choose a fresh output folder outside the repository for each build.
+
+```sh
+python3 scripts/check-wake.py /tmp/wake-new --render target/release/game
+python3 scripts/check-wake.py /tmp/wake-new
+```
+
+The first command captures ticks 4–80 at four-tick intervals with a fixed
+800 × 450 overhead view, the default 58° field of view and no HUD. The
+second reruns the check on the saved PNGs. Run with the previous binary
+and a separate folder to compare builds. Keep compressed movies out of
+this check. Use the raw frames with their original tick numbers.
+
+The test counts pixels where any RGB channel changes by more than 32
+from tick 4. It requires movement beside the road first, then near the
+lure, while an adjacent patch stays quiet. In the same camera on software
+Vulkan, the frozen mesh in 2c46430de changed zero pixels across the wake
+at ticks 20, 40, 60 and 80. With the mesh fix in bf5912bb5 the counts
+were 395, 741, 961 and 1,224. The control stayed at zero. A change to the
+camera, lighting or field of view can invalidate these regions. Inspect
+the frames before adjusting thresholds. This only checks the approach.
+Look at the full fight separately for tip clarity, the torn rim, persistent
+sweep marks and cracks at the slam.
+
 ## Verification and remaining work
 
 Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the
