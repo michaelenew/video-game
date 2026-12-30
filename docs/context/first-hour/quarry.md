@@ -150,6 +150,23 @@ the frames before adjusting thresholds. This only checks the approach.
 Look at the full fight separately for tip clarity, the torn rim, persistent
 sweep marks and cracks at the slam.
 
+## What the two views showed
+
+The 34 m Reaver tape was watched again through the player camera and a
+fixed overhead camera. The same tip now reads as a small, low animal at
+tick 308. It disappears before the eruption. Grass fills the low camera
+during the upswing and the highest part of the slam goes out of frame.
+Check that a player can follow the next strike without aiming into the ground.
+
+Overhead, the raised trail connects the road to the bait. The root tears a
+dark rim, the sweep leaves separate divots where plates hit and the last
+slam leaves splits after the dust ring goes. These are visible scars. They
+do not change pathfinding. The moving soil may give too much away from a
+high vantage. Try the encounter blind from the road before staging the
+hunters. Ask what they think is feeding, what they expect to happen if they
+close and where they would stand on a second attempt. A scripted win cannot
+answer those questions.
+
 ## Verification and remaining work
 
 Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the
