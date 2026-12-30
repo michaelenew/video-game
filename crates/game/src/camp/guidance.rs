@@ -73,6 +73,13 @@ pub(crate) struct Conversation {
 }
 
 impl Conversation {
+    /// The hunter looks to the animal during the invitation. Keep the
+    /// invitation remembered for the diamond after the gesture has passed.
+    pub(crate) fn gesture(&self, frame: u32) -> Option<u32> {
+        let age = frame.checked_sub(self.since?)?;
+        (self.invited && (30..300).contains(&age)).then_some(age)
+    }
+
     /// One invitation per approach. A notch is acknowledged on the handover,
     /// never just because we loaded a save which already has it.
     pub(crate) fn hear(&mut self, w: &World, me: usize) -> Option<sim::wreck::Said> {
@@ -117,11 +124,58 @@ impl Conversation {
     }
 }
 
+/// A pair of quick flights during the invitation. The mentor turns first.
+/// Each flight leads the eye from just above the hunter to the actual
+/// diamond. Accelerate into the distance so there is time to follow the
+/// direction even when the animal starts behind the camera.
+pub(super) const SPARKS: usize = 12;
+
+pub(super) struct Gesture {
+    pub toward: Vec2,
+    pub trail: [Option<Transform>; SPARKS],
+}
+
+pub(super) fn gesture(
+    w: &World,
+    me: usize,
+    age: Option<u32>,
+    diamond: Option<Transform>,
+) -> Option<Gesture> {
+    let age = age?;
+    if !field(w, me) || w.bred.first_hunt != Hunt::HarrowLaid || fighting(w, me) {
+        return None;
+    }
+    let from = crate::fx3(w.harrow_witness()) + Vec3::Y * 2.35;
+    let to = diamond?.translation;
+    let toward = (to - from).xz().try_normalize()?;
+    let flight = age as i32 - if age < 165 { 52 } else { 172 };
+    let arc = |t: f32| {
+        let f = t * (0.24 + 0.76 * t);
+        from.lerp(to, f) + Vec3::Y * (5. * f * (1. - f))
+    };
+    let trail = std::array::from_fn(|i| {
+        let t = (flight - 2 * i as i32) as f32 / 90.;
+        if t <= 0. || t >= 1. {
+            return None;
+        }
+        let fade = (t * 12.).min((1. - t) * 10.).min(1.);
+        let tail = 1. - i as f32 / SPARKS as f32;
+        let r = (0.055 + 0.11 * t) * fade * tail;
+        let forward = (arc(t + 0.01) - arc(t)).normalize();
+        Some(
+            Transform::from_translation(arc(t))
+                .with_rotation(Quat::from_rotation_arc(Vec3::Z, forward))
+                .with_scale(Vec3::new(r, r, r * 3.)),
+        )
+    });
+    Some(Gesture { toward, trail })
+}
+
 pub(super) fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-) -> [Option<Entity>; 2] {
+) -> ([Option<Entity>; 2], [Option<Entity>; SPARKS]) {
     // A target for practice. A hollow lozenge for the hunter or loose proof.
     let rim = meshes.add(Torus::new(0.21, 0.30));
     let dot = meshes.add(Sphere::new(0.10));
@@ -156,7 +210,20 @@ pub(super) fn spawn(
             }
         })
         .id();
-    [Some(yard), Some(hunt)]
+    let spark = meshes.add(Sphere::new(1.0).mesh().uv(8, 5));
+    let trail = std::array::from_fn(|_| {
+        Some(
+            commands
+                .spawn((
+                    Mesh3d(spark.clone()),
+                    MeshMaterial3d(gold.clone()),
+                    Visibility::Hidden,
+                    NotShadowCaster,
+                ))
+                .id(),
+        )
+    });
+    ([Some(yard), Some(hunt)], trail)
 }
 
 pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>; 2] {
@@ -294,6 +361,54 @@ mod tests {
         assert_eq!(marked(&w, false), Some(crate::fx3(target).xz()));
         w.players[0].pos = target;
         assert_eq!(signals(&w, 0, true), [None, None]);
+    }
+
+    #[test]
+    fn the_hunter_looks_then_the_light_flies_twice_towards_the_live_mark() {
+        let mut w = arrival(Hunt::HarrowLaid);
+        w.advance([Input::default()]);
+        let watch = w.harrow_witness();
+        let target = quarry(&w).unwrap();
+        w.players[0].pos = watch;
+        let mut talk = Conversation::default();
+        assert!(talk.hear(&w, 0).is_some());
+        let start = w.frame;
+        let gesture_at = |w: &World, age| {
+            gesture(
+                w,
+                0,
+                talk.gesture(start + age),
+                signals(w, 0, talk.invited)[1],
+            )
+        };
+        assert!(gesture_at(&w, 29).is_none());
+        let turn = gesture_at(&w, 30).unwrap();
+        let dir = crate::fx3(target.sub(watch)).xz().normalize();
+        assert!(turn.toward.dot(dir) > 0.999);
+        assert!(turn.trail.iter().all(Option::is_none));
+        for flight in [52, 172] {
+            assert!(
+                gesture_at(&w, flight)
+                    .unwrap()
+                    .trail
+                    .iter()
+                    .all(Option::is_none)
+            );
+            let mut last = 0.;
+            for i in 1..90 {
+                let lead = gesture_at(&w, flight + i).unwrap().trail[0].unwrap();
+                let d = (lead.translation - crate::fx3(watch)).xz();
+                assert!(d.dot(dir) > last && d.perp_dot(dir).abs() < 0.001);
+                assert!(lead.rotation.is_finite() && lead.scale.min_element() > 0.);
+                last = d.dot(dir);
+            }
+            assert!(last > 0.96 * crate::fx3(target.sub(watch)).xz().length());
+        }
+        assert!(gesture_at(&w, 300).is_none());
+        w.players[0].pos = target;
+        assert!(gesture_at(&w, 80).is_none());
+        w.bred.first_hunt = Hunt::HarrowWon;
+        assert!(gesture_at(&w, 80).is_none());
     }
 
     #[test]

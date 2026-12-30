@@ -90,7 +90,14 @@ the training yard under a blue target. A gold diamond marks the class hunter
 on the road. A blind player heard a compass bearing, saw several animals
 and killed the wrong ones. Pause by the hunter for the invitation or head
 into the field. The same gold diamond then follows the live `FIRST_HUNT`
-creature through its ranged approach. It shrinks between twelve and eight
+creature through its ranged approach. A native Story player who earned the
+notch still had to turn to find the mark when it appeared out of view.
+During the invitation the hunter turns toward the animal and two flights
+of [gold light](../../crates/game/src/camp/guidance.rs) lead from the
+hunter to the mark. Leave the camera in the player's hands. Check from the
+road looking away from the animal. Does the player turn and pick it out
+before the line finishes? Walking on or entering combat ends the gesture.
+The diamond stays with the animal. It shrinks between twelve and eight
 metres and disappears for close combat. Keep the teacher light out of the
 fight. After the kill the gold moves to the loose plate, then back to the hunter. Reloading before pickup brings both
 the plate and its light back to the road.

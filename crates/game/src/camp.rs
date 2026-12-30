@@ -89,6 +89,7 @@ pub struct Camp {
     fire: Option<Entity>,
     plate: Option<Entity>,
     guides: [Option<Entity>; 2],
+    trail: [Option<Entity>; guidance::SPARKS],
     roots: [Option<Entity>; PEOPLE],
     joints: [Option<[Entity; JOINT_COUNT]>; PEOPLE],
     /// The ground under each and under the fire, map metres, once asked.
@@ -214,7 +215,7 @@ pub fn spawn(
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
     here.fire = Some(fire);
-    here.guides = guidance::spawn(&mut commands, &mut meshes, &mut materials);
+    (here.guides, here.trail) = guidance::spawn(&mut commands, &mut meshes, &mut materials);
     // One loose scute with a warm broken edge. It belongs to the kill,
     // independently of the fire and the model's asynchronously loaded skin.
     let scute = meshes.add(Sphere::new(0.60).mesh().ico(1).unwrap());
@@ -560,11 +561,18 @@ pub fn update(
     };
     let field = sim.cur.harrow_hunt_laid() && sim.cur.standing_course().is_none();
     let shown = field || (sim.camp.is_some() && sim::underfall::is(sim.cur.arena) && storey.bowl());
-    for (id, signal) in here.guides.into_iter().zip(guidance::signals(
-        &sim.cur,
-        sim.local_player(),
-        voice.invited(),
-    )) {
+    let me = sim.local_player();
+    let signals = guidance::signals(&sim.cur, me, voice.invited());
+    let gesture = guidance::gesture(&sim.cur, me, voice.gesture(sim.cur.frame), signals[1]);
+    let trail = gesture
+        .as_ref()
+        .map_or([None; guidance::SPARKS], |g| g.trail);
+    for (id, signal) in here
+        .guides
+        .into_iter()
+        .zip(signals)
+        .chain(here.trail.into_iter().zip(trail))
+    {
         let Some(id) = id else {
             continue;
         };
@@ -680,7 +688,12 @@ pub fn update(
             facing_of(mark)
         };
         let to = Vec2::new(player.x - at.x, player.z - at.z);
-        let off = if to.length() < NOTICE && to.length() > 0.2 {
+        let off = if field
+            && i != 0
+            && let Some(g) = &gesture
+        {
+            wrap(yaw_of(g.toward) - facing)
+        } else if to.length() < NOTICE && to.length() > 0.2 {
             wrap(yaw_of(to) - facing)
         } else {
             0.0

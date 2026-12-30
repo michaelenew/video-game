@@ -61,6 +61,10 @@ impl Voice {
         self.road.invited
     }
 
+    pub(crate) fn gesture(&self, frame: u32) -> Option<u32> {
+        self.road.gesture(frame)
+    }
+
     /// Somebody is being heard, or their words are still fading.
     pub fn speaking(&self) -> bool {
         self.level > 0.0
