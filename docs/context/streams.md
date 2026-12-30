@@ -1,6 +1,8 @@
 # Game outcomes and open work
 
 [Independent baseline rejections and required comparisons](intent/quality-evidence.md) govern the ongoing creative pass.
+[First job and the freedom to hunt](intent/first-job.md) sets the first-hour priorities. Withhold player abilities until the owner reintroduces them.
+
 **Quality review remains open after PR 263.** [Owner feedback and review duties](intent/intro-review.md#owner-review-after-pr-263--2026-12-30) cover Look, the reveal and blind testing.
 
 **First priority for the opening** — [the playable tail lure](intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29). Make the later hunt convincing before recording the trap again.
@@ -30,7 +32,7 @@ sound and visible physical consequences that persist. Camera corrections alone l
 these obligations open.
 
 - [First-hour gameplay](first-hour.md) includes the wreck, [Recruit advancement](classes.md),
-  companion, world continuity, underground activity, training, abilities, hunt and saves.
+  companion, world continuity, underground activity, training, class core, hunt and saves.
   Check the guest path and a named hunter, preserve an optional companion and verify
   separate reloads at each proof stage. The practiced Champion journey to a notch took
   313.6 seconds. Assess discovery, pacing and enjoyment with fresh players. A short
@@ -45,7 +47,7 @@ these obligations open.
 
 ## After the gameplay handoff
 
-The owner scheduled the morph finish, continuity, underground gameplay, full opening, character builder and first abilities. See [first-hour delivery](roadmap/first-hour-delivery.md) for leads, existing work and acceptance checks.
+The owner scheduled the morph finish, continuity, underground gameplay, full opening, character builder and class progression. The owner subsequently deferred player abilities. See [first-hour delivery](roadmap/first-hour-delivery.md) for leads, existing work and acceptance checks.
 
 ## Additional work records
 

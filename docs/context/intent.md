@@ -1,5 +1,7 @@
 # Intent: what the owner wants, and how they want it built
 
+**Owner playthrough, 2026-12-30.** [First job and the freedom to hunt](intent/first-job.md) supersedes the early player ability grant. The owner decides when to restore abilities.
+
 **2026-12-30, owner.** [Living design intent](../design/intent.md) governs character and world decisions. [Player affinities](operations/affinities.md) govern how we vary perspectives over time.
 This page is the owner's direction, one or two lines each, newest ruling winning. Quotes are the
 owner's words. A line marked MINE is the coordinator's reading, not the owner's. Each entry points

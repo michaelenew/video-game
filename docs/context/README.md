@@ -7,6 +7,10 @@ and spectacle. Preserve free movement, fair challenge, discovery, coordinated hu
 competitive play. Read the whole argument before deciding how to make those aims coexist.
 [Vary player affinities](operations/affinities.md) across reviews and protect unbriefed play.
 
+**Current player direction · [First job and the freedom to hunt](intent/first-job.md).**
+A simpler Recruit earns a stronger core class. Keep the added ability layer out of player hands
+until the owner restores it. Camp is safe, with optional training before venturing out to hunt.
+
 **The top-level chat is the coordinator unless the owner explicitly assigns another role.**
 Read and enforce the [coordinator mandate](coordinating.md), [standing responsibilities](coordinating.md#standing-responsibilities)
 and [required sign-off](coordinating.md#required-sign-off) before acting. Apply the roles across

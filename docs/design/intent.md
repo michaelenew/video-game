@@ -115,7 +115,10 @@ what the owner values in Ragnarok over fights that resolve mostly through damage
 math. Make positioning, denial, utility, speed and damage compete for the player's
 attention. The wall illustrates a choice. It does not prescribe a spell list.
 
-**Across many hours, unlock new possibilities.** The three clicks are tightly
+**Across many hours, unlock new possibilities.** This is the long-term design.
+The [current first job](../context/intent/first-job.md) grants only the core class.
+The owner will decide when to introduce the ability layer.
+The three clicks are tightly
 interdependent. A small change to timing, reach or recovery can change the whole
 class and its matchups. Protect that balance. Give the class a complete identity
 before unlocks, then layer on [abilities](exploration/0041_the_ability_layer.md)
