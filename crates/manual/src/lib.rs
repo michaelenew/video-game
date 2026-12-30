@@ -267,42 +267,22 @@ pub const SECTIONS: &[Section] = &[
             e("Ctrl or C", "Crouch. Ducks overheads, costs you speed."),
             e(
                 "J or left click",
-                "Poke. The fast one. In the air it hangs you and shoves you the way you are holding. On the Champion it is the sword: tapped, it walks that weapon's whole three-hit string; held down, it is the sword's finisher.",
-            ),
-            e(
-                "Q",
-                "The committed attack, on most classes: the class special, slower and heavier, and it slows you to a crawl -- you keep the stick, you lose the jump and the dodge until it is over.",
+                "Left click. A Champion steps in with the sword. A Shadow Reaver spends the marks on a target.",
             ),
             e(
                 "K or right click",
-                "Guard. The first few frames parry. Three classes spend it instead, none of them having a shield to raise: the Champion's spear, the Dual mage's light, and the Shadow Reaver's shadow -- hers is the one the crosshair aims, so it goes on the hand doing the aiming.",
+                "Right click. A Champion jabs with the spear. A Shadow Reaver sends the shadow.",
             ),
             e(
                 "U or middle click",
-                "The third attack button. Three classes use it: the Champion's is the hammer, the Dual mage's is both her forces linked -- the chain, tapped, and riding it, held -- and the Elementalist's is fire: the pillar on the floor, the carpet in the air.",
-            ),
-            e(
-                "Mouse side buttons (or I and O)",
-                "Two more ability buttons, under the thumb of the hand that aims -- so they carry aimed things. Only the Elementalist reads them so far.",
-            ),
-            e(
-                "F and R",
-                "Two more ability buttons, under the index finger of the hand that moves -- one row up from D, the way Q and E sit one row up from A and W. They carry things about your own body rather than a place. Only the Elementalist reads them so far.",
-            ),
-            e(
-                "Q",
-                "The class special. The fire pillar, the grapple — the move only that class has. The Champion has none: its three weapons are its three clicks.",
-            ),
-            e(
-                "E",
-                "The class mechanic. Different on every class: throw the shield, Rush, raise a structure. Three classes put a real ability here instead, with a wind-up you can be punished during — and on the Shadow Reaver it is not even the mechanic, because hers went to right click.",
+                "Middle click. A Champion swings the hammer. A Shadow Reaver throws blades.",
             ),
         ],
     },
     Section {
         title: "The Champion",
         in_browser: true,
-        blurb: "Three weapons on three clicks, a three-hit string where every hit is a free choice of weapon, and a dash that changes what all three of them do. The button is the weapon; the situation picks the move. Reworked 2026-10-12 and unplayed: a braced Rush that opens the string, the beat, tap to combo and hold to finish, six finishers and a momentum meter they spend -- docs/design/exploration/0015_champion_momentum_and_the_charge.md is the design.",
+        blurb: "Choose a weapon on every hit. Try a sword cut to close the gap, a spear jab to follow a retreat, then a hammer blow.",
         entries: &[
             e(
                 "Left click",
@@ -318,11 +298,11 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Keep swinging",
-                "Land a hit and the same three buttons throw the second of three, then the third. Every hit is a free choice of all three weapons, so sword into spear into hammer is an ordinary thing to do. The string flows only while you are connecting: blocked or thrown at nothing, you pay the whole recovery. It ends if you stop for half a second, are hit, block, dodge, or attack out of a Rush. A jump does not end it: an aerial or a jumping attack is the next hit, and with two hits behind you an aerial is the third -- ground, jump, third -- and held, the grand finisher.",
+                "Land a hit and the same three buttons throw the second of three, then the third. Every hit is a free choice of all three weapons, so sword into spear into hammer is an ordinary thing to do. The string flows only while you are connecting: blocked or thrown at nothing, you pay the whole recovery. It ends if you stop for half a second, are hit, block or dodge. A jump does not end it: an aerial or a jumping attack is the next hit, and with two hits behind you an aerial is the third -- ground, jump, third -- and held, the grand finisher.",
             ),
             e(
                 "The third hit",
-                "Upcut rises and pops them off the floor. Earthbreaker goes through a guard and throws them up. Whirl sweeps the shaft round your whole body, low, is the only attack in the game that threatens behind you, and shoves them furthest. All three commit your feet. One that lands gives you your Rush back.",
+                "Upcut rises and pops them off the floor. Earthbreaker goes through a guard and throws them up. Whirl sweeps the shaft round your whole body, low, is the only attack in the game that threatens behind you, and shoves them furthest. All three commit your feet.",
             ),
             e(
                 "On the beat",
@@ -330,7 +310,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Hold a weapon",
-                "Tap to string hits; hold to finish. Any hit you pressed for and keep holding, about as long as its wind-up, becomes that weapon's finisher, at any point in the string, and ends it -- aerials too. A press a little long is still the tap, clicking fast never holds (let go once and that hit is a tap), and Rush takes a hold back.",
+                "Tap to string hits; hold to finish. Any hit you pressed for and keep holding, about as long as its wind-up, becomes that weapon's finisher, at any point in the string, and ends it -- aerials too. A press a little long is still the tap, clicking fast never holds (let go once and that hit is a tap).",
             ),
             e(
                 "Finishers",
@@ -340,20 +320,12 @@ pub const SECTIONS: &[Section] = &[
                 "Momentum",
                 "The bar under your health. Every hit that lands fills it -- on anybody, anything -- and a different weapon from the last, a true link and a finisher fill it more. It holds for two seconds, then drains -- but not while you are winding up a hold -- and a hit you take costs a share. The fuller it is, the harder every hit you land. Every finisher spends all of it, whatever is in it, and hits harder, bigger and staggers longer for what it spent; a full bar spent knocks them down. The glow on your weapon is the bar.",
             ),
-            e(
-                "E",
-                "Rush. A fast dash toward the crosshair on one charge, and it cancels any recovery or a hold. It does not end a string. You are braced while you run -- a hit costs you half and does not stop you, one in the last few frames costs nothing, though enough of them will. Run into somebody and the shoulder is the string's first hit: the next click is the second.",
-            ),
-            e(
-                "While rushing",
-                "Sword cuts as you run past without stopping the dash. Hammer drags along the floor and takes the legs of anyone you pass. Spear stabs and carries whoever it catches along the rest of the run, or vaults if you are pointing at the floor.",
-            ),
         ],
     },
     Section {
         title: "The Dual mage",
         in_browser: true,
-        blurb: "Two beings, one dark and one light, that are trying to kill her. Everything they throw comes from behind her, through where she stands, at what she is looking at -- and she gets out of the way, so it lands on whoever is in front of her. So she never stops moving, and she fights at the edge of close range. Every hit she lands fills a bar: the bars are the energy her big spells cost. Nothing about how she moves depends on them. Rebuilt 2026-11-04 and reworked 2026-11-06 and 2026-11-08 from play; docs/design/exploration/0037_dual_mage_the_razor_edge.md is the design.",
+        blurb: "Two beings, one dark and one light, that are trying to kill her. Everything they throw comes from behind her, through where she stands, at what she is looking at -- and she gets out of the way, so it lands on whoever is in front of her. So she never stops moving, and she fights at the edge of close range. Every hit she lands fills a bar: the bars are the energy her big spells cost. Nothing about how she moves depends on them.",
         entries: &[
             e(
                 "Left and right click",
@@ -372,27 +344,19 @@ pub const SECTIONS: &[Section] = &[
                 "Annihilation, your way out. Both beings lunge at you at once; you are thrown clear -- back from the way you face, or the way you hold, and off anything you are riding -- and they meet where you were standing. The blast hurts everyone in it but you, and costs nothing. Each spring in one jump carries you less far than the last, every hit you land gives one back, and landing gives them all back. Pressing the second click while the first is still deciding counts too.",
             ),
             e(
-                "Q",
-                "The Abyss, the dark major. It needs a full dark bar, and spends it: you dash out the moment you press it -- back, or the way you hold, on the floor or in the air -- and a black sun comes down where you stood, pinning, hurting on the tick and cursing everything under it. So press it close.",
-            ),
-            e(
-                "E",
-                "Judgement, the light major. It needs a full light bar, and spends it: you dash out on the press, and columns of light come down where you stood, with a field left burning. Thrown where the black sun was, it sets off every curse the sun laid -- the big explosion, and it takes going in twice.",
-            ),
-            e(
                 "The bars",
-                "Dark on the left, light on the right, filled only by hits that land -- five strikes fill one. They are energy to spend, not power: nothing you throw is stronger for a fuller bar. A big hold costs a third of its bar, and a major the whole of a full one. They never move on their own -- but let them drift more than a third apart and you burn, faster the further.",
+                "Dark on the left, light on the right, filled only by hits that land -- five strikes fill one. They are energy to spend, not power: nothing you throw is stronger for a fuller bar. A big hold costs a third of its bar. They never move on their own -- but let them drift more than a third apart and you burn, faster the further.",
             ),
             e(
                 "On your back",
-                "The two bars are six wings, three a side, dark on the left and light on the right. A wing appears whole at each third of that bar. Three and three is a mage with both majors ready.",
+                "The two bars are six wings, three a side, dark on the left and light on the right. A wing appears whole at each third of that bar.",
             ),
         ],
     },
     Section {
         title: "The Shadow Reaver",
         in_browser: true,
-        blurb: "Two bodies. The shadow is never away — it is at your shoulder or out on the field — and everything the class does is a function of the line between the two. Her three clicks are the finishers, the throws and the shadow: each has a move on the floor, one in the air and a jump attack with space. Every blade of the shadow's marks a body; only the finishers cash the marks, and each mark is worth more than the last. Reworked 2026-10-10 and 2026-10-12 toward a dashing, spinning-blades feel, and unplayed; docs/design/exploration/0014_shadow_reaver_marks_and_throws.md is the design.",
+        blurb: "Two bodies. The shadow is never away — it is at your shoulder or out on the field — and everything the class does is a function of the line between the two. Her three clicks are the finishers, the throws and the shadow: each has a move on the floor, one in the air and a jump attack with space. Every blade of the shadow's marks a body; only the finishers cash the marks, and each mark is worth more than the last.",
         entries: &[
             e(
                 "The shadow copies you",
@@ -408,15 +372,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Right click",
-                "The shadow. On the floor, send it where you are pointing, fast, and it stops there -- but only onto ground you could walk to: never up a ledge or over a drop. Press again and it moves from where it is to where you point now, dragging an open Guillotine lotus with it. In the air it is the Whirl: the shadow goes where you point, as far as the send, and spins, cutting and marking everything round it; another Whirl moves it. Space and right click is the Rising whirl: a jump and a Whirl. Every send comes home on its own three seconds after it arrives, unless you send it again first; after the dash collects it, it rests for a second before right click sends it again. Right click answers whatever else you are doing: pressed during the tail of another move it cuts that tail short, and pressed a few frames early it is remembered rather than dropped.",
-            ),
-            e(
-                "Q",
-                "Guillotine lotus. Twelve blades erupt from the shadow, hang open, and chase it -- so moving the shadow with right click drags them across the arena after it. With the shadow at your heel, the shadow is thrown to where you are pointing as the blades come out.",
-            ),
-            e(
-                "E",
-                "Executioner, the committed overhead. It does not cash the marks: that is the finishers' job.",
+                "The shadow. On the floor, send it where you are pointing, fast, and it stops there -- but only onto ground you could walk to: never up a ledge or over a drop. Press again and it moves from where it is to where you point now. In the air it is the Whirl: the shadow goes where you point, as far as the send, and spins, cutting and marking everything round it; another Whirl moves it. Space and right click is the Rising whirl: a jump and a Whirl. Every send comes home on its own three seconds after it arrives, unless you send it again first; after the dash collects it, it rests for a second before right click sends it again. Right click answers whatever else you are doing: pressed during the tail of another move it cuts that tail short, and pressed a few frames early it is remembered rather than dropped.",
             ),
             e(
                 "Shift + forward",
@@ -435,7 +391,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The Elementalist",
         in_browser: true,
-        blurb: "Terrain author. Her three clicks are the class: left is earth, middle is fire, right is wind -- each a tap and a hold on the floor, something else in the air, and a jump attack with space. Q and E are the two pushes she uses on what she built. Built 2026-10-09 and unplayed; docs/design/exploration/0008_elementalist_on_three_clicks.md is the direction.",
+        blurb: "Terrain author. Her three clicks are the class: left is earth, middle is fire, right is wind -- each a tap and a hold on the floor, something else in the air, and a jump attack with space.",
         entries: &[
             e(
                 "Left click",
@@ -454,39 +410,19 @@ pub const SECTIONS: &[Section] = &[
                 "The jump attacks. Space and left click is the earth jump: a jump that brings a stone up with you -- keep going straight and you land on it in the air; off a stone on the floor the stone shatters and you go higher (running, look straight down and left-click to put a stone under your feet, then space and left click at once: the big jump, keeping all your run); off a stone in the air it is driven down to shatter. Space and middle click is the Fire fountain: a burst at your feet and a wash of fire left where you took off. Space and right click is the Updraft: a column of air that lifts you and anyone beside you and keeps your run -- and in the air, holding space, once a jump, it stretches the jump. An Updraft that meets your own fire is a Thermal: much higher, and along the carpet if it was the carpet.",
             ),
             e(
-                "Q",
-                "The weak push. Bolt: an instant line to whatever the crosshair is on -- it kicks a stone along the line and lights a fire bolt out of a pillar, and passes through people. The same in the air: Q is always the weak push.",
-            ),
-            e(
-                "E",
-                "The strong push. Cataclysm: a slow heavy along the same line that breaks a stone into debris or tears a pillar loose as a tornado -- on the floor and in the air alike.",
-            ),
-            e(
-                "F",
-                "Cinder spray, standing: a thrown coal that bursts into a cloud of embers -- fire for your shots to fly through. In the air it is Downdraft: a column under you driving you and everything in it down. Land while it blows and the air breaks outward from your feet; land it into fire and a ring of fire races outward instead.",
-            ),
-            e(
-                "Mouse side button B (or O)",
-                "Quake, where the crosshair is on the floor. The patch shakes through a slow wind-up: anyone moving through it staggers, anyone standing still is fine. Then it erupts -- damage to everyone in it -- and leaves a stone at its centre.",
-            ),
-            e(
-                "R",
-                "Tremor: Quake on your own feet. The same shake and the same eruption, and the stone comes up under you and takes you with it -- the structure jump with a telegraph attached, for when somebody has closed on you.",
-            ),
-            e(
                 "Shift + direction, crosshair on a stone",
                 "The dodge breaks through it: the stone is gone as you pass, its slot is free again, and where it stood is rough ground -- burning ground and a cloud of embers, if it was lit. In the air it is the airdodge, and costs the airdodge.",
             ),
             e(
                 "Fire on a stone",
-                "A pillar cast on a stone, a Cinder spray bursting beside one, or a burning Gale passing one sets it alight for a while. A lit stone burns whoever stands on it, and bursts into burning debris and a cloud of embers when anything shoves or breaks it. Earth builds the field; fire decides who may use it.",
+                "A pillar cast on a stone or a burning Gale passing one sets it alight for a while. A lit stone burns whoever stands on it, and bursts into burning debris and a cloud of embers when anything shoves or breaks it. Earth builds the field; fire decides who may use it.",
             ),
         ],
     },
     Section {
         title: "The Blood mage",
         in_browser: true,
-        blurb: "Whatever she cuts bleeds -- a fighter, a creature, the floor itself -- and where blood falls something grows. Her scythe and her red hand cost nothing; what she grows costs her own health, and the plant holds it as grey on her bar -- it does not fade -- until she reaps it back, or the plant withers and takes it. Every hit you land, and every cut you make in the floor, leaves a pool. Her scythe sows, her spike grows a thorned plant out of a pool, and her scythe reaps it. Everything you throw claims the floor it touches as your ground -- a dark violet stain -- and on your ground every move you start hits half again harder. The loop: cast the scythe's head, raise the pool its bite left, zip in, rend or seize, keep them close so every drop feeds the patch, and reap. Rebuilt 2026-11-04 and again from play 2026-11-06 (the world bleeds); docs/design/exploration/0038_blood_mage_the_world_bleeds.md is the design.",
+        blurb: "Whatever she cuts bleeds -- a fighter, a creature, the floor itself -- and where blood falls something grows. Her scythe and her red hand cost nothing; what she grows costs her own health, and the plant holds it as grey on her bar -- it does not fade -- until she reaps it back, or the plant withers and takes it. Every hit you land, and every cut you make in the floor, leaves a pool. Her scythe sows, her spike grows a thorned plant out of a pool, and her scythe reaps it. Everything you throw claims the floor it touches as your ground -- a dark violet stain -- and on your ground every move you start hits half again harder. The loop: cast the scythe's head, raise the pool its bite left, zip in, rend or seize, keep them close so every drop feeds the patch, and reap.",
         entries: &[
             e(
                 "Left click: the Red Hand",
@@ -513,18 +449,6 @@ pub const SECTIONS: &[Section] = &[
                 "The takeoffs, from the floor and once in the air. Space and left is the Rising rend, a charge-jump: tapped, a hop and a swipe; held, she crouches, and the longer the hold the further she leaps -- nearly flat, eighteen metres at the most -- with the claw out in front of her the whole way. Space and middle is the Rising spike: a spike out of the blood at your own feet -- a pool if you stand on one, your own blood if not -- throwing you up more than twice as high as a jump. Space and right is the Rising reap: the scythe cut up out of the floor, carrying you more than twice as high as a jump, cutting the floor you leave and reaping any plant in its arc -- but never the one you stand on.",
             ),
             e(
-                "E: a heart",
-                "A heart is earned: the thin bar under your health fills with every point of damage you deal, and when it is full it burns bright and E plants a heart at the crosshair's spot on the floor, emptying it. A heart is a glowing crimson heart beating over the floor, with a ring of light turning round it: it holds what you paid for it three times over, holds your ground round itself, and every four seconds sends out a thrall made of its own blood. It takes several blows to kill and never fades on its own, and while it stands none of your ground joined to it runs out -- until it falls; three at a time, and a fourth replaces the oldest. Leave one and push forward so nothing can reach it.",
-            ),
-            e(
-                "Thralls",
-                "A thrall is a stain on legs, up to six. On your ground it is bigger, hits harder, runs faster and does not bleed out; off it, it drains like a stain. It goes for the nearest enemy on your ground or near it -- a fighter, the creature, a pack's critter -- walking round walls, and with nothing to bite it walks back to your ground. Any one blow kills a thrall, and it falls back into a stain of all the blood it had -- so one that kept its blood crossing your ground leaves a big one: new ground, and something for a spike.",
-            ),
-            e(
-                "Q",
-                "Coagulate: every stain of yours near the crosshair slides there and they merge into one.",
-            ),
-            e(
                 "Shift, on your ground",
                 "Swim: you sink into your ground, fast and short -- most blows go over you. Let go and you come up; click and you come up as that move, the strong one; jump and you come up jumping; a hit brings you up. Swim off the edge of your ground and you burst out of it. Off your ground, shift and a direction is an ordinary dodge.",
             ),
@@ -537,7 +461,7 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The Bulwark",
         in_browser: true,
-        blurb: "The wall. Every blow taken on the shield is stored in it as weight, and his moves spend it. His three clicks are the strike, the weight and the guard: each has a move on the floor, one in the air and a jump attack with space. His air game is about being thrown -- the shield is a springboard, a sail and a battery. Rebuilt on three clicks 2026-10-10 and unplayed; docs/design/exploration/0012_bulwark_on_three_clicks.md is the design.",
+        blurb: "The wall. Every blow taken on the shield is stored in it as weight, and his moves spend it. His three clicks are the strike, the weight and the guard: each has a move on the floor, one in the air and a jump attack with space. His air game is about being thrown -- the shield is a springboard, a sail and a battery.",
         entries: &[
             e(
                 "Left click",
@@ -549,15 +473,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Right click",
-                "The guard, held; its first frames parry, and every blow it takes is weight. Held in the air it is a sail: you fall slowly behind it. Space and right click is the Shield step: the shield is planted where you stand, and you spring off its top -- higher the heavier it is. You have no shield until you call it home.",
-            ),
-            e(
-                "Q",
-                "Grapple, the command grab. It beats a guard and loses to a dodge.",
-            ),
-            e(
-                "E",
-                "The shield: thrown when it is in your hand, recalled when it is planted -- hitting whoever is in the way home -- and, while it flies, a leap to it. No frames: it happens on the press.",
+                "The guard, held; its first frames parry, and every blow it takes is weight. Held in the air it is a sail: you fall slowly behind it. Space and right click is the Shield step: the shield is planted where you stand, and you spring off its top -- higher the heavier it is. You are exposed while the shield is planted.",
             ),
         ],
     },
@@ -604,10 +520,6 @@ pub const SECTIONS: &[Section] = &[
             e(
                 "The Ring",
                 "Through the north door of the town: the one place in the valley the two of you can fight each other, round by round, on the proving ground's floor plan. The training dummy and the sparring bot are player two here when nobody has the second keys. Hop the south wall and walk into the door to leave.",
-            ),
-            e(
-                "1",
-                "Your first ability, after the summit choice or in a standalone fight. Aim and tap for Bear, Lever, Twin lance, Vise or Thorns. Commit to the wind-up and recovery. Courses keep their own moves. In dev mode 0 also calls the ability. Press 8 to idle the training dummy.",
             ),
             e(
                 "V",
@@ -784,8 +696,7 @@ pub const SECTIONS: &[Section] = &[
             e("Arrow keys", "Move."),
             e("Right Ctrl", "Jump."),
             e("; and '", "Turn left and right — player two has no mouse."),
-            e(". , /", "Poke, guard, special."),
-            e("L", "The class mechanic."),
+            e(". ,", "Left and right click."),
             e(
                 "M",
                 "The third attack button — there is no scroll wheel on this half of the keyboard.",
@@ -798,10 +709,7 @@ pub const SECTIONS: &[Section] = &[
         in_browser: true,
         blurb: "What the other fighter does while you work on something.",
         entries: &[
-            e(
-                "8",
-                "Dummy stands still. Press 1 to use your first ability.",
-            ),
+            e("8", "Dummy stands still."),
             e("2", "Dummy blocks."),
             e(
                 "3",
@@ -830,7 +738,7 @@ pub const SECTIONS: &[Section] = &[
             ),
             e(
                 "Backspace",
-                "Reset the match. It was R, until R became an ability key. Against a person it resets both games, on the same frame.",
+                "Reset the match. Against a person it resets both games, on the same frame.",
             ),
             e(
                 "P",
@@ -851,13 +759,13 @@ pub const SECTIONS: &[Section] = &[
         ],
     },
     Section {
-        title: "The Novice",
+        title: "The Recruit",
         in_browser: true,
-        blurb: "The Underfall as a Novice, with an expedition's wreck to salvage (docs/world/systems/cut-c.md). Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
+        blurb: "The expedition has left weapons in the wreckage. Bare hands, a jump and a dodge; what lies about the wagon changes what the click does.",
         entries: &[
             e(
                 "--novice, ?novice",
-                "Start the Underfall as the Novice. Whatever can be taken stands under a golden column of light; the line over the tiles says what it is when you are beside it. Tiles along the bottom show what each mouse button is; the line at the bottom left says which way the wagon creaks. The senior hunter lying beside you says what to do, over a dark fade along the bottom of the screen; the kit's line, your state and the place's name wait until they are done.",
+                "Start as a Recruit. Look for glints in the wreckage and approach to see what you can take.",
             ),
             e(
                 "X",
@@ -876,27 +784,27 @@ pub const SECTIONS: &[Section] = &[
     Section {
         title: "The morph",
         in_browser: true,
-        blurb: "The Underfall with a little morph at your heel from the first second (docs/world/systems/morph-in-play.md). Parts lie under coloured columns of light; every part you feed it changes its body, with a ring and a column of light.",
+        blurb: "In the story, look for the unformed morph among the wreckage.",
         entries: &[
             e(
                 "--morph, ?morph",
-                "Start the Underfall with a young gnawer at your heel; this is on in Play. Parts stand under golden columns of light. The line at the bottom left says what the morph is, its meals, its stage and what it leans toward, and what you carry.",
+                "On its own, start the Underfall with a companion already at your heel.",
             ),
             e(
                 "X",
-                "With --morph, take the nearest part within reach into your bag.",
+                "Offer a hand near the little creature in the wreck. Elsewhere, take a nearby part into your bag.",
             ),
             e(
                 "Z",
-                "With --morph, feed the morph the first part in your bag. It always eats: it pops, a ring and a column of light open round it in the colour of what it ate, and it takes on one new thing (claws, a crest, fur) that the screen names in a word or two. (With --novice too, Z is the salve; feeding is F.)",
+                "Feed your companion from your bag after you choose a class. As a Recruit, Z uses a salve.",
             ),
             e(
                 "--novice --morph, ?novice&morph",
-                "Both at once: the Novice's kit and the wreck, and the morph at your heel and its parts at the same hulk, in one text at the bottom left (the kit, then the morph and its bag, then the keys). X takes whichever of a piece or a part is nearer, Z uses a salve, F feeds the morph. A Novice's hands send no F, so it costs nothing; the morph alone keeps Z for feeding.",
+                "Start as a Recruit with the little creature waiting in the wreckage.",
             ),
             e(
                 "F",
-                "With --novice --morph, feed the morph the first part in your bag.",
+                "As a Recruit, feed your companion the first part in your bag. After you choose a class, use Z.",
             ),
         ],
     },

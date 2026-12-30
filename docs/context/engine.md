@@ -84,7 +84,7 @@ Also: examples `blow_trace`, `who_it_hits`, `kitcheck` (`crates/sim/examples`); 
 - `./crates/web/build-game.sh` (`--quick` for a fast unpublished build); test with `./scripts/web-smoke.sh [--full]`; reasoning [web.md](../design/web.md). Pages publishes `main`.
 - The browser differs from the desktop only in `crates/game/src/{platform,online,bake,hub}.rs` (`tests/one_platform.rs`).
 - Known limits, per [web.md](../design/web.md): some networks cannot connect (no relay server), and a hidden tab drops the match.
-- Frame-data sandbox, a single HTML file: `./crates/web/build-sandbox.sh`.
+- Frame-data sandbox, a single HTML file: `./crates/web/build-sandbox.sh`. Both seats pass through `Input::player_controls` at the WebAssembly boundary. U and M are middle click for players one and two.
 
 ## Replays (BUILT, 2026-10-08)
 

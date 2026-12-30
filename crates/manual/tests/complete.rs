@@ -42,11 +42,9 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "Tab" => vec!["Tab"],
         // Done choosing, in the pick before a versus round.
         "Enter" => vec!["Enter"],
-        "KeyE" => vec!["E"],
         "KeyH" => vec!["H"],
         "KeyJ" => vec!["J"],
         "KeyK" => vec!["K"],
-        "KeyL" => vec!["L"],
         // Player two's third attack button. They have no scroll wheel on their
         // half of the keyboard, the way they have no mouse at all.
         "KeyM" => vec!["M"],
@@ -57,10 +55,7 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "KeyN" => vec!["N"],
         // Back to the valley (docs/design/valley.md).
         "KeyV" => vec!["V"],
-        "KeyQ" => vec!["Q"],
-        "KeyR" => vec!["R", "F and R"],
-        "KeyF" => vec!["F", "F and R"],
-        "KeyI" | "KeyO" => vec!["Mouse side buttons (or I and O)"],
+        "KeyF" => vec!["F"],
         "Backspace" => vec!["Backspace"],
         // The stand-in for middle click, the way J and K stand in for the other
         // two. It exists for the Champion's third weapon.
@@ -76,9 +71,7 @@ fn spoken(key: &str) -> Vec<&'static str> {
         "Minus" | "NumpadSubtract" => vec!["-"],
         "Equal" | "NumpadAdd" => vec!["="],
         "Semicolon" | "Quote" => vec!["; and '"],
-        "Period" | "Comma" | "Slash" => vec![". , /"],
-        "Digit0" => vec!["0"],
-        "Digit1" => vec!["1"],
+        "Period" | "Comma" => vec![". ,"],
         "Digit2" => vec!["2"],
         "Digit3" => vec!["3"],
         "Digit4" => vec!["4"],
@@ -344,4 +337,46 @@ fn every_binary_and_script_in_the_repository_is_listed() {
         missing.is_empty(),
         "these exist but the manual never mentions them: {missing:?}"
     );
+}
+
+#[test]
+fn player_help_teaches_clicks_and_feeding_without_withheld_combat_keys() {
+    let html = manual::browser_help();
+    let text = manual::render();
+    for key in [
+        "J or left click",
+        "K or right click",
+        "U or middle click",
+        ". ,",
+        "M",
+        "F",
+        "8",
+    ] {
+        assert!(html.contains(&format!("<dt>{key}</dt>")), "{key}");
+        assert!(text.contains(&format!("\n  {key}  ")), "{key}");
+    }
+    for key in [
+        "Q",
+        "E",
+        "1",
+        "0",
+        "F and R",
+        "R",
+        "L",
+        ". , /",
+        "Mouse side buttons (or I and O)",
+    ] {
+        assert!(!html.contains(&format!("<dt>{key}</dt>")), "{key}");
+        assert!(!text.contains(&format!("\n  {key}  ")), "{key}");
+    }
+    assert!(
+        html.split_once("<dt>F</dt>")
+            .unwrap()
+            .1
+            .split("</dd>")
+            .next()
+            .unwrap()
+            .contains("feed")
+    );
+    assert!(!html.contains("first ability"));
 }

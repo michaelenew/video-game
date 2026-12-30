@@ -27,7 +27,11 @@ pub extern "C" fn sim_reset() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn sim_advance(a: u32, b: u32) {
-    world().advance([Input::new(a as u16), Input::new(b as u16)]);
+    world().advance([a, b].map(sandbox_input));
+}
+
+fn sandbox_input(bits: u32) -> Input {
+    Input::new(bits as u16).player_controls()
 }
 
 #[unsafe(no_mangle)]
@@ -162,4 +166,24 @@ pub extern "C" fn arena_lo_z() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn arena_hi_z() -> i32 {
     world().arena().bounds.hi_z.raw()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sandbox_keeps_all_clicks_and_cannot_cast_withheld_powers() {
+        let page = include_str!("../sandbox/index.html");
+        assert!(page.contains(&format!("M:{}", Input::MIDDLE)));
+        let clicks = Input::LEFT | Input::MIDDLE | Input::RIGHT;
+        let extra = Input::SPECIAL
+            | Input::MECHANIC
+            | Input::KEY_F
+            | Input::KEY_R
+            | Input::SIDE_A
+            | Input::SIDE_B;
+        assert_eq!(sandbox_input(extra.into()).bits, 0);
+        assert_eq!(sandbox_input((clicks | extra).into()).bits, clicks);
+    }
 }

@@ -7,11 +7,11 @@
 //!
 //! Controls, per `docs/design/controls.md`:
 //!   WASD move · Space jump · Shift+direction dodge (airdodge once per jump)
-//!   J bash · Shift+J slam · K guard · L shield throw/recall · Shift+L grapple
-//!   1 ability · 8/2-4 dummy mode · 5-7 sparring bot · F1 debug overlay · P pause · ] step one frame · R reset
+//!   J/K/U left/right/middle click · Backspace reset
+//!   8/2-4 dummy mode · 5-7 sparring bot · F1 debug overlay · P pause · ] step one frame
 //!   H hunt the Ridgeback, or fight the other player
 //!
-//! Player two: arrows, RCtrl, Period, Comma, Slash, RShift.
+//! Player two: arrows, RCtrl, Period, Comma, M, RShift.
 //!
 //! Pick classes with `--p1 <class> --p2 <class>` (and `--p3`, `--p4` with
 //! `--players`), or cycle player one's class
@@ -10415,12 +10415,6 @@ fn read_player_two(keys: &ButtonInput<KeyCode>) -> SimInput {
     if keys.pressed(KeyCode::Comma) {
         v |= SimInput::RIGHT;
     }
-    if keys.pressed(KeyCode::Slash) {
-        v |= SimInput::SPECIAL;
-    }
-    if keys.pressed(KeyCode::KeyL) {
-        v |= SimInput::MECHANIC;
-    }
     // The third attack button, which player two has no scroll wheel for.
     // `M` sits under the same finger `,` and `.` do.
     if keys.pressed(KeyCode::KeyM) {
@@ -10465,35 +10459,6 @@ fn read_input(keys: &ButtonInput<KeyCode>, mouse: &ButtonInput<MouseButton>) -> 
     // is most of them.
     if keys.pressed(KeyCode::KeyU) || mouse.pressed(MouseButton::Middle) {
         v |= SimInput::MIDDLE;
-    }
-    // The two mouse side buttons -- the right thumb's, and the only buttons in
-    // the scheme that cost no finger anything. `I` and `O` stand in for them
-    // beside `U`, for a trackpad or a two-button mouse. See
-    // `docs/design/exploration/0001_control_budget.md`.
-    if keys.pressed(KeyCode::KeyI) || mouse.pressed(MouseButton::Back) {
-        v |= SimInput::SIDE_A;
-    }
-    if keys.pressed(KeyCode::KeyO) || mouse.pressed(MouseButton::Forward) {
-        v |= SimInput::SIDE_B;
-    }
-    // `F` and `R`: the index finger's two keys, one row up from `D` -- the
-    // same price `Q` and `E` pay. The match reset that used to be on `R` is
-    // on Backspace now.
-    if keys.pressed(KeyCode::KeyF) {
-        v |= SimInput::KEY_F;
-    }
-    if keys.pressed(KeyCode::KeyR) {
-        v |= SimInput::KEY_R;
-    }
-    // Q and E, not a chord on a click. The special and the mechanic are the
-    // two things a class does that nothing else does; burying them under a
-    // modifier made them feel optional. E used to double as middle click, and
-    // cannot any more now that middle click means something of its own.
-    if keys.pressed(KeyCode::KeyQ) {
-        v |= SimInput::SPECIAL;
-    }
-    if keys.pressed(KeyCode::KeyE) {
-        v |= SimInput::MECHANIC;
     }
     if keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight) {
         v |= SimInput::SHIFT;

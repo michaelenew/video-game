@@ -6,6 +6,12 @@ revised: 2026-09-16
 
 # Controls
 
+> **Current player controls.** The [first job direction](../context/intent/first-job.md)
+> overrides the added powers described below, including rule 5. Keep all three
+> clicks, movement and world interactions. Reserve the other combat inputs for
+> recorded hunters and development tools until the owner restores abilities.
+> [The shared manual](../../crates/manual/src/lib.rs) lists playable bindings.
+
 Mouse and keyboard first. A controller scheme is more standard and easier and can follow.
 
 The reference points are platform fighters, which get their feel by **removing a dimension**
