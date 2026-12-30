@@ -56,8 +56,9 @@ text, and never just switch off a lid.
   leave a dark, irregular track through turns, camera cuts and the handoff. The
   buried approach leaves pressure marks. Empty air or an open hole cannot
   churn fresh ground. No particles on a timer.
-- The landing blow that starts the body's rise removes support. Break from that
-  contact outwards, exposing side strata and the actual pit between moving pieces.
+- The back rises while the meadow still holds. The beating tail must land
+  before a break can travel from the contact towards the burrow. See torn
+  layers of sod in profile, then the actual pit between moving shelves.
   Earth in flight falls under gravity. The falling debris is scenery and does not
   restore a platform, change a replay or add invisible walls.
 - Judge the moving wide shot before and after the drum cut, the low view across
@@ -65,19 +66,28 @@ text, and never just switch off a lid.
   Check nearby actors, camera clearance and contact against gameplay and prose
   as well as screenshots. Keep sound tied to the same contact and breach.
 
-Start with [the live roof](../../../crates/sim/src/underfall/bowl/failure.rs) and its proposed impact travel time, still to connect to footing and debris,
+Start with [the live roof](../../../crates/sim/src/underfall/bowl/failure.rs),
 [the quarry's core](../../../crates/sim/src/breed/quarry.rs) and
 [the ground renderer](../../../crates/game/src/bowl_holes.rs).
 
 ## Implementation and checks
 
-[Breakage](../../../crates/game/src/bowl_holes/breakage.rs) clips the grass to the
-same unsupported spans used by the bowl renderer. A raw plug also covers permanent
-ledges, which must stay after the fall. The world removes footing on the slam.
-The fracture front moves across the falling blocks and ejects angular debris
-over roughly 0.7 seconds. Throw more soil at the strike and less at the far
-bank so the body stays readable. Keep the grass in small meadow facets even
-on broad slabs. Gravity is the Oven's heave clod gravity.
+[The shelves](../../../crates/game/src/bowl_holes/breakage/shelves.rs)
+carry grass across the same spans the ground renderer cuts out. The raw
+plug also covers permanent ledges, which must remain after the fall.
+Keep streamed grass off the opening. Watch a tuft and the adjacent furrow
+in profile as their sod tips away. Neither should remain in midair.
+
+[Breakage](../../../crates/game/src/bowl_holes/breakage.rs) uses the
+simulation's breach tick and impact point in map coordinates. Footing
+samples `failure_delay` at the point bearing weight. The renderer samples
+the same function at each shelf's centre and torn edges. The first edge
+to go starts the turn, the last holds the hinge until release. The core
+drops hard under the blow. The further bank should still be visibly
+carrying weight as the first gap opens. Watch the fracture travel at
+normal speed and check individual frames for a sudden outline, a sheet
+sagging in unison or shrinking tiles. Any of these spoils the surprise.
+Gravity is the Oven's heave clod gravity.
 
 Record the wake in the local simulation loop, including every shot pre-roll tick.
 The two banks and dark centre are scenery on the original walkable ground.

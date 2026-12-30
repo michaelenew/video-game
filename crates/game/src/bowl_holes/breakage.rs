@@ -13,6 +13,8 @@ fn gravity() -> f32 {
     sim::tuning::heave_clod_gravity().to_f32_for_render()
 }
 
+type Poses = std::collections::BTreeMap<u32, (Vec3, Transform)>;
+
 mod wake;
 pub(crate) use wake::Furrow;
 
@@ -23,6 +25,7 @@ pub(crate) struct FreshRim;
 pub(crate) struct Shard {
     centre: Vec3,
     seed: u32,
+    seams: Vec<[Vec3; 2]>,
 }
 #[derive(Component)]
 pub(crate) enum Moving {
@@ -35,115 +38,8 @@ fn face(tris: &mut Tris, a: Vec3, b: Vec3, c: Vec3, d: Vec3, rgb: [f32; 3]) {
     tris.tri([c, d, a], [shaded(rgb, 0.96); 3]);
 }
 
-/// Cut each actual span against irregular Voronoi cells. Shared cuts tile
-/// the plug exactly. Cap, broken subsoil and underside move as one.
-fn shards() -> Vec<(Shard, Tris)> {
-    // The plug spans overlap permanent rock. Remove that rock just as
-    // the ground renderer does, including the ragged bites along the lip.
-    let spans: Vec<_> = Open::get()
-        .rects
-        .iter()
-        .filter(|r| r[2] >= Z[0][0] && r[3] <= Z[0][1])
-        .collect();
-    let mut sites = Vec::new();
-    for x in X[0] as i32 / 12 - 1..=X[1] as i32 / 12 {
-        for z in Z[0][0] as i32 / 12 - 1..=Z[0][1] as i32 / 12 {
-            let h = |i| hash01(x as u32, z as u32, i);
-            sites.push(Vec2::new(x as f32 + h(14), z as f32 + h(16)) * 12.);
-        }
-    }
-    let mut out = Vec::new();
-    for (i, &site) in sites.iter().enumerate() {
-        let seed = i as u32;
-        let bottom = UP * (4. + 7. * hash01(seed, 4, 16));
-        let mut tris = Tris::default();
-        let mut centre = Vec3::ZERO;
-        let mut total = 0.;
-        for row in &spans {
-            let a = Vec2::new(row[0], row[2]);
-            let b = Vec2::new(row[1], row[3]);
-            if site.distance(site.clamp(a, b)) > 18. {
-                continue;
-            }
-            let mut poly = vec![a, Vec2::new(a.x, b.y), b, Vec2::new(b.x, a.y)];
-            for &other in &sites {
-                if site == other || site.distance_squared(other) > 36. * 36. {
-                    continue;
-                }
-                poly = half(&poly, |p| (site - other).dot(p - site.midpoint(other)));
-                if poly.len() < 3 {
-                    break;
-                }
-            }
-            if poly.len() < 3 {
-                continue;
-            }
-            for (j, &u) in poly.iter().enumerate() {
-                let v = poly[(j + 1) % poly.len()];
-                let (p, q) = (flat(u), flat(v));
-                // Internal row seams are not cracks. Only build a wall
-                // against the exposed perimeter or another shard.
-                let edge = v - u;
-                let out = u.midpoint(v) + edge.perp().normalize_or_zero() * 0.01;
-                if (edge.x != 0. && edge.y != 0.) || edge_off(out.x, out.y) >= 0. {
-                    let soil = UP * 1.35;
-                    face(&mut tris, p, q, q - soil, p - soil, ROOT);
-                    face(
-                        &mut tris,
-                        p - soil,
-                        q - soil,
-                        q - bottom,
-                        p - bottom,
-                        CUT[2],
-                    );
-                }
-                if j == 0 || j + 1 == poly.len() {
-                    continue;
-                }
-                let r = flat(poly[0]);
-                let mid = (p + q + r) / 3.;
-                let area = (q - p).cross(r - p).length();
-                centre += mid * area;
-                total += area;
-                tris.tri([r - bottom, q - bottom, p - bottom], [CUT[3]; 3]);
-            }
-            // Match the meadow's small facets. A whole row as one face
-            // turns even the right shades into visible parallel stripes.
-            let lo = poly.iter().map(|p| p.x).fold(f32::MAX, f32::min);
-            let hi = poly.iter().map(|p| p.x).fold(f32::MIN, f32::max);
-            let mut x = lo;
-            while x < hi {
-                let turf = half(&half(&poly, |p| p.x - x), |p| x + 2.5 - p.x);
-                x += 2.5;
-                for j in 2..turf.len() {
-                    let [p, q, r] = [turf[0], turf[j - 1], turf[j]].map(flat);
-                    let mid = (p + q + r) / 3.;
-                    let lie = crate::bowl_ground::Lie {
-                        bank: 100.,
-                        ford: 100.,
-                        ..default()
-                    };
-                    let kind = crate::bowl_ground::kind(mid.x, mid.z, 0., lie);
-                    let (_, mine) = crate::bowl_ground::patch(mid.x, mid.z);
-                    let rgb = look::bowl::ground(
-                        kind,
-                        mine,
-                        hash01(seed, mid.x.to_bits(), mid.z.to_bits()),
-                    );
-                    tris.tri([p, q, r], [rgb; 3]);
-                }
-            }
-        }
-        if total > 0.001 {
-            let centre = centre / total;
-            for p in &mut tris.at {
-                *p = (Vec3::from(*p) - centre).to_array();
-            }
-            out.push((Shard { centre, seed }, tris));
-        }
-    }
-    out
-}
+mod shelves;
+use shelves::shards;
 
 fn lit_mesh(tris: Tris) -> Mesh {
     let normals: Vec<_> = tris
@@ -220,41 +116,86 @@ fn clod(tris: &mut Tris, p: Vec3, size: f32, spin: f32, seed: u32) {
     }
 }
 
+fn delay(hit: V3, p: Vec3) -> u32 {
+    let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
+    bowl::failure_delay(hit, fx(p.x), fx(p.z))
+}
+
 impl Shard {
-    fn fall(&self, hit: Vec3, age: f32, debris: &mut Tris) -> Transform {
-        let offset = self.centre - hit;
-        let radial = offset.normalize_or(Vec3::X);
+    fn fall(&self, hit: V3, age: u32, debris: &mut Tris) -> Transform {
+        if age == 0 {
+            return Transform::from_translation(self.centre);
+        }
+        let hz = sim::TICK_HZ as f32;
         let h = |k| hash01(self.seed, k, 165);
-        // Support is gone everywhere on the blow. A fracture front then
-        // reaches successive blocks and knocks them apart as they fall.
-        let t = (age - offset.length() / 170.).max(0.);
         let g = gravity();
-        let tilt = Quat::from_axis_angle(
-            radial.cross(UP).normalize_or(Vec3::Z),
-            t * (h(1) * 2.8 - 1.4),
-        );
-        let kick = radial * (1. + 3. * h(2)) + UP * (h(3) * 9. - 7.);
-        // A dense throw at the strike, only a few fragments as the
-        // fracture reaches the far bank. Leave air around the reveal.
-        let count = 2 + (5. * (1. - offset.length() / 55.).max(0.)) as u32;
-        for i in 0..count {
-            let direction = Quat::from_rotation_y(h(10 + i) * std::f32::consts::TAU) * Vec3::X;
-            let v = direction * (4. + 13. * h(30 + i)) + UP * (6. + 16. * h(40 + i));
-            let p = self.centre + direction * 3. + v * t - UP * (0.5 * g * t * t);
-            if t > 0. && p.y > TOP - 65. && (p.y > TOP || edge_off(p.x, p.z) < 0.) {
-                clod(
-                    debris,
-                    p,
-                    0.32 + 1.32 * h(60 + i),
-                    t * 6.,
-                    self.seed * 8 + i,
-                );
+        let strike = crate::fx3(hit);
+        let mut last = delay(hit, self.centre);
+        let fault = (1. - last as f32 / 14.).max(0.);
+        let direct = (1. - strike.distance(self.centre) / 30.).max(0.);
+        // A blow drives the crushed core straight down. Along the fault
+        // a weaker impulse pries apart the banks. At distance only the
+        // unsupported weight of the shelf is left.
+        let drive = (fault * 11. + direct * 19.) * (0.72 + h(72) * 0.48);
+        let mut hinge = self.centre;
+        let mut first = last;
+        for (i, &[a, b]) in self.seams.iter().enumerate() {
+            let mid = a.midpoint(b);
+            let when = delay(hit, mid);
+            if when > last {
+                hinge = mid;
+                last = when;
+            }
+            first = first.min(when);
+            // A dark, branching split runs through the sod just ahead
+            // of the unsupported edge. Keep it local to the moving front.
+            if age < when && age + 14 > when {
+                let opening = (age + 14 - when).min(3 * age) as f32 / 14.;
+                let inward = UP.cross(b - a).normalize_or_zero() * opening;
+                let (a, b) = (a + UP * 0.04, b + UP * 0.04);
+                let (c, d) = (a + inward * 0.33, b + inward * 0.33);
+                face(debris, a, b, d, c, CUT[2]);
+                let split = c.midpoint(d) + (inward * 0.29 + UP * opening * 0.22);
+                debris.tri([c, d, split], [CUT[1], CUT[1], ROOT]);
+            }
+            let i = i as u32;
+            let near = (1. - mid.distance(strike) / 42.).max(0.);
+            if age <= when || h(10 + i) > 0.13 + 0.45 * near {
+                continue;
+            }
+            let t = (age - when) as f32 / hz;
+            let dir = Quat::from_rotation_y(h(37 + i) * std::f32::consts::TAU) * Vec3::X;
+            let v = dir * (1. + h(75 + i) * 9.) + UP * ((2. + near * 9.) + h(123 + i) * 10.);
+            let p = mid + v * t - UP * (0.5 * g * t * t);
+            if p.y > TOP - 65. && (p.y > TOP || edge_off(p.x, p.z) < 0.) {
+                let size = 0.11 + (0.66 + 0.64 * near) * h(301 + i).powi(2);
+                clod(debris, p, size, t * 8., self.seed * 256 + i);
             }
         }
+        if age <= first {
+            return Transform::from_translation(self.centre);
+        }
+        // Torque about the loaded edge until it tears. Carry both the
+        // angle and the downward speed into free fall. A direct hit knocks
+        // the core through without waiting for a long bank to tip.
+        let t = (age - first) as f32 / hz;
+        let hold = (last - first) as f32 / hz;
+        let free = (t - hold).max(0.);
+        let offset = hinge - self.centre;
+        let r = offset.length();
+        let dir = offset.normalize_or((self.centre - strike).normalize_or(Vec3::X));
+        let axis = dir.cross(UP).normalize_or(Vec3::Z);
+        let omega = ((g * hold + drive * 0.8) / r.max(1.)).min(1.5 + fault * 1.4);
+        let loaded = t.min(hold);
+        let pitch = 0.5 * omega * loaded * loaded / hold.max(0.001);
+        let turning = Quat::from_axis_angle(axis, pitch);
+        let pivot = hinge - turning * offset;
+        let release = -axis.cross(turning * offset) * omega;
+        let impulse = dir * (h(2) - 0.4) * (2. + fault * 4.) + UP * (h(3) * 2. - 3. - drive);
         Transform {
-            translation: self.centre + kick * t - UP * (0.5 * g * age * age),
-            rotation: tilt,
-            scale: Vec3::splat(1. - 0.28 * (t * 1.6).min(1.)),
+            translation: pivot + (release + impulse) * free - UP * (0.5 * g * free * free),
+            rotation: Quat::from_axis_angle(axis, pitch + (omega + 0.95 * h(1) - 0.35) * free),
+            scale: Vec3::ONE,
         }
     }
 }
@@ -294,20 +235,24 @@ pub(crate) fn show_roof(
     let seconds = |at| w.frame.saturating_sub(at) as f32 / sim::TICK_HZ as f32;
     let breach = wake
         .breach
-        .filter(|(at, _)| w.heave.line == heave::BODY_LINE && *at <= w.frame && seconds(*at) < 5.);
+        .filter(|(at, _)| w.heave.breach().is_some() && *at <= w.frame && seconds(*at) < 8.);
     let mut debris = Tris::default();
+    let mut poses = Poses::new();
     for (piece, mut tf, mut vis) in &mut pieces {
         if !intact && breach.is_none() {
             *vis = Visibility::Hidden;
             continue;
         }
         let mut pose = match breach {
-            Some((at, hit)) => piece.fall(hit, seconds(at), &mut debris),
+            Some((at, hit)) => piece.fall(hit, w.frame - at, &mut debris),
             None => Transform::from_translation(piece.centre),
         };
         if pose.translation.y < 0. {
             *vis = Visibility::Hidden;
             continue;
+        }
+        if breach.is_some() {
+            poses.insert(piece.seed, (piece.centre, pose));
         }
         pose.translation -= origin;
         *tf = pose;
@@ -324,12 +269,17 @@ pub(crate) fn show_roof(
         tf.set_if_neq(Transform::from_translation(-origin));
         let tris = match &mut *part {
             Moving::Scar(last) => {
-                let key = (wake.revision(w.frame), mouth, sim.opened);
+                let revision = if poses.is_empty() {
+                    wake.revision(w.frame)
+                } else {
+                    w.frame
+                };
+                let key = (revision, mouth, sim.opened);
                 if *last == Some(key) {
                     continue;
                 }
                 *last = Some(key);
-                wake.ground(w.frame, mouth)
+                wake.ground(w.frame, mouth, &poses)
             }
             Moving::Ejecta => std::mem::take(&mut debris),
         };
@@ -379,8 +329,15 @@ mod tests {
             .sum();
         let mut grass = 0.;
         let pieces = shards();
-        let hit = flat(Vec2::new(-76., 65.));
+        let hit = V3::new(
+            Fx::from_int(-76),
+            Fx::ratio(bowl::DATUM, 100),
+            Fx::from_int(65),
+        );
         let mut debris = Tris::default();
+        let mut holding = 0;
+        let mut falling = 0;
+        let mut pitching = 0;
         for (s, tris) in &pieces {
             for t in tris.at.chunks_exact(3) {
                 let [a, b, c] = [0, 1, 2].map(|i| Vec3::from(t[i]) + s.centre);
@@ -390,16 +347,44 @@ mod tests {
                     assert!(edge_off(p.x, p.z) <= 0.01, "grass outside plug at {p:?}");
                 }
             }
-            let fall = s.fall(hit, 0.5, &mut debris);
-            let later = s.fall(hit, 3., &mut debris);
+            // The last supporting edge remains pinned during the turn.
+            let mut last = delay(hit, s.centre);
+            let mut hinge = s.centre;
+            let mut first = last;
+            for &[a, b] in &s.seams {
+                let p = a.midpoint(b);
+                let at = delay(hit, p);
+                if at > last {
+                    last = at;
+                    hinge = p;
+                }
+                first = first.min(at);
+            }
+            assert_eq!(s.fall(hit, first, &mut debris).translation, s.centre);
+            if last > first && hinge != s.centre {
+                let turn = s.fall(hit, last, &mut debris);
+                let pinned = turn.translation + turn.rotation * (hinge - s.centre);
+                assert!(hinge.distance(pinned) < 0.001);
+                pitching += 1;
+            }
+            let fall = s.fall(hit, 30, &mut debris);
+            assert_eq!(fall.scale, Vec3::ONE);
+            if fall.translation == s.centre {
+                holding += 1;
+            }
+            if fall.translation.y < TOP - 1. {
+                falling += 1;
+            }
+            let later = s.fall(hit, 6 * sim::TICK_HZ, &mut debris);
             assert!(later.translation.y < fall.translation.y);
             assert!(later.translation.y < bowl::UNDER as f32 / 100.);
         }
         println!(
-            "{} slabs, {grass:.2}/{expected:.2} m² of grass, {} clods",
+            "{} shelves, {grass:.2}/{expected:.2} m² of grass, {} fracture triangles",
             pieces.len(),
-            debris.at.len() / 12
+            debris.at.len() / 3
         );
+        assert!(holding > 0 && falling > 0 && pitching > 0);
         assert!((expected - grass).abs() < 0.1);
         assert!(!debris.at.is_empty());
     }
@@ -425,7 +410,7 @@ mod tests {
                     assert!(wake.cast.is_empty());
                 }
                 if intact && !w.roof_intact() {
-                    assert_eq!(wake.breach.map(|b| b.0), Some(w.frame));
+                    assert_eq!(wake.breach, Some((w.frame, w.heave.impact().unwrap())));
                     before = Some(wake.cut.len());
                 }
             }
@@ -435,7 +420,7 @@ mod tests {
         }
         assert_eq!(tape.matched(&w), Some(true));
         assert!(before.unwrap() > 1000);
-        let ground = wake.ground(w.frame, true);
+        let ground = wake.ground(w.frame, true, &Poses::new());
         assert!(ground.at.iter().all(|p| edge_off(p[0], p[2]) >= 0.));
         let peak = ground.at.iter().map(|p| p[1]).fold(TOP, f32::max);
         assert!(peak > TOP + 1.);

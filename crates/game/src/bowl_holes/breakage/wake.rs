@@ -39,7 +39,7 @@ pub(crate) struct Furrow {
     pub(super) cast: Vec<(u32, Vec3, Vec3, f32)>,
     last: [Option<Vec3>; quarry::PLATES],
     root: Option<Vec3>,
-    pub(super) breach: Option<(u32, Vec3)>,
+    pub(super) breach: Option<(u32, V3)>,
     changed: u32,
     settling: u32,
     arena: Option<ArenaId>,
@@ -155,6 +155,9 @@ impl Furrow {
         self.cast
             .retain(|(at, ..)| w.frame.saturating_sub(*at) < 2 * sim::TICK_HZ);
         let bowl = w.arena == sim::underfall::START;
+        if bowl {
+            self.breach = w.heave.breach().zip(w.heave.impact());
+        }
         if !w.bred.on || (!bowl && w.arena != ArenaId::HIGH_PLANE) {
             return;
         }
@@ -168,9 +171,13 @@ impl Furrow {
         self.arena = Some(w.arena);
         let origin = w.map_origin();
         let root = crate::fx3(l.pos().add(origin));
-        let mouth = bowl && !w.roof_intact();
-        let open = |at: Vec3| mouth && edge_off(at.x, at.z) < 0.;
         let terrain = w.terrain();
+        // A bank can still take the weight of a moving plate for a
+        // while after the first break elsewhere on the span.
+        let open = |at: Vec3| {
+            let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
+            bowl && terrain.in_hole(fx(at.x).sub(origin.x), fx(at.z).sub(origin.z))
+        };
         let ground = |at: Vec2| {
             if bowl {
                 crate::storey::upper_height(sim::atlas::underfall(), at.x, at.y)
@@ -206,15 +213,6 @@ impl Furrow {
             return;
         }
         let pieces = quarry::pieces(l);
-        if bowl && w.heave.line == heave::BODY_LINE && self.breach.is_none() {
-            let hit = pieces[quarry::PLATES / 2..]
-                .iter()
-                .rev()
-                .map(|p| p.at.add(origin))
-                .find(|p| sim::atlas::underfall().in_hole(p.x, p.z))
-                .unwrap_or(pieces[0].at.add(origin));
-            self.breach = Some((w.frame, flat(crate::fx3(hit).xz())));
-        }
         let landed = (tail.doing() == Doing::Slam && tail.frame() == quarry::lands_at())
             || tail.beating() == Some(quarry::lands_at());
         if landed && tail.repelled_at().is_none() {
@@ -273,7 +271,7 @@ impl Furrow {
         }
     }
 
-    pub(super) fn ground(&self, now: u32, mouth: bool) -> Tris {
+    pub(super) fn ground(&self, now: u32, mouth: bool, poses: &Poses) -> Tris {
         let mut tris = Tris::default();
         let at = |key: Key| {
             let soil = &self.cut[&key];
@@ -320,9 +318,20 @@ impl Furrow {
             if keys.iter().any(|k| !self.cut.contains_key(k)) {
                 continue;
             }
-            let v = keys.map(at);
+            let mut v = keys.map(at);
             if mouth && v.iter().any(|(p, _)| edge_off(p.x, p.z) < 0.) {
-                continue;
+                // Carry old welts down with their sod. The permanent banks
+                // stay in map space for the playable aftermath.
+                if poses.is_empty() {
+                    continue;
+                }
+                let mid = v[0].0.midpoint(v[2].0).xz();
+                let Some((centre, pose)) = poses.get(&shelves::owner(mid)) else {
+                    continue;
+                };
+                for (p, _) in &mut v {
+                    *p = pose.translation + pose.rotation * (*p - *centre);
+                }
             }
             for idx in [[0, 1, 2], [0, 2, 3]] {
                 tris.tri(idx.map(|i| v[i].0), idx.map(|i| v[i].1));

@@ -101,6 +101,11 @@ fn place(atlas: &Atlas, t: (i32, i32), dense: bool) -> (Vec<Tuft>, Vec<[[f32; 3]
     let mut tufts = Vec::new();
     let mut colours = Vec::new();
     let mut add = |x: f32, z: f32, grows: Kind, size: f32, seed: u32, ground: Ground| {
+        // The unsupported meadow grows on the moving turf in
+        // bowl_holes::breakage. A streamed tuft here would hang in air.
+        if crate::bowl_holes::edge_off(x, z) < 0. {
+            return;
+        }
         let (_, mine) = patch(x, z);
         let h = |salt| hash01(seed, salt, 161);
         // A colour to a drift: white, yellow, and here and there violet.
