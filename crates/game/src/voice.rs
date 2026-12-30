@@ -1,13 +1,13 @@
 //! **A voice on the screen**: the dying hunter's orders
 //! (`sim::underfall::orders`), and the camp's at the top of the climb, the
-//! captain and the five hunters (`sim::underfall::camp`) -- the one place
-//! anything speaks. Under a hunter's line, what the choosing key does. A black fade
-//! rises from the bottom edge across the whole width, the speaker's name
+//! captain and five hunters (`sim::underfall::camp`), then the roadside
+//! hunter in Harrowgate. The summit choice shows its key below the words.
+//! A black fade rises from the bottom edge across the whole width, the speaker's name
 //! stands over the words, and while it shows nothing else talks: whatever
 //! carries [`Hushed`] is hidden until the line is done.
 //!
-//! The fade in and out is the picture's own clock; which line is said is the
-//! world's (`sim::wreck::Camp::saying`).
+//! The fade uses the picture's clock. Both `sim::wreck::Camp::saying` and
+//! `crate::camp::guidance::Conversation` follow the simulation clock.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -49,6 +49,7 @@ const STEPS: u32 = 256;
 
 #[derive(Resource, Default)]
 pub struct Voice {
+    road: crate::camp::guidance::Conversation,
     /// How far the fade is in, 0 to 1.
     level: f32,
     /// Whose name stands over the words.
@@ -257,9 +258,16 @@ pub fn update(
     mut hushed: Query<&mut Visibility, With<Hushed>>,
 ) {
     let camp = sim.camp.as_ref();
-    let says = camp.and_then(|c| c.saying(&sim.cur));
-    // The choosing key's line is new with the speaker and gone with them.
-    let prompt = camp.and_then(|c| c.prompt(&sim.cur));
+    let road = voice.road.hear(&sim.cur, sim.local_player());
+    let says = camp.and_then(|c| c.saying(&sim.cur)).or(road);
+    // The summit key or roadside reward leaves with the speaker.
+    let prompt = if road.is_some()
+        && sim.cur.bred.first_hunt == sim::breed::world::FirstHunt::HarrowNotched
+    {
+        Some("First notch".into())
+    } else {
+        camp.and_then(|c| c.prompt(&sim.cur))
+    };
     // A line due and not yet heard (the frame between two) is still his turn,
     // but the fade never rises with no words to stand on it: a game stopped
     // before its first frame has a line due and none said.

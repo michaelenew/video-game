@@ -46,6 +46,24 @@ and both opening replays. Adding controls changes the Oven fingerprint. The
 replays check world state separately, so keep the original inputs and compare
 the original final state hashes.
 
+## Finding training and returning proof
+
+At Harrowgate, guide by showing a place in the world. The captain stands at
+the training yard under a blue target. A gold diamond marks the class hunter
+on the road. Pause by the hunter for a short invitation. During a fight both
+lights leave the charge lane clear. After the kill the gold moves to the
+loose plate, then back to the hunter. Reloading before pickup brings both
+the plate and its light back to the road.
+
+Only show the **X** action in reach. The hunter acknowledges the first notch
+once at handover. Walking away, lingering or loading a notched save should
+leave the view clear. Keep permanent directions, compass bearings and reward
+summaries off the HUD. See [guidance and tests](../../crates/game/src/camp/guidance.rs),
+[proof rules](../../crates/sim/src/harrow/proof.rs) and the
+[training route](first-hour/courses.md). Exercise both the field kill and
+the reloaded roadside plate. The second can put both X actions within reach
+of the same spot.
+
 ## Keeping a hunter
 
 **Story** stays a guest run. Both guest and named Recruit play the recorded opening. Space skips to the pit. The Recruit wakes alone. Start again goes directly to gameplay and a saved graduate returns to camp. **Characters** (also `--front characters`) previews a name, a shield colour and a mark. **Keep and play** starts that same solo Recruit. Select a saved name to play again. The crest is an identity on the roster and pause screen. There is no model editor. All recruits still choose a class by speaking twice to the matching hunter at the summit.
@@ -92,7 +110,7 @@ the original final state hashes.
 
 ## The first hunt
 
-- Harrowgate uses [the place label](../../crates/game/src/valley.rs) for directions and victory. It drops the directions near the quarry. The existing `downed_by` hint explains a defeat. Rendering and discoverability still need a player check.
+- Harrowgate uses [world markers and nearby prompts](#finding-training-and-returning-proof). Keep the [place label](../../crates/game/src/valley.rs) empty here. The existing `downed_by` hint explains a defeat. Discoverability still needs a fresh player check.
 
 - Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The first quarry is laid in Harrowgate's field on arrival from the summit class choice. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - Same branch: a "menace" gene pass for the creature generator (horns, humps, tusks) and grown-skin contact sheets. Work in progress, held, not merged.

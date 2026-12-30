@@ -6,7 +6,9 @@
 //! simulation's table; the colours are `look::party`'s.
 //!
 //! Made as soon as the recruit's game is in the Underfall, so the models are
-//! there long before the climb ends, and shown only while the bowl is drawn.
+//! there before the climb ends. At Harrowgate the captain teaches in the
+//! yard, and the chosen hunter waits on the road.
+pub(crate) mod guidance;
 
 use bevy::gltf::GltfMaterialName;
 use bevy::pbr::NotShadowCaster;
@@ -86,6 +88,7 @@ pub struct Camp {
     /// The fire, and each person's root and model, once made.
     fire: Option<Entity>,
     plate: Option<Entity>,
+    guides: [Option<Entity>; 2],
     roots: [Option<Entity>; PEOPLE],
     joints: [Option<[Entity; JOINT_COUNT]>; PEOPLE],
     /// The ground under each and under the fire, map metres, once asked.
@@ -211,6 +214,7 @@ pub fn spawn(
         .spawn((Transform::default(), Visibility::Hidden))
         .id();
     here.fire = Some(fire);
+    here.guides = guidance::spawn(&mut commands, &mut meshes, &mut materials);
     // One loose scute with a warm broken edge. It belongs to the kill,
     // independently of the fire and the model's asynchronously loaded skin.
     let scute = meshes.add(Sphere::new(0.60).mesh().ico(1).unwrap());
@@ -555,6 +559,27 @@ pub fn update(
     };
     let field = sim.cur.harrow_hunt_laid() && sim.cur.standing_course().is_none();
     let shown = field || (sim.camp.is_some() && sim::underfall::is(sim.cur.arena) && storey.bowl());
+    for (id, signal) in here
+        .guides
+        .into_iter()
+        .zip(guidance::signals(&sim.cur, sim.local_player()))
+    {
+        let Some(id) = id else {
+            continue;
+        };
+        if let Ok(mut v) = seen.get_mut(id) {
+            v.set_if_neq(if signal.is_some() {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
+        }
+        if let Some(tf) = signal
+            && let Ok(mut place) = places.get_mut(id)
+        {
+            *place = tf;
+        }
+    }
     if let Some(id) = here.plate {
         let loose = sim.cur.harrow_plate();
         if let Ok(mut v) = seen.get_mut(id) {
@@ -588,7 +613,8 @@ pub fn update(
             v.set_if_neq(
                 if here.joints[i].is_some()
                     && (!field
-                        || (i > 0 && class_of(i) == sim.cur.players[sim.local_player()].class))
+                        || i == 0
+                        || class_of(i) == sim.cur.players[sim.local_player()].class)
                 {
                     want
                 } else {
@@ -637,11 +663,17 @@ pub fn update(
     let mut skins: [Option<Skin>; PEOPLE] = [None; PEOPLE];
     for i in 0..PEOPLE {
         let mark = mark_of(i);
-        if field && (i == 0 || class_of(i) != sim.cur.players[sim.local_player()].class) {
+        if field && i != 0 && class_of(i) != sim.cur.players[sim.local_player()].class {
             continue;
         }
-        let at = witness.unwrap_or_else(|| stood(spot_of(i), ground[i]));
-        let facing = if field {
+        let at = if field && i == 0 {
+            guidance::teacher(&sim.cur)
+        } else {
+            witness.unwrap_or_else(|| stood(spot_of(i), ground[i]))
+        };
+        let facing = if field && i == 0 {
+            yaw_of(Vec2::X)
+        } else if field {
             yaw_of(Vec2::NEG_X)
         } else {
             facing_of(mark)

@@ -1,0 +1,242 @@
+//! The roadside hunter and training yard are places to approach. Only the
+//! interaction within reach earns a key prompt. Nothing follows the camera.
+use bevy::{pbr::NotShadowCaster, prelude::*};
+use sim::{World, breed::world::FirstHunt as Hunt};
+
+pub(super) fn teacher(w: &World) -> Vec3 {
+    let t = sim::harrow::TEACHER;
+    let mut p = sim::V3::new(
+        sim::arena::cm(t.x),
+        sim::Fx::from_int(12),
+        sim::arena::cm(t.z),
+    )
+    .sub(w.map_origin());
+    p.y = w.terrain().ground_under(p);
+    crate::fx3(p)
+}
+
+fn field(w: &World, me: usize) -> bool {
+    w.harrow_hunt_laid()
+        && w.standing_course().is_none()
+        && w.is_present(me)
+        && w.players[me].health > 0
+}
+
+fn fighting(w: &World, me: usize) -> bool {
+    w.bred.first_hunt == Hunt::HarrowLaid
+        && w.bred
+            .slot_of(sim::breed::homes::FIRST_HUNT)
+            .is_some_and(|slot| {
+                w.bred.live[slot].pos().sub(w.players[me].pos).flat_len()
+                    <= sim::tuning::first_hunt_leash()
+            })
+}
+
+pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
+    if !field(w, me) {
+        return None;
+    }
+    if sim::targets::near_teacher(w, me) {
+        return Some("X  Train with the captain");
+    }
+    if !w.near_proof(me) {
+        return None;
+    }
+    match w.bred.first_hunt {
+        Hunt::HarrowWon => Some("X  Take the loose plate"),
+        Hunt::HarrowPlate => Some("X  Show the plate"),
+        _ => None,
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Conversation {
+    last: Option<Hunt>,
+    since: Option<u32>,
+}
+
+impl Conversation {
+    /// One invitation per approach. A notch is acknowledged on the handover,
+    /// never just because we loaded a save which already has it.
+    pub(crate) fn hear(&mut self, w: &World, me: usize) -> Option<sim::wreck::Said> {
+        let phase = w.bred.first_hunt;
+        let previous = self.last.replace(phase);
+        if !field(w, me)
+            || fighting(w, me)
+            || w.harrow_witness().sub(w.players[me].pos).flat_len() > sim::Fx::from_int(4)
+        {
+            self.since = None;
+            return None;
+        }
+        if previous != Some(phase) {
+            self.since = None;
+        }
+        let says = match phase {
+            Hunt::HarrowLaid => {
+                // Running straight past the hunter on leaving the lesson
+                // would flash a line for barely half a second.
+                if self.since.is_none() && w.players[me].vel.flat_len() > sim::Fx::from_int(1) {
+                    return None;
+                }
+                self.since.get_or_insert(w.frame);
+                "See that one west of camp? It's yours."
+            }
+            Hunt::HarrowNotched => {
+                if previous == Some(Hunt::HarrowPlate) {
+                    self.since = Some(w.frame);
+                }
+                sim::harrow::proof::RELEASE
+            }
+            _ => return None,
+        };
+        (w.frame.checked_sub(self.since?)? < 5 * 60).then_some(sim::wreck::Said {
+            who: w.players[me].class.name(),
+            says,
+        })
+    }
+}
+
+pub(super) fn spawn(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+) -> [Option<Entity>; 2] {
+    // A target for practice. A hollow lozenge for the hunter or loose proof.
+    let rim = meshes.add(Torus::new(0.21, 0.30));
+    let dot = meshes.add(Sphere::new(0.10));
+    let bar = meshes.add(Cuboid::new(0.09, 0.46, 0.09));
+    let blue = super::glow(materials, [0.43, 0.88, 1.0], 1.8);
+    let gold = super::glow(materials, [1.0, 0.72, 0.17], 1.8);
+    let yard = commands
+        .spawn((Transform::default(), Visibility::Hidden))
+        .with_children(|c| {
+            c.spawn((
+                Mesh3d(rim),
+                MeshMaterial3d(blue.clone()),
+                Transform::from_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+                NotShadowCaster,
+            ));
+            c.spawn((Mesh3d(dot), MeshMaterial3d(blue), NotShadowCaster));
+        })
+        .id();
+    let hunt = commands
+        .spawn((Transform::default(), Visibility::Hidden))
+        .with_children(|c| {
+            for x in [-1., 1.] {
+                for y in [-1., 1.] {
+                    c.spawn((
+                        Mesh3d(bar.clone()),
+                        MeshMaterial3d(gold.clone()),
+                        Transform::from_xyz(x * 0.12, y * 0.18, 0.)
+                            .with_rotation(Quat::from_rotation_z(x * y * 0.59)),
+                        NotShadowCaster,
+                    ));
+                }
+            }
+        })
+        .id();
+    [Some(yard), Some(hunt)]
+}
+
+pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
+    if !field(w, me) || fighting(w, me) {
+        return [None, None];
+    }
+    let marker = |at: Vec3, height: f32| {
+        let to = (crate::fx3(w.players[me].pos) - at).xz();
+        let far = (to.length() - 8.).clamp(0., 45.);
+        let lift = height + 0.10 * far + 0.09 * (w.frame as f32 / 22.).sin();
+        Transform::from_translation(at + Vec3::Y * lift)
+            .with_rotation(Quat::from_rotation_y(super::yaw_of(to)))
+            .with_scale(Vec3::splat(0.75 + 0.028 * far))
+    };
+    let phase = w.bred.first_hunt;
+    let yard = (matches!(phase, Hunt::HarrowLaid | Hunt::HarrowNotched)
+        && !sim::targets::near_teacher(w, me))
+    .then(|| marker(teacher(w), 2.65));
+    let hunt = match phase {
+        Hunt::HarrowLaid
+            if w.harrow_witness().sub(w.players[me].pos).flat_len() > sim::Fx::from_int(4) =>
+        {
+            Some(marker(crate::fx3(w.harrow_witness()), 2.65))
+        }
+        Hunt::HarrowWon if !w.near_proof(me) => {
+            w.harrow_plate().map(|at| marker(crate::fx3(at), 1.35))
+        }
+        Hunt::HarrowPlate if !w.near_proof(me) => {
+            Some(marker(crate::fx3(w.harrow_witness()), 2.65))
+        }
+        _ => None,
+    };
+    [yard, hunt]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        Class, Input,
+        input::{CourseWord, Travel},
+        replay::Camp,
+        salvage::Carry,
+    };
+
+    fn arrival(phase: Hunt) -> World {
+        let mut w = World::yard([Class::Champion; 2], 0).seated(1);
+        w.begin_harrow_hunt();
+        w.players[0].kit = Carry::GRADUATED;
+        w.bred.first_hunt = phase;
+        Camp::arrival(&w, &[]).unwrap().world()
+    }
+
+    #[test]
+    fn the_yard_is_visible_until_close_and_camp_is_quiet_in_lessons() {
+        let mut w = arrival(Hunt::HarrowLaid);
+        assert!(signals(&w, 0).iter().all(Option::is_some));
+        assert_eq!(prompt(&w, 0), None);
+        let t = sim::harrow::TEACHER;
+        w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
+            .sub(w.map_origin());
+        assert_eq!(prompt(&w, 0), Some("X  Train with the captain"));
+        assert!(signals(&w, 0)[0].is_none());
+        w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+        assert!(w.standing_course().is_some());
+        assert_eq!(prompt(&w, 0), None);
+        assert_eq!(signals(&w, 0), [None, None]);
+    }
+
+    #[test]
+    fn the_hunter_waits_for_a_pause_before_speaking() {
+        let mut w = arrival(Hunt::HarrowLaid);
+        let mut talk = Conversation::default();
+        w.players[0].pos = w.harrow_witness();
+        w.players[0].vel.x = sim::Fx::from_int(7);
+        assert!(talk.hear(&w, 0).is_none());
+        w.players[0].vel.x = sim::Fx::ZERO;
+        assert!(talk.hear(&w, 0).is_some());
+        w.frame += 301;
+        assert!(talk.hear(&w, 0).is_none());
+    }
+
+    #[test]
+    fn the_plate_moves_the_prompt_to_the_hunter_and_thanks_play_once() {
+        let mut w = arrival(Hunt::HarrowWon);
+        let mut talk = Conversation::default();
+        let plate = w.harrow_plate().unwrap();
+        assert_eq!(prompt(&w, 0), None);
+        assert!(signals(&w, 0)[1].is_some());
+        w.players[0].pos = plate;
+        assert_eq!(prompt(&w, 0), Some("X  Take the loose plate"));
+        assert!(signals(&w, 0)[1].is_none());
+        let take = Input::default().travelling(Travel::TAKE);
+        w.advance([take]);
+        assert_eq!(prompt(&w, 0), Some("X  Show the plate"));
+        assert!(talk.hear(&w, 0).is_none());
+        w.advance([take]);
+        assert_eq!(prompt(&w, 0), None);
+        assert_eq!(talk.hear(&w, 0).unwrap().says, sim::harrow::proof::RELEASE);
+        assert!(Conversation::default().hear(&w, 0).is_none());
+        w.frame += 300;
+        assert!(talk.hear(&w, 0).is_none());
+    }
+}
