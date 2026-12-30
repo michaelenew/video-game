@@ -11,6 +11,7 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 
 ## Already exists: check here before asking for it
 
+- [Crew at the mast](look-and-sound/crew.md) covers the Recruit's hitch, moving under tow, the two-handed axe grips, the missed stroke and the cut line.
 - The [live opening fight](first-hour/intro-scene.md) tracks the first sweep and cuts above the cart for the Vise (`view::rehearsal`).
   The earlier `introcut.rs` covers stand-ins. The original Look handoff at `1e6404e96` says no live camera code was waiting.
 

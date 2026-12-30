@@ -5597,6 +5597,9 @@ fn place_champion_arms(
 /// drawn at. The scythe itself and the trail behind it (`swing::emit_scythes`)
 /// both ask this, so the trail is on the blade.
 fn drawn_scythe(sim: &Sim, hands: &Hands, owner: usize) -> Option<view::scythe::Scythe> {
+    if cart::crew::gunner(sim, owner) {
+        return None;
+    }
     let [left, right] = hands.0[owner];
     let cur = &sim.cur.players[owner];
     let prev = if sim.prev.map_origin() == sim.cur.map_origin() {
@@ -5630,7 +5633,7 @@ fn drawn_arms(sim: &Sim, hands: &Hands, torsos: &Torsos, owner: usize) -> Option
         right.into(),
         &torso,
     )?;
-    if torsos.2[owner] && cur.action.attack_kind().is_none() {
+    if (torsos.2[owner] || cart::crew::gunner(sim, owner)) && cur.action.attack_kind().is_none() {
         view::arms::stow(&mut arms, &torso);
     }
     Some(arms)
@@ -10588,6 +10591,7 @@ fn apply_poses(
                 pose = preview;
             }
         }
+        let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
     for (owner, skin) in skins.iter().enumerate() {
@@ -10608,6 +10612,7 @@ fn apply_poses(
         let (origin, turn) = body_frame(&p, fades.0[owner].turn(), lifts[owner]);
         // A body roped to the cart's mast leans as it is swung.
         let turn = cart::sway(&sim.prev, &sim.cur, owner) * turn;
+        let (origin, turn) = cart::crew::stance(&sim, owner, origin, turn);
         let jolt = stricken.fighter(owner);
         if jolt.stamp == 0 {
             return (origin, turn);

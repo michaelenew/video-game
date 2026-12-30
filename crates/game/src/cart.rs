@@ -10,6 +10,8 @@
 //! simulation stands a body on the deck and stops it on the mast, the two
 //! engines and the two drums (`sim::cart_shape`, whose sizes these are).
 
+pub(crate) mod crew;
+
 use bevy::prelude::*;
 use sim::arena::ArenaId;
 use sim::cart::{Cart, FarEnd, IronState, slope};
@@ -324,49 +326,6 @@ fn rope_axe() -> Mesh {
     b.done()
 }
 
-/// A replay can show the wind-up before an instantaneous crew input.
-/// Use the actual press as contact and the drum state for the recoil.
-/// A fixed-length handle leaves the farther axe hand short of the drum.
-fn axe_pose(sim: &Sim, side: usize) -> Option<Transform> {
-    use sim::input::{CrewWord, Travel};
-    let playback = sim.playing.as_ref()?;
-    let seat = sim::scene::GUNNERS[side];
-    if sim.cur.heave.line != sim::heave::BODY_LINE || sim.cur.cart.lashed & (1 << seat) == 0 {
-        return None;
-    }
-    let word = Travel::crew([CrewWord::CutOne, CrewWord::CutTwo][side]);
-    let from = playback.at.saturating_sub(36);
-    let to = (playback.at + 48).min(playback.tape.frames.len());
-    let press = from
-        + playback
-            .tape
-            .frames
-            .get(from..to)?
-            .iter()
-            .position(|hands| hands[seat].travel == word)?;
-    let time = playback.at as f32 - press as f32 - 1. + sim.clock.alpha();
-    let (x, z) = shape::LASH[seat];
-    let hand = Vec3::new(
-        x.to_f32_for_render() + 0.25,
-        DECK + 1.52,
-        z.to_f32_for_render(),
-    );
-    let to_drum = drum_at(if side == 0 { -1.4 } else { 1.4 }) - hand;
-    let bearing = (-to_drum.z).atan2(to_drum.x);
-    let cut = sim.cur.cart.irons[side].state == IronState::Cut;
-    let lift = if time < 0. {
-        0.6 + 0.9 * ramp(time, -48., -19.) - 1.46 * ramp(time, -19., 0.)
-    } else if cut {
-        0.04 + 0.53 * ramp(time, 0., 12.)
-    } else {
-        0.04 - 0.37 * ramp(time, 0., 8.) + 0.82 * ramp(time, 8., 30.)
-    };
-    Some(
-        Transform::from_translation(hand)
-            .with_rotation(Quat::from_rotation_y(bearing) * Quat::from_rotation_z(lift)),
-    )
-}
-
 fn drum_at(side: f32) -> Vec3 {
     Vec3::new(1.6, DECK + 0.75, side)
 }
@@ -608,7 +567,10 @@ pub fn setup(
             .insert((ChildOf(root), Visibility::Inherited));
     }
     let haul = meshes.add(cord(0.11, LINE));
-    let lash = meshes.add(cord(0.04, HEMP));
+    let lash = meshes.add(cord(0.045, [0.60, 0.42, 0.24]));
+    // The pale running end on the new hand's hitch stays readable
+    // against the darker old hemp even at the stern of a moving cart.
+    let fresh = meshes.add(cord(0.07, LINE));
     let waist = meshes.add(turns(0.2, 0.17));
     let hoop = meshes.add(turns(0.34, 0.34));
     let mut rope = |mesh: Handle<Mesh>, what: Rope| {
@@ -621,6 +583,11 @@ pub fn setup(
         ));
     };
     for seat in 0..MAX_PLAYERS {
+        let lash = if seat == sim::scene::RECRUIT {
+            &fresh
+        } else {
+            &lash
+        };
         for half in 0..2 {
             rope(haul.clone(), Rope::Haul(seat, half));
             for side in 0..2 {
@@ -874,7 +841,9 @@ pub fn sway(prev: &World, cur: &World, seat: usize) -> Quat {
     let own = seat as f32 * 1.7;
     let going = (speed / 20.0).min(1.0);
     let across = (-turn * speed * 0.05).clamp(-0.3, 0.3) + going * 0.07 * (t * 5.2 + own).sin();
-    let back = going * 0.05 * (t * 4.1 + own * 2.0).sin();
+    let pull = v3(c.line_pull(0).add(c.line_pull(1)));
+    let back = going * 0.05 * (t * 4.1 + own * 2.0).sin()
+        + (pull.dot(fwd) * (0.009 + 0.002 * own.sin())).clamp(-0.22, 0.22);
     // Leaning the head toward `side` turns about the length, and so on.
     Quat::from_axis_angle(fwd, across) * Quat::from_axis_angle(side, back)
 }
@@ -882,6 +851,7 @@ pub fn sway(prev: &World, cur: &World, seat: usize) -> Quat {
 pub fn place(
     sim: Res<Sim>,
     torsos: Res<Torsos>,
+    hands: Res<crate::Hands>,
     mut parts: Query<(&Part, &mut Transform, &mut Visibility), Without<Rope>>,
     mut ropes: Query<(&Rope, &mut Transform, &mut Visibility), Without<Part>>,
 ) {
@@ -893,7 +863,7 @@ pub fn place(
         std::array::from_fn(|side| laid_on(&sim.prev.cart, &cart, k, &pose.at, side));
     for (&what, mut tf, mut seen) in &mut parts {
         if let Part::Axe(side) = what {
-            if let Some(pose) = axe_pose(&sim, side) {
+            if let Some(pose) = crew::axe_pose(&sim, side, &hands, &pose.at) {
                 *tf = pose;
                 seen.set_if_neq(Visibility::Inherited);
             } else {
@@ -932,6 +902,7 @@ pub fn place(
     }
     let at = |p: Vec3| pose.at.transform_point(p);
     let mast = mast_foot();
+    let slack = 0.14 - 0.13 * crew::strain(&cart);
     for (&what, mut tf, mut seen) in &mut ropes {
         let seat = match what {
             Rope::Haul(i, _) | Rope::Lash(i, _, _) | Rope::Waist(i) | Rope::Hoop(i) => i,
@@ -970,7 +941,7 @@ pub fn place(
                 let on = at(mast + Vec3::Y * 1.15)
                     + toward.normalize_or(Vec3::X) * 0.32
                     + turn * Vec3::new(edge * 0.12, 0.0, 0.0);
-                hung(from, on, 0.1, half)
+                hung(from, on, slack, half)
             }
             Rope::Waist(_) => Transform::from_translation(waist).with_rotation(turn),
             Rope::Hoop(_) => {
@@ -1150,6 +1121,13 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
         if b.state == IronState::Flying {
             p += across * (0.1 * (u * 19.0 - t * 31.0).sin() * bow);
         }
+        if b.state == IronState::Cut {
+            // Release the inboard end too. A severed cable must not keep
+            // dragging its near end along with the muzzle as the sled turns.
+            let free = 1. - u;
+            p += (end - mouth) * (free * 0.44 * ramp(since, 22., gone));
+            p += up * (free * 0.85 * ramp(since, 13., 25.) * (1. - ramp(since, 25., 43.)));
+        }
         p.y -= fallen;
         if sag > 0.3 || fallen > 0.0 {
             let y = sim::fixed::Fx::from_raw((p.x * 65536.0) as i32);
@@ -1163,7 +1141,12 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
         *point = p;
     }
     if b.state == IronState::Cut {
-        run.feed.1 = run.feed.0;
+        // The drum end springs away from the blade before the loose
+        // line clears the guide. The other side stays under load.
+        let clear = ramp(since, 0., 24.);
+        let end = run.feed.0.lerp(run.feed.1, clear)
+            + Vec3::Y * (1.15 * (std::f32::consts::PI * clear).sin());
+        run.feed.0 = if clear < 1. { end } else { run.feed.1 };
     }
     run
 }
