@@ -82,3 +82,47 @@ fn a_quiet_stretch_has_no_fight_line() {
     let r = s.run("step 10");
     assert!(!r.contains("  you: "), "{r}");
 }
+
+#[test]
+fn kit_reports_instant_buttons_and_never_promises_a_direct_hit_from_a_push() {
+    let mut s = Session::new();
+    for (class, key, name) in [
+        ("champion", "e", "Rush"),
+        ("bulwark", "rmb", "Guard"),
+        ("elementalist", "lmb", "Raise"),
+    ] {
+        s.run(&format!("start gnawers {class}"));
+        let kit = s.run("kit");
+        let mut matching = kit
+            .lines()
+            .filter(|line| line.split_whitespace().next() == Some(key));
+        assert!(
+            matching.next().is_some_and(|line| line.contains(name)),
+            "{kit}"
+        );
+        assert!(matching.next().is_none(), "{kit}");
+    }
+    let kit = s.run("kit");
+    for name in ["Bolt", "Cataclysm"] {
+        let line = kit
+            .lines()
+            .find(|line| line.contains(name))
+            .expect("missing push");
+        assert!(
+            line.contains("stone") && line.contains("fire") && !line.contains("dmg"),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn a_fresh_elementalist_can_fight_without_already_having_built_anything() {
+    let mut s = Session::new();
+    s.run("start gnawers elementalist");
+    s.run("wake -windup -new -hit");
+    let r = s.run("fight near 4s");
+    assert!(
+        r.contains("fire pillar") && r.contains("you: landed"),
+        "{r}"
+    );
+}

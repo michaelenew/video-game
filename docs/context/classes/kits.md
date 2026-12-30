@@ -40,7 +40,10 @@ Tap `1` after graduation or in a standalone fight. Developer `0` (or `X` in `SHO
 
 - **Today**: clicks are earth, fire, wind, each a tap, a hold, an air move and a takeoff; `Q` Bolt,
   `E` Cataclysm, `F`, `R`, side button; up to three stones, and fire lights them. BUILT 2026-10-09,
-  quality-of-life pass 10-18, `Q`/`E` cut a recovery 10-21; unplayed since.
+  quality-of-life pass 10-18, `Q`/`E` cut a recovery 10-21.
+- **[Prose play](../../world/playbook/tools/play.md), 2026-12-30.** `kit` includes instant Raise and distinguishes pushes from direct damage. `fight` can commit to Fire pillar. See [regressions](../../../crates/play/tests/fight_words.rs).
+- **Aim check.** Looking at a tall creature centres its body. A ground cast can land beyond it. Compare a lower aim from the same position. Test class discovery in Story separately because the rig can stay on the roof after graduation.
+- **Observed walk, `c566e1a6c`.** At frame 33605, `fight b14 10s` pushed empty air, then blamed reach at 1.5 m. Manual fire aimed lower landed for 175. With the hand waiting for its turn before casting, the replay landed at +21 and killed at +332. This measures assistance. Judge mastery from player-directed inputs.
 - **Ability**: the Vise (stone fingers close on the crosshair's place), BUILT 2026-12-26, unplayed.
 - **Read**: [kits/elementalist.md](../../design/kits/elementalist.md) §"On three clicks" first;
   [elementalist-v2.md](../../design/elementalist-v2.md) and [plan](../../design/plans/elementalist-v2.md)

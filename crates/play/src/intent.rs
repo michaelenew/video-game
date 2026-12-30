@@ -320,11 +320,11 @@ impl Session {
 
     /// The next frame of the running intent: the buttons and the look, or why
     /// it is finished.
-    pub(crate) fn intent_frame(&mut self) -> (Input, Option<String>) {
+    pub(crate) fn intent_frame(&mut self, left: u32) -> (Input, Option<String>) {
         let Some(mut intent) = self.intent.take() else {
             return (Input::default(), Some("no intent".into()));
         };
-        let (input, why) = self.step_intent(&mut intent);
+        let (input, why) = self.step_intent(&mut intent, left);
         self.intent = Some(intent);
         (self.novice_buttons(input), why)
     }
@@ -346,7 +346,7 @@ impl Session {
         input
     }
 
-    fn step_intent(&mut self, intent: &mut Intent) -> (Input, Option<String>) {
+    fn step_intent(&mut self, intent: &mut Intent, left: u32) -> (Input, Option<String>) {
         let me = self.w.players[0];
         let idle = Input::looking_at(0, self.want.0, self.want.1);
         // Going nowhere for a second and a half while trying to.
@@ -545,7 +545,7 @@ impl Session {
                         return (
                             idle,
                             Some(format!(
-                                "stuck: none of these blows reaches {}, {:.1} m off: move or look yourself",
+                                "stuck: no damage to {}, {:.1} m off: move or look yourself",
                                 v.ent.label(),
                                 v.gap
                             )),
@@ -580,7 +580,26 @@ impl Session {
                         Err(Stop::Jump) => (idle, Some(format!("stuck: {}", crate::bot::YOURS))),
                     };
                 }
-                let out = hands.hit(&self.w, &me, v.point, plan, None);
+                // Without time to commit, the Elementalist's hands only
+                // push. A push through empty air cannot hurt anything.
+                // Budget a cast from the time requested and the windup
+                // the player sees. A new attack can still interrupt it.
+                let window = (me.class == sim::Class::Elementalist).then(|| {
+                    let budget = v.windup.map_or(left, |(t, _)| left.min(u32::from(t)));
+                    budget.min(i32::MAX as u32) as i32
+                });
+                let mut out = hands.hit(&self.w, &me, v.point, plan, window);
+                // A tap places the pillar on the press. If the player's
+                // hand is still turning from the body to the floor, send
+                // the look alone. Test a copy so the hand advances once.
+                let fire = sim::moves::elementalist::keys::FIRE;
+                if me.class == sim::Class::Elementalist && out.has(fire) {
+                    let mut hand = self.gov[0];
+                    let sent = hand.step(&me, out);
+                    if (sent.aim, sent.pitch) != (out.aim, out.pitch) {
+                        out.bits &= !fire;
+                    }
+                }
                 (hands.finish(&self.w, &me, out), None)
             }
             What::Circle(left, t) => {

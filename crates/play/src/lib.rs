@@ -1373,6 +1373,17 @@ impl Session {
             "{} buttons (startup/active/recovery frames, dmg, reach m):",
             self.class.name()
         );
+        // The duel probe sees attacks. The native button tiles also include
+        // instant actions (notably Raise), which never start an attack.
+        for (key, click) in ["lmb", "mmb", "rmb"]
+            .into_iter()
+            .zip(sim::moves::clicks(self.class))
+            .chain(sim::moves::key_click(self.class).map(|c| ("e", c)))
+        {
+            if click.kind.is_none() && !click.name.is_empty() {
+                out.push_str(&format!("\n  {key:<3} {:<20} {}", click.name, click.does));
+            }
+        }
         for t in kit.iter() {
             let m = sim::moves::get(self.class, t.kind);
             let button = match t.bits {
@@ -1383,13 +1394,23 @@ impl Session {
                 Input::MECHANIC => "e",
                 _ => "?",
             };
+            // These two beams pass through bodies. Their table numbers
+            // describe secondary effects, never a direct hit on a target.
+            let effect = match (self.class, t.kind) {
+                (Class::Elementalist, sim::state::SLOT_POKE) => {
+                    "kicks stone or lights a bolt through fire".to_owned()
+                }
+                (Class::Elementalist, sim::state::SLOT_HEAVY) => {
+                    "breaks stone or tears fire loose".to_owned()
+                }
+                _ => format!("dmg{}", m.damage),
+            };
             out.push_str(&format!(
-                "\n  {button:<3} {:<20} {}/{}/{} dmg{} reach{:.1}",
+                "\n  {button:<3} {:<20} {}/{}/{} {effect} reach{:.1}",
                 m.name,
                 m.startup,
                 m.active,
                 m.recovery,
-                m.damage,
                 m.reach.to_f32_for_render()
             ));
         }
@@ -2570,7 +2591,7 @@ impl Session {
             if let Some(w) = walk.as_mut() {
                 w.watch(self, ran);
             }
-            let (input, done) = self.intent_frame();
+            let (input, done) = self.intent_frame(cap - ran);
             if let Some(d) = done {
                 reason = match d.split([' ', ':']).next() {
                     Some("arrived") => "arrived",
