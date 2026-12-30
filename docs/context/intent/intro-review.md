@@ -5,6 +5,33 @@ bowl recording. This is an acceptance brief. Passing a replay checksum alone doe
 not settle any of these judgments. See [the current take](../first-hour/intro-scene.md),
 [standing principles](../principles.md) and [active work](../streams.md).
 
+## Owner review after PR 263 — 2026-12-30
+
+The opening and first hour remain open for quality review. The owner found the
+trees small and crude beside the underground trunks and roots. Scattering trees
+left the bowl largely unchanged. The plug looks artificial. The opening still
+reads as a trapdoor. Restore the order that sold the original surprise. The
+monster shows itself, then visibly smashes through the ground.
+
+Look owns the visual judgment across the climb, summit, bowl and opening.
+Compare the same trees from below and above with a hunter or cart for scale.
+Judge the silhouette and composition of the whole bowl from the route.
+Compare the original reveal and current take in motion at normal speed. Ask
+a fresh viewer what appeared, what broke the ground and in which order before
+explaining the intended action. Record what the viewer actually saw. Keep
+the live fight and show the creature causing the rupture in game.
+
+The previous native tests verified discovery through the first notch. Both
+players skipped the opening. The separate viewer saw a worm hunt and a
+collapse, lost the Recruit at the mast and missed the line cutting. None of
+that establishes visual acceptance. The coordinator closed the work too early.
+
+Use the [isolated walks and transcript audit](../operations.md#blind-playtests-built)
+for gameplay alongside native play and independent Look review. Compare the
+[report](../../../rig/report-form.md) to actual choices, especially hesitation,
+boredom, curiosity and whether the player wanted to continue. Track unresolved
+problems with scenes or frames. Report route completion separately.
+
 ## Pace, danger and surprise — opening lead
 
 > The first half is definitely better. The run at the start works a bit better.
