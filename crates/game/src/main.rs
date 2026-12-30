@@ -9680,6 +9680,13 @@ fn tick_sim(
                     }
                 }
             }
+            if let Some(yaw) =
+                camp::guidance::graduation_yaw(sim.prev.arena, &sim.cur, sim.playing.is_some())
+            {
+                look.yaw = yaw;
+                // The shallow opening pitch leaves distant landmarks in view.
+                look.pitch = UNDERFALL_PITCH;
+            }
             // The summit's dialogue and salvage belong to that map only.
             // Once its queued arena travel lands, let the Harrowgate scene
             // own the next interaction.

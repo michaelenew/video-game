@@ -70,6 +70,11 @@ daylight use separate visibility rules.
 
 ## Finding training and returning proof
 
+A blind graduate kept the summit camera angle and followed an empty road
+to the map edge. On the live crossing to Harrowgate, turn the view once so
+the training captain and board are ahead. Leave recorded looks and later
+mouse movement alone. Check the first playable view before steering.
+
 At Harrowgate, guide by showing a place in the world. The captain stands at
 the training yard under a blue target. A gold diamond marks the class hunter
 on the road. Pause by the hunter for a short invitation. During a fight both

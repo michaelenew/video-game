@@ -17,6 +17,16 @@ pub(super) fn teacher(w: &World) -> Vec3 {
     crate::fx3(p)
 }
 
+/// A live graduate first sees the training ground, whichever way they
+/// faced the hunter at the summit. Recorded looks remain authoritative.
+pub(crate) fn graduation_yaw(from: sim::arena::ArenaId, w: &World, playback: bool) -> Option<f32> {
+    if playback || !sim::underfall::is(from) || !w.harrow_hunt_laid() {
+        return None;
+    }
+    let d = teacher(w) - crate::fx3(w.players[0].pos);
+    Some(d.z.atan2(d.x))
+}
+
 fn field(w: &World, me: usize) -> bool {
     w.harrow_hunt_laid()
         && w.standing_course().is_none()
@@ -189,6 +199,19 @@ mod tests {
         w.players[0].kit = Carry::GRADUATED;
         w.bred.first_hunt = phase;
         Camp::arrival(&w, &[]).unwrap().world()
+    }
+
+    #[test]
+    fn only_live_graduation_turns_the_view_to_the_captain() {
+        let under = sim::arena::ArenaId::UNDERFALL;
+        let w = arrival(Hunt::HarrowLaid);
+        let yaw = graduation_yaw(under, &w, false).unwrap();
+        let to = (teacher(&w) - crate::fx3(w.players[0].pos))
+            .xz()
+            .normalize();
+        assert!(Vec2::from_angle(yaw).dot(to) > 0.999);
+        assert_eq!(graduation_yaw(under, &w, true), None);
+        assert_eq!(graduation_yaw(w.arena, &w, false), None);
     }
 
     #[test]
