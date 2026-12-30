@@ -724,10 +724,10 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
     }
 }
 
-/// Frames the first hunt's animal takes to sag once its flash is over.
-pub const SAG: f32 = 18.0;
-/// And the last frames of its rest, through which it gathers itself.
-pub const GATHER: f32 = 75.0;
+/// Frames for the frill to drop after a strike, then to lift at the end
+/// of recovery. Even the 34-frame bite needs a clear low hold.
+pub const SAG: f32 = 11.0;
+pub const GATHER: f32 = 15.0;
 /// Frames of one slow breath while it is spent.
 const BREATH: u16 = 90;
 
@@ -740,8 +740,8 @@ pub fn slackness(s: world::Spent) -> (f32, f32) {
     };
     let sag = ease(f32::from(s.since) / SAG);
     let left = f32::from(s.left);
-    let body = ease(left / (GATHER * 0.6));
-    let head = ease((left - GATHER * 0.4) / (GATHER * 0.6));
+    let body = ease(left / (GATHER * 0.8));
+    let head = ease((left - GATHER * 0.2) / (GATHER * 0.8));
     (sag * body, sag * head)
 }
 

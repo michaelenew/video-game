@@ -72,6 +72,26 @@ regression is in `crates/sim/tests/first_hunt.rs`.
 9. **Fall and retry.** `stand_on_camp_road` uses the same arrival spot after defeat and on Backspace. The previous return was the yard spawn and Backspace silently switched to the first target course. See [retry tests](../../../crates/sim/tests/teacher_course.rs).
 10. **Estimate.** The simulation and route wiring are in place; the remaining work is the ground/walkability and pin checks, then camera films and the fall/retry review.
 
+## When the frill drops
+
+The first quarry takes full damage during recovery from its own attacks.
+[The simulation](../../../crates/sim/src/breed/world.rs) gives damage,
+the breath out and [the lowered head and frill](../../../crates/view/src/wild.rs)
+one clock, `spent_cue`. The prose rig calls this “recovering … (open)”.
+Once its head comes back up, expect the plates to turn most of the next
+hit even if the animal holds still. Keep that distinction visible.
+
+The longer pause between attacks used to drive the pose. In the first
+1,600 frames of the stationary Champion trial on the earlier implementation
+(`4c6500f24`), 895 of the 1,261 frames with a spent cue were under guard.
+After a rear slam that cue lasted 167 frames beyond full damage. The
+[pose tests](../../../crates/view/tests/first_hunt_spent.rs) compare actual
+blows against copies of each live frame, then check the low hold and
+recovery on every move. Follow up in motion from sword reach. Watch
+whether a fresh player starts reserving a swing for the drop, especially
+on the shorter bite, and whether a raised frill ends the opportunity
+clearly. Keep the [animal whole](../engine/camera.md) through close passes.
+
 ## Ranged retry checks in Harrowgate
 
 A caster who returned straight after a loss could stand 14 m behind the

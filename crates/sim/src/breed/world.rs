@@ -3278,52 +3278,33 @@ pub fn light_spent(l: &Live) -> bool {
 /// own**: the opening a dodge or a stood blow has earned (read off the record
 /// alone).
 pub fn open(l: &Live) -> bool {
-    if l.act != 3 {
-        return false;
-    }
-    moves_of(homes::FIRST_HUNT).0[l.index as usize]
-        .is_some_and(|spec| i32::from(l.act_a) >= spec.startup + spec.active)
+    spent_cue(l).is_some()
 }
 
-/// **Whether the first hunt's quarry is resting from a move**: from the frame
-/// the move is over until its rest is (the rest is counted from the throw, so
-/// through the windup there is one already).
-fn quarry_spent(l: &Live) -> bool {
-    if !l.alive() || l.brain.rest == 0 || l.brain.last == super::brain::Lean::NO_MOVE {
-        return false;
-    }
-    with_kind(l.kind as usize, |k| {
-        matches!(k.actor.kit.get(l.brain.last as usize), Some(Some((s, _)))
-            if l.act != 3 || i32::from(l.act_a) >= s.startup + s.active)
-    })
-}
-
-/// **The first hunt's quarry resting from a move**: what draws and sounds
-/// it reads.
+/// The first quarry's opening. The longer pause before it chooses another
+/// attack includes time back under guard, even when it is standing still.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Spent {
-    /// Frames since the flash was over; `u16::MAX` once its recovery is done.
+    /// Frames since the last active frame, starting with zero.
     pub since: u16,
-    /// Frames of rest it has left.
+    /// Frames of full damage left including this one.
     pub left: u16,
 }
 
-/// Is this the first hunt's quarry, spent: from the frame its move is over
-/// until its rest is. Read off the record alone, so a rollback reads the same.
-/// `None` for every other creature (the small ones never flash).
+/// Damage, the falling frill and the breath out read the same recovery.
+/// A pause in the brain is neither necessary nor sufficient for an opening.
 pub fn spent_cue(l: &Live) -> Option<Spent> {
-    if l.kind as usize != homes::FIRST_HUNT || !quarry_spent(l) {
+    if l.kind as usize != homes::FIRST_HUNT || !l.alive() || l.act != 3 {
         return None;
     }
-    let since = if l.act == 3 {
-        let spec = moves_of(homes::FIRST_HUNT).0[l.index as usize]?;
-        (i32::from(l.act_a) - spec.startup - spec.active).clamp(0, u16::MAX as i32) as u16
-    } else {
-        u16::MAX
-    };
+    let spec = moves_of(homes::FIRST_HUNT).0[l.index as usize]?;
+    let since = i32::from(l.act_a) - spec.startup - spec.active;
+    if since < 0 {
+        return None;
+    }
     Some(Spent {
-        since,
-        left: l.brain.rest,
+        since: since as u16,
+        left: (spec.recovery - since).max(1) as u16,
     })
 }
 

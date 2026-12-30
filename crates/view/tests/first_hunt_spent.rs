@@ -1,5 +1,5 @@
-//! **The first hunt's animal reads as spent** for the whole of its rest after
-//! a move, and at no other time; no other creature is posed by it.
+//! **The first hunt's animal reads as spent** while it takes full damage
+//! in recovery, and at no other time; no other creature is posed by it.
 
 use sim::beast::MAX_PARTS;
 use sim::breed::homes::{FIRST_HUNT, FIRST_HUNT_MARK, TEACHER};
@@ -43,7 +43,7 @@ fn same(a: &[PartBox], b: &[PartBox]) -> bool {
 }
 
 #[test]
-fn spent_for_the_whole_rest_and_never_outside_it() {
+fn only_the_full_damage_window_drops_the_frill() {
     let mut w = World::first_hunt([Class::Champion]);
     let (x, z) = FIRST_HUNT_MARK;
     let at = |w: &World| {
@@ -51,9 +51,7 @@ fn spent_for_the_whole_rest_and_never_outside_it() {
         let (x, z) = (Fx::from_int(x), Fx::from_int(z + 4));
         V3::new(x, t.floor_below(t.over_the_lower(x, z)), z)
     };
-    // Its rest is from the last frame of the flash to the brain's own end of
-    // it, worked out here from the record.
-    let (mut flashed, mut rests, mut deep, mut up) = (false, 0, 0, 0);
+    let (mut rests, mut deep, mut up, mut guarded_pause) = (0, 0, 0, 0);
     let kit = world::moves_of(FIRST_HUNT).0;
     for _ in 0..3000 {
         w.players[0].health = 1000;
@@ -63,25 +61,27 @@ fn spent_for_the_whole_rest_and_never_outside_it() {
             continue;
         };
         let l = w.bred.live[s];
-        let gathering = l.act == 3
-            && kit[l.index as usize].is_some_and(|m| i32::from(l.act_a) < m.startup + m.active);
-        if gathering {
-            flashed = true;
+        let recovering = l.act == 3
+            && kit[l.index as usize].is_some_and(|m| i32::from(l.act_a) >= m.startup + m.active);
+        if l.act != 3 && l.brain.rest > 0 {
+            guarded_pause += 1;
         }
-        let resting = flashed && !gathering && l.brain.rest > 0;
         let (stood, drawn) = posed(&w, &l);
         let cue = world::spent_cue(&l);
-        assert_eq!(cue.is_some(), resting, "{cue:?} {l:?}");
-        if !resting {
-            assert!(same(&stood, &drawn), "posed outside its rest");
+        assert_eq!(cue.is_some(), recovering, "{cue:?} {l:?}");
+        // Test the blow against a copy so the next pose is still the live fight.
+        let mut struck = w.bred;
+        assert_eq!(struck.hurt(s, 100) == 100, cue.is_some(), "{l:?}");
+        if !recovering {
+            assert!(same(&stood, &drawn), "posed under guard");
             continue;
         }
-        let cue = cue.expect("resting");
+        let cue = cue.expect("recovering");
         let left = f32::from(cue.left);
         if f32::from(cue.since) >= view::wild::SAG && left >= view::wild::GATHER {
             assert!(head(&stood) - head(&drawn) > 0.4, "its head is up: {cue:?}");
             deep += 1;
-        } else if left < view::wild::GATHER * 0.4 {
+        } else if left < view::wild::GATHER * 0.2 {
             // Gathering: its head is up off the ground, though its trunk
             // is still coming up under it.
             assert!(head(&stood) - head(&drawn) < 0.3, "{cue:?}");
@@ -89,8 +89,8 @@ fn spent_for_the_whole_rest_and_never_outside_it() {
         }
         rests += 1;
     }
-    println!("{rests} frames of rest, {deep} slack, {up} with the head back up");
-    assert!(rests > 400 && deep > 300 && up > 0);
+    println!("{rests} frames of recovery, {deep} slack, {up} with the head back up");
+    assert!(rests > 400 && deep > 200 && up > 0 && guarded_pause > 400);
 }
 
 #[test]
@@ -110,4 +110,40 @@ fn the_caverns_teacher_is_drawn_as_it_was() {
         assert!(same(&stood, &drawn));
     }
     assert!(resting > 0, "it never rested from a flash");
+}
+
+#[test]
+fn each_move_has_a_readable_hold_and_closes_before_idle() {
+    let kit = world::moves_of(FIRST_HUNT).0;
+    for (i, slot) in kit.iter().enumerate() {
+        let Some(spec) = slot else { continue };
+        let mut l = Live {
+            kind: FIRST_HUNT as u8,
+            health: 100,
+            act: 3,
+            index: i as u8,
+            ..Live::EMPTY
+        };
+        let mut low = 0;
+        for tick in -1..spec.recovery {
+            l.act_a = (spec.startup + spec.active + tick) as i16;
+            if tick < 0 {
+                assert!(world::spent_cue(&l).is_none());
+                continue;
+            }
+            let cue = world::spent_cue(&l).unwrap();
+            assert_eq!(i32::from(cue.since), tick);
+            assert_eq!(i32::from(cue.left), spec.recovery - tick);
+            let (body, head) = view::wild::slackness(cue);
+            low += usize::from(head > 0.99 && body > 0.99);
+            if tick == spec.recovery - 1 {
+                assert!(head < 0.01 && body < 0.03);
+            }
+        }
+        assert!(low >= 8, "{:?} held for only {low} frames", spec.kind);
+        l.act = 0;
+        l.brain.rest = 150;
+        l.brain.last = i as u8;
+        assert!(world::spent_cue(&l).is_none());
+    }
 }
