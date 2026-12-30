@@ -90,7 +90,11 @@ fn a_piece_and_a_part_are_taken_by_name_and_the_morph_is_fed() {
     walk(&mut s, &[(-36.0, 82.0)]);
     let fed = s.run("feed tooth");
     assert!(fed.contains("The morph "), "{fed}");
-    assert!(s.run("morph").contains("1 meals"));
+    // Read the meal count from the simulation. Story shows behaviour alone.
+    assert_eq!(s.world().morphs[0].meals, 1);
+    let companion = s.run("morph");
+    assert!(companion.starts_with("The little creature "), "{companion}");
+    assert!(!companion.contains("meals") && !companion.contains("hunger"));
     assert!(s.run("gear").contains("spear"), "the kit is still held");
 }
 
@@ -118,7 +122,9 @@ fn a_salve_mends_a_hurt_novice_who_also_keeps_a_morph() {
     s.run("step 5");
     assert!(s.world().players[0].health > 300, "mended");
     assert!(s.run("gear").contains("salve pots 0/"), "the pot is spent");
-    assert!(s.run("morph").contains("morph: young"), "still at heel");
+    assert!(s.world().morphs[0].has, "still at heel");
+    let companion = s.run("morph");
+    assert!(companion.starts_with("The little creature "), "{companion}");
     assert!(s.run("bag").starts_with("bag:"));
 }
 
