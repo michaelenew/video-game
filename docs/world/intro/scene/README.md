@@ -2,7 +2,7 @@
 
 ## The approach
 
-Menu Story plays two recorded takes. The [first](column.replay) begins at the last bend of the old trail, 895 ticks before the attack. The camera comes down behind the Recruit, follows the exchange between Dace and Maren, then follows the Recruit to the front on foot. The [subtitles](column.srt) use lines from the first scene. Skip either take with Space to start the pit with the Recruit and morph.
+Menu Story plays two recorded takes. The [first](column.replay) begins at the last bend of the old trail, 895 ticks before the attack. The camera comes down behind the Recruit, follows the exchange between Dace and Maren, then follows the Recruit to the front on foot. The [subtitles](column.srt) use lines from the first scene. Skip either take with Space to wake at the wreck as the Recruit.
 
 Rebuild the march and its track from the repository root with
 
@@ -24,15 +24,15 @@ mkdir -p /tmp/bowl
 BOWL_TAPE=/tmp/bowl/take.replay cargo test -p sim --release --test bowl_intro -- --nocapture
 cargo run --release -p sim --example bowl_film -- /tmp/bowl/take.replay /tmp/bowl/take
 SHOT_BARE=1 SHOT_WIDTH=960 SHOT_TRACK=/tmp/bowl/take.track \
-SHOT_REC=0,3684,4 SHOT_OUT=/tmp/bowl/frame \
+SHOT_REC=0,4296,4 SHOT_OUT=/tmp/bowl/frame \
 cargo run --release -p game -- --replay /tmp/bowl/take.replay
 ```
 
 Each picture spans four sixtieths of a second. Pair the 15 fps output with
 [the script excerpts](bowl.srt). To inspect only the reveal, set
-`SHOT_PREROLL=2800` and `SHOT_REC=2860,3540,4`. The track starts at frame
+`SHOT_PREROLL=2500` and `SHOT_REC=2552,3620,4`. The track starts at frame
 zero even for an insert. It follows the last approach to the tail, the
-five abilities, both lines and the sinking cart. It requires the 68.13 s
+five abilities, both lines and the sinking cart. It requires the 71.63 s
 recording, validates the end checksum and leaves the inputs untouched.
 A standalone replay stops at the recording. Menu Story continues into the existing
 playable pit. Space skips the recording.
@@ -41,15 +41,33 @@ The menu assets are `bowl.replay`, `bowl.track` and `bowl.srt` beside this page.
 Regenerate both data files together and retime the dialogue after any fight
 change. For a native film from a built binary and a running display, use
 `scripts/bowl-capture.sh /path/to/game /tmp/take` with a fresh directory.
-Append `2600 3250 10 640` for a short reveal test. The script validates frame
+Append `2552 3620 4 640` for a short reveal test. The script validates frame
 spacing and emits a silent MP4 and inspection sheet. It needs Python with
 Pillow and ffmpeg with libx264. Inspect the sheet before sharing the film.
 
-## Current port
+### Review the tow
+
+Compare the two branches in `crates/sim/tests/bowl_intro.rs`. If the gunners
+and Dace sever both lines at input 3170 the quarry pulls up. The bank keeps
+rising, the turf holds and the crew escapes. Cutting both after the slam
+saves the crew alone. Use the same shots for a control, with the axes moving
+on the actual inputs. In the main take the gunner starts reaching at 3327,
+just after Maren calls for axes. One drum remains attached.
+
+Before approving [the camera](../../../../crates/sim/examples/bowl_film.rs),
+watch the whole take with captions off, then turn sound off. Ask someone
+who has not seen the setup what the crew caught and what they tried to do.
+Do the trees show scale before the aerial? Can they follow the line to the
+blow? Is it clear which part of the ground failed first? Check the other ride
+through the very same lens. A visible tip, crest or far shelf in the prose
+reader is a framing check. It cannot catch obscuring foliage or an unconvincing
+motion.
+
+## High Plane mechanics rehearsal
 
 The fight is a separate rehearsal. Run `cargo run --release -p game -- --scene`
 or open `?scene` in a web build. A number selects the tail seed. The camera
-tracks the attack from the Recruit’s side. Standard Story still begins in the pit, and
+tracks the attack from the Recruit’s side. Standard Story uses the two takes above, and
 `--introfilm` still plays the separate staged reference.
 
 The port follows the complete change on `claude/world-systems-scene` through
@@ -132,11 +150,10 @@ stakes, causal links and the real rendered view before cutting the film.
   changes. It does not assign every plate loss to a particular attacker.
   Resolve the lance contact, show each contribution clearly and verify the
   actual ability costs and player controls before treating this as final.
-- The current opponent is the simulated quarry's working tail. Its hidden
+- In the High Plane rehearsal the opponent is the simulated quarry’s working tail. Its hidden
   approach, burst, strikes, run and descent are state changes on a flat
-  rehearsal ground. The full creature, moving terrain on its actual route,
-  breakage in the bowl, collapse into the pit and playable continuity remain
-  to be built and filmed. `--introfilm` is a staging reference only.
+  rehearsal ground. Use the upper bowl take to check the moving bank, the break, the fall and
+  the playable handoff. `--introfilm` is a staging reference only.
 
 ## Archived handoff from 2026-12-26
 

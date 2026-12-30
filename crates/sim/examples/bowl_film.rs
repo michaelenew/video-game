@@ -216,27 +216,73 @@ fn shot(w: &World) -> Shot {
             let centre = deck(9, aim, cart).eye;
             deck(25, from, centre)
         }
-        2572..=2699 => deck(31, [8., 3., -4.], add(cart, [0., 2.7, 0.])),
-        2700..=2909 => shot(12, mix(cart, root, 0.43), [-58., 30., -19.]),
-        2910..=3123 => deck(26, [6., 3.8, 2.], mix(cart, add(root, [0., 6., 0.]), 0.38)),
-        // Keep the blow, the roof tearing beneath it and the rising back
-        // together. Maren has time to see the crest before calling the cut.
-        3124..=3370 => shot(
-            13,
-            mix(add(root, [0., 4., 0.]), [-69., 191., 63.], 0.55),
-            mix([34., 28., 28.], [43., 39., 55.], arc(3257, 3370)),
-        ),
-        3371..=3461 => aboard(14, [4, 85, -17], [0, 25, 0]),
-        3462..=3799 => {
-            let s = w.heave.head().sub(Fx::from_int(27)).max(Fx::ZERO);
-            let front = point(heave::along(heave::BODY_LINE, s).0);
-            let at = mix([-34., 192., 30.], [front[0], 198., front[2]], 0.73);
-            shot(
-                15,
-                at,
-                mix([44., 42., 60.], [144., 130., 164.], arc(3462, 3789)),
+        // Come off the loose rider at the height of the gunwale. The
+        // apparently small catch and the rising timber share a skyline.
+        2572..=2730 => {
+            let k = arc(2605, 2730);
+            deck(
+                31,
+                mix([-9., 4.7, 4.], [-12., 6.3, 6.], k),
+                mix(add(cart, [2., 4., -19.]), [-49., 209., -85.], k),
             )
         }
+        // Let the passing plates cross the crew's path. A low broadside
+        // view can show what is felling the trees before we see how far
+        // the animal reaches.
+        2731..=2909 => {
+            let s = w.heave.head().sub(Fx::from_int(55)).max(Fx::ZERO);
+            let front = point(heave::along(heave::BODY_LINE, s).0);
+            let k = arc(2731, 2909);
+            Shot {
+                id: 12,
+                eye: mix([-75., 198., -3.], [-101., 205., -6.], k),
+                at: mix(
+                    [-25., 203., -60.],
+                    [front[0], 207., front[2]],
+                    0.44 + 0.5 * k,
+                ),
+            }
+        }
+        2910..=3079 => {
+            let k = arc(2910, 3079);
+            shot(
+                32,
+                mix([-96., 194., 51.], [-143., 197., 38.], k),
+                mix([190., 108., 85.], [212., 145., 93.], k),
+            )
+        }
+        // Return to the crew. Then look over the bow as the lure
+        // itself draws back against the sky.
+        3080..=3172 => aboard(33, [-55, 43, -32], [8, 30, 0]),
+        3173..=3247 => {
+            let raised = mix(root, plate(quarry::PLATES - 1), 0.72);
+            deck(26, [4., 3.9, 2.4], add(raised, [0., 2.5, 0.]))
+        }
+        // Never cut on contact. Hold the rig, both lines and the
+        // striking plate as the fault opens beneath the descending tail.
+        3248..=3362 => {
+            // Start tight. Pull out with the spreading fault until the
+            // far ledge gives way, without losing the moving cart.
+            let k = arc(3257, 3335);
+            shot(
+                13,
+                mix([-76., 193., 95.], [-54., 191., 96.], k),
+                mix([84., 42., 34.], [118., 71., 59.], k),
+            )
+        }
+        3363..=3461 => aboard(14, [5, 42, -60], [4, 33, 0]),
+        // One line remains. Look across the rig to see where it leads,
+        // then over the rim into the gap the cart is being drawn across.
+        3462..=3620 => shot(
+            15,
+            mix(add(cart, [0., 2., 0.]), [-70., 184., 74.], 0.36),
+            mix([41., 13., 18.], [57., 31., 32.], arc(3462, 3620)),
+        ),
+        3621..=3799 => shot(
+            34,
+            mix(cart, [-52., 155., 48.], 0.29),
+            mix([18., 61., 26.], [32., 69., 9.], arc(3621, 3799)),
+        ),
         // The surviving rope now points down. Give its angle a beat on
         // deck, then hold the pit edge and the runners in the same shot.
         3800..=3949 => deck(27, [0., 5., -4.], mix(cart, [-65., 172., 63.], 0.32)),
