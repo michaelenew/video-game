@@ -75,12 +75,12 @@ fn every_class_on_offer_has_a_hall_built_from_its_table() {
         assert!(tutorial::of(t.arena).is_some_and(|u| u.class == class));
         assert!(t.rooms.len() <= tutorial::MAX_ROOMS);
         assert!(!t.what.is_empty() && !t.plays.is_empty() && !t.wins.is_empty());
-        // The premise, then a room for each click and one for the keys.
+        // The premise, then a room for each click and one for combining moves.
         let basics = t.rooms.iter().take_while(|r| !r.advanced).count();
         assert_eq!(
             basics,
             5,
-            "{}: premise, three clicks, the keys",
+            "{}: premise, three clicks, combinations",
             class.name()
         );
         assert!(
@@ -353,9 +353,11 @@ fn the_champions_string_and_hold_are_ticked() {
         0,
         "a hold is not a tap"
     );
-    // The Rush.
-    let rush: Script = &[(Input::MECHANIC, 2, D), (0, 40, D)];
-    assert_eq!(run(Class::Champion, 4, 0, 6, rush), 1, "the Rush");
+    // A three-weapon room replaces the unavailable Rush.
+    assert!(
+        run(Class::Champion, 4, 0, 2, string) >= 1,
+        "the sword opener"
+    );
 }
 
 #[test]
@@ -371,7 +373,7 @@ fn the_reavers_shadow_send_and_dash_are_ticked() {
         (SH | W, 4, Ahead(-3000)),
         (0, 40, Ahead(-3000)),
     ];
-    assert_eq!(run(Class::ShadowReaver, 4, 2, 8, dash), 1, "the dash");
+    assert_eq!(run(Class::ShadowReaver, 4, 0, 8, dash), 1, "the dash");
 }
 
 #[test]
@@ -538,8 +540,48 @@ fn breaking_through_a_stone_is_ticked() {
                 coach.observe(&before, &w, 0);
             }
         }
-        coach.times(Class::Elementalist, 4, 2)
+        coach.times(Class::Elementalist, 4, 0)
     };
     assert_eq!(run(-12000), 1, "a stone close in front");
     assert_eq!(run(-4000), 0, "a stone out of the dodge's reach");
+}
+
+#[test]
+fn offered_lessons_never_ask_for_withheld_powers() {
+    for t in tutorial::ALL {
+        let check = |line: &str| {
+            for word in line.split(|c: char| !c.is_ascii_alphanumeric()) {
+                assert!(
+                    !matches!(
+                        word,
+                        "Q" | "E"
+                            | "F"
+                            | "R"
+                            | "Rush"
+                            | "Lever"
+                            | "Quake"
+                            | "Cataclysm"
+                            | "Lotus"
+                            | "Sentence"
+                            | "Abyss"
+                            | "Judgement"
+                    ),
+                    "{}: {line}",
+                    t.class.name()
+                );
+            }
+        };
+        for line in [t.what, t.plays, t.wins] {
+            check(line);
+        }
+        for room in t.rooms {
+            check(room.title);
+            check(room.intro);
+            for task in room.tasks {
+                check(task.what);
+                check(task.keys);
+                assert!(!task.keys.split_whitespace().any(|key| key == "1"));
+            }
+        }
+    }
 }

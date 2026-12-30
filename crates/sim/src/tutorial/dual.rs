@@ -24,12 +24,8 @@ pub static TUTORIAL: Tutorial = Tutorial {
             hop the way you hold. Hold a click for the big one -- right after a strike lands, \
             it comes out fast. Both at once and the two collide where she was standing as she \
             is thrown clear -- her way out. Every hit she lands fills a fifth of a bar; a big \
-            hold costs a third of its bar, and Q and E need a full one: she is gone on the press \
-            and it comes down where she stood. Let the two bars drift more than a third apart \
-            and she burns.",
-    wins: "She wins by staying just out of reach -- in close enough that the strikes she dodges \
-           land on them -- and spending full bars on her majors, the Abyss and then Judgement \
-           on the same spot.",
+            hold costs a third of its bar. Let the bars drift too far apart and she burns.",
+    wins: "Stay close enough that the strikes you dodge land on your opponent. Alternate hands to keep your balance.",
     rooms: &ROOMS,
 };
 
@@ -156,7 +152,7 @@ fn ride_jump(s: &Seen) -> bool {
         && s.now().vel.y.raw() > 0
 }
 
-pub const ROOMS: [Room; 10] = [
+const LESSONS: [Room; 10] = [
     Room {
         title: "The Dual mage",
         advanced: false,
@@ -411,4 +407,27 @@ pub const ROOMS: [Room; 10] = [
         dummy: Dummy::Aside,
         bay: Bay::Gap(150, 800),
     },
+];
+
+/// Core drills only. The coach and physical hall share this selection.
+pub const ROOMS: [Room; 9] = [
+    LESSONS[0],
+    LESSONS[1],
+    LESSONS[2],
+    LESSONS[3],
+    Room {
+        title: "Both clicks together",
+        intro: "Spring clear of the place where Light and Dark meet. Hold a direction to steer the escape.",
+        tasks: &[LESSONS[4].tasks[0], LESSONS[4].tasks[1]],
+        ..LESSONS[4]
+    },
+    LESSONS[5],
+    LESSONS[7],
+    Room {
+        title: "Advanced: springs",
+        intro: "Each spring carries you less far than the last. Land a hit to earn another.",
+        tasks: &[LESSONS[8].tasks[0]],
+        ..LESSONS[8]
+    },
+    LESSONS[9],
 ];

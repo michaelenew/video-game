@@ -124,7 +124,7 @@ fn thrall(s: &Seen) -> bool {
     s.appeared(EffectKind::Thrall)
 }
 
-pub const ROOMS: [Room; 11] = [
+const LESSONS: [Room; 11] = [
     Room {
         title: "The Blood mage",
         advanced: false,
@@ -400,4 +400,23 @@ pub const ROOMS: [Room; 11] = [
         dummy: Dummy::Stands,
         bay: Bay::Flat,
     },
+];
+
+/// Core drills only. The coach and physical hall share this selection.
+pub const ROOMS: [Room; 10] = [
+    LESSONS[0],
+    LESSONS[1],
+    LESSONS[2],
+    LESSONS[3],
+    Room {
+        title: "Swim",
+        intro: "Lay a pool with the scythe. Step onto the blood and sink below the surface.",
+        tasks: &[LESSONS[4].tasks[2]],
+        ..LESSONS[4]
+    },
+    LESSONS[5],
+    LESSONS[6],
+    LESSONS[7],
+    LESSONS[8],
+    LESSONS[9],
 ];

@@ -141,7 +141,7 @@ fn cut_short(s: &Seen) -> bool {
         )
 }
 
-pub const ROOMS: [Room; 10] = [
+const LESSONS: [Room; 10] = [
     Room {
         title: "The Shadow Reaver",
         advanced: false,
@@ -392,5 +392,34 @@ pub const ROOMS: [Room; 10] = [
         }],
         dummy: Dummy::Stands,
         bay: Bay::Flat,
+    },
+];
+
+/// Core drills only. The coach and physical hall share this selection.
+pub const ROOMS: [Room; 8] = [
+    LESSONS[0],
+    LESSONS[1],
+    LESSONS[2],
+    LESSONS[3],
+    Room {
+        title: "Follow the shadow",
+        intro: "Send the shadow past the dummy. Aim at it and dash through, or leave the ground before dashing.",
+        tasks: &[LESSONS[4].tasks[2], LESSONS[4].tasks[3]],
+        ..LESSONS[4]
+    },
+    LESSONS[5],
+    LESSONS[6],
+    Room {
+        title: "Advanced: spend your marks",
+        intro: "Watch the marks over the dummy. Build them from a distance and spend them together with a finisher.",
+        tasks: &[
+            Task {
+                keys: "Throw shuriken and send the shadow through the dummy",
+                ..LESSONS[7].tasks[0]
+            },
+            LESSONS[7].tasks[1],
+            LESSONS[7].tasks[2],
+        ],
+        ..LESSONS[7]
     },
 ];

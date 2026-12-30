@@ -17,11 +17,8 @@ pub static TUTORIAL: Tutorial = Tutorial {
     what: "The Elementalist builds the battlefield and then fights with what she built: left \
            click pulls stones out of the ground, middle click starts fires, right click throws \
            wind.",
-    plays: "Q and E set off what she made. Q kicks a stone or flicks a fireball off a flame; E \
-            smashes a stone into flying shards or turns a flame into a tornado. Her stones are \
-            also her ladder.",
-    wins: "Her moves are slow to start and easy to see coming, so she wins by setting traps at \
-           range and then blowing them up -- not by trading blows up close.",
+    plays: "Raise a stone as cover or jump from it. Send wind through fire to carry the flame.",
+    wins: "Make them take the long way round. Set a pillar where they have to pass.",
     rooms: &ROOMS,
 };
 
@@ -174,7 +171,7 @@ fn pushed_out_of_recovery(s: &Seen) -> bool {
         )
 }
 
-pub const ROOMS: [Room; 10] = [
+const LESSONS: [Room; 10] = [
     Room {
         title: "The Elementalist",
         advanced: false,
@@ -438,4 +435,27 @@ pub const ROOMS: [Room; 10] = [
         dummy: Dummy::Stands,
         bay: Bay::Flat,
     },
+];
+
+/// Core drills only. The coach and physical hall share this selection.
+pub const ROOMS: [Room; 9] = [
+    LESSONS[0],
+    LESSONS[1],
+    LESSONS[2],
+    LESSONS[3],
+    Room {
+        title: "Break through",
+        intro: "A stone can be cover until the moment you need to pass through it. Dodge into a fresh one at your feet.",
+        tasks: &[LESSONS[4].tasks[2]],
+        ..LESSONS[4]
+    },
+    LESSONS[5],
+    Room {
+        title: "Advanced: shatter jump",
+        intro: "Use a stone underfoot to launch yourself higher.",
+        tasks: &[LESSONS[6].tasks[2]],
+        ..LESSONS[6]
+    },
+    LESSONS[7],
+    LESSONS[8],
 ];

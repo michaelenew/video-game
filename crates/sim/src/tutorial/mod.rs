@@ -4,7 +4,8 @@
 //! ([`crate::arena::hall`]). The first says what the class is, how it plays
 //! and how it wins; then a room for each click -- every way that click can
 //! be thrown, in order: on the floor, held, in the air, off a jump -- and a
-//! room for the keys that move her somewhere (a dash, a blink, a send). Past
+//! room for combining movement or attacks. Only the active ROOMS go into
+//! the hall and coach. LESSONS also keeps power drills for later grants. Past
 //! those, **the advanced rooms**, one technique each: the things that get the
 //! most out of a class and that nobody needs to play it.
 //!
@@ -59,7 +60,7 @@ pub struct Tutorial {
 }
 
 /// One room of a hall.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Room {
     pub title: &'static str,
     /// Past the basics: a technique to get the most out of the class, which
@@ -104,7 +105,7 @@ pub enum Bay {
 }
 
 /// One thing to do.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Task {
     /// What it is, in a few words: "Sword, on the ground".
     pub what: &'static str,

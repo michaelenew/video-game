@@ -4,6 +4,19 @@ Short timed courses of targets, per class, run at the camp under the city wall. 
 particular click or use of it. Best time and medals are kept. BUILT on the working line (2026-12-27);
 nobody has played one by hand. 23 courses on the line; nine more ON BRANCH `origin/claude/world-systems-mechanics` (32 in all).
 
+## Available moves in practice
+
+[First job](../intent/first-job.md) governs both the timed courses and the
+separate [tutorial halls](../../../crates/sim/src/tutorial/mod.rs). Course
+glyphs describe core clicks, movement and timing. The hall coach and the
+physical rooms both follow each class's `ROOMS` selection. The larger
+`LESSONS` table keeps drills for future grants. A withheld power must never
+be taught, required for progress or offered as a shortcut. Check class
+introductions as well as tasks and keys. In a mixed lesson keep the usable
+parts, including the dash to a shadow and the dodge through a stone.
+[Hall tests](../../../crates/sim/tests/tutorial.rs) check active text and
+exercise inputs against the dummy.
+
 ## Story entry at Harrowgate
 
 The free arrival now has an optional course route at the teacher: when the

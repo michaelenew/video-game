@@ -19,8 +19,7 @@ pub static TUTORIAL: Tutorial = Tutorial {
     what: "The Champion carries one weapon that changes shape: left click is a sword, middle \
            click a hammer, right click a spear.",
     plays: "Every attack is one hit of a three-hit string, and each hit can be any weapon. Tap \
-            to keep the string going; hold a button to end it with a big finisher. E is the \
-            Rush, a fast charge that also cuts the end off a swing.",
+            to keep the string going; hold a button to end it with a big finisher.",
     wins: "Mixing weapons and hitting on the beat fills his momentum, and a finisher spends it \
            all at once. He wins by keeping up the pressure: hit, follow up, launch them, and be \
            there before they land.",
@@ -207,7 +206,7 @@ fn clash(s: &Seen) -> bool {
         && matches!(dummy.action, Action::Stagger { .. })
 }
 
-pub const ROOMS: [Room; 11] = [
+const LESSONS: [Room; 11] = [
     Room {
         title: "The Champion",
         advanced: false,
@@ -550,4 +549,41 @@ pub const ROOMS: [Room; 11] = [
         dummy: Dummy::Stands,
         bay: Bay::Flat,
     },
+];
+
+/// Core drills only. The coach and physical hall share this selection.
+pub const ROOMS: [Room; 9] = [
+    LESSONS[0],
+    LESSONS[1],
+    LESSONS[2],
+    LESSONS[3],
+    Room {
+        title: "Three weapons in one string",
+        intro: "Change weapons between taps. Open with the sword, lift with the hammer and sweep with the spear.",
+        tasks: &[
+            Task {
+                what: "Sword opener",
+                keys: "Tap left click",
+                check: sword,
+                lands: true,
+            },
+            Task {
+                what: "Hammer second",
+                keys: "Tap left, then middle",
+                check: uproot,
+                lands: true,
+            },
+            Task {
+                what: "Spear third",
+                keys: "Tap left, middle, then right",
+                check: whirl,
+                lands: true,
+            },
+        ],
+        ..LESSONS[4]
+    },
+    LESSONS[5],
+    LESSONS[6],
+    LESSONS[8],
+    LESSONS[9],
 ];
