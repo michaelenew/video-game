@@ -205,17 +205,12 @@ Try drawing the blow aside with the targeted gunner. Check the [cart dimensions]
 
 ## Verification and remaining work
 
-Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the
-[behaviour checks](../../../crates/sim/tests/quarry_ambush.rs). Review from
-the player's own camera before tuning. Can a hunter distinguish the small
-movements above ground from what travels underneath? Does the earth give
-away scale without revealing the trap too early? Is the escape readable?
+Run `./scripts/cargo.sh test --release -p sim --test quarry_ambush` for the [behaviour checks](../../../crates/sim/tests/quarry_ambush.rs). Review from the player camera. Can hunters distinguish the tip from movement underground? Does the earth give away scale too early? Is the escape readable?
 
 A campaign return path, the whole animal beyond its fighting tail and tuning
 across every class remain open. The High Plane rehearsal and `--quarry`
 range still start with a discovered animal.
 
-The [preroll test](../../../crates/game/src/bowl_holes/breakage.rs) samples
-the buried wake at tick 60, before any flying soil. By the end of the first
-120-tick batch the exposed lure must already have thrown turf. The old
-recording still had a buried tail at that second sample.
+The [preroll test](../../../crates/game/src/bowl_holes/breakage.rs) checks buried pressure at tick 60 and flying turf from the surfaced lure by tick 120. The previous recording was still underground at 120.
+
+A blind viewer saw a worm hunt, hooks, chase and collapse. They lost the Recruit in the group at the mast, missed the line cutting and doubted the crew could stay so neatly grouped in free fall. Preserve the pursuit while making those actions legible.
