@@ -1,5 +1,11 @@
 # Brief for every lead
 
+**Standing instruction, 2026-12-30.** Enforce the [coordinator mandate](../context/coordinating.md)
+and its independent sign-off process. Roles apply across changes. Older instructions about
+pausing, staffing, named tools, model availability, contact addresses and branch assignments
+describe particular sessions. Confirm the current assignment before using them. A paused
+assignment never removes the responsibility to review affected work.
+
 > The player is a recruit of a hunting expedition, not a prisoner (2026-12-23, below). Later dated sections
 > override earlier ones; for pace and how many leads run, take [the context intent](../context/intent.md) §7.
 

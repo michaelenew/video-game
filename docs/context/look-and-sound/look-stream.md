@@ -7,7 +7,7 @@ its head **is behind the coordinator's log**, which records later merges. Back t
 
 ## State
 
-- **PARKED** (idle). No work of it is in flight that the log names.
+- Require independent [Look review](../coordinating.md#required-sign-off) wherever players see a change. This dated inventory describes earlier work only.
 - **On the working line**: the runs from motion capture, one code path for hits on fighters and
   creatures (offers 38-41), the fighter's shadow on the web page (42), course targets showing which
   click breaks them (43) and three more target marks, the camp under the city wall drawn.

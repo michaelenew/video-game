@@ -1,5 +1,4 @@
 # Intent: what the owner wants, and how they want it built
-
 This page is the owner's direction, one or two lines each, newest ruling winning. Quotes are the
 owner's words. A line marked MINE is the coordinator's reading, not the owner's. Each entry points
 to the fuller record. Read the section that bears on the work in hand before briefing anyone.
@@ -8,6 +7,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 §2g on); the game's identity, [`docs/design/intent.md`](../design/intent.md); the first hour, [`docs/world/first-hour/direction.md`](../world/first-hour/direction.md); the coordinator's log, [`docs/world/status/coordinator.md`](../world/status/coordinator.md) (grep a date or a word).
 
 ## 1. How we build (method)
+- **2026-12-30, owner.** [Exact direction and binding coordinator mandate](coordinating.md#owner-direction--2026-12-30). Top-level chat coordinates by default. Enforce standing roles, interest, quality, autonomous iteration and independent sign-off on every change.
 - [2026-12-29 opening review](intent/intro-review.md) assigns a standing sound lead and records the owner’s direction on danger, surprise, churned earth and collapse.
 
 - **2026-12-29, owner.** [Standing principles and exact words](principles.md) govern repository memory, contextual text, the wreck, combat roles and class progression.

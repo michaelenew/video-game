@@ -2,7 +2,7 @@
 
 One map: a roofed pit (the old tunnels of something enormous) with two holes to the sky, and on top of its roof a walled
 bowl 190 m up. The player wakes beside the wrecked caravan and has one objective, to cross the pit, climb the great fall
-and get out into the bowl. It is BUILT and playable with `--underfall`. Its lead is idle: "nothing more is to be built
+and get out into the bowl. It is BUILT and playable with `--underfall`. Earlier scope instruction for unsolicited construction: "nothing more is to be built
 unasked" (2026-12-27). The full log is [status/underfall.md](../../world/status/underfall.md) (about 800 lines, not in date
 order: read by date).
 
