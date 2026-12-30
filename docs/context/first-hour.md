@@ -72,7 +72,9 @@ During the climb, [daylight](../../crates/game/src/storey.rs) follows the
 last slab through the boundary. A jump or camera bob before it rises must
 not flash the pit into day. On the way up, [stream](../../crates/game/src/stream.rs)
 the summit stonework and the bowl’s actual ridges before their fine detail.
-Keep both holes open. The trees and fittings must have visible support by
+Keep both holes open. The peg’s swinging root moves even before its tower
+loads. Draw it only with the tower or it looks like a black loop in the sky.
+The trees and fittings must have visible support by
 the time the player steps onto grass. Check the ascent in motion on a cold
 stream. Loading directly at camp hides missing ground and floating props.
 

@@ -158,6 +158,8 @@ pub struct Stream {
     /// moved to where it is between the last two simulated frames, as
     /// everything that moves is.
     drifts: Vec<(Entity, Vec3)>,
+    /// The swinging root is a permanent drift, but its peg is streamed.
+    peg: Option<(Entity, Vec<u32>)>,
     /// Whether the map's own updrafts (`Atlas::vents`) and stone arches
     /// (`Atlas::arches`) are drawn: once.
     vents: bool,
@@ -714,6 +716,15 @@ pub fn stream(
                 Under::Parent(root),
                 true,
             );
+            if atlas.upper.is_some()
+                && matches!(
+                    crate::forms::climb::of(&d.solid),
+                    Some(crate::forms::climb::Piece::Root)
+                )
+            {
+                commands.entity(e).insert(Visibility::Hidden);
+                st.peg = Some((e, peg_supports(atlas)));
+            }
             st.drifts.push((e, mid));
         }
     }
@@ -926,6 +937,16 @@ pub fn stream(
         }
     }
     behind |= merge_boxes(&mut kit, &mut st, &far, at, reach, &started, pace);
+    // Don't leave a dark loop over the camp while the tower streams.
+    // A merged block carries the upper storey only when seen from above.
+    if let Some((e, supports)) = &st.peg {
+        let stood = peg_stands(&st, storey.bowl(), supports);
+        kit.commands.entity(*e).insert(if stood {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
     // The grown giants: each whole, by how near its crown comes.
     behind |= groves(
         &mut commands,
@@ -2073,6 +2094,29 @@ impl BoxKit<'_, '_, '_, '_> {
     }
 }
 
+fn peg_stands(st: &Stream, bowl: bool, supports: &[u32]) -> bool {
+    bowl && !supports.is_empty()
+        && supports.iter().all(|i| {
+            st.solids.contains_key(i)
+                || st.box_block[*i as usize].is_some_and(|b| st.merged.contains_key(&b))
+        })
+}
+
+/// Find the tower's drums in this map once, when spawning its root.
+/// Each drum consists of a round core and round outer stones.
+fn peg_supports(atlas: &Atlas) -> Vec<u32> {
+    let peg = sim::shelf::peg::part();
+    atlas
+        .solids
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            matches!(s.shape, sim::arena::Shape::Round { .. }) && peg.solids.contains(s)
+        })
+        .map(|(i, _)| i as u32)
+        .collect()
+}
+
 /// A trunk of the bowl's table: drawn as a tree, with its crown, by
 /// `crate::bowl_trees`, and not as a box. And a trunk of the camp's, known by
 /// its taper, which its barrels have not.
@@ -2417,6 +2461,39 @@ fn append(to: &mut VertexAttributeValues, from: &VertexAttributeValues, by: Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_root_follows_its_tower_through_a_change_of_detail() {
+        let block = (-2, 9);
+        let mut st = Stream {
+            box_block: vec![None, Some(block)],
+            ..Default::default()
+        };
+        let supports = &[0, 1];
+        st.solids.insert(0, (Entity::PLACEHOLDER, None));
+        assert!(!peg_stands(&st, true, supports));
+        st.solids.insert(1, (Entity::PLACEHOLDER, None));
+        assert!(peg_stands(&st, true, supports));
+        st.solids.remove(&1);
+        st.merged.insert(block, vec![Entity::PLACEHOLDER]);
+        assert!(peg_stands(&st, true, supports));
+        assert!(!peg_stands(&st, false, supports));
+        st.merged.clear();
+        assert!(!peg_stands(&st, true, supports));
+    }
+
+    #[test]
+    fn the_swinging_root_has_an_actual_tower_in_the_stream() {
+        use sim::shelf::peg;
+        let atlas = sim::atlas::of(ArenaId::UNDERFALL);
+        let supports = peg_supports(atlas);
+        assert!(supports.len() >= (peg::DRUMS * (1 + peg::RING_N)) as usize);
+        assert!(supports.iter().all(|&i| !atlas.hidden[i as usize]));
+        assert!(atlas.drifts.iter().any(|d| matches!(
+            crate::forms::climb::of(&d.solid),
+            Some(crate::forms::climb::Piece::Root)
+        )));
+    }
 
     #[test]
     fn rough_land_skips_both_mouths_even_when_only_a_corner_overlaps() {
