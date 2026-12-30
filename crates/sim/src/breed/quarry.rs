@@ -161,6 +161,7 @@ struct Stage {
 pub struct Tail {
     /// How far from the ambush the hunters started, for a retry.
     /// Zero for an already discovered animal (the old rehearsal and ranges).
+    /// CONVOY when the approach comes from the march instead of a retry distance.
     ambush: u8,
     now: Stage,
     was: Stage,
@@ -1594,9 +1595,18 @@ pub(crate) fn baited(root: V3, seed: u32, seats: usize, standoff: u8) -> Live {
     l
 }
 
+// Solo standoffs are 1..=40. A convoy also meets an undiscovered
+// quarry, but must never restart as a solo ambush.
+const CONVOY: u8 = u8::MAX;
+
+pub(crate) fn convoy_lure(l: &mut Live, enabled: bool) {
+    l.brain.seen[0].flags = if enabled { CONVOY } else { 0 };
+}
+
 /// A replay and a retry need to recognise this hunt even after a kill.
 pub(crate) fn ambush(l: &Live) -> Option<u8> {
-    (is(l) && l.brain.seen[0].flags != 0).then_some(l.brain.seen[0].flags)
+    let distance = l.brain.seen[0].flags;
+    (is(l) && distance != 0 && distance != CONVOY).then_some(distance)
 }
 
 /// The radius of the earth that will break. The tail waits for its prey

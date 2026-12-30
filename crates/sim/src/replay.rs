@@ -678,6 +678,17 @@ impl Tape {
         let mut w = self.start.world();
         w.frame = self.first_frame;
         let have = w.state_checksum();
+        // Earlier bowl tapes recorded an already discovered quarry. Only
+        // accept that start if the whole old world matches its checksum.
+        if have != self.start_hash
+            && matches!(self.start.scene, Some(Scene::Opening(_)))
+            && w.arena == ArenaId::UNDERFALL
+        {
+            crate::breed::quarry::convoy_lure(&mut w.bred.live[0], false);
+            if w.state_checksum() == self.start_hash {
+                return Ok(w);
+            }
+        }
         if have != self.start_hash
             && let Some(old) = self.champions_unseated()
         {
