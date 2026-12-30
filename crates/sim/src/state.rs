@@ -4009,6 +4009,8 @@ impl World {
         for (input, p) in wire.iter_mut().zip(self.players.iter_mut()) {
             if p.class == Class::Recruit {
                 input.bits = p.kit.press(input.bits);
+            } else if p.kit.is_graduated() {
+                *input = input.player_controls();
             }
         }
         // The ridden slabs' clocks, before the frame's ground is read, so that
@@ -6544,6 +6546,12 @@ fn set_alight(effect: &Effect) -> u8 {
 /// has cut ([`Fighters`] is a word of thirty-two): above the fighters' bits
 /// and the creatures'.
 const BRED_VICTIM: usize = 16;
+const PACK_VICTIM: usize = 32;
+const _: () = assert!(
+    BRED_VICTIM + crate::breed::world::LIVE <= PACK_VICTIM
+        && PACK_VICTIM + critter::MAX_CRITTERS <= 64
+        && critter::MAX_CRITTERS <= crate::effects::MAX_EFFECTS
+);
 
 /// A thrall's `who` for the dozen's first slot: after the fighters, the
 /// creatures and every critter of a pack.
@@ -8120,7 +8128,7 @@ impl World {
                 let worth = Fx::from_int(t::shoulder_damage())
                     .mul(preying(p.class, false))
                     .to_int();
-                self.bred.hurt_at(slot, worth, at);
+                self.strike_bred(slot, p.class, worth, at);
                 freeze(&mut self.players[i], t::shoulder_freeze());
                 struck = true;
             }
@@ -8162,7 +8170,7 @@ impl World {
 /// He is the class that puts a creature on the floor.
 pub(crate) fn impact(beast: &mut Monster, p: &Player, kind: u8, dealt: i32) {
     use moves::champion as c;
-    if !p.class.uses_the_grid() || dealt <= 0 {
+    if p.class != Class::Champion || dealt <= 0 {
         return;
     }
     let true_link = matches!(p.mechanic, Mechanic::Forms { fury, .. } if fury.true_link);
@@ -8206,7 +8214,7 @@ pub(crate) fn impact(beast: &mut Monster, p: &Player, kind: u8, dealt: i32) {
 /// these cancels the swing rather than taking it.
 fn clashing(p: &Player) -> bool {
     use moves::champion as c;
-    if !p.class.uses_the_grid() {
+    if p.class != Class::Champion {
         return false;
     }
     let heavy = matches!(
@@ -8228,7 +8236,7 @@ fn clashing(p: &Player) -> bool {
 /// `None` for the shoulder, which is no weapon.
 fn feed_the_momentum(p: &mut Player, kind: Option<u8>) {
     use moves::champion as c;
-    if !p.class.uses_the_grid() {
+    if p.class != Class::Champion {
         return;
     }
     let Mechanic::Forms { fury, .. } = &mut p.mechanic else {
@@ -10748,7 +10756,10 @@ fn jump_off_the_wall(p: &mut Player, jump: Fx, input: Input, moves: bool) {
 /// with a move that does not.
 fn clicked_move(p: &Player, input: Input, afloat: bool) -> Option<u8> {
     match p.class {
-        Class::Champion | Class::Recruit => champion_move(p, input),
+        Class::Champion => champion_move(p, input),
+        // Salvage chooses the column. A Recruit has one strike in it,
+        // including on the way up or down.
+        Class::Recruit => champion_weapon(p).map(|weapon| moves::champion::link(0, weapon)),
         Class::DualMage => dual_move(p, input),
         Class::BloodMage => blood_move(p, input),
         // The Reaver breaks it a third way: right click sends the shadow. It is
@@ -11710,7 +11721,7 @@ fn rise_out_of_a_swing(
     scene: &Scene,
 ) {
     use moves::champion as c;
-    if !p.class.uses_the_grid() || !pressed_space || !p.grounded || p.aboard() {
+    if p.class != Class::Champion || !pressed_space || !p.grounded || p.aboard() {
         return;
     }
     let Action::Startup { kind, left } = p.action else {
@@ -11760,7 +11771,7 @@ fn champion_takeoff_window(p: &Player) -> u16 {
 /// It can only ever be open around a real jump: standing on the floor with the
 /// jump button down *is* jumping, on the frame you are free to.
 fn arm_takeoff(p: &mut Player, input: Input) {
-    if !p.class.uses_the_grid() || !p.grounded || !jump_pressed(p, input) {
+    if p.class != Class::Champion || !p.grounded || !jump_pressed(p, input) {
         return;
     }
     if let Mechanic::Forms { takeoff, .. } = &mut p.mechanic {
@@ -11790,7 +11801,7 @@ fn arm_takeoff(p: &mut Player, input: Input) {
 /// setting them equal turns it off -- see `tuning::chain_cancel_swapped`.
 fn chain_cancel(p: &mut Player) {
     use moves::champion as c;
-    if !p.class.uses_the_grid() {
+    if p.class != Class::Champion {
         return;
     }
     let Action::Recovery { kind, left } = p.action else {
@@ -12048,7 +12059,7 @@ fn cancel_into_a_push(
 /// is not a Champion swinging one of the nine. Blocked and parried hits do not
 /// count: see [`chain_cancel`].
 fn confirm_chain(p: &mut Player, blocked: bool) {
-    if !p.class.uses_the_grid() || blocked {
+    if p.class != Class::Champion || blocked {
         return;
     }
     let Some(kind) = p.action.attack_kind() else {
@@ -12112,7 +12123,16 @@ fn advance_chain(p: &mut Player, kind: u8) {
 /// chain it is part of, and to the dash underneath it.
 fn begin_champion(p: &mut Player, kind: u8) {
     use moves::champion as c;
-    if !p.class.uses_the_grid() {
+    if p.class == Class::Recruit {
+        // Spend the buffered press and show the tool without starting a
+        // string, banking a beat or arming a charged finisher.
+        if let Mechanic::Forms { form, fury, .. } = &mut p.mechanic {
+            *form = Form::of_move(kind);
+            fury.fresh &= !(1 << c::weapon(kind));
+        }
+        return;
+    }
+    if p.class != Class::Champion {
         return;
     }
     let Mechanic::Forms { rush, rush_vel, .. } = p.mechanic else {
@@ -12719,7 +12739,7 @@ fn attack_step(p: &Player) -> Option<V3> {
 /// The bank clears itself the moment the action is anything else, so it cannot
 /// be carried from one finisher into the next.
 fn bank_the_leap(p: &mut Player, pressed_space: bool) {
-    if !p.class.uses_the_grid() {
+    if p.class != Class::Champion {
         return;
     }
     let deciding = matches!(
@@ -14581,8 +14601,9 @@ fn hash_mechanic(h: &mut Fnv, m: &Mechanic) {
                 Ghost::Waiting => h.write_u32(2),
                 Ghost::Returning { struck } => {
                     h.write_u32(3);
-                    for &w in struck.words() {
-                        h.write_u32(w);
+                    h.write_u32(struck.words()[0]);
+                    if struck.words()[1] != 0 {
+                        h.write_u32(struck.words()[1]);
                     }
                 }
             }
@@ -15203,6 +15224,9 @@ fn hash_critter(h: &mut Fnv, c: &crate::critter::Critter) {
     }
     h.write_u32(c.perch[0] as u16 as u32 | (c.perch[1] as u16 as u32) << 16);
     h.write_u32(c.perch[2] as u16 as u32 | (c.struck_objectives as u32) << 16);
+    if c.tally.word() != 0 {
+        h.write_u64(c.tally.word());
+    }
     for seared in c.seared.chunks(4) {
         let mut b = [0; 4];
         b[..seared.len()].copy_from_slice(seared);
@@ -15913,8 +15937,38 @@ impl World {
                 (0..crate::breed::world::LIVE).find(|&s| self.bred_swung_at(s, &box_out))
             {
                 let met = self.bred_met(slot, &box_out);
-                self.bred.hurt_at(slot, raw, met);
+                if self.strike_bred(slot, ghost.class, raw, met) > 0 && marks {
+                    self.bred.live[slot].tally.mark();
+                }
                 return true;
+            }
+        }
+        if self.critters.any() {
+            let sp = self.critters.sp();
+            for c in 0..critter::MAX_CRITTERS {
+                let body = self.critters[c];
+                if !body.alive() || !body.body(sp).touched_by(&box_out) {
+                    continue;
+                }
+                let damage = Fx::from_int(moves::get(ghost.class, kind).damage)
+                    .mul(share)
+                    .to_int();
+                if pack::hurt(
+                    &mut self.pack,
+                    &mut self.critters,
+                    c,
+                    damage,
+                    V3::ZERO,
+                    Fx::ZERO,
+                    Fx::ZERO,
+                    pack::By::of(owner as u8, ghost.class, kind),
+                ) > 0
+                {
+                    if marks {
+                        self.critters[c].tally.mark();
+                    }
+                    return true;
+                }
             }
         }
         false
@@ -15986,7 +16040,38 @@ impl World {
                 let raw = Fx::from_int(m.damage)
                     .mul(preying(Class::ShadowReaver, false))
                     .to_int();
-                self.bred.hurt_at(slot, raw, ghost.pos);
+                if self.strike_bred(slot, Class::ShadowReaver, raw, ghost.pos) > 0 {
+                    self.bred.live[slot].tally.mark();
+                }
+                shadow::mark_cut(&mut self.players[owner], victim);
+            }
+        }
+        if self.critters.any() {
+            let sp = self.critters.sp();
+            for c in 0..critter::MAX_CRITTERS {
+                let body = self.critters[c];
+                let victim = PACK_VICTIM + c;
+                if !body.alive()
+                    || shadow::already_cut(ghost, victim)
+                    || !body
+                        .body(sp)
+                        .touched_by_column(ghost.pos, reach, t::body_height())
+                {
+                    continue;
+                }
+                if pack::hurt(
+                    &mut self.pack,
+                    &mut self.critters,
+                    c,
+                    m.damage,
+                    V3::ZERO,
+                    Fx::ZERO,
+                    Fx::ZERO,
+                    pack::By::of(owner as u8, Class::ShadowReaver, SLOT_MECHANIC),
+                ) > 0
+                {
+                    self.critters[c].tally.mark();
+                }
                 shadow::mark_cut(&mut self.players[owner], victim);
             }
         }
@@ -16087,12 +16172,10 @@ fn cash_the_tally(
     // **Each finisher cashes differently** (2026-12-15, 0040). The Reave and
     // the Plunge spend the lot. Gallows leaves some of the tally on him: the
     // drive up carries it. A spent mark adds the same whichever spent it.
-    let gallows = players[attacker].action.attack_kind() == Some(moves::reaver::GALLOWS);
-    let kept = if gallows {
-        (marks as i32 * t::gallows_keeps() / 100) as u8
-    } else {
-        0
-    };
+    let kept = shadow::kept(
+        marks,
+        players[attacker].action.attack_kind().unwrap_or_default(),
+    );
     players[defender].marks = kept;
     players[defender].mark_clock = if kept > 0 { shadow::clock_for(kept) } else { 0 };
     // The burst is sized by what was spent, not what is left.
@@ -16110,6 +16193,27 @@ fn marks_once(effect: &mut Effect, victim: usize) -> bool {
     let first = effect.banked & bit == 0;
     effect.banked |= bit;
     first
+}
+
+/// These shapes can overlap the same creature for many frames. A
+/// new blade or beat can deal damage, but only a new throw adds a mark.
+/// Lotus is already limited to one cut per pass by the body's sear.
+fn small_body_mark(effect: &mut Effect, victim: usize) -> bool {
+    match effect.kind {
+        EffectKind::GuillotineLotus => true,
+        EffectKind::ShadowWhirl | EffectKind::ShadowBurst | EffectKind::ShadowFan => {
+            if victim < PACK_VICTIM {
+                return marks_once(effect, victim);
+            }
+            // Shadow blades never drink stains. The second hit ledger
+            // therefore has room for all 32 members of a pack.
+            let c = victim - PACK_VICTIM;
+            let first = !effect.drank.has(c);
+            effect.drank.set(c);
+            first
+        }
+        _ => false,
+    }
 }
 
 /// **The Reaping** (2026-10-19): put the picture of a cash-in at a full tally
@@ -16423,6 +16527,34 @@ impl World {
             if let Some(mark) = shadow::going_off(beast.cashed, beast.cashed_for) {
                 let adds = shadow::mark_adds(mark);
                 beast.take_extra(t::creature_worth(Class::ShadowReaver, adds));
+            }
+        }
+        if self.bred.on {
+            for slot in 0..crate::breed::world::LIVE {
+                let l = &mut self.bred.live[slot];
+                if l.alive() {
+                    if let Some((_, damage)) = l.tally.tick() {
+                        self.bred.cash_in(slot, damage);
+                    }
+                }
+            }
+        }
+        if self.critters.any() {
+            for c in 0..critter::MAX_CRITTERS {
+                if self.critters[c].alive() {
+                    if let Some((by, damage)) = self.critters[c].tally.tick() {
+                        pack::hurt(
+                            &mut self.pack,
+                            &mut self.critters,
+                            c,
+                            damage,
+                            V3::ZERO,
+                            Fx::ZERO,
+                            Fx::ZERO,
+                            pack::By::of(by, Class::ShadowReaver, moves::reaver::REAVE),
+                        );
+                    }
+                }
             }
         }
     }
@@ -17010,6 +17142,9 @@ impl World {
             Fx::ZERO,
             pack::By::of(effect.owner, effect.class, effect.slot | set_alight(effect)),
         );
+        if dealt > 0 && small_body_mark(effect, PACK_VICTIM + c) {
+            self.critters[c].tally.mark();
+        }
         // A small body bleeds what the blow was worth, not the little it had
         // left to lose.
         self.pay_for_a_blow(
@@ -20020,7 +20155,7 @@ impl World {
             if slot >= crate::breed::world::LIVE || !self.bred_reached(slot, column) {
                 return 0;
             }
-            let dealt = self.bred.hurt_at(slot, x, th.pos);
+            let dealt = self.strike_bred(slot, th.class, x, th.pos);
             if dealt > 0 {
                 let at = self.bred.live[slot].pos();
                 self.spill(
@@ -21494,7 +21629,7 @@ impl World {
                     met.creatures.set(Met::BRED_AT + slot);
                     hit = true;
                     let met = self.bred_met(slot, &volume);
-                    self.bred.hurt_at(slot, damage, met);
+                    self.strike_bred(slot, Class::Bulwark, damage, met);
                 }
             }
 
@@ -21777,6 +21912,9 @@ impl World {
                 );
                 // A target that did not take the blow lost nothing to it.
                 let dealt = if counted { before.min(worth).max(0) } else { 0 };
+                if dealt > 0 {
+                    self.critters[c].tally.struck(i, attacker.class, kind);
+                }
                 // A link that lands on a critter -- the Hornback's bull, a
                 // gnawer -- is a landed link like any other: it confirms the
                 // string and feeds his momentum (exploration 0015).
@@ -21954,7 +22092,6 @@ impl World {
             // already the thing those read.
             let finisher = attacker.class == Class::ShadowReaver && moves::reaver::cashes(kind);
             let full = finisher && shadow::full_tally(beast.marks);
-            let gallows = finisher && kind == moves::reaver::GALLOWS;
             let sweet = reave_sweet(&attacker, kind, &box_out, |c, r| {
                 beast.part_struck(c, r, attacker.hurt_height()).is_some()
             });
@@ -22009,11 +22146,7 @@ impl World {
             if finisher && !guarded.turned() {
                 let had = beast.spend_marks();
                 // Gallows carries what it did not spend, as on a fighter.
-                let kept = if gallows {
-                    (had as i32 * t::gallows_keeps() / 100) as u8
-                } else {
-                    0
-                };
+                let kept = shadow::kept(had, kind);
                 for _ in 0..kept {
                     beast.mark();
                 }

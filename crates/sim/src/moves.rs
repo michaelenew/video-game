@@ -1117,14 +1117,9 @@ pub mod bulwark {
 // The Recruit's grid
 // ---------------------------------------------------------------------------
 
-/// **The Recruit's move list** (`docs/world/first-hour/class-advancement.md`):
-/// the Champion's grid, slot for slot -- the string, the air cut, the takeoffs --
-/// of which a Recruit's hands reach the sword's, because its one button is the
-/// left click and the weapon is forced to the sword (`salvage::Carry::press`
-/// forces it today). Its own table, so its numbers are its own: the Oven's
-/// `Recruit.<move>` rows begin as copies of the Champion's and are tuned apart
-/// from them. The slot numbers are the Champion's (`champion`), so the one grid
-/// code reads either class's (`Class::uses_the_grid`).
+/// The Recruit keeps independent tuning rows and compatible slot numbers
+/// for poses and recordings. Only the first stroke of the equipped column
+/// is reachable. Salvage selects that column before click dispatch.
 pub mod recruit {
     /// How many slots: the Champion's, so their numbers are the same.
     pub const COUNT: usize = super::champion::COUNT;
@@ -2343,7 +2338,7 @@ pub const fn charge(class: Class, kind: u8) -> Option<Charge> {
         Class::Elementalist if kind == crate::state::SLOT_COMMITTED => Some(Charge::Crack),
         Class::Elementalist if kind == elementalist::AIR_BALL => Some(Charge::Gather),
         Class::DualMage if dual::is_a_long_hold(kind) => Some(Charge::TapOrHold),
-        Class::Champion | Class::Recruit if champion::holdable(kind) => Some(Charge::Heft),
+        Class::Champion if champion::holdable(kind) => Some(Charge::Heft),
         _ => None,
     }
 }

@@ -40,7 +40,7 @@ use crate::fixed::Fx;
 use crate::input::Input;
 use crate::math::{self, V3};
 use crate::moves;
-use crate::state::{Action, Fighters, Player};
+use crate::state::{Action, Player};
 use crate::tuning as t;
 
 /// This fighter's shadow, if this fighter is the one that has one.
@@ -134,7 +134,7 @@ pub fn step(p: &mut Player) {
                 shadow.hang -= 1;
                 if shadow.hang == 0 {
                     shadow.doing = Ghost::Returning {
-                        struck: Fighters::EMPTY,
+                        struck: crate::bits::Bits::EMPTY,
                     };
                 }
             }
@@ -866,8 +866,7 @@ fn step_her_dash(p: &mut Player) {
 /// (`mark_full_hold`, 2026-12-15): a full tally is the thing she is working
 /// toward, so it stays long enough to be cashed.
 pub fn mark(victim: &mut Player) {
-    victim.marks = victim.marks.saturating_add(1).min(t::mark_cap());
-    victim.mark_clock = clock_for(victim.marks);
+    add_mark(&mut victim.marks, &mut victim.mark_clock);
 }
 
 /// How long the clock runs with `marks` on a body: one fade, or the full
@@ -914,21 +913,8 @@ pub fn fade_mark(p: &mut Player, cashed: bool) {
     if cashed && p.marks > 0 {
         return;
     }
-    if p.marks == 0 {
-        p.mark_clock = 0;
-        return;
-    }
-    p.mark_clock = p.mark_clock.saturating_sub(1);
-    if p.mark_clock == 0 {
-        if full_tally(p.marks) {
-            p.marks = 0;
-            p.mark_broke = BROKEN_FOR;
-        } else {
-            p.marks -= 1;
-            if p.marks > 0 {
-                p.mark_clock = t::mark_fade();
-            }
-        }
+    if fade(&mut p.marks, &mut p.mark_clock) {
+        p.mark_broke = BROKEN_FOR;
     }
 }
 
@@ -1033,4 +1019,111 @@ pub fn cash_bonus(marks: u8) -> i32 {
 /// Is this a full tally -- the one that also staggers?
 pub fn full_tally(marks: u8) -> bool {
     marks >= t::mark_cap()
+}
+
+/// The same marks on pack and generated bodies, kept on the body so a
+/// replacement in its slot never inherits marks or a pending cash-in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Tally {
+    // The Oven allows 12 marks and a 901-frame hold. Four bits for
+    // the marks and twelve for the clock keep each body to four bytes
+    // extra (the generated pool has a 1 KiB rollback budget).
+    stack: u16,
+    pub cashed: u8,
+    pub cashed_for: u8,
+}
+
+impl Tally {
+    pub const EMPTY: Self = Self {
+        stack: 0,
+        cashed: 0,
+        cashed_for: 0,
+    };
+
+    pub(crate) fn word(self) -> u64 {
+        self.stack as u64 | (self.cashed as u64) << 16 | (self.cashed_for as u64) << 24
+    }
+
+    pub fn marks(self) -> u8 {
+        (self.stack & 15) as u8
+    }
+
+    pub fn clock(self) -> u16 {
+        self.stack >> 4
+    }
+
+    fn set(&mut self, marks: u8, clock: u16) {
+        debug_assert!(marks < 16 && clock < 4096);
+        self.stack = (clock << 4) | marks as u16;
+    }
+
+    pub(crate) fn mark(&mut self) {
+        let (mut marks, mut clock) = (self.marks(), self.clock());
+        add_mark(&mut marks, &mut clock);
+        self.set(marks, clock);
+    }
+
+    pub(crate) fn struck(&mut self, by: usize, class: crate::Class, kind: u8) {
+        if class != crate::Class::ShadowReaver || !moves::reaver::cashes(kind) {
+            return;
+        }
+        let left = kept(self.marks(), kind);
+        let spent = self.marks() - left;
+        if spent > 0 {
+            self.set(left, if left == 0 { 0 } else { clock_for(left) });
+            self.cashed = cashed(spent, by);
+            self.cashed_for = PICTURE_FOR;
+        }
+    }
+
+    pub(crate) fn tick(&mut self) -> Option<(u8, i32)> {
+        if self.stack != 0 {
+            let (mut marks, mut clock) = (self.marks(), self.clock());
+            fade(&mut marks, &mut clock);
+            self.set(marks, clock);
+        }
+        self.cashed_for = self.cashed_for.checked_sub(1)?;
+        if self.cashed_for == 0 {
+            self.cashed = 0;
+        }
+        going_off(self.cashed, self.cashed_for).map(|n| {
+            (
+                cashed_by(self.cashed),
+                crate::tuning::creature_worth(crate::Class::ShadowReaver, mark_adds(n)),
+            )
+        })
+    }
+}
+
+pub(crate) fn kept(had: u8, kind: u8) -> u8 {
+    if kind == moves::reaver::GALLOWS {
+        (had as i32 * t::gallows_keeps() / 100) as u8
+    } else {
+        0
+    }
+}
+
+pub(crate) fn add_mark(marks: &mut u8, clock: &mut u16) {
+    *marks = marks.saturating_add(1).min(t::mark_cap());
+    *clock = clock_for(*marks);
+}
+
+/// Returns true when a full tally broke all at once.
+pub(crate) fn fade(marks: &mut u8, clock: &mut u16) -> bool {
+    if *marks == 0 {
+        *clock = 0;
+        return false;
+    }
+    *clock = clock.saturating_sub(1);
+    if *clock == 0 {
+        if full_tally(*marks) {
+            *marks = 0;
+            return true;
+        }
+        *marks -= 1;
+        if *marks > 0 {
+            *clock = t::mark_fade();
+        }
+    }
+    false
 }

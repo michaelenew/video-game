@@ -144,11 +144,8 @@ impl Class {
         }
     }
 
-    /// **Does this class throw the Champion's weapon grid** (`moves::champion`:
-    /// the string, the air cut, the takeoffs, the Rush's slashes)? The
-    /// Champion, and the Recruit, whose grid is the same with the sword forced
-    /// on it (`moves::recruit`). The one place that says so, so a rule of the
-    /// grid is written for both and neither is an `if`.
+    /// Shares weapon slots and clips. Only the Champion can chain, charge,
+    /// build momentum or change rows. The Recruit uses one opening stroke.
     pub const fn uses_the_grid(self) -> bool {
         matches!(self, Class::Champion | Class::Recruit)
     }
@@ -791,7 +788,7 @@ pub enum Ghost {
     ///
     /// One bit per fighter it has already caught, so a fighter it runs over is
     /// hit once by the return rather than once a frame.
-    Returning { struck: Fighters },
+    Returning { struck: crate::bits::Bits<2> },
 }
 
 impl Shadow {

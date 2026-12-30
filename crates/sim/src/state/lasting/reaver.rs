@@ -93,7 +93,9 @@ impl World {
         let every = t::whirl_every().max(1);
         let beat = effect.age > 1 && (effect.age - 1) % every == 0;
         if beat {
-            effect.forget_hits();
+            // Another cut, but a single mark for the spin. Keep the
+            // pack's marks ledger (drank) along with banked.
+            effect.struck.clear();
         }
         let radius = effect.field_radius();
         let mid = effect.pos.add(V3::new(

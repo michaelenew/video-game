@@ -8,7 +8,10 @@ Back to [classes.md](../classes.md). "Unplayed" means the owner has not been rec
 Shared per class: tutorial hall `crates/sim/src/tutorial/<class>.rs`; lingering effects
 `crates/sim/src/state/lasting/<class>.rs`; clips `crates/anim/src/clips/`; model
 `art/<class>/`; the ability is `moves::ability(class)` in `crates/sim/src/moves.rs` (~1725).
-Tap `1` after graduation or in a standalone fight. Developer `0` (or `X` in `SHOT_PRESS`) uses the same word.
+**[Current loadout](../intent/first-job.md)** supersedes older button descriptions below.
+All key abilities are withheld in play, including standalone fights and training. The kit
+lists also describe simulation moves retained for advanced hunters and rehearsals. Lever
+belongs to a later stage of advancement.
 
 ## Champion
 

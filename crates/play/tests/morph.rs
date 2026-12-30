@@ -179,7 +179,7 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
                 .to_string();
             s.run(&format!("do attack {id} 6s"));
             if class == "elementalist" {
-                for k in ["lmb", "lmb", "rmb", "q", "e", "f"] {
+                for k in ["lmb", "lmb", "rmb", "mmb", "jump+lmb", "rmb"] {
                     s.run(&format!("raw {k} 24"));
                 }
             }

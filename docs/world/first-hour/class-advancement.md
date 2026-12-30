@@ -1,11 +1,19 @@
 # The Recruit as a real class, and class advancement: the plan
 
-Status: PROPOSED, 2026-12-28, nothing built. The owner's words: "The recruit is its own class, otherwise this
+The following proposal records the 2026-12-28 starting point. See
+[classes and combat](../../context/classes.md) for the implemented transition and
+[first job](../../context/intent/first-job.md) for the current owner direction.
+A Recruit now has one stroke per weapon. Graduation grants the full three-click
+core and no key abilities.
+
+## Original proposal
+
+The owner's words: "The recruit is its own class, otherwise this
 turns to spaghetti. Code and concept need to be 1:1, and the game needs a proper system for changing one class to
 another (class advancement is this, the progression is not arbitrary)." The class choice goes at the top of the
 waterfall. Standard: [code-health.md](../../context/code-health.md).
 
-## What is there today (read from the line)
+## Starting point before implementation
 
 - **The Recruit is a Champion with a flag.** `Play` on the front screen sets `novice` (`crates/game/src/front.rs`,
   `Pick::Play`). The seat is `Class::Champion` with `Player::kit` a `Carry` (`crates/sim/src/salvage.rs`: six bytes a

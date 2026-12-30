@@ -101,7 +101,7 @@ fields!(crate::critter::Critter {
     compared_and_moved:
         pos;
     compared:
-        vel yaw health timer clock kind state act flags role slot target mount perch seared
+        vel yaw health timer clock kind state act flags role slot target mount perch seared tally
         swung struck_objectives;
 });
 

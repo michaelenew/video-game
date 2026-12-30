@@ -2,10 +2,9 @@
 
 [Owner direction, 2026-12-29](principles.md) — The Recruit has its own class and advances through explicit transitions.
 
-Five classes are played: **Champion, Shadow Reaver, Elementalist, Blood mage, Dual mage**. Each
-fights with three mouse "clicks", a few keys, a class mechanic and, since 2026-12-26, one big
-ability on **1** after graduation or in a standalone fight. Nearly everything is built and very little has been
-played by a person. A sixth class, the Bulwark, is still in the code but the owner does not count
+**[First job and player abilities](intent/first-job.md) takes precedence over older kit and
+course descriptions.** The Champion, Shadow Reaver, Elementalist, Blood mage and Dual mage
+each advance to their three-click core. No player starts with, earns or loads a key ability. A sixth class, the Bulwark, is still in the code but the owner does not count
 it (below). A seventh, the **Recruit**, is the class a first-hour player starts as (below). Per-class state, documents and code: [classes/kits.md](classes/kits.md).
 
 ## Words and rules that are easy to get wrong
@@ -66,14 +65,15 @@ and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) an
   also start as `Class::Recruit` (number 6). The Novice word lays salvage and supports old
   starts. A weapon changes the Recruit's click. A meal changes its optional companion.
   Neither changes its class. The Recruit has its own body and move rows. Its bare attack
-  borrows a swing animation. Shared `Forms` storage keeps chain, jump and takeoff timing
-  compatible with existing recordings. Only a Champion can start Rush.
+  borrows a swing animation. A press uses one stroke on the ground or in the air. Bare hands,
+  spear and maul hit for 32, 40 and 52 before modifiers. There is no string, charge,
+  takeoff row, impact bonus or momentum until the player earns the Champion class.
 - The first X at a hunter asks for an offer. A second X confirms it. Walking away cancels
   the question. On the wire the confirmation is `Travel::step_up`. The simulation checks
   a live, grounded Recruit at the matching hunter before rebuilding the fighter. Position,
   facing, wins, health fraction and any companion survive this change. Carried gear goes,
   the move state starts fresh and the kit records graduation. Choosing Champion resets the
-  chain even though the two classes use the same grid.
+  chain and unlocks the full click grid.
 - The game checks the actual confirmation and [accepted transition](../../crates/sim/src/underfall/camp.rs)
   before sending the arena travel word. Harrowgate stands the graduate on the road for a
   fresh attempt. [Camp saves](../../crates/sim/src/replay/camp.rs) keep the class and optional
@@ -86,9 +86,9 @@ and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) an
   choices are the only earned transitions. The generic picker list omits Recruit. The
   combat kit list includes it, including when the mantis remembers who swung a weapon.
 
-Run `./scripts/cargo.sh test --release -p sim --test advance --test recruit_kit --test underfall_camp --test teacher_course --test recast --test mantis`.
+Run `./scripts/cargo.sh test --release -p sim --test advance --test first_job --test recruit_kit --test underfall_camp --test teacher_course --test recast --test mantis`.
 [Advancement tests](../../crates/sim/tests/advance.rs) include rejected switches, a simultaneous
-second seat, Champion chain reset, five earned abilities after reload and replay.
+second seat, Champion chain reset, and a reload and replay without an ability for each class.
 [The summit tests](../../crates/sim/tests/underfall_camp.rs) cover the offer, cancellation and
 handoff. In a client, try Tab before and after the choice and compare the available buttons
 after a lesson and after reopening a named hunter.
@@ -166,7 +166,19 @@ medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
 
 ## Open and owed
 
-- **First pass**: the HUD names the ability over the clicks. Tap 1 for the same Travel::ABILITY used in rehearsal. Its price is commitment (wind-up and recovery), with no new meter or cooldown. The Recruit and challenge courses have no prompt. Dev 0 remains, idle dummy moved to 8. Human balance and long-term unlocks remain open.
+- **Ability layer withheld at the owner's direction.** Native and prose hands pass through
+  `Input::player_controls`. Graduates also reject ability commands in simulation. No HUD tile,
+  practice instruction or suggested action may promise those keys. The unfiltered simulation
+  vocabulary remains available to recorded hunters and explicit design rehearsals.
+- **Reaver marks** belong to the opponent. Check a real shuriken, rising whirl and finisher
+  against the first hunt. The pack and generated animal paths share `shadow::Tally`, the
+  decay rules of other bodies and a single mark per throw. The spent marks tick after the hit
+  even if the animal closes its guard. Look for pips above each struck body and the same count
+  in a visible prose observation. [Ordinary first-job exchanges](../../crates/sim/tests/first_job.rs)
+  exercise real buttons against the Harrowgate animal. Run with `--nocapture` to see damage
+  over 145 frames. This is a comparison under controlled conditions, not a prediction of a
+  new player's fight time. Repeat it in free play. The generated animals now read the
+  class's creature damage multiplier. The burrower's breakable plates use structural damage.
 - Nobody has played most kits since their last rewrite; treat every number as a first guess.
 - ON BRANCH `claude/dual-mage-celestial-visuals-97cmjk` (2026-11-02): a second look for the Dual
   mage's two beings as giant arms. State not verified; the kit has been rewritten since.

@@ -862,8 +862,7 @@ impl Monster {
     /// One mark from the Reaver's shadow. See `shadow::mark`, which is the
     /// same rule for a fighter.
     pub fn mark(&mut self) {
-        self.marks = self.marks.saturating_add(1).min(t::mark_cap());
-        self.mark_clock = crate::shadow::clock_for(self.marks);
+        crate::shadow::add_mark(&mut self.marks, &mut self.mark_clock);
     }
 
     /// Spend every mark, and say how many there were.
@@ -3716,20 +3715,7 @@ impl Monster {
         }
         self.slowed = self.slowed.saturating_sub(1);
         // The Reaver's marks fade on the same clock a fighter's do.
-        if self.marks > 0 {
-            self.mark_clock = self.mark_clock.saturating_sub(1);
-            if self.mark_clock == 0 {
-                // A full tally holds, and then goes all at once.
-                if crate::shadow::full_tally(self.marks) {
-                    self.marks = 0;
-                } else {
-                    self.marks -= 1;
-                    if self.marks > 0 {
-                        self.mark_clock = t::mark_fade();
-                    }
-                }
-            }
-        }
+        crate::shadow::fade(&mut self.marks, &mut self.mark_clock);
         if self.slowed == 0 {
             self.slow_mul = Fx::ONE;
         }

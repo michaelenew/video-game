@@ -769,6 +769,23 @@ impl Input {
         | Input::KEY_F
         | Input::KEY_R;
 
+    /// The current player loadout. Keep clicks (including chords), movement
+    /// and world interactions. Recorded hunters can still speak the complete
+    /// wire language, including the higher-level moves used in the opening.
+    #[must_use]
+    pub fn player_controls(mut self) -> Self {
+        self.bits &= !(Self::SPECIAL
+            | Self::MECHANIC
+            | Self::KEY_F
+            | Self::KEY_R
+            | Self::SIDE_A
+            | Self::SIDE_B);
+        if self.travel == Travel::ABILITY {
+            self.travel = Travel::NONE;
+        }
+        self
+    }
+
     /// Buttons only, looking down the positive X axis, level.
     pub const fn new(bits: u16) -> Input {
         Input {

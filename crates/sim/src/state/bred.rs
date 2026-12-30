@@ -9,6 +9,17 @@ use crate::breed::senses::Subject;
 use crate::breed::world::{self, MAX_BALLS, Stepped};
 
 impl World {
+    /// The same creature damage band for all generated bodies. Breaking
+    /// the burrower's plate is structural damage, outside the HP band.
+    pub(super) fn strike_bred(&mut self, slot: usize, class: Class, damage: i32, at: V3) -> i32 {
+        let value = if crate::breed::quarry::is(&self.bred.live[slot]) {
+            damage
+        } else {
+            t::creature_worth(class, damage)
+        };
+        self.bred.hurt_at(slot, value, at)
+    }
+
     /// **The dozen's frame**: the fighters as the creatures sense them, and the
     /// pool stepped on them. Returns the blows the creatures have out.
     /// `looks` is where each is looking, as the frame will have it.
@@ -277,9 +288,10 @@ impl World {
                 let share = self.soak_swing(&attacker, box_out.flat_nearest(l.pos()));
                 let worth = crate::water::worth(worth, share);
                 let met = self.bred_met(slot, &box_out);
-                let dealt = self.bred.hurt_at(slot, worth, met);
+                let dealt = self.strike_bred(slot, attacker.class, worth, met);
                 confirm_chain(&mut self.players[i], dealt <= 0);
                 if dealt > 0 {
+                    self.bred.live[slot].tally.struck(i, attacker.class, kind);
                     // Her double duty: spill under what the blade struck.
                     self.spill(
                         i as u8,
@@ -842,7 +854,10 @@ impl World {
                 EffectReach::Slab(..) => effect.pos,
             };
             let raw = crate::water::worth(raw, self.soak_effect(effect, l.pos()));
-            let dealt = self.bred.hurt_at(slot, raw, from);
+            let dealt = self.strike_bred(slot, effect.class, raw, from);
+            if dealt > 0 && small_body_mark(effect, BRED_VICTIM + slot) {
+                self.bred.live[slot].tally.mark();
+            }
             self.pay_for_a_blow(
                 effect,
                 Owes {

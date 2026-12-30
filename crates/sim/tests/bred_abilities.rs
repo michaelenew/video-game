@@ -265,7 +265,7 @@ fn spawn(w: &mut World, e: Effect) {
 }
 
 #[test]
-fn the_shadows_blades_hurt_a_bred_creature() {
+fn the_shadows_blades_hurt_and_mark_a_bred_creature() {
     for kind in [
         EffectKind::ShadowWhirl,
         EffectKind::ShadowBurst,
@@ -305,6 +305,8 @@ fn the_shadows_blades_hurt_a_bred_creature() {
             w.players[0].pos = feet;
             hurt |= hp(&w, HUNTER) < before;
         }
+        let body = &w.bred.live[w.bred.slot_of(HUNTER).unwrap()];
+        assert!(body.tally.marks() > 0, "{kind:?} left no mark");
         assert!(hurt, "{kind:?} went through a bred creature");
     }
 }
@@ -329,7 +331,7 @@ fn the_shadows_way_home_cuts_a_bred_creature_once() {
         &mut w,
         at,
         Ghost::Returning {
-            struck: sim::state::Fighters::EMPTY,
+            struck: sim::bits::Bits::EMPTY,
         },
     );
     let mut cuts = 0;
@@ -344,6 +346,10 @@ fn the_shadows_way_home_cuts_a_bred_creature_once() {
     }
     assert!(cuts >= 1, "the recall went through it");
     assert_eq!(cuts, 1, "and cut it once, not every frame");
+    assert_eq!(
+        w.bred.live[w.bred.slot_of(HUNTER).unwrap()].tally.marks(),
+        1
+    );
 }
 
 #[test]
@@ -377,6 +383,7 @@ fn the_shadows_copy_of_her_swing_hurts_a_bred_creature() {
         );
     }
     assert!(hurt, "her shadow's copy swung through it");
+    assert!(w.bred.live[w.bred.slot_of(HUNTER).unwrap()].tally.marks() > 0);
 }
 
 #[test]

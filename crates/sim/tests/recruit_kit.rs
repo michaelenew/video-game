@@ -1,6 +1,5 @@
 //! The Recruit (`docs/world/first-hour/class-advancement.md`): a class of its
-//! own, and exactly what a Champion with a Novice's kit was -- the stick, a
-//! jump, a dodge and one click, the Champion's grid with the sword forced.
+//! own. The weapon changes the single stroke. The job earns the rest.
 
 use sim::arena::ArenaId;
 use sim::class::{ALL_CLASSES, KITTED, MOVERS, ROTATION};
@@ -65,8 +64,8 @@ fn the_recruits_table_is_the_champions_grid_under_its_own_rows() {
             moves::get(Class::Champion, kind),
         );
         assert_eq!(
-            (r.startup, r.active, r.recovery, r.damage),
-            (c.startup, c.active, c.recovery, c.damage),
+            (r.startup, r.active, r.recovery),
+            (c.startup, c.active, c.recovery),
             "slot {kind}"
         );
         assert_eq!(
@@ -164,68 +163,34 @@ fn tape() -> Vec<u16> {
     t
 }
 
-/// What a world did, a frame at a time, as one number: every position,
-/// velocity, health, footing and action of seat 0 folded together.
-fn fingerprint(w: &World, into: &mut u64) {
-    let p = &w.players[0];
-    let mut fold = |n: u64| *into = (*into ^ n).wrapping_mul(0x0000_0100_0000_01B3);
-    for v in [p.pos, p.vel] {
-        for c in [v.x, v.y, v.z] {
-            fold(c.raw() as u32 as u64);
+fn one_stroke(mut w: World, weapon: u8) {
+    let expected = champion::link(0, weapon);
+    assert!(
+        moves::get(Class::Recruit, expected).damage < moves::get(Class::Champion, expected).damage
+    );
+    assert!(moves::charge(Class::Recruit, expected).is_none());
+    let mut hits = 0;
+    for bits in tape() {
+        w.advance([Input::new(bits), Input::default()]);
+        if let Some(kind) = w.players[0].action.attack_kind() {
+            assert_eq!(kind, expected);
+            hits += 1;
         }
     }
-    fold(p.health as u32 as u64);
-    fold(p.grounded as u64);
-    for b in format!("{:?}", p.action).bytes() {
-        fold(b as u64);
-    }
+    assert!(hits > 0);
 }
-
-/// The tape, played by a world a frame at a time; its fingerprint, and the
-/// attacks it threw.
-fn played(mut w: World) -> (u64, Vec<Option<u8>>) {
-    let (mut print, mut kinds) = (0xCBF2_9CE4_8422_2325u64, Vec::new());
-    for bits in tape() {
-        w.advance([Input::looking_at(bits, 0, 0), Input::default()]);
-        fingerprint(&w, &mut print);
-        kinds.push(w.players[0].action.attack_kind());
-    }
-    (print, kinds)
-}
-
-fn threw(kinds: &[Option<u8>], kind: u8) -> bool {
-    kinds.contains(&Some(kind))
-}
-
-/// **What the first hour played like before the Recruit was a class**: the
-/// fingerprints of this tape, recorded from the line at ed449c023 -- where a
-/// Novice was a Champion seat with a flag -- by playing the same tape in the
-/// same worlds. A Recruit seat has to land on them to the last bit.
-const BEFORE: [u64; 4] = [
-    14747498719888210363,
-    9220181355961110673,
-    2426985049978982380,
-    4337362923612611182,
-];
 
 #[test]
-fn a_recruit_plays_as_the_novice_it_replaced_in_the_open() {
-    // Bare hands: the sword, one swing in a rest, in the air, and the takeoff.
-    let (print, kinds) = played(bare(Class::Recruit));
-    assert!(threw(&kinds, champion::SWORD_GROUND));
-    assert!(threw(&kinds, champion::AIR_SWORD));
-    assert!(threw(&kinds, champion::RISING_CUT));
-    assert_eq!(print, BEFORE[0], "bare hands");
-    // A spear in hand: left is the spear's, with no rest, so the string runs.
-    let (print, kinds) = played(carrying(Class::Recruit, Some(Weapon::Spear)));
-    assert!(threw(&kinds, champion::link(0, champion::SPEAR)));
-    assert!(threw(&kinds, champion::link(1, champion::SPEAR)));
-    assert!(threw(&kinds, champion::AIR_SPEAR));
-    assert_eq!(print, BEFORE[1], "a spear");
-    // And a maul.
-    let (print, kinds) = played(carrying(Class::Recruit, Some(Weapon::Maul)));
-    assert!(threw(&kinds, champion::link(0, champion::HAMMER)));
-    assert_eq!(print, BEFORE[2], "a maul");
+fn carrying_a_weapon_changes_the_stroke_without_giving_the_champions_grid() {
+    one_stroke(bare(Class::Recruit), champion::SWORD);
+    one_stroke(
+        carrying(Class::Recruit, Some(Weapon::Spear)),
+        champion::SPEAR,
+    );
+    one_stroke(
+        carrying(Class::Recruit, Some(Weapon::Maul)),
+        champion::HAMMER,
+    );
 }
 
 /// The Underfall's start, as the game makes it: a seat that wakes with the
@@ -253,12 +218,11 @@ fn underfall(class: Class) -> World {
 }
 
 #[test]
-fn a_recruit_plays_as_the_novice_it_replaced_at_the_foot_of_the_underfall() {
+fn a_recruit_has_one_stroke_at_the_foot_of_the_underfall() {
     // Woken as the class it started as, or cast by the word, it is the same.
     for from in [Class::Champion, Class::Recruit] {
         let w = underfall(from);
         assert_eq!(w.players[0].class, Class::Recruit);
-        let (print, _) = played(w);
-        assert_eq!(print, BEFORE[3], "woken from a {}", from.name());
+        one_stroke(w, champion::SWORD);
     }
 }

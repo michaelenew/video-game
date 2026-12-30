@@ -133,7 +133,7 @@ fn put_the_shadow_at(w: &mut World, at: V3) {
 fn call_home(w: &mut World) {
     let mut s = shadow(w);
     s.doing = Ghost::Returning {
-        struck: sim::state::Fighters::EMPTY,
+        struck: sim::bits::Bits::EMPTY,
     };
     w.players[0].mechanic = Mechanic::Shadow(s);
 }

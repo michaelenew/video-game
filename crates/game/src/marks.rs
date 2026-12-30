@@ -43,10 +43,12 @@ use look::marks as hue;
 use sim::World;
 use sim::state::MAX_PLAYERS;
 
-/// Every body that can carry the Reaver's marks: the fighters, and the
-/// creature.
-const BODIES: usize = MAX_PLAYERS + 1;
+/// One stable slot per damageable body. The player-only Sentence and
+/// Plunge geometry is never allocated for the creature slots.
 const QUARRY: usize = MAX_PLAYERS;
+const BRED: usize = QUARRY + sim::monster::MAX_MONSTERS;
+const PACK: usize = BRED + sim::breed::world::LIVE;
+const BODIES: usize = PACK + sim::critter::MAX_CRITTERS;
 /// Enough pips for the largest cap the Oven allows.
 const MAX_PIPS: usize = 12;
 /// A mark's sphere across, and how far from the middle of the head it hangs,
@@ -210,6 +212,12 @@ fn spawn(
         for i in 0..MAX_PIPS as u8 {
             put(&mut commands, body, What::Pip(i), &ball, Mat::Pip);
         }
+        if body >= QUARRY {
+            put(&mut commands, body, What::Cash(0), &band, Mat::CashFlash);
+            put(&mut commands, body, What::Cash(1), &band, Mat::CashRing);
+            put(&mut commands, body, What::Cash(2), &band, Mat::CashRing);
+            continue;
+        }
         put(&mut commands, body, What::Event(0), &band, Mat::EvFlash);
         put(&mut commands, body, What::Event(1), &band, Mat::EvRing);
         put(&mut commands, body, What::Event(2), &band, Mat::EvRing);
@@ -315,8 +323,54 @@ fn body_of(w: &World, body: usize, eye: Vec3) -> Option<Body> {
         top,
         feet,
         height,
-    ) = if body == QUARRY {
-        let beast = w.monster()?;
+    ) = if body >= BRED {
+        use sim::breed::world;
+        let (tally, feet, height) = if body >= PACK {
+            let c = &w.critters[body - PACK];
+            if !c.alive() || (c.tally.marks() == 0 && c.tally.cashed_for == 0) {
+                return None;
+            }
+            (
+                c.tally,
+                crate::fx3(c.pos),
+                c.body(w.critters.sp()).height.to_f32_for_render(),
+            )
+        } else {
+            let l = &w.bred.live[body - BRED];
+            if !l.alive() || (l.tally.marks() == 0 && l.tally.cashed_for == 0) {
+                return None;
+            }
+            // Use the moving silhouette's crown. A broad collision
+            // radius would put the marks metres above a low animal.
+            let mut balls = [(sim::V3::ZERO, sim::Fx::ZERO); world::MAX_BALLS];
+            let n = world::balls(l, w.frame as i32, w.map_origin(), &mut balls);
+            let feet = crate::fx3(world::stands(l));
+            let height = balls[..n]
+                .iter()
+                .map(|(p, r)| p.y.add(*r).to_f32_for_render() - feet.y)
+                .fold(0.5_f32, f32::max);
+            (l.tally, feet, height)
+        };
+        (
+            tally.marks(),
+            tally.clock(),
+            0,
+            0,
+            0,
+            0,
+            sim::shadow::spent(tally.cashed),
+            tally.cashed_for,
+            0,
+            0,
+            feet + Vec3::Y * (height + 0.35),
+            feet,
+            height,
+        )
+    } else if body >= QUARRY {
+        let beast = w.monsters[body - QUARRY].as_ref()?;
+        if !beast.alive() || (beast.marks == 0 && beast.cashed_for == 0) {
+            return None;
+        }
         let head = beast.world_of(crate::species::look(beast.species).head, sim::V3::ZERO);
         let head = crate::fx3(head);
         (
@@ -326,8 +380,8 @@ fn body_of(w: &World, body: usize, eye: Vec3) -> Option<Body> {
             0,
             0,
             0,
-            0,
-            0,
+            sim::shadow::spent(beast.cashed),
+            beast.cashed_for,
             0,
             0,
             head + Vec3::Y * 1.5,
@@ -883,7 +937,7 @@ fn lay(b: &Body, what: What) -> Placed {
 fn place(
     sim: Res<crate::Sim>,
     looks: Option<Res<Looks>>,
-    mut last: Local<[[u32; 8]; BODIES]>,
+    mut last: Local<[[u32; 8]; MAX_PLAYERS]>,
     logging: Local<Logging>,
     camera: Query<&GlobalTransform, With<crate::MainCamera>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -947,7 +1001,7 @@ impl Default for Logging {
     }
 }
 
-fn log_changes(w: &World, last: &mut [[u32; 8]; BODIES]) {
+fn log_changes(w: &World, last: &mut [[u32; 8]; MAX_PLAYERS]) {
     for body in 0..MAX_PLAYERS {
         let p = &w.players[body];
         let now = [

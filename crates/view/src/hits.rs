@@ -347,6 +347,12 @@ fn mark_going_off(w: &World, slot: usize) -> Option<(u8, bool)> {
     let (cashed, cashed_for) = if let Some(seat) = slot.checked_sub(FIGHTERS_AT) {
         let p = &w.players[seat];
         (p.cashed, p.cashed_for)
+    } else if slot >= bars::BRED_AT {
+        let tally = w.bred.live[slot - bars::BRED_AT].tally;
+        (tally.cashed, tally.cashed_for)
+    } else if slot >= CRITTERS_AT {
+        let tally = w.critters[slot - CRITTERS_AT].tally;
+        (tally.cashed, tally.cashed_for)
     } else {
         let m = w.monsters.get(slot).copied().flatten()?;
         (m.cashed, m.cashed_for)

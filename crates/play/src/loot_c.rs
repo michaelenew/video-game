@@ -495,7 +495,7 @@ impl Session {
             _ => "no armour".into(),
         };
         format!(
-            "gear: {weapon}; {armour}; salve pots {}/{} (`use` mends {}). Buttons: lmb, dodge, jump, crouch; q e rmb mmb are a class's, not yours.",
+            "gear: {weapon}; {armour}; salve pots {}/{} (`use` mends {}). Buttons: lmb, dodge, jump, crouch.",
             kit.salves(),
             t::salvage_salve_carry(),
             t::salvage_salve_heals()
@@ -655,19 +655,13 @@ impl Session {
         if self.camp.is_none() {
             return String::new();
         }
-        let (name, button) = match self.novice_kit().weapon() {
-            None => ("Sword (bare hands)", sim::Input::LEFT),
-            Some(Weapon::Spear) => ("Spear", sim::Input::RIGHT),
-            Some(Weapon::Maul) => ("Hammer", sim::Input::MIDDLE),
+        use sim::moves::champion;
+        let (name, kind) = match self.novice_kit().weapon() {
+            None => ("Sword (bare hands)", champion::SWORD_GROUND),
+            Some(Weapon::Spear) => ("Spear", champion::SPEAR_GROUND),
+            Some(Weapon::Maul) => ("Hammer", champion::HAMMER_GROUND),
         };
-        let kit = hunt::duel::Kit::learn(self.class);
-        let mv = sim::moves::get(
-            self.class,
-            kit.iter()
-                .find(|t| t.bits == button)
-                .map(|t| t.kind)
-                .unwrap_or_else(|| kit.iter().next().unwrap().kind),
-        );
+        let mv = sim::moves::get(sim::Class::Recruit, kind);
         format!(
             "Novice buttons: lmb {name} {}/{}/{} dmg{} reach{:.1}\n  dodge=shift jump=space crouch; nothing else is bound yet\n  {}",
             mv.startup,

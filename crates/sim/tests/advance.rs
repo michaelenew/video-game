@@ -207,7 +207,7 @@ fn a_class_changes_only_where_it_is_said_to() {
 }
 
 #[test]
-fn a_kept_hunter_returns_with_their_morph_and_uses_the_earned_move_on_tape() {
+fn a_kept_hunter_returns_with_their_morph_and_has_no_unearned_ability_on_tape() {
     use sim::{
         morph_seat::WRECK,
         replay::{Camp, Scene, Tape},
@@ -249,10 +249,7 @@ fn a_kept_hunter_returns_with_their_morph_and_uses_the_earned_move_on_tape() {
         ];
         tape.record(back.frame, pair);
         back.advance(pair);
-        assert_eq!(
-            back.players[0].action.attack_kind(),
-            sim::moves::ability(class)
-        );
+        assert_eq!(back.players[0].action.attack_kind(), None);
         tape.finish(&back);
         let tape = Tape::from_text(&tape.to_text()).unwrap();
         let mut replay = tape.world().unwrap();

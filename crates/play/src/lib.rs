@@ -77,7 +77,7 @@ LOOK    look <yaw> [pitch] (deg; yaw 0=+x, 90=+z, clockwise from above; pitch<0 
         say what dominates each; it takes the time the turning takes
         a look is WANTED; a hand turns at most 30 deg a frame, so it arrives
         over the next frames (an attack in `raw` waits for it). keys are relative to the look: w=forward a=left s=back d=right
-KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb q e f r side1 side2; `-` = none
+KEYS    w a s d jump dodge(shift) crouch lmb rmb mmb; `-` = none
         Every button and look goes through a hand governor (hunt::hand): a tap is
         held at least 2 frames, presses are spaced, rates are capped; one that
         would break a cap waits (or, if it waits over 10 frames, is dropped).
@@ -1368,50 +1368,35 @@ impl Session {
     }
 
     fn kit(&self) -> String {
-        let kit = hunt::duel::Kit::learn(self.class);
         let mut out = format!(
             "{} buttons (startup/active/recovery frames, dmg, reach m):",
             self.class.name()
         );
-        // The duel probe sees attacks. The native button tiles also include
-        // instant actions (notably Raise), which never start an attack.
-        for (key, click) in ["lmb", "mmb", "rmb"]
+        // Use the same click declarations as the HUD. A duel probe can
+        // rehearse moves a player has not earned.
+        for (button, click) in ["lmb", "mmb", "rmb"]
             .into_iter()
             .zip(sim::moves::clicks(self.class))
-            .chain(sim::moves::key_click(self.class).map(|c| ("e", c)))
         {
-            if click.kind.is_none() && !click.name.is_empty() {
-                out.push_str(&format!("\n  {key:<3} {:<20} {}", click.name, click.does));
-            }
-        }
-        for t in kit.iter() {
-            let m = sim::moves::get(self.class, t.kind);
-            let button = match t.bits {
-                Input::LEFT => "lmb",
-                Input::RIGHT => "rmb",
-                Input::MIDDLE => "mmb",
-                Input::SPECIAL => "q",
-                Input::MECHANIC => "e",
-                _ => "?",
-            };
-            // These two beams pass through bodies. Their table numbers
-            // describe secondary effects, never a direct hit on a target.
-            let effect = match (self.class, t.kind) {
-                (Class::Elementalist, sim::state::SLOT_POKE) => {
-                    "kicks stone or lights a bolt through fire".to_owned()
+            let Some(kind) = click.kind else {
+                if !click.name.is_empty() {
+                    out.push_str(&format!(
+                        "\n  {button:<3} {:<20} {}",
+                        click.name, click.does
+                    ));
                 }
-                (Class::Elementalist, sim::state::SLOT_HEAVY) => {
-                    "breaks stone or tears fire loose".to_owned()
-                }
-                _ => format!("dmg{}", m.damage),
+                continue;
             };
+            let m = sim::moves::get(self.class, kind);
             out.push_str(&format!(
-                "\n  {button:<3} {:<20} {}/{}/{} {effect} reach{:.1}",
-                m.name,
+                "\n  {button:<3} {:<20} {}/{}/{} dmg{} reach{:.1} {}",
+                click.name,
                 m.startup,
                 m.active,
                 m.recovery,
-                m.reach.to_f32_for_render()
+                m.damage,
+                m.reach.to_f32_for_render(),
+                click.does
             ));
         }
         out.push_str("\n  dodge=shift (+w/a/s/d direction)  jump=space  crouch");
@@ -1445,6 +1430,7 @@ impl Session {
         };
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
+        let input = input.player_controls();
         let inputs = [input, other];
         self.tape.record(self.w.frame, inputs);
         let mut all = [Input::default(); MAX_PLAYERS];
@@ -1612,8 +1598,7 @@ impl Session {
         // to look finishes the turn before an attack is pressed (a few
         // frames, counted in what ran). Pressed at once, `look at m0; raw
         // lmb 4` swung at whatever was in front of the old look.
-        const ATTACKS: u16 =
-            Input::LEFT | Input::RIGHT | Input::MIDDLE | Input::SPECIAL | Input::MECHANIC;
+        const ATTACKS: u16 = Input::LEFT | Input::RIGHT | Input::MIDDLE;
         let turning = bits & ATTACKS != 0;
         let mut left = frames;
         while left > 0 {
@@ -2720,17 +2705,11 @@ pub fn keys_of(s: &str) -> Result<u16, String> {
             "lmb" | "l" | "left" => Input::LEFT,
             "rmb" | "right" => Input::RIGHT,
             "mmb" | "middle" => Input::MIDDLE,
-            "q" | "special" => Input::SPECIAL,
-            "e" | "mechanic" => Input::MECHANIC,
-            "f" => Input::KEY_F,
-            "r" => Input::KEY_R,
-            "side1" => Input::SIDE_A,
-            "side2" => Input::SIDE_B,
             other => {
                 return Err(err(
                     "bad_key",
                     format!("no key `{other}`"),
-                    "w a s d jump dodge crouch lmb rmb mmb q e f r side1 side2",
+                    "w a s d jump dodge crouch lmb rmb mmb",
                 ));
             }
         };

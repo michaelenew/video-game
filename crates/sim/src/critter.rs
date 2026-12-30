@@ -210,7 +210,7 @@ pub const fn ridden(mount: Mount) -> Option<usize> {
 /// creature slot there can be.
 pub const RIDDEN_SLOT: usize = 0xFE;
 
-/// One small body. Forty-eight bytes.
+/// One small body. Sixty-four bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Critter {
     /// Its feet, in the world. Worked out from `perch` while mounted.
@@ -252,6 +252,7 @@ pub struct Critter {
     /// is thrown. It was one `u32` with the seat read as `owner & 3`, so a
     /// fifth fighter's blade would have been the first's.
     pub seared: [u8; MAX_PLAYERS],
+    pub tally: crate::shadow::Tally,
     /// **Already struck by fighter `i`'s current swing**: a sweep through a
     /// heap catches every body in it once. Cleared when that fighter's swing
     /// ends or rearms.
@@ -304,6 +305,7 @@ impl Critter {
         mount: NO_MOUNT,
         perch: [0; 3],
         seared: [0; MAX_PLAYERS],
+        tally: crate::shadow::Tally::EMPTY,
         swung: Fighters::EMPTY,
         struck_objectives: 0,
     };

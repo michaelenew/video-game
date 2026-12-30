@@ -84,10 +84,14 @@ fn a_quiet_stretch_has_no_fight_line() {
 }
 
 #[test]
-fn kit_reports_instant_buttons_and_never_promises_a_direct_hit_from_a_push() {
+fn kit_reports_clicks_including_instant_actions_without_advertising_key_abilities() {
     let mut s = Session::new();
+    s.run("start gnawers champion");
+    assert!(!s.run("kit").contains("Rush"));
+    for key in ["q", "e", "f", "r", "side1", "side2"] {
+        assert!(s.run(&format!("raw {key} 10")).contains("bad_key"));
+    }
     for (class, key, name) in [
-        ("champion", "e", "Rush"),
         ("bulwark", "rmb", "Guard"),
         ("elementalist", "lmb", "Raise"),
     ] {
@@ -103,15 +107,11 @@ fn kit_reports_instant_buttons_and_never_promises_a_direct_hit_from_a_push() {
         assert!(matching.next().is_none(), "{kit}");
     }
     let kit = s.run("kit");
+    for name in ["Fire pillar", "Air ball"] {
+        assert!(kit.contains(name), "{kit}");
+    }
     for name in ["Bolt", "Cataclysm"] {
-        let line = kit
-            .lines()
-            .find(|line| line.contains(name))
-            .expect("missing push");
-        assert!(
-            line.contains("stone") && line.contains("fire") && !line.contains("dmg"),
-            "{line}"
-        );
+        assert!(!kit.contains(name), "{kit}");
     }
 }
 
