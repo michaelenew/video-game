@@ -1,0 +1,35 @@
+# Observed walks
+
+Use this diagnostic when a host can open a terminal but cannot restrict a fresh tester to the game tool. Follow [the blind rig](../../../rig/README.md) for isolated rounds. **Never label an observed walk blind or count it toward blind sign-off.** A transcript of terminal commands cannot prove what context or tools were available, what else was read, or which returned pictures were viewed.
+
+## Reserve and run
+
+Build release `play` from the revision under review. Record the revision and any local differences with the results. Use an idle checkout. The pins in `rig/slot-start` are shared across rounds even with different log directories. Keep the checkout, executable and pins fixed through collection.
+
+From the repository root, choose a fresh output directory and an absolute executable path. For example, to test the Recruit with the optional creature at the wreck, run
+
+```sh
+export BLIND_LOGS="$(mktemp -d)"
+export PLAY_BIN="$PWD/target/release/play"
+python3 -B rig/walks.py ready --root "$PWD" --hands underfall "recruit morph"
+```
+
+Use the same paths for every process. This reserves three slots. Ignore the printed dispatch examples for isolated testers. Launch a fresh tester without inherited conversation for each occupied slot, using a different number from 1 to 3. Send only the terminal invocation with the paths filled in and the following transport instructions. Keep intentions, hints and other reports out of the brief.
+
+```sh
+BLIND_LOGS="..." PLAY_BIN="..." python3 -B rig/observed.py run 1
+```
+
+> Open this command in a persistent interactive terminal. Treat that terminal as your sole game tool. Follow its printed brief and start line. Send one line per command and read through the session clock. View only PNGs returned by the game. When ready to report, send `:report` and wait for the reply. If invited, enter your report starting with REPORT and citing printed frame numbers as “frame 123”. Finish with `:end` on its own line.
+
+## Collect and judge
+
+After each terminal closes, collect its slot from the same environment. For slot 1 run
+
+```sh
+python3 -B rig/observed.py collect 1 "$BLIND_LOGS/results"
+```
+
+Keep the raw directory with the result. Do not use the isolated transcript collector. The adapter compares the brief and pin, executable digest, server tool list, calls, replies including clocks and returned PNG hashes. It uses the existing walk ending rules and neutral reminders, checks the command minimum and matches literal frame citations against returned frames. Failed or interrupted attempts stay incomplete. Preserve failures separately and use a fresh reservation for another attempt.
+
+Review the report against actions, positions, hidden cues and images. Separate being in range of a cue from responding to it. Check unsupported claims, skipped questions, repetitive time filling, abandonment and what the player freely tried next. Keep contradictory evidence. The prose interface can teach controls or name things the client leaves implicit. Check those discoveries again in real client play. The rig's pictures cannot settle visual quality, sound, movement feel or cinematic timing. Route findings back to the relevant roles for changes and fresh tests.

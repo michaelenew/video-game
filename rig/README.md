@@ -1,5 +1,7 @@
 # rig: blind playtesters
 
+When the host cannot enforce one tool, use [observed walks](../docs/context/operations/observed.md) for diagnostic evidence only. Keep them separate from blind rounds.
+
 Spec: `docs/world/decisions/0001_blind_testers.md` (on the rig branches). Plan 4d.
 A blind tester is a fresh `blind-playtester-N` subagent (N = 1, 2 or 3) whose only tool is
 `mcp__playN__command`: one line in to the `play` text game, the reply (and any

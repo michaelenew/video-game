@@ -78,6 +78,7 @@ The sheet labels each source frame with its zero-based frame number and presenta
 - Each walk is audited (`rig/audit-transcript.py`); exit 1 voids the testimony. Judge what the tester did in the log beside what it wrote.
 - Generated tester files: edit `rig/blind-playtester.body.md`, run `python3 rig/make-testers.py`. Servers are in `.mcp.json`.
 - Results live in `docs/world/playtests/`. The testers' picture is `crates/eye`, not the game's renderer; the README lists what it does not show.
+- [Observed walks](operations/observed.md) capture gameplay and reports when tool isolation is unavailable. They cannot satisfy the blind audit.
 
 ## The fleet
 
