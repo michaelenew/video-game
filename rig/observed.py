@@ -137,17 +137,46 @@ def run(proc, slot, since, dest, output):
         output.write(json.dumps(result) + "\n")
         output.flush()
         print(result["reply"], flush=True)
+        check_transport(result)
     raise ValueError("walk interrupted before report")
+
+
+def check_transport(record):
+    # MCP has no game-side request IDs. A late response after a timeout
+    # can otherwise be mistaken for the answer to the next command.
+    require(not re.search(r"^\[rig: no reply within \d+s\]$", record["reply"], re.M),
+            "game timed out, later replies cannot be attributed to commands")
+
+
+def visible_entries(entries):
+    # The server appends its side channel to REPLY for walk-report and
+    # also logs each line separately. Verify that exact suffix first.
+    clean = []
+    for i, e in enumerate(entries):
+        if e["kind"] == "REPLY":
+            side = []
+            for j in range(i + 1, len(entries)):
+                following = entries[j]
+                if following["kind"] != "SIDE":
+                    break
+                side.append(re.sub(r"^f\d+ ", "", following["text"]))
+            if side:
+                suffix = "\n" + "\n".join(side)
+                require(e["text"].endswith(suffix), "side channel mismatch")
+                e = dict(e, text=e["text"][:-len(suffix)])
+        clean.append(e)
+    return clean
 
 
 def check_exchange(entries, records, shots):
     """Compare terminal text (without server-only lures) and every returned image."""
-    steps = REPORT.walk(entries)
+    steps = REPORT.walk(visible_entries(entries))
     require(len(steps) == sum(e["kind"] == "CALL" for e in entries) == len(records),
             "unpaired game calls")
     elapsed = 0
     last = None
     for step, record in zip(steps, records):
+        check_transport(record)
         require(step["cmd"] == record["command"], "command mismatch")
         expected = SERVER.strip_lures(step["reply"]).rstrip()
         visible, _, timer = record["reply"].rpartition("\n")
@@ -193,6 +222,9 @@ def collect(slot, out):
     issue = assess(log, len(steps))
     require(not issue, issue)
     frames = {int(f) for row in records for f in SERVER.FRAME.findall(row["reply"])}
+    # Events can occur between two observation frames.
+    frames.update(int(f) for row in records for f in
+                  re.findall(r"^[ \t]*ev f(\d+)\b", row["reply"], re.M))
     cites = {int(f) for f in re.findall(r"\bframe\s+(\d+)", words.read_text(), re.I)}
     require(cites and cites <= frames, "missing or unobserved frame citation")
     body = subprocess.check_output([sys.executable, str(HERE / "walk-report.py"), str(log),

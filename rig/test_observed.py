@@ -19,8 +19,10 @@ for raw in sys.stdin:
     if raw.startswith('start'):
         print('t=0 Recruit hp100/100 @0,0 y0 look 0/0')
         print('lure seen: secret')
-        side.write_text('f0 lure seen: unknown to player\n')
+        side.write_text('f0 lure seen: unknown to player\npassed walk=14s lines=5\n')
     elif raw.startswith('step'):
+        if f == 0:
+            print('  ev f123 a creature moved')
         f += 360
         print(f't={f} Recruit hp100/100 @2,3 y0 look 0/0')
     elif raw.startswith('eye'):
@@ -51,7 +53,7 @@ class Observed(unittest.TestCase):
                         BLIND_PROJECTS=str(self.root), PLAY_TIMEOUT="5")
         self.call("walks.py", "ready", "underfall", "recruit", "--hands", "--root", self.root)
         self.commands = "help\nstart underfall recruit\neye\n"
-        self.end = ":report\nREPORT\n1. What I did, in order\nframe 360: fixture\n:end\n"
+        self.end = ":report\nREPORT\n1. What I did, in order\nframe 360: fixture\nframe 123: a creature moved\n:end\n"
 
     def call(self, *args, input="", ok=True):
         proc = subprocess.run([sys.executable, *args], env=self.env, cwd=self.rig, text=True,
@@ -68,6 +70,7 @@ class Observed(unittest.TestCase):
 
     def test_round(self):
         visible = self.run_walk()
+        self.assertNotIn("passed walk=", visible)
         self.assertNotIn("secret", visible)
         self.assertNotIn("unknown to player", visible)
         body = Path(self.collect().strip()).read_text()
@@ -104,3 +107,17 @@ class Observed(unittest.TestCase):
         image, = self.logs.glob("*/shots/*.png")
         image.write_bytes(b"substitution")
         self.assertIn("image mismatch", self.collect(False))
+
+    def test_bad_side_record_and_timeout(self):
+        self.run_walk()
+        log, = self.logs.glob("slot1-*.log")
+        original = log.read_text()
+        log.write_text(original.replace("passed walk=14s", "passed walk=15s", 1))
+        self.assertIn("side channel mismatch", self.collect(False))
+        log.write_text(original)
+        transcript, = self.logs.glob("*/exchange.jsonl")
+        rows = transcript.read_text().splitlines()
+        record = json.loads(rows[3])
+        rows[3] = json.dumps(dict(record, reply="[rig: no reply within 120s]\n"))
+        transcript.write_text("\n".join(rows))
+        self.assertIn("game timed out", self.collect(False))
