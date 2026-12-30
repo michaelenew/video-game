@@ -285,8 +285,12 @@ fn shot(w: &World) -> Shot {
         ),
         // The surviving rope now points down. Give its angle a beat on
         // deck, then hold the pit edge and the runners in the same shot.
-        3700..=3824 => deck(27, [0., 5., -4.], mix(cart, [-65., 172., 63.], 0.32)),
-        3825..=4000 => shot(16, mix(cart, [-48., 177., 40.], 0.40), [33., 33., 14.]),
+        3700..=3889 => deck(
+            27,
+            [4., 6.5, -6.5],
+            mix(cart, point(w.cart.at(sim::cart_shape::NOSE)), 0.67),
+        ),
+        3890..=3999 => shot(16, mix(cart, [-48., 177., 40.], 0.16), [18., 14., 10.]),
         _ => aboard(17, [80, 100, -60], [14, 26, 10]),
     }
 }
@@ -367,7 +371,7 @@ fn main() -> Result<(), String> {
     let arrived = if approaching {
         column::arrived(&end)
     } else {
-        end.into_the_pit() && end.frame == 4168
+        end.into_the_pit() && end.frame == 4088
     };
     if tape.matched(&end) != Some(true) || !arrived {
         return Err("the track requires a verified approach or recorded fall".into());

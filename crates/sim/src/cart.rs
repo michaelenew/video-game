@@ -256,11 +256,21 @@ impl Cart {
     pub(crate) fn lie(&mut self, ground: &Terrain) {
         let (u, w) = (shape::SKID_HALF, shape::SKID_SIDE);
         let ends = [(u, w), (u, w.neg()), (u.neg(), w), (u.neg(), w.neg())];
-        let h = ends.map(|(x, z)| {
+        let mut h = ends.map(|(x, z)| {
             let mut p = self.at(V3::new(x, Fx::ZERO, z));
             p.y = p.y.add(shape::SKID_LOOK);
             ground.floor_below(p)
         });
+        // A rigid skid bridges a void. A missing corner cannot lower
+        // the deck through the still-loaded runners by a quarter of
+        // the pit's depth. Keep them on the rim until the stern clears.
+        if ground.heave.breach().is_some() {
+            let lip = Fx::ratio(crate::underfall::bowl::ABOVE, 100);
+            let high = h.into_iter().max().unwrap();
+            if high >= lip && h.iter().any(|&y| y < lip) {
+                h.fill(high);
+            }
+        }
         let mean = |a: Fx, b: Fx| crate::math::midpoint(a, b);
         let (ahead, astern) = (mean(h[0], h[1]), mean(h[2], h[3]));
         let (right, left) = (mean(h[0], h[2]), mean(h[1], h[3]));
@@ -447,6 +457,23 @@ impl World {
         // Looked for from over the highest plate there is.
         to.pos.y = to.pos.y.max(ground.relief_at(to.pos));
         to.lie(&ground);
+        let lip = Fx::ratio(crate::underfall::bowl::ABOVE, 100);
+        if self.heave.breach().is_some() && to.pos.y < lip && was.pos.y > to.pos.y {
+            // A cart clear of the bank falls under gravity. The skid
+            // step limit applies only when riding something solid.
+            let v = was
+                .vel
+                .y
+                .add(t::gravity().mul(crate::DT))
+                .max(t::fall_cap().abs().neg());
+            self.cart.vel.y = v;
+            self.cart.pos.y = was.pos.y.add(v.mul(crate::DT)).max(to.pos.y);
+            let nose = stored(t::cart_steepest()).abs();
+            let tips = stored(t::cart_tips().mul(crate::DT)).abs();
+            self.cart.pitch = was.pitch.saturating_sub(tips).max(-nose);
+            self.cart.roll = was.roll;
+            return;
+        }
         let toward = |from: i32, to: i32, most: i32| from + (to - from).clamp(-most, most);
         let rides = t::cart_rides().mul(crate::DT).raw();
         let tips = stored(t::cart_tips().mul(crate::DT)) as i32;
@@ -584,8 +611,20 @@ impl World {
         // The sledge.
         let (fwd, side) = cart.axes();
         let open = cart.openness();
-        let drag =
+        let mut drag =
             crate::math::lerp(t::cart_skid_drag(), t::cart_open_drag(), open).add(cart.lone_drag());
+        if self.heave.breach().is_some() {
+            // Only the rear pair can dig in once the prow clears the lip.
+            let ground = self.terrain_without_scenery();
+            let nose = cart.at(shape::NOSE);
+            if crate::irons::open_span(&ground, nose.x, nose.z) {
+                drag = if cart.pos.y < Fx::ratio(crate::underfall::bowl::DATUM, 100) {
+                    Fx::ZERO
+                } else {
+                    drag.mul(Fx::ratio(1, 2))
+                };
+            }
+        }
         let along = pull.dot(fwd);
         let across = pull.dot(side);
         let mut vf = cart.vel.dot(fwd).add(along.mul(dt));

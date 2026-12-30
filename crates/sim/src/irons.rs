@@ -68,6 +68,20 @@ pub struct CartPull {
     pub irons: [IronPull; 2],
 }
 
+/// Inside the actual breached span. The upper atlas also cuts out
+/// standing rock at the rim, which still bears weight.
+pub fn open_span(ground: &Terrain, x: Fx, z: Fx) -> bool {
+    if !ground.in_hole(x, z) {
+        return false;
+    }
+    static PLUG: std::sync::OnceLock<Vec<crate::arena::Solid>> = std::sync::OnceLock::new();
+    let x = x.add(ground.origin().x);
+    let z = z.add(ground.origin().z);
+    PLUG.get_or_init(crate::underfall::bowl::plug)
+        .iter()
+        .any(|s| x >= s.min.x && x < s.max.x && z >= s.min.z && z < s.max.z)
+}
+
 /// Last point on the collapsing bank under a loaded cable, or the
 /// fairlead on the prow when the sled has reached the opening.
 pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option<V3> {
@@ -78,7 +92,7 @@ pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option
     }
     let from = w.cart.at(cart_shape::PIVOTS[side]);
     let to = iron.at;
-    if from.y <= to.y || !ground.in_hole(to.x, to.z) {
+    if from.y <= to.y || !open_span(ground, to.x, to.z) {
         return None;
     }
     // The prow is itself the last support when it overhangs the pit.
@@ -87,7 +101,7 @@ pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option
         Fx::from_int(2),
         cart_shape::PIVOTS[side].z,
     ));
-    if ground.in_hole(fairlead.x, fairlead.z) {
+    if open_span(ground, fairlead.x, fairlead.z) {
         return Some(fairlead);
     }
     use crate::math;
@@ -96,16 +110,14 @@ pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option
     for _ in 0..12 {
         let mid = low.add(high).mul(Fx::ratio(1, 2));
         let p = math::lerp3(from, to, mid);
-        if ground.in_hole(p.x, p.z) {
+        if open_span(ground, p.x, p.z) {
             high = mid;
         } else {
             low = mid;
         }
     }
     let mut p = math::lerp3(from, to, low);
-    let y = ground
-        .relief_at(V3::new(p.x, from.y, p.z))
-        .add(Fx::ratio(1, 5));
+    let y = Fx::ratio(crate::underfall::bowl::DATUM, 100).add(Fx::ratio(1, 5));
     if p.y >= y {
         return None;
     }

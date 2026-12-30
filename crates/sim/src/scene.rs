@@ -702,10 +702,15 @@ impl Crew {
         // broken ground. His actual cast must start and find a floor.
         if w.heave.breach().is_some()
             && w.cart.lashed & (1 << DACE) != 0
-            && w.cart.pos.y < Fx::ratio(crate::underfall::bowl::ABOVE, 100).add(Fx::from_int(4))
+            && w.cart.pos.y < Fx::ratio(crate::underfall::bowl::DATUM, 100).sub(Fx::from_int(8))
         {
             inputs[DACE] = Input::looking_at(0, w.cart.heading.raw() as u16, 0);
-            if !self.last_bear {
+            // Set his aim before the cast, close enough to impact
+            // for the Bear to remain over the cart through the cut.
+            if !self.last_bear
+                && w.cart.pos.y
+                    < Fx::ratio(crate::underfall::bowl::DATUM, 100).sub(Fx::from_int(11))
+            {
                 inputs[DACE].travel = Travel::ABILITY;
                 self.last_bear = true;
             }

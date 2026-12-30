@@ -24,7 +24,7 @@ mkdir -p /tmp/bowl
 BOWL_TAPE=/tmp/bowl/take.replay cargo test -p sim --release --test bowl_intro -- --nocapture
 cargo run --release -p sim --example bowl_film -- /tmp/bowl/take.replay /tmp/bowl/take
 SHOT_BARE=1 SHOT_WIDTH=960 SHOT_TRACK=/tmp/bowl/take.track \
-SHOT_REC=0,4168,4 SHOT_OUT=/tmp/bowl/frame \
+SHOT_REC=0,4088,4 SHOT_OUT=/tmp/bowl/frame \
 cargo run --release -p game -- --replay /tmp/bowl/take.replay
 ```
 
@@ -32,7 +32,7 @@ Each picture spans four sixtieths of a second. Pair the 15 fps output with
 [the script excerpts](bowl.srt). To inspect only the reveal, set
 `SHOT_PREROLL=2500` and `SHOT_REC=2552,3620,4`. The track starts at frame
 zero even for an insert. It follows the last approach to the tail, the
-five abilities, both lines and the sinking cart. It requires the 69.47 s
+five abilities, both lines and the sinking cart. It requires the 68.13 s
 recording, validates the end checksum and leaves the inputs untouched.
 A standalone replay stops at the recording. Menu Story continues into the existing
 playable pit. Space skips the recording.

@@ -191,7 +191,7 @@ inputs, never actor states. Omit just the Recruit's lash at 1844 and a taut
 line throws the Recruit at 2471. They land off the deck at 2495. The lashed
 Recruit is still aboard. Both outcomes precede the roof breaking at 3266.
 At 3411 the second drum is just out of reach. One additional cut by Dace
-saves the cart in the control. In Story the cart enters the pit at 4168. [Follow the surviving line over the lip](ground-break.md#the-surviving-cable).
+saves the cart in the control. In Story the cart enters the pit at 4088. [Follow the surviving line over the lip](ground-break.md#the-surviving-cable).
 Re-run with `./scripts/cargo.sh test --release -p sim --test bowl_intro -- --nocapture`.
 Use `BOWL_TAPE` to save the inputs when retaking. Recheck the actual
 [track](../../world/intro/scene/bowl.track), including the approach, clash,

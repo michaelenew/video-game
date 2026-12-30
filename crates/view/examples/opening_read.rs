@@ -101,6 +101,9 @@ fn main() -> Result<(), String> {
     let mut saw_line = false;
     let mut diving = false;
     let mut over_edge = false;
+    let mut slid_free = false;
+    let mut buried = 0;
+    let mut first_buried = None;
     let (mut offered, mut sighted, mut together) = (0, 0, 0);
     let mut visible_tip = false;
     let mut approached = false;
@@ -628,9 +631,35 @@ fn main() -> Result<(), String> {
                     }
                 }
                 let prow = w.cart.at(sim::cart_shape::NOSE);
-                if !over_edge && terrain.in_hole(prow.x,prow.z) {
+                if !over_edge && sim::irons::open_span(&terrain,prow.x,prow.z) {
                     note(view(prow),"The prow hangs out over the opening.".into());
                     over_edge = true;
+                }
+            }
+            // The atlas cut includes the standing rim. A camera can
+            // still frame a rider whose body has gone through that rock.
+            if w.heave.breach().is_some() && w.cart.there {
+                if !slid_free && w.cart.vel.y < Fx::ZERO {
+                    // The deck centre is inside its own solid. Follow
+                    // the rear skid that actually lost its support.
+                    use sim::cart_shape::{SKID_HALF, SKID_SIDE};
+                    let seen = [SKID_SIDE, SKID_SIDE.neg()].into_iter().any(|z| {
+                        let end = V3::new(SKID_HALF.neg(),Fx::ratio(2,5),z);
+                        let was = before.cart.at(end);
+                        !sim::irons::open_span(&terrain,was.x,was.z)
+                            && view(w.cart.at(end))
+                    });
+                    note(seen, "The last runner leaves the bank.".into());
+                    slid_free = true;
+                }
+                let overlaps = w.players.iter().enumerate().any(|(seat,p)| {
+                    w.cart.lashed & (1<<seat) != 0
+                        && p.pos.y < Fx::ratio(sim::underfall::bowl::DATUM,100)
+                        && !sim::irons::open_span(&terrain,p.pos.x,p.pos.z)
+                });
+                if overlaps {
+                    first_buried.get_or_insert(frame);
+                    buried += 1;
                 }
             }
             // Sample the actual uplift along the path. The test can
@@ -699,7 +728,7 @@ fn main() -> Result<(), String> {
         }
         if rolling {
             dragged = dragged.add(wide_flat_dist(w.cart.pos, before.cart.pos));
-            if !stopped && tail.doing() == Doing::Under && wide_flat_len(w.cart.vel) < Fx::ratio(1,2) {
+            if !slid_free && !stopped && tail.doing() == Doing::Under && wide_flat_len(w.cart.vel) < Fx::ratio(1,2) {
                 stopped = true;
                 note(true,"The cart slows to a crawl. The tail is out of sight.".into());
             }
@@ -714,6 +743,11 @@ fn main() -> Result<(), String> {
             }
         }
     })?;
+    if let Some(start) = first_buried {
+        return Err(format!(
+            "A lashed rider entered solid roof at {start}, {buried} affected frames"
+        ));
+    }
     if tape.matched(&end) != Some(true) {
         return Err("replay end checksum mismatch".into());
     }

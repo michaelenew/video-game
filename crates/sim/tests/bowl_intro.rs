@@ -155,6 +155,7 @@ fn hunt_in_the_bowl() {
     let ledge = sim::V3::new(Fx::from_int(4), mouth.y, Fx::from_int(62));
     let mut final_bear = None;
     let mut rode_the_lip = false;
+    let mut fall = None;
     let mut end_stop = false;
     let mut most_stretch = Fx::ZERO;
     for _ in 0..4500 {
@@ -383,6 +384,29 @@ fn hunt_in_the_bowl() {
             escaped = Some(Box::new(w.clone()));
             continue;
         }
+        if w.heave.breach().is_some() {
+            let ground = w.terrain();
+            if w.cart.vel.y < Fx::ZERO && fall.is_none() {
+                println!("Last skid clear at {}", w.frame);
+                fall = Some(w.frame);
+            }
+            if w.cart.pos.y < mouth.y {
+                assert!(w.cart.vel.y < Fx::ZERO, "cart descends without falling");
+                assert!(sim::irons::open_span(&ground, w.cart.pos.x, w.cart.pos.z));
+            }
+            // Bearings crossed at 3778 in a previous take but the centre
+            // then sank into intact rock for several seconds. Check each
+            // attached body, including the stern, on every falling tick.
+            for (seat, p) in w.players.iter().enumerate() {
+                if w.cart.lashed & (1 << seat) != 0 && p.pos.y < mouth.y {
+                    assert!(
+                        sim::irons::open_span(&ground, p.pos.x, p.pos.z),
+                        "seat {seat} in the rock at {}",
+                        w.frame
+                    );
+                }
+            }
+        }
         if w.heave.breach().is_some() && w.cart.irons[1].state == IronState::Taut {
             // Payment must follow the line over the bank. A straight chord
             // to the socket cuts through the road and underpays the drum.
@@ -393,7 +417,8 @@ fn hunt_in_the_bowl() {
             let run = lip.sub(pivot).len().add(iron.at.sub(lip).len());
             most_stretch = most_stretch.max(run.sub(iron.paid));
             if w.frame == 3480 {
-                assert!(terrain.on_upper(lip));
+                assert!(!sim::irons::open_span(&terrain, lip.x, lip.z));
+                assert!(terrain.floor_below(lip) >= mouth.y);
                 assert!(iron.paid > iron.at.sub(pivot).len().add(Fx::from_int(3)));
                 for part in 0..=16 {
                     let at = sim::math::lerp3(pivot, lip, Fx::ratio(part, 16));
@@ -403,7 +428,9 @@ fn hunt_in_the_bowl() {
                 println!("Paid {:?} over {:?} at {}", iron.paid, lip, w.frame);
             }
             if !end_stop && iron.paid >= sim::tuning::cart_line_end() {
-                assert!(w.cart.pos.y < mouth.y);
+                let nose = w.cart.at(sim::cart_shape::NOSE);
+                assert!(sim::irons::open_span(&terrain, nose.x, nose.z));
+                assert!(run > iron.paid);
                 end_stop = true;
                 println!("Drum runs out at {}", w.frame);
             }
@@ -456,6 +483,7 @@ fn hunt_in_the_bowl() {
         w.frame, w.cart.pos, w.players[0].pos, other.cart.pos
     );
     assert!(shelf.is_none() && early_escape.is_none());
+    assert!(fall.is_some());
     assert!(rode_the_lip && end_stop);
     println!("Maximum extension over paid length {most_stretch:?}");
     assert!(most_stretch < Fx::from_int(12));
