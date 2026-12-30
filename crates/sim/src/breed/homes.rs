@@ -438,7 +438,7 @@ impl PackRow {
 /// and one's middle is at least seventy metres from the next's, down the walk:
 /// the mites (0 with 12), the west hunters (19 with 27, 13), the
 /// scavengers (8 with 6, 18, 10, 16, the loosest, 50 m), the lake (5 with 15,
-/// 4), the east grazers (9, 29) and the east giants (14, 28).
+/// 4), the east grazers (9, 29) and the meadow giants (14, 28).
 /// **Lone**, not a knot: the islands' four (20, 7, 21, 25, [`SETTLED`], about
 /// 55 m across), the west giants (24, 31, 32, huge dens kept 45 m apart by the
 /// den rule), the teacher (30) and the lairs on the way (1, 11, 17, 22, 23), the wall's two
@@ -471,10 +471,11 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     (15, (36, 186)),
     (4, (48, 186)),
     (9, (102, 150)),
-    (29, (102, 162)),
-    // The east giants share dry ground between the root bay and the islands.
-    (14, (132, 378)),
-    (28, (138, 390)),
+    (29, (106, 162)),
+    // The root bay flooded their old bank. A dry meadow west of the lake
+    // has room for the pair well clear of the crossing and the den uphill.
+    (14, (-78, 282)),
+    (28, (-72, 294)),
     (31, (-120, 360)),
     (32, (-120, 414)),
     (26, (-84, 222)),
