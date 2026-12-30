@@ -15,6 +15,38 @@ fn v3(p: V3) -> V {
     [f(p.x), f(p.y), f(p.z)]
 }
 
+/// Folded on the bough, spread in the wind once caught. The eight lobes
+/// read from below as well as above, like the two-sided mesh in game.
+pub(crate) fn bloom(cv: &mut Canvas, pod: V, age: u16) {
+    for w in BODY.windows(2) {
+        let ((r0, y0), (r1, y1)) = (w[0], w[1]);
+        prism(cv, add(pod, [0.0, y0, 0.0]), y1 - y0, r0, r1, 0.0, 8, LIT);
+    }
+    let [sx, sy, sz] = if age > 0 {
+        look::pod::sail(age)
+    } else {
+        [1.; 3]
+    };
+    for k in 0..look::pod::PETALS {
+        let yaw = k as f32 * std::f32::consts::TAU / look::pod::PETALS as f32 - age as f32 * 0.011;
+        let point = |t, side| {
+            let [x, y, z] = look::pod::petal_point(yaw, t, side);
+            add(pod, [x * sx, y * sy, z * sz])
+        };
+        for j in 0..5 {
+            let t = j as f32 / 5.;
+            let a = point(t, -1.);
+            let b = point(t, 1.);
+            let c = point(t + 0.2, 1.);
+            let d = point(t + 0.2, -1.);
+            let n = unit(cross(sub(b, a), sub(d, a)));
+            let tone = look::pod::petal_tone(t, 0.7);
+            cv.tri_open(a, b, c, n, tone);
+            cv.tri_open(a, c, d, n, tone);
+        }
+    }
+}
+
 pub(crate) fn draw(cv: &mut Canvas, world: &World, range: f32) {
     if !world.valley.on || !sim::underfall::is(world.arena) {
         return;
@@ -29,10 +61,7 @@ pub(crate) fn draw(cv: &mut Canvas, world: &World, range: f32) {
         if crate::raster::dot(d, d).sqrt() > range {
             continue;
         }
-        for w in BODY.windows(2) {
-            let ((r0, y0), (r1, y1)) = (w[0], w[1]);
-            prism(cv, add(pod, [0.0, y0, 0.0]), y1 - y0, r0, r1, 0.0, 8, LIT);
-        }
+        bloom(cv, pod, 0);
         // The low fruit floats freely. Don't draw a straight, fifty-metre
         // tether to a branch that the player cannot reach from here.
         let Some(offset) = look::pod::bough(k) else {

@@ -22,8 +22,8 @@ use crate::paint::Paint;
 const ROUND: usize = 16;
 /// Where the tendril meets the neck, and the fringe's size.
 const NECK: f32 = 1.0;
-const PETALS: usize = 8;
-const PETAL: (f32, f32) = (2.1, 0.75);
+use look::pod::PETALS;
+
 /// How far above the floor the pool lies.
 const FLOOR_LIFT: f32 = 0.15;
 
@@ -53,16 +53,8 @@ fn body() -> Mesh {
     kit.build()
 }
 
-/// A point on a petal turned `yaw` about the pod: `t` along it (0 at the
-/// waist, 1 at the tip), `across` it (-1 to 1), flaring down and out.
 fn petal_point(yaw: f32, t: f32, across: f32) -> Vec3 {
-    let (s, c) = yaw.sin_cos();
-    let out = 0.55 + PETAL.0 * t * 0.8;
-    let y = -0.15 - PETAL.0 * t * 0.55
-        + 0.35 * (t * 3.1).sin().max(0.0)
-        + if across == 0.0 { 0.06 } else { 0.0 };
-    let wide = PETAL.1 * (std::f32::consts::PI * t.powf(0.8)).sin().max(0.04);
-    Vec3::new(c * out - s * wide * across, y, s * out + c * wide * across)
+    Vec3::from_array(look::pod::petal_point(yaw, t, across))
 }
 
 /// **The fringe**: `PETALS` leaves flaring down and out from the waist, each
@@ -339,6 +331,38 @@ struct Pool {
     glow: Handle<StandardMaterial>,
 }
 
+/// The seed follows the two drawn hands, including interpolation and
+/// map shifts. Its glow belongs to the ripe fruit. Once caught the
+/// petals spread into a sail without a halo over the player's aim.
+#[derive(Component)]
+struct Carried {
+    owner: usize,
+    sail: bool,
+}
+
+fn fly(
+    sim: Res<crate::Sim>,
+    hands: Res<crate::Hands>,
+    mut held: Query<(&Carried, &mut Transform, &mut Visibility)>,
+) {
+    let w = &sim.cur;
+    for (pod, mut at, mut seen) in &mut held {
+        let i = pod.owner;
+        let age = w.players[i].glide;
+        if age == 0 || !w.is_present(i) {
+            seen.set_if_neq(Visibility::Hidden);
+            continue;
+        }
+        seen.set_if_neq(Visibility::Inherited);
+        let [l, r] = hands.0[i];
+        at.translation = (l + r) * 0.5 + Vec3::Y * look::pod::GRIP;
+        if pod.sail {
+            at.scale = Vec3::from_array(look::pod::sail(age));
+            at.rotation = Quat::from_rotation_y(age as f32 * 0.011);
+        }
+    }
+}
+
 fn hang(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -368,6 +392,18 @@ fn hang(
         fog_enabled: false,
         ..default()
     };
+    for owner in 0..sim::state::MAX_PLAYERS {
+        for (sail, mesh, paint) in [(false, &body, &solid), (true, &fringe, &both)] {
+            commands.spawn((
+                Carried { owner, sail },
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(paint.clone()),
+                Transform::default(),
+                Visibility::Hidden,
+                NotShadowCaster,
+            ));
+        }
+    }
     let shine = standard.add(glow(1.0));
     for k in 0..PODS.len() {
         let home = place(k, sim::V3::ZERO);
@@ -573,6 +609,7 @@ pub struct PodPlugin;
 
 impl Plugin for PodPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, hang).add_systems(Update, show);
+        app.add_systems(Startup, hang)
+            .add_systems(Update, (show, fly.after(crate::apply_poses)));
     }
 }

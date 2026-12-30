@@ -797,9 +797,15 @@ fn bodies(
         // another could not tell for themselves.
         let input = view::play::PoseInput::of(&posed.players[i], p.class, &posed);
         let bones = view::skeleton::skeleton_for(p.class);
-        let skin = view::skeleton::solve(&bones, &view::play::pose_for(input));
+        let pose = view::pose::beneath_seed(p.glide, view::play::pose_for(input));
+        let skin = view::skeleton::solve(&bones, &pose);
         let facing = [f(p.facing.x), f(p.facing.z)];
         let turn = view::body_turn(facing);
+        if p.glide > 0 {
+            let hand = |left| skin.box_of(&bones, view::hand_joint(left)).0;
+            let grip = view::into_world(scale(add(hand(true), hand(false)), 0.5), base, facing);
+            crate::pods::bloom(cv, add(grip, [0., look::pod::GRIP, 0.]), p.glide);
+        }
         for j in view::skeleton::JOINTS {
             let (at, rot) = skin.box_of(&bones, j);
             let half = bones.bone(j).half;

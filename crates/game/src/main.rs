@@ -5636,7 +5636,9 @@ fn drawn_arms(sim: &Sim, hands: &Hands, torsos: &Torsos, owner: usize) -> Option
         right.into(),
         &torso,
     )?;
-    if (torsos.2[owner] || cart::crew::gunner(sim, owner)) && cur.action.attack_kind().is_none() {
+    if (torsos.2[owner] || cur.glide > 0 || cart::crew::gunner(sim, owner))
+        && cur.action.attack_kind().is_none()
+    {
         view::arms::stow(&mut arms, &torso);
     }
     Some(arms)
@@ -10565,6 +10567,7 @@ fn apply_poses(
         }
         let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
         let pose = keep::offer_hand(&sim, owner, pose);
+        let pose = view::pose::beneath_seed(sim.cur.players[owner].glide, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
     for (owner, skin) in skins.iter().enumerate() {

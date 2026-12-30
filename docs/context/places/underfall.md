@@ -85,8 +85,16 @@ the places they would otherwise have had to cross?
 The [play harness](../../../crates/play/src/observe.rs) names a visible
 ripe coral pod with its distance, bearing and height and reports gliding
 while held. The [quick eye](../../../crates/eye/src/pods.rs) and native
-game use the same body profile and bough attachment. The quick eye omits
-the fringe and halo. Judge attraction and readability in the game.
+game share the bough attachment, petals and body. Check both approaches to
+the eastern crossing. Keep glimpses between trees from the south and
+across the shallows, leaving the lower cover. A line of sight clear of
+collisions can still be covered by leaves. Judge the glow in the game.
+
+On catching a seed its petals open under load. Keep both hands on the
+bulb through turns and release it on landing, letting go or taking a hit.
+Use the [drawn rider](../../../crates/view/src/pose.rs) and the
+[seed's opening](../../../crates/look/src/pod.rs) in both views. The
+short glide at the root should show a newcomer what the high pods do.
 
 Keep prey, scavengers and their reactions. Separate opportunities for a
 real fight along the way, with space to pick a line, observe or withdraw.
@@ -96,7 +104,10 @@ a moving player, not just bodies rendered. Keep huge dens off the paths.
 Check the dodge lesson and the Brackenmaw at the herd against the current
 Recruit using a salvaged weapon. Balance the latter through its species
 tuning and generated Underfall kinds through `UnderfallHealthShare`. The
-first hunt has a separate tuning knob.
+first hunt has a separate tuning knob. When changing starter damage,
+preserve punish windows and opportunities to break parts, interrupt and
+topple. Compare a headlong attack, a sidestep and a wait for recovery
+with the same weapon. Raw life totals alone miss changes to these timings.
 
 When moving a den, check that the hunter can fight on its new ground.
 [Contact tests](../../../crates/sim/tests/bred_abilities.rs) hold the animal

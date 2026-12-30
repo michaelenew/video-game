@@ -797,3 +797,25 @@ fn the_scythe_trail_reaches_as_far_as_the_swing_hits() {
     assert!((full - hits).abs() < 1e-4);
     assert!(full > none * 1.2, "grey buys reach: {none} -> {full}");
 }
+
+/// The bulb narrows to about a palm at the bottom. All playable bodies
+/// should actually hang from it throughout the catch and the glide.
+#[test]
+fn the_seed_is_held_overhead_with_both_hands() {
+    for class in sim::class::MOVERS.into_iter().chain([sim::Class::Recruit]) {
+        let bones = skeleton::skeleton_for(class);
+        for age in [1, 10, 21, 48, 180, 600] {
+            let pose = view::pose::beneath_seed(age, Pose::rest());
+            assert!(pose.violations(&bones).is_empty(), "{class:?} age {age}");
+            let skin = skeleton::solve(&bones, &pose);
+            let at = |joint| skin.box_of(&bones, joint).0;
+            let [l, r] = [at(Joint::HandL), at(Joint::HandR)];
+            let gap = math::length(math::sub(l, r));
+            assert!(
+                (0.16..0.36).contains(&gap),
+                "{class:?} age {age}, gap {gap}"
+            );
+            assert!(l[1].min(r[1]) > at(Joint::Head)[1] + 0.3);
+        }
+    }
+}

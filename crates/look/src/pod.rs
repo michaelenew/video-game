@@ -140,6 +140,32 @@ pub fn body_tone(up: f32, rib: f32) -> [f32; 3] {
     tint::mix(c, RIB, 0.55 * rib.clamp(0.0, 1.0))
 }
 
+/// The pod is gripped at its narrow foot, between both hands.
+pub const GRIP: f32 = 0.82;
+pub const PETALS: usize = 8;
+const SPAN: (f32, f32) = (2.1, 0.75);
+
+/// Air fills the fringe as the seed takes the rider's weight.
+pub fn sail(age: u16) -> [f32; 3] {
+    let t = (age as f32 / 22.).min(1.);
+    let lift = t * (2. - t);
+    let flutter = (age as f32 * 0.13).sin() * 0.04;
+    let span = 1. + lift * (0.35 + flutter);
+    [span, 0.74 - lift * (0.46 + flutter), span]
+}
+
+/// A point on a petal turned `yaw` about the pod: `t` along it (0 at the
+/// waist, 1 at the tip), `across` it (-1 to 1), flaring down and out.
+pub fn petal_point(yaw: f32, t: f32, across: f32) -> [f32; 3] {
+    let (s, c) = yaw.sin_cos();
+    let out = 0.55 + SPAN.0 * t * 0.8;
+    let y = -0.15 - SPAN.0 * t * 0.55
+        + 0.35 * (t * 3.1).sin().max(0.0)
+        + if across == 0.0 { 0.06 } else { 0.0 };
+    let wide = SPAN.1 * (std::f32::consts::PI * t.powf(0.8)).sin().max(0.04);
+    [c * out - s * wide * across, y, s * out + c * wide * across]
+}
+
 /// **The colour of a petal** `along` it (0 at the body, 1 at the tip) and
 /// `across` it (-1 to 1, 0 the middle): dark at the join, the vein down the
 /// middle, a pale edge, a pale tip.

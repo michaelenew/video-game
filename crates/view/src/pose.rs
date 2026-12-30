@@ -763,3 +763,25 @@ pub fn secondary_over(mut pose: Pose, floored: bool) -> Pose {
     }
     pose
 }
+
+/// Weight on raised shoulders. The seed first checks the fall, then the
+/// legs stream behind it, one knee still tucked from the leap. Keep this
+/// a function of time since *this catch*, including on a rollback.
+pub fn beneath_seed(age: u16, otherwise: Pose) -> Pose {
+    if age == 0 {
+        return otherwise;
+    }
+    let open = (age as f32 / 20.).min(1.);
+    let sway = (age as f32 * 0.087).sin();
+    Pose::rest()
+        .root(-8., 2. * sway, 0.)
+        .head(10., 0., 0.)
+        .clavicle_l(0., 15.)
+        .clavicle_r(0., 15.)
+        .shoulders(155., 5., 0.)
+        .elbows(25. - 12. * open)
+        .hips_both(20. - 38. * open, 6., 0.)
+        .knee_l(52. - 28. * open + 5. * sway)
+        .knee_r(78. - 35. * open - 6. * sway)
+        .ankles(24., 0., 0.)
+}
