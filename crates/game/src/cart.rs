@@ -1066,6 +1066,7 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
     };
     let gone = sim::tuning::cart_fall_frames() as f32;
     let since = b.clock as f32 + k;
+    let sheared = sim.cur.cart.sheared & (1 << side) != 0;
     if b.state == IronState::Loose || (b.state == IronState::Cut && since > gone) {
         return run;
     }
@@ -1151,7 +1152,9 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
             // Release the inboard end too. A severed cable must not keep
             // dragging its near end along with the muzzle as the sled turns.
             let free = 1. - u;
-            p += (end - mouth) * (free * 0.44 * ramp(since, 22., gone));
+            // At the pivot the line is already outside the last guide.
+            let slip = if sheared { 0. } else { 22. };
+            p += (end - mouth) * (free * 0.44 * ramp(since, slip, gone));
             p += up * (free * 0.85 * ramp(since, 13., 25.) * (1. - ramp(since, 25., 43.)));
         }
         p.y -= fallen;
@@ -1167,12 +1170,19 @@ fn run_of(sim: &Sim, pose: &Transform, side: usize, ground: &sim::arena::Terrain
         *point = p;
     }
     if b.state == IronState::Cut {
-        // The drum end springs away from the blade before the loose
-        // line clears the guide. The other side stays under load.
+        // The loose end springs away from the blow. A cut at the drum
+        // runs forward through the guide. A sheared feed whips back.
         let clear = ramp(since, 0., 24.);
-        let end = run.feed.0.lerp(run.feed.1, clear)
-            + Vec3::Y * (1.15 * (std::f32::consts::PI * clear).sin());
-        run.feed.0 = if clear < 1. { end } else { run.feed.1 };
+        let (loose, fixed) = if sheared {
+            (&mut run.feed.1, run.feed.0)
+        } else {
+            (&mut run.feed.0, run.feed.1)
+        };
+        *loose = if clear < 1. {
+            loose.lerp(fixed, clear) + Vec3::Y * (1.15 * (std::f32::consts::PI * clear).sin())
+        } else {
+            fixed
+        };
     }
     run
 }

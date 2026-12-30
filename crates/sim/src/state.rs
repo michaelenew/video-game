@@ -7786,6 +7786,7 @@ impl World {
         // so that a creature is struck by what the paw ends on.
         for k in (0..=t::bear_swing().max(1)).rev() {
             let (from, paw, radius) = effect.bear_arm_at(k);
+            self.cart.shear_lines(from, paw, radius);
             landed |= self.strike_with_the_paw(effect, from, paw, radius, hold);
         }
         if landed {

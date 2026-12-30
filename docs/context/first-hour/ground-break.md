@@ -22,7 +22,11 @@ in the 800 × 450 capture. Both counts were zero before changing handles.
   buried creature cannot keep throwing earth.
 - Only a solid plate crossing the ground ploughs up banks. The girth sets
   the width and how much soil flies out. A fishing tip makes a small scuff.
-  Do not draw a broad dark disc or a ring of blocks following the root.
+  Follow a swing across the grass. The leading side should throw more
+  earth. Look for wet scrapes along the motion, strips of sod turned over
+  in clumps and broken patches of roots. Watch the outside of the turn
+  for repeating pale teeth or two matching banks. Either makes the track
+  read like a road. Do not draw a disc or a ring following the root.
 - As the creature commits, watch the patch swell over the real burst radius.
   The root eruption and an unopposed slam throw fragments along radial cracks
   that stay at the hit. The slam uses the tip, even when the root is many
@@ -90,13 +94,21 @@ sagging in unison or shrinking tiles. Any of these spoils the surprise.
 Gravity is the Oven's heave clod gravity.
 
 Record the wake in the local simulation loop, including every shot pre-roll tick.
-The two banks and dark centre are scenery on the original walkable ground.
+A contact sweeps from the previous cut of that same plate. Losing contact
+resets the stroke. Large displacements belong to the live crest and soil in
+flight. Once settled, the track remains walkable. Check a hunter stepping
+across a repeatedly struck patch from foot height. Keep the feet and attack
+readable. A lasting ditch that can trap a player would require a matching
+change to the simulation and its traversal tests.
 A complete recording carries the wake into the playable pit. A fresh start,
 a skip or a save load does not reconstruct unobserved contacts. Check with
 `cargo test -p game bowl_holes::breakage` and watch the full recording on Story.
 
 In `show_roof`, the fresh rim, falling slabs and loose earth each change visibility.
-Keep their Bevy queries disjoint. The clod colour selection uses remainder to
+Keep their Bevy queries disjoint. Surface rubble comes loose in small groups
+when the nearby lip loses support. The wall below is visible through the
+first opening. In the wide view check that the grass over the far bank hides
+its outline until the split arrives. The clod colour selection uses remainder to
 support the workspace's Rust 1.85 minimum.
 
 ## The surviving cable
@@ -105,6 +117,12 @@ The first pass drew the taut iron straight down through the road. Bending the dr
 
 At tick 3480, the straight distance is 68.6 m. The loaded run is 80.0 m, of which the drum has paid 78.4 m. The difference is spring extension. The prow crosses the broken lip at 3797. The front flukes lose their grip, leaving the rear pair to drag. The line reaches its 150 m limit at 3946. Once the last runner leaves the bank at 3968, gravity takes over. Listen for the drum before the scrape gives way to air. Re-record [sound](../sound.md) against the new take, even if an earlier take lasted the same number of ticks.
 
-The atlas cuts away a wider band than the opening to accommodate the standing rim. Using that margin to measure the drop and averaging a missing runner with supported ones let the deck take its riders through solid rock for 286 frames. [The test](../../../crates/sim/tests/bowl_intro.rs) checks every lashed rider against the actual plug rows, checks the line clears the road and bounds the extension over the whole fall. [The reader](../../../crates/view/examples/opening_read.rs) rejects embedded riders even if they are in frame. Compare both the two-cut escape and the surviving line all the way to the handoff after any change to drag, payout or rim geometry.
+The atlas cuts away a wider band than the opening to accommodate the standing rim. Using that margin to measure the drop and averaging a missing runner with supported ones let the deck take its riders through solid rock for 286 frames. [The test](../../../crates/sim/tests/bowl_intro.rs) checks every lashed rider against the actual plug rows, checks the line clears the road and bounds the extension over the whole fall. [The reader](../../../crates/view/examples/opening_read.rs) rejects embedded riders even if they are in frame. Compare the early escape, late cut and uncut control through the handoff after any change to drag, payout or rim geometry.
 
-On the 4,088-tick recording ending in `faf038a038199802`, peak stretch measured 4.84 m. The reader caught the surviving line at 57.70 s, the prow at 63.28 s, the end of payout at 65.77 s and Dace’s last Bear at 67.53 s. It detected the last runner losing support at 66.13 s only in the audit. Watch the stern there in motion. If the cart appears to drop without crossing the ledge, the shot still fails even when every rider clears the rock.
+On the 4,088-tick recording ending in `41b33963e7b013d8`, peak stretch measured 4.84 m. The reader caught the surviving line at 57.70 s, the prow at 63.28 s, the end of payout at 65.77 s and Dace’s last Bear at 67.53 s. It detected the last runner losing support at 66.13 s only in the audit. Watch the stern there in motion. If the cart appears to drop without crossing the ledge, the shot still fails even when every rider clears the rock.
+
+## The last attempt
+
+On any harpoon cart, the [same stroke](../../../crates/sim/src/state.rs) that checks bodies also checks both loaded pivots. The foreleg must pass through the attachment point on the strike tick. A frozen pose cannot strike again. [Cut the line](../../../crates/sim/src/irons.rs) only when fast or taut. Remember which side broke at the pivot in the cart snapshot and checksum until reload. The loose feed whips back to the drum. A rope axe frees the opposite end and the feed runs forward. Place the sound and sight test at the end that actually broke.
+
+Run the [two-sided approach and miss test](../../../crates/sim/tests/irons.rs) and [replay with and without the cast](../../../crates/sim/tests/bowl_intro.rs). Dace reaches the engine after the runners leave the bank. At 4052 the far cable parts. The same hold with his last ability input removed leaves it attached. Compare both cart positions and velocities at the playable cut. An earlier release from both drums still saves the crew. When the last iron parts with the root still descending through the hole, [finish swimming down](../../../crates/sim/src/breed/quarry.rs) before resuming a hunt. Reacquiring a target immediately let the root jump to the lower floor at 4053.

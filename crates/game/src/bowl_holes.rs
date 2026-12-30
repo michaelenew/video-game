@@ -663,9 +663,9 @@ fn drop_mesh(atlas: &Atlas, line: &[Vec2], seed: u32, over: bool) -> Mesh {
 /// **The clods on the torn ground**: lumps 0.1 to 0.8 m across, none on any
 /// grid, thick at the lip and thinning away from it, the damp ones nearest.
 /// In map coordinates, lit as the ground they lie on.
-fn clods(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
+fn clods(atlas: &Atlas, line: &[Vec2], seed: u32, moving: bool) -> Vec<(Vec2, Mesh)> {
     let height = |p: Vec2| crate::storey::upper_height(atlas, p.x, p.y);
-    let (mut at, mut normal, mut colour) = Faces::default();
+    let mut banks = std::collections::BTreeMap::new();
     let mut number = 0u32;
     for (i, &a) in line.iter().enumerate() {
         let b = line[(i + 1) % line.len()];
@@ -696,6 +696,16 @@ fn clods(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             if edge_off(p.x, p.y) < r {
                 continue;
             }
+            // Group nearby debris by the lip it came from. A stone
+            // thrown back from the edge breaks free with that edge.
+            let lip = q + away * hi;
+            let key = if moving {
+                (lip / 6.).floor().as_ivec2().to_array()
+            } else {
+                [0; 2]
+            };
+            let (_, (at, normal, colour)) =
+                banks.entry(key).or_insert_with(|| (lip, Faces::default()));
             let rgb = look::bowl::clod(back, h(5));
             let c = Vec3::new(p.x, height(p) - 0.2 * r, p.y);
             // A lump: a ragged foot, a shoulder turned from it, a crown off
@@ -739,15 +749,23 @@ fn clods(atlas: &Atlas, line: &[Vec2], seed: u32) -> Mesh {
             }
         }
     }
-    let n = at.len() as u32;
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
-    .with_inserted_indices(Indices::U32((0..n).collect()))
+    banks
+        .into_values()
+        .map(|(lip, (at, normal, colour))| {
+            let n = at.len() as u32;
+            (
+                lip,
+                Mesh::new(
+                    PrimitiveTopology::TriangleList,
+                    RenderAssetUsages::RENDER_WORLD,
+                )
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normal)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
+                .with_inserted_indices(Indices::U32((0..n).collect())),
+            )
+        })
+        .collect()
 }
 
 /// **Draw both drops**, `origin` the map's origin as the world sees it.
@@ -789,14 +807,17 @@ pub fn spawn(
     ));
     breakage::spawn(commands, meshes, materials, origin, scenery.clone());
     for (k, line) in outlines().iter().enumerate() {
-        let mut rim = commands.spawn((
-            Mesh3d(meshes.add(clods(atlas, line, 241 + k as u32 * 16))),
-            MeshMaterial3d(materials.paint.add(crate::paint::Paint::white())),
-            Transform::from_translation(-origin),
-            scenery.clone(),
-        ));
-        if k == 0 {
-            rim.insert(breakage::FreshRim);
+        let soil = materials.paint.add(crate::paint::Paint::white());
+        for (lip, mesh) in clods(atlas, line, 241 + k as u32 * 16, k == 0) {
+            let mut rim = commands.spawn((
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(soil.clone()),
+                Transform::from_translation(-origin),
+                scenery.clone(),
+            ));
+            if k == 0 {
+                rim.insert(breakage::FreshRim::Edge(lip));
+            }
         }
         let mut wall = commands.spawn((
             Mesh3d(meshes.add(drop_mesh(atlas, line, 221 + k as u32 * 16, k == 0))),
@@ -806,7 +827,7 @@ pub fn spawn(
             scenery.clone(),
         ));
         if k == 0 {
-            wall.insert(breakage::FreshRim);
+            wall.insert(breakage::FreshRim::Wall);
         }
     }
 }

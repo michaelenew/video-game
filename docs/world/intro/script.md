@@ -194,24 +194,37 @@ eyes.*
 
 *Maren looks at it for exactly as long as it takes to understand it.*
 
-> **MAREN**
-> Cut the lines. Cut them! Axes, cut us loose!
-
-*Hunters hack at line as thick as an arm. One parts. The other does not.*
-
 **Beat 6. It notices.** *It is not indifferent. Something has put iron in
 it. The back rolls toward the pain and the tail comes round and down, once,
 across the cart's line of travel. It does not hit the cart. It hits the
 ground in front of it, and the ground, hollow underneath from the thing's
-own tunnels, breaks. The remaining line, still fast, pulls the cart in
-after it. The bear of light, thrown up by Dace in the last second against
-the falling tail, is the last thing seen from the surface.*
+own tunnels, breaks.*
+
+> **MAREN**
+> Cut the lines. Cut them! Axes, cut us loose!
+
+*The near axe bites through a line as thick as an arm. The far hand checks
+her swing with the mast and a rider in the way. The far line pays out.
+It jerks tight and pulls the cart over the edge.*
+
+*The last runner clears the bank. Dace twists against his belt to face
+the engine still under strain. One swing of the hammer and the great
+paw comes down across the loaded pivot. The line flies free. Above the
+falling cart, the bear of light hangs for an instant and goes out.*
 
 *Black. Water. The sound of the waterfall.*
 
 *The pit, exactly the first frame of play today. Maren beside you, plainly
 dying. One order, the game's existing four lines, and her hand comes down
 with the notched token in it.*
+
+**Change for the recorded fight.** In the earlier draft Dace swung at
+the falling tail. By the time he can strike, it is over a hundred metres
+below him. Keep the desperate attempt. Show the last line part under his
+paw, after the cart has lost its footing. He can reach the iron from his
+lashing. Cutting it cannot stop a fall already in progress. The Bear has no
+protective power. Compare [the early and late cuts](../../context/first-hour/intro-scene.md)
+in the replay before changing the timing.
 
 **Why this shape.** They were good at their job and right about what they
 could see. The player gets to feel a hunt working, from the deck, before it

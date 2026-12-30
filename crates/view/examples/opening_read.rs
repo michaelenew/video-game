@@ -519,11 +519,21 @@ fn main() -> Result<(), String> {
         }
         for (k, iron) in w.cart.irons.iter().enumerate() {
             if iron.state == IronState::Cut && before.cart.irons[k].state != IronState::Cut {
-                // The anchor is inside the drum collision box. Sight the
-                // upper face from the axe insert, clear of its own solid.
-                let top = sim::cart_shape::DRUM_HIGH.add(Fx::ratio(1, 20));
-                let drum = w.cart.at(sim::cart_shape::DRUMS[k].add(V3::new(Fx::ZERO, top, Fx::ZERO)));
-                note(view(drum),format!("Harpoon line {} parts at the cart.", k+1));
+                // The Bear meets the pivot before the cart moves. Sight the
+                // top of the engine after the step, clear of its own solid.
+                if w.cart.sheared & (1 << k) != 0 {
+                    let seen = w.effects.iter().flatten().any(|e| {
+                        e.kind == EffectKind::Bear && e.bear_strikes() && view(e.pos) && view(e.home)
+                    });
+                    let top = w.cart.engine_high().add(Fx::ratio(1, 20));
+                    let engine = w.cart.at(sim::cart_shape::ENGINES[k].add(V3::new(Fx::ZERO, top, Fx::ZERO)));
+                    note(view(engine) && seen,
+                        format!("The Bear shears harpoon line {} at the engine.", k+1));
+                } else {
+                    let top = sim::cart_shape::DRUM_HIGH.add(Fx::ratio(1, 20));
+                    let drum = w.cart.at(sim::cart_shape::DRUMS[k].add(V3::new(Fx::ZERO, top, Fx::ZERO)));
+                    note(view(drum),format!("Harpoon line {} parts at the cart.", k+1));
+                }
             }
             if iron.state == IronState::Flying && before.cart.irons[k].state != IronState::Flying {
                 let n = iron.slot as usize;

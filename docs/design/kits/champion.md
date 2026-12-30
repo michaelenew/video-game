@@ -628,6 +628,13 @@ Standing, it comes down on the floor ahead of him; off the ground it follows
 the look, as the air hammer does, and he hangs through the wind-up. Its
 numbers are the `Bear,` knobs in the Oven and the `Bear` row of the move table.
 
+On a harpoon cart the same foreleg can shear a line at the engine pivot.
+It must pass through the attachment point while the iron is fast or taut.
+Check each side separately. A flying iron has no purchase. The cut releases
+the load and the crew can reload as after an axe cut. There is no shield or
+arrest of momentum. See [the recorded attempt](../../world/intro/script.md)
+and [the two-engine test](../../../crates/sim/tests/irons.rs).
+
 ## Aerials
 
 The three buttons again, and the three moves are what the air game is made of.

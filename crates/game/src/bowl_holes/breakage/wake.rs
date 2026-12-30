@@ -23,6 +23,8 @@ pub(super) struct Soil {
     pressed: u32,
     cut: f32,
     bank: f32,
+    drag: Vec2,
+    grain: f32,
     split: f32,
 }
 
@@ -88,6 +90,8 @@ impl Furrow {
                 }
                 let soil = self.cut.entry(key).or_insert_with(|| Soil {
                     y: y(site),
+                    grain: 0.65 * patches(site.x, site.y, 6., 864)
+                        + 0.35 * patches(site.x, site.y, 2.2, 317),
                     ..default()
                 });
                 if distance < radius {
@@ -245,22 +249,43 @@ impl Furrow {
             if self.last[i].is_some_and(|q| q.distance_squared(hit) < 0.35 * 0.35) {
                 continue;
             }
-            self.last[i] = Some(hit);
+            let previous = self.last[i].replace(hit).unwrap_or(hit);
             let width = p.girth.to_f32_for_render();
             let scale = (width / t::quarry_thick().to_f32_for_render()).clamp(0.15, 1.);
-            let r = width + 1.55 * scale;
-            self.work(hit, r, &ground, |soil, d| {
-                soil.cut = soil.cut.max(r - d.length());
-                soil.bank = soil.bank.max(scale);
+            let axis = crate::fx3(p.along).xz().normalize_or(Vec2::X);
+            let side = axis.perp();
+            // When a plate swings sideways it shoves turf ahead of it.
+            // Follow the contact point, including a rotating plate. A
+            // discontinuity between contacts must not draw across a gap.
+            let delta = hit.xz() - previous.xz();
+            let travel = if delta.length() <= width * 1.5 {
+                delta
+            } else {
+                Vec2::ZERO
+            };
+            let push = travel.dot(side).clamp(-1., 1.);
+            let radius = width + 0.95 * scale;
+            self.work(hit, radius * 1.45 + travel.length(), &ground, |soil, d| {
+                let along = (-d.dot(travel) / travel.length_squared().max(0.001)).clamp(0., 1.);
+                let offset = d + travel * along;
+                let shove = push * offset.dot(side) / radius;
+                let depth = radius * (0.53 + 0.75 * soil.grain + 0.11 * shove) - offset.length();
+                if depth <= soil.cut {
+                    return;
+                }
+                soil.cut = depth;
+                soil.bank = scale * (0.70 + 0.45 * shove).clamp(0.15, 1.);
+                soil.drag = travel.normalize_or(axis);
             });
             self.changed = w.frame;
-            let side = crate::fx3(p.along).cross(UP).normalize_or(Vec3::X);
+            let side = Vec3::new(side.x, 0., side.y);
             for sign in [-1., 1.] {
                 let h = |k| hash01(i as u32, w.frame, k);
                 let dir = side * sign;
-                let velocity = dir * (3. + h(4) * 4.)
-                    + UP * (4. + h(7) * 7.)
-                    + UP.cross(dir) * (h(8) * 4. - 2.);
+                let sweep = (0.82 + sign * push * 0.47).clamp(0.36, 1.3);
+                let velocity = dir * (2. + h(4) * 5.) * sweep
+                    + UP * (3. + h(7) * 7.) * sweep
+                    + UP.cross(dir) * (h(8) * 6. - 3.);
                 self.cast.push((
                     w.frame,
                     hit + dir * (0.72 * width),
@@ -278,17 +303,24 @@ impl Furrow {
             let p = point(key);
             let h = hash01(key.0 as u32, key.1 as u32, 53);
             let d = soil.cut;
-            let bank = (1. - (d - 0.84).abs()).max(0.);
+            // The old scar is traversable. Sell the throw with moving
+            // earth, leave a shallow scuff and torn sod at players' feet.
             let (height, tone) = if d > 0. {
-                let tone = if d < 0.65 && h > 0.42 {
+                let tear = soil.grain + 0.35 * (h - 0.5);
+                let edge = (1. - (d - 0.64).abs() / 0.74).max(0.);
+                let tone = if d < 0.35 && tear < 0.56 {
                     look::bowl::MEADOW
-                } else if d < 1.4 {
-                    ROOT
-                } else {
+                } else if edge > 0.52 && tear > 0.74 {
+                    shaded(ROOT, 0.75)
+                } else if d < 0.80 || tear < 0.42 {
+                    CUT[1]
+                } else if tear > 0.63 {
                     CUT[2]
+                } else {
+                    CUT[3]
                 };
                 (
-                    0.04 + soil.bank * (0.16 * h + bank * (0.45 + h * 0.93)),
+                    0.032 + soil.bank * (0.03 * h + edge * (0.03 + 0.1 * h)),
                     tone,
                 )
             } else if soil.crease > 0. {
@@ -302,7 +334,7 @@ impl Furrow {
                 (-0.15, look::bowl::MEADOW)
             };
             let (height, tone) = if soil.split > 0. {
-                let ridge = 0.08 + (1. - soil.split) * h * 0.52;
+                let ridge = 0.04 + (1. - soil.split) * h * 0.14;
                 (
                     height.max(ridge),
                     if soil.split > 0.36 { CUT[2] } else { ROOT },
@@ -331,6 +363,54 @@ impl Furrow {
                 };
                 for (p, _) in &mut v {
                     *p = pose.translation + pose.rotation * (*p - *centre);
+                }
+            }
+            let soil = &self.cut[&(x, z)];
+            if soil.bank > 0.25 && soil.cut > 0.12 {
+                // Peel short slivers along the plate's travel. Use the
+                // local tangent plane so they follow their shelf down.
+                let h = |salt| hash01(x as u32, z as u32, salt);
+                if h(13) < soil.bank * (0.5 + soil.grain) {
+                    let (a, b, c, d) = (v[0].0, v[1].0, v[2].0, v[3].0);
+                    let long = ((d - a) * soil.drag.x + (b - a) * soil.drag.y).normalize_or_zero();
+                    let up = (b - a).cross(d - a).normalize_or_zero();
+                    let across = up.cross(long);
+                    // The wet centre receives long parallel scrapes while
+                    // intact mats on the outside curl up and show roots.
+                    let scraped = soil.cut > 1.18 + 0.6 * h(71);
+                    let base = a.midpoint(c) - long * 0.26;
+                    let crest = if scraped {
+                        base + long * (0.85 + 0.85 * h(14)) + up * 0.045
+                    } else {
+                        base + long * (0.52 + 0.45 * h(14)) + up * (0.05 + 0.11 * h(22))
+                    };
+                    let width = across
+                        * if scraped {
+                            0.07 + 0.08 * h(18)
+                        } else {
+                            0.13 + 0.21 * h(18)
+                        };
+                    let cap = if scraped {
+                        CUT[2]
+                    } else if h(21) > 0.28 {
+                        look::bowl::MEADOW
+                    } else {
+                        ROOT
+                    };
+                    tris.tri(
+                        [base - width, crest - width, crest + width],
+                        [CUT[1], cap, cap],
+                    );
+                    tris.tri(
+                        [base - width, crest + width, base + width],
+                        [CUT[2], cap, CUT[1]],
+                    );
+                    if !scraped {
+                        tris.tri(
+                            [crest + width, crest - width, crest - up * 0.21],
+                            [CUT[1], ROOT, CUT[2]],
+                        );
+                    }
                 }
             }
             for idx in [[0, 1, 2], [0, 2, 3]] {

@@ -415,6 +415,49 @@ fn a_cut_line_is_gone_and_the_engine_loaded_again() {
 }
 
 #[test]
+fn the_bear_only_shears_the_line_under_its_foreleg() {
+    for side in [0, 1] {
+        for miss in [false, true] {
+            let mut w = anchored(2);
+            let at = shape::PIVOTS[side];
+            stand(&mut w, 1, V3::new(metres(-5), shape::DECK, cm(-90)));
+            stand(&mut w, 0, V3::new(cm(-130), shape::DECK, at.z));
+            let aim = Input::looking_at(0, if miss { 32768 } else { 0 }, 0);
+            w.advance([aim.travelling(Travel::ABILITY), Input::default()]);
+            for _ in 0..120 {
+                if w.effects
+                    .iter()
+                    .flatten()
+                    .any(|e| e.kind == sim::effects::EffectKind::Bear && e.bear_strikes())
+                {
+                    break;
+                }
+                assert!(w.cart.irons.iter().all(|i| i.state != IronState::Cut));
+                w.advance([aim, Input::default()]);
+            }
+            assert!(
+                w.effects
+                    .iter()
+                    .flatten()
+                    .any(|e| e.kind == sim::effects::EffectKind::Bear && e.bear_strikes())
+            );
+            assert_eq!(
+                w.cart.irons[side].state == IronState::Cut,
+                !miss,
+                "side {side} miss {miss}"
+            );
+            assert_ne!(w.cart.irons[1 - side].state, IronState::Cut);
+            assert_eq!(w.cart.sheared, if miss { 0 } else { 1 << side });
+            if !miss {
+                idle(&mut w, sim::tuning::cart_load_frames() as u32);
+                assert_eq!(w.cart.irons[side].state, IronState::Loose);
+                assert_eq!(w.cart.sheared, 0);
+            }
+        }
+    }
+}
+
+#[test]
 fn the_snap_throws_the_loose_and_never_the_lashed() {
     let mut w = anchored(2);
     stand(&mut w, 1, V3::new(metres(-5), shape::DECK, metres(1)));

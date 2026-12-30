@@ -698,8 +698,8 @@ impl Crew {
                 }
             }
         }
-        // Dace tries to cover the prow as the cart drops below the
-        // broken ground. His actual cast must start and find a floor.
+        // From his lashing Dace can still reach the far engine with
+        // the Bear. Aim along the deck towards its pivot.
         if w.heave.breach().is_some()
             && w.cart.lashed & (1 << DACE) != 0
             && w.cart.pos.y < Fx::ratio(crate::underfall::bowl::DATUM, 100).sub(Fx::from_int(8))

@@ -106,6 +106,8 @@ pub struct Cart {
     pub hauling: u8,
     /// A bit a seat: who is lashed to the mast.
     pub lashed: u8,
+    /// A bit per line cut at the engine rather than the drum, until reload.
+    pub sheared: u8,
     pub irons: [Iron; 2],
 }
 
@@ -360,7 +362,7 @@ impl Cart {
         put(self.turn.raw());
         put((self.pitch as u16 as u32 | (self.roll as u16 as u32) << 16) as i32);
         put((self.open as u32 | (self.opening as u32) << 16) as i32);
-        put(self.hauling as i32 | (self.lashed as i32) << 8);
+        put(self.hauling as i32 | (self.lashed as i32) << 8 | (self.sheared as i32) << 16);
         for i in &self.irons {
             put(i32::from_le_bytes([
                 i.state as u8,

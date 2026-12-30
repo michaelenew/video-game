@@ -174,6 +174,24 @@ fn cable(on: V3, end: V3, paid: Fx, suspended: Option<Span>) -> Option<(V3, Fx)>
 }
 
 impl Cart {
+    /// The line takes the load at the pivot, whichever way the engine
+    /// swings. A Bear stroke through that point shears the loaded line
+    /// just like a cut at the drum. Slack in flight is no such purchase.
+    pub(crate) fn shear_lines(&mut self, elbow: V3, paw: V3, radius: Fx) {
+        if !self.there {
+            return;
+        }
+        for (k, pivot) in shape::PIVOTS.into_iter().enumerate() {
+            if matches!(self.irons[k].state, IronState::Fast | IronState::Taut) {
+                let at = self.at(pivot);
+                if crate::math::segment_gap(elbow, paw, at, at) <= radius {
+                    cut(&mut self.irons[k]);
+                    self.sheared |= 1 << k;
+                }
+            }
+        }
+    }
+
     /// The pull of line `k` on the cart as the record stands, and nothing from
     /// a line that is not taut.
     pub fn line_pull(&self, k: usize) -> V3 {
@@ -763,6 +781,7 @@ impl World {
         let iron = &mut self.cart.irons[k];
         iron.clock = iron.clock.saturating_add(1);
         if i32::from(iron.clock) >= t::cart_load_frames() {
+            self.cart.sheared &= !(1 << k);
             *iron = Iron {
                 vel: local,
                 ..Iron::default()

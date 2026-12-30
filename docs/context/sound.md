@@ -112,7 +112,7 @@ do before the jolt? Which line gave? Which one still pulled? Listen without
 the picture, then watch without captions. Check the small choices in the
 pause before the next blow. Reject any new effect that masks the answer.
 
-- Compare the 4,088-tick bowl replay ending `faf038a038199802` with the
+- Compare the 4,088-tick bowl replay ending `41b33963e7b013d8` with the
   [unsecured control](../../crates/sim/examples/no_lash.rs), same camera.
   The Recruit's clasp at 1845 is missing in the control. On the turn at
   2471 the mast still takes the others' weight. Listen for a heel scraping
@@ -126,7 +126,9 @@ pause before the next blow. Reject any new effect that masks the answer.
 - [The Bear](../design/kits/champion.md) should read as a larger motion of
   the Champion's own hammer. Breath gathers during the real startup. The
   sweep fills its last seven ticks. At 4052 the weapon swings at the hands
-  and the air moves at the projected paw. Impacts on bodies remain separate.
+  and the air moves at the projected paw. The loaded line parts at the far
+  engine. Compare the sound to the axe cut at the near drum. Check
+  `a_bear_break_sounds_at_the_loaded_pivot_once`. Body impacts remain separate.
   In a miss or an airborne cast the paw must never announce a successful hit.
   Test with `bear_gathers_through_startup_and_exhales_at_the_paw_once`.
 
