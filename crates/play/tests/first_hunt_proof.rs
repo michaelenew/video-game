@@ -16,6 +16,12 @@ fn take_lifts_and_shows_the_plate_without_feeding_the_morph() {
     w.players[0].pos = w.harrow_plate().unwrap();
     let saw = session.run("obs");
     assert!(saw.contains("loose plate"), "{saw}");
+    let companion = session.run("morph");
+    assert!(
+        !companion.contains("hunger") && !companion.contains("grown"),
+        "{companion}"
+    );
+    assert!(!saw.contains("hunger") && !saw.contains("grown"), "{saw}");
     let took = session.run("take");
     assert!(took.contains("lift the quarry plate"), "{took}");
     assert_eq!(session.world().bred.first_hunt, FirstHunt::HarrowPlate);

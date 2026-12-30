@@ -1137,10 +1137,7 @@ impl Session {
         // The opening look is the game's: along the fighter's facing, level
         // (`Look::default` in the game's main.rs turns to nothing -- not to the
         // creature, which may be behind a rock or off to a side).
-        let facing = self.w.players[0].facing;
-        self.aim = (sim::math::atan2_turns(facing.z, facing.x).raw() & 0xFFFF) as u16;
-        self.pitch = 0;
-        self.want = (self.aim, 0);
+        self.face_arrival();
         self.max_hp = self
             .w
             .monsters
@@ -1407,11 +1404,27 @@ impl Session {
     // Time
     // ------------------------------------------------------------------
 
+    fn face_arrival(&mut self) {
+        let facing = if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {
+            self.teacher().sub(self.w.players[0].pos)
+        } else {
+            self.w.players[0].facing
+        };
+        self.aim = (sim::math::atan2_turns(facing.z, facing.x).raw() & 0xFFFF) as u16;
+        self.pitch = 0;
+        self.want = (self.aim, 0);
+    }
+
     /// **One frame**, wanting these buttons and this look. The want goes
     /// through the seat's [`Governor`] -- every input, whatever made it --
     /// and what it sends is what is recorded on the tape and fed the way the
     /// game feeds it. Returns what happened in it.
     pub(crate) fn frame(&mut self, want: Input) -> Vec<Ev> {
+        self.frame_with_word(want, None)
+    }
+
+    // The same recorded and governed frame for contextual native interactions.
+    fn frame_with_word(&mut self, want: Input, word: Option<sim::input::Travel>) -> Vec<Ev> {
         self.stepped += 1;
         let before = self.w.clone();
         if let Some(h) = self.hunter.as_mut() {
@@ -1421,7 +1434,9 @@ impl Session {
         let hp_before = self.w.players[0].health;
         self.want = (want.aim, want.pitch);
         let mut input = self.gov[0].step(&self.w.players[0], want);
-        input.travel = if (want.travel == sim::input::Travel::TAKE && self.w.near_proof(0))
+        input.travel = if let Some(word) = word {
+            word
+        } else if (want.travel == sim::input::Travel::TAKE && self.w.near_proof(0))
             || (want.travel == sim::input::Travel::BEFRIEND && self.w.can_befriend(0))
         {
             want.travel
@@ -1789,6 +1804,16 @@ impl Session {
         if self.chain.need_obs && self.started {
             out.push(self.observe());
         }
+        if self.started && (self.chain.need_obs || asked) {
+            if let Some(standing) = self.w.standing_course() {
+                out.push(format!(
+                    "{}: {} ({} left). `take` for next, `take previous` or `take again`.",
+                    standing.course.name, standing.course.line, standing.left
+                ));
+            } else if sim::targets::near_teacher(&self.w, 0) {
+                out.push("The teacher offers a practice course. Use `take` to try it.".into());
+            }
+        }
         if self.started && (self.chain.need_obs || asked) && self.w.near_proof(0) {
             out.push(if self.w.harrow_plate().is_some() {
                 "A loose plate lies at your feet. Use `take`.".into()
@@ -1938,6 +1963,28 @@ impl Session {
                     ),
                     _ => "The plate stays where it is.".into(),
                 }
+            }
+            "take"
+                if (args.is_empty() && sim::targets::near_teacher(&self.w, 0))
+                    || (self.w.standing_course().is_some()
+                        && matches!(args, [] | ["again"] | ["previous"])) =>
+            {
+                if let Err(e) = self.can_run() {
+                    return e;
+                }
+                use sim::input::{CourseWord, Travel};
+                let word = match args {
+                    ["again"] => CourseWord::Again,
+                    ["previous"] => CourseWord::Previous,
+                    _ => CourseWord::Next,
+                };
+                self.ran = 0;
+                let events = self.frame_with_word(
+                    Input::looking_at(0, self.want.0, self.want.1),
+                    Some(Travel::course(word)),
+                );
+                self.face_arrival();
+                self.timed(1, &events)
             }
             "take" if self.at_the_offer(args) => self.take_class(args),
             "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),

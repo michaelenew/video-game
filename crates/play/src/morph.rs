@@ -168,7 +168,7 @@ impl Session {
         }
         match cmd {
             "bag" => p.bag_text(&self.w),
-            "morph" if self.camp.is_some() => Self::companion(p).into(),
+            "morph" if self.w.progression_class(0) => Self::companion(p).into(),
             "morph" => p.morph_text(&self.w),
             _ => {
                 let mut walked = String::new();
@@ -345,7 +345,9 @@ impl Session {
             }
         }
         let Some((gap, name, at, piece)) = best else {
-            return no_part(args, far);
+            // An unqualified interaction is local. A remembered piece back at
+            // the wreck only matters when the player specifically names it.
+            return no_part(args, if args.is_empty() { None } else { far });
         };
         // A part goes in the morph's bag; a full bag leaves it where it lies
         // (the world's own rule), so going for it would be a walk to nothing.
@@ -467,7 +469,7 @@ impl Session {
         seen.sort_by(|a, b| a.0.total_cmp(&b.0));
         out.extend(seen.into_iter().map(|s| s.1));
         if free {
-            if self.camp.is_some() {
+            if self.w.progression_class(0) {
                 out.push('\n');
                 out.push_str(Self::companion(p));
                 if p.walker.greeting().is_none()

@@ -766,6 +766,20 @@ impl Session {
         v
     }
 
+    /// The captain stands beside the board, offset from the interaction
+    /// centre. Match game/src/camp/guidance.rs for the arrival sight line.
+    pub(crate) fn teacher(&self) -> V3 {
+        let t = sim::harrow::TEACHER;
+        let mut at = V3::new(
+            sim::arena::cm(t.x - 120),
+            Fx::from_int(12),
+            sim::arena::cm(t.z),
+        )
+        .sub(self.w.map_origin());
+        at.y = self.w.terrain().ground_under(at);
+        at
+    }
+
     /// Is this point on the screen now, and not behind anything?
     pub(crate) fn visible(&self, point: V3) -> bool {
         self.visible_at((self.aim, self.pitch), point)
@@ -1001,6 +1015,47 @@ impl Session {
         out.push_str(&self.sounds());
         out.push_str(&self.signs_text());
         out.push_str(&self.camp_text());
+        if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {
+            let teacher = self.teacher();
+            let me = self.w.players[0].pos;
+            let watch = self.w.harrow_witness();
+            let lift = |p: V3, height: f32| {
+                let far = (flat_gap(p, me) - 8.).clamp(0., 45.);
+                p.add(V3::new(Fx::ZERO, fx_m(height + 0.1 * far), Fx::ZERO))
+            };
+            use sim::breed::world::FirstHunt;
+            let phase = self.w.bred.first_hunt;
+            if matches!(phase, FirstHunt::HarrowLaid | FirstHunt::HarrowNotched)
+                && me.x > watch.x
+                && !sim::targets::near_teacher(&self.w, 0)
+                && self.visible(lift(teacher, 2.65))
+            {
+                let t = sim::harrow::TEACHER;
+                out.push_str(&format!(
+                    "\nTraining teacher by a glowing marker @{:.1},{:.1}",
+                    cm(t.x),
+                    cm(t.z)
+                ));
+            }
+            let near = flat_gap(watch, me);
+            if phase == FirstHunt::HarrowLaid
+                && near <= 4.
+                && self.w.players[0].vel.flat_len() <= Fx::ONE
+            {
+                out.push_str("\nYour hunter points over the rise. “Over the rise, grazing by the stream. Bring me a plate from the big one.”");
+            } else if phase == FirstHunt::HarrowLaid
+                && (4.0..26.0).contains(&near)
+                && me.x > watch.x
+                && self.visible(lift(watch, 2.65))
+            {
+                let t = sim::harrow::proof::WATCH;
+                out.push_str(&format!(
+                    "\nYour hunter by a glowing marker @{:.1},{:.1}",
+                    cm(t.x),
+                    cm(t.z)
+                ));
+            }
+        }
         out.push_str(&self.morph_text());
         if !self.picture {
             out.push_str(&self.ground_text());

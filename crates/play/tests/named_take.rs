@@ -40,3 +40,17 @@ fn a_named_piece_out_of_reach_takes_nothing() {
     assert!(said.contains("nothing taken"), "{said}");
     assert!(!gear.contains("jerkin"), "{said}\n{gear}");
 }
+
+#[test]
+fn a_bare_interaction_on_the_summit_ignores_the_remembered_wreck() {
+    let mut s = Session::new();
+    s.run("start underfall novice morph");
+    stand(&mut s, -34.7, 30.2);
+    let seen = s.run("look 0 -30; step 30; obs");
+    assert!(seen.contains("boiled jerkin"), "{seen}");
+    stand(&mut s, -49.7, 574.5);
+    let bare = s.run("take");
+    assert!(bare.starts_with("error nothing_near"), "{bare}");
+    let named = s.run("take jerkin");
+    assert!(named.starts_with("error out_of_reach"), "{named}");
+}

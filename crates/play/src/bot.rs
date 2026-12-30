@@ -261,7 +261,19 @@ impl Session {
             return Ok(Target {
                 label: format!("{:.0},{:.0}", nums[0], nums[1]),
                 at,
-                arrive: ARRIVE,
+                // Generic coordinate tolerance can stop just outside an
+                // interaction, especially with rounded screen coordinates.
+                arrive: if sim::underfall::is(self.w.arena)
+                    && sim::underfall::camp::hunter_at(at).is_some()
+                    || sim::harrow::is(self.w.arena) && {
+                        let t = sim::harrow::TEACHER;
+                        (nums[0] * 100. - t.x as f32).abs() <= t.radius as f32
+                            && (nums[1] * 100. - t.z as f32).abs() <= t.radius as f32
+                    } {
+                    1.25
+                } else {
+                    ARRIVE
+                },
                 ent: None,
                 top: climbing.then(|| m(ground.add(o.y))),
                 plain: true,

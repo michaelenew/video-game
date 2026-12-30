@@ -364,7 +364,29 @@ impl Session {
                 class.name()
             ),
             Some(Pressed::Taking(_)) => {
-                let (evs, ran) = self.raw(0, 1, false, None);
+                let before = self.w.clone();
+                let (mut evs, mut ran) = self.raw(0, 1, false, None);
+                // The choice and the road to Harrowgate are separate tape words.
+                // Only an accepted advancement can send the second one.
+                if let Some(word) = camp::after_choice(&before, &self.w) {
+                    evs.extend(self.frame_with_word(
+                        sim::Input::looking_at(0, self.want.0, self.want.1),
+                        Some(word),
+                    ));
+                    ran += 1;
+                    if sim::harrow::is(self.w.arena) {
+                        // Map coordinates and creature slots are local to a place.
+                        self.mem = Default::default();
+                        self.last_seen.clear();
+                        self.heard.clear();
+                        self.bot_spent.clear();
+                        self.bot_swim = None;
+                        self.bot_across = None;
+                        self.hunter = self.fresh_hunter();
+                        self.face_arrival();
+                        evs.push(ev(ran, "You travel with the hunters to Harrowgate.".into()));
+                    }
+                }
                 if evs.is_empty() {
                     return err("not_taken", "nothing happened", "`take` again");
                 }

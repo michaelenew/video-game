@@ -8,6 +8,24 @@ Run: `./scripts/play.sh [--log s.txt] [--shots dir] [--sight scene|picture|both|
 Also `--start`, `--hands`, `--lure-log` (`src/main.rs`). The full command list is `HELP` in `src/lib.rs`.
 `GATE_PLAY=1` forces its tests in the gate; whoever merges runs `./scripts/test-all.py -p play`.
 
+## Playing through advancement
+
+In the Underfall, walk to a visible hunter's coordinates and `take` twice.
+The first press asks. The second records the class change and, only on
+acceptance, the next frame records the native Harrowgate travel word. Check the
+road arrival and the new class in [step_up.rs](../../../crates/play/tests/step_up.rs).
+A class change on the summit alone is an incomplete journey. After arrival,
+look for the teacher. Beside the teacher, `take` starts training. In a course
+`take` advances, `take again` retries, and `take previous` from the first lesson
+returns to camp. The optional companion keeps its Story presentation.
+
+A bare `take` should never send a player back across the map for old gear.
+Only name a far item in response to an explicit search. Distinguish the
+Harrowgate proof plate, actual loose trophies and ordinary kills. A generated
+Underfall kill has no harvest interaction in the simulation. Record the desire
+to harvest as player feedback and check for real drops before diagnosing a
+missing prompt.
+
 ## Source (`src/`)
 
 | File | Lines | What it holds |

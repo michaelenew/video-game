@@ -24,7 +24,7 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
     let past = s.run("go -44.4 587.1 30s");
     // The view first: he hails after the breath, or when walked up to.
     let rested = s.run("step 200");
-    let walked = s.run("go -65.2 583.4 30s");
+    let walked = s.run("go -63 582 30s");
     let seen = format!("{past}\n{rested}\n{walked}\n{}", s.run("obs"));
     assert!(seen.contains("Where's the rest of your column?"), "{seen}");
     assert!(seen.contains("before the Elementalist"), "{seen}");
@@ -35,7 +35,22 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
     let yes = s.run("take");
     assert!(yes.contains("you are the Elementalist now"), "{yes}");
     assert!(yes.contains("We move before dark."), "{yes}");
+    assert!(yes.contains("Harrowgate"), "{yes}");
+    assert!(s.world().harrow_hunt_laid());
+    assert!(s.world().standing_course().is_none());
     let kit = s.run("kit");
     assert!(kit.contains("Elementalist"), "{kit}");
     assert!(!kit.contains("Novice"), "{kit}");
+    let sight = s.run("obs");
+    assert!(sight.contains("Training teacher"), "{sight}");
+    let walk = s.run("go -27.5 -8.5 30s");
+    let obs = s.run("obs");
+    assert!(obs.contains("offers a practice course"), "{walk}\n{obs}");
+    let lesson = s.run("take");
+    assert!(s.world().standing_course().is_some(), "{lesson}");
+    s.run("take again");
+    assert!(s.world().standing_course().is_some());
+    s.run("take previous");
+    assert!(s.world().standing_course().is_none());
+    assert!(s.world().harrow_hunt_laid());
 }
