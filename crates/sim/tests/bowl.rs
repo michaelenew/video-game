@@ -606,3 +606,51 @@ fn the_buried_boughs_reach_daylight_clear_of_the_hunt() {
         }
     }
 }
+
+#[test]
+fn the_back_can_stop_partway_through_the_copse() {
+    use sim::heave::{BODY_LINE, Heave, length};
+    let mut back = Heave::begin(BODY_LINE, 0);
+    assert_eq!(back.trees(), bowl::COPSE.len());
+    let mut count = 0;
+    for (k, tree) in bowl::COPSE.iter().enumerate() {
+        let p = m((tree.x, tree.z));
+        let r = tree.thick as f64 / 100.;
+        assert!(!inside(p, &line(&bowl::NEW_HOLE)));
+        for c in bowl::CROSSINGS {
+            assert!(dist(p, m(c)) > r + 8., "{k} on a crossing");
+        }
+        assert!(back.tree(k, 0).unwrap().standing());
+    }
+    // No timer on a shot. Passing the first stand only, then waiting,
+    // must not put the trees further round the bend on the ground.
+    back.advance(1, Some(q(260.)));
+    let mut stopped = back;
+    for k in 0..back.trees() {
+        let tr = stopped.tree(k, 400).unwrap();
+        if tr.foot.z > q(50.) {
+            assert!(tr.standing());
+        }
+        count += usize::from(tr.lying());
+    }
+    assert!(count >= 2, "{count} trees down beside the breach");
+    stopped.advance(400, Some(q(260.)));
+    back.advance(400, Some(length(BODY_LINE)));
+    let mut more = 0;
+    for k in 0..back.trees() {
+        let live = back.tree(k, 800).unwrap();
+        let held = stopped.tree(k, 800).unwrap();
+        more += usize::from(live.lying() && held.standing());
+        if live.lying() {
+            let segment = [live.foot, live.tip].map(|v| (f(v.x), f(v.z)));
+            for c in bowl::CROSSINGS {
+                assert!(
+                    to_line(m(c), &segment) > f(live.thick) + 8.,
+                    "log {k} at {c:?}"
+                );
+            }
+        }
+    }
+    println!("{count} trunks down on the first bank, {more} round the bend");
+    assert!(more >= 3);
+}

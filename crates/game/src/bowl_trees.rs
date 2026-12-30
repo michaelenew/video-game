@@ -5,13 +5,15 @@
 //! same near and far hand-over (`crate::growth`).
 //!
 //! The table's trees are the simulation's: their trunks are what a body meets.
-//! Everything else here is drawn only, and stands where nobody can go.
+//! The copse moves with the back's plates. Reeds, bushes and remote
+//! ridge trees add cover and distance without blocking a path.
 
 use bevy::prelude::*;
 use sim::atlas::Atlas;
 use sim::underfall::bowl;
 use sim::underfall::growth::{Kind, Plant};
 
+use crate::country::Country;
 use crate::shapes::hash01;
 
 /// How many of the table's first trees stand in the groves.
@@ -96,16 +98,86 @@ pub fn table(atlas: &Atlas) -> Vec<Plant> {
             1702 + i as u32,
         ));
     }
-    // The groves' floor: bushes, thick enough to be walked among.
-    for (g, &(x, z, r)) in bowl::GROVES.iter().enumerate() {
-        let (mid, r) = (Vec2::new(x as f32, z as f32) / 100.0, r as f32 / 100.0);
-        for i in 0..(r * r * 0.06) as u32 {
-            let h = |salt| hash01(g as u32, i, salt);
+    // Under the actual crowns. Seeds catch behind a trunk and on the
+    // sheltered side of a bank. Gaps between stands stay open.
+    let wind = Vec2::from(look::cover::WIND_DIR);
+    let sun = Vec3::from(look::skies::BOWL_SUN).normalize();
+    for (k, &(x, z, high, thick)) in bowl::TREES.iter().enumerate() {
+        let foot = Vec2::new(x as f32, z as f32) * 0.01;
+        for i in 0..5 {
+            let h = |salt| hash01(k as u32, i, salt);
             let turn = h(132) * std::f32::consts::TAU;
-            let at = mid + Vec2::new(turn.cos(), turn.sin()) * r * 1.1 * h(133).sqrt();
-            let at = Vec3::new(at.x, height(atlas, at.x, at.y), at.y);
-            let (size, tall) = (0.4 + 0.8 * h(134), 0.5 + 1.1 * h(135));
-            out.push(plant(Kind::Bush, at, size, tall, 0, g as u32 * 4001 + i));
+            let drift = (Vec2::from_angle(turn) + 0.48 * wind).normalize_or(wind);
+            let distance = 0.01 * thick as f32 + 0.75 + high as f32 * 0.004 * h(133);
+            let at = foot + drift * distance;
+            if crate::bowl_ground::trail_off(at.x, at.y) < look::bowl::TRAIL_HALF + 0.9
+                || crate::bowl_holes::edge_off(at.x, at.y) < 2.0
+                || Country::Bowl.water(atlas, at.x, at.y).is_some()
+            {
+                continue;
+            }
+            let (n, slope) = normal(atlas, at.x, at.y);
+            let lee = (n.xz().dot(wind) + drift.dot(wind)) * 0.5;
+            if slope > 0.68 || h(136) > 0.68 + 0.35 * lee - 0.25 * n.dot(sun) {
+                continue;
+            }
+            let size = (0.4 + 0.84 * h(134)) * (1. - 0.5 * slope);
+            let rich = crate::land::patches(at.x, at.y, 14., 174);
+            let tall = size * (0.65 + rich + 0.3 * h(135));
+            let base = Vec3::new(at.x, height(atlas, at.x, at.y) - size * slope * 0.4, at.y);
+            let kind = if rich < 0.28 { Kind::Sedge } else { Kind::Bush };
+            out.push(plant(
+                kind,
+                base,
+                size,
+                tall,
+                u8::from(lee > 0.34),
+                k as u32 * 5 + i,
+            ));
+        }
+    }
+    // Stands of reeds in the shallows. Probe the real water over the bed,
+    // from the table's margin outwards. Keep the fords open.
+    for (reach, (line, depth)) in crate::river::tables().0.into_iter().enumerate() {
+        if depth < bowl::DEPTH {
+            continue;
+        }
+        for (j, pair) in line.windows(2).enumerate() {
+            let [(x, z, _, half), (u, v, _, end)] = [pair[0], pair[1]];
+            let a = Vec2::new(x as f32, z as f32) * 0.01;
+            let b = Vec2::new(u as f32, v as f32) * 0.01;
+            let across = (b - a).normalize_or_zero().perp();
+            for i in 0..(a.distance(b) * 2.0) as u32 {
+                let seed = (reach * 10000 + j * 1000) as u32 + i;
+                let h = |salt| hash01(seed, 175, salt);
+                let t = (i as f32 + h(1)) / (a.distance(b) * 2.);
+                let r = (half as f32 + (end - half) as f32 * t) * 0.01;
+                let dir = if i % 2 == 0 { across } else { -across };
+                let edge = a.lerp(b, t) + dir * r;
+                let stand = crate::land::patches(edge.x, edge.y, 12., 182);
+                if stand < 0.48 || !(0.08..=0.92).contains(&t) {
+                    continue;
+                }
+                for step in 0..10 {
+                    let p = edge + dir * (0.40 * step as f32 + 0.35 * h(2));
+                    let Some(w) = Country::Bowl.water(atlas, p.x, p.y) else {
+                        break;
+                    };
+                    let y = height(atlas, p.x, p.y);
+                    let depth = w.to_f32_for_render() - y;
+                    if (0.03..0.52).contains(&depth) && normal(atlas, p.x, p.y).1 < 0.7 {
+                        out.push(plant(
+                            Kind::Reed,
+                            Vec3::new(p.x, y, p.y),
+                            0.4 + h(3) * 0.44,
+                            0.6 + stand + h(4) * 0.7,
+                            0,
+                            seed,
+                        ));
+                        break;
+                    }
+                }
+            }
         }
     }
     out.extend(rim(atlas));
@@ -265,4 +337,90 @@ pub fn rim(atlas: &Atlas) -> Vec<Plant> {
         }
     }
     out
+}
+
+/// Upper trees have their own root on the map. The lower-land broken
+/// ground stream can be absent or following a different line below them.
+#[derive(Component)]
+struct Copse(usize);
+
+fn copse(
+    mut commands: Commands,
+    sim: Res<crate::Sim>,
+    stream: Res<crate::stream::Stream>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut paints: ResMut<Assets<crate::paint::Paint>>,
+    mut trees: Query<(&Copse, &mut Transform)>,
+    mut owner: Local<Option<(Entity, bool, bool)>>,
+) {
+    let w = &sim.cur;
+    let Some(root) = stream.root().filter(|_| w.arena == sim::underfall::START) else {
+        *owner = None;
+        return;
+    };
+    let live = w.heave.line == sim::heave::BODY_LINE;
+    let state = Some((root, live, w.roof_intact()));
+    // Neither the standing nor the fallen grove moves while the only
+    // disturbance is down in the pit.
+    if !live && *owner == state {
+        return;
+    }
+    let atlas = sim::atlas::underfall();
+    let pose = |k| {
+        let ends = |world: &sim::World| {
+            let tr = world.copse_tree(k)?;
+            let place = |p| {
+                let mut v = crate::fx3(p);
+                v.y += height(atlas, v.x, v.z);
+                v
+            };
+            Some((place(tr.foot), place(tr.tip)))
+        };
+        let (foot, tip) = ends(w)?;
+        let (a, b) = ends(&sim.prev).unwrap_or((foot, tip));
+        let alpha = sim.clock.alpha();
+        let p = a.lerp(foot, alpha);
+        let axis = b.lerp(tip, alpha) - p;
+        Some(
+            Transform::from_translation(p)
+                .with_rotation(Quat::from_rotation_arc(Vec3::Y, axis.normalize_or(Vec3::Y))),
+        )
+    };
+    let resident = owner.is_some_and(|(entity, ..)| entity == root);
+    *owner = state;
+    if resident {
+        for (&Copse(k), mut at) in &mut trees {
+            if let Some(next) = pose(k) {
+                *at = next;
+            }
+        }
+        return;
+    }
+    let palette = look::palette::Palette::under(&look::skies::bowl().resolved());
+    let paint = paints.add(crate::paint::Paint::white());
+    for (k, tr) in bowl::COPSE.iter().enumerate() {
+        let Some(place) = pose(k) else { continue };
+        let base = Vec3::new(tr.x as f32, 0., tr.z as f32) / 100.;
+        let p = plant(
+            Kind::Tree,
+            base,
+            tr.thick as f32 / 100.,
+            tr.high as f32 / 100.,
+            u8::from(k % 4 == 1),
+            3001 + k as u32,
+        );
+        let mut kit = crate::forms::Kit::new();
+        crate::forms::growth::trees::bowl_tree(&mut kit, base, &p, &palette, true);
+        commands.spawn((
+            ChildOf(root),
+            Copse(k),
+            Mesh3d(meshes.add(kit.build())),
+            MeshMaterial3d(paint.clone()),
+            place,
+        ));
+    }
+}
+
+pub(super) fn install(app: &mut App) {
+    app.add_systems(Update, copse.after(crate::stream::stream));
 }

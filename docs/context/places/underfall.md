@@ -75,3 +75,24 @@ on the approach can crop out the entire crown and expose a flat cap if the
 limbs disappear at distance. Check `giant_keeps_the_fork_in_the_distance`
 in [the tree forms](../../../crates/game/src/forms/growth/trees.rs) and the
 opening road view. For the two holes see [ground break](../first-hour/ground-break.md).
+
+### Read the valley from the road, the breach and the climb
+
+The river enters from the north and spills into the old fall. Keep both fords
+and the wet shelf. South of the fall the cart follows **dry** flood deposits.
+A broad root saddle buried the approach to the shelf in a relief study.
+Overlapping banks leave room to see the great fork and choose a crossing
+([level design](../../design/level-design.md) L1–4, L9–10).
+
+* Shape the land in [BANKS](../../../crates/sim/src/underfall/bowl.rs).
+  Check the banks in grey without props from the cart, then with the trees
+  and mist from the player's height. Keep the animal ground clear, the lure
+  legible against quiet turf and the southern spurs behind the breach.
+  [Bowl ground](../../../crates/game/src/bowl_ground.rs) carries the old
+  gravel bars and shade. Reeds need actual water under them.
+* Keep fixed trunks in TREES and roots on the rising back in COPSE. The
+  [moving plates](../../../crates/sim/src/heave/scenery.rs) decide which
+  trunks strike and become logs. Never leave a fixed copy in their place.
+  Ordinary play inherits the settled grove. Exercise a stopped and a full
+  pass in [the bowl tests](../../../crates/sim/tests/bowl.rs), then watch
+  the same groups fall in the hunt and find them again from the climb.

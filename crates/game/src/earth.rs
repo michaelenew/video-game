@@ -38,6 +38,7 @@ pub struct EarthPlugin;
 
 impl Plugin for EarthPlugin {
     fn build(&self, app: &mut App) {
+        crate::bowl_trees::install(app);
         app.init_resource::<Earth>()
             .add_systems(Update, draw.after(crate::stream::stream));
     }

@@ -521,10 +521,14 @@ impl Heave {
     }
 
     fn trunk(&self, tr: &Stands, now: u32) -> Trunk {
-        let lift = |x: i64, z: i64| self.lift(now, fx(x), fx(z)).raw() as i64;
         let age = tr
             .falls
             .and_then(|(s, after, way)| self.gone(s, after, now).map(|a| (a, way)));
+        self.pose(tr, now, age)
+    }
+
+    fn pose(&self, tr: &Stands, now: u32, age: Option<(i64, (i64, i64))>) -> Trunk {
+        let lift = |x: i64, z: i64| self.lift(now, fx(x), fx(z)).raw() as i64;
         let foot_y = lift(tr.x, tr.z);
         let mut out = Trunk {
             foot: V3::new(fx(tr.x), fx(foot_y), fx(tr.z)),
@@ -670,6 +674,66 @@ type Seats = ([(i64, i64); MAX_PLAYERS], usize);
 type Want = (i64, u16, bool);
 
 impl World {
+    /// A tree rooted on the back's line. Before it moves, show and collide
+    /// with the standing tree. Ordinary play starts after the fall, so use
+    /// the same direction of fall on settled ground there. A live back can
+    /// stop short and leave any number of them standing.
+    pub fn copse_tree(&self, k: usize) -> Option<Trunk> {
+        if self.arena != crate::underfall::START {
+            return None;
+        }
+        if self.heave.line == super::BODY_LINE {
+            return self.heave.tree(k, self.frame);
+        }
+        with(super::BODY_LINE, |tb| {
+            let tr = tb.tree[..tb.trees].get(k)?;
+            let fallen = tr
+                .falls
+                .filter(|_| !self.roof_intact())
+                .map(|(_, _, way)| (i32::MAX as i64, way));
+            Some(Heave::NONE.pose(tr, self.frame, fallen))
+        })
+    }
+
+    // The active line already supplies these solids through wanted().
+    // Outside the encounter there may be a different heave below them.
+    fn resting_copse(&self, ground: &mut Terrain) {
+        if self.arena != crate::underfall::START || self.heave.line == super::BODY_LINE {
+            return;
+        }
+        let o = ground.origin();
+        let above = |p: &crate::state::Player| p.pos.y.add(o.y) > Fx::from_int(150);
+        if !self.players.iter().any(above) {
+            return;
+        }
+        for (k, tree) in crate::underfall::bowl::COPSE.iter().enumerate() {
+            let reach = NEAR + cm(tree.high);
+            if !self.players.iter().enumerate().any(|(i, p)| {
+                self.is_present(i)
+                    && p.health > 0
+                    && above(p)
+                    && (p.pos.x.add(o.x).raw() as i64 - cm(tree.x)).abs() < reach
+                    && (p.pos.z.add(o.z).raw() as i64 - cm(tree.z)).abs() < reach
+            }) {
+                continue;
+            }
+            let Some(tr) = self.copse_tree(k) else {
+                continue;
+            };
+            let up = |p: V3| V3::new(p.x, Fx::from_int(500), p.z).sub(o);
+            if tr.standing() {
+                let y = ground.still_at(up(tr.foot));
+                ground.raise(standing(&tr, o, y));
+            } else {
+                for i in 0..LOG_PIECES {
+                    let p = tr.piece(i, &Heave::NONE, self.frame);
+                    let y = ground.still_at(up(p.middle));
+                    ground.raise(log_piece(&p, tr.way, o, y));
+                }
+            }
+        }
+    }
+
     /// The living fighters' places on the map.
     fn earth_seats(&self) -> Seats {
         let o = self.map_origin();
@@ -738,6 +802,7 @@ impl World {
     /// everything else: nearest first, as many as there is room for. Returns
     /// how far off the nearest left out was, squared, if any was.
     pub(crate) fn raise_scenery(&self, ground: &mut Terrain, now: u32) -> Option<i64> {
+        self.resting_copse(ground);
         if self.heave.line == 0 || self.heave.pit_quiet() {
             return None;
         }
@@ -804,7 +869,7 @@ impl World {
         out: &mut [Solid; LOG_PIECES],
     ) -> u8 {
         let o = ground.origin();
-        let up = |at: V3| still(ground, at.x.sub(o.x), at.z.sub(o.z));
+        let up = |at: V3| still(ground, at.x.sub(o.x), at.z.sub(o.z), tree);
         if !tree {
             let Some(l) = self.heave.clod(k as usize, now) else {
                 return 0;
@@ -867,7 +932,7 @@ impl World {
                 push: t::heave_clod_push(),
                 way: V3::new(l.vel.x, Fx::ZERO, l.vel.z).normalized(),
             };
-            self.strike_with_scenery(shape(l), self.heave.clod(k, was).map(shape), blow);
+            self.strike_with_scenery(shape(l), self.heave.clod(k, was).map(shape), blow, false);
         }
         for k in 0..self.heave.trees() {
             if !self.heave.falling(k, now) {
@@ -887,18 +952,18 @@ impl World {
                 push: t::heave_tree_push(),
                 way: tr.way,
             };
-            self.strike_with_scenery(shape(tr), self.heave.tree(k, was).map(shape), blow);
+            self.strike_with_scenery(shape(tr), self.heave.tree(k, was).map(shape), blow, true);
         }
     }
 
-    fn strike_with_scenery(&mut self, now: Met, was: Option<Met>, b: Blow) {
+    fn strike_with_scenery(&mut self, now: Met, was: Option<Met>, b: Blow, tree: bool) {
         let o = self.map_origin();
         let here = self.terrain_without_scenery();
         // Into the place's coordinates, heights and all.
         let placed = |m: Met| {
             let at = |p: V3| {
                 let (x, z) = (p.x.sub(o.x), p.z.sub(o.z));
-                V3::new(x, p.y.add(still(&here, x, z)), z)
+                V3::new(x, p.y.add(still(&here, x, z, tree)), z)
             };
             Met {
                 a: at(m.a),
@@ -1017,7 +1082,11 @@ struct Blow {
 
 /// The still ground's height under a point of the place's: the floor less
 /// what the plate there has risen.
-fn still(ground: &Terrain, x: Fx, z: Fx) -> Fx {
+fn still(ground: &Terrain, x: Fx, z: Fx, tree: bool) -> Fx {
+    // The copse is rooted on the upper land. Clods use the lower land stream.
+    if tree && ground.heave.upper() {
+        return ground.still_at(V3::new(x, Fx::from_int(500).sub(ground.origin().y), z));
+    }
     let at = crate::atlas::lower_land(x, z);
     let o = ground.origin();
     ground

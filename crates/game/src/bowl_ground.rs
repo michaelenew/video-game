@@ -183,11 +183,54 @@ fn within(x: f32, z: f32, xs: [f32; 2], zs: [f32; 2]) -> f32 {
     side(x, xs) * side(z, zs)
 }
 
-/// **The plain's barest stretches**, 0 to 1: the north from the new hole and
-/// the flat west half, given more colour, taller grass and more flowers than
-/// the rest.
+/// The old channel bends west around the animal ground and splits on
+/// the fan above the breach. These are dry deposits. Only the river's
+/// water table can give wet ground.
+fn wash(x: f32, z: f32) -> f32 {
+    if !(-255.0..85.0).contains(&x) || !(-50.0..510.0).contains(&z) {
+        return 0.;
+    }
+    let west = -174. + 0.0022 * (z - 193.).powi(2);
+    let bend = x - west;
+    let branch = bend + 58. - 0.0018 * (z - 225.).powi(2);
+    let silt = (1. - bend.abs() / 26.).max(1. - branch.abs() / 15.);
+    silt.clamp(0., 1.) * within(x, z, [-225., 52.], [-15., 476.])
+}
+
+/// Tall grass and seed heads follow the margins of the dry gravel.
 pub(crate) fn bare(x: f32, z: f32) -> f32 {
-    within(x, z, [-130.0, 80.0], [110.0, 330.0]).max(within(x, z, [-330.0, -60.0], [100.0, 480.0]))
+    (1. - (wash(x, z) - 0.38).abs() * 2.8).max(0.)
+}
+
+/// Cache the local crowns once. Ground tint follows the actual trees and
+/// leaves light between stands, including when seen from across the bowl.
+fn shade(x: f32, z: f32) -> f32 {
+    type Crown = (Vec2, f32);
+    const SIDE: usize = 96;
+    const STEP: f32 = 16.;
+    fn cell(v: f32) -> usize {
+        ((v / STEP + 40.) as usize).min(SIDE - 1)
+    }
+    static CELLS: std::sync::OnceLock<Vec<Vec<Crown>>> = std::sync::OnceLock::new();
+    let cells = CELLS.get_or_init(|| {
+        let mut cells = vec![Vec::new(); SIDE * SIDE];
+        for &(x, z, h, _) in &bowl::TREES {
+            let p = Vec2::new(x as f32, z as f32) * 0.01;
+            let radius = h as f32 * 0.006;
+            for j in cell(p.y - radius)..=cell(p.y + radius) {
+                for i in cell(p.x - radius)..=cell(p.x + radius) {
+                    cells[j * SIDE + i].push((p, 1. / radius.powi(2)));
+                }
+            }
+        }
+        cells
+    });
+    let at = Vec2::new(x, z);
+    cells[cell(z) * SIDE + cell(x)]
+        .iter()
+        .map(|&(p, r)| (1. - p.distance_squared(at) * r).max(0.))
+        .sum::<f32>()
+        .min(1.)
 }
 
 /// **The walls cut further**, 0 to 1: ravines and spurs round the whole ring,
@@ -227,16 +270,18 @@ pub(crate) fn kind(x: f32, z: f32, slope: f32, lie: Lie) -> look::bowl::Kind {
         tuft: noise(x, z, 0.7, 107),
         stone: if trail < 4.0 { stone(x, z) } else { 0.0 },
     });
-    // Drifts of other greens and of straw through the bare stretches.
-    if kind != look::bowl::Kind::Meadow || bare(x, z) < 0.3 + 0.4 * noise(x, z, 6.0, 137) {
+    use look::bowl::Kind;
+    if !matches!(kind, Kind::Meadow | Kind::Straw | Kind::Clover) {
         return kind;
     }
-    if noise(wx, wz, 17.0, 131) > 0.60 {
-        look::bowl::Kind::Clover
-    } else if noise(wx, wz, 26.0, 133) > 0.63 {
-        look::bowl::Kind::Straw
-    } else if noise(wx, wz, 12.0, 135) > 0.66 {
-        look::bowl::Kind::Lush
+    let bar = wash(wx, wz);
+    let pocket = noise(wx, wz, 19., 131);
+    if bar > 0.55 && slope < 0.23 && pocket + 0.48 * bar > 0.93 {
+        Kind::Gravel
+    } else if bar > 0.63 && pocket > 0.24 {
+        Kind::Straw
+    } else if lie.under > 1.5 && slope < 0.24 && pocket > 0.32 {
+        Kind::Lush
     } else {
         kind
     }
@@ -553,7 +598,16 @@ pub fn facet(
             let soak = country.soak(x, z);
             let rock = what == look::bowl::Kind::Rock;
             let rgb = look::bowl::soaked(rgb, if rock { 0.55 * soak } else { soak });
-            let c = look::tint::linear(rgb);
+            let mut c = look::tint::linear(rgb);
+            if country == Country::Bowl && !rock && !lie_at(centre).wet() {
+                // Soft leaf litter underneath the canopy, cool shadow at
+                // the feet of banks facing away from the sun. Keep the sunlit turf.
+                let cover = shade(x, z);
+                let lee = (-lean.xz().dot(sun.xz()) * 2.).clamp(0., 1.);
+                c[0] *= 1. - 0.50 * cover - 0.18 * lee;
+                c[1] *= 1. - 0.41 * cover - 0.12 * lee;
+                c[2] *= 1. - 0.31 * cover - 0.04 * lee;
+            }
             for v in q {
                 out_p.push(v.to_array());
                 out_n.push(n[0]);
