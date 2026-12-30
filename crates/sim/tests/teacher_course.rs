@@ -195,15 +195,15 @@ fn the_loose_plate_carried_plate_and_notch_survive_reloading_in_order() {
         "existing fresh saves have no suffix"
     );
     assert!(Start::parse(&format!("{original}.unknown")).is_err());
-    assert!(!Camp::record_hunt(&mut saved, &w));
+    assert_eq!(Camp::record(&mut saved, &w, &[]), Some(false));
     for (state, label) in [
         (HarrowWon, ".won"),
         (HarrowPlate, ".plate"),
         (HarrowNotched, ".notched"),
     ] {
         w.bred.first_hunt = state;
-        assert!(Camp::record_hunt(&mut saved, &w));
-        assert!(!Camp::record_hunt(&mut saved, &w));
+        assert_eq!(Camp::record(&mut saved, &w, &[]), Some(true));
+        assert_eq!(Camp::record(&mut saved, &w, &[]), Some(false));
         assert_eq!(saved.to_line(), format!("{original}{label}"));
         saved = Start::parse(&saved.to_line()).unwrap();
         let mut back = saved.world();
@@ -220,10 +220,10 @@ fn the_loose_plate_carried_plate_and_notch_survive_reloading_in_order() {
         let played = tape.play(&mut Unfed, |_, _, _| {}).unwrap();
         assert_eq!(tape.matched(&played), Some(true));
         assert_eq!(played.bred.first_hunt, state);
-        assert!(!Camp::record_hunt(
-            &mut saved,
-            &Start::parse(&original).unwrap().world()
-        ));
+        assert_eq!(
+            Camp::record(&mut saved, &Start::parse(&original).unwrap().world(), &[]),
+            None
+        );
     }
 }
 
@@ -277,4 +277,143 @@ fn the_recruit_may_leave_alone_or_reach_for_the_unformed_morph() {
         assert_eq!(back.morphs[0].has, mode != 0);
         assert_eq!(back.morphs[0].morph, w.morphs[0].morph);
     }
+}
+
+#[test]
+fn the_recipe_and_remaining_parts_survive_separate_rests_between_hunt_milestones() {
+    use sim::{
+        breed::world::FirstHunt::*,
+        morph_seat::WRECK,
+        replay::{Camp, Scene, Tape, Unfed},
+    };
+    let mut w = story_start(Class::Champion);
+    let mut save = Camp::arrival(&w, &[]).unwrap();
+    for i in 0..12 {
+        let item = WRECK[i % WRECK.len()];
+        let m = &mut w.morphs[0];
+        assert!(m.put(item));
+        if i == 0 {
+            assert!(m.put(WRECK[5]));
+        }
+        let Some(Scene::Harrow(camp)) = save.scene else {
+            panic!()
+        };
+        let mut meals: Vec<_> = camp.meals().collect();
+        // A pickup must survive even if neither proof nor growth changed.
+        assert_eq!(Camp::record(&mut save, &w, &meals), Some(true));
+        save = Start::parse(&save.to_line()).unwrap();
+        let mut fed = save.world();
+        assert_eq!(fed.morphs[0].bag, w.morphs[0].bag);
+        let mut tape = Tape::begin(&fed, "feed");
+        tape.start = save;
+        let input = [Input::default().travelling(Travel::feed(item))];
+        tape.record(fed.frame, input);
+        fed.advance(input);
+        tape.finish(&fed);
+        meals.push(item);
+        assert_eq!(fed.morphs[0].items().collect::<Vec<_>>(), [WRECK[5]]);
+        assert!(fed.morphs[0].lent.is_some());
+        let replay = Tape::from_text(&tape.to_text()).unwrap();
+        assert_eq!(
+            replay.matched(&replay.play(&mut Unfed, |_, _, _| {}).unwrap()),
+            Some(true)
+        );
+        // Proof can advance in the same render frame as a change to the bag.
+        fed.bred.first_hunt = match i {
+            0..=4 => HarrowLaid,
+            5..=7 => HarrowWon,
+            8 => HarrowPlate,
+            _ => HarrowNotched,
+        };
+        let prior = save;
+        assert_eq!(Camp::record(&mut save, &fed, &meals[..i]), None);
+        assert_eq!(save, prior);
+        assert_eq!(Camp::record(&mut save, &fed, &meals), Some(true));
+        let text = save.to_line();
+        assert_eq!(text.contains(".more."), i >= 8);
+        save = Start::parse(&text).unwrap();
+        let Some(Scene::Harrow(camp)) = save.scene else {
+            panic!()
+        };
+        assert!(camp.meals().eq(meals.iter().copied()));
+        w = save.world();
+        assert_eq!(w.bred.first_hunt, fed.bred.first_hunt);
+        assert_eq!(w.morphs[0].morph, fed.morphs[0].morph);
+        assert_eq!(w.morphs[0].eaten, fed.morphs[0].eaten);
+        assert_eq!(w.morphs[0].bag, fed.morphs[0].bag);
+        assert!(w.morphs[0].lent.is_none());
+        assert_eq!(Camp::record(&mut save, &w, &meals), Some(false));
+        assert_eq!(Camp::record(&mut save, &prior.world(), &meals[..i]), None);
+        assert_eq!(save.to_line(), text);
+    }
+}
+
+#[test]
+fn bad_food_missing_slots_and_a_truncated_history_cannot_load() {
+    use sim::{keep::Item, morph_seat::WRECK, replay::Camp, species::SpeciesId};
+    let mut w = story_start(Class::Champion);
+    let empty = Camp::arrival(&w, &[]).unwrap().to_line();
+    let good = Travel::feed(WRECK[0]).0;
+    let egg = Travel::feed(Item::Egg(SpeciesId::GNAWERS)).0;
+    let root = empty.strip_suffix(".0.0").unwrap();
+    for bad in [
+        format!("{root}.0.{good}"),
+        format!("{root}.{egg}.0"),
+        format!("{root}.{good}.0.alone"),
+        format!("{root}.65536.0"),
+        format!("{empty}.more.1.{good}"),
+        empty.replace("harrow-0.", "harrow-255."),
+    ] {
+        assert!(Start::parse(&bad).is_err(), "{bad}");
+    }
+    let meal = WRECK[0];
+    for _ in 0..9 {
+        assert!(w.morphs[0].put(meal));
+        w.advance([Input::default().travelling(Travel::feed(meal))]);
+    }
+    let save = Camp::arrival(&w, &[meal; 9]).unwrap().to_line();
+    let prefix = save.split_once(".more.").unwrap().0;
+    for tail in ["", "1", "1.0", "2.123", "0", "999999999", "1.65536"] {
+        assert!(Start::parse(&format!("{prefix}.more.{tail}")).is_err());
+    }
+}
+
+#[test]
+fn consecutive_meals_between_saves_count_once_and_a_full_recipe_is_never_truncated() {
+    use sim::{
+        morph_seat::{MorphSeat, WRECK},
+        replay::{Camp, Scene},
+    };
+    let mut w = story_start(Class::Champion);
+    w.morphs[0] = MorphSeat::unformed(0);
+    let mut save = Camp::arrival(&w, &[]).unwrap();
+    assert!(save.to_line().ends_with(".wreck"));
+    let mut meals = vec![];
+    for meal in [WRECK[4], WRECK[5]] {
+        assert!(w.put_in_bag(0, meal));
+        w.advance([Input::default().travelling(Travel::feed(meal))]);
+        meals.push(meal);
+    }
+    assert_eq!(Camp::record(&mut save, &w, &meals), Some(true));
+    w = Start::parse(&save.to_line()).unwrap().world();
+    assert_eq!(w.morphs[0].meals, 2);
+    assert_eq!(w.morphs[0].items().count(), 0);
+    for i in 2..=80 {
+        let item = WRECK[i % WRECK.len()];
+        assert!(w.put_in_bag(0, item));
+        w.morphs[0].eat_slot(0, 0).unwrap();
+        meals.push(item);
+        if i == 79 {
+            assert_eq!(Camp::record(&mut save, &w, &meals), Some(true));
+            save = Start::parse(&save.to_line()).unwrap();
+            let Some(Scene::Harrow(camp)) = save.scene else {
+                panic!()
+            };
+            assert!(camp.meals().eq(meals.iter().copied()));
+            assert_eq!(save.world().morphs[0].morph, w.morphs[0].morph);
+        }
+    }
+    let prior = save;
+    assert_eq!(Camp::record(&mut save, &w, &meals), None);
+    assert_eq!(save, prior);
 }

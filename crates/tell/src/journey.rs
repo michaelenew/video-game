@@ -267,15 +267,17 @@ impl Run {
     }
 
     // Reload a copy. Never replace the uninterrupted route or its history.
-    fn check_rest(&self, save: &Start, arrival: &sim::morph_seat::MorphSeat) -> Result<(), String> {
+    fn check_rest(&self, save: &Start) -> Result<(), String> {
         use sim::breed::world::FirstHunt::{HarrowPlate, HarrowWon};
         let back = Start::parse(&save.to_line())?.world();
         let phase = self.w.bred.first_hunt;
         if back.players[0].class != self.class
             || back.players[0].kit != Carry::GRADUATED
             || back.morphs[0].has != self.companion
-            || back.morphs[0].morph != arrival.morph
-            || !back.morphs[0].items().eq(arrival.items())
+            || back.morphs[0].morph != self.w.morphs[0].morph
+            || back.morphs[0].bag != self.w.morphs[0].bag
+            || back.morphs[0].meals != self.w.morphs[0].meals
+            || back.morphs[0].lent.is_some()
             || back.bred.first_hunt != phase
             || back.harrow_proof_target().is_some() != matches!(phase, HarrowWon | HarrowPlate)
             || back
@@ -287,11 +289,7 @@ impl Run {
         Ok(())
     }
 
-    fn claim(
-        &mut self,
-        save: &mut Start,
-        arrival: &sim::morph_seat::MorphSeat,
-    ) -> Result<(), String> {
+    fn claim(&mut self, save: &mut Start) -> Result<(), String> {
         use sim::breed::world::FirstHunt;
         if self.w.bred.first_hunt != FirstHunt::HarrowWon
             || self.w.bred.slot_of(FIRST_HUNT).is_none()
@@ -311,10 +309,10 @@ impl Run {
                     metres(position(&self.w))
                 ));
             }
-            if !Camp::record_hunt(save, &self.w) {
+            if Camp::record(save, &self.w, &[]) != Some(true) {
                 return Err(format!("Could not save {phase:?}"));
             }
-            self.check_rest(save, arrival)?;
+            self.check_rest(save)?;
             let message = if phase == FirstHunt::HarrowPlate {
                 String::from("I take the loose plate by the kill. My hunter is back by the road.")
             } else {
@@ -735,7 +733,7 @@ pub fn travel(
     let route = |r: &mut Run| -> Result<(), String> {
         let arrival = r.w.morphs[0];
         let mut save = Camp::arrival(&r.w, &[]).ok_or("Could not save camp arrival")?;
-        r.check_rest(&save, &arrival)?;
+        r.check_rest(&save)?;
         if train {
             r.lesson()?;
         }
@@ -744,18 +742,37 @@ pub fn travel(
         // Walk back immediately. The last attack may still be in recovery
         // near the road, so a fresh charge is not guaranteed on the retry.
         r.fight()?;
-        if !Camp::record_hunt(&mut save, &r.w) {
+        if Camp::record(&mut save, &r.w, &[]) != Some(true) {
             return Err("Could not save the victory".into());
         }
-        r.check_rest(&save, &arrival)?;
+        r.check_rest(&save)?;
         writeln!(
             r.log,
-            "Camp keeps {} arrival items. Live bag after victory holds {}.",
+            "I brought {} parts to camp. After victory all {} in my bag survive reloading.",
             arrival.items().count(),
             r.w.morphs[0].items().count()
         )
         .unwrap();
-        r.claim(&mut save, &arrival)?;
+        r.claim(&mut save)?;
+        // Spend a real drop after the last hunt milestone. A save triggered
+        // only by proof would quietly give the part back on the next load.
+        let first = r.w.morphs[0].items().next();
+        if let Some(part) = first {
+            let before = r.w.morphs[0].items().count();
+            r.ask(Travel::feed(part));
+            let left = r.w.morphs[0].items().count();
+            if left + 1 != before || Camp::record(&mut save, &r.w, &[part]) != Some(true) {
+                return Err("Could not feed and save a part after the notch".into());
+            }
+            r.check_rest(&save)?;
+            note(
+                &mut r.log,
+                &r.w,
+                &format!(
+                    "I feed one part. After resting, the growth remains and my bag holds {left}."
+                ),
+            );
+        }
         writeln!(
             r.log,
             "Reloads matched at camp arrival, victory, plate and notch."

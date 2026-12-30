@@ -11,12 +11,11 @@ companion decision on a fresh camp load, after victory, after lifting the
 plate and after receiving the notch. They serialize and parse the camp save
 separately so the replay still runs uninterrupted. The save check exercises
 the camp format. It does not simulate a browser closing or a disk write.
-The checkpoint keeps the companion and bag as they were on arrival. Only
-hunt progress advances. A Champion who arrived empty and collected three
-Quill pieces after victory reloaded with an empty bag. Compare against the
-arrival snapshot at every reload and print both item counts in the journey
-report. Treat loss of later loot as a limitation when judging persistence.
-
+Compare each reload against the live companion, accepted meal count and bag
+at that milestone. The Champion reached camp empty, kept three Quill
+pieces through victory and notch reloads, then fed one. The next rest
+kept the changed body and two pieces. Replay matched at frame 18820. Rest clears temporary
+combat effects. See [keeping a hunter](../first-hour.md#keeping-a-hunter).
 
 `--bank` used to stall after the wagon detour. The pilot could not see the
 west bank and kept turning on the same spot. Now it heads down toward the
