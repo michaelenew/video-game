@@ -361,11 +361,20 @@ fn update(
         *spent = (false, 0);
     }
     let wanted = back.or(missed).or(wanted);
+    // The full scorecard obscures the high targets at playtest resolution.
+    // Save medal thresholds and records for the end of a story lesson.
+    let learning = sim.cur.harrow_hunt_laid() && s.time.is_none();
     for (line, mut text, mut node, mut colour, mut font) in &mut lines {
         if *line == Line::Clock {
-            font.font_size = CLOCK + CLOCK * 0.45 * beat;
+            font.font_size = if learning {
+                32.0
+            } else {
+                CLOCK + CLOCK * 0.45 * beat
+            };
         }
         let (words, ink) = match line {
+            Line::Name if learning => (format!("{}   left {}", s.course.name, s.left), SOFT),
+            Line::Times if learning => (String::new(), INK),
             Line::Name => {
                 // Which of its class's courses this is.
                 let own = |c: &&sim::targets::Course| c.class == s.course.class;

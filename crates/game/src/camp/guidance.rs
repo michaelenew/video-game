@@ -6,7 +6,9 @@ use sim::{World, breed::world::FirstHunt as Hunt};
 pub(super) fn teacher(w: &World) -> Vec3 {
     let t = sim::harrow::TEACHER;
     let mut p = sim::V3::new(
-        sim::arena::cm(t.x),
+        // Stand beside the board, off the runner's approach through
+        // the centre of the teacher's two-metre interaction area.
+        sim::arena::cm(t.x - 120),
         sim::Fx::from_int(12),
         sim::arena::cm(t.z),
     )

@@ -67,7 +67,10 @@ of the same spot.
 Schedule the prompt after the simulation tick. A native replay of the
 roadside pickup caught **Show the plate** over the start of the hunter’s
 thanks for one rendered frame. Check the exact frame of the handover and
-look for the gold diamond against sunlit grass.
+look for the gold diamond against sunlit grass. At 800 × 450, approaching
+down the centre of the yard hid the captain behind the runner. Keep the
+captain beside the board within the interaction area. Hold records and medal
+thresholds until the lesson ends so the player can see the high targets.
 
 ## Keeping a hunter
 
