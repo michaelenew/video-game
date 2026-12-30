@@ -216,3 +216,80 @@ fn several_seen_of_a_name_go_to_the_nearest_of_them() {
         assert!(!r.contains(leak), "leaks `{leak}`: {r}");
     }
 }
+
+#[test]
+fn the_climb_seen_from_each_bank_and_after_swimming_under_the_rest() {
+    if !sim::underfall::seam::LAID {
+        return;
+    }
+    let mut s = start();
+    let far = look_and_observe(&mut s, 90);
+    assert!(!far.contains("fan of blue"), "{far}");
+    // A swimmer under the first rest used to hear "course d0" and
+    // look 85 degrees up. Compare that approach with land and both sides.
+    for (x, y, z) in [
+        (-0.2, -1.3, 554.1),
+        (2.5, 1.5, 532.),
+        (-18., -1.3, 548.),
+        (18., -1.3, 548.),
+    ] {
+        s.stand_at(x, y, z);
+        let reply = s.run("look at course");
+        let pitch = reply
+            .split('/')
+            .nth(1)
+            .unwrap()
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .parse::<i32>()
+            .unwrap();
+        assert!(pitch.abs() < 20, "{reply}");
+        s.run("step 50");
+        let view = s.run("obs");
+        let line = landmarks_line(&view).unwrap();
+        assert!(
+            line.contains("ahead (a low rock with a fan of blue crystal"),
+            "{line}"
+        );
+        if z == 554.1 {
+            assert!(line.contains("course d9.4"), "{line}");
+        }
+        s.run("look +180 0");
+        s.run("step 50");
+        assert!(!s.run("obs").contains("fan of blue"), "{x} {z}");
+    }
+}
+
+#[test]
+fn a_swimmer_can_scramble_onto_the_rock_they_looked_at() {
+    use sim::underfall::seam;
+    if !seam::LAID {
+        return;
+    }
+    let mut s = Session::new();
+    s.run("start underfall recruit");
+    look_and_observe(&mut s, 90);
+    s.stand_at(-0.2, -1.3, 554.1);
+    s.run("look at course");
+    s.run("step 50");
+    for _ in 0..3 {
+        s.run("raw w 60");
+    }
+    let at = |s: &Session| s.world().players[0].pos.add(s.world().map_origin());
+    let first = &seam::STONES[0];
+    assert!(s.world().players[0].grounded);
+    assert!(at(&s).y < sim::arena::cm(first.top));
+    s.run("raw w+jump 6");
+    s.run("raw w 24");
+    s.run("step 35");
+    assert!(s.world().players[0].grounded);
+    let here = at(&s);
+    let rock = sim::V3::new(
+        sim::arena::cm(first.at.0),
+        sim::arena::cm(first.top),
+        sim::arena::cm(first.at.1),
+    );
+    assert!(here.sub(rock).flat_len() <= sim::arena::cm(first.half));
+    assert!(here.y.sub(rock.y).abs() < sim::arena::cm(5));
+}

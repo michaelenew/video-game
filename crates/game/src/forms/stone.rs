@@ -45,6 +45,7 @@ use bevy::prelude::*;
 use look::Palette;
 use sim::arena::{Shape, Solid};
 use sim::underfall::course::{self, Sort};
+use sim::underfall::seam;
 
 use super::Kit;
 use super::bluff::{fbm, noise, smooth};
@@ -134,6 +135,16 @@ pub fn kind_of(s: &Solid) -> Option<Kind> {
         let f = |v: sim::Fx| v.to_f32_for_render();
         let cx = ((f(s.min.x) + f(s.max.x)) * 50.0).round() as i32;
         let cz = ((f(s.min.z) + f(s.max.z)) * 50.0).round() as i32;
+        // The lips that catch a swimmer are flanks of the same boulder.
+        // They are ordinary round solids in the terrain, outside the list
+        // of jump destinations. Give them the same worn edge and wet band.
+        if seam::LAID
+            && seam::LIPS
+                .iter()
+                .any(|l| l.at == (cx, cz) && sim::arena::cm(l.top) == s.max.y)
+        {
+            return Some(Kind::Step);
+        }
         if t.rubble.contains(&(cx, cz)) {
             return Some(Kind::Broken);
         }
@@ -1631,7 +1642,12 @@ mod tests {
             let kept = c.stands.iter().filter(|s| s.bob.is_none() && f(s));
             kept.map(|s| s.solids().len()).sum()
         };
-        assert_eq!(steps, still(&|s| s.sort == Sort::Boulder), "steps");
+        let lips = if seam::LAID { seam::LIPS.len() } else { 0 };
+        assert_eq!(
+            steps,
+            still(&|s| s.sort == Sort::Boulder) + lips,
+            "steps and their lips"
+        );
         assert_eq!(plates, c.shore.len(), "plates");
         let hung = still(&|s| matches!(s.sort, Sort::Float | Sort::Bare));
         assert_eq!(floats, hung - c.shore.len(), "hung stones");

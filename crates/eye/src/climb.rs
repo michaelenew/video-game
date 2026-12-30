@@ -344,8 +344,24 @@ pub(crate) fn crystals(cv: &mut Canvas, world: &World, seat: usize, range: f32) 
             }
         }
     }
-    for (at, seed) in little(world) {
+    for (i, (at, seed)) in little(world).enumerate() {
         if !seen_at(cv, at, 3.0, range) {
+            continue;
+        }
+        if i == 0 {
+            for (tip, radius) in paint::SHORE_FAN {
+                let way = unit(tip);
+                lit_shard(
+                    cv,
+                    (
+                        sub(at, scale(way, 0.1)),
+                        way,
+                        dot(tip, tip).sqrt() + 0.1,
+                        radius,
+                    ),
+                    0.2,
+                );
+            }
             continue;
         }
         for k in 0..3u32 {
@@ -709,13 +725,26 @@ pub(crate) fn lights(cv: &mut Canvas, world: &World, seat: usize, range: f32) ->
         ][state as usize];
         note(cv, what, at, 1.0 + SHARD_PER_SIZE * size as f32);
     }
-    for (at, _) in little(world) {
+    for (i, (at, _)) in little(world).enumerate() {
         if !seen_at(cv, at, 3.0, range) {
             continue;
         }
         // Always lit, breathing.
-        let a = paint::HALO * 1.6 * (0.75 + 0.35 * (t * 1.4).sin());
-        speck(cv, add(at, [0.0, 0.6, 0.0]), 0.9, 3.0, paint::DEEP, a, 0.0);
+        let (height, radius, strength) = if i == 0 {
+            paint::SHORE_CORE
+        } else {
+            (0.6, 0.9, paint::HALO * 1.6)
+        };
+        let a = strength * (0.75 + 0.35 * (t * 1.4).sin());
+        speck(
+            cv,
+            add(at, [0.0, height, 0.0]),
+            radius,
+            3.0,
+            paint::DEEP,
+            a,
+            0.0,
+        );
         note(cv, "a small blue light", at, 1.0);
     }
     // The stones after a lit one, the first the brightest.

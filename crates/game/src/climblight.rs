@@ -882,8 +882,35 @@ fn small_lights() -> (Mesh, Mesh, Vec3) {
     let origin = small().next().map_or(Vec3::ZERO, |c| v3(c.at));
     let mut kit = Kit::new();
     let mut s = Sheet::default();
-    for c in small() {
+    for (i, c) in small().enumerate() {
         let at = v3(c.at) - origin;
+        if i == 0 {
+            for (k, (offset, radius)) in paint::SHORE_FAN.into_iter().enumerate() {
+                let tip = Vec3::from_array(offset);
+                let way = tip.normalize();
+                crate::crystal::shard(
+                    &mut kit,
+                    at - way * 0.1,
+                    way,
+                    tip.length() + 0.1,
+                    radius,
+                    0.2,
+                    c.seed ^ k as u32,
+                );
+            }
+            let (height, radius, strength) = paint::SHORE_CORE;
+            speck(
+                &mut s,
+                at + Vec3::Y * height,
+                radius,
+                3.,
+                paint::DEEP,
+                strength,
+                GLOW,
+                1.,
+            );
+            continue;
+        }
         for k in 0..3u32 {
             let r = |n: u32| hash01(c.seed, k, n);
             let way = Vec3::new(r(1) - 0.5, 1.0, r(2) - 0.5).normalize();

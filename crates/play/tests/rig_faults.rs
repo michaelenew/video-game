@@ -117,10 +117,12 @@ fn a_landmark_is_not_arrived_at_from_where_it_is_not() {
         println!("{name}: {}", woke(&r));
         asked += 1;
         if reason(&r) == "arrived" {
-            let lm = (
-                c.stands[c.lookout].at.0 as f32 / 100.0,
-                c.stands[c.lookout].at.1 as f32 / 100.0,
-            );
+            let foot = if sim::underfall::seam::LAID {
+                sim::underfall::seam::STONES[0].at
+            } else {
+                c.stands[c.lookout].at
+            };
+            let lm = (foot.0 as f32 / 100.0, foot.1 as f32 / 100.0);
             let on_it = (m(me0.x.add(o.x)) - lm.0).hypot(m(me0.z.add(o.z)) - lm.1) <= 2.5;
             assert!(
                 ran(&r) > 0 || on_it,

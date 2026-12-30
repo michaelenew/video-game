@@ -15,6 +15,23 @@ pub const DEEP: [f32; 3] = crate::crystal::HALO;
 /// The nearly white heart of what is brightest.
 pub const CORE: [f32; 3] = [0.78, 0.98, 1.0];
 
+/// Crystal at the water's edge. Tip offsets and shoulder radii in metres
+/// from the first small light. Lean the tallest facets out over the pool.
+/// Keep the middle of the rock clear and the profile distinct from the
+/// single tall crystal of a checkpoint, including in silhouette.
+pub const SHORE_FAN: [([f32; 3], f32); 7] = [
+    ([0.34, 2.26, 0.47], 0.29),
+    ([1.24, 1.30, 0.09], 0.24),
+    ([-0.58, 1.56, 0.70], 0.22),
+    ([0.07, 1.08, -0.78], 0.21),
+    ([0.84, 0.77, 0.94], 0.18),
+    ([-0.49, 0.58, -0.28], 0.13),
+    ([0.74, 0.41, -0.46], 0.12),
+];
+
+/// Height, radius and intensity of the glow caught between those facets.
+pub const SHORE_CORE: (f32, f32, f32) = (0.91, 1.32, HALO * 2.4);
+
 /// **A crystal not yet reached**: dark glass, `t` of the way from root to tip.
 /// A facet toward the light catches a little, so it reads as a thing and not a
 /// hole in the picture.

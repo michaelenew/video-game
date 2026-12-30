@@ -57,6 +57,15 @@ prompt. Walking away or picking it up must clear or change the key immediately.
 Keep the full tile row quiet during dialogue. Test by reaching the maul before
 the waterfall line ends and checking X equips it without skipping the order.
 
+## Finding the foot of the climb
+
+An [observed](operations/observed.md) Recruit who explored both banks swam under
+the first rest. At (−0.2, 554.1) the rig said zero metres and aimed 85° up.
+Anchor `course` to the boulder on the shore. Its worn lips reach down to swimmers.
+Keep the [blue crystal fan](../../crates/look/src/climb.rs) on its far shoulder and
+the landing bare. [Check from both sides](../../crates/play/tests/landmarks.rs).
+Let players spot the foothold after a detour and work out their own jump.
+
 ## The last lift in daylight
 
 A blind climb lost the blue stone edges, checkpoint and rising lights on

@@ -2247,7 +2247,16 @@ impl Session {
             .into_iter()
             .filter(|l| l.name == want && self.mem.landmark_seen(l))
             .min_by(|a, b| gap(a).total_cmp(&gap(b)))?;
-        let lift = if lm.top > TALL { lm.top * 0.5 } else { 0.0 };
+        // From the water or shore, look at the first boulder, not ninety
+        // metres over it. Keep the higher view for someone already climbing.
+        let at_water = lm.name == "course"
+            && sim::underfall::seam::LAID
+            && m(me.y.add(o.y)) < sim::underfall::seam::RESTS[0].top as f32 / 100.;
+        let lift = if lm.top > TALL && !at_water {
+            lm.top * 0.5
+        } else {
+            0.0
+        };
         let at = V3::new(f(lm.foot[0]), f(lm.foot[1] + lift), f(lm.foot[2])).sub(o);
         Some(self.look_onto(at))
     }

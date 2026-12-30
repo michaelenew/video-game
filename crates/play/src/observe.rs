@@ -179,7 +179,7 @@ fn fx_m(v: f32) -> Fx {
 /// fall (its foot to the lid's hole it pours from), the builder's crag on the
 /// crossing, the hole in the lid, and the trees that stand on the way down.
 pub fn underfall_landmarks() -> Vec<Landmark> {
-    use sim::underfall::{columns, course, layout, rent, spray};
+    use sim::underfall::{columns, course, layout, rent, seam, spray};
     let floor = cm(spray::FLOOR);
     // The great fall's water: its box's ends (`rent::FALLS`), from the foot to
     // the lid's hole it pours out of.
@@ -207,22 +207,20 @@ pub fn underfall_landmarks() -> Vec<Landmark> {
         half: cm(crag.radius) / 2.0,
         top: summit - hill_floor,
     });
-    // The fall's course (`sim::underfall::course`): the stones that climb the
-    // fall, named at the lookout, as wide as the foot's cluster, as high as the
-    // lid.
-    let course = course::course();
-    let look = course.stands[course.lookout].at;
+    // The climb reaches the lid, but its foot is the first boulder.
+    // Under the first checkpoint is deep water, thirteen metres past it.
+    let (at, base, half) = if seam::LAID {
+        let first = seam::STONES[0];
+        (first.at, cm(first.top), cm(first.half))
+    } else {
+        let c = course::course();
+        (c.stands[c.lookout].at, floor, cm(course::FOOT_REACH) / 2.)
+    };
     out.push(Landmark {
         name: "course",
-        foot: [cm(look.0), floor, cm(look.1)],
-        // Named at the first rest while the one-minute climb is laid, and
-        // only as wide as it.
-        half: if sim::underfall::seam::LAID {
-            cm(sim::underfall::seam::RESTS[0].reach)
-        } else {
-            cm(course::FOOT_REACH) / 2.0
-        },
-        top: cm(course::LID_TOP) - floor,
+        foot: [cm(at.0), base, cm(at.1)],
+        half,
+        top: cm(course::LID_TOP) - base,
     });
     // The new hole in the lid, at the middle of its back edge.
     let n = rent::NEW_HOLE_BACK.len() as f32;
@@ -1060,7 +1058,7 @@ impl Session {
     /// too (`--sight both`): a person recognises a waterfall in the picture, and
     /// the line says in words what the picture shows.
     fn landmarks_text(&self) -> String {
-        let seen = self.landmarks_on_screen();
+        let (seen, fan) = self.landmarks_and_foot();
         if seen.is_empty() {
             return String::new();
         }
@@ -1068,12 +1066,21 @@ impl Session {
             .iter()
             .take(LANDMARK_LIMIT)
             .map(|(gap, off, lm)| {
-                format!(
-                    "{} d{:.0} {}",
-                    lm.name,
-                    (gap / 10.0).round() * 10.0,
-                    bearing_text(*off)
-                )
+                if lm.name == "course" && sim::underfall::seam::LAID && *gap < 60. {
+                    let detail = if fan {
+                        " (a low rock with a fan of blue crystal by the water)"
+                    } else {
+                        ""
+                    };
+                    format!("course d{gap:.1} {}{detail}", bearing_text(*off))
+                } else {
+                    format!(
+                        "{} d{:.0} {}",
+                        lm.name,
+                        (gap / 10.0).round() * 10.0,
+                        bearing_text(*off)
+                    )
+                }
             })
             .collect();
         let more = seen.len().saturating_sub(LANDMARK_LIMIT);
@@ -1100,6 +1107,13 @@ impl Session {
     /// **The large things on the screen now**: (gap, bearing off the look,
     /// the landmark), biggest and nearest first (the gap over the height).
     pub(crate) fn landmarks_on_screen(&self) -> Vec<(f32, f32, Landmark)> {
+        self.landmarks_and_foot().0
+    }
+
+    /// Seeing the upper stones does not reveal the rock at the shore.
+    fn landmarks_and_foot(&self) -> (Vec<(f32, f32, Landmark)>, bool) {
+        use sim::underfall::seam;
+        let mut fan = false;
         let w = &self.w;
         let table = self.landmark_table();
         let me = w.players[0].pos;
@@ -1132,12 +1146,22 @@ impl Session {
                     .iter()
                     .any(|&lift| on_view(foot.add(V3::new(fx_m(dx), fx_m(lift), Fx::ZERO))))
             });
-            if on {
+            if lm.name == "course" && seam::LAID && gap < 60. {
+                fan = seam::lights().nth(seam::RESTS.len()).is_some_and(|c| {
+                    [1, 2].into_iter().any(|lift| {
+                        on_view(
+                            c.at.sub(o)
+                                .add(V3::new(Fx::ZERO, Fx::from_int(lift), Fx::ZERO)),
+                        )
+                    })
+                });
+            }
+            if on || (fan && lm.name == "course") {
                 seen.push((gap, self.off_look(foot.sub(me)), lm.clone()));
             }
         }
         seen.sort_by(|a, b| (a.0 / a.2.top.max(1.0)).total_cmp(&(b.0 / b.2.top.max(1.0))));
-        seen
+        (seen, fan)
     }
 
     /// What was heard since the last look, nearest and loudest first.
