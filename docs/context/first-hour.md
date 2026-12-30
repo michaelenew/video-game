@@ -57,6 +57,17 @@ prompt. Walking away or picking it up must clear or change the key immediately.
 Keep the full tile row quiet during dialogue. Test by reaching the maul before
 the waterfall line ends and checking X equips it without skipping the order.
 
+## The last lift in daylight
+
+A blind climb lost the blue stone edges, checkpoint and rising lights on
+the jumps after lift three. The camera can pass the 160 m boundary while
+the player is still crossing the 152–157 m stones. [Climb lights](../../crates/game/src/climblight.rs)
+belong to the route across both storeys. Keep them on the shared map root
+while the climber has a lit checkpoint and is still over the climb’s ground,
+including the fourth ride to 190 m. The cart overhead has no lit checkpoint.
+Check the approach, ascent and exit in play. Pit trees and the change of
+daylight use separate visibility rules.
+
 ## Finding training and returning proof
 
 At Harrowgate, guide by showing a place in the world. The captain stands at

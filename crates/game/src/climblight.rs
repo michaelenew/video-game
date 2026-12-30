@@ -1396,6 +1396,13 @@ fn tell(tags: &mut Tags, e: Entity, frame: u32, level: f32) {
     }
 }
 
+/// The camera crosses into daylight on the jumps after lift three. Keep the
+/// climb on the shared map root while a climber with a lit checkpoint is
+/// still over the route, even when the separate pit scenery is hidden.
+fn climb_visible(arena: sim::arena::ArenaId, bowl: bool, lit: u8, feet: V3) -> bool {
+    seam::LAID && look::cave::roofed(arena) && (!bowl || (lit > 0 && seam::over(feet)))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw(
     mut commands: Commands,
@@ -1411,7 +1418,13 @@ fn draw(
     mut places: Query<&mut Transform>,
     mut lamps: Query<&mut PointLight>,
 ) {
-    let on = seam::LAID && storey.roofed(sim.cur.arena);
+    let rider = &sim.cur.players[sim.local_player()];
+    let on = climb_visible(
+        sim.cur.arena,
+        storey.bowl(),
+        rider.lit,
+        rider.pos.add(sim.cur.map_origin()),
+    );
     let root = stream.root().filter(|_| on);
     if climb.built.as_ref().map(|b| b.root) != root {
         // Out of the place, or a new root: drop what stood (some of it went
@@ -1664,6 +1677,31 @@ impl Plugin for ClimbPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fourth_lift_keeps_its_light_when_the_camera_crosses_the_roof() {
+        use sim::arena::{ArenaId, cm};
+        let under = ArenaId::UNDERFALL;
+        let last = seam::SLABS.last().unwrap();
+        let at = |height| V3::new(cm(last.at.0), cm(height), cm(last.at.1));
+        let rest = seam::RESTS.len() as u8;
+        for (feet, lit) in [
+            (seam::RESTS[5].middle(), rest - 1),
+            (seam::RESTS[6].middle(), rest),
+            (at(last.top), rest),
+            (at(last.top + last.rise / 2), rest),
+            (at(last.top + last.rise), rest),
+        ] {
+            assert!(climb_visible(under, false, lit, feet));
+            assert!(climb_visible(under, true, lit, feet));
+        }
+        // A first look in the pit, a cart overhead, and leaving the climb.
+        let rim = at(last.top + last.rise);
+        assert!(climb_visible(under, false, 0, rim));
+        assert!(!climb_visible(under, true, 0, rim));
+        assert!(!climb_visible(under, true, rest, V3::ZERO));
+        assert!(!climb_visible(ArenaId::PROVING_GROUND, false, rest, rim));
+    }
 
     /// No mesh here is empty (a browser stops at one), and the rests' crystals
     /// are told from every other box.
