@@ -45,7 +45,7 @@ from zero. These are simulation sight checks. Rendered occlusion and comprehensi
 
 Regenerate the [camera](../../../crates/sim/examples/bowl_film.rs) with `cargo run --release -p sim --example bowl_film -- docs/world/intro/scene/bowl.replay /tmp/bowl`. Compare `/tmp/bowl.track` with the [shipped rows](../../world/intro/scene/bowl.track). Use the same command with the approach recording and a column output stem. The [reader](../../../crates/view/examples/opening_read.rs) checks the actual end of the final plate against terrain and the camera before the commitment. The centre of that plate can still be underground. A render is required to judge the size of the eyes and the movement of turf.
 
-The first read lost ten offered ticks and one gunner. Picking up the Reaver ten ticks earlier and moving the harpoon shot three metres toward the deck restored the bait endpoint for 257 of 257 ticks, with the nearest hunter framed for 185. Both launches at 1836 and 1838 and both catches at 1841 and 1842 are in view. The crew cannot see a monster simply because the replay knows it is underground.
+The first read lost ten offered ticks and one gunner. Picking up the Reaver ten ticks earlier and moving the harpoon shot three metres toward the deck restored the bait endpoint for 257 of 257 ticks, with the nearest hunter framed for 185. After the [gunner draws the third slam clear](quarry.md#drawing-the-third-slam-off-the-prow), both launches at 1836 and 1838 and the simultaneous catches at 1843 are in view. The crew cannot see a monster simply because the replay knows it is underground.
 
 ## The return sweep
 
@@ -55,7 +55,7 @@ The Champion meets the blow with a held sword. The Reaver baits and dodges, then
 
 Run `cargo run --release -p sim --example no_lash -- docs/world/intro/scene/bowl.replay /tmp/loose.replay` with a fresh output path. [The control](../../../crates/sim/examples/no_lash.rs) clears only the Recruit’s single crew command to lash, plays through the recording, then serializes and verifies the result. Use the same camera track for both. It stays with the mast and pulls back past the stern so both landings can be judged against the same rail. Use the normal playback rate first. A slow-motion repeat is an inspection aid.
 
-The command at input frame 1842 takes effect at 1843. Removing it throws the Recruit on tick 2471. They hit the ground at 2495, 9.8 m from the cart. At tick 4298 the two Recruit heights are 159.91 m and 190 m. Compare ticks 2384–2568. The control runs to the end of the original input stream even though the loose Recruit never enters the pit.
+The command at input frame 1844 takes effect at 1845. Removing it throws the Recruit on tick 2471. They hit the ground at 2495, 9.8 m from the cart. At tick 4298 the two Recruit heights are 159.91 m and 190 m. Compare ticks 2384–2568. The control runs to the end of the original input stream even though the loose Recruit never enters the pit.
 
 ## Earlier camera reviews
 

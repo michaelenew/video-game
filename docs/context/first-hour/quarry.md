@@ -187,7 +187,7 @@ She draws the second slam away, then circles the roll, saving 180 and 290.
 The Vise holds at 1601. Both irons take hold and the animal runs at 1902.
 
 The [bowl controls](../../../crates/sim/tests/bowl_intro.rs) change ordinary
-inputs, never actor states. Omit just the Recruit's lash at 1842 and a taut
+inputs, never actor states. Omit just the Recruit's lash at 1844 and a taut
 line throws the Recruit at 2471. They land off the deck at 2495. The lashed
 Recruit is still aboard. Both outcomes precede the roof breaking at 3266.
 At 3411 the second drum is just out of reach. One additional cut by Dace
@@ -197,11 +197,13 @@ Use `BOWL_TAPE` to save the inputs when retaking. Recheck the actual
 [track](../../world/intro/scene/bowl.track), including the approach, clash,
 irons and release. Later beats can move by different amounts.
 
-## Follow-up from the menu recording
+## Drawing the third slam off the prow
 
-The third slam reaches through the front edge of the cart. During ticks 1528–1600 the terminal point measured about (4.52, 0.90, 2.34) m in cart coordinates, 60 cm below the deck and inside its horizontal bounds.
+The old menu recording sent the second gunner dodging across the deck while the animal still tracked him. The tip passed 16 cm inside the gunwale. The [gunner](../../../crates/sim/src/scene.rs) now runs diagonally off the side while targeted, five parts forward to two outward. Once the animal commits he dodges and jumps. The attack uses its ordinary aim and timing.
 
-Try drawing the blow aside with the targeted gunner. Check the [cart dimensions](../../../crates/sim/src/cart_shape.rs) against the plates and tip ornaments through the slam. Recheck Vise, both irons, lashes and fall. A camera change alone would conceal a gameplay problem.
+The [bowl test](../../../crates/sim/tests/bowl_intro.rs) checks ticks 1451–1601. All body and plate boxes clear the [gunwale](../../../crates/sim/src/cart_shape.rs) by at least 1.28 m. The [crown and moving scales](../../../crates/game/src/quarry/tip.rs) have a separate allowance of 1.2 core diameters round the nose. Even that envelope clears by 17 cm. This fixes the recorded route. Other approaches can still lead a blow into the cart.
+
+A steeper run also cleared the prow but split the irons across plates 10 and 12, changing the tow. With this route both bite plate 12 together. Check the missing lash and extra axe cut on every retake. A clearance fix can move the landing or stop a line being cut.
 
 ## Verification and remaining work
 

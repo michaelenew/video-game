@@ -12,6 +12,44 @@ use sim::{
     underfall::bowl,
 };
 
+// The second gunner draws the tracking slam away from the prow. Look
+// at the actual core and shell boxes through the whole stroke. The
+// game mesh test bounds the tip ornaments to 1.2 core diameters.
+fn check_gunwale(w: &World) {
+    use sim::{V3, breed::world::PartBox, cart_shape::DECK_HALF_WIDE};
+    let mut boxes = [PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    }; sim::beast::MAX_PARTS];
+    let n = quarry::boxes(&w.bred.live[0], &mut boxes);
+    let side = w.cart.axes().1;
+    for part in &boxes[..n] {
+        let radius = part.axes[0]
+            .dot(side)
+            .abs()
+            .mul(part.half.x)
+            .add(part.axes[1].dot(side).abs().mul(part.half.y))
+            .add(part.axes[2].dot(side).abs().mul(part.half.z));
+        let near = w.cart.local(part.centre).z.sub(radius);
+        assert!(
+            near > DECK_HALF_WIDE,
+            "{} over gunwale at {}",
+            part.name,
+            w.frame
+        );
+    }
+    let tip = boxes[quarry::PLATES - 1];
+    let end = tip.centre.add(tip.axes[0].scale(tip.half.x));
+    let gap = w.cart.local(end).z.sub(DECK_HALF_WIDE);
+    assert!(
+        gap > tip.half.y.mul(Fx::ratio(12, 5)),
+        "tip at {}: {gap:?}",
+        w.frame
+    );
+}
+
 // Check the smoothed camera rows actually shipped with Story. A clear
 // ray to the target does not prove the rendered pose reads on screen.
 fn check_shot(w: &World, hunters: &[usize], paw: Option<sim::V3>) {
@@ -216,6 +254,9 @@ fn hunt_in_the_bowl() {
         }
         let live = &w.bred.live[0];
         let tail = Tail::of(live);
+        if (1451..=1601).contains(&w.frame) {
+            check_gunwale(&w);
+        }
         if w.frame == 313 {
             let bait = quarry::pieces(live)[quarry::PLATES - 1].at;
             check_shot(&w, &[REAVER], Some(bait));
@@ -232,11 +273,12 @@ fn hunt_in_the_bowl() {
                 assert_eq!(w.cart.irons[gun].state, IronState::Flying);
                 check_shot(&w, &[sim::scene::GUNNERS[gun]], None);
             }
-            // The second shot has a shorter flight.
-            1841 | 1842 => {
-                let iron = w.cart.irons[usize::from(w.frame == 1841)];
-                assert_eq!(iron.state, IronState::Fast);
-                check_shot(&w, &[], Some(iron.at));
+            // The second shot has a shorter flight. Both catch together.
+            1843 => {
+                for iron in w.cart.irons {
+                    assert_eq!(iron.state, IronState::Fast);
+                    check_shot(&w, &[], Some(iron.at));
+                }
             }
             _ => {}
         }

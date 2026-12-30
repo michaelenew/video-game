@@ -158,6 +158,8 @@ pub struct Stream {
     /// moved to where it is between the last two simulated frames, as
     /// everything that moves is.
     drifts: Vec<(Entity, Vec3)>,
+    /// The swinging root is a permanent drift, but its peg is streamed.
+    peg: Option<(Entity, Vec<u32>)>,
     /// Whether the map's own updrafts (`Atlas::vents`) and stone arches
     /// (`Atlas::arches`) are drawn: once.
     vents: bool,
@@ -714,6 +716,15 @@ pub fn stream(
                 Under::Parent(root),
                 true,
             );
+            if atlas.upper.is_some()
+                && matches!(
+                    crate::forms::climb::of(&d.solid),
+                    Some(crate::forms::climb::Piece::Root)
+                )
+            {
+                commands.entity(e).insert(Visibility::Hidden);
+                st.peg = Some((e, peg_supports(atlas)));
+            }
             st.drifts.push((e, mid));
         }
     }
@@ -851,11 +862,19 @@ pub fn stream(
     let far = far_blocks(&st, at, reach);
     let want = boxes_near(atlas, at, reach);
     let keep = boxes_near(atlas, at, reach + SLACK);
+    // The nearby summit masonry must arrive with its fittings. Stream
+    // unmerged upper boxes on the ascent, while retaining the whole pit.
+    let wanted_box = |i: usize| {
+        drawn_from(atlas, i, storey.bowl(), window)
+            || (storey.coming()
+                && crate::storey::upper_box(&atlas.solids[i])
+                && !crate::storey::carrier(&atlas.solids[i]))
+    };
     let gone: Vec<u32> = st
         .solids
         .keys()
         .copied()
-        .filter(|i| !keep.contains(i) || !drawn_from(atlas, *i as usize, storey.bowl(), window))
+        .filter(|i| !keep.contains(i) || !wanted_box(*i as usize))
         .collect();
     for i in gone {
         if let Some((e, _)) = st.solids.remove(&i) {
@@ -877,7 +896,7 @@ pub fn stream(
         .into_iter()
         // A grown tree's boxes are drawn as the tree.
         .filter(|i| !atlas.hidden[*i as usize] && !bowl_trunk(atlas, *i as usize))
-        .filter(|i| drawn_from(atlas, *i as usize, storey.bowl(), window))
+        .filter(|i| wanted_box(*i as usize))
         .filter(|i| !st.box_block[*i as usize].is_some_and(|b| far.contains(&b)))
         .filter(|i| match st.solids.get(i) {
             None => true,
@@ -918,6 +937,16 @@ pub fn stream(
         }
     }
     behind |= merge_boxes(&mut kit, &mut st, &far, at, reach, &started, pace);
+    // Don't leave a dark loop over the camp while the tower streams.
+    // A merged block carries the upper storey only when seen from above.
+    if let Some((e, supports)) = &st.peg {
+        let stood = peg_stands(&st, storey.bowl(), supports);
+        kit.commands.entity(*e).insert(if stood {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
     // The grown giants: each whole, by how near its crown comes.
     behind |= groves(
         &mut commands,
@@ -1435,6 +1464,21 @@ enum Job {
     Split((i32, i32)),
 }
 
+/// Keep even the roughest mesh clear of both mouths. Only the full mesh
+/// knows how to cut a rim. The outlines are snapped to metre cells in sim.
+fn clear_of_mouths(x: f32, z: f32, side: f32) -> bool {
+    use sim::underfall::bowl::{FALL_HOLE, NEW_HOLE};
+    [&FALL_HOLE[..], &NEW_HOLE[..]].iter().all(|hole| {
+        let outside = |lo: f32, axis: fn(&(i32, i32)) -> i32| {
+            hole.iter().all(|p| axis(p) as f32 / 100.0 < lo - 2.0)
+                || hole
+                    .iter()
+                    .all(|p| axis(p) as f32 / 100.0 > lo + side + 2.0)
+        };
+        outside(x, |p| p.0) || outside(z, |p| p.1)
+    })
+}
+
 /// **The land's tiles**: load the ones within reach at the fineness their
 /// distance asks -- near ones on their own, far ones a block at a time --
 /// rebuild the ones whose fineness has changed, drop the ones past reach.
@@ -1603,6 +1647,56 @@ fn land_tiles(
             })
         })
         .clone();
+    // Climbing into a cold bowl, the trees used to beat the ridges by
+    // hundreds of frames. Give the land its shape first, without sampling
+    // paths, water or face colours. Zero is never a requested resolution:
+    // the usual queue replaces each piece in place, nearest first.
+    if upper && st.opened && st.coming {
+        let mut left = 64;
+        for (_, job) in work.iter().skip(1) {
+            let (key, span) = match *job {
+                Job::Tile(t, _) if !st.tiles.contains_key(&t) => (t, 1),
+                Job::Block(b, _)
+                    if !st.blocks.contains_key(&b)
+                        && !tiles_of(b).any(|t| st.tiles.contains_key(&t)) =>
+                {
+                    (b, BLOCK)
+                }
+                _ => continue,
+            };
+            let width = size * span as f32;
+            let (x, z) = (key.0 as f32 * width, key.1 as f32 * width);
+            if !clear_of_mouths(x, z, width) {
+                continue;
+            }
+            let mesh = crate::land::grid_mesh(
+                x,
+                z,
+                width,
+                2 * span as usize,
+                &|x, z| crate::storey::upper_height(atlas, x, z),
+                &mut |_, _, slope| {
+                    if slope >= look::bowl::ROCK_AT {
+                        look::bowl::ROCK
+                    } else if slope > 0.25 {
+                        look::bowl::LEDGE_GREEN
+                    } else {
+                        look::bowl::MEADOW
+                    }
+                },
+            );
+            let e = ground_piece(commands, meshes, &ground, root, mesh, Vec3::new(x, 0.0, z));
+            if span == 1 {
+                st.tiles.insert(key, (e, 0, None));
+            } else {
+                st.blocks.insert(key, (e, 0));
+            }
+            left -= 1;
+            if left == 0 {
+                break;
+            }
+        }
+    }
     for (n, (_, job)) in work.into_iter().take(pace.tiles).enumerate() {
         if n > 0 && started.elapsed().as_secs_f32() * 1000.0 > pace.ms {
             behind = true;
@@ -2000,6 +2094,29 @@ impl BoxKit<'_, '_, '_, '_> {
     }
 }
 
+fn peg_stands(st: &Stream, bowl: bool, supports: &[u32]) -> bool {
+    bowl && !supports.is_empty()
+        && supports.iter().all(|i| {
+            st.solids.contains_key(i)
+                || st.box_block[*i as usize].is_some_and(|b| st.merged.contains_key(&b))
+        })
+}
+
+/// Find the tower's drums in this map once, when spawning its root.
+/// Each drum consists of a round core and round outer stones.
+fn peg_supports(atlas: &Atlas) -> Vec<u32> {
+    let peg = sim::shelf::peg::part();
+    atlas
+        .solids
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            matches!(s.shape, sim::arena::Shape::Round { .. }) && peg.solids.contains(s)
+        })
+        .map(|(i, _)| i as u32)
+        .collect()
+}
+
 /// A trunk of the bowl's table: drawn as a tree, with its crown, by
 /// `crate::bowl_trees`, and not as a box. And a trunk of the camp's, known by
 /// its taper, which its barrels have not.
@@ -2344,6 +2461,47 @@ fn append(to: &mut VertexAttributeValues, from: &VertexAttributeValues, by: Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_root_follows_its_tower_through_a_change_of_detail() {
+        let block = (-2, 9);
+        let mut st = Stream {
+            box_block: vec![None, Some(block)],
+            ..Default::default()
+        };
+        let supports = &[0, 1];
+        st.solids.insert(0, (Entity::PLACEHOLDER, None));
+        assert!(!peg_stands(&st, true, supports));
+        st.solids.insert(1, (Entity::PLACEHOLDER, None));
+        assert!(peg_stands(&st, true, supports));
+        st.solids.remove(&1);
+        st.merged.insert(block, vec![Entity::PLACEHOLDER]);
+        assert!(peg_stands(&st, true, supports));
+        assert!(!peg_stands(&st, false, supports));
+        st.merged.clear();
+        assert!(!peg_stands(&st, true, supports));
+    }
+
+    #[test]
+    fn the_swinging_root_has_an_actual_tower_in_the_stream() {
+        use sim::shelf::peg;
+        let atlas = sim::atlas::of(ArenaId::UNDERFALL);
+        let supports = peg_supports(atlas);
+        assert!(supports.len() >= (peg::DRUMS * (1 + peg::RING_N)) as usize);
+        assert!(supports.iter().all(|&i| !atlas.hidden[i as usize]));
+        assert!(atlas.drifts.iter().any(|d| matches!(
+            crate::forms::climb::of(&d.solid),
+            Some(crate::forms::climb::Piece::Root)
+        )));
+    }
+
+    #[test]
+    fn rough_land_skips_both_mouths_even_when_only_a_corner_overlaps() {
+        assert!(!clear_of_mouths(-32.0, 544.0, 16.0));
+        assert!(!clear_of_mouths(-128.0, 64.0, 64.0));
+        assert!(clear_of_mouths(-128.0, 512.0, 64.0));
+        assert!(clear_of_mouths(-64.0, 256.0, 64.0));
+    }
 
     #[test]
     fn story_waits_for_the_upper_road_and_the_return_to_the_pit() {

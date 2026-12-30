@@ -233,6 +233,19 @@ pub fn in_bowl(at: Vec2) -> bool {
     inside
 }
 
+/// On the last jumps the camera can bob into daylight and back even
+/// though the rider hasn't left the pit. Let the final slab carry that
+/// boundary up with it. A cart or a free view has no lit checkpoint.
+fn climbing_eye(y: f32, feet: sim::V3, lit: u8, lifts: &sim::catch::Lifts) -> f32 {
+    use sim::underfall::seam;
+    if lit == 0 || !seam::over(feet) || feet.y.to_f32_for_render() >= DIVIDE + FADE {
+        return y;
+    }
+    let last = seam::slab_drift(seam::SLABS.len() - 1);
+    let top = last.solid.max.y.add(last.ridden_offset(lifts).y);
+    y.min(top.to_f32_for_render())
+}
+
 /// Say which storey the eye is in, after the camera has been put where the
 /// picture is taken from.
 pub fn write(
@@ -246,7 +259,16 @@ pub fn write(
     let under = sim::underfall::is(sim.cur.arena)
         && sim.cur.valley.on
         && sim::atlas::of(sim.cur.arena).upper.is_some();
-    let y = eye.translation.y;
+    let mut y = eye.translation.y;
+    if under {
+        let rider = &sim.cur.players[sim.local_player()];
+        y = climbing_eye(
+            y,
+            rider.pos.add(sim.cur.map_origin()),
+            rider.lit,
+            &sim.cur.lifts,
+        );
+    }
     let bowl = under && y > DIVIDE;
     let t = ((y - DIVIDE + FADE) / (2.0 * FADE)).clamp(0.0, 1.0);
     let day = if under {
@@ -266,6 +288,18 @@ fn coming(was: bool, y: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_jump_stays_in_the_pit_until_the_lift_rises() {
+        use sim::underfall::seam;
+        let mut lifts = [0; sim::catch::LIFTS];
+        let feet = seam::RESTS.last().unwrap().middle();
+        let high = DIVIDE + 4.0;
+        assert!(climbing_eye(high, feet, 1, &lifts) < DIVIDE);
+        assert_eq!(climbing_eye(high, feet, 0, &lifts), high);
+        lifts[seam::SLABS.len() - 1] = u16::MAX;
+        assert_eq!(climbing_eye(high, feet, 1, &lifts), high);
+    }
 
     #[test]
     fn the_bowl_ends_past_its_crest() {

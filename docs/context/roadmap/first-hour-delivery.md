@@ -73,3 +73,27 @@ is visible to players and verified in the joined game.
   Retain the [camera and performance backlog](../roadmap.md), including the waterfall slowdown.
 - [Playtest calibration](../intent/feel-and-fun.md) still needs owner ratings, blind readings,
   and comparison of on-screen evidence with what the prose claims.
+
+## Blind route after the guidance changes
+
+On 2026-12-30 a fresh guest on the build merged as e3dab07e4 skipped the
+opening, played by keyboard and mouse and earned **First notch** without
+a route, save or source. The tester knew to look for a completed hunt. After
+killing an unrelated animal in the shallows, they asked what would count.
+The coordinator specified a named reward and a hunter's acknowledgment.
+They got no directions to the target.
+
+Maren and the wagon light led to the maul. The waterfall, crystals and lifts
+led out. The tester previewed Elementalist, walked away, chose Champion,
+followed the gold diamond and heard the plate request as on-screen dialogue.
+They turned to find the marked giant, died to its slam and returned to finish
+it with its earlier wounds intact. The diamond led from giant to plate to
+hunter. Showing the plate produced the reward and the line together.
+This route bypassed training. In the separate practiced Champion run with
+training and companion, all four reloads and the replay matched at tick 18819.
+
+The blind run took about 71 minutes including slow software rendering,
+loading and screenshot review. It verifies discovery, not human pacing or
+audio. In the next field review check the hunter's facing when the quarry is
+outside the view, loss of the fighter behind a large body at close range and
+whether Bear's effect is apparent from play. Keep those checks visual.
