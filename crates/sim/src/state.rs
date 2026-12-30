@@ -16535,7 +16535,8 @@ impl World {
                 let l = &mut self.bred.live[slot];
                 if l.alive() {
                     if let Some((_, damage)) = l.tally.tick() {
-                        self.bred.cash_in(slot, damage);
+                        let worth = t::creature_worth(Class::ShadowReaver, damage);
+                        self.bred.cash_in(slot, worth);
                     }
                 }
             }

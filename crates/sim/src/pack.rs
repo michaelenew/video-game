@@ -764,6 +764,13 @@ pub fn struck(
         pack.mood = mood::HUNTING;
     }
     let c = &mut critters[i];
+    // Count training targets by the requested move above. Live bodies use
+    // the same class budget as the larger creatures, including effect hits.
+    let dealt = if by.who == By::NOBODY.who {
+        dealt
+    } else {
+        crate::tuning::creature_worth(by.class, dealt)
+    };
     c.health = (c.health as i32 - dealt).max(0) as i16;
     if c.health <= 0 {
         killed(pack, critters, i);
@@ -866,11 +873,15 @@ pub fn hurt(
     // A target's health is the blows it has left, so a blow that counts
     // deals what a blow is worth, and one that does not deals nothing.
     let target = c.has(flag::TARGET);
-    let dealt = damage.min(c.health as i32);
+    let before = c.health;
     if !struck(brain, critters, i, damage, dir, shove, launch, by) {
         return 0;
     }
-    if target { damage } else { dealt }
+    if target {
+        damage
+    } else {
+        i32::from(before - critters[i].health)
+    }
 }
 
 /// **Frames until the soonest hit the pack could land**, as things stand: the

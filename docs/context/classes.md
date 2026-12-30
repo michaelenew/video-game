@@ -66,7 +66,7 @@ and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) an
   starts. A weapon changes the Recruit's click. A meal changes its optional companion.
   Neither changes its class. The Recruit has its own body and move rows. Its bare attack
   borrows a swing animation. A press uses one stroke on the ground or in the air. Bare hands,
-  spear and maul hit for 32, 40 and 52 before modifiers. There is no string, charge,
+  spear and maul hit for 5, 10 and 16 before modifiers. There is no string, charge,
   takeoff row, impact bonus or momentum until the player earns the Champion class.
 - The first X at a hunter asks for an offer. A second X confirms it. Walking away cancels
   the question. On the wire the confirmation is `Travel::step_up`. The simulation checks
@@ -176,9 +176,12 @@ medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
   even if the animal closes its guard. Look for pips above each struck body and the same count
   in a visible prose observation. [Ordinary first-job exchanges](../../crates/sim/tests/first_job.rs)
   exercise real buttons against the Harrowgate animal. Run with `--nocapture` to see damage
-  over 145 frames. This is a comparison under controlled conditions, not a prediction of a
-  new player's fight time. Repeat it in free play. The generated animals now read the
-  class's creature damage multiplier. The burrower's breakable plates use structural damage.
+  over 600 frames. Turn and follow the held animal through recovery and overshoots.
+  Compare ordinary loops with spear and maul separately. Aim for about twice the armed
+  Recruit’s sustained rate. Check live hunts separately for gaps between openings.
+  Creatures, including pack members and generated animals, use the class's creature
+  damage multiplier once per hit. Breakable burrower plates use structural damage,
+  yard targets count accepted moves, and fighter dummies measure versus damage.
 - Nobody has played most kits since their last rewrite; treat every number as a first guess.
 - ON BRANCH `claude/dual-mage-celestial-visuals-97cmjk` (2026-11-02): a second look for the Dual
   mage's two beings as giant arms. State not verified; the kit has been rewritten since.

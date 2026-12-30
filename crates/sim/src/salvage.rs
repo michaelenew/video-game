@@ -6,9 +6,9 @@
 //! jump, a dodge and one click -- and what it finds in the wreck is
 //! *equipment that changes its clicks*. Three things differ from A:
 //!
-//! * **Bare hands are slow, not weak.** A bare swing is the Champion's own
-//!   Sword at its own damage, but the hands will not send another until
-//!   [`t::salvage_hand_rest`] frames after the last.
+//! * **Bare hands are slow and weak.** The Recruit's Sword row is the
+//!   empty-handed swing. A spear or maul both hits harder and removes
+//!   the wait of [`t::salvage_hand_rest`] frames between presses.
 //! * **A weapon lasts a fight.** It wears by blows that *land*, not by
 //!   swings: a swing at nothing costs nothing, so what a weapon is worth is
 //!   a number of hits and not a number of clicks.

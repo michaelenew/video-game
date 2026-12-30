@@ -92,13 +92,17 @@ fn the_shuriken_marks_a_generated_body_and_the_reave_collects_it() {
     assert_eq!(missed.bred.live[slot].tally.marks(), 0);
     step(&mut w, Input::MIDDLE, 30);
     let marked = w.bred.live[slot];
-    assert!(hp - marked.health >= 10);
+    assert!(marked.health < hp);
     assert!(marked.tally.marks() > 0);
     let mut replay = w.clone();
     step(&mut w, Input::LEFT, 9);
     let hit = w.bred.live[slot];
-    let hammer = sim::moves::get(Class::Recruit, sim::moves::champion::HAMMER_GROUND);
-    assert!(i32::from(marked.health - hit.health) > hammer.damage);
+    let (mut novice, target) = quarry(Class::Recruit);
+    let start = novice.bred.live[target].health;
+    step(&mut novice, Input::LEFT, 30);
+    let hammer = start - novice.bred.live[target].health;
+    assert!(hammer > 0);
+    assert!(marked.health - hit.health > hammer);
     assert_eq!(hit.tally.marks(), 0);
     assert_eq!(sim::shadow::spent(hit.tally.cashed), marked.tally.marks());
     step(&mut w, 0, 21);
@@ -131,33 +135,88 @@ fn a_pack_member_can_be_marked_independently() {
     assert!(seen, "the whirl missed");
 }
 
-/// From the same spot, with the same time budget, including recovery,
-/// landing and misses. Aim fire at the animal's feet. These are simple
-/// single-button choices, without tuning a combo to beat the benchmark.
-#[test]
-fn an_ordinary_opening_exchange_beats_the_salvaged_maul() {
-    let exchange = |class: Class, click: u16, pitch: i16| {
-        let (mut w, slot) = quarry(class);
-        let health = w.bred.live[slot].health;
-        for i in 0..145 {
-            let bits = if i % 30 < 2 { click } else { 0 };
-            w.advance([
-                Input::looking_at(bits, 0, pitch).player_controls(),
-                Input::default(),
-            ]);
-        }
-        let damage = health - w.bred.live[slot].health;
-        println!("{class:?} dealt {damage}");
-        damage
-    };
-    let hammer = exchange(Class::Recruit, Input::LEFT, 0);
-    assert!(hammer > 0);
-    for class in sim::class::MOVERS {
+/// Ten seconds against the same defended animal. Give it enough health to
+/// measure a full exchange, and hold its attacks so every class has equal
+/// opportunity. Turn and close again after lunging through it. Keep recovery,
+/// hitstop, marks, ticks and misses. The live hunt separately tests evasion.
+fn exchange(class: Class, spear: bool) -> i32 {
+    let (mut w, slot) = quarry(class);
+    if spear {
+        w.players[0].kit = Carry::NONE;
+        w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
+    }
+    w.bred.live[slot].health = 10000;
+    for i in 0..600 {
+        w.bred.live[slot].stun = 200;
+        let to = w.bred.live[slot].pos().sub(w.players[0].pos);
+        let yaw = sim::math::atan2_turns(to.z, to.x).raw() as u16;
         let (button, pitch) = match class {
             Class::Elementalist => (Input::MIDDLE, -7600),
-            Class::ShadowReaver => (Input::MIDDLE, 0),
+            Class::ShadowReaver if i % 60 < 30 => (Input::MIDDLE, 0),
             _ => (Input::LEFT, 0),
         };
-        assert!(exchange(class, button, pitch) > hammer, "{class:?}");
+        let mut bits = if i % 15 < 2 { button } else { 0 };
+        if to.flat_len() > Fx::from_int(3) {
+            bits |= Input::W;
+        }
+        w.advance([
+            Input::looking_at(bits, yaw, pitch).player_controls(),
+            Input::default(),
+        ]);
+        assert_eq!(w.bred.slot_of(FIRST_HUNT), Some(slot));
+    }
+    let damage = 10000 - i32::from(w.bred.live[slot].health);
+    println!("{class:?} spear={spear} dealt {damage} over 600 frames");
+    damage
+}
+
+#[test]
+fn a_first_job_roughly_doubles_armed_recruit_throughput() {
+    let hammer = exchange(Class::Recruit, false);
+    let spear = exchange(Class::Recruit, true);
+    assert!(hammer > 0 && spear > 0);
+    for class in sim::class::MOVERS {
+        let damage = exchange(class, false);
+        for armed in [hammer, spear] {
+            assert!(
+                (armed * 16..=armed * 25).contains(&(damage * 10)),
+                "{class:?}: {damage} vs {armed}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_salvaged_weapon_improves_the_ordinary_hit() {
+    use sim::moves::champion::*;
+    let hit = |slot| {
+        sim::tuning::creature_worth(Class::Recruit, sim::moves::get(Class::Recruit, slot).damage)
+    };
+    assert!((4..=6).contains(&hit(SWORD_GROUND)));
+    for slot in [SPEAR_GROUND, HAMMER_GROUND] {
+        assert!((10..20).contains(&hit(slot)));
+    }
+}
+
+#[test]
+fn pack_damage_matches_the_same_class_budget_once() {
+    let mut w = World::hunt_of([Class::ShadowReaver; 2], sim::species::SpeciesId::GNATS);
+    step(&mut w, 0, 3);
+    let c = w.critters.iter().position(|c| c.alive()).unwrap();
+    w.critters[c].health = 1000;
+    for class in sim::class::MOVERS {
+        let before = w.critters[c].health;
+        let dealt = sim::pack::hurt(
+            &mut w.pack,
+            &mut w.critters,
+            c,
+            100,
+            V3::ZERO,
+            Fx::ZERO,
+            Fx::ZERO,
+            sim::pack::By::of(0, class, 0),
+        );
+        assert_eq!(dealt, sim::tuning::creature_worth(class, 100));
+        assert_eq!(dealt, i32::from(before - w.critters[c].health));
     }
 }

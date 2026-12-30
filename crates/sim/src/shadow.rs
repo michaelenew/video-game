@@ -1086,12 +1086,7 @@ impl Tally {
         if self.cashed_for == 0 {
             self.cashed = 0;
         }
-        going_off(self.cashed, self.cashed_for).map(|n| {
-            (
-                cashed_by(self.cashed),
-                crate::tuning::creature_worth(crate::Class::ShadowReaver, mark_adds(n)),
-            )
-        })
+        going_off(self.cashed, self.cashed_for).map(|n| (cashed_by(self.cashed), mark_adds(n)))
     }
 }
 
