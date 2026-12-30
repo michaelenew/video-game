@@ -155,26 +155,38 @@ fn nothing_collides_where_play_needs_it_clear() {
 #[test]
 fn nothing_is_alike_or_in_a_row() {
     let t = growth::table();
-    let near = |i: usize, reach: i64| -> Vec<usize> {
+    // Index by seven-metre squares so that this checks every plant.
+    // A stride skipped different rows each time a distant tree moved.
+    let cell = |p: &Plant| (p.kind, p.x.div_euclid(700), p.z.div_euclid(700));
+    let mut grid = std::collections::HashMap::new();
+    for (i, p) in t.iter().enumerate() {
+        grid.entry(cell(p)).or_insert_with(Vec::new).push(i);
+    }
+    let near = |i: usize| {
         let p = &t[i];
-        (0..t.len())
-            .filter(|&j| {
-                j != i && t[j].kind == p.kind && {
-                    let (dx, dz) = ((t[j].x - p.x) as i64, (t[j].z - p.z) as i64);
-                    dx * dx + dz * dz < reach * reach
+        let (kind, x, z) = cell(p);
+        let mut out = Vec::new();
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                if let Some(bucket) = grid.get(&(kind, x + dx, z + dz)) {
+                    for &j in bucket {
+                        let (a, b) = (t[j].x - p.x, t[j].z - p.z);
+                        if j != i && a * a + b * b < 700 * 700 {
+                            out.push(j);
+                        }
+                    }
                 }
-            })
-            .collect()
+            }
+        }
+        out.sort_unstable();
+        out
     };
-    // Alike within seven metres: both radius and height within a twentieth.
-    // (Checked over a stride, the whole table being long; a fixed stride is
-    // not random.)
     let (mut alike, mut rows, mut n) = (0, 0, 0);
     let dist =
         |a: &Plant, b: &Plant| (((a.x - b.x) as f64).powi(2) + ((a.z - b.z) as f64).powi(2)).sqrt();
-    for i in (0..t.len()).step_by(3) {
+    for i in 0..t.len() {
         n += 1;
-        let ns = near(i, 700);
+        let ns = near(i);
         for &j in &ns {
             let (a, b) = (&t[i], &t[j]);
             if (a.r - b.r).abs() * 20 <= a.r.max(b.r) && (a.h - b.h).abs() * 20 <= a.h.max(b.h) {

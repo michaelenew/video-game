@@ -50,16 +50,19 @@ fn the_growth_table_is_the_table_it_was() {
 }
 
 // The eastern root bay replaces the old hillside with open water.
-// Its new shore and shallows grow their own plants.
+// Its new shore and shallows grow their own plants. Two glimpses of the
+// low fruit thin 17 soft trees. Exact spacing and rechecking newly exposed
+// rows keep 37 more plants.
+// The collision table stays unchanged.
 // **Two tables, by `layout::CRAG_LAID`** (2026-12-24, `docs/world/hill27`): the
 // low hill thins the trees before the great trunk's foot and round its ring,
 // grows its plants in four thickets only, and lays big stones.
 const CRAG: bool = sim::underfall::layout::CRAG_LAID;
-const TABLE_LEN: usize = if CRAG { 32713 } else { 29846 };
+const TABLE_LEN: usize = if CRAG { 32713 } else { 29866 };
 const TABLE_HASH: u64 = if CRAG {
     0x521418b05d393f0d
 } else {
-    0x78bc9ee50e1806ef
+    0xfcd69d3cf314b5e2
 };
 const SOLIDS_HASH: u64 = if CRAG {
     0xa2f3aeb3e29ac733

@@ -1808,13 +1808,19 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     let before = plants.len();
     let mut thinned = b.thinned;
     plants.retain(|p| {
-        let out = blocks_lens(&gr.lens, p) || hides_the_foot(p) || thinned_off_the_hill(p);
+        let out = blocks_lens(&gr.lens, p)
+            || hides_the_fruit(p)
+            || hides_the_foot(p)
+            || thinned_off_the_hill(p);
         if out {
             thinned[p.kind as usize] += 1;
         }
         !out
     });
-    let _ = before;
+    // Thinning can uncover a new nearest neighbour on either side.
+    if before != plants.len() {
+        relax(&mut plants);
+    }
     // And the two trees that stood between a walker on the way in and the
     // one-minute climb's first steps (`super::seam`) stand aside: moved, not
     // taken, so that the table keeps its length and its order.
@@ -1841,6 +1847,20 @@ const FIRST_SIGHT: [(Kind, (i32, i32), i32); 3] = [
     (Kind::Tree, (-520, 50793), -1920),
     (Kind::Reed, (175, 54746), 1250),
 ];
+
+/// The root's nose dips into open water. Leave two windows through the
+/// bankside trees to the low, drifting fruit, from the south on the way
+/// toward the falls and across the shallows. Keep the low growth intact.
+fn hides_the_fruit(p: &Plant) -> bool {
+    if p.kind != Kind::Tree || super::layout::CRAG_LAID || !crate::glide::LAID {
+        return false;
+    }
+    let (x, _, z) = crate::glide::PODS[2];
+    let crown = (p.h / 5).max(p.r);
+    [(12100, 25800), (11800, 29900)]
+        .iter()
+        .any(|&bank| seg_dist(p.x, p.z, bank, (x, z)) < crown + 150)
+}
 
 /// **Is this a tree that stands before the great trunk's foot as the wake
 /// ledge sees it**, with the low hill (`layout::CRAG_LAID` off)? The eye is at
@@ -2358,13 +2378,13 @@ fn relax(plants: &mut Vec<Plant>) {
                 }
             }
             // A row: the two nearest are on a line through it and spaced alike.
-            let mut by: Vec<(i32, usize)> = ns
+            let mut by: Vec<(i64, usize)> = ns
                 .iter()
-                .filter(|&&j| {
+                .filter_map(|&j| {
                     let (dx, dz) = ((p.x - plants[j].x) as i64, (p.z - plants[j].z) as i64);
-                    dx * dx + dz * dz < 700 * 700
+                    let d2 = dx * dx + dz * dz;
+                    (d2 < 700 * 700).then_some((d2, j))
                 })
-                .map(|&j| (dist(p.x, p.z, plants[j].x, plants[j].z), j))
                 .collect();
             by.sort_unstable();
             if by.len() >= 2 && in_a_row(&p, &plants[by[0].1], &plants[by[1].1]) {
@@ -2399,16 +2419,14 @@ pub fn alike(a: &Plant, b: &Plant) -> bool {
 /// Are three of a kind in a row: `b` between its two nearest, on a line
 /// within about eight degrees, at spacings within a tenth of each other?
 pub fn in_a_row(b: &Plant, a: &Plant, c: &Plant) -> bool {
-    let (ax, az) = ((a.x - b.x) as i64, (a.z - b.z) as i64);
-    let (cx, cz) = ((c.x - b.x) as i64, (c.z - b.z) as i64);
-    let (la, lc) = (isqrt(ax * ax + az * az), isqrt(cx * cx + cz * cz));
-    if la == 0 || lc == 0 {
-        return false;
-    }
-    // Straight: the cosine of the angle between them near -1 (cos 172 = -0.99).
+    // Keep squared distances through selection and comparison. Rounding
+    // to whole centimetres or thousandths of a cosine hides close rows.
+    let (ax, az) = (i128::from(a.x - b.x), i128::from(a.z - b.z));
+    let (cx, cz) = (i128::from(c.x - b.x), i128::from(c.z - b.z));
+    let (la, lc) = (ax * ax + az * az, cx * cx + cz * cz);
     let dot = ax * cx + az * cz;
-    let straight = dot * 1000 / (la * lc) < -990;
-    let even = (la - lc).abs() * 10 <= la.max(lc);
+    let straight = dot < 0 && dot * dot * 10000 > 9801 * la * lc;
+    let even = 100 * la.min(lc) >= 81 * la.max(lc);
     straight && even
 }
 
