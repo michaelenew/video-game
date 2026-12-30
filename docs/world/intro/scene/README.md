@@ -11,6 +11,8 @@ COLUMN_TAPE=/tmp/column.replay cargo test -p sim --release --test column -- --no
 cargo run -p sim --release --example bowl_film -- /tmp/column.replay /tmp/column
 ```
 
+For the approach read, use `cargo run --release -p view --example opening_read -- docs/world/intro/scene/column.replay --track docs/world/intro/scene/column.track`. This follows the runners, measures the nearest pass to the prow and compares all eight positions across the cut. The 179–345 and 656–895 sight counts are specific to the Dace line and run to the front. Adjust them when recutting the march. A clear chest ray can still leave somebody running through the rail. Watch the legs against the bow through the turn.
+
 For a separate silent capture use `TAKE=column scripts/bowl-capture.sh /path/to/game /tmp/road`.
 Move the replay and track together when updating the bundled take. Both recordings must match their end checksums and the handoff tests.
 
