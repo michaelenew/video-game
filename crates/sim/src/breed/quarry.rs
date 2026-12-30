@@ -1857,7 +1857,13 @@ pub fn step(
         }
         // **Spent, with a line still in it, it lies low**: it does not come
         // up, nor drag anybody anywhere, until the lines are cut.
-        Doing::Under if tail.wind == 0 && lines.fast > 0 => {
+        // If the last cable parts in mid-descent, the animal still has
+        // to reach the lower floor before it can swim towards anyone.
+        Doing::Under
+            if tail.wind == 0
+                && (lines.fast > 0
+                    || (tail.way.line == heave::BOWL_LINE && root.y > floor(root))) =>
+        {
             tail.now.frame = 0;
             // It can cease swimming forward over the rent while the floor
             // is still below it. Finish the descent, keeping both sockets.

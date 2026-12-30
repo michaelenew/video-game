@@ -1311,7 +1311,11 @@ fn cart_irons(before: &World, after: &World, out: &mut Cues) {
             }
             (IronState::Flying | IronState::Fast | IronState::Taut, IronState::Cut) => (
                 Kind::Part,
-                drum,
+                if after.cart.sheared & (1 << k) != 0 {
+                    engine
+                } else {
+                    drum
+                },
                 if was == IronState::Taut { 1. } else { 0. },
             ),
             (IronState::Cut, IronState::Loose) => (Kind::Rig, engine, 0.62),
@@ -2031,6 +2035,26 @@ mod tests {
             assert!(!has(&out, heard), "repeated {kind:?}");
             a = b;
         }
+    }
+
+    #[test]
+    fn a_bear_break_sounds_at_the_loaded_pivot_once() {
+        let mut a = sim::scene::column::world();
+        a.cart.irons[1].state = sim::cart::IronState::Taut;
+        let mut b = a.clone();
+        b.cart.irons[1].state = sim::cart::IronState::Cut;
+        b.cart.sheared = 2;
+        let mut out = Cues::default();
+        cart_irons(&a, &b, &mut out);
+        cart_irons(&b, &b, &mut out);
+        let pivot = b.cart.at(sim::cart_shape::PIVOTS[1]);
+        assert_eq!(out.len(), 1);
+        let sound = out.iter().next().unwrap();
+        assert!(matches!(sound.patch, Patch::Foley(f) if f.kind == Kind::Part));
+        assert_eq!(
+            sound.at,
+            [pivot.x, pivot.y, pivot.z].map(Fx::to_f32_for_render)
+        );
     }
 
     #[test]

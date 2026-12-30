@@ -154,6 +154,7 @@ fn hunt_in_the_bowl() {
     let mut shelf = None;
     let ledge = sim::V3::new(Fx::from_int(4), mouth.y, Fx::from_int(62));
     let mut final_bear = None;
+    let mut no_cast: Option<Box<World>> = None;
     let mut rode_the_lip = false;
     let mut fall = None;
     let mut end_stop = false;
@@ -285,6 +286,18 @@ fn hunt_in_the_bowl() {
             same = commands;
             same[DACE].bits &= !sim::Input::LEFT;
             open.advance(same);
+        }
+        // Leave the same rider on the same deck. Remove just his last cast.
+        if w.heave.breach().is_some() && commands[DACE].travel == Travel::ABILITY {
+            assert!(no_cast.is_none());
+            no_cast = Some(Box::new(w.clone()));
+        }
+        if let Some(control) = &mut no_cast {
+            let mut hold = commands;
+            if hold[DACE].travel == Travel::ABILITY {
+                hold[DACE].travel = Travel::NONE;
+            }
+            control.advance(hold);
         }
         w.advance(commands);
         for (seat, p) in w.players.iter().enumerate() {
@@ -455,6 +468,13 @@ fn hunt_in_the_bowl() {
                 .find(|e| e.kind == sim::effects::EffectKind::Bear && e.owner as usize == DACE)
             {
                 if final_bear.is_none() {
+                    assert!(bear.bear_strikes());
+                    assert_eq!(w.cart.sheared, 2);
+                    assert_eq!(w.cart.irons[1].state, IronState::Cut);
+                    assert_ne!(
+                        no_cast.as_ref().unwrap().cart.irons[1].state,
+                        IronState::Cut
+                    );
                     check_shot(&w, &[DACE, sim::scene::RECRUIT], Some(bear.home));
                     let local = w.cart.local(bear.home);
                     println!(
@@ -490,6 +510,14 @@ fn hunt_in_the_bowl() {
     assert!(cut && free);
     assert!(landed);
     assert_eq!(final_bear, Some(w.frame));
+    let held = no_cast.expect("Dace never tried the last line");
+    assert!(matches!(
+        held.cart.irons[1].state,
+        IronState::Fast | IronState::Taut
+    ));
+    assert!(held.into_the_pit());
+    assert_eq!(w.cart.pos, held.cart.pos);
+    assert_eq!(w.cart.vel, held.cart.vel);
     assert!(w.into_the_pit() && !other.into_the_pit());
     assert!(w.heave.head() > Fx::from_int(100));
     let restored = Tape::from_text(&text).unwrap();
