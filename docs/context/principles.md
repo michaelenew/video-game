@@ -1,5 +1,8 @@
 # Standing principles and their scope
 
+**All contributors.** Read and apply the [design intent](../design/intent.md).
+Preserve the reasons behind the systems. Keep that page current as owner direction evolves.
+
 **Every change, owner direction 2026-12-30.** The top-level chat coordinates unless reassigned by the owner. Enforce the [standing roles and sign-off](coordinating.md). Make the strongest interesting, polished result within scope without relying on owner intervention. Only an explicit owner exception can lower that bar.
 
 Owner direction, 2026-12-29. These rules govern new work and review. Existing behaviour

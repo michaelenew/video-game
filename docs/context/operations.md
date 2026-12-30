@@ -70,6 +70,10 @@ python3 scripts/contact-sheet.py capture.mp4 /tmp/frames.png --frames 120:240 --
 
 The sheet labels each source frame with its zero-based frame number and presentation time in seconds. `--frames A:B` selects `[A, B)` exactly; omit either endpoint for the beginning or end. `--every N` samples within that selected range before retaining image data; video frames are selected and resized during ffmpeg decode. GIF frame times come from cumulative encoded delays, so variable-delay GIFs are not assigned a guessed frame rate. Other inputs require `ffmpeg` and `ffprobe`; GIFs require Pillow.
 
+## Player perspectives
+
+[Rotate player affinities](operations/affinities.md) across studies. Preserve unbriefed baselines, distinguish prompted evidence and consider broader coverage at major decisions.
+
 ## Blind playtests (BUILT)
 
 - **What:** an agent whose only tool is one line in to the `play` game, with no repository access. Full rules: [rig/README.md](../../rig/README.md). Recipe for `play`: [play.md](../world/playbook/tools/play.md).

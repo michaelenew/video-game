@@ -9,13 +9,13 @@ has judged it.
 | Document | What it is | Date | State |
 | --- | --- | --- | --- |
 | [README](../../design/README.md) | The map of the design: settled rules, roster, creatures, document table, open items. | 12-27 | CURRENT; newest work is in [context](../README.md) |
-| [intent](../../design/intent.md) | What the game is for; progression still open. | 10-17, later notes | CURRENT; [context intent](../intent.md) has newer rulings. |
+| [intent](../../design/intent.md) | Living direction for characters, world and play. | 12-30 | REQUIRED alongside [owner decisions](../intent.md). |
 | [delivery](../../design/delivery.md) | D1-D7: stages, play check, report. | 11-02 | CURRENT |
 | [level-design](../../design/level-design.md) | L1-L13 for any place. | 11-02 | CURRENT |
 | [monster-design](../../design/monster-design.md) | M1-M6 for any creature. | 11-02 | CURRENT |
 | [fight-spaces](../../design/fight-spaces.md) | A fight space sized in the classes' reaches and jumps. | 11-02 | CURRENT |
 | [opening](../../design/opening.md) | Prison, climb, first fight. | 10-29, 11-02 | SUPERSEDED BY plan §2g and [direction](../../world/first-hour/direction.md) |
-| [parked](../../design/parked.md) | Progression and equipment, deferred. | 09-09, notes to 12-20 | CURRENT as parked; see intent §4 and [0041](../../design/exploration/0041_the_ability_layer.md) |
+| [parked](../../design/parked.md) | Earlier equipment and progression proposals. | 09-09, notes to 12-20 | Historical; see intent §4 and [0041](../../design/exploration/0041_the_ability_layer.md) |
 
 ## Combat and classes
 
