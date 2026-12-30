@@ -760,7 +760,7 @@ pub(crate) fn lights(cv: &mut Canvas, world: &World, seat: usize, range: f32) ->
             ring(cv, c, (r * 0.55, a * 0.45), (r * 0.9, a), paint::GLOW);
             ring(cv, c, (r * 0.9, a), (r * 1.05, 0.0), paint::GLOW);
             speck(cv, add(c, [0.0, 0.35, 0.0]), 0.14, 2.2, paint::CORE, a, 0.0);
-            note(cv, "a blue glow on top of a stone", top, r * 2.0);
+            note(cv, STONE_GLOW, top, r * 2.0);
             a *= paint::STONE_FADE;
         }
     }
@@ -793,10 +793,40 @@ pub(crate) fn lights(cv: &mut Canvas, world: &World, seat: usize, range: f32) ->
     seen
 }
 
-/// The lines for what [`lights`] found: one a kind, the nearest of it.
-pub(crate) fn describe(seen: &[Bright], w: usize) -> Vec<String> {
+const STONE_GLOW: &str = "a blue glow on top of a stone";
+
+/// Place the light the eye actually saw. A sliver at the bottom of the
+/// picture can share the crosshair's column without being near the target.
+fn location(x: f32, y: f32) -> &'static str {
+    let band = |v| {
+        if v < 0.35 {
+            0
+        } else if v > 0.65 {
+            2
+        } else {
+            1
+        }
+    };
+    [
+        ["upper left", "above the crosshair", "upper right"],
+        [
+            "left of the crosshair",
+            "near the crosshair",
+            "right of the crosshair",
+        ],
+        ["lower left", "below the crosshair", "lower right"],
+    ][band(y)][band(x)]
+}
+
+/// Name each visible stepping stone. For repeated lights of other kinds
+/// keep the nearest and the count. The distances are from the camera.
+pub(crate) fn describe(seen: &[Bright], w: usize, h: usize) -> Vec<String> {
     let mut lines: Vec<(&Bright, usize)> = Vec::new();
     for s in seen {
+        if s.what == STONE_GLOW {
+            lines.push((s, 1));
+            continue;
+        }
         match lines.iter_mut().find(|(b, _)| b.what == s.what) {
             Some((b, n)) => {
                 *n += 1;
@@ -812,20 +842,16 @@ pub(crate) fn describe(seen: &[Bright], w: usize) -> Vec<String> {
         .iter()
         .take(5)
         .map(|(s, n)| {
-            let x = s.x / w as f32;
-            let side = if x < 0.35 {
-                "left of the crosshair"
-            } else if x > 0.65 {
-                "right of the crosshair"
-            } else {
-                "near the crosshair"
-            };
+            let side = location(s.x / w as f32, s.y / h as f32);
             let more = if *n > 1 {
                 format!(" (the nearest of {n})")
             } else {
                 String::new()
             };
-            format!("{}, {side}, {:.0} m away{more}", s.what, s.metres)
+            format!(
+                "{}, {side}, {:.0} m from the camera{more}",
+                s.what, s.metres
+            )
         })
         .collect()
 }

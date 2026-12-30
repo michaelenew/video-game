@@ -375,6 +375,6 @@ pub fn describe(img: &crate::Image) -> Vec<String> {
     ));
     lines.truncate(9);
     lines.extend(crate::spells::describe(&img.bright, w));
-    lines.extend(crate::climb::describe(&img.lamps, w));
+    lines.extend(crate::climb::describe(&img.lamps, w, h));
     lines
 }

@@ -686,3 +686,26 @@ fn a_wader_is_drawn_with_its_legs() {
         differ.len()
     );
 }
+
+/// During a missed jump the departing stone grazes the bottom of the
+/// screen. It must not be called a target or hide the stone on the right.
+#[test]
+fn the_stone_below_the_crosshair_and_the_one_to_the_right_are_distinct() {
+    let (mut w, mut opts) = on_the_climb([-2137, 4683, 57075], FIRST_STONE, 2);
+    w.frame = 13230;
+    w.players[0].aloft = sim::Fx::ONE;
+    w.players[0].clear = sim::Fx::ratio(1308, 100);
+    opts.look = Some(eye::Look::degrees(191.0, -16.0));
+    for (width, height) in [(320, 180), (480, 270)] {
+        opts.w = width;
+        opts.h = height;
+        let img = eye::draw_with(&w, 0, &opts);
+        let stones: Vec<_> = eye::words::describe(&img)
+            .into_iter()
+            .filter(|line| line.contains("on top of a stone"))
+            .collect();
+        assert_eq!(stones.len(), 2, "{stones:?}");
+        assert!(stones[0].contains("below the crosshair"), "{stones:?}");
+        assert!(stones[1].contains("right of the crosshair"), "{stones:?}");
+    }
+}
