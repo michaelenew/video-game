@@ -1,5 +1,7 @@
 # Gameplay design work by thread
 
+[First job review](../intent/first-job.md) governs combat, traversal, training and the hunt. Keep advanced moves in the recorded fight and out of player loadouts.
+
 Apply the [design intent](../../design/intent.md) to every thread. Identify which player
 choice, skill or pleasure the work develops and where it risks diminishing another.
 
