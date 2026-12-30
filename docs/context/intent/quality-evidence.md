@@ -10,7 +10,7 @@ those tests could not answer. The two critics saw sampled native frames and
 the old [staged take](../../world/intro/film1/cut1.mp4). Neither was blind.
 Require normal-speed motion, listening and fresh tests on the revision.
 
-**Look, independent review by lookreview.** The climb exposes the break between
+**Independent art review.** The climb exposes the break between
 carved, wandering roots and a straight surface taper. A survey of 435 surface
 trees found heights from 6.02 to 16.92 m, median 10.81 m, then one giant
 255 m tall. Its two-ring rise and flat shoulder read as a tower. Compare the
@@ -21,7 +21,7 @@ in §2g. Judge the bowl without props first. A player must be able to point
 to the path of the water, the old road and the damage that changed it.
 The fight must leave a place worth discovering from below.
 
-**Cinematic review by revealreview.** In the staged take at 47–52 s, people,
+**Independent cinematic review.** In the staged take at 47–52 s, people,
 mast and trees stay in view while something immense knocks trees aside.
 At 53–55 s the river and the bend let us measure its length. At 57–62 s
 the weapon rises against the sky, comes down and breaks the ground.
