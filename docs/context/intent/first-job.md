@@ -26,7 +26,7 @@ a hidden combo the price of feeling competent.
 **Withhold the added ability layer from all players.** The owner will decide
 when to put it back. Lever is a mid-level ability, earned later. Neither class
 choice nor a saved character should put it on 1. Audit actual inputs, loadouts,
-HUD, prompts, help, practice and prose across all classes. Keep the three-click
+HUD, prompts, help, practice and prose across all classes. Withhold combat powers on Q and E as well as the numbered slots. Keep the three-click
 cores intact. The existing advanced hunters still need to perform their real
 moves in the recorded opening. Keep their use separate from player entitlement.
 Completing these checks does not authorize re-enabling abilities.
