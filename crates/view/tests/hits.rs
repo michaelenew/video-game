@@ -512,3 +512,34 @@ fn a_cash_in_is_the_blows_number_and_then_one_a_mark() {
     let dealt = w.players[1].full_health() - w.players[1].health;
     assert_eq!(h.run().map(|r| r.amount), Some(dealt));
 }
+
+#[test]
+fn creature_numbers_keep_the_same_scale_across_jobs_and_the_actual_sum() {
+    let mut w = hunt().seated(1);
+    let mut h = Hits::default();
+    h.frame(&w, 0, 600);
+    let class = Class::ShadowReaver;
+    let peak = sim::moves::get(class, sim::moves::reaver::GALLOWS).damage;
+    let big = sim::tuning::creature_worth(class, peak);
+    let small = sim::tuning::creature_worth(
+        class,
+        sim::moves::get(class, sim::moves::reaver::SHURIKEN).damage,
+    );
+    w.frame += 6;
+    hurt(&mut w, small);
+    h.frame(&w, 0, 600);
+    let before = h.struck(0).unwrap().share;
+    w.players[0].class = class;
+    for loss in [small, big] {
+        w.frame += 6;
+        hurt(&mut w, loss);
+        h.frame(&w, 0, peak);
+        if loss == small {
+            assert_eq!(h.struck(0).unwrap().share, before);
+        }
+    }
+    let n = up(&h);
+    assert_eq!((n[1].amount, n[2].amount), (small, big));
+    assert!(!n[1].heavy && n[2].heavy);
+    assert_eq!(h.run().unwrap().amount, 2 * small + big);
+}

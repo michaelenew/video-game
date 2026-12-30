@@ -185,7 +185,7 @@ thresholds until the lesson ends so the player can see the high targets.
 ## Hit feedback: numbers, bars, reactions (BUILT, on by default)
 
 - Switch `--hits both|body|stream|rise|off`, default `both`: `crates/game/src/hits.rs` (`Trial`).
-- Damage numbers (one stream per body, on the body, size by distance) and the running total (one per player, top of their screen): `crates/view/src/hits.rs`, `crates/game/src/hits.rs`.
+- Damage numbers (one stream per body, on the body, size by distance) and the running total (one per player, top of their screen) always show actual health lost. Compare creature hits across jobs with the same size and colour scale. Heavy starts near two scavenged hammer blows. Fighter duels have their own scale. See `crates/view/src/hits.rs`, `crates/game/src/hits.rs`.
 - The struck body's reaction (pale flash, rock, one streak, two rings) and the crosshair warming: `crates/look/src/hit.rs`, `crates/game/src/hitfx.rs`, `flash.rs`, `crosshair.rs`. Fighters and creatures use one path.
 - "!" numbers: BUILT for the Champion's true link and the Reaver's fifth mark (`crates/view/src/hits.rs`, `SPECIAL`). Other causes are proposed only; the list and the owner's refusals: [numbers/special-hits.md](../world/numbers/special-hits.md). The Elementalist's combined hits are on hold ([streams](streams.md)).
 - Owner's rules: a "!" needs a cause the player notices unaided; no new place for numbers without asking; nothing thrown by a generic hit; lines follow the blade and fade: [hits](../world/hits/README.md) (also holds the mock-ups and films).

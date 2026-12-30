@@ -32,7 +32,8 @@ pub fn begin(trial: Res<Trial>, mut coach: ResMut<crate::tutorial::Coach>) {
     coach.show = trial.0;
 }
 
-/// The hardest blow this class has: what a light one looks light beside.
+/// Fighter duels use the raw move table. Creature hits have a shared
+/// reference across jobs in `view::hits` so advancement stays visible.
 pub fn heaviest(class: sim::Class) -> i32 {
     (0..sim::moves::slots(class))
         .map(|kind| sim::moves::get(class, kind as u8).damage)

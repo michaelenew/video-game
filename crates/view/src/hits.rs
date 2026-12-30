@@ -300,7 +300,7 @@ pub struct Hits {
     numbers: [Option<Number>; NUMBERS],
     next: usize,
     frame: u32,
-    /// The heaviest blow yet, which the others are measured against.
+    /// The heaviest fighter blow yet. Creature attacks use their own units.
     heaviest: i32,
     hit: Option<u32>,
     /// Every seat a frame ago, and the one watched.
@@ -456,8 +456,8 @@ impl Hits {
         }
     }
 
-    /// One simulated frame. `heaviest` is the hardest blow the fighter in
-    /// `seat` has, so a light one looks light before a heavy one has landed.
+    /// One simulated frame. `heaviest` is the hardest fighter-on-fighter
+    /// blow available to the player in `seat`.
     pub fn frame(&mut self, w: &World, seat: usize, heaviest: i32) {
         // Far back is a new fight, not a rollback.
         if w.frame + REWIND < self.frame {
@@ -468,6 +468,12 @@ impl Hits {
         self.watched = seat;
         self.frame = self.frame.max(w.frame);
         self.heaviest = self.heaviest.max(heaviest);
+        // Compare jobs in the same health units. A heavy hit starts near
+        // two scavenged hammer blows (HEAVY × 3). A large cash-in can
+        // fill the scale without shrinking every subsequent click.
+        let recruit = sim::Class::Recruit;
+        let hammer = sim::moves::get(recruit, sim::moves::champion::HAMMER_GROUND);
+        let creature_peak = (3 * sim::tuning::creature_worth(recruit, hammer.damage)).max(1);
         let now = self.frame;
         let creatures = bars::collect(w, w, 1.0);
         let mut since = Since::default();
@@ -571,10 +577,15 @@ impl Hits {
             }
             t.count += 1;
             t.last = Some(now);
-            self.heaviest = self.heaviest.max(lost);
+            let peak = if fought.is_some() {
+                self.heaviest = self.heaviest.max(lost);
+                self.heaviest
+            } else {
+                creature_peak
+            };
             (t.amount, t.by, t.killed) = (lost, who.by, killed);
             (t.beast, t.tick) = (who.beast, who.tick);
-            t.share = lost as f32 / self.heaviest as f32;
+            t.share = lost.min(peak) as f32 / peak as f32;
             // A true link, from who struck it; or her mark going off.
             let mark = mark_going_off(w, slot);
             let who = match mark {
