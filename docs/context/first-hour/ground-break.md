@@ -65,7 +65,7 @@ text, and never just switch off a lid.
   Check nearby actors, camera clearance and contact against gameplay and prose
   as well as screenshots. Keep sound tied to the same contact and breach.
 
-Start with [the live roof](../../../crates/sim/src/underfall/bowl.rs),
+Start with [the live roof](../../../crates/sim/src/underfall/bowl/failure.rs) and its proposed impact travel time, still to connect to footing and debris,
 [the quarry's core](../../../crates/sim/src/breed/quarry.rs) and
 [the ground renderer](../../../crates/game/src/bowl_holes.rs).
 
