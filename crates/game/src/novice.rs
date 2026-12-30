@@ -6,7 +6,9 @@
 //! sends -- `Novice`, `Take`, `Mend` (`Sim::camp`, in `tick_sim`) -- the same
 //! copy the play rig uses. Light marks available salvage. When both Story
 //! options are on, X can also offer a hand by the wagon and F offers food.
-//! The action tiles carry one short cue while in reach.
+//! A single pickup key appears in Maren’s dialogue or above the action tiles.
+
+pub(crate) mod pickup;
 
 use bevy::prelude::*;
 use look::beacon;
@@ -254,11 +256,8 @@ pub fn prompt(sim: &crate::Sim) -> Option<String> {
     if w.players[0].health <= 0 {
         return Some(String::new());
     }
-    if sim.morph.is_some() && w.can_befriend(0) {
-        return Some("[X] Hold out your hand".into());
-    }
-    if let Some((_, piece)) = w.piece_within_reach(0) {
-        return Some(format!("[X] Take {}", piece.name()));
+    if let Some(action) = pickup::key(camp, w, sim.morph.is_some()) {
+        return Some(action);
     }
     if camp.salve_check(w).is_ok() {
         return Some("[Z] Use salve".into());

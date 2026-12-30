@@ -46,6 +46,17 @@ and both opening replays. Adding controls changes the Oven fingerprint. The
 replays check world state separately, so keep the original inputs and compare
 the original final state hashes.
 
+### The wagon while Maren speaks
+
+A fresh Story player reached the maul during Maren’s directions and tried
+other keys because the action tiles were hidden. **X still works while she
+speaks.** Put the [available wagon action](../../crates/game/src/novice/pickup.rs)
+under her line, then let the tiles carry it once she finishes. The waiting
+animal has priority in reach. Only a piece the kit can accept gets a Take
+prompt. Walking away or picking it up must clear or change the key immediately.
+Keep the full tile row quiet during dialogue. Test by reaching the maul before
+the waterfall line ends and checking X equips it without skipping the order.
+
 ## Finding training and returning proof
 
 At Harrowgate, guide by showing a place in the world. The captain stands at

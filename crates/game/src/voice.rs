@@ -260,13 +260,18 @@ pub fn update(
     let camp = sim.camp.as_ref();
     let road = voice.road.hear(&sim.cur, sim.local_player());
     let says = camp.and_then(|c| c.saying(&sim.cur)).or(road);
-    // The summit key or roadside reward leaves with the speaker.
+    // Maren hushes the action row while the player can still use X.
+    // Put that one live interaction in her prompt slot until control
+    // of the line passes back to the tiles.
     let prompt = if road.is_some()
         && sim.cur.bred.first_hunt == sim::breed::world::FirstHunt::HarrowNotched
     {
         Some("First notch".into())
     } else {
-        camp.and_then(|c| c.prompt(&sim.cur))
+        camp.and_then(|c| {
+            c.prompt(&sim.cur)
+                .or_else(|| crate::novice::pickup::during_orders(c, &sim.cur, sim.morph.is_some()))
+        })
     };
     // A line due and not yet heard (the frame between two) is still his turn,
     // but the fade never rises with no words to stand on it: a game stopped
