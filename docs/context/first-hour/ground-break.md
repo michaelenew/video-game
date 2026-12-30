@@ -5,6 +5,15 @@ ground on the High Plane test field and in recordings above the Underfall.
 Follow the [owner decision](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
 before revisiting camera work.
 
+## Visual regression check
+
+An overhead replay exposed a frozen first mound even though the mesh builder
+produced 468 vertices at tick 4 and 4,860 by tick 700. Publish a new mesh handle
+when replacing the moving soil. Inspect the same view before and after the strike.
+A passing contact or vertex count alone cannot establish that a player saw it.
+The fixed-camera patch changed at 395 pixels by tick 20 and 1,224 by tick 80
+in the 800 × 450 capture. Both counts were zero before changing handles.
+
 ## Read the ground in play
 
 - Follow the buried root. The soil rises in place and settles half a second

@@ -265,7 +265,7 @@ type LooseEarth<'w, 's> = Query<
     's,
     (
         &'static mut Moving,
-        &'static Mesh3d,
+        &'static mut Mesh3d,
         &'static mut Transform,
         &'static mut Visibility,
     ),
@@ -320,7 +320,7 @@ pub(crate) fn show_roof(
             clod(&mut debris, p, size, t * 9., at);
         }
     }
-    for (mut part, mesh, mut tf, mut vis) in &mut moving {
+    for (mut part, mut mesh, mut tf, mut vis) in &mut moving {
         tf.set_if_neq(Transform::from_translation(-origin));
         let tris = match &mut *part {
             Moving::Scar(last) => {
@@ -337,7 +337,9 @@ pub(crate) fn show_roof(
             *vis = Visibility::Hidden;
             continue;
         }
-        meshes.insert(&mesh.0, lit_mesh(tris));
+        // A rendered-only mesh leaves the main world after upload. Publish
+        // a fresh handle so the draw also changes as a crest crosses the field.
+        mesh.0 = meshes.add(lit_mesh(tris));
         *vis = Visibility::Inherited;
     }
 }
