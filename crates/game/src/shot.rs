@@ -33,7 +33,9 @@
 //!   on from the last, and every `step`th simulation frame from `from` to `to`
 //!   is saved as `target/p_00123.png`. Unlike `SHOT_FILM` the picture is
 //!   never stopped, so the camera and effects move between saved frames as
-//!   they do in play.
+//!   they do in play. These are Bevy screenshots. They omit egui, even
+//!   when the native HUD is visible. Check damage numbers, HP bars and
+//!   dialogue with SHOT_FILM and scripts/film-window.sh on X11.
 //!
 //! - `SHOT_PLACES='x,z[,y][@yaw,pitch];x,z...' SHOT_OUT=target/p` pictures
 //!   **several places in one start of the game** (2026-12-27): it stands player

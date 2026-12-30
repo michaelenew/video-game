@@ -9379,7 +9379,10 @@ fn tick_sim(
         };
         // For an insert, run the normal replay loop in batches. Leave a
         // pre-roll interval for poses and trails before the first saved frame.
-        let ticks = if ticks > 0 && sim.playing.is_some() && platform::env("SHOT_REC").is_some() {
+        let ticks = if ticks > 0
+            && sim.playing.is_some()
+            && (platform::env("SHOT_REC").is_some() || platform::env("SHOT_FILM").is_some())
+        {
             let until = platform::env_parsed::<u32>("SHOT_PREROLL").unwrap_or_default();
             let left = until.saturating_sub(sim.cur.frame);
             let available = sim

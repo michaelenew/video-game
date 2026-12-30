@@ -57,7 +57,30 @@ Subject page for what a player meets: [first-hour](../../first-hour.md). All BUI
 | `palette.rs` 423 | F7, the Oven: every tuned number live (`Palette`, `UiFocus`). |
 | `hub.rs` 1123 | F9, the animation hub: timeline, key editor, IK, save and re-bake (`anim` crate). [animation](../../../design/animation.md). |
 | `debug.rs` 854 | F1 overlay: hit and hurt boxes, guard arcs, shields, mechanic markers. |
-| `shot.rs` 303 | `SHOT_RENDER`, `SHOT_IDLE`, `SHOT_OPEN`, `SHOT_FILM`, `SHOT_PLACES`. |
+| `shot.rs` | `SHOT_RENDER`, `SHOT_IDLE`, `SHOT_OPEN`, `SHOT_FILM`, `SHOT_REC`, `SHOT_PLACES`. |
+
+### Capturing combat feedback
+
+Bevy screenshots including `SHOT_REC` omit egui. Even a frame with visible
+tiles and crosshair can lose all damage numbers, creature health bars and
+dialogue in the file. Judge these in the live window. For repeatable captures
+on an isolated X11 display, run the game and [window capture](../../../../scripts/film-window.sh)
+on the same display, using the same first frame, last frame and step.
+
+```sh
+SHOT_FILM=100,120,4 "$GAME" --replay "$TAPE" &
+game_pid=$!
+scripts/film-window.sh 100 120 4 target/hud
+wait "$game_pid"
+```
+
+Use a matching build and a tape that extends through the requested frames.
+For a late insert, set `SHOT_PREROLL` to an earlier frame, e.g.
+`SHOT_PREROLL=18900 SHOT_FILM=19112,19120,8`. Replay batches the initial
+ticks, leaving time for trails and camera motion to settle before capture.
+The script needs xwininfo and ImageMagick. It waits for each held frame by
+window title and fails on missed frames. Set `FILM_WAIT` for waits longer than
+600 seconds per frame. Use `SHOT_REC` for continuous motion and effects.
 
 ## The intro film (developer flag only; see [intro scene](../../first-hour/intro-scene.md) for its state)
 
