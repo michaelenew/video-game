@@ -946,23 +946,55 @@ pub(crate) fn lift_back(
                 .relief_at(at)
                 .to_f32_for_render()
                 .max(sim::underfall::bowl::DATUM as f32 / 100.);
-            let risen = (w.heave.head().sub(s).to_f32_for_render() / 25.).clamp(0., 1.);
-            let base = floor + lift - radius * (1.6 - risen);
-            let root = crate::fx3(w.bred.live[0].pos());
-            let join = (s.to_f32_for_render() / 70.).clamp(0., 1.);
-            root.lerp(
-                Vec3::new(p.x.to_f32_for_render(), base, p.z.to_f32_for_render()),
-                join,
-            )
+            // The first stretch is under an occupied roof. Keep the neck
+            // buried up to the far bank until the tip has actually struck.
+            // After the hit the exposed end follows the descending root.
+            let metres = s.to_f32_for_render();
+            let radius =
+                crate::introland::girth(metres, sim::heave::length(ring.line).to_f32_for_render());
+            let front = w.heave.head().to_f32_for_render();
+            let smooth = |v: f32| {
+                let u = v.clamp(0., 1.);
+                u * u * (3. - 2. * u)
+            };
+            let bank = smooth((metres - 45.) / 50.);
+            let rise = smooth((front - metres) / (30. + 1.8 * radius));
+            let phase = 0.62 * (metres + 30.).sqrt() - front * 0.029;
+            // Drive a lateral and a vertical wave along the lifted strip.
+            // Average over several steps so a bend in the line doesn't
+            // dislocate the neighbouring plates.
+            let axis = |offset| {
+                crate::fx3(sim::heave::along(ring.line, s.add(sim::Fx::from_int(offset))).0)
+            };
+            let tangent = (axis(12) - axis(-12)).normalize_or(Vec3::Z);
+            let side = Vec3::Y.cross(tangent) * phase.sin() * bank * rise * 6.;
+            let roll = (phase * 2.3 + 1.).sin();
+            let base = floor + lift * bank + radius * (-2.0 + bank * rise * (2.05 + 0.40 * roll));
+            let arch = Vec3::new(p.x.to_f32_for_render(), base, p.z.to_f32_for_render()) + side;
+            // The simulated tail's buried end is four metres below its
+            // root. Run beneath the roof from that point even before it
+            // breaks, so uncovering the neck never snaps it into place.
+            let neck = crate::fx3(w.bred.live[0].pos().add(w.map_origin())) - Vec3::Y * 4.;
+            let join = (metres / 75.).clamp(0., 1.);
+            let mut centre = neck.lerp(arch, join);
+            centre.y -= 8. * join * (1. - join);
+            centre - crate::fx3(w.map_origin())
         };
         // As the bank opens each section slides forwards through it.
         // Use the head's travel for both ends so adjoining rings stay joined.
-        let start = if ring.line == sim::heave::PIT_LINE {
-            ring.along.add(w.heave.head().mul(sim::Fx::ratio(1, 6)))
-        } else {
-            ring.along
+        let carry = |at: sim::Fx| {
+            if ring.line == sim::heave::PIT_LINE {
+                return at.add(w.heave.head().mul(sim::Fx::ratio(1, 6)));
+            }
+            let past = w.heave.head().sub(at).to_f32_for_render().max(0.);
+            let drift = (past * 0.11).min(19.) * (at.to_f32_for_render() / 110.).clamp(0., 1.);
+            at.add(sim::Fx::from_raw((drift * 65536.) as i32))
         };
-        let end = start.add(sim::Fx::from_raw((ring.spacing * 65536.) as i32));
+        let start = carry(ring.along);
+        let end = carry(
+            ring.along
+                .add(sim::Fx::from_raw((ring.spacing * 65536.) as i32)),
+        );
         if ring.line == sim::heave::PIT_LINE
             && w.heave.pit_back(start) == sim::Fx::ZERO
             && w.heave.pit_back(end) == sim::Fx::ZERO
