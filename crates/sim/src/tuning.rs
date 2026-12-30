@@ -8174,6 +8174,11 @@ pub fn first_rouse_range() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRouseRange))
 }
 
+/// The basin fauna are set against the Recruit before the first job.
+pub fn underfall_health_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::UnderfallHealthShare))
+}
+
 /// The share of a blow the first hunt's animal takes while it is guarded:
 /// not in the recovery of a move of its own.
 pub fn first_guard_share() -> Fx {

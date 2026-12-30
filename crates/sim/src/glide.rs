@@ -32,9 +32,9 @@ use crate::{DT, water};
 /// the first jump into one costs nothing, and its glide comes down on the
 /// root's ramp.
 pub const PODS: [(i32, i32, i32); 3] = [
-    (-11810, 6620, 59850),
-    (-12644, 4590, 54900),
-    (-10450, 420, 63560),
+    (17510, 6620, 33650),
+    (18344, 4590, 38600),
+    (16150, 420, 29940),
 ];
 /// Frames until each pod is back: nought is ripe.
 pub type Pods = [u16; PODS.len()];

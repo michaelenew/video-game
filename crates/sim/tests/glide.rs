@@ -45,8 +45,8 @@ fn at_the_pod(class: Class, k: usize, yaw: u16) -> World {
     panic!("{class:?} fell past pod {k}");
 }
 
-/// Toward the Lip, across the lake: the way the page draws.
-const OUT: u16 = 0xC000;
+/// North over the lake, away from the limbs.
+const OUT: u16 = 0x4000;
 
 #[test]
 fn every_mover_takes_a_pod_and_is_carried_far_and_slowly_down() {
@@ -414,8 +414,8 @@ fn a_glider_held_into_a_roots_corner_comes_down() {
 /// root: every mover and the Novice, a standing jump and a running one.
 #[test]
 fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
-    const WEST: u16 = 0x8000;
-    assert_eq!(PODS[..2], [(-11810, 6620, 59850), (-12644, 4590, 54900)]);
+    const EAST: u16 = 0;
+    assert_eq!(PODS[..2], [(17510, 6620, 33650), (18344, 4590, 38600)]);
     let mut bodies: Vec<(Class, bool)> = MOVERS.iter().map(|&c| (c, false)).collect();
     bodies.push((Class::Champion, true));
     let cm = sim::arena::cm;
@@ -427,8 +427,8 @@ fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
             }
             w.pods = [NEVER, NEVER, 0];
             let o = w.map_origin();
-            let from = if stand { PODS[2].0 + 60 } else { -10040 };
-            let at = V3::new(cm(from), cm(70), cm(63540)).sub(o);
+            let from = if stand { PODS[2].0 - 60 } else { 15740 };
+            let at = V3::new(cm(from), cm(70), cm(29960)).sub(o);
             {
                 let p = &mut w.players[0];
                 p.pos = at;
@@ -437,7 +437,7 @@ fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
                 p.fall_over = at.y;
             }
             for _ in 0..20 {
-                w.advance([Input::looking_at(0, WEST, 0), Input::default()]);
+                w.advance([Input::looking_at(0, EAST, 0), Input::default()]);
             }
             let health = w.players[0].health;
             let (mut taken, mut held) = (false, 0);
@@ -447,7 +447,7 @@ fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
                 } else {
                     (if stand { 0 } else { Input::W }) | if fr < 12 { Input::SPACE } else { 0 }
                 };
-                w.advance([Input::looking_at(bits, WEST, 0), Input::default()]);
+                w.advance([Input::looking_at(bits, EAST, 0), Input::default()]);
                 if w.players[0].glide > 0 {
                     taken = true;
                 }
@@ -470,7 +470,7 @@ fn the_low_pod_is_taken_from_the_ground_and_lands_on_the_root() {
             // Down on the same root: its nose or its ramp, under 4 m up.
             let end = p.pos.add(o);
             assert!(
-                f(end.x) < -100.0 && f(end.x) > -116.0 && f(end.y) < 4.0 && f(end.y) > 0.3,
+                f(end.x) > 157.0 && f(end.x) < 173.0 && f(end.y) < 4.0 && f(end.y) > 0.3,
                 "{who}: came down at ({}, {}, {})",
                 f(end.x),
                 f(end.y),

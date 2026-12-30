@@ -16,6 +16,41 @@
 
 use crate::tint::{self, Lch};
 
+/// Its profile, `(radius, height)` about where the hands take it, metres.
+pub const BODY: [(f32, f32); 9] = [
+    (0.02, -0.85),
+    (0.40, -0.74),
+    (0.72, -0.40),
+    (0.85, 0.05),
+    (0.72, 0.50),
+    (0.40, 0.82),
+    (0.20, 0.98),
+    (0.14, 1.12),
+    (0.02, 1.20),
+];
+/// The longest a tendril to a bough is, metres, and how far a bough is
+/// still a bough.
+const BOUGH_REACH: f32 = 20.0;
+
+/// Offset from the fruit to its nearest supporting branch, in metres.
+/// A low drifting seed has no branch close enough to attach a tendril.
+pub fn bough(k: usize) -> Option<[f32; 3]> {
+    let (x, y, z) = sim::glide::PODS[k];
+    let mut best = None;
+    let mut reach = BOUGH_REACH * BOUGH_REACH;
+    for limb in &sim::underfall::root::LIMBS {
+        for j in limb.nodes {
+            let offset = [j.x - x, j.top - y, j.z - z].map(|c| c as f32 * 0.01);
+            let d = offset.iter().map(|a| a * a).sum::<f32>();
+            if d <= reach {
+                best = Some(offset);
+                reach = d;
+            }
+        }
+    }
+    best
+}
+
 /// The body's lit side, its shade side, a soft rim where the light grazes it,
 /// and the ribs that run up it. Peach to coral, **not red**: red says danger
 /// here, and the hue stays a good way from the loot gold and the tans.

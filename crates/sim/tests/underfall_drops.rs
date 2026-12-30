@@ -1,6 +1,6 @@
 //! **A body dropped anywhere round the great trunk is not held** (2026-12-24:
 //! two faces that lean together held a falling body in the air for good, in
-//! the crotch of the west root and the shaft). Dropped with no key down --
+//! the crotch of the east root and the shaft). Dropped with no key down --
 //! all round the shaft, finely in the crotch of every root and the shaft, over
 //! the boughs and beside the limbs -- every one stands, swims or has a ledge
 //! in its hands inside [`WITHIN`].

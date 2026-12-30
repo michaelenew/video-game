@@ -293,3 +293,17 @@ fn a_swimmer_can_scramble_onto_the_rock_they_looked_at() {
     assert!(here.sub(rock).flat_len() <= sim::arena::cm(first.half));
     assert!(here.y.sub(rock.y).abs() < sim::arena::cm(5));
 }
+
+/// A pod belongs to the place and the snapshot. Turning away or taking
+/// it removes it from the description, just as in the picture.
+#[test]
+fn a_ripe_pod_is_visible_only_on_screen() {
+    let mut s = start();
+    let (x, _, z) = sim::glide::PODS[2];
+    s.stand_at(x as f32 / 100. - 3., 0.7, z as f32 / 100.);
+    assert!(!look_and_observe(&mut s, 180).contains("coral pod"));
+    let facing = look_and_observe(&mut s, 0);
+    assert!(facing.contains("coral pod"), "{facing}");
+    s.world_mut().pods[2] = 100;
+    assert!(!s.run("obs").contains("coral pod"));
+}

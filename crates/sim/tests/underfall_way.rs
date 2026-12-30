@@ -224,7 +224,7 @@ fn crossing() -> (i32, i32) {
 /// limb out to where the crown limb lies across it, the crown limb in and up,
 /// and its fork out to its end.
 /// Where the jump off the last shelf comes down on the low limb.
-const LANDS: (i32, i32) = (-18030, 60550);
+const LANDS: (i32, i32) = (23730, 32950);
 
 fn runs() -> Vec<Run> {
     let [a, b] = root_runs();
@@ -622,6 +622,9 @@ fn take_the_pod(w: &mut World, who: (Class, bool), since: u32) -> Result<u32, St
         let jump = if near { Input::SPACE } else { 0 };
         step(w, Input::W | jump, aim);
         if w.players[0].glide > 0 {
+            if who.1 {
+                fly_to_the_fall(w);
+            }
             return Ok(since + frame);
         }
     }
@@ -632,6 +635,39 @@ fn take_the_pod(w: &mut World, who: (Class, bool), since: u32) -> Result<u32, St
         f(at.y),
         f(at.z)
     ))
+}
+
+/// From a running jump off the limb, steer the Recruit to the foot of
+/// the climb. A pod that merely floats over the old shore is no reward.
+fn fly_to_the_fall(w: &mut World) {
+    let (x, _, z) = sim::glide::PODS[2];
+    let pad = sim::underfall::course::EAST_PAD;
+    assert!((55 * pad.1..=65 * pad.1).contains(&(100 * z)));
+    let goal = wp(w, pad, 0);
+    let launched = w.players[0].pos;
+    let health = w.players[0].health;
+    let mut nearest = flat(launched, goal);
+    for _ in 0..900 {
+        let pos = w.players[0].pos;
+        nearest = nearest.min(flat(pos, goal));
+        if w.players[0].glide == 0 {
+            break;
+        }
+        step(w, 0, yaw(pos, goal));
+    }
+    let at = w.players[0].pos.add(w.map_origin());
+    println!(
+        "from the root at x {}, flew {:.1} m to ({:.1}, {:.1}, {:.1}), within {:.1} m of the climb",
+        x / 100,
+        f(flat(launched, w.players[0].pos)),
+        f(at.x),
+        f(at.y),
+        f(at.z),
+        f(nearest)
+    );
+    assert!(nearest < cm(1700), "fell short by {:.1} m", f(nearest));
+    assert!(w.players[0].grounded);
+    assert_eq!(w.players[0].health, health);
 }
 
 #[test]
@@ -823,12 +859,12 @@ fn walk_off(w: &mut World, who: (Class, bool), from: V3, to: V3) -> Result<i32, 
                 let b = pl.pos.add(w.map_origin());
                 eprintln!(
                     "LAND from ({:.1},{:.1},{:.1}) to ({:.1},{:.1},{:.1}) frames {frame}",
-                    f(a.x) + 250.0,
+                    f(a.x) - f(cm(root::AXIS.0)),
                     f(a.y),
-                    f(a.z) - 640.0,
-                    f(b.x) + 250.0,
+                    f(a.z) - f(cm(root::AXIS.1)),
+                    f(b.x) - f(cm(root::AXIS.0)),
                     f(b.y),
-                    f(b.z) - 640.0
+                    f(b.z) - f(cm(root::AXIS.1))
                 );
             }
             return Ok(full - pl.health);
@@ -921,12 +957,12 @@ fn a_walk_off_any_side_or_end_kills_nobody_and_hangs_nobody() {
 fn a_swimmer_from_where_the_walkers_failed_stands_on_a_root() {
     let who = (Class::Champion, true);
     let tries: [(i32, i32); 6] = [
-        (-10900, 60000),
-        (-14300, 61900),
-        (-13800, 65000),
-        (-10200, 66900),
-        (-18000, 68200),
-        (-17200, 68900),
+        (16600, 33500),
+        (20000, 31600),
+        (19500, 28500),
+        (15900, 26600),
+        (23700, 25300),
+        (22900, 24600),
     ];
     let mut bad = Vec::new();
     for from in tries {
@@ -1063,7 +1099,7 @@ fn nothing_else_stands_within_three_metres_of_the_way() {
     // The waterfall's climb is at the fall, x near nought.
     for s in &mine {
         assert!(
-            s.max.x.raw() < cm(-9000).raw(),
+            s.min.x.raw() > cm(9000).raw(),
             "{s:?} is out toward the fall"
         );
     }

@@ -341,3 +341,44 @@ fn the_crossings_stone_is_counted() {
     // pile (`docs/world/line11/README.md`); still a table, not a search.
     assert!(rubble <= 80, "{rubble} boulders of rubble");
 }
+
+/// The late crossing used to wake plenty of bodies but draw almost no
+/// attacks. Walk the islands without hitting anything, as a traveller would.
+/// Leave room to dodge or run past each animal. Finding the tree must not
+/// be compulsory for a Recruit.
+#[test]
+fn the_long_way_has_separate_challenges_beyond_the_shallows() {
+    let mut w = recruit();
+    let road = &layout::MAIN_WAY;
+    let first = road.iter().position(|&(_, z)| z > 21500).unwrap();
+    let (x, z) = road[first];
+    let start = V3::new(m(x), m(growth::height(x, z)), m(z)).sub(w.map_origin());
+    let p = &mut w.players[0];
+    p.pos = start;
+    p.fall_over = start.y;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut before = false;
+    let mut after = false;
+    for &(x, z) in &road[first + 1..] {
+        for _ in 0..300 {
+            let p = w.players[0].pos.add(w.map_origin());
+            let d = V3::new(m(x).sub(p.x), Fx::ZERO, m(z).sub(p.z));
+            if d.flat_len() < m(200) {
+                break;
+            }
+            let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+            w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
+            for l in w.bred.live.iter().filter(|l| l.alive() && l.act == 3) {
+                if seen.insert(l.kind) {
+                    println!("kind {} attacks at z={}", l.kind, p.z.to_int());
+                    before |= p.z.to_int() < 310;
+                    after |= p.z.to_int() > 400;
+                }
+            }
+        }
+    }
+    assert!(seen.len() >= 3 && before && after, "encounters {seen:?}");
+    assert!(w.players[0].health > 0 && w.players[0].pos.add(w.map_origin()).z > m(50000));
+}

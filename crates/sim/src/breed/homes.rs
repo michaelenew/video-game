@@ -436,20 +436,20 @@ impl PackRow {
 /// a walker sees a crowd of one role, a swarm and its cousins, not a family.
 /// A swarm kind is the middle of its group. Each is 15 to 30 metres across
 /// and one's middle is at least seventy metres from the next's, down the walk:
-/// the mites (0 with 12), the west hunters (19 with 27, 13, 17), the
+/// the mites (0 with 12), the west hunters (19 with 27, 13), the
 /// scavengers (8 with 6, 18, 10, 16, the loosest, 50 m), the lake (5 with 15,
-/// 4), the east grazers (23, 9, 29) and the east giants (14, 28).
+/// 4), the east grazers (9, 29) and the east giants (14, 28).
 /// **Lone**, not a knot: the islands' four (20, 7, 21, 25, [`SETTLED`], about
 /// 55 m across), the west giants (24, 31, 32, huge dens kept 45 m apart by the
-/// den rule), the teacher (30) and the lairs on the way (1, 22), the wall's two
-/// clingers (2, 3, which a perch holds to [`WALL`]), 11 by the ledge, and 26.
+/// den rule), the teacher (30) and the lairs on the way (1, 11, 17, 22, 23), the wall's two
+/// clingers (2, 3, which a perch holds to [`WALL`]), and 26.
 /// Placement only: a kind's body, mind and count are the generator's.
 pub const KNOTS: [&[usize]; 6] = [
     &[0, 12],
-    &[19, 27, 13, 17],
+    &[19, 27, 13],
     &[8, 6, 18, 10, 16],
     &[5, 15, 4],
-    &[23, 9, 29],
+    &[9, 29],
     &[14, 28],
 ];
 
@@ -460,21 +460,21 @@ pub const KNOTS: [&[usize]; 6] = [
 /// forty-five from another huge; the hurler 26 on a flat seven-metre square,
 /// which `tests/stone.rs` stages its blows on). Level data, like [`SETTLED`], which wins
 /// where a kind is in both.
-pub const KNOT_HOMES: [(usize, (i32, i32)); 17] = [
+pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     (12, (42, 121)),
     (10, (-66, 198)),
     (13, (-66, 138)),
-    (17, (-78, 132)),
     (8, (-42, 204)),
     (6, (-30, 204)),
     (18, (-54, 204)),
     (16, (-18, 204)),
     (15, (36, 186)),
     (4, (48, 186)),
-    (23, (96, 138)),
     (9, (102, 150)),
     (29, (102, 162)),
-    (28, (162, 330)),
+    // The east giants share dry ground between the root bay and the islands.
+    (14, (132, 378)),
+    (28, (138, 390)),
     (31, (-120, 360)),
     (32, (-120, 414)),
     (26, (-84, 222)),
@@ -484,11 +484,14 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 17] = [
 /// (the ground is `opening ground`'s, `ecology_place::Ground::wayside`). The
 /// teacher is on the way. The rest of them are **the life along the way**: the
 /// ecology denned nothing past its first quarter, and a walker had a minute of
-/// empty ground to the fall (2026-12-24). They are the kinds that run, watch
-/// or hardly hurt (`harmless-eight-proposal.md`), in the order they are met,
-/// so what is seen is a full country and not a gauntlet.
-pub const SETTLED: [(usize, (i32, i32)); 12] = [
+/// empty ground to the fall. Keep the fleeing and foraging animals:
+/// their behaviour makes the hunters legible. Separate the challenges on
+/// foot, with clear water and the pod route as ways around them.
+pub const SETTLED: [(usize, (i32, i32)); 17] = [
     (TEACHER, TEACHER_HOME),
+    // Keep the clingers on their own perches across ecology bakes.
+    (2, WALL[0]),
+    (3, WALL[1]),
     // The mites, in sight of the teacher and near enough to eat it.
     (0, (36, 106)),
     // Two small ones that lay by the teacher's first place.
@@ -501,12 +504,15 @@ pub const SETTLED: [(usize, (i32, i32)); 12] = [
     // guard on the far bank, the grazer that flees. (No swarm here: the
     // islands are too narrow for one to rush on, `tests/swarm_flow.rs`.)
     (1, (56, 250)),
+    (11, (52, 274)), // A small pursuit beyond the scavenger.
     (20, (36, 310)),
-    (7, (76, 300)),
+    (7, (60, 386)), // Guards the narrow eastern crossing.
     (21, (52, 324)),
     (25, (52, 350)),
+    (17, (40, 374)), // Hunts the far edge of the grazers’ island.
     // The armoured roller, in the last shallows before the fall.
-    (22, (24, 434)),
+    (22, (76, 454)),
+    (23, (8, 470)), // One last challenger before the rest at the apron.
     // The builder, beside its ring on the hill.
     (24, BUILDER_HOME),
 ];

@@ -69,7 +69,7 @@ pub fn is_trunk(solid: &Solid) -> bool {
 
 // ---- What is solid, asked by the drawing.
 
-/// The round stone in the crotch of the west root and the shaft
+/// The round stone in the crotch of the east root and the shaft
 /// (`root::KNEE`), as a solid.
 fn knee() -> Solid {
     let (x, z, top, _) = root::KNEE;
@@ -1534,7 +1534,7 @@ fn tree(
             );
         }
     }));
-    // The knee in the west root's crotch: a burl, flat on top, where a body
+    // The knee in the east root's crotch: a burl, flat on top, where a body
     // stands.
     pieces.push(Box::new(move |kit, _| {
         let skin = Turned::new(&knee(), 2, 0.6, probe);

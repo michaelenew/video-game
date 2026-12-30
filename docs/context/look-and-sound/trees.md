@@ -30,8 +30,8 @@ recognise a living landmark above the lake and want to walk up to it.
 ## What to check before accepting
 
 Use the [lake reference](../../world/trunk26/README.md) at the wake and at
-`SHOT_AT=-20,590,8 SHOT_YAW=2.93 SHOT_PITCH=.22`. Compare the last lift
-and the rim at the unchanged player camera. Walk around (−250, 640), tilt
+`SHOT_AT=123,295,8 SHOT_YAW=0 SHOT_PITCH=.22`. Compare the last lift
+and the rim at the unchanged player camera. Walk around (307, 295), tilt
 up through the branches and follow a leader back toward the camp. Review
 the distant saddle, ambush and tow at play speed. Look for detached crowns,
 straight horizontal joints, repeated globes, unsupported branches, a visible

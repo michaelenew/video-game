@@ -9,8 +9,8 @@
 #[rustfmt::skip]
 pub const KNOBS: [i32; 371] = [
            65536, // brackenmaw.size_(x) = 1
-            7000, // brackenmaw.health = 7000
-             150, // brackenmaw.breakable_part_health = 150
+            1840, // brackenmaw.health = 1840
+              64, // brackenmaw.breakable_part_health = 64
           196608, // brackenmaw.keep-out_from_the_wall = 3
           262144, // brackenmaw.walk_speed = 4
           589824, // brackenmaw.gallop_speed = 9
@@ -31,12 +31,12 @@ pub const KNOBS: [i32; 371] = [
              120, // brackenmaw_·_mind.aggression_when_wounded = 120
             1100, // brackenmaw_·_mind.repeat_penalty = 1100
              200, // brackenmaw_·_mind.repeat_penalty_decay = 200
-             900, // brackenmaw.poise = 900
-               2, // brackenmaw.poise_regained_per_frame = 2
+             360, // brackenmaw.poise = 360
+               1, // brackenmaw.poise_regained_per_frame = 1
              120, // brackenmaw.topple_length = 120
               60, // brackenmaw.stumble_length = 60
               20, // brackenmaw.flinch_length = 20
-              80, // brackenmaw.damage_that_flinches_it = 80
+              55, // brackenmaw.damage_that_flinches_it = 55
             5243, // brackenmaw_·_legs.corner_drop_per_break = 0.08
              655, // brackenmaw_·_legs.pitch_per_break = 0.01
              983, // brackenmaw_·_legs.roll_per_break = 0.015

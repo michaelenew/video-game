@@ -25,7 +25,7 @@ order: read by date).
 | Shore cover, herd's signs | `cover.rs`, `signs.rs`, `trail.rs` | BUILT |
 | The climb up the fall: the braided course, then the one-minute stone-to-light version | `course.rs`, `seam.rs` | BUILT (0af43a2a, 2026-12-24); no person has climbed it |
 | Builder's hill and view; crag, den, spray way | `spray.rs`, `perch.rs`, `crag.rs` | BUILT |
-| The giant trunk, its roots; tree columns | `root.rs`, `columns.rs` | BUILT; see [the living shaft](#where-the-great-trunk-emerges), pods unfinished |
+| The giant trunk, its roots; tree columns | `root.rs`, `columns.rs` | BUILT; see [the living shaft](#where-the-great-trunk-emerges), [pod route](#why-climb-before-the-fall) |
 | Ways back up to the wreck | `debris.rs`, `scramble.rs` | BUILT |
 | The wreck, the cart's trail, a dying hunter's orders | `wreck.rs`, `cart_trail.rs`, `orders.rs` | BUILT |
 | First class taken at a broken rock; top of the climb | `step_up.rs`, `summit.rs` | BUILT |
@@ -61,15 +61,60 @@ to move its mounds is [bowl32](../../world/bowl32/README.md). The intro scene it
 - A table built on first use freezes a frame: build it through `sim::lazy` where loading already happens (`tests/cold_start.rs`).
 - Page size work (2026-12-24): [budgets/page.md](../../world/budgets/page.md); frame budgets: [budgets/frame.md](../../world/budgets/frame.md).
 
+### Why climb before the fall?
+
+The [first job direction](../intent/first-job.md) asks for the first reward
+for going **up** roughly three fifths of the way to the fall. The reward is
+freedom to fly past danger. Keep the choice visible before the last battles
+and leave both the ground crossing and the waterfall climb playable.
+
+On the east bank the long root reaches into the lake. Its low coral pod
+lets someone discover the catch with a jump from the nose. Carry that
+lesson up the root, over the gap, past the burl and the shelves to a
+second pod at the limb tip. A jump into it and a look toward the falls
+should carry a Recruit over the remaining islands to the foot of the
+climb. The high fork gives more height for exploring. Check the position
+of the **entry** relative to the road, not the centre of the shaft deep
+behind it. Move the shaft, crest solids, branches, pod catches and visible
+crown together. Follow the route with
+[underfall_way](../../../crates/sim/tests/underfall_way.rs) and
+[glide](../../../crates/sim/tests/glide.rs), then in play without directions.
+Can a newcomer see the warm fruit and infer what to try? Can they see
+the places they would otherwise have had to cross?
+
+The [play harness](../../../crates/play/src/observe.rs) names a visible
+ripe coral pod with its distance, bearing and height and reports gliding
+while held. The [quick eye](../../../crates/eye/src/pods.rs) and native
+game use the same body profile and bough attachment. The quick eye omits
+the fringe and halo. Judge attraction and readability in the game.
+
+Keep prey, scavengers and their reactions. Separate opportunities for a
+real fight along the way, with space to pick a line, observe or withdraw.
+[Homes](../../../crates/sim/src/breed/homes.rs) places the animals. The
+[walk](../../../crates/sim/tests/underfall_land.rs) checks for attacks on
+a moving player, not just bodies rendered. Keep huge dens off the paths.
+Check the dodge lesson and the Brackenmaw at the herd against the current
+Recruit using a salvaged weapon. Balance the latter through its species
+tuning and generated Underfall kinds through `UnderfallHealthShare`. The
+first hunt has a separate tuning knob.
+
+At 1,840 Brackenmaw health, a scripted Recruit in a direct hunt closed
+and tapped the maul for 38 seconds before winning with 403 HP. Rolling
+sideways on startup and waiting for openings took 28 seconds and left
+799 HP. The spear took 41 and 34 seconds respectively. These are
+comparisons of ordinary inputs in a controlled hunt. In the pit watch for
+the stalk, the reaction of the herd, the escape of a wounded hunter and
+whether a novice understands why they were hit.
+
 ### Where the great trunk emerges
 
-The shaft at (−250, 640) is inside the bowl. The other four axes are beyond
+The shaft at (307, 295) is inside the bowl. The other four axes are beyond
 the crest. Its upper trunk uses the roof radius and axis from the pit, starts
 under the turf and tapers to the fork. It is solid wood, separate from the
 numbered trees the attack can topple. The four leaders above the lake boughs
 belong to that same tree. [Wood above the lake](../look-and-sound/trees.md)
 tracks the drawing, solid clearances and required views. Check the ring of terrain in
-`the_shaft_continues_above_the_shelf` and look from the western grove.
+`the_shaft_continues_above_the_shelf` and look from the east bank and the approach road.
 The far form must keep the boughs connecting this giant's crown. A camera
 on the approach can crop out the entire crown and expose a flat cap if the
 limbs disappear at distance. Check `giant_keeps_the_fork_in_the_distance`

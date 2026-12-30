@@ -238,6 +238,12 @@ pub fn land_with(mounds: &[Mound]) -> Land {
                 ],
                 Some(70),
             ),
+            // The eastern arm of the lake. The long root ends in open
+            // water within a short swim of the islands on the east way.
+            way(
+                vec![at(30700, 29500, -300, 15900), at(28800, 35200, -300, 13300)],
+                Some(300),
+            ),
             // The lake's shallows: 0.7 m, knee deep, where the waders stand.
             way(
                 vec![at(-6000, 54500, -70, 21500), at(6000, 54500, -70, 21500)],
@@ -1057,7 +1063,7 @@ pub fn parts(land: &Land) -> (Vec<Solid>, std::ops::Range<usize>) {
 /// from the lake's bed to the roof's underside; the first, the one a player
 /// sees, has its shape in [`super::root`].
 pub const STEMS: [(i32, i32, i32, i32); 5] = [
-    (-250, 640, 76, 52),
+    (307, 295, 76, 52),
     (-780, 1040, 38, 85),
     (690, 1180, 82, 55),
     (230, 1300, 46, 70),

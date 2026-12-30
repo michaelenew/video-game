@@ -12,33 +12,18 @@
 
 use bevy::pbr::NotShadowCaster;
 use bevy::prelude::*;
+use look::pod::BODY;
 use sim::glide::{self, PODS};
-use sim::underfall::root::LIMBS;
 
 use crate::forms::Kit;
 use crate::paint::Paint;
 
 /// Round the body.
 const ROUND: usize = 16;
-/// Its profile, `(radius, height)` about where the hands take it, metres.
-const BODY: [(f32, f32); 9] = [
-    (0.02, -0.85),
-    (0.40, -0.74),
-    (0.72, -0.40),
-    (0.85, 0.05),
-    (0.72, 0.50),
-    (0.40, 0.82),
-    (0.20, 0.98),
-    (0.14, 1.12),
-    (0.02, 1.20),
-];
 /// Where the tendril meets the neck, and the fringe's size.
 const NECK: f32 = 1.0;
 const PETALS: usize = 8;
 const PETAL: (f32, f32) = (2.1, 0.75);
-/// The longest a tendril to a bough is, metres, and how far a bough is
-/// still a bough.
-const BOUGH_REACH: f32 = 20.0;
 /// How far above the floor the pool lies.
 const FLOOR_LIFT: f32 = 0.15;
 
@@ -144,27 +129,13 @@ fn bezier(p: [Vec3; 4], t: f32) -> Vec3 {
     p[0] * (u * u * u) + p[1] * (3.0 * u * u * t) + p[2] * (3.0 * u * t * t) + p[3] * (t * t * t)
 }
 
-/// **Where the nearest bough is from a pod**, metres.
-fn bough(pod: Vec3) -> Vec3 {
-    let mut best = Vec3::Y * 1000.0;
-    for limb in &LIMBS {
-        for j in limb.nodes {
-            let at = Vec3::new(j.x as f32, j.top as f32, j.z as f32) * 0.01 - pod;
-            if at.length() < best.length() {
-                best = at;
-            }
-        }
-    }
-    best
-}
-
 /// **The pod's tendril, in the pod's own frame**, free end first: a curve from
 /// the bough (with a bow in it, and a droop) down to the neck; or, with no
 /// bough in reach (pod C's is 51 m off), a short thin curl that rises from the
 /// neck and winds to a soft point.
-fn tendril_of(pod: usize, toward: Vec3) -> Mesh {
+fn tendril_of(pod: usize) -> Mesh {
     let neck = Vec3::Y * NECK;
-    if toward.length() <= BOUGH_REACH {
+    if let Some(toward) = look::pod::bough(pod).map(Vec3::from_array) {
         let len = toward.length();
         let side = Vec3::Y.cross(toward).normalize_or(Vec3::X);
         let p = [
@@ -430,7 +401,7 @@ fn hang(
             });
         commands.spawn((
             Tendril(k),
-            Mesh3d(meshes.add(tendril_of(k, bough(home)))),
+            Mesh3d(meshes.add(tendril_of(k))),
             MeshMaterial3d(solid.clone()),
             Transform::from_translation(home),
             Visibility::Hidden,

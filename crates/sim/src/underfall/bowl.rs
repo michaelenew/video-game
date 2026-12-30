@@ -2200,13 +2200,13 @@ pub fn great_tree() -> Solid {
 /// Four leaders from the buried ends of the lake boughs. In bough order,
 /// how much farther each reaches through the earth (x,z), girth at the
 /// shoulder, then fork and crown heights from there, centimetres. The
-/// latter two boughs turn back from the knolls. These are parts of the
+/// eastmost fork stands above the rise behind the bank. These are parts of the
 /// great tree and cannot be broken off like a tree from the groves.
 pub const LEADERS: [(i32, i32, i32, i32, i32); 4] = [
-    (2130, -940, 815, 4260, 11900),
-    (390, -1920, 610, 3200, 8100),
-    (-970, 430, 710, 3850, 9600),
-    (-480, 1480, 410, 2590, 5960),
+    (-2130, 940, 815, 4860, 11900),
+    (-390, 1920, 610, 4760, 8100),
+    (970, -430, 710, 6120, 11400),
+    (480, -1480, 410, 4950, 7960),
 ];
 
 /// Map positions, radius and heights from the shoulder, in centimetres.

@@ -244,6 +244,13 @@ pub fn underfall_landmarks() -> Vec<Landmark> {
         half: cm(horn.low),
         top: cm(top - horn.foot),
     });
+    let (x, z, radius, _) = layout::STEMS[0];
+    out.push(Landmark {
+        name: "great trunk",
+        foot: [x as f32, 0., z as f32],
+        half: radius as f32,
+        top: layout::SHELF_UNDER as f32,
+    });
     for c in columns::columns()
         .iter()
         .filter(|c| c.tree.kind == sim::underfall::growth::Kind::Tree)
@@ -459,6 +466,15 @@ impl Session {
         let me = &w.players[0];
         let chest = aim::origin(me.pos);
         let mut out = Vec::new();
+        // Only the visible pips. Never disclose an unseen mark, its
+        // expiry or how to spend it.
+        let with_marks = |doing: String, count: u8| {
+            if count > 0 {
+                format!("{doing}, {count} marks")
+            } else {
+                doing
+            }
+        };
         let mut push = |ent: Ent,
                         name: String,
                         pos: V3,
@@ -545,7 +561,7 @@ impl Session {
                 mon.pos,
                 point,
                 mon.health,
-                doing,
+                with_marks(doing, mon.marks),
                 windup,
                 false,
                 false,
@@ -610,7 +626,7 @@ impl Session {
                 c.pos,
                 c.body(sp).middle(),
                 c.health as i32,
-                doing,
+                with_marks(doing, c.tally.marks()),
                 windup,
                 leader,
                 false,
@@ -672,7 +688,7 @@ impl Session {
                     at,
                     point,
                     i32::from(l.health),
-                    doing,
+                    with_marks(doing, l.tally.marks()),
                     windup,
                     false,
                     false,
@@ -716,7 +732,7 @@ impl Session {
                     p.pos,
                     p.pos.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)),
                     p.health,
-                    action_text(p),
+                    with_marks(action_text(p), p.marks),
                     None,
                     false,
                     false,
@@ -850,6 +866,8 @@ impl Session {
             action_text(&me),
             if me.grounded {
                 "ground"
+            } else if me.glide > 0 {
+                "gliding"
             } else if sim::water::afloat(&me, &w.terrain()) {
                 "swimming"
             } else if me.ledge.is_some() {
@@ -1066,7 +1084,11 @@ impl Session {
             .iter()
             .take(LANDMARK_LIMIT)
             .map(|(gap, off, lm)| {
-                if lm.name == "course" && sim::underfall::seam::LAID && *gap < 60. {
+                if lm.name == "coral pod" {
+                    let feet = self.w.players[0].pos.add(self.w.map_origin());
+                    let up = lm.foot[1] + 0.85 - m(feet.y);
+                    format!("coral pod d{gap:.1} {} {up:+.1}m high", bearing_text(*off))
+                } else if lm.name == "course" && sim::underfall::seam::LAID && *gap < 60. {
                     let detail = if fan {
                         " (a low rock with a fan of blue crystal by the water)"
                     } else {
@@ -1098,7 +1120,23 @@ impl Session {
             Some(t) => t,
             None if sim::underfall::is(self.w.arena) => {
                 static TABLE: std::sync::OnceLock<Vec<Landmark>> = std::sync::OnceLock::new();
-                TABLE.get_or_init(underfall_landmarks).clone()
+                let mut table = TABLE.get_or_init(underfall_landmarks).clone();
+                // Fruit disappears the instant someone catches it. Only
+                // name it within sight of its colour and shape.
+                let here = self.w.players[0].pos;
+                for (i, (x, y, z)) in sim::glide::PODS.into_iter().enumerate() {
+                    let pod = sim::glide::at(i, self.w.map_origin());
+                    if self.w.pods[i] == 0 && sim::math::wide_len(pod.sub(here)) <= Fx::from_int(75)
+                    {
+                        table.push(Landmark {
+                            name: "coral pod",
+                            foot: [cm(x), cm(y) - 0.85, cm(z)],
+                            half: 0.85,
+                            top: 2.05,
+                        });
+                    }
+                }
+                table
             }
             None => Vec::new(),
         }
