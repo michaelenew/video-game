@@ -426,6 +426,9 @@ impl World {
             Terrain::bare(self.arena.get())
         };
         ground.now = self.frame;
+        if self.heave.breach().is_some() {
+            ground.heave = self.heave;
+        }
         ground
     }
 
@@ -574,7 +577,7 @@ impl World {
         // giving under the strain.
         let mut irons = V3::ZERO;
         for k in 0..2 {
-            irons = irons.add(cart.tend_the_line(k, self.heave.line == crate::heave::BODY_LINE));
+            irons = irons.add(cart.tend_the_line(k, self.heave.breach().is_some()));
         }
         pull = pull.add(irons);
 

@@ -2908,9 +2908,27 @@ impl Terrain {
         still.add(self.dug(at, at.x, at.z, lift))
     }
 
+    /// The shell fails outwards from the strike. Until the crack reaches
+    /// a point it can still take weight, even after the atlas has changed.
+    fn atlas_at(&self, x: Fx, z: Fx) -> Option<&'static Atlas> {
+        use crate::underfall::bowl;
+        let a = self.atlas?;
+        if let Some(hit) = self.heave.breach() {
+            let age = self.now.wrapping_sub(hit);
+            let (x, z) = (x.add(self.origin.x), z.add(self.origin.z));
+            if age < crate::heave::Heave::LAST_FALL
+                && a.in_hole(x, z)
+                && age < bowl::failure_delay(self.heave.impact()?, x, z)
+            {
+                return Some(bowl::intact());
+            }
+        }
+        Some(a)
+    }
+
     /// [`Terrain::relief_at`] with no plate of it lifted (`crate::heave`).
     pub fn still_at(&self, at: V3) -> Fx {
-        match self.atlas {
+        match self.atlas_at(at.x, at.z) {
             None => self.arena.relief_at(at.x, at.z),
             Some(a) => a.relief_at(self.on_the_map(at)).sub(self.origin.y),
         }
@@ -2998,7 +3016,12 @@ impl Terrain {
         } else {
             self.dug(from, x, z, lift)
         };
-        lift.add(match self.atlas {
+        lift.add(match self.atlas_at(from.x, from.z) {
+            Some(_)
+                if self.heave.breach().is_some() && self.on_upper(from) && self.in_hole(x, z) =>
+            {
+                self.still_at(from)
+            }
             None => self.arena.relief_at(x, z),
             Some(a) => a
                 .relief_beside(
@@ -3023,12 +3046,13 @@ impl Terrain {
 
     /// Does the upper land answer from `at` ([`crate::atlas::Upper`])?
     pub fn on_upper(&self, at: V3) -> bool {
-        self.atlas.is_some_and(|a| a.on_upper(self.on_the_map(at)))
+        self.atlas_at(at.x, at.z)
+            .is_some_and(|a| a.on_upper(self.on_the_map(at)))
     }
 
     /// Is the upper land absent over (x, z)? Never, where there is none.
     pub fn in_hole(&self, x: Fx, z: Fx) -> bool {
-        self.atlas
+        self.atlas_at(x, z)
             .is_some_and(|a| a.in_hole(x.add(self.origin.x), z.add(self.origin.z)))
     }
 

@@ -913,6 +913,26 @@ fn points(tail: &Tail) -> Pose {
         p[2].y = p[2].y.add(bow);
         p[3].y = p[3].y.add(end);
     }
+    // On the final bend the lure hooks in and drives through the turf.
+    // The same curve carries its shells, the harpoons and the striking
+    // boxes. Leaving the run before contact aborts the drilling stroke.
+    if tail.way.line == crate::heave::BOWL_LINE
+        && let Some(into) = tail.beating()
+    {
+        let remaining = crate::heave::length(tail.way.line).sub(tail.way.far);
+        let bend = smoothstep(
+            fx(55, 1)
+                .sub(remaining)
+                .div(fx(15, 1))
+                .clamp(Fx::ZERO, Fx::ONE),
+        );
+        let beat = (STRIKES - (lands_at() - into).abs()).max(0);
+        let dig = bend.mul(smoothstep(Fx::ratio(beat, STRIKES)));
+        let curl = Fx::ONE.sub(dig.mul(fx(1, 16)));
+        p[3].x = p[3].x.mul(curl);
+        p[3].z = p[3].z.mul(curl);
+        p[3].y = p[3].y.sub(dig.mul(fx(14, 5)));
+    }
     p
 }
 

@@ -548,8 +548,7 @@ fn main() -> Result<(), String> {
         }
         let was = &before.players[RECRUIT];
         let strapped = w.cart.lashed & 1 != 0;
-        if before.roof_intact() && w.heave.line == sim::heave::BODY_LINE {
-            let impact = quarry::pieces(&before.bred.live[0])[quarry::PLATES / 2].at;
+        if before.roof_intact() && let Some(impact) = w.heave.impact() {
             note(view(impact),format!("The ground opens under the striking tail, {:.0} m from the cart.",
                 wide_flat_dist(impact,w.cart.pos).to_f32_for_render()));
         }
@@ -566,7 +565,7 @@ fn main() -> Result<(), String> {
                     p.y = terrain.relief_at(p).add(Fx::ONE);
                     if lift > Fx::ONE {
                         let rise = lift.to_f32_for_render();
-                        note(view(p), format!("A ridge rises {rise:.1} m above the ground, {metres} m along the track of the breach."));
+                        note(view(p), format!("A ridge rises {rise:.1} m above the ground, {metres} m along the animal’s back."));
                     }
                 }
             }

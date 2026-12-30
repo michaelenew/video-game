@@ -260,7 +260,7 @@ static LINES: [Line; 4] = [
         speed: 5000,
         lead: 0,
         crossings: &[],
-        trees: &[],
+        trees: &crate::underfall::bowl::COPSE,
         laid: OnceLock::new(),
     },
     Line {
@@ -782,6 +782,33 @@ impl Heave {
             .and_then(|k| LINES.get(k))
     }
 
+    /// The frame a beating plate first broke the span. The moving back can
+    /// surface without ever landing this blow.
+    pub fn breach(&self) -> Option<u32> {
+        (self.line == BODY_LINE && self.opened != 0 && self.holes[0] == 0).then_some(self.opened)
+    }
+
+    /// Map coordinates of that contact at bowl datum. The back never digs
+    /// tail slots, so its snapshot can carry a full precision point in the
+    /// unused slot ends without enlarging every rollback frame.
+    pub fn impact(&self) -> Option<V3> {
+        self.breach()?;
+        let axis = |i: usize| Fx::from_raw(self.ends[i] as i32 | (self.ends[i + 1] as i32) << 16);
+        Some(V3::new(
+            axis(0),
+            Fx::ratio(crate::underfall::bowl::DATUM, 100),
+            axis(2),
+        ))
+    }
+
+    fn breach_at(&mut self, at: V3, frame: u32) {
+        self.opened = frame;
+        for (i, x) in [at.x, at.z].into_iter().enumerate() {
+            self.ends[i * 2] = x.raw() as u16;
+            self.ends[i * 2 + 1] = (x.raw() >> 16) as u16;
+        }
+    }
+
     /// Everything it keeps, a word at a time, for the snapshot's hash.
     pub(crate) fn hash_into(&self, mut word: impl FnMut(u32)) {
         word(self.line as u32 | (self.held as u32) << 8);
@@ -791,7 +818,7 @@ impl Heave {
             word(g.iter().fold(0, |w, &b| w << 8 | b as u32));
         }
         // Only where there is one, so a line without hashes as it did.
-        if self.holes[0] != 0 {
+        if self.holes[0] != 0 || self.breach().is_some() {
             word(self.opened);
             for (h, e) in self.holes.into_iter().zip(self.ends) {
                 word(h as u32 | (e as u32) << 16);
@@ -872,6 +899,8 @@ impl Heave {
     pub fn comes_of(&self, before: &Heave) -> bool {
         let had = before.holes();
         self.line == before.line
+            && (before.breach().is_none()
+                || (before.breach() == self.breach() && before.ends == self.ends))
             && (self.holes() == had || self.holes() == had + 1)
             && self.holes[..had] == before.holes[..had]
             && (0..had).all(|i| self.ends[i] >= before.ends[i])
@@ -1136,7 +1165,8 @@ impl Heave {
         let line = self.the_line()?;
         let laid = line.laid();
         let (px, pz) = (x.raw() as i64, z.raw() as i64);
-        if !laid.near(px, pz) {
+        if !laid.near(px, pz) || (self.line == BODY_LINE && crate::atlas::underfall().in_hole(x, z))
+        {
             return None;
         }
         let plate = plate_under(self.line, laid, px, pz);
@@ -1420,8 +1450,9 @@ impl World {
     /// neither falls nor lands -- until the plate brakes under it and throws
     /// it ([`thrown`]).
     pub(crate) fn step_the_heave(&mut self) {
+        let hit = self.roof_strike();
         if self.heave.line == 0 {
-            if self.breaks_the_roof() {
+            if hit.is_some() || self.back_rises() {
                 self.heave = Heave::begin(BODY_LINE, self.frame);
             } else if self.arena == crate::underfall::START
                 && !self.cart.there
@@ -1431,6 +1462,9 @@ impl World {
             } else {
                 return;
             }
+        }
+        if let Some(at) = hit {
+            self.heave.breach_at(at, self.frame);
         }
         if self.heave.pit_quiet() {
             self.heave.advance(self.frame, None);

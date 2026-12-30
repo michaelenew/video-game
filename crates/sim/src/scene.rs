@@ -67,8 +67,8 @@ pub const BLOOD: usize = 4;
 pub const MAREN: usize = 5;
 pub const GUNNERS: [usize; 2] = [6, 7];
 
-/// The axe hands' cue: how far along the bowl the crest has travelled.
-pub const CUT_AT: Fx = Fx::from_int(120);
+/// Frames for the axe hands to react to the blow and swing.
+pub const CUT_AFTER: u32 = 144;
 
 /// **The luck the scene is shown with** (`--scene`): the tail's own dice, one
 /// draw of them that slams first and lies where the crew can work it.
@@ -131,7 +131,7 @@ impl World {
     pub fn into_the_pit(&self) -> bool {
         let lip = Fx::ratio(crate::underfall::bowl::ABOVE, 100);
         self.arena == crate::underfall::START
-            && self.heave.line == crate::heave::BODY_LINE
+            && self.heave.breach().is_some()
             && self.cart.there
             && self.cart.pos.y < lip
             && self.players[RECRUIT].class == Class::Recruit
@@ -683,8 +683,11 @@ impl Crew {
         self.volley(w, &mut inputs);
         // The two axe hands try their own drums from where they're lashed.
         // Reach and the iron's actual state decide whether either parts.
-        // Let them see the crest approach. Each axe hand tries once.
-        if w.heave.line == crate::heave::BODY_LINE && !self.cut_ordered && w.heave.head() >= CUT_AT
+        // Give them time to swing. Each axe hand tries once.
+        if !self.cut_ordered
+            && w.heave
+                .breach()
+                .is_some_and(|hit| w.frame.wrapping_sub(hit) >= CUT_AFTER)
         {
             self.cut_ordered = true;
             for (k, seat) in GUNNERS.into_iter().enumerate() {
@@ -697,7 +700,7 @@ impl Crew {
         }
         // Dace tries to cover the prow as the cart drops below the
         // broken ground. His actual cast must start and find a floor.
-        if w.heave.line == crate::heave::BODY_LINE
+        if w.heave.breach().is_some()
             && w.cart.lashed & (1 << DACE) != 0
             && w.cart.pos.y < Fx::ratio(crate::underfall::bowl::ABOVE, 100).add(Fx::from_int(4))
         {

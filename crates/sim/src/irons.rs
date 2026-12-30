@@ -255,7 +255,7 @@ impl World {
             if !whole {
                 return IronPull::default();
             }
-            let pull = cart.cable_pull(k, self.heave.line == crate::heave::BODY_LINE);
+            let pull = cart.cable_pull(k, self.heave.breach().is_some());
             IronPull {
                 whole,
                 taut: i.state == IronState::Taut,

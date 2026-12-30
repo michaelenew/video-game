@@ -147,6 +147,12 @@ fn hunt_in_the_bowl() {
     let mut cut = false;
     let mut escaped: Option<Box<World>> = None;
     let mut free = false;
+    // A rescue before the blow must stop the tow without erasing the
+    // predator. One after the blow should save the cart but not the roof.
+    let mut early_escape = None;
+    let mut bank_up = None;
+    let mut shelf = None;
+    let ledge = sim::V3::new(Fx::from_int(4), mouth.y, Fx::from_int(62));
     let mut final_bear = None;
     for _ in 0..4500 {
         let commands = crew.inputs(&w);
@@ -222,6 +228,40 @@ fn hunt_in_the_bowl() {
                 println!("Loose Recruit lands off deck at {}", other.frame);
                 landed = true;
                 loose = None;
+            }
+        }
+        if w.heave.line == BODY_LINE && w.roof_intact() {
+            assert!(w.terrain().on_upper(mouth) && w.terrain().on_upper(ledge));
+            let at = sim::heave::along(BODY_LINE, Fx::from_int(160)).0;
+            if w.heave.lift(w.frame, at.x, at.z) > Fx::ONE && bank_up.is_none() {
+                println!("Back lifts the bank over an intact roof at {}", w.frame);
+                bank_up = Some(w.frame);
+            }
+            if w.frame == 3170 {
+                early_escape = Some(Box::new(w.clone()));
+            }
+        }
+        if let Some(rescued) = &mut early_escape {
+            let mut save = commands;
+            if rescued.frame == 3170 {
+                save[sim::scene::GUNNERS[0]].travel = Travel::crew(CrewWord::CutOne);
+                save[DACE].travel = Travel::crew(CrewWord::CutTwo);
+            }
+            rescued.advance(save);
+            assert!(rescued.roof_intact() && rescued.heave.breach().is_none());
+            assert_eq!(rescued.heave.line, BODY_LINE);
+            if rescued.frame == 3400 {
+                assert!(rescued.cart.irons.iter().all(|i| i.state == IronState::Cut));
+                assert_ne!(Tail::of(&rescued.bred.live[0]).doing(), Doing::Run);
+                assert!(rescued.terrain().on_upper(mouth));
+                early_escape = None;
+            }
+        }
+        if let Some(at) = shelf {
+            assert_eq!(w.terrain().on_upper(ledge), w.frame < at);
+            if w.frame == at {
+                println!("Last tested shelf gives at {at}");
+                shelf = None;
             }
         }
         tape.record(w.frame, commands);
@@ -327,7 +367,16 @@ fn hunt_in_the_bowl() {
             assert!(impact && ran && all_aboard);
             assert_eq!(w.heave.line, BODY_LINE);
             assert!(!w.terrain().on_upper(mouth));
-            println!("Roof opens at frame {}", w.frame);
+            let hit = w.heave.impact().unwrap();
+            assert_eq!(w.heave.breach(), Some(w.frame));
+            assert!(!w.terrain().on_upper(hit));
+            assert!(w.terrain().on_upper(ledge));
+            let delay = bowl::failure_delay(hit, ledge.x, ledge.z);
+            assert!(delay >= 30);
+            shelf = Some(w.frame + delay);
+            assert!(bank_up.unwrap() + 120 < w.frame);
+            assert!(early_escape.is_some());
+            println!("Roof opens at frame {} at {hit:?}", w.frame);
             escaped = Some(Box::new(w.clone()));
             continue;
         }
@@ -378,6 +427,7 @@ fn hunt_in_the_bowl() {
         "frame {} cart {:?} Recruit {:?} released cart {:?} cut={cut} free={free}",
         w.frame, w.cart.pos, w.players[0].pos, other.cart.pos
     );
+    assert!(shelf.is_none() && early_escape.is_none());
     assert!(cut && free);
     assert!(landed);
     assert_eq!(final_bear, Some(w.frame));
