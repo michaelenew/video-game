@@ -73,7 +73,7 @@ These records describe work, regardless of who is currently assigned.
 
 ## Remaining gaps
 
-- Story progress is lost between sessions. What follows the hunt is undecided ([roadmap](roadmap.md)).
+- Guest Story starts fresh. [Saved characters](first-hour.md#keeping-a-hunter) resume at the wreck or camp. Hunt milestones persist, but the bag reverts to its arrival contents. What follows the hunt is undecided ([roadmap](roadmap.md)).
 - The refilling pool of animals agreed 2026-12-24 was never started ([roadmap](roadmap.md)).
 - The committed animal table and saved skins have drifted from the generator (above).
 

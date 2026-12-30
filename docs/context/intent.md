@@ -207,10 +207,7 @@ to the fuller record. Read the section that bears on the work in hand before bri
 - **Builds:** any build over ten minutes is reported as a BUILD ALERT the same turn.
 - **Pull requests to main only when the owner asks;** the full page test runs before main.
 - **When a permission check refuses an action, do not work around it;** tell the owner.
-- **Deleting local files in the cloud containers is allowed** (never anything on GitHub; save
-  unpushed work first).
 
 ## Keeping this page true
 
-Add a line the same turn the owner gives direction, with the date and their words. When a ruling
-replaces an older one, change the old line; do not leave both.
+Record enduring owner direction in the same turn, with the date and relevant words. Follow [the scope rules](MAINTAINING.md#scope-every-note). Replace superseded guidance.

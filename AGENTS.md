@@ -7,7 +7,7 @@ before investigating, planning, editing or delegating.** Follow the
 [project instructions](CLAUDE.md) and the [maintenance procedure](docs/context/MAINTAINING.md).
 This applies to coordinators, leads, workers and reviewers, across sessions and models.
 
-Record every important fact, direction, decision and principle in the repository. Say where
+Record every important project fact, direction, decision and principle. [Scope every note](docs/context/MAINTAINING.md#scope-every-note). Say where
 it applies and link it from the Index. Commit the documentation with the work. A direction
 without code still deserves a commit. Never leave the only copy in chat, a handoff or a task.
 Correct stale guidance as you find it. Run `python3 scripts/check-context.py` and follow the
