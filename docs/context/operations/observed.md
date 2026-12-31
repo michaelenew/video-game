@@ -54,3 +54,11 @@ and how they change their play after a hit. Match their reports to their
 inputs and the poses at those frames. A textual description of an opening
 can make it obvious even when the animation is hard to read. Review the
 same exchange at normal speed in the game as well.
+
+## Checking incoming damage
+
+Keep magic costs separate from blows in an account of a fight. Use
+`wake +cost` to stop at the first payment. See the [camp replay](../creatures/crossing-review.md#correcting-the-observation-tool)
+for the case where the previous tool blamed a nearby animal. Keep the
+original movement mode when replaying a walk. In particular, `go` with
+automatic jumps can change which frame the hunter reaches the herd.

@@ -1,5 +1,6 @@
 # What hunters came back for
 
+Read the [joined review](crossing-review.md) for the later counter, cost and crossing trials.
 Read alongside the [combat standard](../intent/fight-feel.md), the
 [exchange comparisons](exchange.md) and the [floor route](../places/underfall.md).
 Revisit this evidence after changing the animal, the approach or practice.

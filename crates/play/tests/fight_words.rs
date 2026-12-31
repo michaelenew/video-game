@@ -230,3 +230,80 @@ fn a_charge_and_two_delayed_blades_wake_the_harrowgate_hunter() {
         "{hidden}"
     );
 }
+
+#[test]
+fn holding_black_spike_spends_health_without_waking_for_a_hit() {
+    let mut s = Session::new();
+    s.run("start harrowgate bloodmage");
+    s.run("wake +hit -new -windup -seen");
+    let r = s.run("raw mmb 3s wake");
+    for (at, paid) in [(1, 50), (47, 47), (93, 45), (139, 42)] {
+        assert!(
+            r.contains(&format!("ev +{at} cost -{paid} for Black spike")),
+            "{r}"
+        );
+    }
+    assert_eq!(r.matches(" cost -").count(), 4, "{r}");
+    assert!(
+        r.contains("woke: time") && r.contains("hp 816/1000 (was 1000); spent 184 hp on magic"),
+        "{r}"
+    );
+    assert!(!r.contains(" hit -") && !r.contains("took "), "{r}");
+}
+
+#[test]
+fn a_bleed_on_the_cast_frame_still_wakes_for_the_damage_alone() {
+    let mut s = Session::new();
+    s.run("start gnawers bloodmage");
+    s.run("wake +hit -new -windup -seen");
+    s.world_mut().players[0].bleed(1, 1);
+    let r = s.run("raw mmb 10 wake");
+    let damage = 950 - s.world().players[0].health;
+    assert!(damage > 0 && r.contains("ev +1 cost -50"), "{r}");
+    assert!(
+        r.contains(&format!("ev +1 hit -{damage} ")) && r.contains("woke: hit"),
+        "{r}"
+    );
+    assert!(
+        r.contains(&format!("spent 50 hp on magic; took 1 blow(s), -{damage}")),
+        "{r}"
+    );
+}
+
+#[test]
+fn only_actual_dual_mage_burn_ticks_count_as_magic() {
+    let mut s = Session::new();
+    s.run("start gnawers dualmage");
+    s.run("wake +hit -new -windup -seen");
+    let p = &mut s.world_mut().players[0];
+    let sim::Mechanic::Meter { dark, .. } = &mut p.mechanic else {
+        panic!("no bars")
+    };
+    *dark = sim::Fx::from_int(sim::tuning::meter_max());
+    // A wound with the bars apart, before even one point of burn is due.
+    p.bleed(1, 1);
+    let r = s.run("step 1 wake");
+    assert!(r.contains("woke: hit") && !r.contains(" cost -"), "{r}");
+    let hp = s.world().players[0].health;
+    let r = s.run("step 10 wake");
+    let spent = hp - s.world().players[0].health;
+    assert!(spent > 1 && r.contains("woke: time"), "{r}");
+    assert_eq!(
+        r.matches("cost -1 your own magic drains you").count(),
+        1,
+        "{r}"
+    );
+    assert!(
+        r.contains(&format!("spent {spent} hp on magic")) && !r.contains(" hit -"),
+        "{r}"
+    );
+
+    let p = &mut s.world_mut().players[0];
+    p.health = 1;
+    p.bleed(1, 1);
+    let r = s.run("step 10 wake");
+    assert!(
+        r.contains("hit -1 ") && r.contains("woke: dead") && !r.contains(" cost -"),
+        "{r}"
+    );
+}

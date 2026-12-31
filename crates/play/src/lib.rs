@@ -122,6 +122,7 @@ BOT     go <target> [swim] [30s] | climb <target> [30s] | get away [from <id>] [
 WAKE    wake                 show; wake +hit -windup new=on; wake windup=10 (metres)
         events: hit windup new seen kill dead task (done/cap/won always wake); `dealt` (your blows landing,
         with what the body has left) is listed in every reply but wakes only if you `wake +dealt`
+        `cost` is health spent on your own magic. Only `wake +cost` stops for it.
         seen: what a creature ON THE SCREEN does to another body (a lunge, a kill, a herd
         bolting), `ev f612 the brackenmaw lunges at a lakestilt 64 m ahead`; on by default,
         and every `do` reply lists the ones seen on the way (the last six), woken by them or not
@@ -131,7 +132,7 @@ REPLY   a line of events (`ev +<frame> <kind> <text>`), then ONE observation at 
         end of the line (not after each `;` step), then, after any time passed:
         `woke: <reason> t=<frame> ran=<n>f hp=<h>/<max> [foes=<n> nearest=<id>@<m>m] [why=..] [ev=..]`
         (foes/nearest count only what is on the screen)
-        reasons: time cap done arrived hit windup new kill fell dead won task stuck
+        reasons: time cap done arrived hit cost windup new kill fell dead won task stuck
         (the BOT verbs add hurt dropped slow cannot unseen)
         errors: `error <code>: <message> -- <hint>`
 OBS     `c3 gnawer d6.1 R25 hp30 prowl`: id name distance(m) bearing from look
@@ -247,10 +248,12 @@ pub enum Kind {
     Says,
     /// What is stood on starting or ceasing to move. Told, never a wake.
     Ground,
+    /// Health spent on your own magic. Only wakes on request.
+    Cost,
 }
 
 impl Kind {
-    const ALL: [(Kind, &'static str); 18] = [
+    const ALL: [(Kind, &'static str); 19] = [
         (Kind::Hit, "hit"),
         (Kind::Windup, "windup"),
         (Kind::Heard, "heard"),
@@ -269,6 +272,7 @@ impl Kind {
         (Kind::Pet, "pet"),
         (Kind::Says, "says"),
         (Kind::Ground, "ground"),
+        (Kind::Cost, "cost"),
     ];
 
     fn name(self) -> &'static str {
@@ -1684,7 +1688,24 @@ impl Session {
             )
         };
         let mut told = 0;
+        // A continuous drain can tick dozens of times a second. Keep the
+        // first tick and the full total without crowding out blows or tells.
+        let cost_limit = if self.w.players[0].class == sim::Class::DualMage {
+            1
+        } else {
+            6
+        };
+        let mut costs = 0;
         for e in evs {
+            if e.kind == Kind::Cost {
+                if costs >= cost_limit {
+                    more = true;
+                    continue;
+                }
+                costs += 1;
+                out.push_str(&format!("\n  ev +{} cost {}", e.at, e.text));
+                continue;
+            }
             if e.kind == Kind::Seen {
                 if passed < skip_seen {
                     passed += 1;
@@ -2291,7 +2312,7 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit windup new seen dealt kill fell dead task (done/cap/won always wake)",
+                        "hit cost windup new seen dealt kill fell dead task (done/cap/won always wake)",
                     );
                 }
             }

@@ -11,7 +11,7 @@ use sim::critter::is as cs;
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wrap_turns};
 use sim::monster::Doing;
-use sim::state::{Action, MAX_PLAYERS};
+use sim::state::{Action, MAX_PLAYERS, Player};
 use sim::{Input, V3, World};
 
 use std::cell::RefCell;
@@ -1541,6 +1541,51 @@ impl Session {
     // Events
     // ------------------------------------------------------------------
 
+    /// Read what the caster paid before looking for a source of damage.
+    /// A hit can interrupt the move on the very frame it was paid for.
+    fn magic_cost(was: &Player, now: &Player) -> Option<(i32, String)> {
+        // As in view::hits::fighter::not_paid, take only the new payment.
+        // This already accounts for any part of the price a pool covered.
+        let paid = i32::from(now.paid.saturating_sub(was.paid));
+        if paid > 0 {
+            let spell = now
+                .action
+                .attack_kind()
+                .map_or("your spell", |k| sim::moves::get(now.class, k).name);
+            return Some((paid, format!("for {spell}")));
+        }
+
+        // A gap between the bars alone proves nothing. Require the burn
+        // clock to have advanced and ask the mechanic what came due.
+        let (sim::Mechanic::Meter { singe: old, .. }, sim::Mechanic::Meter { singe, .. }) =
+            (was.mechanic, now.mechanic)
+        else {
+            return None;
+        };
+        if singe == old {
+            return None;
+        }
+        let mut tick = *was;
+        sim::dual::step(&mut tick);
+        let paid = was.health - tick.health;
+        if paid <= 0
+            || !matches!(tick.mechanic, sim::Mechanic::Meter { singe: s, .. } if s == singe)
+        {
+            return None;
+        }
+        let (dark, light) = sim::dual::bars(was)?;
+        let band = sim::tuning::meter_band();
+        Some((
+            paid,
+            format!(
+                "your own magic drains you -- dark {} and light {} are more than {band} apart; \
+                 land hits with the low hand until they are level, and it stops (never below 1)",
+                dark.to_int(),
+                light.to_int(),
+            ),
+        ))
+    }
+
     /// **What a blow taken sounded like**, as a player would know it: how
     /// much, from where (a bearing off the look, `underfoot` for the ground
     /// coming up), and the sound of it -- never a name or an id, because the
@@ -1548,13 +1593,13 @@ impl Session {
     /// footfall is what the speakers play.
     fn hit_text(
         &self,
-        was: &sim::state::Player,
-        now: &sim::state::Player,
+        lost: i32,
+        landed: bool,
         cues: &sound::cue::Cues,
         bred: Option<usize>,
         striker: Option<String>,
     ) -> String {
-        let lost = was.health - now.health;
+        let now = &self.w.players[0];
         let (mx, mz) = (m(now.pos.x), m(now.pos.z));
         let at = |c: &sound::cue::Cue| (c.at[0] - mx).hypot(c.at[2] - mz);
         let bearing = |c: &sound::cue::Cue| {
@@ -1570,7 +1615,6 @@ impl Session {
                 .collect::<Vec<_>>()
                 .join(" ")
         };
-        let landed = !was.grounded && now.grounded;
         // The thing's own sound, away from the fighter, if there is one.
         let away = cues
             .iter()
@@ -1607,24 +1651,6 @@ impl Session {
         // and the body was beside you.
         if let Some(who) = striker {
             return format!("-{lost} from {who} hp{hp}");
-        }
-        // **Her own magic**: the Dual mage burns while her two bars are further
-        // apart than the band (`sim::dual::step`) -- a few health a second, up
-        // to the cap, never past 1 hp -- and the screen shows it as the two
-        // bars standing apart. Nothing sounds; so it is told for what it is.
-        if away.is_none()
-            && here.is_none()
-            && let Some((dark, light)) = sim::dual::bars(now)
-        {
-            let band = sim::tuning::meter_band();
-            if dark.sub(light).abs().to_int() > band {
-                return format!(
-                    "-{lost} your own magic drains you -- dark {} and light {} are more than {band} apart; \
-                     land hits with the low hand until they are level, and it stops (never below 1) hp{hp}",
-                    dark.to_int(),
-                    light.to_int(),
-                );
-            }
         }
         match (away, here) {
             (Some(c), h) => format!(
@@ -1784,10 +1810,10 @@ impl Session {
                 self.hp0
             ));
         }
-        let taken: Vec<&Ev> = evs.iter().filter(|e| e.kind == Kind::Hit).collect();
-        if !taken.is_empty() {
-            let total: i32 = taken
-                .iter()
+        // Both kinds start with the amount, as in "hit -25 from ...".
+        let total = |kind| {
+            evs.iter()
+                .filter(|e| e.kind == kind)
                 .filter_map(|e| {
                     e.text
                         .strip_prefix('-')?
@@ -1796,8 +1822,15 @@ impl Session {
                         .parse::<i32>()
                         .ok()
                 })
-                .sum();
-            parts.push(format!("took {} blow(s), -{total}", taken.len()));
+                .sum::<i32>()
+        };
+        let spent = total(Kind::Cost);
+        if spent > 0 {
+            parts.push(format!("spent {spent} hp on magic"));
+        }
+        let taken = evs.iter().filter(|e| e.kind == Kind::Hit).count();
+        if taken > 0 {
+            parts.push(format!("took {taken} blow(s), -{}", total(Kind::Hit)));
         }
         let landed = evs.iter().filter(|e| e.kind == Kind::Dealt).count();
         let slain: Vec<&str> = evs
@@ -1903,7 +1936,19 @@ impl Session {
         // Whose blows landed, noted at the end (`note_strikers`).
         let mut struck = None;
         // Another class is another full health, and no blow.
-        if now.health < was.health && now.class == was.class {
+        let mut lost = 0;
+        if now.class == was.class {
+            lost = was.health - now.health;
+            if let Some((paid, why)) = Self::magic_cost(&was, &now) {
+                lost -= paid;
+                evs.push(Ev {
+                    kind: Kind::Cost,
+                    at,
+                    text: format!("-{paid} {why}"),
+                });
+            }
+        }
+        if lost > 0 {
             // The bred creature whose blow landed on the fighter this frame: its
             // `struck` bit is new, and no creature of its kind had it before.
             let bred = self
@@ -1949,7 +1994,7 @@ impl Session {
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: self.hit_text(&was, &now, cues, bred, striker),
+                text: self.hit_text(lost, !was.grounded && now.grounded, cues, bred, striker),
             });
             struck = Some(bred);
         }

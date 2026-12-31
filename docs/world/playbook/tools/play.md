@@ -100,10 +100,12 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   stops a run, `wake -dead` cannot silence it). hp stays 0 through the pause, then `ev fell -- you
   wake at <x>,<z>, whole`: **that is not the end, step on.** There is no `over`
   there. Hunts (`start hunt`, `gnawers`) and halls end as before: `error over`.
-* **A drain you cannot place** on a Dual mage is her own magic: she burns whenever her dark and
-  light bars stand more than the band apart (`sim::dual::step`, up to 25 hp/s, never below 1 hp;
-  the HUD shows it as the two bars apart). The hit line says so: `-1 your own magic drains you --
-  dark 80 and light 20 are more than 40 apart; ...`. Level the bars and it stops.
+* **Health spent on magic** appears as `cost`. A Blood Mage holding middle at
+  camp can see `ev +1 cost -50 for Black spike`. A Dual Mage can burn while
+  the bars are apart. The event shows the gap and the band when a point
+  is spent. A gap alone is no evidence of a loss. The summary counts the
+  whole cost separately from blows. Use `wake +cost` to stop on payment.
+  A blow during a cast can still trigger `wake +hit`.
 * **`do goto` refuses at once a place walking cannot reach** (`error not_walkable`, no time spent): a coarse grid over
   the terrain (`play::reach`, generous: climbs to the class's own full jump (3.97 m for the Novice and Champion; `jump::rise`), drops to 13 m, voids of 7.5 m) says what stops it with a size
   (`a face 56 m high`, `a drop of 20 m`, `a fall of water`) and that it is the limit of walking, not of the class.
