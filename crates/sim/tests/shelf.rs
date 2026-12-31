@@ -171,6 +171,12 @@ struct Body<'a> {
 }
 
 impl Body<'_> {
+    /// The state that carries into the next step on this frozen terrain.
+    /// The probe supplies both components of flat velocity afresh.
+    fn state(&self) -> (V3, Fx, bool) {
+        (self.pos, self.vel.y, self.grounded)
+    }
+
     /// One frame: the flat velocity wished (and the vertical, if the probe
     /// sets it), gravity otherwise, and the ground's say. `false` when the
     /// body has left the map.
@@ -262,8 +268,14 @@ fn walk_to(terr: &Terrain, from: V3, to: (Fx, Fx), speed: Fx) -> Option<V3> {
         } else {
             (dx.div(dist).mul(v), dz.div(dist).mul(v))
         };
+        let before = b.state();
         if !b.step(want, None) {
             return None;
+        }
+        // At most a metre away the distance guard below cannot fire.
+        // Steering from the very same state repeats this step to the cap.
+        if b.state() == before && dist <= m(1) {
+            break;
         }
         // Against something: half a second and not a metre on.
         if i % 30 == 29 {
@@ -290,16 +302,22 @@ fn rest(terr: &Terrain, at: V3) -> Option<V3> {
         vel: V3::ZERO,
         grounded: true,
     };
+    const STILL_FRAMES: usize = 5;
     let mut still = 0;
-    for _ in 0..600 {
-        let before = b.pos;
+    for left in (1..=600).rev() {
+        let before = b.state();
         if !b.step((Fx::ZERO, Fx::ZERO), None) {
             return None;
         }
-        let moved = sim::math::wide_len(b.pos.sub(before));
+        // Identical state under identical input means every remaining
+        // frame is still. The five frames must still fit before the cap.
+        if left >= STILL_FRAMES && b.state() == before {
+            return b.grounded.then_some(b.pos);
+        }
+        let moved = sim::math::wide_len(b.pos.sub(before.0));
         if b.grounded && moved.raw() < Fx::ratio(1, 200).raw() {
             still += 1;
-            if still >= 5 {
+            if still >= STILL_FRAMES {
                 return Some(b.pos);
             }
         } else {

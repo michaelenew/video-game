@@ -1,7 +1,7 @@
 # Tests for maps, places and water
 
-One line each; files are `crates/sim/tests/<name>.rs`. Summaries are from each file's header. None was run for this
-page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat and class tests are in
+One line each; files are `crates/sim/tests/<name>.rs`. Run a few with
+`./scripts/test-all.py -p sim --only <name>,<name>`. Combat and class tests are in
 [sim-combat.md](../sim-combat.md). Back to [sim-world](../sim-world.md).
 
 ## The maps and the ground
@@ -124,7 +124,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `bowl_join` | bowl joined to the map and way down |
 | `bowl_edge` | nobody leaves over the ridges |
 | `bowl_walk` | every mover walks it |
-| `shelf` | lid traps nobody |
+| [`shelf`](../../../../crates/sim/tests/shelf.rs) | Every mover can get back from the lid. On frozen terrain, `walk_to` and `rest` can end repeated steps when position, vertical speed and grounding are unchanged and the remaining steps cannot change the result. |
 | [`shelf_run`](../../../../crates/sim/tests/shelf_run.rs) | The hunt and the quarrel on the Shelf. Walk to the sinkhole from 20 starts on each route. The middle and west walks cross the shoulder of a [river bank](../../../../crates/sim/src/underfall/bowl.rs) before splitting on the plain. |
 
 ## Water and air
