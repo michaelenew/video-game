@@ -58,6 +58,21 @@ Measure the rise-bite's air recovery from that first contact so a subsequent
 attack cannot be mistaken for its landing. The Ridgeback starts at the wind-up
 of an outward slam to check a creature's full prone recovery on clear ground.
 
+The maximum hammer case repeats on a fresh Champion and a Dual mage at one
+third health. Both must land prone before the airborne timeout can free them.
+
+## Recovery against terrain
+
+Exploratory simulation probes at `17394a690` used real Champion hammer hits.
+Frames are measured from contact.
+
+| Surface | Setup and observed result |
+| --- | --- |
+| Wall | On the proving ground at x 13.2, z 8, the defender stopped at x 13.5, went prone at +27 and could act at +67. |
+| Ledge descent | On the low platform at x 8.8, z 0, the defender crossed the east edge, fell 1.5 m, went prone at +37 and could act at +77. |
+| Ledge catch | On the Range tower at (22.8, 12, 0), with the hammer set to 9 m/s lift and 3.2 m/s shove, the tumbling defender caught the east rim at +45. The catch cleared the reaction. |
+| Water | On the Underfall west bank at x −19, z 405 with a fight enabled, the defender went from a grounded hit to swimming with control at +16. |
+
 ## By class
 
 | Class | Test | Holds |
