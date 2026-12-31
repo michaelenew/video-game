@@ -15,6 +15,10 @@ type-check passed on that baseline. Complete tests, timing, native review
 and browser play are separate checks. Subsequent work on the branch adds
 [den measurements](places/underfall-exchange.md), [target motion](first-hour/courses.md)
 and [the spitter's voice](look-and-sound/hunt-listening.md#hearing-the-den-spitter).
+The full baseline run found a failure in `no_pops`. All eight walks
+passed, but the guard stayed 8.83 m from home after a minute in view.
+Check the dry den approach and return together. Dropping both nearby
+cairns freed the guard but failed the climbing stop coverage check.
 Repeat checks on the integrated revision before release.
 
 - In the earlier den pair recording the spitter was briefly visible near
@@ -26,11 +30,6 @@ Repeat checks on the integrated revision before release.
   catch of each breath. Both [den approaches](places/underfall-exchange.md)
   matched replay checksums. An interrupted shot made no launch sound.
   Check whether fresh players hear a second animal in time to react.
-- The [fresh visits](creatures/crossing-review.md#fresh-visits) exposed a
-  learning problem at camp. Compare a complete miss, a hit with the wrong
-  move and a successful hit from the same view. Look for a response a
-  player can see after their own swing without adding instructions.
-
 ### What held in the combined simulation
 
 At `427433e1b` all seven [crossing runs](places/underfall-exchange.md) and
@@ -193,10 +192,7 @@ GATE_ALL=1 GATE_PLAY=1 ./scripts/gate.sh
 ./scripts/web-smoke.sh --full
 ```
 
-The superseded full run started at `23a8d6a56`. It recorded 4,304 passes,
-40 failures across 28 programs and 67 ignored tests. Changes during
-that run included a new bake. Its timing build was interrupted. Preserve
-the original thresholds and check all groups again.
+Earlier failures at `23a8d6a56` and the changes to check again follow.
 
 | Area | Changes and evidence since that run |
 | --- | --- |
