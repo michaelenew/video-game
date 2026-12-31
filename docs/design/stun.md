@@ -201,7 +201,10 @@ After the hit freeze, normal gravity carries the fighter. Once the body
 can right itself, a fresh jump in midair restores control on its existing
 trajectory. Each doubling above threshold adds helpless time. At four
 times threshold the body must come down on a normal arc. A long fall
-restores control within 91 unfrozen ticks even if no floor arrives.
+normally restores control within 90 unfrozen ticks. For a forced fall, the
+simulation reserves the level-ground flight time, using launch speed, class
+gravity and terminal speed, plus two ticks for discrete motion. The limit
+over a cliff is 180 unfrozen ticks.
 A recoverable falling body can catch a ledge. Deep water returns the
 fighter to swimming.
 
@@ -210,12 +213,14 @@ jump then takes off, or a fresh dodge with a direction rolls along the
 ground. Ordinary footing and armour restrictions apply. Waiting spends
 the choice window on the floor and the rise getting up. The body can
 take damage throughout that recovery. Further ordinary strikes can hurt
-the fighter without refreshing the knockdown.
+the fighter without refreshing the knockdown. A deliberate downward spike
+during flight uses its own landing damage. If a prone or rising fighter
+loses the ground underfoot, they regain control as they fall.
 
 The Oven's **Hit recovery** family controls the threshold (8 m/s at 30
 frames of hitstun), earliest midair recovery (8 frames), added helpless
 time per doubling (14 frames), prone choice window (20 frames) and
-unassisted rise (14 frames). These are unfrozen ticks at 60 Hz. The
+unassisted rise (14 frames). A 20-frame window accepts exactly 20 inputs, including its last tick. The rise then occupies exactly 14 unfrozen ticks at 60 Hz. The
 [real-hit tests](../../crates/sim/tests/recovery.rs) compare ordinary
 controls from the same contact.
 

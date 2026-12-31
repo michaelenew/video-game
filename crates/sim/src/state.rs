@@ -7045,7 +7045,13 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
         // The follow-up can wound the exposed fighter, but cannot buy the
         // same knockdown over again or move the landing out from under them.
         if defender.impact_recovery() != ImpactRecovery::None && hit.grabs == 0 {
-            return;
+            // A deliberate spike cashes in the flight: its downward velocity
+            // and ordinary landing damage replace the unfinished knockdown.
+            if !defender.grounded && hit.interrupts && hit.launch < Fx::ZERO {
+                defender.impact = Fall::default();
+            } else {
+                return;
+            }
         }
         let shove = hit.knockback.mul(carry).mul(armour);
         let lift = hit.launch.mul(lift_carry).mul(armour);
@@ -7083,7 +7089,7 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
                 defender.stun_total = stun;
                 defender.action = Action::HitStun { left: stun };
                 if let Some(fall) = fall {
-                    fall.begin(defender);
+                    fall.begin(defender, lift);
                 }
             }
         }
@@ -10065,6 +10071,15 @@ fn step_player(
     // leave their hands hanging there even after the deck descended.
     if !p.aboard() && !fighting && !lashed {
         catch_a_ledge(p, input, scene.arena);
+    }
+    if !p.grounded
+        && matches!(
+            p.impact_recovery(),
+            ImpactRecovery::Prone { .. } | ImpactRecovery::Rising
+        )
+    {
+        // The ledge ended or the supporting stone fell away.
+        p.finish_impact();
     }
     if p.grounded {
         if matches!(p.impact_recovery(), ImpactRecovery::Airborne { .. }) {
