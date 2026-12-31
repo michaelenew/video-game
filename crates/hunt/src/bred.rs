@@ -570,9 +570,6 @@ pub struct How {
     pub knows: bool,
     /// It never dodges.
     pub walks: bool,
-    /// Sidestep a marked charge on sight. Commit the attack after seeing
-    /// recovery. A deliberately conservative comparison for the first hunt.
-    pub counter: bool,
     /// Every other kind of the place is alive too, where it lives.
     pub crowd: bool,
 }
