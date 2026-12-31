@@ -66,7 +66,7 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
   picture of a new genome on the working line does not show what an animal could look like.
 - **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
 - All 33 Underfall kinds are stocked; eight are awake at once. Kind 9's three-member pack is centred on its east-grazer knot home; `home()` also resolves the other knot homes.
-- The bred pool is 976 B with eight awake, capped at 1 KiB by `tests/bred_world.rs`; adding another field may exceed the grant.
+- The bred pool is 1,008 B with eight awake. Each of the eight 116 B records gained a 4 B [Reaver tally](../../crates/sim/src/shadow.rs), with 48 B shared. [Den marks](../../crates/sim/tests/marks.rs) and the [Shelf crossing](../../crates/sim/tests/shelf_run.rs) still cost zero. The cap stays at 1 KiB.
 
 ## Open streams
 

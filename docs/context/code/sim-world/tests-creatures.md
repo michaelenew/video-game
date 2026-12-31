@@ -38,7 +38,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `bred_cost` | frame cost measurement |
 | `afford` | ignored-clock measurement of many small creatures |
 | `struck` | a struck creature reacts |
-| `chase_ends` | chases end |
+| `chase_ends` | Only contact in `trade_with_the_bred` refreshes pursuit. An active strike can miss. Test reacquisition in front of the sight-only hunter, since a change of den can turn it away. |
 | `after` | after a hunt |
 | `carcasses` | no carcass removed in sight |
 | `no_pops` | nothing appears or vanishes on screen |

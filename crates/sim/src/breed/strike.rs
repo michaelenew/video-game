@@ -331,6 +331,11 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
     use MoveKind::*;
     let p = proportions(g);
     let h = q.root.max(fx(1, 10));
+    // When the hips clear even a fighter standing on another's
+    // shoulders, the upper leg and tail root pass overhead. They
+    // support the low blow. Catching a jumper on them for clearing
+    // the ground made the advertised answer a trap.
+    let towers = h > crate::tuning::body_height().mul(Fx::from_int(2));
     let len = p.len;
     let mut c = Drive::STILL;
     let mut s = Drive::STILL;
@@ -487,7 +492,7 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             s.yaw = fx(1, 8);
             s.neck_yaw = fx(-1, 24);
             aim = Some(Aim::Tail(Fx::ONE));
-            strikers = ["tail", "", "", ""];
+            strikers = [if towers { "tail tip" } else { "tail" }, "", "", ""];
             delivery = Delivery::Swept;
         }
         TailSpear => {
@@ -550,6 +555,8 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 // the lifted knee until the foot is coming down.
                 c.neck_yaw = fx(1, 10);
                 c.neck_pitch = fx(1, 42);
+                build::LIMB_NAMES[i][0][2]
+            } else if towers {
                 build::LIMB_NAMES[i][0][2]
             } else {
                 limb_side(i, 0)

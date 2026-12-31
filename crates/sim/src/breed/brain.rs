@@ -1100,10 +1100,15 @@ impl Brain {
         };
         // Not the same move twice running, when there is another -- and
         // when there is not, as often as not it moves to find one rather
-        // than throw the same thing again.
+        // than throw the same thing again. A pounce carries the body
+        // three lengths. Before repeating it, finish turning toward
+        // the prey or the next leap will take it past again.
         if let Some(last) = self.last
             && weights[last] > Fx::ZERO
-            && (options > 1 || self.rng.chance(fx(1, 2)))
+            && (options > 1
+                || (bearing.abs() > MOST_TURN
+                    && me.kit[last].is_some_and(|(s, _)| s.kind == MoveKind::Pounce))
+                || self.rng.chance(fx(1, 2)))
         {
             total = total.sub(weights[last]);
             weights[last] = Fx::ZERO;

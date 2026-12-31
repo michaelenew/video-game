@@ -180,8 +180,12 @@ fn marks_are_static_and_cost_no_bytes() {
     let pool = std::mem::size_of::<Pool>();
     println!("Pool is {pool} B (ceiling 1024)");
     assert!(pool <= 1024);
-    assert_eq!(
-        pool, 976,
-        "marks add nothing to the pool: 8 records of 116 B and 48 B beside them"
-    );
+    // Den marks live on the map. A Reaver's marks live on the animal
+    // and leave with it, so a new occupant starts with a clean tally.
+    use sim::breed::world::{LIVE, Live};
+    const TALLY: usize = size_of::<sim::shadow::Tally>();
+    assert_eq!(TALLY, 4);
+    assert_eq!(size_of::<Live>(), 116 + TALLY);
+    assert_eq!(pool, LIVE * size_of::<Live>() + 48);
+    assert_eq!(pool - LIVE * TALLY, 976);
 }

@@ -61,6 +61,18 @@ and the long neck’s rush (15). On the main way inspect
 at the waterline and behind foliage. The steep bank can put one foot above
 the rock even when the mark is on the ground.
 
+When the hips are higher than two standing fighters, the distal foot
+and tail tip deliver the stamp and sweep. The upper leg and base of
+the tail still receive blows. In the [duel](../../../crates/sim/tests/duel.rs)
+at two metres the Ridgeback struck a jumping fighter with its upper
+leg on frame 489 and its tail root on 1407. Check both a moving
+answer and a stationary victim whenever the striking parts change.
+
+A leaper turns until its target is within the windup arc before repeating a pounce.
+Check the [cast duels](../../../crates/sim/tests/duel.rs) with a stationary
+fighter and a sidestep. The [brain](../../../crates/sim/src/breed/brain.rs)
+uses the same delayed glimpse for the leap and the turn toward it.
+
 A normal lunge stops at the projected chest and hips before the exchange.
 Use one continuous spine, since independent joint pushes trap a hunter in
 the seams. A jump, a dodge during its invulnerable frames or a move meant to

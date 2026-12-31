@@ -261,7 +261,8 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
             out.hidden = out.hidden.max(run);
         }
         let hit = a.hit_in(t);
-        // As the world does, so the chase goes on.
+        // Keep this dive probe hunting through misses. In play only
+        // contact with a fighter refreshes the pursuit.
         if hit.count > 0 {
             brain.landed();
         }

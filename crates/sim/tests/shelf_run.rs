@@ -566,8 +566,8 @@ fn one_of_the_quarrel_dead_the_other_goes_quiet() {
     }
 }
 
-/// Nothing of the scene is in the snapshot: the pool is the four records and
-/// the bits and the two carcasses it was before there was one, at its ceiling.
+/// The scene costs no snapshot space. Each live animal carries its own
+/// Reaver tally even away from the Shelf. Account for those bytes separately.
 #[test]
 fn the_pool_is_no_bigger() {
     println!(
@@ -575,7 +575,10 @@ fn the_pool_is_no_bigger() {
         size_of::<bw::Pool>(),
         size_of::<World>()
     );
-    assert_eq!(size_of::<bw::Pool>(), 976);
+    assert_eq!(size_of::<sim::shadow::Tally>(), 4);
+    let tallies = size_of::<[sim::shadow::Tally; bw::LIVE]>();
+    assert_eq!(size_of::<bw::Pool>() - tallies, 976);
+    assert!(size_of::<bw::Pool>() <= 1024);
 }
 
 /// Walk the way west on real input from the fork to the mountain's foot,

@@ -440,20 +440,17 @@ fn a_bred_hunter_after_a_fighter_who_keeps_running_gives_up_within_its_stamina_a
     let stamina = sim::tuning::bred_pursuit().stamina as u32;
     let mut w = bred_awake(14);
     let home = bred_home(&w);
+    let start = bred(&w).facing();
     let mut gave_up = None;
     let mut last_blow = 0;
     let mut began = None;
     for f in 0..stamina + 1500 {
         let l = bred(&w);
-        // Ahead of it on the circle round its home.
-        let out = l.pos().sub(home);
-        let len = met(out.flat_len()).max(1.0);
-        let (tx, tz) = (-met(out.z) / len, met(out.x) / len);
-        let (x, z) = (
-            Fx::from_int((met(l.pos().x) + tx * 14.0).round() as i32),
-            Fx::from_int((met(l.pos().z) + tz * 14.0).round() as i32),
-        );
-        w.players[0].pos = at(&w, x, z);
+        // A 14 m circle in 15 seconds, visible and moving even when the
+        // hunter plants to spit. Its own tangent vanishes at the den.
+        let bearing = start.add(Fx::ratio(f as i32, 15 * sim::TICK_HZ as i32));
+        let ahead = home.add(V3::from_turns(bearing).scale(Fx::from_int(14)));
+        w.players[0].pos = at(&w, ahead.x, ahead.z);
         w.players[0].health = 10_000_000;
         w.advance(idle());
         if w.players[0].health < 10_000_000 {
@@ -463,6 +460,11 @@ fn a_bred_hunter_after_a_fighter_who_keeps_running_gives_up_within_its_stamina_a
             began = Some(f);
         }
         if bred(&w).brain.pursuit.cooling() {
+            assert_eq!(
+                u32::from(l.brain.pursuit.chase),
+                stamina,
+                "gave up for another reason at {f}"
+            );
             gave_up = Some(f);
             break;
         }
@@ -577,10 +579,17 @@ fn after_giving_up_a_bred_hunter_does_not_find_the_fighter_again_inside_the_cool
     let mut struck_at = None;
     for f in 0..t.cooldown as u32 + 600 {
         let l = bred(&w);
-        // Right beside it, in plain sight, every frame.
-        w.players[0].pos = at(&w, l.pos().x.add(Fx::from_int(-3)), l.pos().z);
+        // Three metres ahead, whichever way it turns on the way home.
+        // This hunter cannot hear or smell a fighter behind it.
+        let ahead = l
+            .pos()
+            .add(V3::from_turns(l.facing()).scale(Fx::from_int(3)));
+        w.players[0].pos = at(&w, ahead.x, ahead.z);
         w.players[0].health = 10_000_000;
         w.advance(idle());
+        if f + 1 < t.cooldown as u32 {
+            assert!(!bred(&w).brain.pursuit.chasing(), "chasing again at {f}");
+        }
         // A blow it had in hand when it gave up is let finish.
         if f > 120 && bred(&w).act == 3 {
             struck_at = Some(f);

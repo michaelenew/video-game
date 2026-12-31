@@ -75,7 +75,8 @@ mod flight;
 /// pool went from 512 to 976 B (8 x 116 B and 48) and the snapshot cap from
 /// 26 to 27 KiB; a save is a clone of 1 us at that size, so the cap costs
 /// nothing a rollback notices, and eight awake cost 3 to 11 us an `advance`
-/// of 347 (`budget.rs` `what_awake_animals_cost`).
+/// of 347 (`budget.rs` `what_awake_animals_cost`). The Reaver tally adds
+/// four bytes per animal, bringing the pool to 1,008 B of its 1 KiB.
 pub const LIVE: usize = 8;
 /// How many kinds the Underfall keeps: the first rows of [`TABLE`], the ones
 /// the generator bred for place 0 (the stand-ins and the Great Wood's follow).
@@ -2365,9 +2366,6 @@ impl Pool {
                     }
                     _ => None,
                 };
-                if blow.is_some() {
-                    k.brain.landed();
-                }
                 let note = l.dist;
                 store(k, l, share, now, origin);
                 if l.surface & HARROW_HOME != 0

@@ -407,6 +407,9 @@ impl World {
                     impact_freeze(t::creature_freeze(), guarding && !parried),
                 );
                 self.bred.live[slot].struck |= 1 << i;
+                // A missed swing spends stamina. Only contact buys more
+                // time, once per fighter, just like a hand-built animal.
+                self.bred.live[slot].brain.pursuit.landed();
                 // The global hit rule already settled the Champion's
                 // side. Stop this particular tail's sweep at the contact.
                 if clashing(&victim)
