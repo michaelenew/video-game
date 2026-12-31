@@ -38,6 +38,9 @@ can reverse two axes without changing shape. Never interpolate projected
 coordinates across that flip. Sample every 10 cm of estimated relative
 travel up to 48 samples per frame. A new attack starts
 at its first active pose. Check an actual sidestep against this rule.
+Sweep only between vulnerable frames. A dodge ending clear of the
+striker is safe even if the previous pose crossed it. Ending inside
+the striker can take a hit on the first unprotected frame.
 
 A back kick stays over the forefeet that support its windup. Carry the
 balance correction through release. Reverting to the original lean once

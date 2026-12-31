@@ -25,6 +25,7 @@ fn target(feet: V3) -> Target {
         feet,
         height: sim::tuning::body_height(),
         radius: sim::tuning::body_radius(),
+        untouchable: false,
     }
 }
 

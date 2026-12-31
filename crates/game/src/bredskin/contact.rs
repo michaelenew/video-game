@@ -261,6 +261,7 @@ fn arcs(file: &BredFile, kind: usize) -> usize {
             let t = contact::Target {
                 feet: point.sub(V3::new(Fx::ZERO, radius, Fx::ZERO)),
                 radius,
+                untouchable: false,
                 height: sim::tuning::body_height(),
             };
             let hit = contact::limb(&l, frame, V3::ZERO, &active, t, (&sample(frame - 1), t));

@@ -15,6 +15,7 @@ pub(super) fn target(player: &Player) -> contact::Target {
         feet: player.pos,
         height: player.hurt_height(),
         radius: t::body_radius(),
+        untouchable: player.untouchable(),
     }
 }
 

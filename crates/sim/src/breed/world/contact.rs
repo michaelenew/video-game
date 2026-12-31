@@ -192,6 +192,7 @@ pub struct Target {
     pub feet: V3,
     pub height: Fx,
     pub radius: Fx,
+    pub untouchable: bool,
 }
 
 impl Target {
@@ -207,6 +208,9 @@ impl Target {
 /// of the horn from being struck by where the horn used to be. Never drag a
 /// previous blow, warning, respawn or inactive frame into this contact.
 fn passes(part: &PartBox, target: Target, previous: Option<(&PartBox, Target)>) -> bool {
+    if target.untouchable {
+        return false;
+    }
     let (a, b) = target.spine(part);
     if part.overlaps(a, b, target.radius) {
         return true;
@@ -214,6 +218,11 @@ fn passes(part: &PartBox, target: Target, previous: Option<(&PartBox, Target)>) 
     let Some((old, was)) = previous else {
         return false;
     };
+    // The first vulnerable frame after a dodge owns its current overlap
+    // only. A limb that already went past during the dodge cannot reach back.
+    if was.untouchable {
+        return false;
+    }
     // Interpolate the relative *world* positions. A foreleg can cross
     // vertical and reverse its two transverse axes. Interpolating local
     // coordinates then sweeps the whole valley through the leg!
@@ -255,6 +264,7 @@ fn passes(part: &PartBox, target: Target, previous: Option<(&PartBox, Target)>) 
             feet: V3::ZERO,
             height: math::lerp(was.height, target.height, t),
             radius: math::lerp(was.radius, target.radius, t),
+            untouchable: false,
         };
         let (a, b) = body.spine(&joint);
         if joint.overlaps(a, b, body.radius) {
@@ -319,7 +329,15 @@ mod tests {
             feet: V3::new(Fx::from_int(x), Fx::ZERO, Fx::ZERO),
             height: fx(9, 5),
             radius: fx(1, 2),
+            untouchable: false,
         };
+        let dodging = Target {
+            untouchable: true,
+            ..target(0)
+        };
+        assert!(!passes(&part(0), dodging, None));
+        assert!(!passes(&part(1), target(0), Some((&part(-1), dodging))));
+        assert!(passes(&part(0), target(0), Some((&part(-1), dodging))));
         let mut flipped = part(8);
         for i in [0, 1] {
             flipped.axes[i] = flipped.axes[i].scale(Fx::ONE.neg());
