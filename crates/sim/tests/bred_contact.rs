@@ -307,3 +307,39 @@ fn a_back_kick_drives_the_feet_rearward_over_a_planted_front_pair() {
     }
     assert!(landed);
 }
+
+#[test]
+fn a_dodge_ending_clear_of_the_sweeping_tail_is_safe() {
+    let (moves, _) = world::moves_of(FIRST_HUNT);
+    let (index, m) = moves
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::TailSweep).map(|s| (i, s)))
+        .unwrap();
+    let sample = |f| striking(FIRST_HUNT, index, f, m.reach);
+    let mut escaped = 0;
+    for frame in m.startup + 1..m.startup + m.active {
+        let last = sample(frame - 1);
+        let now = sample(frame);
+        let active = contact::strikers(&now).unwrap();
+        let mut b = [BLANK; MAX_PARTS];
+        let n = world::boxes(&last, frame - 1, V3::ZERO, &mut b);
+        let tip = b[..n].iter().find(|p| p.name == "tail tip").unwrap().centre;
+        let t = target(tip.sub(UP));
+        let immune = Target {
+            untouchable: true,
+            ..t
+        };
+        let hit = |t, previous| contact::limb(&now, frame, V3::ZERO, &active, t, (&last, previous));
+        assert_eq!(hit(immune, t), None);
+        let previous = hit(t, t);
+        let exposed = hit(t, immune);
+        if previous.is_some() && exposed.is_none() {
+            escaped += 1;
+            println!("escaped the swept tip at f{frame}");
+        }
+        let static_contact = contact::limb(&now, frame, V3::ZERO, &active, t, (&Live::EMPTY, t));
+        assert_eq!(exposed, static_contact);
+    }
+    assert!(escaped > 0, "tail never swung clear in one frame");
+}
