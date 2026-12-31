@@ -131,12 +131,12 @@ the leg once baited repeated sweeps from there. At range look for spines
 between charges. Check both sides in the [position
 test](../../../crates/sim/tests/first_hunt.rs).
 
-At the ribs it uses its last delayed glimpse. Projecting a lunge through
-its chest once left it reversing turns for 230 frames against a rushing
-Champion. After a stamp it plants and turns to rear at the shoulder,
-kicks back at the hip, or sweeps further out. The kick locks its aim as
-it shifts onto its front feet. Only moving shins and hooves can hit after
-the 23-frame warning. Step toward the head and use the 34-frame recovery.
+At the ribs use the delayed glimpse. Leading a lunge through the
+chest caused 230 frames of reversals. After a stamp it rears at the
+shoulder, kicks at the hip or sweeps further out. The kick locks as
+it loads the forefeet. After 23 warning frames only shins and hooves
+strike. Use the 34-frame recovery. Staying at the hip draws the
+club. Cross to the shoulder and expect a stamp instead.
 The raised plates also catch melee while it commits. Keep chip and marks.
 A hit that breaks its stance or lands while the frill is down avoids
 the block pause and lets a Champion confirm the hit.

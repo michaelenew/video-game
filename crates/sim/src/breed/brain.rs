@@ -943,6 +943,15 @@ impl Brain {
                         return self.commit(me, k, rel, bearing, now);
                     }
                 }
+                // If the hunter stayed at the hip through the kick,
+                // rake it with the club. At the ribs the sweep can fall
+                // short on one side. Leave the forefoot free to stamp.
+                if last == Some(MoveKind::BackKick)
+                    && bearing.abs() >= fx(3, 10)
+                    && let Some(k) = me.kind_at(MoveKind::TailSweep)
+                {
+                    return self.commit(me, k, rel, bearing, now);
+                }
                 let stamp = last != Some(MoveKind::Stomp) && self.can_stamp(rel, bearing);
                 if !stamp && bearing.abs() > MOST_TURN {
                     return Choice::Go {

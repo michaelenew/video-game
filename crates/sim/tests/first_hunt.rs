@@ -1351,6 +1351,10 @@ fn its_answer_depends_on_where_the_hunter_stands() {
             Some(MoveKind::BackKick)
         );
         assert_eq!(challenge(-19, side * 5, Some(Stomp)), Some(TailSweep));
+        assert_eq!(
+            challenge(13, side * 3, Some(MoveKind::BackKick)),
+            Some(Stomp)
+        );
         assert_eq!(challenge(32, side * 3, None), Some(Bite));
         assert_eq!(challenge(32, side * 3, Some(Bite)), Some(RearSlam));
         assert_eq!(challenge(44, side * 3, None), Some(RearSlam));

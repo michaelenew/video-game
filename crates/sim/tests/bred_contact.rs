@@ -524,3 +524,52 @@ fn the_frill_clears_the_stamp_and_the_shove_starts_at_contact() {
         .sub(sample(MoveKind::Shake, "shoulders", -1).y);
     assert!(rise > Fx::ratio(1, 20), "first frame rise {rise:?}");
 }
+
+/// The quarry gets one delayed look, then swings past the side the
+/// hunter chose. Moving to the shoulder during the warning still works.
+#[test]
+fn after_the_kick_the_club_can_reach_both_hips() {
+    use sim::breed::actor::Actor;
+    use sim::breed::brain::{Brain, Choice};
+    let a = Actor::new(world::genome_of(FIRST_HUNT), V3::ZERO, Fx::ZERO);
+    for side in [-1, 1] {
+        let mut brain = Brain::new(&a, 42).lean();
+        let mut memory = brain.keep(0, V3::ZERO);
+        memory.last = a.kind_at(MoveKind::BackKick).unwrap() as u8;
+        brain.resume(&memory, 0, V3::ZERO, None);
+        let hip = V3::new(Fx::ratio(-7, 10), Fx::ZERO, Fx::from_int(side));
+        let shoulder = hip.add(V3::new(Fx::from_int(2), Fx::ZERO, Fx::ZERO));
+        let lag = i32::from(sim::tuning::HUMAN_REACTION_FRAMES);
+        brain.glance(0, hip, V3::ZERO);
+        brain.glance(lag - 1, shoulder, V3::ZERO);
+        let Choice::Strike {
+            index,
+            bearing,
+            distance,
+        } = brain.think(&a, lag)
+        else {
+            panic!("no answer at the hip");
+        };
+        let spec = a.kit[index].unwrap().0;
+        assert_eq!(spec.kind, MoveKind::TailSweep);
+        let pose = |f| Live {
+            act_b: bearing.raw() as i16,
+            ..striking(FIRST_HUNT, index, f, distance)
+        };
+        let sweep = |t| {
+            (spec.startup..spec.startup + spec.active).find_map(|f| {
+                let l = pose(f);
+                contact::limb(
+                    &l,
+                    f,
+                    V3::ZERO,
+                    &contact::strikers(&l)?,
+                    t,
+                    (&pose(f - 1), t),
+                )
+            })
+        };
+        assert!(sweep(target(hip)).is_some_and(|name| name.starts_with("tail")));
+        assert!(sweep(target(shoulder)).is_none());
+    }
+}
