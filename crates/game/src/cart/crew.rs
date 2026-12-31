@@ -322,11 +322,12 @@ mod tests {
     fn the_hitch_tightens_on_a_real_pull_even_before_the_sled_moves() {
         let mut cart = Cart::new(sim::V3::ZERO, sim::Fx::ZERO);
         cart.lashed = 1;
-        let mut iron = sim::cart::Iron::default();
-        iron.at = sim::V3::new(sim::Fx::from_int(50), sim::Fx::from_int(3), sim::Fx::ZERO);
-        iron.paid = sim::Fx::from_int(20);
-        iron.state = IronState::Fast;
-        cart.irons[0] = iron;
+        cart.irons[0] = sim::cart::Iron {
+            at: sim::V3::new(sim::Fx::from_int(50), sim::Fx::from_int(3), sim::Fx::ZERO),
+            paid: sim::Fx::from_int(20),
+            state: IronState::Fast,
+            ..Default::default()
+        };
         assert_eq!(strain(&cart), 0.);
         cart.irons[0].state = IronState::Taut;
         assert!(strain(&cart) > 0.5);
