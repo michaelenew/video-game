@@ -68,6 +68,7 @@ use crate::shelf::open::run;
 use crate::tuning;
 
 pub mod contact;
+mod flight;
 
 /// How many creatures are in the world at once. **Eight since 2026-12-28**
 /// (the owner: "we need more than 4 animals live at once"), from four: the
@@ -2128,6 +2129,7 @@ impl Pool {
         if !self.live.iter().any(Live::alive) {
             return out;
         }
+        let alarm = flight::Alarm::hear(self, now, map_origin, place);
         // What they sense: the fighters, and the fallen of their own.
         let mut subjects = [Subject::standing(V3::ZERO, V3::ZERO); SUBJECTS];
         let mut n = 0;
@@ -2207,6 +2209,7 @@ impl Pool {
             } else {
                 1
             };
+            let flight = alarm.flight(l, origin, fighters);
             let stunned = l.stun > 0;
             if stunned {
                 // A flinch: the windup in hand is lost, and it stands.
@@ -2254,6 +2257,20 @@ impl Pool {
                     does
                 } else if stunned || alone {
                     Choice::Stand
+                } else if let Some(threat) = flight.and_then(|n| n.him) {
+                    k.brain.amble(&k.actor, l.pos().sub(threat), Fx::ONE, place)
+                } else if homeward[slot].is_none() && flight::grazer(l) {
+                    // Once clear, watch instead of closing like the teacher.
+                    fighters
+                        .iter()
+                        .min_by_key(|f| gap(l.pos(), f.at))
+                        .map_or(Choice::Stand, |f| {
+                            let to = f.at.sub(l.pos());
+                            super::herd::faces(
+                                &k.actor,
+                                crate::math::wide_normalized(V3::new(to.x, Fx::ZERO, to.z)),
+                            )
+                        })
                 } else {
                     let roused = (l.kind as usize == homes::FIRST_HUNT)
                         .then(|| {
@@ -2312,6 +2329,13 @@ impl Pool {
                 };
                 let share = share_of(choice, l);
                 Brain::act(choice, &mut k.actor);
+                if flight.is_some() && !stunned {
+                    // Double-time footfalls. Both half strides settle on
+                    // the ground and cost turn and phase, but only one
+                    // frame elapses for breathing and alertness.
+                    k.actor.step_in(place);
+                    k.actor.age = l.age;
+                }
                 k.actor.step_in(place);
                 // A stamp's ground shivers through its windup, and the
                 // fighters it has staggered are forgotten the frame the
@@ -2364,6 +2388,13 @@ impl Pool {
                 }
                 if herd {
                     l.dist = super::herd::noted(note, l.pos(), fighters);
+                } else if let Some(mut run) = flight {
+                    if !stunned {
+                        run.clock -= 1;
+                    }
+                    if run.clock > 0 {
+                        l.dist = run.bits();
+                    }
                 }
                 // The blow knows which move: stored just above.
                 blow.map(|b| Blow {

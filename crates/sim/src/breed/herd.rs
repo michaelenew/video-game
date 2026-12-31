@@ -197,7 +197,7 @@ pub(super) fn does(
 
 /// It stands, turned the way `on` goes: round on the spot when that has got
 /// well off its nose, and not a little at a time.
-fn faces(me: &Actor, on: V3) -> Choice {
+pub(super) fn faces(me: &Actor, on: V3) -> Choice {
     let rel = me.to_own(me.at.add(on.scale(tuning::herd_wide())));
     let off = crate::math::atan2_turns(rel.z, rel.x);
     let turning = matches!(me.act, Act::Go { .. });

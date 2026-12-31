@@ -1638,6 +1638,11 @@ impl Lean {
         self.base & 0xC0 != 0
     }
 
+    /// A blow since the last look round.
+    pub(super) fn just_struck(&self) -> bool {
+        self.flags & 4 != 0
+    }
+
     /// **It has been struck**, and knows it: it looks round for who did it
     /// ([`Brain::notice`]) and is roused, and if it had given a chase up and
     /// was ignoring the fighter it no longer is.

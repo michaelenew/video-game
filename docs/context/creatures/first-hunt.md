@@ -53,15 +53,15 @@ in [the pasture beyond camp](../first-hour/pasture.md). The saddle at
 The herd wakes within 84 m, before it can be seen from the road, and can
 sleep beyond 104 m. While unthreatened it moves between feeding patches
 on staggered clocks. The rest phase in `Live::act_a` drives the jaw and
-neck of the same body that takes hits. Ordinary alert, chase, leash,
-recovery and reset rules still apply. The pool records
-`FirstHunt::HarrowLaid`/`HarrowWon`, so the valley start and pins remain
-distinct. The accepted summit route now starts here on a free camp arrival,
-without the target course, retaining the chosen class, kit and morph. The
-Harrow home frame is carried in the unused bit 6 of `Live::surface`; pose
-geometry continues to read the floor/wall/roof bits and the water bit only.
-The route regression is in `crates/sim/tests/underfall_camp.rs`; the mark and pool
-regression is in `crates/sim/tests/first_hunt.rs`.
+neck of the same body that takes hits. The three small ones part at the
+charge warning and scatter at a blow, a nearby death or a hunter in reach.
+They watch from safety until the hunter leaves. `breed/world/flight.rs`
+keeps a herd note in their unused throw word for direction and time.
+Extra grounded steps change neither health nor rewards.
+`FirstHunt::HarrowLaid`/`HarrowWon` keep the valley and pins distinct.
+Bit 6 of `Live::surface` carries the Harrow home frame separately from
+floor, wall, roof and water bits. See `crates/sim/tests/underfall_camp.rs`
+for summit entry with class, kit and morph, `crates/sim/tests/first_hunt.rs` for the herd.
 
 ### Checks when changing the hunt
 

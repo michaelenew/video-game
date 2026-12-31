@@ -1484,3 +1484,98 @@ fn a_plate_turns_the_blade_until_the_hoof_lands() {
     );
     assert!(guarded.1 > clean.1, "{guarded:?} vs {clean:?}");
 }
+
+#[test]
+fn harrowgate_grazers_part_for_the_charge_before_it_reaches_them() {
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    let (x, z) = homes::HARROW_HUNT_MARK;
+    stand(&mut w, x as f32 + 14., z as f32);
+    let lane = (0..400)
+        .find_map(|_| {
+            idle(&mut w, 1);
+            let l = animal(&w)?;
+            world::stone_cue(&l, w.frame as i32, w.map_origin(), &w.terrain())?.line
+        })
+        .expect("first charge");
+    let side = V3::new(lane.dir.z.neg(), Fx::ZERO, lane.dir.x);
+    let mid = lane
+        .from
+        .add(lane.dir.scale(lane.length.mul(Fx::ratio(1, 2))));
+    // One on the centre line and one to each side, all in the path of the run.
+    let slots = FIRST_SMALL.map(|k| w.bred.slot_of(k).unwrap());
+    for (i, s) in slots.into_iter().enumerate() {
+        let offset = Fx::from_int(i as i32 - 1);
+        let p = mid.add(side.add(lane.dir.scale(Fx::from_int(3))).scale(offset));
+        let y = w
+            .terrain()
+            .floor_below(w.terrain().over_the_lower(p.x, p.z));
+        let l = &mut w.bred.live[s];
+        l.x = p.x.raw();
+        l.y = y.raw();
+        l.z = p.z.raw();
+        l.facing = sim::math::atan2_turns(lane.dir.z, lane.dir.x).raw() as i16;
+    }
+    idle(&mut w, (tuning::first_charge_warning() - 1) as u32);
+    for (i, s) in slots.into_iter().enumerate() {
+        let l = w.bred.live[s];
+        let off = l.pos().sub(mid).dot(side);
+        assert!(
+            off.abs() > lane.half.add(Fx::ONE),
+            "grazer {i} at {off:?} m"
+        );
+        if i != 1 {
+            assert_eq!(off < Fx::ZERO, i == 0);
+        }
+    }
+}
+
+#[test]
+fn a_hit_after_harrowgate_victory_scatters_small_grazers_and_they_can_still_be_hurt() {
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    w.begin_harrow_hunt();
+    let (x, z) = homes::HARROW_HUNT_MARK;
+    stand(&mut w, x as f32 + 10., z as f32);
+    idle(&mut w, 1);
+    let q = w.bred.slot_of(FIRST_HUNT).unwrap();
+    w.bred.hurt(q, 100_000);
+    assert!(w.first_hunt_won());
+    idle(&mut w, 160);
+    let small = FIRST_SMALL.map(|k| w.bred.slot_of(k).unwrap());
+    let victim = small[1];
+    let before = small.map(|s| w.bred.live[s].pos().add(w.map_origin()));
+    // Outside their personal space. The blow alone causes the flight.
+    stand(&mut w, f(before[1].x) + 4., f(before[1].z));
+    assert_eq!(w.bred.hurt(victim, 1), 1);
+    idle(&mut w, 30);
+    let mut again = w.clone();
+    idle(&mut w, 60);
+    idle(&mut again, 60);
+    assert_eq!(w.bred.live, again.bred.live);
+    let mut moved = 0;
+    for (i, s) in small.into_iter().enumerate() {
+        let after = w.bred.live[s].pos().add(w.map_origin());
+        let shift = after.sub(before[i]);
+        if i == 1 {
+            assert!(shift.x < Fx::from_int(-3), "victim moved {shift:?}");
+        }
+        if before[i].sub(before[1]).flat_len() < tuning::herd_burst_reach() {
+            assert!(
+                shift.flat_len() > Fx::from_int(3),
+                "grazer {i} moved {shift:?}"
+            );
+            moved += 1;
+        }
+    }
+    assert!(moved >= 2);
+    // No immunity during flight. Let them settle and check they watch
+    // from a distance instead of following their teacher back into reach.
+    assert_eq!(w.bred.hurt(victim, 1), 1);
+    idle(&mut w, 480);
+    let l = w.bred.live[victim];
+    assert_eq!(l.act, 0);
+    assert!(l.pos().sub(w.players[0].pos).flat_len() > Fx::from_int(8));
+    w.bred.hurt(victim, 100_000);
+    assert!(w.bred.is_slain(FIRST_SMALL[1]));
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowWon);
+}
