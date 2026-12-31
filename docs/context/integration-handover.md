@@ -9,15 +9,15 @@ The branch contains main through `8006e3d32`. Fetch both before resuming.
 
 ## Combat review
 
-Review baseline `427433e1b` ran 470 test programs. The required suite
-had 4,351 passes, two failures and 67 ignored tests. All three separate
-timing checks passed. Both failures and follow-up checks are below.
-Format, context links, the single-build check, workspace lint and browser
-type-check passed on that baseline. Complete tests, timing, native review
-and browser play are separate checks. Subsequent work on the branch adds
+The clean full gate at `dc4b7c0fc` passed all 470 test programs
+(4,362 passed, 67 ignored), all three advisory timing checks, lint,
+format, context, single-build and browser type checks. This includes
+both fixes below. It took 1,990 s to build and 4,306 s to run the
+required tests. See [development costs](../world/budgets/build.md).
+Browser play and creative review remain open. This run includes
 [den measurements](places/underfall-exchange.md), [target motion](first-hour/courses.md)
 and [the spitter's voice](look-and-sound/hunt-listening.md#hearing-the-den-spitter).
-The full baseline run found a failure in `no_pops`. All eight walks
+The earlier `427433e1b` run found a failure in `no_pops`. All eight walks
 passed, but the guard stayed 8.83 m from home after a minute in view.
 Check the dry den approach and return together. Dropping both nearby
 cairns freed the guard but failed the climbing stop coverage check.
@@ -29,7 +29,7 @@ The crowded-home frame budget also missed at `427433e1b`. With the
 Blood Mage at home 26, the 99th percentile reached 388,628 ns against
 347,222 ns. Two isolated attempts passed at 224,644 and 320,166 ns.
 [Required frame checks](operations.md) now run after the parallel tests.
-Keep both limits blocking. Measure on the integrated branch before release.
+Both blocking limits passed in the combined run. Keep them blocking.
 
 - In the earlier den pair recording the spitter was briefly visible near
   the wheel. The guard hid part of the green strand. During the turn the
@@ -202,7 +202,7 @@ Earlier failures at `23a8d6a56` and the changes to check again follow.
 | Valley and classes | All 13 original Ridgeback replay checksums recovered. The revised class checks exercise a copy, blood pools and dodge. A corrected sphere miss changes solo tail seed 3 at ticks 2811–2812. The other two solo hashes stand. |
 | Simulation | Focused duels, pursuit, swarms and Dual Mage spells passed at `1584de542`. At `9813d5c72` the Oven, motion, water exits, growth and bowl edge tests passed. The growth comparison removed nine soft trees and one bush for visibility. Solids matched. |
 | World and view | Keep the 1 KiB pool cap. Eight Reaver tallies bring the total to 1,008 B. Check the two Shelf paths, slide inputs, trunk falls, bark distance and swarm budget. Review root, mouth and waterline continuity from the game camera. |
-| Latest changes | Recheck all tuneable values and the bake after `9d9d9fbbb`, the den after `78d264afe` and body clearance after `efcbdb30f`. No clean full run or browser sign-off covers these changes yet. |
+| Latest changes | Recheck all tuneable values and the bake after `9d9d9fbbb`, the den after `78d264afe` and body clearance after `efcbdb30f`. The full gate covers these changes. Browser sign-off is still open. |
 
 An independent run on the `e69ae0a45` simulation passed all 16 active
 checks in `no_pops`, `in_the_rock` and `underfall_water`. Three reports
