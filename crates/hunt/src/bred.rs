@@ -36,11 +36,15 @@ use crate::{Hands, Intent, QUARTER, REACTION, steer, turns_to_aim};
 /// the normal save path so the course targets are put away and the hunter
 /// can actually be hurt, fall and retry.
 pub fn harrowgate(class: Class) -> Option<sim::replay::Start> {
-    let mut w = World::versus_in([class; 2], sim::arena::ArenaId::YARD).seated(1);
+    use sim::{arena::ArenaId, input::Travel};
+
+    // Starting a raw Yard would put on the first course's Champion kit
+    // regardless of the job selected. Enter on the real road from the summit.
+    let mut w = World::versus_in([class; 2], ArenaId::UNDERFALL).seated(1);
     w.players[0].kit = sim::salvage::Carry::GRADUATED;
     w.morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
-    w.begin_harrow_hunt();
-    sim::replay::Camp::arrival(&w, &[])
+    w.advance([Input::default().travelling(Travel::arena(ArenaId::YARD))]);
+    sim::replay::Camp::arrival(&w, &[]).filter(|start| start.classes[0] == class)
 }
 
 /// Walk at it.
