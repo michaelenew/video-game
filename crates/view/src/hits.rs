@@ -295,8 +295,8 @@ pub struct Blow {
     /// The raised plate turned a direct strike. Keep this with the blow
     /// even when the frill has dropped by the next rendered frame.
     pub glanced: bool,
-    /// The jet draws its own impact at the surface it touched.
-    pub spit: bool,
+    /// A jet or ground wave draws its impact on the surface it touched.
+    pub surface_impact: bool,
 }
 
 /// What is remembered of one creature.
@@ -322,7 +322,7 @@ struct Track {
     killed: bool,
     raised: bool,
     glanced: bool,
-    spit: bool,
+    surface_impact: bool,
     /// How many blows in the flurry.
     count: u32,
     tall: f32,
@@ -630,7 +630,7 @@ impl Hits {
             };
             (t.amount, t.by, t.killed) = (lost, who.by, killed);
             (t.beast, t.tick) = (who.beast, who.tick);
-            t.spit = who
+            t.surface_impact = who
                 .beast
                 .and_then(|b| usize::from(b).checked_sub(bars::BRED_AT))
                 .and_then(|i| w.bred.live.get(i))
@@ -641,7 +641,11 @@ impl Hits {
                             .get(l.index as usize)
                             .copied()
                             .flatten()
-                            .is_some_and(|m| m.kind == sim::breed::build::MoveKind::Spit)
+                            .is_some_and(|m| {
+                                m.kind == sim::breed::build::MoveKind::Spit
+                                    || (sim::breed::strike::shockwave(m.kind)
+                                        && i32::from(l.act_a) == m.startup + m.active - 1)
+                            })
                 });
             t.share = lost.min(peak) as f32 / peak as f32;
             // A true link, from who struck it; or her mark going off.
@@ -812,7 +816,7 @@ impl Hits {
             tick: t.tick,
             killed: t.killed,
             glanced: t.glanced,
-            spit: t.spit,
+            surface_impact: t.surface_impact,
         })
     }
 

@@ -125,3 +125,26 @@ Pillow, NumPy and SciPy, run
 `python3 scripts/check-crossing-glints.py /tmp/guard`. This checks connected
 bright patches against the old view in six frames. Review the motion as well.
 If the route or light changes, inspect the crop before using the numbers.
+
+## Read the ground and the source
+
+At `5b2c640b0` a fresh viewer of the crossing mistook the small animal's
+spit for fire from the guard. They saw the raised leg at the ford but
+couldn't tell why the player took a hit well to its side. Watch the runs
+at normal speed and then examine these ticks. Tapes saved from either
+exchange example hold the final aim with no buttons for one second after
+a kill. Keep watching for the other animal. Scoring ends on the kill.
+
+- At the ford, compare `4 once` and `4 step` at 1985. The hoof landed
+  beside the Recruit. Grass hid the fracture. A gold hoop appeared by
+  the head. The [ground response](../../../crates/game/src/spoor.rs)
+  now lifts ragged cut faces as far as the actual blow travels, with the
+  height bounded by the low wave. The edges settle before the loose dirt.
+  Keep a normal hit reaction to the descending limb. Only the last tick
+  of the blow belongs to the ground. A hunter who kept circling cleared it.
+- At the den, compare `7 step` with `7 clear`. Look left of the large
+  animal. The little one draws beads into its mouth before it fires.
+  The launch leaves a fan of drops behind as the wet strand runs to the
+  target. [Check the first segment](../../../crates/view/tests/spoor.rs)
+  for 13 ticks, including the splash, and check that a gap in the flight
+  never invents another launch. Keep the shot behind solid bodies.

@@ -306,6 +306,14 @@ fn trial(
                 closest.1
             );
             if let Some(path) = save {
+                // Keep the fall and recovery in the film without
+                // counting them toward the time to win.
+                if won {
+                    let rest = Input::looking_at(0, hand.aim, hand.pitch);
+                    for _ in 0..60 {
+                        step(&mut w, &mut tape, &mut books, rest);
+                    }
+                }
                 tape.finish(&w);
                 let text = tape.to_text();
                 let saved = Tape::from_text(&text).expect("tape roundtrip");

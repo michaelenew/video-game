@@ -233,6 +233,14 @@ fn main() {
         r.fight(k, &mode);
     }
     if let Some(path) = args.next() {
+        // Leave the outcome in view for a second. Score only the
+        // exchange above, even when the other hunter keeps firing.
+        if r.w.bred.is_slain(k) {
+            let hand = r.tape.frames.last().unwrap()[0];
+            for _ in 0..60 {
+                r.press(Input::looking_at(0, hand.aim, hand.pitch));
+            }
+        }
         r.tape.finish(&r.w);
         std::fs::write(path, r.tape.to_text()).unwrap();
     }

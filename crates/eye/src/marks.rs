@@ -93,7 +93,7 @@ fn spoor(b: &mut Brush, w: &World) {
         match t.sign {
             Sign::Saliva => b.ball(
                 at,
-                r.mul(crate::scene::fx(0.45 + 0.55 * t.force)),
+                r,
                 ("a green bead swelling at its mouth", [0.78, 1., 0.24]),
             ),
             Sign::Spatter => b.ball(at, r, ("green spittle splashing", [0.78, 1., 0.24])),

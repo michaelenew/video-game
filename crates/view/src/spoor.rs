@@ -56,6 +56,8 @@ pub struct Trace {
     grade: [[f32; 2]; 2],
     /// Keep consecutive segments of one spit together across a map seam.
     source: u8,
+    /// Start of the first interval only. A lost trail is not a new shot.
+    pub leaves_mouth: bool,
     struck: u8,
 }
 
@@ -64,9 +66,23 @@ impl Trace {
         x * self.grade[0][usize::from(x > 0.)] + z * self.grade[1][usize::from(z > 0.)]
     }
 
+    /// Torn ground reaches the live edge immediately. Only loose debris
+    /// lingers. Never draw a later outward pulse suggesting a second hit.
+    pub fn heave(&self, age: f32) -> f32 {
+        if self.sign != Sign::Break {
+            return 0.;
+        }
+        let h = sim::breed::strike::SHOCK_HEIGHT.to_f32_for_render();
+        let peak = h * (0.66 + 0.32 * self.force).min(1.);
+        let settle = ((age - 2.) / (8. + 5. * self.force)).clamp(0., 1.);
+        peak * (1. - settle * settle)
+    }
+
     pub fn duration(&self) -> u32 {
         match (self.sign, self.surface) {
-            (Sign::Flight, _) if self.kind == MoveKind::Spit => 7,
+            // Keep the thin strand back to the mouth through the first
+            // recoil, even if the game draws only every third tick.
+            (Sign::Flight, _) if self.kind == MoveKind::Spit => 13,
             (Sign::Flight, _) => 4,
             (Sign::Saliva, _) => 1,
             (Sign::Spatter, _) => 9,
@@ -157,6 +173,7 @@ impl Tracks {
                 skid: 0.,
                 grade: [[0.; 2]; 2],
                 source: l.kind,
+                leaves_mouth: false,
                 struck: l.struck,
             };
             if m.kind == Spit && f < m.startup {
@@ -171,11 +188,15 @@ impl Tracks {
                     .or_else(|| face.iter().find(|p| p.name == "head"))
                 {
                     let tip = jaw.centre.add(jaw.axes[0].scale(jaw.half.x));
+                    // Even the smallest jaw needs a visible intake in grass.
+                    // Hold the full bead for the last third of the warning.
+                    let force = f as f32 / m.startup as f32;
+                    let full = (metres(jaw.half.x) * 1.5).clamp(0.21, 0.34);
                     self.add(Trace {
                         sign: Sign::Saliva,
                         at: tip.add(origin),
-                        radius: (metres(jaw.half.x) * 1.5).clamp(0.12, 0.34),
-                        force: f as f32 / m.startup as f32,
+                        radius: full * (0.6 + 0.4 * (force * 1.5).min(1.)),
+                        force,
                         ..tag
                     });
                 }
@@ -217,6 +238,7 @@ impl Tracks {
                         at: first.at.add(origin),
                         to: hit.spheres[hit.count - 1].at.add(origin),
                         radius: metres(first.radius),
+                        leaves_mouth: m.kind == Spit && f == m.startup,
                         ..tag
                     };
                     if m.kind == Spit {
@@ -289,6 +311,7 @@ impl Tracks {
                 let shoulder = feet.add(offset.normalized().scale(wide.min(offset.flat_len())));
                 self.add(Trace {
                     sign: Sign::Spatter,
+                    leaves_mouth: false,
                     at: V3::new(
                         shoulder.x,
                         s.at.y.clamp(feet.y, feet.y.add(tall)),

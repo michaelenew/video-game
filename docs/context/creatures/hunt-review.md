@@ -169,3 +169,20 @@ position and choice will change.
 In separate motion experiments, forcing a larger shove or a longer pause
 on meeting a plate could make a straight rush *easier*. Neither fixed
 the one-sided threat. Preserve the earned opening and the visible gap.
+
+## Close pursuit at 5b2c640b0
+
+The deliberate and counter approaches each won 15 of 15 attempts. The
+counter from eight metres right finished in 2,446 frames and took 16
+openings after the [club change](exchange.md#the-club-on-both-sides).
+Without rolls, stepping off line still won 10. The learning policy lost
+all 15 and trying to hold range with pillars failed three times.
+
+**Try faster attacks before trusting the single win in 15 rushes.** The
+independent reviewer used `--offset 2 --interval 10 ShadowReaver rush`
+and then varied the interval from 9 to 13 ticks. All five won, including
+with aim limited to a turn per second. Even with fixed pitch and aim
+15 frames behind the quarry, four won. Three metres right at 10 ticks
+the delayed approach won with 400 health after taking the opening charge.
+Check the warning and what passes through which gap before changing the
+animal. A well timed lunge should still be able to clear a blow.

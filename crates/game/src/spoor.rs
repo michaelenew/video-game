@@ -122,9 +122,7 @@ fn draw(
             continue;
         }
         if trace.sign == Sign::Saliva {
-            // A single intake, held full as the jaw comes up.
-            let fill = (trace.force * 1.4).min(1.);
-            b.bead(at, trace.radius * (0.45 + 0.55 * fill), 1.);
+            b.saliva(trace, at);
         } else if trace.sign == Sign::Spatter {
             b.spatter(trace, age, at);
         } else if trace.sign == Sign::Bristle {
@@ -256,9 +254,30 @@ impl Batch {
         );
     }
 
+    // Small drops draw into the open jaw. At release a short fan of
+    // spray hangs over the mouth, well behind the moving tip.
+    fn saliva(&mut self, t: &Trace, at: Vec3) {
+        let r = t.radius;
+        let gather = 1. - t.force;
+        for (x, y) in [(-1.45, 1.9), (0.42, 2.65), (2.1, 0.9)] {
+            let offset = (self.right * x + self.up * y) * (r * (0.55 + gather * 1.5));
+            self.bead(at + offset, r * (0.21 + 0.23 * gather), 1.);
+        }
+        self.bead(at, r, 1.);
+    }
+
     fn spit(&mut self, t: &Trace, age: u32, start: Vec3, end: Vec3) {
         let [rim, acid, glint] = look::hit::SPIT.map(Vec3::from_array);
-        let life = 1. - age as f32 / t.duration() as f32;
+        let through = age as f32 / t.duration() as f32;
+        let life = 1. - through;
+        if t.leaves_mouth {
+            let r = t.radius;
+            for (x, y) in [(-1.5, 2.4), (0.3, 3.3), (2., 1.9)] {
+                let drift = self.right * x + self.up * (y - 4. * through);
+                let drop = start + drift * (r * (0.35 + 2. * through));
+                self.bead(drop, r * (0.23 + 0.28 * life), 1. - through * through);
+            }
+        }
         // A horizontal shot previously drew a triangle whose base was
         // horizontal too, disappearing when the hunter looked across it.
         let normal = self
@@ -270,7 +289,7 @@ impl Batch {
         for (width, colour) in [(1., rim), (0.77, acid), (0.23, glint)] {
             let a = half * (width * 0.8);
             let b = half * width;
-            let tail = 0.8 * life;
+            let tail = life * 0.93;
             self.facet([start - a, start + a, end - b], colour, [tail, tail, life]);
             self.facet([end - b, start + a, end + b], colour, [life, tail, life]);
         }
@@ -360,12 +379,37 @@ impl Batch {
         let sideways = forward.cross(Vec3::Y);
         let (soil, light) = earth(t.surface);
         let mut state = t.seed;
-        let mut noise = || {
+        let mut noise = move || {
             state = state.wrapping_mul(1664525).wrapping_add(1013904223);
             (state >> 8) as f32 / 16777216.
         };
         let phase = noise() * std::f32::consts::TAU;
         let on_ground = |p: Vec3| at + p + Vec3::Y * (t.rise(p.x, p.z) + 0.042);
+        // Grass hid the fracture and the victim flashed above clean
+        // ground. Raise broken turf from the cracks to the actual rim,
+        // showing the low cut face through the grass. In water the same
+        // impulse throws a ragged sheet of spray instead of lifting soil.
+        let height = t.heave(age);
+        if height > 0. {
+            // Independent stream so clods keep their paths as the heave settles.
+            let mut detail = noise;
+            for i in 0..13 {
+                let (s, c) = (phase + (i as f32 + 0.31 * detail()) * (std::f32::consts::TAU / 13.))
+                    .sin_cos();
+                let out = forward * c + sideways * s;
+                let w = out.cross(Vec3::Y) * (r * (0.09 + 0.11 * detail()));
+                let tip = out * r;
+                let root = on_ground(out * (r * (0.14 + 0.23 * detail())));
+                let lip = on_ground(tip * (0.71 + 0.19 * detail()) - w * 0.62)
+                    + Vec3::Y * height * (0.63 + 0.37 * detail());
+                let end = on_ground(tip * 0.96 + w) + Vec3::Y * height * (0.28 + 0.57 * detail());
+                let edge = on_ground(tip);
+                let face = if wet { light } else { soil };
+                self.facet([root, lip, end], face, [0.18, 0.86, 0.7]);
+                self.facet([edge, lip, end], light, [0.62, 0.94, 0.68]);
+                self.facet([root, lip, edge], light, [0.12, 0.65, 0.27]);
+            }
+        }
         if !wet {
             let fade = ((t.duration() as f32 - age) / 34.).clamp(0., 1.);
             let torn = soil * 0.29;

@@ -791,9 +791,9 @@ fn watch(
                         foot: body_of(w, slot).map_or(Vec3::from(place.at), |b| b.0),
                         // With nobody named there is no blade to draw a line along.
                         ground: nobody,
-                        // The moving jet owns its spray, but the hunter
+                        // Keep spray and broken earth at the contact. The hunter
                         // still flashes and recoils from the same hit.
-                        live: !blow.spit,
+                        live: !blow.surface_impact,
                         keys: trails(by),
                         path: [Vec3::ZERO; view::trail::TRAIL],
                         points: 0,

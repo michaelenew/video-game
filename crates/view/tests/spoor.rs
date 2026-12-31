@@ -102,6 +102,7 @@ fn a_charge_paws_before_launch_and_treads_the_ground_on_the_way() {
     });
     assert!(paw >= 1 && run >= 6, "paw {paw}, run {run}");
     assert_eq!(skids, 2, "only the two braking forefeet plough ahead");
+    assert!(contacts.iter().all(|step| step.heave(0.) == 0.));
     let first = contacts.first().unwrap().at;
     let last = contacts.last().unwrap().at;
     assert!(
@@ -127,6 +128,11 @@ fn a_footfall_and_a_full_body_slam_have_distinct_force_and_exact_centres() {
                 Fx::ZERO
             );
             assert_eq!(stamp.radius, wave.radius.to_f32_for_render());
+            let height = wave.height.to_f32_for_render();
+            assert!((0.65 * height..=height).contains(&stamp.heave(0.)));
+            assert_eq!(stamp.heave(2.), stamp.heave(0.));
+            assert!(stamp.heave(6.) < stamp.heave(2.));
+            assert_eq!(stamp.heave(18.), 0.);
             let at = stamp.at.sub(w.map_origin());
             assert_eq!(at.y, w.terrain().floor_below(at.add(sim::V3::Y)));
             assert_eq!(stamp.rise(0., 0.), 0.);
@@ -216,18 +222,27 @@ fn den_spit_leaves_the_mouth_and_splashes_only_on_fresh_contact() {
         let mark = |sign| now().find(|(e, _)| e.sign == sign).map(|(e, _)| *e);
         if t < m.startup {
             let drop = mark(Sign::Saliva).expect("jaw");
-            if let Some((at, force)) = bead {
+            if let Some((at, force, radius)) = bead {
+                assert!(drop.radius >= radius, "the bead shrank before release");
+                if t * 3 >= 2 * m.startup {
+                    assert!(drop.radius >= 0.21, "tiny jaw lost its warning");
+                }
                 assert!(force < drop.force);
                 if t == 3 {
                     assert_ne!(at, drop.at, "the drop must travel with the rising jaw");
                 }
             }
-            bead = Some((drop.at, drop.force));
+            bead = Some((drop.at, drop.force, drop.radius));
             assert!(mark(Sign::Flight).is_none());
             continue;
         }
         assert!(mark(Sign::Saliva).is_none());
         let shot = mark(Sign::Flight).expect("flight");
+        assert_eq!(shot.leaves_mouth, t == m.startup);
+        assert_eq!(
+            tracks.shown(&w).filter(|(e, _)| e.leaves_mouth).count(),
+            usize::from(t - m.startup < shot.duration() as i32)
+        );
         assert_eq!(shot.to, hit.spheres[hit.count - 1].at.add(w.map_origin()));
         if let Some(tip) = last {
             assert_eq!(tip, shot.at);
@@ -241,6 +256,16 @@ fn den_spit_leaves_the_mouth_and_splashes_only_on_fresh_contact() {
         }
     }
     assert!(splashed);
+    // Three ticks after the active window a slower display must still
+    // connect the impact to its source. The intake must disappear.
+    w.bred.live[0] = Live::EMPTY;
+    w.frame += 3;
+    tracks.record(&w);
+    assert!(tracks.shown(&w).any(|(e, age)| e.leaves_mouth && age > 0));
+    assert!(!tracks.shown(&w).any(|(e, _)| e.sign == Sign::Saliva));
+    w.frame += 13;
+    tracks.record(&w);
+    assert!(tracks.shown(&w).next().is_none());
 }
 
 #[test]
