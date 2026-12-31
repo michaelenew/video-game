@@ -401,3 +401,36 @@ fn a_dodge_ending_clear_of_the_sweeping_tail_is_safe() {
     }
     assert!(escaped > 0, "tail never swung clear in one frame");
 }
+
+#[test]
+fn the_club_coils_high_but_sweeps_low_and_settles_safely() {
+    let (moves, _) = world::moves_of(FIRST_HUNT);
+    let (index, m) = moves
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::TailSweep).map(|s| (i, s)))
+        .unwrap();
+    let release = m.startup;
+    let end = release + m.active;
+    let mut high = 0;
+    let mut previous = None;
+    for frame in 0..strike::frames(&m) {
+        let live = striking(FIRST_HUNT, index, frame, m.reach);
+        let active = (release..end).contains(&frame);
+        assert_eq!(contact::strikers(&live).is_some(), active);
+        let mut parts = [BLANK; MAX_PARTS];
+        let n = world::boxes(&live, frame, V3::ZERO, &mut parts);
+        let club = parts[..n].iter().find(|p| p.name == "tail tip").unwrap();
+        let tip = club.centre.add(club.axes[0].scale(club.half.x));
+        if frame < release && tip.y > Fx::ratio(5, 2) {
+            high += 1;
+        }
+        if active {
+            assert!(tip.y < Fx::ratio(13, 10), "high swing at {frame}");
+        } else if let Some(last) = previous {
+            assert!(tip.sub(last).len() < Fx::ratio(2, 5), "snap at {frame}");
+        }
+        previous = Some(tip);
+    }
+    assert!(high >= release / 4, "no sustained windup above the back");
+}

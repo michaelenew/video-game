@@ -2029,6 +2029,13 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
                 p.forward = p.forward.add(sin_turns(t).mul(fx(1, 4)));
                 d.tail_yaw = d.tail_yaw.add(arch.mul(fx(1, 45)));
             }
+            MoveKind::TailSweep => {
+                // Wind the pale club up clear of the back, then lower it
+                // outside the hip. Meet the normal low swing at release.
+                let coil = arch.mul(arch);
+                d.tail_pitch = d.tail_pitch.add(coil.mul(fx(1, 28)));
+                d.tail_yaw = d.tail_yaw.sub(coil.mul(fx(1, 34)));
+            }
             MoveKind::Shake => {
                 // An animal trying to dislodge something from its back.
                 let shiver = sin_turns(t.mul(Fx::from_int(2))).mul(arch);
@@ -2043,6 +2050,12 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
             }
             _ => {}
         }
+    } else if spec.kind == MoveKind::TailSweep && frame >= up + spec.active {
+        // The hips have stopped. Let the club curl on past them and
+        // settle while the animal is still stuck in its striking pose.
+        let t = Fx::ratio(frame - up - spec.active + 1, (spec.recovery / 3).max(1));
+        let carry = sin_turns(ease_out(t).mul(fx(1, 2)));
+        d.tail_yaw = d.tail_yaw.add(carry.mul(fx(1, 64)));
     } else if spec.kind == MoveKind::Charge && frame < up + spec.active {
         // Drive the gallop by the distance covered. Fixed clock phases
         // skate on the accelerating surge. Stagger the two feet of each
@@ -2152,8 +2165,10 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
         }
     }
     let mut driven = d.plus(&over);
-    if matches!(m.kind, MoveKind::Charge | MoveKind::Shake | MoveKind::Stomp)
-        && super::homes::is_first_quarry(g)
+    if matches!(
+        m.kind,
+        MoveKind::Charge | MoveKind::Shake | MoveKind::Stomp | MoveKind::TailSweep
+    ) && super::homes::is_first_quarry(g)
     {
         plated(g, spec, frame, &mut driven);
     }

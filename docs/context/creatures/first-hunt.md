@@ -148,6 +148,14 @@ The held knee can touch the hunter safely. Check the first live frame separately
 from subsequent sweeps in [the contact audit](../../../crates/sim/tests/bred_contact.rs)
 and compare both [side approaches](exchange.md#seeing-the-charge-from-the-side).
 
+The plated quarry curls its pale club high, drops it beside the hip for
+the low sweep, then lets it settle harmlessly. For a native check use the
+[exchange rig](exchange.md) on the default saddle with
+`-- Champion learning 1 /tmp/club.replay`, then `--replay /tmp/club.replay`.
+The sweep warning starts at 1507 (296 frames after the charge warning),
+peaks near 1525 and leads into active frames 1545–1557. Contact costs 136
+health at 1550. Recheck the trace if the approach or movement changes.
+
 ### Repeating the exchange
 
 For hands-on play use `./scripts/cargo.sh run --release -p game -- --harrowgate --p1 reaver`.
