@@ -359,7 +359,12 @@ fn a_back_kick_drives_the_feet_rearward_over_a_planted_front_pair() {
         let active = active.unwrap();
         assert_eq!(active, legs, "a thigh must not strike");
         for ((name, part), prev) in legs.into_iter().zip(now).zip(was) {
-            assert!(prev.x.sub(part.x) > Fx::ratio(1, 10), "held {name} at {f}");
+            let travel = prev.x.sub(part.x);
+            assert!(travel > Fx::ratio(1, 10), "held {name} at {f}");
+            if f == m.startup {
+                // Clear a shin's width on the first hit beside the hip.
+                assert!(travel > Fx::ratio(1, 4), "tucked {name} at release");
+            }
         }
         // Start behind the haunch, clear of the gathered hind feet.
         let t = target(V3::new(Fx::ratio(-17, 10), Fx::ZERO, tucked.z));

@@ -2186,11 +2186,11 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
         }
         Beat::Strike => {
             let t = Fx::ratio(frame - spec.startup + 1, spec.active.max(1));
-            // Weight already on the front pair, the plated animal
-            // kicks from release. Its shins must be moving even
-            // on the first dangerous frame beside a crowded hip.
             let swing = if m.kind == MoveKind::BackKick && super::homes::is_first_quarry(g) {
-                t.add(ease_in(t)).mul(fx(1, 2))
+                // A hunter at the hip can already touch the folded shin.
+                // Snap it back at release and keep driving through the
+                // last live frame, when the hoof reaches a hunter behind.
+                ease_out(t).add(ease_in(t)).mul(fx(1, 2))
             } else if m.kind == MoveKind::Shake && super::homes::is_first_quarry(g) {
                 // The shoulder already touches the hunter at release.
                 // Spend the impulse there, before the hit freeze.

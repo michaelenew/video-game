@@ -106,3 +106,10 @@ body recoil. Keep the full response for a kill or a paid mark. The
 [boundary test](../../../crates/view/tests/first_hunt_spent.rs) lands
 two equal amounts of damage either side of release and checks a delayed
 read. Small hits in a real opening should still feel like they landed.
+
+At the hip the tucked shin can touch the hunter during the warning.
+The old first damaging frame drove it back only 12 cm. Give it a
+quarter metre or more on release while the front feet hold. Keep
+checking [each live step](../../../crates/sim/tests/bred_contact.rs)
+and the last reach against a target behind. Look along the ribs and
+from the player's camera. Looking straight down the kick hides its travel.
