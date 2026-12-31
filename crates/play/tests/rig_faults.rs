@@ -190,14 +190,7 @@ fn a_climb_to_a_hole_in_the_roof_is_refused_before_a_step() {
 /// `cannot`, and the words say nothing of whether a way up exists or name another landmark.
 #[test]
 fn every_verb_refuses_a_hole_in_the_roof_before_a_step() {
-    for (spot, verb) in [
-        ("wake", "go lid hole 90s"),
-        ("wake", "go lid hole swim 90s"),
-        ("wake", "climb lid hole 60s"),
-        ("apron", "go lid hole 90s"),
-        ("apron", "go lid hole swim 90s"),
-        ("apron", "climb lid hole 60s"),
-    ] {
+    for spot in ["wake", "apron"] {
         let mut s = underfall();
         if spot == "apron" {
             let o = s.world().map_origin();
@@ -212,27 +205,44 @@ fn every_verb_refuses_a_hole_in_the_roof_before_a_step() {
         }
         s.run("step 2");
         // The hole is high in the roof: looked up at as well as round.
+        let mut last = String::new();
         for pitch in [80, 65, 50, 40, 30, 20, 10, 0, -25, -50] {
             for k in 0..12 {
                 s.run(&format!("look {} {pitch}", k * 30));
-                s.run("step 20");
+                last = s.run("step 20");
                 s.run("obs");
             }
         }
-        let r = s.run(verb);
-        println!("{spot} [{verb}]: {r}");
-        assert_eq!(reason(&r), "cannot", "{spot} [{verb}]: {r}");
-        assert_eq!(ran(&r), 0, "{spot} [{verb}]: {r}");
-        let w = why(&r);
-        assert!(
-            w.starts_with("lid hole is up in the roof, about ")
-                && w.contains(
-                    " m above your feet; choose a place you can see on the ground or on a stone"
-                ),
-            "{spot} [{verb}]: {r}"
-        );
-        for banned in ["course", "way up", "no way"] {
-            assert!(!w.contains(banned), "{spot} [{verb}] says {banned:?}: {w}");
+        // Each verb starts from the same picture. Fork on its own so the
+        // last view is remembered before the bot resolves the landmark.
+        let (_, pic) = woke(&last).rsplit_once(" pic=").expect("last scan picture");
+        let before = s.world().clone();
+        let cells = s.seen_cells();
+        for verb in [
+            "go lid hole 90s",
+            "go lid hole swim 90s",
+            "climb lid hole 60s",
+        ] {
+            let fork = s.run(&format!("fork r1:{pic}"));
+            assert!(fork.starts_with("fork: "), "{spot} [{verb}]: {fork}");
+            assert_eq!(s.world(), &before, "{spot} [{verb}] fork");
+            assert_eq!(s.seen_cells(), cells, "{spot} [{verb}] ground memory");
+            let r = s.run(verb);
+            println!("{spot} [{verb}]: {r}");
+            assert_eq!(reason(&r), "cannot", "{spot} [{verb}]: {r}");
+            assert_eq!(ran(&r), 0, "{spot} [{verb}]: {r}");
+            let w = why(&r);
+            assert!(
+                w.starts_with("lid hole is up in the roof, about ")
+                    && w.contains(
+                        " m above your feet; choose a place you can see on the ground or on a stone"
+                    ),
+                "{spot} [{verb}]: {r}"
+            );
+            for banned in ["course", "way up", "no way"] {
+                assert!(!w.contains(banned), "{spot} [{verb}] says {banned:?}: {w}");
+            }
+            assert_eq!(s.world(), &before, "{spot} [{verb}] changed the world");
         }
     }
 }

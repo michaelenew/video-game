@@ -40,6 +40,8 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 4. A browser change: `./scripts/web-smoke.sh`, and look at the screenshot. **Before main: `./scripts/web-smoke.sh --full`** (the quick form skips drawing in several steps).
 5. Anything new a person will load is also held to level-design, monster-design and [delivery](../design/delivery.md), and the report names the principle IDs.
 
+Run the [roof refusal regression](../../crates/play/tests/rig_faults.rs) with `./scripts/test-all.py -p play --only rig_faults`. Each spot needs one 120-view scan. Fork its last picture before each command so all three attempts start from the same world with the final view remembered.
+
 ## Building
 
 - Use `./scripts/cargo.sh` exactly like `cargo`. One build at a time machine-wide; it seeds a worktree's libraries.
