@@ -2,7 +2,7 @@
 
 Return to [outcomes](streams.md) and [coordination](coordinating.md).
 [PR 268](https://github.com/michaelenew/video-game/pull/268) collects the work
-on `codex/experience`. Last gameplay change at handover is `efcbdb30f`.
+on `codex/experience`. The simulation baseline includes `efcbdb30f`.
 The branch contains main through `8006e3d32`. Fetch both before resuming.
 **Main promotion and final creative review remain open.** The priority is
 [fights worth replaying](intent/fight-feel.md).
@@ -19,12 +19,13 @@ Repeat checks on the integrated revision before release.
 
 - In the earlier den pair recording the spitter was briefly visible near
   the wheel. The guard hid part of the green strand. During the turn the
-  source went off screen. Its spatial warning shares a short snarl with
+  source went off screen. Its original warning shared a short snarl with
   bites. A listener could hear air and thuds over the falls without
-  identifying a second attacker. Compare a distinct wet intake and launch
-  against this mix on both [den approaches](places/underfall-exchange.md).
-  Reject a release on interruption. Recheck the current camera before
-  drawing conclusions about the changed approach.
+  identifying a second attacker. After a first pass sounded like
+  seven identical zaps, the revised wet intake at `654d36354` varied the
+  catch of each breath. Both [den approaches](places/underfall-exchange.md)
+  matched replay checksums. An interrupted shot made no launch sound.
+  Check whether fresh players hear a second animal in time to react.
 - The [fresh visits](creatures/crossing-review.md#fresh-visits) exposed a
   learning problem at camp. Compare a complete miss, a hit with the wrong
   move and a successful hit from the same view. Look for a response a
@@ -55,12 +56,20 @@ let the Recruit keep walking and avoid the shot at 3847. Read the
 a hit to slow reactions. The recordings still need a current camera check.
 
 [Practice targets](first-hour/courses.md) at `00de340a1` now rock the
-marked face and keep the stand still. The observed command sequence and
+marked face and keep the stand still. The command sequence and
 its regression both passed. At 5.9 m the hammer missed, at 1.5 m the
 face rocked once at 615 with all three marks intact, and the next cut
 took a mark. The earlier observer had described the boards as gnats.
-Check the face during the swing at normal speed and ask a fresh player
-what the motion meant.
+**Rejected in the client at `04ab5fb5d`.** At 592 and 626 the hunter
+and companion hide the centre of the face from the straight approach.
+The post stays put but a rotation in place leaves the response hidden.
+Use the same replay to judge any change. Check the return before the
+following hit at 665.
+
+The [Blood Mage charge fork](operations/observed.md#checking-incoming-damage)
+at 1279 showed a cost of 50 and impact of 350. Dodging instead preserved
+all 1000 HP. The observer lost the name of the cast in hitstun. At
+`f8aa4e89c` the charge regression and ambiguous-cast fallback passed.
 
 ## First hour and advancement
 
