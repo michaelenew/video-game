@@ -482,16 +482,15 @@ pub fn tiles(
     behind
 }
 
+type SwayingShadowCasters = (With<Swaying>, Without<bevy::pbr::NotShadowCaster>);
+
 /// **The wind's clock**: the simulation's frame, written to every cover
 /// mesh's tag when it changes, and sent ([`crate::lightwell::send`]). A paused
 /// world holds still; a rollback that rewinds the frame rewinds the wind.
 pub fn sway(
     sim: Res<crate::Sim>,
     mut tags: Query<(&mut MeshTag, &mut bevy::pbr::NotShadowCaster), With<Swaying>>,
-    mut trees: Query<
-        (&mut MeshTag, &mut GlobalTransform),
-        (With<Swaying>, Without<bevy::pbr::NotShadowCaster>),
-    >,
+    mut trees: Query<(&mut MeshTag, &mut GlobalTransform), SwayingShadowCasters>,
 ) {
     let frame = sim.cur.frame;
     for (mut tag, mut mark) in &mut tags {
