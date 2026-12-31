@@ -122,17 +122,18 @@ fn a_slide_can_be_jumped_off_and_not_climbed() {
         for _ in 0..60 {
             w.advance([Input::default(); 2]);
         }
-        // Up the bank is against the way it went.
+        // Keep the stick into the bank as it bends. A fixed heading can carry
+        // the fighter across it, skipping off the ground between contacts.
         let g = w.terrain();
         let p = w.players[0].pos;
-        let down = g
+        let mut down = g
             .downhill(sim::atlas::lower_land(p.x, p.z))
             .expect("on the bank");
-        let up = sim::math::atan2_turns(down.z.neg(), down.x.neg()).raw() as u16;
         let start = f(p.y);
         let (mut jumps, mut waited, mut longest) = (0, 0, 0);
         let mut best = start;
         for frame in 0..900u32 {
+            let up = sim::math::atan2_turns(down.z.neg(), down.x.neg()).raw() as u16;
             // Mashed: three frames down, three up.
             let space = if frame % 6 < 3 { Input::SPACE } else { 0 };
             w.advance([Input::looking_at(Input::W | space, up, 0), Input::default()]);
@@ -140,6 +141,8 @@ fn a_slide_can_be_jumped_off_and_not_climbed() {
             if p.grounded {
                 break;
             }
+            // Over a walkable patch in midair, keep the last uphill heading.
+            down = w.terrain().downhill(p.pos).unwrap_or(down);
             best = best.max(f(p.pos.y));
             let touching = p.pos.y.sub(
                 w.terrain()
@@ -164,4 +167,40 @@ fn a_slide_can_be_jumped_off_and_not_climbed() {
             "{class:?} climbed it"
         );
     }
+}
+
+/// Holding the initial heading crosses the bank obliquely as it bends.
+/// Record actual continuous contact too. A fighter skimming above the
+/// surface cannot jump until the slide has lasted a sixth of a second.
+#[test]
+fn a_fixed_heading_does_not_pin_the_champion_on_the_curve() {
+    let mut w = alone(Class::Champion, ArenaId::UNDERFALL);
+    let (x, z) = longest_bank(&w);
+    let_go(&mut w, x, z);
+    for _ in 0..60 {
+        w.advance([Input::default(); 2]);
+    }
+    let start = w.players[0].pos;
+    let down = w
+        .terrain()
+        .downhill(sim::atlas::lower_land(start.x, start.z))
+        .expect("on the bank");
+    let up = sim::math::atan2_turns(down.z.neg(), down.x.neg()).raw() as u16;
+    let mut jumps = 0;
+    for frame in 0..900 {
+        let space = if frame % 6 < 3 { Input::SPACE } else { 0 };
+        let sliding = w.players[0].banked;
+        let held = usize::from(sliding).min(frame);
+        assert!(held <= 30, "held for {held} frames at {frame}");
+        w.advance([Input::looking_at(Input::W | space, up, 0), Input::default()]);
+        let p = &w.players[0];
+        if sliding > 0 && p.vel.y > Fx::ZERO {
+            jumps += 1;
+        }
+        if p.grounded {
+            break;
+        }
+    }
+    assert!(jumps >= 2, "{jumps} jumps");
+    assert!(w.players[0].pos.y < start.y.sub(fx(3.0)));
 }

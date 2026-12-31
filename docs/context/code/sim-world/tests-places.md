@@ -14,7 +14,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `midpoints` | a box's middle survives a change of frame |
 | `room_edges` | a room's raised floor is a wall from outside |
 | `slopes` | slopes, small steps and lips do not wreck movement |
-| `slides` | sliding down too-steep ground goes at the set pace |
+| [`slides`](../../../../crates/sim/tests/slides.rs) | Slide at the set pace. Test jumps both steering uphill as the bank curves and crossing it on a fixed heading. On the curve, distinguish a skim within 5 cm of the ground from continuous contact. |
 | `creases` | nobody is held where steep ground meets rock |
 | `mound` | mounds are real raised land |
 | `shapes` | round and turned solids |
