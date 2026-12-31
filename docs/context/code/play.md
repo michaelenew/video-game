@@ -15,9 +15,27 @@ The first press asks. The second records the class change and, only on
 acceptance, the next frame records the native Harrowgate travel word. Check the
 road arrival and the new class in [step_up.rs](../../../crates/play/tests/step_up.rs).
 A class change on the summit alone is an incomplete journey. After arrival,
-look for the teacher. Beside the teacher, `take` starts training. In a course
-`take` advances, `take again` retries, and `take previous` from the first lesson
-returns to camp. The optional companion keeps its Story presentation.
+look for the teacher. The optional companion keeps its Story presentation.
+
+### Returning from practice
+
+BUILT 2026-12-30. In Harrowgate, `take` and `use` both accept a nearby
+lesson or handle a plate. In practice, `take` advances, `take again` retries,
+and `take previous` steps back one lesson. The first lesson goes back to
+camp. The [same count as the native keys](../../../crates/sim/src/targets.rs)
+appears even at the finish. On the first lesson `take leave` also returns.
+Later it explains how many presses are needed. Each press records one frame.
+Walking out of the yard leaves practice active and the hunt paused. The exit
+hint appears on crossing and on request with `obs` outside.
+
+In observed runs on `8f11cdc82`, the Reaver missed the offer below the scene
+at f457 and `use` tried the Novice's salve at f37095. The Champion tried
+`take leave` at f5411. The Blood Mage only discovered the exit at f36152.
+The [walk and replay check](../../../crates/play/tests/step_up.rs) covers
+the in-reach offer, immediate lesson feedback and return through the fence.
+One open discrepancy here is target identity. The yard sets a target flag on
+the gnat pack. The Champion saw prowling gnats at f458 and collected quills
+from practice. Check those rewards separately from the lesson controls.
 
 A bare `take` should never send a player back across the map for old gear.
 Only name a far item in response to an explicit search. Distinguish the
@@ -43,7 +61,7 @@ not. Use normal-speed native play to judge whether the warning reads.
 
 | File | Lines | What it holds |
 | --- | --- | --- |
-| `lib.rs` | 2,660 | `Session`, scenarios (`Scenario`), commands, `HELP`, event kinds (`Kind`), tape saving. |
+| `lib.rs` | 2,890 | `Session`, scenarios (`Scenario`), commands, `HELP`, event kinds (`Kind`), tape saving. |
 | `observe.rs` | 2,660 | `detect` reports attacks on the animals in `Pool::drawn`. The Underfall row count excludes the Wood and the first hunt. |
 | `intent.rs` | 670 | The reflex layer behind `do attack/goto/...`. |
 | `bot.rs` | 2,000 | `go`, `climb`, `get away`, `fight`: the tester says what, the bot moves. |

@@ -82,10 +82,19 @@ fn teacher_starts_first_course_and_previous_returns_to_harrowgate() {
         .enumerate()
         .filter_map(|(i, course)| (course.class == Class::Champion).then_some(i))
         .collect();
-    for &expected in class_courses.iter().skip(1) {
+    assert_eq!(sim::targets::steps_to_camp(&w), Some(1));
+    for (index, &expected) in class_courses.iter().enumerate().skip(1) {
         let next = Input::default().travelling(Travel::course(CourseWord::Next));
         w.advance([next]);
         assert_eq!(w.standing_course().unwrap().number, expected);
+        assert_eq!(sim::targets::steps_to_camp(&w), Some(index + 1));
+        let mut retrace = w.clone();
+        for left in (1..=index + 1).rev() {
+            assert_eq!(sim::targets::steps_to_camp(&retrace), Some(left));
+            retrace.advance([Input::default().travelling(Travel::course(CourseWord::Previous))]);
+        }
+        assert!(retrace.standing_course().is_none());
+        assert_eq!(sim::targets::steps_to_camp(&retrace), None);
     }
     let wrap = Input::default().travelling(Travel::course(CourseWord::Next));
     w.advance([wrap]);
@@ -108,6 +117,7 @@ fn standalone_course_previous_keeps_cycling_courses() {
         .position(|course| course.class == Class::Champion)
         .unwrap();
     let mut w = World::yard([Class::Champion], first);
+    assert_eq!(sim::targets::steps_to_camp(&w), None);
     let back = Input::default().travelling(Travel::course(CourseWord::Previous));
     w.advance([back]);
     let course = w

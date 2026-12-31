@@ -449,26 +449,11 @@ fn update(
                 WON,
             ),
             Line::Keys => (
-                if s.time.is_some() {
-                    if sim.cur.harrow_hunt_laid()
-                        && sim::targetcourses::COURSES
-                            .iter()
-                            .position(|course| course.class == s.course.class)
-                            == Some(s.number)
-                    {
-                        "X  next course    Z  again    Shift+X  return to camp".to_string()
-                    } else {
-                        "X  next course      Z  again".to_string()
-                    }
-                } else if sim.cur.harrow_hunt_laid()
-                    && sim::targetcourses::COURSES
-                        .iter()
-                        .position(|course| course.class == s.course.class)
-                        == Some(s.number)
-                {
-                    "Z  again    X  next    Shift+X  return to camp".to_string()
-                } else {
-                    "Z  again    X  next    Shift+X  previous".to_string()
+                match sim::targets::steps_to_camp(&sim.cur) {
+                    Some(1) => "Z  again    X  next    Shift+X  return to camp".to_string(),
+                    Some(n) => format!("Z  again    X  next    Shift+X  back ({n} to camp)"),
+                    None if s.time.is_some() => "X  next course      Z  again".to_string(),
+                    None => "Z  again    X  next    Shift+X  previous".to_string(),
                 },
                 SOFT,
             ),

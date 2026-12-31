@@ -53,7 +53,7 @@ pub use path::{HOP_REACH, rehearsed_frames};
 pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
-        start harrowgate [class]: arrive at camp after the first job
+        start harrowgate [class]: arrive at camp after the first job. `take` or `use` in reach.
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
         start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
         start underfall recruit: the Underfall as a Novice (NOVICE below; `recruit-c` also works)
@@ -1778,12 +1778,32 @@ impl Session {
     // The command line
     // ------------------------------------------------------------------
 
+    fn at_teacher(&self) -> bool {
+        sim::targets::near_teacher(&self.w, 0)
+            && self.w.players[0].health > 0
+            && self.w.standing_course().is_none()
+    }
+
+    fn in_yard(&self) -> bool {
+        let at = self.w.players[0].pos.add(self.w.map_origin());
+        self.w.arena().bounds.holds(at.x, at.z)
+    }
+
+    fn previous_hint(steps: Option<usize>) -> String {
+        match steps {
+            Some(1) => "`take previous` to return to camp".into(),
+            Some(n) => format!("`take previous` {n} times to return to camp"),
+            None => "`take previous`".into(),
+        }
+    }
+
     /// Run one line (commands joined by `;`) and return the reply: each
     /// step's events, then -- once, if time ran or a fight began and no `obs`
     /// closed the line -- the observation, then the `woke:` line.
     pub fn run(&mut self, line: &str) -> String {
         self.chain = Chain::default();
         let stepped0 = self.stepped;
+        let practising = self.w.standing_course().is_some() && self.in_yard();
         let mut out = Vec::new();
         for part in line.split(';') {
             let part = part.trim();
@@ -1833,14 +1853,30 @@ impl Session {
         if self.chain.need_obs && self.started {
             out.push(self.observe());
         }
-        if self.started && (self.chain.need_obs || asked) {
-            if let Some(standing) = self.w.standing_course() {
+        if self.started
+            && (self.chain.need_obs || asked)
+            && let Some(standing) = self.w.standing_course()
+        {
+            let steps = sim::targets::steps_to_camp(&self.w);
+            if self.in_yard() || steps.is_none() {
+                let lesson = if standing.time.is_some() {
+                    "Course complete."
+                } else {
+                    standing.course.says(standing.section)
+                };
                 out.push(format!(
-                    "{}: {} ({} left). `take` for next, `take previous` or `take again`.",
-                    standing.course.name, standing.course.line, standing.left
+                    "{} ({} left). {lesson} `take` for next, `take again` to retry. Use {}.",
+                    standing.course.name,
+                    standing.left,
+                    Self::previous_hint(steps)
                 ));
-            } else if sim::targets::near_teacher(&self.w, 0) {
-                out.push("The teacher offers a practice course. Use `take` to try it.".into());
+            } else if practising || asked {
+                // Clearing the fence doesn't end a course. Say it on
+                // crossing or an explicit look, not on every step away.
+                out.push(format!(
+                    "Still in practice. Use {}.",
+                    Self::previous_hint(steps)
+                ));
             }
         }
         if self.started
@@ -1998,7 +2034,7 @@ impl Session {
                     "It stays by the wagon.".into()
                 }
             }
-            "take" if args.is_empty() && self.w.near_proof(0) => {
+            "take" | "use" if args.is_empty() && self.w.near_proof(0) => {
                 if let Err(e) = self.can_run() {
                     return e;
                 }
@@ -2018,10 +2054,11 @@ impl Session {
                     _ => "The plate stays where it is.".into(),
                 }
             }
-            "take"
-                if (args.is_empty() && sim::targets::near_teacher(&self.w, 0))
+            "take" | "use"
+                if (self.at_teacher() && matches!(args, [] | ["teacher"]))
                     || (self.w.standing_course().is_some()
-                        && matches!(args, [] | ["again"] | ["previous"])) =>
+                        && (matches!(args, [] | ["next"] | ["again"] | ["previous"])
+                            || (args == ["leave"] && self.w.harrow_hunt_laid()))) =>
             {
                 if let Err(e) = self.can_run() {
                     return e;
@@ -2030,6 +2067,13 @@ impl Session {
                 let word = match args {
                     ["again"] => CourseWord::Again,
                     ["previous"] => CourseWord::Previous,
+                    ["leave"] => {
+                        let steps = sim::targets::steps_to_camp(&self.w);
+                        if steps != Some(1) {
+                            return format!("Use {}.", Self::previous_hint(steps));
+                        }
+                        CourseWord::Previous
+                    }
                     _ => CourseWord::Next,
                 };
                 self.ran = 0;
@@ -2038,12 +2082,18 @@ impl Session {
                     Some(Travel::course(word)),
                 );
                 self.face_arrival();
+                self.settle("time", 1, events.first(), None);
                 self.timed(1, &events)
             }
             "take" if self.at_the_offer(args) => self.take_class(args),
             "take" if self.camp.is_none() && self.morph.is_some() => self.morph_take(args),
             "take" if self.morph.is_some() => self.take_any(args),
             "take" => self.camp_take(args),
+            "use" if self.w.harrow_hunt_laid() && self.camp.is_none() => err(
+                "nothing_near",
+                "nothing to use within reach",
+                "`obs` to look around",
+            ),
             "use" | "mend" => self.camp_use(),
             "kit" if self.camp.is_some() => self.camp_kit(),
             "kit" => self.kit(),

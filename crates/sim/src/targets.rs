@@ -71,6 +71,21 @@ pub fn is_yard(arena: ArenaId) -> bool {
     arena == ArenaId::YARD
 }
 
+/// Each previous lesson keypress goes back one course of this job.
+/// From its first course the same press takes the hunter back to camp.
+pub fn steps_to_camp(world: &World) -> Option<usize> {
+    if !world.harrow_hunt_laid() {
+        return None;
+    }
+    let here = world.standing_course()?;
+    Some(
+        COURSES[..=here.number]
+            .iter()
+            .filter(|c| c.class == here.course.class)
+            .count(),
+    )
+}
+
 /// Whether fighter `who` is inside the Harrowgate teacher's marked spot.
 /// The game uses this same test to show and send the contextual prompt.
 pub fn near_teacher(world: &World, who: usize) -> bool {

@@ -61,3 +61,63 @@ fn the_top_start_reaches_a_hunter_and_take_twice_takes_the_class() {
     assert!(s.world().standing_course().is_none());
     assert!(s.world().harrow_hunt_laid());
 }
+
+#[test]
+fn the_reaver_can_see_the_offer_and_walk_back_through_lessons_to_camp() {
+    let mut s = Session::new();
+    let opening = s.run("start harrowgate reaver");
+    assert!(!opening.contains("offers a practice course"), "{opening}");
+    let far = s.run("use");
+    assert!(far.contains("nothing to use within reach"), "{far}");
+    assert_eq!(s.world().frame, 0);
+
+    let offer = s.run("go -27.5 -8.5");
+    assert!(offer.contains("offers a practice course"), "{offer}");
+    assert!(offer.contains("`take` or `use`"), "{offer}");
+    assert!(!offer.contains("view: nothing"), "{offer}");
+    let first = s.run("use");
+    assert!(
+        first.contains("The cut") && first.contains("woke: time"),
+        "{first}"
+    );
+    assert!(!first.contains("offers a practice course"), "{first}");
+    assert!(
+        first.contains("`take previous` to return to camp"),
+        "{first}"
+    );
+
+    let next = s.run("take");
+    assert!(next.contains("The blades"), "{next}");
+    assert!(
+        next.contains("`take previous` 2 times to return to camp"),
+        "{next}"
+    );
+    let frame = s.world().frame;
+    let hint = s.run("take leave");
+    assert!(hint.contains("`take previous` 2 times"), "{hint}");
+    assert_eq!(s.world().frame, frame);
+    let back = s.run("use previous");
+    assert!(back.contains("The cut"), "{back}");
+    assert_eq!(s.world().frame, frame + 1);
+
+    // West through the fence opening. Walking away leaves the hunt paused.
+    let crossed = s.run("look 180 0; raw w 140");
+    assert!(crossed.contains("Still in practice"), "{crossed}");
+    assert!(!crossed.contains("Cut each target"), "{crossed}");
+    let quiet = s.run("step 1");
+    assert!(
+        !quiet.contains("practice") && !quiet.contains("take previous"),
+        "{quiet}"
+    );
+    assert!(s.run("obs").contains("return to camp"));
+    let left = s.run("take leave");
+    assert!(left.contains("Training teacher"), "{left}");
+    assert!(!left.contains("take previous"), "{left}");
+    assert!(s.world().standing_course().is_none());
+    assert!(s.world().bred.on);
+
+    let tape = s.tape();
+    let mut books = regions::Ledger::for_tape(&tape, &tape.world().unwrap(), false);
+    let end = tape.play(&mut books, |_, _, _| {}).unwrap();
+    assert_eq!(tape.matched(&end), Some(true));
+}

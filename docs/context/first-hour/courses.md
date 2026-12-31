@@ -22,9 +22,11 @@ exercise inputs against the dummy.
 The free arrival now has an optional course route at the teacher: when the
 first hunt is laid, `X` within the teacher's marked spot starts the first
 course for the chosen class. On that class's first course, `Shift+X` returns
-to Harrowgate; in other courses it moves within that class's courses and wraps
-from last to first. The first hunt is paused while a course is active, then
-resumes in the camp.
+to Harrowgate. From a later course it steps back one. The key row keeps
+showing the number of steps home even after the last target breaks.
+`X` wraps from last to first. The first hunt pauses during practice and
+resumes on return. The [prose controls](../code/play.md) and the key row
+share `steps_to_camp`. Clearing the fence leaves the course active.
 The contextual prompt and keys are in `crates/game/src/course_hud.rs`, with
 the existing course-word handling in `crates/sim/src/targets.rs`. This route
 is gated to the first-hour Harrowgate story, so standalone course cycling is

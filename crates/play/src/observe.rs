@@ -912,6 +912,10 @@ impl Session {
         if !self.is_recruit() {
             out.push_str(&format!("\nmeters: {}", meters_text(&me)));
         }
+        let teacher = self.at_teacher();
+        if teacher {
+            out.push_str("\nThe teacher offers a practice course. `take` or `use` to train.");
+        }
         let views = self.views();
         let mut shown = 0;
         let mut hidden = 0;
@@ -1008,7 +1012,7 @@ impl Session {
                 bearing_text(self.off_look(to)),
             ));
         }
-        if shown == 0 && fallen.is_empty() {
+        if !teacher && shown == 0 && fallen.is_empty() {
             out.push_str("\nview: nothing");
         }
         out.push_str(&fallen);
