@@ -1181,27 +1181,28 @@ fn draw(
                 *tf = Transform::IDENTITY;
                 match row.lines {
                     Lines::Through if thrust => {
-                        // A short spray back off the tip, leaving the next
-                        // step and the animal behind the point visible.
+                        // Curl back off the point and up past a projecting
+                        // limb. Keep the root at the true entry and let
+                        // the skin hide the first part of each arc.
                         let t = age / row.streak_frames;
-                        // Fan out either side of the hunter when seen along
-                        // the shaft. Extend the tips clear of their head
-                        // without moving the root off the struck anatomy.
                         let spread = match k {
-                            0 => v.up * 0.98 + v.right * 0.26,
-                            1 => v.up * 0.38 - v.right * 0.96,
-                            _ => v.right * 0.84 - v.up * 0.24,
+                            0 => v.up * 1.15 - v.right * 0.08,
+                            1 => v.up * 0.88 - v.right * 0.58,
+                            _ => v.up * 0.78 + v.right * 0.49,
                         };
-                        let reach = (0.42 + 0.32 * w + 0.8 * raise) * strong;
-                        let cast = (spread - b.dir * 0.42) * reach;
-                        let start = b.at + to_eye * 0.12;
-                        let here = |x: f32| start + cast * x - Vec3::Y * (0.13 * t * t);
+                        let reach = (0.60 + 0.30 * w + 0.68 * raise) * strong;
+                        let back = (to_eye * 0.72 - b.dir * 0.32) * b.size.min(1.0);
+                        let here = |x: f32| {
+                            b.at + back * (x * (2.0 - x))
+                                + (spread * reach + v.up * (0.45 * (1.0 - x))) * x
+                                - Vec3::Y * ((0.06 * x + 0.04 * t * t) * x)
+                        };
                         v.ribbon(
                             mesh,
                             here,
                             t * t,
-                            1.0 - (1.0 - t).powi(3) * 0.32,
-                            (0.070 + 0.045 * w) * (1.0 - t * t),
+                            1.0 - (1.0 - t).powi(3) * 0.18,
+                            (0.094 + 0.045 * w) * (1.0 - t * t),
                             row.streak,
                             row.core,
                             0,

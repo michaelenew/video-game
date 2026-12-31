@@ -56,26 +56,9 @@ These inputs give no evidence of a dodge saving that committed thrust.
 
 ## Seeing the spear land
 
-**2026-12-31, drawing only, based on `854d1cff0`.** A viewer of `7 step`
-saw the green shots but could not place a thrust until about 7.6 seconds.
-In the 800×450 capture starting at 3735 and sampled every third tick,
-3837 and 3885 each showed one red picture of the guard. The spear tip
-disappeared behind its leg. The second hit was at 3884. The first hit
-was captured on its exact tick.
-
-The generic mark estimated a leg root at 3837, 3884 and 4105. On the same
-inputs [blade](../../../crates/sim/src/breed/world/contact.rs) reported
-the haunch, haunch and shoulders. For a confirmed hand thrust against
-a generated animal, [entry](../../../crates/game/src/hitfx/thrust.rs)
-uses the same posed parts and capsule test, then finds the near end of
-the overlap. The three short streaks spread to either side of the hunter.
-If the active shape is gone, the original contact estimate remains available.
-
-A replay probe checked all eleven new points against the bounds of the
-joint reported by `blade`. The geometry test covers a direct hit, a clip
-and a miss. Visual review remains open. Compare the same camera and inputs
-at 3837–3847, 3884–3899 and 4105. Look for contact before the spit lands,
-then check that the mouth and the next warning remain visible.
+[Contact at the den](den-contact.md) compares the spear’s reach with
+the visible mark when the near hind leg hides the haunch. Check the
+first thrust at 3837 and the spit ten ticks later.
 
 ## A second decision at the ford, 2026-12-31
 
