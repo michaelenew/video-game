@@ -434,3 +434,46 @@ fn the_club_coils_high_but_sweeps_low_and_settles_safely() {
     }
     assert!(high >= release / 4, "no sustained windup above the back");
 }
+
+#[test]
+fn a_rush_plants_the_forefeet_then_drives_the_head_low() {
+    // The ford hunter, den scavenger and long-necked filter feeder.
+    for kind in [4, 7, 15] {
+        let (index, m) = world::moves_of(kind)
+            .0
+            .into_iter()
+            .enumerate()
+            .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::Rush).map(|s| (i, s)))
+            .unwrap();
+        let mut crest = Fx::ZERO;
+        let mut lifted = [false; 2];
+        for f in 0..=m.startup {
+            let l = striking(kind, index, f, m.reach);
+            assert_eq!(contact::strikers(&l).is_some(), f == m.startup);
+            let mut parts = [BLANK; MAX_PARTS];
+            let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+            let part = |name: &str| parts[..n].iter().find(|p| p.name == name).unwrap();
+            let head = part("head");
+            assert!(
+                head.axes[0].x > Fx::ZERO,
+                "neck folded back on {kind} at {f}"
+            );
+            if f < m.startup / 2 {
+                crest = crest.max(head.centre.y);
+            }
+            for (side, name) in ["fore.l.foot", "fore.r.foot"].iter().enumerate() {
+                let height = part(name).centre.y;
+                lifted[side] |= height > Fx::ratio(1, 8);
+                if f == m.startup - 1 {
+                    assert!(lifted[side] && height < Fx::ratio(1, 10));
+                }
+            }
+            if f == m.startup - 1 {
+                assert!(
+                    head.centre.y < crest.mul(Fx::ratio(4, 5)),
+                    "head barely moved on {kind}"
+                );
+            }
+        }
+    }
+}

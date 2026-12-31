@@ -2011,6 +2011,49 @@ fn smooth(t: Fx) -> Fx {
     t.mul(t).mul(Fx::from_int(3).sub(t.mul(Fx::from_int(2))))
 }
 
+/// Rear the head and rake the ground, then drop into the low launch
+/// stance. The final quarter of the warning and the rush itself use the
+/// settled pose. Keep enough legs planted to carry the weight.
+fn gather_rush(g: &Genome, frame: i32, startup: i32, d: &mut Drive) {
+    let t = Fx::ratio(frame, startup.max(1));
+    let pairs = g.grounded_pairs();
+    if pairs < 2 || t >= fx(3, 4) {
+        return;
+    }
+    if g.head != super::HeadKind::Merged {
+        let arch = sin_turns(t.mul(fx(2, 3)));
+        let rear = arch.mul(arch);
+        // A stalk can already stand at 79 degrees. Hold it at that angle
+        // instead of folding the head and frill past vertical.
+        if g.form.neck > 0 {
+            d.neck_pitch = d.neck_pitch.mul(Fx::ONE.sub(rear));
+        } else {
+            let pitch = if g.head == super::HeadKind::Raised {
+                fx(1, 10)
+            } else {
+                fx(1, 7)
+            };
+            d.neck_pitch = d.neck_pitch.add(rear.mul(pitch));
+        }
+        d.neck_reach = d.neck_reach.add(rear.mul(fx(1, 5)));
+        d.jaw = rear;
+    }
+    let fore = Station::Fore.index();
+    if g.limbs[fore].is_some_and(|p| p.role.grounded()) {
+        // A quadruped braces on three legs. With another pair behind,
+        // the second foot follows the first a little later.
+        for (side, foot) in d.feet[fore].iter_mut().enumerate() {
+            if side == 1 && pairs == 2 {
+                break;
+            }
+            let phase = if side == 0 { t } else { t.sub(fx(1, 5)) };
+            let paw = sin_turns(phase.clamp(Fx::ZERO, fx(1, 2)));
+            foot.forward = foot.forward.add(paw.mul(fx(1, 4)));
+            foot.lift = paw.mul(fx(2, 5));
+        }
+    }
+}
+
 /// The plated quarry's frill and feet carry its rhythm even from behind.
 /// This belongs to the drive, before either skinning or contact: a travelling
 /// horn or a foreleg is allowed only one place on a given frame.
@@ -2165,6 +2208,9 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
         }
     }
     let mut driven = d.plus(&over);
+    if m.kind == MoveKind::Rush && frame < spec.startup {
+        gather_rush(g, frame, spec.startup, &mut driven);
+    }
     if matches!(
         m.kind,
         MoveKind::Charge | MoveKind::Shake | MoveKind::Stomp | MoveKind::TailSweep

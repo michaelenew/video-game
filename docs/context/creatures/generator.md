@@ -47,6 +47,15 @@ balance correction through release. Reverting to the original lean once
 the kick began moved the whole animal forward farther than the hoof went
 back. Check the planted pair, hind hoof travel and contact behind the hips.
 
+For `Rush`, [the windup](../../../crates/sim/src/breed/strike.rs) lifts the
+head where the neck allows and rakes with a supporting forefoot. A third
+pair of walking legs frees the other forefoot for a second rake. The head
+drops low before launch. [Check](../../../crates/sim/tests/bred_contact.rs)
+the Underfall ford hunter (4), den scavenger (7) and long neck (15). On the
+main way inspect [footfalls](../look-and-sound.md#generated-creatures-in-contact)
+at the waterline and behind foliage. The steep bank can put one foot above
+the rock even when the mark is on the ground.
+
 A normal lunge stops at the projected chest and hips before the exchange.
 Use one continuous spine, since independent joint pushes trap a hunter in
 the seams. A jump, a dodge during its invulnerable frames or a move meant to
