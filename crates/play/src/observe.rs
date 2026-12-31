@@ -1561,6 +1561,24 @@ impl Session {
     // Events
     // ------------------------------------------------------------------
 
+    /// Hitstun can replace Startup before we see it. For the Blood Mage,
+    /// throw_move still arms that move's repeat lock. A clock already
+    /// running, or more than one clock rising, cannot identify the cast.
+    fn interrupted_cast(was: &Player, now: &Player) -> Option<u8> {
+        if now.class != sim::Class::BloodMage || !matches!(now.action, Action::HitStun { .. }) {
+            return None;
+        }
+        let mut armed =
+            (0..now.repeat_lock.len()).filter(|&i| now.repeat_lock[i] > was.repeat_lock[i]);
+        let i = armed.next()?;
+        if armed.next().is_some() || !sim::moves::bound(now.class, i) {
+            return None;
+        }
+        let kind = i as u8;
+        let spell = sim::moves::get(now.class, kind);
+        (spell.cost > 0 && now.repeat_lock[i] == spell.repeat_lock()).then_some(kind)
+    }
+
     /// Read what the caster paid before looking for a source of damage.
     /// A hit can interrupt the move on the very frame it was paid for.
     fn magic_cost(was: &Player, now: &Player) -> Option<(i32, String)> {
@@ -1571,6 +1589,7 @@ impl Session {
             let spell = now
                 .action
                 .attack_kind()
+                .or_else(|| Self::interrupted_cast(was, now))
                 .map_or("your spell", |k| sim::moves::get(now.class, k).name);
             return Some((paid, format!("for {spell}")));
         }
@@ -2591,6 +2610,27 @@ pub(crate) fn meters_text(p: &sim::state::Player) -> String {
 /// A yaw in wire units as whole degrees, 0 to 359.
 pub(crate) fn deg(raw: f32) -> f32 {
     (raw * 360.0 / 65536.0).round() % 360.0
+}
+
+#[test]
+fn an_interrupted_cast_needs_one_new_lock_to_name_the_spell() {
+    use sim::moves::blood::{BLACK_SPIKE, RISING_SPIKE};
+    let mut was = Player::new(sim::Class::BloodMage);
+    let spike = BLACK_SPIKE as usize;
+    let rising = RISING_SPIKE as usize;
+    let full = sim::moves::get(was.class, BLACK_SPIKE).repeat_lock();
+    was.repeat_lock[spike] = full;
+    let mut now = was;
+    now.action = Action::HitStun { left: 1 };
+    now.paid = 50;
+    now.repeat_lock[spike] -= 1;
+    let unknown = Some((50, "for your spell".to_owned()));
+    assert_eq!(Session::magic_cost(&was, &now), unknown);
+
+    was.repeat_lock[spike] = 0;
+    now.repeat_lock[spike] = full;
+    now.repeat_lock[rising] = sim::moves::get(now.class, RISING_SPIKE).repeat_lock();
+    assert_eq!(Session::magic_cost(&was, &now), unknown);
 }
 
 #[cfg(test)]

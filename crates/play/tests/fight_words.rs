@@ -252,6 +252,39 @@ fn holding_black_spike_spends_health_without_waking_for_a_hit() {
 }
 
 #[test]
+fn the_harrowgate_charge_interrupts_black_spike_on_the_payment_frame() {
+    let mut s = Session::new();
+    s.run("start harrowgate bloodmage");
+    s.run("look 169 0");
+    let line = s.run("raw w 1278");
+    assert!(line.contains("you are on the line"), "{line}");
+    s.run("wake +hit +cost");
+    let cast = s.run("raw mmb 10 wake");
+    for part in [
+        "ev +1 cost -50 for Black spike",
+        "ev +1 hit -350 from a four-legged creature",
+        "hp 600/1000 (was 1000); spent 50 hp on magic; took 1 blow(s), -350",
+        "HITSTUN",
+        "woke: cost t=1279",
+    ] {
+        assert!(cast.contains(part), "missing {part}: {cast}");
+    }
+
+    s.run("fork r1:3");
+    let dodge = s.run("raw a+dodge 1");
+    assert!(
+        dodge.contains("t=1279 blood mage hp1000/1000 dodging"),
+        "{dodge}"
+    );
+    let clear = s.run("step 39");
+    assert!(
+        clear.contains("t=1318 blood mage hp1000/1000 free"),
+        "{clear}"
+    );
+    assert!(clear.contains("recovering charge (open)"), "{clear}");
+}
+
+#[test]
 fn a_bleed_on_the_cast_frame_still_wakes_for_the_damage_alone() {
     let mut s = Session::new();
     s.run("start gnawers bloodmage");

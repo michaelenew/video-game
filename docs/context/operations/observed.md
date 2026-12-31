@@ -63,8 +63,29 @@ for the case where the previous tool blamed a nearby animal. Keep the
 original movement mode when replaying a walk. In particular, `go` with
 automatic jumps can change which frame the hunter reaches the herd.
 
-For a mixed-frame test, start at camp as Blood Mage. Press middle as
-the stomp comes down. The bill and the damage should be separate. In
-a replay at 2894 the spell cost 31 and the stomp took 158, leaving
-445. A left dodge at 2873 instead left 634. With both wake events
-enabled, read both lines even though the payment wakes the command.
+To reproduce [a payment during a charge](../../../crates/play/tests/fight_words.rs)
+from a fresh `play` session, enter one command per line. Leave `wake` off
+the run so the first sighting does not stop it.
+
+```text
+start harrowgate bloodmage
+look 169 0
+raw w 1278
+wake +hit +cost
+raw mmb 10 wake
+fork r1:3
+raw a+dodge 1
+step 39
+```
+
+In the 2026-12-31 check with simulation `427433e1b`, the hunter stands in
+the charge lane at frame 1278. At 1279 Black spike costs
+50 and the quarry hits for 350, leaving 600 of 1000 HP. Both events
+print. The payment wakes the command. Use `wake +hit -cost` to stop
+on the hit instead. Hitstun replaces the casting action. The observer
+can still name the spell when exactly one move with a health cost starts
+its repeat lock. Without that evidence it says “your spell”.
+
+The fork returns to 1278. One left dodge keeps all 1000 HP. At 1318
+the hunter can act and the quarry is open behind them, 6.6 m away.
+This checks the prose report. Judge the visible warning separately in play.
