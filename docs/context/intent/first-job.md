@@ -65,8 +65,8 @@ quarry would leave the next monster broken.
   views and activity to invite investigation. The player leaves when ready and
   goes looking for a plausible animal occupied with its own life. Foraging beyond
   a rise is the owner's example. Simply moving a stationary target farther away
-  does not meet the goal. Seek a challenge comparable to the first fair floor
-  fight after accounting for the new class's strength.
+  does not meet the goal. Use the first fair floor
+  fight as a reference for fairness. The [hunt must challenge the graduate](fight-feel.md).
 
 ## Review and priority
 

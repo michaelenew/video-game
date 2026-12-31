@@ -1,5 +1,7 @@
 # Game outcomes and open work
 
+[Fights worth coming back to](intent/fight-feel.md) sets the combat priority. Expand Harrowgate and earn a challenging first hunt, then test more encounters on the floor.
+
 [Independent baseline rejections and required comparisons](intent/quality-evidence.md) govern the ongoing creative pass.
 [First job and the freedom to hunt](intent/first-job.md) sets the first-hour priorities. Withhold player abilities until the owner reintroduces them.
 
