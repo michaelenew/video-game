@@ -11,6 +11,11 @@ for a checked tape and a trace of every fight frame.
 
 - Compare the delayed `pilot`, its `no-dodge` variant, direct `rush` attacks
   and a `learning` hunter who misses cues.
+- Compare `--offset 2 --interval 10 ShadowReaver rush` with the same
+  command ending in `pursue`. This extra trial delays aim by 15 frames,
+  caps turning at one revolution per second and holds the camera pitch.
+  The pursuit still knows the exact distance. Check it to distinguish
+  passing by a leg through ordinary movement from perfect tracking.
 - `counter` reads the lane after a reaction delay, steps aside and waits
   by its far end. It dodges toward a shoulder to stay within reach
   for a short opening. It only attacks after seeing recovery. Compare damage

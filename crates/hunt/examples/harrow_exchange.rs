@@ -160,6 +160,8 @@ fn trial(
     trace: bool,
     save: Option<&String>,
 ) {
+    let charging = matches!(mode, "rush" | "pursue");
+    let mut bearings = [0_u16; 15];
     let film = matches!(mode, "side" | "late");
     let mut yaw = 33800;
     let frames = if film { 550 } else { 5400 };
@@ -189,8 +191,22 @@ fn trial(
         let before = w.bred.live[slot];
         let mut hand = if film {
             flank(&w, slot, i, mode == "late", &mut yaw)
-        } else if mode == "rush" {
-            rush(&w, slot, i, interval)
+        } else if charging {
+            let mut h = rush(&w, slot, i, interval);
+            if mode == "pursue" {
+                // A quarter-second-old bearing at the ordinary camera pitch.
+                // Keep distance and press timing identical to the rush policy.
+                if i == 0 {
+                    bearings.fill(h.aim);
+                }
+                let index = i as usize % bearings.len();
+                let target = std::mem::replace(&mut bearings[index], h.aim);
+                let prev = tape.frames.last().unwrap()[0].aim;
+                let delta = target.wrapping_sub(prev) as i16;
+                h.aim = prev.wrapping_add_signed(delta.clamp(-1092, 1092));
+                h.pitch = -1500;
+            }
+            h
         } else if mode == "kite" {
             kite(&w, slot, i)
         } else {
@@ -290,7 +306,7 @@ fn trial(
             } else {
                 "stalled"
             };
-            if mode == "rush" && interval != 18 {
+            if charging && interval != 18 {
                 print!("interval={interval} ");
             }
             let elapsed = i + 1 - warn.unwrap_or(0);
@@ -356,9 +372,12 @@ fn main() {
             continue;
         }
         for mode in [
-            "pilot", "counter", "no-dodge", "rush", "learning", "kite", "side", "late",
+            "pilot", "counter", "no-dodge", "rush", "pursue", "learning", "kite", "side", "late",
         ] {
             if matches!(mode, "side" | "late") && (c != Class::Champion || args.get(1).is_none()) {
+                continue;
+            }
+            if mode == "pursue" && args.get(1).is_none() {
                 continue;
             }
             if mode == "kite" && c != Class::Elementalist {
@@ -381,6 +400,6 @@ fn main() {
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [--offset METRES] [--interval FRAMES] [CLASS [pilot|counter|no-dodge|rush|learning|kite|side|late [SEED [TAPE]]]]"
+        "usage: harrow_exchange [--offset METRES] [--interval FRAMES] [CLASS [pilot|counter|no-dodge|rush|pursue|learning|kite|side|late [SEED [TAPE]]]]"
     );
 }
