@@ -1,0 +1,36 @@
+# Repeating the fight
+
+Back to [the first hunt](first-hunt.md#repeating-the-exchange).
+The way back to the hunt matters too. Keep a Story test with a real loss.
+
+Run `./scripts/cargo.sh run --release -p hunt --example harrow_exchange`.
+The [rig](../../../crates/hunt/examples/harrow_exchange.rs) loads the same
+arrival and walks over the saddle. Append `-- Champion pilot 1 /tmp/first.replay`
+for a checked tape and a trace of every fight frame.
+
+- Compare the delayed `pilot`, its `no-dodge` variant, direct `rush` attacks
+  and a `learning` hunter who misses cues.
+- `counter` reads the lane after a reaction delay, steps aside and waits
+  by its far end. It dodges toward a shoulder to stay within reach
+  for a short opening. It only attacks after seeing recovery. Compare damage
+  in openings, health lost and time to win. Hits can still arrive late.
+- Elementalist `kite` backs away and plants pillars at 11–14 m without
+  dodging or crossing the leash.
+
+Trace frames are absolute. Add the first warning tick to each relative tell
+and incoming hit. `incoming` records new quarry contact and health lost on that
+frame. `other_loss` counts losses on frames without fresh contact, especially
+on Dual Mage. `interrupted` counts staggered windups. `closest` and `gap`
+measure horizontal distance to the moving body root via `world::stands`.
+The stored position stays at the start of a charge until the move ends.
+Inspect bones at the closest frame. Passing between the legs, dodging and
+standing inside the ribs can all produce the same distance.
+
+Compare the last windup pose, active motion, contact, player action and first
+open frame at 60 Hz. A sidestep should beat the full charge, then a new
+warning should precede any further hit. Check again at normal speed from the
+player camera. Only a player can judge how engaging the fight is.
+
+Watch the small hits in particular. A large number of ticks may obscure
+the value of a single input. Judge advancement in a live view as well as
+over an equal timed exchange.

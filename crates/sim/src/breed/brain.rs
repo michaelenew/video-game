@@ -921,6 +921,32 @@ impl Brain {
             return self.commit(me, k, rel, bearing, now);
         }
         if super::homes::is_first_quarry(&me.genome) {
+            // Under the frill, a bite goes over the shoulder and the
+            // club sweeps well behind the hunter. Plant, turn and use
+            // the weight of the front legs. The hunter can move behind
+            // this turn, jump the shock or punish the longer commitment.
+            if rel.flat_len() < len.mul(fx(9, 20)) {
+                let last = self.last.and_then(|k| me.kit[k]).map(|(s, _)| s.kind);
+                let stamp = last != Some(MoveKind::Stomp) && self.can_stamp(rel, bearing);
+                if !stamp && bearing.abs() > MOST_TURN {
+                    return Choice::Go {
+                        turn: if bearing > Fx::ZERO {
+                            Fx::ONE
+                        } else {
+                            Fx::ONE.neg()
+                        },
+                        share: Fx::ZERO,
+                    };
+                }
+                let kind = if last == Some(MoveKind::Stomp) && rel.flat_len() >= len.mul(fx(1, 5)) {
+                    MoveKind::RearSlam
+                } else {
+                    MoveKind::Stomp
+                };
+                if let Some(k) = me.kind_at(kind) {
+                    return self.commit(me, k, rel, bearing, now);
+                }
+            }
             if let Some(k) = self.plated_answer(me, rel, bearing, dist) {
                 return self.commit(me, k, rel, bearing, now);
             }

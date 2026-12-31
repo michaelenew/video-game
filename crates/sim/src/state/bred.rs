@@ -462,7 +462,20 @@ impl World {
                 let worth = crate::water::worth(worth, share);
                 let met = self.bred_met(slot, &box_out);
                 let dealt = self.strike_bred(slot, attacker.class, worth, met);
-                confirm_chain(&mut self.players[i], dealt <= 0);
+                // The raised plates catch a blade while the quarry
+                // commits. A clean interrupt or a hit in recovery still
+                // earns the normal follow-up. Marks and chip survive
+                // either way. Floor spells cannot bounce off the collar.
+                let turned = l.kind as usize == homes::FIRST_HUNT
+                    && l.act == 3
+                    && !world::open(&l)
+                    && !box_out.flat
+                    && self.bred.live[slot].stun == 0
+                    && self.bred.live[slot].alive();
+                confirm_chain(&mut self.players[i], dealt <= 0 || turned);
+                if turned {
+                    freeze(&mut self.players[i], impact_freeze(m.hitstop, true));
+                }
                 if dealt > 0 {
                     self.bred.live[slot].tally.struck(i, attacker.class, kind);
                     // Her double duty: spill under what the blade struck.

@@ -456,6 +456,14 @@ impl BredPlan {
             } else {
                 side
             };
+            // To punish a short recovery, slip forward past the
+            // shoulder. A retreat then a lateral roll often finished
+            // five metres away by the time the frill dropped.
+            let off = if self.counter {
+                dir.add(V3::new(dir.z.neg(), Fx::ZERO, dir.x))
+            } else {
+                off
+            };
             let dodge = Input::aimed(steer(aim, off) | Input::SHIFT, wire);
             return dodge;
         }
@@ -515,7 +523,7 @@ impl BredPlan {
 
         // 3. Otherwise walk at it; stay out of what is about to land.
         self.intent = APPROACH;
-        if threatened && contact > DODGE_LEAD && edge.raw() < reach.raw() {
+        if !self.counter && threatened && contact > DODGE_LEAD && edge.raw() < reach.raw() {
             // Too close for what is coming: back off a step.
             return Input::aimed(steer(aim, dir.scale(Fx::ONE.neg())), wire);
         }

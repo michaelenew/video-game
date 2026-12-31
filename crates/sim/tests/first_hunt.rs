@@ -1323,6 +1323,8 @@ fn its_answer_depends_on_where_the_hunter_stands() {
     for side in [-1, 1] {
         assert_eq!(challenge(-28, side * 5, None), Some(TailSweep));
         assert_eq!(challenge(10, side * 19, None), Some(Stomp));
+        assert_eq!(challenge(13, side * 3, None), Some(Stomp));
+        assert_eq!(challenge(13, side * 3, Some(Stomp)), Some(RearSlam));
         assert_eq!(challenge(32, side * 3, None), Some(Bite));
         assert_eq!(challenge(32, side * 3, Some(Bite)), Some(RearSlam));
         assert_eq!(challenge(44, side * 3, None), Some(RearSlam));
@@ -1333,4 +1335,76 @@ fn its_answer_depends_on_where_the_hunter_stands() {
         assert_eq!(challenge(-28, side * 5, Some(TailSweep)), None);
         assert_eq!(challenge(10, side * 19, Some(Stomp)), None);
     }
+}
+
+/// The old moving pivot kept tracing a circle around a stationary
+/// hunter after a stamp. Turn on the planted foot first, then answer.
+#[test]
+fn a_hunter_under_its_ribs_cannot_make_it_orbit() {
+    use sim::breed::brain::{Brain, Choice};
+    for side in [-1, 1] {
+        let mut a = Actor::new(world::genome_of(FIRST_HUNT), V3::ZERO, Fx::ZERO);
+        let mut brain = Brain::new(&a, 42).lean();
+        let mut l = brain.keep(0, V3::ZERO);
+        l.last = a.kind_at(MoveKind::Stomp).unwrap() as u8;
+        brain.resume(&l, 0, V3::ZERO, None);
+        let target = V3::new(Fx::ratio(-11, 10), Fx::ZERO, Fx::ratio(side, 2));
+        let mut answer = None;
+        for i in 0..180 {
+            brain.glance(i, target, V3::ZERO);
+            let choice = brain.think(&a, i);
+            if let Choice::Strike { index, .. } = choice {
+                answer = Some(a.kit[index].unwrap().0.kind);
+                break;
+            }
+            Brain::act(choice, &mut a);
+            a.step();
+        }
+        assert_eq!(answer, Some(MoveKind::RearSlam));
+        assert!(a.at.flat_len() < Fx::ratio(1, 4), "moved while turning");
+    }
+}
+
+/// Same grounded blade, first just before the hoof falls, then after.
+/// A raised plate catches the blow. The dropped one gives the full hit.
+#[test]
+fn a_plate_turns_the_blade_until_the_hoof_lands() {
+    let hit = |open| {
+        let mut w = met(Class::Champion, 3.0);
+        let slot = w.bred.slot_of(FIRST_HUNT).unwrap();
+        let moves = world::moves_of(FIRST_HUNT).0;
+        let hoof = moves
+            .iter()
+            .position(|s| s.is_some_and(|m| m.kind == MoveKind::Stomp))
+            .unwrap();
+        let spec = moves[hoof].unwrap();
+        let l = &mut w.bred.live[slot];
+        let hp = l.health;
+        l.act = 3;
+        l.index = hoof as u8;
+        l.act_a = if open {
+            (spec.startup + spec.active) as i16
+        } else {
+            1
+        };
+        l.grace = 100;
+        l.facing = 16384;
+        for i in 0..28 {
+            let hand = Input::looking_at(if i == 0 { Input::LEFT } else { 0 }, 49152, 0);
+            w.advance([hand, Input::default()]);
+            let l = w.bred.live[slot];
+            if l.health < hp {
+                assert_eq!(world::open(&l), open);
+                return (hp - l.health, w.players[0].frozen);
+            }
+        }
+        panic!("sword missed (open={open})");
+    };
+    let guarded = hit(false);
+    let clean = hit(true);
+    assert!(
+        guarded.0 > 0 && guarded.0 < clean.0,
+        "{guarded:?} vs {clean:?}"
+    );
+    assert!(guarded.1 > clean.1, "{guarded:?} vs {clean:?}");
 }
