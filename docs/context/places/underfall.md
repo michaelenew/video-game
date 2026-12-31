@@ -118,6 +118,21 @@ preserve punish windows and opportunities to break parts, interrupt and
 topple. Compare a headlong attack, a sidestep and a wait for recovery
 with the same weapon. Raw life totals alone miss changes to these timings.
 
+The six-legged water hunter lies off the first ford. A pursuit on the
+scavenger's island follows, with a quieter stretch before the spitter.
+The den guard holds the opposite lip of the second crossing. The armoured
+swimmer lives just off the far bank where the sand narrows. Leave the
+waterfall apron itself quiet. An animal winding up out of reach nine times
+is one failed pursuit. The [rush](../../../crates/sim/src/breed/brain.rs)
+anticipates a crossing from the last observed stride and plants for that
+line. It cannot track a dodge once the tell begins.
+
+Use `--test underfall_land the_long_way -- --nocapture` on the simulation.
+Read the warning, active frames and contacts on the same forward walk.
+The test branches at the ford and den warnings, spending the first part
+of each windup still moving forward before trying a lateral dodge.
+Compare danger and escape on foot with [the pod flight](../../../crates/sim/tests/glide.rs).
+
 When moving a den, check that the hunter can fight on its new ground.
 [Contact tests](../../../crates/sim/tests/bred_abilities.rs) hold the animal
 as soon as it wakes. An attack during setup can stun the fighter and swallow

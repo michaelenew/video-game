@@ -1061,6 +1061,19 @@ impl Brain {
                 return self.commit(me, k, rel, bearing, now);
             }
         }
+        // A runner cutting across a ford can leave the animal's turning
+        // arc before its weight is forward. Set the feet for the intercept
+        // *before* choosing a rush. A departing target can still outrun it.
+        if dist > len
+            && let Some(k) = me.kind_at(MoveKind::Rush)
+            && let Some((spec, _)) = me.kit[k]
+            && let Some(line) = self.rush_line(me, now, &spec)
+            && line.sub(rel).flat_len() > fx(1, 2)
+            && line.flat_len() > len
+        {
+            self.bound = Some(target);
+            return self.steer(atan2_turns(line.z, line.x), self.pace_to(dist));
+        }
         // Nothing lands from here: face it, close on it, or circle.
         self.bound = Some(target);
         let turn = if bearing.abs() < fx(1, 64) {

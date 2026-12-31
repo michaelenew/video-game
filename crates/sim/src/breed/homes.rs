@@ -469,7 +469,8 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     (18, (-54, 204)),
     (16, (-18, 204)),
     (15, (36, 186)),
-    (4, (48, 186)),
+    // The six-legged ambusher waits just in the water, facing the ford.
+    (4, (54, 182)),
     (9, (102, 150)),
     (29, (106, 162)),
     // The root bay flooded their old bank. A dry meadow west of the lake
@@ -506,13 +507,13 @@ pub const SETTLED: [(usize, (i32, i32)); 17] = [
     // islands are too narrow for one to rush on, `tests/swarm_flow.rs`.)
     (1, (56, 250)),
     (11, (52, 274)), // A small pursuit beyond the scavenger.
-    (20, (36, 310)),
-    (7, (60, 386)), // Guards the narrow eastern crossing.
+    (20, (46, 306)), // The sail on the inside bend, guarding the shallows.
+    (7, (48, 394)), // Guards the narrow eastern crossing.
     (21, (52, 324)),
     (25, (52, 350)),
     (17, (40, 374)), // Hunts the far edge of the grazers’ island.
     // The armoured roller, in the last shallows before the fall.
-    (22, (76, 454)),
+    (22, (58, 420)), // Pass the east lip and it can rush the exposed bank.
     (23, (8, 470)), // One last challenger before the rest at the apron.
     // The builder, beside its ring on the hill.
     (24, BUILDER_HOME),

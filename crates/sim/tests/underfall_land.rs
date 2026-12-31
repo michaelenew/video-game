@@ -350,7 +350,7 @@ fn the_crossings_stone_is_counted() {
 fn the_long_way_has_separate_challenges_beyond_the_shallows() {
     let mut w = recruit();
     let road = &layout::MAIN_WAY;
-    let first = road.iter().position(|&(_, z)| z > 21500).unwrap();
+    let first = 0;
     let (x, z) = road[first];
     let start = V3::new(m(x), m(growth::height(x, z)), m(z)).sub(w.map_origin());
     let p = &mut w.players[0];
@@ -360,6 +360,8 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
     p.grounded = true;
     let mut seen = std::collections::BTreeSet::new();
     let mut before = false;
+    let mut contacts = Vec::new();
+    let mut runs = 0;
     let mut after = false;
     for &(x, z) in &road[first + 1..] {
         for _ in 0..300 {
@@ -369,16 +371,64 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
                 break;
             }
             let yaw = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+            let previous = w.players[0].health;
             w.advance([Input::looking_at(Input::W, yaw, 0), Input::default()]);
+            if w.players[0].health < previous {
+                contacts.push((w.frame, p.z.to_int(), previous - w.players[0].health));
+            }
             for l in w.bred.live.iter().filter(|l| l.alive() && l.act == 3) {
+                let k = usize::from(l.kind);
+                let spec = sim::breed::world::moves_of(k).0[usize::from(l.index)].unwrap();
+                if l.act_a == 1 && k == 11 && spec.kind == sim::breed::build::MoveKind::Rush {
+                    runs += 1;
+                }
                 if seen.insert(l.kind) {
-                    println!("kind {} attacks at z={}", l.kind, p.z.to_int());
+                    println!(
+                        "f{} kind {} {:?} at z={} warning {} active {}",
+                        w.frame,
+                        k,
+                        spec.kind,
+                        p.z.to_int(),
+                        spec.startup,
+                        spec.active
+                    );
+                    // Fork the exact warning, never change health or the quarry.
+                    // Wait through a human reaction and step across the lane.
+                    if matches!(k, 4 | 7) {
+                        let mut avoid = w.clone();
+                        let delay = spec.startup - 8;
+                        assert!(delay >= sim::tuning::HUMAN_REACTION_FRAMES as i32);
+                        for f in 0..spec.startup + spec.active {
+                            let bits = if f < delay {
+                                Input::W
+                            } else if f == delay {
+                                Input::SHIFT | Input::D
+                            } else {
+                                Input::D
+                            };
+                            avoid.advance([Input::looking_at(bits, yaw, 0), Input::default()]);
+                        }
+                        assert_eq!(
+                            avoid.players[0].health, w.players[0].health,
+                            "sidestep at {k}"
+                        );
+                    }
                     before |= p.z.to_int() < 310;
                     after |= p.z.to_int() > 400;
                 }
             }
         }
     }
-    assert!(seen.len() >= 3 && before && after, "encounters {seen:?}");
+    println!("contacts {contacts:?} small hunter rushes {runs}");
+    assert!(seen.len() >= 5 && before && after, "encounters {seen:?}");
+    assert!(
+        seen.is_superset(&[4, 7, 22].into_iter().collect()),
+        "ford, den and far bank: {seen:?}"
+    );
+    assert!(runs < 4, "fruitless chain of rushes {runs}");
+    assert!(
+        contacts.iter().any(|&(_, z, _)| z < 210) && contacts.iter().any(|&(_, z, _)| z > 330),
+        "{contacts:?}"
+    );
     assert!(w.players[0].health > 0 && w.players[0].pos.add(w.map_origin()).z > m(50000));
 }
