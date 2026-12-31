@@ -48,7 +48,7 @@ test names; none was run for this page. Run a few with `./scripts/test-all.py -p
 | `air_camera` | Aiming while airborne |
 | `sight_over_the_lip` | The Underfall herd is seen from the Lip (`aim::in_view`) |
 
-Run `cargo test -p sim --test recovery -- --nocapture` for the heavy-hit
+Run `./scripts/cargo.sh test -p sim --test recovery -- --nocapture` for the heavy-hit
 timelines. The open-floor Champion tests give the same victim and attacker
 different inputs after the same contact. The attacker can walk into range and
 punish a downed fighter. The victim can roll through that same follow-up, and a
@@ -57,6 +57,13 @@ rise-bite plays from a naturally heard jump landing through the AI's own tell.
 Measure the rise-bite's air recovery from that first contact so a subsequent
 attack cannot be mistaken for its landing. The Ridgeback starts at the wind-up
 of an outward slam to check a creature's full prone recovery on clear ground.
+
+The [unit fixtures](../../../../crates/sim/tests/support/impact.rs) exercise
+exact thresholds, escape timing, interrupted flights and lost support with
+private simulation state. The Oven controls **Hit recovery** including the
+minimum lift of a tumble as a percentage of jump speed. The Prose
+`fight_words` charge test checks both the words the player reads and the
+Blood mage's interrupted action on the frame that spends health.
 
 The maximum hammer case repeats on a fresh Champion and a Dual mage at one
 third health. Both must land prone before the airborne timeout can free them.

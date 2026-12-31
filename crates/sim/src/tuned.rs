@@ -956,6 +956,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BinaryOrbits", 240), // dual_mage.binary,_orbits_for = 240
     ("BredCooldown", 1800), // bred_creatures.after_giving_up,_it_starts_no_new_chase_for = 1800
     ("BehindSide", 45875), // dual_mage.behind,_and_this_far_to_the_side,_over_her_shoulder_(m) = 0.7
+    ("ImpactLift", 40), // hit_recovery.minimum_lift_at_threshold_(%_of_jump_speed) = 40
     ("ThrallSeek", 1966080), // blood_mage.thrall,_goes_for_a_body_within_(m) = 30
     ("ShadowstepCursed", 917504), // dual_mage.shadowstep,_reaches_a_cursed_body_(m) = 14
     ("BredFrillCap", 174326), // bred_creatures.a_frill_is_never_wider_or_taller_than_this_many_times_the_trunk's_width = 2.66

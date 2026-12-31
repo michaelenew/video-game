@@ -218,7 +218,8 @@ during flight uses its own landing damage. If a prone or rising fighter
 loses the ground underfoot, they regain control as they fall.
 
 The Oven's **Hit recovery** family controls the threshold (8 m/s at 30
-frames of hitstun), earliest midair recovery (8 frames), added helpless
+frames of hitstun), minimum lift at threshold (40% of jump speed),
+earliest midair recovery (8 frames), added helpless
 time per doubling (14 frames), prone choice window (20 frames) and
 unassisted rise (14 frames). A 20-frame window accepts exactly 20 inputs, including its last tick. The rise then occupies exactly 14 unfrozen ticks at 60 Hz. The
 [real-hit tests](../../crates/sim/tests/recovery.rs) compare ordinary

@@ -264,12 +264,19 @@ fn the_harrowgate_charge_interrupts_black_spike_on_the_payment_frame() {
         "ev +1 cost -50 for Black spike",
         "ev +1 hit -350 from a four-legged creature",
         "hp 600/1000 (was 1000); spent 50 hp on magic; took 1 blow(s), -350",
-        "HITSTUN",
+        "ev f1279 the blow lifts you off your feet",
+        "t=1279 blood mage hp600/1000 thrown off balance air",
         "woke: cost t=1279",
     ] {
         assert!(cast.contains(part), "missing {part}: {cast}");
     }
 
+    let victim = &s.world().players[0];
+    assert!(matches!(victim.action, sim::state::Action::HitStun { .. }));
+    assert_eq!(
+        victim.impact_recovery(),
+        sim::state::ImpactRecovery::Airborne { can_recover: false }
+    );
     s.run("fork r1:3");
     let dodge = s.run("raw a+dodge 1");
     assert!(
