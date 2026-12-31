@@ -125,6 +125,10 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   on simulation ticks, including replay and rollback. [The renderer](../../crates/game/src/spoor.rs)
   throws material back on a driving step and ahead of the braking claws. Each skid
   follows the foot's last sweep. The scars fade and have no collision.
+- During a rush warning the forefeet rake in turn. At each grounded contact,
+  fan the water or grit out on that foot's side. In a head-on view at the
+  [ford](places/underfall-exchange.md), the old spray disappeared behind
+  the legs. Watch the rakes separately from the larger splash at launch.
 - A stamp can hit a hunter before its pressure wave reaches the floor. Keep the cracks
   on the wave's own tick, centre and radius. The centre uses the body's height, so
   `continuous_bank` checks support and the intervening slope before projecting a wave

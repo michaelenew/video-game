@@ -9,7 +9,12 @@ use sim::breed::{
 use sim::{Class, Fx, World};
 use view::spoor::{Sign, Trace, Tracks};
 
-fn advance(
+fn advance(kind: MoveKind, visitor: impl FnMut(&World, Live, MoveSpec, &[Trace])) -> Vec<Trace> {
+    advance_for(FIRST_HUNT, kind, visitor)
+}
+
+fn advance_for(
+    animal: usize,
     kind: MoveKind,
     mut visitor: impl FnMut(&World, Live, MoveSpec, &[Trace]),
 ) -> Vec<Trace> {
@@ -18,7 +23,7 @@ fn advance(
     let (x, z) = HARROW_HUNT_MARK;
     let spot = w.terrain().over_the_lower(Fx::from_int(x), Fx::from_int(z));
     let feet = w.terrain().floor_below(spot);
-    let (index, m) = world::moves_of(FIRST_HUNT)
+    let (index, m) = world::moves_of(animal)
         .0
         .into_iter()
         .enumerate()
@@ -34,7 +39,7 @@ fn advance(
             act: 3,
             act_a: t as i16,
             index: index as u8,
-            kind: FIRST_HUNT as u8,
+            kind: animal as u8,
             health: 1000,
             ..Live::EMPTY
         };
@@ -236,4 +241,23 @@ fn den_spit_leaves_the_mouth_and_splashes_only_on_fresh_contact() {
         }
     }
     assert!(splashed);
+}
+
+#[test]
+fn the_ford_hunter_rakes_outward_on_both_sides_before_rushing() {
+    let mut digs = vec![];
+    advance_for(4, MoveKind::Rush, |_, l, spec, marks| {
+        for mark in marks.iter().filter(|t| t.sign == Sign::Rake) {
+            assert!(i32::from(l.act_a) < spec.startup);
+            assert!(mark.force > 0.5 && mark.skid == 0.);
+            digs.push(*mark);
+        }
+    });
+    assert_eq!(digs.len(), 2, "{digs:?}");
+    let (first, second) = (digs[0], digs[1]);
+    let across = second.at.sub(first.at);
+    assert!(first.tick < second.tick);
+    assert!(first.to.dot(across) < Fx::ZERO);
+    assert!(second.to.dot(across) > Fx::ZERO);
+    assert!(first.to.dot(second.to) < Fx::ZERO);
 }

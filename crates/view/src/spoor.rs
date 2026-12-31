@@ -5,7 +5,7 @@
 
 use sim::arena::{ArenaId, Material, Terrain};
 use sim::beast::MAX_PARTS;
-use sim::breed::build::MoveKind;
+use sim::breed::build::{MoveKind, MoveSpec};
 use sim::breed::world::{self, Live, PartBox};
 use sim::{Fx, V3, World};
 
@@ -21,6 +21,8 @@ pub enum Sign {
     /// A planted foot, dust kicked back. The animal may be on either side
     /// of a map seam by the time a player looks back at the print.
     Step,
+    /// A forefoot pulling back into the bank before a rush. Spray fans outward.
+    Rake,
     /// A physical shock along the floor. Only the pressure wave's own
     /// radius, never the attack's reach or the size of the warning.
     Break,
@@ -42,7 +44,7 @@ pub struct Trace {
     pub tick: u32,
     pub seed: u32,
     pub at: V3,
-    /// Flight end for a shot. Forward unit axis for ground impacts.
+    /// Flight end for a shot. Outward spray axis for a rake. Forward for other impacts.
     pub to: V3,
     pub radius: f32,
     pub force: f32,
@@ -70,7 +72,7 @@ impl Trace {
             (Sign::Spatter, _) => 9,
             (Sign::Bristle, _) => 1,
             (_, Material::Water) => 25,
-            (Sign::Step, _) => 66,
+            (Sign::Step | Sign::Rake, _) => 66,
             (Sign::Break, _) => 235,
         }
     }
@@ -267,7 +269,7 @@ impl Tracks {
                 && f > 0
                 && l.surface & 3 == 0
             {
-                self.feet(w, l, m.damage, f == last, tag);
+                self.feet(w, l, &m, tag);
             }
         }
     }
@@ -337,7 +339,10 @@ impl Tracks {
         self.add(mark);
     }
 
-    fn feet(&mut self, w: &World, l: &Live, damage: i32, braking: bool, tag: Trace) {
+    fn feet(&mut self, w: &World, l: &Live, m: &MoveSpec, tag: Trace) {
+        let tick = i32::from(l.act_a);
+        let braking = tick == m.startup + m.active - 1;
+        let loading = m.kind == MoveKind::Rush && tick < m.startup;
         let mut before = [BLANK; MAX_PARTS];
         let mut now = [BLANK; MAX_PARTS];
         let origin = w.map_origin();
@@ -377,8 +382,26 @@ impl Tracks {
             // throws a little dirt; a fast braking slide turns the turf.
             let speed = metres(delta.len()) * sim::TICK_HZ as f32;
             let impulse = (speed / 11.).sqrt().clamp(0.35, 1.5);
-            let force =
-                ((radius * damage as f32 / 115. * (0.5 + mass)).sqrt() * impulse).clamp(0.2, 1.25);
+            let force = ((radius * m.damage as f32 / 115. * (0.5 + mass)).sqrt() * impulse)
+                .clamp(0.2, 1.25);
+            // On the way into a rush the front claws dig in on opposite
+            // sides. A narrow spray straight behind the foot disappears
+            // behind the animal when the hunter is in its path.
+            let rake = loading && foot.name.starts_with("fore.");
+            let face = heading(l);
+            let to = if rake {
+                let side = V3::new(face.z.neg(), Fx::ZERO, face.x);
+                let out = if side.dot(foot.centre.sub(world::stands(l))) < Fx::ZERO {
+                    side.scale(Fx::ONE.neg())
+                } else {
+                    side
+                };
+                out.sub(face.scale(Fx::ratio(1, 3))).normalized()
+            } else if skid {
+                V3::new(delta.x, Fx::ZERO, delta.z).normalized()
+            } else {
+                face
+            };
             self.plant(
                 &w.terrain(),
                 origin,
@@ -386,14 +409,11 @@ impl Tracks {
                 foot.centre,
                 Trace {
                     radius,
-                    force,
+                    sign: if rake { Sign::Rake } else { Sign::Step },
+                    force: if rake { (force * 2.7).min(1.2) } else { force },
                     seed: tag.seed.wrapping_add(12345 * i as u32),
                     skid: if skid { metres(delta.flat_len()) } else { 0. },
-                    to: if skid {
-                        V3::new(delta.x, Fx::ZERO, delta.z).normalized()
-                    } else {
-                        heading(l)
-                    },
+                    to,
                     ..tag
                 },
             );

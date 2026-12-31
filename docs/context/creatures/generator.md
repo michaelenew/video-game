@@ -49,10 +49,12 @@ back. Check the planted pair, hind hoof travel and contact behind the hips.
 
 For `Rush`, [the windup](../../../crates/sim/src/breed/strike.rs) lifts the
 head where the neck allows and rakes with a supporting forefoot. A third
-pair of walking legs frees the other forefoot for a second rake. The head
-drops low before launch. [Check](../../../crates/sim/tests/bred_contact.rs)
-the Underfall ford hunter (4), den scavenger (7) and long neck (15). On the
-main way inspect [footfalls](../look-and-sound.md#generated-creatures-in-contact)
+pair of walking legs frees the other forefoot for a second rake. The ford
+hunter (4) and its relative in the wood (37) rear on the first rake and
+dip low on the second. For `Stomp` they keep the shoulders high and turn
+over the supporting leg. [Check both](../../../crates/sim/tests/bred_contact.rs)
+alongside the den scavenger (7) and long neck (15). On the main way inspect
+[footfalls](../look-and-sound.md#generated-creatures-in-contact)
 at the waterline and behind foliage. The steep bank can put one foot above
 the rock even when the mark is on the ground.
 

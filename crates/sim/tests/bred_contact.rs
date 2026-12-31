@@ -577,3 +577,36 @@ fn after_the_kick_the_club_can_reach_both_hips() {
         assert!(sweep(target(shoulder)).is_none());
     }
 }
+
+#[test]
+fn the_ford_hunter_dives_between_its_rakes_but_stands_tall_to_stamp() {
+    // The ford hunter and its six-legged relative in the wood.
+    for kind in [4, 37] {
+        let sample = |move_kind, at: Fx| {
+            let (index, m) = world::moves_of(kind)
+                .0
+                .into_iter()
+                .enumerate()
+                .find_map(|(i, m)| m.filter(|s| s.kind == move_kind).map(|s| (i, s)))
+                .unwrap();
+            let f = Fx::from_int(m.startup).mul(at).to_int();
+            let l = striking(kind, index, f, m.reach);
+            assert!(contact::strikers(&l).is_none());
+            let mut parts = [BLANK; MAX_PARTS];
+            let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+            ["head", "shoulders", "fore.l.foot", "fore.r.foot"]
+                .map(|name| parts[..n].iter().find(|b| b.name == name).unwrap().centre)
+        };
+        let [high, up, left, right] = sample(MoveKind::Rush, Fx::ratio(1, 5));
+        let [low, down, planted, lifting] = sample(MoveKind::Rush, Fx::ratio(1, 2));
+        let [_, _, a, b] = sample(MoveKind::Rush, Fx::ratio(7, 10));
+        let [head, shoulder, hoof, support] = sample(MoveKind::Stomp, Fx::ratio(1, 2));
+        let ground = Fx::ratio(1, 10);
+        assert!(left.y > Fx::ratio(1, 2) && right.y < ground);
+        assert!(planted.y < ground && lifting.y > Fx::ratio(1, 3));
+        assert!(a.y < ground && b.y < ground);
+        assert!(high.y.sub(low.y) > Fx::ONE && up.y.sub(down.y) > Fx::ratio(1, 2));
+        assert!(shoulder.y > down.y.add(Fx::ratio(1, 2)) && head.z > Fx::ratio(1, 5));
+        assert!(hoof.y > Fx::ratio(19, 20) && support.y < ground);
+    }
+}

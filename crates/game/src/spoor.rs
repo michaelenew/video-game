@@ -352,6 +352,7 @@ impl Batch {
 
     fn strike(&mut self, t: &Trace, age: f32, at: Vec3) {
         let heavy = t.sign == Sign::Break;
+        let rake = t.sign == Sign::Rake;
         let wet = t.surface == Material::Water;
         let r = t.radius;
         let f = t.force;
@@ -448,18 +449,28 @@ impl Batch {
         // the middle open so the hunter stays visible through the burst.
         let n = if heavy {
             15
-        } else if t.skid > 0. {
+        } else if t.skid > 0. || rake {
             9
         } else {
             5
         };
-        let travel_range = if heavy { r } else { r + 0.82 * f };
+        let travel_range = if heavy {
+            r
+        } else if rake {
+            r + 1.55 * f
+        } else {
+            r + 0.82 * f
+        };
         for i in 0..n {
             let (s, c) = (phase + i as f32 * 2.4).sin_cos();
             let out = if heavy {
                 forward * c + sideways * s
             } else {
-                let along = if t.skid > 0. { forward } else { -forward };
+                let along = if t.skid > 0. || rake {
+                    forward
+                } else {
+                    -forward
+                };
                 (along + sideways * s * (0.48 + noise())).normalize_or_zero()
             };
             let path = out * (travel_range * (0.52 + 0.48 * noise()));

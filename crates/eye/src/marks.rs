@@ -127,7 +127,7 @@ fn spoor(b: &mut Brush, w: &World) {
                     );
                 }
             }
-            Sign::Break | Sign::Step => {
+            Sign::Break | Sign::Step | Sign::Rake => {
                 let (colour, name) = if t.surface == sim::arena::Material::Water {
                     ([0.65, 0.9, 1.], "a splash")
                 } else if t.sign == Sign::Break {
@@ -145,6 +145,10 @@ fn spoor(b: &mut Brush, w: &World) {
                             (if i == 0 { name } else { "" }, colour),
                         );
                     }
+                } else if t.sign == Sign::Rake {
+                    let reach = crate::scene::fx(t.force);
+                    let tip = at.add(t.to.scale(reach)).add(V3::Y.scale(reach));
+                    b.rod(at, tip, r, (name, colour));
                 } else {
                     b.ball(at, r, (name, colour));
                 }

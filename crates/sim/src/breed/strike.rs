@@ -2050,6 +2050,72 @@ fn smooth(t: Fx) -> Fx {
     t.mul(t).mul(Fx::from_int(3).sub(t.mul(Fx::from_int(2))))
 }
 
+/// A high head and stamping forelegs, with two more pairs to brace on.
+/// A quadruped cannot take both forefeet off the ground this way.
+fn high_stepper(g: &Genome) -> bool {
+    g.stance == super::Stance::Level
+        && g.head == super::HeadKind::Raised
+        && g.form.neck == 0
+        && g.grounded_pairs() >= 3
+        && g.pair(Station::Fore)
+            .is_some_and(|p| p.role == Role::Both && p.build == Build::Column)
+}
+
+fn high_step(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
+    let t = Fx::ratio(frame, spec.startup.max(1));
+    let fore = Station::Fore.index();
+    let p = proportions(g);
+    let release = smooth(Fx::ONE.sub(t).mul(fx(4, 1)));
+    if spec.kind == MoveKind::Rush {
+        // Rear on the first rake. Throw the head down between the
+        // braced legs on the second. Hold low, then push out of the dip.
+        let rear = smooth(t.mul(fx(5, 1)));
+        let bow = smooth(t.sub(fx(1, 5)).mul(fx(3, 1)));
+        let high = rear.sub(bow);
+        let low = bow.mul(release);
+        d.pitch = d.pitch.add(high.mul(fx(1, 30))).sub(low.mul(fx(1, 22)));
+        d.neck_pitch = d
+            .neck_pitch
+            .add(high.mul(fx(1, 20)))
+            .sub(low.mul(fx(1, 20)));
+        d.neck_reach = d.neck_reach.add(high.mul(fx(1, 4)));
+        d.jaw = high;
+        d.lift = d.lift.sub(p.limb[fore].mul(fx(1, 12)).mul(low));
+        for (i, foot) in d.feet[fore].iter_mut().enumerate() {
+            let start = if i == 0 { Fx::ZERO } else { fx(1, 4) };
+            let phase = super::unit(t.sub(start).mul(fx(5, 2)));
+            let sweep = sin_turns(phase.mul(fx(1, 2)));
+            foot.lift = sweep.mul(fx(2, 5));
+            foot.forward = foot.forward.add(sweep.mul(fx(1, 3)));
+        }
+    } else {
+        // Balance the raised hoof with the head over the supporting
+        // shoulder. The knee leads forward, clear of the chest.
+        let rise = smooth(t.mul(fx(5, 2))).mul(release);
+        d.pitch = d.pitch.add(rise.mul(fx(1, 26)));
+        d.lift = d.lift.sub(d.lift.mul(rise).mul(fx(1, 2)));
+        d.neck_pitch = d.neck_pitch.sub(rise.mul(fx(1, 16)));
+        d.neck_yaw = d.neck_yaw.add(rise.mul(fx(1, 8)));
+        let [foot, support] = &mut d.feet[fore];
+        foot.forward = foot.forward.add(rise.mul(fx(1, 4)));
+        // The shoulder rocks back as it rises. Keep the right hoof down
+        // under the weight instead of dragging it back with the shoulder.
+        support.forward = support.forward.add(rise.mul(fx(1, 7)));
+    }
+    // Lowering the root also lowers the soles. Fold those legs under
+    // the body as the shoulders descend. Blend back to the settled
+    // strike before the first live frame.
+    let sink = d.lift.neg().mul(release);
+    for (station, pair) in g.pairs().filter(|(_, pair)| pair.role.grounded()) {
+        let i = station.index();
+        let leg = super::posture::standing_length(g.stance, pair.build, false, p.limb[i]);
+        let fold = sink.div(leg.max(fx(1, 10)));
+        for foot in &mut d.feet[i] {
+            foot.lift = foot.lift.add(fold);
+        }
+    }
+}
+
 /// Rear the head and rake the ground, then drop into the low launch
 /// stance. The final quarter of the warning and the rush itself use the
 /// settled pose. Keep enough legs planted to carry the weight.
@@ -2254,8 +2320,12 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
         }
     }
     let mut driven = d.plus(&over);
-    if m.kind == MoveKind::Rush && frame < spec.startup {
-        gather_rush(g, frame, spec.startup, &mut driven);
+    if frame < spec.startup && matches!(m.kind, MoveKind::Rush | MoveKind::Stomp) {
+        if high_stepper(g) {
+            high_step(g, spec, frame, &mut driven);
+        } else if m.kind == MoveKind::Rush {
+            gather_rush(g, frame, spec.startup, &mut driven);
+        }
     }
     if matches!(m.kind, MoveKind::Charge | MoveKind::TailSweep) && super::homes::is_first_quarry(g)
     {
