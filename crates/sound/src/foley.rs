@@ -8,13 +8,44 @@ use crate::synth::{HighPass, LowPass, Noise, RATE, Resonator, finish, frames, ri
 pub(crate) const RUSH_EVERY: u16 = 50;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    Drive,
+    Lift,
+    Whip,
+    Kick,
+    Rattle,
+    Snap,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    Load { ticks: u16, direction: Hauls },
+    Gather {
+        motion: Motion,
+        ticks: u16,
+        first: bool,
+    },
+    Release {
+        motion: Motion,
+        ticks: u16,
+    },
+    Exhale {
+        ticks: u16,
+    },
+    BiteHide,
+    Hoof {
+        surface: crate::patch::Material,
+    },
+    Load {
+        ticks: u16,
+        direction: Hauls,
+    },
     Rustle,
     Wrench,
     Boot,
     Meadow,
-    Roll { ticks: u16 },
+    Roll {
+        ticks: u16,
+    },
     Vise,
     Lever,
     Thorn,
@@ -24,7 +55,10 @@ pub enum Kind {
     Lash,
     Belt,
     Slip,
-    RearBear { ticks: u16, swing: u16 },
+    RearBear {
+        ticks: u16,
+        swing: u16,
+    },
     Paw,
     Launch,
     Catch,
@@ -166,8 +200,12 @@ impl Foley {
         use Kind::*;
         let load = self.load.clamp(0., 1.);
         let length = match self.kind {
-            Load { ticks, .. } | RearBear { ticks, .. } => frames(ticks),
-            Rustle => 0.34,
+            Gather { ticks, .. }
+            | Release { ticks, .. }
+            | Exhale { ticks }
+            | Load { ticks, .. }
+            | RearBear { ticks, .. } => frames(ticks),
+            Rustle | BiteHide | Hoof { .. } => 0.34,
             Boot => 0.28,
             Meadow => 3.,
             Roll { ticks } => frames(ticks),
@@ -189,6 +227,151 @@ impl Foley {
         };
         let tone = 0.8 + 0.4 * b.unit();
         let peak = match self.kind {
+            Gather { motion, first, .. } => {
+                // A rasp in the throat under the part that takes the load.
+                // Successive short pulls follow the body and stop on flinch.
+                let pitch = (1.35 - 0.62 * load) * tone;
+                // Air moving through the throat, modulated by an uneven
+                // flutter of the folds. The two cavities brighten together.
+                let mut throat = Resonator::new(280. * pitch, 5.);
+                let mut muzzle = Resonator::new(950. * pitch, 7.);
+                let mut fold = crate::synth::Sine::default();
+                let mut uneven = LowPass::new(22.);
+                let n = b.mix.len() as f32;
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let flutter = uneven.tick(b.rng.sample());
+                    let pressure = fold.tick((53. + 120. * flutter) * pitch);
+                    let air = b.noise.sample() * (1. + 0.81 * pressure);
+                    *x = (throat.tick(air) + 0.32 * muzzle.tick(air)) * 7.5;
+                    *x *= (std::f32::consts::PI * i as f32 / n).sin();
+                }
+                match motion {
+                    Motion::Drive => {
+                        // The leading foot scraping back, grit trailing it.
+                        b.burst(0., [260., 1660.], 0.070, 0.077, 0.18);
+                        b.scatter([0., length * 0.88], 10, 1140., 0.29);
+                    }
+                    Motion::Lift => {
+                        // Plates press past each other as the shoulders rise.
+                        b.ring(0.01, 166. * pitch, 0.032, 0.41);
+                        b.burst(0., [165., 1120.], 0.042, 0.058, 0.61);
+                    }
+                    Motion::Rattle => {
+                        // Loose plates chitter against one another, without
+                        // the chest resonance of a heavy blow.
+                        for x in &mut b.mix {
+                            *x *= 0.22;
+                        }
+                        for i in 0..6 {
+                            let at = (i as f32 + b.unit()) * length / 6.;
+                            let hz = (380. + 490. * b.unit()) * pitch;
+                            b.ring(at, hz, 0.011, 0.32);
+                            b.burst(at, [1100., 4180.], 0.003, 0.010, 0.44);
+                        }
+                        b.scatter([0., length], 16, 2250., 0.53);
+                    }
+                    Motion::Whip => {
+                        let hz = 850.;
+                        b.scatter([0., length], 16, hz, 0.67);
+                        b.ring(0.013, hz * 0.24 * pitch, 0.014, 0.31);
+                    }
+                    Motion::Kick => {
+                        for at in [0., 0.055] {
+                            b.burst(at, [480., 2310.], 0.002, 0.025, 1.12);
+                            b.ring(at, 215. * pitch, 0.022, 0.56);
+                        }
+                    }
+                    Motion::Snap => b.burst(0., [394., 1460.], 0.027, 0.061, 0.72),
+                }
+                if first && motion != Motion::Rattle {
+                    b.burst(0., [102., 776.], 0.018, 0.039, 0.49);
+                }
+                if motion == Motion::Rattle {
+                    0.145
+                } else {
+                    0.113 + 0.24 * load
+                }
+            }
+            Release { motion, .. } => {
+                // Air leaving the body. Contact with the floor or a hunter
+                // has its own clock and can be absent altogether.
+                let top = match motion {
+                    Motion::Drive | Motion::Lift => 740.,
+                    Motion::Whip | Motion::Kick => 1770.,
+                    Motion::Rattle | Motion::Snap => 2860.,
+                };
+                b.burst(0., [190., top * tone], length * 0.26, length * 0.24, 0.91);
+                if motion != Motion::Rattle {
+                    b.burst(
+                        length * 0.12,
+                        [68., 302.],
+                        length * 0.26,
+                        length * 0.32,
+                        0.51,
+                    );
+                }
+                if motion == Motion::Rattle {
+                    b.scatter([0., length * 0.72], 17, 2710., 1.03);
+                }
+                match motion {
+                    Motion::Drive => 0.081 + 0.083 * load,
+                    Motion::Rattle => 0.14,
+                    _ => 0.125 + 0.15 * load,
+                }
+            }
+            Exhale { .. } => {
+                // One falling breath as the frill drops, never a new rise.
+                let mut throat = Resonator::new(465. * tone, 4.5);
+                let mut air = Resonator::new(1310. * tone, 3.5);
+                let mut fold = crate::synth::Pulse::default();
+                let n = b.mix.len() as f32;
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let t = i as f32 / n;
+                    let voiced = fold.tick((78. - 28. * t) * tone) * (1. - t);
+                    let wind = b.noise.sample();
+                    let source = voiced + 0.21 * wind;
+                    let envelope = rise(t, 0.20) * (1. - t).powi(2);
+                    *x = (throat.tick(source) + 0.28 * air.tick(wind * 0.21)) * envelope;
+                }
+                0.115 + 0.080 * load
+            }
+            Hoof { surface } => {
+                use crate::patch::Material::*;
+                // The low heel compresses the ground below the surface.
+                // Grass bends above it, hard floors answer much sooner.
+                let mut heel = crate::synth::Sine::default();
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let t = i as f32 / RATE as f32;
+                    let f = crate::synth::glide(t, 0.048, 128., 57.) * tone;
+                    *x = heel.tick(f) * rise(t, 0.007) * crate::synth::decay(t, 0.069);
+                }
+                b.burst(0., [86., 325.], 0.008, 0.033, 0.61);
+                b.ring(0.008, 142. * tone, 0.014, 0.17);
+                match surface {
+                    Grass | Earth | Peat => {
+                        b.burst(0., [320., 1350.], 0.009, 0.026, 0.27);
+                        b.scatter([0.007, 0.064], 9, 1570., 0.21);
+                    }
+                    _ => {
+                        b.burst(0., [735., 3450.], 0.002, 0.020, 0.43);
+                        b.scatter([0., 0.072], 14, 2410., 0.34);
+                    }
+                }
+                0.15 + 0.42 * load
+            }
+            BiteHide => {
+                // A small nick skips off quickly. Deeper cuts drag,
+                // close around the edge and shake the mass behind it.
+                let depth = load.powi(3);
+                let drag = 0.006 + 0.070 * depth;
+                let edge = 2800. + 2800. * tone;
+                b.burst(0., [620., edge], 0.001, 0.014, 1.2 - depth);
+                b.burst(drag, [133., 815.], 0.003, 0.021 + drag, 0.69);
+                b.burst(drag, [43., 202.], 0.006, 0.054, 0.51 + 2.77 * depth);
+                b.ring(drag, (180. - 86. * load) * tone, 0.041, 0.57);
+                b.scatter([0.005, 0.051 + drag], 8, 1260., 0.63);
+                0.33 + 0.43 * load
+            }
             Load { direction, .. } => {
                 // Preserve the whole tell, including the breath at the top.
                 match direction {

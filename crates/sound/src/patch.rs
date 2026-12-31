@@ -527,7 +527,27 @@ impl Patch {
             Patch::Strain(s) => format!("strain {}f", s.frames),
             Patch::Tumble(s) => format!("tumble {}f w{:.1}", s.frames, s.weight),
             Patch::Plough(s) => format!("plough {:.0}mps", s.speed),
-            Patch::Foley(s) => format!("foley {:?} {:.2}", s.kind, s.load),
+            Patch::Foley(s) => {
+                use crate::foley::{Kind, Motion};
+                match s.kind {
+                    Kind::Gather { motion, ticks, .. } => {
+                        let name = match motion {
+                            Motion::Drive => "scraping snarl",
+                            Motion::Lift => "creaking plates",
+                            Motion::Whip => "dry rasp",
+                            Motion::Kick => "double clack",
+                            Motion::Rattle => "rattling plates",
+                            Motion::Snap => "short snarl",
+                        };
+                        format!("{name} {ticks}f")
+                    }
+                    Kind::Release { ticks, .. } => format!("air rushing {ticks}f"),
+                    Kind::Exhale { ticks } => format!("breath out {ticks}f"),
+                    Kind::Hoof { surface } => format!("step {} hoof {:.2}", surface.name(), s.load),
+                    Kind::BiteHide => format!("hide cut {:.2}", s.load),
+                    _ => format!("foley {:?} {:.2}", s.kind, s.load),
+                }
+            }
             Patch::Roar(r) => format!(
                 "roar {:.0}m {}",
                 r.width,

@@ -1586,15 +1586,13 @@ impl Session {
             let what = here.map_or("a landing".to_string(), short);
             return format!("-{lost} from underfoot, a hard landing ({what}) hp{hp}");
         }
-        // **A bred creature's blow**: it makes no sound, so it is named by what
-        // it is, as the observation names it, and where it stands.
+        // A charge carries the animal past its recorded start. Use the
+        // same moving body as the sound cues for the incoming bearing.
         if let Some(kind) = bred {
             let name = bred_name(kind, false);
-            let to = self
-                .w
-                .bred
-                .slot_of(kind)
-                .map_or(V3::ZERO, |s| self.w.bred.live[s].pos().sub(now.pos));
+            let to = self.w.bred.slot_of(kind).map_or(V3::ZERO, |s| {
+                sim::breed::world::stands(&self.w.bred.live[s]).sub(now.pos)
+            });
             return format!(
                 "-{lost} from {name}, {} hp{hp}",
                 bearing_text(self.off_look(to))

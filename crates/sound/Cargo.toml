@@ -17,3 +17,5 @@ sim = { path = "../sim" }
 [dev-dependencies]
 # The sheet example draws its spectrograms with `look`'s picture writer.
 look = { path = "../look" }
+# Player replays use the game’s region updates to reproduce the recorded fight.
+regions = { path = "../regions" }

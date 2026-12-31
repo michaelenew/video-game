@@ -210,6 +210,13 @@ fn sound_word(name: &str) -> Option<String> {
     Some(match first {
         "step" => format!("footfalls on {}", w.next().unwrap_or("the ground")),
         "growl" => "a growl".into(),
+        "scraping" | "short" => "a snarl".into(),
+        "rattling" => "plates rattling".into(),
+        "creaking" => "plates creaking".into(),
+        "double" => "a double clack".into(),
+        "dry" => "a dry rasp".into(),
+        "air" => "air rushing".into(),
+        "breath" => "a breath out".into(),
         "windup" | "swing" => "something swinging".into(),
         "ring" => "a ringing".into(),
         "gust" => "a gust".into(),

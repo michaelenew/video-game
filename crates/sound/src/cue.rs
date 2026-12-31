@@ -17,12 +17,13 @@
 //! Fixed size, no allocation: this runs once per simulation tick, inside the
 //! frame.
 
-use crate::foley::{Foley, Kind};
+use crate::foley::{Foley, Kind, Motion};
 use crate::patch::{
     Crackle, FIGHTER, Growl, Gust, Hauls, Material, PLOUGH_OVER, Patch, Plough, Ring, Rumble,
     Scrape, Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
 };
 use sim::breed::quarry::{self, Doing as Tailing, PLATES, Plate, Tail};
+use sim::breed::{build::MoveKind, homes::FIRST_HUNT, strike::shockwave, world};
 use sim::class::{Mechanic, Shield};
 use sim::effects::EffectKind;
 use sim::monster::Doing;
@@ -244,6 +245,124 @@ fn targets(before: &World, after: &World, out: &mut Cues) {
     }
 }
 
+/// A generated attack begins on tick one. Only sound transitions the
+/// animal actually reached. A stopped windup cannot release a blow.
+fn animal(was: &world::Live, now: &world::Live, after: &World, out: &mut Cues) {
+    use MoveKind::*;
+    let kind = now.kind as usize;
+    let Some(spec) = world::moves_of(kind).0[now.index as usize] else {
+        return;
+    };
+    let tick = i32::from(now.act_a);
+    if tick <= 0
+        || (was.kind == now.kind
+            && was.act == now.act
+            && was.index == now.index
+            && was.act_a == now.act_a)
+    {
+        return;
+    }
+    let motion = match spec.kind {
+        Charge | Rush | Gore | Plough => Motion::Drive,
+        TailSweep | TailSpear | TailTrip | Lash | Sting => Motion::Whip,
+        BackKick => Motion::Kick,
+        Shake | Shrug | QuillFling | SpikeSpray => Motion::Rattle,
+        m if shockwave(m) => Motion::Lift,
+        _ if spec.damage > 0 => Motion::Snap,
+        _ => return,
+    };
+    let live = tick - spec.startup;
+    let size = world::size_of(kind).0.to_f32_for_render();
+    let load = (0.11 * size + spec.damage as f32 / 460.).clamp(0.25, 1.);
+    let seed = after.frame ^ u32::from(now.kind).rotate_left(13);
+    let mut voice = |k, level| out.push(foley(k, seed, level), world::stands(now));
+    if live < 0 {
+        // Overlap successive pulls a little. Never sustain a long threat
+        // after an interrupt, or continue beyond the actual startup.
+        if (tick - 1) % 10 == 0 && (tick == 1 || -live > 5) {
+            let ticks = (-live).min(20) as u16;
+            let effort = 0.37 + 0.63 * tick as f32 / spec.startup as f32;
+            voice(
+                Kind::Gather {
+                    motion,
+                    ticks,
+                    first: tick == 1,
+                },
+                load * effort,
+            );
+        }
+    } else if live < spec.active {
+        if live == 0 {
+            voice(
+                Kind::Release {
+                    motion,
+                    ticks: spec.active as u16,
+                },
+                load,
+            );
+        }
+        // The plated charge gallops by distance covered (strike::plated).
+        // Count a pair together. A fixed interval sounds like gunfire
+        // while the feet are accelerating. Other rushes only push off.
+        let running = now.surface & 3 == 0 && matches!(spec.kind, Charge | Rush);
+        let landing = shockwave(spec.kind) && live + 1 == spec.active;
+        if !(running || landing) {
+            return;
+        }
+        let at = if landing {
+            let hit = world::blow_out(
+                now,
+                after.frame as i32,
+                after.map_origin(),
+                &after.terrain(),
+            );
+            let Some(contact) = hit.iter().next().filter(|h| h.height > Fx::ZERO) else {
+                return;
+            };
+            contact.at
+        } else if kind == FIRST_HUNT && spec.kind == Charge {
+            let stride = sim::breed::build::proportions(world::genome_of(kind)).limb[0]
+                .mul(Fx::from_int(2))
+                .max(Fx::ratio(1, 2));
+            let strides = |l: &world::Live| {
+                world::stands(l)
+                    .sub(l.pos())
+                    .flat_len()
+                    .div(stride)
+                    .to_int()
+            };
+            if strides(now) == strides(was) {
+                return;
+            }
+            world::stands(now)
+        } else if live == 0 {
+            world::stands(now)
+        } else {
+            return;
+        };
+        let surface = Material::of_floor(after.terrain().material_under(at));
+        let weight = if landing { load } else { 0.68 * load };
+        let foot = if kind == FIRST_HUNT && surface != Material::Water {
+            foley(Kind::Hoof { surface }, seed, weight)
+        } else {
+            Patch::Step(Step {
+                weight,
+                material: surface,
+                size,
+                seed: seed as u8,
+            })
+        };
+        out.push(foot, at);
+    } else if let Some(spent) = world::spent_cue(now).filter(|s| s.since == 0) {
+        voice(
+            Kind::Exhale {
+                ticks: spent.left.min(31),
+            },
+            load,
+        );
+    }
+}
+
 pub fn cues(before: &World, after: &World, out: &mut Cues) {
     out.clear();
     let here = after.arena.get();
@@ -258,6 +377,8 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
     for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
         if was.alive() && now.kind == was.kind && quarry::is(now) {
             quarry_tail(was, now, floor(now.pos()), after.frame, out);
+        } else if now.alive() && now.act == 3 && !quarry::is(now) && now.stun == 0 {
+            animal(was, now, after, out);
         }
     }
 
@@ -665,6 +786,20 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             }
             continue;
         }
+        let at = world::stands(now);
+        if now.kind as usize == FIRST_HUNT && !died {
+            // A cut into exposed hide has a body behind it. Glancing
+            // off the raised plates has a shorter, harder sound.
+            let exposed = world::open(was);
+            let damage = (i32::from(was.health) - i32::from(now.health)) as f32;
+            let (kind, load) = if exposed {
+                (Kind::BiteHide, damage / 23.)
+            } else {
+                (Kind::Blow, 0.45 + damage / 32.)
+            };
+            out.push(foley(kind, after.frame, load), at);
+            continue;
+        }
         out.push(
             Patch::Strike(Strike {
                 weight: if died { 0.7 } else { 0.35 },
@@ -672,42 +807,20 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
                 material: Material::Hide,
                 size,
             }),
-            now.pos(),
+            at,
         );
         if died {
-            out.push(Patch::Growl(Growl { frames: 24, size }), now.pos());
+            out.push(Patch::Growl(Growl { frames: 24, size }), at);
             out.push(
                 Patch::Step(Step {
                     weight: 1.0,
-                    material: Material::of_floor(here.material_under(now.pos())),
+                    material: Material::of_floor(here.material_under(at)),
                     size,
                     seed: after.frame as u8,
                 }),
-                now.pos(),
+                at,
             );
         }
-    }
-
-    // The first hunt's animal going slack after its flash: a long breath out
-    // and its weight coming down.
-    for (was, now) in before.bred.live.iter().zip(after.bred.live.iter()) {
-        use sim::breed::world::spent_cue;
-        if spent_cue(now).is_none() || spent_cue(was).is_some() {
-            continue;
-        }
-        let size = sim::breed::world::size_of(now.kind as usize)
-            .0
-            .to_f32_for_render();
-        out.push(Patch::Growl(Growl { frames: 40, size }), now.pos());
-        out.push(
-            Patch::Step(Step {
-                weight: 0.8,
-                material: Material::of_floor(here.material_under(now.pos())),
-                size,
-                seed: after.frame as u8,
-            }),
-            now.pos(),
-        );
     }
 
     // Small bodies.
@@ -2758,6 +2871,126 @@ mod tests {
         }
         assert_eq!(out.len(), MAX_CUES);
     }
+    // Stage actual positions on the generated move clock. No movement
+    // or impact is inferred from elapsed wall time by the sound layer.
+    fn fighting(kind: MoveKind) -> (World, sim::breed::build::MoveSpec) {
+        let mut w = World::with_classes([Class::Champion; 2]);
+        let (index, spec) = world::moves_of(FIRST_HUNT)
+            .0
+            .into_iter()
+            .enumerate()
+            .find_map(|(i, s)| s.filter(|m| m.kind == kind).map(|s| (i, s)))
+            .unwrap();
+        w.bred.live[0] = world::Live {
+            kind: FIRST_HUNT as u8,
+            health: 100,
+            dist: Fx::from_int(18).raw(),
+            act: 3,
+            index: index as u8,
+            ..world::Live::EMPTY
+        };
+        (w, spec)
+    }
+
+    fn listen(before: &World, after: &World) -> Cues {
+        let mut sounds = Cues::default();
+        cues(before, after, &mut sounds);
+        sounds
+    }
+
+    #[test]
+    fn a_pass_has_a_warning_and_a_release_but_only_contact_sounds_a_blow() {
+        let (mut w, spec) = fighting(MoveKind::Charge);
+        let mut warning = false;
+        let mut released = false;
+        let mut spent = 0;
+        for tick in 1..=spec.startup + spec.active + 1 {
+            let was = w.clone();
+            w.bred.live[0].act_a = tick as i16;
+            let sounds = listen(&was, &w);
+            for c in sounds.iter() {
+                match c.patch {
+                    Patch::Foley(Foley {
+                        kind: Kind::Gather { ticks, .. },
+                        ..
+                    }) => {
+                        assert!(tick + i32::from(ticks) <= spec.startup);
+                        warning |= tick == 1;
+                    }
+                    Patch::Foley(Foley {
+                        kind: Kind::Release { .. },
+                        ..
+                    }) => {
+                        released |= tick == spec.startup;
+                        assert!((spec.startup..spec.startup + spec.active).contains(&tick));
+                    }
+                    Patch::Foley(Foley {
+                        kind: Kind::Exhale { .. },
+                        ..
+                    }) => {
+                        spent += 1;
+                        assert_eq!(tick, spec.startup + spec.active);
+                        let l = &w.bred.live[0];
+                        let at = world::stands(l);
+                        assert_ne!(l.pos(), at);
+                        assert_eq!(c.at, [at.x, at.y, at.z].map(Fx::to_f32_for_render));
+                    }
+                    Patch::Step(_)
+                    | Patch::Foley(Foley {
+                        kind: Kind::Hoof { .. },
+                        ..
+                    }) => {}
+                    _ => panic!("a miss should not sound like contact: {c:?}"),
+                }
+            }
+        }
+        assert!(warning && released);
+        assert_eq!(spent, 1);
+        let mut hit = w.clone();
+        hit.bred.live[0].health -= 13;
+        let hurt = listen(&w, &hit);
+        let c = hurt
+            .iter()
+            .find(|c| {
+                matches!(
+                    c.patch,
+                    Patch::Foley(Foley {
+                        kind: Kind::BiteHide,
+                        ..
+                    })
+                )
+            })
+            .unwrap();
+        let at = world::stands(&hit.bred.live[0]);
+        assert_eq!(c.at, [at.x, at.y, at.z].map(Fx::to_f32_for_render));
+    }
+
+    #[test]
+    fn an_interrupted_stamp_stays_quiet_and_the_floor_sounds_on_the_last_live_tick() {
+        let (mut w, spec) = fighting(MoveKind::Stomp);
+        let end = spec.startup + spec.active - 1;
+        let mut steps = vec![];
+        for tick in 1..=end + 1 {
+            let was = w.clone();
+            w.bred.live[0].act_a = tick as i16;
+            let mut stopped = w.clone();
+            stopped.bred.live[0].stun = 3;
+            assert!(listen(&was, &stopped).is_empty());
+            for c in listen(&was, &w).iter() {
+                if matches!(
+                    c.patch,
+                    Patch::Foley(Foley {
+                        kind: Kind::Hoof { .. },
+                        ..
+                    })
+                ) {
+                    steps.push(tick);
+                }
+            }
+        }
+        assert_eq!(steps, vec![end]);
+    }
+
     fn underfall() -> World {
         World::arrive(
             [Class::Champion, Class::Champion],

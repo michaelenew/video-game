@@ -102,7 +102,7 @@ ticks, distance, gain and pan. Solo keeps only events **starting** on that tick,
 their tails up to the end of the take. Find a fresh tick after a re-record. The fixed
 stereo review gain preserves the difference between takes. Join at unity. Remove any old
 travel volume adjustment. Peak before the soft limiter can exceed 1. Measure the encoded
-result too. The offline camera pan approximates the spatial sink and omits the continuous
+result too. The offline camera pan approximates the spatial sink. Opening mixes omit the
 waterfall and dialogue. Live frame batching can change the twelve-start budget.
 
 ## Listening for the crew's choices • 2026-12-30 • e059b1a19
@@ -194,3 +194,22 @@ light rustles beginning at tick 90, the first low warning at 318 and breakout at
 Gravel first sounded at 396, after the reveal. The sweep and slam warnings still read
 through the churn. There were 55 cues, at most three starts per tick, six simultaneous
 voices and no dropped starts. These times describe that player's choices only.
+
+## Player replays
+
+Save a [side or late exchange](creatures/exchange.md#seeing-the-charge-from-the-side).
+Use the region ledger for hunt and story checksums. Run from the root.
+
+```sh
+SOUND_TRACE=1 ./scripts/cargo.sh run --release -p sound --example opening_fx -- replay /tmp/side.wav /tmp/side.replay
+```
+
+Listen from seat zero at the fixed review level. This mode includes the Underfall
+waterfall except during solo checks. Dialogue, camera smoothing, shake and real
+audio device timing are absent. Starts are capped per tick. Voice counts exclude
+the two waterfall loops. The first tick after the recorded start begins at sample
+zero. Keep 735 stereo sample frames per tick at 44.1 kHz. For a 20 fps capture
+starting on tick 1191 of a fresh run, skip 1190 ticks and keep three per picture.
+
+[Hear the animal](look-and-sound/hunt-listening.md) covers the generated warnings,
+moving impacts, frill, footsteps, strike checks and comparisons.

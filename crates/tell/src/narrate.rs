@@ -522,6 +522,7 @@ fn cue_words(p: &sound::Patch, detail: bool) -> Option<String> {
             use sound::foley::Kind;
             let what = match f.kind {
                 Kind::Clash => "steel clashing against a plate",
+                Kind::BiteHide => "a cut biting into hide",
                 Kind::Blow => "a hard knock on the shell",
                 Kind::Catch => "a point biting in",
                 Kind::Wrench => "a plate tearing loose",
