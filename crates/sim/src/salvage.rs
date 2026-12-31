@@ -219,6 +219,11 @@ impl Carry {
         }
     }
 
+    /// The raw dodge button, including frames when mail holds the roll off.
+    pub(crate) fn holding_dodge(&self) -> bool {
+        self.packed & HELD != 0
+    }
+
     /// The armour on.
     pub const fn armour(&self) -> Option<Armour> {
         match self.packed >> ARMOUR_AT & 0b11 {
