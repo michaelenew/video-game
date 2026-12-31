@@ -53,7 +53,9 @@ The first spear press at 3825 precedes the second animal's warning at
 3829. Both dodge directions failed in recovery. Withholding that press
 let the Recruit keep walking and avoid the shot at 3847. Read the
 [warning measurements](places/underfall-exchange.md) before attributing
-a hit to slow reactions. The recordings still need a current camera check.
+a hit to slow reactions. A fresh viewer of the
+revised pair saw the small attacker on the left and the green trail.
+They could not place the early spear hits. Check the [revised thrust](places/underfall-exchange.md#seeing-the-spear-land).
 
 [Practice targets](first-hour/courses.md) at `00de340a1` now rock the
 marked face and keep the stand still. The command sequence and
@@ -63,8 +65,8 @@ took a mark. The earlier observer had described the boards as gnats.
 **Rejected in the client at `04ab5fb5d`.** At 592 and 626 the hunter
 and companion hide the centre of the face from the straight approach.
 The post stays put but a rotation in place leaves the response hidden.
-Use the same replay to judge any change. Check the return before the
-following hit at 665.
+At `854d1cff0` the same camera saw the button swing clear at 622 and
+return by 642. Keep the discovery question open.
 
 The [Blood Mage charge fork](operations/observed.md#checking-incoming-damage)
 at 1279 showed a cost of 50 and impact of 350. Dodging instead preserved

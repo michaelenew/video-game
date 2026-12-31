@@ -6,7 +6,7 @@ particular click or use of it. Best time and medals are kept. BUILT with
 
 ## Seeing a blow that did not count
 
-ON BRANCH `codex/camp-contact`, 2026-12-31. [Fresh visits](../creatures/crossing-review.md#fresh-visits)
+**BUILT**, 2026-12-31. [Fresh visits](../creatures/crossing-review.md#fresh-visits)
 left a wrong move hard to distinguish from a miss. In the existing play
 observer, a hammer at 5.9 m produced a swing. At 1.5 m it added a wooden
 knock but gave no visible reaction in the report. The sword took one of
@@ -25,9 +25,12 @@ The hammer contacted by 616 and was still recovering at 644. A buffered
 cut pressed at 645 counted at 654. The plate returns in 24 ticks. Another
 attack can already be in flight, so [a counted hit](../../../crates/sim/src/targets.rs)
 clears the shake immediately. [Six isolated tests](../../../crates/look/src/targets.rs)
-passed, including the swing clearance estimate and return. Check the
-button at 620–632 and the next break in motion. Reject if the moving
-plate reads as a second target. Native review of the revision remains open.
+passed, including the swing clearance estimate and return. In the native replay
+at `854d1cff0` the left button cleared the companion at 622 and 628,
+roughly 30 pixels right of centre. It returned by 642, before the next
+sword hit. The target was still hard to see before contact. Check whether
+a fresh player reads the movement as a correction or a second target.
+Keep the close groups in that check.
 
 ## Available moves in practice
 

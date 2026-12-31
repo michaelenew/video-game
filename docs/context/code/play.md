@@ -33,7 +33,7 @@ at f457 and `use` tried the Novice's salve at f37095. The Champion tried
 `take leave` at f5411. The Blood Mage only discovered the exit at f36152.
 The [walk and replay check](../../../crates/play/tests/step_up.rs) covers
 the in-reach offer, immediate lesson feedback and return through the fence.
-ON BRANCH `codex/camp-contact`. The yard uses the gnat pack with a target flag.
+**BUILT**. The yard uses the gnat pack with a target flag.
 [The observer](../../../crates/play/src/observe.rs) names the visible board and lit button
 and reports [the face rocking](../first-hour/courses.md#seeing-a-blow-that-did-not-count)
 even when a command outlasts it. A section reset can also shake the boards.
