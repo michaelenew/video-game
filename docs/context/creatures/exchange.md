@@ -1,6 +1,7 @@
 # Repeating the fight
 
 Back to [the first hunt](first-hunt.md#repeating-the-exchange).
+[Three first visits](hunt-review.md) cover practice, approach and retreat.
 The way back to the hunt matters too. Keep a Story test with a real loss.
 
 Run `./scripts/cargo.sh run --release -p hunt --example harrow_exchange`.

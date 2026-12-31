@@ -20,7 +20,7 @@ own checks below pass. A request to see footage does not close either stream.
 
 | Stream | What is in the integration branch | What to check next |
 | --- | --- | --- |
-| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | Check how first-time hunters read the warning and whether ranged players can exploit recovery. |
+| [First hunt](creatures/first-hunt.md) | The generated quarry, its warning, charge, recovery and opening measurements | [First visits](creatures/hunt-review.md) found problems leaving practice and with the herd. Recheck both and try the fight from range. |
 | [Engine](engine.md) | Whole animal bodies at close range, eight live slots and the first pack records | Measure the view cost. Pack records alone do not make a group fight together. |
 | [Underfall](places.md) | Six groups of animals, lone animals and the low pod changes | The west bank heaves twice and splits. Check what a player sees and hears on a normal climb that may miss the second event. |
 | [Progression](first-hour.md) | Summit choice leads to Harrowgate. X at the teacher starts training. Shift+X on the first course returns to camp. | After victory, X by the loose plate and X at the class hunter earn a notch. Test discovery and reload at each stage. |
