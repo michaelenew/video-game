@@ -63,3 +63,33 @@ original review at `8f11cdc82`. Test the result with audio too, using
   late step. Reserve that silhouette for the club. Keep the frill
   down through the last profitable cut. The [pose check](../../../crates/view/tests/first_hunt_spent.rs)
   includes the seventh frame from the end of the opening.
+
+## Comparing the joined simulation at a330db575
+
+The [exchange rig](exchange.md#comparing-approaches) used the same five
+jobs, seed 1, at the saddle and eight metres either way. Direct rushes
+fell in all 15 attempts. At the earlier comparison nine could win by
+running straight in. The deliberate pilot won 15, and the counter policy
+that waits for an opening also won 15. The pilot with dodge disabled
+still won 11. A hunter can move out of line without rolling. The learning
+script fell 15 times and the three ranged pillar retreats all failed.
+These are repeatable decisions from one controller and three approaches.
+They expose dominant tactics but cannot estimate first-time difficulty.
+
+The paired Champion replays are unchanged from the a240da5e0 client
+capture. The early step avoided the horns and earned 44 damage across
+three cuts. Late movement cost 350 health and two of those hits. In
+the muted reread the observer could see both shoves, the buckling
+hunter and the return to stance. In the late step the hoof can still
+blend with the chest as it rises. Inspect both sides of a new coat.
+
+Keep the [floor comparison](../places/underfall-exchange.md) with this
+one. Clearing the spitter changes the den fight and can buy passage
+without taking the guard on. The ford has a straightforward sidestep.
+Check fast lunges in motion. Their speed leaves most of the decision
+in the warning.
+
+In a Story retry the Blood Mage finished 2.3 metres above the plate
+but just 1.6 metres away horizontally. Waiting did not bring the prompt
+up. The [journey](../../../crates/tell/src/journey.rs) now walks down
+to it. The same Take radius and height check apply to all five jobs.
