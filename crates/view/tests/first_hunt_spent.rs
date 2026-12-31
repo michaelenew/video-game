@@ -56,7 +56,9 @@ fn only_the_full_damage_window_drops_the_frill() {
     };
     let (mut rests, mut deep, mut up, mut guarded_pause) = (0, 0, 0, 0);
     let kit = world::moves_of(FIRST_HUNT).0;
-    for _ in 0..3000 {
+    // Include the second approach. A retreat can take the animal
+    // away from this fixed mark between the first two exchanges.
+    for _ in 0..6000 {
         w.players[0].health = 1000;
         w.players[0].pos = at(&w);
         w.advance([Input::default()]);
@@ -92,7 +94,9 @@ fn only_the_full_damage_window_drops_the_frill() {
         }
         rests += 1;
     }
-    println!("{rests} frames of recovery, {deep} slack, {up} with the head back up");
+    println!(
+        "{rests} frames of recovery, {deep} slack, {up} with the head back up, {guarded_pause} guarded"
+    );
     assert!(rests > 400 && deep > 200 && up > 0 && guarded_pause > 400);
 }
 
