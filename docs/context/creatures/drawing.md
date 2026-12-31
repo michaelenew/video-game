@@ -67,10 +67,13 @@ Read `world::boxes` and skin by all four weights, as in
 [the contact test](../../../crates/game/src/bredskin/contact.rs).
 The diagnostic used approximate lighting, with no eye meshes or ground.
 
-- At tick 60 the brow horn pointed about 40° up while the skull still
-  pointed 11° down. Near the end of recovery the horn pointed 25° down.
-  Check the contrast between run and recovery, including the moment the
-  horn passes the hunter. Lighting cannot correct an attachment angle.
+- The brow horn pointed 40° up through the run while the skull pointed
+  11° down. Skipping head levelling left the same run and raised the horn
+  to 41° even at rest. The skin now carries both full-length spikes with
+  the skull, raised 6° at their roots relative to the baked pose. Only
+  `horn` on a frilled head gets this treatment. It is decoration in
+  [strike](../../../crates/sim/src/breed/strike.rs). The striking `horns`
+  on other animals and the first hunt's striking muzzle keep their boxes.
 - A pawing shin twisted thin as it passed vertical. `build::frame`
   changes which side faces out on a vertical leg. For a box either sign
   works, but the skin averages with neighbouring joints. The leg skin now
@@ -78,6 +81,17 @@ The diagnostic used approximate lighting, with no eye meshes or ground.
   [The pose check](../../../crates/view/src/bred.rs) follows the shins through
   a charge and verifies the boxes still occupy the same volume. Compare
   the width above the foot on either side of vertical in the client.
+
+In the new charge at the move's listed reach the first horn rose 12°
+above level, then pointed down 22° at recovery tick 204 (ticks from
+move start). On the finest grid, vertices bound over half to either horn
+cleared the flat floor by at least 43 cm throughout recovery. To check
+the pass, step a standing capsule in from ahead in 1 cm increments
+on each live frame. Sample lateral offsets from −1.2 to 0.8 m every
+20 cm. On centre the muzzle reached it first. At a graze the nearest
+horn vertex entered the capsule by up to 8 cm before muzzle or limb
+contact, within the contact test's 12 cm allowance. This samples
+standing hunters on level ground only.
 
 The [runtime](../../../crates/game/src/bredskin.rs) and the contact test
 both align the legs before constructing skin joints. For a wider check,

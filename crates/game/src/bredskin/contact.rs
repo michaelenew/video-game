@@ -7,7 +7,7 @@ use sim::breed::{
     world,
 };
 use sim::{Class, Fx, Input, V3, World};
-use view::{arms, bred::Frame, math, skeleton};
+use view::{arms, math, skeleton};
 
 fn v(p: V3) -> [f32; 3] {
     [
@@ -61,12 +61,9 @@ fn distance(file: &BredFile, w: &World, slot: usize, from: [f32; 3], to: [f32; 3
 }
 
 fn skin(file: &BredFile, boxes: &[world::PartBox], mut visit: impl FnMut(usize, [f32; 3])) {
-    let mut boxes = boxes.to_vec();
-    view::bred::align_legs(&mut boxes, &file.rest);
-    let joints: Vec<_> = boxes
-        .iter()
+    let joints: Vec<_> = view::bred::skin_frames(boxes, &file.rest)
         .zip(&file.rest)
-        .map(|(b, r)| Frame::of(b).unwrap_or(*r).joint(r))
+        .map(|(f, r)| f.unwrap_or(*r).joint(r))
         .collect();
     let g = &file.grids[0];
     for (i, &p) in g.at.iter().enumerate() {

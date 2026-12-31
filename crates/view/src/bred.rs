@@ -176,29 +176,64 @@ pub fn grid(was: usize, d: f32, length: f32) -> usize {
     g
 }
 
-/// At a vertical stride the builder's world-up reference swaps sides.
-/// Reversing two of a box's axes preserves its volume, but twists the
-/// skin around the shin at full stride. Keep the lateral axis of planar
-/// legs on the side it occupied at rest, relative to the moving torso.
-pub fn align_legs(boxes: &mut [PartBox], rest: &[Frame]) {
-    let Some((body, root)) = boxes.iter().zip(rest).find(|(b, _)| b.name == "haunch") else {
-        return;
+/// The frames for the grown skin. Keep the stride continuous and the
+/// ornamental brow fixed to the skull. Use the same frames when comparing
+/// a drawn vertex with the simulation's contact boxes.
+pub fn skin_frames<'a>(
+    boxes: &'a [PartBox],
+    rest: &'a [Frame],
+) -> impl Iterator<Item = Option<Frame>> + 'a {
+    let named = |name| boxes.iter().zip(rest).find(|(b, _)| b.name == name);
+    let side = named("haunch").map(|(b, r)| (f(b.axes[1]), r.turn[2]));
+    let head = named("frill")
+        .and_then(|_| named("head"))
+        .and_then(|(b, r)| Some((Frame::of(b)?, r)));
+    boxes.iter().enumerate().map(move |(i, b)| {
+        let bind = rest.get(i)?;
+        // Singular "horn" is dressing. The striking "horns" always keeps
+        // its simulated frame, just like the skull and muzzle.
+        if b.name == "horn"
+            && let Some((now, was)) = head
+        {
+            return Some(brow(bind, was, now));
+        }
+        let mut frame = Frame::of(b)?;
+        // At vertical the builder's world-up reference swaps sides. A
+        // pair of reversed axes describes the same box, but neighbouring
+        // skin weights twist the shin thin. Only correct planar legs.
+        if let Some((side, root)) = side
+            && matches!(
+                b.name.split_once('.'),
+                Some(("fore" | "hind" | "midfore" | "midhind", _))
+            )
+            && dot(root, bind.turn[2]) * dot(side, f(b.axes[1])) < -0.99
+        {
+            frame.turn[1] = frame.turn[1].map(|x| -x);
+            frame.turn[2] = frame.turn[2].map(|x| -x);
+        }
+        Some(frame)
+    })
+}
+
+/// A collared animal's brow follows the skull, including its exhausted
+/// nod. Turning each spike up six degrees at the root lets the point
+/// skim over a standing hunter when the muzzle strikes.
+fn brow(horn: &Frame, was: &Frame, now: Frame) -> Frame {
+    let carry = |v| {
+        let local = was.turn.map(|axis| dot(axis, v));
+        std::array::from_fn(|i| dot(local, now.turn.map(|axis| axis[i])))
     };
-    let side = body.axes[1];
-    for (b, bind) in boxes.iter_mut().zip(rest) {
-        if !matches!(
-            b.name.split_once('.'),
-            Some(("fore" | "hind" | "midfore" | "midhind", _))
-        ) {
-            continue;
-        }
-        let at_rest = dot(root.turn[2], bind.turn[2]);
-        let now = dot(f(side), f(b.axes[1]));
-        // A splayed leg can actually turn away from the body.
-        if at_rest * now < -0.99 {
-            b.axes[1] = sim::V3::ZERO.sub(b.axes[1]);
-            b.axes[2] = sim::V3::ZERO.sub(b.axes[2]);
-        }
+    let (along, up, across) = (horn.turn[0], horn.turn[1], horn.turn[2]);
+    let (s, c) = 6_f32.to_radians().sin_cos();
+    let raised = std::array::from_fn(|i| along[i] * c + up[i] * s);
+    let top = std::array::from_fn(|i| up[i] * c - along[i] * s);
+    let offset = carry(std::array::from_fn(|i| {
+        horn.at[i] - was.at[i] + horn.half[0] * (raised[i] - along[i])
+    }));
+    Frame {
+        at: std::array::from_fn(|i| now.at[i] + offset[i]),
+        turn: [raised, top, across].map(carry),
+        half: horn.half,
     }
 }
 
@@ -213,7 +248,7 @@ mod tests {
     };
 
     #[test]
-    fn the_charging_legs_keep_their_outside_through_vertical() {
+    fn through_a_charge_legs_keep_their_outside_and_horns_follow_the_skull() {
         let mut boxes = [PartBox {
             centre: V3::ZERO,
             axes: [V3::ZERO; 3],
@@ -238,27 +273,43 @@ mod tests {
         for tick in 0..spec.startup + spec.active + spec.recovery {
             l.act_a = tick as i16;
             let n = world::boxes(&l, 0, V3::ZERO, &mut boxes);
-            let raw = boxes;
-            align_legs(&mut boxes[..n], &rest);
-            for ((part, bind), original) in boxes[..n].iter().zip(&rest).zip(&raw) {
-                assert_eq!(part.centre, original.centre);
-                assert_eq!(part.half, original.half);
-                assert_eq!(part.axes[0], original.axes[0]);
+            let posed: Vec<_> = skin_frames(&boxes[..n], &rest)
+                .map(Option::unwrap)
+                .collect();
+            let head = boxes[..n].iter().position(|b| b.name == "head").unwrap();
+            let mut horns = 0;
+            for ((part, bind), frame) in boxes[..n].iter().zip(&rest).zip(&posed) {
+                let original = Frame::of(part).unwrap();
+                assert_eq!(frame.half, original.half);
+                if part.name == "horn" {
+                    horns += 1;
+                    let root =
+                        |f: &Frame| std::array::from_fn(|i| f.at[i] - f.half[0] * f.turn[0][i]);
+                    let a = rest[head].inverse_point(root(bind));
+                    let b = posed[head].inverse_point(root(frame));
+                    assert!((0..3).all(|i| (a[i] - b[i]).abs() < 1e-4));
+                    if (spec.startup..spec.startup + spec.active).contains(&tick) {
+                        assert!((0.15..0.3).contains(&frame.turn[0][1]));
+                    }
+                    continue;
+                }
+                assert_eq!(frame.at, original.at);
+                assert_eq!(frame.turn[0], original.turn[0]);
                 for axis in [1, 2] {
                     assert!(
-                        part.axes[axis] == original.axes[axis]
-                            || part.axes[axis] == V3::ZERO.sub(original.axes[axis])
+                        frame.turn[axis] == original.turn[axis]
+                            || frame.turn[axis] == original.turn[axis].map(|x| -x)
                     );
                 }
                 if part.name.ends_with(".lower") {
-                    let now = Frame::of(part).unwrap();
                     assert!(
-                        dot(bind.turn[2], now.turn[2]) > 0.9,
+                        dot(bind.turn[2], frame.turn[2]) > 0.9,
                         "{} twisted on tick {tick}",
                         part.name
                     );
                 }
             }
+            assert_eq!(horns, 2);
         }
     }
 }

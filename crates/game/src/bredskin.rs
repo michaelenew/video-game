@@ -735,11 +735,10 @@ pub(crate) fn place(
                 // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
                 crate::flash::swell_gland(w, l, &mut boxes[..n]);
-                view::bred::align_legs(&mut boxes[..n], &kind.rest);
-                for (i, b) in boxes[..n].iter().enumerate() {
-                    let rest = kind.rest.get(i);
-                    let joint = Frame::of(b)
-                        .zip(rest)
+                let frames = view::bred::skin_frames(&boxes[..n], &kind.rest);
+                for (i, frame) in frames.enumerate() {
+                    let joint = frame
+                        .zip(kind.rest.get(i))
                         .map_or(Joint::HIDDEN, |(f, r)| f.joint(r));
                     if let Ok(mut t) = transforms.get_mut(herd.joints[own][i]) {
                         *t = transform_of(&joint);
@@ -1436,11 +1435,9 @@ mod tests {
                 if n != file.rest.len() {
                     continue;
                 }
-                view::bred::align_legs(&mut boxes[..n], &file.rest);
-                let joints: Vec<Joint> = boxes[..n]
-                    .iter()
+                let joints: Vec<Joint> = view::bred::skin_frames(&boxes[..n], &file.rest)
                     .zip(&file.rest)
-                    .map(|(b, r)| Frame::of(b).unwrap_or(*r).joint(r))
+                    .map(|(f, r)| f.unwrap_or(*r).joint(r))
                     .collect();
                 let drawn: Vec<Vec3> = (0..g.at.len())
                     .map(|v| {
@@ -1500,11 +1497,9 @@ mod tests {
                     ));
                     continue;
                 }
-                view::bred::align_legs(&mut boxes[..n], &file.rest);
-                let now: Vec<Frame> = boxes[..n]
-                    .iter()
+                let now: Vec<Frame> = view::bred::skin_frames(&boxes[..n], &file.rest)
                     .zip(&file.rest)
-                    .map(|(b, r)| Frame::of(b).unwrap_or(*r))
+                    .map(|(f, r)| f.unwrap_or(*r))
                     .collect();
                 let joints: Vec<Joint> = now
                     .iter()
