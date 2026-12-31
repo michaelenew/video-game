@@ -34,3 +34,13 @@ player camera. Only a player can judge how engaging the fight is.
 Watch the small hits in particular. A large number of ticks may obscure
 the value of a single input. Judge advancement in a live view as well as
 over an equal timed exchange.
+
+### Watching the lane
+
+The first charge commits past a nearby hunter. Its floor warning points to
+the final driven pose, which can be short of the move's nominal range.
+The near end must follow the body's acceleration. If the far end slides
+back toward the quarry, a player at the tip sees safety while the horns
+still advance. [The lane test](../../../crates/sim/tests/charge_lane.rs)
+checks every active frame against the posed body. In motion also check that
+the warning survives the slope and the dust and clears when the head stops.

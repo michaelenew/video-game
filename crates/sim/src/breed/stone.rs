@@ -280,6 +280,15 @@ fn lane(
     from: V3,
     place: &dyn Place,
 ) -> (V3, Fx, V3) {
+    let ahead = if m.aim_at > Fx::ZERO {
+        m.aim_at.min(spec.reach)
+    } else {
+        spec.reach
+    };
+    path(a, m, from, place, ahead)
+}
+
+fn path(a: &Actor, m: &strike::Motion, from: V3, place: &dyn Place, ahead: Fx) -> (V3, Fx, V3) {
     let dir = dir_of(
         a.surface,
         a.facing,
@@ -287,11 +296,6 @@ fn lane(
         m.struck.yaw,
     );
     let dir = V3::new(dir.x, Fx::ZERO, dir.z).normalized();
-    let ahead = if m.aim_at > Fx::ZERO {
-        m.aim_at.min(spec.reach)
-    } else {
-        spec.reach
-    };
     let high = V3::new(from.x, a.at.y.add(Fx::ONE), from.z);
     let room = place.room(high, dir, ahead).max(Fx::ZERO);
     (dir, room, from.add(dir.scale(room)))
@@ -316,14 +320,25 @@ fn charge_cue(a: &Actor, place: &dyn Place) -> Option<Cue> {
     }
     let p = proportions(&a.genome);
     let from = at_front(a, &m, p.front, Fx::ZERO);
-    let (dir, length, _) = lane(a, &spec, &m, from, place);
+    // A charge passes the point where the hunter stood. A thrown stone
+    // stops there. Keep the far end fixed and let the *body* consume the
+    // lane as it accelerates, or it appears to retreat under a pursuer.
+    let (dir, length, _) = path(a, &m, from, place, m.struck.surge);
     let live = frame >= spec.startup;
-    let (progress, length) = if live {
-        let gone = Fx::ratio(frame - spec.startup, spec.active.max(1));
-        (Fx::ONE, length.mul(Fx::ONE.sub(gone)))
+    let progress = Fx::ratio(frame, spec.startup.max(1)).min(Fx::ONE);
+    let gone = if live {
+        strike::drive_at(&a.genome, &m, &spec, frame)
+            .surge
+            .max(Fx::ZERO)
     } else {
-        (Fx::ratio(frame, spec.startup.max(1)), length)
+        Fx::ZERO
     };
+    if gone >= length {
+        // A zero-length line would read as a disc on the floor.
+        return None;
+    }
+    let from = from.add(dir.scale(gone));
+    let length = length.sub(gone);
     Some(Cue {
         attack: Attack::Crack,
         frame,
