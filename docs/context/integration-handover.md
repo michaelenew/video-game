@@ -9,7 +9,9 @@ The branch contains main through `8006e3d32`. Fetch both before resuming.
 
 ## Combat review
 
-Review baseline `427433e1b` includes the last clearance and den changes.
+Review baseline `427433e1b` ran 470 test programs. The required suite
+had 4,351 passes, two failures and 67 ignored tests. All three separate
+timing checks passed. Both failures and follow-up checks are below.
 Format, context links, the single-build check, workspace lint and browser
 type-check passed on that baseline. Complete tests, timing, native review
 and browser play are separate checks. Subsequent work on the branch adds
@@ -25,7 +27,9 @@ all 66 clear starts. A forced placement with its leg already inside
 the southern rock still wedged. See [the return](places/underfall-exchange.md).
 The crowded-home frame budget also missed at `427433e1b`. With the
 Blood Mage at home 26, the 99th percentile reached 388,628 ns against
-347,222 ns. Recheck in isolation. Keep the original threshold.
+347,222 ns. Two isolated attempts passed at 224,644 and 320,166 ns.
+[Required frame checks](operations.md) now run after the parallel tests.
+Keep both limits blocking. Measure on the integrated branch before release.
 
 - In the earlier den pair recording the spitter was briefly visible near
   the wheel. The guard hid part of the green strand. During the turn the
