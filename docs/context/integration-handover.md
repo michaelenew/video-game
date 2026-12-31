@@ -19,7 +19,13 @@ The full baseline run found a failure in `no_pops`. All eight walks
 passed, but the guard stayed 8.83 m from home after a minute in view.
 Check the dry den approach and return together. Dropping both nearby
 cairns freed the guard but failed the climbing stop coverage check.
-Repeat checks on the integrated revision before release.
+At `e69ae0a45` one cairn moved out of the generated set. All remaining
+13 stayed in place. All 26 walkers settled. The guard came home from
+all 66 clear starts. A forced placement with its leg already inside
+the southern rock still wedged. See [the return](places/underfall-exchange.md).
+The crowded-home frame budget also missed at `427433e1b`. With the
+Blood Mage at home 26, the 99th percentile reached 388,628 ns against
+347,222 ns. Recheck in isolation. Keep the original threshold.
 
 - In the earlier den pair recording the spitter was briefly visible near
   the wheel. The guard hid part of the green strand. During the turn the
@@ -32,7 +38,7 @@ Repeat checks on the integrated revision before release.
   Check whether fresh players hear a second animal in time to react.
 ### What held in the combined simulation
 
-At `427433e1b` all seven [crossing runs](places/underfall-exchange.md) and
+Before the return fix, at `427433e1b` all seven [crossing runs](places/underfall-exchange.md) and
 three [Harrowgate exchanges](creatures/exchange.md) reproduced the inputs
 and fight logs from `1584de542`. The two den mixes also matched byte for
 byte before the change to the spitter's voice. These comparisons used
@@ -169,15 +175,7 @@ building native and browser releases. Record the exact SHA for evidence.
    in the actual player camera. Check the character’s weapon at the wreck.
 2. Run the story route for all jobs with and without training represented,
    then the three approach lines and [floor pairs](places/underfall-exchange.md).
-   Example commands from the repository root follow.
-
-```sh
-./scripts/cargo.sh run --release -p game --bin game -- --harrowgate --p1 reaver
-./scripts/cargo.sh run --release -p tell --bin tell -- journey shadowreaver --skip-lesson
-./scripts/cargo.sh run --release -p hunt --example harrow_exchange -- --offset 8
-./scripts/cargo.sh run --release -p hunt --example underfall_exchange -- 7 step den.replay
-```
-
+   See [the encounter commands](creatures/exchange.md).
 3. Run unbriefed visits with [different affinities](operations/affinities.md).
    Preserve evidence from the first attempt, including what the player
    missed. Repeat the [quality review](intent/quality-evidence.md) on
@@ -202,10 +200,12 @@ Earlier failures at `23a8d6a56` and the changes to check again follow.
 | World and view | Keep the 1 KiB pool cap. Eight Reaver tallies bring the total to 1,008 B. Check the two Shelf paths, slide inputs, trunk falls, bark distance and swarm budget. Review root, mouth and waterline continuity from the game camera. |
 | Latest changes | Recheck all tuneable values and the bake after `9d9d9fbbb`, the den after `78d264afe` and body clearance after `efcbdb30f`. No clean full run or browser sign-off covers these changes yet. |
 
-The partial `underfall_water` rerun at `9813d5c72` cleared 736 swims
-from beside the ways. The grid found zero stranded cells among 86,206.
-The physical pilot sweep was stopped for handover. Rerun the full file
-on the combined revision before treating every route as passable.
+An independent run on the `e69ae0a45` simulation passed all 16 active
+checks in `no_pops`, `in_the_rock` and `underfall_water`. Three reports
+were ignored. All 736 near-road swims passed. No stranded cells among
+86,206. The physical pilot got home on all 689 swims, 359 under cover.
+It routed around six impassable steps onto stones. This covers return
+paths. Individual stone edges can still block a direct climb.
 
 Push each coherent fix and merge it into the working branch after review.
 Update this record as evidence changes. Keep PR 268 open until a clean
