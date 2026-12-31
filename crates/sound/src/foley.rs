@@ -328,23 +328,40 @@ impl Foley {
                 }
             }
             Intake { .. } => {
-                // The lips narrow as the bead fills. Draw the air up out
-                // of the guard's register, with small pockets of fluid
-                // breaking irregularly right from the first pull.
-                let mut lips = Resonator::new(1150., 4.);
+                // The lips narrow as the bead fills. Draw the air up
+                // out of the guard's register. Cluster little bubbles
+                // around a different catch in each breath.
+                let catch = 0.22 + 0.53 * b.unit();
+                let depth = 0.22 + 0.64 * b.unit();
+                let high = 740. + 1100. * b.unit();
+                let open = 1150. + 530. * b.unit();
+                let attack = 0.035 + 0.15 * b.unit();
+                let weight = 0.52 + 0.91 * b.unit();
+                let mut lips = Resonator::new(920., 4.);
+                let mut throat = Resonator::new(610. * tone, 3.);
+                let mut pressure = LowPass::new(45.);
                 let n = b.mix.len() as f32;
                 for (i, x) in b.mix.iter_mut().enumerate() {
                     let u = i as f32 / n;
+                    let pinch = (1. - 5. * (u - catch).abs()).max(0.);
+                    let flow = 1. - depth * pinch * pinch;
                     if i % 32 == 0 {
-                        lips.set((920. + 2050. * u) * tone, 4.);
+                        let hz = open + high * (u * flow);
+                        lips.set(hz * tone, 2.3 + flow);
                     }
-                    *x = lips.tick(b.noise.sample()) * rise(u, 0.13) * (2.1 - u);
+                    let breath = b.noise.sample();
+                    let surge = (1. + 13. * pressure.tick(b.rng.sample())).clamp(0.08, 1.92);
+                    *x = (lips.tick(breath) + weight * throat.tick(breath))
+                        * rise(u, attack)
+                        * (1.5 - u * weight * 0.76)
+                        * flow
+                        * surge;
                 }
-                for i in 0..11 {
-                    let u = (i as f32 + b.unit()) / 12.;
-                    let at = u * length;
-                    let hz = (380. + 370. * u + 820. * b.unit()) * tone;
-                    b.burst(at, [hz, 2.8 * hz], 0.001, 0.006, 0.29);
+                let drops = 7 + (8. * b.unit()) as usize;
+                for _ in 0..drops {
+                    let at = length * (0.53 * b.unit() + 0.47 * catch);
+                    let hz = (530. + 1120. * b.unit()) * tone;
+                    b.burst(at, [hz, 2.8 * hz], 0.001, 0.004, 0.28);
                     let mut air = crate::synth::Sine::default();
                     for (j, x) in b
                         .mix
@@ -354,10 +371,10 @@ impl Foley {
                         .enumerate()
                     {
                         let t = j as f32 / RATE as f32;
-                        *x += air.tick(hz * (1. + 50. * t)) * crate::synth::decay(t, 0.004) * 0.43;
+                        *x += air.tick(hz * (1. + 43. * t)) * crate::synth::decay(t, 0.005) * 0.57;
                     }
                 }
-                0.214 + 0.075 * load
+                0.233 + 0.075 * load
             }
             Spurt { .. } => {
                 // The seal breaks in a single soft pop. Spray disperses

@@ -58,10 +58,10 @@ shake. Compare the revised lower hoof contacts and irregular loose plates.
 
 **ON BRANCH `codex/den-sound`.** In the [den comparison](../places/underfall-exchange.md#whose-hit-was-it)
 a player watching the guard needs to hear a second mouth. The ordinary short
-snarl and air shared the guard's low rasp. A trial with prominent bubbles
-sounded sharp in isolation. Keep the breath prominent as the lips narrow
-and the pop soft enough to hear a separate hit. These are original filtered
-noise and short oscillations in [foley](../../../crates/sound/src/foley.rs).
+snarl and rush of air blended into spear hits and the guard's creaks.
+[Original synthesis](../../../crates/sound/src/foley.rs) narrows the breath
+through the lips and breaks it up with short, rising bubbles. Keep the pop
+soft enough to hear a separate hit.
 
 - For generated `Spit` moves, [animal](../../../crates/sound/src/cue.rs) begins
   one wet intake at the jaw on the first tick. The voice can finish after
@@ -73,5 +73,24 @@ noise and short oscillations in [foley](../../../crates/sound/src/foley.rs).
   `wet_cues_describe_the_sound_without_naming_an_attacker` in play. Compare
   [replays](../sound.md#player-replays) of `7 step` and `7 clear` at speed.
   Listen for the wet draw during the guard's approach and for its absence
-  after the small animal dies. In-context listening and player recognition
-  remain open.
+  after the small animal dies.
+
+### Den listening comparison, 2026-12-31
+
+On the same `7 step` replay as `427433e1b`, seven successive draws in
+`133a172a2` sounded like repeated zaps. The revised breath catches at
+different points and the bubbles cluster around that catch. Compare
+63.45–69.75 seconds at the fixed review level. The draw still cut through
+the guard's creaks in mono. In stereo its source moved from the left
+towards the right as the hunter turned. The pop can blend with a hit.
+
+- At 3829 the draw began on the left, followed by a pop at 3844 and a
+  hit at 3847. At 4085 the draw was near centre. The pounce at 4215 kept
+  its snarl. Only the ten draws and launches changed across the full tape.
+- In `7 clear` only two draws and launches changed. The last pop at 3674
+  preceded the kill. No wet sounds carried into the guard encounter.
+  Both replay checksums matched. The offline mix peaked at nine starts per
+  tick and eleven voices, with zero drops. Output peaks stayed at 0.861
+  and 0.867 respectively.
+- Real speaker placement, device timing and whether a new player turns
+  towards that second animal still need live play.
