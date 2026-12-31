@@ -44,3 +44,18 @@ back toward the quarry, a player at the tip sees safety while the horns
 still advance. [The lane test](../../../crates/sim/tests/charge_lane.rs)
 checks every active frame against the posed body. In motion also check that
 the warning survives the slope and the dust and clears when the head stops.
+
+## Seeing the charge from the side
+
+Use the example above with `-- Champion side 1 /tmp/side.replay`. Compare
+`-- Champion late 1 /tmp/late.replay` in the same build. These two short
+takes start at the ordinary camp pitch and use fixed keyboard sequences
+after the saddle. The first steps aside during the warning. The second
+continues forward for another 79 frames. Each then turns in for the
+same three cuts. They stop after the answer. Neither counts as a full
+fight. Changing the approach road can require rewalking this sequence.
+
+In the native game use `--replay /tmp/side.replay`. Check the paw lifting,
+the space between horns and hunter on the pass, and the frill falling as
+the animal skids. Compare the first contact and health loss in the late
+take. Look also for a hunter or foreground grass obscuring the warning.

@@ -20,7 +20,7 @@ fn step(w: &mut World, tape: &mut Tape, books: &mut regions::Ledger, hand: Input
     books.confirm_through(w.frame, w);
 }
 
-fn crest(class: Class) -> (World, Tape, regions::Ledger) {
+fn crest(class: Class, pitch: i16) -> (World, Tape, regions::Ledger) {
     // Stage the summit grant only. Take the ordinary road and walk into
     // contact. The quarry is free to forage, turn and charge at will.
     let start = hunt::bred::harrowgate(class).expect("camp arrival");
@@ -37,7 +37,7 @@ fn crest(class: Class) -> (World, Tape, regions::Ledger) {
             }
             assert!(w.frame - start < 2400, "blocked before {goal:?}");
             let yaw = sim::math::atan2_turns(to.z, to.x).raw() as u16;
-            let input = Input::looking_at(Input::W, yaw, 0);
+            let input = Input::looking_at(Input::W, yaw, pitch);
             step(&mut w, &mut tape, &mut books, input);
         }
     }
@@ -91,8 +91,34 @@ fn kite(w: &World, slot: usize, tick: u32) -> Input {
     Input::looking_at(bits, aim, pitch)
 }
 
+// Fixed keyboard inputs from the crest for comparing the same pass in
+// motion. Change only the approach. A capped camera turn follows the animal
+// to the side. Both takes walk back in and try the same three cuts.
+fn flank(w: &World, slot: usize, tick: u32, late: bool, yaw: &mut u16) -> Input {
+    if tick > 203 {
+        let d = world::stands(&w.bred.live[slot]).sub(w.players[0].pos);
+        let direct = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+        let delta = direct.wrapping_sub(*yaw) as i16;
+        *yaw = yaw.wrapping_add_signed(delta.clamp(-375, 375));
+    }
+    let pitch = -1565 - (tick.saturating_sub(262) * 42).min(1585) as i16;
+    let keys = match tick {
+        0..=202 => Input::W,
+        203..=281 if late => Input::W,
+        282..=314 if late => Input::D,
+        203..=247 => Input::D,
+        248..=276 | 315..=333 => Input::W,
+        334..=336 | 359..=361 | 383..=385 => Input::LEFT,
+        _ => 0,
+    };
+    Input::looking_at(keys, *yaw, pitch)
+}
+
 fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>) {
-    let (mut w, mut tape, mut books) = crest(class);
+    let film = matches!(mode, "side" | "late");
+    let mut yaw = 33800;
+    let frames = if film { 550 } else { 5400 };
+    let (mut w, mut tape, mut books) = crest(class, if film { -1565 } else { 0 });
     let mut plan = BredPlan::new(0, FIRST_HUNT, seed);
     plan.counter = mode == "counter";
     if mode == "learning" {
@@ -112,11 +138,13 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
     let mut interrupted = 0;
     let mut closest = (Fx::from_int(100), 0);
 
-    for i in 0..5400 {
+    for i in 0..frames {
         let p = w.players[0];
         assert_eq!(w.bred.slot_of(FIRST_HUNT), Some(slot));
         let before = w.bred.live[slot];
-        let mut hand = if mode == "rush" {
+        let mut hand = if film {
+            flank(&w, slot, i, mode == "late", &mut yaw)
+        } else if mode == "rush" {
             rush(&w, slot, i)
         } else if mode == "kite" {
             kite(&w, slot, i)
@@ -206,11 +234,13 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
             );
         }
         let won = w.first_hunt_won();
-        if fell || won || i == 5399 {
+        if fell || won || i + 1 == frames {
             let outcome = if fell {
                 "fell"
             } else if won {
                 "won"
+            } else if film {
+                "sampled"
             } else {
                 "stalled"
             };
@@ -247,7 +277,12 @@ fn main() {
         {
             continue;
         }
-        for mode in ["pilot", "counter", "no-dodge", "rush", "learning", "kite"] {
+        for mode in [
+            "pilot", "counter", "no-dodge", "rush", "learning", "kite", "side", "late",
+        ] {
+            if matches!(mode, "side" | "late") && (c != Class::Champion || args.get(1).is_none()) {
+                continue;
+            }
             if mode == "kite" && c != Class::Elementalist {
                 continue;
             }
@@ -266,6 +301,6 @@ fn main() {
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [CLASS [pilot|counter|no-dodge|rush|learning|kite [SEED [TAPE]]]]"
+        "usage: harrow_exchange [CLASS [pilot|counter|no-dodge|rush|learning|kite|side|late [SEED [TAPE]]]]"
     );
 }
