@@ -226,7 +226,11 @@ fn sound_word(name: &str) -> Option<String> {
         "flesh" | "hide" | "plate" | "shield" => "a blow landing".into(),
         "rumble" => "a rumble".into(),
         "crackle" => "crackling".into(),
-        "wet" => "a wet sound".into(),
+        "wet" => match w.next() {
+            Some("intake") => "a wet intake of breath".into(),
+            Some("pop") => "a wet pop".into(),
+            _ => "a wet sound".into(),
+        },
         m @ ("stone" | "rock" | "earth" | "grass" | "sand" | "snow" | "ash" | "peat" | "water"
         | "wood") => format!("a knock on {m}"),
         _ => "a sound".into(),
@@ -1043,6 +1047,22 @@ fn fx(v: f32) -> Fx {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wet_cues_describe_the_sound_without_naming_an_attacker() {
+        use sound::foley::{Foley, Kind};
+        let heard = |kind| {
+            let patch = sound::Patch::Foley(Foley {
+                kind,
+                seed: 1,
+                load: 0.25,
+            });
+            sound_word(&patch.name()).unwrap()
+        };
+        assert_eq!(heard(Kind::Intake { ticks: 15 }), "a wet intake of breath");
+        assert_eq!(heard(Kind::Spurt { ticks: 5 }), "a wet pop");
+        assert_eq!(sound_word("wet w0.5").as_deref(), Some("a wet sound"));
+    }
 
     /// On the wake spot facing the fall, the Brackenmaw put where the test
     /// says (map metres) or left where it wakes, 90 m ahead.

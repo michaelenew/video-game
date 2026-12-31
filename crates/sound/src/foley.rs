@@ -28,6 +28,12 @@ pub enum Kind {
         motion: Motion,
         ticks: u16,
     },
+    Intake {
+        ticks: u16,
+    },
+    Spurt {
+        ticks: u16,
+    },
     Exhale {
         ticks: u16,
     },
@@ -202,6 +208,8 @@ impl Foley {
         let length = match self.kind {
             Gather { ticks, .. }
             | Release { ticks, .. }
+            | Intake { ticks }
+            | Spurt { ticks }
             | Exhale { ticks }
             | Load { ticks, .. }
             | RearBear { ticks, .. } => frames(ticks),
@@ -318,6 +326,70 @@ impl Foley {
                     Motion::Rattle => 0.14,
                     _ => 0.125 + 0.15 * load,
                 }
+            }
+            Intake { .. } => {
+                // The lips narrow as the bead fills. Draw the air up
+                // out of the guard's register. Cluster little bubbles
+                // around a different catch in each breath.
+                let catch = 0.22 + 0.53 * b.unit();
+                let depth = 0.22 + 0.64 * b.unit();
+                let high = 740. + 1100. * b.unit();
+                let open = 1150. + 530. * b.unit();
+                let attack = 0.035 + 0.15 * b.unit();
+                let weight = 0.52 + 0.91 * b.unit();
+                let mut lips = Resonator::new(920., 4.);
+                let mut throat = Resonator::new(610. * tone, 3.);
+                let mut pressure = LowPass::new(45.);
+                let n = b.mix.len() as f32;
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let u = i as f32 / n;
+                    let pinch = (1. - 5. * (u - catch).abs()).max(0.);
+                    let flow = 1. - depth * pinch * pinch;
+                    if i % 32 == 0 {
+                        let hz = open + high * (u * flow);
+                        lips.set(hz * tone, 2.3 + flow);
+                    }
+                    let breath = b.noise.sample();
+                    let surge = (1. + 13. * pressure.tick(b.rng.sample())).clamp(0.08, 1.92);
+                    *x = (lips.tick(breath) + weight * throat.tick(breath))
+                        * rise(u, attack)
+                        * (1.5 - u * weight * 0.76)
+                        * flow
+                        * surge;
+                }
+                let drops = 7 + (8. * b.unit()) as usize;
+                for _ in 0..drops {
+                    let at = length * (0.53 * b.unit() + 0.47 * catch);
+                    let hz = (530. + 1120. * b.unit()) * tone;
+                    b.burst(at, [hz, 2.8 * hz], 0.001, 0.004, 0.28);
+                    let mut air = crate::synth::Sine::default();
+                    for (j, x) in b
+                        .mix
+                        .iter_mut()
+                        .skip(samples(at))
+                        .take(samples(0.018))
+                        .enumerate()
+                    {
+                        let t = j as f32 / RATE as f32;
+                        *x += air.tick(hz * (1. + 43. * t)) * crate::synth::decay(t, 0.005) * 0.57;
+                    }
+                }
+                0.233 + 0.075 * load
+            }
+            Spurt { .. } => {
+                // The seal breaks in a single soft pop. Spray disperses
+                // quickly so the hunter's own hit can be heard separately.
+                let mut lip = crate::synth::Sine::default();
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let t = i as f32 / RATE as f32;
+                    *x = lip.tick(crate::synth::glide(t, 0.016, 720., 235.) * tone)
+                        * crate::synth::decay(t, 0.010)
+                        * 1.4;
+                }
+                b.burst(0., [340., 1310. * tone], 0.002, 0.010, 0.73);
+                b.burst(0., [1800., 5330.], 0.004, 0.013, 0.45);
+                b.scatter([0., length * 0.83], 11, 2370., 0.64);
+                0.17 + 0.07 * load
             }
             Exhale { .. } => {
                 // One falling breath as the frill drops, never a new rise.
@@ -923,6 +995,8 @@ mod tests {
         assert_eq!(render(draw, 11).len(), samples(frames(50)));
         assert_eq!(render(rear, 11).len(), samples(frames(73)));
         for kind in [
+            Kind::Intake { ticks: 15 },
+            Kind::Spurt { ticks: 5 },
             Kind::Boot,
             Kind::Rig,
             Kind::Meadow,
