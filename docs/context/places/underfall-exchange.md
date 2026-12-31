@@ -44,6 +44,16 @@ from the eye were only 3° apart. Check both moments when judging whether
 a cue gives time to find the source. In `7 clear` the Recruit turned from
 a warning 41° left at 3609 to face the next one at 3659.
 
+The first thrust committed **before** that warning. In a replay probe of
+the same run, input 3825 started the thrust. It hit the guard for 10 at
+3837 and still had 11 recovery ticks at 3844. Replace one input at a time
+from 3844 through 3849 with Shift+A or Shift+D, keeping the recorded look.
+Neither direction started a roll before the spit took 20 HP at 3847.
+Drop just the attack button at 3825 and the same roll inputs work, but
+walking forward alone also avoids the shot through 3863. The guard keeps
+the 10 HP. Judge whether the cue helps a player plan the next exchange.
+These inputs give no evidence of a dodge saving that committed thrust.
+
 ## A second decision at the ford, 2026-12-31
 
 **BUILT**. Slip the rush, punish the recovery, then watch the raised foot.
