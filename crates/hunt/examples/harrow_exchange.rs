@@ -67,6 +67,30 @@ fn rush(w: &World, slot: usize, tick: u32) -> Input {
     Input::looking_at(bits, aim, pitch)
 }
 
+// Stand off with pillars, backing away when pressed but staying inside
+// the hunt ground. A caster should still have to read an approaching rush.
+fn kite(w: &World, slot: usize, tick: u32) -> Input {
+    let p = w.players[0];
+    let at = w.bred.live[slot].pos();
+    let d = at.sub(p.pos);
+    let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
+    let pitch = sim::aim::look_onto(p.pos, aim, p.aloft, p.clear, at);
+    let (x, z) = sim::breed::homes::HARROW_HUNT_MARK;
+    let home = sim::V3::new(Fx::from_int(x), Fx::ZERO, Fx::from_int(z)).sub(w.map_origin());
+    let edge = sim::tuning::first_hunt_leash().sub(Fx::from_int(4));
+    let mut bits = if d.flat_len() > Fx::from_int(14) {
+        Input::W
+    } else if d.flat_len() < Fx::from_int(11) && p.pos.sub(home).flat_len() < edge {
+        Input::S
+    } else {
+        0
+    };
+    if d.flat_len() < Fx::from_int(15) && tick % 24 < 3 {
+        bits |= Input::MIDDLE;
+    }
+    Input::looking_at(bits, aim, pitch)
+}
+
 fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>) {
     let (mut w, mut tape, mut books) = crest(class);
     let mut plan = BredPlan::new(0, FIRST_HUNT, seed);
@@ -83,12 +107,17 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
     let mut windows = 0;
     let mut used = 0;
     let mut fresh = false;
+    let mut interrupted = 0;
+    let mut closest = (Fx::from_int(100), 0);
+
     for i in 0..5400 {
         let p = w.players[0];
         assert_eq!(w.bred.slot_of(FIRST_HUNT), Some(slot));
         let before = w.bred.live[slot];
         let mut hand = if mode == "rush" {
             rush(&w, slot, i)
+        } else if mode == "kite" {
+            kite(&w, slot, i)
         } else {
             plan.watch(&w);
             plan.act(&w)
@@ -99,6 +128,16 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
         hand = hand.player_controls();
         step(&mut w, &mut tape, &mut books, hand);
         let after = w.bred.live[slot];
+        // Distance to the root flags frames worth inspecting. A pass
+        // through the legs or a dodge is different from standing inside
+        // the ribs. Check the actual bones and action there.
+        let gap = after.pos().sub(w.players[0].pos).flat_len();
+        if after.alive() && gap < closest.0 {
+            closest = (gap, w.frame);
+        }
+        if before.stun == 0 && after.stun > 0 && after.act == 3 {
+            interrupted += 1;
+        }
         let mut phase = "guard";
         let mut name = String::new();
         if after.act == 3 && after.alive() {
@@ -145,7 +184,7 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
         }
         if trace {
             println!(
-                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {}",
+                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={}",
                 w.frame,
                 hand.bits,
                 hand.aim,
@@ -153,7 +192,10 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
                 after.act_a,
                 w.players[0].health,
                 after.health,
-                doing(&w.players[0].action)
+                doing(&w.players[0].action),
+                gap.to_f32_for_render(),
+                after.stun,
+                after.grace
             );
         }
         let won = w.first_hunt_won();
@@ -169,8 +211,10 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
             let first = w.frame - elapsed + 1;
             let remaining = if fell { 0 } else { w.players[0].health };
             println!(
-                "{class:?} {mode} seed={seed} {outcome} {elapsed}f warning={first} hp={remaining} quarry={} open={open} guard={guarded} used={used}/{windows} tells={tells:?} incoming={received:?}",
-                after.health
+                "{class:?} {mode} seed={seed} {outcome} {elapsed}f warning={first} hp={remaining} quarry={} open={open} guard={guarded} used={used}/{windows} interrupted={interrupted} closest={:.3}m@{} tells={tells:?} incoming={received:?}",
+                after.health,
+                closest.0.to_f32_for_render(),
+                closest.1
             );
             if let Some(path) = save {
                 tape.finish(&w);
@@ -196,7 +240,10 @@ fn main() {
         {
             continue;
         }
-        for mode in ["pilot", "no-dodge", "rush", "learning"] {
+        for mode in ["pilot", "no-dodge", "rush", "learning", "kite"] {
+            if mode == "kite" && c != Class::Elementalist {
+                continue;
+            }
             if args.get(1).is_some_and(|a| a != mode) {
                 continue;
             }
@@ -212,6 +259,6 @@ fn main() {
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [CLASS [pilot|no-dodge|rush|learning [SEED [TAPE]]]]"
+        "usage: harrow_exchange [CLASS [pilot|no-dodge|rush|learning|kite [SEED [TAPE]]]]"
     );
 }

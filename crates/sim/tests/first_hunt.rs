@@ -698,6 +698,47 @@ fn it_opens_with_one_long_charge() {
     );
 }
 
+/// A heavy hit can stop a charge before it launches. The animal should
+/// flinch, then show a fresh complete warning even under repeated blows.
+#[test]
+fn interrupting_a_charge_wins_a_flinch_without_locking_the_quarry() {
+    let mut w = met(Class::Champion, 14.0);
+    let slot = w.bred.slot_of(FIRST_HUNT).unwrap();
+    while w.bred.live[slot].act != 3 {
+        assert!(w.frame < 100, "no warning");
+        idle(&mut w, 1);
+    }
+    let first = w.bred.live[slot];
+    let moves = world::moves_of(FIRST_HUNT).0;
+    assert_eq!(moves[first.index as usize].unwrap().kind, MoveKind::Charge);
+    w.bred.hurt(slot, 30);
+    let stun = w.bred.live[slot].stun;
+    assert!(stun > 0);
+    let start = w.frame;
+    idle(&mut w, u32::from(stun));
+    assert_eq!(w.bred.live[slot].act, 0);
+    let mut warned = 0;
+    loop {
+        idle(&mut w, 1);
+        let l = w.bred.live[slot];
+        if l.act == 3 {
+            let spec = moves[l.index as usize].unwrap();
+            if i32::from(l.act_a) >= spec.startup {
+                assert_eq!(warned, spec.startup - 1);
+                break;
+            }
+            warned += 1;
+        }
+        w.bred.hurt(slot, 30);
+        w.bred.live[slot].health = first.health;
+        assert_eq!(w.bred.live[slot].stun, 0);
+        assert!(
+            w.frame - start < u32::from(first.brain.rest),
+            "phantom recovery"
+        );
+    }
+}
+
 /// A sidestep beats the entire first charge. A hunter who then stands
 /// still for ten seconds is a valid target again, but only after a fresh tell.
 #[test]

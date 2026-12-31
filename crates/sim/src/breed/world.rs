@@ -2741,6 +2741,14 @@ impl Pool {
         l.stun = frames
             .clamp(0, tuning::bred_flinch_max())
             .clamp(0, u8::MAX as i32) as u8;
+        if l.stun > 0 && l.act == 3 && l.kind as usize == homes::FIRST_HUNT {
+            // Interrupting a windup wins the flinch. Keeping the discarded
+            // attack's recovery as well let repeated light swings interrupt
+            // every fresh tell. Spend those frames as grace instead. The
+            // next attack has to show its own warning from the beginning.
+            l.grace = l.brain.rest.min(u16::from(u8::MAX)) as u8;
+            l.brain.rest = 0;
+        }
     }
 }
 

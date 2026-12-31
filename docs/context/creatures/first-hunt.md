@@ -110,6 +110,13 @@ The bite recovers for 34 frames and the stamp 54. Baiting the bigger slam
 earns 88 frames, the charge 99. Players who hurt it enough can still
 provoke the shaking warning and an answer as soon as it recovers.
 
+Interrupting a windup earns a flinch. An interrupted move used to leave
+the quarry waiting out the unused attack and recovery. One Champion run
+cancelled the spine warning on frame 1594 and left 125 frames of waiting.
+That pause let repeated swings cancel nearly every subsequent tell. Now
+the animal can act after the flinch. The discarded frames protect it from
+another interrupt. Check that the next warning still plays in full.
+
 The [first quarry's brain](../../../crates/sim/src/breed/brain.rs) uses
 the attack lanes of its dressed body. The bare plan classified both the
 tail and the front slam as side attacks. At the nose look for a bite,
@@ -141,12 +148,18 @@ establishes how hard or enjoyable the fight is for a person.
 
 Append `-- Champion pilot 1 /tmp/first.replay` for a checked tape and
 a trace of every fight frame. Other modes are `no-dodge`, `rush` and
-`learning`. The trace uses absolute replay ticks. Add the summary's
+`learning`. For the Elementalist, `kite` backs away from pressure and
+plants pillars at 11–14 m without dodging or crossing the leash. The trace uses absolute replay ticks. Add the summary's
 first warning tick to each relative tell and incoming hit. The sidestep
 regression runs through the charge and recovery. Standing still through
 a second attack after a fresh warning may get the hunter hit. Compare the
 last windup pose, active motion, contact, player action and first open
 frame at 60 Hz. Check again at normal speed from the player camera.
+`interrupted` counts staggered windups. `closest` and `gap` measure
+horizontal distance to the body root, with an absolute frame number for
+the minimum. Inspect the bones at those frames. A clear path between
+the legs, a passing dodge and a hunter standing inside a ribcage can
+produce the same distance.
 
 Watch the small hits in particular. A large number of ticks may obscure
 the value of a single input. Judge advancement in a live view as well as
