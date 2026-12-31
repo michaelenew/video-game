@@ -2089,15 +2089,23 @@ fn high_step(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
             foot.forward = foot.forward.add(sweep.mul(fx(1, 3)));
         }
     } else {
-        // Balance the raised hoof with the head over the supporting
-        // shoulder. The knee leads forward, clear of the chest.
-        let rise = smooth(t.mul(fx(5, 2))).mul(release);
+        // Cast the weight over the supporting side. Straighten the raised
+        // leg ahead of the chest, then fold it under for the stamp.
+        let rise = smooth(t.mul(fx(3, 1))).mul(release);
         d.pitch = d.pitch.add(rise.mul(fx(1, 26)));
         d.lift = d.lift.sub(d.lift.mul(rise).mul(fx(1, 2)));
-        d.neck_pitch = d.neck_pitch.sub(rise.mul(fx(1, 16)));
-        d.neck_yaw = d.neck_yaw.add(rise.mul(fx(1, 8)));
+        d.neck_pitch = d.neck_pitch.sub(rise.mul(fx(1, 10)));
+        // On a turn into the striking side, carry the lifted shin
+        // round with the downswing. Turning all the way during the
+        // lift would leave the shin resting in a nearby hunter.
+        let swing = ease_in(t.mul(fx(4, 1)).sub(fx(3, 1)));
+        let hold = release.add(Fx::ONE.sub(swing)).mul(fx(1, 2));
+        let late = d.yaw.min(Fx::ZERO).mul(fx(3, 4)).mul(hold);
+        d.yaw = d.yaw.sub(late);
+        d.neck_yaw = d.neck_yaw.add(rise.mul(fx(1, 6))).add(late);
         let [foot, support] = &mut d.feet[fore];
-        foot.forward = foot.forward.add(rise.mul(fx(1, 4)));
+        let reach = smooth(t.mul(fx(2, 1))).mul(release);
+        foot.forward = foot.forward.add(reach.mul(fx(3, 5)));
         // The shoulder rocks back as it rises. Keep the right hoof down
         // under the weight instead of dragging it back with the shoulder.
         support.forward = support.forward.add(rise.mul(fx(1, 7)));
@@ -2105,6 +2113,10 @@ fn high_step(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
     // Lowering the root also lowers the soles. Fold those legs under
     // the body as the shoulders descend. Blend back to the settled
     // strike before the first live frame.
+    brace(g, &p, d, release);
+}
+
+fn brace(g: &Genome, p: &build::Proportions, d: &mut Drive, release: Fx) {
     let sink = d.lift.neg().mul(release);
     for (station, pair) in g.pairs().filter(|(_, pair)| pair.role.grounded()) {
         let i = station.index();
@@ -2114,6 +2126,35 @@ fn high_step(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
             foot.lift = foot.lift.add(fold);
         }
     }
+}
+
+/// A sprawler that can stand on the back two pairs folds down on all
+/// its legs, then throws the forelegs wide before the belly comes down.
+fn gather_flop(g: &Genome, frame: i32, startup: i32, d: &mut Drive) {
+    if g.stance != super::Stance::Lowslung
+        || g.grounded_pairs() < 3
+        || !g
+            .pair(Station::Fore)
+            .is_some_and(|p| p.build == Build::Spindle && p.role.grounded())
+        || !g.pairs().all(|(_, p)| p.build == Build::Spindle)
+    {
+        return;
+    }
+    let t = Fx::ratio(frame, startup.max(1));
+    let brace_out = smooth(Fx::ONE.sub(t).mul(fx(4, 1)));
+    let rise = smooth(t.sub(fx(1, 5)).mul(fx(3, 1)));
+    let press = smooth(t.mul(fx(5, 1))).sub(rise);
+    let rear = rise.mul(brace_out);
+    let p = proportions(g);
+    let fore = Station::Fore.index();
+    d.lift = d.lift.sub(p.limb[fore].mul(fx(1, 7)).mul(press));
+    d.pitch = d.pitch.sub(press.mul(fx(1, 42))).add(rear.mul(fx(1, 13)));
+    d.neck_pitch = d.neck_pitch.sub(rear.mul(fx(1, 16)));
+    for foot in &mut d.feet[fore] {
+        foot.lift = foot.lift.add(rear.mul(fx(4, 5)));
+        foot.forward = foot.forward.add(rear.mul(fx(1, 4)));
+    }
+    brace(g, &p, d, brace_out);
 }
 
 /// Rear the head and rake the ground, then drop into the low launch
@@ -2320,6 +2361,9 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
         }
     }
     let mut driven = d.plus(&over);
+    if frame < spec.startup && m.kind == MoveKind::BellyFlop {
+        gather_flop(g, frame, spec.startup, &mut driven);
+    }
     if frame < spec.startup && matches!(m.kind, MoveKind::Rush | MoveKind::Stomp) {
         if high_stepper(g) {
             high_step(g, spec, frame, &mut driven);

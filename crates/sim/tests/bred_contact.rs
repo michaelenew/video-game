@@ -674,5 +674,95 @@ fn the_ford_hunter_dives_between_its_rakes_but_stands_tall_to_stamp() {
         assert!(high.y.sub(low.y) > Fx::ONE && up.y.sub(down.y) > Fx::ratio(1, 2));
         assert!(shoulder.y > down.y.add(Fx::ratio(1, 2)) && head.z > Fx::ratio(1, 5));
         assert!(hoof.y > Fx::ratio(19, 20) && support.y < ground);
+        assert!(hoof.x.sub(support.x) > Fx::ONE);
+    }
+}
+
+#[test]
+fn a_turning_stamp_brings_the_shin_round_with_the_downswing() {
+    for kind in [4, 37] {
+        let (index, m) = world::moves_of(kind)
+            .0
+            .into_iter()
+            .enumerate()
+            .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::Stomp).map(|s| (i, s)))
+            .unwrap();
+        let sample = |f| {
+            let mut l = striking(kind, index, f, m.reach);
+            l.act_b = Fx::ratio(-1, 8).raw() as i16;
+            assert_eq!(contact::strikers(&l).is_some(), f == m.startup);
+            let mut parts = [BLANK; MAX_PARTS];
+            let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+            ["fore.l", "fore.l.lower", "fore.l.foot"]
+                .map(|name| *parts[..n].iter().find(|p| p.name == name).unwrap())
+        };
+        // Stand where the shin hits at release.
+        let hit = sample(m.startup)[1].centre;
+        let t = target(V3::new(hit.x, Fx::ZERO, hit.z));
+        let bottom = t.feet.add(UP.scale(t.radius));
+        let top = t.feet.add(UP.scale(t.height.sub(t.radius)));
+        let mut last = sample(0);
+        for f in 1..=m.startup {
+            let leg = sample(f);
+            for (part, previous) in leg.iter().zip(last) {
+                let travel = part.centre.sub(previous.centre).len();
+                assert!(travel < Fx::ratio(3, 10), "snap at {f}");
+                if f <= m.startup * 3 / 4 {
+                    assert!(
+                        !part.touches(bottom, top, t.radius),
+                        "{} in hold at {f}",
+                        part.name
+                    );
+                }
+                if f == m.startup && part.name == "fore.l.lower" {
+                    assert!(travel > Fx::ratio(1, 10));
+                }
+            }
+            last = leg;
+        }
+    }
+}
+
+#[test]
+fn a_sprawling_flop_loads_the_back_legs_before_the_belly_falls() {
+    for kind in [7, 47] {
+        let (index, m) = world::moves_of(kind)
+            .0
+            .into_iter()
+            .enumerate()
+            .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::BellyFlop).map(|s| (i, s)))
+            .unwrap();
+        let mut low = Fx::ZERO;
+        let mut previous = None;
+        for f in 0..=m.startup {
+            let l = striking(kind, index, f, m.reach);
+            assert_eq!(contact::strikers(&l).is_some(), f == m.startup);
+            let mut parts = [BLANK; MAX_PARTS];
+            let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+            let at = |name: &str| parts[..n].iter().find(|b| b.name == name).unwrap().centre;
+            let chest = at("shoulders");
+            let left = at("fore.l.foot");
+            let right = at("fore.r.foot");
+            if f == m.startup / 5 {
+                low = chest.y;
+            }
+            if (m.startup / 2..=m.startup * 3 / 4).contains(&f) {
+                assert!(chest.y > low.add(Fx::ONE));
+                assert!(left.y.min(right.y) > Fx::ONE);
+            }
+            for foot in [
+                "midhind.l.foot",
+                "midhind.r.foot",
+                "hind.l.foot",
+                "hind.r.foot",
+            ] {
+                assert!(at(foot).y.abs() < Fx::ratio(1, 10), "lost support at {f}");
+            }
+            if let Some((shoulder, toe)) = previous {
+                assert!(chest.sub(shoulder).len() < Fx::ratio(1, 5));
+                assert!(left.sub(toe).len() < Fx::ratio(1, 5));
+            }
+            previous = Some((chest, left));
+        }
     }
 }

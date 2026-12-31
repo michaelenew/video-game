@@ -51,9 +51,12 @@ For `Rush`, [the windup](../../../crates/sim/src/breed/strike.rs) lifts the
 head where the neck allows and rakes with a supporting forefoot. A third
 pair of walking legs frees the other forefoot for a second rake. The ford
 hunter (4) and its relative in the wood (37) rear on the first rake and
-dip low on the second. For `Stomp` they keep the shoulders high and turn
-over the supporting leg. [Check both](../../../crates/sim/tests/bred_contact.rs)
-alongside the den scavenger (7) and long neck (15). On the main way inspect
+dip low on the second. For `Stomp` they reach one hoof beyond the other.
+When turning into that leg they finish turning on the downswing, so the shin
+clears a hunter in front during the hold. The den scavenger (7) and its
+relative (47) fold low, then rear on the legs behind the lifted front pair
+before `BellyFlop`. [Check the poses](../../../crates/sim/tests/bred_contact.rs)
+and the long neck’s rush (15). On the main way inspect
 [footfalls](../look-and-sound.md#generated-creatures-in-contact)
 at the waterline and behind foliage. The steep bank can put one foot above
 the rock even when the mark is on the ground.
