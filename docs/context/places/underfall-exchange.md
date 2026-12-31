@@ -37,7 +37,30 @@ flinch while the animal makes a fresh choice. The [ford test](../../../crates/si
 checks the full new warning under pressure and compares standing with
 jumping on the same tell.
 
-## Crossing review, 2026-12-31
+With the combat change isolated from the new motion, all five attempts
+began at frame 1790, world `4db2ac2d171b78e9`. In `4 step` and `4 once` the
+Recruit punished the rush at +67 and +98. At +129 the third thrust stopped
+the first stomp for 22 frames. A fresh warning began at +153. The fourth
+thrust landed at +160 but did not stop the hoof. Circling let the Recruit
+avoid the impact at +195 and punish at +208. Staying put cost 122 HP there
+and again at +319. Compare those moments in the running client.
+
+| Ford response | Frames | HP lost |
+| --- | ---: | ---: |
+| Rush | 369 | 212 |
+| Step once | 392 | 244 |
+| Step each time | 400 | 0 |
+| Roll | 433 | 0 |
+| Withdraw 17.5 m | 240 | 0 |
+
+Keep the spitter and den guard as a separate comparison.
+In a trial at frame 4082, world `504c3fae293c662a`, giving
+the same protection to interrupted belly flops, repeated flops between spit
+hits cost the circling Recruit 838 HP instead of 120. With the spitter
+cleared in the original `7 clear` tape the guard still completes a flop,
+warning at 4144, active at 4195 and landing at 4211.
+
+## Earlier crossing comparison, 2026-12-31
 
 In a240da5e0, the six-legged ford hunter charged from shallow water onto the
 bank but kept its starting depth. During recovery its barrel was buried
@@ -87,3 +110,18 @@ and at 3846, 3849 and 3897 from the player's camera. Can a viewer tell
 where the damage came from while watching the big animal? Compare `7 clear`
 without that pressure. The [test](../../../crates/view/tests/spoor.rs)
 covers the jaw, consecutive intervals and a single splash per struck player.
+
+## Keep the water behind the fight
+
+In the den after clearing the spitter, the camera turns toward the river.
+At frame 4212 the lake glints could fill more of the screen than a raised
+foot. Their bright cores reached 55 by 17 pixels in the upper left of
+the water at 800 by 450. The [shader](../../../crates/game/src/light.wgsl)
+bounds their projected size and fades them at the bank.
+
+Record `7 clear` from the ordinary game camera at `SHOT_WIDTH=800`,
+`SHOT_REC=4044,4260,3`, with `SHOT_OUT=/tmp/guard/f`. On a machine with
+Pillow, NumPy and SciPy, run
+`python3 scripts/check-crossing-glints.py /tmp/guard`. This checks connected
+bright patches against the old view in six frames. Review the motion as well.
+If the route or light changes, inspect the crop before using the numbers.

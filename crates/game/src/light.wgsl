@@ -56,7 +56,8 @@ const TAU: f32 = 6.2831853;
 // scatter of short bright strokes on the screen. So its four corners are one point,
 // pushed apart on the screen by `uv` (the corner, -1 or 1): its length in the world
 // (`uv_b.y`, metres) turned into pixels by its distance, never fewer than the least
-// (`waves.w`), and a dash a third as thick as it is long.
+// (`waves.w`). At the bank the same fleck can span metres. Bound both axes
+// by the height of the picture so it stays a thin reflection up close.
 @vertex
 fn vertex(vertex: Vertex) -> VertexOutput {
     var out: VertexOutput;
@@ -135,8 +136,10 @@ fn vertex(vertex: Vertex) -> VertexOutput {
         // origin, `warm`) is a speck and not a flash of every fleck at once.
         let scale = length(world_from_local[0].xyz);
         let focal = view.clip_from_view[1][1] * view.viewport.w * 0.5;
-        let long = scale * max(vertex.uv_b.y * focal / max(clip.w, 0.1), waves.w);
-        let thick = max(long * waves.z, 1.2 * scale);
+        let projected = vertex.uv_b.y * focal / max(clip.w, 0.1);
+        let half_length = clamp(projected, waves.w, max(waves.w, 0.022 * view.viewport.w));
+        let long = scale * half_length;
+        let thick = scale * max(1.2, min(half_length * waves.z, 0.0035 * view.viewport.w));
         let ndc = vec2<f32>(2.0 / view.viewport.z, 2.0 / view.viewport.w);
         clip = vec4<f32>(clip.xy + vec2<f32>(vertex.uv.x * long, vertex.uv.y * thick) * ndc * clip.w, clip.zw);
     }
@@ -274,7 +277,9 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         // Each fleck's own beat, from its phase.
         let rate = mix(waves.x, waves.y, fract(own.x * 7.31));
         let flash = pow(0.5 + 0.5 * sin(TAU * (own.x + t * rate)), 8.0);
-        a = strength * shape * flash;
+        // Fade the camera-facing fleck as the eye crosses the water.
+        let near = smoothstep(1.0, 8.0, distance(view.world_position.xyz, in.world_position.xyz));
+        a = strength * shape * flash * near;
     }
     a = clamp(a, 0.0, 1.0);
 
