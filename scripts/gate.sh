@@ -62,7 +62,11 @@ fi
 step() { # step <name> <log> <command...>
   local name="$1" log="$2" from=$SECONDS
   shift 2
-  if "$@" >"$log" 2>&1 8>&-; then
+  # Keep diagnostics in the step log, with live progress even when the
+  # caller redirects stdout. pipefail keeps failures from the first stage.
+  if "$@" 8>&- 2>&1 | tee "$log" | while IFS= read -r line; do
+    case "$line" in "test-all: progress "*) echo "gate: $line" ;; esac
+  done; then
     echo "gate: $name ok, $((SECONDS - from)) s"
   else
     echo "gate: $name FAILED, $((SECONDS - from)) s: $log"

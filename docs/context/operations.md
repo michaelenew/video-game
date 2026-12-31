@@ -22,7 +22,9 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
    This avoids unrelated links. The ordinary gate type-checks examples
    in lint. The [full gate](../world/budgets/build.md) also links them.
 
-   The [runner](../../scripts/test-all.py) saves two required programs for
+   The gate forwards the [runner](../../scripts/test-all.py)'s minute
+   reports. Check `target/gate-tests.log` before starting a second build.
+   The runner saves two required programs for
    after the parallel workers finish. `sim budget` includes the per-frame
    limit at crowded homes. `view swarm` includes the all-awake drawing
    limit. Both run one test at a time even under `--changed`. A miss

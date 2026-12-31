@@ -284,3 +284,9 @@ example links (480 MiB here) to the full gate. Clippy still checks all
 targets. `GATE_ALL=1 GATE_PLAY=1 ./scripts/gate.sh` retains the entire
 build. Use `python3 scripts/tests/runner.py` from the root for a small
 offline workspace that exercises selection, cache reuse and failures.
+
+A build or test phase lasting at least a minute reports progress every
+minute. Watch gate output or `target/gate-tests.log` for the completed
+count and the oldest running programs. Times next to names are elapsed
+seconds per program. The separate advisory phase identifies the budget
+being timed. The gate's exit status still decides whether a run passed.

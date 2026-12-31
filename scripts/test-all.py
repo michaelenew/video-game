@@ -35,10 +35,12 @@ GATE_ALL=1 to run every one.
 The required sim budget and view swarm programs run after the parallel
 tests, one at a time, even with --changed or --not-timed. TIMED selects
 the three separate checks the gate reports as advisory. This script still
-fails if any selected test fails. Only failures print output. Times live
+fails if any selected test fails. A minute-long wait reports progress.
+Only failures print individual test output. Times live
 in target/test-times.json, which is what "longest first" is read from.
 Exit status: 0 only if everything built, ran and passed.
 """
+from contextlib import contextmanager
 import hashlib, json, os, re, resource, subprocess, sys, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -129,6 +131,25 @@ def tests_used():
     return r.ru_utime + r.ru_stime
 
 
+@contextmanager
+def progress(describe):
+    """Stay quiet on short checks. The gate forwards these lines live."""
+    done = threading.Event()
+    start = time.monotonic()
+
+    def report():
+        while not done.wait(60):
+            print("test-all: progress %.0f s, %s" % (time.monotonic() - start, describe()), flush=True)
+
+    monitor = threading.Thread(target=report, daemon=True)
+    monitor.start()
+    try:
+        yield
+    finally:
+        done.set()
+        monitor.join()
+
+
 def main():
     args, only, slowest, jobs = sys.argv[1:], None, 10, os.cpu_count() or 4
     crowd_too, timed_too, changed = True, True, False
@@ -164,23 +185,24 @@ def main():
     os.chdir(ROOT)
     t0 = time.time()
     build = [os.path.join(ROOT, "scripts", "cargo.sh"), "test", "--release", "--no-run", "--message-format=json-render-diagnostics"] + cargo
-    p = subprocess.Popen(build, stdout=subprocess.PIPE, text=True)
-    programs, sources = [], {}
-    for line in p.stdout:
-        try:
-            m = json.loads(line)
-        except ValueError:
-            continue
-        if m.get("reason") == "compiler-artifact" and m["profile"]["test"] and m.get("executable"):
-            home = os.path.dirname(m["manifest_path"])
-            kind = m["target"]["kind"][0]
-            name = "%s %s" % (os.path.basename(home), m["target"]["name"] if kind == "test" else
-                              "(%s %s)" % (kind, m["target"]["name"]))
-            programs.append((name, m["executable"], home))
-            sources[name] = m["target"]["src_path"]
-    if p.wait() != 0:
-        print("test-all: FAIL: the tests do not build", file=sys.stderr)
-        return 1
+    with progress(lambda: "building test programs"):
+        p = subprocess.Popen(build, stdout=subprocess.PIPE, text=True)
+        programs, sources = [], {}
+        for line in p.stdout:
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            if m.get("reason") == "compiler-artifact" and m["profile"]["test"] and m.get("executable"):
+                home = os.path.dirname(m["manifest_path"])
+                kind = m["target"]["kind"][0]
+                name = "%s %s" % (os.path.basename(home), m["target"]["name"] if kind == "test" else
+                                  "(%s %s)" % (kind, m["target"]["name"]))
+                programs.append((name, m["executable"], home))
+                sources[name] = m["target"]["src_path"]
+        if p.wait() != 0:
+            print("test-all: FAIL: the tests do not build", file=sys.stderr)
+            return 1
     if only:
         programs = [q for q in programs if q[0].split(" ")[-1] in only]
         missing = only.difference(q[0].split(" ")[-1] for q in programs)
@@ -221,10 +243,22 @@ def main():
 
     lock, failed = threading.Lock(), []
     count = {"passed": 0, "failed": 0, "ignored": 0}
-    took = {}
+    took, running = {}, {}
+
+    def status():
+        with lock:
+            now = time.monotonic()
+            active = ["%s %.0f s" % (name, now - start)
+                      for name, start in list(running.items())[:4]]
+            if len(running) > 4:
+                active.append("+%d others" % (len(running) - 4))
+            return "%d/%d required programs complete, %d failed, running %s" % (
+                len(took), len(crowd_programs), len(failed), ", ".join(active) or "next program")
 
     def run(program, extra):
         name, exe, home = program
+        with lock:
+            running[name] = time.monotonic()
         t = time.time()
         r = subprocess.run([exe] + extra, cwd=home, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, text=True, errors="replace",
@@ -232,6 +266,7 @@ def main():
         dt = time.time() - t
         results = re.findall(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", r.stdout)
         with lock:
+            del running[name]
             took[name] = took.get(name, 0) + dt
             for a, b, c in results:
                 count["passed"] += int(a)
@@ -255,15 +290,16 @@ def main():
                 q = queue.pop(0)
             run(q, apart)
 
-    hands = [threading.Thread(target=hand) for _ in range(jobs)]
-    for h in hands:
-        h.start()
-    for h in hands:
-        h.join()
     if crowd_too:
-        for q in crowd_programs:
-            if q[0] in SERIAL:
-                run(q, [*apart, "--test-threads=1"])
+        with progress(status):
+            hands = [threading.Thread(target=hand) for _ in range(jobs)]
+            for h in hands:
+                h.start()
+            for h in hands:
+                h.join()
+            for q in crowd_programs:
+                if q[0] in SERIAL:
+                    run(q, [*apart, "--test-threads=1"])
     crowd = time.time() - t1
     used, (busy, taken) = tests_used() - used0, machine()
     if crowd_too:
@@ -277,7 +313,8 @@ def main():
     t2 = time.time()
     for q in programs:
         if timed_too and q[0].endswith(" budget"):
-            run(q, list(TIMED))
+            with progress(lambda: "timing " + q[0]):
+                run(q, list(TIMED))
     alone = time.time() - t2
 
     os.makedirs(os.path.dirname(kept), exist_ok=True)
