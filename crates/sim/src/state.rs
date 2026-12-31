@@ -10519,7 +10519,8 @@ fn climb_from_the_water(p: &mut Player, input: Input, ground: &Terrain) {
     p.ledge.since = p.ledge.since.saturating_add(1);
     p.ledge.fresh |= jump_pressed(p, input);
     let far = p.ledge.clock as u32 * 100 >= total as u32 * t::water_out_jump() as u32;
-    if p.ledge.fresh && far && p.ledge.clock < total {
+    // A tap on the last frame still leaves the bank as a jump.
+    if p.ledge.fresh && far {
         // From over the water, or it would take her back (`water::buoy`).
         let mut from = p.pos;
         if let Some(w) = water::wet(ground, from) {

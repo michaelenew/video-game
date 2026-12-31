@@ -108,7 +108,10 @@ pub const ROOTS: [Root; 12] = [
             node(33451, 37060, 3600, 360, 1100),
             node(32365, 40014, 2100, 360, 1300),
             node(32047, 42315, 900, 240, 900),
-            node(33898, 44544, 100, 140, 400),
+            // In deep water here. Keep the last six metres level so
+            // swimmers can reach the nose from either side.
+            node(33515, 44083, 80, 165, 180),
+            node(33898, 44544, NOSE, 140, 140),
         ],
         cleft: (0, 0, 0),
     },

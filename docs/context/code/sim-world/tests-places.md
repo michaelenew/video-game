@@ -135,7 +135,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `steep_water` | steep water is not swum |
 | `water_bodies` | creatures in water |
 | `water_edge` | water ends where ground rises |
-| `water_exits` | swimmers get out |
+| `water_exits` | Every mover climbs the far great root’s low tip. Check the timed climb and the final jump input on `course::SUNK` and the flared boulder. |
 | `water_dive` | creatures and swimmers dive |
 | `water_fight` | fighting while swimming |
 | `water_off` | the knob turned off |

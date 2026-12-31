@@ -6,7 +6,7 @@
 //! or on a stone that flares; a body wading past its knees is as well; a
 //! ledge hold with no way up lets go of a walker pressing into it; and a body
 //! dropped round the first pillar's foot gets out.
-use sim::arena::ArenaId;
+use sim::arena::{ArenaId, Material, Solid};
 use sim::class::MOVERS;
 use sim::{Class, Fx, Input, V3, World, valley, water};
 
@@ -51,13 +51,14 @@ fn push(class: Class, at: (f32, f32, f32), dir: (f32, f32), frames: u32) -> f32 
     best
 }
 
-/// **A stone whose top is just under the surface**, wherever the level keeps
-/// one (`course::SUNK` is kept for this): its top, a clear point in deep
-/// water a metre off the middle of one of its faces, and the way in. Looked
-/// for rather than named, so moving the course does not break the test.
+/// Find the course's submerged stone and a clear approach from deep water.
+/// The first low solid in the map can be one step of a rising bank. A
+/// swimmer pressing on for 120 frames walks up that bank past its top.
 fn sunk_stone(w: &World) -> (f32, (f32, f32, f32), (f32, f32)) {
     let t = w.terrain();
-    for s in t.solids() {
+    let (lo, hi) = sim::underfall::course::SUNK;
+    let stone = Solid::cm(lo, hi, Material::Rock);
+    for s in t.solids().filter(|s| *s == stone) {
         let top = f(s.max.y);
         let (hx, hz) = (
             (f(s.max.x) - f(s.min.x)) / 2.0,
@@ -188,7 +189,7 @@ fn a_jump_leaves_the_climb_from_half_way() {
     for class in MOVERS {
         let sunk = sunk_stone(&world(class));
         for (at, dir) in [(sunk.1, sunk.2), ((13.84, -1.3, 492.53), (0.0, 1.0))] {
-            for share in [0, 25, 50, 75] {
+            for share in [0, 25, 50, 75, 100] {
                 let mut w = world(class);
                 let p = &mut w.players[0];
                 p.pos = V3::new(fx(at.0), fx(at.1), fx(at.2));
@@ -201,7 +202,8 @@ fn a_jump_leaves_the_climb_from_half_way() {
                 }
                 let held = w.players[0].ledge;
                 let total = held.out_frames();
-                let press = (total as u32 * share / 100) as u8;
+                // Include the last frame, even on a very short climb.
+                let press = ((total as u32 * share / 100) as u8).min(total - 1);
                 let mut frame = 0;
                 while w.players[0].ledge.is_some() {
                     // A tap of six frames, let go again before half-way.
@@ -222,7 +224,11 @@ fn a_jump_leaves_the_climb_from_half_way() {
                     (half.max(press + 1)..=latest.max(press + 1)).contains(&frame),
                     "{class:?} pressed at {press} of {total}: left at {frame}"
                 );
-                assert!(!p.grounded && f(p.vel.y) > 5.0, "{class:?}: {:?}", p.vel);
+                assert!(
+                    !p.grounded && f(p.vel.y) > 5.0,
+                    "{class:?} pressed at {press} of {total} at {at:?}: {:?}",
+                    p.vel
+                );
                 let (from, mut top) = (f(held.edge.at.y), f(p.pos.y));
                 // On over the bank: past where the climb would have stood
                 // her, higher than it.
