@@ -1472,7 +1472,7 @@ fn earth(before: &World, after: &World, out: &mut Cues) {
             // sounds only when support actually fails at that location.
             use sim::underfall::bowl::{BODY, NEW_HOLE, failure_delay};
             let elapsed = f.wrapping_sub(start);
-            if elapsed <= 3 * sim::TICK_HZ as u32 {
+            if elapsed <= 3 * sim::TICK_HZ {
                 let (cx, cz) = BODY[0];
                 for (k, (x, z)) in NEW_HOLE.into_iter().enumerate().step_by(2) {
                     let at = V3::new(
