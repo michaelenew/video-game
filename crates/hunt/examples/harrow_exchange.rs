@@ -94,6 +94,7 @@ fn kite(w: &World, slot: usize, tick: u32) -> Input {
 fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>) {
     let (mut w, mut tape, mut books) = crest(class);
     let mut plan = BredPlan::new(0, FIRST_HUNT, seed);
+    plan.counter = mode == "counter";
     if mode == "learning" {
         plan = plan.played_by(Level::Beginner.skill(), seed);
     }
@@ -240,7 +241,7 @@ fn main() {
         {
             continue;
         }
-        for mode in ["pilot", "no-dodge", "rush", "learning", "kite"] {
+        for mode in ["pilot", "counter", "no-dodge", "rush", "learning", "kite"] {
             if mode == "kite" && c != Class::Elementalist {
                 continue;
             }
@@ -259,6 +260,6 @@ fn main() {
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [CLASS [pilot|no-dodge|rush|learning|kite [SEED [TAPE]]]]"
+        "usage: harrow_exchange [CLASS [pilot|counter|no-dodge|rush|learning|kite [SEED [TAPE]]]]"
     );
 }

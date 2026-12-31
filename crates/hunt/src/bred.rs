@@ -151,6 +151,9 @@ pub struct BredPlan {
     pub crowd: bool,
     /// It never dodges: it walks aside, and jumps as the blow lands.
     pub walks: bool,
+    /// Sidestep a marked charge on sight. Commit the attack after seeing
+    /// recovery. A deliberately conservative comparison for the first hunt.
+    pub counter: bool,
     at: usize,
     filled: usize,
     intent: Intent,
@@ -180,6 +183,7 @@ impl BredPlan {
             }; LIVE]; BEHIND + 1],
             crowd: false,
             walks: false,
+            counter: false,
             at: 0,
             filled: 0,
             intent: WAIT,
@@ -375,6 +379,35 @@ impl BredPlan {
             s.damage > 0 && !recovering && edge.raw() <= s.reach.add(MARGIN).raw()
         });
 
+        // Read the lane as it looked a reaction ago. The head can be
+        // several metres behind the far end. Wait alongside its line
+        // there so we can reach it as it skids to a stop.
+        if self.counter
+            && coming.is_some_and(|s| s.kind == sim::breed::build::MoveKind::Charge)
+            && let Some(line) = world::stone_cue(&live, seen.frame as i32, origin, &w.terrain())
+                .and_then(|cue| cue.line)
+        {
+            let side = V3::new(line.dir.z.neg(), Fx::ZERO, line.dir.x);
+            let across = me.pos.sub(line.from).dot(side);
+            let out = if across < Fx::ZERO {
+                side.scale(Fx::ONE.neg())
+            } else {
+                side
+            };
+            let margin = line.half.add(sim::tuning::body_radius());
+            let end = line.from.add(line.dir.scale(line.length));
+            let toward_end = end.sub(me.pos).dot(line.dir);
+            let walk = if across.abs() < margin {
+                steer(aim, out)
+            } else if toward_end.abs() > Fx::from_int(2) {
+                steer(aim, line.dir.scale(toward_end))
+            } else {
+                0
+            };
+            self.intent = EVADE;
+            return Input::aimed(walk, wire);
+        }
+
         // 0. Out of its range, where that is the answer and there is time.
         if self.knows
             && threatened
@@ -445,7 +478,9 @@ impl BredPlan {
             reach_to.raw() <= reach.raw() && open && self.cooldown == 0 && me.action.actionable();
         // A pillar stays where it was planted. Commit it after seeing
         // the frill fall, instead of spending the opening on cooldown.
-        if me.class == Class::Elementalist && self.kind == sim::breed::homes::FIRST_HUNT {
+        if self.counter
+            || (me.class == Class::Elementalist && self.kind == sim::breed::homes::FIRST_HUNT)
+        {
             go &= recovering;
         }
         let (mut think, mut off) = (0, 0);
@@ -527,6 +562,9 @@ pub struct How {
     pub knows: bool,
     /// It never dodges.
     pub walks: bool,
+    /// Sidestep a marked charge on sight. Commit the attack after seeing
+    /// recovery. A deliberately conservative comparison for the first hunt.
+    pub counter: bool,
     /// Every other kind of the place is alive too, where it lives.
     pub crowd: bool,
 }
