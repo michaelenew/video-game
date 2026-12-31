@@ -6,9 +6,9 @@ cores, the longest first.
     scripts/test-all.py -p sim -p view      # cargo's own package arguments
     scripts/test-all.py --only combat,feel  # only the programs so named
     scripts/test-all.py --slowest 20        # how many slow programs to print
-    scripts/test-all.py --not-timed         # leave out the tests that read a clock
-    scripts/test-all.py --timed             # only those, one at a time
-    scripts/test-all.py --changed           # leave out what passed here already
+    scripts/test-all.py --not-timed         # omit the three advisory timing tests
+    scripts/test-all.py --timed             # only the three advisory tests
+    scripts/test-all.py --changed           # reuse eligible previous passes
 
 `cargo test` runs its 300 test programs one after another, and most hold one
 long test, so three cores of four sat idle for an hour (2026-12-22). This asks
@@ -32,8 +32,10 @@ with a digest of every data file in the repository: change one and all of it
 is run. The last line says how many were left out, and `scripts/gate.sh` takes
 GATE_ALL=1 to run every one.
 
-The tests that read a clock (TIMED) are kept out of the crowd and run after it,
-alone. A program's output is printed only if it fails. What each took is kept
+The required sim budget and view swarm programs run after the parallel
+tests, one at a time, even with --changed or --not-timed. TIMED selects
+the three separate checks the gate reports as advisory. This script still
+fails if any selected test fails. Only failures print output. Times live
 in target/test-times.json, which is what "longest first" is read from.
 Exit status: 0 only if everything built, ran and passed.
 """
@@ -45,6 +47,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIMED = ("a_frame_of_simulation_fits_its_budget",
          "the_worst_rollback_fits_inside_one_frame",
          "a_rendered_frame_of_view_work_fits_its_budget")
+
+
+# These programs also contain blocking frame limits. Run them separately
+# after the other required tests finish. Keep their failures in the required
+# run, including with --not-timed. Recheck them even on a warm --changed run.
+SERIAL = {"sim budget", "view swarm"}
 
 
 # What a test may not do and still be left out: look at anything outside itself.
@@ -202,7 +210,7 @@ def main():
             passed = {"data": data}
         for name, exe, home in programs:
             settings = settings_of(name, home, sources[name])
-            if settings is not None:
+            if settings is not None and name not in SERIAL:
                 digests[name] = digest(exe) + settings
         if changed:
             left_out = [q[0] for q in programs if passed.get(q[0]) == digests.get(q[0], "none")]
@@ -234,7 +242,7 @@ def main():
     apart = [a for t in TIMED for a in ("--skip", t)]
     t1 = time.time()
     used0, (busy0, taken0) = tests_used(), machine()
-    queue = list(crowd_programs) if crowd_too else []
+    queue = [q for q in crowd_programs if q[0] not in SERIAL] if crowd_too else []
 
     def hand():
         while True:
@@ -249,6 +257,10 @@ def main():
         h.start()
     for h in hands:
         h.join()
+    if crowd_too:
+        for q in crowd_programs:
+            if q[0] in SERIAL:
+                run(q, [*apart, "--test-threads=1"])
     crowd = time.time() - t1
     used, (busy, taken) = tests_used() - used0, machine()
     if crowd_too:

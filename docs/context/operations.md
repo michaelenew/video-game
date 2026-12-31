@@ -17,6 +17,15 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 2. `gate.sh` leaves out `crates/play`'s tests unless `play`, `eye`, `tend`, `hunt`, `regions` or `sound` changed (`GATE_PLAY=1` forces them). **Whoever merges runs `./scripts/test-all.py -p play`.**
 3. It skips test programs that already passed byte for byte; the coordinator's merge gate runs everything (`GATE_ALL=1`), per [build.md](../world/budgets/build.md).
 
+   The [runner](../../scripts/test-all.py) saves two required programs for
+   after the parallel workers finish. `sim budget` includes the per-frame
+   limit at crowded homes. `view swarm` includes the all-awake drawing
+   limit. Both run one test at a time even under `--changed`. A miss
+   still fails the required checks. The three separately reported timing
+   tests keep their own pass. At `427433e1b` the crowded-home check cost
+   389 µs under load and 225 and 320 µs on two isolated runs. Keep the
+   347 µs limit and investigate slow frames even if a repeat passes.
+
    The [swarm drawing test](../../crates/view/tests/swarm.rs) also uses
    the [frame clock](../../crates/sim/tests/clock/frame_clock.rs). Its
    one-eighth frame limit applies to thread time on Linux and macOS,
