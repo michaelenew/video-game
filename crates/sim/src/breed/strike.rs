@@ -2057,9 +2057,8 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
         gait.offset[0] = [fx(1, 2), fx(3, 5)];
         gait.offset[STATIONS - 1] = [Fx::ZERO, fx(1, 10)];
         for i in [0, STATIONS - 1] {
-            for side in 0..2 {
+            for (side, f) in d.feet[i].iter_mut().enumerate() {
                 let step = locomotion::foot_at(&gait, &p, i, side, progress, Fx::ZERO);
-                let f = &mut d.feet[i][side];
                 f.forward = f.forward.add(step.forward.sub(f.forward).mul(weight));
                 f.lift = step.lift.mul(weight);
             }
