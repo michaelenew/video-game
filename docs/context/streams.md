@@ -14,8 +14,8 @@ Work is saved on `codex/experience` in [PR 268](https://github.com/michaelenew/v
 
 [Gameplay design threads](roadmap/gameplay-threads.md) assigns the first hour, all 38 research items and eight calibration proposals to gameplay leads, with player observations to check.
 
-**Combined playtest** on `main`. The first recorded fight and the solo ambush merged in #260 and #261.
-Run `cargo run --release -p game` and choose **Story**. The coordinator verifies the
+**Previous combined playtest** on `main`. The first recorded fight and the solo ambush merged in #260 and #261.
+For the latest pass, check out `codex/experience`, run `./scripts/cargo.sh run --release -p game --bin game` and choose **Story**. The coordinator verifies the
 joined client and promotes tested changes. Keep the two streams active until their
 own checks below pass. A request to see footage does not close either stream.
 

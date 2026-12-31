@@ -58,3 +58,85 @@ The branch contains main through `8006e3d32`. Fetch both before resuming.
   Rerun all kinds in `in_the_rock`, the road in `underfall_land`, the
   den in `marks` and the timing budgets. The three targeted clearance
   probes alone cannot certify the combined code.
+
+## Opening, art and sound
+
+- [Recorded opening](first-hour/intro-scene.md) and [owner review](intent/intro-review.md).
+  Use Story for the column and upper-bowl recording through the first
+  controlled step. The standalone `--scene` still selects an older rehearsal.
+  This pass did not complete the cinematic. Keep the [later hunt](first-hour/quarry.md)
+  playable. Its burrowing predator uses the tail as bait. Reaver baits and
+  dodges, Champion meets the blow. Preserve real hunter moves in the
+  recording while player unlocks are withheld.
+- Follow [ground break](first-hour/ground-break.md) and [look review](look-and-sound/look-stream.md).
+  Judge the run against the length and danger of the fight, tree crowns
+  against the massive underground roots, bowl scale and the intact plug.
+  Demand a surprising body reveal before the destructive blow. Check
+  continuous churn along the surface, broken banks and persistent damage.
+  The new cable and fault controls in the [Oven](code/sim-world/places.md)
+  preserve defaults. They do not close visual review.
+- The sound lead covers gameplay as well as the opening. Compare the
+  [hunt](look-and-sound/hunt-listening.md) and [opening](look-and-sound/opening-listening.md)
+  against silent cuts. Verify the warning, weight, material, distance
+  and aftermath. Offline stereo comparisons still need device listening.
+  After review, deliver the full current recording in at least two
+  playable parts and the same ride lashed and unlashed. Check the fall,
+  wreck, skip and unskipped control transfer.
+- Keep [design threads](roadmap/gameplay-threads.md) and
+  [the shared vision](../design/intent.md) in scope. Review how
+  movement, skill and discovery feel together before adding complexity.
+
+## Verification and release
+
+Start on the working branch. Read [the operating procedure](operations.md)
+and [sign-off responsibilities](coordinating.md#required-sign-off).
+Use a clean, fixed revision for the full run. Check disk space before
+building native and browser releases. Record the exact SHA for evidence.
+
+1. Recheck the den, turning and climbing in the combined build. Check
+   the low root visually, the revised bank approaches, all bowl returns,
+   the final climb jump and the plated recovery. Exercise the updated
+   [prose controls](operations/observed.md) including a Blood Mage
+   payment and enemy hit in the same frame. Confirm the first-hit warning
+   in the actual player camera. Check the character’s weapon at the wreck.
+2. Run the story route for all jobs with and without training represented,
+   then the three approach lines and [floor pairs](places/underfall-exchange.md).
+   Example commands from the repository root follow.
+
+```sh
+./scripts/cargo.sh run --release -p game --bin game -- --harrowgate --p1 reaver
+./scripts/cargo.sh run --release -p tell --bin tell -- journey shadowreaver --skip-lesson
+./scripts/cargo.sh run --release -p hunt --example harrow_exchange -- --offset 8
+./scripts/cargo.sh run --release -p hunt --example underfall_exchange -- 7 step den.replay
+```
+
+3. Run unbriefed visits with [different affinities](operations/affinities.md).
+   Preserve evidence from the first attempt, including what the player
+   missed. Repeat the [quality review](intent/quality-evidence.md) on
+   revisions affecting a decision, warning or sightline.
+4. Complete the checks below. Inspect the browser picture and timing
+   report. Recheck timing alone if the machine was busy. A long run
+   can read changed files from disk, especially the Oven bake.
+
+```sh
+python3 scripts/check-context.py
+GATE_ALL=1 GATE_PLAY=1 ./scripts/gate.sh
+./scripts/web-smoke.sh --full
+```
+
+The superseded full run started at `23a8d6a56`. It recorded 4,304 passes,
+40 failures across 28 programs and 67 ignored tests. Changes during
+that run included a new bake. Its timing build was interrupted. Preserve
+the original thresholds and check all groups again.
+
+| Area | Changes and evidence since that run |
+| --- | --- |
+| Manual, prose, rollback | Added the missing capture tools. Verify a fresh help page. The rollback crew holds through a roll to exercise real damage. |
+| Valley and classes | All 13 original Ridgeback replay checksums recovered. The revised class checks exercise a copy, blood pools and dodge. A corrected sphere miss changes solo tail seed 3 at ticks 2811–2812. The other two solo hashes stand. |
+| Simulation | Focused duels, pursuit, swarms and Dual Mage spells passed at `1584de542`. At `9813d5c72` the Oven, motion, water exits, growth and bowl edge tests passed. The growth comparison removed nine soft trees and one bush for visibility. Solids matched. |
+| World and view | Keep the 1 KiB pool cap. Eight Reaver tallies bring the total to 1,008 B. Check the two Shelf paths, slide inputs, trunk falls, bark distance and swarm budget. Review root, mouth and waterline continuity from the game camera. |
+| Latest changes | Recheck all tuneable values and the bake after `9d9d9fbbb`, the den after `78d264afe` and body clearance after `efcbdb30f`. No clean full run or browser sign-off covers these changes yet. |
+
+Push each coherent fix and merge it into the working branch after review.
+Update this record as evidence changes. Keep PR 268 open until a clean
+combined revision meets engineering and creative review.
