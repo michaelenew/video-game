@@ -683,11 +683,14 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
             metres(position(s.world()))
         ));
     }
-    let before = s.world().clone();
+    // Confirming in play records both words, first the job and then
+    // travel. Inspect the arrival and replay both before touching the
+    // controls again. A second request would repeat the journey.
     let offer = s.run("take");
     let choice = s.run("take");
-    let trip = camp::after_choice(&before, s.world())
-        .ok_or_else(|| format!("Choice failed: {offer} / {choice}"))?;
+    if s.world().arena != ArenaId::YARD || s.world().players[0].class != class {
+        return Err(format!("Choice failed: {offer} / {choice}"));
+    }
     note(
         &mut log,
         s.world(),
@@ -707,7 +710,6 @@ fn summit(class: Class, watch: bool, companion: bool) -> Result<Run, String> {
         class,
         companion,
     };
-    r.ask(trip);
     r.step(Input::default());
     r.at_camp()?;
     note(
