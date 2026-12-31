@@ -115,7 +115,9 @@ the attack lanes of its dressed body. The bare plan classified both the
 tail and the front slam as side attacks. At the nose look for a bite,
 then a slam if you linger. Staying at the hindquarters after a pass
 invites the club. The hoof turns toward its last glimpse, and the
-animal has to turn before it can stamp across its body. At range look
+animal has to turn before it can stamp across its body. After a sweep or
+stamp it turns back to face a hunter who stays behind the leg. A stationary
+Elementalist had been able to bait repeated sweeps from there. At range look
 for spines between charges. Check both sides in the [position
 test](../../../crates/sim/tests/first_hunt.rs).
 
@@ -132,7 +134,9 @@ establishes how hard or enjoyable the fight is for a person.
 Append `-- Champion pilot 1 /tmp/first.replay` for a checked tape and
 a trace of every fight frame. Other modes are `no-dodge`, `rush` and
 `learning`. The trace uses absolute replay ticks. Add the summary's
-first warning tick to each relative tell and incoming hit. Compare the
+first warning tick to each relative tell and incoming hit. The sidestep
+regression runs through the charge and recovery. Standing still through
+a second attack after a fresh warning may get the hunter hit. Compare the
 last windup pose, active motion, contact, player action and first open
 frame at 60 Hz. Check again at normal speed from the player camera.
 

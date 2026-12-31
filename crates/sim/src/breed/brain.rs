@@ -795,8 +795,15 @@ impl Brain {
         // A hunter who passes the charge can hit the hindquarters in
         // recovery. Staying there invites the club. At the ribs the
         // forefoot comes down, leaving the opposite flank untouched.
-        if let Some(k) = reaches(MoveKind::TailSweep).or_else(|| reaches(MoveKind::Stomp)) {
-            return Some(k);
+        for kind in [MoveKind::TailSweep, MoveKind::Stomp] {
+            // Once the hunter has beaten the sweep or the hoof, turn
+            // back to face them. Repeating the same blind swing leaves
+            // a stationary hunter in a permanent pocket behind the leg.
+            if last != Some(kind)
+                && let Some(k) = reaches(kind)
+            {
+                return Some(k);
+            }
         }
         // Worry at the face with the jaws. The next time the hunter
         // crowds the nose it has to rear for a much longer commitment.

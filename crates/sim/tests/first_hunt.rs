@@ -698,27 +698,45 @@ fn it_opens_with_one_long_charge() {
     );
 }
 
-/// **One who steps out of the lane is not hit**: out at the side, the moment
-/// the warning begins, for the whole run.
+/// A sidestep beats the entire first charge. A hunter who then stands
+/// still for ten seconds is a valid target again, but only after a fresh tell.
 #[test]
 fn a_fighter_out_of_the_lane_is_not_hit() {
     let mut w = met(Class::Champion, 14.0);
     let (x, z) = mark();
-    let (mut warned, mut lost, mut ran) = (false, 0, false);
+    let moves = world::moves_of(FIRST_HUNT).0;
+    let mut warned = false;
+    let mut ran = false;
+    let mut recovered = false;
+    let mut next = false;
     for _ in 0..600 {
-        w.players[0].health = 3000;
         let l = animal(&w).expect("awake");
-        warned |= l.act == 3;
-        ran |= l.act == 3 && l.act_a as i32 > tuning::first_charge_warning() + 5;
-        let side = if warned { 7.0 } else { 0.0 };
-        stand(&mut w, x + side, z + 14.0);
-        w.advance([Input::default(); 2]);
-        if ran {
-            lost = lost.max(3000 - w.players[0].health);
+        if l.act == 3 {
+            let spec = moves[l.index as usize].unwrap();
+            let tick = i32::from(l.act_a);
+            if recovered && tick < spec.startup {
+                assert!(spec.startup >= sim::tuning::HUMAN_REACTION_FRAMES as i32);
+                next = true;
+                break;
+            }
+            assert_eq!(spec.kind, MoveKind::Charge);
+            warned = true;
+            ran |= tick >= spec.startup && tick < spec.startup + spec.active;
+            recovered |= world::open(&l);
         }
+        w.players[0].health = 3000;
+        stand(&mut w, x + if warned { 7.0 } else { 0.0 }, z + 14.0);
+        w.advance([Input::default(); 2]);
+        assert_eq!(
+            w.players[0].health, 3000,
+            "unwarned hit while clear at {}",
+            w.frame
+        );
     }
-    assert!(ran, "it never ran");
-    assert_eq!(lost, 0, "hit while out of the lane");
+    assert!(
+        ran && recovered && next,
+        "charge, recovery and fresh warning required"
+    );
 }
 
 /// **The warning marks the lane on the floor** (`breed::stone::charge_cue`,
@@ -1230,19 +1248,48 @@ fn its_answer_depends_on_where_the_hunter_stands() {
         let target = V3::new(Fx::ratio(x, 10), Fx::ZERO, Fx::ratio(z, 10));
         for i in 0..60 {
             brain.glance(i, target, V3::ZERO);
-            if let Choice::Strike { index, .. } = brain.think(&a, i) {
-                return a.kit[index].unwrap().0.kind;
+            if let Choice::Strike {
+                index,
+                bearing,
+                distance,
+            } = brain.think(&a, i)
+            {
+                let (spec, motion) = a.kit[index].unwrap();
+                if spec.kind == Stomp {
+                    let aimed = sim::breed::strike::aimed(&motion, bearing, distance);
+                    let stamp = sim::breed::strike::hit_at(
+                        &a.genome,
+                        &a.posture,
+                        &aimed,
+                        &spec,
+                        spec.startup + spec.active - 1,
+                    );
+                    assert!(
+                        stamp.iter().any(|h| world::reaches(
+                            h,
+                            target,
+                            tuning::body_height(),
+                            tuning::body_radius()
+                        )),
+                        "wrong forefoot at {x},{z}"
+                    );
+                }
+                return Some(spec.kind);
             }
         }
-        panic!("no response at {x},{z}");
+        None
     };
     for side in [-1, 1] {
-        assert_eq!(challenge(-28, side * 5, None), TailSweep);
-        assert_eq!(challenge(10, side * 19, None), Stomp);
-        assert_eq!(challenge(32, side * 3, None), Bite);
-        assert_eq!(challenge(32, side * 3, Some(Bite)), RearSlam);
-        assert_eq!(challenge(44, side * 3, None), RearSlam);
-        assert_eq!(challenge(95, side * 5, None), Charge);
-        assert_eq!(challenge(95, side * 5, Some(Charge)), SpikeSpray);
+        assert_eq!(challenge(-28, side * 5, None), Some(TailSweep));
+        assert_eq!(challenge(10, side * 19, None), Some(Stomp));
+        assert_eq!(challenge(32, side * 3, None), Some(Bite));
+        assert_eq!(challenge(32, side * 3, Some(Bite)), Some(RearSlam));
+        assert_eq!(challenge(44, side * 3, None), Some(RearSlam));
+        assert_eq!(challenge(95, side * 5, None), Some(Charge));
+        assert_eq!(challenge(95, side * 5, Some(Charge)), Some(SpikeSpray));
+        // Hold its orientation fixed. A different answer here requires
+        // a turn, which must precede any further strike from this pose.
+        assert_eq!(challenge(-28, side * 5, Some(TailSweep)), None);
+        assert_eq!(challenge(10, side * 19, Some(Stomp)), None);
     }
 }
