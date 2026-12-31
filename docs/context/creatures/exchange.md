@@ -35,6 +35,23 @@ Watch the small hits in particular. A large number of ticks may obscure
 the value of a single input. Judge advancement in a live view as well as
 over an equal timed exchange.
 
+### Testing the plates
+
+Check the phases in [first_hunt](../../../crates/sim/tests/first_hunt.rs)
+and class throughput in [first_job](../../../crates/sim/tests/first_job.rs).
+Use `FirstBraceShare` to test the cost of swinging through a warning.
+Leave `FirstGuardShare` alone so the standing target stays comparable.
+
+An early seed 1 comparison sampled the phase before each step. Changing
+the braced share from 55% to 30% kept all five pilot victories. Mean
+time from first warning to victory grew from 30.0 to 31.8 seconds.
+Champion took 48 seconds instead of 32, while Elementalist won sooner.
+Three rushes won at 55%. At 30% the rushing Champion fell with 21 quarry
+health left. Shadow Reaver scraped through with 11 health and Blood Mage
+won with 222. This was a probe before the minimum chip and muzzle changes.
+Repeat on the current build and look for a reason to risk another swing.
+One route and one seed tell us little about a player's actual odds.
+
 ### Watching the lane
 
 The first charge commits past a nearby hunter. Its floor warning points to

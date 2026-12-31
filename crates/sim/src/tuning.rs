@@ -8179,8 +8179,12 @@ pub fn underfall_health_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::UnderfallHealthShare))
 }
 
-/// The share of a blow the first hunt's animal takes while it is guarded:
-/// not in the recovery of a move of its own.
+/// Ordinary plates while the quarry stands or walks between attacks.
 pub fn first_guard_share() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstGuardShare))
+}
+
+/// The braced frill from the warning through the last active frame.
+pub fn first_brace_share() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstBraceShare))
 }

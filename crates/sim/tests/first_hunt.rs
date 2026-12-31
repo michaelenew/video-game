@@ -1072,16 +1072,37 @@ fn hurt_from_afar_it_spits_without_shaking() {
     assert!(!began.is_empty(), "it never answered: {began:?}");
 }
 
-/// **It is open only in the recovery of its own move**: standing, winding up
-/// or running it takes a share of a blow (`FirstGuardShare`); in the
-/// recovery of a move it took the blow in full.
+/// The guard closes on the first tell and drops on the first frame
+/// of recovery. The winding and active frames take the same share.
 #[test]
 fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
     let mut w = met(Class::Champion, 14.0);
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
-    let guarded = w.bred.hurt(slot, 100);
+    let guarded = w.clone().bred.hurt(slot, 100);
     let want = Fx::from_int(100).mul(tuning::first_guard_share()).to_int();
     assert_eq!(guarded, want, "a standing animal took {guarded} of 100");
+    let braced = Fx::from_int(100).mul(tuning::first_brace_share()).to_int();
+    assert!(braced > 0 && braced < guarded);
+    let mut sampled = [false; 2];
+    for _ in 0..180 {
+        idle(&mut w, 1);
+        let l = w.bred.live[slot];
+        if l.act != 3 {
+            continue;
+        }
+        let spec = world::moves_of(FIRST_HUNT).0[l.index as usize].unwrap();
+        assert_eq!(spec.kind, MoveKind::Charge);
+        let frame = i32::from(l.act_a);
+        if frame == 1 || frame == spec.startup + spec.active - 1 {
+            assert_eq!(w.clone().bred.hurt(slot, 100), braced);
+            assert_eq!(w.clone().bred.hurt(slot, 1), 1, "small hits still register");
+            sampled[usize::from(frame != 1)] = true;
+        }
+        if world::open(&l) {
+            break;
+        }
+    }
+    assert_eq!(sampled, [true, true]);
     let mut w = spent_after_charge();
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
     assert!(world::open(&animal(&w).expect("awake")));

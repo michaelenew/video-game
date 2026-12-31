@@ -2653,12 +2653,17 @@ impl Pool {
         } else {
             damage
         };
-        // **The first hunt's animal is open only in the recovery of its own
-        // move**: at other times its plates soften the blow.
+        // Resting plates, braced plates and the exposed recovery. The
+        // strike latch and marks still register a positive blow even if
+        // the braced share would round a small attack down to nothing.
         let damage = if !internal && l.kind as usize == homes::FIRST_HUNT && !open(l) {
-            Fx::from_int(damage)
-                .mul(tuning::first_guard_share())
-                .to_int()
+            let share = if l.act == 3 {
+                tuning::first_brace_share()
+            } else {
+                tuning::first_guard_share()
+            };
+            let scaled = Fx::from_int(damage).mul(share).to_int();
+            scaled.max(i32::from(l.act == 3 && damage > 0 && share > Fx::ZERO))
         } else {
             damage
         };

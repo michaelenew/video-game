@@ -82,8 +82,12 @@ The first quarry takes full damage during recovery from its own attacks.
 [The simulation](../../../crates/sim/src/breed/world.rs) gives damage,
 the breath out and [the lowered head and frill](../../../crates/sim/src/breed/world/contact.rs)
 one clock, `spent_cue`. The prose rig calls this “recovering … (open)”.
-Once its head comes back up, expect the plates to turn most of the next
-hit even if the animal holds still. Keep that distinction visible.
+Once its head comes back up the plates take 55% (`FirstGuardShare`).
+From the first tell through the last active frame the animal braces.
+A blow then deals 30% (`FirstBraceShare`), at least one point for a
+positive hit. Marks already earned cash in at full value in every phase.
+Keep the difference visible. [Repeat the exchange](exchange.md#testing-the-plates)
+to check the value of delaying a strike.
 
 The longer pause between attacks used to drive the pose. In the first
 1,600 frames of the stationary Champion trial on the earlier implementation
