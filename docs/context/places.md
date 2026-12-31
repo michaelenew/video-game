@@ -37,7 +37,7 @@ rule-based pieces to build it from are listed below. State words: BUILT means on
 **Harrowgate pasture.** The cart tracks follow a [rounded saddle](../../crates/sim/src/harrow/land.rs) beyond camp. Extending the raised roadbed into the meadow makes a straight green bank steep enough to block the walk home.
 Check [the walk from below the bend](../../crates/sim/tests/harrow.rs) with `--test harrow every_mover_can_walk_straight` and look across the feeding ground from both sides in daylight.
 
-**Harrowgate boundary.** [The landing test](../../crates/sim/tests/harrow.rs) walks back from every edge return. From the northwest, follow the open ground between the wall and the packers’ tents. The larger tent blocks a straight line to the fire.
+**Harrowgate boundary.** [The landing test](../../crates/sim/tests/harrow.rs) walks back from every edge return. From the northwest, walk through the gap between the two northern tents to the camp road. The forecourt wall cuts off the route north of the tents.
 
 ## Things that already make places (do not write these again)
 

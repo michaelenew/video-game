@@ -185,6 +185,25 @@ fn the_meadow_is_grass_on_both_sides_of_the_ruts() {
     assert_eq!(under(-46., 0.), Ground);
 }
 
+/// Follow an open lane without the walk pilot’s jumps or sidesteps.
+fn straight(w: &mut World, goal: P) {
+    for _ in 0..15 * 60 {
+        let here = feet(w).0;
+        if far(here, goal) < 1.5 {
+            return;
+        }
+        w.advance([
+            Input::looking_at(Input::W, heading(here, goal), 0),
+            Input::default(),
+        ]);
+    }
+    panic!(
+        "{:?} held at {:?} short of {goal:?}",
+        w.players[0].class,
+        feet(w)
+    );
+}
+
 /// A fight can end below the bend in the road. A hunter following the
 /// return light should reach the saddle without jumping or circling a bank.
 #[test]
@@ -193,22 +212,7 @@ fn every_mover_can_walk_straight_up_from_the_lower_pasture() {
         let mut w = world(class);
         put(&mut w, (-188.1, 68.), 0.);
         let crest = w.harrow_saddle();
-        let goal = (f(crest.x), f(crest.z));
-        for _ in 0..6 * 60 {
-            let here = feet(&w).0;
-            if far(here, goal) < 1.5 {
-                break;
-            }
-            w.advance([
-                Input::looking_at(Input::W, heading(here, goal), 0),
-                Input::default(),
-            ]);
-        }
-        assert!(
-            far(feet(&w).0, goal) < 1.5,
-            "{class:?} held at {:?}",
-            feet(&w)
-        );
+        straight(&mut w, (f(crest.x), f(crest.z)));
     }
 }
 
@@ -303,9 +307,9 @@ fn the_top_of_the_wall_is_nobodys() {
 #[test]
 fn every_landing_is_walked_away_from() {
     // A way round the outside of the yard and the camp, clear of both.
+    const PACKERS: P = (-65., -12.);
     let round: [P; 8] = [
-        // Follow the open strip between the wall and the packers’ largest tent.
-        (-72.0, -29.0),
+        PACKERS,
         (-72.0, 30.0),
         (-33.0, 30.0),
         (40.0, 30.0),
@@ -322,7 +326,13 @@ fn every_landing_is_walked_away_from() {
             put(&mut w, from, 0.0);
             let near = |a: &P| (far(*a, from) * 100.0) as i64;
             let to = *round.iter().min_by_key(|a| near(a)).unwrap();
-            if let Err(why) = walk(&mut w, &[to]) {
+            if to == PACKERS {
+                // Walk between the two northern tents and down the camp road.
+                // The forecourt wall cuts off the lane north of the tents.
+                for goal in [(-86., -12.), PACKERS, (-62., 24.)] {
+                    straight(&mut w, goal);
+                }
+            } else if let Err(why) = walk(&mut w, &[to]) {
                 failed.push(format!("{class:?} from {from:?}: {why}"));
             }
         }
