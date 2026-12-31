@@ -122,6 +122,8 @@ the space between horns and hunter on the pass, and the frill falling as
 the animal skids. Compare the first contact and health loss in the late
 take. Look also for a hunter or foreground grass obscuring the warning.
 
+For a [repeatable charge and recovery](../intent/recovery.md#repeat-the-first-hunts-charge), add `--answer wait 0` before `Champion late`. Change only the delayed press to compare outcomes.
+
 ### A low head that can still be hit
 
 Watch the near side through the whole recovery. A charging head should

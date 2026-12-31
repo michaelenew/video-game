@@ -38,3 +38,24 @@ weight transfer back into play. Reject a standing slide, input that
 escapes the contact freeze, a free repeat launch that denies every
 answer, or a camera that hides the next warning. Check a ledge, a wall
 and water as well as flat ground. Record which of these actually ran.
+
+### Repeat the first hunt's charge
+
+Use the [Harrowgate exchange](../../../crates/hunt/examples/harrow_exchange.rs)
+from the repository root. Save the control run, then change only the key
+and its delay. Each tape gets played back and checked before it is saved.
+
+```sh
+./scripts/cargo.sh run --release -p hunt --example harrow_exchange -- --answer wait 0 Champion late 1 /tmp/wait.replay
+```
+
+The Champion takes the ordinary road after the grant. The late approach
+keeps running through the warning. After the first damaging quarry contact,
+keep tracking the animal and release movement. Replace `wait 0` with
+`jump N` for one Space press or `roll N` for Shift and right together.
+Zero means the very next input after contact. The trace is the world
+**after** each step, so a window first visible at frame F after a hit at
+frame H accepts an input at delay F − H. Its effect appears on frame F + 1.
+Inspect `recovery`, `action`, height, vertical velocity, feet and hit freeze.
+Use the time series to choose inputs. A landing on a slope and a landing
+on flat ground can leave different opportunities.
