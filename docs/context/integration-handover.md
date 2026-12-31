@@ -26,6 +26,38 @@ test run, timing and actual browser play separate from those checks.
   move and a successful hit from the same view. Look for a response a
   player can see after their own swing without adding instructions.
 
+### What held in the combined simulation
+
+At `427433e1b` all seven [crossing runs](places/underfall-exchange.md) and
+three [Harrowgate exchanges](creatures/exchange.md) reproduced the inputs
+and fight logs from `1584de542`. The two den mixes also matched byte for
+byte before the change to the spitter's voice. These comparisons used
+the release simulation and separately compiled harnesses.
+
+| Recruit decision | Health lost during the exchange |
+| --- | ---: |
+| Ford, continue circling | 0 |
+| Ford, step once | 244 |
+| Ford, rush | 212 |
+| Fight the guard with the spitter alive | 120 |
+| Spitter first, then guard | 20, then 0 |
+| Armoured swimmer, circle | 0 |
+| Far shore, circle | 29 |
+
+The first spear press at 3825 precedes the second animal's warning at
+3829. Both dodge directions failed in recovery. Withholding that press
+let the Recruit keep walking and avoid the shot at 3847. Read the
+[warning measurements](places/underfall-exchange.md) before attributing
+a hit to slow reactions. The recordings still need a current camera check.
+
+[Practice targets](first-hour/courses.md) at `00de340a1` now rock the
+marked face and keep the stand still. The observed command sequence and
+its regression both passed. At 5.9 m the hammer missed, at 1.5 m the
+face rocked once at 615 with all three marks intact, and the next cut
+took a mark. The earlier observer had described the boards as gnats.
+Check the face during the swing at normal speed and ask a fresh player
+what the motion meant.
+
 ## First hour and advancement
 
 - [Camp and pasture](first-hour/pasture.md). Harrowgate gives room to
