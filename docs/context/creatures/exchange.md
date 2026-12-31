@@ -165,3 +165,26 @@ Only the Blood Mage won the same approach by rushing. A policy that
 waited for openings but did little else lost as Champion, Reaver and Dual
 Mage. Use these as comparisons when the ground or guard changes. A
 scripted win cannot judge whether it was worth learning.
+
+### Testing attack timing and apparent misses
+
+Repeat the same approach and vary only the spacing between inputs.
+For instance, use `-- --offset 0 --interval 14 ShadowReaver rush`.
+The three-frame press repeats every 14 ticks instead of 18. Try 12, 14
+through 22 and the even intervals from 24 through 30. Only the rush
+uses this option. It follows the animal's root every tick and holds
+forward until four metres away. It never chooses a dodge. A lunge can
+still carry it past a foot. Look for a string of easy wins at adjacent
+intervals, especially if the animal keeps offering the same opening.
+
+In a single trace, a non-flat active melee volume against the living
+animal reports `blade` and `extra`. The latter is how much radius
+would have to be added before the simulation's posed parts accept the
+blade, searched to one centimetre up to three metres. This diagnoses
+apparent overlap in that snapshot. A zero gap alone says nothing about
+a second hit on a swing already paid, immunity or damage dealt.
+
+In the Champion late approach at 2a198c1b1 the camera puts the second
+swing over the thigh. The shortfalls on 1390–93 are 41, 78, 87 and
+87 cm. Looking back from `SHOT_EYE=-204,4.5,61,-206,1.8,56` shows the
+blade passing in front. The third swing reaches the hind leg on 1418.

@@ -48,7 +48,7 @@ fn crest(class: Class, pitch: i16, offset: i8) -> (World, Tape, regions::Ledger)
 
 // Exploit control. Always track the target, never evade or wait for a
 // warning. Use the class's readily repeatable attack, not a dev ability.
-fn rush(w: &World, slot: usize, tick: u32) -> Input {
+fn rush(w: &World, slot: usize, tick: u32, interval: u32) -> Input {
     let p = w.players[0];
     let at = world::stands(&w.bred.live[slot]);
     let d = at.sub(p.pos);
@@ -59,10 +59,10 @@ fn rush(w: &World, slot: usize, tick: u32) -> Input {
     } else {
         0
     };
-    if d.flat_len() < Fx::from_int(6) && tick % 18 < 3 {
+    if d.flat_len() < Fx::from_int(6) && tick % interval < 3 {
         bits |= match p.class {
             Class::Elementalist => Input::MIDDLE,
-            Class::DualMage if tick % 36 >= 18 => Input::RIGHT,
+            Class::DualMage if (tick / interval) % 2 == 1 => Input::RIGHT,
             _ => Input::LEFT,
         };
     }
@@ -116,7 +116,50 @@ fn flank(w: &World, slot: usize, tick: u32, late: bool, yaw: &mut u16) -> Input 
     Input::looking_at(keys, *yaw, pitch)
 }
 
-fn trial(class: Class, mode: &str, seed: u32, offset: i8, trace: bool, save: Option<&String>) {
+// How much wider would the blade have to be to touch this pose?
+// Use the simulation's own narrow test. A swing can cross a thigh on
+// screen without ever getting close. This snapshot is explanatory only.
+fn blade_gap(w: &World, l: &world::Live) -> String {
+    let Some(b) = sim::state::hitbox(&w.players[0]).filter(|b| !b.flat && l.alive()) else {
+        return String::new();
+    };
+    let at = |cm| {
+        world::contact::blade(
+            l,
+            w.frame as i32,
+            w.map_origin(),
+            b.from,
+            b.to,
+            b.radius.add(Fx::ratio(cm, 100)),
+        )
+    };
+    if let Some(name) = at(0) {
+        return format!(" blade={name:?} extra=0cm");
+    }
+    let (mut lo, mut hi) = (0, 300);
+    let Some(mut bone) = at(hi) else {
+        return " extra=>300cm".to_string();
+    };
+    while hi - lo > 1 {
+        let mid = (hi + lo) / 2;
+        if let Some(name) = at(mid) {
+            (hi, bone) = (mid, name);
+        } else {
+            lo = mid;
+        }
+    }
+    format!(" blade={bone:?} extra={hi}cm")
+}
+
+fn trial(
+    class: Class,
+    mode: &str,
+    seed: u32,
+    offset: i8,
+    interval: u32,
+    trace: bool,
+    save: Option<&String>,
+) {
     let film = matches!(mode, "side" | "late");
     let mut yaw = 33800;
     let frames = if film { 550 } else { 5400 };
@@ -147,7 +190,7 @@ fn trial(class: Class, mode: &str, seed: u32, offset: i8, trace: bool, save: Opt
         let mut hand = if film {
             flank(&w, slot, i, mode == "late", &mut yaw)
         } else if mode == "rush" {
-            rush(&w, slot, i)
+            rush(&w, slot, i, interval)
         } else if mode == "kite" {
             kite(&w, slot, i)
         } else {
@@ -221,7 +264,7 @@ fn trial(class: Class, mode: &str, seed: u32, offset: i8, trace: bool, save: Opt
         }
         if trace {
             println!(
-                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={} contact={contact}",
+                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={} contact={contact}{}",
                 w.frame,
                 hand.bits,
                 hand.aim,
@@ -232,7 +275,8 @@ fn trial(class: Class, mode: &str, seed: u32, offset: i8, trace: bool, save: Opt
                 doing(&w.players[0].action),
                 gap.to_f32_for_render(),
                 after.stun,
-                after.grace
+                after.grace,
+                blade_gap(&w, &after)
             );
         }
         let won = w.first_hunt_won();
@@ -246,6 +290,9 @@ fn trial(class: Class, mode: &str, seed: u32, offset: i8, trace: bool, save: Opt
             } else {
                 "stalled"
             };
+            if mode == "rush" && interval != 18 {
+                print!("interval={interval} ");
+            }
             let elapsed = i + 1 - warn.unwrap_or(0);
             let first = w.frame - elapsed + 1;
             let remaining = if fell { 0 } else { w.players[0].health };
@@ -282,6 +329,15 @@ fn main() {
     } else {
         0
     };
+    let interval = if args.peek().is_some_and(|a| a == "--interval") {
+        args.next();
+        args.next()
+            .and_then(|a| a.parse::<u32>().ok())
+            .filter(|&n| n > 3)
+            .expect("--interval needs at least four frames between rush inputs")
+    } else {
+        18
+    };
     let args: Vec<_> = args.collect();
     let mut ran = false;
     for c in sim::class::MOVERS {
@@ -308,6 +364,7 @@ fn main() {
                 mode,
                 args.get(2).map_or(1, |a| a.parse().expect("numeric seed")),
                 offset,
+                interval,
                 args.len() > 1,
                 args.get(3),
             );
@@ -316,6 +373,6 @@ fn main() {
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [--offset METRES] [CLASS [pilot|counter|no-dodge|rush|learning|kite|side|late [SEED [TAPE]]]]"
+        "usage: harrow_exchange [--offset METRES] [--interval FRAMES] [CLASS [pilot|counter|no-dodge|rush|learning|kite|side|late [SEED [TAPE]]]]"
     );
 }
