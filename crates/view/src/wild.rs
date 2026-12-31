@@ -332,6 +332,31 @@ fn span(boxes: &[world::PartBox]) -> (f32, f32) {
         .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)))
 }
 
+/// How far a box reaches below its centre during a roll of at most 90°.
+/// Opposite corners give the same absolute height. A corner reaches its
+/// greatest height at one end or as it crosses the vertical through the axis.
+fn roll_reach(b: &world::PartBox, across: P, angle: f32) -> f32 {
+    let (s, c) = angle.sin_cos();
+    let half = three(b.half);
+    let [x, y, z] = std::array::from_fn(|i| times(three(b.axes[i]), half[i]));
+    let mut reach = 0.0f32;
+    for xy in [add(x, y), sub(x, y)] {
+        for corner in [add(xy, z), sub(xy, z)] {
+            let up = corner[1];
+            let out = dot(corner, across);
+            let end = up * c - out * s;
+            let end_out = up * s + out * c;
+            let peak = if out * end_out < 0.0 {
+                (up * up + out * out).sqrt()
+            } else {
+                up.abs().max(end.abs())
+            };
+            reach = reach.max(peak);
+        }
+    }
+    reach
+}
+
 /// A box of a limb: a leg, an arm or a claw. The mass at its hip is the
 /// trunk's to carry.
 fn limb(name: &str) -> bool {
@@ -584,8 +609,14 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
         }
         let p = three(b.centre);
         let mut at = going.carried(p);
-        for a in b.axes.iter_mut() {
-            *a = back(going.roll(three(*a), going.now));
+        // Both end poses can clear the floor while the corner between them
+        // cannot. Leave that section flat and let the rest fold over it.
+        let trunk = trunk_box(b.name);
+        let grounded = trunk && floor + roll_reach(b, across, going.last) > p[1];
+        if !grounded {
+            for a in b.axes.iter_mut() {
+                *a = back(going.roll(three(*a), going.now));
+            }
         }
         let share = if headed(b.name) || (b.name.starts_with("look.") && worn_on_head(&standing[i]))
         {
@@ -602,23 +633,18 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
         at[1] -= head_room * share * head_down;
         // The trunk never dips under as it turns: no lower than the most it
         // will yet reach down, which only shrinks as it goes.
-        if trunk_box(b.name) {
-            let yet = (0..=6)
-                .map(|k| {
-                    let angle = going.now + (going.last - going.now) * k as f32 / 6.0;
-                    let mut turned = standing[i];
-                    for a in turned.axes.iter_mut() {
-                        *a = back(going.roll(three(*a), angle));
-                    }
-                    reach(&turned)
-                })
-                .fold(0.0, f32::max);
+        if trunk {
+            let yet = if grounded {
+                reach(b)
+            } else {
+                roll_reach(b, across, going.last - going.now)
+            };
             at[1] = at[1].max((floor + yet).min(p[1]));
         }
         b.centre = back(at);
         // Nothing goes under the floor. The trunk is left to its own way
         // down: it is what everything else hangs from.
-        if !trunk_box(b.name) {
+        if !trunk {
             let under = floor.min(ends(&standing[i]).0) - ends(b).0;
             if under > 0.0 {
                 b.centre = back(add(three(b.centre), [0.0, under, 0.0]));
@@ -885,6 +911,39 @@ mod tests {
     use sim::breed::stone::{Attack, Cue, Line};
     use sim::fixed::Fx;
     use sim::math::V3;
+
+    #[test]
+    fn a_grounded_segment_stays_flat_while_its_sail_falls() {
+        let base = world::PartBox {
+            centre: back([0.0, 0.25, 0.0]),
+            axes: [
+                back([1.0, 0.0, 0.0]),
+                back([0.0, 1.0, 0.0]),
+                back([0.0, 0.0, 1.0]),
+            ],
+            half: back([0.5, 0.25, 0.25]),
+            name: "segment",
+        };
+        let sail = world::PartBox {
+            centre: back([0.0, 0.75, 0.0]),
+            half: back([0.5, 0.25, 0.0625]),
+            name: "sail",
+            ..base
+        };
+        for side in [-1.0, 1.0] {
+            for frame in 0..=60 {
+                let mut body = [base, sail];
+                let t = frame as f32;
+                lay_down(&mut body, t, eased(t / 8.0), 0.0, [1.0, 0.0, 0.0], side);
+                assert!(span(&body).0 >= -0.0001);
+                assert_eq!(body[0].centre.y, base.centre.y);
+                if frame == 60 {
+                    assert!(three(body[1].centre)[2] * side > 0.24);
+                    assert!(three(body[1].centre)[1] < 0.26);
+                }
+            }
+        }
+    }
 
     fn cue(attack: Attack) -> Cue {
         let p = V3::new(Fx::from_int(3), Fx::ZERO, Fx::ZERO);

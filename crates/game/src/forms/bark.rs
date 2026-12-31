@@ -655,11 +655,14 @@ pub(super) struct Shoulder {
 }
 
 impl Shoulder {
+    const FLARE: f32 = 20.;
+    const ROW_STEP: f32 = 2.;
+
     /// Continue the centre line through the topmost spray. Two kinks
     /// where it changes course, as the large lower branches leave it.
     pub(super) fn axis(&self, y: f32) -> Vec3 {
         let f = (y / self.fork).min(1.);
-        let wild = ease((y - 20.) / (self.fork * 0.28));
+        let wild = ease((y - Self::FLARE) / (self.fork * 0.28));
         let lean = self.radius * wild * Vec3::new(0.19 * f, 0., -0.13 * (4. * f).sin());
         let u = ((y - self.fork) / (self.tip - self.fork)).clamp(0., 1.);
         let d = Vec3::new(self.turn.cos(), 0., self.turn.sin());
@@ -682,8 +685,14 @@ impl Skin for Shoulder {
         TAU * self.radius * (1. - 0.5 * (y / self.fork).min(1.))
     }
 
+    // Keep a ring at the start of the flare. A break in the previous
+    // row can pull this ring down and draw a chord into the walk.
+    fn held(&self, y: f32) -> bool {
+        (Self::FLARE - Self::ROW_STEP..=Self::FLARE).contains(&y)
+    }
+
     fn bound(&self, out: f32, y: f32) -> f32 {
-        out.clamp(-0.26, OUT - 0.04) * (1. + 2. * ease((y - 20.) / 15.))
+        out.clamp(-0.26, OUT - 0.04) * (1. + 2. * ease((y - Self::FLARE) / 15.))
     }
 
     fn gather(&self, w: f32, y: f32) -> f32 {
@@ -694,7 +703,7 @@ impl Skin for Shoulder {
         let a = w * TAU;
         let d = Vec3::new(a.cos(), 0., a.sin());
         let f = y / self.fork;
-        let wild = ease((y - 20.) / (self.fork * 0.28));
+        let wild = ease((y - Self::FLARE) / (self.fork * 0.28));
         let split = ((y - self.fork) / (self.tip - self.fork)).max(0.);
         let mut folds = -0.08;
         for i in 0..root::SWELLS.len() {
@@ -730,8 +739,8 @@ pub(super) fn shoulder(
     let ts = rows(0., tip, |y| {
         if y > fork {
             if great { 9. } else { 4.7 }
-        } else if y < 20. {
-            2.
+        } else if y < Shoulder::FLARE {
+            Shoulder::ROW_STEP
         } else if great {
             5.
         } else {

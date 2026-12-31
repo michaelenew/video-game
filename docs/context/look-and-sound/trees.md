@@ -20,8 +20,11 @@ recognise a living landmark above the lake and want to walk up to it.
   [Bark](../../../crates/game/src/forms/bark.rs) shares the lake's plate
   pattern and folds the grain toward the elbows of
   [the crown](../../../crates/game/src/forms/growth/trees/daylight.rs).
-  Keep the fluting above the walkable band. The low limbs let a person see
-  which way the wood splits even when the upper crown is out of frame.
+  Keep the bark rows at 18 and 20 m above the buried shoulder fixed in height.
+  A slanted break can otherwise pull the fluting into walking range.
+  Check `daylight_bark_meets_the_solid_on_a_walk_around_it` on all five trunks.
+  The low limbs let a person see which way the wood splits even when
+  the upper crown is out of frame.
 - In the groves keep the same crooks and tips through the distance swap.
   Test the budgets and the accessible face in
   [the forms](../../../crates/game/src/forms/growth/trees.rs) and clearance

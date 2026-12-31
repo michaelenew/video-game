@@ -1,11 +1,12 @@
 //! **What drawing a swarm costs** (`view::wild`): the Underfall's swarms are
 //! one record each in the snapshot and many bodies on the screen, so the
 //! renderer derives every member each picture. This measures that, with the
-//! most that can be awake at once (all four swarms, 430 members), and holds
+//! most that can be awake at once (all four swarms, 432 members), and holds
 //! it to the view budget -- an eighth of a frame, shared with everything else
 //! `view` does -- and to the rule that the path from snapshot to screen does
 //! not allocate.
 //!
+//! The same thread CPU clock as the frame budgets counts drawing time.
 //! What it measures is `World::terrain()` (the ground a member stands on, built
 //! once a picture) and `view::wild::mites`: 76 members is the figure the report
 //! quotes beside the 220 of the largest.
@@ -15,7 +16,8 @@ use sim::breed::world::{KINDS, LIVE};
 use sim::{Class, Input, World};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::time::Instant;
+#[path = "../../sim/tests/clock/frame_clock.rs"]
+mod frame_clock;
 use view::wild::{MAX_MITES, Mite, mites};
 
 thread_local! {
@@ -73,12 +75,12 @@ fn time(w: &World, rounds: u32) -> (f64, usize) {
     let mut best = u128::MAX;
     let mut n = 0;
     for _ in 0..5 {
-        let t0 = Instant::now();
+        let t0 = frame_clock::now();
         for _ in 0..rounds {
             let ground = w.terrain();
             n = mites(w, &ground, &mut out);
         }
-        best = best.min(t0.elapsed().as_nanos() / rounds as u128);
+        best = best.min(t0.elapsed_ns() / rounds as u128);
     }
     (best as f64 / 1000.0, n)
 }
@@ -111,7 +113,7 @@ fn drawing_every_swarm_awake_at_once_fits_the_view_budget() {
         assert_eq!(n, TABLE[kind].genome.mind.swarm.count as usize);
     }
     // The figure the report quotes: a swarm of 77, as the brief put it, made
-    // of the first swarm's record (the table has 64, 70 and 220).
+    // of the first swarm's record (the table has 224, 57, 57 and 94).
     {
         let w = awake(&[all[0]]);
         let mut record = sim::breed::world::swarm_of(&w.bred.live[0]).expect("a swarm");
@@ -120,12 +122,12 @@ fn drawing_every_swarm_awake_at_once_fits_the_view_budget() {
         let ground = w.terrain();
         let mut best = u128::MAX;
         for _ in 0..5 {
-            let t0 = Instant::now();
+            let t0 = frame_clock::now();
             for _ in 0..200 {
                 let ground = w.terrain();
                 record.fill(w.frame as i32, &ground, &mut out);
             }
-            best = best.min(t0.elapsed().as_nanos() / 200);
+            best = best.min(t0.elapsed_ns() / 200);
         }
         let _ = ground;
         println!("a swarm of 77: {:.1} us a picture", best as f64 / 1000.0);

@@ -41,7 +41,7 @@ Animation design: [animation.md](../../design/animation.md).
 | `waders.rs` 897 | Lakestilts' poses from the herd snapshot. |
 | `brackenmaw.rs` 197 | The Brackenmaw's pose. |
 | `bred.rs` 177 | Joints of a bred creature's grown skin. |
-| `wild.rs` 912 | Swarms (mites), and how a dead bred creature falls and lies. |
+| `wild.rs` | Swarms and falling bodies. `lay_down` checks the entire roll for floor clearance. A low trunk can fit on its side and still catch a corner halfway over. See [fall.rs](../../../crates/view/tests/fall.rs). |
 | `hunter.rs` 301 | The dying hunter's pose. |
 | `opening.rs` 47 | When the opening's cover lifts. |
 
