@@ -7,6 +7,25 @@ The branch contains main through `8006e3d32`. Fetch both before resuming.
 **Main promotion and final creative review remain open.** The priority is
 [fights worth replaying](intent/fight-feel.md).
 
+## Combat review
+
+Review baseline `427433e1b` includes the last clearance and den changes.
+Format, context links and the single-build check passed. Keep the complete
+test run, timing and actual browser play separate from those checks.
+
+- In the earlier den pair recording the spitter was briefly visible near
+  the wheel. The guard hid part of the green strand. During the turn the
+  source went off screen. Its spatial warning shares a short snarl with
+  bites. A listener could hear air and thuds over the falls without
+  identifying a second attacker. Compare a distinct wet intake and launch
+  against this mix on both [den approaches](places/underfall-exchange.md).
+  Reject a release on interruption. Recheck the current camera before
+  drawing conclusions about the changed approach.
+- The [fresh visits](creatures/crossing-review.md#fresh-visits) exposed a
+  learning problem at camp. Compare a complete miss, a hit with the wrong
+  move and a successful hit from the same view. Look for a response a
+  player can see after their own swing without adding instructions.
+
 ## First hour and advancement
 
 - [Camp and pasture](first-hour/pasture.md). Harrowgate gives room to
