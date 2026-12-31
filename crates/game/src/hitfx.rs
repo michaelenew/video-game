@@ -10,7 +10,8 @@
 //!
 //! It is laid in a plane facing the eye, as the picture it was chosen from is
 //! drawn: from behind the striker a blow runs straight away and would be a
-//! dot.
+//! dot. A hand thrust instead sheds short sparks from the point of
+//! entry. A screen-wide moving line read as a second flying weapon.
 //!
 //! **When** is `view::hits::Hits` (`Coach::hits`): each hit once through any
 //! rollback. **Where** is `view::hits::place`. **How heavy** is the sound's
@@ -790,7 +791,9 @@ fn watch(
                         foot: body_of(w, slot).map_or(Vec3::from(place.at), |b| b.0),
                         // With nobody named there is no blade to draw a line along.
                         ground: nobody,
-                        live: true,
+                        // The moving jet owns its spray, but the hunter
+                        // still flashes and recoils from the same hit.
+                        live: !blow.spit,
                         keys: trails(by),
                         path: [Vec3::ZERO; view::trail::TRAIL],
                         points: 0,
@@ -829,6 +832,13 @@ fn watch(
         } else {
             gone
         };
+        // Never rock an attacking limb off the volume that hits. A
+        // glancing cut has little purchase even during the warning.
+        let room = if (BRED_AT..FIGHTERS_AT).contains(&slot) {
+            view::hits::recoil(&w.bred.live[slot - BRED_AT], ago)
+        } else {
+            1.0
+        };
         let axis = Vec3::Y.cross(dir).normalize_or(Vec3::X);
         stricken.slots[slot] = Jolt {
             pale: if ground || ago >= 3.0 + 3.0 * heavy + if killed { KILL_PALE } else { 0.0 } {
@@ -840,8 +850,8 @@ fn watch(
             },
             light,
             fighter: slot >= FIGHTERS_AT,
-            rock: Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone),
-            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed * push,
+            rock: Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone * room),
+            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed * push * room,
             about,
             stamp: ((now as f32 + sim.clock.alpha()) * 64.0) as u32 | 1,
         };
@@ -911,7 +921,7 @@ fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
     } else if slot >= BRED_AT {
         let l = w.bred.live.get(slot - BRED_AT)?;
         let coat = look::brood::coats().get(l.kind as usize)?.flank;
-        Some((at(l.pos()), light_coat(coat)))
+        Some((at(sim::breed::world::stands(l)), light_coat(coat)))
     } else if slot >= CRITTERS_AT {
         let c = &w.critters[slot - CRITTERS_AT];
         let hide = crate::species::look(w.critters.species)
@@ -1065,12 +1075,15 @@ fn draw(
         let w = b.weight;
         // A light blow's is over sooner, so that quick ones do not pile up.
         let real = now.saturating_sub(b.born) as f32 + alpha;
+        let thrust = row.lines == Lines::Through && b.swung.is_some();
         let real = if b.glanced { real * 1.6 } else { real };
+        let real = if thrust { real * 1.35 } else { real };
         let age = real / (0.65 + 0.35 * w);
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
         let strong = if b.killed { 1.5 } else { 1.0 };
-        let rings = !b.glanced && row.hoop.is_some() && row.rings != Rings::None;
+        let rings = !thrust && !b.glanced && row.hoop.is_some() && row.rings != Rings::None;
         let lines = match row.lines {
+            Lines::Through if thrust => 3,
             Lines::Path | Lines::Through => 1,
             Lines::Cross => 2,
             Lines::Forks => 3,
@@ -1158,6 +1171,30 @@ fn draw(
                 };
                 *tf = Transform::IDENTITY;
                 match row.lines {
+                    Lines::Through if thrust => {
+                        // A short spray back off the tip, leaving the next
+                        // step and the animal behind the point visible.
+                        let t = age / row.streak_frames;
+                        let side = b.dir.cross(Vec3::Y).normalize_or(v.right);
+                        let spread = match k {
+                            0 => Vec3::Y * 0.95 + side * 0.28,
+                            1 => Vec3::Y * 0.22 - side * 0.85,
+                            _ => side * 0.62 - Vec3::Y * 0.38,
+                        };
+                        let cast = (spread - b.dir * 0.65) * (0.32 + 0.44 * w) * strong;
+                        let start = b.at + to_eye * (0.14 + b.size * 0.32);
+                        let here = |x: f32| start + cast * x - Vec3::Y * (0.22 * t * t);
+                        v.ribbon(
+                            mesh,
+                            here,
+                            t * t,
+                            1.0 - (1.0 - t).powi(3) * 0.6,
+                            (0.045 + 0.055 * w) * (1.0 - t),
+                            row.streak,
+                            row.core,
+                            0,
+                        );
+                    }
                     Lines::Through => {
                         // About the body's length out each side, and moving.
                         let long = b.size * 1.5 * strong;

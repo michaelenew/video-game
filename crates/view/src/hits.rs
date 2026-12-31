@@ -35,6 +35,34 @@ mod place;
 use fighter::{Named, Seat, Since};
 pub use place::{Place, place, place_from};
 
+/// A struck animal can recoil while winding up. Settle the skin back
+/// on the bones before contact. A blow during a live strike gets its
+/// flash immediately and never jerks the feet loose as recovery begins.
+pub fn recoil(l: &sim::breed::world::Live, age: f32) -> f32 {
+    use sim::breed::{quarry, world};
+    if !l.alive() || l.act != 3 || quarry::is(l) || world::swarm_of(l).is_some() {
+        return 1.0;
+    }
+    let Some(m) = world::moves_of(l.kind as usize)
+        .0
+        .get(l.index as usize)
+        .copied()
+        .flatten()
+    else {
+        return 1.0;
+    };
+    let until = m.startup - i32::from(l.act_a);
+    if until > 0 {
+        return (until as f32 / 6.0).min(1.0);
+    }
+    let into_recovery = -until - m.active;
+    if into_recovery < 0 || (into_recovery as f32) < age.floor() {
+        0.0
+    } else {
+        1.0
+    }
+}
+
 /// Where the fighters' slots start, a seat each, after every creature's.
 pub const FIGHTERS_AT: usize = bars::SLOTS;
 /// A slot for every body that can be struck.
@@ -267,6 +295,8 @@ pub struct Blow {
     /// The raised plate turned a direct strike. Keep this with the blow
     /// even when the frill has dropped by the next rendered frame.
     pub glanced: bool,
+    /// The jet draws its own impact at the surface it touched.
+    pub spit: bool,
 }
 
 /// What is remembered of one creature.
@@ -292,6 +322,7 @@ struct Track {
     killed: bool,
     raised: bool,
     glanced: bool,
+    spit: bool,
     /// How many blows in the flurry.
     count: u32,
     tall: f32,
@@ -599,6 +630,19 @@ impl Hits {
             };
             (t.amount, t.by, t.killed) = (lost, who.by, killed);
             (t.beast, t.tick) = (who.beast, who.tick);
+            t.spit = who
+                .beast
+                .and_then(|b| usize::from(b).checked_sub(bars::BRED_AT))
+                .and_then(|i| w.bred.live.get(i))
+                .is_some_and(|l| {
+                    l.act == 3
+                        && sim::breed::world::moves_of(l.kind as usize)
+                            .0
+                            .get(l.index as usize)
+                            .copied()
+                            .flatten()
+                            .is_some_and(|m| m.kind == sim::breed::build::MoveKind::Spit)
+                });
             t.share = lost.min(peak) as f32 / peak as f32;
             // A true link, from who struck it; or her mark going off.
             let mark = mark_going_off(w, slot);
@@ -768,6 +812,7 @@ impl Hits {
             tick: t.tick,
             killed: t.killed,
             glanced: t.glanced,
+            spit: t.spit,
         })
     }
 

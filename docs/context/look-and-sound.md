@@ -103,6 +103,19 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   drawn away, and one's own weapon thins as the eye nears it. `crates/view/src/camera.rs`, `arms.rs`,
   `crates/game/src/beast.rs`, `wild.rs`, `bredskin.rs`; check `crates/view/tests/camera_by_a_creature.rs`.
 
+- A hand thrust in the [crossing](places/underfall-exchange.md) used
+  to send a long gold line and white hoop across the camera, even
+  when the spear went straight away from the eye. Keep the short
+  strokes at the entry point. There is no second missile. The spitter
+  has its own visible jet and splash. Its hit still rocks the hunter.
+- Recoil must turn about the feet as they move. Pivoting around the
+  start of a rush swings the whole animal away from its collision.
+  Fade the extra motion over the last six ticks of windup. On a live
+  attacking limb the striking pose wins, with the hit tint and streak
+  still visible. The [recovery test](../../crates/view/tests/first_hunt_spent.rs)
+  checks that a strike during contact cannot throw the animal off its
+  feet a second time when it relaxes.
+
 ### Generated creatures in contact
 
 - Author the forecast on the body in `sim::breed::strike`. The first quarry paws while it

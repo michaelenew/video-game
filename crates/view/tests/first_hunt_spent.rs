@@ -81,6 +81,17 @@ fn only_the_full_damage_window_drops_the_frill() {
         } else {
             circling = 0;
         }
+        if l.act == 3 {
+            let m = kit[l.index as usize].unwrap();
+            let tick = i32::from(l.act_a);
+            if (m.startup..m.startup + m.active).contains(&tick) {
+                assert_eq!(view::hits::recoil(&l, 0.0), 0.0);
+                assert_eq!(view::hits::recoil(&l, 4.0), 0.0);
+            } else if tick == m.startup + m.active {
+                assert_eq!(view::hits::recoil(&l, 1.0), 0.0);
+                assert_eq!(view::hits::recoil(&l, 0.8), 1.0);
+            }
+        }
         let recovering = l.act == 3
             && kit[l.index as usize].is_some_and(|m| i32::from(l.act_a) >= m.startup + m.active);
         if l.act != 3 && l.brain.rest > 0 {
