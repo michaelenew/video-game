@@ -21,6 +21,43 @@ A genome is discrete genes (stance, head, body segments, up to four limb pairs) 
 | Surface table: open-country search with a threat score and a stance variety key, flesh on (ON BRANCH claude/world-first-hunt) | `surface.rs`, `bred_surface.rs`, `cargo run --release -p sim --bin surface`, `tests/surface.rs`; design `surface.md` there |
 | Special bodies | `swarm.rs`, `herd.rs`, `climb.rs`, `rear.rs`, `girth.rs` (kept out of rock), `marks.rs`, `quarry.rs`, `morph.rs` |
 
+## Contacts from the moving body
+
+Owner direction, 2026-12-30. Judge the exact frames of warning, contact and
+recovery. A blow must look earned. The shape that moves must be the one that
+can hurt the player and the one a blade can strike.
+
+For individual generated animals, [the contact code](../../../crates/sim/src/breed/world/contact.rs)
+uses the oriented parts of `world::boxes` that place the skin joints. The first
+quarry's lowered head and splayed legs now move in the simulation. A visual
+recoil cannot displace the windup, strike or recovery. Against a hunter, only
+the move's attacking parts count, with a rounded vertical hurt capsule.
+Between consecutive active frames, interpolate the relative world positions
+and rebuild perpendicular axes for the moving part. A leg crossing vertical
+can reverse two axes without changing shape. Never interpolate projected
+coordinates across that flip. Sample every 10 cm of estimated relative
+travel up to 48 samples per frame. A new attack starts
+at its first active pose. Check an actual sidestep against this rule.
+
+Blades and thrusts use capsule distance to the oriented part. Flat move
+footprints, thrown effects, shockwaves, swarms and the burrower's plates
+have their own rules. `blow_out` remains a spherical **estimate** for a
+limb. Use [the real exchange](../../../crates/sim/src/state/bred.rs)
+and the tests below for damage timing. Skin blends round corners.
+The rig checks representative contacts and cannot prove that every triangle
+and every attack coincide. Recheck changed skins and kits in motion.
+
+- `./scripts/cargo.sh test --release -p sim --test bred_contact -- --nocapture`
+  reports the first hunt and Underfall active parts by frame.
+- `./scripts/cargo.sh test --release -p view --test first_hunt_spent`
+  compares the exposed head with its guarded pose.
+- `./scripts/cargo.sh test --release -p game --bin game bredskin::contact -- --nocapture`
+  samples [the actual first hunt skin](../../../crates/game/src/bredskin/contact.rs)
+  at the moving sword, hammer, spear and charge, plus a vertex on the muzzle,
+  hind hoof and sweeping tail through every active frame. Compare the
+  Underfall island stalker’s bite, tail trip and pounce. Recheck motion and
+  silhouette, especially on uneven ground and in a crowd.
+
 ## Commands
 
 - `cargo run --release -p sim --bin generate`: run the search and rewrite `bred.rs`. **Do not run casually** (see the
@@ -39,8 +76,8 @@ A genome is discrete genes (stance, head, body segments, up to four limb pairs) 
 
 - A creature is a small `Live` record in the snapshot plus a derived body outside it; read the CLAUDE.md section on
   bred creatures before touching `world.rs` (a newly read field must be loaded in `load`, a new position goes in
-  `Pool::shift`, the pool's ceiling is 512 bytes).
-- `world.rs`: `LIVE` = 4 awake, `KINDS` (Underfall) and `WOOD_KINDS`, wake and rest by distance, resting bodies drawn
+  `Pool::shift`, the pool's ceiling is 1 KiB).
+- `world.rs`: `LIVE` = 8 awake, `KINDS` (Underfall) and `WOOD_KINDS`, wake and rest by distance, resting bodies drawn
   at home, slain stays slain (one bit a kind), wounds outlast rest.
 - `homes.rs`: one home a kind, by haunt read off the genes (shallows, wall foot, floor; grove, burrow, clearing, wild).
   The Underfall's homes are overridden by the ecology's dens (`ecology_baked.rs`).

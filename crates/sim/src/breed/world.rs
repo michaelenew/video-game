@@ -67,6 +67,8 @@ use crate::math::V3;
 use crate::shelf::open::run;
 use crate::tuning;
 
+pub mod contact;
+
 /// How many creatures are in the world at once. **Eight since 2026-12-28**
 /// (the owner: "we need more than 4 animals live at once"), from four: the
 /// pool went from 512 to 976 B (8 x 116 B and 48) and the snapshot cap from
@@ -2857,6 +2859,15 @@ pub fn back_under(l: &Live, place: &dyn Place) -> Option<Fx> {
 /// **A creature's boxes as it stands this frame**, posed by its own drive: the
 /// body's parts, in the world. Returns how many were written.
 pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS]) -> usize {
+    let n = unspent_boxes(l, now, map_origin, out);
+    if let Some(cue) = spent_cue(l) {
+        contact::rest(l, cue, &mut out[..n]);
+    }
+    n
+}
+
+/// For comparative tests of recovery only. Use `boxes` for contact and drawing.
+pub fn unspent_boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS]) -> usize {
     if quarry::is(l) {
         return quarry::boxes(l, out);
     }
@@ -3164,6 +3175,26 @@ fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usiz
     n
 }
 
+fn fill_balls(
+    out: &mut [(V3, Fx)],
+    centre: V3,
+    axis: V3,
+    half: V3,
+    to_world: impl Fn(V3) -> V3,
+) -> usize {
+    let thick = half.y.max(half.z).max(fx(1, 20));
+    if half.x.raw() > thick.raw() * 2 {
+        let along = axis.scale(half.x.sub(thick));
+        out[0] = (to_world(centre.sub(along)), thick);
+        out[1] = (to_world(centre), thick);
+        out[2] = (to_world(centre.add(along)), thick);
+        3
+    } else {
+        out[0] = (to_world(centre), thick);
+        1
+    }
+}
+
 /// **A creature's body as balls**, for a blow to be tested against: up to
 /// three down each part's length, as thick as the part. Returns how many.
 pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
@@ -3175,6 +3206,23 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
     }
     if let Some(r) = swarm_of(l) {
         return cloud(&r, out);
+    }
+    // Even the coarse aiming and effect proxies must follow the exposed head.
+    if open(l) {
+        let mut parts = [PartBox {
+            centre: V3::ZERO,
+            half: V3::ZERO,
+            axes: [V3::ZERO; 3],
+            name: "",
+        }; MAX_PARTS];
+        let count = boxes(l, now, map_origin, &mut parts);
+        let mut n = 0;
+        for b in &parts[..count] {
+            if !strike::decoration(b.name) {
+                n += fill_balls(&mut out[n..], b.centre, b.axes[0], b.half, |p| p);
+            }
+        }
+        return n;
     }
     let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
@@ -3196,20 +3244,9 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
                 continue;
             }
             let half = p.shape.max.sub(p.shape.min).scale(fx(1, 2));
-            let thick = half.y.max(half.z).max(fx(1, 20));
-            let c = body.centre(i);
-            let u = body.axes[i];
-            let along = half.x.sub(thick).max(Fx::ZERO);
-            let count = if half.x.raw() > thick.raw() * 2 { 3 } else { 1 };
-            for j in 0..count {
-                let at = match (count, j) {
-                    (3, 0) => c.sub(u.scale(along)),
-                    (3, 2) => c.add(u.scale(along)),
-                    _ => c,
-                };
-                out[n] = (a.to_world(at), thick);
-                n += 1;
-            }
+            n += fill_balls(&mut out[n..], body.centre(i), body.axes[i], half, |p| {
+                a.to_world(p)
+            });
         }
         k.posed = Some(Posed {
             from: (*l, now, origin),
@@ -3423,5 +3460,13 @@ pub fn reaches(s: &strike::Sphere, feet: V3, tall: Fx, wide: Fx) -> bool {
     if flat > s.radius.add(wide) {
         return false;
     }
-    s.top() >= feet.y && s.bottom() <= feet.y.add(tall)
+    if s.height > Fx::ZERO {
+        return s.top() >= feet.y && s.bottom() <= feet.y.add(tall);
+    }
+    // At the shoulder and feet a sphere narrows. The old independent
+    // horizontal and vertical tests granted every sphere square corners.
+    let dx = i64::from(flat.sub(wide).max(Fx::ZERO).raw());
+    let dy = i64::from(s.at.y.sub(s.at.y.clamp(feet.y, feet.y.add(tall))).raw());
+    let r = i64::from(s.radius.raw());
+    dx * dx + dy * dy <= r * r
 }

@@ -4241,6 +4241,8 @@ impl World {
         // Where each fighter is looking, as the frame will have it.
         let looks: [Input; MAX_PLAYERS] =
             std::array::from_fn(|i| wire[i].turned(self.players[i].carry_yaw));
+        let before_bred = self.bred.live;
+        let before_hunters = std::array::from_fn(|i| bred::target(&self.players[i]));
         let bred_blows = self.step_the_bred(here, &looks);
 
         // **The species' own rules**, after its bodies have moved and before
@@ -5287,7 +5289,7 @@ impl World {
             self.trade_with_the_creature();
             self.trade_with_the_pack();
         }
-        self.trade_with_the_bred(&bred_blows);
+        self.trade_with_the_bred(&bred_blows, &before_bred, &before_hunters);
         self.settle_the_clashes();
 
         self.step_shadows();

@@ -302,7 +302,6 @@ pub fn draw(
         let phase = w.bred.on.then(|| phase(w, l)).flatten()?;
         let mut boxes = [blank; MAX_PARTS];
         let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
-        view::wild::spent(l, &mut boxes[..n]);
         let b = boxes[..n].iter().find(|b| b.name.starts_with("gland"))?;
         let (turn, size) = crate::wild::placed(b);
         let burst = world::light_cue(l, w.frame as i32, origin, &ground)

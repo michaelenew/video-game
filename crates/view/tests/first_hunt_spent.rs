@@ -21,9 +21,12 @@ fn f(v: Fx) -> f32 {
 /// spent pose leaves them.
 fn posed(w: &World, l: &Live) -> (Vec<PartBox>, Vec<PartBox>) {
     let mut boxes = [BLANK; MAX_PARTS];
-    let n = world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
+    let n = world::unspent_boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
     let stood = boxes[..n].to_vec();
-    view::wild::spent(l, &mut boxes[..n]);
+    assert_eq!(
+        world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes),
+        n
+    );
     (stood, boxes[..n].to_vec())
 }
 

@@ -691,7 +691,6 @@ pub(crate) fn place(
                 let n = world::boxes(l, w.frame as i32, origin, &mut boxes);
                 // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
-                view::wild::spent(l, &mut boxes[..n]);
                 crate::flash::swell_gland(w, l, &mut boxes[..n]);
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
@@ -1572,3 +1571,6 @@ mod tests {
         assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
     }
 }
+
+#[cfg(test)]
+mod contact;

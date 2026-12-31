@@ -1,0 +1,264 @@
+//! Contact audits in simulation time. Run with --nocapture for the first and
+//! last dangerous frame, by move, and exact damage in the live charge.
+use sim::beast::MAX_PARTS;
+use sim::breed::{
+    build::{self, MoveKind},
+    homes::FIRST_HUNT,
+    strike::{self, Sphere},
+    world::{
+        self, Live, PartBox,
+        contact::{self, Target},
+    },
+};
+use sim::{Class, Fx, Input, V3, World};
+
+const BLANK: PartBox = PartBox {
+    centre: V3::ZERO,
+    axes: [V3::ZERO; 3],
+    half: V3::ZERO,
+    name: "",
+};
+const UP: V3 = V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO);
+
+fn target(feet: V3) -> Target {
+    Target {
+        feet,
+        height: sim::tuning::body_height(),
+        radius: sim::tuning::body_radius(),
+    }
+}
+
+#[test]
+fn the_upper_corner_of_a_sphere_is_air_but_a_shock_stays_square() {
+    let s = Sphere {
+        at: V3::ZERO,
+        radius: Fx::ONE,
+        height: Fx::ZERO,
+    };
+    let t = target(V3::new(Fx::ratio(14, 10), Fx::ratio(9, 10), Fx::ZERO));
+    let hit = |s: &Sphere| world::reaches(s, t.feet, t.height, t.radius);
+    assert!(!hit(&s));
+    assert!(hit(&Sphere {
+        height: Fx::ONE,
+        ..s
+    }));
+    assert!(hit(&Sphere {
+        at: UP.scale(Fx::ratio(8, 10)),
+        ..s
+    }));
+}
+
+#[test]
+fn a_thin_rotated_limb_has_no_invisible_skirt_or_gaps_between_balls() {
+    let along = V3::from_turns(Fx::ratio(1, 8));
+    let across = UP.cross(along);
+    let p = PartBox {
+        axes: [along, across, UP],
+        half: V3::new(Fx::from_int(3), Fx::ratio(1, 20), Fx::ratio(1, 2)),
+        ..BLANK
+    };
+    let thin = Fx::ratio(1, 100);
+    let cut = |at: V3| p.touches(at.sub(UP), at.add(UP), thin);
+    let mid = along.scale(Fx::ratio(3, 2));
+    assert!(cut(mid));
+    assert!(!cut(mid.add(across.scale(Fx::ratio(1, 10)))));
+    assert!(!cut(along.scale(Fx::ratio(31, 10))));
+}
+
+fn striking(kind: usize, index: usize, frame: i32, reach: Fx) -> Live {
+    Live {
+        kind: kind as u8,
+        health: 100,
+        act: 3,
+        index: index as u8,
+        act_a: frame as i16,
+        dist: reach.raw(),
+        ..Live::EMPTY
+    }
+}
+
+#[test]
+fn a_charge_hurts_only_as_its_drawn_anatomy_passes_through() {
+    let (moves, _) = world::moves_of(FIRST_HUNT);
+    let (index, m) = moves
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::Charge).map(|s| (i, s)))
+        .unwrap();
+    let sample = |f| striking(FIRST_HUNT, index, f, m.reach);
+    let mut seen = 0;
+    for frame in 0..strike::frames(&m) {
+        let live = sample(frame);
+        let active = contact::strikers(&live);
+        assert_eq!(
+            active.is_some(),
+            (m.startup..m.startup + m.active).contains(&frame)
+        );
+        let Some(active) = active else { continue };
+        let prev = sample(frame - 1);
+        let mut parts = [BLANK; MAX_PARTS];
+        let n = world::boxes(&live, frame, V3::ZERO, &mut parts);
+        // Probe around the muzzle. This also tests for false positives
+        // above the shoulders and on either side of its lane.
+        let head = parts[..n].iter().find(|p| p.name == "head").unwrap();
+        let probe = |feet| {
+            let t = target(feet);
+            contact::limb(&live, frame, V3::ZERO, &active, t, (&prev, t))
+        };
+        let here = head.centre.sub(UP.scale(Fx::ratio(9, 10)));
+        assert!(probe(here).is_some(), "frame {frame}");
+        assert_eq!(probe(here.add(UP.scale(Fx::from_int(14)))), None);
+        for side in [-1, 1] {
+            assert_eq!(
+                probe(here.add(V3::new(Fx::ZERO, Fx::ZERO, Fx::from_int(14 * side)))),
+                None
+            );
+        }
+        let lane = target(V3::new(Fx::from_int(10), Fx::ZERO, Fx::ZERO));
+        let touched = probe(lane.feet);
+        println!("charge frame {frame} at 10 m: {touched:?}");
+        seen += usize::from(touched.is_some());
+    }
+    assert!(seen > 0 && seen < m.active as usize);
+}
+
+#[test]
+fn each_generated_melee_frame_has_a_visible_striker_and_a_hittable_body() {
+    let mut checked = 0;
+    for kind in (0..world::KINDS).chain([FIRST_HUNT]) {
+        let (moves, n) = world::moves_of(kind);
+        for (index, m) in moves[..n].iter().enumerate() {
+            let Some(m) = m.filter(|m| m.damage > 0) else {
+                continue;
+            };
+            let mut live_frames = 0;
+            for frame in m.startup..m.startup + m.active {
+                let l = striking(kind, index, frame, m.reach);
+                let Some(active) = contact::strikers(&l) else {
+                    continue;
+                };
+                let mut parts = [BLANK; MAX_PARTS];
+                let len = world::boxes(&l, frame, V3::ZERO, &mut parts);
+                let striker = parts[..len]
+                    .iter()
+                    .find(|p| strike::struck_by(p.name, &active) && !build::flesh::is_root(p.name));
+                let Some(p) = striker else {
+                    panic!("{kind} {:?} frame {frame}: {active:?} missing", m.kind)
+                };
+                assert!(
+                    contact::blade(&l, frame, V3::ZERO, p.centre, p.centre, Fx::ratio(1, 100))
+                        .is_some(),
+                    "{kind} {:?} {} frame {frame}",
+                    m.kind,
+                    p.name
+                );
+                live_frames += 1;
+            }
+            if live_frames > 0 {
+                println!(
+                    "row {kind} {:?}: contact begins {}, body frames {live_frames}",
+                    m.kind, m.startup
+                );
+                checked += live_frames;
+            }
+        }
+    }
+    assert!(checked > 100);
+}
+
+#[test]
+fn the_actual_hunter_takes_one_contact_on_the_charge() {
+    use sim::breed::homes::HARROW_HUNT_MARK;
+    let mut w = World::versus_in([Class::Champion; 2], sim::arena::ArenaId::YARD).seated(1);
+    w.players[0].kit = sim::salvage::Carry::GRADUATED;
+    assert!(w.begin_harrow_hunt());
+    // A raw Yard starts a lesson and restores health each frame.
+    // Starting a real save puts away those targets.
+    let mut w = sim::replay::Camp::arrival(&w, &[]).unwrap().world();
+    assert!(w.standing_course().is_none());
+    let (x, z) = HARROW_HUNT_MARK;
+    let at = V3::new(Fx::from_int(x + 10), Fx::ZERO, Fx::from_int(z)).sub(w.map_origin());
+    let terrain = w.terrain();
+    w.players[0].pos = V3::new(
+        at.x,
+        terrain.floor_below(terrain.over_the_lower(at.x, at.z)),
+        at.z,
+    );
+    let mut contacts = 0;
+    let mut damage = 0;
+    let mut warned = None;
+    for _ in 0..500 {
+        let before = w.bred.live;
+        let player = w.players[0];
+        w.advance([Input::default(); 2]);
+        let Some(slot) = w.bred.slot_of(FIRST_HUNT) else {
+            continue;
+        };
+        let l = w.bred.live[slot];
+        let charging = l.act == 3
+            && world::moves_of(FIRST_HUNT).0[l.index as usize]
+                .is_some_and(|s| s.kind == MoveKind::Charge);
+        if !charging && warned.is_some() {
+            break;
+        }
+        if !charging {
+            continue;
+        }
+        let now = w.frame as i32;
+        let start = *warned.get_or_insert(now);
+        let first = contact::strikers(&l).and_then(|active| {
+            contact::limb(
+                &l,
+                now,
+                w.map_origin(),
+                &active,
+                target(w.players[0].pos),
+                (&before[slot], target(player.pos)),
+            )
+        });
+        if first.is_some() {
+            contacts += 1;
+        }
+        if w.players[0].health < player.health {
+            println!("charge f{now} ({start} first warning) hit by {first:?}");
+            assert!(first.is_some());
+            damage += 1;
+        }
+    }
+    assert!(contacts > 0);
+    assert_eq!(damage, 1);
+}
+
+#[test]
+fn lowered_head_moves_the_hurt_volume_and_aim_proxy_with_the_skin() {
+    let (moves, _) = world::moves_of(FIRST_HUNT);
+    let (index, m) = moves
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::Charge).map(|s| (i, s)))
+        .unwrap();
+    let mut frames = 0;
+    for f in m.startup + m.active..strike::frames(&m) {
+        let l = striking(FIRST_HUNT, index, f, m.reach);
+        let mut parts = [BLANK; MAX_PARTS];
+        let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+        let head = parts[..n].iter().find(|p| p.name == "head").unwrap().centre;
+        let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+        let count = world::balls(&l, f, V3::ZERO, &mut balls);
+        assert!(
+            balls[..count].iter().any(|(p, _)| *p == head),
+            "head missing at {f}"
+        );
+        assert!(contact::blade(&l, f, V3::ZERO, head, head, Fx::ratio(1, 100)).is_some());
+        let mut original = [BLANK; MAX_PARTS];
+        let n = world::unspent_boxes(&l, f, V3::ZERO, &mut original);
+        if !original[..n]
+            .iter()
+            .any(|p| p.touches(head, head, Fx::ratio(1, 100)))
+        {
+            frames += 1;
+        }
+    }
+    println!("{frames} recovery frames expose the head where the original body would miss");
+    assert!(frames > 0);
+}

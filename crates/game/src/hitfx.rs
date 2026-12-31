@@ -183,9 +183,23 @@ impl Stricken {
 
     /// A bred creature's by its kind; one resting cannot have been struck.
     pub fn bred(&self, w: &sim::World, kind: usize) -> Jolt {
-        w.bred
-            .slot_of(kind)
-            .map_or(Jolt::NONE, |i| self.slot(BRED_AT + i))
+        let Some(slot) = w.bred.slot_of(kind) else {
+            return Jolt::NONE;
+        };
+        let jolt = self.slot(BRED_AT + slot);
+        let live = &w.bred.live[slot];
+        if live.alive() && live.act == 3 {
+            // Never tilt a moving horn off its path or shove a vulnerable
+            // head away from the blade that can still hit it. Its glow and
+            // hit sparks stay live. A flinch cancels startup and rocks again.
+            Jolt {
+                pale: jolt.pale,
+                light: jolt.light,
+                ..Jolt::NONE
+            }
+        } else {
+            jolt
+        }
     }
 }
 

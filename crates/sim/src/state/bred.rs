@@ -8,6 +8,16 @@ use crate::breed::homes;
 use crate::breed::senses::Subject;
 use crate::breed::world::{self, MAX_BALLS, Stepped};
 
+use world::contact;
+
+pub(super) fn target(player: &Player) -> contact::Target {
+    contact::Target {
+        feet: player.pos,
+        height: player.hurt_height(),
+        radius: t::body_radius(),
+    }
+}
+
 impl World {
     /// The same creature damage band for all generated bodies. Breaking
     /// the burrower's plate is structural damage, outside the HP band.
@@ -125,8 +135,13 @@ impl World {
     /// moved: what the creatures have out lands on the fighters it reaches, once
     /// each a swing, through `apply_hit` as a creature's does; and what the
     /// fighters have out lands on the creatures, melee only -- the volume
-    /// `hitbox` describes, against the body as balls.
-    pub(super) fn trade_with_the_bred(&mut self, blows: &Stepped) {
+    /// `hitbox` describes, against the moving rig or a flat footprint.
+    pub(super) fn trade_with_the_bred(
+        &mut self,
+        blows: &Stepped,
+        previous: &[world::Live; world::LIVE],
+        hunters: &[contact::Target; MAX_PLAYERS],
+    ) {
         if !self.bred.on || !self.bred.stirring() {
             return;
         }
@@ -187,7 +202,9 @@ impl World {
         // What the creatures have out.
         for blow in blows.blows.iter().flatten() {
             let slot = blow.slot;
-            for i in 0..MAX_PLAYERS {
+            let live = self.bred.live[slot];
+            let strikers = contact::strikers(&live);
+            for (i, &was) in hunters.iter().enumerate() {
                 if self.bred.live[slot].struck >> i & 1 != 0 {
                     continue;
                 }
@@ -195,11 +212,21 @@ impl World {
                 if victim.health <= 0 || victim.untouchable() {
                     continue;
                 }
-                if !blow
-                    .hit
-                    .iter()
-                    .any(|s| world::reaches(s, victim.pos, victim.hurt_height(), t::body_radius()))
-                {
+                let touched = match &strikers {
+                    Some(active) => contact::limb(
+                        &live,
+                        self.frame as i32,
+                        self.map_origin(),
+                        active,
+                        target(&victim),
+                        (&previous[slot], was),
+                    )
+                    .is_some(),
+                    None => blow.hit.iter().any(|s| {
+                        world::reaches(s, victim.pos, victim.hurt_height(), t::body_radius())
+                    }),
+                };
+                if !touched {
                     continue;
                 }
                 let at = self.bred.live[slot].pos();
@@ -344,6 +371,17 @@ impl World {
         };
         if near.raw() > reach.raw() {
             return false;
+        }
+        if !box_out.flat && !crate::breed::quarry::is(&l) && world::swarm_of(&l).is_none() {
+            return contact::blade(
+                &l,
+                self.frame as i32,
+                self.map_origin(),
+                box_out.from,
+                box_out.to,
+                box_out.radius,
+            )
+            .is_some();
         }
         let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
         let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);

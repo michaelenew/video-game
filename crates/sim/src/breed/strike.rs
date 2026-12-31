@@ -921,7 +921,9 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             c.surge = len.mul(fx(-1, 16));
             s.surge = len.mul(fx(1, 5));
             s.neck_yaw = fx(-1, 8);
-            strikers = ["shoulders", "thorax", "", ""];
+            // A segmented animal leads with the first armoured segment
+            // behind the head. It has neither a thorax nor named shoulders.
+            strikers = ["shoulders", "thorax", "seg0", ""];
             delivery = Delivery::Swept;
         }
         Rush => {
