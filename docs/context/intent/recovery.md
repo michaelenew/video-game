@@ -59,3 +59,6 @@ frame H accepts an input at delay F − H. Its effect appears on frame F + 1.
 Inspect `recovery`, `action`, height, vertical velocity, feet and hit freeze.
 Use the time series to choose inputs. A landing on a slope and a landing
 on flat ground can leave different opportunities.
+
+The [Ridgeback comparison](../../design/feel-log.md#heavy-hits-and-the-first-fall)
+records the first changed frame in each pinned hunt.

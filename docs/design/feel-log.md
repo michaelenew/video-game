@@ -12167,3 +12167,28 @@ only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
 loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
 three fighters the file passes full scale, mostly from the three blows landing
 on one frame, which did so before.
+
+## Heavy hits and the first fall
+
+### 2026-12-31 — Give both fighters a decision after contact
+
+**Changed** Heavy hits can put a fighter into flight, then prone. An
+eligible defender can right themselves in flight, jump or roll from the
+ground, or wait through the stand. Armour reduces the response. See
+[the impact rules](stun.md) for the scaling and limits.
+
+**Why** A standing flinch made a charge and a light swipe look too similar.
+A fall should give the attacker a reason to close and the defender time
+to read the follow-up.
+
+**Checks** Replayed each of the six seeded 2,400-frame Ridgeback hunts on
+the old and revised simulation. The old build reproduced all six original
+pins. State checksums matched frame by frame until the first airborne
+knockdown in each hunt. The first differing world frames were Champion
+1408, Bulwark 968, Shadow Reaver 548, Blood Mage 418, Dual Mage 485 and
+Elementalist 279. Updated all six expected hashes for the changed reactions.
+
+**Verdict** Open. A Hammer follow-up reaches a waiting defender 51 frames
+after the first blow and misses a lateral recovery roll. Check whether a
+player can read that opportunity at speed and whether the attacker has
+time to choose a different pursuit.
