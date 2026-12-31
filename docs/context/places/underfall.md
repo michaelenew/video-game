@@ -118,6 +118,10 @@ preserve punish windows and opportunities to break parts, interrupt and
 topple. Compare a headlong attack, a sidestep and a wait for recovery
 with the same weapon. Raw life totals alone miss changes to these timings.
 
+Keep the centres of the lake group and east grazers at least 70 metres
+apart. With the ford occupied, the eastern grazer at (110, 160) stands
+on dry turf and leaves the crossing clear.
+
 The six-legged water hunter lies off the first ford. A pursuit on the
 scavenger's island follows, with a quieter stretch before the spitter.
 The den guard holds the opposite lip of the second crossing. The armoured

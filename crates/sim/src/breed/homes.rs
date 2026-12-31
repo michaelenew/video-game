@@ -466,7 +466,8 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     // The six-legged ambusher waits just in the water, facing the ford.
     (4, (54, 182)),
     (9, (102, 150)),
-    (29, (106, 162)),
+    // Leave the crossing open between the lake hunters and the east grazers.
+    (29, (110, 160)),
     // The root bay flooded their old bank. A dry meadow west of the lake
     // has room for the pair well clear of the crossing and the den uphill.
     (14, (-78, 282)),
