@@ -502,31 +502,107 @@ impl Draw<'_> {
             col::BANNER,
             0,
         );
+        // The same uphill chevron marks the stores and their lookout.
+        let linen = self.tint(col::CANVAS, 1);
+        self.round(
+            Vec3::new(-h.x - 0.12, h.y, 0.),
+            Vec3::new(h.x + 0.08, h.y, 0.),
+            0.045,
+            col::TIMBER,
+            col::SAWN,
+            3,
+        );
+        for face in [-1., 1.] {
+            let at = |u: f32, v: f32| Vec3::new(u * h.x, v * h.y, face * 0.03);
+            for side in [-1., 1.] {
+                self.k.poly(
+                    &[
+                        at(0., 0.54),
+                        at(side * 0.8, 0.01),
+                        at(side * 0.8, -0.21),
+                        at(0., 0.31),
+                    ],
+                    Vec3::Z * face,
+                    linen,
+                );
+            }
+            self.k.poly(
+                &[at(-1., -0.78), at(1., -0.78), at(1., -0.88), at(-1., -0.88)],
+                Vec3::Z * face,
+                linen,
+            );
+        }
     }
 
     /// A tent along x, its mouth at the +x end; `mid` its box's middle's
     /// height.
     fn tent(&mut self, half: f32, wide: f32, high: f32, mid: f32) {
-        let cloth = if self.seed % 3 == 0 {
+        let cloth_source = if self.seed % 3 == 0 {
             col::CANVAS_GREEN
         } else {
             col::CANVAS
         };
-        let cloth = self.tint(cloth, 0);
+        let cloth = self.tint(cloth_source, 0);
         let dark = self.tint(col::MOUTH, 0);
         let (foot, ridge) = (-mid, high - mid);
         let p = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+        // The ridgepole carries four widths of cloth. Each hangs slack
+        // between its seams, pulled out where the lashings meet the pegs.
+        // Keep the ends straight so the door meets both roof panels.
+        let binding = self.tint(col::BANNER, 3);
+        let hemp = self.tint(col::SAWN, 7);
         for side in [-1.0f32, 1.0] {
-            self.k.poly(
-                &[
-                    p(-half, foot, side * wide),
-                    p(half, foot, side * wide),
-                    p(half, ridge, 0.0),
-                    p(-half, ridge, 0.0),
-                ],
-                p(0.0, wide, side * high),
-                cloth,
-            );
+            let normal = p(0.0, wide, side * high).normalize();
+            let panel = |u: f32, v: f32| {
+                let slack = 0.07 * (1.0 - u * u) * (4.0 * v * (1.0 - v));
+                p(half * u, foot + high * v, side * wide * (1.0 - v)) - normal * slack
+            };
+            for bay in 0..4 {
+                let a = bay as f32 * 0.5 - 1.0;
+                let b = a + 0.5;
+                let sheet = self.tint(cloth_source, 9 + bay);
+                for (lo, hi, dye) in [
+                    (0., 0.09, cloth.map(|v| v * 0.65)),
+                    (0.09, 0.14, binding),
+                    (0.14, 0.52, sheet),
+                    (0.52, 0.96, sheet),
+                    (0.96, 1., binding),
+                ] {
+                    self.k.poly(
+                        &[panel(a, lo), panel(b, lo), panel(b, hi), panel(a, hi)],
+                        normal,
+                        dye,
+                    );
+                }
+                if bay != 0 {
+                    for (lo, hi) in [(0.14, 0.52), (0.52, 0.96)] {
+                        let offset = normal * 0.009;
+                        self.k.poly(
+                            &[
+                                panel(a - 0.011, lo) + offset,
+                                panel(a + 0.011, lo) + offset,
+                                panel(a + 0.011, hi) + offset,
+                                panel(a - 0.011, hi) + offset,
+                            ],
+                            normal,
+                            sheet.map(|v| v * 0.74),
+                        );
+                    }
+                }
+            }
+            for u in [-1., 0., 1.] {
+                let peg = p(u * (half + 0.16), foot + 0.19, side * (wide + 0.35));
+                let pull = panel(u, 0.52);
+                self.round(
+                    peg - Vec3::Y * 0.22,
+                    peg + Vec3::Y * 0.06,
+                    0.052,
+                    col::BARK,
+                    col::SAWN,
+                    2,
+                );
+                self.k.tube(pull, peg, 0.022, 0.024, 5, hemp, None);
+            }
         }
         for end in [-1.0f32, 1.0] {
             let x = end * half;
@@ -545,6 +621,44 @@ impl Draw<'_> {
             ],
             p(1.0, 0.0, 0.0),
             dark,
+        );
+        // A rolled flap frames the dark opening. Lash the far end to
+        // the ridge too, so approaching from the back still reads canvas.
+        for side in [-1., 1.] {
+            let lip = p(x + 0.045, foot, side * wide * 0.45);
+            let peak = p(x + 0.045, foot + high * 0.7, 0.);
+            self.k.tube(lip, peak, 0.10, 0.065, 7, cloth, Some(hemp));
+            for v in [0.22, 0.68] {
+                self.k.tube(
+                    lip.lerp(peak, v),
+                    lip.lerp(peak, v + 0.036),
+                    0.108,
+                    0.108,
+                    6,
+                    binding,
+                    None,
+                );
+            }
+            let top = p(-x, ridge - 0.04, 0.);
+            let toe = p(-x, foot, side * wide * 0.62);
+            self.k.tube(top, toe, 0.055, 0.07, 6, hemp, None);
+        }
+        self.k.poly(
+            &[
+                p(-x - 0.01, foot + high * 0.70, 0.),
+                p(-x - 0.01, foot + high * 0.52, wide * 0.16),
+                p(-x - 0.01, foot + high * 0.52, -wide * 0.16),
+            ],
+            -Vec3::X,
+            dark,
+        );
+        self.round(
+            p(-x - 0.08, foot, 0.),
+            p(-x - 0.08, ridge + 0.14, 0.),
+            0.06,
+            col::TIMBER,
+            col::SAWN,
+            4,
         );
         self.round(
             p(-half - 0.3, ridge, 0.0),

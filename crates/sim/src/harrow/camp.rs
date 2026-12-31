@@ -108,7 +108,14 @@ pub const THINGS: [Thing; 45] = [
         0,
         Wood,
     ),
-    thing(Kind::Banner, (-16915, 3080), (65, 5), (1640, 1890), 0, Ash),
+    thing(
+        Kind::Banner,
+        (-16990, 3190),
+        (100, 5),
+        (1560, 1890),
+        90,
+        Ash,
+    ),
     thing(
         Kind::Barrel,
         (-16820, 3150),

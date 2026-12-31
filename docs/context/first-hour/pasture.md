@@ -60,3 +60,9 @@ and collision their positions. Exercise the high route on foot with
 The test walks from arrival, checks the line from the watch across its lip
 to the feeding ground and descends to the herd's home. Review actual daylight
 views as well. A clear ray does not establish discovery.
+
+From the road, look for blue canvas with a pale uphill chevron. It repeats
+from the packers' camp to the lookout. Turn the high cloth across the
+approach so it shows against the sky. The tent seams pull the canvas down
+to ground pegs, with rolled flaps facing the fire. Keep pitched cloth on the
+same footprint as the climbable steps. See [camp construction](../../../crates/game/src/camp_things.rs).
