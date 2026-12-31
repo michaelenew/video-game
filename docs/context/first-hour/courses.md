@@ -22,7 +22,7 @@ on an isolated post. Its wooden bullseye stays where the next blow counts.
 Close groups keep the roll to avoid crossing neighbouring boards.
 
 The hammer contacted by 616 and was still recovering at 644. A buffered
-cut pressed at 645 counted at 653. The plate returns in 24 ticks. Another
+cut pressed at 645 counted at 654. The plate returns in 24 ticks. Another
 attack can already be in flight, so [a counted hit](../../../crates/sim/src/targets.rs)
 clears the shake immediately. [Six isolated tests](../../../crates/look/src/targets.rs)
 passed, including the swing clearance estimate and return. Check the
