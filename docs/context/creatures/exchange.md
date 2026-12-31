@@ -199,3 +199,12 @@ winds back from the threatened hip, follows through it and keeps its
 new facing. Aim stays locked. Compare the [paired
 contacts](../../../crates/sim/tests/bred_contact.rs) at the hips and
 the end of the lunge. A step to the shoulder should still escape.
+
+With `-- --offset 8 ShadowReaver counter`, watch what happens after a
+missed sweep. Following a metre off the club once kept both circling for
+over half a minute. Trotting through the turn just widened the circle.
+The quarry should turn to face a hunter who holds the pocket behind the
+leg. A hunter moving back through the club's reach risks a fresh sweep
+with its full warning. Check both sides in
+[`chasing_the_club_after_a_sweep_exposes_the_hunter_again`](../../../crates/sim/tests/bred_contact.rs)
+and compare a hunter who leaves the arc during the tell.

@@ -578,6 +578,72 @@ fn after_the_kick_the_club_can_reach_both_hips() {
     }
 }
 
+/// Once the club has passed, a hunter running after it used to keep
+/// both turning in a circle for the rest of the chase.
+#[test]
+fn chasing_the_club_after_a_sweep_exposes_the_hunter_again() {
+    use sim::breed::actor::Actor;
+    use sim::breed::brain::{Brain, Choice};
+    for side in [-1, 1] {
+        let mut a = Actor::new(world::genome_of(FIRST_HUNT), V3::ZERO, Fx::ZERO);
+        let mut brain = Brain::new(&a, 42).lean();
+        let mut memory = brain.keep(0, V3::ZERO);
+        memory.last = a.kind_at(MoveKind::TailSweep).unwrap() as u8;
+        brain.resume(&memory, 0, V3::ZERO, None);
+        let mut hunter = V3::new(Fx::ratio(-35, 10), Fx::ZERO, Fx::ratio(side * 11, 10));
+        let mut answer = None;
+        for i in 0..180 {
+            // Run at up to 6 m/s, keeping just over a metre off the club.
+            let club = a.at.sub(V3::from_turns(a.facing).scale(Fx::ratio(34, 10)));
+            let follow = club.sub(hunter);
+            let pace = follow
+                .flat_len()
+                .sub(Fx::ratio(5, 4))
+                .max(Fx::ZERO)
+                .min(Fx::ratio(1, 10));
+            let step = follow.normalized().scale(pace);
+            hunter = hunter.add(step);
+            brain.glance(i, hunter, step);
+            let choice = brain.think(&a, i);
+            if let Choice::Strike {
+                index,
+                bearing,
+                distance,
+            } = choice
+            {
+                answer = Some((index, bearing, distance));
+                break;
+            }
+            Brain::act(choice, &mut a);
+            a.step();
+        }
+        let (index, bearing, distance) =
+            answer.expect("still following the club after half a turn");
+        let spec = a.kit[index].unwrap().0;
+        assert_eq!(spec.kind, MoveKind::TailSweep);
+        let t = target(a.to_own(hunter));
+        let pose = |f| Live {
+            act_b: bearing.raw() as i16,
+            ..striking(FIRST_HUNT, index, f, distance)
+        };
+        let hit = (spec.startup..spec.startup + spec.active).find_map(|f| {
+            let l = pose(f);
+            contact::limb(
+                &l,
+                f,
+                V3::ZERO,
+                &contact::strikers(&l)?,
+                t,
+                (&pose(f - 1), t),
+            )
+        });
+        assert!(
+            hit.is_some_and(|name| name.starts_with("tail")),
+            "club missed on side {side}"
+        );
+    }
+}
+
 #[test]
 fn the_ford_hunter_dives_between_its_rakes_but_stands_tall_to_stamp() {
     // The ford hunter and its six-legged relative in the wood.

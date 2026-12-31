@@ -775,7 +775,14 @@ impl Brain {
     /// The first quarry defends the part of its body the hunter pressures.
     /// The target is the usual delayed glimpse. Moving once the animal
     /// plants its feet can make it commit to the wrong side.
-    fn plated_answer(&self, me: &Actor, rel: V3, bearing: Fx, dist: Fx) -> Option<usize> {
+    fn plated_answer(
+        &self,
+        me: &Actor,
+        rel: V3,
+        bearing: Fx,
+        dist: Fx,
+        moving: bool,
+    ) -> Option<usize> {
         let last = self.last.and_then(|k| me.kit[k]).map(|(s, _)| s.kind);
         let reaches = |kind| {
             let k = me.kind_at(kind)?;
@@ -796,10 +803,10 @@ impl Brain {
         // recovery. Staying there invites the club. At the ribs the
         // forefoot comes down, leaving the opposite flank untouched.
         for kind in [MoveKind::TailSweep, MoveKind::Stomp] {
-            // Once the hunter has beaten the sweep or the hoof, turn
-            // back to face them. Repeating the same blind swing leaves
-            // a stationary hunter in a permanent pocket behind the leg.
-            if last != Some(kind)
+            // Turn to face a hunter sheltering behind the leg. One
+            // who follows the club back into its arc risks a fresh
+            // sweep. Turning after them can keep both circling forever.
+            if (last != Some(kind) || (kind == MoveKind::TailSweep && moving))
                 && let Some(k) = reaches(kind)
             {
                 return Some(k);
@@ -972,7 +979,10 @@ impl Brain {
                     return self.commit(me, k, rel, bearing, now);
                 }
             }
-            if let Some(k) = self.plated_answer(me, rel, bearing, dist) {
+            // The same delayed look and its lead. Ignore drift that
+            // would leave the hunter covering the same patch of ground.
+            let moving = seen.is_some_and(|p| rel.sub(p).flat_len() > tuning::body_radius());
+            if let Some(k) = self.plated_answer(me, rel, bearing, dist, moving) {
                 return self.commit(me, k, rel, bearing, now);
             }
             // A flank outside the shock is a real safe spot. Bring it
