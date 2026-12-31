@@ -37,7 +37,7 @@ Run tests with `./scripts/test-all.py -p net`. Paths below are under `crates/net
 
 | File | What it enforces |
 | --- | --- |
-| `ggrs_synctest.rs` | GGRS SyncTest finds no desync: duel, creature, things in flight, map crossings, halls, ranges, the Underfall's bred dozen. The first test to fail if the sim stops being pure. |
+| `ggrs_synctest.rs` | GGRS SyncTest finds no desync: duel, creature, things in flight, map crossings, halls, ranges, the Underfall's bred dozen. In the quarry roll test, the three Champions stop swinging at the warning. Lunging after the windup can move everyone out of harm’s way and leave no damage for rollback to replay. |
 | `rollback.rs` | Mispredictions converge on the truth; trips land on the same frame. |
 | `synctest_edits.rs` | Oven knobs moved mid-match survive every rollback. |
 | `budget.rs` | A rollback fits inside the frame it happens on. |

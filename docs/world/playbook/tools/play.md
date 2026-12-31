@@ -70,7 +70,7 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
 * After anything that ran time, the last line is `woke: <reason> <key=value ...>`.
   Reasons: `time` (the time you asked for ran out), `cap` (an intent's cap), `done`
   (an intent finished: `why=`), `arrived` and `stuck` (a `goto`/far `approach` got there, or
-  could not: `why=` says how far and why), `hit` `windup` `new` `seen` `kill` `fell` `task` `dead` `won` (events). `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
+  could not: `why=` says how far and why), `hit` `cost` `windup` `new` `seen` `kill` `fell` `task` `dead` `won` (events). `foes`/`nearest` count only bodies on the screen right now (`aim::in_view`); with none in view they are left out.
 * **What a creature on the screen does to another body is an event too** (`seen`, a wake on
   by default, `wake -seen` to silence): `ev f544 the brackenmaw lunges at a young lakestilt 99 m
   ahead`, `ev f614 a young lakestilt goes down under the brackenmaw, 99 m ahead`, `ev f733 the
@@ -105,7 +105,9 @@ woke: windup t=157 ran=154f hp=1000/1000 foes=7 nearest=c2@2.0m ev="c2 dart-bite
   the bars are apart. The event shows the gap and the band when a point
   is spent. A gap alone is no evidence of a loss. The summary counts the
   whole cost separately from blows. Use `wake +cost` to stop on payment.
-  A blow during a cast can still trigger `wake +hit`.
+  A blow during a cast can still trigger `wake +hit`. When both are enabled
+  on a frame with a payment and a blow, both events are printed. The
+  wake reason is `cost`. Use `wake +hit -cost` to stop on the hit alone.
 * **`do goto` refuses at once a place walking cannot reach** (`error not_walkable`, no time spent): a coarse grid over
   the terrain (`play::reach`, generous: climbs to the class's own full jump (3.97 m for the Novice and Champion; `jump::rise`), drops to 13 m, voids of 7.5 m) says what stops it with a size
   (`a face 56 m high`, `a drop of 20 m`, `a fall of water`) and that it is the limit of walking, not of the class.

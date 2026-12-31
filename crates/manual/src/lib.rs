@@ -1206,6 +1206,14 @@ pub const SECTIONS: &[Section] = &[
                 "Check that the buried quarry moves the soil. With --render, record the fixed overhead view of the 34 metre hunt in a new directory. Otherwise read its raw PNGs. Requires Pillow. Review the later strikes separately.",
             ),
             e(
+                "./scripts/film-window.sh FIRST LAST STEP OUTPUT_DIRECTORY",
+                "Capture the game window including the interface on the game's X11 display. Use the same first, last and step as SHOT_FILM. Requires xwininfo and ImageMagick.",
+            ),
+            e(
+                "python3 scripts/check-crossing-glints.py SHOT_DIRECTORY",
+                "Check the water reflections beside the den guard at 800 by 450. Use SHOT_REC frames 4212 through 4227 in steps of three from the Underfall 7 clear replay. See docs/context/places/underfall-exchange.md.",
+            ),
+            e(
                 "python3 scripts/contact-sheet.py <input.gif|video> <out.png> [--frames START:END] [--every N] [--columns N] [--width PX]",
                 "Make a timestamped chronological sheet from an existing GIF or video. Frame ranges are zero-based and end-exclusive; --every samples within the range. GIF timestamps use cumulative encoded delays, while videos use ffprobe presentation timestamps and ffmpeg for selected, resized frames. docs/context/operations.md.",
             ),

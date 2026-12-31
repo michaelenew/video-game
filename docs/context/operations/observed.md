@@ -62,3 +62,9 @@ Keep magic costs separate from blows in an account of a fight. Use
 for the case where the previous tool blamed a nearby animal. Keep the
 original movement mode when replaying a walk. In particular, `go` with
 automatic jumps can change which frame the hunter reaches the herd.
+
+For a mixed-frame test, start at camp as Blood Mage. Press middle as
+the stomp comes down. The bill and the damage should be separate. In
+a replay at 2894 the spell cost 31 and the stomp took 158, leaving
+445. A left dodge at 2873 instead left 634. With both wake events
+enabled, read both lines even though the payment wakes the command.

@@ -677,12 +677,15 @@ fn ggrs_synctest_finds_no_desync_as_the_quarrys_tail_rolls_on_a_crew() {
         let wire = (yaw.sub(me.carry_yaw).raw() as u32 & 0xFFFF) as u16;
         let pitch = sim::aim::look_onto(me.pos, wire, me.aloft, me.clear, at);
         let near = wide_flat_dist(me.pos, at).raw() < sim::Fx::from_int(3).raw();
-        let walk = if near || !Tail::of(&l).down() {
-            0
+        let tail = Tail::of(&l);
+        let walk = if near || !tail.down() { 0 } else { Input::W };
+        // Lunging after the winding tail can carry the whole crew to safety.
+        // Keep watching the plate but stand ground when the roll begins.
+        let swing = if tail.doing().rolls().is_none() && frame % 24 < 2 {
+            Input::LEFT
         } else {
-            Input::W
+            0
         };
-        let swing = if frame % 24 < 2 { Input::LEFT } else { 0 };
         Input::looking_at(walk | swing, wire, pitch)
     };
     let mut bare = start.clone();

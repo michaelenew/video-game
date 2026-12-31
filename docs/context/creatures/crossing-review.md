@@ -142,3 +142,9 @@ Use [the tool notes](../../world/playbook/tools/play.md) when comparing
 replies. This changes the harness only. A same-frame heal can still
 mask part of a hit. A floor hazard that brings a Dual Mage down to one
 health on a burn tick may shift one point between the two totals.
+
+
+Find the game window recorder and the lake reflection check in the
+[command manual](../../../crates/manual/src/lib.rs). Compare the controls
+printed by a fresh manual and the browser panel with the second set of
+keys in the client. An older cached version listed a fourth attack.
