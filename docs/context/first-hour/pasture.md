@@ -67,7 +67,10 @@ views as well. A clear ray does not establish discovery.
 
 From the road, look for blue canvas with a pale uphill chevron. It repeats
 from the packers' camp to the lookout. Turn the high cloth across the
-approach so it shows against the sky. The tent seams pull the canvas down
+approach so it shows against the sky. Stand at (−173, 34) and look west
+toward the herd. The first placement hung directly across this view.
+Keep the pole on the northeast corner and the cloth outside the parapet.
+The tent seams pull the canvas down
 to ground pegs, with rolled flaps facing the fire. Keep pitched cloth on the
 same footprint as the climbable steps. See [camp construction](../../../crates/game/src/camp_things.rs).
 

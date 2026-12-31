@@ -100,9 +100,11 @@ pub const THINGS: [Thing; 45] = [
     // Matching pennants connect the stores to the old watch above the herd.
     thing(Kind::Banner, (-7140, 1320), (10, 10), (0, 670), 0, Wood),
     thing(Kind::Banner, (-7065, 1320), (65, 5), (390, 640), 0, Ash),
+    // Hang the cloth out over the north edge, behind the approach.
+    // A pole in the middle puts it between the camera and the herd.
     thing(
         Kind::Banner,
-        (-16990, 3080),
+        (-16500, 2965),
         (10, 10),
         (1200, 1920),
         0,
@@ -110,7 +112,7 @@ pub const THINGS: [Thing; 45] = [
     ),
     thing(
         Kind::Banner,
-        (-16990, 3190),
+        (-16500, 2855),
         (100, 5),
         (1560, 1890),
         90,
