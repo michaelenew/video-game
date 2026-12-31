@@ -30,6 +30,8 @@
 //! and its markings within [`MARK_CONTRAST`] of it, both well under a
 //! school's. Colours are sRGB, each channel at or under one.
 
+pub mod collar;
+
 pub use crate::tint::Rgb;
 use crate::tint::{self, Lch, mix};
 use sim::beast::MAX_PARTS;

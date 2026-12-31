@@ -17,6 +17,13 @@ for); whether the generator has since been changed to produce it (and the commit
 
 ## Entries
 
+### 2026-12-30 · A horned collar against the sun
+
+- **Body**. Seed 33:5, the [first hunt](../../../context/creatures/first-hunt.md), with a full frill, brow horns and plates. Compare the [head study](../../first-hour/first-hunt/seed_33_5_head_after10.jpg) with the first charge from the road in Harrowgate.
+- **Independent reading before the change**. From the player's camera, at 640 × 360 the approaching animal read as a dark disc with an orange speck. Only as it passed could the viewer identify the horns and understand what struck them.
+- **Rule for grown skins with horns and a frill**. A 0.23 fill proportional to pigment lifts the shadows. A render probe with the three baked meshes showed that fill alone left the horns hard to separate from the cheek. At mesh load the same coat's bone shows through at the tips (90%), along the worn rim (63%) and on the back of the frill (55%). The front stays dark between the rays. Fade the rays below the cheek where they crowded into a jagged line. No change to the genome, geometry or damage window.
+- **Check in play**. [Replay a charge](../../../context/creatures/exchange.md). Look for pale points against a barred shield from the front, then the lighter reverse as the animal bows. Repeat from the flank with the light behind the hunter. The probe used approximate lighting and omitted the separate eyes. It cannot establish how the opening reads in motion.
+
 ### 2026-12-27 · the owner picks seed 33:5 from 18 fresh seeds and 33 Underfall rows
 - **Body:** fresh seed 33:5: huge, hunt, charge, four legs, a frill; about 5 m, of which 4.5 m is body and tail;
   head box 0.6 m wide on a raised neck under a 1.9 m frill disc.

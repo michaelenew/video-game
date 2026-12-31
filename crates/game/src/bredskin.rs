@@ -20,7 +20,6 @@ use bevy::prelude::*;
 use bevy::render::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::render::primitives::Aabb;
-#[cfg(test)]
 use look::brood;
 use sim::beast::MAX_PARTS;
 use sim::breed::world::{self, ALL, Live, PartBox};
@@ -283,6 +282,34 @@ pub fn decode(bytes: &[u8]) -> Option<BredFile> {
     Some(BredFile { hash, rest, grids })
 }
 
+/// Lay wear over the baked coat once, before uploading the meshes. Each
+/// vertex takes the same share from the parts that carry it when it moves.
+fn wear_collar(file: &mut BredFile, boxes: &[PartBox], coat: &brood::Coat) {
+    let bone = crate::wild::linear(coat.bone);
+    let crease = crate::wild::linear(coat.crease);
+    for g in &mut file.grids {
+        for (i, colour) in g.colour.iter_mut().enumerate() {
+            let mut wear = 0.0;
+            for (joint, weight) in g.joints[i].into_iter().zip(g.weights[i]) {
+                if weight == 0.0 {
+                    continue;
+                }
+                let j = usize::from(joint);
+                let (Some(frame), Some(part)) = (file.rest.get(j), boxes.get(j)) else {
+                    continue;
+                };
+                let p = frame.inverse_point(g.at[i]);
+                let local = std::array::from_fn(|k| p[k] / frame.half[k].max(1e-3));
+                wear += weight * brood::collar::wear(part.name, local);
+            }
+            let paint = if wear > 0.0 { bone } else { crease };
+            for k in 0..3 {
+                colour[k] += wear.abs() * (paint[k] - colour[k]);
+            }
+        }
+    }
+}
+
 fn mesh_of(g: &Grid) -> Mesh {
     Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -351,6 +378,7 @@ struct Body {
 
 /// One kind, loaded.
 struct Kind {
+    skin: Handle<SkinMaterial>,
     /// Its skin paled, a light blow\'s and a heavy one\'s (`hitfx`).
     pale: [Handle<SkinMaterial>; 2],
     kind: usize,
@@ -478,7 +506,7 @@ fn load(
     }
     while let Some(i) = herd.asked.iter().position(|(_, h)| files.contains(h)) {
         let (kind, handle) = herd.asked.swap_remove(i);
-        let Some(file) = files.remove(&handle) else {
+        let Some(mut file) = files.remove(&handle) else {
             continue;
         };
         if file.hash != hash_of(kind) {
@@ -496,7 +524,21 @@ fn load(
         // Every pose it takes lies inside this, round where it stands.
         let reach = (hi - lo).length() + 1.0;
         let cull = Aabb::from_min_max(Vec3::splat(-reach), Vec3::splat(reach));
-        let skin = coats.skin_of(kind).clone();
+        let boxes = rest_boxes(kind);
+        let mut skin = coats.skin_of(kind).clone();
+        if boxes.iter().any(|b| b.name == "frill") && boxes.iter().any(|b| b.name == "horn") {
+            let coat = brood::coats()
+                .get(kind)
+                .copied()
+                .unwrap_or_else(|| brood::coat_of_genome(&crate::wild::coat_genome(kind)));
+            wear_collar(&mut file, &boxes, &coat);
+            // Keep the fill local to the collar bearer. Other creatures
+            // using this hide share the original material.
+            if let Some(mut lit) = skins.get(&skin).cloned() {
+                lit.extension.detail.on.z = brood::collar::FILL;
+                skin = skins.add(lit);
+            }
+        }
         // Its skin struck (`hitfx::struck_look`), made now so that it is
         // there for the first blow.
         let light = look::brood::coats()
@@ -511,7 +553,7 @@ fn load(
         let handles: [Handle<Mesh>; LODS] =
             std::array::from_fn(|g| meshes.add(mesh_of(&file.grids[g])));
         let parts = file.rest.len();
-        let eye_out = rest_boxes(kind)
+        let eye_out = boxes
             .iter()
             .position(|b| b.name == "head")
             .map_or(0.47, |head| eye_out(&file.grids[0], &file.rest[head], head));
@@ -541,6 +583,7 @@ fn load(
         }
         herd.kinds.push(Kind {
             kind,
+            skin,
             pale,
             rest: file.rest,
             length,
@@ -729,7 +772,7 @@ pub(crate) fn place(
                 .filter(|l| crate::flash::body_dim(w, l).is_some())
                 .and_then(|_| w.bred.slot_of(of));
             let skin = match (stricken.bred(w, of).pale, dim) {
-                (0, None) => coats.skin_of(kind.kind),
+                (0, None) => &kind.skin,
                 (0, Some(slot)) => &coats.dim[slot],
                 (n, _) => &kind.pale[usize::from(n.min(2)) - 1],
             };

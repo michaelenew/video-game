@@ -9,9 +9,9 @@ of the boxes. Back to [creatures](../creatures.md).
   (the driving pair thickest); a haunch or shoulder where a leg meets the trunk; chest deeper than belly than hips; a
   neck that narrows; a muzzle and jaw on the head. How much is read off the genes (`Cut::of`).
 - The box drawn is the box struck: hit volumes and hunts change with it.
-- **Trap:** hand-listed rows only (`FLESHED`: 0 3 4 6 7 8 9 10 11 14 15 16 17 20 21 23 24 25 26 28 29 30 31 32), and only
+- **Flesh applies** when the flesh gene is set or the genome matches one of the 24 hand-listed rows (`FLESHED`: 0 3 4 6 7 8 9 10 11 14 15 16 17 20 21 23 24 25 26 28 29 30 31 32), and only
   when the genome equals that row exactly (`worn_by`). Knob `bred_flesh` turns it off.
-- `breed::build::fleshed_body(g)` builds any genome with flesh on, for looking; the game does not wear it.
+- `breed::build::fleshed_body(g)` builds any genome with flesh on for inspection.
 - Why some rows stay thin (each kind of a place must differ in outline) and the rulings:
   [README](../../world/creatures/notes/flesh/README.md), [numbers.md](../../world/creatures/notes/flesh/numbers.md).
 - Not the same thing: `fleshed()` in `crates/game/src/bred.rs` adds detail to the grown anatomy, not to hit boxes.
@@ -20,16 +20,14 @@ of the boxes. Back to [creatures](../creatures.md).
 
 - `crates/game/src/bredskin.rs` (bake, load, joints) over `crates/game/src/bred.rs` (`anatomy_of`: genes read as hide,
   jaw, crown, limb ends) and `crates/game/src/grown.rs`; joints posed by `crates/view/src/bred.rs`. BUILT.
-- Files: `crates/game/assets/bred/<row>.bred`, for `BAKED` = 3, 4, 7, 17, 24, 25, 26, 29, 31 (all Underfall rows).
+- Files: `crates/game/assets/bred/<row>.bred`, for `BAKED` = 3, 4, 7, 17, 24, 25, 26, 29, 31 (Underfall) and 65 (first hunt).
 - `./scripts/bake-bred.sh [rows|all]` grows them offline (about seconds a body). See the stale-bake fault on the main
   page before committing what it writes.
 - About 0.7 MB a file for the browser. Some kinds were left out because the skin looks as their boxes do
   ([look.md](../../world/status/look.md), offer 17; [PLAN](../../world/look18/grown/PLAN.md); pictures in
   `docs/world/look18/grown/`, `docs/world/look19/grown/`).
-- **Frill collar** (ON BRANCH claude/world-first-hunt): a frilled body that wears flesh by the gene or on the stand path
-  keeps its frill as a whole collar (`flesh::collar_plate`, `flesh::collared`) stood above the skull by `BredCollarRise`,
-  tipped back `BredCollarLean`, on a head `BredHeadHeavy` times the plan's, with fangs (`BredFang`). The skin does not
-  smooth a collar away (drawn height 1.04 times the box's); how a part shows depends on where its box sits.
+- **Frill collar** (BUILT). `flesh::collared` and `flesh::collar_plate` keep a whole collar behind the skull on frilled bodies with the flesh gene. Check `BredCollarRoot`, `BredCollarLean` and `BredHeadHeavy` when judging the profile.
+- **Horned collars** (BUILT). [Wear](../../../crates/look/src/brood/collar.rs) on the frill, horn, face and hoof follows the skin weights in `bredskin::wear_collar` on load. Check the [backlit charge](../../world/creatures/generator/calibration.md#2026-12-30--a-horned-collar-against-the-sun) and the return to guard at all three mesh resolutions. The unlit eye and the spent pose remain separate.
 
 ## Boxes and colour (every other body)
 
