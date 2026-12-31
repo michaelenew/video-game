@@ -31,6 +31,18 @@ use sim::{Class, Input, V3, World};
 use crate::duel::Skill;
 use crate::{Hands, Intent, QUARTER, REACTION, steer, turns_to_aim};
 
+/// First-job practice for the player and the exchange rig. A fresh arrival
+/// with a companion from the wreck and no meals or trophies. Rebuild via
+/// the normal save path so the course targets are put away and the hunter
+/// can actually be hurt, fall and retry.
+pub fn harrowgate(class: Class) -> Option<sim::replay::Start> {
+    let mut w = World::versus_in([class; 2], sim::arena::ArenaId::YARD).seated(1);
+    w.players[0].kit = sim::salvage::Carry::GRADUATED;
+    w.morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
+    w.begin_harrow_hunt();
+    sim::replay::Camp::arrival(&w, &[])
+}
+
 /// Walk at it.
 pub const APPROACH: Intent = Intent("Approach");
 /// In reach and not being struck at: swing.

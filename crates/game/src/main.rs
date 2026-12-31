@@ -1261,6 +1261,17 @@ struct Sparring(
     Option<hunt::Duelist>,
 );
 
+/// --harrowgate --p1 reaver (or ?harrowgate&p1=reaver). Practice in the
+/// story camp without loading a character or changing the roster. Keep
+/// the arrival with the tape so a recording starts in that same camp.
+fn practice_at_camp(opts: &platform::Options) -> Option<sim::replay::Start> {
+    if opts.flag("--harrowgate") && !online::wanted(opts) {
+        hunt::bred::harrowgate(chosen_classes(opts)[0])
+    } else {
+        None
+    }
+}
+
 impl Default for Sim {
     fn default() -> Self {
         // Against a person, player two is that person: alive in a hunt, and on
@@ -1286,7 +1297,10 @@ impl Default for Sim {
         if !opts.flag("--course") {
             sim::lazy::load_valley();
         }
-        let mut w = start_world(opts, dummy).developer(dev_mode() && !online::wanted(opts));
+        let practice = practice_at_camp(opts);
+        let mut w = practice
+            .map_or_else(|| start_world(opts, dummy), |start| start.world())
+            .developer(dev_mode() && !online::wanted(opts));
         shot_bars(&mut w);
         shot_weight(&mut w);
         shot_momentum(&mut w);
@@ -1334,6 +1348,15 @@ impl Default for Sim {
         }
         let seed = w.clone();
         let driver = online::start(opts, &w, w.players[0].class);
+        let mut tape = sim::replay::Tape::begin(&seed, build());
+        if playing.is_none()
+            && let Some(start) = practice
+        {
+            tape.start = sim::replay::Start {
+                dev: seed.dev,
+                ..start
+            };
+        }
         Sim {
             furrow: default(),
             spoor: default(),
@@ -1366,7 +1389,7 @@ impl Default for Sim {
             rehearsing: None,
             travel: sim::input::Travel::NONE,
             tunes: palette::Moved::default(),
-            tape: sim::replay::Tape::begin(&seed, build()),
+            tape,
             playing,
             saved: None,
             record: platform::flag("--record"),
@@ -1410,7 +1433,8 @@ pub(crate) fn open(sim: &mut Sim, look: &mut Look, opts: &platform::Options) {
     let saved = opts
         .value("--camp-save")
         .and_then(|s| sim::replay::Start::parse(s).ok())
-        .filter(|start| matches!(start.scene, Some(sim::replay::Scene::Harrow(_))));
+        .filter(|start| matches!(start.scene, Some(sim::replay::Scene::Harrow(_))))
+        .or_else(|| practice_at_camp(opts));
     let w = saved
         .map_or_else(|| start_world(opts, starting_dummy(opts)), |s| s.world())
         .developer(dev_mode());
@@ -11175,6 +11199,18 @@ fn fx3(v: sim::V3) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn practice_reloads_the_chosen_job_at_camp() {
+        let opts = super::platform::Options::from_query("harrowgate&p1=reaver");
+        assert!(!super::front::lands(&opts));
+        let start = super::practice_at_camp(&opts).unwrap();
+        let w = start.world();
+        assert!(w.harrow_hunt_laid());
+        assert!(w.standing_course().is_none());
+        assert_eq!(w.players[0].class, sim::Class::ShadowReaver);
+        assert_eq!(sim::replay::Camp::arrival(&w, &[]), Some(start));
+    }
+
     #[test]
     fn ambush_starts_on_foot_facing_the_live_hunt() {
         for (query, metres) in [("ambush", 24), ("ambush=32", 32)] {

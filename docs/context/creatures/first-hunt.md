@@ -123,6 +123,14 @@ test](../../../crates/sim/tests/first_hunt.rs).
 
 ### Repeating the exchange
 
+For hands-on play use `./scripts/cargo.sh run --release -p game -- --harrowgate --p1 reaver`.
+This opens a fresh solo rehearsal at the story camp with the unformed
+companion, no meals and no proof of a kill. It leaves the character roster
+alone. Use `champion`, `elementalist`, `blood` or `dual` for another job.
+Esc and Start again repeat the arrival. The older `--first-hunt` opens
+the valley encounter. Keep a full Story run through graduation and defeat
+in the review to check the transition and the route back.
+
 Run `./scripts/cargo.sh run --release -p hunt --example harrow_exchange`.
 The [pilot](../../../crates/hunt/examples/harrow_exchange.rs) stages
 graduation with a companion, starts from the resulting camp save and

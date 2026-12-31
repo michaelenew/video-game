@@ -7,11 +7,8 @@ use hunt::{
 };
 use sim::{
     Class, Fx, Input, World,
-    arena::ArenaId,
     breed::{homes::FIRST_HUNT, world},
-    input::Travel,
-    replay::{Camp, Tape},
-    salvage::Carry,
+    replay::Tape,
 };
 
 fn step(w: &mut World, tape: &mut Tape, books: &mut regions::Ledger, hand: Input) {
@@ -26,12 +23,7 @@ fn step(w: &mut World, tape: &mut Tape, books: &mut regions::Ledger, hand: Input
 fn crest(class: Class) -> (World, Tape, regions::Ledger) {
     // Stage the summit grant only. Take the ordinary road and walk into
     // contact. The quarry is free to forage, turn and charge at will.
-    let mut w = World::versus_in([class; 2], ArenaId::UNDERFALL).seated(1);
-    w.advance([Input::default().travelling(Travel::MORPH)]);
-    w.players[0].kit = Carry::GRADUATED;
-    w.advance([Input::default().travelling(Travel::arena(ArenaId::YARD))]);
-    assert!(w.harrow_hunt_laid());
-    let start = Camp::arrival(&w, &[]).expect("camp arrival");
+    let start = hunt::bred::harrowgate(class).expect("camp arrival");
     let mut w = start.world();
     let mut tape = Tape::begin(&w, "harrow-exchange");
     tape.start = start;
