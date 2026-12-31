@@ -192,7 +192,7 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
         hidden: 0,
         turns: 0,
     };
-    let (mut run, mut rising, mut held) = (0, false, None);
+    let (mut run, mut rising) = (0, false);
     for now in 0..1800 {
         let mut subject = Subject::standing(quarry, V3::ZERO);
         subject.lit = !g.mind.senses.dark;
@@ -216,17 +216,19 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
             assert!(spec.startup >= i32::from(tuning::HUMAN_REACTION_FRAMES));
             if frame == 1 {
                 out.strikes += 1;
-                held = Some(a.at.y);
             }
-            // (Where the map's water stops short it is in none, and falls.)
-            let here = water::column(t, sim::atlas::lower_land(a.at.x, a.at.z));
+            // A rush carries the body beyond its recorded start. The only
+            // change allowed in water is a rise forced by the bed under it.
+            let at = a.root();
+            let here = water::column(t, sim::atlas::lower_land(at.x, at.z));
             if let Some((s, b)) = here
                 && b < s
             {
                 assert_eq!(
-                    Some(a.at.y),
-                    held.map(|h: Fx| h.max(b)),
-                    "moved in its tell"
+                    at.y,
+                    was.y.max(b),
+                    "moved in its {:?} tell f{frame} at {at:?}, from {was:?}, bed {b:?}",
+                    spec.kind
                 );
             }
             // And it came up first: it began at the blow's depth.
@@ -268,12 +270,13 @@ fn hunt(g: &Genome, t: &Terrain, x: Fx, z: Fx, prey: Prey) -> Option<Hunt> {
                 .iter()
                 .any(|s| world::reaches(s, quarry, Fx::ratio(9, 5), Fx::ratio(2, 5))),
         );
-        if let Some((s, b)) = water::column(t, sim::atlas::lower_land(a.at.x, a.at.z)) {
+        let at = a.root();
+        if let Some((s, b)) = water::column(t, sim::atlas::lower_land(at.x, at.z)) {
             // (A clinger going up a stone's face is not swimming.)
             assert!(
-                a.at.y >= b.sub(Fx::ratio(1, 2)) || b >= s || a.on_wall(),
+                at.y >= b.sub(Fx::ratio(1, 2)) || b >= s || a.on_wall(),
                 "{now} under the bed: {} of {}",
-                f(a.at.y),
+                f(at.y),
                 f(b)
             );
         }

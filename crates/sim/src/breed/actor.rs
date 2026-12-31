@@ -935,6 +935,19 @@ impl Actor {
         } else {
             column
         };
+        // A rush keeps its start in `at` until recovery ends. Sample the
+        // column and the floor under the same moving body, or a swimmer
+        // charging out of the shallows stays at the old depth on dry land.
+        let under = if self.surface == Surface::Floor {
+            self.posed().0
+        } else {
+            self.at
+        };
+        let column = if under == self.at {
+            column
+        } else {
+            place.water_column(under)
+        };
         let deep = column.map_or(Fx::ZERO, |(s, b)| s.sub(b).max(Fx::ZERO));
         let need = crate::water::draught(self.height());
         self.in_water = deep > Fx::ZERO
@@ -967,9 +980,6 @@ impl Actor {
 
         match self.surface {
             Surface::Floor => {
-                // The ground under its body, which a move has carried on from
-                // where it began: a rush up a bank goes up it, not into it.
-                let under = self.posed().0;
                 let floor = place.floor(under);
                 self.at.y = match column {
                     // In the lake: a swimmer holds a depth, or stands on the

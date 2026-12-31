@@ -362,6 +362,7 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
     let mut before = false;
     let mut contacts = Vec::new();
     let mut runs = 0;
+    let mut on_bank = false;
     let mut after = false;
     for &(x, z) in &road[first + 1..] {
         for _ in 0..300 {
@@ -381,6 +382,20 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
                 let spec = sim::breed::world::moves_of(k).0[usize::from(l.index)].unwrap();
                 if l.act_a == 1 && k == 11 && spec.kind == sim::breed::build::MoveKind::Rush {
                     runs += 1;
+                }
+                // The ford hunter rushes from the shallows onto dry land.
+                // Check the moving body all the way through recovery. It used
+                // to spend the whole punish window buried up to its shoulders.
+                if k == 4 && spec.kind == sim::breed::build::MoveKind::Rush {
+                    let at = sim::breed::world::stands(l);
+                    let land = w.terrain().relief_at(sim::atlas::lower_land(at.x, at.z));
+                    assert!(
+                        at.y >= land.sub(m(1)),
+                        "f{} rush {at:?} below {land:?}",
+                        w.frame
+                    );
+                    on_bank |= land.add(w.map_origin().y) > m(DRY)
+                        && i32::from(l.act_a) >= spec.startup + spec.active;
                 }
                 if seen.insert(l.kind) {
                     println!(
@@ -420,6 +435,7 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
         }
     }
     println!("contacts {contacts:?} small hunter rushes {runs}");
+    assert!(on_bank, "the ford rush must finish on the bank");
     assert!(seen.len() >= 5 && before && after, "encounters {seen:?}");
     assert!(
         seen.is_superset(&[4, 7, 22].into_iter().collect()),

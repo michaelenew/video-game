@@ -127,6 +127,9 @@ is one failed pursuit. The [rush](../../../crates/sim/src/breed/brain.rs)
 anticipates a crossing from the last observed stride and plants for that
 line. It cannot track a dodge once the tell begins.
 
+**BUILT**. [Compare fights along the crossing](underfall-exchange.md) with
+the same Recruit, companion and salvaged spear. Save each attempt as a replay.
+
 Use `--test underfall_land the_long_way -- --nocapture` on the simulation.
 Read the warning, active frames and contacts on the same forward walk.
 The test branches at the ford and den warnings, spending the first part
