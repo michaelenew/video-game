@@ -61,15 +61,28 @@ of an outward slam to check a creature's full prone recovery on clear ground.
 The maximum hammer case repeats on a fresh Champion and a Dual mage at one
 third health. Both must land prone before the airborne timeout can free them.
 
+The nine integration tests passed against the optimized simulation at
+`fcc852e97`. Timings below are frames after contact.
+
+| Attack | First recovery opportunity | Neutral |
+| --- | --- | --- |
+| Champion sword | Ordinary flinch | Control at +16 |
+| Champion shockwave | Air recovery at +11, prone jump or roll at +36 | Prone at +30, control at +69 |
+| Champion hammer | Attacker free at +41 and lands the sword follow-up at +51. A timed roll avoids it. | Prone at +27 |
+| Sandmaw rise-bite | Air recovery at +35 bare or +21 in mail. A directional dodge can avoid contact. | Control at +65 bare |
+| Ridgeback slam | Prone jump or roll at +40 | Prone at +29, control at +73 |
+| 30 m/s hammer on a fresh Champion | Forced to land | Prone at +81, control at +134 |
+| 30 m/s hammer on a wounded Dual mage | Forced to land | Prone at +127, control at +182 |
+
 ## Recovery against terrain
 
-Exploratory simulation probes at `17394a690` used real Champion hammer hits.
+Exploratory simulation probes at `fcc852e97` used real Champion hammer hits.
 Frames are measured from contact.
 
 | Surface | Setup and observed result |
 | --- | --- |
-| Wall | On the proving ground at x 13.2, z 8, the defender stopped at x 13.5, went prone at +27 and could act at +67. |
-| Ledge descent | On the low platform at x 8.8, z 0, the defender crossed the east edge, fell 1.5 m, went prone at +37 and could act at +77. |
+| Wall | On the proving ground at x 13.2, z 8, the defender stopped at x 13.5, went prone at +27 and could act at +65. |
+| Ledge descent | On the low platform at x 8.8, z 0, the defender crossed the east edge, fell 1.5 m, went prone at +37 and could act at +75. |
 | Ledge catch | On the Range tower at (22.8, 12, 0), with the hammer set to 9 m/s lift and 3.2 m/s shove, the tumbling defender caught the east rim at +45. The catch cleared the reaction. |
 | Water | On the Underfall west bank at x −19, z 405 with a fight enabled, the defender went from a grounded hit to swimming with control at +16. |
 
