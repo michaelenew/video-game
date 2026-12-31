@@ -15,6 +15,11 @@
 
 use sim::Class;
 
+/// The bead on a spitter's lip, its strand in flight and the splash.
+/// Linear vertex colours for the unlit batch, from dark rim to wet glint.
+/// Keep the yellow-green core distinct from the blue-green shore grass.
+pub const SPIT: [[f32; 3]; 3] = [[0.018, 0.12, 0.034], [0.54, 1.0, 0.015], [0.93, 1.0, 0.65]];
+
 /// **A fighter struck pales less than a creature** (the lead, 2026-12-26):
 /// he stays readable, his own colours and folds seen, only lifted. How far
 /// toward pale, a light blow's and a hard one's.

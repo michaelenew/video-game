@@ -91,6 +91,12 @@ fn spoor(b: &mut Brush, w: &World) {
         let at = t.at.sub(w.map_origin());
         let r = crate::scene::fx(t.radius);
         match t.sign {
+            Sign::Saliva => b.ball(
+                at,
+                r.mul(crate::scene::fx(0.45 + 0.55 * t.force)),
+                ("a green bead swelling at its mouth", [0.78, 1., 0.24]),
+            ),
+            Sign::Spatter => b.ball(at, r, ("green spittle splashing", [0.78, 1., 0.24])),
             Sign::Flight => {
                 let what = match t.kind {
                     MoveKind::WebShot => ("a wad of silk in flight", [0.91, 0.93, 0.98]),

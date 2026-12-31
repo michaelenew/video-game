@@ -8,6 +8,7 @@ use bevy::render::mesh::{PrimitiveTopology, VertexAttributeValues};
 use bevy::render::render_asset::RenderAssetUsages;
 use bevy::render::view::{NoFrustumCulling, VisibilitySystems};
 use sim::arena::Material;
+use sim::breed::build::MoveKind;
 use view::spoor::{Sign, Trace};
 
 pub struct SpoorPlugin;
@@ -120,7 +121,13 @@ fn draw(
         if d > 95. * 95. {
             continue;
         }
-        if trace.sign == Sign::Bristle {
+        if trace.sign == Sign::Saliva {
+            // A single intake, held full as the jaw comes up.
+            let fill = (trace.force * 1.4).min(1.);
+            b.bead(at, trace.radius * (0.45 + 0.55 * fill), 1.);
+        } else if trace.sign == Sign::Spatter {
+            b.spatter(trace, age, at);
+        } else if trace.sign == Sign::Bristle {
             b.bristles(trace, at);
         } else if trace.sign == Sign::Flight {
             b.flight(trace, age, at, crate::fx3(trace.to.sub(w.map_origin())));
@@ -227,9 +234,80 @@ impl Batch {
         }
     }
 
+    // A dark lip against bright land and a wet highlight against reeds.
+    // The rounded leading edge also reads when coming straight at the eye.
+    fn bead(&mut self, at: Vec3, r: f32, opacity: f32) {
+        let [rim, acid, glint] = look::hit::SPIT.map(Vec3::from_array);
+        let x = self.right * r;
+        let y = self.up * r;
+        for (colour, d) in [(rim, 1.), (acid, 0.8)] {
+            let mut last = at + x * d;
+            for i in 1..=8 {
+                let (s, c) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                let next = at + (x * c + y * s) * d;
+                self.facet([at, last, next], colour, [opacity; 3]);
+                last = next;
+            }
+        }
+        self.facet(
+            [at - x * 0.65, at + y * 0.73, at + x * 0.36 + y * 0.31],
+            glint,
+            [opacity; 3],
+        );
+    }
+
+    fn spit(&mut self, t: &Trace, age: u32, start: Vec3, end: Vec3) {
+        let [rim, acid, glint] = look::hit::SPIT.map(Vec3::from_array);
+        let life = 1. - age as f32 / t.duration() as f32;
+        // A horizontal shot previously drew a triangle whose base was
+        // horizontal too, disappearing when the hunter looked across it.
+        let normal = self
+            .right
+            .cross(self.up)
+            .cross(end - start)
+            .normalize_or(self.up);
+        let half = normal * (t.radius * (0.12 + life * 0.36));
+        for (width, colour) in [(1., rim), (0.77, acid), (0.23, glint)] {
+            let a = half * (width * 0.8);
+            let b = half * width;
+            let tail = 0.8 * life;
+            self.facet([start - a, start + a, end - b], colour, [tail, tail, life]);
+            self.facet([end - b, start + a, end + b], colour, [life, tail, life]);
+        }
+        if age == 0 {
+            self.bead(end, t.radius * 0.92, 1.);
+        }
+    }
+
+    // The strand breaks against the near face of the target. Carry the
+    // splash back toward its source so a second attacker stays legible.
+    fn spatter(&mut self, t: &Trace, age: u32, at: Vec3) {
+        let [_, acid, glint] = look::hit::SPIT.map(Vec3::from_array);
+        let through = age as f32 / t.duration() as f32;
+        let r = t.radius * (1. - through);
+        let back = -crate::fx3(t.to);
+        let base =
+            (self.right * back.dot(self.right) + self.up * back.dot(self.up)).normalize_or(self.up);
+        let cross = self.right.cross(self.up).cross(base);
+        let reach = t.radius * (0.7 + 0.92 * (through * 4.).min(1.));
+        for (i, bend) in [-1.5_f32, -0.3, 0.62, 1.76].into_iter().enumerate() {
+            let (s, c) = bend.sin_cos();
+            let tongue = base * c + cross * s;
+            let side = (cross * c - base * s) * (r * 0.41);
+            let tip = at + tongue * reach * (if i % 2 == 0 { 0.67 } else { 1. })
+                - self.up * (through * through * 0.25);
+            self.facet([at - side, at + side, tip], acid, [1. - through; 3]);
+            self.facet([at, at + side, tip], glint, [1. - through; 3]);
+        }
+    }
+
     // Quills fly along the actual swept interval. From head-on, foreshortening
     // hides the shafts, so retain a small dark collar around each light tip.
     fn flight(&mut self, t: &Trace, age: u32, start: Vec3, end: Vec3) {
+        if t.kind == MoveKind::Spit {
+            self.spit(t, age, start, end);
+            return;
+        }
         let across = self.right;
         let up = self.up;
         let spine = end - start;
@@ -247,8 +325,7 @@ impl Batch {
             let back = start + side * 0.76;
             let w = across * (0.17 * r);
             let h = up * (0.18 * r);
-            use sim::breed::build::MoveKind;
-            if matches!(t.kind, MoveKind::Spit | MoveKind::Spew | MoveKind::WebShot) {
+            if matches!(t.kind, MoveKind::Spew | MoveKind::WebShot) {
                 let fluid = if t.kind == MoveKind::WebShot {
                     Vec3::new(0.87, 0.88, 0.94)
                 } else {

@@ -50,3 +50,23 @@ around its belly flop took another 410 fighting frames with no damage.
 Both far bank guards open with a stone cast. In the straight approach
 the swimmer curled after three spear hits. The larger shore hunter rushed
 past the Recruit and caught the return with two tail trips.
+
+## Whose hit was it?
+
+In the den comparison at `2a198c1b1` an independent viewer mistook the
+spitter's hits for the guard's. The old trail narrowed to a line when the
+shot ran horizontally across the camera. A bead now gathers on the lifting
+jaw. The [flight record](../../../crates/view/src/spoor.rs) joins overlapping
+segments and puts a splash on the near edge of the hunter's body on fresh
+contact. The [strand](../../../crates/game/src/spoor.rs) keeps its width
+across the view and a round leading drop when seen head-on. Check the
+[quick eye](../../../crates/eye/src/marks.rs) for the same mouth and shot
+on a single tick. A snapshot cannot show the fading strand.
+
+Repeat `7 step` and watch the little animal by the wheel, then the guard.
+In the reference tape the mouth fills at 3829–3843, the spit travels at
+3844–3848 and the hunter takes 20 at 3847, 3899 and 3950. Check at speed
+and at 3846, 3849 and 3897 from the player's camera. Can a viewer tell
+where the damage came from while watching the big animal? Compare `7 clear`
+without that pressure. The [test](../../../crates/view/tests/spoor.rs)
+covers the jaw, consecutive intervals and a single splash per struck player.

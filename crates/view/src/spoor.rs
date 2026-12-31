@@ -27,6 +27,10 @@ pub enum Sign {
     /// A single segment of a thrown strike, clipped by walls and water
     /// by the same calculation used to hit a hunter.
     Flight,
+    /// A bead gathering at the open jaw. Only present during the windup.
+    Saliva,
+    /// The point on a hunter at which the live fluid reached them.
+    Spatter,
     /// A rack of lifted quills, attached to the animated back or tail.
     Bristle,
 }
@@ -48,6 +52,9 @@ pub struct Trace {
     /// Rise per metre on either side of the impact along map x,z. A
     /// fracture can run uphill on one side and along the flat on the other.
     grade: [[f32; 2]; 2],
+    /// Keep consecutive segments of one spit together across a map seam.
+    source: u8,
+    struck: u8,
 }
 
 impl Trace {
@@ -57,7 +64,10 @@ impl Trace {
 
     pub fn duration(&self) -> u32 {
         match (self.sign, self.surface) {
+            (Sign::Flight, _) if self.kind == MoveKind::Spit => 7,
             (Sign::Flight, _) => 4,
+            (Sign::Saliva, _) => 1,
+            (Sign::Spatter, _) => 9,
             (Sign::Bristle, _) => 1,
             (_, Material::Water) => 25,
             (Sign::Step, _) => 66,
@@ -144,7 +154,30 @@ impl Tracks {
                 surface: Material::Ground,
                 skid: 0.,
                 grade: [[0.; 2]; 2],
+                source: l.kind,
+                struck: l.struck,
             };
+            if m.kind == Spit && f < m.startup {
+                let mut parts = [BLANK; MAX_PARTS];
+                let count = world::boxes(l, w.frame as i32, origin, &mut parts);
+                // Follow the opening jaw during the head toss. Short or
+                // beaked faces may have only a head to hold the drop.
+                let face = &parts[..count];
+                if let Some(jaw) = face
+                    .iter()
+                    .find(|p| p.name == "jaw")
+                    .or_else(|| face.iter().find(|p| p.name == "head"))
+                {
+                    let tip = jaw.centre.add(jaw.axes[0].scale(jaw.half.x));
+                    self.add(Trace {
+                        sign: Sign::Saliva,
+                        at: tip.add(origin),
+                        radius: (metres(jaw.half.x) * 1.5).clamp(0.12, 0.34),
+                        force: f as f32 / m.startup as f32,
+                        ..tag
+                    });
+                }
+            }
             if matches!(m.kind, SpikeSpray | QuillFling) && f < m.startup {
                 let mut parts = [BLANK; MAX_PARTS];
                 let count = world::boxes(l, w.frame as i32, origin, &mut parts);
@@ -177,13 +210,33 @@ impl Tracks {
                     continue;
                 };
                 if hit.thrown.is_some() {
-                    self.add(Trace {
+                    let mut shot = Trace {
                         sign: Sign::Flight,
                         at: first.at.add(origin),
                         to: hit.spheres[hit.count - 1].at.add(origin),
                         radius: metres(first.radius),
                         ..tag
-                    });
+                    };
+                    if m.kind == Spit {
+                        // As the jaw snaps down, each tick's flight
+                        // starts a little away from the previous tip.
+                        // Join only overlapping droplets of the same shot.
+                        let previous = self.marks.iter().rev().find(|e| {
+                            e.source == l.kind
+                                && e.kind == Spit
+                                && e.sign == Sign::Flight
+                                && e.tick + 1 == w.frame
+                                && f > m.startup
+                        });
+                        let struck = previous.map_or(0, |e| e.struck);
+                        if let Some(tip) = previous
+                            && sim::math::wide_len(tip.to.sub(shot.at)) < first.radius
+                        {
+                            shot.at = tip.to;
+                        }
+                        self.spatter(w, &hit, l.struck & !struck, shot);
+                    }
+                    self.add(shot);
                 } else if shock && first.height > Fx::ZERO {
                     let radius = metres(first.radius);
                     // Mass, size of the contact patch and timing all matter:
@@ -215,6 +268,34 @@ impl Tracks {
                 && l.surface & 3 == 0
             {
                 self.feet(w, l, m.damage, f == last, tag);
+            }
+        }
+    }
+
+    // Show contact on the near edge of the player's column. A glancing
+    // hit can land well before the shot passes the column's centre.
+    fn spatter(&mut self, w: &World, hit: &sim::breed::strike::Hit, fresh: u8, shot: Trace) {
+        let wide = sim::tuning::body_radius();
+        for (i, player) in w.players.iter().enumerate() {
+            if fresh & (1 << i) == 0 {
+                continue;
+            }
+            let feet = player.pos;
+            let tall = player.hurt_height();
+            if let Some(s) = hit.iter().find(|s| world::reaches(s, feet, tall, wide)) {
+                let offset = V3::new(s.at.x.sub(feet.x), Fx::ZERO, s.at.z.sub(feet.z));
+                let shoulder = feet.add(offset.normalized().scale(wide.min(offset.flat_len())));
+                self.add(Trace {
+                    sign: Sign::Spatter,
+                    at: V3::new(
+                        shoulder.x,
+                        s.at.y.clamp(feet.y, feet.y.add(tall)),
+                        shoulder.z,
+                    )
+                    .add(w.map_origin()),
+                    to: shot.to.sub(shot.at).normalized(),
+                    ..shot
+                });
             }
         }
     }

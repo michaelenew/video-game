@@ -160,3 +160,80 @@ fn the_quills_follow_the_actual_swept_shot_and_stop_where_it_stops() {
             .any(|e| e.sign == Sign::Bristle && e.tick < first.tick && e.force >= 0.9)
     );
 }
+
+#[test]
+fn den_spit_leaves_the_mouth_and_splashes_only_on_fresh_contact() {
+    let mut w = World::arrive(
+        [Class::Recruit; sim::state::MAX_PLAYERS],
+        sim::valley::Journey::default(),
+        sim::arena::ArenaId::UNDERFALL,
+        None,
+        1,
+    );
+    let mut tracks = Tracks::default();
+    let (index, m) = world::moves_of(17)
+        .0
+        .into_iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::Spit).map(|s| (i, s)))
+        .unwrap();
+    let mut last = None;
+    let mut bead = None;
+    let mut splashed = false;
+    for t in 1..m.startup + m.active {
+        let l = Live {
+            x: Fx::from_int(38).raw(),
+            y: Fx::ONE.raw(),
+            z: Fx::from_int(371).raw(),
+            act: 3,
+            act_a: t as i16,
+            index: index as u8,
+            kind: 17,
+            health: 100,
+            struck: u8::from(t > m.startup),
+            ..Live::EMPTY
+        };
+        w.bred.live[0] = l;
+        w.frame = t as u32;
+        let hit = world::blow_out(&l, t, w.map_origin(), &w.terrain());
+        if let Some(s) = hit.iter().next() {
+            // Keep a column in the stream even on the first tick,
+            // when the hit has not registered, and after contact.
+            w.players[0].pos = s.at.sub(sim::V3::Y);
+        }
+        tracks.record(&w);
+        tracks.record(&w);
+        let now = || {
+            tracks
+                .shown(&w)
+                .filter(|(e, age)| *age == 0 && e.kind == MoveKind::Spit)
+        };
+        let mark = |sign| now().find(|(e, _)| e.sign == sign).map(|(e, _)| *e);
+        if t < m.startup {
+            let drop = mark(Sign::Saliva).expect("jaw");
+            if let Some((at, force)) = bead {
+                assert!(force < drop.force);
+                if t == 3 {
+                    assert_ne!(at, drop.at, "the drop must travel with the rising jaw");
+                }
+            }
+            bead = Some((drop.at, drop.force));
+            assert!(mark(Sign::Flight).is_none());
+            continue;
+        }
+        assert!(mark(Sign::Saliva).is_none());
+        let shot = mark(Sign::Flight).expect("flight");
+        assert_eq!(shot.to, hit.spheres[hit.count - 1].at.add(w.map_origin()));
+        if let Some(tip) = last {
+            assert_eq!(tip, shot.at);
+        }
+        last = Some(shot.to);
+        let splash = mark(Sign::Spatter);
+        assert_eq!(splash.is_some(), t == m.startup + 1);
+        if let Some(splash) = splash {
+            splashed = true;
+            assert_eq!(splash.at, hit.spheres[0].at.add(w.map_origin()));
+        }
+    }
+    assert!(splashed);
+}
