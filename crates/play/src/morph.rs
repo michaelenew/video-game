@@ -282,7 +282,9 @@ impl Session {
             }
         }
         let Some((gap, item, at)) = best else {
-            return no_part(args, far);
+            // A bare interaction is local. A remembered trophy back in
+            // camp should not answer a search beside a different kill.
+            return no_part(args, if args.is_empty() { None } else { far });
         };
         if !p.seat(&self.w).has_room() {
             return bag_full(&item_name(item));

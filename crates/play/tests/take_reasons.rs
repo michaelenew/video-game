@@ -115,3 +115,16 @@ fn obs_marks_a_part_that_cannot_be_taken_and_unmarks_it_when_there_is_room() {
     assert!(!open.contains("bag full"), "{open}");
     assert!(s.run("take lakestilts talon").contains("going for"));
 }
+
+#[test]
+fn bare_take_does_not_offer_the_last_part_seen_back_at_camp() {
+    let mut s = Session::new();
+    s.run("start harrowgate reaver");
+    lay_talon(&mut s, 2., 0.);
+    s.run("look 0 -5; obs");
+    let home = s.world().players[0].pos;
+    s.world_mut().players[0].pos = home.sub(V3::new(Fx::from_int(206), Fx::ZERO, Fx::ZERO));
+    let reply = s.run("take");
+    assert!(reply.starts_with("error nothing_near"), "{reply}");
+    assert!(!reply.contains("talon"));
+}
