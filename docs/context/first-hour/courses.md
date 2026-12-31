@@ -1,8 +1,25 @@
 # Challenge courses (timed target breaking)
 
 Short timed courses of targets, per class, run at the camp under the city wall. A target can ask for a
-particular click or use of it. Best time and medals are kept. BUILT on the working line (2026-12-27);
-nobody has played one by hand. 23 courses on the line; nine more ON BRANCH `origin/claude/world-systems-mechanics` (32 in all).
+particular click or use of it. Best time and medals are kept. BUILT with
+[32 courses](../../../crates/sim/src/targetcourses.rs).
+
+## Seeing a blow that did not count
+
+ON BRANCH `codex/camp-contact`, 2026-12-31. [Fresh visits](../creatures/crossing-review.md#fresh-visits)
+left a wrong move hard to distinguish from a miss. In the existing play
+observer, a hammer at 5.9 m produced a swing. At 1.5 m it added a wooden
+knock but gave no visible reaction in the report. The sword took one of
+three blows. Reproduce with [the command test](../../../crates/play/tests/step_up.rs)
+`the_practice_board_distinguishes_a_miss_a_knock_and_a_counted_blow`.
+
+In `--course trial`, tap middle at the start. Walk straight for about 0.6 s,
+stop, tap middle again, then left after recovery. The first post should stay
+still, rock its large face, then shed that face on the cut. Watch the lit
+button and the queued faces at play speed. Reject if the mark is lost,
+the stand slides or the knock resembles a scoring hit. [The motion](../../../crates/look/src/targets.rs)
+uses the existing shake clock and leaves the base fixed. The isolated
+motion tests passed. Native comparison and independent play remain open.
 
 ## Available moves in practice
 
@@ -44,11 +61,11 @@ standalone control.
 
 | Class | Basic four (slugs) | Fifth and hard |
 | --- | --- | --- |
-| Champion | `sword`, `hammer`, `spear`, `together` | `trial` (time limit per part), `crossing` (fall sends you back) |
-| Shadow Reaver | `reave`, `tumble`, `shadow`, `mark_and_cut` | `gauntlet` (three parts) |
-| Dual mage | `dark`, `light`, `chain`, `both_hands` | none on the line |
-| Elementalist | `stone`, `fire`, `wind`, `wildfire` | none on the line |
-| Blood mage | `claw`, `spike`, `scythe`, `bleed_and_spike` | none on the line |
+| Champion | `sword`, `hammer`, `spear`, `together` | `trial`, `crossing`, `finisher` |
+| Shadow Reaver | `reave`, `tumble`, `shadow`, `mark_and_cut` | `gauntlet`, `tower`, `dash_jump` |
+| Dual mage | `dark`, `light`, `chain`, `both_hands` | `span`, `chain_jump` |
+| Elementalist | `stone`, `fire`, `wind`, `wildfire` | `ride`, `structure` |
+| Blood mage | `claw`, `spike`, `scythe`, `bleed_and_spike` | `climb`, `zip` |
 
 - The fifth courses and the five mechanic courses are on the line (merged 2026-12-28; each has a film in [docs/world/first-hour/courses/](../../world/first-hour/courses)):
   - The fifth course of four classes, with movement hints: `ride` (Elementalist: updraft up a 3 m top, then across a 12 m gap to a 5 m top), `climb` (Blood mage: the rising spike, reap and scythe cast), `tower` (Reaver: drive, tumble, whirl, dive, shadow dash), `span` (Dual mage: hops and the chain ride). The plain walker cannot finish the first three (a mark it cannot make, such as an updraft or a drive); it does finish `span`, in about 32 s and seven send-backs against a good 10.7 s, which the owner's word ("some moderate challenge to complete it at all") was ruled to cover. The fall rule alone does not stop a walker on a ranged class's course, since her blows reach the target from the floor: the gate is a takeoff mark or a clock.

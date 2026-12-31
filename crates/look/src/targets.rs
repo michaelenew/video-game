@@ -10,6 +10,13 @@
 
 use std::f32::consts::TAU;
 
+/// Roll in radians of the face that refused a blow. It kicks immediately,
+/// swings past centre and settles on its pin. The post stays planted.
+pub fn rock(remaining: f32) -> f32 {
+    let k = remaining.clamp(0.0, 1.0);
+    0.42 * k * ((1.0 - k) * TAU * 1.5).cos()
+}
+
 /// The three clicks, as the mouse lies under the hand: 0 left, 1 middle,
 /// 2 right.
 pub const CLICKS: usize = 3;
@@ -274,6 +281,15 @@ pub fn half(shapes: &[Shape], side: usize) -> Vec<Shape> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_face_rocks_back_and_settles() {
+        // A normal blow spends the first tick before the picture is drawn.
+        assert!(rock(23.0 / 24.0) > 0.35);
+        assert!(rock(16.0 / 24.0) < -0.25);
+        assert!((0.10..0.16).contains(&rock(8.0 / 24.0)));
+        assert_eq!(rock(0.0), 0.0);
+    }
 
     /// Nothing drawn reaches past what is struck, and every shape runs the way
     /// round that is seen: a face is drawn from the front only.

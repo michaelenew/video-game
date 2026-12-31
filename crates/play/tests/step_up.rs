@@ -121,3 +121,31 @@ fn the_reaver_can_see_the_offer_and_walk_back_through_lessons_to_camp() {
     let end = tape.play(&mut books, |_, _, _| {}).unwrap();
     assert_eq!(tape.matched(&end), Some(true));
 }
+
+#[test]
+fn the_practice_board_distinguishes_a_miss_a_knock_and_a_counted_blow() {
+    let mut s = Session::new();
+    s.run("start harrowgate champion");
+    s.run("go -27.5 -8.5");
+    let trial = s.run("use; take; take; take; take; look 0 0; step 30");
+    assert!(
+        trial.contains("c0 target") && trial.contains("left button lit"),
+        "{trial}"
+    );
+    assert!(!trial.contains("gnat"), "{trial}");
+
+    let miss = s.run("raw mmb 1; step 65");
+    assert!(!miss.contains("rocks on its pin"), "{miss}");
+    s.run("raw w 37; step 20");
+    let knock = s.run("raw mmb 1; step 65");
+    assert_eq!(
+        knock.matches("c0 target rocks on its pin").count(),
+        1,
+        "{knock}"
+    );
+    assert_eq!(s.world().critters[0].health, 3);
+    let cut = s.run("raw lmb 1; step 30");
+    assert!(!cut.contains("rocks on its pin"), "{cut}");
+    assert!(cut.contains("you hit c0 target"), "{cut}");
+    assert_eq!(s.world().critters[0].health, 2);
+}
