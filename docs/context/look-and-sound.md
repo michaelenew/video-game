@@ -103,6 +103,9 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   the hips before standing. Native play and Quick Eye use the same snapshot pose.
   The [presentation test](../../crates/view/tests/presentation.rs) checks palm and
   knee clearance and the height of the head through the rise on every body build.
+  The [prose harness test](../../crates/play/tests/fight_words.rs) takes the
+  Champion’s Shockwave and chooses each exit from the reported body position
+  through ordinary jump, directional dodge and wait commands.
 - [Spear contact at the den](places/underfall-exchange.md#seeing-the-spear-land) follows the posed joint that the weapon touched. Compare the guard’s haunch with the nearer leg.
 - Trails: `game/src/swing.rs`, `slash.rs`; the Reaver's ink spray `impact.rs` (stays, by the owner).
 - The testers' tool once left the look at the floor after an attack
