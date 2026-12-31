@@ -432,3 +432,26 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
     );
     assert!(w.players[0].health > 0 && w.players[0].pos.add(w.map_origin()).z > m(50000));
 }
+
+/// On the approach to the second ford a warning needs to be visible
+/// before the attacking animal clears the last line of trees.
+#[test]
+fn the_den_guard_can_be_seen_planting_before_it_rushes() {
+    use sim::underfall::growth::{Kind, table};
+    for i in 0..=20 {
+        let x = 3700 + 45 * i;
+        let z = 37600 + 70 * i;
+        for p in table() {
+            if p.h < 85 || !matches!(p.kind, Kind::Tree | Kind::Bush | Kind::Reed) {
+                continue;
+            }
+            let dx = i64::from(x - p.x);
+            let dz = i64::from(z - p.z);
+            let width = i64::from(p.r) + 200;
+            assert!(
+                dx * dx + dz * dz >= width * width,
+                "guard hidden at ({x}, {z}) by {p:?}"
+            );
+        }
+    }
+}

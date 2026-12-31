@@ -1809,6 +1809,7 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     let mut thinned = b.thinned;
     plants.retain(|p| {
         let out = blocks_lens(&gr.lens, p)
+            || masks_den_rush(p)
             || hides_the_fruit(p)
             || hides_the_foot(p)
             || thinned_off_the_hill(p);
@@ -1847,6 +1848,21 @@ const FIRST_SIGHT: [(Kind, (i32, i32), i32); 3] = [
     (Kind::Tree, (-520, 50793), -1920),
     (Kind::Reed, (175, 54746), 1250),
 ];
+
+/// The path across the second ford faces the guard on its east bank.
+/// Keep a view through the trees from a few strides before the warning
+/// to where the guard braces. Low cover and the trees behind it stay.
+fn masks_den_rush(p: &Plant) -> bool {
+    if !(3000..=5400).contains(&p.x) || !(36700..=39700).contains(&p.z) {
+        return false;
+    }
+    let margin = match p.kind {
+        Kind::Tree => p.r.max((p.h / 5).min(220)),
+        Kind::Bush | Kind::Reed if p.h >= 85 => p.r,
+        _ => return false,
+    };
+    seg_dist(p.x, p.z, (3570, 37350), (4640, 39050)) < 235 + margin
+}
 
 /// The root's nose dips into open water. Leave two windows through the
 /// bankside trees to the low, drifting fruit, from the south on the way
