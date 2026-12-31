@@ -45,7 +45,10 @@ the striker can take a hit on the first unprotected frame.
 A back kick stays over the forefeet that support its windup. Carry the
 balance correction through release. Reverting to the original lean once
 the kick began moved the whole animal forward farther than the hoof went
-back. Check the planted pair, hind hoof travel and contact behind the hips.
+back. Cap the hind hoof's lift at a standing hunter's height on release.
+Two fifths of a long leg can carry the whole kick overhead. Check the
+[planted pair and rear contact](../../../crates/sim/tests/bred_contact.rs)
+and [drift through tall generations](../../../crates/sim/tests/motion.rs).
 
 For `Rush`, [the windup](../../../crates/sim/src/breed/strike.rs) lifts the
 head where the neck allows and rakes with a supporting forefoot. A third

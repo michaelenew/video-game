@@ -674,9 +674,13 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                     }
                 }
             }
+            // Keep the reach, but lift at most to a hunter's head.
+            // Two fifths of a long hind leg can clear it entirely.
+            let leg = super::posture::standing_length(g.stance, Build::Column, false, p.limb[i]);
+            let lift = fx(2, 5).min(crate::tuning::body_height().div(leg.max(fx(1, 10))));
             for side in 0..2 {
                 swing_foot(&mut c, i, side, fx(1, 4), fx(1, 4));
-                swing_foot(&mut s, i, side, fx(-7, 10), fx(2, 5));
+                swing_foot(&mut s, i, side, fx(-7, 10), lift);
             }
             s.pitch = fx(-1, 20);
             // The hunter at its hip can already be touching the
