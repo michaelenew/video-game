@@ -59,3 +59,14 @@ In the native game use `--replay /tmp/side.replay`. Check the paw lifting,
 the space between horns and hunter on the pass, and the frill falling as
 the animal skids. Compare the first contact and health loss in the late
 take. Look also for a hunter or foreground grass obscuring the warning.
+
+### A low head that can still be hit
+
+Watch the near side through the whole recovery. A charging head should
+drop with the shoulders. After a bite the muzzle is already low. A fixed
+bow buried the horns, while clamping each joint separately crushed the
+lower jaw. [Pose the neck](../../../crates/sim/src/breed/world/contact.rs)
+according to where the attack left it. Fit the chain to the support plane
+using the rotated corners as a group. The [hold check](../../../crates/view/tests/first_hunt_spent.rs)
+covers each recovery on flat ground. Use the side approach above to inspect
+the skinned muzzle against the real sloping meadow as well.

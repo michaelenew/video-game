@@ -158,6 +158,33 @@ fn each_move_has_a_readable_hold_and_closes_before_idle() {
             assert_eq!(i32::from(cue.left), spec.recovery - tick);
             let (body, head) = view::wild::slackness(cue);
             low += usize::from(head > 0.99 && body > 0.99);
+            if tick > 0 {
+                // A deep bow on a flat pitch should leave a muzzle to hit.
+                // Check the corners as well as the bone centres.
+                let mut boxes = [BLANK; MAX_PARTS];
+                let n = world::boxes(&l, tick, V3::ZERO, &mut boxes);
+                let mut muzzle = false;
+                for b in &boxes[..n] {
+                    if !matches!(b.name, "horn" | "jaw" | "head" | "head, muzzle" | "frill") {
+                        continue;
+                    }
+                    muzzle |= b.name == "head, muzzle";
+                    let reach = b.axes[0]
+                        .y
+                        .abs()
+                        .mul(b.half.x)
+                        .add(b.axes[1].y.abs().mul(b.half.y))
+                        .add(b.axes[2].y.abs().mul(b.half.z));
+                    let bottom = b.centre.y.sub(reach);
+                    assert!(
+                        bottom >= l.pos().y,
+                        "{:?} +{tick}: {} at {bottom:?}",
+                        spec.kind,
+                        b.name
+                    );
+                }
+                assert!(muzzle);
+            }
             if tick == spec.recovery - 1 {
                 assert!(head < 0.01 && body < 0.03);
             }

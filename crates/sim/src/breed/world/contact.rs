@@ -39,16 +39,36 @@ pub(super) fn rest(l: &Live, cue: Spent, parts: &mut [PartBox]) {
         rotated.y = u.mul(c).sub(a.mul(s));
         rotated
     };
-    for b in parts {
-        let fore = b.name.starts_with("fore");
-        let leg = fore || b.name.starts_with("hind");
-        let hung = b.name.starts_with("neck")
+    // A bite ends much nearer the ground than a stamp. Fold a high
+    // neck, but let an already low head sink mostly with the shoulders.
+    let floor = l.pos().y;
+    let high = parts
+        .iter()
+        .find(|b| b.name == "head")
+        .map_or(Fx::ZERO, |b| {
+            b.centre
+                .y
+                .sub(floor)
+                .sub(fx(17, 10))
+                .mul(fx(5, 3))
+                .max(Fx::ZERO)
+                .min(Fx::ONE)
+        });
+    let angle = fx(28, 1000).add(high.mul(fx(84, 1000))).mul(head);
+    let hanging = |b: &PartBox| {
+        b.name.starts_with("neck")
             || b.name.starts_with("head")
             || b.name.starts_with("horn")
             || matches!(
                 b.name,
                 "crest" | "frill" | "tusk" | "jaw" | "look.light.halo"
-            );
+            )
+    };
+    let mut lift = Fx::ZERO;
+    for b in parts.iter_mut() {
+        let fore = b.name.starts_with("fore");
+        let leg = fore || b.name.starts_with("hind");
+        let hung = hanging(b);
         let mut p = b.centre;
         if leg {
             // Splay the knees without lifting the feet.
@@ -72,12 +92,10 @@ pub(super) fn rest(l: &Live, cue: Spent, parts: &mut [PartBox]) {
             p.y = p.y.sub(drop.mul(fx(down, 100)));
         } else {
             if hung && let Some(pivot) = pivot {
-                // 1.15 rad in turns.
-                let angle = fx(183, 1000).mul(head);
                 p = pivot.add(nod(p.sub(pivot), angle));
                 // The head still sags after a low bite where the neck
                 // was already nearly folded when recovery started.
-                p.y = p.y.sub(head.mul(fx(9, 100)));
+                p.y = p.y.sub(head.mul(fx(19, 100)));
                 b.axes = b.axes.map(|a| nod(a, angle));
             } else if b.name == "look.light.facet_plates" {
                 p = p.sub(ahead.scale(body.mul(fx(1, 5))));
@@ -86,8 +104,26 @@ pub(super) fn rest(l: &Live, cue: Spent, parts: &mut [PartBox]) {
             }
             p.y = p.y.sub(drop);
         }
-        p.y = p.y.max(l.pos().y.add(fx(6, 100)));
+        if hung {
+            // Find the low corner along world up. Clipping centres
+            // separately folded the jaw through the frill and could bury
+            // the tips by more than half a metre. Move the chain together.
+            let reach = b.axes[0]
+                .y
+                .abs()
+                .mul(b.half.x)
+                .add(b.axes[1].y.abs().mul(b.half.y))
+                .add(b.axes[2].y.abs().mul(b.half.z));
+            lift = lift.max(floor.add(reach).sub(p.y));
+        } else {
+            p.y = p.y.max(floor.add(fx(6, 100)));
+        }
         b.centre = p;
+    }
+    if lift > Fx::ZERO {
+        for b in parts.iter_mut().filter(|b| hanging(b)) {
+            b.centre.y = b.centre.y.add(lift);
+        }
     }
 }
 
