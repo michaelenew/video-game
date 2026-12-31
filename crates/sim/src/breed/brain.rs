@@ -937,6 +937,16 @@ impl Brain {
             if let Some(rel) = seen.filter(|p| p.flat_len() < crowd) {
                 let bearing = atan2_turns(rel.z, rel.x);
                 let last = self.last.and_then(|k| me.kit[k]).map(|(s, _)| s.kind);
+                // Someone slipping inside the club or the shake can
+                // end up beside the folded shins. Kick from there.
+                // A step to the face or outside the knees beats it.
+                if matches!(last, Some(MoveKind::TailSweep | MoveKind::Shake))
+                    && bearing.abs() > MOST_TURN
+                    && rel.flat_len() <= len.mul(fx(1, 4))
+                    && let Some(k) = me.kind_at(MoveKind::BackKick)
+                {
+                    return self.commit(me, k, rel, bearing, now);
+                }
                 // Having beaten the forefoot, a hunter crowding the
                 // flank is beside the hind feet. Kick out with them,
                 // or bring the club round if they stepped past the hip.

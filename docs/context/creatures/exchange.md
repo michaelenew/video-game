@@ -213,3 +213,8 @@ leg. A hunter moving back through the club's reach risks a fresh sweep
 with its full warning. Check both sides in
 [`chasing_the_club_after_a_sweep_exposes_the_hunter_again`](../../../crates/sim/tests/bred_contact.rs)
 and compare a hunter who leaves the arc during the tell.
+
+Compare `rush` and `pursue` at offsets +2 and +3 with 9–13 frames between
+presses. Lunging under the club or the shake can leave a hunter beside
+the folded shins. A step to the head should beat the kick. Check that
+`counter` at +8 can still take the opening after the sweep.

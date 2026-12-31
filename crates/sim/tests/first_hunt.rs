@@ -1370,6 +1370,16 @@ fn its_answer_depends_on_where_the_hunter_stands() {
             Some(MoveKind::BackKick)
         );
         assert_eq!(challenge(-19, side * 5, Some(Stomp)), Some(TailSweep));
+        // Pass the club or the shake and crowd the flank. Move round
+        // to the face or stay wide and the kick would not reach.
+        for last in [TailSweep, MoveKind::Shake] {
+            assert_eq!(
+                challenge(5, side * 11, Some(last)),
+                Some(MoveKind::BackKick)
+            );
+            assert_eq!(challenge(20, side * 3, Some(last)), Some(Stomp));
+            assert_eq!(challenge(10, side * 19, Some(last)), Some(Stomp));
+        }
         assert_eq!(
             challenge(13, side * 3, Some(MoveKind::BackKick)),
             Some(Stomp)
