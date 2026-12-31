@@ -271,41 +271,61 @@ impl Draw<'_> {
         const POST: f32 = 0.32;
         const BOARDS: usize = 9;
         let deck = h.y - 0.16;
-        let inner = Vec3::new(h.x - 0.1, 0.0, h.z - 0.1);
-        let each = 2.0 * inner.x / BOARDS as f32;
-        for i in 0..BOARDS {
-            let a = -inner.x + i as f32 * each;
-            for side in [-1.0f32, 1.0] {
-                let z = side * inner.z;
-                self.block(
-                    Vec3::new(a + 0.02, -h.y, z - 0.05),
-                    Vec3::new(a + each - 0.02, deck, z + 0.05),
-                    col::TIMBER,
-                    col::TIMBER,
-                    i as u32,
-                );
-                let x = side * inner.x;
-                self.block(
-                    Vec3::new(x - 0.05, -h.y, a + 0.02),
-                    Vec3::new(x + 0.05, deck, a + each - 0.02),
-                    col::TIMBER,
-                    col::TIMBER,
-                    40 + i as u32,
-                );
+        let tall = h.y > h.x.max(h.z) * 2.0;
+        let foot = if tall {
+            // A stone footing under the uprights. This is the first mesh
+            // in the stage's kit. Its centre starts at the origin.
+            self.stone_block(Vec3::new(h.x, 1.0, h.z));
+            self.k.shift(Vec3::Y * (1.0 - h.y));
+            -h.y + 2.0
+        } else {
+            -h.y
+        };
+        // Each face spans its own width. The tall stage is rectangular.
+        // Dark backing keeps daylight out of the seams between planks.
+        let inner = Vec3::new(h.x - 0.14, 0.0, h.z - 0.14);
+        self.block(
+            -inner + Vec3::Y * foot,
+            inner + Vec3::Y * (deck + 0.10),
+            col::MOUTH,
+            col::TIMBER,
+            1,
+        );
+        for (axis, normal, span, depth) in [
+            (Vec3::X, Vec3::Z, inner.x, inner.z),
+            (Vec3::Z, Vec3::X, inner.z, inner.x),
+        ] {
+            let boards = (2.0 * span / 0.43).round() as u32;
+            let width = 2.0 * span / boards as f32;
+            for side in [-1.0, 1.0] {
+                let offset = normal * (side * depth);
+                for i in 0..boards {
+                    let a = -span + i as f32 * width;
+                    self.block(
+                        offset + axis * (a + 0.012) - normal * 0.04 + Vec3::Y * foot,
+                        offset + axis * (a + width - 0.012) + normal * 0.04 + Vec3::Y * deck,
+                        if tall { col::WEATHERED } else { col::TIMBER },
+                        col::TIMBER,
+                        i,
+                    );
+                }
+                if tall {
+                    self.tower_face(normal * side, span, depth, foot, deck);
+                }
             }
         }
         for (x, z) in [(-1.0f32, -1.0f32), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
             let c = Vec3::new(x * (h.x - POST * 0.5), 0.0, z * (h.z - POST * 0.5));
             let r = Vec3::new(POST * 0.5, 0.0, POST * 0.5);
             self.block(
-                c - r - Vec3::Y * h.y,
+                c - r + Vec3::Y * foot,
                 c + r + Vec3::Y * deck,
                 col::BARK,
                 col::BARK,
                 90,
             );
         }
-        for y in [-h.y * 0.25, h.y * 0.45] {
+        for y in [-h.y * 0.25, h.y * 0.45].into_iter().filter(|_| !tall) {
             for side in [-1.0f32, 1.0] {
                 let (x, z) = (side * (h.x - 0.05), side * (h.z - 0.05));
                 self.block(
@@ -334,6 +354,51 @@ impl Draw<'_> {
                 col::SAWN,
                 100 + i as u32,
             );
+        }
+    }
+
+    /// Keep the timbers almost flush with the wall. The landing is on
+    /// the deck, with no intermediate ledges on the way up.
+    fn tower_face(&mut self, out: Vec3, span: f32, depth: f32, foot: f32, deck: f32) {
+        let across = out.cross(Vec3::Y);
+        let at = |x: f32, y: f32| out * (depth + 0.05) + across * x + Vec3::Y * y;
+        let bay = (deck - foot) / 5.0;
+        let timber = self.tint(col::BARK, 92);
+        let rail = self.tint(col::TIMBER, 95);
+        for level in 0..=5 {
+            let y = foot + level as f32 * bay;
+            let end = span - 0.08;
+            if level < 4 {
+                let x = if level % 2 == 0 { end } else { -end };
+                self.k.tube(
+                    at(-x, y + 0.15) - out * 0.11,
+                    at(x, y + bay - 0.15) - out * 0.11,
+                    0.19,
+                    0.19,
+                    6,
+                    timber,
+                    None,
+                );
+            }
+            let centre = at(0., y.clamp(foot + 0.19, deck - 0.19));
+            let half = across.abs() * end + Vec3::Y * 0.19 + out.abs() * 0.08;
+            self.k.cube(centre - half, centre + half, rail, timber);
+        }
+        // A strip of the yard's red cloth, bound at the beam and
+        // hanging to a point. The blue pennants belong to the lookout.
+        let cloth = self.tint(col::ROOF[1], 1);
+        let hem = self.tint(col::SAWN, 2);
+        let top = deck - 0.35;
+        for side in [-1., 1.] {
+            let p = |u: f32, v: f32| {
+                at(side * span * 0.67 * u, top - bay * v) + out * (0.075 - 0.04 * u)
+            };
+            for (a, b, colour) in [(0., 0.55, cloth), (0.55, 0.60, hem), (0.60, 0.80, cloth)] {
+                self.k
+                    .poly(&[p(0., a), p(1., a), p(1., b), p(0., b)], out, colour);
+            }
+            self.k
+                .poly(&[p(0., 0.8), p(1., 0.8), p(0., 0.88)], out, cloth);
         }
     }
 
@@ -397,10 +462,18 @@ impl Draw<'_> {
         }
     }
 
-    /// The practice mast: a bare pole.
+    /// An iron shoe and a red cloth wrapped in two turns of hemp.
     fn mast(&mut self, h: Vec3) {
-        let (a, b) = (Vec3::NEG_Y * h.y, Vec3::Y * h.y);
-        self.round(a, b, h.x, col::TIMBER, col::SAWN, 0);
+        let r = h.x.min(h.z);
+        self.pole(r * 0.90, h.y);
+        for (lo, hi, colour) in [
+            (-h.y, -h.y + 0.65, col::IRON),
+            (h.y - 1.05, h.y - 0.15, col::ROOF[1]),
+            (h.y - 1.14, h.y - 1.05, col::SAWN),
+            (h.y - 0.15, h.y - 0.06, col::SAWN),
+        ] {
+            self.round(Vec3::Y * lo, Vec3::Y * hi, r, colour, colour, 3);
+        }
     }
 
     fn pole(&mut self, r: f32, high: f32) {

@@ -66,3 +66,19 @@ from the packers' camp to the lookout. Turn the high cloth across the
 approach so it shows against the sky. The tent seams pull the canvas down
 to ground pegs, with rolled flaps facing the fire. Keep pitched cloth on the
 same footprint as the climbable steps. See [camp construction](../../../crates/game/src/camp_things.rs).
+
+## Reading the yard from the camp road
+
+The red wrapping on the mast and the red cloth below the highest deck
+belong to the training yard. Look for the stone base and four braced bays
+from the tents, then check the landing from the Elementalist's
+[structure jump](courses.md). The upper deck is the first foothold.
+[The tower](../../../crates/game/src/camp_things.rs) spans each face
+independently. Using the shorter span on both sides left gaps through
+the long wall. Keep the braces inside the [yard solid](../../../crates/sim/src/arena/yard.rs).
+
+A 2026-12-30 mesh comparison gave the same outer dimensions for the
+3.9 × 5.5 × 28 m tower, mast and 5 m platform. Together the revised meshes
+added 768 triangles. Inspect them under the actual lighting too, especially
+the distant cloth and the targets against it. The geometry check used
+approximate lighting and did not exercise the jump.
