@@ -14,7 +14,9 @@ pub const GATHER: i32 = 7;
 
 pub fn slackness(s: Spent) -> (Fx, Fx) {
     let sag = math::smoothstep(fx(i32::from(s.since), SAG));
-    let left = i32::from(s.left);
+    // The count includes the current pose. At one there is no
+    // movement left before returning to guard.
+    let left = i32::from(s.left) - 1;
     let nod = |frames| sag.mul(math::smoothstep(fx(frames, GATHER * 4 / 5)));
     (nod(left), nod(left - GATHER / 5))
 }
