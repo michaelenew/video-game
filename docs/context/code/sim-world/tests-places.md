@@ -104,7 +104,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `underfall_sides` | bonus branch ends trap nobody |
 | `underfall_west` | dry west way |
 | `underfall_land` | crossing is walked dry |
-| `underfall_water` | land against water |
+| `underfall_water` | land against water, including the eastern exit between roots and a swim onto the low toe |
 | `underfall_channel` | one channel bank is walkable |
 | `underfall_columns` | tree columns |
 | `underfall_root` | giant trunk shape |
@@ -114,7 +114,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `fall_way` | hill and ways beside the fall |
 | `soft_falls` | falls into water are softened |
 | `hang_ends` | a hold with no more edge is climbed by leaning in |
-| `stone_corners` | nobody held between rock and a stone |
+| [`stone_corners`](../../../../crates/sim/tests/stone_corners.rs) | A shallow overlap with a raised stone lets a swimmer escape a corner. A single wall still lets the stone deflect the swimmer sideways. See [`stones::resolve_against`](../../../../crates/sim/src/stones.rs). |
 
 ## Bowl and Shelf
 

@@ -1172,12 +1172,7 @@ const EXEMPT: &[(&str, &str)] = &[
     ),
     (
         "const AGAIN: Fx = Fx::ratio(1, 1000)",
-        "When a repeated collision answer is the same answer again \
-         (`stones::resolve_against`). An epsilon, like the skin.",
-    ),
-    (
-        "const AGREED: Fx = Fx::ratio(1, 50)",
-        "How near two collision answers are to being the same answer \
+        "When two collision answers agree or one repeats \
          (`stones::resolve_against`). An epsilon, like the skin.",
     ),
     (

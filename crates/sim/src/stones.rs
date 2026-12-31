@@ -946,10 +946,11 @@ pub fn resolve_against(
     r: arena::Resolved,
     was_grounded: bool,
 ) -> arena::Resolved {
-    /// The most times each is asked, and how near to agreeing is agreeing.
+    /// The most times each is asked.
     const ROUNDS: usize = 12;
-    const AGREED: Fx = Fx::ratio(1, 50);
-    /// Back where it was a round ago, but for the arithmetic: a millimetre.
+    /// Use the same tolerance for agreement as for a repeated answer.
+    /// Even a centimetre of overlap can hold a swimmer against a root
+    /// if each surface keeps sending her back to the other.
     const AGAIN: Fx = Fx::ratio(1, 1000);
     /// How far aside she is tried, to see if she is held or only balanced.
     const NUDGE: Fx = Fx::ratio(1, 20);
@@ -961,14 +962,14 @@ pub fn resolve_against(
     }
     for _ in 0..ROUNDS {
         let rock = arena.resolve(at, V3::ZERO, first.grounded).pos;
-        if moved(rock, at).raw() <= AGREED.raw() {
+        if moved(rock, at) <= AGAIN {
             return first;
         }
         let next = resolve_body(field, rock, V3::ZERO, first.grounded, first.grounded).pos;
-        if moved(rock, next).raw() <= AGREED.raw() {
+        if moved(rock, next) <= AGAIN {
             return first;
         }
-        if moved(next, at).raw() <= AGAIN.raw() {
+        if moved(next, at) <= AGAIN {
             // Held, or only balanced: between a flat wall and a round stone
             // there is one spot where the two are square to each other, and a
             // step aside slides her out of it. Nudged aside, a body that is

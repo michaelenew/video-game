@@ -41,7 +41,7 @@ order: read by date).
 
 ## Open faults and unfinished work (as last written; re-check before acting)
 
-- Bowl (2026-12-26, [bowl33](../../world/bowl33/README.md)): west floor nearly flat; south-west slope has black undersides; bones read as grey posts; Dual mage can chain over the ridges; a step costs 60-65 us at the camp. Nobody new has walked it.
+- Bowl (2026-12-26, [bowl33](../../world/bowl33/README.md)): west floor nearly flat; south-west slope has black undersides; bones read as grey posts; a step costs 60-65 us at the camp. Nobody new has walked it.
 - Climb: blind walkers mostly do not get up, and medium scripted skill struggles with the long version (2026-12-24). Walks of the newest layout are owed.
 - Tree root walls look climbable and are not; letting go of pod A over the trunk's side can kill ([trunk25](../../world/trunk25/README.md)).
 - Pull toward the fall: unmeasured with the course, orders and lights in place. Measure before claiming it is solved ([lures.md](../../world/lures.md)).
@@ -200,6 +200,11 @@ Overlapping banks leave room to see the great fork and choose a crossing
   legible against quiet turf and the southern spurs behind the breach.
   [Bowl ground](../../../crates/game/src/bowl_ground.rs) carries the old
   gravel bars and shade. Reeds need actual water under them.
+* Changing the banks can move the ground under the edge returns. After
+  `393e681b9`, eleven of the 28 stretches in `RING` returned a hunter to
+  steep ground. Another point overlapped a rock at (−380, 543). Recheck [all landings](../../../crates/sim/tests/bowl_edge.rs)
+  whenever the land changes. Keep the boundary beyond the crest. Move the
+  return points to dry, level turf with a clear walk back into the bowl.
 * Keep fixed trunks in TREES and roots on the rising back in COPSE. The
   [moving plates](../../../crates/sim/src/heave/scenery.rs) decide which
   trunks strike and become logs. Never leave a fixed copy in their place.

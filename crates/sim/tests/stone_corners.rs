@@ -13,6 +13,47 @@ fn fx(v: i32) -> Fx {
     Fx::from_int(v)
 }
 
+/// At the giant root even a 12 mm overlap could pin a swimmer. A flat
+/// wall alone leaves room to slide around the same stone.
+#[test]
+fn a_shallow_overlap_gives_way_only_in_a_corner() {
+    use sim::arena::{Solid, Terrain};
+    use sim::stones;
+
+    let mut place = Terrain::bare(ArenaId::PROVING_GROUND.get());
+    let radius = sim::tuning::body_radius();
+    let feet = V3::new(radius, fx(12), radius);
+    let mut stone = Structure::raised(feet);
+    stone.age = stone.rise + 1;
+    let reach = radius.add(stone.radius());
+    let check = |place: &Terrain, axis: V3, wedged: bool| {
+        let mut field = [None; stones::MAX_STONES];
+        let mut stone = stone;
+        stone.at = feet.add(axis.scale(reach.sub(Fx::ratio(12, 1000))));
+        field[0] = Some(stone);
+        let rock = place.resolve(feet, V3::ZERO, false);
+        let pushed = stones::resolve_body(&field, rock.pos, rock.vel, rock.grounded, false);
+        assert_ne!(rock.pos, pushed.pos);
+        let answer = stones::resolve_against(&field, place, rock, false);
+        assert_eq!(answer.pos, if wedged { rock.pos } else { pushed.pos });
+    };
+
+    place.raise(Solid::new(
+        V3::new(fx(-2), fx(10), fx(-3)),
+        V3::new(fx(0), fx(16), fx(3)),
+    ));
+    check(&place, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO), false);
+    place.raise(Solid::new(
+        V3::new(fx(-3), fx(10), fx(-2)),
+        V3::new(fx(3), fx(16), fx(0)),
+    ));
+    check(
+        &place,
+        V3::new(Fx::ONE, Fx::ZERO, Fx::ONE).normalized(),
+        true,
+    );
+}
+
 /// Places where a body stands against rock on two sides or more: `(feet, the
 /// way out)`, found round the solids of a square of the map.
 fn corners(w: &World, lo: (i32, i32), hi: (i32, i32), most: usize) -> Vec<(V3, V3)> {

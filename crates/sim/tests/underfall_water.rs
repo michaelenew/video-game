@@ -10,7 +10,7 @@ use std::collections::HashSet;
 
 use sim::arena::{ArenaId, Terrain};
 use sim::tuning as t;
-use sim::underfall::layout;
+use sim::underfall::{layout, root};
 use sim::{Class, Fx, Input, V3, World, valley};
 
 fn recruit() -> World {
@@ -153,7 +153,9 @@ fn sweep(ground: &Terrain, o: V3, x0: i32, z0: i32, x1: i32, z1: i32) -> Grid {
 /// The lake, swept once for the tests here that ask it: the same ground.
 fn the_lake(ground: &Terrain, o: V3) -> &'static Grid {
     static LAKE: std::sync::OnceLock<Grid> = std::sync::OnceLock::new();
-    LAKE.get_or_init(|| sweep(ground, o, -220, 100, 220, 620))
+    // Include the toe in the hollow (246, 252) and the water around it.
+    // A cut at x = 220 closes the only exit between the two roots.
+    LAKE.get_or_init(|| sweep(ground, o, -220, 100, 251, 620))
 }
 
 /// Cells of a way, one metre apart along its lines, as grid indices.
@@ -593,6 +595,34 @@ fn swims_home(
 
 fn cell_of(g: &Grid, k: usize) -> (i32, i32) {
     ((k % g.w) as i32 + g.x0, (k / g.w) as i32 + g.z0)
+}
+
+/// From the narrow end between the roots, swim east to the low toe. Use
+/// only the landmarks and forward input, independent of the grid's route.
+#[test]
+fn a_swimmer_leaves_the_hollow_on_the_low_root() {
+    let mut w = recruit();
+    put(&mut w, 21100, -cmf(t::water_float()), 26600, true);
+    assert!(swimming(&w));
+    let toe = root::root_solids(11);
+    for frame in 0..60 * 20 {
+        step_toward(&mut w, (24600, 25200), frame, false);
+        let p = &w.players[0];
+        let q = p.pos.add(w.map_origin());
+        if p.grounded
+            && q.y.raw() > 0
+            && toe.iter().any(|s| {
+                s.covers_at(q.x, q.z, q.y.sub(m(5)), m(45))
+                    && (s.max.y.raw() - q.y.raw()).abs() < m(10).raw()
+            })
+        {
+            return;
+        }
+    }
+    panic!(
+        "swimmer did not reach the toe from the hollow: {:?}",
+        here(&w)
+    );
 }
 
 /// **Nothing strands a swimmer**: on a one-metre grid over the lake, every
