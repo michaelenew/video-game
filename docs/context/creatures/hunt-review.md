@@ -93,3 +93,16 @@ In a Story retry the Blood Mage finished 2.3 metres above the plate
 but just 1.6 metres away horizontally. Waiting did not bring the prompt
 up. The [journey](../../../crates/tell/src/journey.rs) now walks down
 to it. The same Take radius and height check apply to all five jobs.
+
+## What the plates turned
+
+In the Champion rush the cut for 3 at 1644 filled the near leg with
+orange just before the kick at 1651. It looked as rewarding as the
+12-point hit in recovery at 1684. Compare them from behind the hip.
+The [hit record](../../../crates/view/src/hits.rs) now keeps the state of
+the plate before contact, as the [ear](../look-and-sound/hunt-listening.md)
+does. A glancing strike gets a short streak without the hoop and less
+body recoil. Keep the full response for a kill or a paid mark. The
+[boundary test](../../../crates/view/tests/first_hunt_spent.rs) lands
+two equal amounts of damage either side of release and checks a delayed
+read. Small hits in a real opening should still feel like they landed.

@@ -264,6 +264,9 @@ pub struct Blow {
     pub tick: bool,
     /// It took the last of the creature's health.
     pub killed: bool,
+    /// The raised plate turned a direct strike. Keep this with the blow
+    /// even when the frill has dropped by the next rendered frame.
+    pub glanced: bool,
 }
 
 /// What is remembered of one creature.
@@ -287,6 +290,8 @@ struct Track {
     beast: Option<u8>,
     tick: bool,
     killed: bool,
+    raised: bool,
+    glanced: bool,
     /// How many blows in the flurry.
     count: u32,
     tall: f32,
@@ -485,6 +490,10 @@ impl Hits {
         for (slot, c) in bodies.enumerate() {
             let fought = slot.checked_sub(FIGHTERS_AT);
             let t = &mut self.tracks[slot];
+            // As in the sound cue, the plate that took the blow is the
+            // one *before* the step. The last guarded frame can land a
+            // glancing cut while the animal is entering recovery.
+            let raised = t.raised;
             // **The one rule of a kill**: this blow leaves it no health --
             // seen on the body at nothing, or on the body gone dead.
             let (lost, killed) = match &c {
@@ -508,6 +517,11 @@ impl Hits {
                             (t.count, t.last) = (0, None);
                         }
                         (t.low, t.low_frame) = (c.health, now);
+                    }
+                    if forward && (bars::BRED_AT..FIGHTERS_AT).contains(&slot) {
+                        let l = &w.bred.live[slot - bars::BRED_AT];
+                        t.raised = l.kind as usize == sim::breed::homes::FIRST_HUNT
+                            && !sim::breed::world::open(l);
                     }
                     t.seen = now;
                     (t.at, t.beside) = start(c);
@@ -588,6 +602,7 @@ impl Hits {
             t.share = lost.min(peak) as f32 / peak as f32;
             // A true link, from who struck it; or her mark going off.
             let mark = mark_going_off(w, slot);
+            t.glanced = raised && !killed && mark.is_none() && !who.tick;
             let who = match mark {
                 Some((seat, _)) if fought.is_none() => Named {
                     by: Some(By {
@@ -752,6 +767,7 @@ impl Hits {
             beast: t.beast,
             tick: t.tick,
             killed: t.killed,
+            glanced: t.glanced,
         })
     }
 

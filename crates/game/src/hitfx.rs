@@ -63,6 +63,8 @@ struct Burst {
     row: usize,
     /// It took the last of the creature's health: a stronger form of itself.
     killed: bool,
+    /// A glancing cut is a brief spark and leaves the next tell in sight.
+    glanced: bool,
     /// Where the struck creature stands.
     foot: Vec3,
     /// From a thing on the ground, which goes on burning: a small ring
@@ -739,6 +741,7 @@ fn watch(
             if blow.ago < 4 && born > pool.shown[slot] {
                 pool.shown[slot] = born;
                 let heavy = weight(w, &blow).max(if blow.killed { 0.8 } else { 0.0 });
+                let heavy = if blow.glanced { heavy * 0.4 } else { heavy };
                 // A tick of a burn is drawn as a fire's on a creature is:
                 // with nobody named.
                 let by = blow.by.filter(|_| !blow.tick);
@@ -778,7 +781,8 @@ fn watch(
                             .filter(|by| by.effect.is_none() && !place.ground)
                             .map(|by| usize::from(by.seat)),
                         dir,
-                        size: place.size.clamp(0.5, 2.2),
+                        size: place.size.clamp(0.5, 2.2) * if blow.glanced { 0.42 } else { 1.0 },
+                        glanced: blow.glanced,
                         weight: heavy,
                         born,
                         row,
@@ -793,6 +797,7 @@ fn watch(
                     };
                     pool.next = (next + 1) % BURSTS;
                     let push = look::hit::ROWS[row].push;
+                    let push = if blow.glanced { push * 0.35 } else { push };
                     pool.blows[slot] = (level, heavy, nobody, blow.killed, push);
                 }
             }
@@ -1060,10 +1065,11 @@ fn draw(
         let w = b.weight;
         // A light blow's is over sooner, so that quick ones do not pile up.
         let real = now.saturating_sub(b.born) as f32 + alpha;
+        let real = if b.glanced { real * 1.6 } else { real };
         let age = real / (0.65 + 0.35 * w);
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
         let strong = if b.killed { 1.5 } else { 1.0 };
-        let rings = row.hoop.is_some() && row.rings != Rings::None;
+        let rings = !b.glanced && row.hoop.is_some() && row.rings != Rings::None;
         let lines = match row.lines {
             Lines::Path | Lines::Through => 1,
             Lines::Cross => 2,
