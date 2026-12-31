@@ -57,7 +57,7 @@ impl Alarm {
             let across = at.sub(foot).dot(side);
             let nose = V3::from_turns(l.facing());
             // On the centre line, take the side that needs less turning.
-            let right = if across.abs() < Fx::ratio(1, 10) {
+            let right = if across.abs() < tuning::grazer_lane_centre() {
                 nose.dot(side)
             } else {
                 across

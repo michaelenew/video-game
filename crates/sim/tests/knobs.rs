@@ -328,6 +328,10 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const DISCONTINUITY: Fx = Fx::from_int(4)",
+        "The contact rig rejects a four-metre relocation in one tick before sweeping a limb. This continuity check prevents false collisions across a teleport. The posed parts determine reach.",
+    ),
+    (
         "const WITNESS_PROBE_Y: Fx = Fx::from_int(12)",
         "Harrowgate terrain query starts above the road at the witness mark. The floor sets the actual height, and ProofHeight governs interaction.",
     ),

@@ -750,11 +750,6 @@ fn lay_down(boxes: &mut [world::PartBox], t: f32, buckled: f32, floor: f32, alon
     }
 }
 
-/// Frames for the frill to drop after a strike, then to lift at the end
-/// of recovery. Even the 34-frame bite needs a clear low hold.
-pub const SAG: f32 = world::contact::SAG as f32;
-pub const GATHER: f32 = world::contact::GATHER as f32;
-
 /// Lighting follows the actual pose and contact clock.
 pub fn slackness(s: world::Spent) -> (f32, f32) {
     let (body, head) = world::contact::slackness(s);

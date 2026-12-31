@@ -109,10 +109,12 @@ fn only_the_full_damage_window_drops_the_frill() {
         }
         let cue = cue.expect("recovering");
         let left = f32::from(cue.left);
-        if f32::from(cue.since) >= view::wild::SAG && left >= view::wild::GATHER {
+        if f32::from(cue.since) >= sim::tuning::first_sag() as f32
+            && left >= sim::tuning::first_gather() as f32
+        {
             assert!(head(&stood) - head(&drawn) > 0.4, "its head is up: {cue:?}");
             deep += 1;
-        } else if left < view::wild::GATHER * 0.2 {
+        } else if left < sim::tuning::first_gather() as f32 * 0.2 {
             // Gathering: its head is up off the ground, though its trunk
             // is still coming up under it.
             assert!(head(&stood) - head(&drawn) < 0.3, "{cue:?}");

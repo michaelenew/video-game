@@ -7,18 +7,18 @@ use crate::breed::{build, fx, strike};
 use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::{self, V3};
 
-pub const SAG: i32 = 11;
-// Keep the third cut of a clean step under the lowered shield. A long
-// rise made it look armoured with a full cut still to come.
-pub const GATHER: i32 = 7;
+// A relocation between snapshots has no physical path for a limb to cross.
+const DISCONTINUITY: Fx = Fx::from_int(4);
 
 pub fn slackness(s: Spent) -> (Fx, Fx) {
-    let sag = math::smoothstep(fx(i32::from(s.since), SAG));
+    // Keep the third cut of a clean step under the lowered shield.
+    let sag = math::smoothstep(fx(i32::from(s.since), crate::tuning::first_sag().max(1)));
+    let gather = crate::tuning::first_gather().max(5);
     // The count includes the current pose. At one there is no
     // movement left before returning to guard.
     let left = i32::from(s.left) - 1;
-    let nod = |frames| sag.mul(math::smoothstep(fx(frames, GATHER * 4 / 5)));
-    (nod(left), nod(left - GATHER / 5))
+    let nod = |frames| sag.mul(math::smoothstep(fx(frames, gather * 4 / 5)));
+    (nod(left), nod(left - gather / 5))
 }
 
 /// A tired animal offers its actual head to the hunter. Formerly this was
@@ -330,7 +330,7 @@ pub fn limb(
         && prev.index == l.index
         && prev.act == 3
         && prev.act_a.checked_add(1) == Some(l.act_a)
-        && math::wide_len(target.feet.sub(was.feet)) < Fx::from_int(4)
+        && math::wide_len(target.feet.sub(was.feet)) < DISCONTINUITY
         && strikers(prev).is_some();
     let m = if sweep {
         boxes(prev, now.wrapping_sub(1), origin, &mut old)

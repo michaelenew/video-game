@@ -8163,6 +8163,31 @@ pub fn lever_seek() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::LeverSeek))
 }
 
+/// Wake the pasture within (m).
+pub fn pasture_wake() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::PastureWake))
+}
+
+/// Put the pasture to rest beyond (m).
+pub fn pasture_sleep() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::PastureSleep))
+}
+
+/// Half width where grazers turn to the nearer side (m).
+pub fn grazer_lane_centre() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::GrazerLaneCentre))
+}
+
+/// Frames to lower the frill after attacking.
+pub fn first_sag() -> i32 {
+    oven::scalar(Scalar::FirstSag)
+}
+
+/// Frames to rise at the end of recovery.
+pub fn first_gather() -> i32 {
+    oven::scalar(Scalar::FirstGather)
+}
+
 /// The first hunt's quarry's charge: its warning, in frames.
 pub fn first_charge_warning() -> i32 {
     oven::scalar(Scalar::FirstChargeWarning)

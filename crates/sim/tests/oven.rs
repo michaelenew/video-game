@@ -425,3 +425,22 @@ fn retuning_the_first_job_leaves_the_valley_hunt_intact() {
     assert_eq!(shore, 0);
     assert_eq!(blocked, 0);
 }
+
+#[test]
+fn the_recovery_controls_move_the_strike_rig_without_extending_the_opening() {
+    use sim::breed::world::{Spent, contact::slackness};
+    let _held = the_store();
+    let dropping = Spent { since: 6, left: 20 };
+    let rising = Spent { since: 24, left: 5 };
+    let down = slackness(dropping);
+    let up = slackness(rising);
+    oven::set_scalar(Scalar::FirstSag, 6);
+    oven::set_scalar(Scalar::FirstGather, 12);
+    let faster = slackness(dropping);
+    let earlier = slackness(rising);
+    let ready = slackness(Spent { since: 28, left: 1 });
+    oven::reset_to_baked();
+    assert!(faster.0 > down.0 && faster.1 > down.1);
+    assert!(earlier.0 < up.0 && earlier.1 < up.1);
+    assert_eq!(ready, (sim::Fx::ZERO, sim::Fx::ZERO));
+}

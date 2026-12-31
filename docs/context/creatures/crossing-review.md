@@ -148,3 +148,30 @@ Find the game window recorder and the lake reflection check in the
 [command manual](../../../crates/manual/src/lib.rs). Compare the controls
 printed by a fresh manual and the browser panel with the second set of
 keys in the client. An older cached version listed a fourth attack.
+
+## Live tuning at the pasture
+
+Under Bred creatures in the Oven, use `PastureWake` and `PastureSleep`
+for the approach and retreat. Keep the herd awake over the crest and
+asleep at practice. `GrazerLaneCentre` sets the half width of the line
+on which either direction avoids the horns. There, a grazer turns
+towards the nearer side. Outside it the animal stays on its own side.
+
+Watch the third cut in the comparison when changing `FirstSag` and
+`FirstGather`. Eleven frames down and seven up let the hunter see that
+the opening is still there. The [recovery test](../../../crates/sim/tests/oven.rs)
+varies those times on the same fixed-point pose that drives head contact.
+The damage window is independent. On the last recovery frame the animal
+must be ready to defend again.
+
+## Pursuit and clearance recheck at 1584de542
+
+Misses no longer refresh the chase. Of the 75 [approach
+trials](hunt-review.md) across three lines, just one exchange changed.
+On the Dual Mage counter at +8 m the same stamp took 136 at +778.
+After the slam at +2675 the quarry bit at +2875. Previously a second
+slam took 231 more. Both runs ended in a kill. Win counts stood.
+All five jobs replayed from the wreck through the notch with matched
+reloads. For the ten recorded comparisons the inputs and rendered
+sound were identical. State checksums can change when a missed blow
+stops buying pursuit time even if the next move is the same.

@@ -2473,7 +2473,8 @@ impl Pool {
         // Wake before the crest exposes the pasture. Beyond it the herd
         // still sleeps well short of the camp and practice grounds.
         let (near, far) = if crate::harrow::is(arena) {
-            (Fx::from_int(84), Fx::from_int(104))
+            let near = tuning::pasture_wake();
+            (near, tuning::pasture_sleep().max(near))
         } else {
             (tuning::bred_near(), tuning::bred_far())
         };

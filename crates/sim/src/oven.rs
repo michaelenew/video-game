@@ -2129,6 +2129,11 @@ scalars! {
     ValleyWorthElementalist, "Valley monsters", "Elementalist, damage on a valley monster (%)", Percent, 0, 400;
     ValleyWorthBloodMage,  "Valley monsters", "Blood mage, damage on a valley monster (%)",    Percent, 0, 400;
     HerdFan,          "Herds", "Metres back per metre along past an obstacle", Fixed, fx(1,4), fx(4,1);
+    PastureWake, "Bred creatures", "Wake the pasture within (m)", Fixed, fx(5,1), fx(200,1);
+    PastureSleep, "Bred creatures", "Put the pasture to rest beyond (m)", Fixed, fx(10,1), fx(300,1);
+    GrazerLaneCentre, "Bred creatures", "Half width where grazers turn to the nearer side (m)", Fixed, 0, fx(2,1);
+    FirstSag, "Bred creatures", "Frames to lower the frill after attacking", Frames, 1, 24;
+    FirstGather, "Bred creatures", "Frames to rise at the end of recovery", Frames, 5, 18;
 }
 
 // ---------------------------------------------------------------------------
