@@ -1,5 +1,8 @@
 # Game outcomes and open work
 
+**Integration handover · 2026-12-31** — [First hour, combat, opening and release checks](integration-handover.md).
+Work is saved on `codex/experience` in [PR 268](https://github.com/michaelenew/video-game/pull/268). Main lacks this pass. Resume with the outstanding checks before further design work.
+
 [Fights worth coming back to](intent/fight-feel.md) sets the combat priority. See the [camp, hunt and crossing review](creatures/crossing-review.md) for how the approaches and fresh visits played out.
 
 [Independent baseline rejections and required comparisons](intent/quality-evidence.md) govern the ongoing creative pass.

@@ -142,6 +142,12 @@ staffing direction in [intent.md](intent.md) §7. Keep independent review intact
 
 - Follow [the scope rules](MAINTAINING.md#scope-every-note). Record lasting owner direction
   in [intent.md](intent.md) or its linked subject page in the same turn. Replace superseded advice.
+- **Preserve progress as it lands.** Each agent commits and pushes small, coherent
+  changes with their checks and updated direction. A worker without a branch gives
+  the patch and evidence to its lead immediately. The coordinator reviews and merges
+  accepted slices into the shared working branch frequently. Verify the remote tip.
+  Keep outstanding checks and the last tested revision in the Index before a handoff.
+  Promote to main only after the combined result passes the required review.
 - A stream starting, pausing, merging or finishing changes [streams.md](streams.md) in that commit.
 - Anything built or found goes on its subject page. Anything agreed for later goes on
   [roadmap.md](roadmap.md).
