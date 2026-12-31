@@ -98,6 +98,26 @@ pub fn road() -> impl Iterator<Item = (i32, i32)> {
         .chain(TO_WATER)
 }
 
+/// Walkable land outside the yard. The camp and wheel tracks are packed
+/// earth. Follow the same bends as the drawn ruts even beyond the roadbed.
+pub(crate) fn surface(at: crate::math::V3) -> crate::arena::Material {
+    use crate::arena::{Material, cm};
+    use crate::math::{V3, flat_segment_gap};
+
+    if (cm(LEVEL.0)..=cm(LEVEL.2)).contains(&at.x) && (cm(LEVEL.1)..=cm(LEVEL.3)).contains(&at.z) {
+        return Material::Ground;
+    }
+    let mut points = road().map(|(x, z)| V3::new(cm(x), Fx::ZERO, cm(z)));
+    let mut last = points.next().expect("the cart road starts at the gate");
+    for next in points {
+        if flat_segment_gap(at, last, next) < crate::valley::land::PATH_HALF {
+            return Material::Ground;
+        }
+        last = next;
+    }
+    Material::Grass
+}
+
 /// **The stream**, from the fall's foot out west under the trees: its bed,
 /// `(x, z, y, half)`, falling all the way. Water [`STREAM_DEPTH`] deep.
 pub const STREAM: [(i32, i32, i32, i32); 11] = [

@@ -53,6 +53,9 @@ Check [the walk from below the bend](../../crates/sim/tests/harrow.rs) with `--t
 | Ground that breaks, thrown earth, felled trees | BUILT behind `--heave`; PAUSED with the intro's scene (2026-12-26) | `heave.rs`, `heave/scenery.rs`, [0046](../design/exploration/0046_ground_that_breaks.md) |
 | Creature generator's picture of a place | Describes the Underfall and Great Wood to the generator | [generator/places.md](../world/creatures/generator/places.md) |
 
+**Harrowgate ground impacts.** Outside the training yard the [atlas](../../crates/sim/src/atlas.rs) asks [the camp](../../crates/sim/src/harrow/land.rs) for the dry, walkable surface. Camp and wheel tracks take hits on earth, the pasture on grass. Water, steep rock and built surfaces keep their materials.
+Check with `--test harrow the_meadow_is_grass`. The client paints from the same road line and varies the edges with grass and stones.
+
 ## Standards a place is handed over to
 
 - [level-design.md](../design/level-design.md) L1-L13: the goal seen first, camera room, clear starts, scale against the whole kit, height reached with everyone's moves, a blocker commits.

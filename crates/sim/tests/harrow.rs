@@ -168,6 +168,23 @@ fn the_stream_and_saddle_make_a_circuit() {
     walk(&mut w, &line).unwrap();
 }
 
+/// Ground impacts need the same pasture, cart tracks and water the hunter sees.
+#[test]
+fn the_meadow_is_grass_on_both_sides_of_the_ruts() {
+    use sim::arena::Material::{Grass, Ground, Rock, Water};
+    let w = world(Class::Champion);
+    let terrain = w.terrain();
+    let under = |x, z| terrain.floor_at(V3::new(q(x), Fx::ZERO, q(z)));
+    assert_eq!(under(-219., 57.), Grass);
+    assert_eq!(under(-188., 68.), Grass);
+    assert_eq!(under(-176., 70.), Grass);
+    assert_eq!(under(-177., 58.), Ground);
+    assert_eq!(under(-197., 91.), Ground);
+    assert_eq!(under(-219., 113.), Water);
+    assert_eq!(under(-322., 67.), Rock);
+    assert_eq!(under(-46., 0.), Ground);
+}
+
 /// A fight can end below the bend in the road. A hunter following the
 /// return light should reach the saddle without jumping or circling a bank.
 #[test]

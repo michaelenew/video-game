@@ -923,6 +923,10 @@ impl Atlas {
         }
         match self.place_at(x, z) {
             Some(p) => p.get().floor_at(x.sub(p.at.x), z.sub(p.at.z)),
+            // Only the training yard has its own footprint on the camp map.
+            None if matches!(self.places.as_slice(), [p] if crate::harrow::is(p.arena)) => {
+                crate::harrow::land::surface(at)
+            }
             None => Material::Rock,
         }
     }
