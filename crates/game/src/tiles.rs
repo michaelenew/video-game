@@ -238,7 +238,13 @@ pub fn update(
     };
     let k = scale(window.width(), window.height());
     let me = sim.local_player();
-    let tiles = view::hud::tiles(&sim.cur, me);
+    // Teach the new kit at camp and in lessons. At sword reach the
+    // lower centre belongs to the feet and the incoming charge.
+    let tiles = if crate::camp::guidance::fighting(&sim.cur, me) {
+        [None; 4]
+    } else {
+        view::hud::tiles(&sim.cur, me)
+    };
     let line = if view::hud::under_seed(&sim.cur, me) {
         format!("[Space] {}", view::hud::SEED_CATCH)
     } else {

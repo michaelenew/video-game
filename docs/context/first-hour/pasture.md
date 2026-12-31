@@ -21,7 +21,9 @@ The camp is a safe place to return to. Training and the hunt are both optional.
   The short grass leading back from the water belongs to the herd.
   Look for a herd busy feeding before it sees you. The light follows the big
   one when it comes into view, even if you passed the hunter. It shrinks
-  between twelve and eight metres and disappears at close quarters.
+  between twenty and sixteen metres. Clear the diamond as soon as the
+  quarry gives chase. Leave the lower centre free for the feet and the
+  charge lane inside the encounter. The click guide returns outside it.
 - Withdraw over the rise after drawing a charge. The animal belongs to the
   pasture. Returning to the captain should be safe. Try a defeat, a reload
   and the same trip after a lesson. A fresh attempt should still feel like

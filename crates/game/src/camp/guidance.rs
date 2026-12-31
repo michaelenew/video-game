@@ -49,18 +49,20 @@ fn field(w: &World, me: usize) -> bool {
         && w.players[me].health > 0
 }
 
-fn quarry(w: &World) -> Option<sim::V3> {
+fn quarry(w: &World) -> Option<&sim::breed::world::Live> {
     if w.bred.first_hunt != Hunt::HarrowLaid {
         return None;
     }
     let slot = w.bred.slot_of(sim::breed::homes::FIRST_HUNT)?;
     let live = &w.bred.live[slot];
-    live.alive().then(|| live.pos())
+    live.alive().then_some(live)
 }
 
-fn fighting(w: &World, me: usize) -> bool {
-    quarry(w)
-        .is_some_and(|pos| pos.sub(w.players[me].pos).flat_len() <= sim::tuning::first_hunt_leash())
+pub(crate) fn fighting(w: &World, me: usize) -> bool {
+    quarry(w).is_some_and(|live| {
+        let pos = sim::breed::world::stands(live);
+        pos.sub(w.players[me].pos).flat_len() <= sim::tuning::first_hunt_leash()
+    })
 }
 
 pub(crate) fn prompt(w: &World, me: usize) -> Option<&'static str> {
@@ -269,14 +271,21 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
             // Camp offers training first. Only the outbound road offers
             // the hunt. The light leads to the rise before the grazing herd
             // comes into view. Walking away leaves the offer behind.
-            if let Some(at) = quarry(w)
+            if let Some(live) = quarry(w)
                 && (player.x <= crest.x || engaged)
             {
+                // The diamond helps pick out the feeding animal. Once it
+                // responds, leave its head and the warning clear even if
+                // the charge carries it back out of range.
+                if live.act == 3 || live.brain.pursuit.chasing() {
+                    return [yard, None];
+                }
+                let at = sim::breed::world::stands(live);
                 let range = at.sub(player).flat_len().to_f32_for_render();
                 // Shrink the diamond out before it can cover a close attack.
-                (range > 8.).then(|| {
+                (range > 16.).then(|| {
                     let mut mark = marker(crate::fx3(at), 4.5);
-                    mark.scale *= 1.5 * ((range - 8.) / 4.).min(1.);
+                    mark.scale *= 1.5 * ((range - 16.) / 4.).min(1.);
                     mark
                 })
             } else if invited
@@ -393,13 +402,18 @@ mod tests {
         assert_eq!(marked(&w, talk.invited), Some(crate::fx3(target).xz()));
         w.players[0].pos = target;
         w.advance([Input::default()]);
-        let target = quarry(&w).unwrap();
+        let target = sim::breed::world::stands(quarry(&w).unwrap());
         w.players[0].pos = target.add(sim::V3::new(
             sim::Fx::from_int(20),
             sim::Fx::ZERO,
             sim::Fx::ZERO,
         ));
         assert_eq!(marked(&w, false), Some(crate::fx3(target).xz()));
+        assert!(fighting(&w, 0));
+        let slot = w.bred.slot_of(sim::breed::homes::FIRST_HUNT).unwrap();
+        w.bred.live[slot].brain.pursuit.chase = 1;
+        assert_eq!(marked(&w, false), None);
+        w.bred.live[slot].brain.pursuit.chase = 0;
         w.players[0].pos = target;
         assert_eq!(signals(&w, 0, true), [None, None]);
     }
