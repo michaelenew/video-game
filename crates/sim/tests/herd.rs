@@ -247,7 +247,7 @@ fn shelf_contacts_follow_the_drawn_members_up_the_bank() {
     let mut k = beside(kind);
     let mut feet = [V3::ZERO; 255];
     let mut balls = [(V3::ZERO, Fx::ZERO); bw::MAX_BALLS];
-    let mut rise = Fx::ZERO;
+    let mut shot = false;
     for _ in 0..120 {
         let l = k.body(kind).unwrap();
         let n = members(&k, kind, &mut feet);
@@ -260,15 +260,30 @@ fn shelf_contacts_follow_the_drawn_members_up_the_bank() {
         );
         assert_eq!(hits, n);
         for (&foot, &(centre, radius)) in feet[..n].iter().zip(&balls[..n]) {
-            rise = rise.max(foot.y.sub(l.pos().y));
             assert_eq!(centre.sub(foot), V3::Y.scale(radius.mul(Fx::ratio(1, 2))));
+            if !shot && foot.y.sub(l.pos().y) > sim::tuning::herd_long_each() {
+                // A shot from above aimed straight at the visible animal
+                // must meet it without continuing down to the herd centre.
+                let path = aim::Path {
+                    from: centre.add(V3::Y.scale(radius.add(radius))),
+                    to: centre,
+                };
+                let ground = k.w.terrain();
+                let stones = sim::stones::gather(&k.w.players);
+                let scene = k.w.scene(&stones, &ground);
+                let targets = aim::Targets::none().quarry(true);
+                let met = aim::first_along(path, Fx::ZERO, 0, &scene, targets);
+                assert!(
+                    matches!(met, Some(aim::Contact::Bred { slot, .. })
+                    if Some(slot) == k.w.bred.slot_of(kind)),
+                    "met {met:?}"
+                );
+                shot = true;
+            }
         }
         k.chase(kind, true);
     }
-    assert!(
-        rise > sim::tuning::herd_long_each(),
-        "expected an uphill straggler"
-    );
+    assert!(shot, "expected an uphill straggler");
 }
 
 /// **A herd parts and closes**: run through it, few of its members are ever
