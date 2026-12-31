@@ -801,13 +801,28 @@ fn solo(seed: u32) -> u64 {
             bits |= Input::SPACE;
         }
         w.advance([Input::looking_at(bits, wire, pitch), Input::default()]);
+        // Seed 3, sweep frames 65 and 66. The hunter's feet clear plate
+        // 9 by 22 cm, so he lands his swing. The next frame catches him.
+        match (seed, k + 1) {
+            (3, 2811) => {
+                assert_eq!(Tail::of(&l).doing(), Doing::Sweep);
+                assert_eq!(w.players[0].health, me.health);
+                assert!(w.bred.live[0].health < l.health);
+            }
+            (3, 2812) => {
+                assert!(me.health > 0 && w.players[0].health <= 0);
+                assert_ne!(w.bred.live[0].struck & 1, 0);
+            }
+            _ => {}
+        }
     }
     w.state_checksum()
 }
 
 /// **One hunter's fight is what it was** before the tail had anything of its
-/// own for a crew: recorded at 7e5d206a. A change meant for one hunter too
-/// records these again.
+/// own for a crew. Seeds 1 and 2 retain the checksums from e29dd3677.
+/// Seed 3 changed with the round strike spheres in d0edcb620. The old
+/// horizontal and vertical tests counted the empty corner as a hit.
 #[test]
 fn a_hunter_alone_fights_the_same_fight() {
     let got = [solo(1), solo(2), solo(3)];
@@ -817,7 +832,7 @@ fn a_hunter_alone_fights_the_same_fight() {
         [
             9722748546113012951,
             5288861010941509274,
-            16551999494964830040
+            13561640034962060877
         ]
     );
 }
