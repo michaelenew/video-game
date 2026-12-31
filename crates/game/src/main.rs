@@ -3184,7 +3184,12 @@ struct Rig(CameraRig);
 /// Lives outside the rig because the renderer needs it and the rig should not
 /// know about meshes.
 #[derive(Resource, Default)]
-struct InsideOwnHead(f32);
+struct InsideOwnHead {
+    hidden: f32,
+    // A downhill warning behind the local silhouette can need a clear
+    // sightline even at full boom. It must never put the weapon away.
+    threat: view::camera::sight::Sightline,
+}
 
 impl Default for Rig {
     fn default() -> Self {
@@ -4643,7 +4648,7 @@ fn fade_own_body(
     let alpha = if sim::state::levering(&sim.cur.players[me]) {
         1.0
     } else {
-        (1.0 - inside.0).clamp(0.0, 1.0)
+        (1.0 - inside.hidden.max(inside.threat.dim())).clamp(0.0, 1.0)
     };
     let mine = parts
         .iter()
@@ -5338,7 +5343,7 @@ fn place_wingspans(
         // the screen two and three times over, and the transparent pass
         // cost as much as the whole opaque one. Her body is faded there
         // (`fade_own_body`); the wings go at the same point.
-        if tag.owner == me && inside.0 > OWN_WINGS_GO {
+        if tag.owner == me && inside.hidden > OWN_WINGS_GO {
             *vis = Visibility::Hidden;
             continue;
         }
@@ -5398,7 +5403,7 @@ const OWN_WINGS_GO: f32 = 0.15;
 /// drawn: what one is throwing is what one wants to see.
 fn put_away(sim: &Sim, inside: &InsideOwnHead, owner: usize) -> bool {
     owner == sim.local_player()
-        && inside.0 > 0.9
+        && inside.hidden > 0.9
         && sim.cur.players[owner].action.attack_kind().is_none()
 }
 
@@ -5574,6 +5579,10 @@ fn place_champion_arms(
             each(*bead);
         }
         alpha = view::arms::lens_alpha(nearest);
+        // An idle weapon follows its owner. Keep attacking steel legible.
+        if sim.cur.players[me].action.attack_kind().is_none() {
+            alpha = alpha.min(1.0 - inside.threat.dim());
+        }
     }
     for material in stuff.0[me.min(stuff.0.len() - 1)].iter() {
         // Looked at before it is taken mutably, as `fade_own_body` does: a
@@ -11013,7 +11022,14 @@ fn drive_camera(
     // A swimmer is not dimmed for being at the reticle: with all but the head
     // and arms under water there is nothing to see past, and at four tenths of
     // its colour it could not be seen at all (the owner: the swimming).
-    inside.0 = framing.hidden_of(frame.players[me].afloat);
+    inside.hidden = framing.hidden_of(frame.players[me].afloat);
+    if frame.players[me].afloat || sim::state::levering(&sim.cur.players[me]) {
+        inside.threat = Default::default();
+    } else {
+        inside
+            .threat
+            .update(time.delta_secs(), &framing, frame.players[me].pos, &sim.cur);
+    }
     let feet = frame.players[me].pos;
     *boom = beast::Boom {
         eye: Vec3::from_array(framing.eye),
@@ -11061,7 +11077,7 @@ fn drive_camera(
         if let Some((eye, at)) = view::rehearsal::cart_shot(&sim.cur) {
             tf.translation = fx3(eye);
             tf.look_at(fx3(at), Vec3::Y);
-            inside.0 = 0.0;
+            *inside = InsideOwnHead::default();
             boom.eye = tf.translation;
             boom.to = fx3(at);
         }
@@ -11070,7 +11086,7 @@ fn drive_camera(
         if let Some((eye, at)) = inspect.frame(frame.players[seat].pos) {
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
-            inside.0 = 0.0;
+            *inside = InsideOwnHead::default();
         }
         if let Some([seat, angle, distance, height]) = *portrait.get_or_insert_with(shot_portrait) {
             // A portrait instead of the fight's camera: round one fighter,
@@ -11085,7 +11101,7 @@ fn drive_camera(
             tf.translation = at + turn * Vec3::new(0.0, 0.15, distance);
             tf.look_at(at, Vec3::Y);
             // Nobody's own body is faded for being near the fight's eye.
-            inside.0 = 0.0;
+            *inside = InsideOwnHead::default();
         }
         // `SHOT_BEAST`: the same, round the first creature -- how a creature
         // is looked at as a piece of art.
@@ -11099,7 +11115,7 @@ fn drive_camera(
                 let turn = Quat::from_rotation_y(yaw + (angle + spin).to_radians());
                 tf.translation = at + turn * Vec3::new(0.0, distance * 0.25, distance);
                 tf.look_at(at, Vec3::Y);
-                inside.0 = 0.0;
+                *inside = InsideOwnHead::default();
             }
         }
         // The buried back is felt before the first plate moves. Translate
@@ -11119,7 +11135,7 @@ fn drive_camera(
         if let Some((eye, at)) = tracked_eye(sim.cur.frame).or_else(|| story::eye(&sim)) {
             tf.translation = eye;
             tf.look_at(at, Vec3::Y);
-            inside.0 = 0.0;
+            *inside = InsideOwnHead::default();
             boom.eye = eye;
             boom.to = at;
         }

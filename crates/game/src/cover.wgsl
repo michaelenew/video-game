@@ -143,7 +143,12 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     if (SHRINK) {
         grow = 1.0 - smoothstep(NEAR_FADE.x, NEAR_FADE.y, d);
     } else {
-        hidden = d >= mix(NEAR_FADE.x, NEAR_FADE.y, luck);
+        // Blades almost touching a low lens can cover the entire hunt.
+        // Thin whole tufts by their shared centre and seed. Leave the
+        // ground beneath a downward view intact, and never resize plants.
+        let low = 1.0 - smoothstep(0.18, 0.65, abs(view.view_from_world[1].z));
+        hidden = d < low * mix(0.85, 1.85, luck)
+            || d >= mix(NEAR_FADE.x, NEAR_FADE.y, luck);
     }
 #endif
 #ifdef COVER_MID

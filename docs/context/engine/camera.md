@@ -1,6 +1,6 @@
 # Camera
 
-A boom camera behind and over the shoulder. The crosshair is at screen centre by construction, and
+A boom camera behind the hunter on the centre line. The crosshair is at screen centre by construction, and
 the simulation aims from the same eye. Design: [architecture.md §The camera](../../design/architecture.md).
 Check any level with `cargo run -p view --example camcheck -- <arena> "x,z,from; ..."`.
 
@@ -15,14 +15,18 @@ Check any level with `cargo run -p view --example camcheck -- <arena> "x,z,from;
 | The simulation's eye, used by aim | `crates/sim/src/camera.rs`: `eye`, `eye_under` (held under a cave roof) |
 | A low top is looked over, not walked into (under 1.7 m over the feet, `LOW_TOP`) | same file: `unobstructed_fraction` (two marches), `inside_geometry(.., ignoring_under)` |
 | Own weapon fading near the lens | `crates/view/src/arms.rs` `lens_alpha`; applied in `place_champion_arms`, `crates/game/src/main.rs` |
+| Reading a threat behind the hunter | `crates/view/src/camera/sight.rs`, `Sightline::update` in `drive_camera` |
+| Grass in front of the lens | `crates/game/src/cover.wgsl`, `COVER_NEAR` |
 | Own body fading | `fade_own_body`, `crates/game/src/main.rs` |
 | The quarry's tail drawn see-through | `crates/view/src/through.rs` |
 
-Tests in `crates/view/tests/`: `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `carried_eye.rs`,
+Tests in `crates/view/tests/`: `camera_through_fighter.rs`, `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `carried_eye.rs`,
 `eye_over_water.rs`, `behind_a_plate.rs`, `camera_knobs.rs`, `camcheck.rs`, `camera_by_a_wall.rs` (fighter beside every box of the yard; `cargo run -p view --example camera_by_a_wall -- 0.8` prints the numbers).
 
 ## What the rig does in hard spots (BUILT)
 
+- Looking level over a downward slope can put an entire charging face behind the local hunter, both below the reticle. Keep aim and eye in place. For individual generated animals in pursuit or attacking, project the posed head and shoulders onto the hunter’s plane. Where they overlap, ease up to 72% additional translucency on the local body and the Champion’s idle weapon. Use the stronger of this fade and the normal near-camera fade. Give the silhouette back through the last 3.5 m of depth, or when a sidestep clears the view. Keep attacking steel legible. This never fades the animal.
+- At a shallow pitch, grass right against the lens can hide the approach. Thin entire tufts by their shared seed within 1.85 m of the eye, leaving their size alone. A downward look keeps the ground cover.
 - Going up steep ground the camera rises and its limit is a band ([feel-log.md](../../design/feel-log.md)).
 - In water it follows the swimmer; the eye is kept out of rock; the arm comes in with its back to steep land.
 - The arm goes through a creature the fighter is close to: a grown body is drawn WHOLE (no joint scaled, no part hidden; removed 2026-12-28, the owner: no seeing through animals for now; see the last section). History: the skin-cut tried here tore into black slabs (a cut joint hidden at the world origin) and then hid too much or too little; pictures `docs/world/pictures/quarry_skin_*.jpg`; the strike with the cut removed, whole body at every frame, the fighter covered in the last ones as the owner accepts: `quarry_strike_whole_body.jpg`.

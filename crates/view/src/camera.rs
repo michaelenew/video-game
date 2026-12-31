@@ -83,6 +83,8 @@
 //! purpose. What moves instead is the world, by the parallax angle, and only as
 //! the target's distance changes.
 
+pub mod sight;
+
 /// How far ahead the point the camera is aimed at is put. Any distance does --
 /// it is a direction being expressed as a point, because that is what a look-at
 /// transform wants -- but far enough out that single-precision rounding on it
