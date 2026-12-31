@@ -137,6 +137,11 @@ the original thresholds and check all groups again.
 | World and view | Keep the 1 KiB pool cap. Eight Reaver tallies bring the total to 1,008 B. Check the two Shelf paths, slide inputs, trunk falls, bark distance and swarm budget. Review root, mouth and waterline continuity from the game camera. |
 | Latest changes | Recheck all tuneable values and the bake after `9d9d9fbbb`, the den after `78d264afe` and body clearance after `efcbdb30f`. No clean full run or browser sign-off covers these changes yet. |
 
+The partial `underfall_water` rerun at `9813d5c72` cleared 736 swims
+from beside the ways. The grid found zero stranded cells among 86,206.
+The physical pilot sweep was stopped for handover. Rerun the full file
+on the combined revision before treating every route as passable.
+
 Push each coherent fix and merge it into the working branch after review.
 Update this record as evidence changes. Keep PR 268 open until a clean
 combined revision meets engineering and creative review.
