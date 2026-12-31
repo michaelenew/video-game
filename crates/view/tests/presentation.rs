@@ -803,6 +803,35 @@ fn input_at(action: Action, stride: f32, frame: u32) -> PoseInput {
 }
 
 #[test]
+fn a_short_grounded_heavy_hit_shows_contact_even_during_hitstop() {
+    use view::clips::Clip;
+    use view::play::Crossfade;
+    let mut fighter = input_at(Action::Free, 0.0, 41);
+    fighter.class = sim::Class::Champion;
+    let mut fade = Crossfade::default();
+    let dt = 1.0 / 60.0;
+    let before = fade.pose(fighter, dt);
+    // Harrowgate's Shake. The stun countdown stands still during hitstop.
+    fighter.stun_total = 18;
+    fighter.action = Action::HitStun { left: 18 };
+    let blast = view::pose::secondary(Clip::HitHeavy.at(0));
+    assert_eq!(pose_for(fighter), blast);
+    let first = fade.pose(fighter, dt);
+    assert!(first.separation(&before) > 0.25 * blast.separation(&before));
+    assert_eq!(fade.pose(fighter, dt), blast);
+    fighter.action = Action::HitStun { left: 9 };
+    assert_eq!(
+        pose_for(fighter),
+        view::pose::secondary(Clip::HitHeavy.at_fractional(12.5))
+    );
+    fighter.action = Action::HitStun { left: 0 };
+    assert_eq!(
+        pose_for(fighter),
+        view::pose::secondary(Clip::HitHeavy.at(25))
+    );
+}
+
+#[test]
 fn posing_is_a_pure_function_of_state() {
     // The whole rollback-safe animation argument rests on this.
     let cases = [

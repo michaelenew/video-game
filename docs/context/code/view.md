@@ -16,7 +16,7 @@ Animation design: [animation.md](../../design/animation.md).
 | `camcheck.rs` 416 | Walks a route with the fight camera and reports where it misbehaves ([level-design](../../design/level-design.md), play check). |
 | `through.rs` 117 | How see-through a long body is when between eye and fighter (quarry tail). |
 | `interp.rs` 894 | Blends two snapshots for the display: `interpolate`, `PlayerView`. |
-| `play.rs` 1704 | **Which clip plays**: `pose_for`, `PoseInput`, `Crossfade`, shadow poses. |
+| `play.rs` 1717 | `pose_for`, `PoseInput`, `Crossfade`, shadow poses. Grounded heavy hits shorter than their clip (including Shake) show the full recoil within the stun countdown. The entry fade takes two frames. See `crates/view/tests/presentation.rs`. |
 | `clips.rs` 633 | The list of clips and lengths: a contract between `anim` and `play`. |
 | `baked.rs` 5923 | GENERATED clip tables (`cargo run -p anim --bin bake`, or the F9 hub). Do not edit. |
 | `skeleton.rs` 995 | The 21 joints, bones, limits, forward kinematics (`Joint`, `Skeleton`, `build_for`). |

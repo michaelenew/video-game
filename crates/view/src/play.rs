@@ -26,12 +26,13 @@
 //! stride is longer at a sprint than at a walk and dividing by a changing
 //! number makes the phase jump by whole cycles.
 //!
-//! **Stun clips are indexed from the end.** `HitStun { left }` counts down, and
+//! **Stun clips finish with the stun.** `HitStun { left }` counts down, and
 //! what matters is that the character is back on their feet on the exact frame
 //! control returns. So the clip is indexed backwards from its last frame: a
 //! stun longer than the clip holds the impact pose at the start, where holding
 //! looks like being hurt, rather than standing around neutral at the end, where
-//! it looks like the game forgot to give the controls back.
+//! it looks like the game forgot to give the controls back. A short heavy
+//! hit on the ground fits the whole recoil into its countdown instead.
 //!
 //! **Turn clips are indexed by turn rate, not by time.** Facing follows the
 //! mouse, so there is no "turn" event to start a clip on -- only a body that is
@@ -388,9 +389,8 @@ pub struct Crossfade {
 
 /// Frames a change of animation fades over.
 const FADE: f32 = 6.0;
-/// Frames for the change into a swimmer's hit or stagger. Six of them left the
-/// tread on screen for two frames after the blow, with the throw already
-/// dying: nothing braces a body in the water, so it goes at once.
+/// A swimmer's blow or a short heavy hit on the floor. A regular fade
+/// would cover the recoil and reveal only the recovery.
 const BLOW_FADE: f32 = 2.0;
 
 /// How fast a catch is drawn: a grab should feel caught.
@@ -450,21 +450,20 @@ impl Crossfade {
         // fade at the moment it happens; only the blending is eased.
         let shape = shape_of(input);
         let target = pose_for(input);
-        // **A blow on a swimmer shows at once** (`BLOW_FADE`): every other
-        // change takes the usual fade, a struck body falling back into the
-        // water among them.
-        let dry = shape_of(PoseInput {
-            swimming: false,
+        let blow = match input.action {
+            Action::HitStun { .. } => {
+                input.swimming || input.grounded && short_heavy(input.stun_total)
+            }
+            Action::Stagger { .. } => input.swimming,
+            _ => false,
+        };
+        let across_surface = shape_of(PoseInput {
+            swimming: !input.swimming,
             ..input
         });
-        let blow = input.swimming
-            && matches!(
-                input.action,
-                Action::HitStun { .. } | Action::Stagger { .. }
-            );
         let changed = shape != self.shape;
         // Not on the first picture, and not the same blow crossing the surface.
-        let fresh = changed && blow && self.shape != dry && self.shape != Shape::MAX;
+        let fresh = changed && blow && self.shape != across_surface && self.shape != Shape::MAX;
         if changed {
             self.length = if fresh {
                 BLOW_FADE
@@ -790,6 +789,12 @@ fn chosen(input: PoseInput) -> Pose {
                 swim_hit(input, left)
             } else if !input.grounded {
                 Clip::Launched.at(input.air_frames as u32)
+            } else if short_heavy(input.stun_total) {
+                // Shake holds for 18 frames. Counting back from 25 would
+                // freeze on frame 7, past both the blast and the first step.
+                let elapsed = input.stun_total.saturating_sub(left);
+                let end = Clip::HitHeavy.length() - 1;
+                Clip::HitHeavy.at_fractional(f32::from(elapsed * end) / f32::from(input.stun_total))
             } else if input.stun_total > Clip::HitLight.length() {
                 from_the_end(Clip::HitHeavy, left)
             } else {
@@ -1070,6 +1075,12 @@ fn guard(input: PoseInput, held: u16) -> Pose {
     } else {
         Clip::GuardIdle.at((held - entry) as u32)
     }
+}
+
+/// Hits too long for the light clip but too short to start the heavy
+/// one at contact when counted from the end.
+fn short_heavy(total: u16) -> bool {
+    total > Clip::HitLight.length() && total < Clip::HitHeavy.length() - 1
 }
 
 /// Index a clip backwards from its last frame, so it finishes exactly as the
