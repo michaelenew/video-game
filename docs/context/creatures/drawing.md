@@ -73,5 +73,17 @@ The diagnostic used approximate lighting, with no eye meshes or ground.
   horn passes the hunter. Lighting cannot correct an attachment angle.
 - A pawing shin twisted thin as it passed vertical. `build::frame`
   changes which side faces out on a vertical leg. For a box either sign
-  works, but the skin averages with neighbouring joints. Compare the
-  width just above the foot on either side of the vertical.
+  works, but the skin averages with neighbouring joints. The leg skin now
+  keeps its lateral axis on the same side of the moving haunch as at rest.
+  [The pose check](../../../crates/view/src/bred.rs) follows the shins through
+  a charge and verifies the boxes still occupy the same volume. Compare
+  the width above the foot on either side of vertical in the client.
+
+The [runtime](../../../crates/game/src/bredskin.rs) and the contact test
+both align the legs before constructing skin joints. For a wider check,
+repeat the synthetic pose sweep for all ten baked kinds at each move's
+listed reach. On 2026-12-30 this covered 63 moves and 5,317 poses, including
+2,837 in recovery. The number of turns over 120° between consecutive
+lateral axes on named limb segments fell from 151 to 5, including 48 to
+zero in the first charge. Three remained on kind 7 and two on kind 25.
+The correction deliberately leaves splayed limbs free to turn.

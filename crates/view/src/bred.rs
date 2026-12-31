@@ -175,3 +175,90 @@ pub fn grid(was: usize, d: f32, length: f32) -> usize {
     }
     g
 }
+
+/// At a vertical stride the builder's world-up reference swaps sides.
+/// Reversing two of a box's axes preserves its volume, but twists the
+/// skin around the shin at full stride. Keep the lateral axis of planar
+/// legs on the side it occupied at rest, relative to the moving torso.
+pub fn align_legs(boxes: &mut [PartBox], rest: &[Frame]) {
+    let Some((body, root)) = boxes.iter().zip(rest).find(|(b, _)| b.name == "haunch") else {
+        return;
+    };
+    let side = body.axes[1];
+    for (b, bind) in boxes.iter_mut().zip(rest) {
+        if !matches!(
+            b.name.split_once('.'),
+            Some(("fore" | "hind" | "midfore" | "midhind", _))
+        ) {
+            continue;
+        }
+        let at_rest = dot(root.turn[2], bind.turn[2]);
+        let now = dot(f(side), f(b.axes[1]));
+        // A splayed leg can actually turn away from the body.
+        if at_rest * now < -0.99 {
+            b.axes[1] = sim::V3::ZERO.sub(b.axes[1]);
+            b.axes[2] = sim::V3::ZERO.sub(b.axes[2]);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::V3;
+    use sim::breed::{
+        build::MoveKind,
+        homes::FIRST_HUNT,
+        world::{self, Live},
+    };
+
+    #[test]
+    fn the_charging_legs_keep_their_outside_through_vertical() {
+        let mut boxes = [PartBox {
+            centre: V3::ZERO,
+            axes: [V3::ZERO; 3],
+            half: V3::ZERO,
+            name: "",
+        }; sim::beast::MAX_PARTS];
+        let mut l = Live {
+            kind: FIRST_HUNT as u8,
+            health: 100,
+            ..Live::EMPTY
+        };
+        let n = world::boxes(&l, 0, V3::ZERO, &mut boxes);
+        let rest: Vec<_> = boxes[..n].iter().map(|b| Frame::of(b).unwrap()).collect();
+        let moves = world::moves_of(FIRST_HUNT).0;
+        let i = moves
+            .iter()
+            .position(|m| m.is_some_and(|m| m.kind == MoveKind::Charge))
+            .unwrap();
+        let spec = moves[i].unwrap();
+        l.act = 3;
+        l.index = i as u8;
+        for tick in 0..spec.startup + spec.active + spec.recovery {
+            l.act_a = tick as i16;
+            let n = world::boxes(&l, 0, V3::ZERO, &mut boxes);
+            let raw = boxes;
+            align_legs(&mut boxes[..n], &rest);
+            for ((part, bind), original) in boxes[..n].iter().zip(&rest).zip(&raw) {
+                assert_eq!(part.centre, original.centre);
+                assert_eq!(part.half, original.half);
+                assert_eq!(part.axes[0], original.axes[0]);
+                for axis in [1, 2] {
+                    assert!(
+                        part.axes[axis] == original.axes[axis]
+                            || part.axes[axis] == V3::ZERO.sub(original.axes[axis])
+                    );
+                }
+                if part.name.ends_with(".lower") {
+                    let now = Frame::of(part).unwrap();
+                    assert!(
+                        dot(bind.turn[2], now.turn[2]) > 0.9,
+                        "{} twisted on tick {tick}",
+                        part.name
+                    );
+                }
+            }
+        }
+    }
+}

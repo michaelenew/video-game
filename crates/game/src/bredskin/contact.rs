@@ -61,8 +61,9 @@ fn distance(file: &BredFile, w: &World, slot: usize, from: [f32; 3], to: [f32; 3
 }
 
 fn skin(file: &BredFile, boxes: &[world::PartBox], mut visit: impl FnMut(usize, [f32; 3])) {
-    let n = boxes.len();
-    let joints: Vec<_> = boxes[..n]
+    let mut boxes = boxes.to_vec();
+    view::bred::align_legs(&mut boxes, &file.rest);
+    let joints: Vec<_> = boxes
         .iter()
         .zip(&file.rest)
         .map(|(b, r)| Frame::of(b).unwrap_or(*r).joint(r))

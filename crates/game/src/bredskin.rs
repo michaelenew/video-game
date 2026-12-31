@@ -735,6 +735,7 @@ pub(crate) fn place(
                 // Dead, it falls as its boxes do.
                 view::wild::fall(l, &ground, &mut boxes[..n]);
                 crate::flash::swell_gland(w, l, &mut boxes[..n]);
+                view::bred::align_legs(&mut boxes[..n], &kind.rest);
                 for (i, b) in boxes[..n].iter().enumerate() {
                     let rest = kind.rest.get(i);
                     let joint = Frame::of(b)
@@ -1435,6 +1436,7 @@ mod tests {
                 if n != file.rest.len() {
                     continue;
                 }
+                view::bred::align_legs(&mut boxes[..n], &file.rest);
                 let joints: Vec<Joint> = boxes[..n]
                     .iter()
                     .zip(&file.rest)
@@ -1498,6 +1500,7 @@ mod tests {
                     ));
                     continue;
                 }
+                view::bred::align_legs(&mut boxes[..n], &file.rest);
                 let now: Vec<Frame> = boxes[..n]
                     .iter()
                     .zip(&file.rest)
