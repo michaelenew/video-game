@@ -38,6 +38,7 @@ test names; none was run for this page. Run a few with `./scripts/test-all.py -p
 | `aiming` | Where abilities go |
 | `search` | Every number the movement search claims is a run that happens |
 | `knockback` | Knockback between fighters ([stun.md](../../../design/stun.md)) |
+| `recovery` | [Heavy hit recovery](../../intent/recovery.md) in a duel and a hunt. Prints contact, punish and recovery timings. |
 | `lockout` | No same ability twice running |
 | `effects` | What the classes leave behind |
 | `wall_jump` | Wall slide and wall jump |
@@ -46,6 +47,16 @@ test names; none was run for this page. Run a few with `./scripts/test-all.py -p
 | `eye_bubble` | The camera goes back to third person looking up off the ground |
 | `air_camera` | Aiming while airborne |
 | `sight_over_the_lip` | The Underfall herd is seen from the Lip (`aim::in_view`) |
+
+Run `cargo test -p sim --test recovery -- --nocapture` for the heavy-hit
+timelines. The open-floor Champion tests give the same victim and attacker
+different inputs after the same contact. The attacker can walk into range and
+punish a downed fighter. The victim can roll through that same follow-up, and a
+landed follow-up leaves the original recovery clock intact. The Sandmaw
+rise-bite plays from a naturally heard jump landing through the AI's own tell.
+Measure the rise-bite's air recovery from that first contact so a subsequent
+attack cannot be mistaken for its landing. The Ridgeback starts at the wind-up
+of an outward slam to check a creature's full prone recovery on clear ground.
 
 ## By class
 
