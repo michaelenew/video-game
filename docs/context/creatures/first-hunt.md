@@ -45,7 +45,7 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   S00 to S23 with a threat score; `PLACES` not grown; no Underfall row moved. Stand tool takes `S00`..`S23`.
 - Judge animals only from their GROWN SKIN: rule at the top of `contact-sheet-how.md` on the branch.
 
-## Stage 4: Harrowgate hunt (simulation laid; review and play checks remain)
+## Harrowgate hunt
 
 `World::begin_harrow_hunt` activates the bred pool and lays the first quarry
 in [the pasture beyond camp](../first-hour/pasture.md). The saddle at
@@ -60,21 +60,21 @@ distinct. The accepted summit route now starts here on a free camp arrival,
 without the target course, retaining the chosen class, kit and morph. The
 Harrow home frame is carried in the unused bit 6 of `Live::surface`; pose
 geometry continues to read the floor/wall/roof bits and the water bit only.
-route regression is in `crates/sim/tests/underfall_camp.rs`; the mark and pool
+The route regression is in `crates/sim/tests/underfall_camp.rs`; the mark and pool
 regression is in `crates/sim/tests/first_hunt.rs`.
 
-### Remaining Stage 4 plan
+### Checks when changing the hunt
 
-1. **Pool activation and arrival:** built. `World::begin_harrow_hunt` is called on the accepted summit trip; `stand_harrowgate` clears the course targets and puts fighters at Harrowgate's arrival mark before restoring their kits.
-2. **Place-specific homes and facing:** built. `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry beyond the saddle. No new `Live` field was added.
+1. **Pool activation and arrival:** `World::begin_harrow_hunt` is called on the accepted summit trip; `stand_harrowgate` clears the course targets and puts fighters at Harrowgate's arrival mark before restoring their kits.
+2. **Place-specific homes and facing:** `HARROW_HUNT_MARK` and `HARROW_HUNT_GATE` place the quarry beyond the saddle. No new `Live` field was added.
 3. **Positions:** Harrow homes use the arena's constants while the pool's `Live` positions still follow `Pool::shift` and `World::shift`; run `tests/valley.rs::a_change_of_frame_changes_nothing` with the hunt laid.
-4. **Pins:** still to run `determinism`, `bred_world`, net `ggrs_synctest` and replay pins. A laid hunt has its own enum discriminant and intentionally changes that world's hash.
+4. **Pins:** run `determinism`, `bred_world`, net `ggrs_synctest` and replay pins. A laid hunt has its own enum discriminant and intentionally changes that world's hash.
 5. **Bytes:** no new `Live` or pool field; check the eight-slot `Pool` against its 1 KiB cap with `tests/bred_world.rs`.
 6. **Mark and ground:** test the mark's floor, the 25 m charge lane (`aim::room_along`, 12 m long and 2.5 m wide), and a 30 m leash disc free of the fence and wall.
 7. **Walkability.** Camp to mark walked by every `class::MOVERS` (never the Bulwark): copy `every_mover_can_walk_from_the_gate_to_it` in `tests/first_hunt.rs`.
 8. **Camera and look.** `cargo run -p view --example camcheck`, then films from the play camera (`scripts/film2` style: `SHOT_AT`, `SHOT_PRESS`, `SHOT_REC`, Xvfb :91): warning, run, dodge, opening, fall. Check the grown skin near the camera and the violet lane on the Harrow floor colour.
 9. **Fall and retry.** `stand_on_camp_road` uses the same arrival spot after defeat and on Backspace. The previous return was the yard spawn and Backspace silently switched to the first target course. See [retry tests](../../../crates/sim/tests/teacher_course.rs).
-10. **Estimate.** The simulation and route wiring are in place; the remaining work is the ground/walkability and pin checks, then camera films and the fall/retry review.
+
 
 ## When the frill drops
 
@@ -143,8 +143,12 @@ The [pilot](../../../crates/hunt/examples/harrow_exchange.rs) stages
 graduation with a companion, starts from the resulting camp save and
 walks over the saddle. Compare the delayed pilot, the same plan with
 dodge removed, direct tracking and repeated attacks without defense,
-and a learner who misses cues. The learner models lapses. No pilot
-establishes how hard or enjoyable the fight is for a person.
+and a learner who misses cues. Also try `counter`. It reads the drawn
+lane after the normal reaction delay, steps to one side and tries to wait
+beside the far end. It only starts an attack after seeing recovery.
+The hit may still arrive late. Look for more damage in openings and less
+taken, then check the time needed to earn the kill. The learner models
+lapses. No pilot establishes how hard or enjoyable the fight is for a person.
 
 Append `-- Champion pilot 1 /tmp/first.replay` for a checked tape and
 a trace of every fight frame. Other modes are `no-dodge`, `rush` and
@@ -156,8 +160,9 @@ a second attack after a fresh warning may get the hunter hit. Compare the
 last windup pose, active motion, contact, player action and first open
 frame at 60 Hz. Check again at normal speed from the player camera.
 `interrupted` counts staggered windups. `closest` and `gap` measure
-horizontal distance to the body root, with an absolute frame number for
-the minimum. Inspect the bones at those frames. A clear path between
+horizontal distance to the moving body root, with an absolute frame number
+for the minimum. Use `world::stands` for the charge. The stored position
+stays at the start of the lane until the move ends. Inspect the bones at those frames. A clear path between
 the legs, a passing dodge and a hunter standing inside a ribcage can
 produce the same distance.
 
@@ -206,9 +211,9 @@ If the carcass was put away on a restart, its loose plate returns to the
 hunter. [Checks](../../../crates/sim/tests/harrow_proof.rs) exercise wrong
 locations, repeat presses, all five hunters, restarting and taking a lesson.
 
-The old proposal put the animal beyond the [saddle](../../../crates/sim/src/harrow/land.rs).
-The road reaches its crest at (−178, 58), only about ten metres inside
-[the western boundary](../../../crates/sim/src/harrow/wall.rs). The meadow
-at (−230, 66) is outside. Keep the playable field and use the road's shoulder
-as the place to see the hunter before the fight and find them on return.
-A sightline check from the actual camera is still needed.
+The [western boundary](../../../crates/sim/src/harrow/wall.rs) now encloses
+the meadow beyond the [saddle](../../../crates/sim/src/harrow/land.rs).
+Keep the watcher on the camp side, far enough from the herd that a hunter
+can turn back, speak and choose another approach. Test both the crest and
+the [high watch](../first-hour/pasture.md) from the player camera. Seeing a
+feeding animal from above should be a reward for taking the longer way.
