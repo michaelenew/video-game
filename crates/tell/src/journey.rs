@@ -336,15 +336,25 @@ impl Run {
             if phase == FirstHunt::HarrowNotched {
                 self.walk(self.w.harrow_saddle().add(self.w.map_origin()), 1.5)?;
             }
-            // A kill from the air can put the hunter directly over the
-            // plate but still above reach. Wait for the actual prompt.
-            // Drift during landing may also take us past it.
+            // A killing blow can leave us standing on a spike or the
+            // carcass. Being over the plate does not put it in reach.
+            // Step down toward the actual prompt before trying Take.
+            self.walk(at.add(self.w.map_origin()), 1.7)?;
             for _ in 0..180 {
-                self.walk(at.add(self.w.map_origin()), 1.7)?;
                 if self.w.near_proof(0) {
                     break;
                 }
-                self.step(Input::default());
+                let d = at.sub(self.w.players[0].pos);
+                let key = if d.flat_len() > Fx::ratio(1, 4) {
+                    Input::W
+                } else {
+                    0
+                };
+                self.step(Input::looking_at(
+                    key,
+                    atan2_turns(d.z, d.x).raw() as u16,
+                    0,
+                ));
             }
             if !self.w.near_proof(0) {
                 return Err(format!(
