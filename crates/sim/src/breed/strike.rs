@@ -1937,6 +1937,23 @@ pub fn rush_length(len: Fx) -> Fx {
     len.mul(Fx::from_int(3)).max(Fx::from_int(12))
 }
 
+/// The club must cross the threatened hip on the live stroke. Simply
+/// steering the same swing both ways can put the club past one hip
+/// during the warning. Keep the mirrored finish for the body's next step.
+pub(super) fn aimed_for(g: &Genome, m: &Motion, bearing: Fx, distance: Fx) -> Motion {
+    if m.kind == MoveKind::TailSweep && bearing < Fx::ZERO && super::homes::is_first_quarry(g) {
+        let mut sweep = aimed(m, bearing.neg(), distance);
+        for pose in [&mut sweep.cocked, &mut sweep.struck] {
+            pose.yaw = pose.yaw.neg();
+            pose.neck_yaw = pose.neck_yaw.neg();
+            pose.tail_yaw = pose.tail_yaw.neg();
+        }
+        sweep
+    } else {
+        aimed(m, bearing, distance)
+    }
+}
+
 /// The most a move turns to face where it was aimed, during its windup.
 /// Past that, the body turns on its feet first.
 pub const MOST_TURN: Fx = fx(1, 8);
@@ -2079,7 +2096,14 @@ fn gather_rush(g: &Genome, frame: i32, startup: i32, d: &mut Drive) {
 /// The plated quarry's frill and feet carry its rhythm even from behind.
 /// This belongs to the drive, before either skinning or contact: a travelling
 /// horn or a foreleg is allowed only one place on a given frame.
-fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
+fn plated(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32, d: &mut Drive) {
+    let curl = |turn: Fx| {
+        if m.struck.tail_yaw < Fx::ZERO {
+            turn.neg()
+        } else {
+            turn
+        }
+    };
     let up = spec.startup.max(1);
     if frame < up {
         let t = Fx::ratio(frame, up);
@@ -2099,7 +2123,7 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
                 // outside the hip. Meet the normal low swing at release.
                 let coil = arch.mul(arch);
                 d.tail_pitch = d.tail_pitch.add(coil.mul(fx(1, 28)));
-                d.tail_yaw = d.tail_yaw.sub(coil.mul(fx(1, 34)));
+                d.tail_yaw = d.tail_yaw.sub(curl(coil.mul(fx(1, 34))));
             }
             _ => {}
         }
@@ -2108,7 +2132,7 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
         // settle while the animal is still stuck in its striking pose.
         let t = Fx::ratio(frame - up - spec.active + 1, (spec.recovery / 3).max(1));
         let carry = sin_turns(ease_out(t).mul(fx(1, 2)));
-        d.tail_yaw = d.tail_yaw.add(carry.mul(fx(1, 64)));
+        d.tail_yaw = d.tail_yaw.add(curl(carry.mul(fx(1, 64))));
     } else if spec.kind == MoveKind::Charge && frame < up + spec.active {
         // Drive the gallop by the distance covered. Fixed clock phases
         // skate on the accelerating surge. Stagger the two feet of each
@@ -2235,7 +2259,7 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
     }
     if matches!(m.kind, MoveKind::Charge | MoveKind::TailSweep) && super::homes::is_first_quarry(g)
     {
-        plated(g, spec, frame, &mut driven);
+        plated(g, m, spec, frame, &mut driven);
     }
     driven
 }

@@ -506,9 +506,13 @@ impl Actor {
                 frame,
                 bearing,
                 distance,
-            } => {
-                self.kit[index].map(|(spec, m)| (spec, frame, strike::aimed(&m, bearing, distance)))
-            }
+            } => self.kit[index].map(|(spec, m)| {
+                (
+                    spec,
+                    frame,
+                    strike::aimed_for(&self.genome, &m, bearing, distance),
+                )
+            }),
             _ => None,
         }
     }
@@ -574,7 +578,7 @@ impl Actor {
                     && *frame >= strike::frames(&spec)
                 {
                     // Where the move carried it, facing the way it ended.
-                    let end = strike::aimed(&m, *bearing, *distance).struck;
+                    let end = strike::aimed_for(&self.genome, &m, *bearing, *distance).struck;
                     let carried = dir_of(
                         self.surface,
                         self.facing,

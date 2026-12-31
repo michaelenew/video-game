@@ -570,6 +570,10 @@ fn after_the_kick_the_club_can_reach_both_hips() {
             })
         };
         assert!(sweep(target(hip)).is_some_and(|name| name.starts_with("tail")));
+        // Same position on either side at the end of a Reaver lunge.
+        // A one-way swing wound past the right side before going live.
+        let flank = V3::new(Fx::ratio(97, 100), Fx::ZERO, Fx::ratio(side * 155, 100));
+        assert!(sweep(target(flank)).is_some(), "missed side {side}");
         assert!(sweep(target(shoulder)).is_none());
     }
 }

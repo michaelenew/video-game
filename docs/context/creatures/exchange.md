@@ -188,3 +188,14 @@ In the Champion late approach at 2a198c1b1 the camera puts the second
 swing over the thigh. The shortfalls on 1390–93 are 41, 78, 87 and
 87 cm. Looking back from `SHOT_EYE=-204,4.5,61,-206,1.8,56` shows the
 blade passing in front. The third swing reaches the hind leg on 1418.
+
+### The club on both sides
+
+With `-- --offset 2 ShadowReaver rush`, check the first sweep against
+the default approach. A one-way windup once passed the right hip while
+still harmless. The hunter could keep attacking on that side through
+both swings. The [quarry](../../../crates/sim/src/breed/strike.rs) now
+winds back from the threatened hip, follows through it and keeps its
+new facing. Aim stays locked. Compare the [paired
+contacts](../../../crates/sim/tests/bred_contact.rs) at the hips and
+the end of the lunge. A step to the shoulder should still escape.

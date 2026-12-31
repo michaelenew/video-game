@@ -146,3 +146,26 @@ At 11606 the Reaver saw 515 health on **each** two-metre grazer beside
 behaviour but left the earlier problem of repeated hits on a small body.
 Keep the [herd comparison](first-hunt.md#pressure-after-the-first-job)
 beside the check on their flight.
+
+## Why the side of the animal matters
+
+At `3f01c8515` the five jobs won all 15 deliberate and all 15 counter
+trials. Walking out of line without rolling won 10. Only one of the
+15 direct approaches succeeded at the default attack interval. Varying
+the interval exposed a different result. At 14 and 19 ticks between
+presses, the two melee jobs won 19 of 32 trials from offsets ±1, 2, 5
+and 8 metres. The Reaver won **11 of 14** rhythms from two metres to
+the right of the saddle, often taking only the head-on charge.
+
+Keep that approach in [the comparison](exchange.md#the-club-on-both-sides).
+The old sweep at 1878 aimed to the right but wound up past the intended
+target. The first active pose at 1916 missed by 1.73 m and the distance
+only grew. Mirroring the same encounter made the swing connect. Replaying
+the two warnings separately with the corrected stroke caught the repeated
+lunge for 136 each time. Stopping outside, withdrawing or jumping worked.
+Use a fresh replay after changing the first stroke. The animal's next
+position and choice will change.
+
+In separate motion experiments, forcing a larger shove or a longer pause
+on meeting a plate could make a straight rush *easier*. Neither fixed
+the one-sided threat. Preserve the earned opening and the visible gap.
