@@ -1,5 +1,5 @@
 //! Repeated first hunts from the same Harrowgate saddle. See
-//! docs/context/creatures/first-hunt.md. Output separates openings from
+//! docs/context/creatures/exchange.md. Output separates openings from
 //! chip, timestamps every tell, and can print every frame of one trial.
 use hunt::{
     bred::{BredPlan, doing, stood_up},
@@ -20,7 +20,7 @@ fn step(w: &mut World, tape: &mut Tape, books: &mut regions::Ledger, hand: Input
     books.confirm_through(w.frame, w);
 }
 
-fn crest(class: Class, pitch: i16) -> (World, Tape, regions::Ledger) {
+fn crest(class: Class, pitch: i16, offset: i8) -> (World, Tape, regions::Ledger) {
     // Stage the summit grant only. Take the ordinary road and walk into
     // contact. The quarry is free to forage, turn and charge at will.
     let start = hunt::bred::harrowgate(class).expect("camp arrival");
@@ -28,7 +28,9 @@ fn crest(class: Class, pitch: i16) -> (World, Tape, regions::Ledger) {
     let mut tape = Tape::begin(&w, "harrow-exchange");
     tape.start = start;
     let mut books = regions::Ledger::for_tape(&tape, &w, false);
-    for goal in [w.harrow_witness(), w.harrow_saddle()] {
+    let mut saddle = w.harrow_saddle();
+    saddle.z = saddle.z.add(Fx::from_int(i32::from(offset)));
+    for goal in [w.harrow_witness(), saddle] {
         let start = w.frame;
         loop {
             let to = goal.sub(w.players[0].pos);
@@ -114,11 +116,11 @@ fn flank(w: &World, slot: usize, tick: u32, late: bool, yaw: &mut u16) -> Input 
     Input::looking_at(keys, *yaw, pitch)
 }
 
-fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>) {
+fn trial(class: Class, mode: &str, seed: u32, offset: i8, trace: bool, save: Option<&String>) {
     let film = matches!(mode, "side" | "late");
     let mut yaw = 33800;
     let frames = if film { 550 } else { 5400 };
-    let (mut w, mut tape, mut books) = crest(class, if film { -1565 } else { 0 });
+    let (mut w, mut tape, mut books) = crest(class, if film { -1565 } else { 0 }, offset);
     let mut plan = BredPlan::new(0, FIRST_HUNT, seed);
     plan.counter = mode == "counter";
     if mode == "learning" {
@@ -247,6 +249,9 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
             let elapsed = i + 1 - warn.unwrap_or(0);
             let first = w.frame - elapsed + 1;
             let remaining = if fell { 0 } else { w.players[0].health };
+            if offset != 0 {
+                print!("offset={offset} ");
+            }
             println!(
                 "{class:?} {mode} seed={seed} {outcome} {elapsed}f warning={first} hp={remaining} quarry={} open={open} guard={guarded} used={used}/{windows} interrupted={interrupted} closest={:.3}m@{} other_loss={other_loss} tells={tells:?} incoming={received:?}",
                 after.health,
@@ -268,7 +273,16 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
 }
 
 fn main() {
-    let args: Vec<_> = std::env::args().skip(1).collect();
+    let mut args = std::env::args().skip(1).peekable();
+    let offset = if args.peek().is_some_and(|a| a == "--offset") {
+        args.next();
+        args.next()
+            .and_then(|a| a.parse().ok())
+            .expect("--offset needs a signed whole number of metres along z")
+    } else {
+        0
+    };
+    let args: Vec<_> = args.collect();
     let mut ran = false;
     for c in sim::class::MOVERS {
         if args
@@ -293,6 +307,7 @@ fn main() {
                 c,
                 mode,
                 args.get(2).map_or(1, |a| a.parse().expect("numeric seed")),
+                offset,
                 args.len() > 1,
                 args.get(3),
             );
@@ -301,6 +316,6 @@ fn main() {
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [CLASS [pilot|counter|no-dodge|rush|learning|kite|side|late [SEED [TAPE]]]]"
+        "usage: harrow_exchange [--offset METRES] [CLASS [pilot|counter|no-dodge|rush|learning|kite|side|late [SEED [TAPE]]]]"
     );
 }

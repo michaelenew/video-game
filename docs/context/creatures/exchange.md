@@ -35,6 +35,45 @@ Watch the small hits in particular. A large number of ticks may obscure
 the value of a single input. Judge advancement in a live view as well as
 over an equal timed exchange.
 
+### Comparing approaches
+
+Use `--offset` before the class to move the saddle waypoint along the
+map's z axis by a signed whole number of metres. The hunter walks from
+camp via the same watcher. The new line can change both the angle and
+the time of first contact as the herd feeds. Large offsets can miss the
+pass or run into obstacles. Zero keeps the original route and output.
+
+Run both sides with all five jobs. For a checked replay of one attempt
+append `Champion rush 1 /tmp/rush.replay` after the offset value.
+
+```sh
+for metres in -8 8
+do
+    ./scripts/cargo.sh run --release -p hunt --example harrow_exchange -- --offset "$metres"
+done
+```
+
+The seed controls the [hunter's choices](../../../crates/hunt/src/bred.rs).
+It cannot vary the direct rush, which ignores the pilot. Use a different
+approach to test whether a shortcut depends on a particular opening.
+
+On 2026-12-30 with the simulation at `23f97630b` and pilot seed 1,
+the same three jobs could rush to victory on all three approaches.
+Each pair shows health left after **rush / pilot**.
+
+| Job | −8 m | Centre | +8 m |
+| --- | ---: | ---: | ---: |
+| Champion | 492 / 906 | 103 / 684 | 240 / 654 |
+| Shadow Reaver | 11 / 750 | 169 / 592 | 169 / 614 |
+| Elementalist | fell / 1000 | fell / 1000 | fell / 1000 |
+| Blood Mage | 731 / 1000 | 132 / 1000 | 636 / 922 |
+| Dual Mage | fell / 1000 | fell / 1000 | fell / 990 |
+
+The rushing Blood Mage took the opening charge on all three lines.
+Both outside routes drew more tail sweeps and fewer rear slams than
+the centre. Compare which attacks connect before tuning health. The
+scripts track the quarry directly and cannot measure player success rates.
+
 ### Testing the plates
 
 Check the phases in [first_hunt](../../../crates/sim/tests/first_hunt.rs)
