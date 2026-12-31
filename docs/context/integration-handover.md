@@ -55,7 +55,8 @@ let the Recruit keep walking and avoid the shot at 3847. Read the
 [warning measurements](places/underfall-exchange.md) before attributing
 a hit to slow reactions. A fresh viewer of the
 revised pair saw the small attacker on the left and the green trail.
-They could not place the early spear hits. Check the [revised thrust](places/underfall-exchange.md#seeing-the-spear-land).
+The [second thrust revision](places/den-contact.md) made the first two
+contacts easier to place. Incoming damage remains hard to attribute.
 
 [Practice targets](first-hour/courses.md) at `00de340a1` now rock the
 marked face and keep the stand still. The command sequence and

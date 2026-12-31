@@ -123,3 +123,13 @@ standalone control.
 - `measured` in the table is the good runner's frames and is held by a test: move a target and it must be re-measured.
 - A blind tester tool cannot judge courses for fun; the owner asked for gameplay the owner can try.
 - Known faults from 2026-12-26/27 offers: small target faces at 20 m read by colour more than by the lit button; camp wrongness listed in [status/coordinator.md](../../world/status/coordinator.md) (grep "camp under the wall").
+
+## Reading the trial in motion
+
+A fresh viewer compared frames 588–682 of the same straight approach
+at `04ab5fb5d` and `854d1cff0`. In the latter the orange plate came clear
+of the hunter. They identified the left button and the failed hammer blow
+but relied on the contextual line to explain why. They heard a dull knock
+and a bright chime and saw the sword succeed in both takes. This was a
+clip comparison. Keep the [fresh visit](../operations/observed.md) with
+free movement and a choice of courses as a separate test.

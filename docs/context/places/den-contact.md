@@ -36,3 +36,14 @@ At 3839 they went from 6, 0 and 0 to 18, 16 and 11. The grown skin and the
 hunter can cover a different area. Compare the same camera and inputs
 at 3837–3847, 3884–3899 and 4105. Look for contact before the spit lands,
 then check that the mouth and the next warning remain visible.
+
+**Camera review at `17772c38b`.** Same `7 step` input, native player
+camera, every tick from 3816 through 3912. The first fan is visible above
+the haunch at 3837 and 3839. It clears the eye and the bead on the left.
+At 3886 the second fan is distinct against the raised leg. In a comparison
+with `3024ae62d` a fresh viewer saw two thrusts in both takes and found
+the second easier to place by the gold sparks. They still could not
+reliably tell who took damage as green shots crossed the hunter.
+Keep that as a separate incoming-hit question. Check the later shoulder
+hit at 4105 in the next wide pass. This viewing covered two short clips,
+with sound mixed from the replay. It did not test live reaction or aim.
