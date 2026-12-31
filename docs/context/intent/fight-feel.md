@@ -12,6 +12,8 @@ room for preparation, observation and approach. Then give the Underfall floor
 more fights. A creature needs a reason to be there, a reason to engage or
 withdraw and a way of fighting that follows from its body and surroundings.
 
+For the receiving end of a heavy blow, follow [punishment, knockdown and recovery](recovery.md).
+
 ## What each attack owes the player
 
 - Distinguish intentions in stance, silhouette, motion and sound before
