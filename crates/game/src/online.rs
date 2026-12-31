@@ -776,6 +776,7 @@ pub fn step(
         cur,
         prev,
         tape,
+        spoor,
         ledger,
         ..
     } = sim;
@@ -783,6 +784,7 @@ pub fn step(
         cur,
         prev,
         tape,
+        spoor,
         ledger,
         scape,
         keeping,
@@ -885,6 +887,7 @@ pub fn step(
                 cur,
                 prev,
                 tape,
+                spoor,
                 ledger,
                 scape,
                 keeping,
@@ -901,6 +904,7 @@ pub fn step(
                 // training after the room goes on from where it is.
                 ledger.record(before, *inputs);
                 scape.observe(before, after);
+                spoor.record(after);
                 keeping.record(before, inputs, after, me);
                 crate::tutorial::observe(coach, before, after, me);
             });
@@ -940,6 +944,7 @@ struct Frame<'a> {
     cur: &'a mut World,
     prev: &'a mut World,
     tape: &'a mut sim::replay::Tape,
+    spoor: &'a mut view::spoor::Tracks,
     ledger: &'a mut regions::Ledger,
     scape: &'a mut crate::sound::Soundscape,
     keeping: &'a mut crate::bag::Keeping,
@@ -982,6 +987,7 @@ fn tick(
         cur,
         prev,
         tape,
+        spoor,
         ledger,
         scape,
         keeping,
@@ -1101,6 +1107,7 @@ fn tick(
                     tape.record(before.frame, inputs);
                     // And sounded, the first time each frame is simulated.
                     scape.observe(before, after);
+                    spoor.record(after);
                     // And kept: what was picked up and fed, by frame, so a
                     // re-advance corrects what a prediction got wrong.
                     keeping.record(before, &inputs, after, me);

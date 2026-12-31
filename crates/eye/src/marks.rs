@@ -80,6 +80,74 @@ fn carried(b: &mut Brush, world: &World) {
     }
 }
 
+/// A single eye snapshot lacks the native history of settling dust. Show
+/// what was emitted on this very tick, with the same positions and clock.
+fn spoor(b: &mut Brush, w: &World) {
+    use sim::breed::build::MoveKind;
+    use view::spoor::{Sign, Tracks};
+    let mut tracks = Tracks::default();
+    tracks.record(w);
+    for (t, _) in tracks.shown(w) {
+        let at = t.at.sub(w.map_origin());
+        let r = crate::scene::fx(t.radius);
+        match t.sign {
+            Sign::Flight => {
+                let what = match t.kind {
+                    MoveKind::WebShot => ("a wad of silk in flight", [0.91, 0.93, 0.98]),
+                    MoveKind::Spit | MoveKind::Spew => {
+                        ("green spittle in flight", [0.69, 0.91, 0.26])
+                    }
+                    _ => ("a spray of quills in flight", [1., 0.82, 0.46]),
+                };
+                let end = t.to.sub(w.map_origin());
+                b.rod(at, end, r.mul(Fx::ratio(1, 2)), what);
+                b.ball(end, r.mul(Fx::ratio(3, 5)), ("", what.1));
+            }
+            Sign::Bristle if t.force > 0.25 => {
+                let side = V3::new(t.to.z.neg(), Fx::ZERO, t.to.x);
+                for i in -1..=1 {
+                    let length = r.mul(crate::scene::fx(t.force));
+                    let tip = at
+                        .add(V3::new(Fx::ZERO, length, Fx::ZERO))
+                        .add(side.scale(length.mul(Fx::from_int(i))));
+                    b.rod(
+                        at,
+                        tip,
+                        r.mul(Fx::ratio(1, 8)),
+                        (
+                            if i == 0 { "quills standing up" } else { "" },
+                            [1., 0.82, 0.46],
+                        ),
+                    );
+                }
+            }
+            Sign::Break | Sign::Step => {
+                let (colour, name) = if t.surface == sim::arena::Material::Water {
+                    ([0.65, 0.9, 1.], "a splash")
+                } else if t.sign == Sign::Break {
+                    ([0.31, 0.2, 0.1], "the ground splitting")
+                } else {
+                    ([0.8, 0.63, 0.38], "soil kicked up")
+                };
+                if t.sign == Sign::Break {
+                    for i in 0..7 {
+                        let ray = V3::from_turns(Fx::ratio(i, 7));
+                        b.rod(
+                            at,
+                            at.add(ray.scale(r)),
+                            r.mul(Fx::ratio(1, 24)),
+                            (if i == 0 { name } else { "" }, colour),
+                        );
+                    }
+                } else {
+                    b.ball(at, r, (name, colour));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Everything marked, onto the veil.
 pub(crate) fn draw(b: &mut Brush, world: &World) {
     let terrain = world.terrain();
@@ -108,6 +176,7 @@ pub(crate) fn draw(b: &mut Brush, world: &World) {
         }
     }
     if world.bred.on {
+        spoor(b, world);
         for l in &world.bred.live {
             let cue =
                 sim::breed::world::stone_cue(l, world.frame as i32, world.map_origin(), &terrain);

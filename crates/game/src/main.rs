@@ -128,6 +128,7 @@ mod sound;
 mod species;
 mod splash;
 mod splats;
+mod spoor;
 mod squeeze;
 mod still;
 mod storey;
@@ -675,6 +676,7 @@ fn assemble(app: &mut App) {
         )
         .add_plugins(earth::EarthPlugin)
         .add_plugins(heavedust::HeaveDustPlugin)
+        .add_plugins(spoor::SpoorPlugin)
         .add_plugins(opening::OpeningPlugin)
         .add_plugins(load::LoadPlugin)
         .add_plugins(ink::InkPlugin)
@@ -991,6 +993,7 @@ fn window() -> Window {
 #[derive(Resource)]
 pub struct Sim {
     furrow: bowl_holes::Furrow,
+    spoor: view::spoor::Tracks,
     pub prev: World,
     pub cur: World,
     pub clock: TickClock,
@@ -1333,6 +1336,7 @@ impl Default for Sim {
         let driver = online::start(opts, &w, w.players[0].class);
         Sim {
             furrow: default(),
+            spoor: default(),
             prev: w.clone(),
             cur: w,
             clock: TickClock::new(),
@@ -1451,6 +1455,7 @@ fn open_world(sim: &mut Sim, look: &mut Look, opts: &platform::Options, w: World
     sim.round_saved = false;
     sim.opened = sim.opened.wrapping_add(1);
     sim.furrow.open(&sim.cur, &w);
+    sim.spoor.clear();
     sim.cur = w;
     let grabbed = look.grabbed;
     *look = Look {
@@ -9609,10 +9614,12 @@ fn tick_sim(
                     ledger,
                     playing,
                     furrow,
+                    spoor,
                     ..
                 } = &mut *sim;
                 story::feed::advance(cur, ledger, playing.as_ref().map(|p| &p.tape), pair);
                 furrow.record(cur);
+                spoor.record(cur);
             }
             // Check every simulation tick, even when several meals occur
             // before the next roster write. A rejected input adds nothing.

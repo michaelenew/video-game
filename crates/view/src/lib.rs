@@ -34,6 +34,7 @@ pub mod rehearsal;
 pub mod scythe;
 pub mod skeleton;
 pub mod splash;
+pub mod spoor;
 pub mod swim;
 pub mod thread;
 pub mod through;

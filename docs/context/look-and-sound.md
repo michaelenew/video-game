@@ -103,6 +103,21 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   drawn away, and one's own weapon thins as the eye nears it. `crates/view/src/camera.rs`, `arms.rs`,
   `crates/game/src/beast.rs`, `wild.rs`, `bredskin.rs`; check `crates/view/tests/camera_by_a_creature.rs`.
 
+### Generated creatures in contact
+
+- Author the forecast on the body in `sim::breed::strike`. The first quarry paws while it
+  crouches, gallops in proportion to ground covered and skids into its stop. A step or
+  stomp should read from the planted and raised feet before any particle appears.
+- `view::spoor::Tracks` samples each simulation tick, including replay and rollback.
+  It reads the planted feet from posed boxes, pressure waves and flying segments from
+  `world::blow_out`. Keep impact size and origin tied to those sources. Forces and surfaces
+  drive throw, dust, fractures or spray in `game/src/spoor.rs`. The scars fade and have
+  no collision. Quick eye draws only the current tick, so review decay and trails in game.
+- `./scripts/cargo.sh test --release -p view --test spoor -- --nocapture` prints
+  contact ticks. Verify at normal speed and step the frames around those ticks in
+  a native replay (`SHOT_REC=from,to,1`). Check ground contact, sight of the hunter,
+  the last dangerous frame and whether the opening reads without relying on colour.
+
 ## Ground cover and terrain art
 
 - Grass, sedge, reeds and flowers on the Underfall, drawn only: `look/src/cover.rs`,

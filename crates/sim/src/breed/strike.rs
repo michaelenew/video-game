@@ -2001,6 +2001,74 @@ fn smooth(t: Fx) -> Fx {
     t.mul(t).mul(Fx::from_int(3).sub(t.mul(Fx::from_int(2))))
 }
 
+/// The plated quarry's frill and feet carry its rhythm even from behind.
+/// This belongs to the drive, before either skinning or contact: a travelling
+/// horn or a foreleg is allowed only one place on a given frame.
+fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
+    let up = spec.startup.max(1);
+    if frame < up {
+        let t = Fx::ratio(frame, up);
+        let arch = sin_turns(t.mul(fx(1, 2)));
+        match spec.kind {
+            MoveKind::Charge => {
+                // Rake once, then brace. The forefoot lands before the
+                // horns go forward. Kick soil only on that downhill beat.
+                let p = &mut d.feet[Station::Fore.index()][0];
+                let scoop = sin_turns(t.mul(fx(3, 4)).min(fx(1, 2)));
+                p.lift = scoop.mul(fx(1, 5));
+                p.forward = p.forward.add(sin_turns(t).mul(fx(1, 4)));
+                d.tail_yaw = d.tail_yaw.add(arch.mul(fx(1, 45)));
+            }
+            MoveKind::Shake => {
+                // An animal trying to dislodge something from its back.
+                let shiver = sin_turns(t.mul(Fx::from_int(2))).mul(arch);
+                d.neck_yaw = d.neck_yaw.add(shiver.mul(fx(1, 13)));
+                d.tail_yaw = d.tail_yaw.sub(shiver.mul(fx(1, 35)));
+            }
+            MoveKind::Stomp => {
+                // Shield the raised leg with the frill, then look toward
+                // the place that foot will come down.
+                d.neck_yaw = d.neck_yaw.sub(arch.mul(fx(1, 13)));
+                d.tail_pitch = d.tail_pitch.add(arch.mul(fx(1, 30)));
+            }
+            _ => {}
+        }
+    } else if spec.kind == MoveKind::Charge && frame < up + spec.active {
+        // Drive the gallop by the distance covered. Fixed clock phases
+        // skate on the accelerating surge. Stagger the two feet of each
+        // pair; the haunches land before the forefeet.
+        let p = proportions(g);
+        let stride = p.limb[0].mul(Fx::from_int(2)).max(fx(1, 2));
+        let progress = d.surge.div(stride);
+        let weight = super::unit(progress.mul(Fx::from_int(3)))
+            .min(super::unit(Fx::ratio(up + spec.active - frame - 1, 3)));
+        let mut gait = locomotion::Gait {
+            kind: locomotion::GaitKind::Gallop,
+            froude: Fx::ZERO,
+            speed: Fx::ZERO,
+            stride,
+            cycle: 0,
+            duty: fx(1, 3),
+            offset: [[Fx::ZERO; 2]; STATIONS],
+            walks: [false; STATIONS],
+        };
+        gait.offset[0] = [fx(1, 2), fx(3, 5)];
+        gait.offset[STATIONS - 1] = [Fx::ZERO, fx(1, 10)];
+        for i in [0, STATIONS - 1] {
+            for side in 0..2 {
+                let step = locomotion::foot_at(&gait, &p, i, side, progress, Fx::ZERO);
+                let f = &mut d.feet[i][side];
+                f.forward = f.forward.add(step.forward.sub(f.forward).mul(weight));
+                f.lift = step.lift.mul(weight);
+            }
+        }
+        let rock = sin_turns(progress).mul(weight);
+        d.pitch = d.pitch.add(rock.mul(fx(1, 90)));
+        d.neck_pitch = d.neck_pitch.sub(rock.mul(fx(1, 90)));
+        d.tail_pitch = d.tail_pitch.sub(rock.mul(fx(1, 50)));
+    }
+}
+
 /// The move's drive at a frame, over the body's rest.
 pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
     let rest = locomotion::rest(g);
@@ -2060,7 +2128,13 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
             }
         }
     }
-    d.plus(&over)
+    let mut driven = d.plus(&over);
+    if matches!(m.kind, MoveKind::Charge | MoveKind::Shake | MoveKind::Stomp)
+        && super::homes::is_first_quarry(g)
+    {
+        plated(g, spec, frame, &mut driven);
+    }
+    driven
 }
 
 /// The body at a frame of a move.
