@@ -87,3 +87,41 @@ according to where the attack left it. Fit the chain to the support plane
 using the rotated corners as a group. The [hold check](../../../crates/view/tests/first_hunt_spent.rs)
 covers each recovery on flat ground. Use the side approach above to inspect
 the skinned muzzle against the real sloping meadow as well.
+
+## What players tried at Harrowgate
+
+In the [observed rig](../operations/observed.md) on `7666a906d`, two fresh
+testers brought back reports that matched their terminal exchanges. These
+were agents with the prose and picture tools. Neither report establishes
+native timing or blind sign-off.
+
+- The Reaver went to the teacher, followed water and found animals late
+  (frame 33341). After a kill, bare Take named a practice quill 206 m away
+  (35041). Keep bare interactions local even if a named search can refer to
+  something remembered. This player wanted to watch the animals again.
+- The Champion found the herd at frame 38592, fled, returned and took a
+  stomp at 41202. They got away with 731 health. Keep the choice to
+  withdraw and try another approach.
+- A third report failed citation checking. Exclude it from these findings.
+
+Two additional testers were **given the direction** to the herd. They used
+the same build and ordinary controls. Their accounts help judge combat
+separately from finding the place.
+
+- The Elementalist won with 300 health at frame 4072. Missed fire on moving
+  prey, caught smaller animals in the attack and wanted to retry with more
+  deliberate spacing. The effect of raising stone on the prey was hard to
+  tell. Check how the column, animal and timing of the impact read together.
+- The Reaver won with 242 health at 2842. A late side dodge, step back in
+  and plunge during the slam recovery (2531–2615) was the sequence worth
+  doing again. A late roll against the stomp still took damage during the
+  visible roll (2786). Compare the end of protection with the return to a
+  planted pose. The tester could not attribute the last point of damage
+  from the rig's score. They took the plate but reached the training teacher
+  instead of finding the watcher. Verify the return by following the light.
+
+The deliberate controller won five out of five class runs on this pass.
+Only the Blood Mage won the same approach by rushing. A policy that
+waited for openings but did little else lost as Champion, Reaver and Dual
+Mage. Use these as comparisons when the ground or guard changes. A
+scripted win cannot judge whether it was worth learning.

@@ -20,7 +20,35 @@ const PLATE_PROBE_LIFT: Fx = Fx::from_int(4);
 
 pub const RELEASE: &str = "That's a kill. The country's yours. Bring back what you find.";
 
+/// Which place the returning hunter can see lit up. The rise is only a
+/// landmark, never a checkpoint or a new interaction.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReturnLight {
+    Plate,
+    Rise,
+    Hunter,
+}
+
 impl World {
+    /// The watcher is invisible from the low meadow. On this side of
+    /// the ridge light the saddle first. After cresting, anyone can
+    /// approach the watcher from any direction, even through camp.
+    pub fn harrow_return_light(&self, who: usize) -> Option<(ReturnLight, V3)> {
+        let goal = self.harrow_proof_target()?;
+        if !self.is_present(who) || self.players[who].health <= 0 || self.near_proof(who) {
+            return None;
+        }
+        if self.bred.first_hunt == FirstHunt::HarrowWon {
+            return Some((ReturnLight::Plate, goal));
+        }
+        let crest = self.harrow_saddle();
+        Some(if self.players[who].pos.x < crest.x {
+            (ReturnLight::Rise, crest)
+        } else {
+            (ReturnLight::Hunter, goal)
+        })
+    }
+
     /// Crest of the road before its descent to the feeding ground.
     pub fn harrow_saddle(&self) -> V3 {
         let (x, z) = crate::breed::homes::HARROW_HUNT_GATE;

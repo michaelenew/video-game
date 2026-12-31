@@ -1843,6 +1843,31 @@ impl Session {
                 out.push("The teacher offers a practice course. Use `take` to try it.".into());
             }
         }
+        if self.started
+            && (self.chain.need_obs || asked)
+            && let Some((light, at)) = self.w.harrow_return_light(0)
+        {
+            use sim::harrow::proof::ReturnLight;
+            let (label, height) = match light {
+                ReturnLight::Plate => ("A loose plate", 1.35),
+                ReturnLight::Rise => ("The rise on the road back", 2.65),
+                ReturnLight::Hunter => ("Your hunter", 2.65),
+            };
+            let distance = at.sub(self.w.players[0].pos).flat_len().to_f32_for_render();
+            let lift = height + 0.1 * (distance - 8.).clamp(0., 45.);
+            if self.visible(at.add(V3::new(
+                Fx::ZERO,
+                Fx::ratio((lift * 100.) as i32, 100),
+                Fx::ZERO,
+            ))) {
+                let point = at.add(self.w.map_origin());
+                out.push(format!(
+                    "{label} by a glowing marker @{:.1},{:.1}",
+                    point.x.to_f32_for_render(),
+                    point.z.to_f32_for_render()
+                ));
+            }
+        }
         if self.started && (self.chain.need_obs || asked) && self.w.near_proof(0) {
             out.push(if self.w.harrow_plate().is_some() {
                 "A loose plate lies at your feet. Use `take`.".into()

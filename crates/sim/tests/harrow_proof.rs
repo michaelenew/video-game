@@ -84,3 +84,32 @@ fn returning_to_camp_with_a_loose_plate_and_trying_a_lesson_cannot_lose_it() {
     assert!(w.standing_course().is_none());
     assert!(w.harrow_plate().is_some());
 }
+
+#[test]
+fn the_return_light_finds_the_rise_then_the_hunter_without_requiring_a_waypoint() {
+    use sim::harrow::proof::ReturnLight;
+    let mut w = camp(Class::ShadowReaver);
+    let crest = w.harrow_saddle();
+    let watcher = w.harrow_witness();
+    assert!(w.harrow_return_light(0).is_none());
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    at(
+        &mut w,
+        crest.sub(V3::new(Fx::from_int(35), Fx::ZERO, Fx::ZERO)),
+    );
+    assert_eq!(w.harrow_return_light(0), Some((ReturnLight::Rise, crest)));
+    assert_eq!(w.harrow_proof_target(), Some(watcher));
+    at(&mut w, crest.sub(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)));
+    assert_eq!(w.harrow_return_light(0), Some((ReturnLight::Rise, crest)));
+    at(&mut w, crest);
+    assert_eq!(
+        w.harrow_return_light(0),
+        Some((ReturnLight::Hunter, watcher))
+    );
+    at(&mut w, watcher);
+    assert!(w.harrow_return_light(0).is_none());
+    press(&mut w, Travel::TAKE);
+    at(&mut w, crest);
+    assert!(w.harrow_return_light(0).is_none());
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
+}

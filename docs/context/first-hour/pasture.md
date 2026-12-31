@@ -17,7 +17,7 @@ The camp is a safe place to return to. Training and the hunt are both optional.
   being told a bearing. Run past and there should be no flash of dialogue.
 - On the rise, look back to the wall, then down into the western meadow. Try
   the high shoulder, or keep to the wheel tracks. They curve away from
-  the old raised bed and reach the shallows outside the herd's leash.
+  the grazing ground and reach the shallows outside the herd's leash.
   The short grass leading back from the water belongs to the herd.
   Look for a herd busy feeding before it sees you. The light follows the big
   one when it comes into view, even if you passed the hunter. It shrinks
@@ -28,7 +28,11 @@ The camp is a safe place to return to. Training and the hunt are both optional.
   pasture. Returning to the captain should be safe. Try a defeat, a reload
   and the same trip after a lesson. A fresh attempt should still feel like
   setting out to hunt.
-- After a kill follow the loose plate back to the hunter. Reloading before
+- After a kill the light marks the loose plate. Once it is picked up,
+  look for the light on the crest, then by the hunter. The crest helps
+  with sightlines. It never gates a hand-in by another route. Both the
+  player camera and the prose rig follow [one return route](../../../crates/sim/src/harrow/proof.rs).
+  Reloading before
   pickup brings the plate to the road. Keep **X** prompts within reach.
   Thank the hunter once on handover. No directions or reward summaries
   need to stay on screen.

@@ -303,12 +303,10 @@ pub(super) fn signals(w: &World, me: usize, invited: bool) -> [Option<Transform>
                 None
             }
         }
-        Hunt::HarrowWon if !w.near_proof(me) => {
-            w.harrow_plate().map(|at| marker(crate::fx3(at), 1.35))
-        }
-        Hunt::HarrowPlate if !w.near_proof(me) => {
-            Some(marker(crate::fx3(w.harrow_witness()), 2.65))
-        }
+        Hunt::HarrowWon | Hunt::HarrowPlate => w.harrow_return_light(me).map(|(light, at)| {
+            let plate = light == sim::harrow::proof::ReturnLight::Plate;
+            marker(crate::fx3(at), if plate { 1.35 } else { 2.65 })
+        }),
         _ => None,
     };
     [yard, hunt]
