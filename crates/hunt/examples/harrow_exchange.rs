@@ -103,6 +103,7 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
     let mut warn = None;
     let mut tells = Vec::new();
     let mut received = Vec::new();
+    let mut other_loss = 0;
     let mut open = 0;
     let mut guarded = 0;
     let mut windows = 0;
@@ -177,15 +178,20 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
         }
         let fell = stood_up(&p, &w.players[0]) || w.players[0].health <= 0;
         let hurt = p.health - w.players[0].health;
-        if hurt > 0 || fell {
-            received.push((
-                i.saturating_sub(warn.unwrap_or(i)),
-                if fell { p.health } else { hurt },
-            ));
+        // Count contact from the quarry's strike latch. Counting every
+        // negative health delta made one Dual Mage run read as 102 hits.
+        // Debit, healing and other effects can coexist with a hit, so this
+        // is the health change on that frame, not the move's base power.
+        let contact = (after.struck & !before.struck) & 1 != 0;
+        let loss = if fell { p.health } else { hurt.max(0) };
+        if contact {
+            received.push((i.saturating_sub(warn.unwrap_or(i)), loss));
+        } else {
+            other_loss += loss;
         }
         if trace {
             println!(
-                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={}",
+                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={} contact={contact}",
                 w.frame,
                 hand.bits,
                 hand.aim,
@@ -212,7 +218,7 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
             let first = w.frame - elapsed + 1;
             let remaining = if fell { 0 } else { w.players[0].health };
             println!(
-                "{class:?} {mode} seed={seed} {outcome} {elapsed}f warning={first} hp={remaining} quarry={} open={open} guard={guarded} used={used}/{windows} interrupted={interrupted} closest={:.3}m@{} tells={tells:?} incoming={received:?}",
+                "{class:?} {mode} seed={seed} {outcome} {elapsed}f warning={first} hp={remaining} quarry={} open={open} guard={guarded} used={used}/{windows} interrupted={interrupted} closest={:.3}m@{} other_loss={other_loss} tells={tells:?} incoming={received:?}",
                 after.health,
                 closest.0.to_f32_for_render(),
                 closest.1

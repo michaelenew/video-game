@@ -139,32 +139,31 @@ the valley encounter. Keep a full Story run through graduation and defeat
 in the review to check the transition and the route back.
 
 Run `./scripts/cargo.sh run --release -p hunt --example harrow_exchange`.
-The [pilot](../../../crates/hunt/examples/harrow_exchange.rs) stages
-graduation with a companion, starts from the resulting camp save and
-walks over the saddle. Compare the delayed pilot, the same plan with
-dodge removed, direct tracking and repeated attacks without defense,
-and a learner who misses cues. Also try `counter`. It reads the drawn
-lane after the normal reaction delay, steps to one side and tries to wait
-beside the far end. It only starts an attack after seeing recovery.
-The hit may still arrive late. Look for more damage in openings and less
-taken, then check the time needed to earn the kill. The learner models
-lapses. No pilot establishes how hard or enjoyable the fight is for a person.
+The [rig](../../../crates/hunt/examples/harrow_exchange.rs) loads the same
+arrival and walks over the saddle. Append `-- Champion pilot 1 /tmp/first.replay`
+for a checked tape and a trace of every fight frame.
 
-Append `-- Champion pilot 1 /tmp/first.replay` for a checked tape and
-a trace of every fight frame. Other modes are `no-dodge`, `rush` and
-`learning`. For the Elementalist, `kite` backs away from pressure and
-plants pillars at 11–14 m without dodging or crossing the leash. The trace uses absolute replay ticks. Add the summary's
-first warning tick to each relative tell and incoming hit. The sidestep
-regression runs through the charge and recovery. Standing still through
-a second attack after a fresh warning may get the hunter hit. Compare the
-last windup pose, active motion, contact, player action and first open
-frame at 60 Hz. Check again at normal speed from the player camera.
-`interrupted` counts staggered windups. `closest` and `gap` measure
-horizontal distance to the moving body root, with an absolute frame number
-for the minimum. Use `world::stands` for the charge. The stored position
-stays at the start of the lane until the move ends. Inspect the bones at those frames. A clear path between
-the legs, a passing dodge and a hunter standing inside a ribcage can
-produce the same distance.
+- Compare the delayed `pilot`, its `no-dodge` variant, direct `rush` attacks
+  and a `learning` hunter who misses cues.
+- `counter` reads the lane after a reaction delay, steps aside and waits
+  by its far end. It only attacks after seeing recovery. Compare damage
+  in openings, health lost and time to win. Hits can still arrive late.
+- Elementalist `kite` backs away and plants pillars at 11–14 m without
+  dodging or crossing the leash.
+
+Trace frames are absolute. Add the first warning tick to each relative tell
+and incoming hit. `incoming` records new quarry contact and health lost on that
+frame. `other_loss` counts losses on frames without fresh contact, especially
+on Dual Mage. `interrupted` counts staggered windups. `closest` and `gap`
+measure horizontal distance to the moving body root via `world::stands`.
+The stored position stays at the start of a charge until the move ends.
+Inspect bones at the closest frame. Passing between the legs, dodging and
+standing inside the ribs can all produce the same distance.
+
+Compare the last windup pose, active motion, contact, player action and first
+open frame at 60 Hz. A sidestep should beat the full charge, then a new
+warning should precede any further hit. Check again at normal speed from the
+player camera. Only a player can judge how engaging the fight is.
 
 Watch the small hits in particular. A large number of ticks may obscure
 the value of a single input. Judge advancement in a live view as well as
