@@ -406,3 +406,45 @@ fn the_sky_is_seen_from_the_start_line() {
     }
     assert!(too_high.is_empty(), "{too_high:?}");
 }
+
+/// Leave the packers, climb the ridge instead of following the ruts and
+/// watch from the broken parapet. No teleport to the observation point.
+#[test]
+fn from_the_packing_camp_to_the_broken_watch_and_the_flank() {
+    let mut w = world(Class::ShadowReaver);
+    put(&mut w, (-62., 24.), 0.);
+    walk(
+        &mut w,
+        &[
+            (-66., 4.),
+            (-75., 0.),
+            (-68., 3.),
+            (-64., 24.),
+            (-91., 40.),
+            (-126., 45.),
+            (-151., 31.),
+            (-163., 33.),
+            (-173., 34.),
+        ],
+    )
+    .unwrap();
+    let (here, height) = feet(&w);
+    assert!((height - 12.).abs() < 0.1, "watch {here:?} at {height}");
+    let (x, z) = sim::breed::homes::HARROW_HUNT_MARK;
+    let animal = (f64::from(x), f64::from(z));
+    // From eye level to the back of a grazing animal, including the lip.
+    for i in 1..100 {
+        let t = f64::from(i) / 100.;
+        let line = V3::new(
+            q(here.0 + (animal.0 - here.0) * t),
+            q(50.),
+            q(here.1 + (animal.1 - here.1) * t),
+        );
+        let ground = f(w.terrain().ground_under(line));
+        assert!(
+            ground < 13.6 * (1. - t) + 2. * t,
+            "blocked at {t} by {ground}"
+        );
+    }
+    walk(&mut w, &[(-185., 35.), (-204., 44.), animal]).unwrap();
+}

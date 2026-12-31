@@ -42,3 +42,19 @@ positions to [guidance](../../../crates/game/src/camp/guidance.rs).
 Use [the journey](../../../crates/tell/src/journey.rs) to exercise the connections
 by controls. Its pilot knows the route. Judge what a newcomer notices from
 unprompted play, including what draws them away from the markers.
+
+## Two ways to scout the herd
+
+The packers on the other side of the cart road have a hide drying between
+the tents, gear on the bench and a pennant above the packed crates. Look for
+the same pennant over the western ridge. The high route comes onto the old
+stone watch from level ground on its east side. Through the broken parapet
+a hunter can observe the herd and drop onto its flank. Following the ruts
+instead keeps the crest between hunter and herd until the road bends down.
+
+The [camp tables](../../../crates/sim/src/harrow/camp.rs) give the drawing
+and collision their positions. Exercise the high route on foot with
+`./scripts/cargo.sh test --release -p sim --test harrow from_the_packing`.
+The test walks from arrival, checks the line from the watch across its lip
+to the feeding ground and descends to the herd's home. Review actual daylight
+views as well. A clear ray does not establish discovery.

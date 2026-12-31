@@ -69,7 +69,12 @@ const fn tent((x, z): (i32, i32), (half, wide): (i32, i32), high: i32, yaw: i32)
     }
 }
 
-pub const TENTS: [Tent; 5] = [
+pub const TENTS: [Tent; 8] = [
+    // Across the cart road the expeditions pack for the high pastures.
+    // Leave the south end open to riders coming in with the herd.
+    tent((-7680, -1850), (420, 300), 450, 74),
+    tent((-7970, -780), (310, 235), 315, 9),
+    tent((-7760, 690), (345, 235), 350, -48),
     tent((-5250, -1180), (260, 230), 300, 61),
     tent((-4350, -1350), (330, 260), 370, 101),
     tent((-3680, -920), (230, 210), 280, 135),
@@ -80,7 +85,47 @@ pub const TENTS: [Tent; 5] = [
 /// height at the step's top)`, percent.
 pub const TENT_STEPS: [(i32, i32); 4] = [(100, 30), (74, 55), (48, 80), (20, 100)];
 
-pub const THINGS: [Thing; 28] = [
+pub const THINGS: [Thing; 45] = [
+    // The packers' workbench, half-loaded stores and drying frame.
+    thing(Kind::Table, (-7210, -920), (205, 68), (0, 96), -12, Wood),
+    thing(Kind::Crate, (-7275, -904), (39, 39), (96, 165), -10, Wood),
+    thing(Kind::Barrel, (-6960, -1090), (48, 48), (0, 126), 0, Wood),
+    thing(Kind::Barrel, (-6950, -980), (42, 42), (0, 106), 0, Wood),
+    thing(Kind::Rack, (-8090, -262), (10, 10), (0, 250), 0, Wood),
+    thing(Kind::Rack, (-8090, 62), (10, 10), (0, 250), 0, Wood),
+    thing(Kind::Rack, (-8090, -100), (152, 8), (50, 236), 90, Sand),
+    thing(Kind::Crate, (-7060, 840), (64, 64), (0, 126), 5, Wood),
+    thing(Kind::Crate, (-7070, 980), (58, 58), (0, 100), -4, Wood),
+    thing(Kind::Crate, (-7060, 837), (45, 45), (126, 200), 12, Wood),
+    // Matching pennants connect the stores to the old watch above the herd.
+    thing(Kind::Banner, (-7140, 1320), (10, 10), (0, 670), 0, Wood),
+    thing(Kind::Banner, (-7065, 1320), (65, 5), (390, 640), 0, Ash),
+    thing(
+        Kind::Banner,
+        (-16990, 3080),
+        (10, 10),
+        (1200, 1920),
+        0,
+        Wood,
+    ),
+    thing(Kind::Banner, (-16915, 3080), (65, 5), (1640, 1890), 0, Ash),
+    thing(
+        Kind::Barrel,
+        (-16820, 3150),
+        (38, 38),
+        (1200, 1295),
+        0,
+        Wood,
+    ),
+    thing(Kind::Log, (-17010, 3300), (148, 24), (1200, 1243), 90, Wood),
+    thing(
+        Kind::Crate,
+        (-17380, 3120),
+        (43, 43),
+        (1200, 1275),
+        -7,
+        Wood,
+    ),
     // The fire, the spit over it, and the logs round it.
     thing(Kind::Fire, (-4600, 0), (45, 45), (0, 40), 20, Ash),
     thing(Kind::Rack, (-4600, -110), (8, 8), (0, 150), 0, Wood),
@@ -129,7 +174,42 @@ const fn row(kind: Kind, min: [i32; 3], max: [i32; 3], material: Material) -> Ro
     Row::cm(kind, min, max, material)
 }
 
-pub const ROWS: [Row; 15] = [
+pub const ROWS: [Row; 22] = [
+    // A hunter can take the high line to watch the grazing ground before
+    // committing. The east lip meets the slope. The west parapet is broken
+    // open for a drop to the flank, and too far away to lock the herd here.
+    row(
+        Kind::LowWall,
+        [-17600, 550, 2940],
+        [-16400, 1185, 3740],
+        Rock,
+    ),
+    row(
+        Kind::Forecourt,
+        [-17600, 1185, 2940],
+        [-16400, 1200, 3740],
+        Rock,
+    ),
+    row(Kind::Pier, [-17600, 1200, 2940], [-17520, 1360, 3020], Rock),
+    row(
+        Kind::LowWall,
+        [-17520, 1200, 2940],
+        [-16800, 1280, 2980],
+        Rock,
+    ),
+    row(
+        Kind::LowWall,
+        [-17600, 1200, 3020],
+        [-17560, 1270, 3240],
+        Rock,
+    ),
+    row(
+        Kind::LowWall,
+        [-17600, 1200, 3570],
+        [-17560, 1250, 3740],
+        Rock,
+    ),
+    row(Kind::Pier, [-17600, 1200, 3660], [-17520, 1240, 3740], Rock),
     // The stones round the fire.
     row(Kind::FireStone, [-4690, 0, -80], [-4650, 22, -30], Rock),
     row(Kind::FireStone, [-4690, 0, 30], [-4655, 18, 80], Rock),
