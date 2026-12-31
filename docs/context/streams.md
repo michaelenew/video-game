@@ -1,7 +1,7 @@
 # Game outcomes and open work
 
 **Integration handover · 2026-12-31** — [First hour, combat, opening and release checks](integration-handover.md).
-Work is saved on `codex/experience` in [PR 268](https://github.com/michaelenew/video-game/pull/268). Main lacks this pass. Combined checks resumed at `427433e1b`. The [den and practice reviews](integration-handover.md#combat-review) cover two unresolved cues.
+Work is saved on `codex/experience` in [PR 268](https://github.com/michaelenew/video-game/pull/268). Main lacks this pass. The [combat review](integration-handover.md#combat-review) records five verified job routes, the new practice response and the den warning. Check both cues with fresh players.
 
 [Fights worth coming back to](intent/fight-feel.md) sets the combat priority. See the [camp, hunt and crossing review](creatures/crossing-review.md) for how the approaches and fresh visits played out.
 

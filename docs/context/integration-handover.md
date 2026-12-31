@@ -10,8 +10,12 @@ The branch contains main through `8006e3d32`. Fetch both before resuming.
 ## Combat review
 
 Review baseline `427433e1b` includes the last clearance and den changes.
-Format, context links and the single-build check passed. Keep the complete
-test run, timing and actual browser play separate from those checks.
+Format, context links, the single-build check, workspace lint and browser
+type-check passed on that baseline. Complete tests, timing, native review
+and browser play are separate checks. Subsequent work on the branch adds
+[den measurements](places/underfall-exchange.md), [target motion](first-hour/courses.md)
+and [the spitter's voice](look-and-sound/hunt-listening.md#hearing-the-den-spitter).
+Repeat checks on the integrated revision before release.
 
 - In the earlier den pair recording the spitter was briefly visible near
   the wheel. The guard hid part of the green strand. During the turn the
@@ -80,9 +84,10 @@ what the motion meant.
   unformed companion in the wreck by choice, feed it and check persistence.
   Compare skipping it and returning later. Avoid explanatory stats.
   Test a guest, a named save, unskipped arrival and a fresh reload.
-- At `1584de542` all five jobs matched reloads at camp arrival, kill,
-  plate and notch, and replayed from the beginning. The Reaver skipped
-  lessons. The automated route took roughly five minutes. A fresh,
+- On the `427433e1b` simulation with the `00de340a1` observer, all five
+  jobs matched reloads at camp arrival, victory, plate and notch. Full
+  replays matched at 16742 (Reaver, lessons skipped), 17225 (Champion),
+  17069 (Elementalist), 18068 (Dual Mage) and 18564 (Blood Mage). The automated route took roughly five minutes. A fresh,
   unprompted hour of discovery and reasons to return still need judgment.
 
 ## Hunt, crossings and creatures
@@ -90,7 +95,8 @@ what the motion meant.
 - [Approach and contact review](creatures/crossing-review.md) and
   [prior rejections](creatures/hunt-review.md) explain the accepted
   windups, failed rushes, punishment windows and remaining occlusion.
-  At `1584de542` the 75 approach trials retained the same winners.
+  All three approach reports at `427433e1b` matched `1584de542` byte for
+  byte, including 75 job trials and three extra Elementalist kiting runs.
   Deliberate play and counters each won 15/15. Rushing won 2/15.
   These are scripted probes. Of three observed visits two hunters wanted
   another hunt and one sought food for the companion. The visits used
