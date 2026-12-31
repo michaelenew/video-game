@@ -186,3 +186,8 @@ with aim limited to a turn per second. Even with fixed pitch and aim
 the delayed approach won with 400 health after taking the opening charge.
 Check the warning and what passes through which gap before changing the
 animal. A well timed lunge should still be able to clear a blow.
+
+Compare `rush` and `pursue` at offsets +2 and +3 with 9–13 frames between
+presses. Lunging under the club or the shake can leave a hunter beside
+the folded shins. A step to the head should beat the kick. Check that
+`counter` at +8 can still take the opening after the sweep.
