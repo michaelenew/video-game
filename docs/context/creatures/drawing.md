@@ -9,8 +9,7 @@ of the boxes. Back to [creatures](../creatures.md).
   (the driving pair thickest); a haunch or shoulder where a leg meets the trunk; chest deeper than belly than hips; a
   neck that narrows; a muzzle and jaw on the head. How much is read off the genes (`Cut::of`).
 - The box drawn is the box struck: hit volumes and hunts change with it.
-- **Flesh applies** when the flesh gene is set or the genome matches one of the 24 hand-listed rows (`FLESHED`: 0 3 4 6 7 8 9 10 11 14 15 16 17 20 21 23 24 25 26 28 29 30 31 32), and only
-  when the genome equals that row exactly (`worn_by`). Knob `bred_flesh` turns it off.
+- **Flesh applies** on the stand, to a genome with the flesh gene, or on an exact match including size with one of 24 rows in `FLESHED`. See `worn_by` in the [builder](../../../crates/sim/src/breed/build/flesh.rs). Turning off `bred_flesh` disables all three.
 - `breed::build::fleshed_body(g)` builds any genome with flesh on for inspection.
 - Why some rows stay thin (each kind of a place must differ in outline) and the rulings:
   [README](../../world/creatures/notes/flesh/README.md), [numbers.md](../../world/creatures/notes/flesh/numbers.md).
@@ -58,3 +57,21 @@ The box scripts read `breedcheck` dumps; each script's header gives the commands
 `docs/world/creatures/generator/sheets/`, `docs/world/creatures/magic/`.
 How to draw a moving animal well (the Lakestilts' recipe):
 [animal-look-and-motion.md](../../world/playbook/animal-look-and-motion.md).
+
+## Reviewing a charge on its skin
+
+In the 2026-12-30 pose review, a synthetic charge on the shipped 65 skin
+showed two separate problems. Use a fresh `Live` with full health, `act = 3`,
+the charge index from `world::moves_of` and `act_a` advancing from zero.
+Read `world::boxes` and skin by all four weights, as in
+[the contact test](../../../crates/game/src/bredskin/contact.rs).
+The diagnostic used approximate lighting, with no eye meshes or ground.
+
+- At tick 60 the brow horn pointed about 40° up while the skull still
+  pointed 11° down. Near the end of recovery the horn pointed 25° down.
+  Check the contrast between run and recovery, including the moment the
+  horn passes the hunter. Lighting cannot correct an attachment angle.
+- A pawing shin twisted thin as it passed vertical. `build::frame`
+  changes which side faces out on a vertical leg. For a box either sign
+  works, but the skin averages with neighbouring joints. Compare the
+  width just above the foot on either side of the vertical.

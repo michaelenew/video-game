@@ -38,7 +38,7 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
 | Ecology: food web, head counts, dens and feeding grounds | BUILT, rates are guesses | [ecology.md](../world/creatures/generator/ecology.md) |
 | Knots: the Underfall's 33 kinds: 6 knots of one role (a swarm and its cousins, not a family by body or colour), 70 m or more apart; the rest are lone | ON BRANCH `wt/clusters` 2026-12-28 | `crates/sim/src/breed/homes.rs` `KNOTS`, `KNOT_HOMES`; [before and after](../world/creatures/generator/into-the-world.md#knots-2026-12-28) |
 | OWED (next window, one piece of work, 2026-12-28): re-choose each knot's members by body plan and colour so a walker reads "a family" (about 2 h; today they share a role, not a look), together with the owner's open question on real packs (two or three lairs of one kind: needs a second record and a second set of dead bits; three plus cousins can exceed the eight awake) | OWED | [`docs/world/status/underfall.md`](../world/status/underfall.md) |
-| Flesh pass: muscle, haunches, bellies, necks, muzzles on the hit boxes | BUILT, 24 of the rows | [drawing](creatures/drawing.md#flesh) |
+| Flesh pass: muscle, haunches, bellies, necks, muzzles on the hit boxes | BUILT for 24 listed rows, the flesh gene and the stand | [drawing](creatures/drawing.md#flesh) |
 | Grown skins (one smooth body over the boxes) | BUILT for rows 3, 4, 7, 17, 24, 25, 26, 29, 31 and the horned first quarry (65). Others draw as boxes | [drawing](creatures/drawing.md#grown-skin) |
 | Coats and colour from genes, worked out with current home placements | BUILT; committed coat table refreshed after home changes with `cargo run -p look --example bake_coats` | `crates/look/src/brood.rs`, `crates/look/src/brood_coats.rs`, [drawing](creatures/drawing.md) |
 | Sheet and picture tools | BUILT | [drawing](creatures/drawing.md#sheet-and-picture-tools) |
@@ -61,11 +61,7 @@ Separately there are hand-built monsters (11 fights) plus the Underfall's Bracke
   (reported; not re-run for this page). The test `the_committed_table_is_what_the_search_writes`
   (`crates/sim/tests/generate.rs`) is `#[ignore]`d and fails, so the gate does not see it. Nobody has re-baked; it is
   **the owner's call**. Do not re-run `generate` or `bake-bred.sh` in passing.
-- **Flesh is a rule, but gated by a hand list.** `Cut::of(g, p)` and `fill` in `breed/build/flesh.rs` flesh ANY genome
-  from its stance, diet, jaw, neck, mass and speed; only the gate `worn_by` limits it to the 24 `FLESHED` rows on an
-  exact match (size included). So a fresh seed, a cross, or a row rescaled for a sheet is built as plain tubes. Eyes,
-  claws and teeth are a second rule, `game::bred::anatomy_of`, which shows once the head has a muzzle. On branch `claude/world-first-hunt`
-  `Genome.menace.flesh` lifts the gate (off by default), and the stand tool fleshes any body.
+- **[The flesh pass](creatures/drawing.md#flesh)** uses stance, diet, jaw, neck, mass and speed. A rescaled row with no flesh gene needs the stand to receive the pass. Eyes, claws and teeth are a second rule in `game::bred::anatomy_of`.
 - **Skins are per row too** (`BAKED` in `crates/game/src/bredskin.rs`); any other body draws as painted boxes, so a
   picture of a new genome on the working line does not show what an animal could look like.
 - **Habitat shapes which genomes win, not how a body is built** ([generator](creatures/generator.md#habitat-and-place)).
