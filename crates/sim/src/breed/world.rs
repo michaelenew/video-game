@@ -2917,6 +2917,20 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
     n
 }
 
+// A sweep needs the current joints and the previous ones. Keep both, so
+// asking for the old pose doesn't rebuild the body after the ribs and the
+// blow have already used it. Frame parity chooses a slot only. A rollback,
+// another world or an Oven edit must match every input to reuse the boxes.
+struct StrikePose {
+    from: (Live, i32, V3, u32),
+    n: usize,
+    parts: [PartBox; MAX_PARTS],
+}
+
+thread_local! {
+    static STRIKE_POSES: RefCell<[Option<StrikePose>; 2]> = const { RefCell::new([None, None]) };
+}
+
 /// For comparative tests of recovery only. Use `boxes` for contact and drawing.
 pub fn unspent_boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS]) -> usize {
     if quarry::is(l) {
@@ -2928,18 +2942,37 @@ pub fn unspent_boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX
     let origin = origin_of(l, map_origin);
     with_kind(l.kind as usize, |k| {
         load(k, l, now, origin);
+        let from = (*l, now, map_origin, k.edits);
+        let slot = now as usize & 1;
+        if l.act == 3
+            && let Some(n) = STRIKE_POSES.with_borrow(|poses| {
+                let p = poses[slot].as_ref().filter(|p| p.from == from)?;
+                out[..p.n].copy_from_slice(&p.parts[..p.n]);
+                Some(p.n)
+            })
+        {
+            return n;
+        }
         let a = &mut k.actor;
         let body = a.body();
-        for i in 0..body.part_count {
-            let p = &body.parts[i];
-            let (v, w) = build::frame(body.axes[i]);
-            let turn = |d: V3| super::actor::dir_of(a.surface, a.facing, d, Fx::ZERO);
-            out[i] = PartBox {
-                centre: a.to_world(body.centre(i)),
-                axes: [turn(body.axes[i]), turn(v), turn(w)],
-                half: p.shape.max.sub(p.shape.min).scale(fx(1, 2)),
-                name: p.name,
+        let turn = |d: V3| super::actor::dir_of(a.surface, a.facing, d, Fx::ZERO);
+        for (i, part) in out.iter_mut().enumerate().take(body.part_count) {
+            let p = body.placed(i);
+            *part = PartBox {
+                centre: a.to_world(p.centre),
+                axes: [turn(p.u), turn(p.v), turn(p.w)],
+                half: p.half,
+                name: body.parts[i].name,
             };
+        }
+        if l.act == 3 {
+            STRIKE_POSES.with_borrow_mut(|poses| {
+                poses[slot] = Some(StrikePose {
+                    from,
+                    n: body.part_count,
+                    parts: *out,
+                });
+            });
         }
         body.part_count
     })

@@ -57,7 +57,7 @@ table's kinds are stocked in the world. All BUILT. Start at [the generator page]
 | `ecology.rs`, `ecology_place.rs`, `ecology_bake.rs` | 1,350 / 1,170 / 190 | Who eats whom, head counts, die-offs; dens and feeding grounds; the bake | [ecology.md](../../../world/creatures/generator/ecology.md) |
 | `ecology_baked.rs` | 370 | **GENERATED**: `PLACED`, read by `homes` | `cargo run --release -p sim --bin ecology` |
 | `marks.rs` | 130 | Genes place den mouths. [Stops](../../places/underfall-exchange.md#the-guards-post) leave the ford entrance clear. | `marks_of`; [marks.md](../../../world/creatures/marks.md) |
-| `world.rs` | 3,540 | Eight live records, wounds, carcasses, wake and rest. On the Shelf, `balls_in` uses `swarm_members` for each target’s position on the live ground. A straggler can stand metres above the herd centre. | `LIVE`, `KINDS`, `WOOD_KINDS`, `Live`, `Pool` (`tend`, `hurt`, `shift`, `stirring`), `warm` |
+| `world.rs` | 3,578 | Eight live records, wounds, carcasses, wake and rest. [Strike pose probe](../../engine/strike-cost.md) covers `unspent_boxes` and rollback. On the Shelf, `balls_in` uses `swarm_members` for each target’s position on the live ground. A straggler can stand metres above the herd centre. | `LIVE`, `KINDS`, `WOOD_KINDS`, `Live`, `Pool` (`tend`, `hurt`, `shift`, `stirring`), `warm` |
 | `../state/bred.rs` | 700 | How a bred creature's blows and a fighter's meet | module header |
 
 ## Programs

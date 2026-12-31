@@ -42,7 +42,8 @@ Unless dated otherwise, states are as of 2026-12-27.
 
 ## Frame budgets and performance
 
-- **A sim frame must fit 347 µs** (a 48th of 16.7 ms), one rollback burst a quarter of a frame, and no allocation. `{sim,net,view}/tests/budget.rs`. A missed clock test is reported as TIMING and fails nothing ([decision 0004](../world/decisions/0004_an_honest_timing_gate.md)).
+- **A sim frame must fit 347 µs** (a 48th of 16.7 ms), one rollback burst a quarter of a frame, and no allocation. `{sim,net,view}/tests/budget.rs`. The three tests listed under `TIMED` in [test-all.py](../../scripts/test-all.py) report misses separately as TIMING ([decision 0004](../world/decisions/0004_an_honest_timing_gate.md)).
+- **[Crowded homes and swept strikes](engine/strike-cost.md)** remains a hard budget check outside `--timed`. The two-pose experiment stays off the integration branch.
 - **Tables built on first use go through `sim::lazy`** and are asked for while loading; `crates/sim/tests/cold_start.rs` counts what a frame builds.
 - **Every new material type must be on the warm-up list** or it hitches mid-fight (BUILT: `crates/game/src/warm.rs`, `tests/warm.rs`; see it with `--sync-pipelines`).
 - **Profile a frame:** `./scripts/profile.sh [log] [seconds] [game args]` (needs `setup-tools.sh shot`), or `--profile` in the game, with flags listed in `crates/manual`. Never read speed off a quick build.

@@ -444,3 +444,51 @@ fn the_recovery_controls_move_the_strike_rig_without_extending_the_opening() {
     assert!(earlier.0 < up.0 && earlier.1 < up.1);
     assert_eq!(ready, (sim::Fx::ZERO, sim::Fx::ZERO));
 }
+
+/// A swept blow asks for two adjacent poses. Replaying the same frame with
+/// another position or tuning must see that version of the creature.
+#[test]
+fn strike_boxes_follow_rollback_and_oven_edits() {
+    use sim::breed::world::{Live, PartBox, unspent_boxes};
+    use sim::{Fx, V3};
+
+    let _store = the_store();
+    let live = Live {
+        kind: 26,
+        health: 1,
+        act: 3,
+        ..Live::EMPTY
+    };
+    let pose = |l: &Live, now| {
+        let mut parts = [PartBox {
+            centre: V3::ZERO,
+            axes: [V3::ZERO; 3],
+            half: V3::ZERO,
+            name: "",
+        }; sim::beast::MAX_PARTS];
+        let n = unspent_boxes(l, now, V3::ZERO, &mut parts);
+        parts[..n]
+            .iter()
+            .map(|p| (p.name, p.centre, p.axes, p.half))
+            .collect::<Vec<_>>()
+    };
+    let first = pose(&live, 0);
+    let next = Live { act_a: 1, ..live };
+    let second = pose(&next, 1);
+    assert_eq!(pose(&live, 0), first);
+    assert_eq!(pose(&next, 1), second);
+    let shifted = Live {
+        x: Fx::ONE.raw(),
+        ..live
+    };
+    assert_ne!(pose(&shifted, 0), first);
+    assert_eq!(pose(&live, 0), first);
+
+    let flesh = Knob::Scalar(Scalar::BredFlesh);
+    let original = flesh.raw();
+    flesh.set_raw(1 - original);
+    let changed = pose(&live, 0);
+    flesh.set_raw(original);
+    assert_ne!(changed, first);
+    assert_eq!(pose(&live, 0), first);
+}
