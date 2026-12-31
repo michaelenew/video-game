@@ -56,9 +56,10 @@ fn only_the_full_damage_window_drops_the_frill() {
     };
     let (mut rests, mut deep, mut up, mut guarded_pause) = (0, 0, 0, 0);
     let kit = world::moves_of(FIRST_HUNT).0;
-    // Include the second approach. A retreat can take the animal
-    // away from this fixed mark between the first two exchanges.
-    for _ in 0..6000 {
+    // At close range a slow forward turn once became an endless circle.
+    // A planted turn should lead to a fresh tell long before pursuit expires.
+    let mut circling = 0;
+    for _ in 0..3000 {
         w.players[0].health = 1000;
         w.players[0].pos = at(&w);
         w.advance([Input::default()]);
@@ -66,6 +67,20 @@ fn only_the_full_damage_window_drops_the_frill() {
             continue;
         };
         let l = w.bred.live[s];
+        if l.act == 1
+            && l.brain.rest == 0
+            && l.brain.pursuit.chasing()
+            && sim::math::wide_flat_dist(w.players[0].pos, world::stands(&l)) < Fx::from_int(2)
+        {
+            circling += 1;
+            assert!(
+                circling < 180,
+                "three seconds circling in reach at frame {}",
+                w.frame
+            );
+        } else {
+            circling = 0;
+        }
         let recovering = l.act == 3
             && kit[l.index as usize].is_some_and(|m| i32::from(l.act_a) >= m.startup + m.active);
         if l.act != 3 && l.brain.rest > 0 {
