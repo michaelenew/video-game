@@ -15,9 +15,9 @@
 //! - A mending one stands on a fat green coil, which sinks as its time runs
 //!   out. A hung one has a paper balloon over it and a shadow.
 //!
-//! The target's own box is what a blow meets, and all of it is inside (the
-//! balloon apart, thin-strung, pale and plainly no target). The whole is
-//! turned to the eye, so it reads from any side.
+//! The target's own box is what a blow meets. The bullseye stays there
+//! even when the button plate swings aside. The whole is turned to the
+//! eye, so it reads from any side.
 //!
 //! **All that moves is read from the snapshot**, so a rollback corrects
 //! itself: a blow that counted is `health` short of whole with `slot` still
@@ -69,6 +69,7 @@ struct Kit {
     burning: [Handle<Mesh>; paint::CLICKS],
     on_beat: [Handle<Mesh>; paint::CLICKS],
     wrong: Handle<Mesh>,
+    bullseye: Handle<Mesh>,
     /// By click, then side.
     halves: [[Handle<Mesh>; 2]; paint::CLICKS],
     /// Unit things, each one across and one tall, standing on the origin.
@@ -107,14 +108,21 @@ struct Drawn(usize);
 #[derive(Component)]
 struct Turned;
 
-/// A face, where it is and how big; where it was before the blow that just
-/// counted; and whether it is the next, which swells at a wrong blow.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mount {
+    Waiting,
+    Pinned,
+    Hinged,
+    Bullseye,
+}
+
+/// A face, where it is and how big, and where it was before a counted blow.
 #[derive(Component)]
 struct Board {
     slot: usize,
     from: (Vec3, f32),
     to: (Vec3, f32),
-    next: bool,
+    mount: Mount,
 }
 
 /// What stands on a mending one's coil, and drops and bobs with it.
@@ -390,6 +398,7 @@ fn setup(
         burning,
         on_beat,
         wrong,
+        bullseye: meshes.add(flat(&paint::bullseye())),
         halves,
         post,
         straw,
@@ -583,6 +592,7 @@ fn build(
     left: i16,
     height: f32,
     struck: bool,
+    hinged: bool,
 ) {
     let (w, h) = (t.size[0] as f32 / 100.0, t.size[1] as f32 / 100.0);
     let l = lay(t);
@@ -638,13 +648,29 @@ fn build(
     let next = Vec3::new(0.0, l.mid, l.fore);
     on.spawn((Ride(slot), Transform::default(), Visibility::default()))
         .with_children(|on| {
-            let board = |on: &mut ChildSpawnerCommands, mark, from, to, next| {
+            let board = |on: &mut ChildSpawnerCommands, mark, from, to, next: bool| {
                 if let Some(mesh) = face_mesh(kit, mark) {
+                    let mount = if !next {
+                        Mount::Waiting
+                    } else if hinged {
+                        on.spawn((
+                            Board {
+                                slot,
+                                from: to,
+                                to,
+                                mount: Mount::Bullseye,
+                            },
+                            part(&kit.bullseye, &kit.face, Transform::default()),
+                        ));
+                        Mount::Hinged
+                    } else {
+                        Mount::Pinned
+                    };
                     let b = Board {
                         slot,
                         from,
                         to,
-                        next,
+                        mount,
                     };
                     let (at, d): (Vec3, f32) = if struck { from } else { to };
                     on.spawn((b, part(&mesh, &kit.face, sized(at, Vec3::new(d, d, 1.0)))));
@@ -784,6 +810,16 @@ fn rebuild(
             continue;
         };
         let c = &sim.cur.critters[i];
+        // A neighbour breaking must not change the mount. Check the whole
+        // wave when we build a face, never camera position during a shake.
+        let hinged = !target.wrong()
+            && standing.is_some_and(|s| {
+                s.course.targets.iter().enumerate().all(|(j, other)| {
+                    j == c.role as usize
+                        || other.wave != target.wave
+                        || paint::room_to_swing(target.at, target.size[0], other.at, other.size[0])
+                })
+            });
         let foot = point(c.pos);
         // A blow that counted, still in its gap: it is seen breaking off.
         let struck = c.slot > 0 && c.health < target.blows as i16;
@@ -809,7 +845,7 @@ fn rebuild(
                         if face.broken {
                             burst(&kit, on, i, target);
                         } else {
-                            build(&kit, on, i, target, face.left, foot.y, struck);
+                            build(&kit, on, i, target, face.left, foot.y, struck, hinged);
                         }
                     });
             });
@@ -898,24 +934,37 @@ fn pose(
         let t = since(board.slot).powi(2);
         let at = board.from.0.lerp(board.to.0, t);
         let mut d = board.from.1 + (board.to.1 - board.from.1) * t;
-        // Only the requested face rocks. Keep the waiting row legible.
+        let tilt = lean(board.slot);
+        let lean_back = Quat::from_rotation_x(-tilt);
         let mut roll = 0.0;
-        if board.next {
-            let left = sim::targets::shaking(&sim.cur.critters[board.slot]);
-            if left > 0 {
-                let k = (left as f32 - alpha) / sim::tuning::target_shake() as f32;
-                roll = paint::rock(k);
-                d *= 1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0);
+        let mut offset = Vec3::ZERO;
+        let left = sim::targets::shaking(&sim.cur.critters[board.slot]);
+        if board.mount == Mount::Bullseye && left == 0 {
+            transform.scale = Vec3::ZERO;
+            continue;
+        }
+        if left > 0 {
+            let k = (left as f32 - alpha) / sim::tuning::target_shake() as f32;
+            match board.mount {
+                Mount::Hinged => {
+                    let [side, forward] = paint::swing(k);
+                    offset = lean_back * Vec3::new(side * d, 0.0, forward * d + 0.025);
+                    roll = paint::rock(k) * 0.5;
+                }
+                Mount::Pinned => {
+                    roll = paint::rock(k);
+                    d *= 1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0);
+                }
+                Mount::Waiting | Mount::Bullseye => {}
             }
         }
-        let tilt = lean(board.slot);
         // Out from a barrel by as much as its top leans back into it.
         let out = match target_of(board.slot).map(sort) {
             Some(Sort::Heavy) => d * 0.5 * tilt.sin(),
             _ => 0.0,
         };
-        transform.translation = at + Vec3::Z * out;
-        transform.rotation = Quat::from_rotation_x(-tilt) * Quat::from_rotation_z(roll);
+        transform.translation = at + Vec3::Z * out + offset;
+        transform.rotation = lean_back * Quat::from_rotation_z(roll);
         transform.scale = Vec3::new(d, d, 1.0);
     }
     // How much of a mending one's coil stands, and its bob, from the clock.
