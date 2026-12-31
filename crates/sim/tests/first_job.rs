@@ -135,18 +135,23 @@ fn a_pack_member_can_be_marked_independently() {
     assert!(seen, "the whirl missed");
 }
 
+// Four complete Rend strings before the Blood mage can use her stains.
+const OPENING: i32 = 240;
+const EXCHANGE: i32 = 600;
+
 /// Ten seconds against the same defended animal. Give it enough health to
 /// measure a full exchange, and hold its attacks so every class has equal
 /// opportunity. Turn and close again after lunging through it. Keep recovery,
 /// hitstop, marks, ticks and misses. The live hunt separately tests evasion.
-fn exchange(class: Class, spear: bool) -> i32 {
+fn exchange(class: Class, spear: bool) -> (i32, i32) {
     let (mut w, slot) = quarry(class);
     if spear {
         w.players[0].kit = Carry::NONE;
         w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     }
     w.bred.live[slot].health = 10000;
-    for i in 0..600 {
+    let mut opening = 0;
+    for i in 0..EXCHANGE {
         w.bred.live[slot].stun = 200;
         let to = w.bred.live[slot].pos().sub(w.players[0].pos);
         let yaw = sim::math::atan2_turns(to.z, to.x).raw() as u16;
@@ -164,20 +169,33 @@ fn exchange(class: Class, spear: bool) -> i32 {
             Input::default(),
         ]);
         assert_eq!(w.bred.slot_of(FIRST_HUNT), Some(slot));
+        if i < OPENING {
+            if class == Class::BloodMage {
+                assert!(!w.players[0].on_blood, "already on her own ground at {i}");
+            }
+            opening = 10000 - i32::from(w.bred.live[slot].health);
+        }
     }
     let damage = 10000 - i32::from(w.bred.live[slot].health);
-    println!("{class:?} spear={spear} dealt {damage} over 600 frames");
-    damage
+    println!("{class:?} spear={spear} dealt {opening} in {OPENING} frames, {damage} in {EXCHANGE}");
+    (damage, opening)
 }
 
 #[test]
 fn a_first_job_roughly_doubles_armed_recruit_throughput() {
     let hammer = exchange(Class::Recruit, false);
     let spear = exchange(Class::Recruit, true);
-    assert!(hammer > 0 && spear > 0);
+    assert!(hammer.0 > 0 && spear.0 > 0);
     for class in sim::class::MOVERS {
-        let damage = exchange(class, false);
-        for armed in [hammer, spear] {
+        let (damage, opening) = exchange(class, false);
+        for (armed, start) in [hammer, spear] {
+            // A long finish on her own ground could hide a weak core.
+            if class == Class::BloodMage {
+                assert!(
+                    (start * 16..=start * 25).contains(&(opening * 10)),
+                    "Blood mage before her stains: {opening} vs {start} in {OPENING} frames"
+                );
+            }
             assert!(
                 (armed * 16..=armed * 25).contains(&(damage * 10)),
                 "{class:?}: {damage} vs {armed}"
