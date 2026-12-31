@@ -290,3 +290,15 @@ minute. Watch gate output or `target/gate-tests.log` for the completed
 count and the oldest running programs. Times next to names are elapsed
 seconds per program. The separate advisory phase identifies the budget
 being timed. The gate's exit status still decides whether a run passed.
+
+## Recovering work after an interruption
+
+The runner replaces its pass file atomically on each minute report
+during required tests, and once when they finish. Resume a local run
+with the same selection and `--changed` to reuse eligible completed
+programs. A program still running at the last report runs again.
+The data, environment and executable checks still apply. Both required
+clock programs always run when selected, and a full merge gate never
+uses saved passes. A failed launch, a worker exception or a nonpositive
+worker count must fail the command. Check the final exit status even
+when the last progress report lists no failures.

@@ -5,6 +5,7 @@ cores, the longest first.
     scripts/test-all.py                     # every crate, release
     scripts/test-all.py -p sim -p view      # cargo's own package arguments
     scripts/test-all.py --only combat,feel  # build only these integration tests
+    scripts/test-all.py --jobs 2           # at most two parallel programs
     scripts/test-all.py --slowest 20        # how many slow programs to print
     scripts/test-all.py --not-timed         # omit the three advisory timing tests
     scripts/test-all.py --timed             # only the three advisory tests
@@ -40,8 +41,9 @@ Only failures print individual test output. Times live
 in target/test-times.json, which is what "longest first" is read from.
 Exit status: 0 only if everything built, ran and passed.
 """
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-import hashlib, json, os, re, resource, subprocess, sys, threading, time
+import hashlib, json, os, re, resource, subprocess, sys, tempfile, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # A clock is read in these: a busy machine fails them, so they run alone. The
@@ -150,6 +152,18 @@ def progress(describe):
         monitor.join()
 
 
+def save(path, values):
+    """An interrupted checkpoint must leave the last complete cache readable."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(values, f, indent=0, sort_keys=True)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 def main():
     args, only, slowest, jobs = sys.argv[1:], None, 10, os.cpu_count() or 4
     crowd_too, timed_too, changed = True, True, False
@@ -173,6 +187,12 @@ def main():
             jobs = int(args.pop(0))
         else:
             cargo.append(a)
+    if jobs < 1:
+        print("test-all: --jobs must be positive", file=sys.stderr)
+        return 2
+    if not crowd_too and (not timed_too or only != {"budget"}):
+        print("test-all: --timed requires the advisory budget tests", file=sys.stderr)
+        return 2
     if not any(a in ("-p", "--package", "--workspace") for a in cargo):
         cargo.append("--workspace")
     # Select packages (and their shared features) as before, but only link
@@ -245,8 +265,20 @@ def main():
     count = {"passed": 0, "failed": 0, "ignored": 0}
     took, running = {}, {}
 
+    def checkpoint():
+        # Never turn an abandoned, failed or unstarted program into a pass.
+        for name, _, _ in crowd_programs:
+            passed.pop(name, None)
+            if name in took and name not in failed and name in digests:
+                passed[name] = digests[name]
+        save(passed_file, passed)
+
     def status():
         with lock:
+            try:
+                checkpoint()
+            except OSError as error:
+                print("test-all: could not save progress:", error, file=sys.stderr)
             now = time.monotonic()
             active = ["%s %.0f s" % (name, now - start)
                       for name, start in list(running.items())[:4]]
@@ -260,9 +292,12 @@ def main():
         with lock:
             running[name] = time.monotonic()
         t = time.time()
-        r = subprocess.run([exe] + extra, cwd=home, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, errors="replace",
-                           env=dict(os.environ, CARGO_MANIFEST_DIR=home))
+        try:
+            r = subprocess.run([exe] + extra, cwd=home, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace",
+                               env=dict(os.environ, CARGO_MANIFEST_DIR=home))
+        except OSError as error:
+            r = subprocess.CompletedProcess([exe], 1, str(error))
         dt = time.time() - t
         results = re.findall(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", r.stdout)
         with lock:
@@ -273,7 +308,7 @@ def main():
                 count["failed"] += int(b)
                 count["ignored"] += int(c)
             # A program that died without a result has failed too.
-            if r.returncode != 0 or not results:
+            if r.returncode != 0 or not results or any(int(b) for _, b, _ in results):
                 failed.append(name)
                 print("---- FAILED %s (exit %d) ----\n%s" % (name, r.returncode, r.stdout[-20000:]), flush=True)
 
@@ -282,21 +317,12 @@ def main():
     used0, (busy0, taken0) = tests_used(), machine()
     queue = [q for q in crowd_programs if q[0] not in SERIAL] if crowd_too else []
 
-    def hand():
-        while True:
-            with lock:
-                if not queue:
-                    return
-                q = queue.pop(0)
-            run(q, apart)
-
     if crowd_too:
         with progress(status):
-            hands = [threading.Thread(target=hand) for _ in range(jobs)]
-            for h in hands:
-                h.start()
-            for h in hands:
-                h.join()
+            # Consume every result so an unexpected worker exception fails
+            # the command instead of silently losing the rest of its queue.
+            with ThreadPoolExecutor(max_workers=jobs) as pool:
+                list(pool.map(lambda q: run(q, apart), queue))
             for q in crowd_programs:
                 if q[0] in SERIAL:
                     run(q, [*apart, "--test-threads=1"])
@@ -304,12 +330,7 @@ def main():
     used, (busy, taken) = tests_used() - used0, machine()
     if crowd_too:
         times.update(took)
-        for q in crowd_programs:
-            passed.pop(q[0], None)
-            if q[0] not in failed and q[0] in digests:
-                passed[q[0]] = digests[q[0]]
-        with open(passed_file, "w") as f:
-            json.dump(passed, f, indent=0, sort_keys=True)
+        checkpoint()
     t2 = time.time()
     for q in programs:
         if timed_too and q[0].endswith(" budget"):
@@ -318,8 +339,8 @@ def main():
     alone = time.time() - t2
 
     os.makedirs(os.path.dirname(kept), exist_ok=True)
-    with open(kept, "w") as f:
-        json.dump(times, f, indent=0, sort_keys=True)
+    if crowd_too:
+        save(kept, times)
     print("slowest programs:")
     for name in sorted(took, key=lambda n: -took[n])[:slowest]:
         print("  %6.1f s  %s" % (took[name], name))

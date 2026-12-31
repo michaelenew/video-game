@@ -1,9 +1,11 @@
 """Exercise the real test runner on a tiny offline workspace. No game build."""
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
 
 def exercise(root, scripts):
     def write(name, data):
@@ -35,9 +37,26 @@ def exercise(root, scripts):
     write("view/tests/swarm.rs", "#[test] fn swarm() {}")
     write("sim/examples/unused.rs", 'compile_error!("release example"); fn main() {}')
     write("sim/tests/unrelated.rs", 'compile_error!("unrelated test");')
+    check("--jobs", "0", expected="--jobs must be positive", fail=True)
+    check("--timed", "--not-timed", expected="requires", fail=True)
     check("--workspace", "--timed", expected="3 passed, 0 failed")
     check("--workspace", "--exclude", "view", "--timed", expected="2 passed, 0 failed")
     check("--workspace", "--only", "lip", expected="1 passed, 0 failed")
+    # A build can succeed and still leave a worker unable to launch a
+    # program. Only change the mode so its content digest stays identical.
+    cached = root / "target/test-passed.json"
+    def lip_path():
+        return next(path for path in (root / "target/release").rglob("lip-*")
+                    if path.is_file() and path.suffix == "" and os.access(path, os.X_OK))
+
+    lip = lip_path()
+    mode = lip.stat().st_mode
+    lip.chmod(0o600)
+    check("--workspace", "--only", "lip", expected="failed: sim lip", fail=True)
+    if "sim lip" in json.loads(cached.read_text()):
+        raise AssertionError("launch failure cached as a pass")
+    lip.chmod(mode)
+    check("--workspace", "--only", "lip", "--changed", expected="1 passed, 0 failed")
     check("--workspace", "--only", "missing", fail=True)
     check("--workspace", "--tests", "--not-timed", expected="unrelated test", fail=True)
     write("sim/tests/unrelated.rs", "#[test] fn check() {}")

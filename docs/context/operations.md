@@ -24,6 +24,8 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 
    The gate forwards the [runner](../../scripts/test-all.py)'s minute
    reports. Check `target/gate-tests.log` before starting a second build.
+   If interrupted, rerun with `--changed` to reuse eligible completed
+   programs from the last [checkpoint](../world/budgets/build.md#recovering-work-after-an-interruption).
    The runner saves two required programs for
    after the parallel workers finish. `sim budget` includes the per-frame
    limit at crowded homes. `view swarm` includes the all-awake drawing
