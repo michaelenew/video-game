@@ -48,7 +48,7 @@ fn crest(class: Class) -> (World, Tape, regions::Ledger) {
 // warning. Use the class's readily repeatable attack, not a dev ability.
 fn rush(w: &World, slot: usize, tick: u32) -> Input {
     let p = w.players[0];
-    let at = w.bred.live[slot].pos();
+    let at = world::stands(&w.bred.live[slot]);
     let d = at.sub(p.pos);
     let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
     let pitch = sim::aim::look_onto(p.pos, aim, p.aloft, p.clear, at);
@@ -71,7 +71,7 @@ fn rush(w: &World, slot: usize, tick: u32) -> Input {
 // the hunt ground. A caster should still have to read an approaching rush.
 fn kite(w: &World, slot: usize, tick: u32) -> Input {
     let p = w.players[0];
-    let at = w.bred.live[slot].pos();
+    let at = world::stands(&w.bred.live[slot]);
     let d = at.sub(p.pos);
     let aim = sim::math::atan2_turns(d.z, d.x).raw() as u16;
     let pitch = sim::aim::look_onto(p.pos, aim, p.aloft, p.clear, at);
@@ -131,7 +131,7 @@ fn trial(class: Class, mode: &str, seed: u32, trace: bool, save: Option<&String>
         // Distance to the root flags frames worth inspecting. A pass
         // through the legs or a dodge is different from standing inside
         // the ribs. Check the actual bones and action there.
-        let gap = after.pos().sub(w.players[0].pos).flat_len();
+        let gap = world::stands(&after).sub(w.players[0].pos).flat_len();
         if after.alive() && gap < closest.0 {
             closest = (gap, w.frame);
         }

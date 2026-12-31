@@ -3120,6 +3120,8 @@ impl Look {
     /// The first look of a game opened with these settings.
     fn opening(opts: &platform::Options) -> Look {
         let underfall = opts.flag("--underfall") || novice::wanted(opts) || tended::wanted(opts);
+        let harrow = (opts.flag("--harrowgate") || opts.value("--camp-save").is_some())
+            && opts.value("--replay").is_none();
         // The quarry lies toward +z of whoever hunts it.
         let ahead = match () {
             // Down the line, at what tows them.
@@ -3132,6 +3134,7 @@ impl Look {
                 ahead.z.atan2(ahead.x)
             }
             _ if opts.flag("--quarry") || opts.flag("--ambush") => std::f32::consts::FRAC_PI_2,
+            _ if harrow => camp::guidance::road_yaw(false),
             _ if underfall => UNDERFALL_YAW,
             _ => 0.0,
         };
@@ -3142,7 +3145,7 @@ impl Look {
             // eye has ridden out far enough to show your own fighter -- see
             // `Zones::start_pitch`. **`--underfall` starts looking out** over
             // the basin instead ([`UNDERFALL_PITCH`]).
-            pitch: env_f32("SHOT_PITCH").unwrap_or(if underfall {
+            pitch: env_f32("SHOT_PITCH").unwrap_or(if underfall || harrow {
                 UNDERFALL_PITCH
             } else {
                 view::camera::Zones::tuned().start_pitch()
@@ -9739,9 +9742,16 @@ fn tick_sim(
                 sim.camp = None;
                 sim.camp_note = None;
             }
-            if let Some(why) = sim::breed::world::downed_by(&sim.prev, &sim.cur, sim.local_player())
-            {
+            let downed = sim::breed::world::downed_by(&sim.prev, &sim.cur, sim.local_player());
+            let retry = downed.is_some() && sim.cur.harrow_hunt_laid();
+            if asked == sim::input::Travel::RESTART {
+                sim.hunt_note = None;
+            } else if let Some(why) = downed {
                 sim.hunt_note = Some((why.into(), frame + 60 * 12));
+                if retry && sim.playing.is_none() {
+                    look.yaw = camp::guidance::road_yaw(true);
+                    look.pitch = UNDERFALL_PITCH;
+                }
             }
             scape.observe(&sim.prev, &sim.cur);
             tutorial::observe(&mut coach, &sim.prev, &sim.cur, sim.local_player());
@@ -9749,8 +9759,9 @@ fn tick_sim(
             let me = sim.local_player();
             keeping.record(&sim.prev, &pair, &sim.cur, me);
             // The ability's word is not a trip.
-            if asked != sim::input::Travel::NONE && asked != sim::input::Travel::ABILITY {
-                // A new fight: nothing to interpolate from. (Player two sits
+            if retry || (asked != sim::input::Travel::NONE && asked != sim::input::Travel::ABILITY)
+            {
+                // A fresh arrival or a fall back to camp: nothing to interpolate from. (Player two sits
                 // a hunt out unless a person has their keys -- the
                 // simulation's doing now, from `World::seats`.)
                 sim.prev = sim.cur.clone();
@@ -11205,6 +11216,9 @@ mod tests {
         assert!(!super::front::lands(&opts));
         let start = super::practice_at_camp(&opts).unwrap();
         let w = start.world();
+        let look = super::Look::opening(&opts);
+        assert_eq!(look.yaw, super::camp::guidance::road_yaw(false));
+        assert_eq!(look.pitch, super::UNDERFALL_PITCH);
         assert!(w.harrow_hunt_laid());
         assert!(w.standing_course().is_none());
         assert_eq!(w.players[0].class, sim::Class::ShadowReaver);

@@ -174,7 +174,7 @@ thresholds until the lesson ends so the player can see the high targets.
 
 ## The first hunt
 
-- Harrowgate uses [world markers and nearby prompts](#finding-training-and-returning-proof). Keep the [place label](../../crates/game/src/valley.rs) empty here. The existing `downed_by` hint explains a defeat. Discoverability still needs a fresh player check.
+- Harrowgate uses [world markers and nearby prompts](#finding-training-and-returning-proof). Keep the [place label](../../crates/game/src/valley.rs) empty here. A new graduate, loaded camp and `--harrowgate` practice open toward the training captain. After falling to the quarry, the road back past the watcher should be in view as soon as the hunter stands up. Recorded looks remain authoritative. The existing `downed_by` hint explains a defeat. Discoverability still needs a fresh player check.
 
 - Outline (2026-12-27; the owner said "Hunt looks right"): `docs/world/first-hour/first-hunt/outline.md`, a meadow past the west saddle, about three minutes. The quarry feeds over the saddle beyond Harrowgate. The creature remains generated seed 33:5 (see [creatures](creatures.md), [streams](streams.md)); the valley meadow route in the outline is not the active site.
 - The earlier [creature branch](creatures/first-hunt.md) and menace gene studies explain the body. Its earlier site is superseded.

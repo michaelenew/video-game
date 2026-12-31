@@ -3,18 +3,33 @@
 use bevy::{pbr::NotShadowCaster, prelude::*};
 use sim::{World, breed::world::FirstHunt as Hunt};
 
+const BOARD_OFFSET_CM: i32 = 120;
+
 pub(super) fn teacher(w: &World) -> Vec3 {
     let t = sim::harrow::TEACHER;
     let mut p = sim::V3::new(
         // Stand beside the board, off the runner's approach through
         // the centre of the teacher's two-metre interaction area.
-        sim::arena::cm(t.x - 120),
+        sim::arena::cm(t.x - BOARD_OFFSET_CM),
         sim::Fx::from_int(12),
         sim::arena::cm(t.z),
     )
     .sub(w.map_origin());
     p.y = w.terrain().ground_under(p);
     crate::fx3(p)
+}
+
+/// A loaded camp and direct practice should frame the same training
+/// ground as the first visit. A defeated hunter already knows the captain.
+/// Give them the road back to the hunt instead, through the lookout.
+pub(crate) fn road_yaw(retry: bool) -> f32 {
+    let road = sim::harrow::ARRIVAL;
+    let (target, offset) = if retry {
+        (sim::harrow::proof::WATCH, 0)
+    } else {
+        (sim::harrow::TEACHER, BOARD_OFFSET_CM)
+    };
+    ((target.z - road.z) as f32).atan2((target.x - offset - road.x) as f32)
 }
 
 /// A live graduate first sees the training ground, whichever way they
@@ -317,6 +332,11 @@ mod tests {
             .xz()
             .normalize();
         assert!(Vec2::from_angle(yaw).dot(to) > 0.999);
+        assert!((road_yaw(false) - yaw).abs() < 0.001);
+        let back = (crate::fx3(w.harrow_witness()) - crate::fx3(w.players[0].pos))
+            .xz()
+            .normalize();
+        assert!(Vec2::from_angle(road_yaw(true)).dot(back) > 0.999);
         assert_eq!(graduation_yaw(under, &w, true), None);
         assert_eq!(graduation_yaw(w.arena, &w, false), None);
     }
