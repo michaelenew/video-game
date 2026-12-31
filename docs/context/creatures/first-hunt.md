@@ -126,17 +126,18 @@ the attack lanes of its dressed body. The bare plan classified both the
 tail and the front slam as side attacks. At the nose look for a bite,
 then a slam if you linger. Staying at the hindquarters after a pass
 invites the club. The hoof turns toward its last glimpse, and the
-animal has to turn before it can stamp across its body. After a sweep or
-stamp it turns back to face a hunter who stays behind the leg. A stationary
-Elementalist had been able to bait repeated sweeps from there. At range look
-for spines between charges. Check both sides in the [position
+animal has to turn before it can stamp across its body. A hunter behind
+the leg once baited repeated sweeps from there. At range look for spines
+between charges. Check both sides in the [position
 test](../../../crates/sim/tests/first_hunt.rs).
 
-When a hunter crowds the ribs, use the weight of the front legs. Teeth
-and club both miss at that distance. Plant to turn, then bring a hoof
-down or rear after the stamp. A walking turn once left a stationary
-hunter circling inside the attack lanes for over 2,000 frames. The
-raised plates also catch melee while it commits. Keep chip and marks.
+At the ribs it uses its last delayed glimpse. Projecting a lunge through
+its chest once left it reversing turns for 230 frames against a rushing
+Champion. After a stamp it plants and turns to rear at the shoulder,
+kicks back at the hip, or sweeps further out. The kick locks its aim as
+it shifts onto its front feet. Only moving shins and hooves can hit after
+the 23-frame warning. Step toward the head and use the 34-frame recovery.
+The raised plates also catch melee while it commits. Keep chip and marks.
 A hit that breaks its stance or lands while the frill is down avoids
 the block pause and lets a Champion confirm the hit.
 

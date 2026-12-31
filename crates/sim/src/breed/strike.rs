@@ -667,7 +667,14 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 swing_foot(&mut s, i, side, fx(-7, 10), fx(2, 5));
             }
             s.pitch = fx(-1, 20);
-            strikers = [limb_prefix(i), "", "", ""];
+            // The hunter at its hip can already be touching the
+            // thigh while it shifts its weight to kick.
+            strikers = if super::homes::is_first_quarry(g) {
+                let [l, r] = build::LIMB_NAMES[i];
+                [l[1], l[2], r[1], r[2]]
+            } else {
+                [limb_prefix(i), "", "", ""]
+            };
             delivery = Delivery::Swept;
         }
         Pounce => {
@@ -2176,7 +2183,15 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
         }
         Beat::Strike => {
             let t = Fx::ratio(frame - spec.startup + 1, spec.active.max(1));
-            let mut d = Drive::lerp(&m.cocked, &m.struck, ease_in(t));
+            // Weight already on the front pair, the plated animal
+            // kicks from release. Its shins must be moving even
+            // on the first dangerous frame beside a crowded hip.
+            let swing = if m.kind == MoveKind::BackKick && super::homes::is_first_quarry(g) {
+                t.add(ease_in(t)).mul(fx(1, 2))
+            } else {
+                ease_in(t)
+            };
+            let mut d = Drive::lerp(&m.cocked, &m.struck, swing);
             d.lift = d.lift.add(m.arc.mul(sin_turns(t.mul(fx(1, 2)))));
             d
         }

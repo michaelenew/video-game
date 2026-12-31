@@ -921,12 +921,28 @@ impl Brain {
             return self.commit(me, k, rel, bearing, now);
         }
         if super::homes::is_first_quarry(&me.genome) {
-            // Under the frill, a bite goes over the shoulder and the
-            // club sweeps well behind the hunter. Plant, turn and use
-            // the weight of the front legs. The hunter can move behind
-            // this turn, jump the shock or punish the longer commitment.
-            if rel.flat_len() < len.mul(fx(9, 20)) {
+            // A lunge at the ribs stops against the animal. Projecting
+            // it straight through to the other flank made the animal
+            // reverse its turn every few steps. Use the same delayed
+            // glimpse without the lead while they are this close.
+            let crowd = len.mul(fx(9, 20));
+            let seen = self.reacted(now).map(|g| me.to_own(g.at));
+            if let Some(rel) = seen.filter(|p| p.flat_len() < crowd) {
+                let bearing = atan2_turns(rel.z, rel.x);
                 let last = self.last.and_then(|k| me.kit[k]).map(|(s, _)| s.kind);
+                // Having beaten the forefoot, a hunter crowding the
+                // flank is beside the hind feet. Kick out with them,
+                // or bring the club round if they stepped past the hip.
+                if last == Some(MoveKind::Stomp) && bearing.abs() >= fx(1, 5) {
+                    let kind = if rel.flat_len() <= len.mul(fx(1, 3)) {
+                        MoveKind::BackKick
+                    } else {
+                        MoveKind::TailSweep
+                    };
+                    if let Some(k) = me.kind_at(kind) {
+                        return self.commit(me, k, rel, bearing, now);
+                    }
+                }
                 let stamp = last != Some(MoveKind::Stomp) && self.can_stamp(rel, bearing);
                 if !stamp && bearing.abs() > MOST_TURN {
                     return Choice::Go {
@@ -1518,6 +1534,11 @@ impl Brain {
                 if spec.kind == MoveKind::Stomp && super::homes::is_first_quarry(&me.genome) =>
             {
                 self.hoof_turn(bearing)
+            }
+            // The folded knees start forward under the ribs, but
+            // the hind feet swing toward the tail.
+            _ if spec.kind == MoveKind::BackKick && super::homes::is_first_quarry(&me.genome) => {
+                wrap_half(bearing.sub(fx(1, 2)))
             }
             Lane::Rear => wrap_half(bearing.sub(fx(1, 2))),
             Lane::Front | Lane::Above => bearing,

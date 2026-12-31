@@ -1346,6 +1346,11 @@ fn its_answer_depends_on_where_the_hunter_stands() {
         assert_eq!(challenge(10, side * 19, None), Some(Stomp));
         assert_eq!(challenge(13, side * 3, None), Some(Stomp));
         assert_eq!(challenge(13, side * 3, Some(Stomp)), Some(RearSlam));
+        assert_eq!(
+            challenge(-11, side * 5, Some(Stomp)),
+            Some(MoveKind::BackKick)
+        );
+        assert_eq!(challenge(-19, side * 5, Some(Stomp)), Some(TailSweep));
         assert_eq!(challenge(32, side * 3, None), Some(Bite));
         assert_eq!(challenge(32, side * 3, Some(Bite)), Some(RearSlam));
         assert_eq!(challenge(44, side * 3, None), Some(RearSlam));
@@ -1355,6 +1360,55 @@ fn its_answer_depends_on_where_the_hunter_stands() {
         // a turn, which must precede any further strike from this pose.
         assert_eq!(challenge(-28, side * 5, Some(TailSweep)), None);
         assert_eq!(challenge(10, side * 19, Some(Stomp)), None);
+    }
+}
+
+/// A slash into the ribs stops there. Its velocity would carry a
+/// straight-line prediction right through the animal to the other side.
+/// A later sidestep is too recent to see and still beats the kick.
+#[test]
+fn after_a_stamp_it_kicks_toward_the_last_seen_flank() {
+    use sim::breed::{
+        brain::{Brain, Choice},
+        strike,
+    };
+    let a = Actor::new(world::genome_of(FIRST_HUNT), V3::ZERO, Fx::ZERO);
+    for side in [-1, 1] {
+        let mut brain = Brain::new(&a, 42).lean();
+        let mut l = brain.keep(0, V3::ZERO);
+        l.last = a.kind_at(MoveKind::Stomp).unwrap() as u8;
+        brain.resume(&l, 0, V3::ZERO, None);
+        let target = V3::new(Fx::ZERO, Fx::ZERO, Fx::ratio(side * 11, 10));
+        let escaped = target.add(V3::new(Fx::ratio(3, 2), Fx::ZERO, Fx::ZERO));
+        let lag = i32::from(tuning::HUMAN_REACTION_FRAMES);
+        brain.glance(0, target, V3::new(Fx::ZERO, Fx::ZERO, Fx::ratio(-side, 5)));
+        brain.glance(lag - 1, escaped, V3::ZERO);
+        assert!(!matches!(brain.think(&a, lag - 1), Choice::Strike { .. }));
+        let Choice::Strike {
+            index,
+            bearing,
+            distance,
+        } = brain.think(&a, lag)
+        else {
+            panic!("left turning against the ribs");
+        };
+        let (spec, motion) = a.kit[index].unwrap();
+        assert_eq!(spec.kind, MoveKind::BackKick);
+        assert_eq!(
+            bearing.raw().signum(),
+            -side,
+            "turn the hind feet toward the attack"
+        );
+        let aimed = strike::aimed(&motion, bearing, distance);
+        let reaches = |point| {
+            (spec.startup..spec.startup + spec.active).any(|frame| {
+                strike::hit_at(&a.genome, &a.posture, &aimed, &spec, frame)
+                    .iter()
+                    .any(|s| world::reaches(s, point, tuning::body_height(), tuning::body_radius()))
+            })
+        };
+        assert!(reaches(target));
+        assert!(!reaches(escaped));
     }
 }
 
@@ -1369,7 +1423,8 @@ fn a_hunter_under_its_ribs_cannot_make_it_orbit() {
         let mut l = brain.keep(0, V3::ZERO);
         l.last = a.kind_at(MoveKind::Stomp).unwrap() as u8;
         brain.resume(&l, 0, V3::ZERO, None);
-        let target = V3::new(Fx::ratio(-11, 10), Fx::ZERO, Fx::ratio(side, 2));
+        // Beside the shoulder, out of reach of the kicking feet.
+        let target = V3::new(Fx::ratio(7, 10), Fx::ZERO, Fx::ratio(side * 13, 10));
         let mut answer = None;
         for i in 0..180 {
             brain.glance(i, target, V3::ZERO);

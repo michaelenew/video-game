@@ -334,6 +334,10 @@ fn a_back_kick_drives_the_feet_rearward_over_a_planted_front_pair() {
     let mut parts = [BLANK; MAX_PARTS];
     let mut start = None;
     let mut landed = false;
+    let mut previous = [V3::ZERO; 4];
+    let legs = ["hind.l.lower", "hind.l.foot", "hind.r.lower", "hind.r.foot"];
+    assert!(m.startup >= i32::from(sim::tuning::HUMAN_REACTION_FRAMES));
+    assert!(m.active >= 2);
     for f in m.startup - 1..m.startup + m.active {
         let l = sample(f);
         let n = world::boxes(&l, f, V3::ZERO, &mut parts);
@@ -345,9 +349,18 @@ fn a_back_kick_drives_the_feet_rearward_over_a_planted_front_pair() {
             sim::math::wide_len(front.sub(planted)) < Fx::ratio(1, 10),
             "support slid at {f}"
         );
-        let Some(active) = contact::strikers(&l) else {
+        let now = legs.map(hoof);
+        let was = std::mem::replace(&mut previous, now);
+        let active = contact::strikers(&l);
+        if f < m.startup {
+            assert!(active.is_none(), "early kick at {f}");
             continue;
-        };
+        }
+        let active = active.unwrap();
+        assert_eq!(active, legs, "a thigh must not strike");
+        for ((name, part), prev) in legs.into_iter().zip(now).zip(was) {
+            assert!(prev.x.sub(part.x) > Fx::ratio(1, 10), "held {name} at {f}");
+        }
         // Start behind the haunch, clear of the gathered hind feet.
         let t = target(V3::new(Fx::ratio(-17, 10), Fx::ZERO, tucked.z));
         let touches = contact::limb(&l, f, V3::ZERO, &active, t, (&sample(f - 1), t)).is_some();
