@@ -304,7 +304,8 @@ fn the_top_of_the_wall_is_nobodys() {
 fn every_landing_is_walked_away_from() {
     // A way round the outside of the yard and the camp, clear of both.
     let round: [P; 8] = [
-        (-72.0, -20.0),
+        // Follow the open strip between the wall and the packers’ largest tent.
+        (-72.0, -29.0),
         (-72.0, 30.0),
         (-33.0, 30.0),
         (40.0, 30.0),
