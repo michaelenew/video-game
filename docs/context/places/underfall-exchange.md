@@ -13,12 +13,29 @@ Choose the ford hunter (4), spitter (17), den guard (7), armoured swimmer
 (22) or far shore hunter (23). Compare the same frame and world checksum
 at the first warning. Each attempt keeps moving forward for a human reaction.
 Use `rush` to close and keep stabbing, `step` to circle right through the
-danger, `roll` to dodge late, or `back` to try retreating for four seconds.
+danger, `once` to sidestep only the opener and then keep stabbing, `roll` to
+dodge late, or `back` to try retreating for four seconds.
 For kind 7, `clear` fights the spitter first and approaches the guard again.
 
 The script reads the simulated attack and aims at the moving body. Check
 the tape in motion for what the player can actually see. The spitter can
 attack from behind while the guard has the player's attention.
+
+## A second decision at the ford, 2026-12-31
+
+**BUILT**. Slip the rush, punish the recovery, then watch the raised foot.
+In `3f01c8515` a Recruit could step once and finish with ten thrusts for
+no damage. The first stomp lost its windup and waited out the rest of
+the cancelled move. The next landed on the far side of the body.
+
+The [brain](../../../crates/sim/src/breed/brain.rs) aims a side stomp with
+the off-centre hoof toward a remembered position. It can turn at most an
+eighth of a circle and chooses before the warning. On the Underfall floor
+an [interrupted stomp](../../../crates/sim/src/breed/world.rs) still wins
+the flinch. Spend the cancelled recovery as protection against another
+flinch while the animal makes a fresh choice. The [ford test](../../../crates/sim/tests/bred_world.rs)
+checks the full new warning under pressure and compares standing with
+jumping on the same tell.
 
 ## Crossing review, 2026-12-31
 

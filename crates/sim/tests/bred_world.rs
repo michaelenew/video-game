@@ -1023,6 +1023,74 @@ fn a_hit_flinches_a_creature_and_loses_it_the_windup_it_was_in() {
     assert!(b.bred.live[slot].stun as i32 <= tuning::bred_flinch_max());
 }
 
+/// At the ford a hunter can stop the raised hoof, then either stay at the
+/// ribs and keep stabbing or leave the ground on the next warning.
+#[test]
+fn the_ford_hunter_plants_again_after_an_interrupted_stomp() {
+    use sim::breed::{actor, build::MoveKind};
+    const FORD: usize = 4;
+    let mut w = World::bred_hunt([Class::Recruit, Class::Champion], FORD, 2).seated(1);
+    let idle = [Input::default(); 2];
+    w.advance(idle);
+    let slot = w.bred.slot_of(FORD).unwrap();
+    let l = w.bred.live[slot];
+    // Half a metre behind the middle, beside the raised leg.
+    let at = l.pos().add(actor::spin(
+        V3::new(Fx::ratio(-1, 2), Fx::ZERO, Fx::ratio(-8, 5)),
+        l.facing(),
+    ));
+    w.players[0].pos.x = at.x;
+    w.players[0].pos.z = at.z;
+    w.bred.hurt(slot, 1);
+    while w.bred.live[slot].act != 3 || w.bred.live[slot].act_a < 10 {
+        assert!(w.frame < 60, "no stomp");
+        w.advance(idle);
+    }
+    let first = w.bred.live[slot];
+    let spec = world::moves_of(FORD).0[usize::from(first.index)].unwrap();
+    assert_eq!(spec.kind, MoveKind::Stomp);
+    let hit = world::health_of(FORD) / 10;
+    w.bred.hurt(slot, hit);
+    let stun = w.bred.live[slot].stun;
+    assert!(stun > 0);
+    let start = w.frame;
+    for _ in 0..stun {
+        w.advance(idle);
+        assert_ne!(w.bred.live[slot].act, 3);
+    }
+    while w.bred.live[slot].act != 3 {
+        assert!(
+            w.frame - start < u32::from(first.brain.rest),
+            "still paying for the cancelled stomp"
+        );
+        w.advance(idle);
+    }
+    let mut jump = w.clone();
+    let hp = w.players[0].health;
+    // Jump late enough to still be in the air when the shock reaches the bank.
+    assert!(spec.startup - 5 >= i32::from(sim::tuning::HUMAN_REACTION_FRAMES));
+    for t in 1..spec.startup + spec.active {
+        let l = w.bred.live[slot];
+        assert_eq!((l.act, l.index, i32::from(l.act_a)), (3, first.index, t));
+        if t < spec.startup {
+            assert_eq!(w.players[0].health, hp, "hit during the new warning");
+        }
+        if t == 10 {
+            w.bred.hurt(slot, hit);
+            jump.bred.hurt(slot, hit);
+        }
+        w.advance(idle);
+        let bits = if t == spec.startup - 5 {
+            Input::SPACE
+        } else {
+            0
+        };
+        jump.advance([Input::looking_at(bits, 0, 0), Input::default()]);
+    }
+    assert!(w.players[0].health < hp, "stamped the wrong flank");
+    assert_eq!(jump.players[0].health, hp, "jump did not clear the stomp");
+}
+
 #[test]
 fn a_blow_in_the_active_frames_does_not_flinch_it() {
     let mut w = World::bred_hunt([Class::Champion; 2], HUNTER, 6);

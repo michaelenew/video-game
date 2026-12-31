@@ -117,6 +117,7 @@ impl Run {
         let mut aim = self.tape.frames.last().unwrap()[0].aim;
         let mut next_click = 0;
         let mut blows = 0;
+        let mut opening = true;
         let reach = Fx::ratio(5, 2).add(world::size_of(k).0.mul(Fx::ratio(3, 20)));
         println!(
             "{mode} vs kind {k}, frame {start}, {hp} HP, world {:016x}",
@@ -141,6 +142,7 @@ impl Run {
                 let s = world::moves_of(k).0[usize::from(l.index)].unwrap();
                 let t = i32::from(l.act_a);
                 if t == 1 {
+                    opening = tick == 0;
                     println!(
                         "+{tick} {:?} at {gap:?} m, {}/{}/{}",
                         s.kind, s.startup, s.active, s.recovery
@@ -156,6 +158,8 @@ impl Run {
                 bits = match (mode, danger, p.action) {
                     ("back", _, _) => Input::S,
                     (_, _, Action::Dodge { .. }) | ("step", Some(_), _) => Input::D,
+                    // Evade the opening, then stay close and keep thrusting.
+                    ("once", Some(_), _) if opening => Input::D,
                     ("roll", Some(left), Action::Free) if left <= 8 => Input::D | Input::SHIFT,
                     ("roll", Some(left), _) => {
                         if left > 8 && gap > Fx::from_int(5) {
@@ -211,10 +215,10 @@ impl Run {
 fn main() {
     let mut args = std::env::args().skip(1);
     let k: usize = args.next().expect("kind").parse().expect("kind number");
-    let mode = args.next().expect("rush, step, roll, back or clear");
+    let mode = args.next().expect("rush, step, once, roll, back or clear");
     assert!(matches!(
         mode.as_str(),
-        "rush" | "step" | "roll" | "back" | "clear"
+        "rush" | "step" | "once" | "roll" | "back" | "clear"
     ));
     let mut r = Run::armed();
     if mode == "clear" {

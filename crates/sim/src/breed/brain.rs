@@ -1539,11 +1539,9 @@ impl Brain {
         };
         // Aimed with the part that hits: a rear move turns its rear to it.
         let aim = match lane {
-            Lane::Side
-                if spec.kind == MoveKind::Stomp && super::homes::is_first_quarry(&me.genome) =>
-            {
-                self.hoof_turn(bearing)
-            }
+            // A side lane covers both flanks, but only one foot lifts.
+            // Commit it toward the remembered target before the tell.
+            Lane::Side if spec.kind == MoveKind::Stomp => self.hoof_turn(bearing),
             // The folded knees start forward under the ribs, but
             // the hind feet swing toward the tail.
             _ if spec.kind == MoveKind::BackKick && super::homes::is_first_quarry(&me.genome) => {

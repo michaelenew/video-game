@@ -2759,8 +2759,10 @@ impl Pool {
         if share.raw() < tuning::bred_flinch_least().raw() {
             return;
         }
+        let kind = usize::from(l.kind);
+        let mut answer = kind == homes::FIRST_HUNT;
         if l.act == 3 {
-            let spec = with_kind(l.kind as usize, |k| {
+            let spec = with_kind(kind, |k| {
                 k.actor
                     .kit
                     .get(l.index as usize)
@@ -2768,10 +2770,12 @@ impl Pool {
                     .flatten()
                     .map(|(s, _)| s)
             });
-            if let Some(spec) = spec
-                && strike::beat(&spec, l.act_a as i32) != Beat::Windup
-            {
-                return;
+            if let Some(spec) = spec {
+                if strike::beat(&spec, l.act_a as i32) != Beat::Windup {
+                    return;
+                }
+                // The heavy forefoot can plant again after a flinch.
+                answer |= kind < KINDS && spec.kind == build::MoveKind::Stomp && !up(l);
             }
         }
         let frames = tuning::bred_flinch_base()
@@ -2781,7 +2785,7 @@ impl Pool {
         l.stun = frames
             .clamp(0, tuning::bred_flinch_max())
             .clamp(0, u8::MAX as i32) as u8;
-        if l.stun > 0 && l.act == 3 && l.kind as usize == homes::FIRST_HUNT {
+        if l.stun > 0 && l.act == 3 && answer {
             // Interrupting a windup wins the flinch. Keeping the discarded
             // attack's recovery as well let repeated light swings interrupt
             // every fresh tell. Spend those frames as grace instead. The
