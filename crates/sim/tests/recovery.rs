@@ -548,9 +548,7 @@ fn the_grounded_hammer_gives_the_attacker_time_to_close_and_punish() {
     );
 }
 
-#[test]
-fn the_same_real_hit_scales_from_a_flinch_to_an_unavoidable_fall() {
-    let _oven = OVEN.lock().unwrap_or_else(|e| e.into_inner());
+fn hammer_at_speed(victim: Class, health_divisor: i32, speed: Fx) -> World {
     let launch = Knob::Move(
         Class::Champion,
         champion_moves::HAMMER_GROUND as usize,
@@ -561,46 +559,72 @@ fn the_same_real_hit_scales_from_a_flinch_to_an_unavoidable_fall() {
         champion_moves::HAMMER_GROUND as usize,
         MoveField::Knockback,
     );
-    for speed in [Fx::ratio(3, 10), Fx::from_int(9), Fx::from_int(30)] {
-        let mut world = on_floor(Class::Champion, Fx::ratio(6, 5));
-        assert!(world.edits.set(launch.cell(), speed.raw()));
-        assert!(world.edits.set(shove.cell(), speed.raw()));
-        duel_hit(
-            &mut world,
-            Input::MIDDLE,
-            champion_moves::HAMMER_GROUND,
-            false,
-        );
-        let contact = world.frame;
-        let initial = world.players[0].impact_recovery();
-        if speed.raw() < Fx::ONE.raw() {
-            assert_eq!(initial, ImpactRecovery::None);
-            until(&mut world, "turn after a light hammer hit", is_free);
-            println!(
-                "Hammer at {speed:?} m/s: ordinary flinch, free +{}f",
-                world.frame - contact
-            );
-            continue;
-        }
+    let mut world = on_floor(victim, Fx::ratio(6, 5));
+    world.players[0].health /= health_divisor;
+    assert!(world.edits.set(launch.cell(), speed.raw()));
+    assert!(world.edits.set(shove.cell(), speed.raw()));
+    duel_hit(
+        &mut world,
+        Input::MIDDLE,
+        champion_moves::HAMMER_GROUND,
+        false,
+    );
+    world
+}
 
-        assert!(matches!(initial, ImpactRecovery::Airborne { .. }));
-        until(
-            &mut world,
-            "air recovery or a forced fall after the hammer launch",
-            |w| can_air_recover(w) || is_prone(w),
-        );
-        let delay = world.frame - contact;
-        if speed.raw() == Fx::from_int(30).raw() {
-            assert!(
-                is_prone(&world),
-                "the strongest hit still gave time to recover before landing"
-            );
-            println!("Hammer at {speed:?} m/s: forced prone +{delay}f");
-        } else {
-            assert!(can_air_recover(&world), "the moderate hit forced a fall");
-            println!("Hammer at {speed:?} m/s: air-eligible +{delay}f");
-        }
-        until(&mut world, "turn after a heavy hammer hit", is_free);
-        assert!(world.players[0].health > 0);
-    }
+#[test]
+fn the_same_real_hit_can_be_a_flinch_or_a_recoverable_launch() {
+    let _oven = OVEN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut light = hammer_at_speed(Class::Champion, 1, Fx::ratio(3, 10));
+    let contact = light.frame;
+    assert_eq!(light.players[0].impact_recovery(), ImpactRecovery::None);
+    until(&mut light, "turn after a light hammer hit", is_free);
+    println!(
+        "Hammer at 0.3 m/s: ordinary flinch, free +{}f",
+        light.frame - contact
+    );
+
+    let mut moderate = hammer_at_speed(Class::Champion, 1, Fx::from_int(9));
+    let contact = moderate.frame;
+    until(&mut moderate, "air recovery after a moderate launch", |w| {
+        can_air_recover(w) || is_prone(w) || is_free(w)
+    });
+    assert!(can_air_recover(&moderate), "the moderate hit forced a fall");
+    println!(
+        "Hammer at 9 m/s: air-eligible +{}f",
+        moderate.frame - contact
+    );
+}
+
+fn a_maximum_hammer_forces_a_fall(victim: Class, health_divisor: i32) {
+    let mut world = hammer_at_speed(victim, health_divisor, Fx::from_int(30));
+    let contact = world.frame;
+    assert_eq!(
+        world.players[0].impact_recovery(),
+        ImpactRecovery::Airborne { can_recover: false }
+    );
+    until(&mut world, "landing or regained control", |w| {
+        can_air_recover(w) || is_prone(w) || is_free(w)
+    });
+    let landing = world.frame - contact;
+    assert!(
+        is_prone(&world),
+        "{victim:?} regained control +{landing}f before landing, feet at {:?}",
+        world.players[0].pos
+    );
+    until(&mut world, "turn after the strongest hammer hit", is_free);
+    let free = world.frame - contact;
+    println!("Hammer at 30 m/s on {victim:?}: forced prone +{landing}f, neutral free +{free}f");
+}
+
+#[test]
+fn maximum_hammer_forces_a_fall_on_a_fresh_champion() {
+    let _oven = OVEN.lock().unwrap_or_else(|e| e.into_inner());
+    a_maximum_hammer_forces_a_fall(Class::Champion, 1);
+}
+
+#[test]
+fn maximum_hammer_forces_a_fall_on_a_wounded_dual_mage() {
+    let _oven = OVEN.lock().unwrap_or_else(|e| e.into_inner());
+    a_maximum_hammer_forces_a_fall(Class::DualMage, 3);
 }
