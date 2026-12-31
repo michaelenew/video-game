@@ -336,7 +336,23 @@ impl Run {
             if phase == FirstHunt::HarrowNotched {
                 self.walk(self.w.harrow_saddle().add(self.w.map_origin()), 1.5)?;
             }
-            self.walk(at.add(self.w.map_origin()), 1.7)?;
+            // A kill from the air can put the hunter directly over the
+            // plate but still above reach. Wait for the actual prompt.
+            // Drift during landing may also take us past it.
+            for _ in 0..180 {
+                self.walk(at.add(self.w.map_origin()), 1.7)?;
+                if self.w.near_proof(0) {
+                    break;
+                }
+                self.step(Input::default());
+            }
+            if !self.w.near_proof(0) {
+                return Err(format!(
+                    "No prompt for {phase:?} at {} near {}",
+                    metres(position(&self.w)),
+                    metres(at.add(self.w.map_origin()))
+                ));
+            }
             self.ask(Travel::TAKE);
             if self.w.bred.first_hunt != phase || !self.w.first_hunt_won() {
                 return Err(format!(
