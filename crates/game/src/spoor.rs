@@ -96,6 +96,24 @@ fn draw(
     b.up = camera.up().as_vec3();
     let old = b.used;
     b.used = 0;
+    if w.bred.on {
+        use sim::breed::{homes, world};
+        for l in &w.bred.live {
+            if l.kind as usize != homes::FIRST_HUNT || l.act != 3 {
+                continue;
+            }
+            let floor = w.terrain();
+            if let Some(cue) = world::stone_cue(l, w.frame as i32, w.map_origin(), &floor)
+                && let Some(line) = cue.line
+            {
+                b.lane(
+                    view::spoor::lane_rows(line, &floor),
+                    cue.progress.to_f32_for_render(),
+                    cue.live,
+                );
+            }
+        }
+    }
     for (trace, age) in sim.spoor.shown(w) {
         let at = crate::fx3(trace.at.sub(w.map_origin()));
         let d = camera.translation.distance_squared(at);
@@ -155,6 +173,39 @@ impl Batch {
             self.positions[self.used] = p.to_array();
             self.colours[self.used] = rgb.extend(a).to_array();
             self.used += 1;
+        }
+    }
+
+    // Keep the centre translucent so the surface still reads. The rim
+    // and advancing front carry most of the warning in tall grass.
+    fn lane(
+        &mut self,
+        mut rows: impl Iterator<Item = (f32, [sim::V3; 5])>,
+        progress: f32,
+        live: bool,
+    ) {
+        let point = |p| crate::fx3(p) + Vec3::Y * 0.085;
+        let Some((_, first)) = rows.next() else {
+            return;
+        };
+        let mut prev = first.map(point);
+        for (fraction, row) in rows {
+            let next = row.map(point);
+            let (rgb, fill) = if live {
+                (Vec3::new(1., 0.025, 0.01), 0.37)
+            } else if fraction > progress {
+                (Vec3::new(0.4, 0.025, 0.68), 0.14)
+            } else if progress - fraction < 0.055 {
+                (Vec3::new(0.91, 0.48, 1.), 0.66)
+            } else {
+                (Vec3::new(0.52, 0.04, 1.), 0.35)
+            };
+            for i in 0..4 {
+                let opacity = if i == 0 || i == 3 { 0.76 } else { fill };
+                self.facet([prev[i], prev[i + 1], next[i]], rgb, [opacity; 3]);
+                self.facet([next[i], prev[i + 1], next[i + 1]], rgb, [opacity; 3]);
+            }
+            prev = next;
         }
     }
 

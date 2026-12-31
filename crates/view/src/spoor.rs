@@ -355,6 +355,32 @@ fn heading(l: &Live) -> V3 {
     )
 }
 
+/// Samples of the two edges of the first hunt's charge and the soil
+/// between. The length shrinks from the animal's end as it runs. Never
+/// extrapolate from the takeoff position or paint a flat sheet over a hill.
+pub fn lane_rows(
+    line: sim::breed::stone::Line,
+    floor: &Terrain,
+) -> impl Iterator<Item = (f32, [V3; 5])> + '_ {
+    let side = V3::new(line.dir.z.neg(), Fx::ZERO, line.dir.x);
+    // Half-metre sections and rounded tips. Widths are shares of the
+    // actual lane, with a narrow strip inside each edge to carry the cue.
+    let steps = line.length.mul(Fx::from_int(2)).to_int().clamp(1, 72);
+    (-4..=steps + 4).map(move |i| {
+        let fraction = Fx::ratio(i.clamp(0, steps), steps);
+        let tip = Fx::ratio(i - i.clamp(0, steps), 4);
+        let width = line.half.mul(Fx::ONE.sub(tip.mul(tip)).sqrt());
+        let distance = line.length.mul(fraction).add(tip.mul(line.half));
+        let row = line.from.add(line.dir.scale(distance));
+        let points = [-10, -9, 0, 9, 10].map(|s| {
+            let mut p = row.add(side.scale(width.mul(Fx::ratio(s, 10))));
+            p.y = floor.floor_below(p);
+            p
+        });
+        (fraction.to_f32_for_render(), points)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,5 +397,27 @@ mod tests {
             if p.z < Fx::ONE { root.y } else { Fx::ZERO }
         }));
         assert!(!continuous_bank(root.add(V3::Y), impact, bank));
+    }
+
+    #[test]
+    fn charge_edges_follow_the_turf_and_finish_at_the_announced_tip() {
+        let floor = World::versus_in([sim::Class::Champion], ArenaId::YARD).terrain();
+        let line = sim::breed::stone::Line {
+            from: V3::ZERO,
+            dir: V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO),
+            length: Fx::from_int(16),
+            half: Fx::ratio(5, 4),
+        };
+        let rows: Vec<_> = lane_rows(line, &floor).collect();
+        assert_eq!(rows[4].1[0].z, line.half.neg());
+        assert_eq!(rows[4].1[4].z, line.half);
+        let end = rows.last().unwrap().1;
+        assert_eq!(end[0], end[4]);
+        assert_eq!(end[2].x, line.length.add(line.half));
+        for (_, row) in rows {
+            for p in row {
+                assert_eq!(p.y, floor.floor_below(p));
+            }
+        }
     }
 }

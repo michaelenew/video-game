@@ -656,7 +656,7 @@ impl Session {
                     continue;
                 }
                 let (_, top) = sim::breed::world::size_of(kind);
-                let at = l.pos();
+                let at = sim::breed::world::stands(&l);
                 if w.bred.slot_of(kind).is_none() && flat_gap(at, me.pos) > m(top) * SPECK {
                     continue;
                 }

@@ -1160,7 +1160,7 @@ fn quiet(w: &World) -> World {
         w.critters = sim::critter::Critters::NONE;
         w.pack = None;
     }
-    if !(w.bred.live.iter()).any(|l| l.here() && near(l.pos())) {
+    if !(w.bred.live.iter()).any(|l| l.here() && near(sim::breed::world::stands(l))) {
         w.bred.on = false;
     }
     w
