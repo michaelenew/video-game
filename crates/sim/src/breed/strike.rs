@@ -656,7 +656,7 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             }
             for side in 0..2 {
                 swing_foot(&mut c, i, side, fx(1, 4), fx(1, 4));
-                swing_foot(&mut s, i, side, fx(-1, 2), fx(1, 5));
+                swing_foot(&mut s, i, side, fx(-7, 10), fx(2, 5));
             }
             s.pitch = fx(-1, 20);
             strikers = [limb_prefix(i), "", "", ""];
@@ -2434,6 +2434,19 @@ pub fn kit_checked(
     for spec in set.iter() {
         let mut m = motion(g, q, spec.kind);
         steady(g, q, spec, &mut m);
+        if m.kind == MoveKind::BackKick {
+            // The launch stays over the same planted feet that balanced
+            // the windup. Restoring the unbalanced shift at release drove
+            // the body forward farther than the feet kicked back.
+            m.struck.surge = m.cocked.surge;
+            for (support, strike) in m.cocked.feet.iter().zip(&mut m.struck.feet) {
+                for (a, b) in support.iter().zip(strike) {
+                    if a.lift == Fx::ZERO {
+                        b.forward = a.forward;
+                    }
+                }
+            }
+        }
         settle(g, q, spec, &mut m);
         no_further(g, q, spec, &mut m);
         // **A move it could make, or none** (exploration 0035): a windup

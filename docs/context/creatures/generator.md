@@ -39,6 +39,11 @@ coordinates across that flip. Sample every 10 cm of estimated relative
 travel up to 48 samples per frame. A new attack starts
 at its first active pose. Check an actual sidestep against this rule.
 
+A back kick stays over the forefeet that support its windup. Carry the
+balance correction through release. Reverting to the original lean once
+the kick began moved the whole animal forward farther than the hoof went
+back. Check the planted pair, hind hoof travel and contact behind the hips.
+
 Blades and thrusts use capsule distance to the oriented part. Flat move
 footprints, thrown effects, shockwaves, swarms and the burrower's plates
 have their own rules. `blow_out` remains a spherical **estimate** for a

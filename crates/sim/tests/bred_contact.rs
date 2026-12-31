@@ -262,3 +262,47 @@ fn lowered_head_moves_the_hurt_volume_and_aim_proxy_with_the_skin() {
     println!("{frames} recovery frames expose the head where the original body would miss");
     assert!(frames > 0);
 }
+
+#[test]
+fn a_back_kick_drives_the_feet_rearward_over_a_planted_front_pair() {
+    let (moves, _) = world::moves_of(FIRST_HUNT);
+    let (index, m) = moves
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::BackKick).map(|s| (i, s)))
+        .unwrap();
+    let sample = |f| striking(FIRST_HUNT, index, f, m.reach);
+    let mut parts = [BLANK; MAX_PARTS];
+    let mut start = None;
+    let mut landed = false;
+    for f in m.startup - 1..m.startup + m.active {
+        let l = sample(f);
+        let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+        let hoof = |name| parts[..n].iter().find(|b| b.name == name).unwrap().centre;
+        let front = hoof("fore.l.foot");
+        let back = hoof("hind.l.foot");
+        let (planted, tucked) = *start.get_or_insert((front, back));
+        assert!(
+            sim::math::wide_len(front.sub(planted)) < Fx::ratio(1, 10),
+            "support slid at {f}"
+        );
+        let Some(active) = contact::strikers(&l) else {
+            continue;
+        };
+        // Start behind the haunch, clear of the gathered hind feet.
+        let t = target(V3::new(Fx::ratio(-17, 10), Fx::ZERO, tucked.z));
+        let touches = contact::limb(&l, f, V3::ZERO, &active, t, (&sample(f - 1), t)).is_some();
+        if f == m.startup {
+            assert!(!touches);
+        }
+        landed |= touches;
+        if f == m.startup + m.active - 1 {
+            assert!(
+                tucked.x.sub(back.x) > Fx::ratio(13, 10),
+                "rear hoof barely moved"
+            );
+        }
+        println!("BackKick {f} front {front:?}, rear {back:?}, hits behind {touches}");
+    }
+    assert!(landed);
+}
