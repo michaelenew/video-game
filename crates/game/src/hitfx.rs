@@ -532,6 +532,7 @@ enum Part {
 pub struct HitFxPlugin;
 
 mod clash;
+mod thrust;
 impl Plugin for HitFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Stricken>()
@@ -773,14 +774,22 @@ fn watch(
                         row
                     };
                     let level = Vec3::new(dir.x, 0.0, dir.z).normalize_or_zero();
-                    // **A swing's is drawn into the body** from where it met: the
-                    // near flank is right behind the fighter, seen from behind.
+                    let swung = by
+                        .filter(|by| by.effect.is_none() && !place.ground)
+                        .map(|by| usize::from(by.seat));
                     let met = Vec3::from(place.at);
+                    // Keep a point at entry. Broad cuts run into the joint.
+                    let at = match (look::hit::ROWS[row].lines, swung) {
+                        (look::hit::Lines::Through, Some(seat)) => slot
+                            .checked_sub(BRED_AT)
+                            .and_then(|i| w.bred.live.get(i))
+                            .and_then(|l| thrust::entry(w, l, seat))
+                            .map_or(met, Vec3::from),
+                        _ => met.lerp(Vec3::from(place.into), INTO),
+                    };
                     pool.bursts[next] = Burst {
-                        at: met.lerp(Vec3::from(place.into), INTO),
-                        swung: by
-                            .filter(|by| by.effect.is_none() && !place.ground)
-                            .map(|by| usize::from(by.seat)),
+                        at,
+                        swung,
                         dir,
                         size: place.size.clamp(0.5, 2.2) * if blow.glanced { 0.42 } else { 1.0 },
                         glanced: blow.glanced,
@@ -1077,7 +1086,7 @@ fn draw(
         let real = now.saturating_sub(b.born) as f32 + alpha;
         let thrust = row.lines == Lines::Through && b.swung.is_some();
         let real = if b.glanced { real * 1.6 } else { real };
-        let real = if thrust { real * 1.35 } else { real };
+        let real = if thrust { real * 1.1 } else { real };
         let age = real / (0.65 + 0.35 * w);
         let by = |pair: [f32; 2]| pair[0] + (pair[1] - pair[0]) * w;
         let strong = if b.killed { 1.5 } else { 1.0 };
@@ -1175,21 +1184,24 @@ fn draw(
                         // A short spray back off the tip, leaving the next
                         // step and the animal behind the point visible.
                         let t = age / row.streak_frames;
-                        let side = b.dir.cross(Vec3::Y).normalize_or(v.right);
+                        // Fan out either side of the hunter when seen along
+                        // the shaft. Extend the tips clear of their head
+                        // without moving the root off the struck anatomy.
                         let spread = match k {
-                            0 => Vec3::Y * 0.95 + side * 0.28,
-                            1 => Vec3::Y * 0.22 - side * 0.85,
-                            _ => side * 0.62 - Vec3::Y * 0.38,
+                            0 => v.up * 0.98 + v.right * 0.26,
+                            1 => v.up * 0.38 - v.right * 0.96,
+                            _ => v.right * 0.84 - v.up * 0.24,
                         };
-                        let cast = (spread - b.dir * 0.65) * (0.32 + 0.44 * w) * strong;
-                        let start = b.at + to_eye * (0.14 + b.size * 0.32);
-                        let here = |x: f32| start + cast * x - Vec3::Y * (0.22 * t * t);
+                        let reach = (0.42 + 0.32 * w + 0.8 * raise) * strong;
+                        let cast = (spread - b.dir * 0.42) * reach;
+                        let start = b.at + to_eye * 0.12;
+                        let here = |x: f32| start + cast * x - Vec3::Y * (0.13 * t * t);
                         v.ribbon(
                             mesh,
                             here,
                             t * t,
-                            1.0 - (1.0 - t).powi(3) * 0.6,
-                            (0.045 + 0.055 * w) * (1.0 - t),
+                            1.0 - (1.0 - t).powi(3) * 0.32,
+                            (0.070 + 0.045 * w) * (1.0 - t * t),
                             row.streak,
                             row.core,
                             0,

@@ -38,6 +38,7 @@ is lines. Back to [game.md](../game.md). Subject pages: [creatures](../../creatu
 | File | What it holds |
 | --- | --- |
 | `hitfx.rs` 1320 | The struck body shows the blow: cut line, rings, tint, shove (`HitFxPlugin`); same for fighter and creature. [hits](../../../world/hits/README.md). |
+| `hitfx/thrust.rs` | Contact point for a hand thrust on a generated body. [Den comparison](../../places/underfall-exchange.md#seeing-the-spear-land). |
 | `hits.rs` 349 | Damage numbers and crosshair answer (`--hits`), painted by egui. |
 | `impact.rs` 371 | The Reaver's blow landing: flash, ring, ink spray. |
 | `scrape.rs` 288 | Dust off a wall slide or wall jump. |

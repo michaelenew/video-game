@@ -96,6 +96,7 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   [hits/README.md](../world/hits/README.md) (the owner's choices), [films](../world/hits/films.md).
 - **Owner's rules**: generic hit signs stay plain, nothing thrown; richness belongs to a move's own
   animation; lines follow the blade's path, lightning dances, rings never sit still.
+- [Spear contact at the den](places/underfall-exchange.md#seeing-the-spear-land) follows the posed joint that the weapon touched. Compare the guard’s haunch with the nearer leg.
 - Trails: `game/src/swing.rs`, `slash.rs`; the Reaver's ink spray `impact.rs` (stays, by the owner).
 - The testers' tool once left the look at the floor after an attack
   ([attack-look.md](../world/status/attack-look.md)): mended in `crates/play/src/intent.rs` (`LEVEL_DOWN`).
