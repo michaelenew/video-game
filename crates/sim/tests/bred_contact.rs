@@ -766,3 +766,47 @@ fn a_sprawling_flop_loads_the_back_legs_before_the_belly_falls() {
         }
     }
 }
+
+#[test]
+fn the_rear_slam_lands_between_two_falling_feet() {
+    let (index, m) = world::moves_of(FIRST_HUNT)
+        .0
+        .into_iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::RearSlam).map(|s| (i, s)))
+        .unwrap();
+    let sample = |f| striking(FIRST_HUNT, index, f, m.reach);
+    let floor = World::versus_in([Class::Champion], sim::arena::ArenaId::YARD).terrain();
+    let feet = |frame| {
+        let mut parts = [BLANK; MAX_PARTS];
+        let n = world::boxes(&sample(frame), frame, V3::ZERO, &mut parts);
+        ["fore.l.foot", "fore.r.foot"]
+            .map(|name| parts[..n].iter().find(|p| p.name == name).unwrap().centre)
+    };
+    let landing = m.startup + m.active - 1;
+    assert!(landing > m.startup);
+    for frame in 0..=landing {
+        let l = sample(frame);
+        let hit = world::blow_out(&l, frame, V3::ZERO, &floor);
+        let active = contact::strikers(&l);
+        if frame < m.startup {
+            assert!(active.is_none() && hit.count == 0);
+        } else if frame < landing {
+            assert_eq!(active.unwrap(), ["fore.l.foot", "fore.r.foot", "", ""]);
+            for (prev, now) in feet(frame - 1).into_iter().zip(feet(frame)) {
+                assert!(
+                    prev.y.sub(now.y) > Fx::ratio(1, 20),
+                    "resting strike at {frame}"
+                );
+            }
+        } else {
+            assert!(active.is_none());
+            assert_eq!(hit.count, 1);
+            let wave = hit.spheres[0];
+            assert_eq!(wave.height, strike::SHOCK_HEIGHT);
+            let [left, right] = feet(frame);
+            let centre = left.add(right).scale(Fx::ratio(1, 2));
+            assert!(wave.at.sub(centre).flat_len() < Fx::ratio(1, 100));
+        }
+    }
+}

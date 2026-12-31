@@ -191,3 +191,16 @@ Compare `rush` and `pursue` at offsets +2 and +3 with 9–13 frames between
 presses. Lunging under the club or the shake can leave a hunter beside
 the folded shins. A step to the head should beat the kick. Check that
 `counter` at +8 can still take the opening after the sweep.
+
+### A shoulder is not a falling hoof
+
+In a centre approach with a Champion pressing every 19 frames and delayed
+aim, stopping at 1656 took 231 damage at 1700. The right upper leg had
+overlapped the hunter for 44 frames. Neither sole touched them. Walking
+on for 12 ticks instead put the hunter under a foot that dropped just
+3 mm on the first live tick. Both contacts were unfair.
+
+For the plated quarry keep the early part of the rear slam harmless as
+with the stamp. [Trace both feet](../../../crates/sim/tests/bred_contact.rs)
+on each dangerous tick. A wave on landing should start between them.
+Recheck that a single raised hoof still makes a wave at its own sole.

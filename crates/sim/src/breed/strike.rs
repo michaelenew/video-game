@@ -811,7 +811,18 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
                 swing_foot(&mut s, 0, side, fx(1, 3), Fx::ZERO);
             }
             s.surge = len.mul(fx(1, 6));
-            strikers = ["fore.", "shoulders", "head", ""];
+            // A hunter can already be tucked against the shoulder for
+            // the whole warning. It is the two soles that come down.
+            strikers = if super::homes::is_first_quarry(g) {
+                [
+                    build::LIMB_NAMES[0][0][2],
+                    build::LIMB_NAMES[0][1][2],
+                    "",
+                    "",
+                ]
+            } else {
+                ["fore.", "shoulders", "head", ""]
+            };
             delivery = Delivery::Area(fx(1, 3));
         }
         BellyFlop => {
@@ -2277,11 +2288,13 @@ fn plated(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32, d: &mut Drive) {
 
 /// The move's drive at a frame, over the body's rest.
 pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
-    // Start easing into the plated stamp while it is still harmless.
+    // Start easing into a plated hoof strike while it is still harmless.
     // Only the pose samples the whole descent. The warning and both
     // contact paths use the shorter active window from build::spec_for.
     let descent;
-    let spec = if m.kind == MoveKind::Stomp && super::homes::is_first_quarry(g) {
+    let spec = if matches!(m.kind, MoveKind::Stomp | MoveKind::RearSlam)
+        && super::homes::is_first_quarry(g)
+    {
         descent = MoveSpec {
             startup: spec.startup - spec.active,
             active: spec.active * 2,

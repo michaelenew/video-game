@@ -2782,7 +2782,7 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         reach,
         weight: super::unit(weight),
     };
-    if kind == MoveKind::Stomp && super::homes::is_first_quarry(g) {
+    if matches!(kind, MoveKind::Stomp | MoveKind::RearSlam) && super::homes::is_first_quarry(g) {
         // The start of the drop is still a warning. The hoof leaves
         // its high hold slowly, then travels most of the way in the
         // second half. Keep the landing and recovery on their old ticks.
