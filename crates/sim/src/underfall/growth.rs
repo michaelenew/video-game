@@ -1857,11 +1857,11 @@ fn masks_den_rush(p: &Plant) -> bool {
         return false;
     }
     let margin = match p.kind {
-        Kind::Tree => p.r.max((p.h / 5).min(220)),
+        Kind::Tree => p.r.max((p.h / 3).min(365)),
         Kind::Bush | Kind::Reed if p.h >= 85 => p.r,
         _ => return false,
     };
-    seg_dist(p.x, p.z, (3570, 37350), (4640, 39050)) < 235 + margin
+    seg_dist(p.x, p.z, (3570, 37350), (4640, 39050)) < 335 + margin
 }
 
 /// The root's nose dips into open water. Leave two windows through the

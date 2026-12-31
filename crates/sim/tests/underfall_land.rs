@@ -447,7 +447,7 @@ fn the_den_guard_can_be_seen_planting_before_it_rushes() {
             }
             let dx = i64::from(x - p.x);
             let dz = i64::from(z - p.z);
-            let width = i64::from(p.r) + 200;
+            let width = i64::from(p.r) + 300;
             assert!(
                 dx * dx + dz * dz >= width * width,
                 "guard hidden at ({x}, {z}) by {p:?}"
