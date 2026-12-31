@@ -7447,7 +7447,7 @@ pub fn bred_stand_slot(i: usize) -> i32 {
     })
 }
 
-/// The frames it stands spent after each flash, over its pause.
+/// Extra frames under guard after each recovery of the first quarry.
 pub fn first_hunt_rest() -> i32 {
     oven::scalar(Scalar::FirstHuntRest)
 }

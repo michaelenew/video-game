@@ -114,6 +114,9 @@ pub struct Brain {
     rng: Rng,
     readings: [Option<Reading>; build::MAX_MOVES],
     extent: Extent,
+    /// The planted hoof's shock as built. Independent of the changing
+    /// target, so it needs no per-frame evaluation or rollback state.
+    hoof: Option<super::strike::Sphere>,
     last: Option<usize>,
     rest_until: i32,
     /// Frames it rests after a move over and above [`Brain::commit`]'s pause:
@@ -180,7 +183,10 @@ impl Brain {
         // of a hip and took the place of what it threw there, a swelling no
         // longer went all round. Flesh is what is struck and what strikes,
         // not what it chooses.
-        if build::flesh::worn_by(g) {
+        // On the quarry the frill and the club change which side of the
+        // body can hit a fighter. The bare plan grades both the slam and
+        // the tail as side attacks. Use the animal the player sees.
+        if build::flesh::worn_by(g) && !super::homes::is_first_quarry(g) {
             let q = &super::posture::bare(g);
             let rest = build::body_in(g, q);
             let (kit, _) = super::strike::kit(g, q);
@@ -224,6 +230,12 @@ impl Brain {
             rng: Rng::new(seed ^ g.fingerprint()),
             readings,
             extent,
+            hoof: me.kind_at(MoveKind::Stomp).and_then(|k| {
+                let (spec, motion) = me.kit[k]?;
+                let hit =
+                    super::strike::hit_at(g, q, &motion, &spec, spec.startup + spec.active - 1);
+                hit.iter().find(|s| s.height > Fx::ZERO).copied()
+            }),
             last: None,
             rest_until: 0,
             spent: 0,
@@ -548,10 +560,7 @@ impl Brain {
         // from its middle; what it believes lags a glance behind.)
         let afar = nearest.is_some_and(|d| d.sub(self.extent.nose) > tuning::first_rouse_range());
         // Standing idle and shot from afar is no different from resting so.
-        let shot = afar
-            && me.idle()
-            && i32::from(self.base & 0x1f) * max / 31 - health > 0
-            && self.base & OWES == 0;
+        let shot = afar && me.idle() && self.base & 0x1f > share(health) && self.base & OWES == 0;
         if !spent && !shot && self.base & OWES == 0 {
             self.base = share(health);
             return None;
@@ -563,7 +572,9 @@ impl Brain {
             // **The rest belongs to whoever stood the charge**: a blow from
             // afar, any blow, ends it; near, it takes the share.
             let enough = lost >= Fx::from_int(max).mul(tuning::first_rouse_share());
-            let from_afar = afar && was - health > 0;
+            // Compare in the same units. Rounding a stored fraction back
+            // up to whole health used to provoke answers to phantom hits.
+            let from_afar = afar && self.base & 0x1f > share(health);
             if !enough && !from_afar {
                 return None;
             }
@@ -598,6 +609,7 @@ impl Brain {
             let k = me.kind_at(kind)?;
             let r = brain.readings[k]?;
             (r.damaging
+                && (kind != MoveKind::Stomp || brain.can_stamp(rel, bearing))
                 && brain.in_lane(r.lane, rel, bearing)
                 && dist <= far.unwrap_or(r.beyond)
                 && dist.add(fx(1, 2)) >= r.near)
@@ -636,6 +648,8 @@ impl Brain {
         let answer = afar
             .then(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
             .flatten()
+            .or_else(|| lands(self, MoveKind::TailSweep, None))
+            .or_else(|| lands(self, MoveKind::Stomp, None))
             .or_else(|| lands(self, MoveKind::RearSlam, None))
             .or_else(|| lands(self, MoveKind::Charge, Some(tuning::first_charge_length())))
             .or_else(|| lands(self, MoveKind::SpikeSpray, None));
@@ -729,6 +743,68 @@ impl Brain {
     /// A blow of its landed: the one thing that gives a chase more time.
     pub fn landed(&mut self) {
         self.pursuit.landed();
+    }
+
+    /// The forefoot comes down off-centre. Swing it toward the last
+    /// glimpse within the same maximum windup turn as the animation.
+    fn hoof_turn(&self, bearing: Fx) -> Fx {
+        self.hoof.map_or(Fx::ZERO, |foot| {
+            wrap_half(bearing.sub(atan2_turns(foot.at.z, foot.at.x)))
+                .clamp(MOST_TURN.neg(), MOST_TURN)
+        })
+    }
+
+    fn can_stamp(&self, rel: V3, bearing: Fx) -> bool {
+        self.hoof.is_some_and(|foot| {
+            let at = super::actor::spin(foot.at, self.hoof_turn(bearing));
+            at.sub(rel).flat_len() <= foot.radius.add(tuning::body_radius())
+        })
+    }
+
+    /// The first quarry defends the part of its body the hunter pressures.
+    /// The target is the usual delayed glimpse. Moving once the animal
+    /// plants its feet can make it commit to the wrong side.
+    fn plated_answer(&self, me: &Actor, rel: V3, bearing: Fx, dist: Fx) -> Option<usize> {
+        let last = self.last.and_then(|k| me.kit[k]).map(|(s, _)| s.kind);
+        let reaches = |kind| {
+            let k = me.kind_at(kind)?;
+            let r = self.readings[k]?;
+            let far = if kind == MoveKind::Charge {
+                tuning::first_charge_from()
+            } else {
+                r.beyond
+            };
+            (r.damaging
+                && (kind != MoveKind::Stomp || self.can_stamp(rel, bearing))
+                && self.in_lane(r.lane, rel, bearing)
+                && dist <= far
+                && dist.add(fx(1, 2)) >= r.near)
+                .then_some(k)
+        };
+        // A hunter who passes the charge can hit the hindquarters in
+        // recovery. Staying there invites the club. At the ribs the
+        // forefoot comes down, leaving the opposite flank untouched.
+        if let Some(k) = reaches(MoveKind::TailSweep).or_else(|| reaches(MoveKind::Stomp)) {
+            return Some(k);
+        }
+        // Worry at the face with the jaws. The next time the hunter
+        // crowds the nose it has to rear for a much longer commitment.
+        if last != Some(MoveKind::Bite)
+            && let Some(k) = reaches(MoveKind::Bite)
+        {
+            return Some(k);
+        }
+        if let Some(k) = reaches(MoveKind::RearSlam) {
+            return Some(k);
+        }
+        // Chasing a retreating hunter, spread the spines before another
+        // rush. A player who stays at the edge can bait the longer run.
+        if last == Some(MoveKind::Charge)
+            && let Some(k) = reaches(MoveKind::SpikeSpray)
+        {
+            return Some(k);
+        }
+        reaches(MoveKind::Charge)
     }
 
     /// What it does when nothing else decides: attack what can land, close
@@ -826,18 +902,15 @@ impl Brain {
         {
             return self.commit(me, k, rel, bearing, now);
         }
-        // **The first hunt's quarry opens with its charge**, from as far off as
-        // its knob says, with the fighter in its lane (the same `in_lane` the
-        // stone creature's opening asks): a long warning, a run, and then its
-        // rest, and again after every one for as long as they are in its lane and out of reach of its other moves.
-        if super::homes::is_first_quarry(&me.genome)
-            && let Some(k) = me.kind_at(MoveKind::Charge)
-            && let Some(r) = self.readings[k]
-            && self.in_lane(r.lane, rel, bearing)
-            && dist <= tuning::first_charge_from()
-            && dist >= super::strike::mark_radius(len).add(super::strike::mark_radius(len))
-        {
-            return self.commit(me, k, rel, bearing, now);
+        if super::homes::is_first_quarry(&me.genome) {
+            if let Some(k) = self.plated_answer(me, rel, bearing, dist) {
+                return self.commit(me, k, rel, bearing, now);
+            }
+            // A flank outside the shock is a real safe spot. Bring it
+            // round in front of the stamping foot before committing.
+            if bearing.abs() > MOST_TURN {
+                return self.steer(bearing, fx(1, 10));
+            }
         }
         // How far its stone reaches, if it is a stone creature with a stone
         // that hurts: past it, it walks in rather than rushing.
@@ -872,8 +945,10 @@ impl Brain {
             if !r.damaging || r.lane == Lane::Aboard || spec.kind == MoveKind::Erupt {
                 continue;
             }
-            // The first hunt's charge is its opening above, never a pick.
-            if spec.kind == MoveKind::Charge && super::homes::is_first_quarry(&me.genome) {
+            // For the quarry, charge and stomp are aimed by plated_answer.
+            if matches!(spec.kind, MoveKind::Charge | MoveKind::Stomp)
+                && super::homes::is_first_quarry(&me.genome)
+            {
                 continue;
             }
             // **A stone creature walks in heavy; it does not charge** (design
@@ -1368,6 +1443,11 @@ impl Brain {
         let lane = self.readings[k].map(|r| r.lane).unwrap_or(Lane::Front);
         // Aimed with the part that hits: a rear move turns its rear to it.
         let aim = match lane {
+            Lane::Side
+                if spec.kind == MoveKind::Stomp && super::homes::is_first_quarry(&me.genome) =>
+            {
+                self.hoof_turn(bearing)
+            }
             Lane::Rear => wrap_half(bearing.sub(fx(1, 2))),
             Lane::Front | Lane::Above => bearing,
             _ => Fx::ZERO,

@@ -1,7 +1,6 @@
-//! **The first small hunt** (`World::first_hunt`,
-//! `docs/world/creatures/first-hunt.md`): one animal alone on the South Bank,
-//! with one attack, that is whole again for whoever comes back to it, and
-//! whose death is said once and stays.
+//! The first quarry's body, pressure, positioning, warnings and openings.
+//! The original valley fixture and the full Harrowgate arrival are both
+//! exercised here. See docs/context/creatures/first-hunt.md.
 
 use sim::breed::actor::Actor;
 use sim::breed::build::MoveKind;
@@ -332,9 +331,9 @@ fn the_caverns_teacher_is_unchanged_and_shares_no_death() {
     assert_eq!(cavern.bred.first_hunt, FirstHunt::Off);
 }
 
-/// **It stands spent after each move**, which is when it is struck.
+/// A guarded breath separates one complete recovery from the next attack.
 #[test]
-fn it_stands_spent_after_each_move() {
+fn it_takes_a_short_breath_after_each_recovery() {
     let mut w = met(Class::Champion, 3.0);
     let (mut ended, mut gaps, mut was_flashing) = (None, Vec::new(), false);
     for _ in 0..6000 {
@@ -796,8 +795,10 @@ fn body_at(w: &World) -> V3 {
 /// Hurt it `share` of its health, then watch `frames`: which moves it begins.
 fn begun_after(w: &mut World, hurt: i32, frames: i32, off: f32) -> Vec<usize> {
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
-    // Stood where it will be hurt from long enough to have been seen there.
-    for _ in 0..40 {
+    // Give the first blow time to be seen. Repeated blows in this
+    // same recovery must not each silently advance another forty frames.
+    let fresh = world::spent_cue(&animal(w).expect("awake")).is_some_and(|s| s.since == 0);
+    for _ in 0..if fresh { 40 } else { 0 } {
         w.players[0].health = 3000;
         let at = body_at(w);
         stand(w, f(at.x), f(at.z) + off);
@@ -844,10 +845,16 @@ fn it_rouses_only_when_hurt_enough_and_shakes_first() {
             .position(|m| m.is_some_and(|m| m.kind == k))
     };
     let shake = at(MoveKind::Shake).expect("a shake");
-    let answers: Vec<usize> = [MoveKind::Charge, MoveKind::RearSlam, MoveKind::SpikeSpray]
-        .into_iter()
-        .filter_map(at)
-        .collect();
+    let answers: Vec<usize> = [
+        MoveKind::Charge,
+        MoveKind::RearSlam,
+        MoveKind::SpikeSpray,
+        MoveKind::Stomp,
+        MoveKind::TailSweep,
+    ]
+    .into_iter()
+    .filter_map(at)
+    .collect();
     // Not enough: nothing is begun through the rest, though it is hurt.
     let mut w = spent_after_charge();
     let quiet = begun_after(&mut w, small, 200, 3.0);
@@ -910,10 +917,16 @@ fn a_roused_animal_is_not_interrupted() {
             .position(|m| m.is_some_and(|m| m.kind == k))
     };
     let shake = at(MoveKind::Shake).expect("a shake");
-    let answers: Vec<usize> = [MoveKind::Charge, MoveKind::RearSlam, MoveKind::SpikeSpray]
-        .into_iter()
-        .filter_map(at)
-        .collect();
+    let answers: Vec<usize> = [
+        MoveKind::Charge,
+        MoveKind::RearSlam,
+        MoveKind::SpikeSpray,
+        MoveKind::Stomp,
+        MoveKind::TailSweep,
+    ]
+    .into_iter()
+    .filter_map(at)
+    .collect();
     let mut w = spent_after_charge();
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
     w.bred.hurt(slot, share + 20);
@@ -1196,5 +1209,40 @@ fn follow_the_wheel_tracks_to_water_without_taking_the_hunt() {
             goal.sub(w.players[0].pos.add(w.map_origin())).flat_len() < Fx::ratio(3, 2),
             "blocked before {goal:?}"
         );
+    }
+}
+
+/// Let it see a stationary hunter from the same pose and delayed glance
+/// on either side. Each answer must use a part on that side. An immediate
+/// second challenge in front should draw out the longer commitment.
+#[test]
+fn its_answer_depends_on_where_the_hunter_stands() {
+    use MoveKind::{Bite, Charge, RearSlam, SpikeSpray, Stomp, TailSweep};
+    use sim::breed::brain::{Brain, Choice};
+    let a = Actor::new(world::genome_of(FIRST_HUNT), V3::ZERO, Fx::ZERO);
+    let challenge = |x: i32, z: i32, last: Option<MoveKind>| {
+        let mut brain = Brain::new(&a, 42).lean();
+        if let Some(kind) = last {
+            let mut l = brain.keep(0, V3::ZERO);
+            l.last = a.kind_at(kind).unwrap() as u8;
+            brain.resume(&l, 0, V3::ZERO, None);
+        }
+        let target = V3::new(Fx::ratio(x, 10), Fx::ZERO, Fx::ratio(z, 10));
+        for i in 0..60 {
+            brain.glance(i, target, V3::ZERO);
+            if let Choice::Strike { index, .. } = brain.think(&a, i) {
+                return a.kit[index].unwrap().0.kind;
+            }
+        }
+        panic!("no response at {x},{z}");
+    };
+    for side in [-1, 1] {
+        assert_eq!(challenge(-28, side * 5, None), TailSweep);
+        assert_eq!(challenge(10, side * 19, None), Stomp);
+        assert_eq!(challenge(32, side * 3, None), Bite);
+        assert_eq!(challenge(32, side * 3, Some(Bite)), RearSlam);
+        assert_eq!(challenge(44, side * 3, None), RearSlam);
+        assert_eq!(challenge(95, side * 5, None), Charge);
+        assert_eq!(challenge(95, side * 5, Some(Charge)), SpikeSpray);
     }
 }

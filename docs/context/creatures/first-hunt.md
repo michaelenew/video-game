@@ -1,6 +1,6 @@
 # The first small hunt and earlier creature branches
 
-Back to [creatures](../creatures.md). Direction: [direction.md](../../world/first-hour/direction.md). The historical branch notes below predate the integration. See “State on this branch now” for the active hunt.
+Back to [creatures](../creatures.md). Direction: [direction.md](../../world/first-hour/direction.md). The historical branch notes below predate the integration. See [pressure after the first job](#pressure-after-the-first-job) for the active hunt.
 
 ## Branch claude/world-first-hunt (last commit 2026-12-27)
 
@@ -28,7 +28,7 @@ List: `git log HEAD..origin/claude/world-first-hunt --oneline`. Read a file:
   each, on the South Bank (there: `docs/world/creatures/first-hunt.md`, `first-hunt/wip.patch.txt`, `crates/sim/tests/first_hunt.rs`). Only scripts fought it; its figures
   predate class changes. Its site (Hearth and the valley) is ruled out; the camp is the place.
 
-## State on this branch now
+## Earlier staging and calibration
 
 - **The quarry's body IS 33:5 in the game** (2026-12-28): `homes::FIRST_HUNT`
   (kind 65) takes `breed/first_hunt.rs` `GENOME` (the generator's seed 33:5 at 5 m, flesh gene on; its eyes are made not
@@ -80,7 +80,7 @@ regression is in `crates/sim/tests/first_hunt.rs`.
 
 The first quarry takes full damage during recovery from its own attacks.
 [The simulation](../../../crates/sim/src/breed/world.rs) gives damage,
-the breath out and [the lowered head and frill](../../../crates/view/src/wild.rs)
+the breath out and [the lowered head and frill](../../../crates/sim/src/breed/world/contact.rs)
 one clock, `spent_cue`. The prose rig calls this “recovering … (open)”.
 Once its head comes back up, expect the plates to turn most of the next
 hit even if the animal holds still. Keep that distinction visible.
@@ -103,26 +103,38 @@ Tune the fight against the scaled attacks. A longer health bar alone let
 three aggressive melee pilots win more quickly than the evasive ones.
 They walked through the front of the charge before it launched. The new
 warning lasts 66 frames. Check that its head drop still reads in motion.
-Guard admits 55% damage. A rest lasts 105 frames and losing 15% of its
-health in one rest provokes a shake and answer. This puts pressure on a
-Blood Mage who stands still and heals through repeated swings.
+Only damage during the dropped-frill recovery counts in full for a normal hit.
+The earlier version held guard for an extra 105 frames after that, long
+enough for a hunter to ignore the opening. The new pause adds 12 frames.
+The bite recovers for 34 frames and the stamp 54. Baiting the bigger slam
+earns 88 frames, the charge 99. Players who hurt it enough can still
+provoke the shaking warning and an answer as soon as it recovers.
 
-A staged graduation trial used a fresh solo arrival with the companion,
-walked to the hunter and crest, then timed from the first windup to the kill.
-It used the first-job settings through the Oven, including 0.4 times the
-quarry's size-based health. Compare the normal hunt pilot against a hunter
-who keeps walking until 4 m and taps every 18 frames in reach, aiming at
-the body. The latter uses left click, middle for the Elementalist and
-alternating hands for Dual Mage. No dodge. These are controlled probes.
-The comparison excludes the walk and cannot judge readability.
+The [first quarry's brain](../../../crates/sim/src/breed/brain.rs) uses
+the attack lanes of its dressed body. The bare plan classified both the
+tail and the front slam as side attacks. At the nose look for a bite,
+then a slam if you linger. Staying at the hindquarters after a pass
+invites the club. The hoof turns toward its last glimpse, and the
+animal has to turn before it can stamp across its body. At range look
+for spines between charges. Check both sides in the [position
+test](../../../crates/sim/tests/first_hunt.rs).
 
-| Class | Hunt pilot | Aggressive result |
-| --- | ---: | --- |
-| Champion | 25 s | 261 health left |
-| Shadow Reaver | 45 s | defeated |
-| Blood Mage | 37 s | defeated |
-| Elementalist | 29 s | 650 health left |
-| Dual Mage | 36 s | 169 health left |
+### Repeating the exchange
+
+Run `./scripts/cargo.sh run --release -p hunt --example harrow_exchange`.
+The [pilot](../../../crates/hunt/examples/harrow_exchange.rs) stages
+graduation with a companion, starts from the resulting camp save and
+walks over the saddle. Compare the delayed pilot, the same plan with
+dodge removed, direct tracking and repeated attacks without defense,
+and a learner who misses cues. The learner models lapses. No pilot
+establishes how hard or enjoyable the fight is for a person.
+
+Append `-- Champion pilot 1 /tmp/first.replay` for a checked tape and
+a trace of every fight frame. Other modes are `no-dodge`, `rush` and
+`learning`. The trace uses absolute replay ticks. Add the summary's
+first warning tick to each relative tell and incoming hit. Compare the
+last windup pose, active motion, contact, player action and first open
+frame at 60 Hz. Check again at normal speed from the player camera.
 
 Watch the small hits in particular. A large number of ticks may obscure
 the value of a single input. Judge advancement in a live view as well as
