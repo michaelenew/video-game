@@ -65,7 +65,7 @@ species_knobs! {
     pub enum Common;
     Scale,            "",      "Size (x)",                   Fixed,   fx(1,2),   fx(3,1);
     Health,           "",      "Health",                     Int,     500,       30000;
-    PartHealth,       "",      "Breakable part health",      Int,     100,       6000;
+    PartHealth,       "",      "Breakable part health",      Int,       1,       6000;
     Margin,           "",      "Keep-out from the wall",     Fixed,   0,         fx(12,1);
     Walk,             "",      "Walk speed",                 Fixed,   0,         fx(20,1);
     Gallop,           "",      "Gallop speed",               Fixed,   fx(1,1),   fx(30,1);
