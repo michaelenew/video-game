@@ -197,3 +197,23 @@ centre of its pursuit. The den lies between the paths at (55, 388) m.
 two metres from `homes::den`, within the half of the leash where the guard
 fights hardest. [Check both positions](../../../crates/sim/tests/marks.rs)
 when changing the ford.
+
+**Return to the post, 2026-12-31.** In the [watched return](../../../crates/sim/tests/no_pops.rs)
+on `427433e1b`, the dry spot eight metres east was inside a cairn. The
+guard also wedged 8.83 m from home when started clear of rock at the
+mouth facing south. [Stop placement](../../../crates/sim/src/underfall/stops.rs)
+leaves 2.5 m either side of the path from post to mouth. This drops one
+cairn at (55.07, 393.99) and retains the other 13 [stops](../../../crates/sim/tests/underfall_stops.rs).
+The widest gap to a stop is 54.8 m. Using the den centre loses the
+southern cairn too and leaves a 74.8 m gap.
+
+Repeat the watched return at the mouth and two, four, six and eight
+metres either side of the post, facing as at rest and along both axes
+in each direction. All 45 returned. For forced starts check the
+[body and limbs](../../../crates/sim/tests/in_the_rock.rs) first. At
+(48, 386) facing +z, a leg started 88 cm inside the southern cairn and
+the guard stayed stuck in both versions.
+
+Both `7 step` and `7 clear` replayed exactly. Re-record `22 step` for
+the new checksum. U07 turns differently at 4275. Excluding its live
+record, all 4,588 checksums matched. The six spear contacts held.

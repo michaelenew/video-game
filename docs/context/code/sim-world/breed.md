@@ -56,7 +56,7 @@ table's kinds are stocked in the world. All BUILT. Start at [the generator page]
 | `homes.rs` | 650 | `home` sets the wake point and leash. U07 guards the ford from a post near its `den`. | `Haunt`, `home`, `den`, `SETTLED`, `FORD_GUARD`, `TEACHER`, `perch` |
 | `ecology.rs`, `ecology_place.rs`, `ecology_bake.rs` | 1,350 / 1,170 / 190 | Who eats whom, head counts, die-offs; dens and feeding grounds; the bake | [ecology.md](../../../world/creatures/generator/ecology.md) |
 | `ecology_baked.rs` | 370 | **GENERATED**: `PLACED`, read by `homes` | `cargo run --release -p sim --bin ecology` |
-| `marks.rs` | 130 | Den mouths and the like, read off genes; drawn only | `marks_of`; [marks.md](../../../world/creatures/marks.md) |
+| `marks.rs` | 130 | Genes place den mouths. [Stops](../../places/underfall-exchange.md#the-guards-post) leave the ford entrance clear. | `marks_of`; [marks.md](../../../world/creatures/marks.md) |
 | `world.rs` | 3,540 | Eight live records, wounds, carcasses, wake and rest. On the Shelf, `balls_in` uses `swarm_members` for each target’s position on the live ground. A straggler can stand metres above the herd centre. | `LIVE`, `KINDS`, `WOOD_KINDS`, `Live`, `Pool` (`tend`, `hurt`, `shift`, `stirring`), `warm` |
 | `../state/bred.rs` | 700 | How a bred creature's blows and a fighter's meet | module header |
 

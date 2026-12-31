@@ -58,6 +58,7 @@ use super::growth::{self, Kind as Sort};
 use super::{crystals, debris, layout, spray, wreck};
 use crate::arena::{Material, Solid, cm};
 use crate::atlas::Plan;
+use crate::breed::{homes, marks};
 use crate::fixed::Fx;
 use crate::math::V3;
 use std::sync::OnceLock;
@@ -1028,6 +1029,15 @@ pub fn build(
         let (d, _) = seg_near(p, pair[0], pair[1]);
         if d < (wide + TRAIL_SIGHT) as i64 {
             return Err("in the trail's sight");
+        }
+    }
+    // The ford guard needs room to turn on the path from the mouth of
+    // its den to its post. Keep the rocks behind the mouth for cover.
+    if let Some(den) = marks::marks_of(homes::FORD_GUARD) {
+        let (x, z) = homes::home(homes::FORD_GUARD);
+        let (d, _) = seg_near(p, (x * 100, z * 100), (den.x, den.z));
+        if d < (wide + CLEAR_OF) as i64 {
+            return Err("between the ford guard and its den");
         }
     }
     if !growth::keep_clear(p.0, p.1, wide) {

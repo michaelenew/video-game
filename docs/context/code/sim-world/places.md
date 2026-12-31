@@ -14,7 +14,7 @@ What it does not say:
 | `underfall/growth.rs` | 2,530 | Rule-filled plant table: `KINDS`, `Plant`, `density`, fields (`height`, `glow`, `damp`, `lee`, `trodden`, `rock`), `keep_clear`, `vantages`, `table`, `solids`, `drawn` |
 | `underfall/course.rs`, `seam.rs` | 2,400 / 390 | The climb up the fall; [course8](../../../world/course8/README.md), [climb25](../../../world/climb25/README.md) |
 | `underfall/bowl.rs` | 2,170 | The bowl's land and ring; [bowl30](../../../world/bowl30/README.md) (the code holds the numbers) |
-| `underfall/stops.rs` | 1,190 | A stop per stretch of the way, chosen by rule; [stops7](../../../world/stops7/README.md) |
+| `underfall/stops.rs` | 1,200 | [Stops along the way](../../../world/stops7/README.md) leave the [guard’s path](../../places/underfall-exchange.md#the-guards-post) clear |
 | `underfall/trail.rs`, `signs.rs` | 190 / 110 | The hurt Brackenmaw's trail (in the snapshot); drawn-only herd prints |
 
 Specification: [underfall-sections.md](../../../world/underfall-sections.md), [atlas.md](../../../design/atlas.md).
