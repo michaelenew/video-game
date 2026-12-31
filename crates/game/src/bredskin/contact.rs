@@ -270,3 +270,77 @@ fn arcs(file: &BredFile, kind: usize) -> usize {
     }
     families
 }
+
+/// Look for hits on empty corners from all around, not only on the centre
+/// line. Walk a hunter-sized probe inwards in 5 cm steps until the first
+/// touch, then measure to the closest actual vertex in that same pose.
+#[test]
+fn circling_the_quarry_does_not_find_a_square_collar() {
+    use sim::breed::{strike, world::Live};
+    let file = decode(include_bytes!("../../assets/bred/65.bred")).unwrap();
+    let (mut tested, mut wide) = (0, 0);
+    let radius = sim::tuning::body_radius();
+    for (index, m) in world::moves_of(FIRST_HUNT).0.into_iter().enumerate() {
+        let Some(m) = m.filter(|m| m.damage > 0) else {
+            continue;
+        };
+        for frame in [
+            m.startup - 1,
+            m.startup + m.active - 1,
+            m.startup + m.active + 12,
+        ] {
+            let l = Live {
+                kind: FIRST_HUNT as u8,
+                health: 100,
+                act: 3,
+                index: index as u8,
+                act_a: frame as i16,
+                dist: m.reach.raw(),
+                ..Live::EMPTY
+            };
+            let mut b = [BLANK; sim::beast::MAX_PARTS];
+            let n = world::boxes(&l, frame, V3::ZERO, &mut b);
+            let mut vertices = Vec::with_capacity(file.grids[0].at.len());
+            skin(&file, &b[..n], |_, p| vertices.push(p));
+            let root = world::stands(&l);
+            let mut worst = 0_f32;
+            let mut culprit = "";
+            for az in 0..16 {
+                let dir = V3::from_turns(Fx::ratio(az, 16));
+                let touch = (0..120).rev().find_map(|t| {
+                    let p = root.add(dir.scale(Fx::ratio(t, 20)));
+                    let at = |y| p.add(V3::new(Fx::ZERO, y, Fx::ZERO));
+                    let a = at(radius);
+                    let z = at(sim::tuning::body_height().sub(radius));
+                    b[..n]
+                        .iter()
+                        .find(|p| !strike::decoration(p.name) && p.touches(a, z, radius))
+                        .map(|part| (v(a), v(z), part.name))
+                });
+                let Some((a, z, name)) = touch else { continue };
+                let mut sq = f32::INFINITY;
+                for p in &vertices {
+                    let dy = p[1] - p[1].clamp(a[1], z[1]);
+                    sq = sq.min((p[0] - a[0]).powi(2) + (p[2] - a[2]).powi(2) + dy * dy);
+                }
+                let extra = sq.sqrt() - radius.to_f32_for_render();
+                if extra > worst {
+                    worst = extra;
+                    culprit = name;
+                }
+                tested += 1;
+                if extra > 0.12 {
+                    wide += 1;
+                }
+            }
+            println!("{:?} f{frame} widest gap {worst:.3} at {culprit}", m.kind);
+            assert!(worst < 0.25, "{:?} f{frame} {culprit} gap {worst}", m.kind);
+        }
+    }
+    // Vertex samples are an upper bound. Never tolerate the previous
+    // half-metre gaps or routinely miss the 12 cm sampling allowance.
+    assert!(
+        tested >= 300 && wide * 10 < tested,
+        "{wide} of {tested} wide"
+    );
+}

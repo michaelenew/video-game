@@ -5289,6 +5289,7 @@ impl World {
             self.trade_with_the_creature();
             self.trade_with_the_pack();
         }
+        self.keep_out_of_ribs(&before_hunters);
         self.trade_with_the_bred(&bred_blows, &before_bred, &before_hunters);
         self.settle_the_clashes();
 
@@ -15422,6 +15423,16 @@ fn settle(p: &mut Player, arena: &Terrain) {
     p.grounded = r.grounded;
 }
 
+/// Body-crossing attacks and the return as light share this rule
+/// against other hunters and against the ribs of a generated animal.
+fn passes_through(p: &Player) -> bool {
+    (p.class.uses_the_grid()
+        && p.action.attack_kind() == Some(moves::champion::THOUSAND_CUTS)
+        && rushing(p).is_some())
+        || (p.haul > 0 && p.class == Class::DualMage && dual::veiled(p))
+        || p.drawn > 0
+}
+
 /// Bodies are solid. Push them apart symmetrically so neither index wins.
 ///
 /// **Except to Thousand Cuts**, which is a run *through* them (exploration
@@ -15436,15 +15447,7 @@ fn separate_bodies(players: &mut [Player; MAX_PLAYERS], present: usize) {
     // dash goes down its own line through whoever is on it (2026-10-12), and
     // stopping at the first body is the dash ending at the thing it was cut
     // through. They are set apart when the dash ends.
-    let through = |p: &Player| {
-        (p.class.uses_the_grid()
-            && p.action.attack_kind() == Some(moves::champion::THOUSAND_CUTS)
-            && rushing(p).is_some())
-            || (p.haul > 0 && p.class == Class::DualMage && dual::veiled(p))
-            // A body drawn back as light pushes nobody.
-            || p.drawn > 0
-    };
-    if players.iter().any(through) {
+    if players.iter().any(passes_through) {
         return;
     }
     let min = t::body_radius().add(t::body_radius());

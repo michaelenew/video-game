@@ -111,17 +111,42 @@ impl PartBox {
     /// A blade, spear or hurt capsule against the same three oriented axes
     /// given to the joint. A radius dilates edges roundly, not as a box.
     pub fn touches(&self, from: V3, to: V3, radius: Fx) -> bool {
-        overlaps(self.local(from), self.local(to), self.half, radius)
+        self.overlaps(self.local(from), self.local(to), radius)
     }
-}
 
-fn overlaps(a: V3, b: V3, half: V3, radius: Fx) -> bool {
-    let min = half.scale(Fx::ONE.neg());
-    let misses = |x: Fx, y: Fx, h: Fx| x.min(y) > h.add(radius) || x.max(y) < h.add(radius).neg();
-    if misses(a.x, b.x, half.x) || misses(a.y, b.y, half.y) || misses(a.z, b.z, half.z) {
-        return false;
+    fn overlaps(&self, a: V3, b: V3, radius: Fx) -> bool {
+        let mut half = self.half;
+        let mut radius = radius;
+        let misses =
+            |x: Fx, y: Fx, h: Fx| x.min(y) > h.add(radius) || x.max(y) < h.add(radius).neg();
+        if misses(a.x, b.x, half.x) || misses(a.y, b.y, half.y) || misses(a.z, b.z, half.z) {
+            return false;
+        }
+        // The grown trunk rounds off each corner. Move the box faces
+        // inward then put that thickness back as a spherical dilation.
+        if matches!(
+            self.name,
+            "shoulders" | "barrel" | "abdomen" | "haunch" | "thorax" | "head"
+        ) {
+            let roll = half.x.min(half.y).min(half.z).mul(fx(2, 3));
+            half = half.sub(V3::new(roll, roll, roll));
+            radius = radius.add(roll);
+        }
+        if math::segment_box_gap(a, b, half.scale(Fx::ONE.neg()), half) > radius {
+            return false;
+        }
+        if self.name == "frill" {
+            // Its fan is an oval. A rectangular collar awarded hits half a
+            // metre in empty air on diagonals. Restrict the joint to its
+            // expanded ellipsoid, with room for the raised rim and ribs.
+            let unit = |v: V3| {
+                let scale = |x: Fx, h: Fx| x.div(h.add(radius).max(fx(1, 100)));
+                V3::new(scale(v.x, half.x), scale(v.y, half.y), scale(v.z, half.z))
+            };
+            return math::segment_gap(unit(a), unit(b), V3::ZERO, V3::ZERO) <= fx(106, 100);
+        }
+        true
     }
-    math::segment_box_gap(a, b, min, half) <= radius
 }
 
 /// Other families keep their native geometry (the burrower's plates, the
@@ -183,7 +208,7 @@ impl Target {
 /// previous blow, warning, respawn or inactive frame into this contact.
 fn passes(part: &PartBox, target: Target, previous: Option<(&PartBox, Target)>) -> bool {
     let (a, b) = target.spine(part);
-    if overlaps(a, b, part.half, target.radius) {
+    if part.overlaps(a, b, target.radius) {
         return true;
     }
     let Some((old, was)) = previous else {
@@ -232,7 +257,7 @@ fn passes(part: &PartBox, target: Target, previous: Option<(&PartBox, Target)>) 
             radius: math::lerp(was.radius, target.radius, t),
         };
         let (a, b) = body.spine(&joint);
-        if overlaps(a, b, joint.half, body.radius) {
+        if joint.overlaps(a, b, body.radius) {
             return true;
         }
     }

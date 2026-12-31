@@ -18,6 +18,152 @@ pub(super) fn target(player: &Player) -> contact::Target {
     }
 }
 
+/// Push against the actual chest and pelvis, never a warning, foot, head or tail.
+/// The broad part of a ribcage is a short horizontal capsule. Stand under it
+/// if it is high enough, or leap over it. Small bodies below a step stay clear.
+fn rib_push(parts: &[world::PartBox], victim: contact::Target, previous: V3) -> Option<V3> {
+    let feet = victim.feet;
+    let rib = |part: &&world::PartBox| {
+        let half = part.half;
+        matches!(
+            part.name,
+            "haunch" | "barrel" | "shoulders" | "abdomen" | "thorax" | "seg0"
+        ) && half.z.add(half.z) > t::step_over()
+            && feet.y < part.centre.y.add(half.z)
+            && feet.y.add(victim.height) > part.centre.y.sub(half.z)
+    };
+    // One spine. Adjacent per-joint push vectors can cancel, leaving
+    // somebody trapped in the seam between the hips and ribs.
+    let ribs = parts.iter().filter(rib);
+    let chest = ribs.clone().max_by_key(|b| b.half.y)?;
+    let flat = |d: V3| V3::new(d.x, Fx::ZERO, d.z);
+    let axis = flat(chest.axes[0]).normalized();
+    let width = chest.half.y.mul(Fx::ratio(4, 5));
+    let mut lo = Fx::ZERO;
+    let mut hi = Fx::ZERO;
+    for b in ribs {
+        let mid = b.centre.sub(chest.centre).dot(axis);
+        let span = b
+            .half
+            .x
+            .sub(width)
+            .max(Fx::ZERO)
+            .mul(b.axes[0].dot(axis).abs());
+        lo = lo.min(mid.sub(span));
+        hi = hi.max(mid.add(span));
+    }
+    let offset = |point: V3| {
+        let d = flat(point.sub(chest.centre));
+        d.sub(axis.scale(d.dot(axis).clamp(lo, hi)))
+    };
+    let d = offset(feet);
+    let limit = victim.radius.add(width);
+    if d.flat_len() >= limit {
+        return None;
+    }
+    let was = offset(previous);
+    let mut out = if d.dot(was) < Fx::ZERO || d.flat_len() < Fx::ratio(1, 100) {
+        was.normalized()
+    } else {
+        d.normalized()
+    };
+    if out == V3::ZERO {
+        out = V3::new(axis.z.neg(), Fx::ZERO, axis.x);
+    }
+    if out == V3::ZERO {
+        out = V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO);
+    }
+    // Stop the fighter's own advance fully. Cap an animal's correction
+    // to keep a turning joint from catapulting a player across the arena.
+    let inward = previous.sub(feet).dot(out);
+    let depth = limit.sub(d.dot(out));
+    Some(out.scale(depth.min(inward.max(victim.radius.mul(Fx::ratio(4, 5))))))
+}
+
+impl World {
+    /// Keep a conventional approach outside the animal before checking
+    /// weapons. A dodge or move designed to go through still can. Never
+    /// teleport a wedged fighter over a wall or off a ledge to make room.
+    pub(super) fn keep_out_of_ribs(&mut self, previous: &[contact::Target; MAX_PLAYERS]) {
+        if !self.bred.on || !self.bred.stirring() {
+            return;
+        }
+        let count = self.present();
+        let mut pushes = [V3::ZERO; MAX_PLAYERS];
+        let origin = self.map_origin();
+        for l in &self.bred.live {
+            if !l.alive()
+                || crate::breed::quarry::is(l)
+                || world::is_herd(l)
+                || world::swarm_of(l).is_some()
+            {
+                continue;
+            }
+            let bound = world::bound_at(l).add(t::body_height());
+            let at = world::stands(l);
+            let mut parts = [world::PartBox {
+                centre: V3::ZERO,
+                axes: [V3::ZERO; 3],
+                half: V3::ZERO,
+                name: "",
+            }; crate::beast::MAX_PARTS];
+            let mut n = 0;
+            for (i, p) in self.players[..count].iter().enumerate() {
+                if p.health <= 0
+                    || p.untouchable()
+                    || dual::slips_past(p)
+                    || p.haul > 0
+                    || shadow::dash_drive(p).is_some()
+                    || passes_through(p)
+                    || crate::math::far_on_an_axis(p.pos.sub(at), bound)
+                {
+                    continue;
+                }
+                if n == 0 {
+                    n = world::boxes(l, self.frame as i32, origin, &mut parts);
+                }
+                if let Some(push) = rib_push(&parts[..n], target(p), previous[i].feet)
+                    && push.dot(push) > pushes[i].dot(pushes[i])
+                {
+                    pushes[i] = push;
+                }
+            }
+        }
+        if pushes.iter().all(|v| *v == V3::ZERO) {
+            return;
+        }
+        let terrain = self.terrain();
+        let field = stones::gather(&self.players);
+        for (p, push) in self.players.iter_mut().zip(pushes) {
+            if push == V3::ZERO {
+                continue;
+            }
+            // Resolve a shallow downhill step on the lower surface. At the
+            // old height even a centimetre of slope looked like a cliff,
+            // leaving the hunter inside the animal until the slope ended.
+            let mut intended = p.pos.add(push);
+            if p.grounded {
+                let floor = terrain.floor_below(intended);
+                if floor < p.pos.y && p.pos.y.sub(floor) <= t::step_over() {
+                    intended.y = floor;
+                }
+            }
+            let resolved = terrain.resolve(intended, push, p.grounded);
+            let r = stones::resolve_against(&field, &terrain, resolved, p.grounded);
+            let d = r.pos.sub(p.pos);
+            if (p.grounded && !r.grounded)
+                || d.y.abs() > t::step_over()
+                || d.dot(push) <= Fx::ZERO
+                || d.flat_len() > push.flat_len().add(Fx::ratio(1, 100))
+            {
+                continue;
+            }
+            p.pos = r.pos;
+            p.grounded = r.grounded;
+        }
+    }
+}
+
 impl World {
     /// The same creature damage band for all generated bodies. Breaking
     /// the burrower's plate is structural damage, outside the HP band.
@@ -352,7 +498,7 @@ impl World {
     }
 
     /// **Whether a fighter's swing volume touches the creature in `slot`**:
-    /// the volume `hitbox` describes, against the body as balls -- the one
+    /// the volume `hitbox` describes against the posed body -- the one
     /// rule a blow, a shadow's copy and a stone shield's strike all use.
     pub(super) fn bred_swung_at(&self, slot: usize, box_out: &Hitbox) -> bool {
         let l = self.bred.live[slot];
@@ -910,5 +1056,42 @@ impl World {
             total += dealt;
         }
         total
+    }
+}
+
+#[cfg(test)]
+mod body_contact {
+    use super::*;
+
+    #[test]
+    fn a_lunge_stops_at_the_ribs_but_a_dodge_and_a_high_jump_pass() {
+        let mut w = World::versus_in([Class::Champion], crate::arena::ArenaId::PROVING_GROUND);
+        w.bred.on = true;
+        w.bred.live[0] = world::Live {
+            kind: homes::FIRST_HUNT as u8,
+            health: 100,
+            ..world::Live::EMPTY
+        };
+        let at = |y, z| V3::new(Fx::ZERO, Fx::from_int(y), Fx::ratio(z, 10));
+        w.players[0].pos = at(0, 12);
+        let before = std::array::from_fn(|i| target(&w.players[i]));
+        w.players[0].pos = at(0, 4);
+        w.players[0].grounded = true;
+        w.keep_out_of_ribs(&before);
+        assert!(
+            w.players[0].pos.z > Fx::ratio(8, 10),
+            "{:?}",
+            w.players[0].pos
+        );
+        w.players[0].action = Action::Dodge {
+            left: t::dodge_frames(),
+        };
+        w.players[0].pos = at(0, 4);
+        w.keep_out_of_ribs(&before);
+        assert_eq!(w.players[0].pos, at(0, 4));
+        w.players[0].action = Action::Free;
+        w.players[0].pos = at(5, 4);
+        w.keep_out_of_ribs(&before);
+        assert_eq!(w.players[0].pos, at(5, 4));
     }
 }

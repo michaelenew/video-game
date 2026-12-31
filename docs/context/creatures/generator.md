@@ -44,7 +44,18 @@ balance correction through release. Reverting to the original lean once
 the kick began moved the whole animal forward farther than the hoof went
 back. Check the planted pair, hind hoof travel and contact behind the hips.
 
-Blades and thrusts use capsule distance to the oriented part. Flat move
+A normal lunge stops at the projected chest and hips before the exchange.
+Use one continuous spine, since independent joint pushes trap a hunter in
+the seams. A jump, a dodge during its invulnerable frames or a move meant to
+pass through can still clear it. The animal cannot shove a hunter through
+scenery or off a ledge to make space. Check downhill contact as well as flat
+ground. Read distance to `world::stands`, since the charge travels beyond
+the point where the animal began.
+
+Blades and thrusts use capsule distance to the oriented part. The trunk
+and skull have rounded corners. The frill follows an oval inside its joint.
+A probe at the edge of the old square collar could still be half a metre
+from visible skin. Flat move
 footprints, thrown effects, shockwaves, swarms and the burrower's plates
 have their own rules. `blow_out` remains a spherical **estimate** for a
 limb. Use [the real exchange](../../../crates/sim/src/state/bred.rs)
@@ -54,13 +65,17 @@ and every attack coincide. Recheck changed skins and kits in motion.
 
 - `./scripts/cargo.sh test --release -p sim --test bred_contact -- --nocapture`
   reports the first hunt and Underfall active parts by frame.
+- `./scripts/cargo.sh test --release -p sim --lib body_contact` checks the
+  ordinary approach, deliberate dodge and jump over the back.
 - `./scripts/cargo.sh test --release -p view --test first_hunt_spent`
   compares the exposed head with its guarded pose.
 - `./scripts/cargo.sh test --release -p game --bin game bredskin::contact -- --nocapture`
   samples [the actual first hunt skin](../../../crates/game/src/bredskin/contact.rs)
   at the moving sword, hammer, spear and charge, plus a vertex on the muzzle,
   hind hoof and sweeping tail through every active frame. Compare the
-  Underfall island stalker’s bite, tail trip and pounce. Recheck motion and
+  Underfall island stalker's bite, tail trip and pounce. Circle the quarry
+  from 16 headings at the tell, release and recovery and measure from the
+  first contact to the closest weighted vertex. Recheck motion and
   silhouette, especially on uneven ground and in a crowd.
 
 ## Commands
