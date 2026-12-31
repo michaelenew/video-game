@@ -350,8 +350,14 @@ impl Girth {
             };
             let p = at.add(spin(V3::new(d.at.x, Fx::ZERO, d.at.z), facing));
             d.bank = at.y.add(d.at.y).add(kerb);
-            // Half its clearance: a rush crouches, and its legs are down there.
-            let low = d.at.y.mul(fx(1, 2)).max(kerb);
+            // A splayed foot passes beside the base of the stone even
+            // when the belly clears its top. Allow half a step for the
+            // swing there, half the body's clearance elsewhere.
+            let low = if self.legged >> k & 1 != 0 {
+                kerb.mul(fx(1, 2))
+            } else {
+                d.at.y.mul(fx(1, 2)).max(kerb)
+            };
             d.at = V3::new(p.x, at.y.add(low), p.z);
             d.top = at.y.add(d.top).max(d.at.y.add(fx(1, 10)));
             d.radius = d.radius.mul(share);
@@ -474,12 +480,12 @@ impl Actor {
         (self.at.add(surge), yaw)
     }
 
-    /// **How wide it is this frame.** Walking or standing, as it is at rest. In
-    /// a move, read off the body the move has made of it -- a neck thrown out
-    /// flat, a tail swung to one side -- but only with something solid in
-    /// reach of it: `None` is a move with nothing near.
+    /// **How wide it is this frame.** Walking straight or standing, as at
+    /// rest. In a strike or a turn near stone, follow the actual pose.
+    /// A turning neck can lead the shoulders right into a tree.
     fn girth_now(&self, place: &dyn Place, root: V3) -> Option<Girth> {
-        if !matches!(self.act, Act::Strike { .. }) {
+        let turning = matches!(self.act, Act::Go { turn, .. } if turn != Fx::ZERO);
+        if !turning && !matches!(self.act, Act::Strike { .. }) {
             return Some(self.girth);
         }
         let len = super::build::proportions(&self.genome).len;

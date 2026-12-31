@@ -47,7 +47,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `tutorial` | the class halls |
 | `halls_together` | halls are shared, a trip takes only who asked |
 | `ledges` | creatures and ground steps |
-| `in_the_rock` | no creature stands in rock |
+| [`in_the_rock`](../../../../crates/sim/tests/in_the_rock.rs) | Check the turning jaw by the wall (3), splayed feet beside the den (7) and grazing head by the tree (29) against the [collision discs](../../../../crates/sim/src/breed/girth.rs). Recheck the ford and den contacts in `underfall_land`. |
 
 ## Camp, courses, versus
 
