@@ -47,7 +47,11 @@ fn camp_rehearsal_replays_the_same_arrival_as_the_native_game() {
         assert!(s.world().standing_course().is_none());
         assert_eq!(s.world().players[0].class, class);
         assert_eq!(s.tape().start, hunt::bred::harrowgate(class).unwrap());
-        s.run("step 10");
+        let arrival = s.run("step 10");
+        assert!(
+            !arrival.contains("of 4)") && !arrival.contains("the morph is hungry"),
+            "{arrival}"
+        );
         let tape = s.tape();
         let mut books = regions::Ledger::for_tape(&tape, &tape.world().unwrap(), false);
         let end = tape.play(&mut books, |_, _, _| {}).unwrap();

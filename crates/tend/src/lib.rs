@@ -535,7 +535,9 @@ impl Kept {
         if self.free(w) {
             let a = self.seat(w).appetite;
             let step = a.step();
-            if step > self.told {
+            // Hunger numbers are for the separate feeding exercise. In
+            // Story the companion watches the pack and asks at close range.
+            if step > self.told && !w.progression_class(self.seat) {
                 let n = t::morph_steps().max(1);
                 said.push(if a.hungry() {
                     format!(
