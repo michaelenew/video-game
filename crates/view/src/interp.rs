@@ -54,6 +54,7 @@ pub struct PlayerView {
     /// What the current stun was when it started, so a flinch can be picked by
     /// severity rather than guessed at halfway through.
     pub stun_total: u16,
+    pub impact: sim::state::ImpactRecovery,
     /// Vertical speed, which is what separates rising from falling.
     pub rise: f32,
     /// How fast the character is turning, in turns per second, signed: positive
@@ -591,6 +592,7 @@ fn view_of(p: &sim::state::Player, c: &sim::state::Player, a: f32) -> PlayerView
         parried: c.parried,
         crouched_for: c.crouched_for,
         stun_total: c.stun_total,
+        impact: c.impact_recovery(),
         rise: fx(c.vel.y),
         turn_rate,
         aim_pitch,

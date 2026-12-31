@@ -10759,6 +10759,7 @@ fn shadow_input(
 ) -> PoseInput {
     let mut input = PoseInput::of(&frame.players[owner], sim::Class::ShadowReaver, frame);
     input.action = ghost.action;
+    input.impact = sim::state::ImpactRecovery::None;
     input.speed = ghost.speed;
     input.travel = ghost.travel;
     input.grounded = true;

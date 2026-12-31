@@ -11,7 +11,7 @@ use sim::critter::is as cs;
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wrap_turns};
 use sim::monster::Doing;
-use sim::state::{Action, MAX_PLAYERS, Player};
+use sim::state::{Action, ImpactRecovery, MAX_PLAYERS, Player};
 use sim::{Input, V3, World};
 
 use std::cell::RefCell;
@@ -925,6 +925,17 @@ impl Session {
             deg(self.aim as f32),
             self.pitch as f32 * 360.0 / 65536.0,
         );
+        if me.health > 0 {
+            match me.impact_recovery() {
+                ImpactRecovery::Airborne { can_recover: true } => {
+                    out.push_str(" (jump to right yourself)")
+                }
+                ImpactRecovery::Prone { can_recover: true } => {
+                    out.push_str(" (jump or dodge in a direction to get up)")
+                }
+                _ => {}
+            }
+        }
         if let Some(line) = self.riding.line() {
             out.push('\n');
             out.push_str(&line);
@@ -2037,6 +2048,16 @@ impl Session {
             });
             struck = Some(bred);
         }
+        if now.class == was.class
+            && now.health > 0
+            && let Some(text) = impact_change(&was, &now, after)
+        {
+            evs.push(Ev {
+                kind: Kind::Seen,
+                at,
+                text: text.into(),
+            });
+        }
         // **Your own blow landing**: what it struck and what is left of it.
         let slain = if !was.hit_used && now.hit_used {
             self.dealt(before, at, &mut evs)
@@ -2537,8 +2558,61 @@ impl Session {
     }
 }
 
+/// A long command can span an entire fall. Tell each visible change once,
+/// including the instant the fighter gets enough purchase to choose an exit.
+fn impact_change(was: &Player, now: &Player, world: &World) -> Option<&'static str> {
+    use ImpactRecovery::{Airborne, Prone, Rising};
+    let old = was.impact_recovery();
+    let new = now.impact_recovery();
+    if old == new {
+        return None;
+    }
+    Some(match (old, new) {
+        (_, Airborne { can_recover: false }) => "the blow lifts you off your feet, arms trailing",
+        (_, Airborne { can_recover: true }) => "you draw a knee in, still airborne",
+        (_, Prone { can_recover: false }) => "you hit the ground and sprawl",
+        (_, Prone { can_recover: true }) => "you brace your palms against the ground",
+        (_, Rising) => "you push onto one knee",
+        (Prone { .. }, ImpactRecovery::None) if matches!(now.action, Action::Dodge { .. }) => {
+            "you roll out of the sprawl"
+        }
+        (Prone { .. }, ImpactRecovery::None)
+            if now.action == Action::Free && now.vel.y > Fx::ZERO =>
+        {
+            "you spring up from the ground"
+        }
+        (Airborne { .. }, ImpactRecovery::None)
+            if now.action == Action::Free
+                && !now.grounded
+                && !now.ledge.is_some()
+                && !sim::water::afloat(now, &world.terrain()) =>
+        {
+            "your feet come back under you in the air"
+        }
+        (Rising, ImpactRecovery::None) if now.action == Action::Free && now.grounded => {
+            "you are back on your feet"
+        }
+        _ => return None,
+    })
+}
+
 /// What a fighter is doing, in a word or two.
 pub(crate) fn action_text(p: &sim::state::Player) -> String {
+    if p.health > 0 {
+        let stance = match p.impact_recovery() {
+            ImpactRecovery::Airborne { can_recover: false } => Some("thrown off balance"),
+            ImpactRecovery::Airborne { can_recover: true } => {
+                Some("drawing the knees up in the air")
+            }
+            ImpactRecovery::Prone { can_recover: false } => Some("sprawled on the ground"),
+            ImpactRecovery::Prone { can_recover: true } => Some("hands braced on the ground"),
+            ImpactRecovery::Rising => Some("pushing back to the feet"),
+            ImpactRecovery::None => None,
+        };
+        if let Some(stance) = stance {
+            return stance.into();
+        }
+    }
     let name = |kind: u8| sim::moves::get(p.class, kind).name.to_lowercase();
     match p.action {
         Action::Free => "free".into(),
