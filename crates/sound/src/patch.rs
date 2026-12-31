@@ -542,6 +542,8 @@ impl Patch {
                         format!("{name} {ticks}f")
                     }
                     Kind::Release { ticks, .. } => format!("air rushing {ticks}f"),
+                    Kind::Intake { ticks } => format!("wet intake {ticks}f"),
+                    Kind::Spurt { ticks } => format!("wet pop {ticks}f"),
                     Kind::Exhale { ticks } => format!("breath out {ticks}f"),
                     Kind::Hoof { surface } => format!("step {} hoof {:.2}", surface.name(), s.load),
                     Kind::BiteHide => format!("hide cut {:.2}", s.load),

@@ -245,6 +245,26 @@ fn targets(before: &World, after: &World, out: &mut Cues) {
     }
 }
 
+// Start at the same jaw or beak as the visible bead (view::spoor).
+// Pose the animal only once, on the first tick of the intake.
+fn mouth(now: &world::Live, after: &World) -> V3 {
+    let mut boxes = [world::PartBox {
+        centre: V3::ZERO,
+        axes: [V3::ZERO; 3],
+        half: V3::ZERO,
+        name: "",
+    }; sim::beast::MAX_PARTS];
+    let count = world::boxes(now, after.frame as i32, after.map_origin(), &mut boxes);
+    let face = &boxes[..count];
+    face.iter()
+        .find(|p| p.name == "jaw")
+        .or_else(|| face.iter().find(|p| p.name == "head"))
+        .map_or_else(
+            || world::stands(now),
+            |p| p.centre.add(p.axes[0].scale(p.half.x)),
+        )
+}
+
 /// A generated attack begins on tick one. Only sound transitions the
 /// animal actually reached. A stopped windup cannot release a blow.
 fn animal(was: &world::Live, now: &world::Live, after: &World, out: &mut Cues) {
@@ -262,6 +282,32 @@ fn animal(was: &world::Live, now: &world::Live, after: &World, out: &mut Cues) {
     {
         return;
     }
+    let live = tick - spec.startup;
+    let size = world::size_of(kind).0.to_f32_for_render();
+    let load = (0.11 * size + spec.damage as f32 / 460.).clamp(0.25, 1.);
+    let seed = after.frame ^ u32::from(now.kind).rotate_left(13);
+    if spec.kind == Spit {
+        // One breath, bounded even on a long windup that can be
+        // interrupted. Never schedule the pop as part of the breath.
+        if tick == 1 && live < 0 {
+            let ticks = (-live).min(15) as u16;
+            out.push(foley(Kind::Intake { ticks }, seed, load), mouth(now, after));
+        } else if live == 0 {
+            let hit = world::blow_out(
+                now,
+                after.frame as i32,
+                after.map_origin(),
+                &after.terrain(),
+            );
+            if let Some(shot) = hit.thrown
+                && hit.count > 0
+            {
+                let ticks = spec.active.min(5) as u16;
+                out.push(foley(Kind::Spurt { ticks }, seed, load), shot.from);
+            }
+        }
+        return;
+    }
     let motion = match spec.kind {
         Charge | Rush | Gore | Plough => Motion::Drive,
         TailSweep | TailSpear | TailTrip | Lash | Sting => Motion::Whip,
@@ -271,10 +317,6 @@ fn animal(was: &world::Live, now: &world::Live, after: &World, out: &mut Cues) {
         _ if spec.damage > 0 => Motion::Snap,
         _ => return,
     };
-    let live = tick - spec.startup;
-    let size = world::size_of(kind).0.to_f32_for_render();
-    let load = (0.11 * size + spec.damage as f32 / 460.).clamp(0.25, 1.);
-    let seed = after.frame ^ u32::from(now.kind).rotate_left(13);
     let mut voice = |k, level| out.push(foley(k, seed, level), world::stands(now));
     if live < 0 {
         // Overlap successive pulls a little. Never sustain a long threat
@@ -2873,16 +2915,16 @@ mod tests {
     }
     // Stage actual positions on the generated move clock. No movement
     // or impact is inferred from elapsed wall time by the sound layer.
-    fn fighting(kind: MoveKind) -> (World, sim::breed::build::MoveSpec) {
+    fn fighting(animal: usize, kind: MoveKind) -> (World, sim::breed::build::MoveSpec) {
         let mut w = World::with_classes([Class::Champion; 2]);
-        let (index, spec) = world::moves_of(FIRST_HUNT)
+        let (index, spec) = world::moves_of(animal)
             .0
             .into_iter()
             .enumerate()
             .find_map(|(i, s)| s.filter(|m| m.kind == kind).map(|s| (i, s)))
             .unwrap();
         w.bred.live[0] = world::Live {
-            kind: FIRST_HUNT as u8,
+            kind: animal as u8,
             health: 100,
             dist: Fx::from_int(18).raw(),
             act: 3,
@@ -2899,8 +2941,54 @@ mod tests {
     }
 
     #[test]
+    fn den_spit_only_pops_when_the_shot_leaves_the_mouth() {
+        let (mut w, spec) = fighting(17, MoveKind::Spit);
+        for tick in 1..=spec.startup + spec.active {
+            let before = w.clone();
+            w.frame += 1;
+            w.bred.live[0].act_a = tick as i16;
+            let mut stopped = w.clone();
+            stopped.bred.live[0].stun = 3;
+            assert!(listen(&before, &stopped).is_empty());
+            assert!(listen(&w, &w).is_empty());
+
+            let sounds = listen(&before, &w);
+            let l = &w.bred.live[0];
+            let at = if tick == 1 {
+                let ticks = (spec.startup - 1).min(15) as u16;
+                assert!(has(
+                    &sounds,
+                    |p| matches!(p, Patch::Foley(f) if f.kind == Kind::Intake { ticks })
+                ));
+                let jaw = mouth(l, &w);
+                assert_ne!(jaw, world::stands(l));
+                jaw
+            } else if tick == spec.startup {
+                let hit = world::blow_out(l, w.frame as i32, w.map_origin(), &w.terrain());
+                assert!(hit.count > 0);
+                assert!(has(&sounds, |p| matches!(
+                    p,
+                    Patch::Foley(Foley {
+                        kind: Kind::Spurt { .. },
+                        ..
+                    })
+                )));
+                hit.thrown.unwrap().from
+            } else {
+                assert!(sounds.is_empty());
+                continue;
+            };
+            assert_eq!(sounds.len(), 1);
+            assert_eq!(
+                sounds.iter().next().unwrap().at,
+                [at.x, at.y, at.z].map(Fx::to_f32_for_render)
+            );
+        }
+    }
+
+    #[test]
     fn a_pass_has_a_warning_and_a_release_but_only_contact_sounds_a_blow() {
-        let (mut w, spec) = fighting(MoveKind::Charge);
+        let (mut w, spec) = fighting(FIRST_HUNT, MoveKind::Charge);
         let mut warning = false;
         let mut released = false;
         let mut spent = 0;
@@ -2967,7 +3055,7 @@ mod tests {
 
     #[test]
     fn an_interrupted_stamp_stays_quiet_and_the_floor_sounds_on_the_last_live_tick() {
-        let (mut w, spec) = fighting(MoveKind::Stomp);
+        let (mut w, spec) = fighting(FIRST_HUNT, MoveKind::Stomp);
         let end = spec.startup + spec.active - 1;
         let mut steps = vec![];
         for tick in 1..=end + 1 {

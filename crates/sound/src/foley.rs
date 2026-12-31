@@ -28,6 +28,12 @@ pub enum Kind {
         motion: Motion,
         ticks: u16,
     },
+    Intake {
+        ticks: u16,
+    },
+    Spurt {
+        ticks: u16,
+    },
     Exhale {
         ticks: u16,
     },
@@ -202,6 +208,8 @@ impl Foley {
         let length = match self.kind {
             Gather { ticks, .. }
             | Release { ticks, .. }
+            | Intake { ticks }
+            | Spurt { ticks }
             | Exhale { ticks }
             | Load { ticks, .. }
             | RearBear { ticks, .. } => frames(ticks),
@@ -318,6 +326,53 @@ impl Foley {
                     Motion::Rattle => 0.14,
                     _ => 0.125 + 0.15 * load,
                 }
+            }
+            Intake { .. } => {
+                // The lips narrow as the bead fills. Draw the air up out
+                // of the guard's register, with small pockets of fluid
+                // breaking irregularly right from the first pull.
+                let mut lips = Resonator::new(1150., 4.);
+                let n = b.mix.len() as f32;
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let u = i as f32 / n;
+                    if i % 32 == 0 {
+                        lips.set((920. + 2050. * u) * tone, 4.);
+                    }
+                    *x = lips.tick(b.noise.sample()) * rise(u, 0.13) * (2.1 - u);
+                }
+                for i in 0..11 {
+                    let u = (i as f32 + b.unit()) / 12.;
+                    let at = u * length;
+                    let hz = (380. + 370. * u + 820. * b.unit()) * tone;
+                    b.burst(at, [hz, 2.8 * hz], 0.001, 0.006, 0.29);
+                    let mut air = crate::synth::Sine::default();
+                    for (j, x) in b
+                        .mix
+                        .iter_mut()
+                        .skip(samples(at))
+                        .take(samples(0.018))
+                        .enumerate()
+                    {
+                        let t = j as f32 / RATE as f32;
+                        *x += air.tick(hz * (1. + 50. * t)) * crate::synth::decay(t, 0.004) * 0.43;
+                    }
+                }
+                0.214 + 0.075 * load
+            }
+            Spurt { .. } => {
+                // The seal breaks in a single soft pop. Spray disperses
+                // quickly so the hunter's own hit can be heard separately.
+                let mut lip = crate::synth::Sine::default();
+                for (i, x) in b.mix.iter_mut().enumerate() {
+                    let t = i as f32 / RATE as f32;
+                    *x = lip.tick(crate::synth::glide(t, 0.016, 720., 235.) * tone)
+                        * crate::synth::decay(t, 0.010)
+                        * 1.4;
+                }
+                b.burst(0., [340., 1310. * tone], 0.002, 0.010, 0.73);
+                b.burst(0., [1800., 5330.], 0.004, 0.013, 0.45);
+                b.scatter([0., length * 0.83], 11, 2370., 0.64);
+                0.17 + 0.07 * load
             }
             Exhale { .. } => {
                 // One falling breath as the frill drops, never a new rise.
@@ -923,6 +978,8 @@ mod tests {
         assert_eq!(render(draw, 11).len(), samples(frames(50)));
         assert_eq!(render(rear, 11).len(), samples(frames(73)));
         for kind in [
+            Kind::Intake { ticks: 15 },
+            Kind::Spurt { ticks: 5 },
             Kind::Boot,
             Kind::Rig,
             Kind::Meadow,

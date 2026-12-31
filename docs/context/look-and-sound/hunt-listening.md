@@ -53,3 +53,25 @@ shake. Compare the revised lower hoof contacts and irregular loose plates.
   one-shots. A live picture can batch several ticks. Recheck on real audio
   hardware. The review pan approximates the listener and the hoof groups
   do not reproduce each visible foot.
+
+## Hearing the den spitter
+
+**ON BRANCH `codex/den-sound`.** In the [den comparison](../places/underfall-exchange.md#whose-hit-was-it)
+a player watching the guard needs to hear a second mouth. The ordinary short
+snarl and air shared the guard's low rasp. A trial with prominent bubbles
+sounded sharp in isolation. Keep the breath prominent as the lips narrow
+and the pop soft enough to hear a separate hit. These are original filtered
+noise and short oscillations in [foley](../../../crates/sound/src/foley.rs).
+
+- For generated `Spit` moves, [animal](../../../crates/sound/src/cue.rs) begins
+  one wet intake at the jaw on the first tick. The voice can finish after
+  an interruption, bounded by the remaining windup or 15 ticks. Only a
+  thrown segment on the first active tick gives a wet pop at its source,
+  lasting at most five ticks. The [walk](../../../crates/play/src/passing.rs)
+  describes those sounds without identifying a hidden attacker.
+- Run `den_spit_only_pops_when_the_shot_leaves_the_mouth` in sound and
+  `wet_cues_describe_the_sound_without_naming_an_attacker` in play. Compare
+  [replays](../sound.md#player-replays) of `7 step` and `7 clear` at speed.
+  Listen for the wet draw during the guard's approach and for its absence
+  after the small animal dies. In-context listening and player recognition
+  remain open.

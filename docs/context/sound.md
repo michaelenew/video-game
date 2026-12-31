@@ -212,4 +212,4 @@ zero. Keep 735 stereo sample frames per tick at 44.1 kHz. For a 20 fps capture
 starting on tick 1191 of a fresh run, skip 1190 ticks and keep three per picture.
 
 [Hear the animal](look-and-sound/hunt-listening.md) covers the generated warnings,
-moving impacts, frill, footsteps, strike checks and comparisons.
+moving impacts, frill, footsteps and [the wet warning at the den](look-and-sound/hunt-listening.md#hearing-the-den-spitter).
