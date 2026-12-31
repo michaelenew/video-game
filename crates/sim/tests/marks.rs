@@ -82,12 +82,11 @@ fn a_den_is_what_a_den_gene_leaves() {
     );
 }
 
-/// **At the kind's home**: a couple of metres from the point it wakes at, never
-/// a metre more, on the side away from where it feeds.
+/// The mouth is two metres behind the den site, away from the feeding ground.
 #[test]
-fn every_mark_is_at_its_kinds_home() {
+fn every_mark_is_at_its_kinds_den() {
     for m in all() {
-        let (hx, hz) = homes::home(m.row as usize);
+        let (hx, hz) = homes::den(m.row as usize);
         let d = metres((m.x, m.z), (hx * 100, hz * 100));
         assert!(
             (1.5..=2.5).contains(&d),
@@ -95,6 +94,20 @@ fn every_mark_is_at_its_kinds_home() {
             m.row
         );
     }
+}
+
+/// The guard waits at the second ford. An intruder at its den must still
+/// be within the half of the leash where the guard fights hardest.
+#[test]
+fn the_ford_guard_can_defend_its_den() {
+    let row = homes::FORD_GUARD;
+    let (x, z) = homes::home(row);
+    assert_eq!((x, z), (48, 394), "the post at the lip of the ford");
+    let den = marks::marks_of(row).expect("the ford guard keeps a den");
+    let (length, _) = sim::breed::world::size_of(row);
+    let leash = length.mul(TABLE[row].genome.mind.den);
+    let distance = metres((x * 100, z * 100), (den.x, den.z));
+    assert!(distance <= f64::from(leash.to_f32_for_render()) / 2.0);
 }
 
 /// **Alone with the sign of intent**: nothing within [`FAR_FROM_INTENT`] metres

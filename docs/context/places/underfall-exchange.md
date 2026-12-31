@@ -148,3 +148,13 @@ a kill. Keep watching for the other animal. Scoring ends on the kill.
   target. [Check the first segment](../../../crates/view/tests/spoor.rs)
   for 13 ticks, including the splash, and check that a gap in the flight
   never invents another launch. Keep the shot behind solid bodies.
+
+## The guard’s post
+
+At the second ford, U07 wakes and returns to its post at (48, 394) m.
+[`homes::home`](../../../crates/sim/src/breed/homes.rs) sets that post and the
+centre of its pursuit. The den lies between the paths at (55, 388) m.
+[`marks_of`](../../../crates/sim/src/breed/marks.rs) sets the mouth back
+two metres from `homes::den`, within the half of the leash where the guard
+fights hardest. [Check both positions](../../../crates/sim/tests/marks.rs)
+when changing the ford.

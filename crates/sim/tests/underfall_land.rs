@@ -449,6 +449,47 @@ fn the_long_way_has_separate_challenges_beyond_the_shallows() {
     assert!(w.players[0].health > 0 && w.players[0].pos.add(w.map_origin()).z > m(50000));
 }
 
+/// Wait three seconds at the mouth without dodging. The guard must
+/// give the usual warning and reach the Recruit. Only the guard is awake.
+#[test]
+fn the_guard_can_strike_at_the_den_mouth() {
+    use sim::breed::{homes, marks, world::KINDS};
+
+    let mut w = recruit();
+    w.monsters = Default::default();
+    w.meadow = sim::meadow::Link::OFF;
+    w.players[1].health = 0;
+    w.bred.slain = !(1 << homes::FORD_GUARD) & ((1 << KINDS) - 1);
+
+    let den = marks::marks_of(homes::FORD_GUARD).expect("the guard keeps a den");
+    let at = V3::new(m(den.x), m(growth::height(den.x, den.z)), m(den.z)).sub(w.map_origin());
+    let post = sim::breed::world::home_in(homes::FORD_GUARD, w.map_origin(), &w.terrain());
+    let to = post.sub(at);
+    let face = Input::looking_at(0, sim::math::atan2_turns(to.z, to.x).raw() as u16, 0);
+    let p = &mut w.players[0];
+    p.pos = at;
+    p.fall_over = at.y;
+    p.vel = V3::ZERO;
+    p.grounded = true;
+    let full = p.health;
+    let mut warning = None;
+    for frame in 0..3 * sim::TICK_HZ {
+        w.advance([face, Input::default()]);
+        if let Some(slot) = w.bred.slot_of(homes::FORD_GUARD) {
+            let guard = &w.bred.live[slot];
+            if guard.act == 3 && guard.act_a == 1 {
+                warning = Some(frame);
+            }
+        }
+        if w.players[0].health < full {
+            let began = warning.expect("the guard struck without winding up");
+            assert!(frame - began >= u32::from(sim::tuning::HUMAN_REACTION_FRAMES));
+            return;
+        }
+    }
+    panic!("the ford guard could not reach a Recruit at {den:?}");
+}
+
 /// On the approach to the second ford a warning needs to be visible
 /// before the attacking animal clears the last line of trees.
 #[test]

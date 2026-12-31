@@ -477,6 +477,20 @@ pub const KNOT_HOMES: [(usize, (i32, i32)); 16] = [
     (26, (-84, 222)),
 ];
 
+/// The guard of the second ford in the Underfall.
+pub const FORD_GUARD: usize = 7;
+
+/// A den is usually dug where the animal wakes. The guard of the second
+/// ford waits on the lip of the crossing and keeps its den on dry ground
+/// between the two paths. Its wake point and leash stay at [`home`].
+pub fn den(kind: usize) -> (i32, i32) {
+    if kind == FORD_GUARD {
+        (55, 388)
+    } else {
+        home(kind)
+    }
+}
+
 /// **The lairs that are put somewhere by hand**, over the ecology's choice
 /// (the ground is `opening ground`'s, `ecology_place::Ground::wayside`). The
 /// teacher is on the way. The rest of them are **the life along the way**: the
@@ -503,7 +517,7 @@ pub const SETTLED: [(usize, (i32, i32)); 17] = [
     (1, (56, 250)),
     (11, (52, 274)), // A small pursuit beyond the scavenger.
     (20, (46, 306)), // The sail on the inside bend, guarding the shallows.
-    (7, (48, 394)),  // Guards the narrow eastern crossing.
+    (FORD_GUARD, (48, 394)),
     (21, (52, 324)),
     (25, (52, 350)),
     (17, (40, 374)), // Hunts the far edge of the grazers’ island.

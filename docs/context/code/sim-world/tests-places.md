@@ -103,7 +103,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `underfall_hill_holds` | no hold on the hill traps |
 | `underfall_sides` | bonus branch ends trap nobody |
 | `underfall_west` | dry west way |
-| `underfall_land` | crossing is walked dry |
+| `underfall_land` | Dry crossings, sightlines and the ford guard defending its den |
 | `underfall_water` | land against water, including the eastern exit between roots and a swim onto the low toe |
 | `underfall_channel` | one channel bank is walkable |
 | `underfall_columns` | tree columns |

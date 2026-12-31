@@ -4,7 +4,7 @@
 //!
 //! A mark is **a function of the genes, the baked table and the map, and
 //! nothing else**: which kinds leave one is read off a kind's genome
-//! ([`marks_of`]), where it lies is the kind's home ([`super::homes::home`], a
+//! ([`marks_of`]), where it lies is the kind's den ([`super::homes::den`], a
 //! fixed map point), and whether it is fresh or old is the ecology run's own
 //! answer ([`super::ecology_baked::Placed::lives`]). So it has **no byte in the
 //! `World`, none in the [`super::world::Pool`], nothing in `World::shift`, and
@@ -24,7 +24,7 @@
 //!
 //! | Mark | Read off | Where | Reads as |
 //! | --- | --- | --- | --- |
-//! | [`Kind::Den`] | [`super::Mind::den`] over nought, on land | at the kind's home, the mouth turned toward its feeding ground | something lives here and comes back to it; how wide the mouth is says how big |
+//! | [`Kind::Den`] | [`super::Mind::den`] over nought, on land | at the den site, the mouth turned toward its feeding ground | something lives here and comes back to it; how wide the mouth is says how big |
 //!
 //! Further marks (docs, "what else the genes imply") are rows of this table
 //! when somebody builds them, not new fields.
@@ -65,8 +65,7 @@ pub struct Mark {
 /// it, so this is a floor the test holds, not a fit.
 pub const FAR_FROM_INTENT: i32 = 100;
 
-/// How far behind its home, metres, the mouth is dug: a creature that wakes
-/// stands at the mouth rather than in the heap.
+/// Metres behind the den site where the mouth is dug, leaving room at the entrance.
 const SET_BACK: i32 = 2;
 
 /// How wide a den mouth is at the least and at the most, centimetres: the
@@ -81,9 +80,9 @@ pub fn marks_of(row: usize) -> Option<Mark> {
     // The builder is not marked here: its den is the place's own, beside its
     // spiral, and that is the one sign of intent (`habitat::builds`).
     if g.mind.den.raw() > 0 && g.form.medium == super::Medium::Land && !super::habitat::builds(g) {
-        let (hx, hz) = homes::home(row);
+        let (hx, hz) = homes::den(row);
         let (fx_, fz) = homes::feeding_ground(row).0;
-        // Toward where it feeds, and the heap set back from home the other way.
+        // Toward where it feeds, with the heap behind the den site.
         let (dx, dz) = (fx_ - hx, fz - hz);
         let toward = if dx == 0 && dz == 0 {
             // It feeds where it dens: the mouth faces the basin's middle line.

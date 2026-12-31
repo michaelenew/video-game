@@ -140,6 +140,9 @@ The test branches at the ford and den warnings, spending the first part
 of each windup still moving forward before trying a lateral dodge.
 Compare danger and escape on foot with [the pod flight](../../../crates/sim/tests/glide.rs).
 
+The second ford’s guard wakes at (48, 394) m. Its [den](underfall-exchange.md#the-guards-post)
+lies between the paths. Keep its mouth inside the area the guard can defend.
+
 At the second crossing, check the guard from (37, 376) looking toward
 (46, 390). In the first filmed walk the animal came fully clear of the
 trees only two frames before the hit. Keep the grass underfoot and trees

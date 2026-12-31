@@ -53,7 +53,7 @@ table's kinds are stocked in the world. All BUILT. Start at [the generator page]
 | `habitat.rs` | 1,740 | A place as numbers, and the score of a genome in it | `Habitat`, `UNDERFALL`, `GREAT_WOOD`, `PLACES` (2), `Cell` (150 cells), `fit`, `RULES` (15), `terms` |
 | `search.rs` | 2,040 | Breeds the best of each kind for each place and writes the table | `CONFIG`, `run`, `search`, `choose`, `Bred` |
 | `bred.rs` | 1,670 | **GENERATED**: `TABLE`, 66 rows. Out of date with `search.rs` (the owner's call to re-bake) | `cargo run --release -p sim --bin generate` |
-| `homes.rs` | 450 | One home point per kind, by haunt | `Haunt`, `home`, `SETTLED`, `TEACHER`, `perch` |
+| `homes.rs` | 650 | `home` sets the wake point and leash. U07 guards the ford from a post near its `den`. | `Haunt`, `home`, `den`, `SETTLED`, `FORD_GUARD`, `TEACHER`, `perch` |
 | `ecology.rs`, `ecology_place.rs`, `ecology_bake.rs` | 1,350 / 1,170 / 190 | Who eats whom, head counts, die-offs; dens and feeding grounds; the bake | [ecology.md](../../../world/creatures/generator/ecology.md) |
 | `ecology_baked.rs` | 370 | **GENERATED**: `PLACED`, read by `homes` | `cargo run --release -p sim --bin ecology` |
 | `marks.rs` | 130 | Den mouths and the like, read off genes; drawn only | `marks_of`; [marks.md](../../../world/creatures/marks.md) |

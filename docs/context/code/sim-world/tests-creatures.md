@@ -24,7 +24,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `stone` | stone attacks are told and dodgeable |
 | `duel` | a bred creature against a fighter |
 | `ecology` | web and baked placement |
-| `marks` | den marks |
+| `marks` | Den mouths on dry ground clear of the paths, within the ford guard’s reach |
 | `herd` | Shelf herds |
 | `swarm_flow` | swarm members move with their middle |
 

@@ -29,10 +29,10 @@ the pit stays the builder's.
 
 ## Where marks go
 
-- **At the kind's home** (`breed::homes::home`, one fixed map point from the baked ecology), set
-  two metres behind it on the side away from where it feeds so the animal that wakes stands in
-  its own doorway. A kind with no home-keeping gene leaves nothing: a place with no den-holders
-  has no dens. That is the opposite of a quota.
+- **At the den site** (`breed::homes::den`), two metres behind it on the side away from
+  the feeding ground. Most animals wake in their own doorway. The second ford’s guard waits
+  on the lip of the crossing, within reach of its den. Its wake point and the centre of its
+  pursuit come from `homes::home`. A kind with no home-keeping gene leaves nothing.
 - **Feeding ground** (`homes::feeding_ground`) is for marks that follow a creature's work rather
   than its bed (trails, scratch on trunks): not built.
 - **Never moved by hand**: the position is a function of the table, so a re-bake of the ecology
@@ -40,8 +40,8 @@ the pit stays the builder's.
 - **One interest per place.** `tests/marks.rs` holds every mark 100 m or more from the builder's
   hill (`layout::HILL`, (-160, 380) m; the nearest den is 190 m off), 20 m from the herd's trail
   of signs, 10 m from one another, 12 m from every way (`MAIN_WAY`, `OTHER_WAY`, `WEST_WAY`, the
-  way down's foot) and on dry, level land. The three dens are all on the west floor (36 m
-  apart), which is where U08, U11 and U13 happen to live; two of them are cold. If a re-bake
+  way down's foot) and on dry, level land. The current dens belong to
+  U07, U09 and U12. If a re-bake
   puts several *fresh* dens within a stone's throw, that is the moment to fold them into one.
 
 ## What it costs
