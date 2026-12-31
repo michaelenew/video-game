@@ -71,6 +71,7 @@ Back to [game.md](../game.md). Design: [forms](../../../design/forms.md),
 | File | What it holds |
 | --- | --- |
 | `ground.rs` 584 | Floor hazards, any species, from the simulation's list. |
+| `spoor.rs` | [Footprints, skids, fractures and spray](../../look-and-sound.md#generated-creatures-in-contact) in a shared mesh with quills and thrown strikes. |
 | `signs.rs` 204 | A species' own floor signs (charge lane, guard's no). |
 | `hill.rs` 169 | King of the Hill capture discs ([versus](../../../design/versus.md)). |
 | `heave.rs` 423, `earth.rs` 290, `heavedust.rs` 298 | Broken ground: plates, thrown earth and trees, dust ([0046](../../../design/exploration/0046_ground_that_breaks.md)). |

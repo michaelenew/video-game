@@ -108,11 +108,18 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 - Author the forecast on the body in `sim::breed::strike`. The first quarry paws while it
   crouches, gallops in proportion to ground covered and skids into its stop. A step or
   stomp should read from the planted and raised feet before any particle appears.
-- `view::spoor::Tracks` samples each simulation tick, including replay and rollback.
-  It reads the planted feet from posed boxes, pressure waves and flying segments from
-  `world::blow_out`. Keep impact size and origin tied to those sources. Forces and surfaces
-  drive throw, dust, fractures or spray in `game/src/spoor.rs`. The scars fade and have
-  no collision. Quick eye draws only the current tick, so review decay and trails in game.
+- [Tracks](../../crates/view/src/spoor.rs) samples the posed feet and `world::blow_out`
+  on simulation ticks, including replay and rollback. [The renderer](../../crates/game/src/spoor.rs)
+  throws material back on a driving step and ahead of the braking claws. Each skid
+  follows the foot's last sweep. The scars fade and have no collision.
+- A stamp can hit a hunter before its pressure wave reaches the floor. Keep the cracks
+  on the wave's own tick, centre and radius. The centre uses the body's height, so
+  `continuous_bank` checks support and the intervening slope before projecting a wave
+  farther than 0.8 m vertically. Ordinary steps keep the shorter cutoff.
+- On the [Harrowgate side approach](creatures/exchange.md#seeing-the-charge-from-the-side)
+  at `b10784801`, the downhill wave at frame 1545 sat 1.22 m above the floor. The old
+  cutoff lost the mark entirely. Recheck after terrain changes with a fresh tape.
+  Inspect the posed foot as well as the mark. Quick eye draws only the current tick.
 - `./scripts/cargo.sh test --release -p view --test spoor -- --nocapture` prints
   contact ticks. Verify at normal speed and step the frames around those ticks in
   a native replay (`SHOT_REC=from,to,1`). Check ground contact, sight of the hunter,

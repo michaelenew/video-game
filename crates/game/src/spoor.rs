@@ -236,7 +236,7 @@ impl Batch {
             (state >> 8) as f32 / 16777216.
         };
         let phase = noise() * std::f32::consts::TAU;
-        let on_ground = |p: Vec3| at + p + Vec3::Y * (p.x * t.grade[0] + p.z * t.grade[1] + 0.042);
+        let on_ground = |p: Vec3| at + p + Vec3::Y * (t.rise(p.x, p.z) + 0.042);
         if !wet {
             let fade = ((t.duration() as f32 - age) / 34.).clamp(0., 1.);
             let torn = soil * 0.29;
@@ -281,8 +281,24 @@ impl Batch {
                         [0.83 * fade; 3],
                     );
                 }
+            } else if t.skid > 0. {
+                // The claws leave paired cuts along the slide. The bright
+                // lip at the stop faces the dirt being shoved ahead of it.
+                let width = sideways * r * 0.32;
+                let back = -forward * t.skid;
+                for side in [-1., 1.] {
+                    let edge = sideways * (side * r * 0.44);
+                    let a = on_ground(edge - width);
+                    let b = on_ground(edge + width);
+                    let c = on_ground(edge + back - width * 0.57);
+                    let d = on_ground(edge + back + width * 0.57);
+                    self.facet([a, b, c], torn, [fade, fade, 0.4 * fade]);
+                    self.facet([d, b, c], torn, [0.4 * fade, fade, 0.4 * fade]);
+                    let lip = on_ground(edge + forward * (0.73 * r));
+                    self.facet([a, b, lip], light, [0.84 * fade, 0.84 * fade, 0.]);
+                }
             } else {
-                let width = sideways * r * 0.45;
+                let width = sideways * r * 0.63;
                 let back = -forward * r;
                 self.facet(
                     [on_ground(width), on_ground(-width), on_ground(back * 2.2)],
@@ -299,32 +315,50 @@ impl Batch {
         if age > 39. {
             return;
         }
-        let n = if heavy { 15 } else { 5 };
+        // Speed carries soil clear of the print. Driving feet rake it
+        // behind them. Braking feet plough it forward. The shock leaves
+        // the middle open so the hunter stays visible through the burst.
+        let n = if heavy {
+            15
+        } else if t.skid > 0. {
+            9
+        } else {
+            5
+        };
+        let travel_range = if heavy { r } else { r + 0.82 * f };
         for i in 0..n {
             let (s, c) = (phase + i as f32 * 2.4).sin_cos();
             let out = if heavy {
                 forward * c + sideways * s
             } else {
-                sideways * s - forward * (0.3 + noise())
+                let along = if t.skid > 0. { forward } else { -forward };
+                (along + sideways * s * (0.48 + noise())).normalize_or_zero()
             };
-            let path = out * (r * (0.48 + 0.52 * noise()));
-            let life = if heavy {
-                21. + noise() * 16.
-            } else {
-                12. + noise() * 10.
-            };
+            let path = out * (travel_range * (0.52 + 0.48 * noise()));
+            let life = if heavy { 23. } else { 16. } + noise() * 13.;
             let travel = (age / life).min(1.);
-            let lift = (0.28 + noise() * 0.66) * f * 4. * travel * (1. - travel);
-            let at = on_ground(path * (0.22 + travel * 0.78)) + Vec3::Y * lift;
-            let size = (0.04 + noise() * 0.105) * f * (1. - travel);
-            let side = self.right * size;
-            let rise = self.up * size;
-            self.facet([at - side, at + side, at + rise * 1.65], soil, [0.95; 3]);
-            self.facet([at - side, at + side, at - rise], light, [0.8; 3]);
-            let center =
-                on_ground(path * (0.28 + 0.77 * travel)) + Vec3::Y * (0.1 + 0.3 * travel) * f;
-            let span = (0.13 + travel * 0.44) * f;
-            let density = (1. - travel).powi(2) * 0.51;
+            let lift = (0.32 + noise() * 0.5) * f * 4. * travel * (1. - travel);
+            let size = (0.045 + noise() * 0.087) * f * (1. - travel * travel);
+            if travel >= 1. {
+                continue;
+            }
+            let start = if heavy { 0.38 } else { 0.12 };
+            let clod = on_ground(path * (start + (1. - start) * travel)) + Vec3::Y * lift;
+            let (sin, cos) = (phase + travel * (4. + c * 3.)).sin_cos();
+            let side = (self.right * cos + self.up * sin) * size;
+            let rise = (self.up * cos - self.right * sin) * size;
+            self.facet([clod - side, clod + side, clod + rise * 1.5], soil, [1.; 3]);
+            self.facet(
+                [clod - side, clod + side, clod - rise * 0.65],
+                light,
+                [0.93; 3],
+            );
+            // Finer dust runs out low and slows while the clods fall.
+            let spread = 1. - (1. - travel).powi(3);
+            let center = on_ground(path * (start + (1. - start) * spread))
+                + Vec3::Y * (0.13 + 0.31 * travel) * f;
+            let span = (0.18 + spread * 0.33) * f;
+            let density = (1. - travel) * 0.65;
             let mut prev = center + self.right * span;
             for j in 1..=7 {
                 let (y, x) = (j as f32 * std::f32::consts::TAU / 7.).sin_cos();

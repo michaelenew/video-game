@@ -80,8 +80,15 @@ fn advance(
 fn a_charge_paws_before_launch_and_treads_the_ground_on_the_way() {
     let mut paw = 0;
     let mut run = 0;
+    let mut skids = 0;
     let contacts = advance(MoveKind::Charge, |_, l, m, marks| {
         assert!(marks.iter().all(|s| s.sign == Sign::Step));
+        for mark in marks.iter().filter(|s| s.skid > 0.) {
+            assert_eq!(i32::from(l.act_a), m.startup + m.active - 1);
+            assert!(mark.skid > mark.radius, "the claw should have slid");
+            assert!(mark.to.x > Fx::ratio(9, 10), "the charge is along +x");
+            skids += 1;
+        }
         if i32::from(l.act_a) < m.startup {
             paw += marks.len();
         } else {
@@ -89,6 +96,7 @@ fn a_charge_paws_before_launch_and_treads_the_ground_on_the_way() {
         }
     });
     assert!(paw >= 1 && run >= 6, "paw {paw}, run {run}");
+    assert_eq!(skids, 2, "only the two braking forefeet plough ahead");
     let first = contacts.first().unwrap().at;
     let last = contacts.last().unwrap().at;
     assert!(
@@ -114,6 +122,9 @@ fn a_footfall_and_a_full_body_slam_have_distinct_force_and_exact_centres() {
                 Fx::ZERO
             );
             assert_eq!(stamp.radius, wave.radius.to_f32_for_render());
+            let at = stamp.at.sub(w.map_origin());
+            assert_eq!(at.y, w.terrain().floor_below(at.add(sim::V3::Y)));
+            assert_eq!(stamp.rise(0., 0.), 0.);
         });
         assert_eq!(traces.len(), 1);
         traces[0].force

@@ -36,6 +36,7 @@ Animation design: [animation.md](../../design/animation.md).
 | `hits.rs` 774, `hits/fighter.rs` 347, `hits/place.rs` 454 | Damage numbers, who struck, and where on a body the blow met. |
 | `heave.rs` 1217, `dust.rs` 469 | Broken ground's plate shapes and dust puffs ([0046](../../design/exploration/0046_ground_that_breaks.md)). |
 | `splash.rs` 473 | Water splash marks. |
+| `spoor.rs` | [Generated creature contact](../look-and-sound.md#generated-creatures-in-contact) from posed feet, shockwaves and swept shots. |
 | `thread.rs` 769 | The wounded hunter's trail geometry. |
 | `waders.rs` 897 | Lakestilts' poses from the herd snapshot. |
 | `brackenmaw.rs` 197 | The Brackenmaw's pose. |
@@ -61,6 +62,7 @@ Animation design: [animation.md](../../design/animation.md).
 | File | Holds |
 | --- | --- |
 | `presentation.rs` | General presentation correctness. |
+| `spoor.rs` | Skid directions, force, pressure wave timing, flight and replay replacement. |
 | `kinematics.rs` | The skeleton behaves like a body. |
 | `budget.rs`, `afford.rs`, `swarm.rs`, `resting.rs` | Frame budget and no allocation; costs of small bodies, swarms, sleepers. |
 | `camcheck.rs`, `camera_knobs.rs`, `camera_by_a_creature.rs`, `back_to_a_bank.rs`, `behind_a_plate.rs`, `carried_eye.rs`, `eye_over_water.rs`, `needle.rs`, `galewing.rs` | The camera: judge, slider extremes, big creatures, steep banks, raised ground, being carried, water, pinnacle tops, a flyer. |

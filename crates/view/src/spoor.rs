@@ -43,11 +43,18 @@ pub struct Trace {
     pub radius: f32,
     pub force: f32,
     pub surface: Material,
-    /// Local ground slope along map x,z.
-    pub grade: [f32; 2],
+    /// Metres swept by a planted, braking claw along `to`.
+    pub skid: f32,
+    /// Rise per metre on either side of the impact along map x,z. A
+    /// fracture can run uphill on one side and along the flat on the other.
+    grade: [[f32; 2]; 2],
 }
 
 impl Trace {
+    pub fn rise(&self, x: f32, z: f32) -> f32 {
+        x * self.grade[0][usize::from(x > 0.)] + z * self.grade[1][usize::from(z > 0.)]
+    }
+
     pub fn duration(&self) -> u32 {
         match (self.sign, self.surface) {
             (Sign::Flight, _) => 4,
@@ -135,7 +142,8 @@ impl Tracks {
                 radius: 0.,
                 force: 0.,
                 surface: Material::Ground,
-                grade: [0.; 2],
+                skid: 0.,
+                grade: [[0.; 2]; 2],
             };
             if matches!(m.kind, SpikeSpray | QuillFling) && f < m.startup {
                 let mut parts = [BLANK; MAX_PARTS];
@@ -188,6 +196,7 @@ impl Tracks {
                     self.plant(
                         &floor,
                         origin,
+                        l,
                         first.at,
                         Trace {
                             sign: Sign::Break,
@@ -210,10 +219,19 @@ impl Tracks {
         }
     }
 
-    fn plant(&mut self, floor: &Terrain, origin: V3, mut at: V3, mut mark: Trace) {
-        let ground = |p: V3| floor.floor_below(p.add(V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO)));
+    fn plant(&mut self, floor: &Terrain, origin: V3, l: &Live, mut at: V3, mut mark: Trace) {
+        let ground = |p: V3| floor.floor_below(p.add(V3::Y));
         let y = ground(at);
-        if metres(y.sub(at.y)).abs() > 0.8 {
+        // A wave's centre has the animal's support height, even when
+        // the forefoot lands downhill. Follow the bank from the body
+        // only for a genuine ground wave. Never extend a gait or a fall.
+        let gap = metres(y.sub(at.y)).abs();
+        if gap > 0.8
+            && (mark.sign != Sign::Break
+                || l.surface & 3 != 0
+                || gap > mark.radius
+                || !continuous_bank(world::stands(l), at, ground))
+        {
             return;
         }
         at.y = y;
@@ -222,9 +240,13 @@ impl Tracks {
             mark.surface = Material::Water;
             at.y = water;
         } else {
-            let r = Fx::ratio(1, 3);
-            let slope =
-                |d| (1.5 * metres(ground(at.add(d)).sub(ground(at.sub(d))))).clamp(-0.7, 0.7);
+            let radius = mark.radius.max(mark.skid).max(1. / 3.);
+            let r = Fx::from_raw((radius * 65536.) as i32);
+            let limit = metres(sim::tuning::terrain_steepest());
+            let slope = |d| {
+                let rise = |p| (metres(ground(p).sub(y)) / radius).clamp(-limit, limit);
+                [-rise(at.sub(d)), rise(at.add(d))]
+            };
             mark.grade = [
                 slope(V3::new(r, Fx::ZERO, Fx::ZERO)),
                 slope(V3::new(Fx::ZERO, Fx::ZERO, r)),
@@ -259,10 +281,11 @@ impl Tracks {
             }
             // The last part of the swing is short. Don't keep kicking up
             // dust for every frame the same foot is carrying the body.
+            let delta = foot.centre.sub(was.centre);
             let skid = braking
                 && tag.kind == MoveKind::Charge
                 && foot.name.starts_with("fore.")
-                && foot.centre.sub(was.centre).flat_len() > Fx::ratio(1, 6);
+                && delta.flat_len() > Fx::ratio(1, 6);
             let touchdown = clear(was) > 0.045 && clear(was) - clear(foot) > 0.01;
             if clear(foot) > 0.045 || !(touchdown || skid) {
                 continue;
@@ -271,24 +294,52 @@ impl Tracks {
             let mass = metres(world::genome_of(l.kind as usize).sliders.mass);
             // One tick of travel in the shared strike pose. A slow rake
             // throws a little dirt; a fast braking slide turns the turf.
-            let speed = metres(foot.centre.sub(was.centre).len()) * sim::TICK_HZ as f32;
+            let speed = metres(delta.len()) * sim::TICK_HZ as f32;
             let impulse = (speed / 11.).sqrt().clamp(0.35, 1.5);
             let force =
                 ((radius * damage as f32 / 115. * (0.5 + mass)).sqrt() * impulse).clamp(0.2, 1.25);
             self.plant(
                 &w.terrain(),
                 origin,
+                l,
                 foot.centre,
                 Trace {
                     radius,
                     force,
                     seed: tag.seed.wrapping_add(12345 * i as u32),
-                    to: heading(l),
+                    skid: if skid { metres(delta.flat_len()) } else { 0. },
+                    to: if skid {
+                        V3::new(delta.x, Fx::ZERO, delta.z).normalized()
+                    } else {
+                        heading(l)
+                    },
                     ..tag
                 },
             );
         }
     }
+}
+
+/// A projected wave must start on supported ground and meet a slope,
+/// not a shelf edge with a second floor underneath it.
+fn continuous_bank(root: V3, at: V3, ground: impl Fn(V3) -> Fx) -> bool {
+    let step = at.sub(root).scale(Fx::ratio(1, 4));
+    let limit = step
+        .flat_len()
+        .mul(sim::tuning::terrain_steepest())
+        .add(Fx::ratio(1, 10));
+    let mut y = ground(root);
+    if y.sub(root.y).abs() > sim::tuning::step_over() {
+        return false;
+    }
+    for i in 1..=4 {
+        let next = ground(root.add(step.scale(Fx::from_int(i))));
+        if next.sub(y).abs() > limit {
+            return false;
+        }
+        y = next;
+    }
+    true
 }
 
 fn metres(v: Fx) -> f32 {
@@ -302,4 +353,23 @@ fn heading(l: &Live) -> V3 {
         Fx::ZERO,
         sim::fixed::sin_turns(face),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wave_can_run_down_a_bank_but_not_off_a_ledge() {
+        // A downhill stamp in Harrowgate. The contact is 1.2 metres
+        // below the body. An abrupt drop has the very same endpoints.
+        let root = V3::Y.scale(Fx::ratio(6, 5));
+        let impact = root.add(V3::new(Fx::ZERO, Fx::ZERO, Fx::ratio(8, 5)));
+        let bank = |p: V3| root.y.sub(p.z.mul(Fx::ratio(3, 4)));
+        assert!(continuous_bank(root, impact, bank));
+        assert!(!continuous_bank(root, impact, |p| {
+            if p.z < Fx::ONE { root.y } else { Fx::ZERO }
+        }));
+        assert!(!continuous_bank(root.add(V3::Y), impact, bank));
+    }
 }
