@@ -2782,6 +2782,17 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         reach,
         weight: super::unit(weight),
     };
+    if kind == MoveKind::Stomp && super::homes::is_first_quarry(g) {
+        // The start of the drop is still a warning. The hoof leaves
+        // its high hold slowly, then travels most of the way in the
+        // second half. Keep the landing and recovery on their old ticks.
+        let live = active / 2;
+        return MoveSpec {
+            startup: startup + active - live,
+            active: live,
+            ..spec
+        };
+    }
     if kind == MoveKind::Charge && super::homes::is_first_quarry(g) {
         // **The hunt's charge**: a long warning, a run at a speed over a length,
         // and a window to punish after it (the brain's rest comes after that).

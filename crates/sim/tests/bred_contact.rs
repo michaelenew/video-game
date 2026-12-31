@@ -124,6 +124,64 @@ fn a_charge_hurts_only_as_its_drawn_anatomy_passes_through() {
 }
 
 #[test]
+fn a_stamp_hits_with_the_falling_hoof_then_the_floor() {
+    let (moves, _) = world::moves_of(FIRST_HUNT);
+    let (index, m) = moves
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::Stomp).map(|s| (i, s)))
+        .unwrap();
+    let sample = |f| striking(FIRST_HUNT, index, f, m.reach);
+    let floor = World::versus_in([Class::Champion], sim::arena::ArenaId::YARD).terrain();
+    let sole = |l: &Live| {
+        let mut parts = [BLANK; MAX_PARTS];
+        let n = world::boxes(l, i32::from(l.act_a), V3::ZERO, &mut parts);
+        *parts[..n].iter().find(|p| p.name == "fore.l.foot").unwrap()
+    };
+    let landing = m.startup + m.active - 1;
+    let mut falling = 0;
+    for frame in 0..strike::frames(&m) {
+        let l = sample(frame);
+        let hit = world::blow_out(&l, frame, V3::ZERO, &floor);
+        let active = contact::strikers(&l);
+        if !(m.startup..=landing).contains(&frame) {
+            assert!(active.is_none() && hit.count == 0, "contact at {frame}");
+            continue;
+        }
+        let foot = sole(&l);
+        if frame == landing {
+            assert!(active.is_none());
+            assert_eq!(hit.count, 1);
+            let wave = hit.spheres[0];
+            assert_eq!(wave.height, strike::SHOCK_HEIGHT);
+            assert!(wave.at.sub(foot.centre).flat_len() < Fx::ratio(1, 100));
+            continue;
+        }
+        let was = sample(frame - 1);
+        let prev = sole(&was);
+        let drop = prev.centre.y.sub(foot.centre.y);
+        println!(
+            "stamp frame {frame}, hoof dropped {:.3} m",
+            drop.to_f32_for_render()
+        );
+        assert!(drop > Fx::ratio(1, 20), "hit from a held leg at {frame}");
+        let active = active.unwrap();
+        assert_eq!(active, [foot.name, "", "", ""]);
+        let probe = |now, last| contact::limb(&l, frame, V3::ZERO, &active, now, (&was, last));
+        let here = target(foot.centre.sub(UP));
+        assert_eq!(probe(here, here), Some(foot.name));
+        // Crossing the foot between samples counts only when both
+        // samples were dangerous. Never sweep in from the warning.
+        let side = V3::new(Fx::ZERO, Fx::ZERO, Fx::ratio(3, 2));
+        let left = target(prev.centre.sub(UP).sub(side));
+        let right = target(here.feet.add(side));
+        assert_eq!(probe(right, left), (frame > m.startup).then_some(foot.name));
+        falling += 1;
+    }
+    assert!(falling >= 2, "no live descent to sweep");
+}
+
+#[test]
 fn each_generated_melee_frame_has_a_visible_striker_and_a_hittable_body() {
     let mut checked = 0;
     for kind in (0..world::KINDS).chain([FIRST_HUNT]) {

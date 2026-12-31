@@ -120,10 +120,11 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   at `b10784801`, the downhill wave at frame 1545 sat 1.22 m above the floor. The old
   cutoff lost the mark entirely. Recheck after terrain changes with a fresh tape.
   Inspect the posed foot as well as the mark. Quick eye draws only the current tick.
-- **Replay check, 2026-12-30, `0306563ba`.** Both Champion takes left two skids on
-  grass at 1325 and one fracture at 1545. The `late` hunter took the wave at 1545.
-  The `side` hunter took damage from `fore.l.lower` at 1534, with the foot still
-  raised. Check whether that first active frame shows enough motion to explain the hit.
+- **Stamp check, 2026-12-30.** At `0306563ba` the `side` hunter took damage at 1534
+  from the raised shin. Replaying those inputs with [the hoof contact fix](creatures/first-hunt.md#pressure-after-the-first-job)
+  gives one hit at 1540 from the descending foot. The `late` hunter clears the foot
+  and takes the wave at 1545. Check both grass skids at 1325 and the single fracture
+  under the hoof at 1545 in each take. Re-record after changes to the simulation.
 - `./scripts/cargo.sh test --release -p view --test spoor -- --nocapture` prints
   contact ticks. Verify at normal speed and step the frames around those ticks in
   a native replay (`SHOT_REC=from,to,1`). Check ground contact, sight of the hunter,

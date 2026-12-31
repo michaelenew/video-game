@@ -541,7 +541,15 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             s.pitch = fx(-1, 80);
             s.lift = h.mul(fx(-1, 20));
             swing_foot(&mut s, i, 0, fx(1, 4), Fx::ZERO);
-            strikers = [limb_side(i, 0), "", "", ""];
+            // The plated quarry brings the hoof down. Its knee can
+            // already be against a hunter during the hold. The same
+            // sole that hits in descent centres the wave on landing.
+            let part = if super::homes::is_first_quarry(g) {
+                build::LIMB_NAMES[i][0][2]
+            } else {
+                limb_side(i, 0)
+            };
+            strikers = [part, "", "", ""];
             delivery = Delivery::Area(fx(1, 3));
         }
         Rake => {
@@ -2072,6 +2080,20 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
 
 /// The move's drive at a frame, over the body's rest.
 pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
+    // Start easing into the plated stamp while it is still harmless.
+    // Only the pose samples the whole descent. The warning and both
+    // contact paths use the shorter active window from build::spec_for.
+    let descent;
+    let spec = if m.kind == MoveKind::Stomp && super::homes::is_first_quarry(g) {
+        descent = MoveSpec {
+            startup: spec.startup - spec.active,
+            active: spec.active * 2,
+            ..*spec
+        };
+        &descent
+    } else {
+        spec
+    };
     let rest = locomotion::rest(g);
     let over = match beat(spec, frame) {
         Beat::Windup => {

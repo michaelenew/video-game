@@ -140,6 +140,14 @@ raised plates also catch melee while it commits. Keep chip and marks.
 A hit that breaks its stance or lands while the frill is down avoids
 the block pause and lets a Champion confirm the hit.
 
+For the plated quarry's stamp, the start of the descent is still a warning.
+[The move](../../../crates/sim/src/breed/build.rs) reserves the latter half
+for contact. [The pose](../../../crates/sim/src/breed/strike.rs) eases through
+the whole drop. The hoof strikes as it falls and centres the wave on landing.
+The held knee can touch the hunter safely. Check the first live frame separately
+from subsequent sweeps in [the contact audit](../../../crates/sim/tests/bred_contact.rs)
+and compare both [side approaches](exchange.md#seeing-the-charge-from-the-side).
+
 ### Repeating the exchange
 
 For hands-on play use `./scripts/cargo.sh run --release -p game -- --harrowgate --p1 reaver`.
