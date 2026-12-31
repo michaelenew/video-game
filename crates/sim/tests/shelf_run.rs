@@ -649,7 +649,9 @@ const SOUTH: [Over; 5] = [
         "the middle",
         [
             (-19000, 60000),
-            (-8000, 42000),
+            // Follow the shoulder of the river bank toward the plain.
+            // The old approach slid back down the north face.
+            (-8500, 42000),
             (-5500, 25000),
             (-6000, 13000),
             (-9200, 5000),
@@ -660,7 +662,7 @@ const SOUTH: [Over; 5] = [
         "the west side",
         [
             (-19000, 60000),
-            (-8500, 42000),
+            (-9200, 42000),
             (-8500, 25000),
             (-6500, 12000),
             (-9200, 5000),

@@ -125,7 +125,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `bowl_edge` | nobody leaves over the ridges |
 | `bowl_walk` | every mover walks it |
 | `shelf` | lid traps nobody |
-| `shelf_run` | hunter and two quarry on a score |
+| [`shelf_run`](../../../../crates/sim/tests/shelf_run.rs) | The hunt and the quarrel on the Shelf. Walk to the sinkhole from 20 starts on each route. The middle and west walks cross the shoulder of a [river bank](../../../../crates/sim/src/underfall/bowl.rs) before splitting on the plain. |
 
 ## Water and air
 

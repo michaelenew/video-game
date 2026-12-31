@@ -44,7 +44,7 @@ page. Run a few with `./scripts/test-all.py -p sim --only <name>,<name>`. Combat
 | `no_pops` | nothing appears or vanishes on screen |
 | `teacher` | the dodge-teaching animal |
 | `builder` | which kind built the spiral |
-| `short_bodies` | level swings dip to short bodies |
+| [`short_bodies`](../../../../crates/sim/tests/short_bodies.rs) | Level swings dip to short bodies. A plain Reave lands one full cut at the current creature share. Check mark placement and expenditure separately in [`first_job`](../../../../crates/sim/tests/first_job.rs). |
 | `quarry` | Tail fights and solo replay checksums. In seed 3 the hunter clears a round sweep by 22 cm, lands a swing and is hit a frame later. |
 | `quarry_cost` | its frame cost |
 | `quarry_line` | the tail on its line |

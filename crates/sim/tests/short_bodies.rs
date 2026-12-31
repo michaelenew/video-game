@@ -211,7 +211,11 @@ fn a_swing_that_dips_still_reaches_what_is_at_arms_length() {
 /// printed, and not asked.
 #[test]
 fn the_reavers_cut_lands_whole_on_a_short_animal() {
-    let whole = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::REAVE).damage;
+    // Compare like for like. A full Reave on a wild animal uses
+    // the first job's creature share, applied once.
+    let raw = sim::moves::get(Class::ShadowReaver, sim::moves::reaver::REAVE).damage;
+    let whole = sim::tuning::creature_worth(Class::ShadowReaver, raw);
+    assert!(whole > 0);
     let mut poor = Vec::new();
     for kind in [12, 13, 17] {
         let from = world_of(Class::ShadowReaver, kind).expect("awake");
@@ -234,13 +238,16 @@ fn the_reavers_cut_lands_whole_on_a_short_animal() {
                 let keys = if f < 4 { Input::LEFT } else { 0 };
                 w.advance([Input::looking_at(keys, yaw, 0), Input::default()]);
                 w.players[0].health = 1000;
-                dealt += (was - w.bred.live[slot].health) as i32;
+                dealt += i32::from(was - w.bred.live[slot].health);
             }
             println!("row {kind}, from {d} dm: {dealt} of {whole}");
-            if d >= 16 && dealt < whole {
+            if d >= 16 && dealt != whole {
                 poor.push((kind, d, dealt));
             }
         }
     }
-    assert!(poor.is_empty(), "less than her cut: {poor:?}");
+    assert!(
+        poor.is_empty(),
+        "expected one full cut worth {whole}: {poor:?}"
+    );
 }
