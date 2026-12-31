@@ -213,6 +213,35 @@ The play scripts are in the dated entries for that day.
 
 ## Entries
 
+### 2026-12-31 — Valley monster damage
+
+**Changed** The five movers use the December 8 shares on the valley's large
+monsters. The Oven's Valley monsters settings give Champion 100%, Reaver
+160%, Elementalist 55%, Blood mage 160% and Dual mage 140%. A direct hit,
+spent mark, bleed, scorch, curse or purge takes the share once. Keep the
+first job's shares for all packs, generated animals and the Underfall.
+The new sliders follow the existing scalars so their IDs stay fixed. Baked
+settings are keyed by name. As with other changes to the number of scalars,
+the tuning hash changes and any recorded non-scalar edit needs its original
+build. None of the six tracked replays at `23a8d6a56` contains such an edit.
+
+**Why** On `23a8d6a56`, the first job's 19% Champion share left all eighteen
+Ridgeback trials in `hunt/tests/fight.rs` without a broken foot, ride or win.
+Even the best single foot took 267 of the 500 damage it needed. Lowering
+the animal's health to 1,330 and its foot threshold to 95 alongside smaller
+strain, flinch and poise thresholds brought back rides but still gave no wins.
+That change would also move the fight for classes whose damage had changed
+by different proportions.
+
+**Verdict** Restoring only the five class shares reproduced all seven
+original `hunt/tests/pin.rs` checksums and the six noise-driven checksums in
+`sim/tests/ridgeback_pin.rs`. The Champion won three of the
+eighteen hunts. On seed 7 he broke one foot, rode five times, toppled the
+animal twice and won on frame 3,884. The Oven test
+`retuning_the_first_job_leaves_the_valley_hunt_intact` checks the boundary.
+This restores the scripted encounters. It leaves how the fights feel in
+players' hands open for review.
+
 ### 2026-12-26: thrown earth, and trees that go over (ground that breaks, step 3)
 
 Three clods a 6 m step, 0.6 to 1.5 m, thrown from the crown back and aside; 72 on

@@ -395,3 +395,33 @@ fn the_kept_hash_follows_every_write() {
     same("an edit put down");
     assert_eq!(oven::base_hash(), baked);
 }
+
+#[test]
+fn retuning_the_first_job_leaves_the_valley_hunt_intact() {
+    use sim::monster::{Blow, Monster};
+    use sim::species::{SpeciesId, ridgeback};
+    let _held = the_store();
+    let blow = Blow {
+        from: sim::V3::ZERO,
+        unblockable: true,
+        who: 0,
+        class: Class::Champion,
+        kind: Blow::NO_MOVE,
+    };
+    let hit = || {
+        Monster::new(SpeciesId::RIDGEBACK)
+            .take_blow(ridgeback::BARREL, 100, &blow)
+            .0
+    };
+    let control = hit();
+    oven::set_scalar(Scalar::CreatureWorthChampion, 0);
+    let valley = hit();
+    let shore = sim::tuning::monster_worth(SpeciesId::BRACKENMAW, blow.class, 100);
+    oven::set_scalar(Scalar::ValleyWorthChampion, 0);
+    let blocked = hit();
+    oven::reset_to_baked();
+    assert!(control > 0);
+    assert_eq!(valley, control);
+    assert_eq!(shore, 0);
+    assert_eq!(blocked, 0);
+}

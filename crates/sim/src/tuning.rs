@@ -1888,12 +1888,9 @@ pub fn weight_of(class: crate::class::Class) -> Fx {
     Fx::from_raw(oven::scalar(knob)).max(Fx::ratio(1, 10))
 }
 
-/// **What a fighter's damage is worth on a creature** (the creature band,
-/// feel log 2026-12-08): the move's damage, times its class's share, which is
-/// one hundred percent unless the Oven says otherwise. Asked wherever a
-/// fighter's blow, bleed, curse or purge takes health from a creature, and
-/// never between fighters -- versus damage does not pass through here. A blow
-/// that dealt anything still deals at least one while the share is not nought.
+/// The ordinary creature share, used by packs and generated animals.
+/// For a monster with a species table use [`monster_worth`]. Versus damage
+/// never passes through either function.
 pub fn creature_worth(class: crate::class::Class, damage: i32) -> i32 {
     use crate::class::Class;
     let knob = match class {
@@ -1905,6 +1902,41 @@ pub fn creature_worth(class: crate::class::Class, damage: i32) -> i32 {
         Class::DualMage => Scalar::CreatureWorthDualMage,
         Class::Recruit => Scalar::CreatureWorthRecruit,
     };
+    damage_share(knob, damage)
+}
+
+/// A valley monster's damage budget is tied to the thresholds on its parts.
+/// Keep that calibration independent of the first job. All other monsters,
+/// including those on the Underfall shore, use the ordinary creature share.
+pub fn monster_worth(species: crate::species::SpeciesId, class: crate::Class, damage: i32) -> i32 {
+    use crate::Class;
+    use crate::species::SpeciesId as S;
+    if !matches!(
+        species,
+        S::RIDGEBACK
+            | S::MIREBACK
+            | S::SANDMAW
+            | S::PAIR
+            | S::BROODMOTHER
+            | S::VEILSTALKER
+            | S::MANTIS
+            | S::GALEWING
+            | S::SIEGESHELL
+    ) {
+        return creature_worth(class, damage);
+    }
+    let knob = match class {
+        Class::Champion => Scalar::ValleyWorthChampion,
+        Class::ShadowReaver => Scalar::ValleyWorthReaver,
+        Class::Elementalist => Scalar::ValleyWorthElementalist,
+        Class::BloodMage => Scalar::ValleyWorthBloodMage,
+        Class::DualMage => Scalar::ValleyWorthDualMage,
+        Class::Bulwark | Class::Recruit => return creature_worth(class, damage),
+    };
+    damage_share(knob, damage)
+}
+
+fn damage_share(knob: Scalar, damage: i32) -> i32 {
     let share = oven::scalar(knob).max(0);
     if damage <= 0 || share == 100 {
         return damage;
@@ -7371,6 +7403,11 @@ pub fn herd_burst_reach() -> Fx {
 /// How many animals a herd is.
 pub fn herd_many() -> i32 {
     oven::scalar(Scalar::HerdMany)
+}
+
+/// How fast a herd fans out around an obstacle, metres back per metre along.
+pub fn herd_fan() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HerdFan))
 }
 
 /// How far about its middle a herd stands, metres.

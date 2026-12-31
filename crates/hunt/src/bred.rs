@@ -946,18 +946,29 @@ mod tests {
     use super::*;
     use crate::duel::Level;
 
-    /// **A lost fight is a loss.** It was counted as going on: over three
-    /// thousand fights by a beginner had no death in them (2026-12-24).
+    /// A death stands the hunter up in the same frame. The report must
+    /// stop there and record the loss. Fight the first quarry at its valley
+    /// mark, where the Champion can lose even at full starting health.
     #[test]
     fn a_beginner_can_lose() {
-        let lost = (0..12).filter(|&seed| {
-            let how = How {
-                by: Some(Level::Beginner.skill()),
-                ..How::default()
-            };
-            let f = play_from(32, Class::Champion, how, seed, 60 * 90, 12);
-            f.died.is_some() && f.killed.is_none() && f.fighter_health.1 == 0
+        let how = How {
+            by: Some(Level::Beginner.skill()),
+            ..How::default()
+        };
+        let lost = (0..12).any(|seed| {
+            let f = play_from(
+                sim::breed::homes::FIRST_HUNT,
+                Class::Champion,
+                how,
+                seed,
+                60 * 90,
+                12,
+            );
+            f.died == Some(f.frames)
+                && f.killed.is_none()
+                && f.fighter_health.1 == 0
+                && f.landed > 0
         });
-        assert!(lost.count() > 0, "nobody ever dies");
+        assert!(lost, "no beginner loss recorded against the first quarry");
     }
 }

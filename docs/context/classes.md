@@ -182,7 +182,8 @@ medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
   Creatures, including pack members and generated animals, use the class's creature
   damage multiplier once per hit. Breakable burrower plates use structural damage,
   yard targets count accepted moves, and fighter dummies measure versus damage.
-- **Blood mage against creatures, 2026-12-30.** The [Oven](../../crates/sim/src/tuned.rs) sets `CreatureWorthBloodMage` to 22%. The [Harrowgate exchange](../../crates/sim/tests/first_job.rs) measures the first four Rend strings separately so the bonus on her own ground cannot conceal weak early hits.
+- **Valley hunts.** The [valley damage calibration](../design/feel-log.md#2026-12-31--valley-monster-damage) keeps the five movers’ `ValleyWorth` settings separate from `CreatureWorth`. It applies to the valley’s large monsters and all damage over time on them. Packs, the Underfall, generated animals and the first job still use `CreatureWorth`.
+- **Blood mage on the first hunt, 2026-12-30.** The [Oven](../../crates/sim/src/tuned.rs) sets `CreatureWorthBloodMage` to 22%. The [Harrowgate exchange](../../crates/sim/tests/first_job.rs) measures the first four Rend strings separately so the bonus on her own ground cannot conceal weak early hits.
   From 3 m on each cardinal side she dealt 64 in the first 240 frames, then reached 204 in 600. The armed Recruit dealt 32 and 88 with the hammer, 40 and 95 with the spear. At 24% she reached 247 because her stains covered the new slope sooner. Keep the 1.5× ground bonus and versus damage separate.
 - Nobody has played most kits since their last rewrite; treat every number as a first guess.
 - ON BRANCH `claude/dual-mage-celestial-visuals-97cmjk` (2026-11-02): a second look for the Dual

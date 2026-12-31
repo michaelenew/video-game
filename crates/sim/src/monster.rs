@@ -2075,7 +2075,7 @@ impl Monster {
         let raw = if blow.who == crate::state::NOBODY {
             raw
         } else {
-            t::creature_worth(blow.class, raw)
+            t::monster_worth(self.species, blow.class, raw)
         };
         (self.take_hit(part, raw), guarded)
     }

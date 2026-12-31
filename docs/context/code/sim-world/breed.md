@@ -40,7 +40,7 @@ table's kinds are stocked in the world. All BUILT. Start at [the generator page]
 | --- | --- | --- | --- |
 | `organ.rs` | 1,360 | Glow, spit, the eight magic schools on bodies and the look each wears. `School`, `Magic`, `Schools`, `Look`, `choose_look`, `indicators`, `grow` | [magic design](../../../world/creatures/magic/design.md) |
 | `stone.rs` | 480 | The only school with its own attacks: stamp, crack, hurl | [stone.md](../../../world/creatures/magic/stone.md) |
-| `swarm.rs` | 400 | One record drawn as many members | [afford.md](../../../world/creatures/generator/afford.md) |
+| [`swarm.rs`](../../../../crates/sim/src/breed/swarm.rs) | 410 | Swarms fan out past a trunk as the cloud turns (`BreedSwarmFan`). A herd holds its heading (`HerdFan`). Check [`swarm_flow`](../../../../crates/sim/tests/swarm_flow.rs) on the floor and the lid. | [afford.md](../../../world/creatures/generator/afford.md) |
 | `herd.rs` | 300 | Shelf herds part over a body length as a walker turns and scatter when struck. | `crates/sim/tests/herd.rs` |
 | `quarry.rs` | 1,990 | A 40 m burrowing tail with 14 plates, one pool record (`--quarry`; PAUSED with the intro) | [quarry](../../../world/creatures/quarry/design.md) |
 | `morph.rs` | 310 | The companion that becomes what it is fed: `Morph`, `changes` | [exploration 0022](../../../design/exploration/0022_crossbreeding.md) §12 |

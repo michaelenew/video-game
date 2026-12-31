@@ -45,11 +45,13 @@ fn the_champion_is_played_exactly_as_the_plan_says() {
     assert_eq!(hands.uses, Uses::default());
 }
 
+const SEEDS: [u32; 2] = [0x2545_F491, 7];
+
 /// A few short hunts of one class against one creature, and what its hands
 /// did over them.
 fn uses(class: Class, species: SpeciesId, frames: u32) -> Uses {
     let mut all = Uses::default();
-    for seed in [0x2545_F491u32, 7] {
+    for seed in SEEDS {
         let report = hunt::play_species(species, [class; MAX_PLAYERS], 1, frames, seed);
         all.add(&report.uses);
     }
@@ -60,8 +62,16 @@ fn uses(class: Class, species: SpeciesId, frames: u32) -> Uses {
 fn every_class_plays_its_own_kit_against_a_creature() {
     // What the creature documents asked the harness for and it could not
     // give: the Reaver's shadow, the Elementalist's fire and shots, the
-    // Blood mage's pools, the Dual mage's two hands, the Bulwark's guard.
-    let reaver = uses(Class::ShadowReaver, SpeciesId::HORNBACK, 6_000);
+    // Dual mage's two hands, the Bulwark's guard. The Blood mage's test
+    // below also watches what happened on the ground.
+    // The herd gives her room to send and recall. Against the Pair she
+    // can swing outside her own reach while her shadow is beside a cat.
+    let herd = uses(Class::ShadowReaver, SpeciesId::HORNBACK, 6_000);
+    assert!(
+        herd.sent > 0 && herd.lotuses + herd.recalls > 0,
+        "the Reaver never worked her shadow against the herd: {herd:?}"
+    );
+    let reaver = uses(Class::ShadowReaver, SpeciesId::PAIR, 6_000);
     assert!(
         reaver.sent > 0 && reaver.copies > 0 && reaver.lotuses + reaver.recalls > 0,
         "the Reaver never worked her shadow: {reaver:?}"
@@ -70,15 +80,6 @@ fn every_class_plays_its_own_kit_against_a_creature() {
     assert!(
         caster.pillars > 0 && caster.shots > 0,
         "the Elementalist never lit a pillar or shot from range: {caster:?}"
-    );
-    // Her damage on a creature held at its own (`creature_worth`, 2026-12-08):
-    // this asks what her hands do, and at the band's share the Sandmaw is
-    // dead before she has a pool to blink to.
-    sim::oven::set_scalar(sim::oven::Scalar::CreatureWorthBloodMage, 100);
-    let blood = uses(Class::BloodMage, SpeciesId::SANDMAW, 6_000);
-    assert!(
-        blood.blinks > 0,
-        "the Blood mage never blinked to a pool: {blood:?}"
     );
     // Since 2026-10-09 every spell of hers has its own force, and the plans
     // already throw the low side's auto, so the layer seldom has to turn a
@@ -107,6 +108,38 @@ fn every_class_plays_its_own_kit_against_a_creature() {
     assert!(
         thrower.throws > 0 && thrower.leaps > 0 && thrower.leap_slams > 0,
         "the Bulwark never threw and leapt to his shield: {thrower:?}"
+    );
+}
+
+#[test]
+fn the_blood_mage_fights_and_dodges_on_her_own_ground() {
+    // The Pair gives her room to retreat across her stains and raise a
+    // spike from one. The old blink counter includes requests to dodge
+    // toward a pool. Check the movement itself at the baked damage share.
+    let mut blood = Uses::default();
+    let mut dodged_on_blood = false;
+    for seed in SEEDS {
+        let report = hunt::play_species_watched(
+            SpeciesId::PAIR,
+            [Class::BloodMage; MAX_PLAYERS],
+            1,
+            6_000,
+            seed,
+            |w| {
+                let me = &w.players[0];
+                dodged_on_blood |=
+                    me.on_blood && matches!(me.action, sim::state::Action::Dodge { .. });
+            },
+        );
+        blood.add(&report.uses);
+    }
+    assert!(
+        blood.blinks > 0 && dodged_on_blood,
+        "the Blood mage never aimed for a pool or dodged on her ground: {blood:?}"
+    );
+    assert!(
+        blood.erupted > 0,
+        "the Blood mage never aimed a spike at a pool: {blood:?}"
     );
 }
 

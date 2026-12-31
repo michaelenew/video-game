@@ -219,15 +219,21 @@ impl SwarmRecord {
             } else {
                 Fx::ONE
             });
-        let found = place.hems(
-            self.at,
-            reach,
-            self.at.y.add(HALF),
-            self.at.y.add(STEP),
-            &mut hems,
-        );
+        // A member can stand a full step uphill from the middle. Keep
+        // the trunk on that bank solid all the way up the step, then
+        // fade its influence over the next half step.
+        let clearance = if self.herd { STEP } else { STEP.add(HALF) };
+        let under = self.at.y.add(clearance);
+        let found = place.hems(self.at, reach, self.at.y.add(HALF), under, &mut hems);
         let hems = &hems[..found];
-        let (shy, fan) = (tuning::breed_swarm_shy(), tuning::breed_swarm_fan());
+        let shy = tuning::breed_swarm_shy();
+        // A cloud rotates with its body, so its rim needs more room to
+        // fan out around a corner. A herd keeps its heading as it turns.
+        let fan = if self.herd {
+            tuning::herd_fan()
+        } else {
+            tuning::breed_swarm_fan()
+        };
         // What stands by the whole of a move's way, a step at a time.
         let mut along = [Hem::default(); WAY_HEMS];
         let mut met = 0;
@@ -237,13 +243,7 @@ impl SwarmRecord {
             let steps = (way.len().div(STEP).to_int() + 1).clamp(1, (WAY_HEMS / 8) as i32);
             for k in 0..=steps {
                 let at = c.from.add(way.scale(Fx::ratio(k, steps)));
-                met += place.hems(
-                    at,
-                    reach,
-                    self.at.y.add(HALF),
-                    self.at.y.add(STEP),
-                    &mut along[met..],
-                );
+                met += place.hems(at, reach, self.at.y.add(HALF), under, &mut along[met..]);
             }
         }
         let met = one_of_each(&mut along[..met]);
@@ -256,9 +256,9 @@ impl SwarmRecord {
             } else {
                 m.y = m.y.add(Fx::from_raw(self.note));
             }
-            let mut kept = kept_off(m, self.at.y, hems, shy, fan);
+            let mut kept = kept_off(m, self.at.y, under, hems, shy, fan);
             if let Some(c) = carried {
-                let whole = kept_off(m, self.at.y, along, shy, fan);
+                let whole = kept_off(m, self.at.y, under, along, shy, fan);
                 kept = kept.add(whole.sub(kept).scale(c.share));
             }
             let mut m = kept;
@@ -305,7 +305,7 @@ impl SwarmRecord {
 /// onto, or only just low enough overhead to be in the way, by a share. Every
 /// step of it is smooth in `m` and in the hems, and none takes `m` further
 /// from the middle. Twice over, for what one pushes into another.
-fn kept_off(mut m: V3, at: Fx, hems: &[Hem], shy: Fx, fan: Fx) -> V3 {
+fn kept_off(mut m: V3, at: Fx, under: Fx, hems: &[Hem], shy: Fx, fan: Fx) -> V3 {
     for _ in 0..2 {
         let before = m;
         for h in hems {
@@ -314,7 +314,7 @@ fn kept_off(mut m: V3, at: Fx, hems: &[Hem], shy: Fx, fan: Fx) -> V3 {
             let share = h
                 .top
                 .sub(at.add(HALF))
-                .min(at.add(STEP).sub(h.bottom))
+                .min(under.sub(h.bottom))
                 .div(HALF)
                 .clamp(Fx::ZERO, Fx::ONE);
             if h.hole > Fx::ZERO {

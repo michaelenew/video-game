@@ -2121,6 +2121,14 @@ scalars! {
     // **Break the targets** (`crate::targets`): the two clocks a target keeps.
     TargetBlowGap,        "Targets", "Takes another blow after",            Frames, 1, 60;
     TargetShake,          "Targets", "A wrong blow shakes it for",          Frames, 1, 120;
+    // Append the sliders to preserve every existing scalar's match edit ID.
+    // The valley monsters have their own health, strain and part budgets.
+    ValleyWorthChampion,   "Valley monsters", "Champion, damage on a valley monster (%)",     Percent, 0, 400;
+    ValleyWorthReaver,     "Valley monsters", "Shadow Reaver, damage on a valley monster (%)", Percent, 0, 400;
+    ValleyWorthDualMage,   "Valley monsters", "Dual mage, damage on a valley monster (%)",     Percent, 0, 400;
+    ValleyWorthElementalist, "Valley monsters", "Elementalist, damage on a valley monster (%)", Percent, 0, 400;
+    ValleyWorthBloodMage,  "Valley monsters", "Blood mage, damage on a valley monster (%)",    Percent, 0, 400;
+    HerdFan,          "Herds", "Metres back per metre along past an obstacle", Fixed, fx(1,4), fx(4,1);
 }
 
 // ---------------------------------------------------------------------------

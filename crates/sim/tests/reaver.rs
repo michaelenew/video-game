@@ -2196,7 +2196,8 @@ fn a_cash_in_lands_on_the_creature_too() {
             if beast_health(&w) < full {
                 let beast = w.monster().copied().unwrap();
                 let coming = if beast.cashed_for > 0 {
-                    t::creature_worth(
+                    t::monster_worth(
+                        beast.species,
                         Class::ShadowReaver,
                         sim::shadow::cash_bonus(sim::shadow::spent(beast.cashed)),
                     )
@@ -2229,7 +2230,13 @@ fn a_cash_in_lands_on_the_creature_too() {
     );
     assert!(plain > 0, "fixture: she never reached the creature");
     assert!(
-        cashed == plain + t::creature_worth(Class::ShadowReaver, sim::shadow::cash_bonus(5)),
+        cashed
+            == plain
+                + t::monster_worth(
+                    sim::species::SpeciesId::RIDGEBACK,
+                    Class::ShadowReaver,
+                    sim::shadow::cash_bonus(5)
+                ),
         "a full tally cashed on the creature for {cashed} against a plain {plain}"
     );
     assert_eq!(left, 0, "the cash-in did not spend the creature's marks");

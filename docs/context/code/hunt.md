@@ -13,7 +13,7 @@ part of the simulation, but the game links it (the sparring bot). BUILT. Paths a
 | `report.rs` | 1,870 | The measurements of whether a fight is good. | `Report`, `Tally`, `Outcome` |
 | `plans/mod.rs` | 120 | One plan per creature, registered on a `Card`. | `Card` |
 | `plans/{ridgeback, gnats, gnawers, hornback, mireback, sandmaw, pair, broodmother, veilstalker, mantis, galewing, siegeshell, brackenmaw}.rs` | 150 to 1,650 each | What a decent player learns against that animal, seen a reaction late. `gnats` is the dev pack. | |
-| `bred.rs` | 860 | Hunter for the generator's bred creatures, which have no species table. | `BredPlan`, `play`, `play_as` |
+| [`bred.rs`](../../../crates/hunt/src/bred.rs) | 970 | Fights generated creatures. `a_beginner_can_lose` checks that the report stops at defeat despite immediate respawn. Use the first quarry at the valley mark for this check, not the Harrowgate approach. | `BredPlan`, `play_from`, `stood_up` |
 | `quarry.rs` | 850 | Hunter for the quarry's tail, alone or as a crew. | `QuarryPlan`, `play_crew` |
 | `duel.rs`, `duel/mechanics.rs` | 2,030, 820 | The sparring opponent for versus, and how each class uses its mechanic. | `Duelist`, `Level`, `spar` |
 | `course.rs`, `course_plans.rs`, `course_plans/<class>.rs` | 610, 85, 140 to 250 | Good and beginner runners of the challenge courses; the good time is the medal time's source. | `Runner`, `run` |
@@ -60,7 +60,7 @@ damage, slot changes and simultaneous swings. See [fight checks](play.md#checkin
 | File | What it enforces |
 | --- | --- |
 | `fight.rs` | A good fight's relationships: moves answerable on sight, whole move set used, openings punishable. |
-| `class.rs` | Every class plays its own kit; the Bulwark's shield comes home; the Dual mage does not ascend. |
+| [`class.rs`](../../../crates/hunt/tests/class.rs) | The herd draws out the Reaver's shadow. The Pair tests copies, the Blood mage's pool attacks and dodges on her ground, and the Dual mage's finishers at baked damage. The Bulwark retrieves his shield and the Dual mage avoids ascension. |
 | `duel.rs` | The sparring bot sees late, is repeatable by seed, mixes its moves, every class fights. |
 | `courses.rs` | The good runner finishes every course the same every time; a beginner is slower. |
 | `hints.rs` | Every on-screen course hint is something the good script presses. |
