@@ -55,6 +55,11 @@ pub const IRON_SKIN: Fx = dm(3);
 pub const PIVOTS: [V3; 2] = [p(46, 30, -13), p(46, 30, 13)];
 pub const MUZZLE: Fx = dm(18);
 
+/// Where a taut line rides over the prow once the bank gives way.
+pub const fn fairlead(side: usize) -> V3 {
+    V3::new(NOSE.x, dm(20), PIVOTS[side].z)
+}
+
 /// The two drums of line: where they stand, how wide, how high.
 pub const DRUMS: [V3; 2] = [p(16, 15, -14), p(16, 15, 14)];
 /// Narrow enough that a body passes between the two at any heading.

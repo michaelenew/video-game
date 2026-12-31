@@ -45,6 +45,7 @@ After a bake, check the Oven, `teacher_course`, `harrow_proof`, `underfall_pit`
 and both opening replays. Adding controls changes the Oven fingerprint. The
 replays check world state separately, so keep the original inputs and compare
 the original final state hashes.
+See [the opening’s cart and bowl controls](code/sim-world/places.md#opening-oven-settings).
 
 ### The wagon while Maren speaks
 

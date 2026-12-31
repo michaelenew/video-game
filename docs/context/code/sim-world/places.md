@@ -66,3 +66,14 @@ See [intro scene](../../first-hour/intro-scene.md) for flags and films.
 | `cart.rs`, `cart_shape.rs` | 700 / 100 | The harpoon sledge: what is kept (`Cart`, `Iron`) and its sizes | [cart brief](../../../world/intro/briefs/cart.md) |
 | `irons.rs` | 600 | Two harpoons, their lines and the pull | same |
 | `breed/quarry.rs` | 1,990 | The burrowing tail ([breed](breed.md)) | [quarry design](../../../world/creatures/quarry/design.md) |
+
+### Opening Oven settings
+
+For the opening, `CartTowTransfer` shifts the cable from bank to prow over
+6 m. The [fairlead](../../../../crates/sim/src/cart_shape.rs) sits 2 m above the
+cart origin. In the [bowl](../../../../crates/sim/src/underfall/bowl/failure.rs),
+`HeaveBowlLead` starts the rise 150 m before the run ends. The first 4 m
+on each side of the fault break immediately (`HeaveFaultHalf`). Beyond
+that, `HeaveShelfDelay` and `HeaveScarpDelay` add 1.75 and 1.25 frames per
+metre on the overhang and steep bank respectively. The copse probes select
+the upper land. Formation marks only steer the recorded approach.

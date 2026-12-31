@@ -85,22 +85,17 @@ pub fn open_span(ground: &Terrain, x: Fx, z: Fx) -> bool {
 /// Last point on the collapsing bank under a loaded cable, or the
 /// fairlead on the prow when the sled has reached the opening.
 pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option<V3> {
-    use crate::{cart::IronState, cart_shape};
     let iron = w.cart.irons[side];
     if w.heave.breach().is_none() || !matches!(iron.state, IronState::Fast | IronState::Taut) {
         return None;
     }
-    let from = w.cart.at(cart_shape::PIVOTS[side]);
+    let from = w.cart.at(shape::PIVOTS[side]);
     let to = iron.at;
     if from.y <= to.y || !open_span(ground, to.x, to.z) {
         return None;
     }
     // The prow is itself the last support when it overhangs the pit.
-    let fairlead = w.cart.at(V3::new(
-        cart_shape::NOSE.x,
-        Fx::from_int(2),
-        cart_shape::PIVOTS[side].z,
-    ));
+    let fairlead = w.cart.at(shape::fairlead(side));
     if open_span(ground, fairlead.x, fairlead.z) {
         return Some(fairlead);
     }
@@ -122,11 +117,13 @@ pub fn tow_lip(w: &World, side: usize, ground: &crate::arena::Terrain) -> Option
         return None;
     }
     p.y = y;
-    let remaining = w.cart.local(p).x.sub(cart_shape::NOSE.x);
+    let remaining = w.cart.local(p).x.sub(shape::NOSE.x);
     Some(math::lerp3(
         fairlead,
         p,
-        remaining.div(Fx::from_int(6)).clamp(Fx::ZERO, Fx::ONE),
+        remaining
+            .div(t::cart_tow_transfer())
+            .clamp(Fx::ZERO, Fx::ONE),
     ))
 }
 

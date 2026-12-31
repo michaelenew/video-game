@@ -20,6 +20,9 @@ fn target(x: Fx) -> V3 {
     point(i)
 }
 const BEND: usize = 7;
+// Last marks for the recorded walk into the next take.
+const FORMATION_Z: Fx = Fx::from_int(327);
+const FORMATION_TOLERANCE: Fx = Fx::ratio(1, 4);
 const CREW: [(i32, i32); 8] = [
     (-11, 2),
     (9, -5),
@@ -109,11 +112,11 @@ pub fn hands(w: &World) -> [Input; 8] {
                 V3::new(
                     Fx::from_int(-72).sub(front),
                     Fx::ZERO,
-                    Fx::from_int(327).sub(side),
+                    FORMATION_Z.sub(side),
                 )
             };
             let d = goal.sub(p);
-            let run = wide_flat_len(d) > Fx::ratio(1, 4);
+            let run = wide_flat_len(d) > FORMATION_TOLERANCE;
             return Input::looking_at(
                 if run { Input::W } else { 0 },
                 if run { yaw(d).raw() as u16 } else { 32768 },

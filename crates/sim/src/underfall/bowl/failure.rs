@@ -1,5 +1,5 @@
 use super::{Fx, V3, World, intact};
-use crate::{breed::quarry, heave};
+use crate::{breed::quarry, heave, tuning as t};
 
 impl World {
     pub fn roof_intact(&self) -> bool {
@@ -20,7 +20,7 @@ impl World {
             && l.alive()
             && quarry::on_the_line(l).is_some_and(|(line, at)| {
                 line == heave::BOWL_LINE
-                    && heave::length(line).sub(at) <= Fx::from_int(150)
+                    && heave::length(line).sub(at) <= t::heave_bowl_lead()
                     && quarry::Tail::of(l).doing() == quarry::Doing::Run
             })
     }
@@ -56,12 +56,16 @@ pub fn failure_delay(hit: V3, x: Fx, z: Fx) -> u32 {
     let dir = fault.normalized();
     let p = V3::new(x, hit.y, z).sub(hit);
     let nearest = dir.scale(p.dot(dir).clamp(Fx::ZERO, fault.len()));
-    let gap = p.sub(nearest).len().sub(Fx::from_int(4)).max(Fx::ZERO);
+    let gap = p
+        .sub(nearest)
+        .len()
+        .sub(t::heave_fault_half())
+        .max(Fx::ZERO);
     let shelf = p.x.mul(dir.z) < p.z.mul(dir.x);
     let ticks = if shelf {
-        gap.mul(Fx::ratio(7, 4))
+        gap.mul(t::heave_shelf_delay())
     } else {
-        gap.mul(Fx::ratio(5, 4))
+        gap.mul(t::heave_scarp_delay())
     };
     (ticks.raw() as u32 >> 16).min(heave::Heave::LAST_FALL)
 }

@@ -2134,6 +2134,11 @@ scalars! {
     GrazerLaneCentre, "Bred creatures", "Half width where grazers turn to the nearer side (m)", Fixed, 0, fx(2,1);
     FirstSag, "Bred creatures", "Frames to lower the frill after attacking", Frames, 1, 24;
     FirstGather, "Bred creatures", "Frames to rise at the end of recovery", Frames, 5, 18;
+    CartTowTransfer, "Cart", "Distance over which the cable shifts from the bank to the prow (m)", Fixed, fx(1,2), fx(20,1);
+    HeaveBowlLead, "Heave", "Distance left in the run when the bowl starts rising (m)", Fixed, 0, fx(300,1);
+    HeaveFaultHalf, "Heave", "Width of the immediate break on each side of the fault (m)", Fixed, 0, fx(20,1);
+    HeaveShelfDelay, "Heave", "Collapse delay on the overhanging bank (frames/m)", Fixed, 0, fx(4,1);
+    HeaveScarpDelay, "Heave", "Collapse delay on the steep bank (frames/m)", Fixed, 0, fx(4,1);
 }
 
 // ---------------------------------------------------------------------------

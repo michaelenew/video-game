@@ -29,6 +29,9 @@ pub const MAX_TREES: usize = 32;
 pub const MAX_SOLID_CLODS: usize = 12;
 /// How far from a living fighter earth and trees are raised.
 const NEAR: i64 = 32 * ONE;
+/// Map heights for the copse on the roof, clear of the pit below it.
+const COPSE_MIN_Y: Fx = Fx::from_int(150);
+const COPSE_PROBE_Y: Fx = Fx::from_int(500);
 /// The pieces a log is made of.
 pub const LOG_PIECES: usize = 3;
 /// How far under the ground a clod's or a log's box goes: deeper than any
@@ -702,7 +705,7 @@ impl World {
             return;
         }
         let o = ground.origin();
-        let above = |p: &crate::state::Player| p.pos.y.add(o.y) > Fx::from_int(150);
+        let above = |p: &crate::state::Player| p.pos.y.add(o.y) > COPSE_MIN_Y;
         if !self.players.iter().any(above) {
             return;
         }
@@ -720,7 +723,7 @@ impl World {
             let Some(tr) = self.copse_tree(k) else {
                 continue;
             };
-            let up = |p: V3| V3::new(p.x, Fx::from_int(500), p.z).sub(o);
+            let up = |p: V3| V3::new(p.x, COPSE_PROBE_Y, p.z).sub(o);
             if tr.standing() {
                 let y = ground.still_at(up(tr.foot));
                 ground.raise(standing(&tr, o, y));
@@ -1085,7 +1088,7 @@ struct Blow {
 fn still(ground: &Terrain, x: Fx, z: Fx, tree: bool) -> Fx {
     // The copse is rooted on the upper land. Clods use the lower land stream.
     if tree && ground.heave.upper() {
-        return ground.still_at(V3::new(x, Fx::from_int(500).sub(ground.origin().y), z));
+        return ground.still_at(V3::new(x, COPSE_PROBE_Y.sub(ground.origin().y), z));
     }
     let at = crate::atlas::lower_land(x, z);
     let o = ground.origin();

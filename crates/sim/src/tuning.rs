@@ -392,6 +392,26 @@ pub fn heave_log_high() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::HeaveLogHigh))
 }
 
+/// How much of the quarry's run remains when its back lifts the bowl.
+pub fn heave_bowl_lead() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveBowlLead))
+}
+
+/// Ground this close to the fault gives way on the frame of impact.
+pub fn heave_fault_half() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveFaultHalf))
+}
+
+/// Frames per metre beyond the fault on the overhanging bank.
+pub fn heave_shelf_delay() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveShelfDelay))
+}
+
+/// Frames per metre beyond the fault on the steep bank.
+pub fn heave_scarp_delay() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::HeaveScarpDelay))
+}
+
 /// **The step a body walks up**: a box whose top is no further than this
 /// above grounded feet is stood on rather than walked into
 /// (`arena::Terrain::resolve`). Also what a seam in the land may rise by
@@ -7617,6 +7637,12 @@ pub fn cart_iron_socket() -> Fx {
 pub fn cart_iron_holds_size() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartIronHoldsSize))
 }
+
+/// How far from the lip the line begins to bear on the prow, in metres.
+pub fn cart_tow_transfer() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::CartTowTransfer)).max(Fx::ratio(1, 2))
+}
+
 pub fn cart_line_out() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::CartLineOut))
 }

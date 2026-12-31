@@ -344,6 +344,22 @@ const EXEMPT: &[(&str, &str)] = &[
         "Opening column placement traces down from above the bowl roof to find the upper trail, rather than the cavern floor below it.",
     ),
     (
+        "const COPSE_MIN_Y: Fx = Fx::from_int(150)",
+        "The copse belongs to the upper land. This map height lies inside the rock between the pit ceiling and the bowl floor and skips tree queries from below.",
+    ),
+    (
+        "const COPSE_PROBE_Y: Fx = Fx::from_int(500)",
+        "Both upright and fallen trees sample the upper terrain from above the roof. The returned floor determines where their solids stand.",
+    ),
+    (
+        "const FORMATION_Z: Fx = Fx::from_int(327)",
+        "The final formation of the recorded column has an authored map coordinate on the trail. This mark only directs the recorded walk.",
+    ),
+    (
+        "const FORMATION_TOLERANCE: Fx = Fx::ratio(1, 4)",
+        "The column director releases forward when an actor reaches its mark. This selects recorded inputs and leaves player movement and replay physics unchanged.",
+    ),
+    (
         "let guide = target(cart.x.sub(Fx::from_int(14)))",
         "The recorded approach director samples a waypoint ahead along the authored trail to steer its two haulers. This selects recorded inputs and has no effect on cart physics or playback.",
     ),
