@@ -379,17 +379,28 @@ impl Brain {
         self.believed(now).map(|(at, _)| at)
     }
 
+    /// Lead a straight run from a remembered glance. Freeze the lane at
+    /// commitment. A feint, stop or sidestep during the tell can fool it.
+    fn rush_line(&self, me: &Actor, now: i32, spec: &build::MoveSpec) -> Option<V3> {
+        let g = self.reacted(now)?;
+        let ahead = now - g.frame + spec.startup + spec.active / 2;
+        Some(me.to_own(g.at.add(g.velocity.scale(Fx::from_int(ahead)))))
+    }
+
+    fn reacted(&self, now: i32) -> Option<&Glance> {
+        self.glances
+            .iter()
+            .flatten()
+            .filter(|g| now - g.frame >= HUMAN_REACTION_FRAMES as i32)
+            .max_by_key(|g| g.frame)
+    }
+
     /// [`Brain::believes`], and what it made of it. A creature that senses
     /// forgets what it has not sensed for [`tuning::breed_memory`] frames;
     /// one that does not never does, as it never did.
     fn believed(&self, now: i32) -> Option<(V3, Look)> {
         let old = HUMAN_REACTION_FRAMES as i32;
-        let seen = self
-            .glances
-            .iter()
-            .flatten()
-            .filter(|g| now - g.frame >= old)
-            .max_by_key(|g| g.frame)?;
+        let seen = self.reacted(now)?;
         if self.mind.senses.any() && now - seen.frame > old + tuning::breed_memory() {
             return None;
         }
@@ -979,6 +990,14 @@ impl Brain {
             if dist.add(slack) < near || dist > far || !self.in_lane(r.lane, rel, bearing) {
                 continue;
             }
+            // Don't spend another full windup on the departing back
+            // of prey that will already be clear. Close the gap instead.
+            if spec.kind == MoveKind::Rush
+                && let Some(line) = self.rush_line(me, now, spec)
+                && (self.outside(line) > far || atan2_turns(line.z, line.x).abs() > MOST_TURN)
+            {
+                continue;
+            }
             *w = spec.weight.max(fx(1, 20));
             total = total.add(*w);
             options += 1;
@@ -1441,6 +1460,12 @@ impl Brain {
             return Choice::Hold;
         };
         let lane = self.readings[k].map(|r| r.lane).unwrap_or(Lane::Front);
+        let bearing = if spec.kind == MoveKind::Rush {
+            self.rush_line(me, now, &spec)
+                .map_or(bearing, |line| atan2_turns(line.z, line.x))
+        } else {
+            bearing
+        };
         // Aimed with the part that hits: a rear move turns its rear to it.
         let aim = match lane {
             Lane::Side
