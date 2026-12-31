@@ -168,6 +168,33 @@ fn the_stream_and_saddle_make_a_circuit() {
     walk(&mut w, &line).unwrap();
 }
 
+/// A fight can end below the bend in the road. A hunter following the
+/// return light should reach the saddle without jumping or circling a bank.
+#[test]
+fn every_mover_can_walk_straight_up_from_the_lower_pasture() {
+    for class in MOVERS {
+        let mut w = world(class);
+        put(&mut w, (-188.1, 68.), 0.);
+        let crest = w.harrow_saddle();
+        let goal = (f(crest.x), f(crest.z));
+        for _ in 0..6 * 60 {
+            let here = feet(&w).0;
+            if far(here, goal) < 1.5 {
+                break;
+            }
+            w.advance([
+                Input::looking_at(Input::W, heading(here, goal), 0),
+                Input::default(),
+            ]);
+        }
+        assert!(
+            far(feet(&w).0, goal) < 1.5,
+            "{class:?} held at {:?}",
+            feet(&w)
+        );
+    }
+}
+
 fn past(w: &World) -> bool {
     harrow::past_the_edge(w.players[0].pos).is_some()
 }

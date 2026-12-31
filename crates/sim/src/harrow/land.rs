@@ -69,19 +69,16 @@ pub const OUTER: [(i32, i32); 19] = [
 pub const OUTER_HALF: i32 = 27000;
 const OUTER_UP: i32 = 200;
 
-/// The raised bed of the old road runs out in the pasture. The live
-/// wheel tracks follow it to the crest, then skirt the grazing ground.
-const BED: [(i32, i32, i32, i32); 9] = [
+/// A built road in camp. Let the ruts follow the hillside beyond it.
+/// Extending the fill over the saddle would cut steep banks through the herd.
+const BED: [(i32, i32, i32, i32); 4] = [
     (-6200, -4400, FLOOR, 500),
     (-6200, 2400, FLOOR, 400),
     (-7000, 3800, FLOOR, 400),
     (-9600, 4200, FLOOR, 400),
-    (-13000, 5200, 150, 400),
-    (-15800, 5600, 300, 500),
-    (-17800, 5800, 400, 500),
-    (-20000, 6200, 200, 600),
-    (-23000, 6600, 0, 1000),
 ];
+
+const TO_SADDLE: [(i32, i32); 3] = [(-13000, 5200), (-15800, 5600), (-17800, 5800)];
 
 /// The cart route in centimetres. Beyond the saddle, descend left
 /// and follow the bank to the wide shallows. Leave the herd a wide berth.
@@ -95,7 +92,10 @@ pub const TO_WATER: [(i32, i32); 6] = [
 ];
 
 pub fn road() -> impl Iterator<Item = (i32, i32)> {
-    BED[..7].iter().map(|&(x, z, ..)| (x, z)).chain(TO_WATER)
+    BED.iter()
+        .map(|&(x, z, ..)| (x, z))
+        .chain(TO_SADDLE)
+        .chain(TO_WATER)
 }
 
 /// **The stream**, from the fall's foot out west under the trees: its bed,
@@ -125,7 +125,10 @@ pub const FALL: [(i32, i32, i32, i32); 4] = [
     (7600, 9600, 1000, 100),
 ];
 /// The dry hollow the stream lies in: what makes the field fall gently to it.
-pub const SHORE: [(i32, i32, i32, i32); 3] = [
+pub const SHORE: [(i32, i32, i32, i32); 6] = [
+    (-20000, 9850, -240, 540),
+    (-17000, 7830, -225, 540),
+    (-15000, 6790, -225, 540),
     (-13000, 6600, -300, 800),
     (0, 6000, -300, 1000),
     (5000, 6200, -300, 600),
@@ -134,7 +137,10 @@ pub const SHORE: [(i32, i32, i32, i32); 3] = [
 /// **The mounds**: soft rises in the field and the green hills between the
 /// yard and the ridges (all walkable), and the uneven
 /// ground between the yard's fence and the wall's foot.
-pub const MOUNDS: [Mound; 18] = [
+pub const MOUNDS: [Mound; 20] = [
+    // A low swell in the pasture and the saddle below the watch.
+    mound(-21100, 6300, 2200, 100),
+    ridge((-13500, 5150), (-17700, 5950), (1920, 2400), (190, 400)),
     ridge((-15100, 1400), (-16800, 4950), (4200, 3200), (1480, 850)),
     mound(-18500, 1200, 3200, 680),
     mound(-26100, 1800, 4000, 740),
