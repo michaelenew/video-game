@@ -233,9 +233,14 @@ pub(super) fn gives_way(m: V3, bits: i32, facing: Fx) -> V3 {
                 .mul(near)
                 .mul(open)
                 .mul(Fx::ONE.sub(aside.abs().div(wide)))
-                // From one side of the lane's middle to the other over a metre
-                // each way: he may bend his way among them.
-                .mul(aside.max(Fx::ONE.neg()).min(Fx::ONE));
+                // A turning walker can move the lane sideways quickly.
+                // Spread the change of side over a body length so a
+                // member crossing the centre cannot jump across it.
+                .mul(
+                    aside
+                        .div(tuning::herd_long_each().max(Fx::ONE))
+                        .clamp(Fx::ONE.neg(), Fx::ONE),
+                );
             to = V3::new(to.x.sub(az.mul(push)), to.y, to.z.add(ax.mul(push)));
         }
     }

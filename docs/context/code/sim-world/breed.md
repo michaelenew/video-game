@@ -41,7 +41,7 @@ table's kinds are stocked in the world. All BUILT. Start at [the generator page]
 | `organ.rs` | 1,360 | Glow, spit, the eight magic schools on bodies and the look each wears. `School`, `Magic`, `Schools`, `Look`, `choose_look`, `indicators`, `grow` | [magic design](../../../world/creatures/magic/design.md) |
 | `stone.rs` | 480 | The only school with its own attacks: stamp, crack, hurl | [stone.md](../../../world/creatures/magic/stone.md) |
 | `swarm.rs` | 400 | One record drawn as many members | [afford.md](../../../world/creatures/generator/afford.md) |
-| `herd.rs` | 290 | The Shelf plain's herds: give way, scatter when struck | module header |
+| `herd.rs` | 300 | Shelf herds part over a body length as a walker turns and scatter when struck. | `crates/sim/tests/herd.rs` |
 | `quarry.rs` | 1,990 | A 40 m burrowing tail with 14 plates, one pool record (`--quarry`; PAUSED with the intro) | [quarry](../../../world/creatures/quarry/design.md) |
 | `morph.rs` | 310 | The companion that becomes what it is fed: `Morph`, `changes` | [exploration 0022](../../../design/exploration/0022_crossbreeding.md) §12 |
 | `rear.rs` | 200 | Egg, hatchling, rebellion, taming. Pure functions; nothing calls it | module header |
@@ -57,7 +57,7 @@ table's kinds are stocked in the world. All BUILT. Start at [the generator page]
 | `ecology.rs`, `ecology_place.rs`, `ecology_bake.rs` | 1,350 / 1,170 / 190 | Who eats whom, head counts, die-offs; dens and feeding grounds; the bake | [ecology.md](../../../world/creatures/generator/ecology.md) |
 | `ecology_baked.rs` | 370 | **GENERATED**: `PLACED`, read by `homes` | `cargo run --release -p sim --bin ecology` |
 | `marks.rs` | 130 | Den mouths and the like, read off genes; drawn only | `marks_of`; [marks.md](../../../world/creatures/marks.md) |
-| `world.rs` | 2,930 | Bred creatures in the world: the pool of 4 awake, records, wounds, carcasses, wake and rest | `LIVE`, `KINDS`, `WOOD_KINDS`, `Live`, `Pool` (`tend`, `hurt`, `shift`, `stirring`), `warm` |
+| `world.rs` | 3,540 | Eight live records, wounds, carcasses, wake and rest. On the Shelf, `balls_in` uses `swarm_members` for each target’s position on the live ground. A straggler can stand metres above the herd centre. | `LIVE`, `KINDS`, `WOOD_KINDS`, `Live`, `Pool` (`tend`, `hurt`, `shift`, `stirring`), `warm` |
 | `../state/bred.rs` | 700 | How a bred creature's blows and a fighter's meet | module header |
 
 ## Programs

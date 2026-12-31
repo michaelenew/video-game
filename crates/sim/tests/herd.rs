@@ -238,6 +238,39 @@ fn home(kind: usize) -> (i32, i32) {
     sim::shelf::open::fauna::home(kind).expect("a herd of the plain")
 }
 
+/// A hunter can reach the straggler midway up the bank at the
+/// climb-out. Every member has a target on its own ground, even while
+/// parting and leaping. The middle stands several metres below some.
+#[test]
+fn shelf_contacts_follow_the_drawn_members_up_the_bank() {
+    let kind = herd::CLIMB_OUT;
+    let mut k = beside(kind);
+    let mut feet = [V3::ZERO; 255];
+    let mut balls = [(V3::ZERO, Fx::ZERO); bw::MAX_BALLS];
+    let mut rise = Fx::ZERO;
+    for _ in 0..120 {
+        let l = k.body(kind).unwrap();
+        let n = members(&k, kind, &mut feet);
+        let hits = bw::balls_in(
+            &l,
+            k.w.frame as i32,
+            k.w.map_origin(),
+            &k.w.terrain(),
+            &mut balls,
+        );
+        assert_eq!(hits, n);
+        for (&foot, &(centre, radius)) in feet[..n].iter().zip(&balls[..n]) {
+            rise = rise.max(foot.y.sub(l.pos().y));
+            assert_eq!(centre.sub(foot), V3::Y.scale(radius.mul(Fx::ratio(1, 2))));
+        }
+        k.chase(kind, true);
+    }
+    assert!(
+        rise > sim::tuning::herd_long_each(),
+        "expected an uphill straggler"
+    );
+}
+
 /// **A herd parts and closes**: run through it, few of its members are ever
 /// within reach of him and none jumps, he takes no harm, and behind him they stand
 /// where they stood.

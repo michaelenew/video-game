@@ -1436,7 +1436,13 @@ pub fn chain_next(
                 continue;
             }
             let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
-            let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+            let n = crate::breed::world::balls_in(
+                l,
+                scene.bred.now,
+                scene.bred.origin,
+                scene.arena,
+                &mut balls,
+            );
             let mut near_ball: Option<(V3, Fx)> = None;
             for (c, _) in &balls[..n] {
                 let d = crate::math::segment_gap(from, near, *c, *c);
@@ -3569,7 +3575,13 @@ fn bred_along(scene: &Scene, slot: usize, from: V3, dir: V3, limit: Fx, girth: F
     let at = crate::breed::world::stands(l);
     crate::math::ray_hits_capsule(from, dir, limit, at, at, bound)?;
     let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
-    let n = crate::breed::world::balls(l, scene.bred.now, scene.bred.origin, &mut balls);
+    let n = crate::breed::world::balls_in(
+        l,
+        scene.bred.now,
+        scene.bred.origin,
+        scene.arena,
+        &mut balls,
+    );
     let mut nearest: Option<Fx> = None;
     for (c, r) in &balls[..n] {
         if let Some(dist) = crate::math::ray_hits_capsule(from, dir, limit, *c, *c, r.add(girth))

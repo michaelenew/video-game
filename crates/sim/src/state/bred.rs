@@ -511,6 +511,22 @@ impl World {
         self.bred.on && self.bred.stirring()
     }
 
+    /// Only the Shelf herds need a terrain query, after the coarse
+    /// rejection. Ordinary blades and effects just ask for the pose.
+    pub(super) fn bred_balls(&self, l: &world::Live, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
+        if world::is_herd(l) {
+            world::balls_in(
+                l,
+                self.frame as i32,
+                self.map_origin(),
+                &self.terrain(),
+                out,
+            )
+        } else {
+            world::balls(l, self.frame as i32, self.map_origin(), out)
+        }
+    }
+
     /// **Whether a fighter's swing volume touches the creature in `slot`**:
     /// the volume `hitbox` describes against the posed body -- the one
     /// rule a blow, a shadow's copy and a stone shield's strike all use.
@@ -544,7 +560,7 @@ impl World {
             .is_some();
         }
         let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        let n = self.bred_balls(&l, &mut balls);
         balls[..n].iter().any(|(c, r)| {
             if box_out.flat {
                 let near = box_out.flat_nearest(*c);
@@ -565,7 +581,7 @@ impl World {
             return l.pos();
         }
         let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        let n = self.bred_balls(&l, &mut balls);
         balls[..n]
             .iter()
             .min_by_key(|(c, r)| {
@@ -607,7 +623,7 @@ impl World {
             return false;
         }
         let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
-        let n = world::balls(&l, self.frame as i32, self.map_origin(), &mut balls);
+        let n = self.bred_balls(&l, &mut balls);
         balls[..n].iter().any(|(c, r)| match reach {
             EffectReach::Column(at, radius) => {
                 crate::math::wide_flat_dist(at, *c).raw() <= radius.add(*r).raw()

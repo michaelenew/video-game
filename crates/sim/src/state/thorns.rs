@@ -107,12 +107,7 @@ impl World {
                     Some((mark(Body::Tail, slot, plate), V3::ZERO))
                 } else {
                     let mut balls = [(V3::ZERO, Fx::ZERO); crate::breed::world::MAX_BALLS];
-                    let n = crate::breed::world::balls(
-                        &l,
-                        self.frame as i32,
-                        self.map_origin(),
-                        &mut balls,
-                    );
+                    let n = self.bred_balls(&l, &mut balls);
                     let stands = crate::breed::world::stands(&l);
                     let near = balls[..n]
                         .iter()

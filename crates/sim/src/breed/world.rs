@@ -3186,20 +3186,6 @@ pub fn stands(l: &Live) -> V3 {
 /// its middle, which is not drawn: a walker stood among them, bitten, and
 /// nothing they did landed (2026-12-23).
 fn cloud(r: &super::swarm::SwarmRecord, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
-    // A herd's are its animals, a ball each: there is ground between them.
-    if r.herd {
-        let girth = tuning::herd_long_each().mul(fx(1, 2));
-        let n = (r.count as usize).min(MAX_BALLS);
-        for (i, ball) in out[..n].iter_mut().enumerate() {
-            let at = super::herd::gives_way(r.member(i, 0), r.note, r.his);
-            *ball = (
-                r.at.add(at)
-                    .add(V3::new(Fx::ZERO, girth.mul(fx(1, 2)), Fx::ZERO)),
-                girth,
-            );
-        }
-        return n;
-    }
     let girth = r.spread.mul(fx(1, 4));
     let mut n = 0;
     for (ring, count) in [(0, 1), (1, 6), (2, 12)] {
@@ -3239,6 +3225,36 @@ fn fill_balls(
     }
 }
 
+/// Every animal on the ground where it is drawn, including the ones
+/// parting round a rock or leaping away from a blow. A Shelf straggler
+/// can stand several metres higher than the middle of the herd.
+fn herd_balls(l: &Live, now: i32, place: &dyn Place, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
+    let mut feet = [V3::ZERO; super::mind::MAX_SWARM];
+    let n = swarm_members(l, now, place, &mut feet).min(out.len());
+    let girth = tuning::herd_long_each().mul(fx(1, 2));
+    let lift = V3::new(Fx::ZERO, girth.mul(fx(1, 2)), Fx::ZERO);
+    for (ball, foot) in out[..n].iter_mut().zip(feet) {
+        *ball = (foot.add(lift), girth);
+    }
+    n
+}
+
+/// The live ground matters to a herd. For all other bodies the pose
+/// alone determines the balls.
+pub fn balls_in(
+    l: &Live,
+    now: i32,
+    map_origin: V3,
+    place: &dyn Place,
+    out: &mut [(V3, Fx); MAX_BALLS],
+) -> usize {
+    if is_herd(l) {
+        herd_balls(l, now, place, out)
+    } else {
+        balls(l, now, map_origin, out)
+    }
+}
+
 /// **A creature's body as balls**, for a blow to be tested against: up to
 /// three down each part's length, as thick as the part. Returns how many.
 pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]) -> usize {
@@ -3249,6 +3265,12 @@ pub fn balls(l: &Live, now: i32, map_origin: V3, out: &mut [(V3, Fx); MAX_BALLS]
         return quarry::balls(l, out);
     }
     if let Some(r) = swarm_of(l) {
+        if r.herd {
+            // Snapshot readers without a scene see the fixed Shelf.
+            let id = crate::arena::ArenaId::UNDERFALL;
+            let ground = crate::arena::Terrain::placed(crate::atlas::of(id), id.get());
+            return herd_balls(l, now, &ground, out);
+        }
         return cloud(&r, out);
     }
     // Even the coarse aiming and effect proxies must follow the exposed head.
