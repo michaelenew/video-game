@@ -5,7 +5,7 @@
 //! `cargo test --release -p sim --test underfall_seam -- --nocapture` prints
 //! the tables.
 
-use sim::arena::{ArenaId, Solid};
+use sim::arena::{ArenaId, Solid, Terrain};
 use sim::underfall::seam::{self, RESTS, SLABS};
 use sim::{Class, Fx, Input, V3, World, class::MOVERS, valley};
 
@@ -935,35 +935,51 @@ fn cm_of(v: i32) -> Fx {
     Fx::ratio(v, 100)
 }
 
-/// Is this point inside any stone, slab or wall of the place, as it stands?
-fn inside(w: &World, p: V3) -> bool {
-    let near = Fx::ONE;
-    let by = V3::new(near, near, near);
-    let holds = |s: &Solid| {
-        p.y > s.min.y
-            && p.y < s.max.y
-            && sim::math::ray_hits_solid(p, V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO), s, Fx::ZERO)
-                == Some(Fx::ZERO)
-    };
-    w.terrain().near(p.sub(by), p.add(by)).any(|s| holds(&s))
-        || (0..SLABS.len()).any(|k| holds(&slab_box(w, k)))
+/// The body and all eight eyes see the same ground. Keep it for one frame,
+/// including slabs too far from the body to be raised in its terrain.
+struct CatchFrame {
+    terrain: Terrain,
+    slabs: [Solid; SLABS.len()],
 }
 
-/// The body's own points: its axis from shin to head, and its sides.
-fn body_inside(w: &World, at: V3) -> bool {
-    let r = Fx::from_raw(sim::Fx::ONE.raw() / 3);
-    let z = Fx::ZERO;
-    [
-        (z, 3, z),
-        (z, 9, z),
-        (z, 17, z),
-        (r, 9, z),
-        (r.neg(), 9, z),
-        (z, 9, r),
-        (z, 9, r.neg()),
-    ]
-    .iter()
-    .any(|&(x, y, zz)| inside(w, at.add(V3::new(x, Fx::ratio(y, 10), zz))))
+impl CatchFrame {
+    fn new(w: &World) -> Self {
+        let offset = V3::ZERO.sub(w.map_origin());
+        Self {
+            terrain: w.terrain(),
+            slabs: seam::slabs().map(|slab| w.drift_box(&slab.moved(offset))),
+        }
+    }
+
+    /// Is this point inside any stone, slab or wall of the place, as it stands?
+    fn inside(&self, p: V3) -> bool {
+        let near = Fx::ONE;
+        let by = V3::new(near, near, near);
+        let holds = |s: &Solid| {
+            p.y > s.min.y
+                && p.y < s.max.y
+                && sim::math::ray_hits_solid(p, V3::new(Fx::ZERO, Fx::ONE, Fx::ZERO), s, Fx::ZERO)
+                    == Some(Fx::ZERO)
+        };
+        self.terrain.near(p.sub(by), p.add(by)).any(|s| holds(&s)) || self.slabs.iter().any(holds)
+    }
+
+    /// The body's own points: its axis from shin to head, and its sides.
+    fn body_inside(&self, at: V3) -> bool {
+        let r = Fx::from_raw(sim::Fx::ONE.raw() / 3);
+        let z = Fx::ZERO;
+        [
+            (z, 3, z),
+            (z, 9, z),
+            (z, 17, z),
+            (r, 9, z),
+            (r.neg(), 9, z),
+            (z, 9, r),
+            (z, 9, r.neg()),
+        ]
+        .iter()
+        .any(|&(x, y, zz)| self.inside(at.add(V3::new(x, Fx::ratio(y, 10), zz))))
+    }
 }
 
 /// Eight looks: the four ways, a little down and a little up.
@@ -1001,7 +1017,7 @@ fn the_way_back_goes_round_every_stone() {
                         Fx::from_int(up),
                         Fx::ZERO,
                     ));
-                    if at.y < Fx::ONE || body_inside(&w, at) {
+                    if at.y < Fx::ONE || CatchFrame::new(&w).body_inside(at) {
                         continue;
                     }
                     let p = &mut w.players[0];
@@ -1027,7 +1043,8 @@ fn the_way_back_goes_round_every_stone() {
                         if was.drawn > 0 && step > PEAK / 60.0 {
                             bad.push(format!("rest {k} {d} {out} {up}: {step} m in a frame"));
                         }
-                        if body_inside(&w, p.pos) {
+                        let frame = CatchFrame::new(&w);
+                        if frame.body_inside(p.pos) {
                             through += 1;
                             if through < 4 {
                                 let o = w.map_origin();
@@ -1047,9 +1064,9 @@ fn the_way_back_goes_round_every_stone() {
                                 p.aloft,
                                 p.clear,
                                 p.over,
-                                &w.terrain(),
+                                &frame.terrain,
                             );
-                            if inside(&w, e) {
+                            if frame.inside(e) {
                                 eye[i] += 1;
                                 runs[i] += 1;
                                 run = run.max(runs[i]);
@@ -1951,7 +1968,7 @@ fn nobody_is_held_on_the_first_rest() {
                 &w,
                 V3::new(cm_of(at.0), cm_of(seam::RESTS[0].top), cm_of(at.1)),
             );
-            if body_inside(&w, feet) {
+            if CatchFrame::new(&w).body_inside(feet) {
                 continue;
             }
             put(&mut w, 0, feet);

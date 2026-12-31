@@ -92,7 +92,7 @@ One line each; files are `crates/sim/tests/<name>.rs`. Run a few with
 | --- | --- |
 | `underfall_course` | the fall's course |
 | `course_ledges` | every edge of the climb is held |
-| `underfall_seam` | light catches, stone carries |
+| [`underfall_seam`](../../../../crates/sim/tests/underfall_seam.rs) | Light catches a fall and slabs carry riders. During a catch, seven body points and eight camera views share one `CatchFrame` of terrain and slabs per frame. |
 | `underfall_plunge` | plunge pool makes a fall free |
 | `underfall_line_falls` | a fall on the main line costs time only |
 | `underfall_steps` | no step that looks makeable and is not |
