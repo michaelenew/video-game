@@ -120,6 +120,10 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
   at `b10784801`, the downhill wave at frame 1545 sat 1.22 m above the floor. The old
   cutoff lost the mark entirely. Recheck after terrain changes with a fresh tape.
   Inspect the posed foot as well as the mark. Quick eye draws only the current tick.
+- **Replay check, 2026-12-30, `0306563ba`.** Both Champion takes left two skids on
+  grass at 1325 and one fracture at 1545. The `late` hunter took the wave at 1545.
+  The `side` hunter took damage from `fore.l.lower` at 1534, with the foot still
+  raised. Check whether that first active frame shows enough motion to explain the hit.
 - `./scripts/cargo.sh test --release -p view --test spoor -- --nocapture` prints
   contact ticks. Verify at normal speed and step the frames around those ticks in
   a native replay (`SHOT_REC=from,to,1`). Check ground contact, sight of the hunter,
