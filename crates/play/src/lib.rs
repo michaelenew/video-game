@@ -53,6 +53,7 @@ pub use path::{HOP_REACH, rehearsed_frames};
 pub const HELP: &str = "\
 play: one command per line (`;` joins several). Time passes ONLY in step/raw/do/watch.
 SETUP   list | start <scn> [class] | start hunt <species id|name> <arena> [class]
+        start harrowgate [class]: arrive at camp after the first job
         start underfall_walk [class]: the Underfall after the Brackenmaw has fed (it is at its den, calm)
         start shelf [class]: the Underfall with the Shelf's lures, at the climb-out (-24, 574) on the roof, facing west
         start underfall recruit: the Underfall as a Novice (NOVICE below; `recruit-c` also works)
@@ -768,7 +769,7 @@ impl Session {
             .collect();
         out.push_str(&classes.join(" "));
         out.push_str(
-            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the camp, `take` twice before a hunter\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = a Recruit at the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
+            "\nstart gnawers champion  = the tier-one pack fight\nstart hunt <species id|name> <arena> [class]  = any species in any arena\nstart underfall <class>  = the Underfall with the hunt already under way\nstart underfall novice  = the Underfall as a Novice with a wreck to loot: `take`, `gear`, `use`\nstart underfall top novice  = the same, on the last stone of the climb up the fall: walk to the camp, `take` twice before a hunter\nstart underfall morph  = the Underfall with a morph at heel and parts in the wreck: `bag`, `feed <n>`, `morph`\nstart underfall novice morph  = a Recruit at the wreck\nstart shelf <class>  = the Underfall with the Shelf's lures, standing at the climb-out facing west\nstart harrowgate <class>  = arrive in camp after the first job\nstart underfall_walk <class>  = the same place and spawn after the Brackenmaw has fed: it rests at its den, the herd grazes\nstart underfall_lake <class>  = the Underfall, swimming in its lake\nstart underfall_range <class>  = the Underfall, swimming in its lake, elsewhere\nstart underfall_deep <class>  = the Underfall, swimming further out in its lake\nstart underfall_climb <class>  = the Underfall, on dry land\nstart underfall_stones novice  = the Underfall, on a stone by the fall\nstart underfall_hill novice  = the Underfall, on a hillside\nstart underfall_root novice  = the Underfall, at the edge of its lake\nstart underfall_shore <class>  = the Underfall, on the open ground\nstart underfall_plain <class>  = the Underfall, on the open ground, elsewhere",
         );
         out
     }
@@ -941,6 +942,27 @@ impl Session {
             start.hunt = Some(species.id);
             start.arena = Some(arena.id);
             format!("hunt {} {}", species.slug(), arena.slug())
+        } else if scn == "harrowgate" {
+            if recruit || top || morph_on || args.len() > 2 {
+                return err(
+                    "usage",
+                    "camp starts after the first job",
+                    "start harrowgate [class]",
+                );
+            }
+            class = match class_at(1) {
+                Ok(c) => c,
+                Err(e) => return e,
+            };
+            let Some(camp) = hunt::bred::harrowgate(class) else {
+                return err(
+                    "no_class",
+                    "choose a first job",
+                    "start harrowgate champion",
+                );
+            };
+            start = camp;
+            "place harrowgate".to_string()
         } else if scn == "underfall_walk" {
             // The Underfall as a second visit: the same place and spawn, the
             // Brackenmaw's first take already over (`after_the_take`).
@@ -1043,6 +1065,11 @@ impl Session {
         let start = start.tidied();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
+        if scn == "harrowgate" {
+            // A Yard alone reopens a lesson. Keep the actual camp arrival
+            // (class, companion and hunt) for both replay and region books.
+            self.tape.start = start;
+        }
         self.books = regions::Ledger::for_tape(&self.tape, &self.w, false);
         if top {
             self.stand_at_the_top();
@@ -1102,8 +1129,10 @@ impl Session {
         }
         self.class = self.w.players[0].class;
         self.camp = recruit.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = morph_on.then(|| {
-            if recruit {
+        self.morph = (morph_on || scn == "harrowgate").then(|| {
+            if scn == "harrowgate" {
+                morph::Play::at_camp(&self.w)
+            } else if recruit {
                 morph::Play::waiting(&self.w, true)
             } else {
                 morph::Play::wake(&self.w, true)

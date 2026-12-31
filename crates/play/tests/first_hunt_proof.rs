@@ -34,3 +34,26 @@ fn take_lifts_and_shows_the_plate_without_feeding_the_morph() {
     assert_eq!(session.world().bred.first_hunt, FirstHunt::HarrowNotched);
     assert!(session.world().morphs[0].has);
 }
+
+#[test]
+fn camp_rehearsal_replays_the_same_arrival_as_the_native_game() {
+    for class in sim::class::MOVERS {
+        let mut s = Session::new();
+        let text = s.run(&format!(
+            "start harrowgate {}",
+            sim::replay::class_slug(class)
+        ));
+        assert!(s.world().harrow_hunt_laid(), "{text}");
+        assert!(s.world().standing_course().is_none());
+        assert_eq!(s.world().players[0].class, class);
+        assert_eq!(s.tape().start, hunt::bred::harrowgate(class).unwrap());
+        s.run("step 10");
+        let tape = s.tape();
+        let mut books = regions::Ledger::for_tape(&tape, &tape.world().unwrap(), false);
+        let end = tape.play(&mut books, |_, _, _| {}).unwrap();
+        assert_eq!(tape.matched(&end), Some(true));
+        assert!(s.world().morphs[0].has);
+        assert!(s.world().players[0].kit.is_graduated());
+        assert_eq!(s.world().bred.first_hunt, FirstHunt::HarrowLaid);
+    }
+}

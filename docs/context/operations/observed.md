@@ -35,3 +35,22 @@ Keep the raw directory with the result. Do not use the isolated transcript colle
 Review the report against actions, positions, hidden cues and images. Separate being in range of a cue from responding to it. Check unsupported claims, skipped questions, repetitive time filling, abandonment and what the player freely tried next. Keep contradictory evidence. The prose interface can teach controls or name things the client leaves implicit. Check those discoveries again in real client play. The rig's pictures cannot settle visual quality, sound, movement feel or cinematic timing. Route findings back to the relevant roles for changes and fresh tests.
 
 The server copies hidden telemetry into the logged reply and separate `SIDE` records. The collector verifies the duplicated suffix before comparing visible replies. Both observation clocks (`t=123`) and game events (`ev f123`) can support frame citations. If a command times out, end the attempt. A delayed reply could be read as the answer to the next command. Preserve the record, investigate the slow action and set a longer `PLAY_TIMEOUT` in seconds for the next fresh run if appropriate.
+
+## Starting on the camp road
+
+Use `start harrowgate reaver` in `play` to rehearse a first hunt in
+the same fresh camp as [native practice](../creatures/first-hunt.md).
+Each first job is available. This bypasses the climb, class choice and
+original companion history. Include a separate Story walk to judge
+advancement and continuity. For a round, replace the reservation line above
+with the following and give each tester only their usual terminal brief.
+
+```sh
+python3 -B rig/walks.py ready --root "$PWD" --hands harrowgate reaver champion elementalist
+```
+
+Compare where people choose to go, what they think a warning promises
+and how they change their play after a hit. Match their reports to their
+inputs and the poses at those frames. A textual description of an opening
+can make it obvious even when the animation is hard to read. Review the
+same exchange at normal speed in the game as well.
