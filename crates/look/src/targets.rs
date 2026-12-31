@@ -17,6 +17,26 @@ pub fn rock(remaining: f32) -> f32 {
     0.42 * k * ((1.0 - k) * TAU * 1.5).cos()
 }
 
+/// The button plate swings towards the viewer around a pin near the
+/// right edge. A second pivot keeps the button upright. In face widths,
+/// measured from the middle of the stationary strike surface.
+pub fn swing(remaining: f32) -> [f32; 2] {
+    let open = ((1.0 - remaining) * 4.0)
+        .min(remaining * 2.5)
+        .clamp(0.0, 1.0);
+    let angle = 0.48 * TAU * (open * TAU * 0.25).sin();
+    let (sin, cos) = angle.sin_cos();
+    [0.44 * (1.0 - cos), 0.44 * sin]
+}
+
+/// Leave room for two plates to open together, even when seen side on.
+/// Use the whole target width as an upper bound on each face.
+pub fn room_to_swing(at: [i32; 3], width: i32, other: [i32; 3], other_width: i32) -> bool {
+    let dx = at[0] - other[0];
+    let dz = at[2] - other[2];
+    dx * dx + dz * dz >= (2 * (width + other_width)).pow(2)
+}
+
 /// The three clicks, as the mouse lies under the hand: 0 left, 1 middle,
 /// 2 right.
 pub const CLICKS: usize = 3;
@@ -78,6 +98,24 @@ pub fn edge(click: usize, r: f32) -> Vec<[f32; 2]> {
             [a.cos() * rr, a.sin() * rr]
         })
         .collect()
+}
+
+/// The wood and iron bullseye behind the swinging plate stays in reach
+/// for a second blow, even if one arrives while the plate is still out.
+pub fn bullseye() -> Vec<Shape> {
+    [
+        (IRON, 0.5),
+        (PALE_WOOD, 0.43),
+        (TIMBER, 0.3),
+        (PALE_WOOD, 0.2),
+        (IRON, 0.1),
+    ]
+    .into_iter()
+    .map(|(colour, radius)| Shape {
+        colour,
+        at: edge(0, radius),
+    })
+    .collect()
 }
 
 /// A part of the mouse's outline (a soft-cornered egg of `half`, its middle
@@ -289,6 +327,28 @@ mod tests {
         assert!(rock(16.0 / 24.0) < -0.25);
         assert!((0.10..0.16).contains(&rock(8.0 / 24.0)));
         assert_eq!(rock(0.0), 0.0);
+    }
+
+    #[test]
+    fn the_button_clears_the_hunter_then_returns_on_its_pin() {
+        // Trial at 800x450. The hunter and companion hide 22 px of
+        // a 34 px face. Leave the middle half of the face in clear view.
+        for tick in 0..=24 {
+            let [side, out] = swing(1.0 - tick as f32 / 24.0);
+            assert!(((side - 0.44).hypot(out) - 0.44).abs() < 0.0001);
+            assert!(out >= 0.0);
+            if (3..=18).contains(&tick) {
+                assert!((side - 0.25) * 34.0 > 11.0);
+            }
+        }
+        assert_eq!(swing(0.0), [0.0; 2]);
+        assert_eq!(swing(1.0), [0.0; 2]);
+    }
+
+    #[test]
+    fn adjacent_flame_targets_rock_in_place_but_the_trial_opens() {
+        assert!(!room_to_swing([100, 40, -970], 80, [30, 40, -1040], 80));
+        assert!(room_to_swing([-2110, 40, 0], 110, [-990, 40, 560], 110));
     }
 
     /// Nothing drawn reaches past what is struck, and every shape runs the way

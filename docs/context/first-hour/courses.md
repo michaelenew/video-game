@@ -14,12 +14,20 @@ three blows. Reproduce with [the command test](../../../crates/play/tests/step_u
 `the_practice_board_distinguishes_a_miss_a_knock_and_a_counted_blow`.
 
 In `--course trial`, tap middle at the start. Walk straight for about 0.6 s,
-stop, tap middle again, then left after recovery. The first post should stay
-still, rock its large face, then shed that face on the cut. Watch the lit
-button and the queued faces at play speed. Reject if the mark is lost,
-the stand slides or the knock resembles a scoring hit. [The motion](../../../crates/look/src/targets.rs)
-uses the existing shake clock and leaves the base fixed. The isolated
-motion tests passed. Native comparison and independent play remain open.
+stop, tap middle again, then left after recovery. In the 800×450 replay of
+the command test, the hunter and companion hid the requested button at
+592 and through the knock at 626. The first version rolled in place.
+[The revised face](../../../crates/game/src/targets.rs) swings out to the right
+on an isolated post. Its wooden bullseye stays where the next blow counts.
+Close groups keep the roll to avoid crossing neighbouring boards.
+
+The hammer contacted by 616 and was still recovering at 644. A buffered
+cut pressed at 645 counted at 653. The plate returns in 24 ticks. Another
+attack can already be in flight, so [a counted hit](../../../crates/sim/src/targets.rs)
+clears the shake immediately. [Six isolated tests](../../../crates/look/src/targets.rs)
+passed, including the swing clearance estimate and return. Check the
+button at 620–632 and the next break in motion. Reject if the moving
+plate reads as a second target. Native review of the revision remains open.
 
 ## Available moves in practice
 
