@@ -26,12 +26,25 @@ Underfall kill has no harvest interaction in the simulation. Record the desire
 to harvest as player feedback and check for real drops before diagnosing a
 missing prompt.
 
+## Checking a fight
+
+BUILT 2026-12-30. In `start harrowgate reaver`, use `wake +windup +dealt +kill`
+and `raw w 5s wake` when approaching a visible animal. On a charge, the
+floor line and remaining warning appear even if you enter range mid-windup.
+A dodge shows the frames of protection left, then its vulnerable recovery.
+
+[The command check](../../../crates/play/tests/fight_words.rs) stages the
+charge and a one-HP finish. It checks a blade arriving in recovery and
+turning away before it lands. Off-screen contacts give sound only.
+[Replay scoring](hunt.md#reading-hit-frames) counts contacts whether seen or
+not. Use normal-speed native play to judge whether the warning reads.
+
 ## Source (`src/`)
 
 | File | Lines | What it holds |
 | --- | --- | --- |
 | `lib.rs` | 2,660 | `Session`, scenarios (`Scenario`), commands, `HELP`, event kinds (`Kind`), tape saving. |
-| `observe.rs` | 2,510 | What the fighter sees and hears; only what is on screen. |
+| `observe.rs` | 2,660 | `detect` reports attacks on the animals in `Pool::drawn`. The Underfall row count excludes the Wood and the first hunt. |
 | `intent.rs` | 670 | The reflex layer behind `do attack/goto/...`. |
 | `bot.rs` | 2,000 | `go`, `climb`, `get away`, `fight`: the tester says what, the bot moves. |
 | `path.rs`, `reach.rs`, `jump.rs` | 1,730, 620, 110 | Route over ledges and gaps; refuse an unreachable goal at once; measured jump sizes. |

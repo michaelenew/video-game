@@ -18,9 +18,26 @@ part of the simulation, but the game links it (the sparring bot). BUILT. Paths a
 | `duel.rs`, `duel/mechanics.rs` | 2,030, 820 | The sparring opponent for versus, and how each class uses its mechanic. | `Duelist`, `Level`, `spar` |
 | `course.rs`, `course_plans.rs`, `course_plans/<class>.rs` | 610, 85, 140 to 250 | Good and beginner runners of the challenge courses; the good time is the medal time's source. | `Runner`, `run` |
 | `hand.rs`, `hand/governor.rs` | 760, 300 | Could a human hand have sent these inputs: an audit, and a filter that enforces it. | `Governor` |
-| `replay.rs`, `link.rs` | 730, 470 | Judge a person's saved fight; lay the connection's trouble beside it. | `judge`, `Lag` |
+| `replay.rs`, `replay/contact.rs`, `link.rs` | 805, 70, 470 | Score a replay and compare it with connection quality. | `judge`, `contact::source`, `Lag` |
 | `shore.rs` | 180 | The Brackenmaw hunted on the Underfall's shore as the game has it. | `Shore`, `hunt` |
 | `water_keep.rs`, `water_range.rs` | 300, 630 | Water measurements run by `waterfight --keep` / `--range`. | `run` |
+
+## Reading hit frames
+
+BUILT 2026-12-30. The `score` command in `play` and
+`cargo run -p hunt --bin replay -- FILE` count hit frames per move.
+A single press can connect on several frames. On generated animals
+[contact.rs](../../../crates/hunt/src/replay/contact.rs) matches kind
+and pack member, then checks the body's swing and effect records and the
+shadow's echo. A delayed blade can connect during another move. Spent
+marks and solo damage without a clear source get separate counts. Other
+targets retain the estimate from damage coinciding with an active move.
+
+On a 1,892-frame Reaver walk from `b10784801`, two of three Shuriken
+hits came with the hand free or starting Reave. Repeating the ordinary
+commands produced an identical tape and credited all three hits.
+The [regression tests](../../../crates/hunt/src/replay.rs) isolate delayed
+damage, slot changes and simultaneous swings. See [fight checks](play.md#checking-a-fight).
 
 ## Bins (`cargo run [--release] -p hunt --bin <name> -- ...`)
 

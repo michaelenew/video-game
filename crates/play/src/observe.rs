@@ -5,6 +5,7 @@
 //! behind the camera and nothing behind a rock is listed). What is heard is
 //! the sound crate's cue table, read the way the game plays it.
 
+use hunt::replay::contact::{self, Source};
 use sim::aim;
 use sim::critter::is as cs;
 use sim::fixed::Fx;
@@ -26,7 +27,7 @@ pub enum Ent {
     Critter(usize),
     /// A fighter nobody plays: a hall's dummy (`d1`).
     Fighter(usize),
-    /// One of the Underfall's bred creatures, awake or resting (`b3`): the row of its kind.
+    /// A generated animal, awake or resting (`b3`), by kind.
     Bred(usize),
 }
 
@@ -74,6 +75,10 @@ pub struct View {
     pub seen: bool,
     /// A record in the Meadow, not a body in the world: its hp is a whole percent.
     pub far: bool,
+}
+
+fn fallen_point(at: V3) -> V3 {
+    at.add(V3::new(Fx::ZERO, Fx::ratio(3, 10), Fx::ZERO))
 }
 
 /// A bred creature as a first-time player names it, from its body alone: how
@@ -392,9 +397,12 @@ impl Session {
         };
         let terrain = w.terrain();
         let cue = sim::breed::world::stone_cue(l, w.frame as i32, w.map_origin(), &terrain);
+        // A charge borrows a crack's floor marker, not its attack.
         let name = match cue {
-            Some(c) => c.attack.name().to_string(),
-            None => format!("{:?}", spec.kind).to_lowercase(),
+            Some(c) if spec.kind == sim::breed::build::MoveKind::Conjure => {
+                c.attack.name().to_string()
+            }
+            _ => format!("{:?}", spec.kind).to_lowercase(),
         };
         let frame = i32::from(l.act_a).max(0);
         let (mut text, windup) = if frame < spec.startup {
@@ -988,7 +996,7 @@ impl Session {
         // ... and for the place's own creatures: two walkers could not tell a kill from a thing
         // that had left the picture (2026-12-24).
         for (kind, at) in self.bred_dead() {
-            let point = at.add(V3::new(Fx::ZERO, Fx::ratio(3, 10), Fx::ZERO));
+            let point = fallen_point(at);
             if !self.visible(point) {
                 continue;
             }
@@ -1881,35 +1889,6 @@ impl Session {
                 evs,
             );
         }
-        for kind in 0..sim::breed::world::KINDS {
-            let Some(bs) = before.bred.slot_of(kind) else {
-                continue;
-            };
-            let lb = before.bred.live[bs];
-            if !lb.alive() {
-                continue;
-            }
-            let fell = w.bred.is_slain(kind) && !before.bred.is_slain(kind);
-            let (left, pos) = match w.bred.slot_of(kind) {
-                Some(s) if w.bred.live[s].alive() => {
-                    (i32::from(w.bred.live[s].health), w.bred.live[s].pos())
-                }
-                _ if fell => (0, lb.pos()),
-                // Gone from the pool without dying: nothing was struck.
-                _ => continue,
-            };
-            if left >= i32::from(lb.health) || !near(pos) {
-                continue;
-            }
-            say(
-                Ent::Bred(kind),
-                bred_name(kind, sim::breed::world::is_herd(&lb)),
-                i32::from(lb.health) - left,
-                left.max(0),
-                Some(sim::breed::world::health_of(kind)),
-                evs,
-            );
-        }
         killed
     }
 
@@ -2221,7 +2200,7 @@ impl Session {
         // marks), off it by the sound alone. It wakes a command, as the others
         // do: a stone windup run past inside a long `do` is a warning nobody
         // was shown (magic/stone/walks.md, round 3).
-        for kind in 0..sim::breed::world::KINDS {
+        for kind in after.bred.drawn(after.arena) {
             let Some(s) = after.bred.slot_of(kind) else {
                 continue;
             };
@@ -2229,19 +2208,29 @@ impl Session {
             if !a.alive() || a.act != 3 {
                 continue;
             }
-            // Once, on the move's first frame: the frame it shows as 1, from
-            // nothing, from another move, or from its own frame 0.
-            let fresh = a.act_a == 1
-                && before.bred.slot_of(kind).is_none_or(|bs| {
-                    let b = before.bred.live[bs];
-                    b.act != 3 || b.index != a.index || b.act_a == 0
-                });
             let (moves, n) = sim::breed::world::moves_of(kind);
             let Some(spec) = moves[..n].get(a.index as usize).copied().flatten() else {
                 continue;
             };
             let d = flat(a.pos());
-            if !fresh || spec.damage <= 0 || d > within + 6.0 {
+            let range = within + 6.0;
+            if spec.damage <= 0 || d > range || i32::from(a.act_a) >= spec.startup {
+                continue;
+            }
+            // A long charge can begin outside the wake radius. Catch
+            // the warning when we run into range while it is still up.
+            if let Some(bs) = before.bred.slot_of(kind) {
+                let b = before.bred.live[bs];
+                if b.act == 3
+                    && b.index == a.index
+                    && b.act_a > 0
+                    && b.act_a <= a.act_a
+                    && flat_gap(b.pos(), was.pos) <= range
+                {
+                    continue;
+                }
+            }
+            if a.act_a == 0 {
                 continue;
             }
             if !on_screen(self, Ent::Bred(kind)) {
@@ -2255,24 +2244,62 @@ impl Session {
                 text: format!("b{kind} {doing} d{d:.0}"),
             });
         }
-        // **A bred creature falling** (not by the fighter's hand, which `dealt`
-        // said): told when its body was on the screen.
-        for kind in 0..sim::breed::world::KINDS {
-            let Some(bs) = before.bred.slot_of(kind) else {
-                continue;
-            };
-            let lb = before.bred.live[bs];
-            if !lb.alive() || slain.contains(&Ent::Bred(kind)) {
+        // Effects, echoes and spent marks can arrive well after the
+        // hand has stopped swinging. Follow the body, once per frame.
+        for (b, a) in contact::damage(before, after) {
+            let kind = usize::from(a.kind);
+            if !after.bred.drawn(after.arena).any(|k| k == kind) {
                 continue;
             }
-            let fell = after.bred.is_slain(kind) && !before.bred.is_slain(kind);
-            if fell && self.visible(lb.pos()) && flat(lb.pos()) < 60.0 {
+            let visible = if a.alive() {
+                on_screen(self, Ent::Bred(kind))
+            } else {
+                self.visible(fallen_point(a.pos()))
+            };
+            if !visible {
+                evs.extend(heard(self, a.pos()));
+                continue;
+            }
+            let body = bred_name(kind, sim::breed::world::is_herd(b));
+            let lost = b.health - a.health;
+            let by = match contact::source(0, before, after, b, a) {
+                Some(Source::Mark) => " (spent mark)".to_string(),
+                Some(Source::Echo(k)) => {
+                    format!(" (shadow's {})", sim::moves::get(now.class, k).name)
+                }
+                Some(Source::Swing(k) | Source::Effect(k)) => {
+                    format!(" ({})", sim::moves::get(now.class, k).name)
+                }
+                // In solo play a lingering spell can hurt the creature
+                // without recording which cast did it.
+                None if after.seats == 1 && !after.cart.there => String::new(),
+                None => {
+                    if !a.alive() {
+                        evs.push(Ev {
+                            kind: Kind::Kill,
+                            at,
+                            text: format!("b{kind} {body} is dead"),
+                        });
+                    }
+                    continue;
+                }
+            };
+            if a.alive() {
+                let full = sim::breed::world::health_of(kind);
+                evs.push(Ev {
+                    kind: Kind::Dealt,
+                    at,
+                    text: format!(
+                        "you hit b{kind} {body} for {lost}, hp {}/{full}{by}",
+                        a.health
+                    ),
+                });
+            } else {
                 evs.push(Ev {
                     kind: Kind::Kill,
                     at,
                     text: format!(
-                        "b{kind} {} is dead",
-                        bred_name(kind, sim::breed::world::is_herd(&lb))
+                        "you killed b{kind} {body} (it is dead; the last blow {lost}){by}"
                     ),
                 });
             }
@@ -2424,7 +2451,11 @@ pub(crate) fn action_text(p: &sim::state::Player) -> String {
         Action::BlockStun { left } => format!("blockstun {left}f"),
         Action::HitStun { left } => format!("HITSTUN {left}f"),
         Action::Stagger { left } => format!("STAGGER {left}f"),
-        Action::Dodge { left } => format!("dodging {left}f"),
+        Action::Dodge { left } if p.action.invulnerable() => {
+            let recovery = sim::tuning::dodge_frames().saturating_sub(sim::tuning::dodge_iframes());
+            format!("dodging (invulnerable {}f)", left - recovery)
+        }
+        Action::Dodge { left } => format!("dodge recovery {left}f (vulnerable)"),
         Action::Held { left } => format!("HELD {left}f"),
         Action::Channel { kind, held } => format!("{} charging {held}f", name(kind)),
     }

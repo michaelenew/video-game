@@ -23,6 +23,8 @@ use sim::{Class, Input, World};
 
 use crate::{Hunter, Report};
 
+pub mod contact;
+
 /// What one fighter did, counted off the world rather than off a plan --
 /// **one table per class they played**, because a class changes inside a
 /// fight (a trip, the class keys) and a move is only a slot number until its
@@ -41,10 +43,12 @@ pub struct Hands {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stint {
     pub class: Class,
-    /// Moves started, by kind, and the frames one of them was out when a
-    /// blow of this fighter's landed on anybody.
+    /// Moves started, then damage frames credited to each move. A swing
+    /// and a later echo can both connect on one press.
     pub thrown: Vec<(u8, u32)>,
     pub landed: Vec<(u8, u32)>,
+    pub marks: u32,
+    pub unassigned: u32,
     pub dodges: u32,
     pub guards: u32,
     pub jumps: u32,
@@ -62,6 +66,8 @@ impl Stint {
             class,
             thrown: Vec::new(),
             landed: Vec::new(),
+            marks: 0,
+            unassigned: 0,
             dodges: 0,
             guards: 0,
             jumps: 0,
@@ -97,9 +103,15 @@ impl Stint {
                 self.airborne as f32 * 100.0 / self.frames as f32
             }
         );
-        out.push_str("  WHAT THEY THREW           thrown   landed\n");
-        let mut kinds: Vec<u8> = self.thrown.iter().map(|(k, _)| *k).collect();
+        out.push_str("  WHAT THEY THREW           thrown   hit frames\n");
+        let mut kinds: Vec<u8> = self
+            .thrown
+            .iter()
+            .chain(&self.landed)
+            .map(|(k, _)| *k)
+            .collect();
         kinds.sort_unstable();
+        kinds.dedup();
         for kind in kinds {
             let m = sim::moves::get(self.class, kind);
             out.push_str(&format!(
@@ -109,23 +121,18 @@ impl Stint {
                 Stint::count(&self.landed, kind)
             ));
         }
+        if self.marks + self.unassigned != 0 {
+            out.push_str(&format!(
+                "  other damage frames from spent marks {}   unassigned {}\n",
+                self.marks, self.unassigned
+            ));
+        }
         out.push_str(&format!(
             "  dodges {}   guards raised {}   jumps {}\n  blows taken {}   damage taken {}\n",
             self.dodges, self.guards, self.jumps, self.struck, self.damage_taken
         ));
         out
     }
-}
-
-/// **Did a bred creature lose health between two frames?** Matched by kind,
-/// since the four awake move between slots as others wake and rest.
-fn bred_hurt(before: &sim::breed::world::Pool, after: &sim::breed::world::Pool) -> bool {
-    before.live.iter().any(|b| {
-        b.alive()
-            && after
-                .slot_of(b.kind as usize)
-                .is_some_and(|at| after.live[at].health < b.health)
-    }) || after.slain & !before.slain != 0
 }
 
 impl Hands {
@@ -190,6 +197,21 @@ impl Hands {
         if now.health < was.health {
             s.damage_taken += was.health - now.health;
         }
+        // Count at most once per move per frame, including when the
+        // same swing crosses more than one body.
+        let mut contacts = Vec::new();
+        let mut mark = false;
+        let mut unassigned = false;
+        for (b, a) in contact::damage(before, after) {
+            match contact::source(who, before, after, b, a) {
+                Some(contact::Source::Mark) => mark = true,
+                Some(source) => contacts.extend(source.attack()),
+                None if who == 0 && after.seats == 1 => unassigned = true,
+                None => {}
+            }
+        }
+        s.marks += u32::from(mark);
+        s.unassigned += u32::from(unassigned);
         // A blow landing while one of mine is out: the other fighter struck,
         // or a creature or small body losing health.
         if let Some(kind) = was
@@ -217,12 +239,14 @@ impl Hands {
                 .iter()
                 .zip(after.critters.all.iter())
                 .any(|(b, a)| a.health < b.health);
-            // A bred creature of the Underfall hurt: a live one with less
-            // health than the same kind had, or one newly slain.
-            let hit_bred = bred_hurt(&before.bred, &after.bred);
-            if hit_fighter || hit_creature || hit_critter || hit_bred {
-                Stint::bump(&mut self.stint(was.class).landed, kind);
+            if hit_fighter || hit_creature || hit_critter {
+                contacts.push(kind);
             }
+        }
+        contacts.sort_unstable();
+        contacts.dedup();
+        for kind in contacts {
+            Stint::bump(&mut self.stint(was.class).landed, kind);
         }
     }
 
@@ -686,8 +710,8 @@ mod tests {
     use sim::breed::world::Live;
     use sim::replay::Start;
 
-    /// **A blow on a bred creature is a blow landed** (the score's "landed"
-    /// column read nought for a fighter who was hurting them).
+    /// The first active frame can already hit. Only the hand that made
+    /// contact earns it, even when another fighter swings at the same time.
     #[test]
     fn a_blow_that_hurts_a_bred_creature_is_counted_as_landed() {
         let w = Start {
@@ -695,7 +719,7 @@ mod tests {
             hunt: None,
             arena: Some(ArenaId::UNDERFALL),
             temper: 0,
-            seats: 1,
+            seats: 2,
             draft: false,
             dev: false,
             scene: None,
@@ -709,18 +733,73 @@ mod tests {
             ..Live::EMPTY
         };
         assert!(before.bred.live[0].alive());
-        before.players[0].action = Action::Active { kind: 1, left: 3 };
+        before.players[0].action = Action::Startup { kind: 1, left: 1 };
+        before.players[1].action = Action::Active { kind: 1, left: 3 };
         let mut after = before.clone();
         // A frame later the creature has been struck.
+        after.players[0].action = Action::Active { kind: 1, left: 3 };
         after.bred.hurt(0, 40);
+        after.bred.live[0].swung = 1;
         assert!(after.bred.live[0].health < before.bred.live[0].health);
         let mut hands = Hands::default();
         hands.observe(0, &before, Input::new(0), &after);
-        let landed: u32 = hands.stints[0].landed.iter().map(|(_, n)| n).sum();
-        assert!(landed >= 1, "landed {landed}");
+        assert_eq!(hands.stints[0].landed, [(1, 1)]);
+        let mut other = Hands::default();
+        other.observe(1, &before, Input::new(0), &after);
+        assert!(other.stints[0].landed.is_empty());
         // And a frame where nothing was struck is not one.
         let mut hands = Hands::default();
         hands.observe(0, &before, Input::new(0), &before);
         assert!(hands.stints[0].landed.is_empty());
+    }
+
+    #[test]
+    fn a_delayed_blade_or_spent_mark_does_not_credit_the_current_swing() {
+        use sim::{
+            Fx, V3,
+            effects::{Effect, EffectKind},
+            moves::reaver,
+            shadow,
+        };
+        let mut before = World::with_classes([Class::ShadowReaver; 2]).seated(1);
+        before.bred.live[0] = Live {
+            kind: sim::breed::homes::FIRST_HUNT as u8,
+            health: 100,
+            ..Live::EMPTY
+        };
+        before.players[0].action = Action::Active {
+            kind: reaver::PLUNGE,
+            left: 2,
+        };
+        let mut after = before.clone();
+        after.bred.live.swap(0, 1);
+        after.bred.live[1].health -= 1;
+        after.bred.live[1].seared = 1;
+        after.effects[0] = Some(Effect::cast(
+            EffectKind::ShadowFan,
+            0,
+            Class::ShadowReaver,
+            reaver::SHURIKEN,
+            V3::ZERO,
+            V3::ZERO,
+            Fx::ONE,
+        ));
+        let mut hand = Hands::default();
+        hand.observe(0, &before, Input::default(), &after);
+        assert_eq!(hand.stints[0].landed, [(reaver::SHURIKEN, 1)]);
+
+        let tally = &mut after.bred.live[1].tally;
+        tally.cashed = shadow::cashed(1, 0);
+        tally.cashed_for = shadow::PICTURE_FOR - sim::tuning::mark_gap() + 1;
+        let mut next = after.clone();
+        next.bred.live[1].tally.cashed_for -= 1;
+        next.bred.live[1].health -= 1;
+        hand.observe(0, &after, Input::default(), &next);
+        assert_eq!(hand.stints[0].marks, 1);
+        assert_eq!(hand.stints[0].landed, [(reaver::SHURIKEN, 1)]);
+
+        // A different body entering its place at lower health isn't damage.
+        next.bred.live[1].member += 1;
+        assert_eq!(contact::damage(&after, &next).count(), 0);
     }
 }

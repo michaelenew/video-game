@@ -131,3 +131,102 @@ fn a_fresh_elementalist_can_fight_without_already_having_built_anything() {
         "{r}"
     );
 }
+
+#[test]
+fn the_roll_stops_protecting_you_before_it_ends() {
+    let mut s = gnawers();
+    let last_safe = sim::tuning::dodge_frames() - sim::tuning::dodge_iframes() + 1;
+    s.world_mut().players[0].action = sim::state::Action::Dodge { left: last_safe };
+    let covered = s.run("obs");
+    assert!(covered.contains("dodging (invulnerable 1f)"), "{covered}");
+    let rising = s.run("step 1");
+    assert!(!s.world().players[0].action.invulnerable());
+    assert!(
+        rising.contains("dodge recovery") && rising.contains("(vulnerable)"),
+        "{rising}"
+    );
+}
+
+#[test]
+fn a_charge_and_two_delayed_blades_wake_the_harrowgate_hunter() {
+    use sim::breed::{build::MoveKind, homes::FIRST_HUNT, world};
+    use sim::{Fx, V3};
+
+    let mut s = Session::new();
+    s.run("start harrowgate reaver");
+    s.run("wake +windup -new +dealt +kill");
+    s.run("look 180 0");
+    s.world_mut().players[0].pos = s.world().harrow_saddle();
+    s.run("step 12");
+
+    // Stage a charge on the pasture facing east, as in stone_words.
+    // Both blades must travel long enough for the hand to be in recovery.
+    let w = s.world_mut();
+    let i = w.bred.slot_of(FIRST_HUNT).unwrap();
+    let mut at = w.bred.live[i]
+        .pos()
+        .add(V3::new(Fx::from_int(12), Fx::from_int(8), Fx::ZERO));
+    at.y = w.terrain().ground_under(at);
+    w.players[0].pos = at;
+    let quarry = &mut w.bred.live[i];
+    quarry.act = 3;
+    quarry.index = world::moves_of(FIRST_HUNT)
+        .0
+        .iter()
+        .position(|m| m.is_some_and(|m| m.kind == MoveKind::Charge))
+        .unwrap() as u8;
+    quarry.act_a = 0;
+    quarry.act_b = 0;
+    quarry.facing = 0;
+    quarry.dist = Fx::from_int(12).raw();
+    let warning = s.run("step 30 wake");
+    assert!(
+        warning.contains("woke: windup") && warning.contains("WINDUP charge"),
+        "{warning}"
+    );
+    assert!(warning.contains("you are on the line"), "{warning}");
+
+    let aim = format!("look at b{FIRST_HUNT}");
+    s.run(&aim);
+    let hit = s.run("raw mmb 45 wake");
+    let hp = s.world().bred.live[i].health;
+    assert!(
+        hit.contains("woke: dealt") && hit.contains("shuriken recovery"),
+        "{hit}"
+    );
+    assert!(
+        hit.contains(&format!(
+            "hp {hp}/{} (Shuriken)",
+            world::health_of(FIRST_HUNT)
+        )),
+        "{hit}"
+    );
+    assert!(!hit.contains(" windup b"), "same warning repeated: {hit}");
+
+    s.run(&aim);
+    s.run("step 15");
+    // Keep the second shot a real projectile. Only stage a lethal threshold.
+    s.world_mut().bred.live[i].health = 1;
+    s.run(&aim);
+    let kill = s.run("raw mmb 45 wake");
+    assert!(kill.contains("woke: kill"), "{kill}");
+    assert_eq!(kill.matches(" kill you killed ").count(), 1, "{kill}");
+    assert!(
+        kill.contains("landed 1 blow(s)") && kill.contains("last blow 1"),
+        "{kill}"
+    );
+    assert!(s.world().bred.is_slain(FIRST_HUNT));
+    assert!(!s.run("step 1").contains(" kill "));
+
+    // Return to the warning, fire again, and look away before it lands.
+    s.run("fork 2");
+    s.run(&aim);
+    s.run("raw mmb 10");
+    s.run("look 0 0");
+    let hidden = s.run("step 20");
+    assert_eq!(s.world().bred.live[i].health, hp, "{hidden}");
+    assert!(
+        !hidden.contains(&format!("b{FIRST_HUNT} ")) && !hidden.contains("dealt you"),
+        "{hidden}"
+    );
+}
