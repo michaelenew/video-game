@@ -21,18 +21,13 @@
 use super::bred::TABLE;
 use super::world::{ALL, KINDS};
 
-/// **The animal of the first small hunt** (`docs/world/creatures/first-hunt.md`):
-/// a kind of its own with the teacher's body, row [`TEACHER`], and no row of
-/// [`TABLE`]. Twice the health and its flash for its only attack. It wakes
-/// only where [`super::world::Pool::first_hunt`] asks for it
-/// (`World::begin_first_hunt`), and its death is its own, not the cavern's.
+/// The first hunt's horned quarry has its own [genome](super::first_hunt::GENOME).
+/// Only its death wins the hunt ([`super::world::Pool::first_hunt`]).
 /// Numbered past every row and the quarry's tail (`quarry::QUARRY` is
 /// [`ALL`]).
 pub const FIRST_HUNT: usize = ALL + 1;
 
-/// **The three small ones that live near the first hunt's quarry**: the
-/// teacher's own body at its own size (the quarry is the bigger, badder
-/// version of it), with no attacks at all, so they are no danger to anybody.
+/// The three grazers have the cavern [`TEACHER`]'s body without its attacks.
 /// Numbered right after [`FIRST_HUNT`], laid and woken only where it is
 /// ([`super::world::Pool::first_hunt`]). Their deaths are kept apart from the
 /// quarry's ([`super::world::Pool::first_small`]).
@@ -45,8 +40,7 @@ pub const FIRST_SMALL: [usize; 3] = [FIRST_HUNT + 1, FIRST_HUNT + 2, FIRST_HUNT 
 /// the meadow's flat (x 40 to 80, z -34 to -60).
 pub const FIRST_SMALL_OFFSET: [(i32, i32); 3] = [(9, 7), (7, -9), (3, -12)];
 
-/// Is this kind the first hunt's quarry or one of its small ones? Every kind
-/// that is the teacher's body and no row of [`TABLE`].
+/// Is this kind the first hunt's quarry or one of its small ones?
 pub const fn is_first_hunt_kind(kind: usize) -> bool {
     kind >= FIRST_HUNT && kind <= FIRST_HUNT + 3
 }

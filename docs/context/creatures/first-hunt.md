@@ -187,10 +187,10 @@ Closing to 4 m from the body and planting on a visible recovery raised
 this to 552 on retry and 626 fresh. Only the pilot waits for the frill.
 The player retains the full range of the spell.
 
-The three smaller animals have the cavern teacher's proportions. Their
-health is the full result of that size. The teacher below the fall takes
-the Recruit encounter scale. Check both against the size formula and
-check the large quarry separately against its own hunt multiplier.
+In `Kind::build` the grazers share the first hunt multiplier, then scale
+by their length relative to the quarry. Only the cavern teacher uses the
+Recruit scale for that body. Check that a grazer survives a stray sword
+chain, falls to two and leaves no plate or trophy (`sim/tests/first_hunt.rs`).
 
 ## The kill and what follows
 

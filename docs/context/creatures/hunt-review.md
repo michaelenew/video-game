@@ -113,3 +113,36 @@ quarter metre or more on release while the front feet hold. Keep
 checking [each live step](../../../crates/sim/tests/bred_contact.rs)
 and the last reach against a target behind. Look along the ribs and
 from the player's camera. Looking straight down the kick hides its travel.
+
+## The return to camp at 3f01c8515
+
+Two new [observed walks](../operations/observed.md) passed collection
+with 286 and 199 exchanges. A third failed the frame citation check and
+is excluded. Each began on the camp road with the picture and prose rig.
+These sessions cannot certify isolation or establish the quality of the
+native animation.
+
+- The Reaver left practice at 1779, saw the herd after crossing the water,
+  saw the companion back away at 11906, dodged the charge at 11954 and
+  saw a cut, shadow and spent mark at 12136. A quill fed during the
+  fight bought 44 health against the 147-point kick at 12624. They won at
+  13097, took the plate and earned the notch at 14339. They would hunt
+  again to find different food. The dash drill and the meaning of a wood
+  sound on a thrown blade remained obscure.
+- The Dual Mage left practice at 2171, saw the charge lane at 12219 and
+  enjoyed balancing magic under pressure at 13029. Separating the cost of
+  magic from incoming damage proved difficult. They won at 14202 with 710
+  health, returned the plate at 15384 and watched the herd from the flag
+  platform at 24117. They would hunt again if they could find another
+  trail. Repeatedly meeting steep banks was wearing thin.
+
+Both could leave practice, discover the fight, return with proof and
+find practice again. Keep the route open. Neither found a further lead
+at the hunter after the notch. Check the first sight of the road and
+wildlife beyond the clearing with fresh eyes as that world grows.
+
+At 11606 the Reaver saw 515 health on **each** two-metre grazer beside
+379 on the five-metre animal. Scattering after contact improved their
+behaviour but left the earlier problem of repeated hits on a small body.
+Keep the [herd comparison](first-hunt.md#pressure-after-the-first-job)
+beside the check on their flight.

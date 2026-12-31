@@ -1075,9 +1075,13 @@ impl Kind {
         let health = tuning::bred_health()
             .add(tuning::bred_health_length().mul(length))
             .to_int();
-        let health = if kind == homes::FIRST_HUNT {
+        let health = if homes::is_first_hunt_kind(kind) {
+            // The flat base gives a small grazer too much staying power.
+            // Weight the herd by relative length. The quarry keeps its full share.
+            let quarry_length = proportions(genome_of(homes::FIRST_HUNT)).len;
             Fx::from_int(health)
                 .mul(tuning::first_hunt_health())
+                .mul(length.div(quarry_length))
                 .to_int()
         } else if kind < KINDS {
             Fx::from_int(health)

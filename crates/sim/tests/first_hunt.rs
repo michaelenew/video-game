@@ -130,18 +130,7 @@ fn the_quarry_is_big_and_the_small_ones_are_the_teachers_size() {
         let (l, h) = world::size_of(small);
         assert_eq!((l, h), (tl, th));
         assert!((1.9..=2.3).contains(&m(l)), "{} m long", m(l));
-        // The herd lives beyond graduation. Only the cavern teacher
-        // gets the Recruit's health scale.
-        let full = tuning::bred_health()
-            .add(tuning::bred_health_length().mul(tl))
-            .to_int();
-        assert_eq!(world::health_of(small), full);
-        assert_eq!(
-            world::health_of(TEACHER),
-            Fx::from_int(full)
-                .mul(tuning::underfall_health_share())
-                .to_int()
-        );
+        assert!(world::health_of(small) * 3 < world::health_of(FIRST_HUNT));
         let (moves, n) = world::moves_of(small);
         assert_eq!(n, 0, "{moves:?}");
         assert!(moves.iter().all(Option::is_none));
@@ -241,6 +230,36 @@ fn a_small_one_dying_is_not_the_hunt_won() {
     w.begin_first_hunt();
     assert!(!w.first_hunt_won() && w.bred.first_small == 0);
     assert!(FIRST_SMALL.iter().all(|&k| !w.bred.is_slain(k)));
+}
+
+#[test]
+fn a_grazer_survives_one_sword_chain_but_two_give_no_hunt_credit() {
+    use sim::moves::champion::{BACKCUT, SWORD_GROUND, UPCUT};
+    let mut w = World::versus_in(PAIR, sim::arena::ArenaId::YARD).seated(1);
+    assert!(w.begin_harrow_hunt());
+    let (x, z) = homes::HARROW_HUNT_MARK;
+    stand(&mut w, x as f32 + 10., z as f32);
+    idle(&mut w, 1);
+    let loose = w.loose;
+    // Compare ordinary connected cuts. Catching a fleeing animal is separate.
+    let cuts = [SWORD_GROUND, BACKCUT, UPCUT].map(|move_id| {
+        let damage = sim::moves::get(Class::Champion, move_id).damage;
+        tuning::creature_worth(Class::Champion, damage)
+    });
+    for kind in FIRST_SMALL {
+        let slot = w.bred.slot_of(kind).unwrap();
+        for chain in 1..=2 {
+            for damage in cuts {
+                w.bred.hurt(slot, damage);
+            }
+            assert_eq!(w.bred.is_slain(kind), chain == 2);
+        }
+    }
+    idle(&mut w, 1);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
+    assert!(w.harrow_plate().is_none());
+    assert_eq!(w.loose, loose);
+    assert!(w.picked[0].is_none());
 }
 
 /// **What the small ones do** when a fighter comes near: printed, and bounded
