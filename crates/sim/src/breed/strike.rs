@@ -545,6 +545,11 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             // already be against a hunter during the hold. The same
             // sole that hits in descent centres the wave on landing.
             let part = if super::homes::is_first_quarry(g) {
+                // The left hoof comes up under the shield. Look across
+                // the planted right leg so the hunter sees daylight by
+                // the lifted knee until the foot is coming down.
+                c.neck_yaw = fx(1, 10);
+                c.neck_pitch = fx(1, 42);
                 build::LIMB_NAMES[i][0][2]
             } else {
                 limb_side(i, 0)
@@ -898,6 +903,16 @@ pub fn motion(g: &Genome, q: &Posture, kind: MoveKind) -> Motion {
             s.pitch = fx(1, 40);
             s.neck_yaw = fx(1, 8);
             s.tail_yaw = fx(-1, 20);
+            if super::homes::is_first_quarry(g) {
+                // Sink between all four feet and load the shoulders
+                // across the ribs. Throw the frill the other way as
+                // they spring up. A little head shiver looked like
+                // recoil from the hunter's last cut.
+                c.lift = h.mul(fx(-1, 5));
+                c.neck_yaw = fx(-1, 12);
+                c.tail_yaw = fx(1, 32);
+                s.neck_yaw = fx(1, 10);
+            }
             strikers = ["barrel", "shoulders", "haunch", ""];
             delivery = Delivery::Area(fx(1, 4));
         }
@@ -2086,18 +2101,6 @@ fn plated(g: &Genome, spec: &MoveSpec, frame: i32, d: &mut Drive) {
                 d.tail_pitch = d.tail_pitch.add(coil.mul(fx(1, 28)));
                 d.tail_yaw = d.tail_yaw.sub(coil.mul(fx(1, 34)));
             }
-            MoveKind::Shake => {
-                // An animal trying to dislodge something from its back.
-                let shiver = sin_turns(t.mul(Fx::from_int(2))).mul(arch);
-                d.neck_yaw = d.neck_yaw.add(shiver.mul(fx(1, 13)));
-                d.tail_yaw = d.tail_yaw.sub(shiver.mul(fx(1, 35)));
-            }
-            MoveKind::Stomp => {
-                // Shield the raised leg with the frill, then look toward
-                // the place that foot will come down.
-                d.neck_yaw = d.neck_yaw.sub(arch.mul(fx(1, 13)));
-                d.tail_pitch = d.tail_pitch.add(arch.mul(fx(1, 30)));
-            }
             _ => {}
         }
     } else if spec.kind == MoveKind::TailSweep && frame >= up + spec.active {
@@ -2188,6 +2191,10 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
             // on the first dangerous frame beside a crowded hip.
             let swing = if m.kind == MoveKind::BackKick && super::homes::is_first_quarry(g) {
                 t.add(ease_in(t)).mul(fx(1, 2))
+            } else if m.kind == MoveKind::Shake && super::homes::is_first_quarry(g) {
+                // The shoulder already touches the hunter at release.
+                // Spend the impulse there, before the hit freeze.
+                t.add(ease_out(t)).mul(fx(1, 2))
             } else {
                 ease_in(t)
             };
@@ -2226,10 +2233,7 @@ pub fn drive_at(g: &Genome, m: &Motion, spec: &MoveSpec, frame: i32) -> Drive {
     if m.kind == MoveKind::Rush && frame < spec.startup {
         gather_rush(g, frame, spec.startup, &mut driven);
     }
-    if matches!(
-        m.kind,
-        MoveKind::Charge | MoveKind::Shake | MoveKind::Stomp | MoveKind::TailSweep
-    ) && super::homes::is_first_quarry(g)
+    if matches!(m.kind, MoveKind::Charge | MoveKind::TailSweep) && super::homes::is_first_quarry(g)
     {
         plated(g, spec, frame, &mut driven);
     }

@@ -8,7 +8,9 @@ use crate::fixed::{Fx, cos_turns, sin_turns};
 use crate::math::{self, V3};
 
 pub const SAG: i32 = 11;
-pub const GATHER: i32 = 15;
+// Keep the third cut of a clean step under the lowered shield. A long
+// rise made it look armoured with a full cut still to come.
+pub const GATHER: i32 = 7;
 
 pub fn slackness(s: Spent) -> (Fx, Fx) {
     let sag = math::smoothstep(fx(i32::from(s.since), SAG));

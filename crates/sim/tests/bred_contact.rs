@@ -490,3 +490,32 @@ fn a_rush_plants_the_forefeet_then_drives_the_head_low() {
         }
     }
 }
+
+#[test]
+fn the_frill_clears_the_stamp_and_the_shove_starts_at_contact() {
+    let sample = |kind, part: &str, offset| {
+        let (moves, _) = world::moves_of(FIRST_HUNT);
+        let (i, m) = moves
+            .iter()
+            .enumerate()
+            .find_map(|(i, m)| m.filter(|s| s.kind == kind).map(|m| (i, m)))
+            .unwrap();
+        let f = m.startup + offset;
+        let l = striking(FIRST_HUNT, i, f, m.reach);
+        let mut parts = [BLANK; MAX_PARTS];
+        let n = world::boxes(&l, f, V3::ZERO, &mut parts);
+        parts[..n].iter().find(|p| p.name == part).unwrap().centre
+    };
+    for offset in -23..-6 {
+        let head = sample(MoveKind::Stomp, "head", offset);
+        let hoof = sample(MoveKind::Stomp, "fore.l.foot", offset);
+        assert!(
+            head.z.sub(hoof.z) > Fx::ratio(4, 5),
+            "at {offset}: {head:?} {hoof:?}"
+        );
+    }
+    let rise = sample(MoveKind::Shake, "shoulders", 0)
+        .y
+        .sub(sample(MoveKind::Shake, "shoulders", -1).y);
+    assert!(rise > Fx::ratio(1, 20), "first frame rise {rise:?}");
+}

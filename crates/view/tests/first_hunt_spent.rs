@@ -157,6 +157,9 @@ fn each_move_has_a_readable_hold_and_closes_before_idle() {
             assert_eq!(i32::from(cue.since), tick);
             assert_eq!(i32::from(cue.left), spec.recovery - tick);
             let (body, head) = view::wild::slackness(cue);
+            if spec.kind == sim::breed::build::MoveKind::Charge && cue.left == 7 {
+                assert!(head > 0.99, "frill already up on the third cut");
+            }
             low += usize::from(head > 0.99 && body > 0.99);
             if tick > 0 {
                 // A deep bow on a flat pitch should leave a muzzle to hit.
