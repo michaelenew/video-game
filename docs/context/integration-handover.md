@@ -14,7 +14,9 @@ The clean full gate at `dc4b7c0fc` passed all 470 test programs
 format, context, single-build and browser type checks. This includes
 both fixes below. It took 1,990 s to build and 4,306 s to run the
 required tests. See [development costs](../world/budgets/build.md).
-Browser play and creative review remain open. This run includes
+Subsequent [test and runner revisions](../world/budgets/build.md) through
+`4ee34fc4f` passed focused review. Rerun the full gate for promotion.
+Browser play and creative review remain open. The integrated game includes
 [den measurements](places/underfall-exchange.md), [target motion](first-hour/courses.md)
 and [the spitter's voice](look-and-sound/hunt-listening.md#hearing-the-den-spitter).
 The earlier `427433e1b` run found a failure in `no_pops`. All eight walks

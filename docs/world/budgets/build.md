@@ -302,3 +302,35 @@ clock programs always run when selected, and a full merge gate never
 uses saved passes. A failed launch, a worker exception or a nonpositive
 worker count must fail the command. Check the final exit status even
 when the last progress report lists no failures.
+
+## Three slow programs (2026-12-31)
+
+The full gate at `dc4b7c0fc` identified three long-running test programs.
+The follow-up used the same release profile and one Rust test thread per
+program. Run `./scripts/test-all.py --workspace --only shelf,underfall_seam,rig_faults,complete`.
+Both packages with a Shelf test ran, plus the manual check. All 76 tests
+in five programs passed. The build took 16 s and execution took 879 s.
+
+| Program | Full gate, before | Focused run, after | What changed |
+| --- | ---: | ---: | --- |
+| sim shelf | 1,560 s | 879 s | Stop only when the entire next-step state repeats on frozen terrain and the remaining guards give the same answer. |
+| play rig_faults | 871 s | 628 s | Scan both starting points once each. Fork the final picture independently for every verb. |
+| sim underfall_seam | 816 s | 637 s | Share the same terrain and four slabs across the body and eight camera views on a single frame. |
+
+The runs had different competition for CPU time. Do not apply these
+ratios to a whole gate. Check the work avoided directly.
+
+- Shelf returned the same 21,840 sampled walk and jump outcomes with
+  1,078,105 terrain resolutions in place of 1,458,839.
+- Two roof surveys replace six, saving 9,608 setup frames. All six
+  refusals still check the starting world, memory size and zero movement.
+- The first five Underfall catch reports matched over 178,711 frames.
+  The revised check passed at all seven rests. Keep moving geometry
+  scoped to a frame so a later position cannot leak into an earlier one.
+
+At `4ee34fc4f` all three advisory checks passed. The focused workspace
+run of `lip,first_hunt_proof` built in 1 s and passed seven tests in
+3 s. An immediate `--changed` repeat reused both programs and spent
+1 s building. The offline fixture also rejected a launch failure and
+ran the affected program again after its permissions were repaired.
+The next combined gate is still needed to measure end-to-end savings.

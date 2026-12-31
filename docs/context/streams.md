@@ -3,7 +3,7 @@
 **Integration handover · 2026-12-31** — [First hour, combat, opening and release checks](integration-handover.md).
 Work is saved on `codex/experience` in [PR 268](https://github.com/michaelenew/video-game/pull/268). Main lacks this pass. The [combat review](integration-handover.md#combat-review) records five verified job routes, the new practice response and the den warning. Check both cues with fresh players.
 
-The full gate passed at `dc4b7c0fc`. See [build and test costs](../world/budgets/build.md) for the work to shorten iteration while preserving release checks.
+The full gate passed at `dc4b7c0fc`. Subsequent [development checks](../world/budgets/build.md) narrow local builds, checkpoint eligible passes and reuse repeated test setup. All 76 tests in the five focused programs passed. The full merge gate still covers release examples and every test.
 
 [Fights worth coming back to](intent/fight-feel.md) sets the combat priority. See the [camp, hunt and crossing review](creatures/crossing-review.md) for how the approaches and fresh visits played out.
 
