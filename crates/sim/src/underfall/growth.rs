@@ -1810,6 +1810,7 @@ fn generate(gr: &Growth) -> (Vec<Plant>, [u32; 8]) {
     plants.retain(|p| {
         let out = blocks_lens(&gr.lens, p)
             || masks_den_rush(p)
+            || masks_shore_cast(p)
             || hides_the_fruit(p)
             || hides_the_foot(p)
             || thinned_off_the_hill(p);
@@ -1862,6 +1863,13 @@ fn masks_den_rush(p: &Plant) -> bool {
         _ => return false,
     };
     seg_dist(p.x, p.z, (3570, 37350), (4640, 39050)) < 335 + margin
+}
+
+/// On the far shore, keep a metre clear on either side of the line from
+/// a right sidestep back to the stone caster. Leave the low growth and
+/// the trees framing the approach.
+fn masks_shore_cast(p: &Plant) -> bool {
+    p.kind == Kind::Tree && seg_dist(p.x, p.z, (820, 45830), (1050, 46430)) < 100 + p.r
 }
 
 /// The root's nose dips into open water. Leave two windows through the

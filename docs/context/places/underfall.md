@@ -145,6 +145,14 @@ far enough to see both forelegs rake the ground **before** launch. The
 the line for obstacles. Review the running camera too, since a canopy can
 reach farther than the trunk. Do not rely on a warning seen through a tree.
 
+**Far shore, 2026-12-31.** In [`23 step`](underfall-exchange.md) a willow at
+(9.35, 461.21) m hid the stone caster at frame 4686 and both bodies before
+the first spear hit at 4728. [`masks_shore_cast`](../../../crates/sim/src/underfall/growth.rs)
+keeps trunks a metre off the line from the sidestep to the caster. The
+[test](../../../crates/sim/tests/underfall_land.rs) samples that return path.
+Check the release, approach and contact in the running camera. The broadleaf
+at (13.30, 455.67) m should still frame the approach.
+
 When moving a den, check that the hunter can fight on its new ground.
 [Contact tests](../../../crates/sim/tests/bred_abilities.rs) hold the animal
 as soon as it wakes. An attack during setup can stun the fighter and swallow

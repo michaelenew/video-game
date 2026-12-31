@@ -471,3 +471,26 @@ fn the_den_guard_can_be_seen_planting_before_it_rushes() {
         }
     }
 }
+
+/// In the far shore encounter (`underfall_exchange 23 step`) the Recruit
+/// dodges the stone, then closes on the caster. A willow at (935, 46121)
+/// hid the caster and made the first spear hit look like a blow to the tree.
+#[test]
+fn the_far_shore_cast_and_first_counter_stay_in_view() {
+    use sim::underfall::growth::{Kind, table};
+
+    // Map centimetres at the end of the sidestep, halfway back to the
+    // caster, at spear contact, and at the caster itself.
+    let line = [(821, 45829), (934, 46123), (970, 46216), (1052, 46430)];
+    for p in table().iter().filter(|p| p.kind == Kind::Tree) {
+        for (x, z) in line {
+            let dx = i64::from(x - p.x);
+            let dz = i64::from(z - p.z);
+            let clearance = i64::from(p.r) + 100;
+            assert!(
+                dx * dx + dz * dz >= clearance * clearance,
+                "shore counter hidden at ({x}, {z}) by {p:?}"
+            );
+        }
+    }
+}
