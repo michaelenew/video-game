@@ -4,13 +4,13 @@ cores, the longest first.
 
     scripts/test-all.py                     # every crate, release
     scripts/test-all.py -p sim -p view      # cargo's own package arguments
-    scripts/test-all.py --only combat,feel  # only the programs so named
+    scripts/test-all.py --only combat,feel  # build only these integration tests
     scripts/test-all.py --slowest 20        # how many slow programs to print
     scripts/test-all.py --not-timed         # omit the three advisory timing tests
     scripts/test-all.py --timed             # only the three advisory tests
     scripts/test-all.py --changed           # reuse eligible previous passes
 
-`cargo test` runs its 300 test programs one after another, and most hold one
+`cargo test` runs its test programs one after another, and most hold one
 long test, so three cores of four sat idle for an hour (2026-12-22). This asks
 cargo to build them, then runs the same programs itself, each exactly as
 `cargo test` would (its package's directory, its own threads), so no test
@@ -131,7 +131,6 @@ def tests_used():
 
 def main():
     args, only, slowest, jobs = sys.argv[1:], None, 10, os.cpu_count() or 4
-    args_given = list(args)
     crowd_too, timed_too, changed = True, True, False
     cargo = []
     while args:
@@ -155,10 +154,10 @@ def main():
             cargo.append(a)
     if not any(a in ("-p", "--package", "--workspace") for a in cargo):
         cargo.append("--workspace")
-    # `--workspace` with names builds everything and runs those: which crates
-    # are named decides which features their libraries are built with, so
-    # after a whole build, asking for a few programs would compile more.
-    if only and "--workspace" not in args_given:
+    # Select packages (and their shared features) as before, but only link
+    # the requested integration tests. Cargo finds every target of a given
+    # name across those packages, including the three named "budget".
+    if only:
         for name in sorted(only):
             cargo += ["--test", name]
 
@@ -184,6 +183,10 @@ def main():
         return 1
     if only:
         programs = [q for q in programs if q[0].split(" ")[-1] in only]
+        missing = only.difference(q[0].split(" ")[-1] for q in programs)
+        if missing:
+            print("test-all: no test program for " + ", ".join(sorted(missing)), file=sys.stderr)
+            return 1
     built = time.time() - t0
     print("test-all: %d test programs built in %.0f s" % (len(programs), built), flush=True)
 

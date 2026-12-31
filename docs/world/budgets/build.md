@@ -257,3 +257,30 @@ and everything it calls is inside it, so a second run can only say the same.
 - **`GATE_ALL=1 ./scripts/gate.sh` runs every one.** The coordinator's own
   merge gate always does. A lead's offer says which it was; the gate's last
   lines give the number left out.
+
+## Build only the programs under test (2026-12-31)
+
+Use `./scripts/test-all.py --workspace --only lip,first_hunt_proof`
+after a workspace build. Cargo still selects the workspace's package
+features. It links only the named integration tests. A name shared by
+several packages selects each of them. An unknown name fails the run.
+This matters after a commit, when the game embeds a new build stamp
+even if you edited only a test. Keep that stamp for matching players.
+
+At `dc4b7c0fc` a warm full build took 1,990 s and running the required
+tests took 4,306 s. With no further edits, comparing Cargo's release
+artifacts showed the effect of narrowing the build request.
+
+| Request | Cargo artifacts | Test executables |
+| --- | ---: | ---: |
+| Full merge gate | 1,066 | 470 |
+| Development gate | 1,004 | The same 470 paths |
+| Advisory timings | 183 | The same three budget paths |
+| The two named tests above | 41 | The same two paths |
+
+The four comparisons rebuilt zero artifacts. The saving comes when
+unrelated targets would have been dirty. The developer gate leaves 62
+example links (480 MiB here) to the full gate. Clippy still checks all
+targets. `GATE_ALL=1 GATE_PLAY=1 ./scripts/gate.sh` retains the entire
+build. Use `python3 scripts/tests/runner.py` from the root for a small
+offline workspace that exercises selection, cache reuse and failures.

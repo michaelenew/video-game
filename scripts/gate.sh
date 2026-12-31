@@ -87,7 +87,9 @@ side &
 beside=$!
 # A test program the same to the byte as one that passed on this machine is not
 # run again (scripts/test-all.py, --changed). GATE_ALL=1 runs every one.
-unchanged=(--changed)
+# For development, check examples with clippy --all-targets but avoid
+# linking them too. The full merge gate still builds release examples.
+unchanged=(--changed --tests)
 [ "${GATE_ALL:-0}" = 1 ] && unchanged=()
 step tests target/gate-tests.log nice -n 10 ./scripts/test-all.py --not-timed "${workspace[@]}" ${unchanged[@]+"${unchanged[@]}"} || fails+=(tests)
 tail -n 16 target/gate-tests.log | grep -E "^ |^slowest|^test-all"

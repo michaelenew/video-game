@@ -17,6 +17,11 @@ Deeper page: [branches and fleet logs](operations/branches.md). The machinery it
 2. `gate.sh` leaves out `crates/play`'s tests unless `play`, `eye`, `tend`, `hunt`, `regions` or `sound` changed (`GATE_PLAY=1` forces them). **Whoever merges runs `./scripts/test-all.py -p play`.**
 3. It skips test programs that already passed byte for byte; the coordinator's merge gate runs everything (`GATE_ALL=1`), per [build.md](../world/budgets/build.md).
 
+   To rerun named integration tests after a workspace build, use
+   `./scripts/test-all.py --workspace --only lip,first_hunt_proof`.
+   This avoids unrelated links. The ordinary gate type-checks examples
+   in lint. The [full gate](../world/budgets/build.md) also links them.
+
    The [runner](../../scripts/test-all.py) saves two required programs for
    after the parallel workers finish. `sim budget` includes the per-frame
    limit at crowded homes. `view swarm` includes the all-awake drawing
