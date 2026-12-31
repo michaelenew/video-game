@@ -355,6 +355,9 @@ impl Session {
 
     /// A small body, as a sentence names it: `young lakestilt`.
     fn critter_name(&self, i: usize) -> String {
+        if self.w.critters[i].has(sim::critter::flag::TARGET) {
+            return "target".into();
+        }
         let sp = self.w.critters.sp();
         let name = lower(sp.name).trim_end_matches('s').to_string();
         if sp.id == sim::species::SpeciesId::LAKESTILTS && self.w.critters[i].kind != 0 {
@@ -575,12 +578,27 @@ impl Session {
                 false,
             );
         }
+        let course = w.standing_course();
         let sp = w.critters.sp();
         for (i, c) in w.critters.iter().enumerate() {
             if !c.alive() {
                 continue;
             }
             let (doing, windup) = match c.state {
+                _ if c.has(sim::critter::flag::TARGET) => {
+                    use sim::targets::{Click, Mark};
+                    let mark = course
+                        .and_then(|s| s.course.targets.get(c.role as usize))
+                        .map_or(Mark::STRAW, |t| t.asks(c.health));
+                    let face = match mark.click {
+                        Some(Click::Left) => "left button lit",
+                        Some(Click::Middle) => "middle button lit",
+                        Some(Click::Right) => "right button lit",
+                        None if mark == Mark::WRONG => "crossed",
+                        None => "straw",
+                    };
+                    (face.into(), None)
+                }
                 cs::STARTUP => {
                     let a = sp.attack(c.act);
                     (
@@ -625,6 +643,8 @@ impl Session {
             let leader = c.has(sim::critter::flag::LEADER);
             let name = if leader {
                 "LEADER".to_string()
+            } else if c.has(sim::critter::flag::TARGET) {
+                "target".into()
             } else {
                 lower(sp.name).trim_end_matches('s').to_string()
             };
@@ -2189,6 +2209,18 @@ impl Session {
             .enumerate()
         {
             let id = eye::id_of_critter(after, self.meadow(), i);
+            // A long command can outlast the entire motion. Report the
+            // visible onset, even when no damage was dealt.
+            if a.has(sim::critter::flag::TARGET)
+                && sim::targets::shaking(a) > sim::targets::shaking(b)
+                && on_screen(self, Ent::Critter(id))
+            {
+                evs.push(Ev {
+                    kind: Kind::Seen,
+                    at,
+                    text: format!("c{id} target rocks on its pin"),
+                });
+            }
             if b.alive() && !a.alive() && a.state == cs::DEAD {
                 // Dying under a creature, and not by the fighter's hand: said
                 // as what the screen shows, if the body or its killer is on it.

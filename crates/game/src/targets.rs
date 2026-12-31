@@ -856,14 +856,7 @@ fn pose(
     let alpha = sim.clock.alpha();
     for (drawn, mut transform) in &mut roots {
         let c = &sim.cur.critters[drawn.0];
-        let mut at = point(c.pos);
-        let shake = c.perch[2];
-        if shake > 0 && c.state != is::DEAD {
-            let k = shake as f32 / sim::tuning::target_shake() as f32;
-            let side = (eye - at).cross(Vec3::Y).normalize_or_zero();
-            at += side * ((shake as f32 * 1.9).sin() * 0.12 * k);
-        }
-        transform.translation = at;
+        transform.translation = point(c.pos);
         // Springs up: a little past its height and back.
         let t = if c.state == is::DEAD {
             1.0
@@ -905,11 +898,15 @@ fn pose(
         let t = since(board.slot).powi(2);
         let at = board.from.0.lerp(board.to.0, t);
         let mut d = board.from.1 + (board.to.1 - board.from.1) * t;
-        let c = &sim.cur.critters[board.slot];
+        // Only the requested face rocks. Keep the waiting row legible.
+        let mut roll = 0.0;
         if board.next {
-            // Once, as it is answered wrong.
-            let k = c.perch[2].max(0) as f32 / sim::tuning::target_shake() as f32;
-            d *= 1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0);
+            let left = sim::targets::shaking(&sim.cur.critters[board.slot]);
+            if left > 0 {
+                let k = (left as f32 - alpha) / sim::tuning::target_shake() as f32;
+                roll = paint::rock(k);
+                d *= 1.0 + 0.3 * (k * TAU * 0.5).sin().max(0.0);
+            }
         }
         let tilt = lean(board.slot);
         // Out from a barrel by as much as its top leans back into it.
@@ -918,7 +915,7 @@ fn pose(
             _ => 0.0,
         };
         transform.translation = at + Vec3::Z * out;
-        transform.rotation = Quat::from_rotation_x(-tilt);
+        transform.rotation = Quat::from_rotation_x(-tilt) * Quat::from_rotation_z(roll);
         transform.scale = Vec3::new(d, d, 1.0);
     }
     // How much of a mending one's coil stands, and its bob, from the clock.
