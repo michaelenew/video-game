@@ -21,6 +21,29 @@ The script reads the simulated attack and aims at the moving body. Check
 the tape in motion for what the player can actually see. The spitter can
 attack from behind while the guard has the player's attention.
 
+## Which way to turn at the den
+
+**BUILT**. Run `7 step` and `7 clear` as above. During each fight, look for
+`spitter` lines at the first warning and the first active tick (release).
+A cancelled windup has no release. Use the absolute frame to find the
+moment in the tape. The +tick count restarts for each opponent.
+
+Angles measure horizontal degrees from the recorded look, negative left
+and positive right. Compare the two animals from the [aim eye](../../../crates/sim/src/camera.rs)
+(`eye_under`), then read `hunter` for the turn toward the spitter from the
+Recruit's position. Both use [where each animal stands](../../../crates/sim/src/breed/world.rs)
+(`stands`). The rendered camera can ease in or out. Check the mouth,
+overlapping bodies and stereo mix in motion before judging what a player
+can see or hear.
+
+In the 2026-12-31 comparison on `427433e1b`, the first `7 step` spit
+warned at 3829, 34° left from the eye and 63° left from the Recruit.
+The guard was straight ahead. Release at 3844 spent all 15 frames of the
+script's reaction delay. Damage followed at 3847. At 4085 the two bearings
+from the eye were only 3° apart. Check both moments when judging whether
+a cue gives time to find the source. In `7 clear` the Recruit turned from
+a warning 41° left at 3609 to face the next one at 3659.
+
 ## A second decision at the ford, 2026-12-31
 
 **BUILT**. Slip the rush, punish the recovery, then watch the raised foot.

@@ -1,5 +1,5 @@
 //! Compare spear play from the wagon to a chosen crossing. Every press is on the
-//! tape, including the walk down. See docs/context/places/underfall.md.
+//! tape, including the walk down. See docs/context/places/underfall-exchange.md.
 use sim::{
     Class, Fx, Input, V3, World,
     arena::ArenaId,
@@ -111,6 +111,44 @@ impl Run {
         panic!("missed kind {k} on the road");
     }
 
+    // The camera listens from behind the hunter. A sound near the centre
+    // of that view can come from well off the hunter's line of attack.
+    fn report_spitter(&self, tick: i32, before: Option<Live>) {
+        let Some(now) = self.live(17).filter(|l| l.alive() && l.act == 3) else {
+            return;
+        };
+        let spec = world::moves_of(17).0[usize::from(now.index)].unwrap();
+        let age = i32::from(now.act_a);
+        let previous = before.filter(|l| l.act == now.act && l.index == now.index);
+        if previous.is_some_and(|l| l.act_a == now.act_a) {
+            return; // A held pose during hit freeze is still the same cue.
+        }
+        let phase = if age == 1 {
+            "warning"
+        } else if age == spec.startup {
+            "release"
+        } else {
+            return;
+        };
+
+        let hand = self.tape.frames.last().unwrap()[0];
+        let p = self.w.players[0];
+        let eye = sim::camera::eye_under(p.pos, hand, p.aloft, p.clear, p.over, &self.w.terrain());
+        let yaw = |d| f32::from(bearing(d).wrapping_sub(hand.aim) as i16) * 360. / 65536.;
+        let source = world::stands(&now);
+        let guard = self.live(7).filter(Live::alive).map_or_else(
+            || String::from("absent"),
+            |l| format!("{:+.1}°", yaw(world::stands(&l).sub(eye))),
+        );
+        println!(
+            "+{tick} frame {} spitter {:?} {phase}, eye {:+.1}° (guard {guard}), hunter {:+.1}°",
+            self.w.frame,
+            spec.kind,
+            yaw(source.sub(eye)),
+            yaw(source.sub(p.pos)),
+        );
+    }
+
     fn fight(&mut self, k: usize, mode: &str) {
         let start = self.w.frame;
         let hp = self.w.players[0].health;
@@ -126,7 +164,12 @@ impl Run {
 
         // One turn at most per second. Keep walking for a human reaction
         // before answering a tell. Come back in on the first recovery frame.
+        let mut previous_spitter = None;
         for tick in 0..1200 {
+            if matches!(k, 7 | 17) {
+                self.report_spitter(tick, previous_spitter);
+                previous_spitter = self.live(17);
+            }
             let p = self.w.players[0];
             let Some(l) = self.live(k).filter(Live::alive) else {
                 break;
@@ -184,13 +227,6 @@ impl Run {
             }
             self.press(Input::looking_at(bits, aim, -1500));
             let after = self.w.players[0].health;
-            if let Some(other) = self
-                .live(17)
-                .filter(|a| k == 7 && a.act == 3 && a.act_a == 1)
-            {
-                let s = world::moves_of(17).0[usize::from(other.index)].unwrap();
-                println!("+{} spitter {:?}", tick + 1, s.kind);
-            }
             if after < p.health {
                 println!("+{} took {} damage", tick + 1, p.health - after);
             }
