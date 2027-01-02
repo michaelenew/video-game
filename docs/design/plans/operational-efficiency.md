@@ -65,8 +65,11 @@ processor-seconds on an otherwise idle machine, and the wall clock follows.
    `underfall_hang`, `heights`, `shelf_run`, `no_traps` cost the time, and which recompute a walk or a flood the others
    also compute. Most are "every mover, every place" floods; one shared flood per class and place computed once per
    program, not per test, is the likely saving. ESTIMATE 30 to 40% of those programs = 330 to 430 s of 3,463 (10 to 12%).
-2. **Two are not regression tests by their own headers** (`play rig_faults`, "scratch"; `tell owner_sheet`, builds a
-   deliverable): 170 s together. Moving them out removes a check: the coordinator's and the owner of each's decision.
+2. **`tell owner_sheet`** (builds the owner's rating sheet; 76 to 218 s) is out of the gate, approved by the coordinator
+   2027-01-02: `#[ignore]`, run by `scripts/on-demand.sh`. **`play rig_faults` is NOT moved**: its header says "scratch", but
+   its tests are cited as the guard of real rules (a climb goes on past its landmark's height, a bot in deep water swims
+   out first: `docs/world/climb25`, `ease12`, `climb27`), so it is a regression test and moving it removes a check; returned
+   to the coordinator.
 3. **Fewer runs of the same long simulation:** to be found by (1) and by running the fifty slowest with a per-test clock.
    The sum of what (1) and (2) can give is short of 30%; the rest has to come from (3) in the list below.
 4. **Tests built less:** the `game (bin game)` unit program is 147 to 39 s to run and 238 s to build (section 3).
@@ -90,13 +93,33 @@ processor-seconds on an otherwise idle machine, and the wall clock follows.
   a second), not processors, so lanes take it off the clock. One page and one browser across steps would save the loads
   but the steps test different entry points (a bare address, a fight, a room, a look), so that is not proposed.
 
-## 6. Everything else regularly run (to fill in from the other leads; times ask-pending)
+## 6. Everything else regularly run (reported by the leads 2027-01-02; their machines are shared and mostly warm, so these are not cold figures)
 
-`setup-tools.sh` (web about 90 s, desktop ALSA, browser), `warm.sh` (the cold container's libraries, about 40 minutes cold
-on this machine, in the background), the session hook, `game-bin.sh` (pictures: 195 s warm), `screenshot.sh`,
-`places.sh`, `reel.sh`, `advancement-film.sh`, `profile.sh`, the play rig and `tell`, the fight-space tool, `camcheck`,
-`critcheck`, the art rebuild (`art/blender.sh`), `check-context.py` (1 s), `one-build.sh` (2 s), `fmt` (12 s). The four leads
-were asked for theirs. Filled in as they answer; the table in [code-health.md](../../context/code-health.md) gets a row each.
+| What | Who, how often | Time today |
+| --- | --- | --- |
+| the gate, `GATE_PLAY=1` | every lead, once per change, 3 to 5 a day each | 400 to 1,075 s (Fights); 695 to 781 s full, 210 to 219 cached (Camp); 1,421 s (Underfall); 1,185 s idle here; 2,141 to 2,704 s on the coordinator's shared machine |
+| `test-all.py -p sim` (whole sim suite) | Fights, before the gate, so twice | 390 to 520 s; the gate then runs it again |
+| `--only <a dozen programs>` | Underfall, the inner loop | 1 to 3 min plus a 50 to 160 s build |
+| `cargo test -p game --bin game` | Underfall | 5 to 11 min cold (a BUILD ALERT at 11.4) |
+| `game-bin.sh` (pictures), release | Camp, Fights, Underfall | 1 m 49 s to 5 min after an edit; cold libraries add up to 25 min |
+| a picture or film run (Xvfb, software Vulkan) | Camp, Fights | 10 to 60 s a picture; 3 to 10 min for 81 frames; a whole picture task 10 to 25 min |
+| bred-creature pilots (`bredfight`, 8 seeds x 4 skills) | Fights, per change | 5 to 6 min; crossing tables 4 to 5 min |
+| `cargo check -p game -p sound -p look` | Underfall | 3 m 16 s cold, 20 s warm |
+| `cargo test -p play -p tell -p eye` | Evidence | 4 to 7 min |
+| `cargo build -p play -p tell` | Evidence | 10 to 60 s warm; cold not measured |
+| a blind walk | Evidence, 2 to 4 times a day | 100 to 460 s, almost all of it the tester's thinking, not the machine |
+| `warm.sh` (a fresh container's libraries) | every new container, in the background | about 25 min (Fights), 40 min here |
+| `fmt` 8 to 12 s, `check-context.py` 1 s, `components.py check` under 1 s | everybody | fine |
+
+Not timed by anyone: `camcheck`, `critcheck`, `fightspace`, `frametable`, the art rebuild, `advancement-film.sh`, `places.sh`.
+Camp will time game-bin, places and the film. **What waits longest, by the leads' own words: the gate, then `game-bin` after
+an edit, then the play/tell suite; every one of them also waits for the single cargo turn when two sessions build.**
+
+**Restarts under the gate's build (Underfall, twice on 2027-01-02, 13:36 and 15:11 UTC):** both froze at "test-all: progress
+240 s, building test programs", the second with nothing else running. No kernel log survives. The cold native build peaks at
+4.9 GB used here (sampled every 5 s) with four jobs on 15.7 GB, so this build alone has not been seen to run a machine out;
+the lead's guess (four rustc of the big test programs at 1 to 2 GB each beside the page cache) is not confirmed. A killed gate
+is now noticed (`./scripts/gate.sh --state`); a cap, `CARGO_BUILD_JOBS=3`, is the cheapest thing to try if it happens again.
 
 ## 7. Question for the owner, and the order of work
 

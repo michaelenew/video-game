@@ -6,6 +6,7 @@
 use tell::sheet;
 
 #[test]
+#[ignore = "builds the owner's rating sheet, about a minute, and no rule depends on it: out of the gate by the coordinator 2027-01-02; run by scripts/on-demand.sh"]
 fn ten_stretches_each_under_300_words_each_with_its_rating_line() {
     let pieces = sheet::pieces().unwrap();
     assert_eq!(pieces.len(), 10);
