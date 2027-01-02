@@ -25,6 +25,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **A fight can be read (done):** `tell exchange <class>` narrates each exchange (warning, move, recovery, outcome); see [measures](evidence-measures.md#a-fight-can-be-narrated-now-tell-exchange).
 
-- **Sizing, not built:** [a tester that sees only what the screen carries](evidence-screen-only.md), 6 to 8 worker-days, pose vocabulary the risk.
+- **Built, not yet walked:** [a tester that gets only what the screen and speakers carry, and fights by hand](evidence-screen-mode.md) (`play --sight screen`), for the first quarry; [the sizing](evidence-screen-only.md) it came from.
 
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

@@ -586,6 +586,9 @@ impl Session {
         mut swim: bool,
         cap: u32,
     ) -> String {
+        if let Some(no) = self.hands_only() {
+            return no;
+        }
         let asked_verb = verb;
         if self.hands && verb == Verb::Climb {
             return self.refuse(
@@ -798,6 +801,7 @@ impl Session {
         self.ran = 0;
         // What is passed on the way (`passing.rs`): watched, never steered.
         let mut walk = self.passing.then(|| crate::passing::Walk::new(self));
+        self.screen_walked(true);
         // **The Underfall's climb** is walked from its own table: its slabs
         // rise when stood on, which no step planner knows (`crate::seam`).
         let climbing = self.pilot
@@ -1437,30 +1441,38 @@ impl Session {
                 // A fall that cost health is told as hurt, with the fall in it.
                 out = Out {
                     reason: if now.health < hp0 { "hurt" } else { "dropped" },
-                    why: format!(
-                        "fell {drop:.1} m, to y {:.1} m; hp {}/{}{}",
-                        m(now.pos.y.add(o.y)),
-                        now.health,
-                        now.full_health(),
-                        if now.health < hp0 {
-                            format!(" (lost {})", hp0 - now.health)
-                        } else {
-                            String::new()
-                        }
-                    ),
+                    why: if self.screen_on() {
+                        format!("fell {drop:.1} m; your bar {}", self.own_bar())
+                    } else {
+                        format!(
+                            "fell {drop:.1} m, to y {:.1} m; hp {}/{}{}",
+                            m(now.pos.y.add(o.y)),
+                            now.health,
+                            now.full_health(),
+                            if now.health < hp0 {
+                                format!(" (lost {})", hp0 - now.health)
+                            } else {
+                                String::new()
+                            }
+                        )
+                    },
                 };
                 break;
             }
             if let Some(e) = hit {
                 out = Out {
                     reason: "hurt",
-                    why: format!(
-                        "lost {} hp, now {}/{}: {}",
-                        hp0 - now.health,
-                        now.health,
-                        now.full_health(),
+                    why: if self.screen_on() {
                         e.text
-                    ),
+                    } else {
+                        format!(
+                            "lost {} hp, now {}/{}: {}",
+                            hp0 - now.health,
+                            now.health,
+                            now.full_health(),
+                            e.text
+                        )
+                    },
                 };
                 break;
             }
@@ -1546,7 +1558,15 @@ impl Session {
                 };
                 break;
             }
+            if self.in_fight() {
+                out = Out {
+                    reason: "cannot",
+                    why: crate::screen::FROM_HERE.into(),
+                };
+                break;
+            }
         }
+        self.screen_walked(false);
         if !self.views().iter().any(|v| v.seen && v.gap <= 15.0) {
             self.want.1 = 0;
         }
@@ -1651,6 +1671,9 @@ impl Session {
     fn refuse(&mut self, reason: &'static str, why: String) -> String {
         self.ran = 0;
         self.settle(reason, 0, None, Some(&why));
+        if self.screen_on() {
+            return format!("  {why}");
+        }
         format!("+0f\n  {why}")
     }
 

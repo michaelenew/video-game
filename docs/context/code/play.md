@@ -4,7 +4,7 @@ A process holding a `World`: one short command line in, a few lines (and optiona
 Time passes only when asked. BUILT. Testers reach it through `rig/play-mcp.py`; rules for running
 them: [operations](../operations.md). Recipe: [play.md](../../world/playbook/tools/play.md). Paths under `crates/play/`.
 
-Run: `./scripts/play.sh [--log s.txt] [--shots dir] [--sight scene|picture|both|round|text] ['start hunt <species> <arena> [class]']`.
+Run: `./scripts/play.sh [--log s.txt] [--shots dir] [--sight scene|picture|both|round|screen|text] ['start hunt <species> <arena> [class]']`.
 Also `--start`, `--hands`, `--lure-log` (`src/main.rs`). The full command list is `HELP` in `src/lib.rs`.
 `GATE_PLAY=1` forces its tests in the gate; whoever merges runs `./scripts/test-all.py -p play`.
 

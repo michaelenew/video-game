@@ -447,7 +447,13 @@ impl Walk {
                         down.retain(|e| *e != v.ent);
                         *raised += 1;
                     }
-                    if let Some(d) = doing_word(&v.doing)
+                    let word = doing_word(&v.doing).map(|d| match d.split_once(' ') {
+                        // `--sight screen` names no move.
+                        Some(("winding", _)) if s.screen_on() => "winding up".to_string(),
+                        Some(("striking", _)) if s.screen_on() => "striking".to_string(),
+                        _ => d,
+                    });
+                    if let Some(d) = word
                         && !doings.contains(&d)
                         && doings.len() < 3
                     {
