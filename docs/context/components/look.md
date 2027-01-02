@@ -27,12 +27,12 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - try: `cargo test -p game bowl_holes::breakage`; `--ambush 40` for a long trail
 
 ### pass-breaker-ground
-- is: Should show plates of shattered earth heaving under the burrowing monster in the live hunt, instead of a smooth wave. Could reuse the broken-ground plates already built elsewhere.
-- aka: the crest, the wave sim, the swell, pressed-up mound, the wake ground, the ground under the burrower, plates under the pass breaker
+- is: The pass breaker breaks the ground as plates of shattered earth and leaves a scar where it passed, wherever it is met, in the live hunt and in the opening, not as a smooth swell. Could make any huge ground-breaking effect believable.
+- aka: the crest, the wave sim, the swell, pressed-up mound, the wake ground, the ground under the burrower, plates under the pass breaker, plates, ground that breaks, heave, shattered earth, the crest that looks like a wave sim, the quarry's ground, use the plates
 - kind: look
-- state: OWED; the owner asked for plates; the smooth swell that exists now is the wrong thing
-- lives: `crates/game/src/bowl_holes/breakage/wake.rs`; `crates/game/src/quarry/tip.rs`; [ground-break page](../first-hour/ground-break.md); [design 0046](../../design/exploration/0046_ground_that_breaks.md)
-- consists of: heave-plates, heave-plates-drawn, heave-scenery
+- state: OWED; the owner asked for plates, the smooth swell that exists now is the wrong thing; the underfall-threat branch already uses the real plates, unmerged
+- lives: `crates/game/src/bowl_holes/breakage/wake.rs`; `crates/game/src/quarry/tip.rs`; [ground-break page](../first-hour/ground-break.md); [design 0046](../../design/exploration/0046_ground_that_breaks.md); [components intent](../intent/components.md); [owner review](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
+- consists of: heave-plates, heave-plates-drawn, heave-dust-drawn, heave-scenery, drawn-soil-mesh
 - try: `--ambush 24` shows the current smooth swell; `--heave` shows the plates
 
 ### pass-breaker-drawn
