@@ -1,24 +1,32 @@
-# What the evidence tools assume about the class choice (2027-01-02)
+# The evidence tools and the class order (2027-01-02)
 
-Owner: "Recruit alone" (the first hunt is fought by the Recruit and earns the class; the class choice moves to after the hunt). Everything below assumes **the class is taken at the summit, before Harrowgate**, and must change with the order. Scope: the tools on `claude/first-hour-evidence` and the line.
+Owner: "Recruit alone" (the first hunt is fought by the Recruit and earns the class). **BUILT 2027-01-02 in the evidence tools, on the Camp lead's simulation half**
+([first hour](../first-hour.md), [classes](../classes.md)). The game's own half (the drawn hunters, prompts, flash and sound) is not this page's and was not built when this was written.
+Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 
-| Tool | Assumption | What changes |
-| --- | --- | --- |
-| `play` scenario `underfall novice` (`crates/play/src/loot_c.rs` `take_class`, `camp.rs`) | the summit hunters offer classes; `take` twice becomes the class and travels to Harrowgate | the summit offer goes away or becomes something else; the walk ends at the top, or the tester travels to a camp as a Recruit |
-| `play` scenarios `harrowgate <class>` and `harrowgate_hunt <class>` (`hunt::bred::harrowgate(class)`) | arrive **graduated**: class, kit `Carry::GRADUATED`, morph | need a Recruit version: "the Recruit at the hunter" (the placed start the coordinator asked for), with the Recruit's bare kit and the wreck loot decided by the Camp lead; the class is taken after the plate/notch |
-| `tell journey <class>`, `tell first-hour` (`journey.rs`, `first_hour.rs`) | the pilot chooses at the summit ("I confirm the offer and become the Champion"), lessons at the teacher, then the hunt with the class kit | the pilot must fight the hunt as the Recruit, then take the class; its script, its `--skip-lesson` and the LEDGER block's `summit` stretch |
-| `rig/walk-ledger.py` and the LEDGER block in `tell journey` | `summit` ends at the text "You travel with the hunters to Harrowgate"; `camp` starts after it; the quarry's sight (`b65`) ends `camp`; the plate ends `hunt` | the event that ends `summit` (the class taken) moves to after the notch; stretches need renaming and reordering (the class becomes the last beat); the script reads the marker text, so it must be told the new one |
-| The camp-start walks, screen-only walks, and `--screen` launch | tested classes (champion, shadowreaver, elementalist) | fewer class-specific results: the hunt is the Recruit's one kit; the class comparison moves to after the advancement |
-| Pose sentences for kind 65 and the crossing kinds (`pose.rs`) | none: they read the creature's body, not the fighter's class | unchanged |
-| `tell exchange` | none on class, but it reads the fighter's kit for armour | unchanged; a Recruit has no armour to turn a blow |
-| Blind walk prompts | `start <scenario> <class>` | a scenario with no class word for the Recruit (e.g. `start underfall novice`) is already the sealed form |
+**The order every tool now assumes:** summit (hear the captain out, X, leave **as a Recruit**), camp, hunt, plate lifted, class taken at a camp hunter (one X: class, flash, notch). Nothing is chosen at the summit.
 
-**Owed when the order lands:** a placed start `hunt_recruit` (the Recruit at the roadside hunter, bare kit, no class), the journey pilot's new script, the ledger's new stretch order, and a re-baseline of the blind walks (`start underfall novice`) through the new beat.
+| Tool | What it does now |
+| --- | --- |
+| `play`, `start underfall novice` | At the captain, once he is done (20 s after his hail), `obs` shows the sim's own line `[X] Go with the column` and `take` leaves; the reply says "the relief party reaches Harrowgate". The tester arrives a Recruit, loot and morph kept. |
+| `play`, the camp | `obs` lists the camp's five hunters within 30 m. On a hunter's mark with the plate, `take` (or `take <class>`) is the class: "You become the <Class>.", then "cuts a notch", on the frame of `World::became`. |
+| `tell journey <class>` | Takes the wreck's spear, hunts as the Recruit (a scripted defeat, then a win), lifts the plate, walks to the class's hunter; "I become the <Class>." at `became`. The lesson comes after the class, because the teacher gives a Recruit none. `--skip-lesson` and `--solo` work; `--bank` loses its watch on the bank, as it did before this change. |
+| LEDGER block, `rig/walk-ledger.py` | wreck, walk, climb, summit (to the leave), camp, hunt (to the plate lifted), plate (to the class taken), notch (0:00, the same press). `choice@` is the time of the class from the wake: the number set against 45 to 55 minutes. The script still reads logs of the old order. |
+| `tell exchange recruit` | The real Recruit with the spear. Naming a class gives the same hunt and says so first: for a class's own fight use `--tape`. |
+| `tell first-hour` | Staged at the captain, a live arrival and walk to the first warning as the Recruit, then a second staged start for the one X. |
+| `tell screentext` | Counts the leave line (observed, from the sim) and the class line as a **placeholder**: the sim has no words for it yet. |
 
-## Agreed with the Camp and advancement lead (2027-01-02; design in progress, not shipped)
-- **New order:** summit, camp (yard, shelf), hunt, plate, **class choice** (walk to one of the five hunters in camp, then the flash), notch. The Recruit travels to Harrowgate as a Recruit, so the text "You travel with the hunters to Harrowgate" stops existing.
-- **The class-taken marker:** the first frame of the new `World::becoming(seat)` state (accessor name confirmed when step D lands); the journey log will print "I become the <Class>" at that frame, and the ledger is keyed on it. The notch stays the existing proof event.
-- **Loot:** the Recruit keeps the wreck loot into the hunt and drops it at the advance (`Carry::GRADUATED`).
-- **Placed starts:** "the Recruit at camp" and "the Recruit at the hunter" (with the plate, the choice open); the lead names the scenarios when step A lands; the current `harrowgate <class>` starts keep working (graduated).
-- **Who edits what:** the Evidence lead edits `tell/journey.rs`, the rig and the ledger; the Camp lead gives the events and starts in sim/game with a one-line note at each commit.
-- **Step D, sim half (branch `claude/camp-advancement`, commit 7ba3775, not on the line yet):** `World::becoming(seat) -> Option<(elapsed, length)>` in frames, `None` unless the flash runs; `World::became(seat) -> Option<Class>`, true only on the frame the advance happens. The ledger keys on `became`; `journey.rs` prints "I become the <Class>" at that frame. The drawn flash and sound need the game build. **Waiting on:** step A's scenario names for the Recruit starts; then the pilot's new script, the ledger's reordered stretches and the re-baseline.
+## Starts
+| `start ...` | What it is |
+| --- | --- |
+| `recruit_camp` | "the Recruit in camp": on the road in, hunt laid, no plate (`sim::harrow::start::recruit_camp_start`) |
+| `recruit_hunt` | "the Recruit at the roadside hunter": 2 m from the roadside hunter, no plate, looking west over the rise |
+| `recruit_hunter <class>` | "the Recruit at the hunter with the plate": on that hunter's mark, one `take` from the class |
+| `harrowgate <class>`, `harrowgate_hunt <class>` | unchanged: graduated starts, for a class's own fight |
+
+`recruit_camp` and `recruit_hunt` also take the word `recruit`, so `walks.py ready recruit_hunt recruit` pins one.
+**All three are bare-handed:** a camp start does not save the wreck loot, so a hunt from `recruit_hunt` is not the armed Recruit of the [fight sheet](../creatures/fight-sheet.md). For that, walk from `underfall novice` or `underfall top novice` with a spear, until a start can carry the kit.
+
+**Trap found (2027-01-02):** `harrowgate_hunt` set the body facing west but the look east (321 degrees, toward the teacher), so the three [placed walks](evidence-placed-hunt.md) did not begin looking over the rise. Fixed for both placed starts and held by `play/tests/first_hunt_proof.rs`.
+
+**Owed:** a re-baseline of the blind walks through the new beat (none has been walked in this order), once the game half's prompts exist to copy.

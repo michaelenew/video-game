@@ -5,7 +5,8 @@ Where each minute of game time went in every walk this branch ran plus the scrip
 Minutes:seconds of game time (frames / 60). `-` = not reached. Limits: model testers, 10:00-minimum walks (a walk that ends at 10:00 is cut by the rig, not finished), three to six walks per condition; the pilot knows the way.
 
 ## Stretches
-wreck (wake to 40 m from the wagon) · walk (to the fall's approach, z 530) · climb (the stones and lifts to the top, y 188) · summit (to the class taken) · camp (from arrival in Harrowgate to the first sight of the quarry: the lessons, wandering and finding it) · hunt (to the plate lifted) · plate (to the notch). Deaths counted from the game's death event.
+**The order changed on 2027-01-02** (the class is earned by the hunt, [what the tools assume](evidence-order-dependencies.md)); the tester tables below were all walked in the **old** order, where `summit` ended with the class taken and `plate` with the notch. In the new order: summit (to leaving with the column), camp, hunt (to the plate lifted), plate (to the class taken), notch (the same press, 0:00), and `choice@`, the class's time from the wake, is the number set against 45 to 55.
+Old order: wreck (wake to 40 m from the wagon) · walk (to the fall's approach, z 530) · climb (the stones and lifts to the top, y 188) · summit (to the class taken) · camp (from arrival in Harrowgate to the first sight of the quarry: the lessons, wandering and finding it) · hunt (to the plate lifted) · plate (to the notch). Deaths counted from the game's death event.
 
 ## Blind walks starting at the wreck (`start underfall novice`)
 | Walk | wreck | walk | climb | summit | camp | hunt | plate | to class taken | played | lesson at | deaths |
@@ -31,9 +32,11 @@ wreck (wake to 40 m from the wagon) · walk (to the fall's approach, z 530) · c
 | screen-only Elementalist | 1:49 | - (fought, left it alive) | - | 10:01 | 0 |
 
 ## The pilot (`tell journey champion`, it knows the way)
-wake to the fall's foot 1:41 · climb 0:56 · summit 0:05 · camp (lesson and the road, to the crest) 0:32 · hunt to the plate 1:17 (it includes the scripted defeat at 216.8 s and the retry) · plate to notch 0:17. **To the class taken 2:42; to the notch 4:47. Deaths 1, retries 1 (both scripted).**
+**New order (2027-01-02), the Recruit with the wreck's spear:** walk 1:43 · climb 0:55 · summit 0:22 (hearing the captain out is 20 s of it) · camp 0:18 · hunt 1:48 (scripted defeat and retry inside) · plate 0:27 · **class taken at 5:33** · notch 0:00. Deaths 1, retries 1 (both scripted). The five classes differ by 2 s (5:33 to 5:35): the hunt is one fight now. Solo (no morph) the hunt ran longer, 2:31, and the class came at 6:16.
+**Old order, for comparison:** wake to the fall's foot 1:41 · climb 0:56 · summit 0:05 · camp (lesson and the road, to the crest) 0:32 · hunt to the plate 1:17 (it includes the scripted defeat at 216.8 s and the retry) · plate to notch 0:17. **To the class taken 2:42; to the notch 4:47. Deaths 1, retries 1 (both scripted).**
 
 ## Reading it against 45 to 55 minutes
+- **The new order's only reading is the pilot's 5:33**, a tenth of the lower target; no tester has walked it. The rest of this section is the old order.
 - **Class taken, four walks that took it: 3:16, 3:46, 4:13 and 8:07; the pilot 2:42.** That is 5 to 18 % of the lower target, and the owner's own "about 5 minutes" matches. Walks longer than 10 minutes to the class are cut off; five of nine never took it in ten minutes.
 - **The climb is the biggest fixed stretch**: 1:04 to 4:00 in the testers, 0:56 the pilot, and it includes a 1 to 4 minute stall on the lifts in every tester walk (worst-ten #2).
 - **"The long walk" the testers complained of is 0:40 to 1:39 of game time** (about 2,400 to 6,000 frames). It feels long because nothing happens in it, not because it is long on the clock: it needs a reason to be there more than it needs to be shorter.

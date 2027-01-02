@@ -7,10 +7,10 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 ## What the rig can carry today
 
-- One game, `start underfall novice`, carries a tester the whole way: the wreck and its loot, the climb (`go`, `climb`), the summit hunters (`take`
-  asks, `take` again becomes the class), Harrowgate, the teacher and lessons, the west-road hunt, the plate, the notch
+- One game, `start underfall novice`, carries a tester the whole way: the wreck and its loot, the climb (`go`, `climb`), the captain at the summit (`take`
+  once he is done leaves, still a Recruit), Harrowgate, the west-road hunt, the plate, a camp hunter (`take` is the class and the notch), then the teacher
   (`crates/play/src/lib.rs`, `loot_c.rs`, `observe.rs`). The scripted pilot `tell journey <class>` does the same route in about 20 s
-  of compute and matched its replay (frame 17225 on this build).
+  of compute and matched its replay (frame 21012, 2027-01-02, new order).
 - Not carried (no sense to carry it with): pictures as the game draws them, sound, the opening cutscene, human pacing.
 - **Trap (2027-01-02):** an empty pinned toolchain in a fresh container; the command that works is in [the build notes](../../world/budgets/build.md).
 
@@ -27,11 +27,11 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed; sizing: [evidence-screen-only.md](evidence-screen-only.md). The heavy moves' floor discs and fan are told and drawn since the Fights lead's offer was merged (2027-01-02; built, review owed); the three walks came before it.
 
-- **Placed start (built, not yet walked):** `start harrowgate_hunt <class>` stands the fighter 2 m from the roadside hunter, facing the rise; the world is otherwise `harrowgate`'s. It skips discovery, so any walk from it is labelled a placed start. Tests in `crates/play/tests/first_hunt_proof.rs`. Still open: the screen-mode fight rule counts practice targets as a fight (refuses `go c1`).
+- **Placed start (built, not yet walked):** `start harrowgate_hunt <class>` stands the fighter 2 m from the roadside hunter, facing the rise (the look too, since a fix on 2027-01-02); the world is otherwise `harrowgate`'s. It skips discovery, so any walk from it is labelled a placed start. Tests in `crates/play/tests/first_hunt_proof.rs`. Still open: the screen-mode fight rule counts practice targets as a fight (refuses `go c1`).
 
 - **Time ledger (done; the ruler for the owner's 45 to 55 minutes):** [where the minutes went](evidence-ledger.md) in all fifteen tester walks and the pilot, via `rig/walk-ledger.py`; `tell journey` prints the same block.
 
-- **What depends on the class order (for the Camp lead):** [the evidence tools' assumptions](evidence-order-dependencies.md).
+- **The new order (the hunt earns the class; BUILT in the tools, not yet walked blind):** [what each tool assumes, and the Recruit's starts](evidence-order-dependencies.md): `recruit_camp`, `recruit_hunt`, `recruit_hunter <class>`.
 
 - **Placed-hunt walks on the Fights offer, with observed fight rows (done):** [three screen-only walks](evidence-placed-hunt.md): 5 to 6 minutes to find the herd even from the hunter's feet; the fight itself 14 to 28 s.
 
