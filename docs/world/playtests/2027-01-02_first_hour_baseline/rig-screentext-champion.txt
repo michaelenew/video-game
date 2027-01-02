@@ -1,0 +1,128 @@
+Screen text on the first-hour route, Champion (287 s = 4.8 min). Times are seconds, as `tell journey` prints them.
+Kinds: QUANTITY = number/label for a bar, count, timer; TIMING = first-time instruction on when/how to act; OTHER = everything else (story, naming, explanation, directions, advice).
+Evidence: observed = a sim/view function was called here; mirrored = game-only composer restated here (cited); STATIC = read from source, timed by a milestone or not at all.
+
+TOTALS (one per appearance): 106 lines: QUANTITY 63, TIMING 13, OTHER 30.
+  observed: QUANTITY  56  TIMING   4  OTHER  24
+  mirrored: QUANTITY   5  TIMING   9  OTHER   6
+  STATIC  : QUANTITY   2  TIMING   0  OTHER   0
+  distinct texts (a tile back up after a speech counts once): QUANTITY 8, TIMING 11, OTHER 17.
+  lines with a standing doubt about their class: 33 (marked `?` below).
+
+PER STRETCH (lines per minute of the stretch):
+  stretch                                               secs   all  QUAN  TIME  OTHR   /min  oth/m
+  1 wake, the ledge and the wagon                        4.2     2     0     1     1   28.6   14.3
+  2 the climb to the roof                              152.4     9     1     3     5    3.5    2.0
+  3 the summit: captain, hunters, class choice           5.3     5     0     2     3   56.6   34.0
+  4 Harrowgate: arrival and the teacher's lesson        13.9    17     9     3     5   73.4   21.6
+  5 the road to the quarry                              21.1     8     4     0     4   22.7   11.4
+  6 a first defeat: walking into its blows              19.9     4     0     1     3   12.1    9.0
+  7 told why, the retry and the hunt                    52.5    53    48     1     4   60.6    4.6
+  8 the plate and the notch                             17.8     8     1     2     5   27.0   16.9
+  whole route                                          287.1   106    63    13    30   22.2    6.3
+
+THE OTHER LINES, verbatim (the candidates for pictures), in time order:
+    0.0s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Maren: Recruit! Arm yourself. The wagon, down on your right."
+    4.8s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Maren: See the waterfall? The stones beside it go all the way up. It's the only way out."
+   12.0s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Maren: What hit us is still down here."
+   16.5s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Maren: Go. That's an order."
+   20.0s  OTHER    observed ?  [button tile (name and what it does)]  "[L] Bare hands -- short swing"
+   20.0s  OTHER    mirrored    [place banner (where you are; where a seam leads)]  "The Underfall"
+  158.1s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Relief Captain: Easy. You climbed up beside the falls?"
+  161.1s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Relief Captain: Where's the rest of your column?"
+  161.7s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Champion: Sword, hammer and spear. I meet a blow and hit back harder."
+  161.9s  OTHER    observed    [spoken line (Maren, captain, hunter)]  "Relief Captain: Good. We move before dark."
+  161.9s  OTHER    observed ?  [button tile (name and what it does)]  "[L] Sword -- wide cut"
+  161.9s  OTHER    observed ?  [button tile (name and what it does)]  "[M] Hammer -- heavy slam"
+  161.9s  OTHER    observed ?  [button tile (name and what it does)]  "[R] Spear -- long thrust"
+  161.9s  OTHER    mirrored ?  [cover text on the road to Harrowgate]  "Two days later, the relief party reaches Harrowgate."
+  180.2s  OTHER    mirrored    [spoken line at the roadside hunter]  "Champion: Over the rise, grazing by the stream. Bring me a plate from the big one."
+  182.1s  OTHER    observed ?  [button tile (name and what it does)]  "[L] Sword -- wide cut"
+  182.1s  OTHER    observed ?  [button tile (name and what it does)]  "[M] Hammer -- heavy slam"
+  182.1s  OTHER    observed ?  [button tile (name and what it does)]  "[R] Spear -- long thrust"
+  216.8s  OTHER    observed ?  [button tile (name and what it does)]  "[L] Sword -- wide cut"
+  216.8s  OTHER    observed ?  [button tile (name and what it does)]  "[M] Hammer -- heavy slam"
+  216.8s  OTHER    observed ?  [button tile (name and what it does)]  "[R] Spear -- long thrust"
+  221.2s  OTHER    mirrored    [spoken line at the roadside hunter]  "Champion: Over the rise, grazing by the stream. Bring me a plate from the big one."
+  223.1s  OTHER    observed ?  [button tile (name and what it does)]  "[L] Sword -- wide cut"
+  223.1s  OTHER    observed ?  [button tile (name and what it does)]  "[M] Hammer -- heavy slam"
+  223.1s  OTHER    observed ?  [button tile (name and what it does)]  "[R] Spear -- long thrust"
+  269.3s  OTHER    observed ?  [button tile (name and what it does)]  "[L] Sword -- wide cut"
+  269.3s  OTHER    observed ?  [button tile (name and what it does)]  "[M] Hammer -- heavy slam"
+  269.3s  OTHER    observed ?  [button tile (name and what it does)]  "[R] Spear -- long thrust"
+  287.1s  OTHER    mirrored    [spoken line at the roadside hunter]  "Champion: That's a kill. The country's yours. Bring back what you find."
+  287.1s  OTHER    mirrored ?  [prompt in the speech block at the notch]  "First notch"
+
+THE OTHER LINES, each text once:
+  [spoken line (Maren, captain, hunter)] "Maren: Recruit! Arm yourself. The wagon, down on your right."
+  [spoken line (Maren, captain, hunter)] "Maren: See the waterfall? The stones beside it go all the way up. It's the only way out."
+  [spoken line (Maren, captain, hunter)] "Maren: What hit us is still down here."
+  [spoken line (Maren, captain, hunter)] "Maren: Go. That's an order."
+  [button tile (name and what it does)] "[L] Bare hands -- short swing"
+  [place banner (where you are; where a seam leads)] "The Underfall"
+  [spoken line (Maren, captain, hunter)] "Relief Captain: Easy. You climbed up beside the falls?"
+  [spoken line (Maren, captain, hunter)] "Relief Captain: Where's the rest of your column?"
+  [spoken line (Maren, captain, hunter)] "Champion: Sword, hammer and spear. I meet a blow and hit back harder."
+  [spoken line (Maren, captain, hunter)] "Relief Captain: Good. We move before dark."
+  [button tile (name and what it does)] "[L] Sword -- wide cut"
+  [button tile (name and what it does)] "[M] Hammer -- heavy slam"
+  [button tile (name and what it does)] "[R] Spear -- long thrust"
+  [cover text on the road to Harrowgate] "Two days later, the relief party reaches Harrowgate."
+  [spoken line at the roadside hunter] "Champion: Over the rise, grazing by the stream. Bring me a plate from the big one."
+  [spoken line at the roadside hunter] "Champion: That's a kill. The country's yours. Bring back what you find."
+  [prompt in the speech block at the notch] "First notch"
+
+SAID AT THE SUMMIT TO A PLAYER WHO LINGERS, NOT HEARD BY THIS ROUTE (static, from the tables; all OTHER, not in the totals): 9
+           "Recruit: Maren was bleeding. I left her on the ledge above the wreck."
+           "Relief Captain: Rope crew, down by the falls. Take a litter."
+           "Relief Captain: You got yourself out of there. You've earned a hunter's kit."
+           "Relief Captain: Two days to Harrowgate. You're coming with us."
+           "Relief Captain: Pick a hunter. They'll fit you out before we go."
+           "Shadow Reaver: A second body, my shadow. I send it out and dash to it."
+           "Elementalist: I raise stones, then work them with fire and wind."
+           "Blood Mage: I cut to bleed them, and blink to the blood I spill."
+           "Dual Mage: Light and dark, aimed at myself. I dodge my own spells onto them."
+
+LINES WHOSE CLASS IS IN DOUBT (`?`), and why:
+    4 x [key prompt in the speech block]: press-X-now prompt: counted TIMING (tells how/when to act); it could as well be an in-world highlight, which is the owner's call
+   16 x [button tile (name and what it does)]: a tile is HUD furniture: counted by its words, one line per tile
+    2 x [prompt in the speech block]: press-X-now prompt: counted TIMING (tells how/when to act); it could as well be an in-world highlight, which is the owner's call
+    1 x [cover text on the road to Harrowgate]: shown only while the cover is up: its duration is not observable here
+    3 x [prompt at the top (teacher, plate)]: press-X-now prompt: counted TIMING (tells how/when to act); it could as well be an in-world highlight, which is the owner's call
+    2 x [course panel: name and targets left]: a name plus a count: counted QUANTITY because the count is what changes
+    1 x [course panel: the part's teaching line]: a lesson line: how to act, often with a clause saying what the move does (explanation) and an 'If you ...' consequence
+    1 x [course panel: keys line]: names which key moves between courses and camp: navigation, counted TIMING
+    2 x [course finish: verdict and times (templates)]: a result for a timer, counted QUANTITY (arguably OTHER: praise); the journey leaves the yard one frame after the last target breaks, so these are templates timed by that moment
+    1 x [prompt in the speech block at the notch]: two words, naming the milestone
+
+GATES: text the game composes only under a condition, evaluated on every frame of the route (frames where it held; 0 = never shown here):
+  9711 frames, first at 0.0s  place banner's outer gate (composed above as 'place banner'; frames where it could show)  (game/src/valley.rs:327; when: valley.on, no course standing, hunt not laid (speech hushes it))
+    0 frames  bag/morph lines ('Carrying: ...', 'Your morph: ...')  (game/src/keep.rs:1157; when: valley.on, not the Underfall, hunt not laid, no course)
+    0 frames  morph headline ('Morph: formless | hungry ...')  (game/src/tended.rs:266; when: morph kept, no wreck camp, hunt not laid)
+    0 frames  banner between rounds (a phase other than Fighting)  (game/src/hud.rs:1155; when: phase is not Fighting)
+    0 frames  dev readouts (class name, frame counter, stone ages)  (game/src/hud.rs:1048 (dev_mode only); when: dev mode, never on in a player's game)
+
+STATIC, NOT TIMED (game/src/course_hud.rs:201 `wants`, shown for a second while a wrong blow shakes a target; the good runner never makes one): 'Use/Tap/Hold the {left|middle|right} button to hit that target[ with the sword|hammer|spear].', 'Tap the {b} button twice, then hold it, ...', 'Press the {b} button in the air ...', 'Press Space with the {b} button ...', 'Press the {b} button again as the bar reaches the gold ...', 'Blow wind through a flame with the {b} button ...'. All TIMING.
+BEFORE THE ROUTE (game/src/story.rs:100, the opening film's captions; the journey starts at the wake): 12 captions, all OTHER (story speech):
+           DACE: "Keep up, Recruit."
+           DACE: "That's today's. It's slowing."
+           MAREN: "Or it's stopped running."
+           DACE: "You carry, you watch, you live."
+           DACE: "That's how you earn the first notch."
+           DACE: "Maren. The ground's warm."
+           MAREN: "There she is. Bring her round."
+           MAREN: "Back!"
+           MAREN: "Recruit, on the cart. Hold on!"
+           MAREN: "Irons!"
+           DACE: "First notch, Recruit! Hold on to it!"
+           MAREN: "Cut the lines. Cut them! Axes, cut us loose!"
+
+WHAT THIS TOOL CANNOT SEE:
+  - Layout, size and legibility: which line is on screen together with which, font sizes, wrapping (game/src/typeface.rs, tiles.rs). Lines are listed as composed.
+  - The speech block's fade (voice.rs FADE): tiles, the line and the defeat advice are modelled as hidden exactly while somebody speaks, not for the fade's tail.
+  - The cover (opening.rs): its 'Two days later ...' line shows only while the view is built and warmed; its duration depends on the machine. Listed once, at arrival.
+  - The loading marks ('. . .'), and dev-mode lines, which a player's game does not show.
+  - Egui menus, the bag (B), the pause menu, the landing screen and the settings: not on the route.
+  - Morph lines: the '[X] Pick up' / '[F] Offer food' prompts need the game's tended::Kept (parts lying about); they exist only on the Underfall with a morph that has dropped parts, and none drop on this route.
+  - camp_note / morph_note (game/src/main.rs:9242-9736: 'Taking the Spear.', 'Your weapon is cracked ...', 'The spear splinters.'): set by the game but no system draws them (grep: no reader outside main.rs's setters). Not counted; if a drawer exists the count is low by those lines.
+  - Pictures (the purple lane, the diamond marks, the hunter's gesture, beams of light): not text, not counted, and the point of the owner's question.

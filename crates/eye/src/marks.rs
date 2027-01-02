@@ -17,6 +17,9 @@ const COMING: Skin = (
     "an amber warning on the floor, a blow coming",
     [1.0, 0.72, 0.15],
 );
+/// The first hunt's lane as the game paints it (`game::spoor::Batch::lane`).
+const LANE: Skin = ("a violet lane on the floor", [0.40, 0.025, 0.68]);
+const LANE_FILL: Skin = ("", [0.72, 0.24, 1.0]);
 const FILL: Skin = ("", [1.0, 0.50, 0.05]);
 const LIVE: Skin = ("a red mark on the floor, a blow landing", [1.0, 0.12, 0.08]);
 const SAFE: Skin = ("a green mark on the floor", [0.25, 0.95, 0.45]);
@@ -159,7 +162,7 @@ fn spoor(b: &mut Brush, w: &World) {
 }
 
 /// Everything marked, onto the veil.
-pub(crate) fn draw(b: &mut Brush, world: &World) {
+pub(crate) fn draw(b: &mut Brush, world: &World, game_lane: bool) {
     let terrain = world.terrain();
     carried(b, world);
 
@@ -190,8 +193,14 @@ pub(crate) fn draw(b: &mut Brush, world: &World) {
         for l in &world.bred.live {
             let cue =
                 sim::breed::world::stone_cue(l, world.frame as i32, world.map_origin(), &terrain);
+            let violet = game_lane && l.kind as usize == sim::breed::homes::FIRST_HUNT;
+            let skins = if violet {
+                [LANE, LANE_FILL]
+            } else {
+                [COMING, FILL]
+            };
             for t in cue.iter().flat_map(view::wild::stone_marks).flatten() {
-                blow(b, &t, &terrain);
+                blow_in(b, &t, &terrain, skins);
             }
         }
     }
@@ -310,18 +319,24 @@ fn on(terrain: &sim::arena::Terrain, at: V3) -> V3 {
 /// The floor under a blow: its footprint, what of it has filled, and the lane
 /// of one that travels.
 fn blow(b: &mut Brush, t: &Telegraph, terrain: &sim::arena::Terrain) {
+    blow_in(b, t, terrain, [COMING, FILL]);
+}
+
+/// [`blow`], its warning in these colours: the footprint, and what has filled.
+fn blow_in(b: &mut Brush, t: &Telegraph, terrain: &sim::arena::Terrain, skins: [Skin; 2]) {
+    let [coming, fill] = skins;
     let at = on(terrain, t.anchor);
     let along = V3::new(t.along.x, Fx::ZERO, t.along.z).normalized();
-    let skin = if t.live { LIVE } else { COMING };
+    let skin = if t.live { LIVE } else { coming };
     let travels = t.sweep > Fx::ratio(1, 20);
     b.floor_disc(at, t.radius, skin);
     if travels {
         b.strip(at, along, t.sweep, t.radius, skin);
     }
     if !t.live {
-        b.floor_disc(at, t.radius.mul(t.progress), FILL);
+        b.floor_disc(at, t.radius.mul(t.progress), fill);
         if travels {
-            b.strip(at, along, t.sweep.mul(t.progress), t.radius, FILL);
+            b.strip(at, along, t.sweep.mul(t.progress), t.radius, fill);
         }
     }
 }

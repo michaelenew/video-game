@@ -447,7 +447,13 @@ impl Walk {
                         down.retain(|e| *e != v.ent);
                         *raised += 1;
                     }
-                    if let Some(d) = doing_word(&v.doing)
+                    // `--sight screen` has its own words, and drops what it has none for.
+                    let word = if s.screen_on() {
+                        s.screen_passed(v)
+                    } else {
+                        doing_word(&v.doing)
+                    };
+                    if let Some(d) = word
                         && !doings.contains(&d)
                         && doings.len() < 3
                     {

@@ -200,6 +200,7 @@ fn draw_one(rig: &mut CameraRig, prev: &World, cur: &World, n: u32) {
             clear: frame.players[0].clear,
             over: frame.players[0].over,
             carried: frame.players[0].carried,
+            floored: false,
             arena: cur.terrain(),
         },
     );

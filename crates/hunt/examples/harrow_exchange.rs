@@ -151,15 +151,38 @@ fn blade_gap(w: &World, l: &world::Live) -> String {
     format!(" blade={bone:?} extra={hi}cm")
 }
 
+/// On the late approach take the same first blow. Replay one ordinary
+/// press at a chosen distance from contact, even if the press is too early.
+/// The camera keeps following the quarry. No simulation state is edited.
+#[derive(Clone, Copy)]
+struct Answer {
+    keys: u16,
+    delay: u32,
+}
+
+impl Answer {
+    fn parse(word: &str, delay: u32) -> Self {
+        let keys = match word {
+            "wait" => 0,
+            "jump" => Input::SPACE,
+            "roll" => Input::D | Input::SHIFT,
+            _ => panic!("--answer expects wait, jump or roll, then a delay in frames"),
+        };
+        Self { keys, delay }
+    }
+}
+
 fn trial(
     class: Class,
     mode: &str,
     seed: u32,
     offset: i8,
     interval: u32,
-    trace: bool,
-    save: Option<&String>,
+    answer: Option<Answer>,
+    output: (bool, Option<&String>),
 ) {
+    let (trace, save) = output;
+    let mut struck_at = None;
     let charging = matches!(mode, "rush" | "pursue");
     let mut bearings = [0_u16; 15];
     let film = matches!(mode, "side" | "late");
@@ -213,6 +236,13 @@ fn trial(
             plan.watch(&w);
             plan.act(&w)
         };
+        if let (Some(answer), Some(at)) = (answer, struck_at) {
+            hand.bits = if w.frame - at == answer.delay {
+                answer.keys
+            } else {
+                0
+            };
+        }
         if mode == "no-dodge" {
             hand.bits &= !Input::SHIFT;
         }
@@ -274,13 +304,30 @@ fn trial(
         let contact = (after.struck & !before.struck) & 1 != 0;
         let loss = if fell { p.health } else { hurt.max(0) };
         if contact {
+            if loss > 0 && struck_at.is_none() {
+                struck_at = Some(w.frame);
+            }
             received.push((i.saturating_sub(warn.unwrap_or(i)), loss));
         } else {
             other_loss += loss;
         }
         if trace {
+            let player = &w.players[0];
+            let reaction = if answer.is_some() {
+                format!(
+                    " recovery={:?} height={:.3} vy={:.3} ground={} freeze={} action={:?}",
+                    player.impact_recovery(),
+                    player.pos.y.to_f32_for_render(),
+                    player.vel.y.to_f32_for_render(),
+                    player.grounded,
+                    player.frozen,
+                    player.action,
+                )
+            } else {
+                String::new()
+            };
             println!(
-                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={} contact={contact}{}",
+                "{} {:#06x} {} {} {name:10} {phase:7} {} hp={} quarry={} damage={damage} hurt={hurt} {} gap={:.3} stun={} grace={} contact={contact}{}{reaction}",
                 w.frame,
                 hand.bits,
                 hand.aim,
@@ -297,6 +344,10 @@ fn trial(
         }
         let won = w.first_hunt_won();
         if fell || won || i + 1 == frames {
+            assert!(
+                answer.is_none_or(|a| struck_at.is_some_and(|at| w.frame - at > a.delay)),
+                "no qualifying impact or requested response outside the recording"
+            );
             let outcome = if fell {
                 "fell"
             } else if won {
@@ -362,7 +413,19 @@ fn main() {
     } else {
         18
     };
+    let answer = if args.peek().is_some_and(|a| a == "--answer") {
+        args.next();
+        let key = args.next().expect("response");
+        let delay = args.next().expect("delay").parse().expect("frame count");
+        Some(Answer::parse(&key, delay))
+    } else {
+        None
+    };
     let args: Vec<_> = args.collect();
+    assert!(
+        answer.is_none() || args.get(1).is_some_and(|a| a == "late"),
+        "--answer requires Champion late"
+    );
     let mut ran = false;
     for c in sim::class::MOVERS {
         if args
@@ -392,14 +455,14 @@ fn main() {
                 args.get(2).map_or(1, |a| a.parse().expect("numeric seed")),
                 offset,
                 interval,
-                args.len() > 1,
-                args.get(3),
+                answer,
+                (args.len() > 1, args.get(3)),
             );
             ran = true;
         }
     }
     assert!(
         ran && args.len() <= 4,
-        "usage: harrow_exchange [--offset METRES] [--interval FRAMES] [CLASS [pilot|counter|no-dodge|rush|pursue|learning|kite|side|late [SEED [TAPE]]]]"
+        "usage: harrow_exchange [--offset METRES] [--interval FRAMES] [--answer wait|jump|roll DELAY] [CLASS [pilot|counter|no-dodge|rush|pursue|learning|kite|side|late [SEED [TAPE]]]]"
     );
 }

@@ -28,8 +28,11 @@ pub use lures::set_test_cues;
 mod observe;
 mod passing;
 mod path;
+#[doc(hidden)]
+pub mod pose;
 mod reach;
 mod round;
+mod screen;
 mod seam;
 mod seen;
 mod strip;
@@ -48,6 +51,7 @@ use sim::{Class, Input, V3, World};
 pub use hand::Skill;
 pub use observe::{Ent, Landmark, View, bred_name, set_test_landmarks, underfall_landmarks};
 pub use path::{HOP_REACH, rehearsed_frames};
+pub use screen::Early;
 
 /// The text of `help`: the whole protocol.
 pub const HELP: &str = "\
@@ -300,6 +304,8 @@ struct Chain {
     need_obs: bool,
     /// The last stretch's kick-out: its reason, and what it said of it.
     settled: Option<(String, String)>,
+    /// The event and the reason in words the last stretch was settled with.
+    why: (Option<Ev>, Option<String>),
 }
 
 /// An error line, the one shape every refusal takes.
@@ -313,6 +319,9 @@ struct Heard {
     frame: u32,
     name: String,
     at: [f32; 3],
+    /// It was made where the fighter stood that frame: their own, however far
+    /// they have gone since.
+    own: bool,
 }
 
 /// What a scenario is.
@@ -417,6 +426,8 @@ pub struct Session {
     /// `--sight round`: the opening reply and `look round` describe the whole
     /// surroundings in eight bearings (`round.rs`).
     sight_round: bool,
+    /// `--sight screen` (`screen.rs`), and what it remembers.
+    pub(crate) screen: Option<screen::Screen>,
     /// Lines for the side channel only (`take_side`): never in a reply.
     side: Vec<String>,
     /// Who came into view this frame, and whether it was the first time.
@@ -614,6 +625,7 @@ impl Session {
             lure_seen: Vec::new(),
             lure_points: Vec::new(),
             sight_round: false,
+            screen: None,
             side: Vec::new(),
             newcomers: Vec::new(),
             max_hp: Vec::new(),
@@ -674,6 +686,9 @@ impl Session {
             None => self.camp.is_some().then_some('n'),
         };
         let help = help_for(cut);
+        if self.screen_on() {
+            return self.screen_help(&help, &help_for(Some(' ')));
+        }
         if self.hands { hands_help(&help) } else { help }
     }
 
@@ -747,14 +762,20 @@ impl Session {
             })
             .collect();
         out.push_str(&fights.join(" "));
-        out.push_str("\nspecies (id name, * = has a hunter plan for `do auto`): ");
+        // No scripted hunter plays in `--sight screen`.
+        let screen = self.screen_on();
+        out.push_str(if screen {
+            "\nspecies (id name): "
+        } else {
+            "\nspecies (id name, * = has a hunter plan for `do auto`): "
+        });
         let species: Vec<String> = sim::species::all()
             .map(|s| {
                 format!(
                     "{} {}{}",
                     s.id.0,
                     s.slug(),
-                    if hunt::plans::card(s.id).is_some() {
+                    if !screen && hunt::plans::card(s.id).is_some() {
                         "*"
                     } else {
                         ""
@@ -946,7 +967,7 @@ impl Session {
             start.hunt = Some(species.id);
             start.arena = Some(arena.id);
             format!("hunt {} {}", species.slug(), arena.slug())
-        } else if scn == "harrowgate" {
+        } else if scn == "harrowgate" || scn == "harrowgate_hunt" {
             if recruit || top || morph_on || args.len() > 2 {
                 return err(
                     "usage",
@@ -1069,7 +1090,7 @@ impl Session {
         let start = start.tidied();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
-        if scn == "harrowgate" {
+        if scn == "harrowgate" || scn == "harrowgate_hunt" {
             // A Yard alone reopens a lesson. Keep the actual camp arrival
             // (class, companion and hunt) for both replay and region books.
             self.tape.start = start;
@@ -1083,6 +1104,17 @@ impl Session {
                 "no_walk",
                 "the Brackenmaw never fed and came home",
                 "`start underfall` is the place with the hunt under way",
+            );
+        }
+        if scn == "harrowgate_hunt" {
+            // A placed start: the camp's world untouched, the fighter beside
+            // the roadside hunter (2 m east of the witness, so the marker
+            // and the line are in range), facing west over the rise.
+            let at = self.w.harrow_witness().add(self.w.map_origin());
+            self.stand_facing_in(
+                (at.x.to_f32_for_render() + 2.0, at.z.to_f32_for_render()),
+                at.y.to_f32_for_render() + 3.0,
+                [-65536, 0],
             );
         }
         if shelf {
@@ -1133,8 +1165,8 @@ impl Session {
         }
         self.class = self.w.players[0].class;
         self.camp = recruit.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = (morph_on || scn == "harrowgate").then(|| {
-            if scn == "harrowgate" {
+        self.morph = (morph_on || scn == "harrowgate" || scn == "harrowgate_hunt").then(|| {
+            if scn == "harrowgate" || scn == "harrowgate_hunt" {
                 morph::Play::at_camp(&self.w)
             } else if recruit {
                 morph::Play::waiting(&self.w, true)
@@ -1158,6 +1190,9 @@ impl Session {
         self.bot_wet = (0, 0);
         self.lure_reached.clear();
         self.lure_seen.clear();
+        if self.screen_on() {
+            self.set_screen(true);
+        }
         self.intent = None;
         self.held = None;
         self.did = None;
@@ -1398,6 +1433,21 @@ impl Session {
     }
 
     fn kit(&self) -> String {
+        if self.screen_on() {
+            let mut out = format!("{} buttons:", self.class.name());
+            for (button, click) in ["lmb", "mmb", "rmb"]
+                .into_iter()
+                .zip(sim::moves::clicks(self.class))
+                .filter(|(_, c)| !c.name.is_empty())
+            {
+                out.push_str(&format!(
+                    "\n  {button:<3} {:<20} {}",
+                    click.name, click.does
+                ));
+            }
+            out.push_str("\n  dodge=shift (+w/a/s/d direction)  jump=space  crouch");
+            return out;
+        }
         let mut out = format!(
             "{} buttons (startup/active/recovery frames, dmg, reach m):",
             self.class.name()
@@ -1479,6 +1529,7 @@ impl Session {
         let other = self.gov[1].step(&self.w.players[1], Input::default());
         self.governed += 1;
         let input = input.player_controls();
+        self.screen_press(input.bits);
         let inputs = [input, other];
         self.tape.record(self.w.frame, inputs);
         let mut all = [Input::default(); MAX_PLAYERS];
@@ -1524,8 +1575,11 @@ impl Session {
         self.lure_events();
         self.ride_frame(&before, &mut evs);
         // Sounds.
+        let me = self.w.players[0].pos;
+        let (mx, mz) = (m(me.x), m(me.z));
         for c in cues.iter() {
             self.heard.push(Heard {
+                own: (c.at[0] - mx).hypot(c.at[2] - mz) < 1.5,
                 frame: self.w.frame,
                 name: c.patch.name(),
                 at: c.at,
@@ -1591,6 +1645,9 @@ impl Session {
                 });
             }
         }
+        if self.screen_on() {
+            return self.screen_frame(&before, evs);
+        }
         evs
     }
 
@@ -1642,6 +1699,7 @@ impl Session {
         let mut all = Vec::new();
         let mut ran = 0;
         self.ran = 0;
+        self.screen_ways(bits);
         // **Turn, then click**: a hand still on its way to where it was told
         // to look finishes the turn before an attack is pressed (a few
         // frames, counted in what ran). Pressed at once, `look at m0; raw
@@ -1649,6 +1707,7 @@ impl Session {
         const ATTACKS: u16 = Input::LEFT | Input::RIGHT | Input::MIDDLE;
         let turning = bits & ATTACKS != 0;
         let mut left = frames;
+        let mut woken = false;
         while left > 0 {
             if let Some(w) = walk.as_mut() {
                 w.watch(self, ran);
@@ -1662,7 +1721,10 @@ impl Session {
             let wake = wakeable && evs.iter().any(|e| self.wake & e.kind.bit() != 0);
             let over = self.over.is_some();
             all.extend(evs);
-            if wake || over {
+            // With `--sight screen` a wake is a person's: not before they could
+            // have taken in what woke them.
+            woken |= wake;
+            if woken && self.w.frame >= self.taken_in() || over {
                 break;
             }
         }
@@ -1672,6 +1734,13 @@ impl Session {
     /// The events of a stretch of time, as lines under `+Nf`. The
     /// observation is not here: a chain prints it once, at its end.
     fn timed(&mut self, ran: u32, evs: &[Ev]) -> String {
+        if self.screen_on() {
+            return format!(
+                "time passes{}{}",
+                self.screen_lines(evs),
+                self.screen_summary()
+            );
+        }
         let mut out = format!("+{ran}f");
         // What was seen of one creature acting on another is never crowded out
         // by the rest: the last six are always listed, in their place in time.
@@ -1759,12 +1828,25 @@ impl Session {
             self.held = None;
         }
         let me = self.w.players[0];
-        let mut s = format!(
-            "woke: {reason} t={} ran={ran}f hp={}/{}",
-            self.w.frame,
-            me.health,
-            me.full_health()
-        );
+        // A windup is a thing seen, where the screen names none.
+        let reason = match reason {
+            "windup" if self.screen_on() => "seen",
+            r => r,
+        };
+        let mut s = if self.screen_on() {
+            format!(
+                "woke: {reason} t={} your bar {}",
+                self.w.frame,
+                self.own_bar()
+            )
+        } else {
+            format!(
+                "woke: {reason} t={} ran={ran}f hp={}/{}",
+                self.w.frame,
+                me.health,
+                me.full_health()
+            )
+        };
         // Only what the screen shows.
         let foes: Vec<View> = self.views().into_iter().filter(|v| v.seen).collect();
         if let Some(n) = foes.first() {
@@ -1791,6 +1873,7 @@ impl Session {
             .or_else(|| ev.map(|e| e.text.clone()))
             .unwrap_or(near);
         self.chain.settled = Some((reason.to_string(), said));
+        self.chain.why = (ev.cloned(), why.map(str::to_string));
         self.chain.woke = Some(s);
         self.chain.need_obs = true;
     }
@@ -1824,6 +1907,7 @@ impl Session {
     pub fn run(&mut self, line: &str) -> String {
         self.chain = Chain::default();
         let stepped0 = self.stepped;
+        self.screen_line();
         let practising = self.w.standing_course().is_some() && self.in_yard();
         let mut out = Vec::new();
         for part in line.split(';') {
@@ -1834,6 +1918,27 @@ impl Session {
             let r = self.command(part);
             if !r.is_empty() {
                 out.push(r);
+            }
+        }
+        // `--sight screen`: the reply waits for a person's eyes.
+        if self.screen_on() && self.stepped > stepped0 {
+            let (held, ran) = self.screen_hold();
+            if ran {
+                out.push(
+                    self.screen_lines(&held)
+                        .trim_start_matches('\n')
+                        .to_string(),
+                );
+                let end = held
+                    .iter()
+                    .find(|e| matches!(e.kind, Kind::Dead | Kind::Won))
+                    .cloned();
+                if let Some((reason, _)) = self.chain.settled.clone() {
+                    let (ev, why) = self.chain.why.clone();
+                    let reason = end.as_ref().map_or(reason, |e| e.kind.name().to_string());
+                    self.settle(&reason, 0, end.or(ev).as_ref(), why.as_deref());
+                }
+                out.retain(|l| !l.is_empty());
             }
         }
         let asked = line.split(';').any(|p| {
@@ -1943,6 +2048,9 @@ impl Session {
                 ),
             });
         }
+        if self.screen_on() && self.started && (self.stepped > stepped0 || asked) {
+            self.screen_state_line();
+        }
         if let Some(w) = self.chain.woke.take() {
             out.push(match picture {
                 Some(n) => format!("{w} run={} pic={n}", self.run_id()),
@@ -1989,6 +2097,7 @@ impl Session {
         }
         let t = std::time::Instant::now();
         let mut opts = eye::Options::new(320, 180);
+        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: self.aim,
             pitch: self.pitch,
@@ -1998,6 +2107,15 @@ impl Session {
         let img = eye::draw_with(&self.w, 0, &opts);
         let mut out = String::from("\nview fills with:");
         for l in eye::words::describe(&img) {
+            // A mark on the floor is told without its measures in this mode.
+            let l = if self.screen_on() && l.contains(" on the floor") {
+                l.split(", ")
+                    .filter(|p| !p.contains(|c: char| c.is_ascii_digit()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            } else {
+                l
+            };
             out.push_str("\n- ");
             out.push_str(&l);
         }
@@ -2020,6 +2138,9 @@ impl Session {
         let Some((&cmd, args)) = words.split_first() else {
             return String::new();
         };
+        if let Some(no) = self.screen_refuses(cmd, args) {
+            return no;
+        }
         match cmd {
             "help" | "h" | "?" => self.help(),
             "hop" => self.hop_cmd(args),
@@ -2216,6 +2337,10 @@ impl Session {
                         "this start cannot be scored: a replay does not repeat how it was set up",
                         "nothing is wrong with your game; `run list` and `obs` still tell it",
                     ),
+                    Ok(j) if self.screen_on() => {
+                        let page = j.render(&tape, false);
+                        self.screen_score(page)
+                    }
                     Ok(j) => self.novice_score(j.render(&tape, false)),
                     Err(e) => err("cannot_judge", e, "start a fight first"),
                 }
@@ -2312,7 +2437,11 @@ impl Session {
                     return err(
                         "no_event",
                         format!("no event `{name}`"),
-                        "hit cost windup new seen dealt kill fell dead task (done/cap/won always wake)",
+                        if self.screen_on() {
+                            "hit seen heard new kill fell dead dealt cost loot task"
+                        } else {
+                            "hit cost windup new seen dealt kill fell dead task (done/cap/won always wake)"
+                        },
                     );
                 }
             }
@@ -2321,7 +2450,11 @@ impl Session {
             .iter()
             .filter(|(k, _)| self.wake & k.bit() != 0)
             .map(|(_, n)| *n)
+            .filter(|n| !(self.screen_on() && *n == "windup"))
             .collect();
+        if self.screen_on() {
+            return format!("wake: {}", on.join(" "));
+        }
         format!(
             "wake: {} (windup within {}m)",
             on.join(" "),
@@ -2477,6 +2610,7 @@ impl Session {
     fn shoot(&self, w: usize, h: usize) -> Result<PathBuf, String> {
         let path = self.next_shot()?;
         let mut opts = eye::Options::new(w, h);
+        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: self.aim,
             pitch: self.pitch,
@@ -2496,6 +2630,7 @@ impl Session {
     fn sight(&self) -> Result<PathBuf, String> {
         let path = self.next_shot()?;
         let mut opts = eye::Options::new(480, 270);
+        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: self.aim,
             pitch: self.pitch,
@@ -2565,7 +2700,12 @@ impl Session {
         let mut all = Vec::new();
         let mut ran = 0;
         let mut snap = |s: &mut Session, log: &mut Vec<String>, dropped: &mut u32| {
-            let bodies = s.bodies();
+            let mut bodies = s.bodies();
+            if s.screen_on() {
+                for v in &mut bodies {
+                    v.doing = s.screen_doing(v);
+                }
+            }
             let changed: Vec<&View> = bodies
                 .iter()
                 .filter(|v| {
@@ -2722,6 +2862,9 @@ impl Session {
 
     /// A `do` intent, its words read, for up to `cap` frames.
     pub(crate) fn run_intent(&mut self, doing: strip::Doing, cap: u32) -> String {
+        if let Some(no) = self.hands_only() {
+            return no;
+        }
         let intent = match Intent::make(
             self,
             &doing.name,
@@ -2741,6 +2884,7 @@ impl Session {
         let mut ran = 0;
         // A `do goto` is a walk: what it passes is told, as a `go` tells it.
         let mut walk = (self.passing && doing.name == "goto").then(|| passing::Walk::new(self));
+        self.screen_walked(true);
         loop {
             if ran >= cap {
                 break;
@@ -2775,7 +2919,13 @@ impl Session {
                 why = None;
                 break;
             }
+            if self.in_fight() {
+                reason = "cannot".into();
+                why = Some(screen::FROM_HERE.into());
+                break;
+            }
         }
+        self.screen_walked(false);
         let rest = self.intent.as_ref().map(|i| i.rest);
         if reason != "arrived" && reason != "stuck" {
             if let Some(i) = self.intent.take() {

@@ -1,0 +1,58 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`, then `start underfall novice`. I woke among wreckage as a Recruit. A brackenmaw was prowling 90 m away, and a hurt man named Maren pointed toward a waterfall.
+   frame 1-304: `take` failed with "nothing within reach". I used `go` to walk to the wagon loot.
+   frame 313: Took the wheelwright's maul. I then walked to the jerkin at frame 313-314 and took it too.
+   frame 1965-5589: `go waterfall` stopped with "unseen". I used `look round`, then went again. Lakestilts, a brackenmaw and many small creatures passed by and nothing hurt me.
+   frame 7510: Arrived at the foot of the waterfall on stepping stones.
+   frame 7866-9530: `climb waterfall` ran out of steps three times. The game said "the steps end here". Ground rose under me at frames 7890, 8644 and 16397 (slabs that lift you). I learned to wait on the glowing slab for the lift to stop.
+   frame 9890-16275: Got stuck on a chain of slabs. I hopped back and forth between the same stones (hops 1-10, frames 10290-16275). Twice I walked off an edge and was put back (frames 11299 and 14266, "ev fell ... put back").
+   frame 16397: Hop 11 landed on a glowing lift slab. It rose from y108 to y152, and a second lift at frame 17185 took me to y190.
+   frame 17569: Came out of the cave into daylight. I saw named figures: Elementalist, Blood mage, Dual mage, Shadow Reaver, Champion and Relief captain.
+   frame 18112-19012: Reached the Relief captain. I said Maren was bleeding on the ledge above the wreck. The captain said "Two days to Harrowgate. You're coming with us."
+   frame 19466-19604: Fought a crawler with the maul. It did an inflate and a tail-spear windup. I dodged back, hit it three more times and killed it (first kill).
+   frame 21932: Walked 300 m to the mountain. `climb` said there was no step I could jump to.
+   frame 23086-24886: Walked west and north over empty flat ground. It was barren, so I went back.
+   frame 28923-29097: Returned to the captain, then the Champion and the Dual mage. Each said a line about how they fight.
+   frame 29193: `take` twice on the Dual mage ("take again to confirm"). The game gave me the Dual mage kit: lmb dark, rmb light, mmb chain. I was moved to Harrowgate camp.
+   frame 29930-34074: Did the teacher's practice course (`take` to start and to advance). I cycled through Dark, Light, Chain and Both hands lessons, and the Span lesson (frame 33230). I killed target dummies with `do attack near`.
+   frame 30750: First magic drain: "dark 14 and light 80 are more than 33 apart".
+   frame 33303: Accidentally fired a big gold burst while trying the span lesson (the kit lists it as "annihilation").
+   frame 34075-36204: `take previous` returned me to camp. I walked around the camp and the practice yard until frame 36204.
+
+2. The moments
+   Arrival: (frame 0) I expected a quiet start. I got a wrecked wagon, a hurt man, a huge cave with a far waterfall and a brackenmaw at 90 m.
+   First sight: (frame 0) A tall grey column of stone and a distant waterfall. The view text said things like "taller than anything else in view". The 3D view was hard to make sense of.
+   First fight: (frame 19466) A crawler (b15) came at me after I reached the top. I expected a big fight. It was weak. It died to 4 maul hits, but the inflate windup made me dodge. Killed at frame 19604.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 9890-16275: Stuck for about 6500 frames on the slab chain before the lift. `climb` and `go` kept saying "steps end here" or "slow". I never knew which slab was the lift. I tried `hop` many times. Several hops landed me back where I started. Twice I walked off an edge by accident. What worked: hop 11 onto the slab with a bright blue glow under it, then wait.
+   frame 11299: "free air" while walking off an edge at y105 felt scary, but the game put me back.
+   frame 22000-25000: Wandered empty terrain west of camp. There was nothing to see. `climb mountain` said the mountain was too steep.
+   frame 32000-33800: The bot's `do attack` got stuck repeatedly on a target behind a stone (c2 at frames 31809, 31969 and 32807).
+
+3b. Where I was when I stopped
+   frame 36204: I was standing in the Harrowgate camp after the practice course. I had passed the 10-minute and 100-command marks. This is "something else": I decided to stop because I had met the minimums.
+   What I still wanted to do next: reach Maren on the ledge above the wreck. Fight the brackenmaw. Try the lance (hold rmb after two light hits). Ride the chain to a far target. Explore past Harrowgate. Nothing in the game stopped me. I just decided to stop.
+
+4. I wish I could ...
+   - See which slab is the lift. I was trying to climb and could not tell which glowing slab to jump to. A highlight or a line from `obs` would have helped.
+   - `talk` to the captain and the hunters. I could only walk up and read one line.
+   - Go back and help Maren. I said I left her bleeding and the game did not offer a way back.
+   - Have `hop` land where I meant. It kept landing me back on my start slab. I wanted to see how far and where before jumping.
+   - Know the bot's stops in advance. The `slow` and `cannot` replies were hard to read on a chain of slabs.
+   - See the rest of the bar rules for the two hands. Only a line appears when health drains ("more than 33 apart").
+
+5. It would be cool if ...
+   - The lift slabs were marked in `obs`, for example "lift (rises when stood on)".
+   - The practice course showed a score or a star for finishing each lesson.
+   - The captain's offer of a hunter's kit showed what each hunter does before I chose. I chose the Dual mage by reading one line of dialogue.
+   - The brackenmaw got a closer encounter on the way up. It stayed 35 m or more away the whole time.
+
+6. Would I go on?
+   Yes, to see Harrowgate, try the lance and chain ride, and find out what the brackenmaw does. But the long slab-climb wait (frames 9890-16275) was the least fun part. I would want a clearer sign of the lift next time.
+
+7. Answers at pauses
+   The game did not ask any question at a pause.

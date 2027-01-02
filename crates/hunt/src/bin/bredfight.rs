@@ -53,6 +53,11 @@ fn show(f: &Fight) {
         println!("  damage taken while open {}", f.open_damage);
     }
     println!(
+        "  floored {} times, {:.1} s down",
+        f.downed,
+        f.down_frames as f32 / 60.0
+    );
+    println!(
         "  damage: creature {} -> {} (dealt {}), fighter {} -> {} (taken {})",
         f.creature_health.0,
         f.creature_health.1,
@@ -244,13 +249,20 @@ fn main() {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
         None => vec![3, 4, 20],
     };
-    // `--set Knob=raw[,Knob=raw]`: try Oven knobs without committing them.
-    if let Some(list) = arg("--set") {
-        for pair in list.split(',') {
-            let (name, raw) = pair.split_once('=').expect("--set Knob=raw");
-            let knob = sim::oven::scalar_named(name).unwrap_or_else(|| panic!("no knob {name}"));
-            sim::oven::set_scalar(knob, raw.parse().expect("raw number"));
-        }
+    // `--set ImpactThreshold=9999.0`: any knob, tried without being committed;
+    // a whole number is a raw value, a point makes it a length or a share.
+    let argv: Vec<String> = std::env::args().collect();
+    for pair in argv.windows(2).filter(|w| w[0] == "--set") {
+        let (name, value) = pair[1].split_once('=').expect("--set Name=value");
+        let knob = *sim::oven::Scalar::ALL
+            .iter()
+            .find(|k| format!("{k:?}") == name)
+            .expect("no such knob");
+        let raw = match value.parse::<i32>() {
+            Ok(n) => n,
+            Err(_) => (value.parse::<f64>().expect("a number") * 65536.0) as i32,
+        };
+        sim::oven::set_scalar(knob, raw);
     }
     if arg("--flesh").as_deref() == Some("off") {
         sim::oven::set_scalar(sim::oven::Scalar::BredFlesh, 0);

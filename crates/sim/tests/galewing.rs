@@ -828,6 +828,16 @@ fn it_throws_everything_it_has_from_the_air() {
             w.advance([i, Input::default()]);
             // Keep the hunter alive: this is about what it throws.
             w.players[0].health = w.players[0].health.max(500);
+            // ... and on their feet. Since the knockdown work
+            // (`state/impact.rs`) a Blow that shoves floors the scripted
+            // walker for seconds (prone, rising), where it used to flinch
+            // for a few frames and walk on; this walker is a stand-in for a
+            // fighter who is always there to be stooped on, so it is stood
+            // back up the way its health is topped up.
+            if w.players[0].impact_recovery() != sim::state::ImpactRecovery::None {
+                w.players[0].impact = Default::default();
+                w.players[0].action = sim::state::Action::Free;
+            }
             if let Some(k) = beast(&w).doing.attacking() {
                 seen[k as usize] = true;
             }

@@ -3,6 +3,7 @@
 pub mod bands;
 pub mod body;
 pub mod checklist;
+pub mod exchange;
 pub mod fair;
 pub mod feel;
 pub mod first_hour;
@@ -12,6 +13,7 @@ pub mod narrate;
 pub mod reader;
 pub mod safety;
 pub mod screen;
+pub mod screentext;
 pub mod sheet;
 pub mod space;
 pub mod spotcheck;

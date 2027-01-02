@@ -230,14 +230,20 @@ impl Brush<'_> {
 
 /// Draw them all, over what is already on the canvas and behind what is
 /// nearer. Returns what is on the picture, widest on the screen first.
-pub(crate) fn draw(cv: &mut Canvas, world: &World, range: f32, shimmer: &[[V; 4]]) -> Vec<Bright> {
+pub(crate) fn draw(
+    cv: &mut Canvas,
+    world: &World,
+    range: f32,
+    shimmer: &[[V; 4]],
+    game_lane: bool,
+) -> Vec<Bright> {
     let ground = world.terrain();
     let mut b = Brush {
         cv,
         range,
         seen: Vec::new(),
     };
-    crate::marks::draw(&mut b, world);
+    crate::marks::draw(&mut b, world, game_lane);
     // A veiled creature's parts, where they shimmer.
     for [c, x, y, z] in shimmer {
         for (n, u, v) in [(x, y, z), (y, z, x), (z, x, y)] {

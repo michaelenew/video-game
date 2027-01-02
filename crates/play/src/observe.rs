@@ -11,7 +11,7 @@ use sim::critter::is as cs;
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wrap_turns};
 use sim::monster::Doing;
-use sim::state::{Action, MAX_PLAYERS, Player};
+use sim::state::{Action, ImpactRecovery, MAX_PLAYERS, Player};
 use sim::{Input, V3, World};
 
 use std::cell::RefCell;
@@ -925,12 +925,46 @@ impl Session {
             deg(self.aim as f32),
             self.pitch as f32 * 360.0 / 65536.0,
         );
+        if self.screen_on() {
+            // The same place and look; a bar, and what the body is seen doing.
+            out = out
+                .replacen(
+                    &format!("hp{}/{}", me.health, me.full_health()),
+                    &format!("your bar {},", self.own_bar()),
+                    1,
+                )
+                .replacen(&action_text(&me), self.screen_action(), 1);
+        }
+        if me.health > 0 {
+            match me.impact_recovery() {
+                ImpactRecovery::Airborne { can_recover: true } => {
+                    out.push_str(if self.screen_on() {
+                        " (a pale ring pulses round your body in the air)"
+                    } else {
+                        " (jump to right yourself)"
+                    })
+                }
+                ImpactRecovery::Prone { can_recover: true } => out.push_str(if self.screen_on() {
+                    " (a pale ring pulses round your body on the ground)"
+                } else {
+                    " (jump or dodge in a direction to get up)"
+                }),
+                _ => {}
+            }
+        }
         if let Some(line) = self.riding.line() {
             out.push('\n');
             out.push_str(&line);
         }
         if !self.is_recruit() {
-            out.push_str(&format!("\nmeters: {}", meters_text(&me)));
+            out.push_str(&format!(
+                "\nmeters: {}",
+                if self.screen_on() {
+                    crate::screen::meters(&me)
+                } else {
+                    meters_text(&me)
+                }
+            ));
         }
         let teacher = self.at_teacher();
         if teacher {
@@ -956,7 +990,7 @@ impl Session {
                     .find(|(e, _)| *e == v.ent)
                     .map(|(_, h)| *h),
             };
-            if v.far {
+            if v.far && !self.screen_on() {
                 out.push_str(&format!(
                     "\n{} {} d{:.1} {} hp{}% {}",
                     v.ent.label(),
@@ -965,6 +999,18 @@ impl Session {
                     bearing_text(v.bearing),
                     v.hp,
                     v.doing
+                ));
+                continue;
+            }
+            if self.screen_on() {
+                out.push_str(&format!(
+                    "\n{} {} d{:.1} {} {}{}",
+                    v.ent.label(),
+                    v.name,
+                    v.gap,
+                    bearing_text(v.bearing),
+                    self.screen_bar(v, max),
+                    self.screen_doing(v)
                 ));
                 continue;
             }
@@ -1303,7 +1349,11 @@ impl Session {
         let mut lines: Vec<(String, f32, f32, u32)> = Vec::new();
         for h in &self.heard {
             let (dx, dz) = (h.at[0] - mx, h.at[2] - mz);
-            let d = (dx * dx + dz * dz).sqrt();
+            let d = if h.own && self.screen_on() {
+                0.0
+            } else {
+                (dx * dx + dz * dz).sqrt()
+            };
             if d > 60.0 {
                 continue;
             }
@@ -1334,6 +1384,20 @@ impl Session {
             let _ = h.frame;
         }
         self.heard.clear();
+        if self.screen_on() {
+            lines.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let mut said: Vec<String> = Vec::new();
+            for (n, d, a, _) in &lines {
+                let s = Session::screen_sound(n, *d, *a);
+                if said.len() < 6 && !said.contains(&s) {
+                    said.push(s);
+                }
+            }
+            if said.is_empty() {
+                return String::new();
+            }
+            return format!("\nsnd: {}", said.join(" | "));
+        }
         if lines.is_empty() {
             return String::new();
         }
@@ -1637,6 +1701,7 @@ impl Session {
         cues: &sound::cue::Cues,
         bred: Option<usize>,
         striker: Option<String>,
+        struck_at: Option<V3>,
     ) -> String {
         let now = &self.w.players[0];
         let (mx, mz) = (m(now.pos.x), m(now.pos.z));
@@ -1664,6 +1729,21 @@ impl Session {
             let n = c.patch.name();
             n.starts_with("strike") || n.starts_with("step")
         });
+        if self.screen_on() {
+            let from = match (bred, struck_at) {
+                (Some(kind), _) => self
+                    .w
+                    .bred
+                    .slot_of(kind)
+                    .map(|s| sim::breed::world::stands(&self.w.bred.live[s])),
+                (None, Some(at)) => Some(at),
+                _ => away.map(|c| {
+                    let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
+                    V3::new(fx(c.at[0]), fx(c.at[1]), fx(c.at[2]))
+                }),
+            };
+            return self.screen_hit(from, landed && from.is_none());
+        }
         let hp = now.health;
         if landed && away.is_none() {
             let what = here.map_or("a landing".to_string(), short);
@@ -1707,8 +1787,8 @@ impl Session {
     /// whose move connected this frame (its `hit_used` is new), the nearest
     /// if two did, said as the screen would -- what it is, which move, where
     /// it stands off the look and how far, and whether it is on the screen.
-    /// Never an id.
-    pub(crate) fn striker(&self, before: &World) -> Option<String> {
+    /// Never an id. With it, where that body stands.
+    fn striker_at(&self, before: &World) -> Option<(V3, String)> {
         let w = &self.w;
         let me = w.players[0].pos;
         let mut best: Option<(f32, V3, String)> = None;
@@ -1765,7 +1845,7 @@ impl Session {
         } else {
             ", off the screen"
         };
-        Some(format!("{what}, {side}, {d:.1} m{screen}"))
+        Some((pos, format!("{what}, {side}, {d:.1} m{screen}")))
     }
 
     /// Keep the kinds whose blow landed on the walker this frame.
@@ -2028,14 +2108,32 @@ impl Session {
             let striker = if bred.is_some() {
                 None
             } else {
-                self.striker(before)
+                self.striker_at(before)
             };
+            let (struck_at, striker) = striker.unzip();
             evs.push(Ev {
                 kind: Kind::Hit,
                 at,
-                text: self.hit_text(lost, !was.grounded && now.grounded, cues, bred, striker),
+                text: self.hit_text(
+                    lost,
+                    !was.grounded && now.grounded,
+                    cues,
+                    bred,
+                    striker,
+                    struck_at,
+                ),
             });
             struck = Some(bred);
+        }
+        if now.class == was.class
+            && now.health > 0
+            && let Some(text) = impact_change(&was, &now, after)
+        {
+            evs.push(Ev {
+                kind: Kind::Seen,
+                at,
+                text: text.into(),
+            });
         }
         // **Your own blow landing**: what it struck and what is left of it.
         let slain = if !was.hit_used && now.hit_used {
@@ -2537,8 +2635,61 @@ impl Session {
     }
 }
 
+/// A long command can span an entire fall. Tell each visible change once,
+/// including the instant the fighter gets enough purchase to choose an exit.
+fn impact_change(was: &Player, now: &Player, world: &World) -> Option<&'static str> {
+    use ImpactRecovery::{Airborne, Prone, Rising};
+    let old = was.impact_recovery();
+    let new = now.impact_recovery();
+    if old == new {
+        return None;
+    }
+    Some(match (old, new) {
+        (_, Airborne { can_recover: false }) => "the blow lifts you off your feet, arms trailing",
+        (_, Airborne { can_recover: true }) => "you draw a knee in, still airborne",
+        (_, Prone { can_recover: false }) => "you hit the ground and sprawl",
+        (_, Prone { can_recover: true }) => "you brace your palms against the ground",
+        (_, Rising) => "you push onto one knee",
+        (Prone { .. }, ImpactRecovery::None) if matches!(now.action, Action::Dodge { .. }) => {
+            "you roll out of the sprawl"
+        }
+        (Prone { .. }, ImpactRecovery::None)
+            if now.action == Action::Free && now.vel.y > Fx::ZERO =>
+        {
+            "you spring up from the ground"
+        }
+        (Airborne { .. }, ImpactRecovery::None)
+            if now.action == Action::Free
+                && !now.grounded
+                && !now.ledge.is_some()
+                && !sim::water::afloat(now, &world.terrain()) =>
+        {
+            "your feet come back under you in the air"
+        }
+        (Rising, ImpactRecovery::None) if now.action == Action::Free && now.grounded => {
+            "you are back on your feet"
+        }
+        _ => return None,
+    })
+}
+
 /// What a fighter is doing, in a word or two.
 pub(crate) fn action_text(p: &sim::state::Player) -> String {
+    if p.health > 0 {
+        let stance = match p.impact_recovery() {
+            ImpactRecovery::Airborne { can_recover: false } => Some("thrown off balance"),
+            ImpactRecovery::Airborne { can_recover: true } => {
+                Some("drawing the knees up in the air")
+            }
+            ImpactRecovery::Prone { can_recover: false } => Some("sprawled on the ground"),
+            ImpactRecovery::Prone { can_recover: true } => Some("hands braced on the ground"),
+            ImpactRecovery::Rising => Some("pushing back to the feet"),
+            ImpactRecovery::None => None,
+        };
+        if let Some(stance) = stance {
+            return stance.into();
+        }
+    }
     let name = |kind: u8| sim::moves::get(p.class, kind).name.to_lowercase();
     match p.action {
         Action::Free => "free".into(),

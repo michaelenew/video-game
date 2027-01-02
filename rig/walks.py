@@ -356,8 +356,13 @@ def hands_path(root, slot):
     return pin_path(root, slot) + ".hands"
 
 
+def screen_path(root, slot):
+    """Beside the pin: this slot's walk is screen-only, so play-mcp.py passes `--sight screen`."""
+    return pin_path(root, slot) + ".screen"
+
+
 def unpin(root, slot):
-    for p in (pin_path(root, slot), hands_path(root, slot)):
+    for p in (pin_path(root, slot), hands_path(root, slot), screen_path(root, slot)):
         if os.path.isfile(p):
             os.remove(p)
 
@@ -479,7 +484,7 @@ def status():
     return 0
 
 
-def ready(args, root, force, stale_ok, hands=False):
+def ready(args, root, force, stale_ok, hands=False, screen=False):
     if len(args) not in (1, 2, 4):
         sys.stderr.write(__doc__)
         return 2
@@ -503,10 +508,15 @@ def ready(args, root, force, stale_ok, hands=False):
                 f.write("on\n")
         elif os.path.isfile(hands_path(root, slot)):
             os.remove(hands_path(root, slot))
+        if screen:
+            with open(screen_path(root, slot), "w", encoding="utf-8") as f:
+                f.write("on\n")
+        elif os.path.isfile(screen_path(root, slot)):
+            os.remove(screen_path(root, slot))
         state = load_state(slot)
         state["ready"] = {"at": time.time(), "scenario": scenario}
         save_state(slot, state)
-    print("ready (%s)%s. Send these three Agent calls in ONE message:" % (root, ", hands mode" if hands else ""))
+    print("ready (%s)%s. Send these three Agent calls in ONE message:" % (root, (", hands mode" if hands else "") + (", screen-only mode" if screen else "")))
     for slot, cls in zip(SLOTS, classes):
         print('  subagent_type="blind-playtester-%d" prompt="start %s %s"' % (slot, scenario, cls))
     return 0
@@ -562,7 +572,7 @@ def finish(slot, transcript):
 
 
 def main(argv):
-    opts = {"--force": False, "--stale-ok": False, "--hands": False}
+    opts = {"--force": False, "--stale-ok": False, "--hands": False, "--screen": False}
     root, args, i = None, [], 0
     while i < len(argv):
         if argv[i] in opts:
@@ -575,7 +585,7 @@ def main(argv):
         i += 1
     cmd, rest = (args[0], args[1:]) if args else ("", [])
     if cmd == "ready":
-        return ready(rest, server_root(root), opts["--force"], opts["--stale-ok"], opts["--hands"])
+        return ready(rest, server_root(root), opts["--force"], opts["--stale-ok"], opts["--hands"], opts["--screen"])
     if cmd == "status" and not rest:
         return status()
     if cmd == "collect" and len(rest) == 1:

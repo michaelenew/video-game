@@ -46,7 +46,7 @@ use crate::interp::PlayerView;
 use crate::pose::Pose;
 use crate::skeleton::{Group, Joint};
 use sim::Class;
-use sim::state::Action;
+use sim::state::{Action, ImpactRecovery};
 
 /// The stride numbers, in the renderer's units.
 ///
@@ -118,7 +118,10 @@ pub struct PoseInput {
     pub parried: u16,
     pub crouched_for: u16,
     pub stun_total: u16,
+    pub impact: ImpactRecovery,
     pub rise: f32,
+    /// Distance from the feet to the support below, in metres.
+    pub clear: f32,
     /// Turns per second, positive to the character's right.
     pub turn_rate: f32,
     /// Radians above the horizon the current move was aimed along. Only the
@@ -171,7 +174,9 @@ impl PoseInput {
             parried: view.parried,
             crouched_for: view.crouched_for,
             stun_total: view.stun_total,
+            impact: view.impact,
             rise: view.rise,
+            clear: view.clear,
             turn_rate: view.turn_rate,
             aim_pitch: view.aim_pitch,
             health: view.health,
@@ -213,6 +218,13 @@ fn shape_of(input: PoseInput) -> Shape {
     const SWUM: Shape = 1000;
     if input.health <= 0 {
         return 1;
+    }
+    match input.impact {
+        ImpactRecovery::Airborne { can_recover: false } => return 221,
+        ImpactRecovery::Airborne { can_recover: true } => return 222,
+        ImpactRecovery::Prone { can_recover: false } => return 223,
+        ImpactRecovery::Prone { can_recover: true } | ImpactRecovery::Rising => return 224,
+        ImpactRecovery::None => {}
     }
     if undecided(&input) {
         return shape_of(PoseInput {
@@ -463,7 +475,9 @@ impl Crossfade {
         });
         let changed = shape != self.shape;
         // Not on the first picture, and not the same blow crossing the surface.
-        let fresh = changed && blow && self.shape != across_surface && self.shape != Shape::MAX;
+        let impact = input.impact != ImpactRecovery::None;
+        let fresh =
+            changed && self.shape != Shape::MAX && (impact || blow && self.shape != across_surface);
         if changed {
             self.length = if fresh {
                 BLOW_FADE
@@ -672,7 +686,19 @@ pub fn pose_for(input: PoseInput) -> Pose {
         reel_over(&mut pose, input.reel, input.reel_age);
     }
     // Neck, collarbones and toes, which no clip is asked to write.
-    let pose = crate::pose::secondary_over(pose, !input.swimming);
+    let mut pose = crate::pose::secondary_over(pose, !input.swimming);
+    if input.health > 0
+        && input.impact != ImpactRecovery::None
+        && (input.grounded || input.rise < 0.0 && (0.0..1.0).contains(&input.clear))
+    {
+        // Between two planted keys the feet trace arcs. On the way down one
+        // of those arcs can go through the floor before the shoulders land.
+        let skeleton = crate::skeleton::skeleton_for(input.class);
+        let skin = crate::skeleton::solve(&skeleton, &pose);
+        let low = crate::dodge::lowest(&skin, &skeleton, crate::math::Quat::IDENTITY, [0.; 3]);
+        let room = if input.grounded { 0.0 } else { input.clear };
+        pose.channels[1] += (-room - low).max(0.0) / skeleton.scale;
+    }
     // **A hanging body's hands go on the edge last** (`crate::ledge`): the
     // collarbones move the shoulders, and the hands are solved from where
     // they end up.
@@ -761,6 +787,10 @@ fn chosen(input: PoseInput) -> Pose {
         return Clip::Defeat.at(0);
     }
 
+    if let Some(pose) = impact_pose(input) {
+        return pose;
+    }
+
     // **A Dual mage's click not yet a tap or a hold** (2026-10-13): her body
     // is free until it is one or the other, so neither the auto's clip nor
     // the spell's has begun when the other comes out.
@@ -808,6 +838,102 @@ fn chosen(input: PoseInput) -> Pose {
         Action::Dodge { left } => dodge(input, left),
         Action::Free => free(input),
     }
+}
+
+/// The shoulders give on landing, then take weight again when a grounded escape
+/// opens. Place the palms on the floor at each key. The original defeat keys
+/// let the arms go limp through the ground after the body falls.
+fn impact_pose(input: PoseInput) -> Option<Pose> {
+    use std::sync::LazyLock;
+
+    static DOWN: LazyLock<Pose> = LazyLock::new(|| {
+        Clip::Defeat
+            .at(39)
+            .hip_l(-30., 5., 0.)
+            .knee_l(25.)
+            .hip_r(-42., 15., 0.)
+            .knee_r(21.)
+            .ankles(45., 0., 0.)
+            .shoulder_l(42., 36., 55.)
+            .elbow_l(130.)
+            .shoulder_r(8., 58., 73.)
+            .elbow_r(145.)
+            .wrists(-12., 0., 0.)
+    });
+    static BRACED: LazyLock<Pose> = LazyLock::new(|| {
+        Clip::Defeat
+            .at(30)
+            .hip_l(-10., 10., 0.)
+            .knee_l(40.)
+            .hip_r(-14., 25., 0.)
+            .knee_r(40.)
+            .ankles(45., 0., 0.)
+            .shoulder_l(51., 46., 10.)
+            .elbow_l(88.)
+            .shoulder_r(-4., 71., 14.)
+            .elbow_r(116.)
+            .wrists(-12., 0., 0.)
+    });
+    static KNEEL: LazyLock<Pose> = LazyLock::new(|| {
+        Clip::Defeat
+            .at(18)
+            .plant_l([-0.16, 0.08, 0.16])
+            .plant_r([0.17, 0.11, -0.42])
+    });
+
+    // Downed hips rest at floor height regardless of how long the standing
+    // legs are. Apply in reference metres; the skin scales once per build.
+    let on_floor = |mut pose: Pose| {
+        let build = crate::skeleton::build_for(input.class);
+        pose.channels[1] += (1.0 - build.limb) * crate::pose::reference().leg_reach();
+        pose
+    };
+    let elapsed = input.stun_total.saturating_sub(input.action.frames_left());
+    let mix = |a: Pose, b: Pose, t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        same_reading(a, &b).blend(&b, t * t * (3.0 - 2.0 * t))
+    };
+    Some(match input.impact {
+        ImpactRecovery::None => return None,
+        ImpactRecovery::Airborne { can_recover } => {
+            let thrown = Clip::Launched.at(u32::from(elapsed));
+            let body = if can_recover {
+                // Draw one knee and both arms in. The fighter is still falling
+                // until a jump actually rights them on this trajectory.
+                thrown
+                    .spine(14., -3., 10.)
+                    .head(12., -4., 4.)
+                    .hip_l(70., 8., 0.)
+                    .knee_l(100.)
+                    .shoulder_l(28., 20., 0.)
+                    .elbow_l(68.)
+                    .shoulder_r(8., 26., 0.)
+                    .elbow_r(52.)
+            } else {
+                thrown
+            };
+            // Spread the turn toward the floor over the last six ticks of
+            // descent. A ledge far below must leave the body in flight.
+            if input.rise < -0.1 && input.clear >= 0.0 {
+                let remaining = input.clear / -input.rise;
+                mix(body, on_floor(*BRACED), 1.0 - remaining / 0.10)
+            } else {
+                body
+            }
+        }
+        ImpactRecovery::Prone { can_recover: false } => {
+            on_floor(mix(*BRACED, *DOWN, f32::from(elapsed) / 5.0))
+        }
+        ImpactRecovery::Prone { can_recover: true } => on_floor(*BRACED),
+        ImpactRecovery::Rising => {
+            let t = f32::from(elapsed) / f32::from(input.stun_total.saturating_sub(1).max(1));
+            if t < 0.45 {
+                on_floor(mix(*BRACED, *KNEEL, t / 0.45))
+            } else {
+                mix(on_floor(*KNEEL), grounded(input), (t - 0.45) / 0.55)
+            }
+        }
+    })
 }
 
 /// Is this the Dual mage's click held but not yet decided -- the hold of one

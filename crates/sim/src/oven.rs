@@ -2145,6 +2145,12 @@ scalars! {
     HeaveFaultHalf, "Heave", "Width of the immediate break on each side of the fault (m)", Fixed, 0, fx(20,1);
     HeaveShelfDelay, "Heave", "Collapse delay on the overhanging bank (frames/m)", Fixed, 0, fx(4,1);
     HeaveScarpDelay, "Heave", "Collapse delay on the steep bank (frames/m)", Fixed, 0, fx(4,1);
+    ImpactLift, "Hit recovery", "Minimum lift at threshold (% of jump speed)", Percent, 5, 100;
+    ImpactThreshold, "Hit recovery", "Tumble speed at half a second of hitstun (m/s)", Fixed, fx(1,1), fx(40,1);
+    ImpactLock, "Hit recovery", "Earliest righting after a tumble", Frames, 1, 40;
+    ImpactOctave, "Hit recovery", "Extra helpless frames per doubling of force", Frames, 1, 30;
+    ImpactProne, "Hit recovery", "Frames to jump or roll before standing", Frames, 1, 60;
+    ImpactRise, "Hit recovery", "Frames to stand without a recovery input", Frames, 1, 45;
 }
 
 // ---------------------------------------------------------------------------
@@ -3097,15 +3103,6 @@ fn species_baked(id: SpeciesId, index: usize) -> i32 {
     crate::objective::ObjectiveField::ALL
         .get(field)
         .map_or(0, |f| f.neutral())
-}
-
-/// A knob by its key in `tuned.rs`, for the tools that try a value without
-/// committing it (`bredfight --set Name=raw`).
-pub fn scalar_named(name: &str) -> Option<Scalar> {
-    Scalar::IDENTS
-        .iter()
-        .position(|n| *n == name)
-        .map(|i| Scalar::ALL[i])
 }
 
 pub fn scalar(s: Scalar) -> i32 {

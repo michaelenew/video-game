@@ -209,6 +209,9 @@ fn hunt_hash(class: Class, frames: u32, seed: u64) -> u64 {
 /// What the hunts *did* was checked to be the same on the old build and the
 /// new -- both fighters' and the creature's positions, health and actions
 /// and every effect, every frame of every class's 2,400 (exploration 0029).
+// All six changed on 2026-12-31. Each first difference is a Ridgeback
+// impact that now takes a fighter off their feet. See the matched frames
+// in docs/design/feel-log.md under "Heavy hits and the first fall".
 const PINNED: [(Class, u64); 6] = [
     // **Every hunt but the Bulwark's moved 2026-12-23, deliberately**: "wounded
     // animals commit harder" is a bonus on a move that fits, no longer a
@@ -223,8 +226,11 @@ const PINNED: [(Class, u64); 6] = [
     // deliberately: what their damage is worth on a creature
     // (`tuning::creature_worth`, feel-log.md 2026-12-08). The Champion's and
     // the Bulwark's, at a hundred percent, did not.
-    (Class::Champion, 0xfbacfef552cf3608),
-    (Class::Bulwark, 0x0514478fd7c7f116),
+    // All six moved 2027-01-02, deliberately, with no change of behaviour: the
+    // state hash now includes a fighter's `wary` bit (just off a fall, not yet
+    // on their feet), which the review found unhashed (feel-log.md, 2027-01-02).
+    (Class::Champion, 0x162de514414489a0),
+    (Class::Bulwark, 0x1983a37f837c7a88),
     // Hers alone moved 2026-12-15, deliberately: a full tally holds and goes at
     // once, the Plunge staggers, Gallows keeps half the marks, `E` is the
     // Sentence (exploration 0040). Every other class is the number it was.
@@ -235,12 +241,12 @@ const PINNED: [(Class, u64); 6] = [
     // `Effect::home`, which is hashed, so the pictures can draw the throw.
     // Measured again 2026-12-23, hers alone: both of the changes above and the
     // world line's (creatures, water, land) in one build.
-    (Class::ShadowReaver, 0xdf5067349d079048),
+    (Class::ShadowReaver, 0x2e193bc608bed375),
     // The Blood mage's alone again 2026-11-08, deliberately: a held click is
     // the held move and never the tap first (from play). Before that, round three --
     // the head a weight on a chain, the chain on her left hand, the Red
     // claw, the charge-jump (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 0x5a28a346d35f3437),
+    (Class::BloodMage, 0xecd25e9863d38080),
     // The Dual mage moved again 2026-11-04, deliberately: her kit is new --
     // both clicks at once annihilate, the holds are the storm and the lance,
     // middle click is the chain, and nothing she moves with reads a bar
@@ -248,10 +254,10 @@ const PINNED: [(Class, u64); 6] = [
     // And 2026-11-08, from a replay: Q and E are gone on the press, the hop
     // is a push, the annihilation a disengage, and she slips past bodies in
     // her moves (feel-log.md, 2026-11-08).
-    (Class::DualMage, 0x020bd660cd288233),
+    (Class::DualMage, 0xe556ef01fe01097b),
     // Moved 2026-11-08 with no change of hers: `Q` on a creature's back is
     // her weak push, as on the floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 0xa595d7dc8927924f),
+    (Class::Elementalist, 0xdc7d678d39ec868f),
 ];
 
 #[test]

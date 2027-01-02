@@ -11,6 +11,9 @@ abandons a branch edits its row in that commit.
 | Branch | What it holds | State | Next |
 | --- | --- | --- | --- |
 | `codex/impact-recovery` | Knockdown and recovery (its brief is `docs/context/intent/recovery.md` on that branch): a heavy blow launches, the fighter can right themselves in the air or roll and jump from the ground. 13 commits, sim, view and tests. | In work. Starts from `5e53ec3fa`. | Its own review at 60 Hz as the brief lists, a fresh full gate, then independent play of a punish both ways. |
+| `claude/combat-recovery` | Knockdown and recovery carried on: starts from the line with `codex/impact-recovery` merged in. | Opened 2027-01-02 for the [focused week](intent/focus-week.md). | Review, films both ways, gate, offer. |
+| `claude/first-hour-fights` | Hand-tuning of the Underfall crossing fights and the first hunt. | Opened 2027-01-02. Baseline tables first. | Re-table when knockdown reaches the line. |
+| `claude/first-hour-evidence` | Blind-walk baseline of the first hour, the rig's measures, the ten worst moments. | Opened 2027-01-02. | Findings page for the coordinator. |
 | `codex/strike-pose-probe` | One experiment on reusing strike poses within the crowded-home budget. | Kept out of the integrated pass on purpose ([handover](integration-handover.md)). | Decide: fold in or drop. |
 
 ## Dormant: read before building on, never merge whole

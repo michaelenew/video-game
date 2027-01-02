@@ -509,6 +509,18 @@ fn swims_home(
     for f in 0..limit {
         let (px, _, pz) = here(w);
         let (cx, cz) = ((px + 50).div_euclid(100), (pz + 50).div_euclid(100));
+        // The lake's creatures wound and now throw a swimmer (knockdown,
+        // docs/design/stun.md); a body killed mid-swim is put back at the
+        // spawn, off the grid. What is asked here is whether the *water* lets
+        // her home, so she is kept alive and on her feet.
+        {
+            let p = &mut w.players[0];
+            if p.impact_recovery() != sim::state::ImpactRecovery::None {
+                p.impact = sim::state::Fall::default();
+                p.action = sim::state::Action::Free;
+            }
+            p.health = p.health.max(1000);
+        }
         let Some(cell) = g.at(cx, cz) else {
             return Err(format!("left the grid at {:?}", here(w)));
         };

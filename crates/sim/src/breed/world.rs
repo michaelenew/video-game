@@ -1999,7 +1999,35 @@ pub struct Blow {
     /// Which move of its kit.
     pub index: u8,
     pub damage: i32,
+    /// Outward velocity delivered by the moving body, in metres per second.
+    pub shove: Fx,
     pub hit: Hit,
+}
+
+/// A charge brings the full running body. A falling hoof or chest gets its
+/// speed from the distance it drops. Scale the transferred impulse against
+/// a fighter's size. A bite and a thrown barb retain their ordinary shove.
+fn shove_of(k: &Kind, spec: &MoveSpec) -> Fx {
+    use build::MoveKind::*;
+    let (length, height) = k.size;
+    let size = length.div(tuning::body_height().max(Fx::ONE));
+    let fall = || tuning::gravity().abs().mul(height).sqrt();
+    let shove = match spec.kind {
+        Charge | Rush | Plough => {
+            let speed = if spec.kind == Charge && homes::is_first_quarry(&k.actor.genome) {
+                tuning::first_charge_speed()
+            } else {
+                spec.reach
+                    .mul(Fx::from_int(crate::TICK_HZ as i32))
+                    .div(Fx::from_int(spec.active.max(1)))
+            };
+            speed.mul(size)
+        }
+        Stomp => fall().mul(size.sqrt()),
+        RearSlam | BellyFlop | SacSlam | Drop | BreachDive => fall().mul(size),
+        _ => Fx::ZERO,
+    };
+    shove.max(tuning::bred_knock())
 }
 
 /// Its fighters and what it has to eat, as it senses them: at most eight
@@ -2175,6 +2203,7 @@ impl Pool {
                         kind: l.kind,
                         index: 0,
                         damage,
+                        shove: tuning::bred_knock(),
                         hit,
                     },
                 );
@@ -2361,6 +2390,7 @@ impl Pool {
                             kind: l.kind,
                             index: l.index,
                             damage: stone::damage_of(&k.actor, &spec),
+                            shove: shove_of(k, &spec),
                             hit,
                         })
                     }

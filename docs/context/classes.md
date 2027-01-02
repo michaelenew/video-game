@@ -24,6 +24,8 @@ it (below). A seventh, the **Recruit**, is the class a first-hour player starts 
 
 ## Rules of combat (the specification)
 
+- [Heavy hits, punish windows and recovery](intent/recovery.md) cover hunts and duels.
+
 - Kernel (no cooldowns, 30-frame repeat lockout, time to kill): BUILT;
   [combat-kernel.md](../design/combat-kernel.md). Input grammar: [controls.md](../design/controls.md).
   Kit format: [ability-spec.md](../design/ability-spec.md).

@@ -1,11 +1,10 @@
 # Integration handover · 2026-12-31
 
 Return to [outcomes](streams.md) and [coordination](coordinating.md).
-[PR 268](https://github.com/michaelenew/video-game/pull/268) collects the work
-on `codex/experience`. The simulation baseline includes `efcbdb30f`.
-The branch contains main through `8006e3d32`. Fetch both before resuming.
-**Main promotion and final creative review remain open.** The priority is
-[fights worth replaying](intent/fight-feel.md).
+The owner requested integration before work on [recovery](intent/recovery.md).
+Main advanced to `5e53ec3fa` from the [combined branch](https://github.com/michaelenew/video-game/pull/268).
+The separate strike-pose experiment stays out. Browser play and creative
+review remain open. Preserve the [fight standard](intent/fight-feel.md).
 
 ## Combat review
 
@@ -15,7 +14,7 @@ format, context, single-build and browser type checks. This includes
 both fixes below. It took 1,990 s to build and 4,306 s to run the
 required tests. See [development costs](../world/budgets/build.md).
 Subsequent [test and runner revisions](../world/budgets/build.md) through
-`4ee34fc4f` passed focused review. Rerun the full gate for promotion.
+`4ee34fc4f` passed focused review. Use a fresh full gate for the next merge.
 Browser play and creative review remain open. The integrated game includes
 [den measurements](places/underfall-exchange.md), [target motion](first-hour/courses.md)
 and [the spitter's voice](look-and-sound/hunt-listening.md#hearing-the-den-spitter).
@@ -214,5 +213,5 @@ It routed around six impassable steps onto stones. This covers return
 paths. Individual stone edges can still block a direct climb.
 
 Push each coherent fix and merge it into the working branch after review.
-Update this record as evidence changes. Keep PR 268 open until a clean
-combined revision meets engineering and creative review.
+Update this record as evidence changes. Check each new combined revision
+against the engineering and creative standards above.

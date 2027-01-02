@@ -17,3 +17,5 @@ hunt = { path = "../hunt" }
 regions = { path = "../regions" }
 sound = { path = "../sound" }
 eye = { path = "../eye" }
+# The HUD's own numbers and bars, for `--sight screen`. Engine-free.
+view = { path = "../view" }

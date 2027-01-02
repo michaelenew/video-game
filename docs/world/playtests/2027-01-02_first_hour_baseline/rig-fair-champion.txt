@@ -1,0 +1,5 @@
+course | source | failures | named cause and fix | fix not worked out | one-press fix found | redo s mean / median / worst | longest wait to next attempt s | narrowest window, frames (failures with one; of one frame)
+crossing | good skill run | 0 | none to name | 0 | 0 | none | none | no window
+crossing | good run, jump -8 frames | 4 | 4 of 4 (100%) | 0 | 1 | 2.7 / 1.2 / 8.1 | 0.0 | 3 (1; 0)
+crossing | good run, jump +20 frames | 1 | 1 of 1 (100%) | 0 | 0 | 10.7 / 10.7 / 10.7 | 0.0 | no window
+crossing | beginner skill run | 362 | 4 of 362 (1%) | 358 | 0 | 0.7 / 0.6 / 11.4 | 0.0 | no window

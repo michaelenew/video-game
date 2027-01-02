@@ -215,6 +215,7 @@ impl Camera {
                 clear: player.clear.to_f32_for_render(),
                 over: player.over,
                 carried: player.carry_yaw.to_f32_for_render(),
+                floored: false,
                 arena: ground,
             },
         );

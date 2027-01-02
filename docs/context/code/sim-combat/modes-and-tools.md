@@ -41,7 +41,7 @@ Back to [sim-combat](../sim-combat.md). Paths under `crates/sim/src/`. All BUILT
 | Name | What it prints |
 | --- | --- |
 | `frametable` | Every move's frame data, on-block and on-hit advantage, aim kind |
-| `bake_tuning` | Writes `tuned.rs` and each species' `tuned.rs`; `-- --set id=value` to set first |
+| `bake_tuning` | Lists all tuning files and rewrites only changed bytes so an unchanged bake preserves the sim build; `-- --set id=value` to set first |
 | `beastcheck` | What a creature measures against jumps; `-- --species <name>` |
 | `critcheck` | Where each move touches a small body at 1-5 m; `-- --species gnats --kind queen` |
 | `envelope` (release) | What each class can do with its feet; `-- jump gaps flat search`, `--class Name` |

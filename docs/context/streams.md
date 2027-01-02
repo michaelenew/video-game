@@ -2,8 +2,12 @@
 
 **This week · from 2027-01-02** — [one question for every stream](intent/focus-week.md): is the first hour challenging, clear and compelling? Knockdown, two hand-tuned fights, one advancement moment, and evidence. It also lists what waits.
 
+**Combat lead, 2027-01-02 (coordinator's order):** 1. the fighter fall finished (repeat-launch rule, light pokes, hunt numbers, films, gate, offer); 2. then the Underfall's small bred kinds (4, 7, 17, 22, 23) thrown and floored by the same rule, in existing `Live` fields (act 4), size deciding, the large quarry exempt, agreed with the Fights lead first; 3. critters only if time allows. Branch `claude/combat-recovery`.
+
+**Evidence lead · 2027-01-02** — [first-hour evidence without human testers](first-hour/evidence.md): audited blind walks, the rig's measures, a count of on-screen text, the ten worst moments. Done on `claude/first-hour-evidence`: baseline, tastes, measures, text count, ten worst moments.
+
 **Integration handover · 2026-12-31** — [First hour, combat, opening and release checks](integration-handover.md).
-The integrated pass reached `main` at `5e53ec3fa` through [PR 268](https://github.com/michaelenew/video-game/pull/268). Knockdown and recovery continue from there ([branches](branches.md)). The [combat review](integration-handover.md#combat-review) records five verified job routes, the new practice response and the den warning. Check both cues with fresh players.
+The integrated pass reached `main` at `5e53ec3fa` through [PR 268](https://github.com/michaelenew/video-game/pull/268). Knockdown and recovery ([brief](intent/recovery.md)) continue from there on `claude/combat-recovery`, merged whole from `codex/impact-recovery` ([branches](branches.md)). The [combat review](integration-handover.md#combat-review) records five verified job routes, the new practice response and the den warning. Check both cues with fresh players.
 
 The full gate passed at `dc4b7c0fc`. Subsequent [development checks](../world/budgets/build.md) narrow local builds, checkpoint eligible passes and reuse repeated test setup. All 76 tests in the five focused programs passed. The full merge gate still covers release examples and every test.
 

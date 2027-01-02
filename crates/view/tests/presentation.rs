@@ -364,6 +364,7 @@ fn ground_that_turns_under_the_fighter_turns_the_camera_with_them() {
         pitch,
         view::Surroundings {
             carried: quarter,
+            floored: false,
             ..Default::default()
         },
     );
@@ -787,7 +788,9 @@ fn input_at(action: Action, stride: f32, frame: u32) -> PoseInput {
         since_landed: frame as u16,
         parried: 0,
         stun_total: 0,
+        impact: sim::state::ImpactRecovery::None,
         rise: 0.0,
+        clear: 0.0,
         turn_rate: 0.0,
         aim_pitch: 0.0,
         health: 1000,
@@ -799,6 +802,50 @@ fn input_at(action: Action, stride: f32, frame: u32) -> PoseInput {
         ledge: None,
         wall: None,
         bind_pose: false,
+    }
+}
+
+#[test]
+fn a_thrown_fighter_braces_then_pushes_off_the_floor() {
+    use sim::state::ImpactRecovery::{Airborne, Prone, Rising};
+    for class in std::iter::once(sim::Class::Recruit).chain(sim::class::ALL_CLASSES) {
+        let mut input = input_at(Action::HitStun { left: 18 }, 0., 60);
+        input.class = class;
+        input.grounded = false;
+        input.stun_total = 24;
+        input.impact = Airborne { can_recover: false };
+        let thrown = joint_at(input, Joint::ShinL);
+        input.impact = Airborne { can_recover: true };
+        assert!(
+            joint_at(input, Joint::ShinL)[1] > thrown[1] + 0.12,
+            "{class:?} should gather one knee"
+        );
+
+        input.rise = -3.;
+        input.clear = 0.16;
+        let sk = view::skeleton::skeleton_for(class);
+        let skin = view::skeleton::solve(&sk, &pose_for(input));
+        let low = view::dodge::lowest(&skin, &sk, view::math::Quat::IDENTITY, [0.; 3]);
+        assert!(input.clear + low > -0.001, "{class:?} clips the landing");
+
+        input.grounded = true;
+        input.impact = Prone { can_recover: false };
+        let down = joint_at(input, Joint::Head)[1];
+        assert!(down < 0.28, "{class:?} down at {down}");
+        for joint in [Joint::HandL, Joint::HandR, Joint::ShinL, Joint::ShinR] {
+            let y = joint_at(input, joint)[1];
+            assert!((0.0..0.16).contains(&y), "{class:?} {joint:?} at {y}");
+        }
+        input.impact = Prone { can_recover: true };
+        let braced = joint_at(input, Joint::Head)[1];
+        assert!(braced > down + 0.14 && braced < 0.55);
+        input.impact = Rising;
+        input.action = Action::HitStun { left: 12 };
+        let kneeling = joint_at(input, Joint::Head)[1];
+        input.action = Action::HitStun { left: 1 };
+        let upright = joint_at(input, Joint::Head)[1];
+        assert!(kneeling > braced + 0.30 && upright > kneeling + 0.25);
+        assert!(upright > 1.35);
     }
 }
 
@@ -1113,6 +1160,7 @@ fn the_camera_never_ends_up_inside_the_creature() {
                 clear: 0.0,
                 over: Default::default(),
                 carried: 0.0,
+                floored: false,
                 arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
             },
         );
@@ -1131,6 +1179,7 @@ fn the_camera_never_ends_up_inside_the_creature() {
                 clear: 0.0,
                 over: Default::default(),
                 carried: 0.0,
+                floored: false,
                 arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
             },
         );
@@ -1172,6 +1221,7 @@ fn riding_does_not_jam_the_camera_against_your_own_back() {
             clear: 0.0,
             over: Default::default(),
             carried: 0.0,
+            floored: false,
             arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
         },
     );
@@ -1188,6 +1238,7 @@ fn riding_does_not_jam_the_camera_against_your_own_back() {
                 clear: 0.0,
                 over: Default::default(),
                 carried: 0.0,
+                floored: false,
                 arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
             },
         );

@@ -57,3 +57,4 @@ Then the kit, creature or place page for the work in hand.
 - When a document and the code disagree, one is wrong and both get fixed (CLAUDE.md).
 - A new document gets a line on one of the catalogue pages in the same commit.
 - **Design notes after Wyatt Cheng (candlesan)**: REFERENCE, given by the owner 2026-12-28. Difficulty as a feeling, the harpoon's stack of eight to ten effects, responsiveness over anticipation, boss lessons, playtests. [`design/references/cheng-design-notes.md`](../design/references/cheng-design-notes.md)
+- **Advancement moments in other games**: REFERENCE, gathered 2027-01-02 for the Recruit's class choice. Job changes, item gets and boss rewards, their common parts and a checklist; most sources seen only as search summaries, no player quote verified. [`design/references/advancement-moments.md`](../design/references/advancement-moments.md)

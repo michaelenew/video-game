@@ -1,5 +1,9 @@
 //! Play the scripted hunter against the quarry's tail, and say how it goes.
 //!
+//! **This is the opening's tail, not the first hunt's animal** (bred kind 65, Harrowgate): for that
+//! use `bredfight --kind 65`. The two were mistaken on 2027-01-02; the tail's tables are identical
+//! with knockdown on or off (docs/context/creatures/first-hunt-knockdown.md).
+//!
 //!     cargo run --release -p hunt --bin quarryfight
 //!     cargo run --release -p hunt --bin quarryfight -- --class champion --fights 4
 //!     cargo run --release -p hunt --bin quarryfight -- --ambush --fights 1
@@ -78,7 +82,7 @@ fn main() {
         eprintln!("The ambush has its own ground and formation. Omit --line and --swapped.");
         std::process::exit(2);
     }
-    let players: [(&str, How); 4] = [
+    let players: [(&str, How); 5] = [
         (
             "beginner",
             How {
@@ -93,6 +97,16 @@ fn main() {
             "normal",
             How {
                 by: Some(Level::Normal.skill()),
+                heedless: false,
+                line,
+                swapped,
+                ambush,
+            },
+        ),
+        (
+            "expert",
+            How {
+                by: Some(Level::Expert.skill()),
                 heedless: false,
                 line,
                 swapped,
@@ -125,9 +139,9 @@ fn main() {
         return;
     }
     println!(
-        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | hurt by: burst, slam body, shake, sweep, thrown earth and trees |"
+        "| class | player | won | lost | unfinished | s (all fights) | taken | dealt | plates off | cracked, still on | swings | hits | dodges / jumps | downed | down s | hurt by: burst, slam body, shake, sweep, thrown earth and trees |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for class in sim::class::MOVERS {
         if only
             .as_ref()
@@ -149,7 +163,7 @@ fn main() {
             let total: i32 = all.iter().map(|f| f.taken).sum();
             let share = |i: usize| 100 * all.iter().map(|f| f.from[i]).sum::<i32>() / total.max(1);
             println!(
-                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {}%, {}%, {}%, {}%, {}% |",
+                "| {} | {name} | {won} | {lost} | {} | {:.0} | {:.0} | {:.0} | {:.1} | {:.1} | {:.0} | {:.0} | {:.0} / {:.0} | {:.2} | {:.1} | {}%, {}%, {}%, {}%, {}% |",
                 class.name(),
                 all.len() - won - lost,
                 mean(|f| f.frames as f32 / 60.0),
@@ -161,6 +175,8 @@ fn main() {
                 mean(|f| f.landed as f32),
                 mean(|f| f.dodges as f32),
                 mean(|f| f.jumps as f32),
+                mean(|f| f.downed as f32),
+                mean(|f| f.down_frames as f32 / 60.0),
                 share(0),
                 share(1),
                 share(2),

@@ -1,0 +1,57 @@
+REPORT
+
+Note on the command count: the session time passed 10:00 (t=37814, 10:30). I sent roughly 150 commands by my own count, but I did not keep a tally.
+
+1. What I did, in order
+   frame 0: `start underfall novice`. An earlier `start underfall recruit` was refused because the slot only plays `novice`. The game said a hurt woman, Maren, lay beside me and a wagon was 17 m to my right. A brackenmaw (m0) was prowling 90 m off.
+   frame 10-279: `take` said "nothing within reach". I found the wreck with `step`, then `go -34 34`.
+   frame 313-323: I walked to the wheelwright's maul (26 blows) and took it. I then took the boiled jerkin (350 damage, no dodge cost).
+   frame 446: I took the mail coat (600 damage, but the dodge is not ready for 90 frames afterwards). This set the jerkin down. I never found the 2 salves. `obs` never listed them, and I did not search the wagon's far side thoroughly, so I went on with 0/2.
+   frame 2936-6536: `go waterfall` in three legs. The creatures near me did not attack. Maren's voice at 313 said the stones beside the waterfall are the only way out.
+   frame 6935-12192: the climb. `climb` stopped each time the steps ran out, with a reason. I waited on rising glowing slabs (frames 6959, 7749, 11088). I hopped to new stones three times (frames 7749, 10810, 11088). At frame 9136-9211 I walked off a big slab by mistake, and `hop` later said I was airborne at y104. A blue streak lifted me and put me back on a slab.
+   frame 12492: top of the fall. I met Champion, Shadow Reaver, Elementalist, Blood mage, Dual mage and a Relief captain. They only stand and talk.
+   frame 12741-13178: first fight, a crawler (59 hp) with the maul. I used `do dodge b` during its inflate windup and killed it.
+   frame 15578-20132: I walked to the mountain, about 290 m. `climb mountain` reported no steps. I waited 6 s (watch) and nothing came at me.
+   frame 16682-17844: fought the six-legged b25, which ran away. I dodged a crawler's rush, then killed crawler b7 (109 hp) while dodging bellyflops. I was hit for -103 on frame 17679 after dodging too early.
+   frame 18129-19419: killed the four-legged b14 (192 hp). It used spew, swallow and inflate, and I took a few hits of about -26. The maul cracked at frame 19179 and reached 1 blow left.
+   frame 20132-20384: fought six-legged b26 (144 hp). It hurled a slab and hit me for -37 even though I was not on the amber mark. The maul head flew off at frame 20240. Fists did 5 damage per hit (frame 20353). I dodged a tailsweep and left.
+   frame 22116-22692: back at the group at the top. `take` and `use` did nothing there (no salve).
+   frame 23292-37814: walked across the plateau to the cliff edge (37 m drop, frame 23990) and to the "great trunk". I climbed it to y224 (frame 28692). Then I crossed the plateau by `go` and `raw w`, and jumped over a ledge (hop 5, frame 32008). Last position @483.8,348.3, y227.8, hp 716/1000.
+
+2. The moments
+   Arrival: (frame 0) I expected a quiet tutorial. I got a wreck, a hurt NPC, and a brackenmaw in view 90 m away. I had no weapon and could not see the loot.
+   First sight: (frame 0) a huge cavern with a waterfall far ahead, and lakestilt herds far off.
+   First fight: (frame 13107-13178) a crawler that inflated. It took 3 maul hits, and I killed it without taking damage.
+   First death: did not die. My lowest hp was 716/1000.
+
+3. Where I was lost, bored or stuck
+   - frame 0-323: `take` kept failing. Loot lines appeared only when I was near them. The hint says "within 3 m", but I did not know where the loot was until I walked there.
+   - The salves never showed up. I did not find them and did not know whether they were part of the scenario.
+   - frame 6935-11488: the climb was confusing. `climb` stops at each gap with a long reason, and I did not know which slab was next. `climb` also carried me back to an earlier slab (frames 9112 and 10913). I used 3-4 tries of `hop` and looking.
+   - frame 9136: I walked off a slab while trying to reach a crystal, and I could not tell I was falling.
+   - frame 22692-23292: I tried `raw w 600` and moved almost 13 m. Something invisible blocked me, and I only worked that out when `go course` (frame 23990) got me moving.
+   - frame 34432: `raw w 900` again moved about 10 m. I used `go <x> <z>` to get out.
+   - After frame 20240 I was bare-handed with nothing to take. I wandered for about 7 minutes of game time with no goal.
+
+3b. Where I was when I stopped, and why
+   frame 37814: walking across a high plateau at y227.8, hp 716/1000. The reason was that the minimum play time had been reached. The game did not end. I had no weapon and no salves, and I could not see another goal.
+   What I still wanted: to climb the mountain (120 m higher), get a weapon back, find the salves, and see what the Brackenmaw fight was about. What stopped me: I had no weapon and no route. `climb mountain` said there were no steps.
+
+4. I wish I could ...
+   - see the loot and the next stone before I walk there. I was looking for the wagon and the next slab.
+   - have `climb` tell me which stone to hop to next. I was stuck at frame 7625 and frame 10913.
+   - swap or repair a weapon. The maul is about 26 blows, and a 192 hp foe uses nearly all of it.
+   - know how many blows I would need. I could not tell whether I could finish b14 at 16 per blow.
+   - take loot off the bodies. Each kill showed "something bright steel-grey" (I could not find out what it was) and nothing to `take`.
+   - know what the hurl marks on the floor mean. I took -37 (frame 20177) while standing outside the marked spot.
+
+5. It would be cool if ...
+   - a losing fight told me why. The HITSTUN and "armour turns N" events helped. The windup timing was learnable from the frame counts.
+   - there were a second weapon near the top of the fall, so the durability felt like a trade-off.
+   - the waiting slabs showed a timer.
+
+6. Would I go on?
+   Yes, for the dodge timing. Swing during the windup and dodge sideways at about 25 frames left, and the hits stopped (frames 18752, 19031, 19322). It did not pay off against a new creature each time. I would stop wandering once the weapon ran out, because the plateau felt empty.
+
+7. Answers at pauses
+   The game asked no questions at any pause.

@@ -1,0 +1,61 @@
+REPORT
+
+1. What I did, in order
+   frame 0: ran `start underfall novice`. I woke among wagon boards as a Recruit. Maren lay hurt nearby. A waterfall was far ahead. A brackenmaw (big predator) was 90 m away.
+   frame 120-174: walked to the wagon. `take` worked only within 3 m of an item. I took the boiled jerkin and the wheelwright's maul. I left the spear and mail coat.
+   frame 174-6174: `go waterfall` in 40 s and 60 s chunks. I passed lakestilt herds and saw the brackenmaw lunge at a lakestilt (f1992) and kill a young one (f2063). Crawlers and swarms came into view along the way.
+   frame 7458-8505: arrived at the foot of the waterfall. `climb` took me up stone steps. One slab carried me up by itself (y8 to y46, f7812-8112).
+   frame 8529-10138: `climb` stopped at gaps ("steps end here"). I crossed them with `hop run 3m hold 0.6s`. Hops 1-4 landed.
+   frame 8751-9351: another self-rising slab took me from y51 to y102.
+   frame 11505-12492: reached y159, past the waterfall top (y135). The steps seemed to end. Hops 5 and 6 "missed" because the bot aimed at a far point 30 m above me. I was put back on the same slab twice.
+   frame 13992: waited 1500 frames for another lift. Nothing happened.
+   frame 14314-14969: hops and raw w+jump kept returning me to the same slab (-21.5,550.4). I also fell off the edge once and was put back.
+   frame 15194-16094: walked forward (look 95) onto a third rising slab. It rose to y190 and I came out on the open plateau. I saw the sky for the first time, plus three named figures (Shadow Reaver, Elementalist, Relief captain).
+   frame 16362: walked to the Relief captain, who spoke. Champion, Blood mage and Dual mage stood nearby.
+   frame 16773-16910: first fight, with a 1.9 m crawler (59 hp). I hit it three times and killed it with an 11-damage final blow.
+   frame 19107: `go mountain`. The bot took me about 300 m across the plateau. `climb mountain` said "no ground within 9 m that a jump lands on".
+   frame 20866-21975: fought a 9 m four-legged creature, b14 (192 hp). It spewed at me and I dodged. Then about 12 trades with the maul: I did 16 per hit and took 39 per hit. I killed it at hp 751.
+   frame 22133-22774: a six-legged b26 (144 hp) wound up a slab hurl at a floor mark. I sidestepped, then killed it in about 9 swings. The maul cracked ("about 5 more blows") and ended with 1 blow left.
+   frame 22794-33063: walked across the plateau with `go` to (150,330), (100,300), (220,200) and (450,0). I saw herds, a two-legged 6 m creature, red pillars and floating rocks.
+   frame 33063-36663: `go mountain` again. Ended at (12.5,271) with the mountain 480 m away.
+   frame 36693: `use` gave the error "no salve". Crouch worked. `gear` showed the maul with about 1 blow left.
+
+2. The moments
+   Arrival: (frame 0) I expected a quiet tutorial. I got a wagon, a hurt NPC telling me to arm myself, and a huge waterfall far off. The brackenmaw was already in sight at 90 m.
+   First sight: (frame 0) the waterfall and a pillar in a big grey cavern. At frame 16094 the open sky and the group of named figures, after the dark climb.
+   First fight: (frame 16773) I expected a small crawler to be easy. It inflated and hit me for 15 (my armour turned 4 of 19), and I killed it in 3 to 4 hits. Later fights at frames 21014-21975 and 22133-22774 were longer and more dangerous.
+   First death: did not die. My lowest hp was 751/1000 (frame 21915).
+
+3. Where I was lost, bored or stuck
+   - Frames 11505-15194 (about 1 minute of game time and about 20 commands) on the last stone before the top.
+     - `climb` said "no higher step to take".
+     - Hops 5 and 6 missed, and the bot aimed at a far point 30 m above me.
+     - The game kept putting me back on the same slab.
+     - I waited 1500 frames, and nothing came.
+     - The way on turned out to be a stone I reached by walking forward over a gap to a new rising slab (frame 15194). I found it by trial and error.
+   - Frames 7812 and 9351: I did not know the rising slab was a lift until the event text said "the ground under you is rising".
+   - Frames 19107-36663: the plateau was very large and empty. I walked long `go` legs with nothing new except distant creatures. I never reached the mountain.
+   - Frame 19107: `climb mountain` failed because the wall has no steps.
+
+3b. Where I was when I stopped, and why
+   frame 36693: standing on the plateau at (12.5,271), 480 m from the mountain, hp 751/1000, maul nearly broken. This was "something else": I had passed the 10 minutes (36000 frames) and 100 commands the task asked for, and I decided to stop.
+   What I still wanted to do: reach and climb the red mountain, go back for the spear and mail coat at the wagon, and find the edge of the plateau. Nothing in the game stopped me. I only stopped because the time and command minimum was met.
+
+4. I wish I could ...
+   - Tell which stone is the way on. At frame 12362 I could not tell whether the slab with the crystal was an end or just not yet lifted.
+   - Aim hops at a specific slab myself. At frames 12362 and 12492 the hop's aim point was 30 m above me and it said "short by 40 m".
+   - See my weapon's remaining blows and armour health without calling `gear`. Mid-fight the maul had 10 blows and went to 1 quickly.
+   - Get two weapons. The spear was 40 m behind me at the wagon.
+   - Dodge in a direction that really avoids the melee hit. The crawler and b14 each hit me right after my `dodge b`.
+
+5. It would be cool if ...
+   - The lift slabs had a visible or audible cue before they start to rise.
+   - The named figures on the plateau could be talked to more. Only the Relief captain spoke, at frames 16362 and after.
+   - The maul's cracked state showed visually.
+   - The plateau had a marker toward the mountain or the next place to go.
+
+6. Would I go on?
+   Yes, for the climb up the falls: the hops, the slabs that lift, and the moment the cavern opened to sky were the best parts. The fights were also good, because the windup warnings (spew, hurl with a floor mark, tailsweep) told me what to dodge. I would be less eager about the long empty plateau walks. I would go on if there were a reason to reach the mountain.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

@@ -53,7 +53,7 @@ fields!(Player {
         plunged plunged_for hasted thrown_at bound mechanic_held right_held shadow_queued
         held_by space_held space_ago leap_used blinked kit bleeding bled_by hauled_in slam
         slam_fall thrown taken stride air_frames since_landed parried spent_clicks
-        crouched_for stun_total frozen frozen_bits aloft clear over mount local carry_yaw
+        crouched_for stun_total impact frozen frozen_bits aloft clear over mount local carry_yaw
         grip_vel grip_settle ride_clip beam_reach stoop charging_stone f_held r_held
         side_b_held earth_held tier vessel vessel_tier vessel_ready paid grey_rest fuel owed
         on_blood heart_meter swim string curse curse_clock breaking walk_log repeat_lock

@@ -61,3 +61,36 @@ fn camp_rehearsal_replays_the_same_arrival_as_the_native_game() {
         assert_eq!(s.world().bred.first_hunt, FirstHunt::HarrowLaid);
     }
 }
+
+#[test]
+fn harrowgate_hunt_stands_by_the_hunter_and_changes_nothing_else() {
+    let mut camp = Session::new();
+    camp.run("start harrowgate champion");
+    let mut s = Session::new();
+    let text = s.run("start harrowgate_hunt champion");
+    assert!(!text.contains("error"), "{text}");
+    let (a, b) = (camp.world(), s.world());
+    assert_eq!(a.bred.first_hunt, b.bred.first_hunt);
+    assert_eq!(a.harrow_witness(), b.harrow_witness());
+    assert_eq!(a.harrow_plate(), b.harrow_plate());
+    assert_eq!(format!("{:?}", a.bred), format!("{:?}", b.bred));
+    let me = b.players[0].pos;
+    assert!(b.harrow_witness().sub(me).flat_len() < sim::Fx::from_int(3));
+    assert!(b.players[0].facing.x < sim::Fx::ZERO);
+    assert!(s.world().morphs[0].has);
+    s.run("step 70");
+    let heard = s.run("obs");
+    assert!(heard.contains("Over the rise"), "{heard}");
+    let hunt = s.world().bred.first_hunt;
+    assert_eq!(hunt, FirstHunt::HarrowLaid);
+}
+
+#[test]
+fn harrowgate_hunt_is_not_in_help_and_take_is_as_in_camp() {
+    let mut s = Session::new();
+    s.run("start harrowgate_hunt champion");
+    s.run("step 70");
+    // The hunter speaks by being near; `take` is for the plate and the notch.
+    assert!(s.run("take").contains("nothing_near"));
+    assert!(!s.run("help").contains("harrowgate_hunt"));
+}

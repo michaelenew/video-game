@@ -299,7 +299,28 @@ pub struct CameraRig {
     /// How far a plate of broken ground under the eye has lifted it, followed
     /// at [`PERCH_UP`] and [`PERCH_DOWN`].
     perch: f32,
+    /// How far the arm has opened out for a fighter floored by a blow, 0 to 1:
+    /// see [`FLOORED_BACK`].
+    floored: f32,
 }
+
+/// **A floored fighter is kept in the picture.** Thrown by a charge, the
+/// body goes back toward the camera and lies under the animal that threw
+/// it; with the arm at its usual length the head of the animal fills the
+/// frame and the fighter is under the bottom edge of it (the blind review of
+/// the first hunt's charge, 2026-12-31). While the fall is on
+/// (`Surroundings::floored`), the arm opens by this share of its length and
+/// the eye rises by [`FLOORED_UP`] metres: further back the body climbs
+/// toward the reticle, and the animal stays in the frame behind it. The
+/// direction is untouched -- the crosshair stays at the middle -- and the
+/// share is eased in at [`FLOORED_IN`] and out at [`FLOORED_OUT`] per tick,
+/// so neither edge of a fall is a jump. The way back is quick (about five ticks):
+/// the drawn eye is off the aimed-from one only for those few frames after
+/// the fighter is free, and then by a fraction of the lift.
+const FLOORED_BACK: f32 = 0.6;
+const FLOORED_UP: f32 = 1.0;
+const FLOORED_IN: f32 = 0.2;
+const FLOORED_OUT: f32 = 0.4;
 
 /// How fast the arm comes in for steep land behind, and goes out again, per tick:
 /// half the way in a tenth of a second.
@@ -362,7 +383,13 @@ impl CameraRig {
             clear: 1.0,
             steep: (1.0, 0.0),
             perch: 0.0,
+            floored: 0.0,
         }
+    }
+
+    /// How far the arm is opened out for a floored fighter, 0 to 1 (a measure).
+    pub fn floored_fraction(&self) -> f32 {
+        self.floored
     }
 
     /// Advance the rig and return where to put the camera.
@@ -591,6 +618,25 @@ impl CameraRig {
                     .filter(|b| !lets_the_arm_through(b, self.focus) && !inside_it(b));
             }
         }
+        // Open out for a fighter who is down (see `FLOORED_BACK`), before the
+        // march, so a wall behind still takes the arm in.
+        let down = if around.floored { 1.0 } else { 0.0 };
+        self.floored += if fresh {
+            down - self.floored
+        } else {
+            (down - self.floored)
+                * smoothing_for(
+                    if down > self.floored {
+                        FLOORED_IN
+                    } else {
+                        FLOORED_OUT
+                    },
+                    dt,
+                )
+        };
+        offset[0] *= 1.0 + FLOORED_BACK * self.floored * (1.0 - sky);
+        offset[2] *= 1.0 + FLOORED_BACK * self.floored * (1.0 - sky);
+        offset[1] += FLOORED_UP * self.floored * (1.0 - sky);
         let want = lerp(
             unobstructed_fraction(self.focus, offset, &blockers, &around.arena, feet),
             1.0,
@@ -965,6 +1011,10 @@ pub struct Surroundings<'a> {
     /// simulation's -- and a caller handed one number has no way to be told it
     /// forgot half of it. Zero is the default, which is the arena floor.
     pub carried: f32,
+    /// The fighter is in a knockdown (`Player::impact_recovery` is not
+    /// `None`): the arm opens out to keep the body in the frame
+    /// ([`FLOORED_BACK`]). Off is the default.
+    pub floored: bool,
     /// Where the fight is, as it stands: `World::terrain()`. Its solids are
     /// what the arm is pulled in from -- walls, a tower, a cave's vault
     /// overhead, and in the valley every place around this one. The default
@@ -981,6 +1031,7 @@ impl Default for Surroundings<'_> {
             clear: 0.0,
             over: Default::default(),
             carried: 0.0,
+            floored: false,
             arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
         }
     }
