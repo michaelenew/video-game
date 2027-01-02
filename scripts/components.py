@@ -6,6 +6,7 @@
     python3 scripts/components.py gen              # rewrite docs/context/components/README.md
     python3 scripts/components.py check            # the catalogue's hard rules (check-context.py runs this)
     python3 scripts/components.py uncovered [crate...]   # top-level modules no entry covers yet
+    python3 scripts/components.py links            # soft audit: needs / used-by links the code never shows
 
 One entry per component, a markdown block in docs/context/components/<kind>.md:
 
@@ -277,6 +278,72 @@ def cmd_why(i):
     return 0
 
 
+def rs_files(e):
+    """The .rs files an entry's `lives` names (a directory: every .rs under it)."""
+    found = []
+    for p in pointers(e.get("lives", ""))[0]:
+        full = os.path.join(ROOT, p)
+        if p.endswith(".rs") and os.path.isfile(full):
+            found.append(p)
+        elif os.path.isdir(full):
+            for d, _, fs in os.walk(full):
+                found += [os.path.relpath(os.path.join(d, f), ROOT) for f in fs if f.endswith(".rs")]
+    return sorted(set(found))
+
+
+def mod_names(e):
+    """Names another file would use to reach this entry's code: `crate`-relative stems and dir names."""
+    names = set()
+    for p in pointers(e.get("lives", ""))[0]:
+        parts = p.split("/")
+        if len(parts) >= 4 and parts[0] == "crates" and parts[2] == "src":
+            names.add((parts[1], norm(parts[3])))
+    return names
+
+
+def cmd_links():
+    """Soft audit: a `needs` A->B (or `used by` B<-A) whose code never mentions the other's module.
+
+    Only entries with .rs files in `lives` are judged; a link between entries with no code on one side is skipped.
+    A link reported here is *suspect* (conceptual, inferred, reversed), not certainly wrong."""
+    entries, _ = parse()
+    text = {}
+
+    def body(path):
+        if path not in text:
+            try:
+                text[path] = open(os.path.join(ROOT, path), encoding="utf-8").read()
+            except OSError:
+                text[path] = ""
+        return text[path]
+
+    def mentions(src, dst):
+        files, names = rs_files(src), mod_names(dst)
+        if not files or not names:
+            return None
+        for f in files:
+            t = body(f)
+            for crate, stem in names:
+                if re.search(rf"\b(?:{crate}|crate|super|self)::{re.escape(stem)}\b|\buse\s+(?:{crate}::)?{re.escape(stem)}\b|\b{re.escape(stem)}::", t):
+                    return True
+        return False
+
+    suspect = []
+    for a in entries.values():
+        for b_id in ids(a.get("needs", "")) + ids(a.get("uses", "")):
+            b = entries.get(b_id)
+            if b is not None and mentions(a, b) is False:
+                suspect.append((a["id"], "needs", b_id))
+        for u_id in ids(a.get("used by", "")):
+            u = entries.get(u_id)
+            if u is not None and mentions(u, a) is False:
+                suspect.append((a["id"], "used by", u_id))
+    for a, how, b in sorted(set(suspect)):
+        print(f"{a} {how} {b}")
+    print(f"components: {len(set(suspect))} suspect links (code never mentions the other's module); `find`/`why` to read them")
+    return 0
+
+
 def main(argv):
     if argv and argv[0] == "uncovered":
         entries, _ = parse()
@@ -284,6 +351,8 @@ def main(argv):
             if not argv[1:] or any(m.startswith(f"crates/{c}/") for c in argv[1:]):
                 print(m)
         return 0
+    if argv and argv[0] == "links":
+        return cmd_links()
     if not argv or argv[0] not in ("find", "why", "gen", "check"):
         sys.stdout.write(__doc__)
         return 2
