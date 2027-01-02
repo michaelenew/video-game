@@ -35,6 +35,9 @@ pub struct Camp {
     wear: u16,
 }
 
+/// The mark that is not a hunter's: by the fire, hurt (`Camp::hurt_by_fire`).
+const BY_THE_FIRE: u8 = 6;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
     Alone,
@@ -127,6 +130,14 @@ impl Camp {
             .position(|h| h.class == class)?;
         self.mark = u8::try_from(i + 1).ok()?;
         Some(self)
+    }
+
+    /// **By the fire, hurt to a quarter**: a tool's start (pictures and
+    /// tests of the camp fire's rest, `sim::fire`), never a save's. The mark
+    /// past the five hunters'.
+    pub(crate) fn hurt_by_fire(mut self) -> Camp {
+        self.mark = BY_THE_FIRE;
+        self
     }
 
     /// Record proof, growth and carried parts together. Return None on
@@ -250,6 +261,16 @@ impl Camp {
             .sub(w.map_origin());
             w.players[0].pos = V3::new(at.x, w.arena().ground_under(at), at.z);
         }
+        if self.mark == BY_THE_FIRE {
+            let at = V3::new(
+                crate::arena::cm(crate::harrow::BY_FIRE.x),
+                Fx::ZERO,
+                crate::arena::cm(crate::harrow::BY_FIRE.z),
+            )
+            .sub(w.map_origin());
+            w.players[0].pos = V3::new(at.x, w.arena().ground_under(at), at.z);
+            w.players[0].health = w.players[0].full_health() / 4;
+        }
         w.morphs[0] = self.companion().expect("validated camp");
         w.begin_harrow_hunt();
         w.bred.first_hunt = self.hunt;
@@ -358,7 +379,7 @@ impl Camp {
             None => {}
             Some(f) => {
                 let n: u8 = f.strip_prefix("at")?.parse().ok()?;
-                camp.mark = (1..=5).contains(&n).then_some(n)?;
+                camp.mark = (1..=BY_THE_FIRE).contains(&n).then_some(n)?;
             }
         }
         camp.companion()?;

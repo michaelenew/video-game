@@ -4,6 +4,8 @@
 //! road's own line, out to the saddle's crest (`World::harrow_hunt_way`), in
 //! one of two looks chosen by `WAY_LOOK` (the owner is choosing): lit stakes
 //! with lanterns and a crest banner, or amber lozenges with a crest diamond.
+//! With the plate held the same lights lead back the other way, to the camp's
+//! hunters, ending there in the same banner or diamond.
 use bevy::{
     pbr::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
@@ -354,10 +356,23 @@ fn signals_in(look: WayLook, w: &World, me: usize) -> [Option<Transform>; 2] {
                 None
             }
         }
-        Hunt::HarrowWon | Hunt::HarrowPlate => w.harrow_return_light(me).map(|(light, at)| {
-            let plate = light == sim::harrow::proof::ReturnLight::Plate;
-            marker(crate::fx3(at), if plate { 1.35 } else { 2.65 })
-        }),
+        // The plate lies: its own light. Held: the way back (`way`) ends at the
+        // hunters in the stake look's banner, or here in the lozenge look's
+        // diamond; never both, and never the old one on the crest.
+        Hunt::HarrowWon => w
+            .harrow_return_light(me)
+            .map(|(_, at)| marker(crate::fx3(at), 1.35)),
+        Hunt::HarrowPlate => (look == WayLook::Lozenges)
+            .then(|| w.harrow_way_back(me))
+            .flatten()
+            .map(|at| {
+                let mut mark = marker(crate::fx3(at), 2.65);
+                let away = (crate::fx3(at) - crate::fx3(w.players[me].pos))
+                    .xz()
+                    .length();
+                mark.scale *= 1. + ((away - 45.) / 40.).clamp(0., 2.5);
+                mark
+            }),
         _ => None,
     };
     [yard, hunt]
@@ -437,12 +452,18 @@ fn way_in(look: WayLook, w: &World, me: usize) -> [Option<Transform>; SLOTS] {
         let far = (at - player).xz().length().min(120.);
         *slot = Some(planted(at, 1. + 1.5 * far / 120., w.frame, 1.7 * i as f32));
     }
-    let crest = crate::fx3(w.harrow_saddle());
-    if w.bred.first_hunt == Hunt::HarrowLaid && w.players[me].pos.x > w.harrow_saddle().x {
-        // Tallest of all, and taller again from far off.
-        let away = (crest - player).xz().length();
+    // The way ends in the banner, tallest of all and taller again from far
+    // off: on the crest going out, at the camp's hunters coming back.
+    let end = match w.bred.first_hunt {
+        Hunt::HarrowLaid if w.players[me].pos.x > w.harrow_saddle().x => Some(w.harrow_saddle()),
+        Hunt::HarrowPlate => w.harrow_way_back(me),
+        _ => None,
+    };
+    if let Some(end) = end {
+        let end = crate::fx3(end);
+        let away = (end - player).xz().length();
         let tall = 4.0 + 4.0 * ((away - 40.) / 120.).clamp(0., 1.);
-        out[LIGHTS] = Some(planted(crest, tall, w.frame, 0.));
+        out[LIGHTS] = Some(planted(end, tall, w.frame, 0.));
     }
     out
 }
@@ -641,10 +662,39 @@ mod tests {
         if v.standing_course().is_some() {
             assert_eq!(lit(&v), 0);
         }
-        // After the kill the return lights lead back; the way is not lit.
+        // After the kill the plate's light leads; the way is not lit.
         let mut v = w.clone();
         v.bred.first_hunt = Hunt::HarrowWon;
         assert_eq!(lit(&v), 0);
+    }
+
+    #[test]
+    fn with_the_plate_held_the_way_leads_back_and_ends_in_one_marker_at_the_hunters() {
+        let mut w = arrival(Hunt::HarrowPlate);
+        w.advance([Input::default()]);
+        stand(
+            &mut w,
+            sim::harrow::Spot {
+                x: -13000,
+                z: 5200,
+                facing: 0,
+                radius: 0,
+            },
+        );
+        let hunters = crate::fx3(w.harrow_camp_hunters()).xz();
+        let lit = way_in(WayLook::Stakes, &w, 0);
+        assert!(lit[..LIGHTS].iter().flatten().count() > 3);
+        let banner = lit[LIGHTS].expect("the banner stands at the hunters");
+        assert!((banner.translation.xz() - hunters).length() < 0.01);
+        assert!(signals_in(WayLook::Stakes, &w, 0)[1].is_none(), "one thing");
+        let lozenges = way_in(WayLook::Lozenges, &w, 0);
+        assert!(lozenges[LIGHTS].is_none());
+        let mark = signals_in(WayLook::Lozenges, &w, 0)[1].expect("the diamond");
+        assert!((mark.translation.xz() - hunters).length() < 0.01);
+        // Gone at the hunters: the prompt and their crafts take over.
+        w.players[0].pos = w.harrow_camp_hunters();
+        assert!(way_in(WayLook::Stakes, &w, 0)[LIGHTS].is_none());
+        assert!(signals_in(WayLook::Lozenges, &w, 0)[1].is_none());
     }
 
     #[test]

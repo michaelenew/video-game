@@ -535,6 +535,15 @@ pub struct Player {
     /// down a frame each step. While it runs the fighter is untouchable and
     /// (for the first `tuning::becoming_lock` frames) has no hands.
     pub becoming: u8,
+    /// **The camp fire's rest** (`crate::fire`, the owner's Dark Souls lean,
+    /// 2027-01-02): frames stood still within its reach, counting up to
+    /// `tuning::rest_dwell`; frames left of the flare a completed rest set
+    /// (`World::rested`); and frames left of the lockout a wound set
+    /// (`Player::wound`: the fire is a retreat from a fight). No position, so
+    /// `World::shift` moves none of them. Hashed only while any is set.
+    pub rest: u8,
+    pub rested: u8,
+    pub bruised: u8,
     /// How fast that haul reels, in metres a second.
     ///
     /// Per haul rather than one knob, because the two things that arm one want
@@ -1473,6 +1482,11 @@ impl Player {
         let damage = self.kit.turn(damage).0;
         let dealt = damage.min(self.health).max(0);
         self.health -= dealt;
+        if dealt > 0 {
+            // A hit taken bars the camp fire's rest for a while (`crate::fire`).
+            self.bruised = t::rest_lockout();
+            self.rest = 0;
+        }
         if self.class.wounds_go_grey() {
             self.grey += dealt;
             self.rest_the_grey();
@@ -1748,6 +1762,9 @@ impl Default for Player {
             drawn_of: 0,
             drawn_way: 0,
             becoming: 0,
+            rest: 0,
+            rested: 0,
+            bruised: 0,
             haul_speed: Fx::ZERO,
             air_stalls: 0,
             carpets: 0,
@@ -3877,7 +3894,11 @@ impl World {
         // leaves it whole (`World::became`).
         for p in self.players.iter_mut() {
             p.becoming = p.becoming.saturating_sub(1);
+            p.rested = p.rested.saturating_sub(1);
+            p.bruised = p.bruised.saturating_sub(1);
         }
+        // The camp fire's rest (`crate::fire`).
+        self.tend_the_fire();
 
         // The Novice's words (`crate::salvage`), seat by seat, in or out of
         // the valley, on the frame they arrive: a waking, a piece taken, a
@@ -15087,6 +15108,14 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     // Only while the advancement flash runs, so no other hash moves.
     if p.becoming != 0 {
         h.write_u32(0x6265_6300 | p.becoming as u32);
+    }
+    // Only while a rest is under way or lately taken, so no other hash moves:
+    // `bruised` is set by any wound in any arena, so it alone must not
+    // open this (it is in the snapshot regardless; it is a pure function of
+    // the hits taken, so a peer cannot drift on it without drifting on health).
+    if p.rest != 0 || p.rested != 0 {
+        h.write_u32(0x7265_7300 | p.rested as u32);
+        h.write_u32(p.rest as u32 | (p.bruised as u32) << 8);
     }
     hash_v3(h, &p.haul_to);
     h.write_i32(p.haul_speed.raw());
