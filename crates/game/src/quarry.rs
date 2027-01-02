@@ -74,6 +74,15 @@ pub struct Paints {
     raw: Steps,
 }
 
+impl Paints {
+    /// Whether a skin is one of the tail's.
+    pub fn holds(&self, id: AssetId<SkinMaterial>) -> bool {
+        [&self.plate, &self.core, &self.bone, &self.raw]
+            .iter()
+            .any(|steps| steps.iter().any(|h| h.id() == id))
+    }
+}
+
 /// The meshes it is drawn in, each painted for its place along the tail.
 #[derive(Resource)]
 pub struct Shapes {

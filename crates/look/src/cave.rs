@@ -44,6 +44,10 @@ pub const FOG: [f32; 3] = [0.075, 0.10, 0.135];
 /// no bounce lifts, so they read as well as the Brackenmaw's own fill
 /// (`brackenmaw::FILL`, 0.30) does in the open Underfall's shade.
 pub const BODY_FILL: f32 = 0.40;
+/// The same for the pass breaker's tail (`game::quarry`): a pale body many
+/// times a fighter's, which at the fighters' share stood out of the pit as a
+/// flat, unshadowed orange band (2027-01-02, the pass pictures).
+pub const TAIL_FILL: f32 = 0.10;
 
 /// **The throats of the holes**: the gain on the ambient term at the sky end
 /// of a hole's inner wall, how it falls toward the cave (the height share to

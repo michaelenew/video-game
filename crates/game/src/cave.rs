@@ -96,17 +96,29 @@ fn light(
 fn fill_bodies(
     sim: Res<crate::Sim>,
     storey: Res<crate::storey::Storey>,
+    paints: Option<Res<crate::quarry::Paints>>,
     mut skins: ResMut<Assets<SkinMaterial>>,
 ) {
-    let want = look::cave::BODY_FILL * (1.0 - storey.open(sim.cur.arena));
+    let roofed = 1.0 - storey.open(sim.cur.arena);
+    let want = look::cave::BODY_FILL * roofed;
+    // The quarry's tail is as long as a house and pale: the fighters' fill on
+    // it is a flat wash no shade or fog can reach, so it takes a share.
+    let tail = look::cave::TAIL_FILL * roofed;
+    let of = |id: AssetId<SkinMaterial>| {
+        if paints.as_ref().is_some_and(|p| p.holds(id)) {
+            tail
+        } else {
+            want
+        }
+    };
     let late: Vec<AssetId<SkinMaterial>> = skins
         .iter()
-        .filter(|(_, s)| s.extension.detail.on.w != want)
+        .filter(|(id, s)| s.extension.detail.on.w != of(*id))
         .map(|(id, _)| id)
         .collect();
     for id in late {
         if let Some(s) = skins.get_mut(id) {
-            s.extension.detail.on.w = want;
+            s.extension.detail.on.w = of(id);
         }
     }
 }

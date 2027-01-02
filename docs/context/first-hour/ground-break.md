@@ -44,6 +44,8 @@ in the 800 × 450 capture. Both counts were zero before changing handles.
 and the pass breaker's plates plough it while a pass crests (`Tail::cresting`, see
 [the pit's clock](../places/underfall.md)); before this the wake only knew the bowl's height.
 
+**Pit look** (2027-01-02): the pass breaker's body is the scute skin the bowl hunt uses (no fuller one exists: the false head is only the last scute, `quarry/tip.rs`). Its orange was the roofed-place body fill (`look::cave::BODY_FILL` 0.40, flat, no shade) on a pale hide, not emissive (exposure-scaled, negligible); the tail now takes `look::cave::TAIL_FILL` (0.10) via `cave::fill_bodies`. The bowl (fill 0) is unchanged. Not checked by picture; the pit has no shadow-casting light.
+
 [Wake sampling](../../../crates/game/src/bowl_holes/breakage/wake.rs) runs
 once per local simulation step. Both the live and replay paths submit these
 meshes through [the quarry](../../../crates/game/src/quarry.rs). Map coordinates
