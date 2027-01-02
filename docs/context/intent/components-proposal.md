@@ -103,3 +103,16 @@ A list of everything the code touches is true but is not what `needs` means. Wha
 and selective; `python3 scripts/components.py links` checks each bare id against the code (soft); design links carry a
 source. Not built: a hard check on hand-written code links, and a suggestion list of missing needs that leaves out the
 foundation modules used by more than 25 entries. Both need the matcher to know a module from a word first.
+
+## The proof: fresh readers with only the list pages (2027-01-02)
+
+The owner's test ("demonstrably solve today's issue"): five fresh readers, each given only the ten `index-<kind>.md`
+pages and one task, asked which existing pieces they would build on. All five picked what a knowing person would, first
+time, with no description fixed after:
+(a) the ground where a huge back crests out of the earth: `heave-plates`, `heave-plates-drawn`, `heave-scenery`, then
+`pass-breaker-monster` and `burrow-surfacing`, and it named `land-mound` as the trap; (b) a finned animal that hunts
+swimmers: found that `water-beast`, `underfall-water-beast` and `finned-water-beast-body` already exist, and built on
+`lake-beast-loop`, `water-rules`, `hunt-water-fights`; (c) a camp character who points: `captain-gesture` first (the
+task almost exactly), then `camp-trainees`, `harrowgate-camp`; (d) a floor mark that warns of a charge:
+`floor-signs-telegraphs`, `first-hunt-animal`, `debug-overlay`, `windup-glint`; (e) a beginner course in the yard:
+`first-cuts-course`, `harrowgate-training-yard`, `course-hud-and-targets`, `hunt-course-runners`.
