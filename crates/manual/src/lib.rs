@@ -1258,6 +1258,22 @@ pub const SECTIONS: &[Section] = &[
                 "Checks the context index, docs/context: every link and every path it names leads somewhere, no page is orphaned or over length. The gate runs it; one PASS or FAIL line.",
             ),
             e(
+                "python3 scripts/check-pins.py",
+                "Checks that what decides a build does not move by accident: the compiler channel in rust-toolchain.toml is an exact version, and no script, workflow or hook runs a building cargo without --locked. The gate runs it; one PASS or FAIL line.",
+            ),
+            e(
+                "./scripts/libs-pack.sh key|pack <dir>|unpack <dir> [target]",
+                "Pack the compiled third-party libraries into archives named by a key (compiler, lock, manifests, profiles, ALSA version), or unpack the ones whose key is this checkout's, checking a checksum; a miss says which field moved and the compile is the fallback. warm.sh uses it.",
+            ),
+            e(
+                "python3 scripts/libs-publish.py plan|publish|fetch <dir>",
+                "Put the packed libraries on the repository's build-cache pre-release (publish), list what would go (plan), or download the archives of this checkout's key (fetch). The build-cache workflow runs publish; only gh api is used.",
+            ),
+            e(
+                "./scripts/on-demand.sh",
+                "Checks taken out of the gate because no rule depends on them: today the test that builds the owner's rating sheet (about a minute).",
+            ),
+            e(
                 "./scripts/test-all.py [-p crate ...] [--only name,name] [--timed]",
                 "The whole test suite, as many test programs at once as there are cores, the longest first. Says the slowest programs; a program's output is printed only if it fails.",
             ),
