@@ -298,6 +298,8 @@ fn main() {
         knows: flag("--knows"),
         // `--window`: thrusts only in its recoveries, and keeps its distance between.
         window: flag("--window"),
+        // `--stand 8`: walks to 8 m off it and stands there, never dodging or swinging.
+        hold: arg("--stand").and_then(|n| n.parse().ok()),
         // `--walks`: never dodges, but walks aside and jumps.
         walks: flag("--walks"),
         // `--crowd`: everything else that lives there is alive too.

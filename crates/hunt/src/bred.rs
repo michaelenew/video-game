@@ -173,6 +173,11 @@ pub struct BredPlan {
     /// thrust; the moment it is not, leave it the room it needs to be dodged
     /// from, and wait.
     pub window: bool,
+    /// **Stand off**: walk to this many metres from it (its edge) and stand
+    /// there, never dodging or swinging: what a fighter who hangs back draws.
+    pub hold: Option<i32>,
+    /// Where it stands off, once chosen: a point, not a distance it keeps.
+    held: Option<V3>,
     at: usize,
     filled: usize,
     intent: Intent,
@@ -204,6 +209,8 @@ impl BredPlan {
             walks: false,
             counter: false,
             window: false,
+            hold: None,
+            held: None,
             at: 0,
             filled: 0,
             intent: WAIT,
@@ -458,6 +465,27 @@ impl BredPlan {
             return Input::aimed(keys, wire);
         }
 
+        if let Some(metres) = self.hold {
+            // A point `metres` off it, on the side the fighter came from, chosen
+            // once: a fighter who hangs back stays where it is.
+            let spot = *self.held.get_or_insert_with(|| {
+                let from = V3::new(me.pos.x.sub(near.x), Fx::ZERO, me.pos.z.sub(near.z));
+                near.add(
+                    from.normalized()
+                        .scale(Fx::from_int(metres).add(edge.min(Fx::from_int(3)))),
+                )
+            });
+            let (dir, aim, wire) = toward(spot);
+            let far = V3::new(spot.x.sub(me.pos.x), Fx::ZERO, spot.z.sub(me.pos.z)).flat_len();
+            self.intent = APPROACH;
+            let walk = if far > Fx::ratio(1, 2) {
+                steer(aim, dir)
+            } else {
+                0
+            };
+            let (_, _, face) = toward(near);
+            return Input::aimed(walk, if walk == 0 { face } else { wire });
+        }
         // 1. Out of the way, at the hit.
         if threatened
             && contact <= DODGE_LEAD
@@ -546,7 +574,7 @@ impl BredPlan {
         self.intent = APPROACH;
         if self.window && !recovering {
             // Not its window: keep the room a dodge needs, and wait.
-            let room = Fx::from_int(3);
+            let room = Fx::from_int(5);
             let walk = if edge < room {
                 steer(aim, dir.scale(Fx::ONE.neg()))
             } else {
@@ -604,6 +632,7 @@ pub struct How {
     /// Every other kind of the place is alive too, where it lives.
     pub crowd: bool,
     pub window: bool,
+    pub hold: Option<i32>,
 }
 
 /// **Did the fighter die this frame?** Beside a bred creature a death is never
@@ -739,6 +768,7 @@ pub fn play_from(
     let mut plan = BredPlan::new(0, kind, seed);
     (plan.knows, plan.walks, plan.crowd, plan.window) =
         (how.knows, how.walks, how.crowd, how.window);
+    plan.hold = how.hold;
     if let Some(skill) = by {
         plan = plan.played_by(skill, seed.wrapping_mul(1000).wrapping_add(standoff as u32));
     }
