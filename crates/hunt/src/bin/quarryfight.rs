@@ -1,5 +1,9 @@
 //! Play the scripted hunter against the quarry's tail, and say how it goes.
 //!
+//! **This is the opening's tail, not the first hunt's animal** (bred kind 65, Harrowgate): for that
+//! use `bredfight --kind 65`. The two were mistaken on 2027-01-02; the tail's tables are identical
+//! with knockdown on or off (docs/context/creatures/first-hunt-knockdown.md).
+//!
 //!     cargo run --release -p hunt --bin quarryfight
 //!     cargo run --release -p hunt --bin quarryfight -- --class champion --fights 4
 //!     cargo run --release -p hunt --bin quarryfight -- --ambush --fights 1

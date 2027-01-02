@@ -32,3 +32,36 @@ so it approximates the old line, not bit for bit). 10 fights per cell: small dif
 - Not only the charge floors: of 106 floored fights 80 had a charge blow and 26 did not (Stomp, RearSlam and the tail hit for 150 to 230). The harness does not name the flooring blow.
 - The animal is never floored here. Its opening stays the recovery of its own move. A toppled small animal is a separate, later step ([streams](../streams.md)).
 - Longest stretch with neither warning nor opening, on against off, worst of 10: Champion beginner 16.9 s against 5.4 s, expert 5.1 against 2.5; Blood mage expert 4.0 against 1.6; elsewhere not systematically longer.
+
+## Which move floors which class, and the recovery it leaves
+
+| Move (startup/active/recovery) | Class (hp) | Blow dmg (hp left if at half) | Floored, strength | Frames to free, no input | Earliest action, best answer | Margin: recovery - (earliest + 30), no input / best | Opening left after earliest+30 (counted from contact) |
+|---|---|---|---|---|---|---|---|
+| Bite 23/7/34 | all five | 94 (no kill at half hp) | no, 25f flinch | 25 | 25 | -21 / -21 | 0 |
+| Charge 66/51/99 | Champion (1000) | 350 (leaves 150) | yes, 11 | 76-81 | 34-47 | -12--7 / 22-35 | 42-87 |
+| Charge 66/51/99 | ShadowReaver (750) | 350 (leaves 25) | yes, 12 | 82-86 | 36-49 | -17--13 / 20-33 | 52-85 |
+| Charge 66/51/99 | Elementalist (1000) | 350 (leaves 150) | yes, 13 | 85-90 | 37-52 | -21--16 / 17-32 | 51-84 |
+| Charge 66/51/99 | BloodMage (1000) | 350 (leaves 150) | yes, 11 | 76-81 | 34-47 | -12--7 / 22-35 | 41-87 |
+| Charge 66/51/99 | DualMage (1000) | 350 (leaves 150) | yes, 14 | 88-93 | 39-55 | -24--19 / 14-30 | 49-82 |
+| TailSweep 39/13/58 | all five | 136 (no kill at half hp) | no, 25f flinch | 25 | 25 | 3 / 3 | 5-17 |
+| Stomp 42/6/54 | Champion (1000) | 158 (leaves 342) | yes, 4 | 65-69 | 22 | -45--41 / 2 | 4-9 |
+| Stomp 42/6/54 | ShadowReaver (750) | 158 (leaves 217) | yes, 5 | 68-72 | 23 | -48--44 / 1 | 3-8 |
+| Stomp 42/6/54 | Elementalist (1000) | 158 (leaves 342) | yes, 6 | 74-77 | 25 | -53--50 / -1 | 1-6 |
+| Stomp 42/6/54 | BloodMage (1000) | 158 (leaves 342) | yes, 4 | 66-69 | 22 | -45--42 / 2 | 4-9 |
+| Stomp 42/6/54 | DualMage (1000) | 158 (leaves 342) | yes, 8 | 78-81 | 29 | -57--54 / -5 | 0-2 |
+| BackKick 23/7/34 | all five | 147 (no kill at half hp) | no, 25f flinch | 25 | 25 | -21 / -21 | 0 |
+| RearSlam 69/9/88 | Champion (1000) | 231 (leaves 269) | yes, 10 | 76-80 | 32-44 | -22--18 / 14-26 | 16-36 |
+| RearSlam 69/9/88 | ShadowReaver (750) | 231 (leaves 144) | yes, 11 | 79-83 | 34-47 | -25--21 / 11-24 | 13-34 |
+| RearSlam 69/9/88 | Elementalist (1000) | 231 (leaves 269) | yes, 12 | 85-89 | 36 | -31--27 / 22 | 24-32 |
+| RearSlam 69/9/88 | BloodMage (1000) | 231 (leaves 269) | yes, 10 | 76-81 | 32-44 | -23--18 / 14-26 | 16-36 |
+| RearSlam 69/9/88 | DualMage (1000) | 231 (leaves 269) | yes, 13 | 88-92 | 37 | -34--30 / 21 | 23-31 |
+| SpikeSpray 44/14/66 | all five | 63 (no kill at half hp) | no, 25f flinch | 25 | 25 | 11 / 11 | 13-23 |
+
+How measured: `cargo run --release -p hunt --example first_hunt_falls` (one move forced on the animal, the
+standing fighter put on a ring of places round it, the first frame the blow lands read, then the world cloned and
+played out with no input and with each answer). Frames are counted from contact. The ranges are over placements
+(contact comes at different frames of a Charge's run); the best answer was air-jump then floor-jump every time.
+"Free" is `actionable()` with no knockdown. Margin uses the move's own `recovery` only, as asked; the last column
+instead counts the opening from the end of the blow's active frames (a Charge is still active for 20-50 frames after it
+floors you). Flooring does not depend on health (`Fall::from_hit` reads it only for a dead fighter), so half health
+changes only whether the blow kills: none does, but the Charge leaves a Reaver 25 of 750. Shake does no damage and is not measured.
