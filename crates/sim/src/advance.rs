@@ -138,6 +138,32 @@ impl World {
             Keeps::BodyAndMorph => self.recast_in_place(i, to),
         }
         self.players[i].kit = Carry::GRADUATED;
+        // The moment itself: a flash the whole class list shares, set here
+        // and nowhere else (`tuning::becoming_length`).
+        self.players[i].becoming = crate::tuning::becoming_length();
         true
+    }
+
+    /// **Is seat `i` becoming**, and how far along: `(elapsed, length)` in
+    /// frames, for the renderer's flash and the sound. `None` when it is not
+    /// (which is always, but for the length of an advancement). The class it
+    /// became is `players[i].class`. Used for nothing else.
+    pub fn becoming(&self, i: usize) -> Option<(u16, u16)> {
+        let left = self.players.get(i)?.becoming as u16;
+        let length = crate::tuning::becoming_length() as u16;
+        (left > 0).then(|| (length.saturating_sub(left), length))
+    }
+
+    /// **The one-frame cue**: the class seat `i` has just become, on the frame
+    /// `advance_class` said so and on no other (what `sound::cue` reads).
+    pub fn became(&self, i: usize) -> Option<Class> {
+        let p = self.players.get(i)?;
+        (p.becoming != 0 && p.becoming == crate::tuning::becoming_length()).then_some(p.class)
+    }
+
+    /// Has seat `i` no hands yet: the first `tuning::becoming_lock` frames.
+    pub(crate) fn hands_full(&self, i: usize) -> bool {
+        self.becoming(i)
+            .is_some_and(|(elapsed, _)| elapsed < crate::tuning::becoming_lock() as u16)
     }
 }

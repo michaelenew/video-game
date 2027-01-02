@@ -88,6 +88,7 @@ and `ced215ac0`. Read the current [class list](../../crates/sim/src/class.rs) an
   choices are the only earned transitions. The generic picker list omits Recruit. The
   combat kit list includes it, including when the mantis remembers who swung a weapon.
 
+**Advancement moment** (simulation half BUILT 2027-01-02; drawn flash and sound not yet; owner: "a simple single animation ... some kind of flash thing a bit like MS level up"): `World::advance_class` sets `Player::becoming` (knobs `BecomingLength` 90 frames untouchable, `BecomingLock` 60 no hands). Read `World::becoming(seat) -> Option<(elapsed, length)>` (class: `players[seat].class`) and the one-frame cue `World::became(seat) -> Option<Class>`. Nothing else sets it (Tab, pickers, `seat_join`, dummy).
 Run `./scripts/cargo.sh test --release -p sim --test advance --test first_job --test recruit_kit --test underfall_camp --test teacher_course --test recast --test mantis`.
 [Advancement tests](../../crates/sim/tests/advance.rs) include rejected switches, a simultaneous
 second seat, Champion chain reset, and a reload and replay without an ability for each class.

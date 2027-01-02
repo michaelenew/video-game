@@ -530,6 +530,11 @@ pub struct Player {
     /// Which way back she is being drawn (`crate::catch::way_back`), chosen
     /// when the draw began.
     pub drawn_way: u8,
+    /// **Frames left of the advancement flash** (`crate::advance`, the owner,
+    /// 2027-01-02): set by `World::advance_class` and by nothing else, counted
+    /// down a frame each step. While it runs the fighter is untouchable and
+    /// (for the first `tuning::becoming_lock` frames) has no hands.
+    pub becoming: u8,
     /// How fast that haul reels, in metres a second.
     ///
     /// Per haul rather than one knob, because the two things that arm one want
@@ -1480,7 +1485,11 @@ impl Player {
     /// hit asks before it lands -- `Action::invulnerable` is only the dodge's
     /// half of it.
     pub fn untouchable(&self) -> bool {
-        self.action.invulnerable() || dual::veiled(self) || self.drawn > 0 || crossing(self)
+        self.action.invulnerable()
+            || dual::veiled(self)
+            || self.drawn > 0
+            || self.becoming > 0
+            || crossing(self)
     }
 
     /// Grey just opened: it holds for `tuning::grey_grace` before it fades.
@@ -1738,6 +1747,7 @@ impl Default for Player {
             drawn: 0,
             drawn_of: 0,
             drawn_way: 0,
+            becoming: 0,
             haul_speed: Fx::ZERO,
             air_stalls: 0,
             carpets: 0,
@@ -3861,6 +3871,11 @@ impl World {
         let mut wire = wire;
         self.frame = self.frame.wrapping_add(1);
         self.picked = [None; MAX_PLAYERS];
+        // The advancement flash counts down first, so the frame it is set on
+        // leaves it whole (`World::became`).
+        for p in self.players.iter_mut() {
+            p.becoming = p.becoming.saturating_sub(1);
+        }
 
         // The Novice's words (`crate::salvage`), seat by seat, in or out of
         // the valley, on the frame they arrive: a waking, a piece taken, a
@@ -4021,6 +4036,17 @@ impl World {
                 input.bits = p.kit.press(input.bits);
             } else if p.kit.is_graduated() {
                 *input = input.player_controls();
+            }
+        }
+        // **No hands while becoming** (`crate::advance`): the look is still
+        // theirs, nothing else is.
+        for (i, input) in wire.iter_mut().enumerate() {
+            if self.hands_full(i) {
+                *input = Input {
+                    aim: input.aim,
+                    pitch: input.pitch,
+                    ..Input::default()
+                };
             }
         }
         // The ridden slabs' clocks, before the frame's ground is read, so that
@@ -15043,6 +15069,10 @@ fn hash_player(h: &mut Fnv, p: &Player) {
         h.write_u32(0x6c69_7400 | p.lit as u32);
         h.write_u32(p.drawn as u32 | (p.drawn_of as u32) << 16);
         h.write_u32(p.drawn_way as u32);
+    }
+    // Only while the advancement flash runs, so no other hash moves.
+    if p.becoming != 0 {
+        h.write_u32(0x6265_6300 | p.becoming as u32);
     }
     hash_v3(h, &p.haul_to);
     h.write_i32(p.haul_speed.raw());

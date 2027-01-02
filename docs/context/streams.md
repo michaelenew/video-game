@@ -44,6 +44,7 @@ own checks below pass. A request to see footage does not close either stream.
 sound and visible physical consequences that persist. Camera corrections alone leave
 these obligations open.
 
+- Advancement moment, step D: simulation half built 2027-01-02 (`Player::becoming`, `World::becoming`/`became`); the renderer's shared flash and the sound cue read it next. Detail: [classes](classes.md).
 - [First-hour gameplay](first-hour.md) includes the wreck, [Recruit advancement](classes.md),
   companion, world continuity, underground activity, training, class core, hunt and saves.
   Check the guest path and a named hunter, preserve an optional companion and verify

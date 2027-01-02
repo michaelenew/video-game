@@ -337,3 +337,107 @@ fn choosing_champion_rebuilds_the_grid_instead_of_changing_a_label() {
     assert!(camp::after_choice(&before, &w).is_some());
     assert!(!w.morphs[0].has);
 }
+
+// ---------------------------------------------------------------------------
+// The advancement moment (the owner, 2027-01-02: "a simple single animation
+// ... some kind of flash thing a bit like MS level up"): a frame-counted
+// `becoming` in the snapshot, the same for every class, used for nothing else.
+// ---------------------------------------------------------------------------
+
+use sim::tuning;
+
+fn swing() -> [Input; 2] {
+    [Input::new(Input::LEFT), Input::default()]
+}
+
+#[test]
+fn an_advance_sets_the_flash_and_a_refused_one_does_not() {
+    for to in MOVERS {
+        let mut w = at_hunter(to);
+        assert_eq!(w.becoming(0), None);
+        assert!(w.advance_class(0, to));
+        let len = tuning::becoming_length() as u16;
+        assert_eq!(w.becoming(0), Some((0, len)), "{to:?}");
+        assert_eq!(w.became(0), Some(to));
+        // The cue is one frame long, the flash is not.
+        w.advance([Input::default(); 2]);
+        assert_eq!(w.became(0), None);
+        assert_eq!(w.becoming(0), Some((1, len)));
+        assert!(w.players[0].untouchable());
+    }
+    // Refused: wrong hunter, wrong place, and a seat that is not advancing.
+    let mut w = at_hunter(Class::Champion);
+    assert!(!w.advance_class(0, Class::DualMage));
+    assert_eq!(w.becoming(0), None);
+    let mut w = start();
+    assert!(!w.advance_class(0, Class::Champion));
+    assert_eq!(w.becoming(0), None);
+}
+
+#[test]
+fn hands_are_locked_for_the_lock_and_back_after_and_it_is_over_well_inside_two_seconds() {
+    let (len, lock) = (tuning::becoming_length(), tuning::becoming_lock());
+    assert!(lock < len && len <= 120, "back well inside 2 s");
+    let mut w = at_hunter(Class::Champion);
+    assert!(w.advance_class(0, Class::Champion));
+    let mut idle = w.clone();
+    // Mashing during the lock does nothing: the body is as if untouched.
+    // (`advance_class` here is the frame's own; the wire's word is the same.)
+    for f in 0..lock - 1 {
+        w.advance(swing());
+        idle.advance([Input::default(); 2]);
+        assert_eq!(w.players[0].action, idle.players[0].action, "frame {f}");
+        assert_eq!(w.players[0].pos, idle.players[0].pos, "frame {f}");
+    }
+    // The frame control returns, the kit answers.
+    w.advance(swing());
+    assert_ne!(
+        w.players[0].action, idle.players[0].action,
+        "the kit is live"
+    );
+    // It runs out, and is not set again.
+    for _ in 0..len {
+        w.advance([Input::default(); 2]);
+    }
+    assert_eq!(w.becoming(0), None);
+    assert!(!w.players[0].untouchable());
+}
+
+#[test]
+fn the_flash_is_in_the_snapshot_and_replays_the_same() {
+    let tape = |i: usize| -> [Input; 2] {
+        if i % 7 == 0 {
+            swing()
+        } else {
+            [Input::default(); 2]
+        }
+    };
+    let run = |from: &World, n: usize| {
+        let mut w = from.clone();
+        let mut sums = Vec::new();
+        for i in 0..n {
+            w.advance(tape(i));
+            sums.push(w.checksum());
+        }
+        (w, sums)
+    };
+    let mut w = at_hunter(Class::ShadowReaver);
+    assert!(w.advance_class(0, Class::ShadowReaver));
+    let (_, a) = run(&w, 100);
+    let (_, b) = run(&w, 100);
+    assert_eq!(a, b, "the same inputs, the same hashes");
+    // Save mid-flash, run on, restore, run again: the counter came back.
+    let mut mid = w.clone();
+    for i in 0..20 {
+        mid.advance(tape(i));
+    }
+    assert!(mid.becoming(0).is_some());
+    let saved = mid.clone();
+    let (_, first) = run(&mid, 80);
+    let (_, second) = run(&saved, 80);
+    assert_eq!(first, second);
+    // And it is hashed: a world a frame further along differs in it.
+    let mut other = saved.clone();
+    other.players[0].becoming -= 1;
+    assert_ne!(other.checksum(), saved.checksum());
+}
