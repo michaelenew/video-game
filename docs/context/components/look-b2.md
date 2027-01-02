@@ -92,7 +92,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/thread.rs`; `crates/view/src/thread.rs`
-- needs: , underfall-lake-crossing
+- needs: underfall-lake-crossing
 - try: `cargo test -p view thread`
 
 ### distant-creatures-drawn
