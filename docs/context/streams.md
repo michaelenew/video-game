@@ -2,6 +2,8 @@
 
 **This week · from 2027-01-02** — [one question for every stream](intent/focus-week.md): is the first hour challenging, clear and compelling? Knockdown, two hand-tuned fights, one advancement moment, and evidence. It also lists what waits.
 
+**Evidence lead · 2027-01-02** — [first-hour evidence without human testers](first-hour/evidence.md): audited blind walks, the rig's measures, a count of on-screen text, the ten worst moments. Done on `claude/first-hour-evidence`: baseline, tastes, measures, text count, ten worst moments.
+
 **Integration handover · 2026-12-31** — [First hour, combat, opening and release checks](integration-handover.md).
 The integrated pass reached `main` at `5e53ec3fa` through [PR 268](https://github.com/michaelenew/video-game/pull/268). Knockdown and recovery continue from there ([branches](branches.md)). The [combat review](integration-handover.md#combat-review) records five verified job routes, the new practice response and the den warning. Check both cues with fresh players.
 

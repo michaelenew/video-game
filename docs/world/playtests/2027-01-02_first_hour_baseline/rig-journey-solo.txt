@@ -1,0 +1,27 @@
+Story simulation from the Recruit’s wake. The pilot knows the climb and the hunter knows the quarry. The course runner has practiced.
+   0.4s  I wake in the Underfall as a Recruit. I am alone.
+   4.2s  I leave the little creature by the wagon.
+ 109.5s  I reach the first step by the waterfall at (5.1, 1.3, 541.3).
+ 167.1s  The last lift carries me up. I step onto the roof at (-28.1, 190.0, 558.1).
+ 172.3s  I confirm the offer and become the Champion.
+ 172.3s  I reach Harrowgate alone with my new class and kit.
+ 181.4s  At the teacher, X starts sword.
+ 186.2s  The last target breaks.
+ 186.2s  Shift+X returns me to camp alone with my class and kit.
+ 204.3s  I pass the hunter on the west road. At the crest the quarry is 42.6 m away.
+ 207.6s  The quarry winds up to charge, 19.1 m away.
+ 209.2s  I stay in range. My health drops from 1000 to 650.
+ 236.4s  I keep walking into attacks. I fall and the game advises me to try again. “Dodge its charge, then strike while it is spent.”
+ 236.4s  Back on my feet at (-62.0, 0.0, 24.0), carrying the same class and kit.
+ 254.5s  I pass the hunter on the west road. At the crest the quarry is 41.2 m away.
+ 260.5s  I see the next windup (TailSweep) 24.1 s after falling.
+ 261.4s  The quarry recovers from its attack. There is an opening.
+ 262.0s  The first blow lands 25.6 s after falling. My health changes by 0, the quarry’s by -12.
+ 262.0s  My attack lands in an opening.
+ 296.2s  The quarry falls 59.8 s after I fell. I hit during 16 of 18 openings. I have 559 HP left.
+         The longest gap between damaging blows, counting from the crest, was 7.6 s.
+I brought 0 parts to camp. After victory all 0 in my bag survive reloading.
+ 297.9s  I take the loose plate by the kill. My hunter is back by the road.
+ 315.8s  I show the plate. The Champion cuts the first notch in my token. “That's a kill. The country's yours. Bring back what you find.”
+Reloads matched at camp arrival, victory, plate and notch.
+Replay from the start matched at frame 18949.

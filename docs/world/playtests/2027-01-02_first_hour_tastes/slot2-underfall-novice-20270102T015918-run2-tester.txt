@@ -1,0 +1,62 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started "underfall novice". I woke among wagon boards. Maren lay hurt beside me and said to arm up at the wagon. The brackenmaw m0 prowled 90 m away and a lakestilt herd stood about 95 m off.
+   frame 180: `take` failed ("nothing within reach"). Loot has to be within 3 m.
+   frame 448-497: walked to the wagon with `go`. Took the boiled jerkin and the guard's spear, each with `take <name>` and then a short `step`. The maul and mail coat were left behind.
+   frame 521-1600: `go waterfall` from 550 m away. It stopped once as "slow", then I used `go on`.
+   frame 5200-6897: walked about 400 m south past a lakestilt herd and a few six-legged, four-legged and two-legged creatures. Arrived at the lake shore below the waterfall (41 m off). Blue crystals and glowing slabs stood in the water.
+   frame 6921-7534: `climb waterfall` put me on a slab that rose by itself (4.6 m/s, then 16 m/s). It lifted me from y 5.8 to y 46 and stopped.
+   frame 7979-9464: the bot said the steps ended. I hopped by hand across 4-6 m gaps between slabs (hops 1-2 at frames 9352 and 10815) and reached another rising slab.
+   frame 9944-10304: second lift, y 50 to y 102.
+   frame 10689-18944: the longest stretch, about 8000 frames, stuck at y 106.8. A 110 m drop lay to the side. `climb` and `go down` kept bringing me back to the same slab (3.6,571). My jumps toward the next glowing slab fell short and the game put me back (hops 3, 4 and 6).
+   frame 19976-20366: at about (-4.6,562.5) I ran with `raw w+jump` at look 236. It landed me on the third lift, which rose to y 152.
+   frame 20816-21296: a fourth lift, y 157 to y 190. The roof was gone and there was sky.
+   frame 21320: `look round` on the top. I saw the surface, cliffs around, and 5 named figures on the surface (Shadow Reaver, Elementalist, Blood mage, Dual mage, Champion) plus the Relief captain.
+   frame 21559-22159: walked to the Relief captain. Heard him say "You climbed up beside the falls?" and "Where's the rest of your column?". Recruit replied "Maren was bleeding. I left her on the ledge above the wreck." Then "Rope crew, down by the falls. Take a litter." I never saw any of them on screen.
+   frame 22185-24817: `go mountain` walked about 300 m west, past crawlers and other creatures, to the foot of a tower. `climb mountain` said there was no step to take. It is a sheer wall.
+   frame 24841-25561: `watch` on distant creatures. The horizon view had red rock spires and a grey tower.
+   frame 26362-27398: `do approach` then `do attack` on b25, a red six-legged creature. It did not fight back and ran. I landed 8 spear blows (113 to 33 hp). Then b26, another six-legged one, pounced on me.
+   frame 27494-28075: fought b26. Its tailsweep windup is 26-27 frames. I tried `do dodge` and `raw a+dodge`, and took -56, -72, -72, -97 and -72 from it. I killed it at frame 28075. HP 631.
+   frame 28099-31999: `go 16 92` walked about 3600 frames across the top. The wagon was far below to my left. Creatures on the way: a herd of about 24 four-legged ones, b31, b23.
+   frame 32499-32639: reached the edge of the "lid hole". Looked down into the huge round pit (pitch -50): stepped walls, a green floor far below. Tried crouch, rmb and mmb and saw no visible effect.
+   frame 33839: watched b23 (a 3 m two-legged creature) and b31 from the edge.
+   frame 35337: b23 wound up "crack", with an amber warning line on the floor. I dodged sideways with `raw d+dodge`.
+   frame 35506-35836: fought b23 and took -55, -18 and -18. I killed it at frame 35836 with HP 540. The spear had 13 blows left.
+   frame 36136: stopped.
+
+2. The moments
+   Arrival: frame 0. I expected a calm start. I got a hurt woman, a broken wagon, a huge waterfall far off, and a brackenmaw 90 m away. The shot showed a vast cave with a grey roof and bright water.
+   First sight: frame 0 (`eye` picture). A white pillar-like waterfall stood far off, with crystal glows and red fins on the left. Frame 21296 was the second big moment. Riding the last lift, I came out of the cave roof into open sky and saw the surface, with a tower and red spires.
+   First fight: frame 26362-27142, attacking b25. I expected a fight. It only ran away and never struck back. The first real hit on me was at frame 27398 (-56 from b26).
+   First death: did not die. The lowest HP was 540/1000 at frame 35787.
+
+3. Where I was lost, bored or stuck
+   frame 10689-18944 (about 8000 frames): stuck at y 106.8 below the fourth lift. `climb waterfall` kept saying the steps end here. `go down` and `go` to coordinates kept walking me back to the same slab, and hops toward the next slab landed me at the same spot. What worked was running and jumping by hand with `raw w+jump` (frame 19976). Before that, a missed jump showed only as being put back on the slab (frames 15038, 17381), with no `fell` message. I could not tell whether I had missed the lift or it had lowered.
+   frame 521: `go waterfall` refused until I looked toward it ("not all on ground you have seen").
+   frame 6921: `go waterfall` said done because the rest was water. `climb` worked instead.
+   frame 24817: the tower had no steps, so I could not climb it.
+   frame 27494-27880: I could not dodge the tailsweep. `do dodge` and `raw a+dodge` at different moments all still got me hit. I never worked out the dodge window.
+   Loot pickup took three tries each time: walk within 3 m, `take`, then `step`. The maul and mail coat were never picked up.
+
+3b. Where I was when I stopped
+   frame 36136: on the surface at about (-64,247), y 190, next to the body of the b23 I had just killed. HP 540/1000. Reason: something else. I had reached the 10-minute and 100-command minimum and decided to stop, not because I was dead or the game ended.
+   What I still wanted to do: go down into the lid-hole pit, reach the golden beams I saw on the ground (150 to 490 m off), pick up the maul and mail coat at the wagon, see the brackenmaw up close, and talk to the named figures. What stopped me was my own decision to stop, and that the pit edge was a very long drop.
+
+4. I wish I could ...
+   - Press one command that rides a lift and waits (`climb` stopped at each lift, and I had to work out by hand that standing still carries you).
+   - See a clear message when a jump falls and gets put back. I saw only "free air" then the same spot.
+   - See the named figures on the screen (Relief captain and others were only text lines in `obs`).
+   - Know what the golden beams are. `take salve` did nothing near them.
+   - Have a dodge hint. The bot shows windups but I could not time the dodge.
+
+5. It would be cool if ...
+   - `climb` said which slab is the lift and where to run and jump from.
+   - Creatures could be inspected for what they eat and do (b25 just fled).
+   - The waterfall cave view (glowing slabs and crystals) had a lookout marker.
+
+6. Would I go on?
+   Yes. The slow climb through the cave, and then bursting into open sky at frame 21296, were the best part. I still want to see the pit floor, the beams, the named figures and the brackenmaw. The long stuck stretch at y 106.8 was the low point.
+
+7. Answers at pauses
+   None asked.

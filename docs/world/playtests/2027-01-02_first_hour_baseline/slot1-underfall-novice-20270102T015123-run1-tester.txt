@@ -1,0 +1,57 @@
+REPORT
+
+1. What I did, in order
+   frame 0: `help`, then `start underfall novice`. I woke beside a wrecked wagon. Maren (lying hurt) said to arm myself. The Brackenmaw was 90 m off, and lakestilts stood about 95 m off.
+   frame 30: turned toward the wagon (17 m away). `take` failed with "nothing within reach", so I learned I must be within 3 m of a loot line.
+   frames 195-294: `go -34 34` was interrupted by new creatures coming into view. Maren said: "The stones beside the waterfall go all the way up. It's the only way out."
+   frames 299-414: picked up the guard's spear (frame 353) and the mail coat (frame 414). I left the jerkin and the maul. I never found the salves: no salve appeared on any loot line.
+   frame 438: `climb waterfall` said to `go` first. Ran `go waterfall`, and turned off the new-creature wake with `wake new=off`.
+   frames 2415-6822: walked about 550 m to the waterfall foot with no damage. Passed a windup from a six-legged creature (frame ~6822 window).
+   frames 7071-7275: `climb waterfall` stepped onto a glowing slab that rose by itself (ground rising, y 5.8 to 46).
+   frames 7704-10426: stuck on stones for a long time. `climb` stopped with "steps end here: a drop of 53 m". `go waterfall swim` ended as "slow". I tried hops (hops 1-3). They kept putting me back on the same slab (@5.8,546.3).
+   frame 10877: hop 4 ("hop run 6m air forward") landed on a glowing lift slab. Waited, and it rose from y51 to y102.
+   frames 13216-13882: used `hop run 3m air forward` four more times across small stones and a long ledge. Hop 8 landed on another lift.
+   frames 14602-15639: lift reached y152, then climbed to y157, then lift to y190. `climb` said "past the top of waterfall (y 135 m)". The sky appeared (48% of the view).
+   frames 15886-19145: walked across a big flat plateau. `go course` ended at a pit edge. `go -15 70` said "a drop of 189 m lies across the way".
+   frames 19145-31509: long `go` legs east to (379,572), then back west to (-88,191). Creatures came and went (b28, b31, b23).
+   frame 32189: a six-legged b31 did WINDUP conjure and a small two-legged b23 ran at me. I dodged once (frame 32217).
+   frames 32363-32951: spear fight against b31 (143 hp, 10 per blow). It is "shed"/"striking" at 0.4 m. I was hit for -77, -15, -77, -25 and -37 (mail turned half of each). I killed it at frame 32951 (hp 769).
+   frames 33003-33384: killed b23 (86 hp). Hp 757, spear 21 blows left, mail 360 left.
+   frames 33444-33494: tried `raw w+crouch`, `raw w+jump`, `raw w+dodge`. The dodge gave "dodge recovery 7f (vulnerable)".
+   frames 33494-34694: `watch 20s every 10s`. Nothing came.
+   frame 36044: `go lid hole` ended ("arrived", 65 m off) on a narrow rim above the start wagon (-34,34), y190, with drops on three sides.
+
+2. The moments
+   Arrival: (frame 0) I expected a tutorial and got a quiet crash site, a grey roof of rock, a waterfall far ahead and a tall pillar. The game tells you what to pick up and where to go.
+   First sight: (frame 0) the Brackenmaw and the lakestilt herd, small on the far floor. Then a glowing crystal and pillar (frame 7275) and a sky for the first time at frame 15639.
+   First fight: (frame 32189-32951) I expected a quick kill. The six-legged b31 stood between its legs and kept hitting me while I poked it. It took about 13 landed spear blows. Hp went 1000 to 769.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   Frames 438-2415 and 2571-6822: repeated "new creature" wakes cut my long walks until I used `wake new=off`.
+   Frames 7704-10426 (about 45 s of game time, many commands): the climb up the fall. `climb` and `go waterfall swim` both gave up with "steps end here". I tried hops in the wrong direction (each returned me to the same slab). Walking off a slab edge got me put back. What worked was `hop run 6m air forward` toward a glowing slab, then waiting for it to rise. Nothing said that glowing slabs are lifts or that the gap was meant to be jumped.
+   Frames 15886-16652: `go course` took me to a pit edge, because "course" was the river far below. `go -15 70` refused.
+   Frames 19145-31509: long empty plateau walks with no idea where to go. The golden beam (about 466-528 m away) never got closer. I never reached it.
+   Salves: the help says "pots of salve", but I never found any on the loot lines. My hp went to 757 with "salves 0/2". Frame 32904: `use` said no_salve.
+   Frame 32363: fighting inside a big creature's legs gave me a screen of only red body. I could not see what it was doing.
+
+3b. Where I was when I stopped
+   frame 36044: at the lid hole rim above the start wagon, hp 757/1000, spear 21 blows left. I stopped because the 10 minutes of game time were up. It was not death or the game ending. I still wanted to reach the golden beam and find what the lid hole is. What stopped me was only that I decided to stop.
+
+4. I wish I could
+   - See a list of loot and salves with coordinates from the start (frame 299, looking for salves).
+   - Have `climb` tell me "the next stone is a lift, jump to it" (frame 7704).
+   - Have `hop` pick the target slab by name (frames 8673-10426).
+   - See my spear wear and how many blows I had left during a fight (frame 32574).
+   - Look at the golden beam and learn what it is (frames 15886-31509).
+
+5. It would be cool if
+   - The glowing lift slabs were marked in `obs` (frame 7095, when "the ground is rising" surprised me).
+   - The fall back to the last stone were announced rather than silent (frame 10756).
+   - A large enemy's legs did not fill the whole screen (frames 32363-32951).
+
+6. Would I go on?
+   Yes, somewhat. The ride up the lifts (y5 to y190) was the best part, and the open sky above felt like a reward (frame 15639). I would go on to find the golden beam and the lid hole. I would be put off by the long empty walks and the confusing stretch at the top of the fall.
+
+7. Answers at pauses
+   The game did not ask me anything at a pause.

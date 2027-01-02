@@ -1,0 +1,28 @@
+Story simulation from the Recruit’s wake. The pilot knows the climb and the hunter knows the quarry. The course runner has practiced.
+   0.4s  I wake in the Underfall as a Recruit. I am alone.
+   4.2s  I hold out my hand by the wagon. A little pink creature follows.
+ 101.1s  I reach the first step by the waterfall at (0.5, 1.1, 539.8).
+ 156.6s  The last lift carries me up. I step onto the roof at (-28.1, 190.0, 558.1).
+ 161.9s  I confirm the offer and become the Champion.
+ 161.9s  The road opens into Harrowgate. My new class, kit and morph came through.
+ 171.0s  At the teacher, X starts sword.
+ 175.8s  The last target breaks.
+ 175.8s  Shift+X returns to camp with class, kit and morph intact.
+ 193.9s  I pass the hunter on the west road. At the crest the quarry is 42.3 m away.
+ 196.9s  The quarry winds up to charge, 19.0 m away.
+ 198.5s  I stay in range. My health drops from 1000 to 650.
+ 216.8s  I keep walking into attacks. I fall and the game advises me to try again. “Keep clear of its forefeet, then strike while it is spent.”
+ 216.8s  Back on my feet at (-62.0, 0.0, 24.0), carrying the same class and kit.
+ 234.9s  I pass the hunter on the west road. At the crest the quarry is 46.4 m away.
+ 238.4s  I see the next windup (Charge) 21.6 s after falling.
+ 240.3s  The quarry recovers from its attack. There is an opening.
+ 241.0s  The first blow lands 24.2 s after falling. My health changes by 0, the quarry’s by -12.
+ 241.0s  My attack lands in an opening.
+ 269.3s  The quarry falls 52.5 s after I fell. I hit during 12 of 14 openings. I have 496 HP left.
+         The longest gap between damaging blows, counting from the crest, was 6.1 s.
+I brought 0 parts to camp. After victory all 3 in my bag survive reloading.
+ 270.5s  I take the loose plate by the kill. My hunter is back by the road.
+ 287.1s  I show the plate. The Champion cuts the first notch in my token. “That's a kill. The country's yours. Bring back what you find.”
+ 287.1s  I feed one part. After resting, the growth remains and my bag holds 2.
+Reloads matched at camp arrival, victory, plate and notch.
+Replay from the start matched at frame 17225.
