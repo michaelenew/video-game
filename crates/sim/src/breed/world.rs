@@ -1056,6 +1056,22 @@ struct Posed {
     balls: [(V3, Fx); MAX_BALLS],
 }
 
+/// **The lake's beast strikes from close, not from sixteen metres**: its rush
+/// carries it only `BeastLunge` metres, after a windup of `BeastWind` frames
+/// in which the body gathers. Its pace closes the distance, so the judgement
+/// is the swimmer's (distance against swim speed), not a leap's.
+fn beast_lunge(actor: &mut Actor) {
+    let lunge = tuning::beast_lunge();
+    let wind = tuning::beast_wind();
+    for (spec, m) in actor.kit.iter_mut().flatten() {
+        if spec.kind == build::MoveKind::Rush {
+            spec.reach = lunge;
+            spec.startup = spec.startup.max(wind);
+            m.struck.surge = lunge;
+        }
+    }
+}
+
 impl Kind {
     fn build(kind: usize, edits: u32) -> Kind {
         crate::lazy::note();
@@ -1066,6 +1082,9 @@ impl Kind {
             // attack. The quarry keeps the kit its own genes give it.
             actor.kit.fill(None);
             actor.kit_len = 0;
+        }
+        if kind == homes::BEAST {
+            beast_lunge(&mut actor);
         }
         let mut brain = Brain::new(&actor, 0x62_7265_6400 + kind as u64).lean();
         if kind == homes::FIRST_HUNT {
@@ -2326,6 +2345,10 @@ impl Pool {
                 };
                 if let Some(p) = part {
                     k.brain.anchor_at(run_flat(p, hour, map_origin));
+                }
+                if beast && subjects.is_empty() {
+                    // **Nobody swimming**: what it was after is gone.
+                    k.brain.lose_track();
                 }
                 k.brain.notice(now, &k.actor, subjects, &around);
                 let by_it = fighters

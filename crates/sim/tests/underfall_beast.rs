@@ -802,3 +802,225 @@ fn a_cold_thread_and_a_warm_one_agree() {
     assert_eq!(warm, again);
     assert_eq!(warm, cold);
 }
+
+/// Where the beast's body is drawn, map-frame flat (the mean of its balls):
+/// a move carries the body (`Actor::root`) before it is committed to the record.
+fn drawn(w: &World) -> Option<V3> {
+    let l = beast(w)?;
+    let mut balls = [(V3::ZERO, Fx::ZERO); world::MAX_BALLS];
+    let n = world::balls(l, w.frame as i32, w.map_origin(), &mut balls);
+    if n == 0 {
+        return None;
+    }
+    let (mut x, mut z) = (0i64, 0i64);
+    for b in &balls[..n] {
+        x += i64::from(b.0.x.raw());
+        z += i64::from(b.0.z.raw());
+    }
+    Some(V3::new(
+        Fx::from_raw((x / n as i64) as i32),
+        Fx::ZERO,
+        Fx::from_raw((z / n as i64) as i32),
+    ))
+}
+
+/// Put the awake beast at map metres `(x, z)`.
+fn put_beast_at(w: &mut World, at: (f32, f32)) {
+    let o = w.map_origin();
+    let slot = w
+        .bred
+        .live
+        .iter()
+        .position(|l| l.here() && l.alive() && l.kind as usize == homes::BEAST)
+        .expect("the beast is not awake");
+    let l = &mut w.bred.live[slot];
+    l.x = ((at.0 * 65536.0) as i32) - o.x.raw();
+    l.z = ((at.1 * 65536.0) as i32) - o.z.raw();
+}
+
+/// **No teleport** (the owner: "judge the distance to the water thing vs
+/// your swim speed"): its strike carries it `BeastLunge` metres after a
+/// `BeastWind` windup, spread over its active frames. Every frame of a chase
+/// and a lunge, the drawn body moves at most a metre; out of a strike, no
+/// more than its pace.
+#[test]
+fn it_never_moves_more_than_a_metre_in_a_frame_and_only_its_pace_out_of_a_strike() {
+    let (kit, n) = sim::breed::world::moves_of(homes::BEAST);
+    let rush = kit[..n]
+        .iter()
+        .flatten()
+        .find(|s| s.kind == sim::breed::build::MoveKind::Rush)
+        .expect("a rush");
+    assert!(rush.startup >= 20, "the windup is seen: {}", rush.startup);
+    assert!(rush.active >= 4, "the lunge is spread: {}", rush.active);
+    assert!(f(rush.reach) <= 4.0, "a short lunge: {}", f(rush.reach));
+    let pace = f(tuning::beast_pace().mul(Fx::from_raw(252_559))) / 60.0; // 3.85 m/s swimmer
+    let mut widest = 0.0f32;
+    let mut outside = 0.0f32;
+    let mut strikes = 0;
+    // A chase from far, and a lunge at a floating swimmer with it near.
+    for (start, s) in [
+        ((-4, 556), Some(places((-4, 556))[0].1)),
+        ((-4, 556), Some(places((-4, 556))[2].1)),
+        ((-24, 574), None),
+    ] {
+        let mut w = world();
+        swim_at(&mut w, start, 0);
+        let mut last: Option<V3> = None;
+        let mut last_rec = V3::ZERO;
+        let mut was_striking = false;
+        for frame in 0..1800 {
+            w.advance([Input::looking_at(0, 0, 0), Input::new(0)]);
+            if frame == 0
+                && let Some(s) = s
+            {
+                put_beast(&mut w, s);
+            }
+            let Some(l) = beast(&w) else { continue };
+            let p = drawn(&w).expect("drawn");
+            let rec = l.pos();
+            let striking = l.act == 3 && l.index as usize == 4;
+            if striking {
+                strikes += 1;
+            }
+            if let Some(q) = last
+                && frame > 2
+            {
+                let d = f(p.sub(q).flat_len());
+                widest = widest.max(d);
+                // (Its record is where its feet are; the drawn mean of its
+                // balls sways with the gait by a tenth of a metre.)
+                if !striking && !was_striking {
+                    outside = outside.max(f(rec.sub(last_rec).flat_len()));
+                }
+            }
+            was_striking = striking;
+            last = Some(p);
+            last_rec = rec;
+        }
+    }
+    println!(
+        "strike frames {strikes}; widest frame {widest:.2} m; out of a strike {outside:.3} m (pace {pace:.3})"
+    );
+    assert!(strikes > 0, "no strike was seen");
+    assert!(widest <= 1.0, "a frame moved {widest} m");
+    assert!(
+        outside <= pace + 0.02,
+        "out of a strike {outside} m in a frame"
+    );
+}
+
+/// One run for the shallows: the swimmer at the apron's pocket makes for
+/// the edge with the beast `centre` metres (its middle) straight behind him.
+/// Returns (health lost, frames to be out, gap at the shore, gap 2 s later,
+/// did it strike again after 2 s).
+fn for_the_shallows(centre: f32) -> (i32, Option<i32>, f32, f32, bool) {
+    let mut w = world();
+    let start = (-4, 556);
+    swim_at(&mut w, start, 0);
+    let goal = APRON_EDGE;
+    let (dx, dz) = (goal.0 - start.0 as f32, goal.1 - start.1 as f32);
+    let len = (dx * dx + dz * dz).sqrt();
+    let behind = (
+        start.0 as f32 - dx / len * centre,
+        start.1 as f32 - dz / len * centre,
+    );
+    let mut out_at: Option<i32> = None;
+    let (mut gap_out, mut gap_after) = (0.0, 0.0);
+    let mut striking_after = false;
+    for frame in 0..900 {
+        let (px, pz) = at_of(&w, w.players[0].pos);
+        let aim = sim::math::atan2_turns(
+            Fx::from_raw(((goal.1 - pz) * 65536.0) as i32),
+            Fx::from_raw(((goal.0 - px) * 65536.0) as i32),
+        )
+        .raw() as u16;
+        w.advance([Input::looking_at(Input::W, aim, 0), Input::new(0)]);
+        if frame == 0 {
+            put_beast_at(&mut w, behind);
+        }
+        if out_at.is_none() && frame > 0 && !swimming(&w) {
+            out_at = Some(frame);
+            gap_out = gap_to_beast(&w).unwrap();
+        }
+        if let Some(o) = out_at {
+            if let Some(l) = beast(&w)
+                && frame > o + 120
+                && l.act == 3
+            {
+                striking_after = true;
+            }
+            if frame == o + 120 {
+                gap_after = gap_to_beast(&w).unwrap();
+            }
+            if frame > o + 150 {
+                break;
+            }
+        }
+    }
+    (
+        1000 - w.players[0].health,
+        out_at,
+        gap_out,
+        gap_after,
+        striking_after,
+    )
+}
+
+/// **A swimmer who makes the shallows with it a body's length behind is not
+/// bitten**, and it turns back to its loop within two seconds. "A body's
+/// length behind" is its nose 5.5 m off his feet (its middle 5.5 + 2.75 m);
+/// it commits to a strike from about 6.5 m of its middle, and from there a
+/// swimmer cannot outswim the 0.57 s windup and lunge, which is printed.
+#[test]
+fn a_swimmer_who_reaches_the_shallows_with_it_a_body_behind_is_not_bitten() {
+    let (lost, out_at, gap_out, gap_after, striking_after) = for_the_shallows(8.25);
+    println!(
+        "a body behind (nose 5.5 m, middle 8.25 m): out after {out_at:?} frames, health lost {lost}, gap at the shore {gap_out:.1} m, 2 s later {gap_after:.1} m"
+    );
+    assert!(out_at.is_some(), "never out of the water");
+    assert_eq!(lost, 0, "bitten on the way out");
+    assert!(!striking_after, "still striking at the shore after 2 s");
+    assert!(gap_after >= gap_out, "it came on: {gap_out} -> {gap_after}");
+    // For the record: its middle only 5.5 m behind (its nose 2.8 m off).
+    let close = for_the_shallows(5.5);
+    println!(
+        "its middle 5.5 m behind (nose 2.8 m): health lost {}, out after {:?}",
+        close.0, close.1
+    );
+}
+
+/// **Bites are a second apart at the least**, so a swimmer bitten near a
+/// shore can still get out. Print the times.
+#[test]
+fn two_bites_are_at_least_a_second_apart() {
+    let mut w = world();
+    swim_at(&mut w, (-4, 556), 0);
+    let mut seen = 0;
+    let mut bites: Vec<i32> = Vec::new();
+    let mut health = 1000;
+    for frame in 0..3000 {
+        w.advance([Input::looking_at(0, 0, 0), Input::new(0)]);
+        if frame == 0 {
+            put_beast(&mut w, places((-4, 556))[0].1);
+            w.players[0].health = 30000;
+            health = 30000;
+        }
+        let h = w.players[0].health;
+        if h < health {
+            bites.push(frame);
+            seen += 1;
+        }
+        health = h;
+        if seen >= 6 {
+            break;
+        }
+    }
+    let gaps: Vec<i32> = bites.windows(2).map(|p| p[1] - p[0]).collect();
+    println!(
+        "bites at frames {bites:?}; between them {gaps:?} frames ({:?} s)",
+        gaps.iter().map(|g| *g as f32 / 60.0).collect::<Vec<_>>()
+    );
+    assert!(bites.len() >= 3, "too few bites: {bites:?}");
+    assert!(gaps.iter().all(|g| *g >= 60), "{gaps:?}");
+}

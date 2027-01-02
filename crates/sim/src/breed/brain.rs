@@ -1742,6 +1742,16 @@ fn from_cm(c: i16) -> Fx {
 }
 
 impl Brain {
+    /// **The lake's beast, with nobody in deep water to go for, forgets him**:
+    /// no glance, no chase, at once. Its memory is for a swimmer it cannot
+    /// see for a moment, not one who has waded out: it turns back to its loop
+    /// rather than strike at the shore.
+    pub fn lose_track(&mut self) {
+        self.glances = [None; MEMORY];
+        self.next = 0;
+        self.pursuit = Pursuit::NONE;
+    }
+
     /// **The same brain in the world's mode**: a ring of [`LEAN`] glances and
     /// a gap between them long enough to reach back a reaction.
     pub fn lean(mut self) -> Brain {

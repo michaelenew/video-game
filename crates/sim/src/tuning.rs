@@ -8315,6 +8315,16 @@ pub fn beast_bite() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BeastBite))
 }
 
+/// How far the lake beast's lunge carries it, metres.
+pub fn beast_lunge() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BeastLunge))
+}
+
+/// The frames of the lake beast's windup before its lunge.
+pub fn beast_wind() -> i32 {
+    oven::scalar(Scalar::BeastWind)
+}
+
 /// How fast the lake beast wanders its loop, metres a second.
 pub fn beast_cruise() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BeastCruise))

@@ -15,6 +15,12 @@ in deep water." **BUILT in the simulation only** (no sound, no art, not yet seen
   aiming 12 m ahead of the loop's nearest point, so **no byte of the pool** is used and, sent off the loop, it **swims back** (full pace from
   10 m off) and goes on. **It tracks any fighter swimming in deep water (over 1.6 m, feet at the surface), at any distance**: `beast::sees`
   has no radius; shallows, stone and land are never gone for. **It is faster than a swimmer**: `BeastPace` 1.09, **4.2 against 3.85 m/s**.
+  **Its strike is short and seen (2027-01-02, after the coordinator's "a teleport")**: its Rush carried it 16.5 m (3 body lengths) and the
+  drawn body crossed it in about 7 frames (2.4 m a frame); now `BeastLunge` 3.5 m after a `BeastWind` 34-frame windup (`world::beast_lunge`, on its
+  kit only; the kit's own startup if longer), spread over the 11 active frames: **0.68 m a frame at most** (test), 0.07 m a frame (its pace) out
+  of a strike. It commits from about 6.5 m of its middle; from there a swimmer cannot outswim windup and lunge. With **nobody swimming it forgets at
+  once** (`Brain::lose_track`): it no longer strikes at the shore after he is out. Its record position (`Live::pos`) still steps by the lunge when
+  the move ends; the drawn body (`Actor::root`, balls) does not.
   It never gives up a swimmer (the brain's leash, stamina, ceiling and cool-down are off for it, `brain::pursue`). A swimmer it cannot
   swim straight at (over 160 m, or shallows or a solid between, asked for a body's width, `beast::detour`) is gone for **round the loop,
   the shorter way, to the loop's nearest point to him**, then straight. Its centre **holds to 1.6 m of water** (`actor::keep_to_water`: it
@@ -29,16 +35,18 @@ in deep water." **BUILT in the simulation only** (no sound, no art, not yet seen
 - **Seen:** `it_is_seen_from_the_apron...`: awake at frame 0, always in deep water, back out, **in view of the apron 75% of the first minute**
   (and every frame of the first ten seconds), never more than about 85 m off.
 - **The seconds a swimmer has (`the_seconds_a_swimmer_has_by_where_the_beast_is`, print with `--nocapture`; first bite, seconds from first
-  floating; beast at the nearest, middle and farthest place of its loop to the swimmer):** 20 m out from the apron and floating: **4.2, 38, 44 s**;
-  20 m out and straight back to the way: bitten only if the beast is nearest (4.2 s), otherwise **never** (climbs out). A fall from the climb
-  landing at x -24, -18, -12, -6, swimming for the apron at once: nearest 0.8 to 4 s (it is under the landing: the lobe); middle and farthest
-  **never bitten, out in 6 to 8 s**. From the far end of the lake it arrives in about 55 s.
+  floating; beast at the nearest, middle and farthest place of its loop to the swimmer):** 20 m out from the apron and floating: **1.9, 43, 49 s**
+  (before the short lunge: 4.2, 38, 44); 20 m out and straight back to the way: bitten only if the beast is nearest (1.9 s), otherwise **never**.
+  A fall from the climb landing at x -24, -18, -12, -6, swimming for the apron at once: nearest none (x -18: a lash at 0.8 s), middle and farthest
+  **never bitten, out in 6 to 8 s**. From the far end of the lake it arrives in about 55 s. **Bites are 2 s apart at the least** (measured
+  2.1 to 4.1 s; the rush's own recovery is 51 frames, `two_bites_are_at_least_a_second_apart`). A swimmer with its nose 5.5 m off (middle 8.25 m)
+  makes the shallows unbitten; with its middle 5.5 m behind he is bitten.
 - **Climb-out:** `underfall_water` (water10): every deep cell within 12 m of a way (734) reaches the way; still passes.
-- **Checks:** `crates/sim/tests/underfall_beast.rs` (10 tests: the loop, seen, faster, the table, far tracking, shallows and land,
-  swims back, determinism and size, a bite a third, cold thread). **Not verified:** the look of it in the water, a person's read of the
-  lunge's tell (a kit move that covers 16 m in a frame when it lands), the pool's effect on the apron being "quiet"
+- **Checks:** `crates/sim/tests/underfall_beast.rs` (13 tests: the loop, seen, faster, the table, far tracking, shallows and land,
+  swims back, determinism and size, a bite a third, cold thread, no frame over a metre, the shallows a body ahead, bites a second apart). **Not verified:** the look of it in the water, a person's read of the
+  lunge's tell (34-frame gather, then 3.5 m), the pool's effect on the apron being "quiet"
   ([Underfall fights](underfall.md#why-climb-before-the-fall)), a picture from the apron.
 - **Traps for the next reader:** `Live` positions are not kept for a dormant beast, so it is **re-placed on the loop at the wake frame**;
   a test that teleports it must do so after the first `advance` (`put_beast`). The pursuit machinery has no path-finding: round obstacles it
-  relies on the loop (`beast::detour`). Knobs: `BeastPace`, `BeastCruise`, `BeastBite` (`BeastSees`, `BeastRound`, `BeastLap` are gone).
+  relies on the loop (`beast::detour`). Knobs: `BeastPace`, `BeastCruise`, `BeastBite`, `BeastLunge`, `BeastWind` (`BeastSees`, `BeastRound`, `BeastLap` are gone).
   Kind 15 stays listed in the lake knot (`homes::KNOTS`) only so its middle and the 70 m to the next knot are unchanged.
