@@ -74,7 +74,8 @@ them with the owner. "Last looked" is the last day the seat read the time and wh
 | What | Measured (date, machine) | Proposed target | Last looked |
 | --- | --- | --- | --- |
 | `./scripts/gate.sh` for an ordinary change | not measured this year | 10 min | never |
-| `GATE_PLAY=1 ./scripts/gate.sh` | 1,712 s and 2,141 s (2027-01-02, four cores, coordinator's machine); 870 to 1,410 s with `GATE_ALL=1` (2026-12-27) | 20 min | 2027-01-02 |
+| `GATE_PLAY=1 ./scripts/gate.sh` | 1,185 s, 3,463 processor-seconds of tests (2027-01-02, four cores, nothing else running); 1,712 s and 2,141 s the same day on the coordinator's machine, which had other builds beside it; 870 to 1,410 s with `GATE_ALL=1` (2026-12-27) | 20 min, and 3,600 processor-seconds (proposed) | 2027-01-02 |
+| the gate's ten slowest programs | 1,087 s of 3,423 (32%); `sim shelf` 242 s the longest: [check-times.md](operations/check-times.md) | none set; each over 100 s is looked at | 2027-01-02 |
 | `./scripts/web-smoke.sh --full`, whole, before the lanes | about 70 min (2027-01-02, four cores, no graphics card) | 20 min | 2027-01-02 |
 | `./scripts/web-smoke.sh --full` with three lanes | 864 s build + 1,383 s of steps = 37 min (2027-01-02, same kind of machine; the build was cold for that profile) | 20 min; reached only with `WEB_UNDRAWN=menu,diag` (the line below; proposed as the default) | 2027-01-02 |
 | `./scripts/web-smoke.sh --full` with three lanes and `WEB_UNDRAWN=menu,diag` | 538 s incremental build + 674 s of steps = 20.2 min (2027-01-02, exit 0) | 20 min | 2027-01-02 |

@@ -74,6 +74,50 @@ Each on the quick-form page, one browser, `?board=tabs` (straight into a fight),
   the largest single piece: the published profile links the whole program, so any edit to the game costs most of it.
   Not yet looked at for what in it can be skipped.
 
+## The gate: where its time goes (`GATE_PLAY=1 ./scripts/gate.sh`, commit 2da92cb, exit PASS)
+
+Measured 2027-01-02 on the same container, nothing else running, every test program run (no earlier pass kept):
+**1,185 s in all**: format 12, index 1, lint 34 and browser check 10 (beside the tests), tests 1,146 (build 231 and
+run 886), frame budgets 24. The run is bound by the processors: the tests used **3,463 processor-seconds**, which on four
+cores is 866 s, and the run took 886. So only less work shortens it; a longer tail or a better order would not. The
+coordinator's 1,712 and 2,141 s the same day are this same work on a machine with other sessions building beside it
+(`scripts/cargo.sh` logs the load), so **the processor-seconds line the gate prints is the figure to keep, not the clock**.
+
+Where the 3,423 program-seconds go: `sim` 1,912 (56%, 286 programs), `play` 929 (27%, 56), `tell` 201 (6%), `hunt` 113,
+`net` 89, `view` 79. 223 of the 486 programs take under a second; 28 take over 30 s. The ten slowest are 32% of all of
+it (1,087 s), the twenty slowest 48%, the fifty slowest 71%. If all ten took no time at all the gate would be 272 s
+shorter; halving each saves 136 s.
+
+| Program | Seconds | What it is (from its own header) | Read |
+| --- | --- | --- | --- |
+| `sim shelf` | 241.8 | every mover walks and jumps out across the Shelf's lid: reaches every lure, can get back, no drift crushes a rider (20 tests) | the single longest; it spreads its own work over threads, so its clock is not its processor cost; which of its 20 tests costs most is not measured |
+| `sim underfall_seam` | 133.8 | the catch and the seam on a real body: every mover off each lit rest and up each slab (34 tests) | same kind of all-movers flood |
+| `play meadow` | 101.2 | the tester sees the Meadow's herds as the renderer will (1 test) | one long scripted walk |
+| `sim underfall_hang` | 98.1 | nobody is left hanging by the way back up (3 tests) | walks until a hang is shown, 1,200 frames each |
+| `play rig_faults` | 96.3 | "round 12's rig faults (scratch)": 12 tests | its own header says scratch: a candidate to prune or fold, for the play seat |
+| `sim heights` | 96.3 | the High Plane's routes, every hop held to its table (16 tests) | all-movers |
+| `play intents` | 88.7 | the bot's `go`, `climb`, `fight` intents (14 tests) | scripted walks |
+| `sim shelf_run` | 79.8 | the hunter and two quarry on the lid, stepped (14 tests) | stepped world |
+| `play seen` | 75.6 | what a creature does to another body, told to a walker (5 tests, 6 cases) | stepped world |
+| `tell owner_sheet` | 75.6 | builds the owner's rating sheet once ("about a minute") and checks its shape | a deliverable built inside a test: a candidate to make on demand, for the tell seat |
+
+**Proposals** (mine, not decided; none is done):
+
+1. **Count the gate in processor-seconds** (3,463 today) in the table, with the clock beside it; a budget of 3,600 (about
+   15 min on four cores) rather than a number of minutes that depends on who else is building.
+2. **The owner of each program in the ten looks once**, at which of its tests costs the time (`cargo test --release -p
+   <crate> --test <name> -- --test-threads=1` and the times it prints with `--report-time` on nightly, or by running
+   each test alone) and whether the all-movers floods share what they recompute per class. Asked first of `sim shelf`,
+   `underfall_seam` and `heights`, which are the same kind of work (1,087 s together with `shelf_run` and `underfall_hang`).
+3. **Two candidates are not regression tests by their own headers**: `play rig_faults` ("scratch") and `tell
+   owner_sheet` (builds a deliverable). Moving either out of the gate removes a check, so it waits for the
+   coordinator and the seat that owns it.
+4. The gate already leaves out programs that are byte for byte the same as one that passed (`--changed`), but every
+   sim test program links `sim`, so any change to `sim` makes all 286 run again (56%); a way to say which programs
+   can be affected by a change would be the largest saving and the largest piece of work. Not examined.
+5. The ten-slowest list the gate prints carries no dates; the seat compares it with this table each day the line moves
+   (rule 6, [code-health.md](../code-health.md#operational-efficiency)).
+
 ## Not done because it was measured not to help
 
 A shared browser profile, a smaller window: see above.
