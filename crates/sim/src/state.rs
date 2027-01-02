@@ -3227,7 +3227,7 @@ impl World {
     fn the_hunt_after_a_defeat(&mut self, i: usize) {
         let mut seats = [V3::ZERO; MAX_PLAYERS];
         let mut n = 0;
-        for s in (0..(self.seats as usize).max(1).min(MAX_PLAYERS)).filter(|&s| s != i) {
+        for s in (0..(self.seats as usize).clamp(1, MAX_PLAYERS)).filter(|&s| s != i) {
             if self.players[s].health > 0 {
                 seats[n] = self.players[s].pos;
                 n += 1;
