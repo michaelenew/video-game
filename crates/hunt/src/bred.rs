@@ -25,7 +25,7 @@
 use sim::breed::world::{self, LIVE, Live, MAX_BALLS};
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wrap_turns};
-use sim::state::{Action, Phase};
+use sim::state::{Action, ImpactRecovery, Phase};
 use sim::{Class, Input, V3, World};
 
 use crate::duel::Skill;
@@ -600,6 +600,10 @@ pub struct Fight {
     /// The longest run of frames with neither a warning to answer nor an opening.
     pub longest_dead: u32,
     pub frames: u32,
+    /// Times the fighter was floored (`ImpactRecovery::None` to `Airborne`).
+    pub downed: u32,
+    /// Frames the fighter spent in any knockdown state.
+    pub down_frames: u32,
     /// Health the creature began with and ended with.
     pub creature_health: (i32, i32),
     /// Health the fighter began with and ended with.
@@ -743,6 +747,10 @@ pub fn play_from(
             );
         }
         let (b, a) = (before.players[0], w.players[0]);
+        let (r0, r1) = (b.impact_recovery(), a.impact_recovery());
+        fight.downed +=
+            (r0 == ImpactRecovery::None && matches!(r1, ImpactRecovery::Airborne { .. })) as u32;
+        fight.down_frames += (r1 != ImpactRecovery::None) as u32;
         if how.crowd {
             let near = |l: &&Live| l.alive() && l.pos().sub(a.pos).flat_len() < Fx::from_int(30);
             fight.round_it = fight
