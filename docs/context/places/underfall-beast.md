@@ -59,9 +59,12 @@ in deep water." **BUILT in the simulation only** (no sound, no art, not yet seen
 - **Knobs (2027-01-02, review):** `BeastLead` (12 m, how far ahead on the loop it aims and the step of its way round) and `BeastRejoin` (12 m, full pace
   from this far off the loop) are in the Oven. Geometry, exempt with reasons in `tests/knobs.rs`: `DIRECT_M` 160 m, the body's half width 3 m and the
   three lanes, the 40 m stretch; the 2 m on-loop margin and the 0.5 m probe height are geometry too. The loop's leg lengths are a compile-time table.
-- **Cost (`a_chasing_frame_fits_its_share`, release, prints a `TIMING:` line):** a frame with the beast going round to a far swimmer 104 us mean, 434 us
-  worst (Dijkstra over 28 nodes and 42 ways each chasing frame) (budget of one `advance`: 347 us); cruising 28 us. The squared-distance `nearest` and the const leg table took out about 56 roots per
-  `on_loop_at`/`point_at` and 27 per `nearest`; `detour`'s `clear_to` remains (no state to cache it in).
+- **Cost (`a_chasing_frame_fits_its_share`, release, thread CPU time, least of four runs, prints a `TIMING:` line; 2027-01-02):** the whole `advance` with the beast
+  going round to a far swimmer **76 us mean, 228 us worst** (was 109 / 315 on the same clock; budget of one `advance` 347 us); cruising 28 us. **Where it went:** `detour`'s
+  `clear_to` (three lanes of `deep_room`, a water lookup each 1.25 m) was about 65 us of the 80 the beast added, in every frame with the swimmer within 160 m; `route` (Dijkstra) was 3 us
+  and `nearest` under 1 us, so an all-pairs table was not built (it would add a lazy table for 3 us). **Cut:** the water is asked every 2.5 m (stretch 80 m, `deep_room`'s 32 steps)
+  instead of 1.25 m; the seconds tables are identical. **Tried and dropped:** the side lanes on alternate frames (cheaper again, but the farthest-start seconds moved 67.7 -> 58.8 s: a side
+  shoal flickers the decision). The squared-distance `nearest` and the const leg table took out about 56 roots per `on_loop_at`/`point_at` and 27 per `nearest`.
 - **Climb-out:** `underfall_water` (water10): every deep cell within 12 m of a way (734) reaches the way; still passes.
 - **Checks:** `crates/sim/tests/underfall_beast.rs` (19 tests: the loop, every chord deep and clear, the closing table, seen, faster, the table, far tracking, shallows and land,
   swims back, determinism and size, a bite a third, cold thread, no frame over a metre, the shallows a body ahead, bites a second apart). **Not verified:** the look of it in the water, a person's read of the

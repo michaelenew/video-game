@@ -459,7 +459,7 @@ pub fn along_route(pts: &[(i64, i64)], d: i64) -> (i64, i64) {
 
 /// Is the way to `to` open for a body this wide, for `gap`: the line and one
 /// either side of it, over water a swimmer swims in all the way (asked in
-/// stretches of at most 40 m so that a shoal is not stepped over) and with
+/// stretches of at most 80 m (every 2.5 m, so that a shoal a body wide is not stepped over)) and with
 /// nothing solid standing in it (a pier, a pillar) at a body's height.
 fn clear_to(place: &dyn Place, from: V3, to: V3, gap: Fx, need: Fx) -> bool {
     let dir = crate::math::wide_normalized(to);
@@ -470,7 +470,7 @@ fn clear_to(place: &dyn Place, from: V3, to: V3, gap: Fx, need: Fx) -> bool {
         .map_or(from.y, |(surface, _)| surface)
         .add(Fx::ratio(1, 2));
     for lane in [Fx::ZERO, Fx::ONE, Fx::from_int(-1)] {
-        let (mut done, stretch) = (Fx::ZERO, Fx::from_int(40));
+        let (mut done, stretch) = (Fx::ZERO, Fx::from_int(80));
         while done < gap {
             let len = gap.sub(done).min(stretch);
             let start = V3::new(

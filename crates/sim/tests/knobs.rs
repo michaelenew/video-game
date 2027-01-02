@@ -342,7 +342,7 @@ const EXEMPT: &[(&str, &str)] = &[
         "Half the lake beast's width, for asking whether a line of water is clear for a body (breed::beast::clear_to): its body's shape, not a feel value.",
     ),
     (
-        "let (mut done, stretch) = (Fx::ZERO, Fx::from_int(40))",
+        "let (mut done, stretch) = (Fx::ZERO, Fx::from_int(80))",
         "The stretch, metres, in which the lake beast's clear-water question is asked so that a shoal is not stepped over (breed::beast::clear_to): a sampling step, not a feel value.",
     ),
     (

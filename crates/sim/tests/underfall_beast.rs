@@ -34,6 +34,9 @@ const APRON_MIDDLE: (i32, i32) = (3, 538);
 /// Where a fighter stands on the apron's west edge to watch the pool.
 const APRON_WATCH: (i32, i32) = (0, 542);
 
+#[path = "clock/frame_clock.rs"]
+mod frame_clock;
+
 fn world() -> World {
     let mut w = World::arrive(
         [Class::Champion, Class::Champion],
@@ -1480,6 +1483,9 @@ fn kind_15_is_laid_nowhere_but_the_underfall() {
 /// on a `TIMING:` line, on a loose bound (a machine's timing is not a pin).
 #[test]
 fn a_chasing_frame_fits_its_share() {
+    // Thread CPU time where there is one (another thread on the core is not
+    // counted), the least of four runs of 1800 frames for the mean and for
+    // the worst frame: what the code costs, not what the machine was doing.
     let run = |swimmer: bool| {
         let mut w = world();
         swim_at(&mut w, (25, 640), 0);
@@ -1489,24 +1495,34 @@ fn a_chasing_frame_fits_its_share() {
         }
         w.advance([Input::new(0); 2]);
         put_beast(&mut w, places((25, 640))[2].1);
-        let mut worst = std::time::Duration::ZERO;
-        let start = std::time::Instant::now();
+        let (mut worst, mut all) = (0u128, 0u128);
         for _ in 0..1800 {
-            let t = std::time::Instant::now();
+            let t = frame_clock::now();
             w.advance([Input::new(0); 2]);
-            worst = worst.max(t.elapsed());
+            let ns = t.elapsed_ns();
+            worst = worst.max(ns);
+            all += ns;
             w.players[0].health = 30_000;
         }
-        (start.elapsed() / 1800, worst)
+        (all / 1800, worst)
     };
     run(true);
-    let (chase, worst) = run(true);
-    let (calm, _) = run(false);
+    let best = |swimmer: bool| {
+        (0..4)
+            .map(|_| run(swimmer))
+            .fold((u128::MAX, u128::MAX), |a, b| (a.0.min(b.0), a.1.min(b.1)))
+    };
+    let (chase, worst) = best(true);
+    let (calm, calm_worst) = best(false);
     println!(
-        "TIMING: chasing frame {:?} mean, {:?} worst; beast cruising {:?} mean (budget 347 us)",
-        chase, worst, calm
+        "TIMING: chasing frame {} us mean, {} us worst; beast cruising {} us mean, {} us worst; \
+         the beast's own share {} us (budget 347 us)",
+        chase / 1000,
+        worst / 1000,
+        calm / 1000,
+        calm_worst / 1000,
+        chase.saturating_sub(calm) / 1000
     );
-    // Only a change of kind fails here (a busy machine runs this at several
-    // times its cost): ten times the whole 347 us is a scan gone quadratic.
+    let chase = std::time::Duration::from_nanos(chase as u64);
     assert!(chase.as_micros() < 3470, "{chase:?}");
 }
