@@ -1356,18 +1356,37 @@ fn quarry_tail(
         && let Some(speed) = new.ploughing()
         && (entered || beat % PLOUGH_EVERY as i32 == 0)
     {
+        // A pass is heard ahead of its head first (`quarry::LEAD`), while it
+        // is still buried and coming; the body's own is where its middle is.
+        if let Some(way) = new.going() {
+            let ahead = now
+                .pos()
+                .add(way.scale(quarry::LEAD.mul(sim::Fx::ratio(1, 2))));
+            out.push(
+                Patch::Plough(Plough {
+                    speed: speed.to_f32_for_render(),
+                    frames: PLOUGH_EVERY + PLOUGH_OVER,
+                    seed: (beat / PLOUGH_EVERY as i32) as u8 ^ 0x5a,
+                }),
+                ahead,
+            );
+        }
+        // Nothing of the body itself while none of it is out.
+        let buried = new.cresting() == Some(sim::Fx::ZERO);
         let at = if crest { piece(PLATES / 2) } else { now.pos() };
-        out.push(
-            Patch::Plough(Plough {
-                speed: speed.to_f32_for_render(),
-                frames: PLOUGH_EVERY + PLOUGH_OVER,
-                seed: (beat / PLOUGH_EVERY as i32) as u8,
-            }),
-            at,
-        );
+        if !buried {
+            out.push(
+                Patch::Plough(Plough {
+                    speed: speed.to_f32_for_render(),
+                    frames: PLOUGH_EVERY + PLOUGH_OVER,
+                    seed: (beat / PLOUGH_EVERY as i32) as u8,
+                }),
+                at,
+            );
+        }
         // A clod of the floor itself now and then, so ploughing snow is not
         // ploughing rock.
-        if beat % (3 * PLOUGH_EVERY as i32) == 0 {
+        if !buried && beat % (3 * PLOUGH_EVERY as i32) == 0 {
             out.push(
                 Patch::Step(Step {
                     weight: 0.6,

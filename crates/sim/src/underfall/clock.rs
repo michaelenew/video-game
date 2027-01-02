@@ -156,13 +156,13 @@ fn fits(here: &Terrain, from: V3, dir: V3, len: i32) -> bool {
 const BODY: i32 = 36;
 
 /// **Is a pass's whole track dry land**: from its body's end behind `from` to
-/// `run` metres along `dir`, no water and no hole. It throws earth up, and a
-/// lake or a hole has none to throw.
+/// `run` metres along `dir`, no water deeper than a fighter's waist (a
+/// stream is not a lake). It throws earth up, and a lake has none to throw.
 fn dry(here: &Terrain, from: V3, dir: V3, run: i32) -> bool {
     (-BODY..=run).step_by(4).all(|s| {
         let at = from.add(dir.scale(Fx::from_int(s)));
-        let up = V3::new(at.x, from.y, at.z);
-        here.water_depth_at(up).is_none() && !here.in_hole(up.x, up.z)
+        here.water_depth_at(crate::atlas::lower_land(at.x, at.z))
+            .is_none_or(|deep| deep <= t::body_height().mul(Fx::ratio(1, 2)))
     })
 }
 
@@ -214,20 +214,31 @@ pub fn lay(here: &Terrain, me: V3, origin: V3, k: usize) -> Option<(V3, Fx)> {
                 .add(l.scale(Fx::from_int(side * p.half))),
             me.y,
         );
-        lays(here, start, across, 2 * p.half, 2 * p.half).then(|| (start, atan2_turns(across.z, across.x)))
+        lays(here, start, across, 2 * p.half, 2 * p.half)
+            .then(|| (start, atan2_turns(across.z, across.x)))
     });
+    // **Dry land first, within 60 m, then the nearest floor that fits**: the
+    // foot of the great fall is a pool with no dry track a pass's length near
+    // it, and the clock does not skip a pass there.
     usual.or_else(|| {
-        for r in [10, 20, 30, 40] {
-            for i in 0..16 {
-                let start = on_floor(
-                    here,
-                    me.add(V3::from_turns(Fx::ratio(i, 16)).scale(Fx::from_int(r))),
-                    me.y,
-                );
-                for len in [2 * p.half, p.half] {
-                    for across in [l, turned_back(l)] {
-                        if lays(here, start, across, len, 2 * p.half) {
-                            return Some((start, atan2_turns(across.z, across.x)));
+        for dry_only in [true, false] {
+            for r in [10, 20, 30, 40, 50, 60] {
+                if !dry_only && r > 40 {
+                    break;
+                }
+                for i in 0..16 {
+                    let start = on_floor(
+                        here,
+                        me.add(V3::from_turns(Fx::ratio(i, 16)).scale(Fx::from_int(r))),
+                        me.y,
+                    );
+                    for len in [2 * p.half, p.half] {
+                        for across in [l, turned_back(l)] {
+                            if fits(here, start, across, len)
+                                && (!dry_only || dry(here, start, across, 2 * p.half))
+                            {
+                                return Some((start, atan2_turns(across.z, across.x)));
+                            }
                         }
                     }
                 }

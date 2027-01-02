@@ -73,18 +73,21 @@ fn a_pass_rises_through_the_floor_and_ploughs_it() {
         assert_eq!(c, clock::crest(k, into), "pass {k}, frame {into}");
         let s = &mut seen[k];
         s.crest = s.crest.max(c.to_f32_for_render());
+        // The ground is heard going the whole pass, before any of it is out.
+        assert!(tail.ploughing().is_some(), "silent in pass {k}");
         if c > Fx::ZERO {
             s.frames += 1;
-            assert!(tail.ploughing().is_some(), "silent while out, pass {k}");
             s.heard += 1;
-        } else if tail.ploughing().is_some() {
+        }
+        // And heard while barely any of it is out.
+        if c < Fx::ratio(1, 10) {
             s.buried_heard += 1;
         }
         // The plates whose solid cores reach the floor under them.
-        let floor = w.terrain().still_at(l.pos());
+        let t = w.terrain();
         let cut = quarry::pieces(l)
             .iter()
-            .filter(|p| quarry::ground_contact(p, floor).is_some())
+            .filter(|p| quarry::ground_contact(p, t.still_at(p.at)).is_some())
             .count();
         s.plates = s.plates.max(cut);
     }
@@ -92,7 +95,7 @@ fn a_pass_rises_through_the_floor_and_ploughs_it() {
     // Every pass comes up and goes down; the first is far and the least of it.
     for (k, s) in seen.iter().enumerate() {
         assert!(s.frames > 60, "pass {k} never rode out: {s:?}");
-        assert_eq!(s.buried_heard, 0, "pass {k} ploughed buried");
+        assert!(s.buried_heard > 0, "pass {k} was not heard coming");
         assert!(s.heard >= s.frames);
     }
     assert!(seen[0].crest < seen[1].crest && seen[1].crest < seen[2].crest);
@@ -116,4 +119,212 @@ fn the_crest_is_the_frames_and_the_pit_keeps_no_more() {
         assert!(clock::crest(k, len / 2) > Fx::ZERO);
         assert_eq!(clock::crest(k, len / 2), clock::crest(k, len / 2 + 1));
     }
+}
+
+// ---------------------------------------------------------------------------
+// The back is real: struck, and it strikes (2027-01-02, owner: "a dagger on
+// the pass breaker deals what it deals anywhere; the danger is what comes
+// back").
+// ---------------------------------------------------------------------------
+
+use sim::breed::world::MAX_BALLS;
+use sim::state::{Action, ImpactRecovery};
+
+/// What a fighter placed `off` metres to the side of pass `k`'s lane, half way
+/// along it, took of the pass.
+#[derive(Debug, Default)]
+struct Took {
+    lost: i32,
+    floored: bool,
+    thrown: f32,
+}
+
+fn beside_the_lane(k: usize, off: i32) -> Took {
+    let mut w = world();
+    let mut took = Took::default();
+    let full = w.players[0].health;
+    let len = clock::frames(&PASSES[k]);
+    let mut put = None;
+    for _ in 0..PASSES[k].at + len + 120 {
+        w.advance([Input::default()]);
+        let Some(age) = w.heave.pit_age() else {
+            continue;
+        };
+        if age < PASSES[k].at {
+            w.players[0].health = full;
+            continue;
+        }
+        let into = age - PASSES[k].at;
+        if into == 1 {
+            let l = w
+                .bred
+                .live
+                .iter()
+                .find(|l| quarry::is(l) && l.alive())
+                .expect("the pass is laid");
+            let dir = V3::from_turns(quarry::pass_heading(l));
+            let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
+            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
+            let at = mid.add(side.scale(Fx::from_int(off)));
+            let t = w.terrain();
+            let p = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
+            w.players[0].pos = p;
+            w.players[0].health = full;
+            put = Some(p);
+        }
+        if into > len {
+            break;
+        }
+        if let Some(put) = put {
+            took.lost = took.lost.max(full - w.players[0].health);
+            if w.players[0].impact_recovery() != ImpactRecovery::None
+                || matches!(w.players[0].action, Action::Stagger { .. })
+            {
+                took.floored = true;
+            }
+            let moved = w.players[0].pos.sub(put);
+            took.thrown = took
+                .thrown
+                .max(sim::math::wide_len(moved).to_f32_for_render());
+        }
+    }
+    took
+}
+
+#[test]
+fn a_fighter_in_the_lane_is_run_over_and_floored_and_one_out_of_it_is_not() {
+    for k in 0..PASSES.len() {
+        let hit = beside_the_lane(k, 0);
+        let off = beside_the_lane(k, 8);
+        println!("pass {k}: in the lane {hit:?}; 8 m off {off:?}");
+        assert_eq!(hit.lost, sim::tuning::quarry_roll(), "pass {k}: {hit:?}");
+        assert!(hit.floored, "pass {k} did not floor: {hit:?}");
+        assert_eq!(off.lost, 0, "pass {k} hurt one 8 m off: {off:?}");
+        assert!(!off.floored, "pass {k}: {off:?}");
+    }
+}
+
+/// A plate out of the floor is struck like any of it: the blow counts against
+/// the quarry and its plates, and is not turned away.
+#[test]
+fn a_blow_on_a_cresting_plate_counts() {
+    let mut w = world();
+    let k = 2;
+    let len = clock::frames(&PASSES[k]);
+    let mut aim = None;
+    let full = quarry::health_for(1) as i16;
+    let mut first = None;
+    for _ in 0..PASSES[k].at + len {
+        w.advance([aim.unwrap_or_default()]);
+        let Some(age) = w.heave.pit_age() else {
+            continue;
+        };
+        if age < PASSES[k].at {
+            continue;
+        }
+        let into = age - PASSES[k].at;
+        let Some(s) = w.bred.live.iter().position(|l| quarry::is(l) && l.alive()) else {
+            continue;
+        };
+        if into == 150 {
+            // Its middle plate is abeam: stand by it, a little off.
+            let l = &w.bred.live[s];
+            let plate = quarry::pieces(l)[PLATES / 2].at;
+            let dir = V3::from_turns(quarry::pass_heading(l));
+            let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
+            let at = plate.add(side.scale(Fx::ratio(33, 10)));
+            let t = w.terrain();
+            w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
+            let look = atan2(side.z.neg(), side.x.neg());
+            aim = Some(Input::aimed(Input::LEFT, look));
+        }
+        let l = &w.bred.live[s];
+        if into > 150 && l.health < full && first.is_none() {
+            first = Some((into, w.players[0].health));
+        }
+    }
+    let l = w.bred.live.iter().find(|l| quarry::is(l)).unwrap();
+    let marked = (0..PLATES)
+        .filter(|&n| Tail::of(l).plate(n) != quarry::Plate::Whole)
+        .count();
+    println!(
+        "health {} of {full}, plates marked {marked}, first counted {first:?}",
+        l.health
+    );
+    assert!(
+        first.is_some() && (l.health < full),
+        "a blow on a plate out of the floor counted for nothing"
+    );
+}
+
+fn atan2(z: Fx, x: Fx) -> u16 {
+    sim::math::atan2_turns(z, x).raw() as u16
+}
+
+/// On a slope its plates lie on the ground they go over, not on a level
+/// through the head.
+#[test]
+fn the_back_follows_a_slope() {
+    let rise = |v: V3| v.x.mul(Fx::ratio(268, 1000));
+    // Going up it and going down it (the body trails behind the head).
+    for heading in [Fx::ZERO, Fx::ratio(1, 2)] {
+        let flat = {
+            let mut l = quarry::passing(V3::ZERO, heading, 1, 1);
+            quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, |_| Fx::ZERO);
+            l
+        };
+        let mut l = quarry::passing(V3::ZERO, heading, 1, 1);
+        quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, rise);
+        let (on_level, on_slope) = (quarry::pieces(&flat), quarry::pieces(&l));
+        let mut worst = 0f32;
+        for (a, b) in on_level.iter().zip(&on_slope) {
+            let above = b.at.y.sub(rise(b.at)).sub(a.at.y);
+            worst = worst.max(above.abs().to_f32_for_render());
+        }
+        println!("heading {heading:?}: worst plate {worst:.2} m off where it is on the level");
+        assert!(worst < 0.3, "{worst}");
+        let mut balls = [(V3::ZERO, Fx::ZERO); MAX_BALLS];
+        assert!(quarry::balls(&l, &mut balls) > 0, "nothing to strike");
+    }
+}
+
+/// Its track is never laid over water or a hole.
+#[test]
+fn a_pass_is_not_laid_over_the_lake() {
+    let w = world();
+    let t = w.terrain();
+    let o = w.map_origin();
+    let deep = sim::tuning::body_height().mul(Fx::ratio(1, 2));
+    let wet = |p: V3| {
+        t.water_depth_at(sim::atlas::lower_land(p.x, p.z))
+            .is_some_and(|d| d > deep)
+    };
+    let mut laid = 0;
+    for (x, z) in [
+        (0, 420),
+        (-40, 400),
+        (0, 380),
+        (40, 440),
+        (0, 300),
+        (-20, 350),
+    ] {
+        let me = V3::new(Fx::from_int(x).sub(o.x), Fx::ZERO, Fx::from_int(z).sub(o.z));
+        let me = V3::new(me.x, t.floor_below(t.over_the_lower(me.x, me.z)), me.z);
+        for (k, pass) in PASSES.iter().enumerate() {
+            let Some((start, heading)) = clock::lay(&t, me, o, k) else {
+                continue;
+            };
+            laid += 1;
+            let dir = V3::from_turns(Fx::from_raw(heading.raw()));
+            for s in (-36..=2 * pass.half).step_by(2) {
+                let at = start.add(dir.scale(Fx::from_int(s)));
+                assert!(
+                    !wet(at),
+                    "pass {k} at ({x},{z}) is laid over water at {s} m"
+                );
+            }
+        }
+    }
+    println!("{laid} passes laid, none over the lake");
+    assert!(laid > 0);
 }

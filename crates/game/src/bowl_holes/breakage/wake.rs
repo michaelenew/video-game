@@ -226,6 +226,23 @@ impl Furrow {
                 _ => {}
             }
         }
+        // **The ground swells and splits ahead of a pass's head**, for the
+        // lead a fighter has to step out of its lane (`quarry::LEAD`): a
+        // low ridge that travels with it, higher nearer the head.
+        if let Some(way) = tail.going() {
+            let lead = quarry::LEAD.to_f32_for_render();
+            let way = Vec3::new(way.x.to_f32_for_render(), 0., way.z.to_f32_for_render());
+            for k in 1..=4 {
+                let d = lead * k as f32 / 4.;
+                let mut at = root + way * d;
+                if open(at) {
+                    continue;
+                }
+                at.y = ground(at.xz());
+                let near = 1. - d / (lead * 1.25);
+                self.press(w.frame, at, radius, 0.5 * near, &ground);
+            }
+        }
         // A pass breaker cresting is the one thing under the ground that has
         // plates out of it: they plough the floor they break, as any do.
         let passing = tail.cresting().is_some();

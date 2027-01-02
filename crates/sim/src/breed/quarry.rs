@@ -458,10 +458,11 @@ impl Tail {
             }
             // A pass breaker's back, cresting: at the run's own pace, by how
             // much of it is out.
+            // Heard the whole pass, buried or not: the ground is felt going
+            // before the back is seen ([`LEAD`]).
             Doing::Under => self
                 .cresting()
-                .filter(|c| *c > Fx::ZERO)
-                .map(|c| t::quarry_runs().mul(c)),
+                .map(|c| t::quarry_runs().mul(c.max(LEAD_HEARD))),
             _ => None,
         }
     }
@@ -472,6 +473,12 @@ impl Tail {
     /// drawn, ploughed and heard of it.
     pub fn cresting(&self) -> Option<Fx> {
         crest_of(&self.now)
+    }
+
+    /// **Which way a pass is going**, flat and unit, while one is on: where
+    /// the ground ahead of its head swells and is heard ([`LEAD`]).
+    pub fn going(&self) -> Option<V3> {
+        self.cresting().map(|_| V3::from_turns(self.now.aim))
     }
 
     /// Ready to be ridden: standing, its end toward `aim`, turns. For
@@ -655,6 +662,12 @@ const fn at(x: i32, y: i32, z: i32) -> V3 {
 /// lets show, so that a pass is a body that comes up through the floor along
 /// its length and goes down again.
 const CRESTS: Pose = [at(0, 6, 0), at(-120, 9, 0), at(-240, 5, 0), at(-330, -8, 0)];
+/// **How far ahead of a pass's head the ground swells and splits**, metres
+/// (about a second at its pace), and how much of the run's loudness is heard
+/// of it before any of its back is out.
+pub const LEAD: Fx = fx(20, 1);
+const LEAD_HEARD: Fx = fx(1, 2);
+
 /// How far under that a back is when it shows none of itself, metres.
 const CREST_DEPTH: Fx = fx(6, 1);
 
@@ -1268,7 +1281,9 @@ fn ground_of(l: &Live, tail: &Tail, i: usize) -> Fx {
     }
     let u = Fx::ratio(2 * i as i32 + 1, 2 * PLATES as i32);
     let floors = pass_floors(&tail.was);
-    l.pos().y.add(floor_behind(floors, along(&CRESTS, u).x.neg()))
+    l.pos()
+        .y
+        .add(floor_behind(floors, along(&CRESTS, u).x.neg()))
 }
 
 /// A ball round its root that holds it in any pose.
@@ -1716,7 +1731,7 @@ pub(crate) fn baited(root: V3, seed: u32, seats: usize, standoff: u8) -> Live {
 /// going `heading` turns. The heading lives in the record's run heading, which
 /// nothing reads while it is under. It is the same animal; it is only not let
 /// to choose yet (`pass_to` holds its under-ground clock at nought).
-pub(crate) fn passing(root: V3, heading: Fx, seed: u32, seats: usize) -> Live {
+pub fn passing(root: V3, heading: Fx, seed: u32, seats: usize) -> Live {
     let mut l = born(root, seed, seats);
     let mut tail = Tail::of(&l);
     tail.heading = turn16(heading);
@@ -1725,7 +1740,7 @@ pub(crate) fn passing(root: V3, heading: Fx, seed: u32, seats: usize) -> Live {
 }
 
 /// Which way a pass is going, turns.
-pub(crate) fn pass_heading(l: &Live) -> Fx {
+pub fn pass_heading(l: &Live) -> Fx {
     Fx::from_raw(Tail::of(l).heading as i32)
 }
 
@@ -1736,13 +1751,7 @@ pub(crate) fn pass_heading(l: &Live) -> Fx {
 /// ([`Tail::cresting`]); both are put in the stage's own aim and length,
 /// which the step under the ground has just written toward whoever it swims
 /// after, and which nothing else reads on a pass.
-pub(crate) fn pass_to(
-    l: &mut Live,
-    root: V3,
-    heading: Fx,
-    crest: Fx,
-    floor: impl Fn(V3) -> Fx,
-) {
+pub fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx, floor: impl Fn(V3) -> Fx) {
     (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
     let mut tail = Tail::of(l);
     tail.now.frame = 0;
@@ -1766,7 +1775,7 @@ pub(crate) fn pass_to(
 /// **A pass's run is over**: what it kept in the stage it does not use is let
 /// go, and it is no longer cresting, so that what it does next is the
 /// hunt's.
-pub(crate) fn pass_over(l: &mut Live) {
+pub fn pass_over(l: &mut Live) {
     let mut tail = Tail::of(l);
     if crest_of(&tail.now).is_some() {
         tail.now.far = fx(20, 1);
@@ -1812,7 +1821,11 @@ pub(crate) fn pass_blow(l: &Live, slot: usize) -> Option<super::world::Blow> {
 /// **How hard a pass throws**, metres a second: its run speed, times how many
 /// fighters thick it is.
 pub fn pass_shove() -> Fx {
-    t::quarry_runs().mul(t::quarry_thick().mul(fx(2, 1)).div(t::body_height().max(Fx::ONE)))
+    t::quarry_runs().mul(
+        t::quarry_thick()
+            .mul(fx(2, 1))
+            .div(t::body_height().max(Fx::ONE)),
+    )
 }
 
 /// **A fighter at its root, the pit's clock only** (`crate::underfall::clock`):
