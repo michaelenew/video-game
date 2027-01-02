@@ -620,6 +620,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("PlungeCone", 8192), // shadow_reaver.plunge,_cone_round_straight_down_(turns) = 0.125
     ("QuarryHold", 300), // the_quarry's_tail.it_is_held_at_most_this_long = 300
     ("SigilWards", 33), // dual_mage.sigil,_wards_her_by_(%) = 33
+    ("FirstRearSlamDamage", 300), // bred_creatures.the_first_hunt's_quarry's_rear_slam:_what_it_deals_to_one_it_strikes = 300
     ("HeaveScarpDelay", 81920), // heave.collapse_delay_on_the_steep_bank_(frames/m) = 1.25
     ("LedgeDepth", 124518), // ledge.hanging,_feet_under_the_top_(m) = 1.9
     ("BreedMagicDominant", 43690), // breeding.of_a_place's_magical_kinds,_the_share_that_are_its_dominant_school_(generator) = 0.667

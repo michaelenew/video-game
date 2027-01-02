@@ -8344,6 +8344,11 @@ pub fn first_tail_damage() -> i32 {
     oven::scalar(Scalar::FirstTailDamage)
 }
 
+/// What the first hunt's rear slam deals.
+pub fn first_rear_slam_damage() -> i32 {
+    oven::scalar(Scalar::FirstRearSlamDamage)
+}
+
 /// What the first hunt's stomp deals.
 pub fn first_stomp_damage() -> i32 {
     oven::scalar(Scalar::FirstStompDamage)

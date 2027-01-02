@@ -2796,7 +2796,7 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
             damage: if kind == MoveKind::Stomp {
                 crate::tuning::first_stomp_damage()
             } else {
-                spec.damage
+                crate::tuning::first_rear_slam_damage()
             },
             ..spec
         };
