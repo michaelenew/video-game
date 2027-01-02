@@ -16,6 +16,7 @@ fn blow(speed: Fx) -> Hit {
         blocked: false,
         parried: false,
         interrupts: true,
+        floors: true,
     }
 }
 
