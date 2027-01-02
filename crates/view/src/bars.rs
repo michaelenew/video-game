@@ -463,7 +463,7 @@ impl Memory {
                     t.mend_base = t.last;
                 }
                 t.mend = MEND_HOLD;
-            } else if rise < 0 || rise > 0 {
+            } else if rise != 0 {
                 t.mend = 0;
             }
             t.last = c.health;
