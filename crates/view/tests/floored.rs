@@ -132,7 +132,7 @@ fn the_body_is_lit_while_down_and_brighter_when_it_may_act_and_never_when_free()
     for impact in [Airborne { can_recover: true }, Prone { can_recover: true }] {
         assert_eq!(cue::body(impact, Some(5)), cue::BODY_OPEN, "{impact:?}");
     }
-    assert!(cue::BODY_OPEN > cue::BODY_DOWN && cue::BODY_DOWN > 0.0);
+    const { assert!(cue::BODY_OPEN > cue::BODY_DOWN && cue::BODY_DOWN > 0.0) };
 }
 
 /// Perpendicular distance from `p` to the line through `a` along unit `d`.

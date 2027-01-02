@@ -157,9 +157,9 @@ fn light_bodies(
         let p = &sim.cur.players[seat];
         cue::body(p.impact_recovery(), p.recovery_open_for())
     };
-    for seat in 0..MAX_PLAYERS {
+    for (seat, looks) in rigs.looks.iter().enumerate().take(MAX_PLAYERS) {
         let level = level_of(seat);
-        for handle in &rigs.looks[seat] {
+        for handle in looks {
             set(handle, level);
         }
     }
