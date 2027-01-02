@@ -176,10 +176,79 @@ fn spoor(b: &mut Brush, w: &World) {
     }
 }
 
+/// The lit way to the first hunt, as the game plants it
+/// (`game::camp::guidance::way`): a hunter's stake with an amber lantern on
+/// it at each point of `World::harrow_hunt_way`, taller the further the seat
+/// is (1 m near, 2.5 m at 120 m), then a banner on the saddle's crest, taller
+/// again from far off. Not in the fight (the quarry within the leash) and not
+/// past the crest, as in the game.
+const STAKE: Skin = (
+    "a lit stake: a hunter's post with an amber lantern on it, one of a line planted along the road",
+    [1.0, 0.66, 0.12],
+);
+const BANNER: Skin = (
+    "a tall banner on the crest of the rise, lit amber",
+    [1.0, 0.66, 0.12],
+);
+const POST: Skin = ("", [0.34, 0.22, 0.12]);
+
+fn fx(x: f32) -> Fx {
+    Fx::from_raw((x * 65536.0) as i32)
+}
+
+fn lit_way(b: &mut Brush, w: &World) {
+    use sim::breed::world::FirstHunt;
+    let me = 0;
+    if !w.harrow_hunt_laid() || w.standing_course().is_some() {
+        return;
+    }
+    let fought = w
+        .bred
+        .slot_of(sim::breed::homes::FIRST_HUNT)
+        .is_some_and(|slot| {
+            let live = &w.bred.live[slot];
+            w.bred.first_hunt == FirstHunt::HarrowLaid
+                && sim::breed::world::stands(live)
+                    .sub(w.players[me].pos)
+                    .flat_len()
+                    <= sim::tuning::first_hunt_leash()
+        });
+    if fought {
+        return;
+    }
+    let here = w.players[me].pos;
+    for at in w.harrow_hunt_way(me).into_iter().flatten() {
+        let far = at.sub(here).flat_len().to_f32_for_render().min(120.0);
+        let tall = fx(1.0 + 1.5 * far / 120.0);
+        let foot = at;
+        b.column(foot, Fx::ratio(1, 30), Fx::ZERO, tall, POST);
+        b.ball(
+            foot.add(V3::new(Fx::ZERO, tall, Fx::ZERO)),
+            Fx::ratio(1, 6),
+            STAKE,
+        );
+    }
+    let crest = w.harrow_saddle();
+    if w.bred.first_hunt == FirstHunt::HarrowLaid && here.x > crest.x {
+        let away = crest.sub(here).flat_len().to_f32_for_render();
+        let tall = fx(4.0 + 4.0 * ((away - 40.0) / 120.0).clamp(0.0, 1.0));
+        let foot = crest;
+        b.column(foot, Fx::ratio(1, 20), Fx::ZERO, tall, POST);
+        b.column(
+            foot.add(V3::new(Fx::ZERO, tall.mul(Fx::ratio(4, 5)), Fx::ZERO)),
+            Fx::ratio(2, 5),
+            Fx::ZERO,
+            tall.mul(Fx::ratio(1, 5)),
+            BANNER,
+        );
+    }
+}
+
 /// Everything marked, onto the veil.
 pub(crate) fn draw(b: &mut Brush, world: &World) {
     let terrain = world.terrain();
     carried(b, world);
+    lit_way(b, world);
 
     // The blows coming, in the order the game lists them: the creatures', the
     // body that is not there, the pack's, the stone creatures'.

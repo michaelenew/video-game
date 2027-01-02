@@ -117,7 +117,11 @@ fn recruit_camp_is_the_summits_arrival_with_the_spear() {
         assert!(!s.world().morphs[0].has);
         assert!(!text.contains("splintered boards"), "{text}");
         assert!(text.contains("held spear"), "{text}");
-        assert!(text.contains("The camp's Champion stands"), "{text}");
+        // The opening look is along the lit way (the game's), not at the
+        // hunters: they are told when the look comes round to them.
+        s.run("look 316 0");
+        let round = s.run("obs");
+        assert!(round.contains("The camp's Champion stands"), "{round}");
         s.run("step 10");
         replays(&s);
     }

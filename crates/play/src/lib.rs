@@ -1723,8 +1723,36 @@ impl Session {
     // Time
     // ------------------------------------------------------------------
 
+    /// **The game's opening look, along the lit way** (`game::camp::guidance::
+    /// way_yaw`, a copy): the bearing to the third light of the way to the
+    /// hunt, turned up to 0.60 rad toward the middle of the camp's hunters.
+    /// `None` when nothing is lit (then the look is the teacher's board).
+    fn way_facing(&self) -> Option<V3> {
+        let w = &self.w;
+        let at = w.harrow_hunt_way(0).into_iter().flatten().take(3).last()?;
+        let me = w.players[0].pos;
+        let d = at.sub(me);
+        let way = d.z.to_f32_for_render().atan2(d.x.to_f32_for_render());
+        let hunters = sim::harrow::camp::HUNTERS;
+        let n = hunters.len() as i32;
+        let (cx, cz) = hunters
+            .iter()
+            .fold((0, 0), |(x, z), h| (x + h.mark.x, z + h.mark.z));
+        let centre =
+            V3::new(sim::arena::cm(cx / n), Fx::ZERO, sim::arena::cm(cz / n)).sub(w.map_origin());
+        let c = centre.sub(me);
+        let camp = c.z.to_f32_for_render().atan2(c.x.to_f32_for_render());
+        let tau = std::f32::consts::TAU;
+        let off = (camp - way + std::f32::consts::PI).rem_euclid(tau) - std::f32::consts::PI;
+        let yaw = way + off.clamp(-0.60, 0.60);
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        Some(V3::new(f(yaw.cos()), Fx::ZERO, f(yaw.sin())))
+    }
+
     fn face_arrival(&mut self) {
-        let facing = if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {
+        let facing = if let Some(way) = self.way_facing() {
+            way
+        } else if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {
             self.teacher().sub(self.w.players[0].pos)
         } else {
             self.w.players[0].facing

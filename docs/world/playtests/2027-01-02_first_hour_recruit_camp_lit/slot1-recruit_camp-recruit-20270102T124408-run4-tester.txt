@@ -1,0 +1,59 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started recruit_camp as a Recruit. The screen showed a camp with the Champion, Elementalist and Dual mage standing nearby, and big grey cliffs all round. I held a guard's spear.
+   frame 0-119: `go Champion` gave an error (no_target). I walked to his coordinates with `go -54 11.5` and arrived at frame 119.
+   frame 215-449: Walked to the Dual mage, the Blood mage and the Shadow Reaver. All stand still and nothing happens when I get close. `take` said "nothing within reach". `gear` showed spear only, 0 salves.
+   frame 340-394: Swung the spear at nothing and jumped. The jump rose 3.6 m.
+   frame 1603-5203: Long `go` walks east. I climbed green slopes to about y8.9 and hit a steep wall.
+   frame 5977: Tried w+jump up the slope. It did not climb.
+   frame 6799: `go down` took me back to a hillside overlooking the camp.
+   frame 8022-10291: Walked the camp outskirts. I got stuck against low fence walls at frame 10146, and a `hop` did not clear them.
+   frame 10891-19735: Headed south and east over turf, shallow water and deep water (swimming at frame ~22000). Got stuck at frame 14191 to 15811, pushing into a tree trunk on a steep slope with no effect.
+   frame 23935: Saw a banner and grey ruins to the left at about x-157. I overshot them and reached x-223 at frame 24835.
+   frame 24873: Four four-legged creatures came into view (b65-b68).
+   frame 25436-27677: Fought them. Details in section 2.
+   frame 28202-29695: Went back toward the grey ruins, then to camp. Arrived by the Champion at frame 29695.
+   frame 29755: Tried crouch and rmb. Nothing visible changed.
+   frame 30714-34314: Walked along cliff bases. I got stuck on a wall corner for 1200 frames (32214 to 33414) and on a cliff face at frame 34314.
+   frame 36038: Stopped at 10:00 session time.
+
+2. The moments
+   Arrival: At frame 0 I expected a quiet camp and got one. Three camp NPCs stood around and nothing happened. The game gave no goal.
+   First sight: At frame 24873, far away, I saw four small red shapes. Three were about 2 m (b66, b67, b68) and one was about 5 m (b65). It felt like the first thing that was actually alive.
+   First fight: Frame 25524. A violet lane appeared on the floor ahead of the big creature (b65). At frame 25532 I dodged (a+dodge). At frame 25598 the lane turned red and it charged past me without touching me. My first hit landed at frame 25799, for 8 damage. Its attacks, each shown by a coloured floor mark first, were:
+     - a violet lane, then a red lane: a charge in a straight line
+     - a violet disc, then a red disc: a rear-up stomp (frame 25827)
+     - a violet fan behind it, then red: a tail spin (frame 26274)
+     After each attack it stood with its head hanging and its frill down. That was my window to hit. Hits did 8 or 15, and the bar went from full to about six tenths by frame 27229. The small ones took 10 per hit (frame 27710).
+   First death: did not die. My bar stayed full the whole time. I was never hit.
+
+3. Where I was lost, bored or stuck
+   - frame 1603 onward: most of the session was long walks that ended against a wall, a steep slope or a tree trunk. Each walk took up to a minute of game time and showed only a wall in the picture. I had no map and no way to tell where I was going.
+   - frame 5803 and 5977: steep green slope. `climb` with no target errors. w+jump did not get me up it.
+   - frame 10146 and 14191: stuck on a fence wall and a tree trunk. `raw w` for 600 to 1800 frames did nothing, and `wake` did not stop it. A `hop` did not clear the fence either.
+   - frame 25700 to 27700: my attacks often whiffed because the crosshair was not on the target. `look at` arrives late (about 20 to 30 frames), so the creature had moved by then.
+   - Lots of time went on chasing b65 in loops of charge, dodge, hit, hit, repeat, which took a long time to make a dent. I never killed anything.
+   - frame 32214 to 34314: stuck on wall corners and cliff faces again.
+
+3b. Where I was when I stopped, and why
+   frame 36038: standing on a steep cliff slope at about x107, z-35, y10, after a long walk. Reason: something else. The session hit its 10:00 minimum and I stopped.
+   What I still wanted to do: kill the big creature (b65, about six tenths left), find out what the grey ruins and the banner at about x-157 were, and find anything to do at the camp. Nothing in the game stopped me. I just decided to stop at the minimum.
+
+4. I wish I could
+   - Talk to or otherwise interact with the camp people. I walked up to each one at frames 119 to 449 and nothing happened.
+   - See a map or a compass, or get a hint of where the objective is, when I walked for a minute and saw only wall.
+   - Lock onto a target while fighting. `look at b65` was too slow and I missed often.
+   - Get a message when I hit a creature's dodge window, or have a way to tell a big hit from a small one. I only saw the damage number afterwards.
+   - Climb the green slopes. They looked walkable but w+jump did nothing at frame 5977.
+
+5. It would be cool if
+   - The floor telegraphs (violet lane, disc and fan turning red) were the whole point of the fight. I liked them: I could dodge every one after reading it at frame 25524 and later. More creatures could work like that.
+   - The camp NPCs followed me or fought beside me. The Champion just stood there for the whole session.
+   - The game said what the start scenario is for. I had no goal at the camp.
+
+6. Would I go on?
+   Partly. The fight against the big creature was fun once I worked out its rhythm (frames 25524 to 27400). The rest was walking into walls. I would go on only if there were a goal or a map.
+
+7. Answers at pauses
+   The game did not ask me any questions at a pause.

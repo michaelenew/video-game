@@ -38,6 +38,7 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 - **Recruit walks on the join, corrected start (done):** [three screen-only walks](evidence-recruit-hunt.md): the herd found in 10 s; the first advancement seen; the bare-handed hunt 153 s when won, 440 to 490 s and the reset when not.
 
 - **Seven armed Recruit walks read together (done):** [evidence-recruit-hunt.md](evidence-recruit-hunt.md) (last section): 26 % of landed blows inside the animal's recoveries; hits came from tail sweeps and stomps (position), not the charge; nobody died; the half-health start and the stand-up are built and unobserved.
+- **The `recruit_camp` walks were blind to the lit way (found 2027-01-02, fixed):** the tester's picture drew no stakes or banner and the start looked the wrong way; both now match the game; a new pair of walks is owed. [evidence-recruit-hunt.md](evidence-recruit-hunt.md) (last section).
 - **Four more armed walks after tail sweep 200 / stomp 220, and how a model tester's reading of a tell differs from a person's (done):** last two sections of [evidence-recruit-hunt.md](evidence-recruit-hunt.md); 93 % of warned moves avoided is a ceiling. A `recruit_hunt_tenth` start (one tenth of the bar) was walked: no hit taken, no death; nine armed walks, none died, and a careful model tester cannot give the stand-up or second try.
 
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

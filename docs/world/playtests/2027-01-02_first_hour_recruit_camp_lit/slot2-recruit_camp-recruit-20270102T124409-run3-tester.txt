@@ -1,0 +1,61 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started recruit_camp as a Recruit with a guard's spear, standing at -62,24. The screen showed cliffs, flat red earth and green water. Three camp figures were listed as "The camp's Champion / Elementalist / Dual mage".
+   frame 119-322: `go` with a name failed (no_target). `go` with coordinates worked. I walked to the Champion and then the Shadow Reaver. They are only lines in obs, never visible on screen.
+   frame 617-1131: Walked across the camp east to about 30,0. The ground stopped at a ledge.
+   frame 1251-1520: `go` refused ("not all on ground you have seen"). `raw w` only made progress after I jumped (w+jump). Then I was on a green forested hillside at 55,0.
+   frame 1915-4729: Walked up the hill to 107,55. The slope turned into steep grey rock. `climb up` failed (no_target). w+jump crept up a few metres and then slid back.
+   frame 5029-6229: Followed a stream: rock, deep water (swam), out again. Walked down into a river valley.
+   frame 7129-7695: Followed a dirt path uphill. Saw a dark flag and a grey wreck at about -170,30. Heard "footfalls" and saw four red four-legged creatures appear (b65 about 5 m, b66/b67/b68 about 2 m).
+   frame 7857-7986: Jumped onto the wreck's hull, hung by my hands, pulled up, looked round. Nothing to take and no `loot` lines.
+   frame 8166-9414: FIRST FIGHT with big creature b65. It showed a violet lane, then a red lane, then charged. I dodged sideways (raw a+dodge) and it ran past. Then it sank its head ("head hanging, frill down") for about 40 frames. I rushed in and hit it (8 or 15 per blow). It also did a stomp disc and a tail-sweep fan. I dodged both with a roll. Its bar went from full to about eight tenths after roughly 31 damage. It never hurt me; my bar stayed full.
+   frame 9714-10608: Walked back to camp. Tried to attack the Dual mage (nothing happened) and `take` (nothing_near).
+   frame 11208-12132: Went south from camp and reached a tall solid wall. `look round` showed "a roof 13 m up". I was stuck against the buildings for about 15 s.
+   frame 14232-15227: Tried climbing a big stepped rock. `hop` is a real tool: hop 1 made it (4 m up), hop 2 left me hanging by the hands, `raw w 1s` pulled me partway, then I dropped back. The ledge above was about 1 m too tall.
+   frame 16127-19427: Tried the grey slope again and walked into a tree. I ran in place for about 25 s without knowing I was blocked.
+   frame 20327-21605: Found a stepped stone stair. Hops 4 and 5 climbed two steps. Hops 6-8 missed because the next step was too tall.
+   frame 22505-25205: Climbed a hillside, ran in place on a steep face, then slid down into the stream valley again.
+   frame 26705: NEW: obs showed "Your hunter by a glowing marker @-91.0,40.0". I went there (frame 26724) and it vanished on arrival. I do not know what it was.
+   frame 27683-28269: Back at the wreck. Hops 9 and 10 got me onto or beside the deck. Creatures came back.
+   frame 28630-29220: Second fight. Big b65 charged again and the lane was wide, so it took two dodges. Then I hit small b68 four times (10 damage each, bar to seven tenths). It ran and I lost it.
+   frame 31020-34044: Walked far west, reaching cliff bases at -317,40 and -260,-20. Nothing new found.
+   frame 36444: Walked back east into the camp. About 10:07 session time, 150 or so commands.
+
+2. The moments
+   Arrival: I expected a camp with people to talk to. I got a flat red-earth valley with three or four named figures listed in text but not drawn, and nothing I could interact with (frame 0-10608). `take` and attacking them did nothing.
+   First sight: the camp valley between huge grey cliffs, green water on the right and a tall grey pillar (frame 0). Later the wrecked ship with a dark flag (frame 7725).
+   First fight: frame 8166-8466. I expected to be hurt. The big creature telegraphed with a violet ground lane, then a red lane. I dodged the charge at frame 8359. It went into an exhausted pose at 8386. I hit it at frame 8513 ("8 over it; its bar nearly full").
+   First death: did not die. My bar was full the whole session.
+
+3. Where I was lost, bored or stuck
+   frame 1131: `go` refused ground I had not "seen". I had to walk blind with raw keys, and I did not know the ledge was a drop until frame 1251.
+   frames 4315-4729, 16127-19427, 22505-23705: running up steep grey or teal slopes made no progress. The screen looked the same and the reply gave no "blocked" message. I wasted several minutes of game time (about 25 s twice) running in place.
+   frame 11208-12132: stuck in a dead-end of walls and a roof for about 15 s.
+   frames 14232-15227 and 21024-21605: climbing steps. The hop report said "short by 0.5 m" but gave no hint which side to try.
+   frames 8730-9414: the big creature's bar barely moved (about 30 damage for one tenth). The fight felt endless with no reward and no sign that it could hurt me. After frame 9107 it mostly ran away from me.
+   frame 26724: the "hunter" marker disappeared as I arrived.
+   The camp figures do nothing, so the camp felt empty.
+
+3b. Where I was when I stopped
+   frame 36444: back in the camp after a long walk, about 10:07 session time. Reason: nothing left I wanted to do that I could see a way to do, plus I had passed the 10-minute minimum. It was not death and not the game ending.
+   What I still wanted: get up the big cliffs and reach the castle-like structure I glimpsed at about frame 9041, kill a big creature, find out what "Your hunter" was, and find loot. Only my own decision stopped me.
+
+4. I wish I could ...
+   - ask the game what the camp figures are (frame 10568, trying to take/attack/talk to the Dual mage).
+   - get a "you are blocked/not moving" message on a raw walk (frames 16127, 19427, 23705).
+   - see a count of my damage against the creature's total health (frame 9414, where I could not tell how many hits remained).
+   - have `go` work over ground I had not seen (frame 1131).
+   - climb with one command, for example `climb` onto a named ledge (frame 14232).
+
+5. It would be cool if ...
+   - the camp figures were on screen and talked or gave quests.
+   - the wreck had loot, since the help text promised loot and a wreck.
+   - the exhausted window after a big creature's charge was longer or rewarded with a bigger hit.
+   - the hunter marker had led somewhere.
+
+6. Would I go on?
+   Somewhat. The charge, lane and exhaustion pattern was readable and satisfying (frames 8265-8386). The hop climbing was fun (frame 14895). But I saw no loot, no one to talk to, no damage to me, and a lot of empty walking. I would go on only if the next part gave me a goal.
+
+7. Answers at pauses
+   The game did not ask any questions at pauses.
