@@ -1921,10 +1921,12 @@ scalars! {
     FirstChargeDamage, "Bred creatures", "The first hunt's quarry's charge: what it deals to one who stays in its lane", Int, 0, 2000;
     FirstChargeFrom, "Bred creatures", "The first hunt's quarry begins its charge at anybody this far off or nearer (m)", Fixed, fx(2,1), fx(40,1);
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
+    FirstMendLeft,    "Bred creatures", "The first hunt's animal mends (FirstMendHp) only once nobody stands within this many metres of its mark: a hunter must really have left", Fixed, fx(10,1), fx(400,1);
     FirstMendHp,      "Bred creatures", "The first hunt's animal, left alive by every hunter (none near its mark), regains this much health a second", Int, 0, 100;
     FirstTailDamage,  "Bred creatures", "The first hunt's quarry's tail sweep: what it deals to one it strikes", Int, 0, 2000;
     FirstStompDamage, "Bred creatures", "The first hunt's quarry's stomp: what it deals to one it strikes", Int, 0, 2000;
     FirstChargeTrack, "Bred creatures", "The first hunt's charge follows the fighter through this share of its warning, then its lane is fixed", Fixed, fx(0,1), fx(1,1);
+    FirstRearSlamDamage, "Bred creatures", "The first hunt's quarry's rear slam: what it deals to one it strikes", Int, 0, 2000;
     FirstTurn,        "Bred creatures", "The first hunt's animal turns at this many times the turn of a creature of its build: a fighter who gets behind it is not a dead stretch", Fixed, fx(1,1), fx(10,1);
     FirstFightNotice, "Bred creatures", "Once its fight has begun (it has been struck, or is after somebody), the first hunt's animal keeps a fighter who stops in mind within this many of its own lengths", Fixed, fx(1,1), fx(20,1);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
@@ -1939,7 +1941,7 @@ scalars! {
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);
     FirstHuntLeash,   "Bred creatures", "The first hunt's animal gives up a chase this far from its mark (m)", Fixed, fx(10,1), fx(100,1);
     FirstHuntRest,    "Bred creatures", "Guarded pause after the first quarry recovers", Frames, 0, 600;
-    FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is whole again once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
+    FirstHuntLeft,    "Bred creatures", "The first small hunt's animal is sent home once nobody stands this near its mark (m)", Fixed, fx(10,1), fx(200,1);
     QuarryThick,            "The quarry's tail", "Half its thickness at the root (m)", Fixed, 0, fx(6,1);
     QuarryTapers,           "The quarry's tail", "How much of that is gone at the tip (m)", Fixed, 0, fx(6,1);
     QuarryHealth,           "The quarry's tail", "Its health", Int, 1, 30000;

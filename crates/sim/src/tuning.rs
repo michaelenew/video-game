@@ -8344,9 +8344,19 @@ pub fn first_tail_damage() -> i32 {
     oven::scalar(Scalar::FirstTailDamage)
 }
 
+/// What the first hunt's rear slam deals.
+pub fn first_rear_slam_damage() -> i32 {
+    oven::scalar(Scalar::FirstRearSlamDamage)
+}
+
 /// What the first hunt's stomp deals.
 pub fn first_stomp_damage() -> i32 {
     oven::scalar(Scalar::FirstStompDamage)
+}
+
+/// How far every hunter must be from its mark for the first hunt's animal to mend, metres.
+pub fn first_mend_left() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstMendLeft))
 }
 
 /// Health a left first-hunt animal regains in a second.

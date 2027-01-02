@@ -52,3 +52,14 @@ catalogue is judged by one thing, whether a reader who has only the list finds t
 build on; an entry is a plain, high-level line of what the piece does and what it could support; an
 entry is written when the piece is made and seldom touched after; links are optional notes for planning
 a workstream and no check fails on them.
+
+## The one relationship to keep: "consists of" (the owner, 2027-01-02, later still)
+
+> I think the relationships we need to capture in the index are "consists of". The point is that we
+> make good decisions about atomic components, then stack those into bigger features. We should never
+> need to rediscover that one large thing consists of several small things.
+
+Scope: the component catalogue, standing. The coordinator's reading: the one link an entry carries is
+the list of smaller pieces a bigger thing is made of (a feature, scene or stream lists its parts);
+"what is this a part of" is worked out by the tool from those lists; other dependency notes stay
+optional.
