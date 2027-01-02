@@ -142,12 +142,12 @@ fn draw(
         let lit = envelope(elapsed, length);
         // A wash over the body, never more than half there: the class it has
         // become is seen through it, and is all that is left when it goes.
-        let wash = 0.5 * lit * (1.0 - t);
+        let wash = 0.3 * lit * (1.0 - t);
         let wants = [
-            tone(rgb, 0.3, 1.15, wash),
-            tone(rgb, 0.0, 0.9 * lit, 1.0),
-            tone(rgb, 0.0, 1.8 * lit * lit * (1.0 - t), 1.0),
-            tone(rgb, 0.0, 1.6 * lit, 1.0),
+            tone(rgb, 0.6, 1.3, wash),
+            tone(rgb, 0.45, 1.5 * lit, 1.0),
+            tone(rgb, 0.3, 1.8 * lit * lit * (1.0 - t), 1.0),
+            tone(rgb, 0.5, 1.8 * lit, 1.0),
         ];
         for (handle, want) in looks.0[i].iter().zip(wants) {
             if materials.get(handle).is_some_and(|m| m.base_color != want)
@@ -176,7 +176,7 @@ fn draw(
             Part::Cover(_) => Transform::from_translation(foot + Vec3::Y * 0.95)
                 .with_scale(Vec3::new(1.15, 2.15, 1.15) * (1.0 + 0.25 * t)),
             Part::Flare(_) => Transform::from_translation(foot + Vec3::Y * 1.0)
-                .with_scale(Vec3::new(1.5, 2.6, 1.5) * (1.0 + 1.2 * out)),
+                .with_scale(Vec3::new(1.0, 3.6, 1.0) * (1.0 + 0.8 * out)),
             Part::Ring(_) => Transform::from_translation(foot + Vec3::Y * 0.12)
                 .with_scale(Vec3::new(1.0, 0.6, 1.0) * (0.8 + 5.0 * out)),
             Part::Mote(_, k) => {

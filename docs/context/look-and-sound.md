@@ -191,6 +191,7 @@ own log, latest offers and known faults: [look-and-sound/look-stream.md](look-an
 | Wait until the scene is drawn | `SHOT_IDLE=out.png` (`SHOT_FRAME` counts simulation frames only) |
 | Character close-up, turntable | `SHOT_PORTRAIT=seat,deg,dist,height SHOT_SPIN=` |
 | Pose a creature's move | `SHOT_MOVE=`, `SHOT_BRED=`, `SHOT_STONE=` |
+| A camp hand-over | `--camp-save '<Start line>'` (`sim::harrow::start::recruit_with_plate_start(class).to_line()`) with `DEMO=1 SHOT_PRESS=_:5,TAKE:1,_:99999 SHOT_FRAME=n SHOT_IDLE=out.png`; the flash is frames 5 to 95 ([pictures](../world/first-hour/advancement/sheet.jpg)) |
 | Frame cost | `./scripts/profile.sh out.log 45 --arena ...` |
 
 Traps: the software renderer is slow, so a heavy look needs a longer wait or land is missing; never

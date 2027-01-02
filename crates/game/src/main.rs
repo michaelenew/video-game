@@ -1267,6 +1267,16 @@ struct Sparring(
 /// story camp without loading a character or changing the roster. Keep
 /// the arrival with the tape so a recording starts in that same camp.
 fn practice_at_camp(opts: &platform::Options) -> Option<sim::replay::Start> {
+    // `--camp-save '<a camp start's line>'`: that camp checkpoint (what the
+    // front door keeps), e.g. a Recruit with the plate on a hunter's mark
+    // (`sim::harrow::start::recruit_with_plate_start`), for a picture.
+    if let Some(start) = opts
+        .value("--camp-save")
+        .and_then(|s| sim::replay::Start::parse(s).ok())
+        .filter(|start| matches!(start.scene, Some(sim::replay::Scene::Harrow(_))))
+    {
+        return Some(start);
+    }
     if opts.flag("--harrowgate") && !online::wanted(opts) {
         hunt::bred::harrowgate(chosen_classes(opts)[0])
     } else {
@@ -10245,7 +10255,7 @@ fn script(scripted: &mut Scripted, w: &sim::World) -> SimInput {
 /// first frame, and then nothing -- so a capture can land on a move of any
 /// class at the frame it wants, held or tapped, without a person at the
 /// controls. Keys are `L`, `M`, `R`, `E`, `Q`, `SPACE`, `SHIFT`, `W`, `A`,
-/// `S` and `D`, and `X` for the class's ability (no key is held for it: it is
+/// `S` and `D`, `TAKE` for the word X says at a plate or a camp hunter, and `X` for the class's ability (no key is held for it: it is
 /// the word the developer's `0` sends), joined with `+`; `_` is nothing.
 /// `SHOT_LOOK=<pitch>` is the
 /// pitch to look at (the wire's own units; negative looks down), facing the
@@ -10384,6 +10394,11 @@ fn parse_press(spec: &str) -> Vec<Step> {
                     "D" => SimInput::D,
                     "X" => {
                         word = sim::input::Travel::ABILITY;
+                        0
+                    }
+                    // The ordinary Take, for a picture of a hand-over.
+                    "TAKE" => {
+                        word = sim::input::Travel::TAKE;
                         0
                     }
                     _ => 0,

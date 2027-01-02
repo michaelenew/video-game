@@ -46,12 +46,8 @@ fn class_of(i: usize) -> Class {
 /// coordinates, on the ground there.
 fn camp_spot(w: &sim::World, i: usize) -> Vec3 {
     let (x, z) = sim::harrow::camp::HUNTERS[i - 1].body;
-    let mut p = sim::V3::new(
-        sim::arena::cm(x),
-        sim::Fx::from_int(12),
-        sim::arena::cm(z),
-    )
-    .sub(w.map_origin());
+    let mut p = sim::V3::new(sim::arena::cm(x), sim::Fx::from_int(12), sim::arena::cm(z))
+        .sub(w.map_origin());
     p.y = w.terrain().ground_under(p);
     crate::fx3(p)
 }
@@ -641,13 +637,11 @@ pub fn update(
         if let Some(root) = here.roots[i]
             && let Ok(mut v) = seen.get_mut(root)
         {
-            v.set_if_neq(
-                if here.joints[i].is_some() {
-                    want
-                } else {
-                    Visibility::Hidden
-                },
-            );
+            v.set_if_neq(if here.joints[i].is_some() {
+                want
+            } else {
+                Visibility::Hidden
+            });
         }
     }
     if !shown {
