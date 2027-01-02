@@ -1,7 +1,7 @@
 # Sizing: a tester whose fights carry only what the screen and speakers carry (2027-01-02)
 
 Scope: the `play` text tester's replies during a fight. Asked by the coordinator; sizing only, nothing built. Source: a read-only survey of `crates/play/src` (`observe.rs`, `lib.rs`, `loot_c.rs`), `crates/eye`, `crates/sound`, `hunt::hand`.
-**Unverified, from reading only:** that a blow taken shows no number over your own body and a creature's health is a bar with no number (`view::hits`, `game/src/bars.rs`); recheck in the game before relying on it.
+**Checked in code comments (2027-01-02), not in the running game:** `view/src/hits.rs`: every blow you deal throws its number over the body struck, plus one running total at the top; "the watched seat's own body ... has no number", so a blow you take shows no number over you; `game/src/bars.rs`: a creature's bar is a slim fill with a pale slice for health just lost and a poise mark, no number. Still to see in the running game.
 
 ## What the tester is told that the screen does not carry
 Creature move names and frame counts (`WINDUP charge 40/66f`, `recovering ... (open)`, `TOPPLED (open!)`); floor marks' metres and "you are on it"; a creature's exact health (`hp975/1000`); the amount and striker of a blow taken (`ev hit -25 from L40 swing 10f`); totals (`took N blows, -total`); armour numbers; sound names that hold frame counts (`windup 27f 1.2m`); `wake` stops on a windup with the `ev=` text; the tester's own `dodging (invulnerable 6f)`. What the screen does carry: your own dealt numbers and running total, health as a bar fill, the hit flash, marks on the floor, sound.
