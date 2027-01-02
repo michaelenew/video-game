@@ -97,3 +97,8 @@ warning: the violet lane reads, but from the pilot's usual distance the animal i
 turned vs full blow (03 vs 04): told apart by the ANIMAL's posture (head high, frill up and tall, against head low, frill down), not by the hit mark, which is a thin arc in one and a bigger ring in the other: the glance itself still has no sign of its own.
 opening (05): head and frill lowered, reads. step back (08): it walks away head up, frill up, reads.
 cap snap (07b): NOT readable; the frill change across the three frames is a small lean and the Elementalist's own body ghost and pillar sit on it. A snap a fresh player can see needs a bigger drawn change.
+
+## Cold review of the film (a reader who had seen nothing), and two drawn changes
+
+The cold reviewer, given 18 frames of the Champion film at 8dfc57f: could not tell any warning before the tail sweep ("none"), could not tell who was hit or how much ("the health bar looks full in every picture"), found the camera swings (a top-down frame) and the player's and animal's overlap hard to follow. The one thing it read as a hit was an orange disc. So: the tail sweep's warning and the damage feedback are the next readability problems, not yet worked.
+Built after the review (commit following 0ecea61), off the coordinator's order: (1) a turned blow now has a spark of its own (`hitfx.rs`: three short white-gold lines fanned off the point struck, no ring; it used to be a small version of the ordinary hit); the sound was already shorter and harder. (2) the opening's closing by the cap is now a pose: `world::capped` and `contact::cover` lift the neck, head and horns and raise the frill for the rest of the recovery.

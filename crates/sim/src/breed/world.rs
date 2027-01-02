@@ -2926,6 +2926,8 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
     let n = unspent_boxes(l, now, map_origin, out);
     if let Some(cue) = spent_cue(l) {
         contact::rest(l, cue, &mut out[..n]);
+    } else if capped(l) {
+        contact::cover(l, &mut out[..n]);
     }
     n
 }
@@ -3456,6 +3458,31 @@ pub fn open(l: &Live) -> bool {
     spent_cue(l).is_some()
 }
 
+/// Whether this opening has already cost the animal its allowance
+/// (`FirstOpeningCap`), read off the brain's baseline.
+fn cap_reached(l: &Live) -> bool {
+    let cap = tuning::first_opening_cap();
+    if cap == Fx::ZERO || l.brain.base & 0x1f == 0 {
+        return false;
+    }
+    let top = i32::from(health_of(homes::FIRST_HUNT));
+    let was = i32::from(l.brain.base & 0x1f) * top / 31;
+    was - i32::from(l.health) >= Fx::from_int(top).mul(cap).to_int()
+}
+
+/// **It has covered up**: in the recovery of a move, the opening closed by
+/// the cap. The head lifts and the frill flares for the rest of the recovery
+/// ([`contact::cover`]), so the closing is a thing to see.
+pub fn capped(l: &Live) -> bool {
+    l.kind as usize == homes::FIRST_HUNT
+        && l.alive()
+        && l.act == 3
+        && moves_of(homes::FIRST_HUNT).0[l.index as usize]
+            .is_some_and(|m| i32::from(l.act_a) >= m.startup + m.active)
+        && !chains(l)
+        && cap_reached(l)
+}
+
 /// What is left of this opening's allowance (`FirstOpeningCap`), in health,
 /// while the first quarry is open; `None` outside an opening or with no cap.
 fn opening_room(l: &Live) -> Option<i32> {
@@ -3514,13 +3541,8 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
     // **The opening closes when it has cost enough**: what it has lost since
     // this recovery began (the brain's baseline, frozen while it is spent, less
     // its health now) reaches the cap, and the frill snaps up.
-    let cap = tuning::first_opening_cap();
-    if cap > Fx::ZERO && l.brain.base & 0x1f != 0 {
-        let top = i32::from(health_of(homes::FIRST_HUNT));
-        let was = i32::from(l.brain.base & 0x1f) * top / 31;
-        if was - i32::from(l.health) >= Fx::from_int(top).mul(cap).to_int() {
-            return None;
-        }
+    if cap_reached(l) {
+        return None;
     }
     Some(Spent {
         since: since as u16,
