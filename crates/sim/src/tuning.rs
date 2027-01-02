@@ -8354,11 +8354,6 @@ pub fn first_mend_hp() -> i32 {
     oven::scalar(Scalar::FirstMendHp)
 }
 
-/// How far from its mark every hunter must be for it to be whole at once, metres.
-pub fn first_reset_far() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstResetFar))
-}
-
 /// How many times its build's turn the first hunt's animal turns at.
 pub fn first_turn() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstTurn))

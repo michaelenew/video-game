@@ -685,6 +685,24 @@ impl Pool {
         true
     }
 
+    /// **Whole after a defeat**: the seat that fell has been stood up at the
+    /// camp road; if no fighter is any longer within the hunt's ground (near
+    /// its mark, or within its leash of the animal), it is made whole
+    /// ([`Pool::first_quarry_whole`]). `fighters` are the seats' places, in
+    /// the frame's coordinates.
+    pub fn first_quarry_whole_if_left(&mut self, fighters: &[V3], map_origin: V3) -> bool {
+        let Some(slot) = self.slot_of(homes::FIRST_HUNT) else {
+            return false;
+        };
+        let at = self.live[slot].pos();
+        let mark = home_flat_in(homes::FIRST_HUNT, map_origin, self.hunt_arena());
+        let near = fighters.iter().any(|f| {
+            crate::math::wide_flat_dist(*f, mark) <= tuning::first_hunt_left()
+                || crate::math::wide_flat_dist(*f, at) <= tuning::first_hunt_leash()
+        });
+        !near && self.first_quarry_whole()
+    }
+
     /// Is this kind dead?
     pub fn is_slain(&self, kind: usize) -> bool {
         if kind == homes::FIRST_HUNT {
@@ -2756,14 +2774,13 @@ impl Pool {
                 Some((_, seen)) if up(&l) => far.mul(seen),
                 _ => far,
             };
-            // **The first hunt's animal mends slowly once it is left, and is
-            // whole only when the hunters have truly gone** (the owner's
-            // Dark Souls lean, 2027-01-02): nobody within `first_hunt_left`
-            // of its mark is only *away*, and it regains `first_mend_hp` a
-            // second; nobody within `first_reset_far` of it (the camp is
-            // beyond that, so a seat stood up at the road too) and it is
-            // whole, so that one knocked out meets it fresh. It walks home,
-            // and rests like any other once it is far behind.
+            // **The first hunt's animal mends slowly once it is left, and
+            // nothing but the camp fire or a defeat makes it whole** (the
+            // owner's Dark Souls lean, 2027-01-02): nobody within
+            // `first_hunt_left` of its mark is only *away*, and it regains
+            // `first_mend_hp` a second, however far they go. It walks home,
+            // and rests once it is whole ([`Pool::first_quarry_whole`], called
+            // by the fire and by a defeat, is the only way to whole at once).
             if homes::is_first_hunt_kind(l.kind as usize) && l.alive() {
                 let mark = home_flat_in(homes::FIRST_HUNT, map_origin, self.hunt_arena());
                 let reach = tuning::first_hunt_left();
@@ -2779,16 +2796,10 @@ impl Pool {
                     // hunter downed here can walk back immediately.
                     self.live[slot].brain.pursuit = crate::pursuit::Pursuit::NONE;
                     let full = health_of(l.kind as usize) as i16;
-                    let gone = !fighters.iter().any(|f| {
-                        crate::math::wide_flat_dist(f.at, mark) <= tuning::first_reset_far()
-                    });
-                    self.live[slot].health = if gone {
-                        full
-                    } else if now % super::locomotion::FPS == 0 {
-                        (l.health as i32 + tuning::first_mend_hp()).min(full as i32) as i16
-                    } else {
-                        l.health
-                    };
+                    if now % super::locomotion::FPS == 0 {
+                        self.live[slot].health =
+                            (l.health as i32 + tuning::first_mend_hp()).min(full as i32) as i16;
+                    }
                     *home = send(&self.live[slot], true);
                 } else if l.kind as usize == homes::FIRST_HUNT && !l.brain.pursuit.chasing() {
                     // A returning hunter can be close behind the retreat.
