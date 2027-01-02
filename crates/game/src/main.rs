@@ -20,6 +20,7 @@
 
 mod anatomy;
 mod ascend;
+mod rest;
 // Grows bred bodies; the game does not draw a morph with one yet (exploration 0032).
 mod arenas;
 mod bag;
@@ -696,6 +697,7 @@ fn assemble(app: &mut App) {
         .add_plugins(impact::ImpactPlugin)
         .add_plugins(recovery_cue::RecoveryCuePlugin)
         .add_plugins(ascend::AscendPlugin)
+        .add_plugins(rest::RestPlugin)
         .add_plugins(splash::SplashPlugin)
         .add_plugins(marks::MarksPlugin)
         .add_plugins(thread::ThreadPlugin)

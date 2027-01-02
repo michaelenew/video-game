@@ -522,6 +522,11 @@ scalars! {
     GreyGrace, "Blood mage", "Grey, holds before it fades", Frames, 0, 600;
     BecomingLength,   "Advancement", "Flash lasts (untouchable throughout)", Frames, 1, 255;
     BecomingLock,     "Advancement", "Flash, no hands for the first",        Frames, 0, 255;
+    RestReach,        "Camp fire",   "Rest, within this of the fire (m)",    Fixed, fx(1,1),  fx(12,1);
+    RestDwell,        "Camp fire",   "Rest, staying still for",              Frames, 1, 254;
+    RestDrift,        "Camp fire",   "Rest, moving faster than this resets it (m/s)", Fixed, 0, fx(2,1);
+    RestLockout,      "Camp fire",   "Rest, refused for this long after a hit", Frames, 0, 255;
+    RestFlare,        "Camp fire",   "Rest, the fire flares and the glow lasts", Frames, 1, 255;
     GreyReach,        "Blood mage", "Scythe reach at full grey (x)",          Fixed, fx(1,1),  fx(4,1);
     GreyDamage,       "Blood mage", "Scythe damage at full grey (x)",         Fixed, fx(1,1),  fx(4,1);
     SweepTip,         "Blood mage", "Sweep, tip as a share of the reach",     Fixed, 0,        fx(1,1);

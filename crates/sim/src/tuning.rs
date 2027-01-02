@@ -5031,6 +5031,31 @@ pub fn becoming_lock() -> u8 {
     oven::scalar(Scalar::BecomingLock).clamp(0, 255) as u8
 }
 
+/// Camp fire: a rest is taken within this of the fire (metres).
+pub fn rest_reach() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::RestReach).max(0))
+}
+
+/// Camp fire: frames standing still that complete a rest.
+pub fn rest_dwell() -> u8 {
+    oven::scalar(Scalar::RestDwell).clamp(1, 254) as u8
+}
+
+/// Camp fire: a faster speed than this (m/s) resets the dwell.
+pub fn rest_drift() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::RestDrift).max(0))
+}
+
+/// Camp fire: frames after a hit in which no rest may begin.
+pub fn rest_lockout() -> u8 {
+    oven::scalar(Scalar::RestLockout).clamp(0, 255) as u8
+}
+
+/// Camp fire: frames the fire's flare and the warm glow last.
+pub fn rest_flare() -> u8 {
+    oven::scalar(Scalar::RestFlare).clamp(1, 255) as u8
+}
+
 /// Hemoplague, starts at radius: the cloud the moment the hold opens.
 pub fn plague_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::PlagueFrom).max(0))
