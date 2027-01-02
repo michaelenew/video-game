@@ -1,8 +1,6 @@
 # The first small hunt and earlier creature branches
 
-Back to [creatures](../creatures.md). Direction: [direction.md](../../world/first-hour/direction.md). The historical branch notes below predate the integration. See [pressure after the first job](#pressure-after-the-first-job) for the active hunt.
-
-Knockdown's measured effect on this fight: [first-hunt-knockdown](first-hunt-knockdown.md).
+Back to [creatures](../creatures.md). Direction: [direction.md](../../world/first-hour/direction.md). Knockdown's measured effect: [first-hunt-knockdown](first-hunt-knockdown.md). The historical branch notes below predate the integration. See [pressure after the first job](#pressure-after-the-first-job) for the active hunt.
 
 ## Branch claude/world-first-hunt (last commit 2026-12-27)
 
