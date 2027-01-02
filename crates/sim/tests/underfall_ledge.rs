@@ -323,6 +323,7 @@ fn shelf_case(drop_m: i32) -> LedgeCase {
         water_m: shelf::WATER_M as f32,
         kind: homes::LANE_KIND,
         dodge: true,
+        watched: true,
     }
 }
 

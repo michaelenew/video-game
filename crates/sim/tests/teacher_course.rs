@@ -4,15 +4,16 @@
 
 use sim::Class;
 use sim::arena::{ArenaId, cm};
+use sim::breed::world::FirstHunt;
 use sim::fixed::Fx;
 use sim::harrow::TEACHER;
+use sim::harrow::camp::hunter_of;
 use sim::input::{CourseWord, Input, Travel};
 use sim::math::V3;
 use sim::replay::Start;
 use sim::salvage::{Carry, Piece, Weapon};
 use sim::state::{MAX_PLAYERS, World};
 use sim::targetcourses::COURSES;
-use sim::underfall::camp;
 
 fn at_teacher(w: &World) -> V3 {
     V3::new(cm(TEACHER.x), Fx::ZERO, cm(TEACHER.z)).sub(w.map_origin())
@@ -44,15 +45,29 @@ fn story_with(class: Class, before_climb: impl FnOnce(&mut World)) -> World {
     w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     w.players[0].kit.take(Piece::Salve).unwrap();
     before_climb(&mut w);
-    let hunter = camp::hunter(class).unwrap();
-    w.players[0].pos = camp::at(hunter.mark.at).sub(w.map_origin());
-    let before = w.clone();
+    // The summit: the Recruit goes to Harrowgate as it is, and hunts there.
     w.advance([
-        Input::default().travelling(Travel::step_up(class)),
+        Input::default().travelling(Travel::arena(ArenaId::YARD)),
         Input::default(),
     ]);
-    let trip = camp::after_choice(&before, &w).expect("accepted summit choice");
-    w.advance([Input::default().travelling(trip), Input::default()]);
+    assert!(w.harrow_hunt_laid());
+    assert_eq!(w.players[0].class, Class::Recruit);
+    // The plate in hand, handed to the class's hunter: one press (the hunt's
+    // own kill is staged, `harrow_proof.rs` walks the whole of it).
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    let hunter = hunter_of(class).unwrap();
+    w.players[0].pos =
+        V3::new(cm(hunter.mark.x), Fx::from_int(1), cm(hunter.mark.z)).sub(w.map_origin());
+    for _ in 0..30 {
+        w.advance([Input::default(), Input::default()]);
+    }
+    w.advance([Input::default().travelling(Travel::TAKE), Input::default()]);
+    assert_eq!(w.players[0].class, class);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowNotched);
+    // Back on the camp road, a graduate, for the lessons: the lesson tests
+    // below run on a fresh camp (the hunt's proof is staged back to laid).
+    w.advance([Input::default().travelling(Travel::RESTART)]);
+    w.bred.first_hunt = FirstHunt::HarrowLaid;
     w.advance([Input::default(), Input::default()]);
     assert!(w.harrow_hunt_laid());
     assert!(w.standing_course().is_none());
@@ -108,6 +123,35 @@ fn teacher_starts_first_course_and_previous_returns_to_harrowgate() {
     assert!(w.morphs[0].has);
     assert!(w.bred.on, "the first hunt resumes in the camp");
     assert!(w.harrow_hunt_laid());
+}
+
+#[test]
+fn a_recruit_is_given_no_lesson_by_the_teacher() {
+    let mut w = Start {
+        classes: [Class::Champion; MAX_PLAYERS],
+        hunt: None,
+        arena: Some(ArenaId::UNDERFALL),
+        temper: 0,
+        seats: 1,
+        draft: false,
+        dev: false,
+        scene: None,
+    }
+    .tidied()
+    .world();
+    w.advance([
+        Input::default().travelling(Travel::NOVICE),
+        Input::default(),
+    ]);
+    w.advance([
+        Input::default().travelling(Travel::arena(ArenaId::YARD)),
+        Input::default(),
+    ]);
+    assert_eq!(w.players[0].class, Class::Recruit);
+    w.players[0].pos = at_teacher(&w);
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+    assert!(w.standing_course().is_none());
+    assert!(w.bred.on, "the hunt goes on");
 }
 
 #[test]
@@ -426,4 +470,71 @@ fn consecutive_meals_between_saves_count_once_and_a_full_recipe_is_never_truncat
     let prior = save;
     assert_eq!(Camp::record(&mut save, &w, &meals), None);
     assert_eq!(save, prior);
+}
+
+/// **A reload with the plate already held still ends at the camp's hunters**:
+/// the Recruit is saved as one (its wreck loot is not saved), comes back with
+/// the plate, and handing it to a hunter moves the save on to the class.
+#[test]
+fn a_recruit_reloaded_holding_the_plate_still_ends_at_the_camp_hunters() {
+    use sim::{replay::Camp, salvage::Carry};
+    for class in sim::class::MOVERS {
+        let mut w = Start {
+            classes: [Class::Champion; MAX_PLAYERS],
+            hunt: None,
+            arena: Some(ArenaId::UNDERFALL),
+            temper: 0,
+            seats: 1,
+            draft: false,
+            dev: false,
+            scene: None,
+        }
+        .tidied()
+        .world();
+        w.advance([
+            Input::default().travelling(Travel::NOVICE),
+            Input::default(),
+        ]);
+        w.advance([
+            Input::default().travelling(Travel::arena(ArenaId::YARD)),
+            Input::default(),
+        ]);
+        let mut saved = Camp::arrival(&w, &[]).expect("a Recruit's camp is kept");
+        assert_eq!(saved.classes[0], Class::Recruit);
+        for state in [FirstHunt::HarrowWon, FirstHunt::HarrowPlate] {
+            w.bred.first_hunt = state;
+            assert_eq!(Camp::record(&mut saved, &w, &[]), Some(true));
+            saved = Start::parse(&saved.to_line()).unwrap();
+        }
+        assert!(saved.to_line().ends_with(".plate"));
+        let mut back = saved.world();
+        assert_eq!(back.players[0].class, Class::Recruit);
+        assert_eq!(back.bred.first_hunt, FirstHunt::HarrowPlate);
+        // A restart keeps the plate; the hunters are still where it goes.
+        back.advance([Input::default().travelling(Travel::RESTART)]);
+        assert_eq!(back.bred.first_hunt, FirstHunt::HarrowPlate);
+        let h = hunter_of(class).unwrap();
+        back.players[0].pos =
+            V3::new(cm(h.mark.x), Fx::from_int(1), cm(h.mark.z)).sub(back.map_origin());
+        for _ in 0..30 {
+            back.advance([Input::default()]);
+        }
+        let mut twin = back.clone();
+        let take = [Input::default().travelling(Travel::TAKE)];
+        back.advance(take);
+        twin.advance(take);
+        assert_eq!(
+            back.checksum(),
+            twin.checksum(),
+            "the same press, the same world"
+        );
+        assert_eq!(back.players[0].class, class);
+        assert_eq!(back.players[0].kit, Carry::GRADUATED);
+        assert_eq!(back.bred.first_hunt, FirstHunt::HarrowNotched);
+        assert_eq!(Camp::record(&mut saved, &back, &[]), Some(true));
+        assert_eq!(saved.classes[0], class);
+        let again = Start::parse(&saved.to_line()).unwrap().world();
+        assert_eq!(again.players[0].class, class);
+        assert_eq!(again.bred.first_hunt, FirstHunt::HarrowNotched);
+    }
 }

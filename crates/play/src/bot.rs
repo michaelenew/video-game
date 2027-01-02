@@ -263,8 +263,9 @@ impl Session {
                 at,
                 // Generic coordinate tolerance can stop just outside an
                 // interaction, especially with rounded screen coordinates.
-                arrive: if sim::underfall::is(self.w.arena)
-                    && sim::underfall::camp::hunter_at(at).is_some()
+                arrive: if sim::harrow::is(self.w.arena)
+                    && self.w.standing_course().is_none()
+                    && sim::harrow::camp::hunter_at(at).is_some()
                     || sim::harrow::is(self.w.arena) && {
                         let t = sim::harrow::TEACHER;
                         (nums[0] * 100. - t.x as f32).abs() <= t.radius as f32

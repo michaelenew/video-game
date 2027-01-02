@@ -591,6 +591,42 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
     assert!(off(at) < 1.0, "{} m from its mark", off(at));
 }
 
+/// **A hunter who only walks away does not launder the fight** (the owner's
+/// Dark Souls lean, 2027-01-02): away beyond its mark's reach but within
+/// `FirstResetFar`, it regains `FirstMendHp` a second; beyond that, whole.
+#[test]
+fn a_hunter_who_walks_away_alive_gives_it_back_only_a_little() {
+    let mut w = met(Class::Champion, 5.0);
+    let full = world::health_of(FIRST_HUNT) as i16;
+    for _ in 0..1200 {
+        w.players[0].health = 1000;
+        stand(&mut w, mark().0, mark().1 + 5.0);
+        idle(&mut w, 1);
+    }
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    w.bred.hurt(slot, i32::from(full) * 8 / 10);
+    let hurt = animal(&w).expect("awake").health;
+    // Away, but not far: 60 m off its mark, alive, for 20 s.
+    for _ in 0..1200 {
+        w.players[0].health = 1000;
+        stand(&mut w, mark().0, mark().1 + 60.0);
+        idle(&mut w, 1);
+    }
+    let after = animal(&w).map_or(full, |l| l.health);
+    let mended = i32::from(after) - i32::from(hurt);
+    assert!(
+        (40..=80).contains(&mended),
+        "20 s away at 3 a second: {mended} regained ({hurt} -> {after} of {full})"
+    );
+    // Beyond the reset distance it is whole.
+    for _ in 0..300 {
+        w.players[0].health = 1000;
+        stand(&mut w, mark().0, mark().1 + 150.0);
+        idle(&mut w, 1);
+    }
+    assert!(animal(&w).is_none_or(|l| l.health == full), "not whole");
+}
+
 /// **Its death is said once and stays**, and the call that lays the hunt
 /// clears it.
 #[test]

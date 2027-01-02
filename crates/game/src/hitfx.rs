@@ -831,14 +831,20 @@ fn watch(
         let (dir, heavy, ground, killed, push) = pool.blows[slot];
         // A kill's shove stays with the body as it falls: it never snaps back.
         let falling = killed && dead(w, slot);
-        if ago >= ROCK && !falling {
+        let opening = slot
+            .checked_sub(BRED_AT)
+            .and_then(|i| w.bred.live.get(i))
+            .filter(|_| slot < FIGHTERS_AT)
+            .is_some_and(view::hits::opens_to_rock);
+        let long = if opening { view::hits::OPEN_ROCK } else { ROCK };
+        if ago >= long && !falling {
             continue;
         }
         let Some((about, light)) = body_of(w, slot) else {
             continue;
         };
         // It starts on the frame of the hit: fast out, slow back.
-        let gone = view::hits::gone(ago);
+        let gone = view::hits::gone_over(ago, long);
         // Twice as far for a kill, running straight out and held.
         let pushed = if falling {
             2.0 * ((ago + 1.0) / 5.0).min(1.0)
@@ -853,6 +859,22 @@ fn watch(
             1.0
         };
         let axis = Vec3::Y.cross(dir).normalize_or(Vec3::X);
+        let (rock, shoves) = if opening {
+            // Away along the blow and over to one side (about the blow's own
+            // line), so a camera behind the striker sees it lean.
+            let turn = view::hits::opening_turn(heavy, ago) * room;
+            let level = Vec3::new(dir.x, 0.0, dir.z).normalize_or(Vec3::Z);
+            let side = if dir.x + dir.z >= 0.0 { 1.0 } else { -1.0 };
+            (
+                Quat::from_axis_angle(level, side * turn) * Quat::from_axis_angle(axis, turn),
+                view::hits::OPEN_SHOVE,
+            )
+        } else {
+            (
+                Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone * room),
+                1.0,
+            )
+        };
         stricken.slots[slot] = Jolt {
             pale: if ground || ago >= 3.0 + 3.0 * heavy + if killed { KILL_PALE } else { 0.0 } {
                 0
@@ -863,8 +885,8 @@ fn watch(
             },
             light,
             fighter: slot >= FIGHTERS_AT,
-            rock: Quat::from_axis_angle(axis, (ROCKS[0] + ROCKS[1] * heavy) * gone * room),
-            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed * push * room,
+            rock,
+            shove: dir * (SHOVE[0] + SHOVE[1] * heavy) * pushed * push * room * shoves,
             about,
             stamp: ((now as f32 + sim.clock.alpha()) * 64.0) as u32 | 1,
         };
@@ -933,8 +955,13 @@ fn body_of(w: &sim::World, slot: usize) -> Option<(Vec3, bool)> {
         w.players.get(seat).map(|p| (at(p.pos), false))
     } else if slot >= BRED_AT {
         let l = w.bred.live.get(slot - BRED_AT)?;
-        let coat = look::brood::coats().get(l.kind as usize)?.flank;
-        Some((at(sim::breed::world::stands(l)), light_coat(coat)))
+        // A kind with no coat of the generator's (the first hunt's animal) is
+        // still struck: it is not a light one. Its rock was skipped here for
+        // want of a coat until 2027-01-02.
+        let light = look::brood::coats()
+            .get(l.kind as usize)
+            .is_some_and(|c| light_coat(c.flank));
+        Some((at(sim::breed::world::stands(l)), light))
     } else if slot >= CRITTERS_AT {
         let c = &w.critters[slot - CRITTERS_AT];
         let hide = crate::species::look(w.critters.species)

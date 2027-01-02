@@ -38,6 +38,10 @@ use crate::{Hands, Intent, QUARTER, REACTION, steer, turns_to_aim};
 pub fn harrowgate(class: Class) -> Option<sim::replay::Start> {
     use sim::{arena::ArenaId, input::Travel};
 
+    // A graduate's start. The Recruit's are `sim::harrow::start`'s.
+    if !sim::class::MOVERS.contains(&class) {
+        return None;
+    }
     // Starting a raw Yard would put on the first course's Champion kit
     // regardless of the job selected. Enter on the real road from the summit.
     let mut w = World::versus_in([class; 2], ArenaId::UNDERFALL).seated(1);
@@ -969,6 +973,12 @@ pub fn play_from(
             && n.health < p.health
         {
             fight.hits_dealt += 1;
+        }
+        if fight.killed.is_none() && w.bred.is_slain(kind) {
+            // A kill credited with no carcass: the animal went over an edge
+            // (`Pool::beaten`) and its record was freed, so `alive()` never
+            // saw it die.
+            fight.killed = Some(w.frame);
         }
         if a.health <= 0 && fight.died.is_none() {
             fight.died = Some(w.frame);

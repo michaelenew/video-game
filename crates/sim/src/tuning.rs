@@ -5021,6 +5021,16 @@ pub fn grey_grace() -> u16 {
     oven::scalar(Scalar::GreyGrace).max(0) as u16
 }
 
+/// Advancement, the flash lasts (frames; the seat is untouchable throughout).
+pub fn becoming_length() -> u8 {
+    oven::scalar(Scalar::BecomingLength).clamp(1, 255) as u8
+}
+
+/// Advancement, no hands for the first (frames of the flash).
+pub fn becoming_lock() -> u8 {
+    oven::scalar(Scalar::BecomingLock).clamp(0, 255) as u8
+}
+
 /// Hemoplague, starts at radius: the cloud the moment the hold opens.
 pub fn plague_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::PlagueFrom).max(0))
@@ -6287,6 +6297,12 @@ pub fn bred_flinch_max() -> i32 {
 /// (`breed::world::Pool::throw`): so a mite is not thrown by a breath.
 pub fn bred_thrown_weight_min() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredThrownWeightMin))
+}
+
+/// How long an animal swept away unseen (`Pool::swept`) stays gone, frames:
+/// it wakes afresh at home after this, with or without a fighter by.
+pub fn bred_swept_return() -> i32 {
+    oven::scalar(Scalar::BredSweptReturn).max(1)
 }
 
 /// How many times harder a small animal above the weight floor is to throw
@@ -8291,6 +8307,16 @@ pub fn first_breath() -> i32 {
 /// outlast a reaction.
 pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
+}
+
+/// Health a left first-hunt animal regains in a second.
+pub fn first_mend_hp() -> i32 {
+    oven::scalar(Scalar::FirstMendHp)
+}
+
+/// How far from its mark every hunter must be for it to be whole at once, metres.
+pub fn first_reset_far() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::FirstResetFar))
 }
 
 /// How many times its build's turn the first hunt's animal turns at.

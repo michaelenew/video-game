@@ -1,38 +1,144 @@
 //! A staged endpoint for the text rig. The joined tell journey starts at
 //! the wake and verifies the whole tape including these two Take inputs.
 use play::Session;
-use sim::{Input, arena::ArenaId, breed::world::FirstHunt, input::Travel, salvage::Carry};
+use sim::arena::{ArenaId, cm};
+use sim::{Class, Fx, Input, V3, breed::world::FirstHunt, input::Travel};
 
 #[test]
-fn take_lifts_and_shows_the_plate_without_feeding_the_morph() {
+fn take_lifts_the_plate_and_hands_it_over_for_the_class_without_feeding_the_morph() {
     let mut session = Session::new();
-    session.run("start underfall morph champion");
+    session.run("start underfall novice morph");
     session.run("step 10");
     let w = session.world_mut();
-    w.players[0].kit = Carry::GRADUATED;
+    w.morphs[0] = sim::morph_seat::MorphSeat::unformed(0);
     w.advance([Input::default().travelling(Travel::arena(ArenaId::YARD))]);
     assert!(w.harrow_hunt_laid());
+    assert_eq!(w.players[0].class, Class::Recruit);
     w.bred.first_hunt = FirstHunt::HarrowWon;
     w.players[0].pos = w.harrow_plate().unwrap();
     let saw = session.run("obs");
     assert!(saw.contains("loose plate"), "{saw}");
-    let companion = session.run("morph");
-    assert!(
-        !companion.contains("hunger") && !companion.contains("grown"),
-        "{companion}"
-    );
     assert!(!saw.contains("hunger") && !saw.contains("grown"), "{saw}");
     let took = session.run("take");
     assert!(took.contains("lift the quarry plate"), "{took}");
     assert_eq!(session.world().bred.first_hunt, FirstHunt::HarrowPlate);
+    // The road's hunter takes nothing now: the camp's five do.
     let at = session.world().harrow_witness();
     session.world_mut().players[0].pos = at;
-    let saw = session.run("obs");
-    assert!(saw.contains("show the plate"), "{saw}");
+    let road = session.run("take");
+    assert!(road.contains("nothing_near"), "{road}");
+    assert_eq!(session.world().bred.first_hunt, FirstHunt::HarrowPlate);
+    let mark = sim::harrow::camp::hunter_of(Class::DualMage).unwrap().mark;
+    let w = session.world_mut();
+    let at = V3::new(cm(mark.x), Fx::from_int(1), cm(mark.z)).sub(w.map_origin());
+    w.players[0].pos = at;
+    let saw = session.run("step 30; obs");
+    assert!(saw.contains("before the camp's Dual mage"), "{saw}");
     let handed = session.run("take");
-    assert!(handed.contains("cuts a notch"), "{handed}");
+    let class = handed.find("You become the Dual mage.").expect(&handed);
+    let notch = handed.find("cuts a notch").expect(&handed);
+    assert!(class < notch, "{handed}");
+    assert_eq!(session.world().players[0].class, Class::DualMage);
     assert_eq!(session.world().bred.first_hunt, FirstHunt::HarrowNotched);
     assert!(session.world().morphs[0].has);
+}
+
+/// The tape of a start plays back to the same end.
+fn replays(s: &Session) {
+    let tape = s.tape();
+    let mut books = regions::Ledger::for_tape(&tape, &tape.world().unwrap(), false);
+    let end = tape.play(&mut books, |_, _, _| {}).unwrap();
+    assert_eq!(tape.matched(&end), Some(true));
+}
+
+#[test]
+fn recruit_hunter_is_one_take_from_the_class_and_says_so_once() {
+    for class in sim::class::MOVERS {
+        let mut s = Session::new();
+        let slug = sim::replay::class_slug(class);
+        let text = s.run(&format!("start recruit_hunter {slug}"));
+        assert!(
+            text.contains("started the Recruit at the hunter with the plate (frame 0)"),
+            "{text}"
+        );
+        assert_eq!(s.world().players[0].class, Class::Recruit);
+        assert_eq!(s.world().at_camp_hunter(0), Some(class));
+        assert!(
+            text.contains(&format!(
+                "before the camp's {}: \"X  Hand over\"",
+                class.name()
+            )),
+            "{text}"
+        );
+        let other = sim::class::MOVERS
+            .into_iter()
+            .find(|c| *c != class)
+            .unwrap();
+        let no = s.run(&format!("take {}", sim::replay::class_slug(other)));
+        assert!(no.contains("not_offered"), "{no}");
+        assert_eq!(s.world().frame, 0);
+        let yes = s.run("take");
+        let line = format!("You become the {}.", class.name());
+        assert!(yes.contains(&line), "{yes}");
+        assert_eq!(s.world().became(0), Some(class), "the same frame");
+        assert!(yes.contains("cuts a notch"), "{yes}");
+        // Only on the frame it happens.
+        assert!(!s.run("step 30").contains("You become the"));
+        replays(&s);
+    }
+    let mut s = Session::new();
+    assert!(s.run("start recruit_hunter").starts_with("error"));
+    assert!(s.run("start recruit_hunter bulwark").starts_with("error"));
+}
+
+#[test]
+fn the_screen_only_tester_hands_the_plate_over_too() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    let text = s.run("start recruit_hunter reaver");
+    assert!(text.contains("before the camp's Shadow Reaver"), "{text}");
+    let yes = s.run("take");
+    assert!(yes.contains("You become the Shadow Reaver."), "{yes}");
+    assert!(yes.contains("cuts a notch"), "{yes}");
+}
+
+#[test]
+fn recruit_camp_is_the_summits_arrival_with_bare_hands() {
+    for line in ["start recruit_camp", "start recruit_camp recruit"] {
+        let mut s = Session::new();
+        let text = s.run(line);
+        assert!(
+            text.contains("started the Recruit in camp (frame 0)"),
+            "{text}"
+        );
+        assert_eq!(s.tape().start, sim::harrow::start::recruit_camp_start());
+        assert_eq!(s.world().players[0].class, Class::Recruit);
+        assert_eq!(s.world().bred.first_hunt, FirstHunt::HarrowLaid);
+        assert!(!s.world().morphs[0].has);
+        assert!(!text.contains("splintered boards"), "{text}");
+        assert!(text.contains("bare hands"), "{text}");
+        assert!(text.contains("The camp's Champion stands"), "{text}");
+        s.run("step 10");
+        replays(&s);
+    }
+}
+
+#[test]
+fn recruit_hunt_looks_over_the_rise_from_the_roadside_hunters_feet() {
+    let mut s = Session::new();
+    let text = s.run("start recruit_hunt");
+    assert!(
+        text.contains("started the Recruit at the roadside hunter (frame 0)"),
+        "{text}"
+    );
+    let w = s.world();
+    assert_eq!(w.players[0].class, Class::Recruit);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
+    let gap = w.harrow_witness().sub(w.players[0].pos).flat_len();
+    assert!(gap < Fx::from_int(3));
+    assert!(text.contains("look 180/0"), "{text}");
+    assert!(text.contains("Over the rise"), "{text}");
+    assert!(!s.run("help").contains("recruit_hunt"));
 }
 
 #[test]
@@ -69,6 +175,7 @@ fn harrowgate_hunt_stands_by_the_hunter_and_changes_nothing_else() {
     let mut s = Session::new();
     let text = s.run("start harrowgate_hunt champion");
     assert!(!text.contains("error"), "{text}");
+    assert!(text.contains("look 180/0"), "over the rise: {text}");
     let (a, b) = (camp.world(), s.world());
     assert_eq!(a.bred.first_hunt, b.bred.first_hunt);
     assert_eq!(a.harrow_witness(), b.harrow_witness());
@@ -90,7 +197,7 @@ fn harrowgate_hunt_is_not_in_help_and_take_is_as_in_camp() {
     let mut s = Session::new();
     s.run("start harrowgate_hunt champion");
     s.run("step 70");
-    // The hunter speaks by being near; `take` is for the plate and the notch.
+    // The hunter speaks by being near; `take` is for the plate where it lies.
     assert!(s.run("take").contains("nothing_near"));
     assert!(!s.run("help").contains("harrowgate_hunt"));
 }

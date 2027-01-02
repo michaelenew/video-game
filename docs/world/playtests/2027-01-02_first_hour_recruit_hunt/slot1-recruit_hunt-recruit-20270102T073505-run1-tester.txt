@@ -1,0 +1,63 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`, `list`, `start recruit_hunt recruit`, then `kit`. I started at (-89,40) holding bare hands. The hunter said: "Bring me a plate from the big one."
+   frame 180-585: Walked -x over a rise. The ground rose to y=10. A big four-legged creature (b65) came into view 64 m away, then three small ones (b66-b68).
+   frame 962: `go b65` refused with "a fight". The big one was charging at me.
+   frame 1150-1272: Learned the telegraphs. A violet lane on the floor means a charge is coming. I dodged sideways with `d+dodge` and took no damage. The red lane then runs straight, and the head hangs afterwards.
+   frame 1334-1464: Rushed in and hit it during "head hanging". First hit landed for 7 damage and its bar stayed "nearly full". A violet disc under me meant a stomp, and I backed off with `s+dodge`.
+   frame 1732-3575: Grinded with bare hands at 4-7 damage per hit. The tail-sweep fan behind it was the move I kept standing in. I was hit for the first time at frame 3575 (bar fell to about three-quarters).
+   frame 4226: Ran forward while a charge lane was live. It hit me and lifted me off my feet (bar about half). I sprawled and got up around frame 4295.
+   frame 7184: Jumped (`raw jump`) and reached y=3.9. Tried rmb (nothing). Tried mmb at frame 22718 (nothing).
+   frame 6622-11420: Its bar dropped slowly to "half", then "a third", then "a quarter". A new move showed at 6832 (a hind-kick disc) and another at 9724 (a rear-up slam disc).
+   frame 12592: I chained commands in one line and stayed in a stomp disc. It hit me for a third of my bar.
+   frame 13637: `go` was refused during the fight, so I fled with `raw w` and escaped. The creature did not pursue far.
+   frame 14978: `do goto -89 40` worked once away from it. I walked back to the start (arrived).
+   frame 16188-18298: Walked to (40,40), then swam (37% of the way was water) and climbed a slope to y=12.6 at (90,100).
+   frame 20782-21502: Tried to climb a cliff wall with `raw w+jump`. I only slid along it.
+   frame 22698: `raw crouch` works. The view showed me lowered.
+   frame 26318-27247: Walked back west toward the big one. Its bar read "full" again, so it heals when I leave.
+   frame 27343-30146: Fought it again, repeating dodge lane, dodge disc, hit in the head-hanging window. Its bar went "nearly full" to "three-quarters". Mine went a third to a quarter (hit by a tail fan at 28250).
+   frame 30215-30815: Fled east along the path, then `do goto -70 20`.
+   frame 31392-31515: Found "The camp's Champion / Shadow Reaver / Elementalist / Blood mage / Dual mage" listed at x about -57. They have positions but I saw no bodies drawn.
+   frame 33348: `raw lmb` next to the Elementalist did nothing visible.
+   frame 33648-34178: A low beam blocked my way. `crouch` did not pass it; `jump` cleared it.
+   frame 34778-36102: Kept walking east through the camp, then up a slope with `w+jump`, and stopped at frame 36102 (10:01).
+
+2. The moments
+   Arrival: I expected a hunt against a grazing animal. At frame 0 I got a quest line from the hunter, a path up a hill, and only bare hands. At frame 585 the big creature showed up as "b65 a four-legged creature, about 5 m d64".
+   First sight: Frame 585, b65 at 64 m, "walking across in front of you". The first picture of it close up was frame 1150 (pic 10), with a violet lane in front of it.
+   First fight: Frame 1334. It crouched and charged, and I dodged it at 1156 and 1232. Its head hung after each attack, and I hit it then (7 dmg at 1394). I expected it to go down in a few hits. It barely moved, and I never got a plate.
+   First death: Did not die. My lowest bar was "about a quarter" (frame 28250).
+
+3. Where I was lost, bored or stuck
+   frame 1394-12000: Bare hands do 4 or 7 per hit and its bar barely moves. I did about 25 dodge-and-hit cycles with no real progress. The bar only steps "nearly full / three-quarters / two-thirds / half / a third / a quarter".
+   frame 26318: Its bar was full again after I walked away. That wiped out my long grind.
+   frame 962, 1590, 13637: `go` is refused during any fight ("screen_only"), so I could not walk to the small creatures to try something else. I had to flee by hand to get `go` back.
+   frame 4226 and 12592: I took hits by running forward during a lane or by chaining too many commands in one line. The replies come back after the move has happened.
+   frame 20782-21502: The cliff face wall stopped `climb` and `w+jump`. `climb up` is not a valid target, and `climb <x> <z>` refused unseen places.
+   frame 32312-32912: I stood still in a narrow gap between two wall faces for about 10 s before I noticed I was stuck.
+   frame 33348: I could not tell what the camp class names were for. I got no prompt, no `take`, and no dialogue.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36102: Walking up a steep slope east of the camp (about (112,24), y=8), bar about a quarter, big creature far behind. It was "nothing left I wanted to do" after passing 10:00 of game time and over 100 commands. Still alive.
+   What I still wanted to do next: finish the big creature (bar last seen "three-quarters") and bring back a plate. The things in the way were that bare hands are too weak and it heals when I leave. I also wanted to work out what the five camp class names are for. Nothing in the game stopped me; I decided to stop.
+
+4. I wish I could ...
+   - Walk or `go` between fight moments instead of being locked out. I wanted to circle the big creature or reach the small ones.
+   - See an enemy health number, not just "about three-quarters". I could not tell if 7 damage was working.
+   - Know in advance that bare hands will not kill the big one. I spent most of my time on that.
+   - Pick up a weapon. The help mentions a wreck and `loot` at a different start, but I found nothing lying around in this scenario.
+   - Lock onto the creature. `look at b65` arrives late, so my swings often missed or hit air.
+
+5. It would be cool if ...
+   - The violet lane, disc and fan were labelled in the text with a direction relative to me ("lane goes to your right"). It took me several tries to work out which way to dodge.
+   - The hunter stayed near the fight, or there was a hint about how to get a plate without a weapon. I never found out if a plate drops off or gets cut away.
+   - The creature did not fully heal when I walked away. I lost the fight's progress at frame 26318.
+   - The five camp people could be talked to. They were listed with positions but nothing drew or responded.
+
+6. Would I go on?
+   Yes, for the fight pattern, but not with bare hands. Reading the lane, disc, fan and crouch cues and dodging them worked, and I only got hit when I rushed in or chained commands. The slow damage and the heal-back after walking away made it feel like a grind, not like progress. I would go on if I had a weapon or a hint about the plate.
+
+7. Answers at pauses
+   The game never asked me a question at a pause.

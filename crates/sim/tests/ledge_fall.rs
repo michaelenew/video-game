@@ -3,9 +3,11 @@
 //! more than a step it can climb (`tuning::step_up`) is thrown in its Air
 //! phase at the speed it was going, lands, lies, rises and stands; and a land
 //! body that lands in water deeper than it can stand in is swept out of the
-//! fight (`Pool::swept`) and **beaten** (the coordinator, 2027-01-02: an animal
-//! the fighter sends over an edge counts as beaten, kill credited, carcass lost:
-//! `Pool::slain`, no carcass).
+//! fight: **beaten** if a fighter is by (`Pool::beaten`: the slain bit, as any
+//! kill, but no carcass, the water has it), **gone** if nobody is
+//! (`Pool::swept`: not slain, not credited, back when the fighters return).
+//! A body goes over an edge only when something carries it: its own lunge, a
+//! throw or a shove. One that walks is stopped as it always was.
 //!
 //! The ground here is a place of a few lines (`Ledge`): a flat box ten metres
 //! across, and what is below it, and the pool is driven on its own with the
@@ -89,24 +91,85 @@ fn a_charge_dodged_at_the_lip_goes_over_falls_and_is_swept_out_of_the_fight() {
     }
     assert!(air >= 20, "{air} frames aloft over fifteen metres");
     assert!(most > Fx::ratio(1, 10));
-    // Gone: not in the pool, beaten (slain, credited), no carcass.
+    // The fighter sent it over: it is beaten, as by any kill, and the water
+    // has the carcass.
     assert!(f.live().is_none());
     assert!(f.pool.live.iter().all(|l| l.kind == NONE));
     assert!(f.pool.is_slain(CHARGER));
     assert_eq!(f.pool.slain, 1u64 << CHARGER);
     assert!(f.pool.carcasses.iter().all(|c| *c == world::Carcass::NONE));
-    assert_eq!(f.pool.swept, swept_bit(CHARGER));
-    // It does not come back while the fighter stays by its home.
+    assert_eq!(f.pool.swept, 0, "a beaten animal is not merely swept");
+    // It does not come back, by the fighter's home or after they leave and
+    // return: a kill is a kill until the pool is forgotten.
     assert!(!f.until(600, |f| f.live().is_some()), "it woke again");
-    assert_eq!(f.pool.swept, swept_bit(CHARGER));
-    // The fighter leaves the whole place and comes back: it stays beaten.
     f.gone = true;
+    f.step();
+    f.gone = false;
+    f.aside = false;
+    assert!(!f.until(60, |f| f.live().is_some()), "a beaten one woke");
+    assert!(f.pool.is_slain(CHARGER));
+}
+
+#[test]
+fn one_that_goes_over_with_nobody_by_is_gone_without_credit_and_is_back_with_the_fighters() {
+    let mut f = Fight::new(&LedgeCase::lake());
+    assert!(f.until(900, falling));
+    // The fighter leaves the whole place as it falls.
+    f.gone = true;
+    assert!(f.until(300, |f| f.live().is_none()));
+    assert!(!f.pool.is_slain(CHARGER));
+    assert_eq!(f.pool.slain, 0);
+    assert_eq!(f.pool.swept, swept_bit(CHARGER));
+    assert!(f.pool.carcasses.iter().all(|c| *c == world::Carcass::NONE));
+    // Gone from the pool the frame nobody is near: it is put back, and is at
+    // home again when the fighter returns.
     f.step();
     assert_eq!(f.pool.swept, 0, "still swept with nobody near");
     f.gone = false;
     f.aside = false;
-    assert!(!f.until(60, |f| f.live().is_some()), "a beaten animal woke");
-    assert!(f.pool.is_slain(CHARGER));
+    assert!(f.until(5, |f| f.live().is_some()), "it never woke again");
+    assert!(f.live().unwrap().alive());
+    assert!(!f.pool.is_slain(CHARGER));
+}
+
+#[test]
+fn a_body_that_only_walks_stops_at_the_lip_over_deep_water_and_is_never_carried_off() {
+    use sim::breed::actor::{Act, Actor};
+    let case = LedgeCase::lake();
+    let place = ledge::Ledge::of(&case);
+    let top = place.top;
+    for facing in [Fx::ZERO, Fx::ratio(1, 2)] {
+        let mut a = Actor::new(
+            world::genome_of(CHARGER),
+            sim::V3::new(m(3), top, Fx::ZERO),
+            facing,
+        );
+        a.may_fall = true;
+        let gait = a.gait_for(Fx::ONE);
+        a.act = Act::Go {
+            gait,
+            phase: Fx::ZERO,
+            turn: Fx::ZERO,
+        };
+        for _ in 0..600 {
+            a.step_in(&place);
+            assert!(a.fell.is_none(), "walking fell");
+            assert!(!a.lunging());
+            assert!(
+                a.at.x >= Fx::ZERO && a.at.x <= place.length,
+                "walked off: {:?}",
+                a.at
+            );
+            assert_eq!(a.at.y, top, "it went down a drop");
+            if !matches!(a.act, Act::Go { .. }) {
+                a.act = Act::Go {
+                    gait,
+                    phase: Fx::ZERO,
+                    turn: Fx::ZERO,
+                };
+            }
+        }
+    }
 }
 
 #[test]
@@ -191,8 +254,9 @@ fn a_fall_is_the_same_after_a_rollback_and_so_is_its_sweeping() {
         second.push(f.hash());
     }
     assert_eq!(first, second);
-    // It was swept in them, and the sweeping moves the hash.
-    assert_eq!(f.pool.swept, swept_bit(CHARGER));
+    // It was beaten in them, and the kill moves the hash.
+    assert_eq!(f.pool.slain, 1u64 << CHARGER);
+    assert_eq!(f.pool.swept, 0);
     assert!(first.windows(2).any(|w| w[0] != w[1]));
 }
 
@@ -200,10 +264,10 @@ fn a_fall_is_the_same_after_a_rollback_and_so_is_its_sweeping() {
 fn run_ledge_gives_the_right_outcome_for_a_few_lookouts() {
     let step = sim::tuning::step_up();
     for kind in [23, 20] {
-        // A kind's draught: all of its height, up to the wading knee.
+        // A kind's swept depth: over its head, at most the swim depth.
         let draught = {
             let a = sim::breed::actor::Actor::new(world::genome_of(kind), sim::V3::ZERO, Fx::ZERO);
-            sim::water::draught(a.height())
+            world::swept_depth(a.height())
         };
         for box_m in [6, 14] {
             for drop_m in [0, 2, 3, 15, 24] {
@@ -237,7 +301,17 @@ fn run_ledge_gives_the_right_outcome_for_a_few_lookouts() {
                     let deep = water_m > 0.0 && Fx::ratio((water_m * 100.0) as i32, 100) >= draught;
                     if deep {
                         assert_eq!(o.landed, Landing::Swept, "{why}");
-                        assert!(o.record_freed && o.swept_bit_set, "{why}");
+                        // A fighter is by: beaten, and stays beaten.
+                        assert!(o.record_freed && o.beaten && !o.swept_bit_set, "{why}");
+                        assert!(!o.woke_again_after_return, "{why}");
+                        // Nobody by: gone, and back with the fighters.
+                        let u = run_ledge(&LedgeCase {
+                            watched: false,
+                            ..c
+                        });
+                        assert!(u.record_freed && u.swept_bit_set && !u.beaten, "{u:?}");
+                        assert!(u.woke_again_after_return, "{u:?}");
+                        continue;
                     } else {
                         let want = if water_m > 0.0 {
                             Landing::Shallow
@@ -245,12 +319,137 @@ fn run_ledge_gives_the_right_outcome_for_a_few_lookouts() {
                             Landing::Dry
                         };
                         assert_eq!(o.landed, want, "{why}");
-                        assert!(!o.record_freed && !o.swept_bit_set, "{why}");
+                        assert!(!o.record_freed && !o.swept_bit_set && !o.beaten, "{why}");
                     }
-                    // Swept is beaten: it does not come back. Landed, it stood.
-                    assert_eq!(o.woke_again_after_return, !deep, "{why}");
+                    assert!(o.woke_again_after_return, "{why}");
                 }
             }
         }
     }
+}
+
+/// A land kind, not a swimmer or a swarm, that the Champion's hammer throws.
+fn thrown_kind() -> usize {
+    use sim::breed::Medium;
+    let hammer = sim::moves::get(sim::Class::Champion, sim::moves::champion::HAMMER_GROUND);
+    (0..world::KINDS)
+        .find(|&kind| {
+            let g = world::genome_of(kind);
+            if g.form.medium != Medium::Land
+                || g.mind.swarm.count > 0
+                || sim::breed::plan::assess(g).caps.swims
+            {
+                return false;
+            }
+            let mut pool = Pool::NONE;
+            pool.on = true;
+            let mut l = world::Live::EMPTY;
+            l.kind = kind as u8;
+            l.health = 1;
+            pool.live[0] = l;
+            pool.throw(
+                0,
+                sim::V3::new(m(1), Fx::ZERO, Fx::ZERO),
+                hammer.knockback,
+                hammer.launch,
+                hammer.hitstun,
+            )
+        })
+        .expect("no land kind is thrown")
+}
+
+/// A small kind thrown by a blow toward the lip of the ledge (from the
+/// east, so away from the fighter's side and west over the edge): the pool
+/// stepped with `fighters` by it, or nobody.
+fn thrown_over(fighters: &[sim::breed::senses::Subject], water_m: f32) -> Pool {
+    let kind = thrown_kind();
+    use sim::breed::world::Live;
+    let case = LedgeCase {
+        drop_m: 12,
+        water_m,
+        ..LedgeCase::lake()
+    };
+    let place = ledge::Ledge::of(&case);
+    let mut pool = Pool::NONE;
+    pool.on = true;
+    let mut l = Live::EMPTY;
+    l.kind = kind as u8;
+    l.health = 1;
+    l.x = m(1).raw();
+    l.y = place.top.raw();
+    pool.live[0] = l;
+    let hammer = sim::moves::get(sim::Class::Champion, sim::moves::champion::HAMMER_GROUND);
+    let from = sim::V3::new(m(3), place.top, Fx::ZERO);
+    assert!(pool.throw(0, from, hammer.knockback, hammer.launch, hammer.hitstun));
+    let seen = |_: sim::V3, _: Fx| false;
+    let pull = sim::irons::CartPull::default();
+    for now in 0..900 {
+        pool.step(now, fighters, &place, sim::V3::ZERO, 0..0, &seen, &pull);
+        if pool.live[0].act != THROWN {
+            break;
+        }
+    }
+    pool
+}
+
+#[test]
+fn a_thrown_animal_is_carried_over_the_lip_and_beaten_in_deep_water_or_gets_up_in_shallow() {
+    use sim::breed::senses::Subject;
+    let by = [Subject::standing(
+        sim::V3::new(m(3), ledge::Ledge::of(&LedgeCase::lake()).top, Fx::ZERO),
+        sim::V3::ZERO,
+    )];
+    // Deep: beaten with a fighter by (no carcass), gone without credit with none.
+    let pool = thrown_over(&by, 3.0);
+    assert!(
+        pool.is_slain(thrown_kind()) && pool.swept == 0,
+        "{:?} {:?}",
+        pool.slain,
+        pool.swept
+    );
+    assert!(pool.live.iter().all(|l| l.kind == NONE));
+    assert!(pool.carcasses.iter().all(|c| *c == world::Carcass::NONE));
+    let pool = thrown_over(&[], 3.0);
+    assert!(!pool.is_slain(thrown_kind()) && pool.swept == swept_bit(thrown_kind()));
+    assert!(pool.live.iter().all(|l| l.kind == NONE));
+    // Shallow: it landed, lay and stood up alive.
+    let pool = thrown_over(&by, 0.2);
+    assert_eq!((pool.slain, pool.swept), (0, 0));
+    let l = pool.live[0];
+    assert!(l.alive() && l.act != THROWN, "{l:?}");
+}
+
+#[test]
+fn an_unseen_sweep_does_not_strand_the_fight_it_wakes_afresh_within_its_return() {
+    let mut f = Fight::new(&LedgeCase::lake());
+    assert!(f.until(900, falling));
+    f.gone = true;
+    assert!(f.until(300, |f| f.live().is_none()));
+    assert_eq!(f.pool.swept, swept_bit(CHARGER));
+    // The fighter is back at once, by its home: it is still gone, but only
+    // for the return's length.
+    f.gone = false;
+    f.aside = false;
+    let most = sim::tuning::bred_swept_return();
+    assert!(most >= 60);
+    assert!(f.until(most + 5, |f| f.live().is_some()), "stranded");
+    assert_eq!(f.pool.swept, 0);
+    assert!(!f.pool.is_slain(CHARGER));
+}
+
+#[test]
+fn only_water_over_its_head_sweeps_a_land_body_and_shallower_it_lands_and_wades_back() {
+    let tall = world::swept_depth(Fx::ratio(217, 100));
+    assert_eq!(tall, sim::tuning::water_swim_from());
+    assert_eq!(world::swept_depth(Fx::ratio(3, 5)), Fx::ratio(3, 5));
+    // The charger into 0.55 m of water (the far shore): lands, lies, rises.
+    let o = run_ledge(&LedgeCase {
+        drop_m: 2,
+        water_m: 0.55,
+        ..LedgeCase::lake()
+    });
+    assert!(
+        o.fell && o.landed == Landing::Shallow && !o.record_freed,
+        "{o:?}"
+    );
 }
