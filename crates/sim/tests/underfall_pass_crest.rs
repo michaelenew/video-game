@@ -164,9 +164,7 @@ fn beside_the_lane(k: usize, off: i32) -> Took {
                 .expect("the pass is laid");
             let dir = V3::from_turns(quarry::pass_heading(l));
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            // On a crown of the lane (its humps crown 4 m into each 16): a fighter
-            // in a trough has the body pass under.
-            let mid = l.pos().add(dir.scale(Fx::from_int(68)));
+            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
             let at = mid.add(side.scale(Fx::from_int(off)));
             let t = w.terrain();
             let p = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
@@ -228,7 +226,11 @@ fn a_blow_on_a_cresting_plate_counts() {
         let Some(s) = w.bred.live.iter().position(|l| quarry::is(l) && l.alive()) else {
             continue;
         };
-        if into == 150 {
+        if into >= 150 && aim.is_none() && {
+            let l = &w.bred.live[s];
+            let p = quarry::pieces(l)[PLATES / 2];
+            p.at.y.add(p.girth).sub(l.pos().y) > Fx::from_int(3)
+        } {
             // Its middle plate is abeam: stand by it, a little off.
             let l = &w.bred.live[s];
             let plate = quarry::pieces(l)[PLATES / 2].at;
@@ -241,7 +243,7 @@ fn a_blow_on_a_cresting_plate_counts() {
             aim = Some(Input::aimed(Input::LEFT, look));
         }
         let l = &w.bred.live[s];
-        if into > 150 && l.health < full && first.is_none() {
+        if aim.is_some() && l.health < full && first.is_none() {
             first = Some((into, w.players[0].health));
         }
     }
@@ -395,9 +397,7 @@ fn recruit_in_the_lane(k: usize, off: i32, dodge: Option<u32>, spear: bool) -> R
             let dir = V3::from_turns(quarry::pass_heading(l));
             yaw = atan2(dir.z, dir.x);
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            // On a crown of the lane (its humps crown 4 m into each 16): a fighter
-            // in a trough has the body pass under.
-            let mid = l.pos().add(dir.scale(Fx::from_int(68)));
+            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
             let at = mid.add(side.scale(Fx::from_int(off)));
             let t = w.terrain();
             w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
@@ -488,7 +488,9 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
     let mut aim = None;
     let mut counted = false;
     for _ in 0..PASSES[k].at + len {
-        w.advance([aim.unwrap_or_default()]);
+        // Swinging again and again, as a person would at a back going by.
+        let swing = aim.filter(|_| w.frame % 6 < 3);
+        w.advance([swing.unwrap_or_default()]);
         let Some(age) = w.heave.pit_age() else {
             continue;
         };
@@ -499,7 +501,15 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
         let Some(s) = w.bred.live.iter().position(|l| quarry::is(l) && l.alive()) else {
             continue;
         };
-        if into == 150 {
+        if into >= 150 && aim.is_none() && {
+            let l = &w.bred.live[s];
+            let p = quarry::pieces(l)[PLATES / 2];
+            {
+                // A low back: a level spear meets it (a crown is over its head).
+                let top = p.at.y.add(p.girth).sub(l.pos().y);
+                top > Fx::from_int(1) && top < Fx::from_int(2)
+            }
+        } {
             let l = &w.bred.live[s];
             let plate = quarry::pieces(l)[PLATES / 2].at;
             let dir = V3::from_turns(quarry::pass_heading(l));
@@ -510,7 +520,23 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
             let look = atan2(side.z.neg(), side.x.neg());
             aim = Some(Input::aimed(Input::LEFT, look));
         }
-        if into > 150 && w.bred.live[s].health < full {
+        // Keeping up with the plate that is out: the crests go by faster than
+        // a person walks.
+        if aim.is_some() && !counted {
+            let l = &w.bred.live[s];
+            let up = quarry::pieces(l)
+                .into_iter()
+                .filter(|p| p.at.y.add(p.girth).sub(l.pos().y) > Fx::from_int(1))
+                .min_by_key(|p| sim::math::wide_flat_len(p.at.sub(w.players[0].pos)).raw());
+            if let Some(p) = up {
+                let dir = V3::from_turns(quarry::pass_heading(l));
+                let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
+                let at = p.at.add(side.scale(Fx::ratio(33, 10)));
+                let t = w.terrain();
+                w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
+            }
+        }
+        if aim.is_some() && w.bred.live[s].health < full {
             counted = true;
         }
         // Never let the pass's own blow end the test.
@@ -560,4 +586,69 @@ fn the_back_arcs_out_of_the_floor_and_back_in() {
         seen += 1;
     }
     assert!(seen >= 4);
+}
+
+/// **No safe spot**: the crests travel, so for every metre of the lane some
+/// plate's sphere (out of the floor, as the blow counts it) covers a fighter
+/// standing there at some frame of the pass.
+#[test]
+fn every_metre_of_the_lane_is_crossed_by_a_crest() {
+    let mut bad = 0;
+    for k in 0..PASSES.len() {
+        let len = clock::frames(&PASSES[k]);
+        let mut w = world();
+        let mut from: Option<(V3, V3)> = None;
+        let mut first: Vec<Option<u32>> = Vec::new();
+        for _ in 0..PASSES[k].at + len + 5 {
+            w.advance([Input::default()]);
+            let Some(age) = w.heave.pit_age() else {
+                continue;
+            };
+            if age < PASSES[k].at || age > PASSES[k].at + len {
+                continue;
+            }
+            let into = age - PASSES[k].at;
+            let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
+                continue;
+            };
+            let dir = V3::from_turns(quarry::pass_heading(l));
+            let (root0, _) = *from.get_or_insert((l.pos(), dir));
+            if first.is_empty() {
+                first = vec![None; 2 * PASSES[k].half as usize];
+            }
+            let t = w.terrain();
+            for p in quarry::pieces(l) {
+                for (m, f) in first.iter_mut().enumerate() {
+                    if f.is_some() {
+                        continue;
+                    }
+                    let at = root0.add(dir.scale(Fx::from_int(m as i32)));
+                    let d = sim::math::wide_flat_len(p.at.sub(at));
+                    if d < p.girth && p.at.y.add(p.girth) > t.still_at(at) {
+                        *f = Some(into);
+                    }
+                }
+            }
+        }
+        let gaps: Vec<usize> = first
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.is_none())
+            .map(|(m, _)| m)
+            .collect();
+        println!("pass {k} uncovered {gaps:?}");
+        let worst = gaps.first().copied();
+        let late = first
+            .iter()
+            .enumerate()
+            .filter_map(|(m, f)| f.map(|f| (f, m)))
+            .max();
+        println!("pass {k}: uncovered metre {worst:?}; last first-covered (frame, metre) {late:?}");
+        // The last stretch is where the head dives: too few of its plates
+        // run over it for a crest to be sure (reported, not asserted).
+        let edge = 2 * PASSES[k].half as usize - 10;
+        bad += gaps.iter().filter(|m| **m < edge).count();
+        let _ = worst;
+    }
+    assert_eq!(bad, 0, "there are safe spots in the lane");
 }

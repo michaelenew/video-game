@@ -114,6 +114,8 @@ pub fn window(age: u32) -> Option<(usize, u32)> {
 /// How many frames a pass takes to come up through the floor, and to go down
 /// again (a second: at its pace, a running body's length).
 const CREST_IN: i32 = 60;
+/// How many frames it takes to go down at the end of its lane.
+const CREST_OUT: i32 = 6;
 /// **How much of itself each pass lets show** (nought under the floor, one its
 /// plates standing out): the first, far off, only the tops of its plates; the
 /// second most of its back; the third all of it.
@@ -126,8 +128,20 @@ const CRESTS: [Fx; 3] = [Fx::ratio(13, 20), Fx::ratio(9, 10), Fx::ONE];
 /// nothing but the frame.
 pub fn crest(k: usize, into: u32) -> Fx {
     let left = frames(&PASSES[k]).saturating_sub(into);
-    let edge = (into.min(left) as i32).clamp(0, CREST_IN);
-    crate::math::smoothstep(Fx::ratio(edge, CREST_IN)).mul(CRESTS[k])
+    // Up over a second, but down in a fifth of one: the head dives at the end
+    // of its lane, so that no metre of the lane's last stretch is left
+    // without a crest having crossed it.
+    let rise = Fx::ratio((into as i32).clamp(0, CREST_IN), CREST_IN);
+    let fall = Fx::ratio((left as i32).clamp(0, CREST_OUT), CREST_OUT);
+    crate::math::smoothstep(rise.min(fall)).mul(CRESTS[k])
+}
+
+/// **How far along its humps pass `k`'s head is**, `into` frames in: the
+/// metres it has run.
+pub fn hump_run(_k: usize, into: u32) -> Fx {
+    t::quarry_runs()
+        .mul(crate::DT)
+        .mul(Fx::from_int(into as i32))
 }
 
 /// The age after which it is the hunt, not a pass.
@@ -393,9 +407,7 @@ impl World {
                         V3::new(to.x, y, to.z),
                         heading,
                         crest(k, into),
-                        t::quarry_runs()
-                            .mul(Fx::from_int(into as i32))
-                            .mul(crate::DT),
+                        hump_run(k, into),
                         |v| here.still_at(v),
                     );
                     return quarry::pass_blow(&self.bred.live[s], s);

@@ -682,6 +682,8 @@ const CREST_DEPTH: Fx = fx(6, 1);
 pub const HUMP_EVERY: Fx = fx(16, 1);
 pub const HUMP_PEAK: Fx = fx(14, 10);
 pub const HUMP_DIP: Fx = fx(34, 10);
+/// How fast the crests travel along the lane, of the body's pace.
+pub const HUMP_PACE: Fx = fx(3, 5);
 /// How much of each hump's length is up: the sine must pass this (of one).
 const HUMP_EDGE: Fx = fx(3, 10);
 
@@ -689,7 +691,9 @@ const HUMP_EDGE: Fx = fx(3, 10);
 /// (the crown), for the plate `behind` metres back of a head that has run
 /// `run`.
 pub fn hump(run: Fx, behind: Fx) -> Fx {
-    let turns = run.sub(behind).div(HUMP_EVERY);
+    // The crests travel on the ground at [`HUMP_PACE`] of the body's own pace,
+    // so every point of the lane is crossed by one during a pass.
+    let turns = run.mul(Fx::ONE.sub(HUMP_PACE)).sub(behind).div(HUMP_EVERY);
     let wave = sin_turns(Fx::from_raw(turns.raw() & 0xFFFF));
     smoothstep(
         wave.sub(HUMP_EDGE)
