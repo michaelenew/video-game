@@ -18,8 +18,8 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT (last touched 2026-12-31); `tests/rollback.rs`, `ggrs_synctest.rs`, `synctest_edits.rs`, `burst.rs`, `budget.rs`; `tests/bred_warm.rs` holds the bred pool's rollback
 - lives: `crates/net/src/lib.rs`; `crates/net/src/ggrs_glue.rs`; `crates/net/src/p2p.rs`; `crates/net/tests/rollback.rs`; `crates/net/tests/ggrs_synctest.rs`; `crates/net/tests/budget.rs`
-- needs: net-meeting-lines, world-snapshot, input-controls, float-free-deterministic-rule
-- used by: net-lobby-drop-in, net-region-session, online-play, bred-record-and-body-rule
+- needs: net-meeting-lines, world-snapshot, input-controls, float-free-deterministic-rule (conceptual: rollback needs a deterministic sim, the net code has no link to it)
+- used by: net-lobby-drop-in, net-region-session (conceptual: region.rs rolls back on its own and does not use the Rollback trait), online-play, bred-record-and-body-rule (conceptual: the rule is checked by net's ggrs_synctest, a test not a use)
 - try: `./scripts/test-all.py -p net --only rollback,ggrs_synctest,budget`
 
 ### net-lobby-drop-in
@@ -39,7 +39,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - state: BUILT (last touched 2026-12-31); `sim/tests/world_bytes.rs` holds the byte form
 - lives: `crates/net/src/raw.rs`; `crates/sim/tests/world_bytes.rs`
 - needs: world-snapshot
-- used by: net-region-session, crowd-field, player-groups, net-lobby-drop-in
+- used by: net-region-session, player-groups, net-lobby-drop-in
 - try: `./scripts/test-all.py -p sim --only world_bytes`
 
 ### net-region-session
@@ -48,7 +48,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY (last touched 2026-12-31): exact with no sockets and over the lines in tests; that the game plays a live open world on it is not verified (see `regions-ledger-tool`)
 - lives: `crates/net/src/region.rs`; `crates/net/tests/region.rs`; `crates/net/tests/meadow_room.rs`; [regions design](../../design/regions.md); [0005 open-world netcode](../../design/exploration/0005_open_world_netcode.md)
-- needs: regions-session-watch, world-regions, net-rollback-session, net-raw-bytes
+- needs: regions-session-watch, world-regions, net-rollback-session (conceptual: region.rs rolls back on its own and does not use the Rollback trait), net-raw-bytes
 - used by: regions-ledger-tool
 - try: `./scripts/test-all.py -p net --only region,meadow_room`
 
@@ -58,7 +58,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY (last touched 2026-12-31): code and a header; live use not verified
 - lives: `crates/net/src/cells.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)
-- needs: crowd-field, player-groups, world-regions
+- needs: crowd-field, player-groups (conceptual: cells.rs does not use groups, they belong together by design), world-regions
 - used by: net-region-session
 - try: `grep -rn "cells::" crates/net/src crates/net/tests | head`
 
@@ -68,6 +68,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY (last touched 2026-12-31): proven exact by `tests/session.rs`, `stack.rs`, `watch.rs`, `restart.rs`; the open world on it is not played live (`regions-ledger-tool`)
 - lives: `crates/regions/src/session.rs`; `crates/regions/src/watch.rs`; `crates/regions/tests/session.rs`; `crates/regions/tests/watch.rs`; `crates/regions/examples/defence_trace.rs`
-- needs: world-regions, crowd-field
+- needs: world-regions, crowd-field (conceptual: the crowd tape is in regions' lib.rs, session.rs and watch.rs do not use it)
 - used by: net-region-session, regions-ledger-tool
 - try: `./scripts/test-all.py -p regions`

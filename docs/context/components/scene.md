@@ -28,7 +28,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: PARTLY. The intro's art review is not this week (focus week); its scene plays in Story; not paused as a system (coordinator, 2027-01-02; the code was not re-read for this line). The older `PAUSED 2026-12-26` wording is gone from the pages.
 - lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md)
-- needs: opening-tapes, intro-camera-work, pass-breaker-monster, heave-plates, heave-bowl-failure, harpoon-cart, harpoon-irons, cart-drawn, drawn-soil-mesh
+- needs: opening-tapes, intro-camera-work, pass-breaker-monster (conceptual: the film draws its own tail body (introland), not the bred pool record), heave-plates (conceptual: the film draws its own breaking ground, not the sim's Heave), heave-bowl-failure, harpoon-cart (conceptual: the film stages its own cart shapes, it does not read the sim's Cart), harpoon-irons (conceptual: the film draws its own irons and lines (introfilm irons), not the sim's), cart-drawn (conceptual: the film stages its own first-pass cart in introfilm.rs, not the game's drawn sledge)
 - used by: underfall-threat, intro-scene-opening
 - try: `INTRO_CUT=0` for the single take; `INTRO_SHEET=1` one still per shot; `--introfilm`
 

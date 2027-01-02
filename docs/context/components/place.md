@@ -18,7 +18,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT (last touched 2026-12-31); a fighter who falls and is woken here stands up and can move (test underfall_wake)
 - lives: `crates/sim/src/underfall/lip.rs`; `crates/sim/src/underfall/ledge.rs`; `crates/sim/src/underfall/debris.rs`; `crates/sim/src/underfall/scramble.rs`; `crates/sim/tests/underfall_wake.rs`; [underfall page](../places/underfall.md); [lip round](../../world/lip/brief.md); [stem round](../../world/stem/collar.md); [col6 round](../../world/col6/README.md)
-- needs: underfall, terrain-asks-rule
+- needs: underfall (conceptual: a module inside it, so by structure), terrain-asks-rule
 - used by: underfall-wreck-site, underfall-climb-out
 - try: `./scripts/test-all.py -p sim --only lip,underfall_wake`
 
@@ -108,7 +108,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT, merged 2026-12-26; faults open (west floor nearly flat, south-west underside black, bones read as grey posts; nobody new has walked it) per places/underfall.md
 - lives: `crates/sim/src/underfall/bowl.rs`; `crates/sim/src/underfall/bowl/failure.rs`; `crates/sim/src/edge.rs`; `crates/sim/tests/bowl.rs`; [bowl33](../../world/bowl33/README.md); [underfall page](../places/underfall.md); [bowl30 round](../../world/bowl30/README.md); [bowl32 round](../../world/bowl32/README.md)
-- needs: underfall, atlas-plan
+- needs: underfall, atlas-plan, look-cave-light (conceptual: the bowl's roof light)
 - used by: intro-scene-opening, pass-breaker-gameplay, underfall-summit
 - try: `cargo run --release -p game -- --ambush 24`; `./scripts/test-all.py -p sim --only bowl,bowl_edge,bowl_walk`
 
@@ -139,7 +139,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - state: BUILT 2027-01-02 (hunters drawn, X Hand over, rest at the fire); the human walk of the camp is owed (streams.md)
 - lives: `crates/sim/src/harrow/camp.rs`; `crates/sim/src/harrow/proof.rs`; `crates/sim/src/harrow/start.rs`; `crates/sim/src/fire.rs`; `crates/sim/tests/harrow_proof.rs`; `crates/sim/tests/camp_fire.rs`
 - needs: harrowgate
-- used by: class-advancement, first-hunt
+- used by: class-advancement, first-hunt, look-camp-and-party (conceptual: colours for the camp's ground, named by place not by code)
 - try: `./scripts/test-all.py -p sim --only harrow_proof,camp_fire`; `cargo run --release -p tell -- journey champion`
 
 ### harrowgate-training-yard

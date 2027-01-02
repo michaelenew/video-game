@@ -48,7 +48,7 @@ The game as text for blind testers ([play-text-game](tool.md#play-text-game) is 
 - kind: tool
 - state: BUILT (last touched 2026-12-31); the same number feeds `fight-space-measure`
 - lives: `crates/play/src/jump.rs`; `crates/play/tests/far_goal.rs`
-- needs: movement-envelope, fight-space-measure
+- needs: movement-envelope (conceptual: a sister measure, jump.rs uses fightspace::full_jump not the envelope), fight-space-measure
 - used by: play-reflexes, play-bot-skill
 - try: `./scripts/test-all.py -p play --only far_goal`
 

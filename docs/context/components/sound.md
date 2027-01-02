@@ -17,7 +17,7 @@
 - state: BUILT (last touched 2027-01-02); the camp fire rest's sound cue is OWED (streams.md)
 - lives: `crates/sound/src/cue.rs`; `crates/game/src/sound.rs`
 - needs: sound-voice
-- used by: opening-sound, pass-breaker-gameplay, camp-fire-rest (OWED)
+- used by: opening-sound, pass-breaker-gameplay, camp-fire-rest (conceptual: owed, fire.rs makes no cue yet)
 - try: `cargo run -p sound --example sheet`; `./scripts/test-all.py -p sound`
 
 ### sound-advancement-cue

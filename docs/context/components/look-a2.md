@@ -9,7 +9,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); the outline is `sim::underfall::rent::OUTLINE`; `tests/rent.rs`, `roof.rs`
 - lives: `crates/look/src/cave.rs`; `crates/look/src/lightwell.rs`; `crates/sim/tests/rent.rs`; [roof light plan](../../world/roof/light-plan.md)
 - needs: underfall-pit-roof
-- used by: sky-and-fog, underfall-bowl, bowl-ground-colour
+- used by: sky-and-fog, underfall-bowl (conceptual: the bowl's roof light is drawn from it by the game, the sim place does not read it), bowl-ground-colour
 - try: `cargo run -p look --example roof` (if absent, `cargo run -p eye --example roof`)
 
 ### look-crystals
@@ -19,7 +19,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT (last touched 2026-12-31); drawn by the game's roof modules (worker B)
 - lives: `crates/look/src/crystal.rs`; `crates/look/src/strew.rs`; [roof light plan](../../world/roof/light-plan.md)
 - needs: underfall-pit-roof, look-cave-light
-- used by: underfall-pit-roof, underfall-climb
+- used by: underfall-pit-roof (conceptual: the roof's crystals get their colour from here, the sim roof does not read it), underfall-climb (conceptual: the climb's lit stones are drawn with them, the sim course does not read them)
 - try: `cargo run -p look --example cover`
 
 ### look-lights-and-pods
@@ -28,8 +28,8 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: look
 - state: BUILT (last touched 2026-12-31); drawn by `game::climblight` and its `light.wgsl`
 - lives: `crates/look/src/beacon.rs`; `crates/look/src/climb.rs`; `crates/look/src/pod.rs`; [loot beacons (one gold)](../../world/loot/README.md)
-- needs: glide-pods, underfall-climb, novice-recruit-kit
-- used by: underfall-climb, lit-way-look, eye-draws-things
+- needs: glide-pods, underfall-climb, novice-recruit-kit (conceptual: the beacon lights a kit lying about, no code read)
+- used by: underfall-climb (conceptual: the climb's lights are drawn from it by the game, the sim climb does not read it), lit-way-look, eye-draws-things
 - try: `cargo run -p look --example cover`
 
 ### look-water
@@ -38,6 +38,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: look
 - state: BUILT (last touched 2026-12-31); the water's rules are `water-beast` and the water bodies docs
 - lives: `crates/look/src/fall.rs`; `crates/look/src/river.rs`; `crates/eye/examples/fall.rs`
-- needs: underfall-bowl
-- used by: underfall-lake-crossing, underfall-bowl
+- needs: (nothing: base)
+- used by: underfall-lake-crossing (conceptual: drawn by game::river, the sim place does not read it), underfall-bowl (conceptual: drawn by game::river, the sim place does not read it)
 - try: `cargo run --release -p eye --example fall`

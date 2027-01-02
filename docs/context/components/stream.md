@@ -88,7 +88,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: the fighter fall is built and `codex/impact-recovery` is in this line; `claude/combat-recovery` (opened 2027-01-02) has 2 commits (films) not in this line and is not on main; the bred small-kind throw is built and awaiting review and the view's pose; ledge fall for bred bodies built (`tests/ledge_fall.rs`)
 - lives: [recovery](../intent/recovery.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [thrown blows](../creatures/thrown-blows.md); [first-hunt-knockdown](../creatures/first-hunt-knockdown.md); `crates/sim/tests/ledge_fall.rs`
-- uses: knockdown-fall, stun-knockback, recovery-cue-drawn, bred-creatures, hunt-scripted-hunter, feel-properties-rule, frame-table-tool
+- uses: knockdown-fall (conceptual: part of the knockdown stream's work, by design not by code), stun-knockback (conceptual: part of the knockdown stream's work, by design not by code), recovery-cue-drawn (conceptual: part of the knockdown stream's work, by design not by code), bred-creatures, hunt-scripted-hunter (conceptual: the stream checks its fights with it, no code link), feel-properties-rule, frame-table-tool, surface-contact-marks (conceptual: a thrown body meeting a surface should leave a mark)
 - used by: first-hunt, underfall-crossing-fights, underfall-ledge-fight, underfall-pod-guardian
 - try: `cargo run --release -p hunt --example knockdown_by_kind -- --all`
 

@@ -9,7 +9,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - state: BUILT (last touched 2026-12-31); `tests/class.rs`, `brackenmaw.rs`, `veilstalker.rs`, `packs.rs`, `first_hunt_caster.rs`
 - lives: `crates/hunt/src/class.rs`; `crates/hunt/src/plans`; `crates/hunt/tests/class.rs`; `crates/hunt/tests/packs.rs`
 - needs: aiming, move-tables, hand-built-monsters
-- used by: hunt-scripted-hunter, hunt-report, hunt-course-runners, tell-prose-rig
+- used by: hunt-scripted-hunter, hunt-report, hunt-course-runners (conceptual: course_plans are the course counterpart - no call), tell-prose-rig
 - try: `./scripts/test-all.py -p hunt --only class,packs`
 
 ### hunt-report
@@ -28,8 +28,8 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/duel.rs`, `sim/tests/duel.rs`; bin `duel`
 - lives: `crates/hunt/src/duel`; `crates/hunt/src/bin/duel.rs`; `crates/hunt/tests/duel.rs`; [sparring bot design](../../design/sparring.md)
-- needs: aiming, versus-stage-table
-- used by: hunt-scripted-hunter, kit-dual-mage
+- needs: aiming, kit-dual-mage
+- used by: hunt-scripted-hunter
 - try: `./scripts/cargo.sh run --release -p hunt --bin duel`
 
 ### hunt-course-runners
@@ -38,7 +38,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/courses.rs`; bin `targets`
 - lives: `crates/hunt/src/course.rs`; `crates/hunt/src/course_plans`; `crates/hunt/src/bin/targets.rs`; `crates/hunt/tests/courses.rs`
-- needs: challenge-course-tables, hunt-class-plans
+- needs: challenge-course-tables, hunt-class-plans (conceptual: course_plans are the course counterpart - no call)
 - used by: class-courses, tell-fair-punishing
 - try: `./scripts/test-all.py -p hunt --only courses`
 
@@ -59,7 +59,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - state: BUILT (last touched 2026-12-31); `tests/hand.rs`; bin `hand`
 - lives: `crates/hunt/src/hand`; `crates/hunt/src/bin/hand.rs`; `crates/hunt/tests/hand.rs`
 - needs: replay-tape, hunt-report
-- used by: opening-tapes
+- used by: opening-tapes (conceptual: the audit is run over the tapes - they do not call it)
 - try: `./scripts/test-all.py -p hunt --only hand`
 
 ### hunt-link-lag
@@ -68,7 +68,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT (last touched 2026-12-31); not verified whether a live lag log is still produced
 - lives: `crates/hunt/src/link.rs`; [replays](../../design/replays.md)
-- needs: replay-tape, net-rollback-session
+- needs: replay-tape, net-rollback-session (conceptual: reads the link record a tape keeps - no net code)
 - used by: (none known)
 - try: `grep -rn "link::" crates/hunt/src | head`
 
@@ -78,6 +78,6 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/out_of_the_water.rs`; findings: docs/world/water-bodies
 - lives: `crates/hunt/src/shore.rs`; `crates/hunt/src/water_keep.rs`; `crates/hunt/src/water_range.rs`; `crates/hunt/src/bin/waterfight.rs`; `crates/hunt/tests/out_of_the_water.rs`; [keeping it off](../../world/water-bodies/keeping-it-off.md); [fighting in water](../../world/water-bodies/fighting-in-water.md); [shore hunt](../../world/creatures/shore-hunt.md); [what carries further](../../world/creatures/carry.md)
-- needs: brackenmaw, water-beast, hunt-class-plans
-- used by: underfall-lake-crossing, underfall-crossing-fights
+- needs: brackenmaw, water-beast, hunt-class-plans, underfall-lake-crossing
+- used by: underfall-crossing-fights
 - try: `./scripts/cargo.sh run --release -p hunt --bin waterfight -- --keep`

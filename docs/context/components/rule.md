@@ -9,7 +9,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - state: BUILT (last touched 2026-12-31); enforced by `one_aim.rs`
 - lives: `crates/sim/src/aim.rs`; `crates/sim/src/math.rs`; `crates/sim/tests/one_aim.rs`; [aiming design](../../design/aiming.md)
 - needs: none, aiming
-- used by: aiming, knockdown-recovery, first-hunt
+- used by: aiming, first-hunt
 - try: `./scripts/test-all.py -p sim --only one_aim`; `cargo run -p sim --bin frametable`
 
 ### terrain-asks-rule
@@ -47,7 +47,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - aka: no floats, determinism, fixed point, Fx, rollback, snapshot, GGRS synctest
 - kind: rule
 - state: BUILT (last touched 2026-12-31); enforced by `no_floats.rs` and `determinism.rs`
-- lives: `crates/sim/src/fixed.rs`; `crates/sim/tests/no_floats.rs`; `crates/sim/tests/determinism.rs`; [architecture](../../design/architecture.md)
+- lives: `crates/sim/src/fixed.rs`; `crates/sim/tests/no_floats.rs`; `crates/sim/tests/determinism.rs`; `crates/sim/tests/budget.rs` (no allocation); [architecture](../../design/architecture.md)
 - needs: none
 - used by: heave-plates, bred-creatures, aiming
 - try: `./scripts/test-all.py -p sim --only no_floats,determinism`
@@ -58,7 +58,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT (last touched 2026-12-31); timing tests run at 5 to 40 times the measured cost and catch only a change of kind
 - lives: `crates/sim/src/lazy.rs`; `crates/sim/tests/budget.rs`; `crates/view/tests/budget.rs`; `crates/net/tests/budget.rs`; `crates/sim/tests/cold_start.rs`; [architecture](../../design/architecture.md); [frame and cold-start budgets](../../world/budgets/frame.md); [page budgets](../../world/budgets/page.md)
-- needs: float-free-deterministic-rule
+- needs: float-free-deterministic-rule (conceptual: both are the sim frame discipline - budget test is listed under it)
 - used by: bred-creatures, heave-plates
 - try: `./scripts/test-all.py -p sim --only budget,cold_start`
 
@@ -68,8 +68,8 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT (last touched 2026-12-31); enforced by `knobs.rs` (lists exemptions with reasons) and `oven.rs` (committed bake matches)
 - lives: `crates/sim/src/oven.rs`; `crates/sim/tests/knobs.rs`; `crates/sim/tests/oven.rs`
-- needs: oven-baked-tuning
-- used by: knockdown-recovery, first-hunt, class-advancement
+- needs: oven-baked-tuning, tuning-palette-f7 (conceptual: the rule names F7 as the way to edit)
+- used by: knockdown-recovery (conceptual: impact numbers are Oven knobs, the stream does not cite the rule), first-hunt, class-advancement
 - try: `./scripts/test-all.py -p sim --only knobs,oven`
 
 ### feel-properties-rule
@@ -99,7 +99,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - state: BUILT (last touched 2026-12-31); the enforcing test is not named in CLAUDE.md and I did not find it (state not verified)
 - lives: `crates/sim/src/state.rs`; [combat kernel](../../design/combat-kernel.md)
 - needs: none
-- used by: knockdown-recovery, frame-table-tool
+- used by: frame-table-tool, anim-attack-track
 - try: `DEBUG_OVERLAY=1 ./scripts/screenshot.sh out.png`
 
 ### bulwark-not-a-mover-rule
@@ -119,7 +119,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - state: BUILT 2026-11-02 (module doc); enforced for every versus stage by `fight_space.rs`
 - lives: `crates/sim/src/fightspace.rs`; `crates/sim/tests/fight_space.rs`; [fight spaces](../../design/fight-spaces.md); [0036 spreading people out](../../design/exploration/0036_spreading_people_out.md)
 - needs: bulwark-not-a-mover-rule, fight-space-measure
-- used by: versus-stages, place-generator
+- used by: versus-stages (conceptual: stages are sized to it and a test holds them to it), place-generator, play-jump-measure
 - try: `cargo run --release -p sim --bin fightspace`
 
 ### bred-record-and-body-rule

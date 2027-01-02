@@ -9,7 +9,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - state: BUILT (last changed 2026-12-31): a live ambush on the High Plane test field (`--ambush 24`) and recorded fights (the intro). The creature page's own phrase "PAUSED with the intro" (code map, breed.md) is stale for the live hunt; the intro film is paused, not the creature. What it does to the ground there is OWED: the drawn swell is the wrong thing, plates are the owner's ask (2027-01-02). The campaign's return encounter is open (creatures.md)
 - lives: `crates/sim/src/breed/quarry.rs`; `crates/sim/src/burrow.rs`; `crates/game/src/quarry.rs`; `crates/game/src/quarry/tip.rs`; `crates/hunt/src/quarry.rs`; `crates/sim/tests/quarry.rs`; `crates/sim/tests/quarry_ambush.rs`; [design](../../world/creatures/quarry/design.md); [live hunt page](../first-hour/quarry.md); [ground page](../first-hour/ground-break.md)
 - needs: creature-generator, bred-creatures, burrow-surfacing, heave-plates, bred-moves-and-brain
-- used by: intro-crew-script, intro-cutscene, harpoon-irons, heave-bowl-failure, pass-breaker-drawn, pass-breaker-gameplay, underfall-threat
+- used by: intro-crew-script, intro-cutscene (conceptual: the film stages its own version, it does not read this), harpoon-irons, heave-bowl-failure, pass-breaker-drawn, pass-breaker-gameplay, underfall-threat
 - try: `./scripts/cargo.sh run --release -p game -- --ambush 24` (or `?ambush=24`; 1 to 40 m); `--quarry` for the lab; `./scripts/test-all.py -p sim --only quarry,quarry_ambush,quarry_burrow`
 
 ### first-hunt-animal
@@ -59,7 +59,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - state: BUILT (morph.rs last changed 2026-12-31); the Story leaves an unformed creature at the wreck until the Recruit offers a hand (owner, 2026-12-29). Older "starting follower" descriptions are superseded
 - lives: `crates/sim/src/breed/morph.rs`; `crates/sim/src/morph_seat.rs`; `crates/sim/src/appetite.rs`; `crates/sim/tests/morph.rs`; `crates/sim/tests/morph_seat.rs`; `crates/sim/tests/morph_meal.rs`; [exploration 0022](../../design/exploration/0022_crossbreeding.md); [morph-z](../../world/systems/morph-z.md); [brief 02 morph evolution](../../world/systems/brief-02-morph-evolution.md); [cut X](../../world/systems/morph-x.md); [cut Y](../../world/systems/morph-y.md); [cut H](../../world/systems/morph-h.md); [cut M](../../world/systems/morph-m.md); [cut N (--morph)](../../world/systems/morph-n.md); [bytes plan](../../world/systems/bytes-plan-morph.md)
 - needs: creature-generator, world-snapshot, novice-recruit-kit
-- used by: intro-cutscene (the handoff), class-advancement
+- used by: class-advancement
 - try: `./scripts/cargo.sh run --release -p game -- --morph`
 
 ### hand-built-monsters
@@ -99,7 +99,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - state: BUILT (code map; critters.md design)
 - lives: `crates/sim/src/critter.rs`; `crates/sim/src/pack.rs`; `crates/sim/src/meadow.rs`; `crates/sim/tests/critters.rs`; `crates/sim/tests/meadow.rs`; [critters design](../../design/critters.md); [exploration 0039](../../design/exploration/0039_many_lives.md)
 - needs: terrain-queries, world-snapshot
-- used by: hand-built-monsters (Gnawers), first-hunt-rules (aim reaches critters / inferred)
+- used by: hand-built-monsters (Gnawers), first-hunt-rules (aim reaches critters / inferred), eye-draws-things
 - try: `cargo run -p sim --bin critcheck`
 
 ### water-beast

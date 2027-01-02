@@ -9,7 +9,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31); cover budget: world/ground/cover-budget.md
 - lives: `crates/game/src/cover.rs`; `crates/game/src/growth.rs`; `crates/game/src/grove.rs`; `crates/game/src/camp_grass.rs`; [cover budget](../../world/ground/cover-budget.md)
 - needs: underfall-growth-table, valley, paint-material
-- used by: underfall-bowl, harrowgate-camp, great-wood
+- used by: underfall-bowl (conceptual: the bowl's growth is drawn by it, the sim place does not read it), harrowgate-camp (conceptual: the camp's grass is drawn by camp_grass.rs, the sim place does not read it), great-wood
 - try: any bowl or valley start
 
 ### forms-drawn
@@ -19,7 +19,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31); one of the standing rules (CLAUDE.md "A box is drawn as what it is")
 - lives: `crates/game/src/forms.rs`; [forms design](../../design/forms.md)
 - needs: paint-material, terrain-queries
-- used by: arenas-drawn, town-drawn, underfall-pit-roof, jump-courses
+- used by: arenas-drawn, town-drawn, underfall-pit-roof, jump-courses (conceptual: forms.rs draws the course arenas boxes - the course table does not call it)
 - try: `cargo test -p game forms`
 
 ### arenas-drawn
@@ -28,8 +28,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/arenas/`; [arenas design](../../design/arenas.md)
-- needs: forms-drawn, arenas-and-dev-rooms, drifts, sky-and-fog
-- used by: versus-stages, first-hunt
+- needs: forms-drawn, arenas-and-dev-rooms, drifts, sky-and-fog, versus-stages
+- used by: first-hunt
 - try: the arena picker (`arena-picker`)
 
 ### town-drawn
@@ -48,8 +48,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/camp_wall.rs`; `crates/game/src/camp_things.rs`
-- needs: harrowgate-camp, harrowgate-training-yard, forms-drawn
-- used by: harrowgate, camp-before-the-hunt
+- needs: harrowgate-camp, harrowgate-training-yard, forms-drawn, look-camp-and-party (camp_wall.rs and camp_things.rs use look::camp), harrowgate
+- used by: camp-before-the-hunt
 - try: `./scripts/cargo.sh run --release -p game -- --novice` then walk to the camp (not verified)
 
 ### capture-discs-drawn
@@ -59,7 +59,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/hill.rs`; [versus design](../../design/versus.md)
 - needs: versus-stages
-- used by: versus-stages
+- used by: none
 - try: a versus map from the front door
 
 ### floor-hazards-drawn
@@ -68,7 +68,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/ground.rs`; [bestiary](../../design/bestiary.md)
-- needs: floor-signs-telegraphs
+- needs: floor-hazards
 - used by: first-hunt, underfall-crossing-fights
 - try: not verified
 
@@ -78,8 +78,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2027-01-02; spoor 2027-01-02); details in look-and-sound.md#generated-creatures-in-contact
 - lives: `crates/game/src/spoor.rs`; `crates/view/src/spoor.rs`; `crates/game/src/veil.rs`; `crates/game/src/scrape.rs`; [contact page](../look-and-sound.md)
-- needs: bred-creatures, creature-boxes-drawn
-- used by: first-hunt, bred-kinds
+- needs: bred-creatures, bred-kinds
+- used by: first-hunt
 - try: `cargo test -p view --test spoor`
 
 ### den-marks-drawn
@@ -89,7 +89,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/dens.rs`; [marks](../../world/creatures/marks.md)
 - needs: bred-homes-ecology
-- used by: bred-kinds
+- used by: none
 - try: not verified
 
 ### hunter-thread-drawn
@@ -109,7 +109,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/sighted.rs`; `crates/game/src/far_waders.rs`
 - needs: lakestilts, valley, critters-and-packs
-- used by: valley
+- used by: none
 - try: not verified
 
 ### critters-drawn
@@ -128,8 +128,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); the grow step itself is in creature-skins
 - lives: `crates/game/src/contour.rs`; `crates/game/src/horns.rs`; `crates/game/src/carapace.rs`; `crates/game/src/anatomy.rs`; [0030 target body](../../design/exploration/0030_a_target_body.md); [0027 contours](../../design/exploration/0027_contours.md); [0031 two more targets](../../design/exploration/0031_two_more_targets.md)
-- needs: creature-generator, creature-skins
-- used by: pretty-switch, crossbreed-hand-edits
+- needs: creature-skins
+- used by: pretty-switch (conceptual: pretty.rs is only the switch), crossbreed-hand-edits
 - try: variable-driven ignored mesh dumps in `grown.rs`, `bred.rs` (code map: switches)
 
 ### crossbreed-hand-edits
@@ -148,7 +148,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/species/`
-- needs: hand-built-monsters, paint-material
+- needs: hand-built-monsters, paint-material (conceptual: its Paint is its own colour struct, drawn in the paint material by others)
 - used by: first-hunt
 - try: arenas of hand-built monsters via `arena-picker`
 
@@ -158,7 +158,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31); Bulwark has no model (PAUSED, kit-bulwark)
 - lives: `crates/game/src/models.rs`; `crates/game/src/inspect.rs`; [cast look](../../design/cast-look.md); [0024](../../design/exploration/0024_a_character_done_properly.md)
-- needs: skeleton-and-ik, clip-playing, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage, kit-dual-mage
+- needs: skeleton-and-ik, clip-playing, kit-champion (conceptual: one drawn model per class - no kit module is called), kit-reaver (conceptual: one drawn model per class - no kit module is called), kit-elementalist (conceptual: one drawn model per class - no kit module is called), kit-blood-mage, kit-dual-mage (conceptual: one drawn model per class - no kit module is called)
 - used by: painted-cast, class-advancement
 - try: `tests/model.rs`; F6 in a game
 
@@ -168,7 +168,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT (last touched 2026-12-31)
 - lives: `crates/game/src/coat.rs`; `crates/game/src/ink.rs`
-- needs: class-models-drawn, kit-reaver
+- needs: class-models-drawn (conceptual: swings joints of that model through the skeleton, no call into models.rs), kit-reaver (conceptual: drawn for the Reaver class, reads no kit code)
 - used by: 
 - try: F6 or a Reaver in game
 

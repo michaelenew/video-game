@@ -19,7 +19,7 @@ Entries of kind `tool`, continued from [tool.md](tool.md); format in [the catalo
 - state: BUILT (last touched 2027-01-02); spec `docs/design/regions.md`; not a place-making tool
 - lives: `crates/regions/src/lib.rs`; [regions design](../../design/regions.md)
 - needs: none
-- used by: none
+- used by: none, meadow-middle-tier (conceptual: held beside per its comments)
 - try: `./scripts/test-all.py -p regions`
 
 ### component-catalogue-tool

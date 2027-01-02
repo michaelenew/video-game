@@ -28,7 +28,7 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: BUILT (last touched 2026-12-31; `crates/sim/src/meadow.rs`, `tests/meadow.rs`); exploration 0039's header says how closely it follows the note is not verified; animals fighting each other and more than one hunt at once are out of its scope
 - lives: `crates/sim/src/meadow.rs`; `crates/sim/tests/meadow.rs`; `crates/net/tests/meadow.rs`; [0039 many lives](../../design/exploration/0039_many_lives.md); [decision 0007](../../world/decisions/0007_the_middle_tier_is_the_meadow.md)
-- needs: world-snapshot, regions-ledger-tool, bred-creatures
+- needs: world-snapshot, regions-ledger-tool (conceptual: held beside the ledger per its comments, no call), bred-creatures
 - used by: refilling-animal-pool (OWED)
 - try: `./scripts/test-all.py -p sim --only meadow`
 
@@ -39,7 +39,7 @@ Entries of kind `system` that a design document describes and no other entry had
 - state: BUILT (sim::water, owner 2026-12-20 and 2026-12-22); the drawing of a swimmer who fights is unchanged (swim-attack-pose page says so); how it plays is not verified
 - lives: `crates/sim/src/water.rs`; `crates/sim/tests/water.rs`; `crates/sim/tests/water_bodies.rs`; `crates/sim/tests/water_shots.rs`; `crates/sim/tests/water_fight.rs`; [water for creatures](../../world/water-bodies/README.md); [fighting in water](../../world/water-bodies/fighting-in-water.md); [what water does to a shot](../../world/water-bodies/shots-proposal.md); [a swimmer who fights](../../world/water-bodies/swim-attack-pose.md); [keeping it off](../../world/water-bodies/keeping-it-off.md)
 - needs: terrain-queries
-- used by: underfall-lake-crossing, hunt-water-fights, water-beast (OWED)
+- used by: underfall-lake-crossing, hunt-water-fights, water-beast (conceptual: owed, the beast is not built)
 - try: `./scripts/test-all.py -p sim --only water,water_bodies,water_shots`
 
 ### day-and-night-cycle
