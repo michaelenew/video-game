@@ -665,6 +665,10 @@ impl Session {
             }
             out.push(e);
         }
+        // A blow on a practice-course target (`sim::targets`) is no fight:
+        // nothing in the yard fights back. (`view::bars` already leaves a
+        // target's bar out, `bars.rs:263`.)
+        let blow = blow && !sim::targets::is_yard(self.w.arena);
         self.screen_fight(&mut s, before, blow);
         if down {
             s.fight = None;
@@ -692,7 +696,8 @@ impl Session {
             });
         };
         for (i, l) in w.bred.live.iter().enumerate() {
-            if l.kind as usize != sim::breed::homes::FIRST_HUNT || !l.alive() {
+            let kind = l.kind as usize;
+            if !pose::posed(kind) || !l.alive() {
                 (s.told[i], s.seen[i], s.lane[i]) = (Pose::Level, None, None);
                 s.warned[i] = false;
                 continue;
@@ -719,7 +724,7 @@ impl Session {
             let lane = self.lane(l);
             let told = s.lane[i];
             match lane {
-                None => s.lane[i] = None,
+                None if kind == sim::breed::homes::FIRST_HUNT => s.lane[i] = None,
                 Some((live, on, shown)) if shown && told != Some(live) => {
                     s.lane[i] = Some(live);
                     s.sign(i, w.frame, "mark");
@@ -732,6 +737,18 @@ impl Session {
                 }
                 _ => {}
             }
+            // A crossing kind's own mark, in the words the other creatures' have.
+            if kind != sim::breed::homes::FIRST_HUNT {
+                match self.stone_floor(l) {
+                    None => s.lane[i] = None,
+                    Some(text) if s.lane[i].is_none() && self.visible(middle) => {
+                        s.lane[i] = Some(false);
+                        s.sign(i, w.frame, "mark");
+                        say(s, Some("mark"), text);
+                    }
+                    _ => {}
+                }
+            }
             s.going[i] = pose::going(was, l, w.players[0].pos);
             s.gone[i] &= l.act != 3;
             let pose = pose::now(l, s.seen[i].as_ref());
@@ -743,22 +760,37 @@ impl Session {
                 && self.visible(middle)
             {
                 s.gone[i] = true;
-                say(s, None, "it walks away from you, head up".to_string());
+                let text = if kind == sim::breed::homes::FIRST_HUNT {
+                    "it walks away from you, head up"
+                } else {
+                    "it walks away from you"
+                };
+                say(s, None, text.to_string());
             }
             if pose == s.told[i] || !self.visible(middle) {
                 continue;
             }
             let from = std::mem::replace(&mut s.told[i], pose);
-            match pose.to_answer() {
+            match pose.answered(kind) {
                 Some("sagging") => s.threat(w.frame, "sagging", false),
                 Some(of) => s.sign(i, w.frame, of),
                 None => {}
             }
-            if let Some(text) = pose.sentence(from) {
-                say(s, pose.to_answer(), text.to_string());
+            if let Some(text) = pose.said(kind, from) {
+                say(s, pose.answered(kind), text.to_string());
             }
         }
         out
+    }
+
+    /// What a crossing kind's magic does to the floor, while it does.
+    fn stone_floor(&self, l: &sim::breed::world::Live) -> Option<String> {
+        if l.act != 3 {
+            return None;
+        }
+        let (text, _) = self.bred_move(l.kind as usize, l);
+        let (_, floor) = text.split_once(" -- ")?;
+        Some(plain(&format!(" -- {floor}")))
     }
 
     /// The lane of the first quarry's run: red yet, whether you stand in it,
@@ -808,7 +840,7 @@ impl Session {
         }
         for l in w.bred.live.iter().filter(|l| w.bred.on && l.alive()) {
             let kind = l.kind as usize;
-            if kind == sim::breed::homes::FIRST_HUNT || l.act != 3 {
+            if pose::posed(kind) || l.act != 3 {
                 continue;
             }
             let (moves, n) = sim::breed::world::moves_of(kind);
@@ -847,6 +879,15 @@ impl Session {
             let mid = |k: usize| fx((c.lo[k] + c.hi[k]) / 2.0);
             let at = V3::new(mid(0), mid(1), mid(2));
             if flat_gap(at, me) > view::bars::RANGE || !self.visible(at) {
+                continue;
+            }
+            // A course's target is a critter with the TARGET flag, and never
+            // a fight, whatever its bar shows.
+            if (view::bars::CRITTERS_AT..view::bars::BRED_AT).contains(&slot)
+                && w.critters
+                    .get(slot - view::bars::CRITTERS_AT)
+                    .is_some_and(|k| k.has(sim::critter::flag::TARGET))
+            {
                 continue;
             }
             let ent = if slot >= view::bars::BRED_AT {
@@ -892,7 +933,7 @@ impl Session {
     /// first quarry, whose pose says it.
     fn screen_windup(&self, text: &str) -> Option<String> {
         let ent = Ent::parse(text.split_whitespace().next()?)?;
-        if ent == Ent::Bred(sim::breed::homes::FIRST_HUNT) {
+        if matches!(ent, Ent::Bred(k) if pose::posed(k)) {
             return None;
         }
         let v = self.bodies().into_iter().find(|v| v.ent == ent)?;
@@ -926,8 +967,9 @@ impl Session {
 
     /// How a body looks, for `obs`.
     pub(crate) fn screen_doing(&self, v: &View) -> String {
-        if v.ent == Ent::Bred(sim::breed::homes::FIRST_HUNT)
-            && let Some(slot) = self.w.bred.slot_of(sim::breed::homes::FIRST_HUNT)
+        if let Ent::Bred(kind) = v.ent
+            && pose::posed(kind)
+            && let Some(slot) = self.w.bred.slot_of(kind)
             && let Some(s) = self.screen.as_ref()
         {
             let l = &self.w.bred.live[slot];
@@ -940,7 +982,7 @@ impl Session {
                     None => word.to_string(),
                 }
             } else {
-                pose.held().to_string()
+                pose.holds(kind).to_string()
             };
             if marks > 0 {
                 out.push_str(&format!(", {marks} marks"));
@@ -951,6 +993,10 @@ impl Session {
                     colour(live),
                     stood(on)
                 ));
+            } else if kind != sim::breed::homes::FIRST_HUNT
+                && let Some(floor) = self.stone_floor(l)
+            {
+                out.push_str(&format!("\nfloor: {floor}"));
             }
             return out;
         }
@@ -1098,7 +1144,7 @@ fn only_hands() -> String {
 
 fn colour(live: bool) -> &'static str {
     // `game::spoor`'s own: violet while it fills, red while it runs. The eye
-    // draws it so for this mode (`eye::Options::game_lane`).
+    // draws it so in every mode (`eye::marks`).
     if live { "a red" } else { "a violet" }
 }
 

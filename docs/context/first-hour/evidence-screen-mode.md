@@ -48,11 +48,59 @@ After any of them: *its head sinks and its frill goes down* (`world::spent_cue`,
 *it stands level on its four feet, head up* (a windup cut short), and, once after a move, *it walks away from you, head up* (**only the way it goes is measured**, the ground it covers against where you stand; "head up" is its ordinary walk's carriage, not measured; it never steps backwards in this build, `Act::Go` only goes forward).
 **Could not be read headless:** the baked grown skin's own deformation, the hit recoil (`view::hits::recoil`) and the effects. The joints are the sim's; whether the *picture* reads is still open.
 
+## The crossing kinds' poses (4, 7, 17, 22, 23)
+**State 2027-01-02: words, measures and tests are in `pose.rs` (`CROSSING`, `Pose::said`, `shown`); the mode does not say them yet.** `screen.rs` still asks for the first quarry alone
+(`screen_poses`, `screen_windups`, `screen_windup`, `screen_doing`), so a tester still reads "winding up". Two tests in `screen_sight.rs` are `#[ignore]`d until it asks `pose::posed(kind)`; run on a scratch copy wired that way, they passed. Not reviewed yet.
+Read headless off `world::boxes` at every frame of every move, turned three ways and aimed near and far. A part counts as moved at a **twentieth of the body's length** (19 cm on 4, 22 on 7, 6 on 17, 7 on 22, 16 on 23). Frames below are this build's: windup/strike/recovery, then the frame each sentence comes.
+**30 moves; 29 have a windup sentence, 29 a strike sentence, 28 both.** These bodies have no frill and no sag: **nothing marks the opening**. After the strike the pose is held until *it stands as it did before*, and the log's *sagging* never comes, so a punish is not judged.
+
+| Kind, move (`strike::motion`) | Windup, as drawn | Strike | Doubts |
+| --- | --- | --- | --- |
+| **4, ford hunter** (six legs, 4 m). Bite 21/7/31 | 4: it draws its head back over its body | 26: its head comes forward and down | last two strike frames only |
+| Stomp 33/11/49 | 6: it lifts one forefoot high, its head turned aside | 42: the lifted forefoot comes down | the head is straight again by the end of the windup |
+| RearSlam 53/17/79 | 10: it rears its head and forequarters up, both forefeet off the ground | 63: it drops forward, both forefeet coming down | |
+| Shake 23/7/34 (no damage) | 7: it sinks low over all its feet, head dropping | 28: it springs up and its head whips round to one side | its feet go 30 cm under the floor by the joints |
+| Rush 37/12/55 | 14: its head drops low as its forefeet step down one after the other | 39: it runs straight ahead, head low | the head first goes *up*, a third of a metre: not said |
+| **7, den guard** (eight legs, 5 m). Bite 19/6/28 | 6: it draws its head up and back, its body sinking | 23: its head comes forward and down | |
+| LegStab 21/7/31 | 4: it lifts both forefeet up and out in front of it | 26: its raised forefeet come down in front of it | one is higher than the other |
+| BellyFlop 52/17/78 | 21: it rears its front up, both forefeet off the ground | 64: its whole body drops, its legs splaying out | it sinks first, like Shake; the forefeet are down again by the end of the windup |
+| Shake 21/7/31 (no damage) | 8: it sinks low over all its feet, head dropping | 26: it springs up and its head whips round to one side | |
+| Rush 33/11/49 | 15: it draws its body back, lifting one forefoot and then the other | 35: it runs straight ahead, head low | the clearer sign, the head dropping, comes in the second half: not said. Before 15 a still looks like LegStab |
+| **17, spitter** (four legs, 1.2 m). Spit 16/5/24 | 4: it draws its head up and back, a wet bead gathering at its mouth | 16: something wet flies out of its mouth | bead and shot are `view::spoor`'s; without the bead it is Bite's pose |
+| Bite 15/5/24 | 4: it draws its head back | 19: it pushes forward, head up | 10 cm |
+| TailTrip 20/6/30 | 7: its body twists and its tail lifts out to one side | 24: its body spins and its tail swings across to the other side | |
+| Rake 8/2/24 | 2: it rocks back on its feet | 9: it rocks forward again | **no claw or foot moves**: it has no striking limb, the whole move is a 10 cm rock of the body |
+| Pounce 16/5/24 | 4: it crouches, head low and tail up | 17: it springs off the ground, forefeet reaching out in front | |
+| Leap 11/3/24 (no damage) | 4: it sinks a little on all four feet, head level, tail lifting | 11: all four feet leave the ground together, its body level | told from Pounce by the head alone, 9 cm against 30 |
+| Shoulder 12/4/24 | 3: its front dips and its head turns away to one side | 14: its front comes up again and forward, head still turned aside | |
+| **22, armoured swimmer** (four legs, 1.4 m). Conjure 46/15/69 | 11: it hunches down low | 56: its body comes up again | the floor's mark is the real warning |
+| Bite 16/5/24 | 6: it lifts its head | 19: it pushes forward, head up | 15 to 20 cm |
+| LegStab 18/6/27 | 5: it lifts one forefoot and reaches it forward | 23: the lifted forefoot comes down in front of it | |
+| Curl 10/60/24 (no damage) | 2: its legs draw in under it and its tail wraps round its side | **none**: cocked and struck are one pose | |
+| Shoulder 16/5/24 | 4: its head and tail turn to one side | 19: it pushes forward, head still turned aside | about 10 cm |
+| Guard 5/2/24 (no damage) | **none**: nothing moves 7 cm | 6: its whole body lifts a little | the feet lift 10 cm with it: a lift of the whole drive, not a stance |
+| Rush 29/9/43 | 9: its tail lifts up behind it | 30: it runs straight ahead | |
+| **23, far shore hunter** (two legs, 3 m). Conjure 46/15/69 | 13: it sinks down on its legs | 59: its body comes up again | **windup the same as Shake's by joints**, so the same words; only the floor's mark tells them apart |
+| Shake 18/6/27 (no damage) | 7: it sinks down on its legs | 23: it springs up and its tail swings out to one side | as above |
+| TailTrip 20/6/30 | 7: its tail swings out to one side, low | 24: its body spins and its tail swings across to the other side | |
+| Shoulder 16/5/24 | 4: it draws back, its front dipping and its tail turning to one side | 19: it pushes forward, its front coming up | |
+| SpikeSpray 32/10/48 | 8: its tail lifts high over its back and quills stand up along it | 32: quills fly out from it | quills are `view::spoor`'s (`Bristle`, `Flight`) |
+| Rush 30/10/45 | 5: its tail lifts up behind it | 32: it runs straight ahead | |
+
+**Unstable if the Fights lead retimes them** (told 2027-01-02: these kinds are unchanged so far, bodies will not be redrawn, warnings and recoveries may be retimed, and animals shorter than a fighter may lose the knockdown). The *poses* hold; the frames move with the move.
+- *It stands as it did before*, all 30: it comes out of the recovery, and is the only sign of one. Likeliest to move: the long ones, 4 RearSlam (79), 7 BellyFlop (78), 22 and 23 Conjure (69), 4 Rush (55).
+- **The recovery hardly shows on 17 Rake, Spit and Leap, 22 Conjure, 23 Conjure and Shoulder**: they stand as before within a frame of the strike's end, 24 to 69 frames before they are free. Nothing in the drawn body tells a tester of that opening.
+- Strike sentences that come in the last two or three strike frames (4 Bite, Stomp; 7 Bite, LegStab; 17 Bite, Shoulder; 22 Bite; 23 Conjure): a shorter strike could lose them, and the test fails if it does.
+- Windup sentences latest in their first half (7 Rush at 15 of 33, 7 BellyFlop at 21 of 52, 4 Rush at 14 of 37); 17 Rake (8 frames) and 22 Guard (5), too short to read at any wording.
+- 22 Guard and Curl if the guard's behaviour changes; the size rule (17, 22) touches no sentence.
+
+**Could not be read headless:** the baked skins of 4, 7 and 17 (`bredskin::BAKED`; 22 and 23 draw as boxes), the hit recoil, jaws opening (`c.jaw`), the body swelling (5 to 17 in 100, left out), and any pose with the legs under water, where a tester sees no feet. Left and right are not said.
+
 ## What still leaks (say so in any report)
 - `t=` stays a frame number, because the tester's prompt and the rig ask for frames: a tester can subtract. Distances and bearings in metres and degrees stay, standing in for the picture.
 - `step 60 wake; raw a+dodge 6` on one line still answers anything at a perfect 15 frames. It is logged as chained, not stopped: read the count before reading the fight.
 - Each sentence is a clean label: it reads better than a silhouette does, and two moves are never confused. It tests whether the *idea* of a warning works, not whether the picture does.
-- Other creatures only *wind up* and *strike*; their poses are not written. The one line of advice after a fall (`world::downed_by`), which the game does show, is not told by `play` in any mode.
+- Other creatures only *wind up* and *strike*; poses are written for the crossing kinds and not told yet (above), and for no others. The one line of advice after a fall (`world::downed_by`), which the game does show, is not told by `play` in any mode.
 - A walk's "on the way" lines (any `raw` with a direction key for eight seconds) use the same pose words; a state this mode has no words for is dropped, there and in `obs` (`screen.rs` `state_words`).
 
 ## Independent review (2027-01-02) and limits to state in every report

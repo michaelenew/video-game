@@ -149,7 +149,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
     let bright = if opts.survey {
         Vec::new()
     } else {
-        crate::spells::draw(&mut cv, world, range, &shimmer, opts.game_lane)
+        crate::spells::draw(&mut cv, world, range, &shimmer)
     };
     let lamps = if opts.survey {
         Vec::new()

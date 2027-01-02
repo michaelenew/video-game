@@ -2097,7 +2097,6 @@ impl Session {
         }
         let t = std::time::Instant::now();
         let mut opts = eye::Options::new(320, 180);
-        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: self.aim,
             pitch: self.pitch,
@@ -2610,7 +2609,6 @@ impl Session {
     fn shoot(&self, w: usize, h: usize) -> Result<PathBuf, String> {
         let path = self.next_shot()?;
         let mut opts = eye::Options::new(w, h);
-        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: self.aim,
             pitch: self.pitch,
@@ -2630,7 +2628,6 @@ impl Session {
     fn sight(&self) -> Result<PathBuf, String> {
         let path = self.next_shot()?;
         let mut opts = eye::Options::new(480, 270);
-        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: self.aim,
             pitch: self.pitch,

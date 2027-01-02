@@ -17,9 +17,12 @@ const COMING: Skin = (
     "an amber warning on the floor, a blow coming",
     [1.0, 0.72, 0.15],
 );
-/// The first hunt's lane as the game paints it (`game::spoor::Batch::lane`).
+/// The first hunt's lane as the game paints it, rgb for rgb
+/// (`crates/game/src/spoor.rs:199-207`, `Batch::lane`): not yet reached
+/// (0.4, 0.025, 0.68), filled (0.52, 0.04, 1.0), running (1.0, 0.025, 0.01).
 const LANE: Skin = ("a violet lane on the floor", [0.40, 0.025, 0.68]);
-const LANE_FILL: Skin = ("", [0.72, 0.24, 1.0]);
+const LANE_FILL: Skin = ("", [0.52, 0.04, 1.0]);
+const LANE_LIVE: Skin = ("a red lane on the floor, it is running", [1.0, 0.025, 0.01]);
 const FILL: Skin = ("", [1.0, 0.50, 0.05]);
 const LIVE: Skin = ("a red mark on the floor, a blow landing", [1.0, 0.12, 0.08]);
 const SAFE: Skin = ("a green mark on the floor", [0.25, 0.95, 0.45]);
@@ -162,7 +165,7 @@ fn spoor(b: &mut Brush, w: &World) {
 }
 
 /// Everything marked, onto the veil.
-pub(crate) fn draw(b: &mut Brush, world: &World, game_lane: bool) {
+pub(crate) fn draw(b: &mut Brush, world: &World) {
     let terrain = world.terrain();
     carried(b, world);
 
@@ -193,11 +196,10 @@ pub(crate) fn draw(b: &mut Brush, world: &World, game_lane: bool) {
         for l in &world.bred.live {
             let cue =
                 sim::breed::world::stone_cue(l, world.frame as i32, world.map_origin(), &terrain);
-            let violet = game_lane && l.kind as usize == sim::breed::homes::FIRST_HUNT;
-            let skins = if violet {
-                [LANE, LANE_FILL]
+            let skins = if l.kind as usize == sim::breed::homes::FIRST_HUNT {
+                [LANE, LANE_FILL, LANE_LIVE]
             } else {
-                [COMING, FILL]
+                [COMING, FILL, LIVE]
             };
             for t in cue.iter().flat_map(view::wild::stone_marks).flatten() {
                 blow_in(b, &t, &terrain, skins);
@@ -319,15 +321,15 @@ fn on(terrain: &sim::arena::Terrain, at: V3) -> V3 {
 /// The floor under a blow: its footprint, what of it has filled, and the lane
 /// of one that travels.
 fn blow(b: &mut Brush, t: &Telegraph, terrain: &sim::arena::Terrain) {
-    blow_in(b, t, terrain, [COMING, FILL]);
+    blow_in(b, t, terrain, [COMING, FILL, LIVE]);
 }
 
 /// [`blow`], its warning in these colours: the footprint, and what has filled.
-fn blow_in(b: &mut Brush, t: &Telegraph, terrain: &sim::arena::Terrain, skins: [Skin; 2]) {
-    let [coming, fill] = skins;
+fn blow_in(b: &mut Brush, t: &Telegraph, terrain: &sim::arena::Terrain, skins: [Skin; 3]) {
+    let [coming, fill, live] = skins;
     let at = on(terrain, t.anchor);
     let along = V3::new(t.along.x, Fx::ZERO, t.along.z).normalized();
-    let skin = if t.live { LIVE } else { coming };
+    let skin = if t.live { live } else { coming };
     let travels = t.sweep > Fx::ratio(1, 20);
     b.floor_disc(at, t.radius, skin);
     if travels {
