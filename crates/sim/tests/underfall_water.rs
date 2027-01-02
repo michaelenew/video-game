@@ -426,6 +426,9 @@ type Swam = Option<(i32, i32, i32)>;
 /// water over its feet and whether it ever swam, as `(deepest cm, swam at)`.
 fn walk_wet(line: &[(i32, i32)]) -> Result<(i32, Swam), String> {
     let mut w = recruit();
+    // The question is the ground and the water, not the creatures: the crossing's hunters now chase
+    // and floor a walker who ignores them (D, `places/underfall-threat.md`), which is not what this asks.
+    w.bred.on = false;
     let y = growth_height;
     put(&mut w, line[0].0, y(line[0]), line[0].1, false);
     let (mut deepest, mut swam) = (0, None);
@@ -696,8 +699,12 @@ fn nothing_strands_a_swimmer() {
     );
     assert!(far <= 90, "a swim of {far} m");
 
-    let (mut tried, mut covered) = (0, 0);
-    let mut failures = Vec::new();
+    // **The swims are independent, so they are flown in four threads**
+    // (2027-01-02: 688 swims, 45 s in one): every swim of a thread is the
+    // same as it was, each thread with a copy of the world and of the steps
+    // struck from the map so far, and the jobs dealt round in the order the
+    // grid gives them, so what every thread does is the same on every run.
+    let mut jobs = Vec::new();
     for k in 0..g.kind.len() {
         if g.kind[k] != Cell::Deep {
             continue;
@@ -712,17 +719,35 @@ fn nothing_strands_a_swimmer() {
         if !(under || (x.rem_euclid(16) == 0 && z.rem_euclid(16) == 0)) {
             continue;
         }
-        if under {
-            covered += 1;
-        }
-        tried += 1;
-        if let Err(e) = swims_home(&mut w, g, &seeds, &mut banned, (x, z), 9000) {
-            failures.push(format!(
-                "from ({x}, {z}){}: {e}",
-                if under { " under cover" } else { "" }
-            ));
-        }
+        jobs.push((x, z, under));
     }
+    const THREADS: usize = 4;
+    let (tried, covered) = (jobs.len(), jobs.iter().filter(|j| j.2).count());
+    let mut failures = Vec::new();
+    std::thread::scope(|scope| {
+        let mut flying = Vec::new();
+        for n in 0..THREADS {
+            let (mut w, mut banned) = (w.clone(), banned.clone());
+            let (seeds, jobs) = (&seeds, &jobs);
+            flying.push(scope.spawn(move || {
+                let mut failed = Vec::new();
+                for &(x, z, under) in jobs.iter().skip(n).step_by(THREADS) {
+                    if let Err(e) = swims_home(&mut w, g, seeds, &mut banned, (x, z), 9000) {
+                        failed.push(format!(
+                            "from ({x}, {z}){}: {e}",
+                            if under { " under cover" } else { "" }
+                        ));
+                    }
+                }
+                (failed, banned)
+            }));
+        }
+        for t in flying {
+            let (failed, struck) = t.join().unwrap();
+            failures.extend(failed);
+            banned.extend(struck);
+        }
+    });
     println!(
         "the real body tried {tried} swims ({covered} under cover): {} did not get home; {} steps from water to a stone did not work",
         failures.len(),

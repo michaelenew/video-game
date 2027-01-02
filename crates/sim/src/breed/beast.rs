@@ -457,10 +457,35 @@ pub fn along_route(pts: &[(i64, i64)], d: i64) -> (i64, i64) {
     pts[pts.len() - 1]
 }
 
+/// How far apart, metres, the water is asked along a lane, and the lattice the
+/// points asked are rounded to.
+const LANE_STEP_M: i32 = 2;
+/// Past [`NEAR_M`] metres the points are this far apart: a body of the beast's
+/// size is not stepped over by it, and the far end of a lane is the dearest to ask.
+const FAR_STEP_M: i32 = 4;
+const NEAR_M: i32 = 32;
+/// Every how many points of the middle line the stones in the water are asked.
+const SOLIDS_EVERY: usize = 4;
+/// How far, metres, the lanes beside the middle one are asked for what stands in them.
+const SIDE_SIGHT_M: i32 = 40;
+const LANE_LATTICE_RAW: i32 = 1 << 16;
+
+/// Round a coordinate to the nearest whole metre of the lattice.
+fn on_lattice(v: Fx) -> Fx {
+    Fx::from_raw(v.raw().wrapping_add(LANE_LATTICE_RAW / 2) & !(LANE_LATTICE_RAW - 1))
+}
+
 /// Is the way to `to` open for a body this wide, for `gap`: the line and one
-/// either side of it, over water a swimmer swims in all the way (asked in
-/// stretches of at most 80 m (every 2.5 m, so that a shoal a body wide is not stepped over)) and with
-/// nothing solid standing in it (a pier, a pillar) at a body's height.
+/// either side of it, over water a swimmer swims in all the way (asked every
+/// [`LANE_STEP_M`] metres, and every [`FAR_STEP_M`] past [`NEAR_M`], so that a shoal a body wide is not stepped over)
+/// and with nothing solid standing in it (a pier, a pillar) at a body's height.
+///
+/// **The points asked are rounded to the metre** (2026-12-31): the beast asks
+/// this every frame of a chase, from a place a little further on and along a
+/// line turned a little, and asked at the exact points each frame's 190 were
+/// all new to the land's memory (`Land::sample`) and half a frame's cost
+/// (`tests/budget.rs`, home 29). Rounded, nearly the same ones are asked
+/// again, and the answer is what a sample is: a pure function of the point.
 fn clear_to(place: &dyn Place, from: V3, to: V3, gap: Fx, need: Fx) -> bool {
     let dir = crate::math::wide_normalized(to);
     let half = Fx::from_int(3);
@@ -470,18 +495,35 @@ fn clear_to(place: &dyn Place, from: V3, to: V3, gap: Fx, need: Fx) -> bool {
         .map_or(from.y, |(surface, _)| surface)
         .add(Fx::ratio(1, 2));
     for lane in [Fx::ZERO, Fx::ONE, Fx::from_int(-1)] {
-        let (mut done, stretch) = (Fx::ZERO, Fx::from_int(80));
-        while done < gap {
-            let len = gap.sub(done).min(stretch);
-            let start = V3::new(
-                from.x.add(dir.x.mul(done)).add(side.x.mul(lane)),
+        let (ox, oz) = (from.x.add(side.x.mul(lane)), from.z.add(side.z.mul(lane)));
+        let mut d = Fx::from_int(LANE_STEP_M);
+        let mut i = 0;
+        loop {
+            let d_now = d.min(gap);
+            let at = V3::new(
+                on_lattice(ox.add(dir.x.mul(d_now))),
                 from.y,
-                from.z.add(dir.z.mul(done)).add(side.z.mul(lane)),
+                on_lattice(oz.add(dir.z.mul(d_now))),
             );
-            if place.deep_room(start, dir, len, need) < len {
+            // The bed's own depth at each point; what stands in the water is
+            // asked of the middle line every few, which a stone in it is on.
+            let deep = if lane == Fx::ZERO && i % SOLIDS_EVERY == 0 {
+                place.water(at)
+            } else {
+                place.land_water(at)
+            };
+            if !deep.is_some_and(|deep| deep >= need) {
                 return false;
             }
-            done = done.add(len);
+            if d >= gap {
+                break;
+            }
+            d = d.add(Fx::from_int(if d < Fx::from_int(NEAR_M) {
+                LANE_STEP_M
+            } else {
+                FAR_STEP_M
+            }));
+            i += 1;
         }
         let (a, b) = (
             V3::new(
@@ -495,6 +537,19 @@ fn clear_to(place: &dyn Place, from: V3, to: V3, gap: Fx, need: Fx) -> bool {
                 from.z.add(to.z).add(side.z.mul(lane)),
             ),
         );
+        // The middle line is clear all the way; the two beside it for a body's
+        // length or so, past which a lane that was open at the middle's own
+        // height is open as far as any swimmer needs (`SIDE_SIGHT_M`).
+        let b = if lane == Fx::ZERO || gap <= Fx::from_int(SIDE_SIGHT_M) {
+            b
+        } else {
+            let keep = Fx::from_int(SIDE_SIGHT_M).div(gap);
+            V3::new(
+                a.x.add(b.x.sub(a.x).mul(keep)),
+                up,
+                a.z.add(b.z.sub(a.z).mul(keep)),
+            )
+        };
         if !place.clear(a, b) {
             return false;
         }

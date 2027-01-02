@@ -374,18 +374,30 @@ fn nothing_comes_where_there_is_no_clock() {
 #[test]
 fn the_clock_runs_only_in_the_pit() {
     let far = [(-5200, 59200), (-5750, 57900), (900, 1400), (0, 2200)];
-    for (x, z) in far {
-        let mut w = world();
-        w.players[0].pos = at_map(&w, x, z);
-        let hp = w.players[0].health;
-        for _ in 0..60 * 300 {
-            w.advance([Input::default()]);
-            assert!(the_quarry(&w).is_none(), "a pass came at ({x}, {z})");
+    // The four are four worlds that share nothing, so they run in four
+    // threads (2027-01-02: 44 s in one); each still has its full 300 s,
+    // which is past the hunt (`hunt_from`, 200 s) and the four minutes a
+    // Recruit who dawdles lives.
+    std::thread::scope(|scope| {
+        for (x, z) in far {
+            scope.spawn(move || {
+                let mut w = world();
+                w.players[0].pos = at_map(&w, x, z);
+                let hp = w.players[0].health;
+                for _ in 0..60 * 300 {
+                    w.advance([Input::default()]);
+                    assert!(the_quarry(&w).is_none(), "a pass came at ({x}, {z})");
+                }
+                assert!(w.players[0].health >= hp, "struck at ({x}, {z})");
+            });
         }
-        assert!(w.players[0].health >= hp, "struck at ({x}, {z})");
-    }
-    let log = standing_recruit(60 * 300, true);
-    assert!(log.first_seen.is_some(), "no pass in the pit");
+        // And in the pit the first pass comes (at 75 s): no need to wait on
+        // for the rest, which `three_passes_then_the_hunt...` watches.
+        scope.spawn(|| {
+            let log = standing_recruit(60 * 90, true);
+            assert!(log.first_seen.is_some(), "no pass in the pit");
+        });
+    });
 }
 
 // ---------------------------------------------------------------------------

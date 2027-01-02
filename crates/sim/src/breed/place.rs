@@ -58,6 +58,14 @@ pub trait Place {
     /// dry.
     fn water(&self, at: V3) -> Option<Fx>;
 
+    /// [`Place::water`] over the land alone: the depth over the bed, with no
+    /// stone standing in it. A pure function of the point (the land's own
+    /// memory answers it again), where `water` also asks the solids about the
+    /// bed, which is dear; what a long line of points is asked of.
+    fn land_water(&self, at: V3) -> Option<Fx> {
+        self.water(at)
+    }
+
     /// **How far along the unit `dir` a shot gets** on `budget` of reach
     /// (`crate::water::coast`): all of it in a place with no water.
     fn shot_run(&self, _from: V3, _dir: V3, budget: Fx) -> Fx {
@@ -328,6 +336,10 @@ impl Place for Terrain {
             .filter(|d| *d > Fx::ZERO)
     }
 
+    fn land_water(&self, at: V3) -> Option<Fx> {
+        self.water_depth_at(at)
+    }
+
     fn water_column(&self, at: V3) -> Option<(Fx, Fx)> {
         crate::water::column(self, at)
     }
@@ -447,9 +459,17 @@ impl Place for Terrain {
                         .is_some_and(|p| p.depth > Fx::ZERO || p.push != (Fx::ZERO, Fx::ZERO))
             })
         };
+        // **A bank is asked at the half metre** (2026-12-31): a creature pressed
+        // against a face looks round it by some thirty ways a frame, each a few
+        // discs, each five samples of the land that no frame had asked before
+        // (`tests/budget.rs`, home 29: a third of a frame). The same half metres
+        // are asked again by the next way, the next disc and the next frame, and
+        // the land remembers an answer it has given.
+        let half = |v: Fx| Fx::from_raw(v.raw().wrapping_add(1 << 14) & !((1 << 15) - 1));
         let in_a_bank = |d: &Disc| {
-            self.relief_at(d.at) > d.bank && {
-                let (gx, gz) = self.slope(d.at);
+            let at = V3::new(half(d.at.x), d.at.y, half(d.at.z));
+            self.relief_at(at) > d.bank && {
+                let (gx, gz) = self.slope(at);
                 V3::new(gx, Fx::ZERO, gz).len() > super::fx(1, 4)
             }
         };

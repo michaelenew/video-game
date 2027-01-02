@@ -339,6 +339,26 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const LANE_STEP_M: i32 = 2",
+        "How far apart, metres, the lake beast asks the water along the lane it would swim straight down (breed::beast::clear_to): a cost of the question, not a feel; the lane is asked at points rounded to the metre so the land's memory answers them again the next frame.",
+    ),
+    (
+        "const FAR_STEP_M: i32 = 4",
+        "How far apart, metres, the lake beast asks the water along a lane past NEAR_M (breed::beast::clear_to): the cost of the question, not a feel.",
+    ),
+    (
+        "const NEAR_M: i32 = 32",
+        "Where the lake beast's lane points thin out to FAR_STEP_M (breed::beast::clear_to): the cost of the question, not a feel.",
+    ),
+    (
+        "const SIDE_SIGHT_M: i32 = 40",
+        "How far the lanes beside the middle one are asked for what stands in them (breed::beast::clear_to): the cost of the question; a lane open at the middle's own height is open beyond a body's length for any swimmer.",
+    ),
+    (
+        "const LANE_LATTICE_RAW: i32 = 1 << 16",
+        "The whole metre the lake beast's lane points are rounded to (breed::beast::clear_to): the lattice that lets the land's memory answer them again, not a feel.",
+    ),
+    (
         "const DIRECT_M: i32 = 160",
         "How far the lake beast is swum straight at a swimmer before it goes round by its loop (breed::beast::detour): routing through the lake's piers and pillars, level data like the loop's own waypoints; how fast it swims is BeastPace.",
     ),
