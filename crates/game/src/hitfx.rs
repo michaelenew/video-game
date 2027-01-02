@@ -608,9 +608,6 @@ fn plane(tris: &[([Vec2; 3], f32)]) -> Mesh {
     .with_inserted_indices(Indices::U32(ids))
 }
 
-/// How long a turned blow's spark lives, in frames.
-const GLANCE_FRAMES: f32 = 6.0;
-
 /// The line's strip: a hot ribbon and a white core over it,
 /// each corner's place written every picture.
 fn ribbon() -> Mesh {
@@ -794,7 +791,7 @@ fn watch(
                         at,
                         swung,
                         dir,
-                        size: place.size.clamp(0.5, 2.2),
+                        size: place.size.clamp(0.5, 2.2) * if blow.glanced { 0.42 } else { 1.0 },
                         glanced: blow.glanced,
                         weight: heavy,
                         born,
@@ -1095,7 +1092,6 @@ fn draw(
         let strong = if b.killed { 1.5 } else { 1.0 };
         let rings = !thrust && !b.glanced && row.hoop.is_some() && row.rings != Rings::None;
         let lines = match row.lines {
-            _ if b.glanced => 3,
             Lines::Through if thrust => 3,
             Lines::Path | Lines::Through => 1,
             Lines::Cross => 2,
@@ -1107,18 +1103,7 @@ fn draw(
                 // Lightning is told by its frames, however light the blow.
                 Part::Line(_, k) => {
                     let age = if row.lines == Lines::Forks { real } else { age };
-                    let frames = if b.glanced {
-                        GLANCE_FRAMES
-                    } else {
-                        row.streak_frames
-                    };
-                    !b.ground
-                        && k < lines
-                        && if b.glanced {
-                            real < frames
-                        } else {
-                            age < frames
-                        }
+                    !b.ground && k < lines && age < row.streak_frames
                 }
                 Part::Ring(_) => rings && age < row.ring_frames,
                 Part::Halo(_) => {
@@ -1194,30 +1179,6 @@ fn draw(
                     continue;
                 };
                 *tf = Transform::IDENTITY;
-                if b.glanced {
-                    // **A blow turned off the plates**: a hard white-gold
-                    // spark thrown off the point struck, three short lines
-                    // fanned about the way it flew, and nothing else: no ring,
-                    // none of the flesh's colour.
-                    let fan = [-0.55f32, 0.05, 0.6][k] + 0.3 * (hash(b.born, 40 + k) - 0.5);
-                    let way =
-                        (v.right * (fan.cos() * v.side) + v.up * fan.sin()).normalize_or(v.up);
-                    let t = (real / GLANCE_FRAMES).clamp(0.0, 1.0);
-                    let long = 0.55 + 0.45 * hash(b.born, 50 + k);
-                    let root = b.at + to_eye * (b.size * 0.5 + 0.1);
-                    let here = |x: f32| root + way * (1.8 * long * b.size.max(0.8) * x);
-                    v.ribbon(
-                        mesh,
-                        here,
-                        (t * 0.7).min(0.7),
-                        0.3 + 0.7 * t.sqrt(),
-                        0.085 * (1.0 - t * 0.5),
-                        [1.0, 0.95, 0.55],
-                        [1.0, 0.5, 0.0],
-                        0,
-                    );
-                    continue;
-                }
                 match row.lines {
                     Lines::Through if thrust => {
                         // Curl back off the point and up past a projecting

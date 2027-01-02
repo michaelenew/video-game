@@ -131,28 +131,6 @@ pub(super) fn rest(l: &Live, cue: Spent, parts: &mut [PartBox]) {
     }
 }
 
-/// **Covered up** (the opening closed by the cap): the neck, head, horns and
-/// frill lift and tip back, the frill rising most, against the flat guard of
-/// an animal that was never open. Whole for the rest of the recovery.
-pub(super) fn cover(l: &Live, parts: &mut [PartBox]) {
-    let ahead = V3::from_turns(l.facing());
-    for b in parts.iter_mut() {
-        let up = if b.name == "frill" || b.name == "crest" {
-            fx(34, 100)
-        } else if b.name.starts_with("neck")
-            || b.name.starts_with("head")
-            || b.name.starts_with("horn")
-            || matches!(b.name, "tusk" | "jaw" | "look.light.halo")
-        {
-            fx(22, 100)
-        } else {
-            continue;
-        };
-        b.centre.y = b.centre.y.add(up);
-        b.centre = b.centre.sub(ahead.scale(up.mul(fx(1, 3))));
-    }
-}
-
 const BLANK: PartBox = PartBox {
     centre: V3::ZERO,
     axes: [V3::ZERO; 3],

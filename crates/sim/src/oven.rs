@@ -1919,10 +1919,8 @@ scalars! {
     FirstQuickAfter,  "Bred creatures", "The first hunt's animal keeps its quick moves (bite, back kick) back until it has lost this share of its health", Fixed, 0, fx(100,100);
     FirstBreath,      "Bred creatures", "The first hunt's animal draws breath after each close move (not the charge): frames before it chooses another", Frames, 0, 300;
     FirstBreathOut,   "Bred creatures", "The first hunt's animal, drawing breath, steps back until the fighter is this far off (m, from its body)", Fixed, 0, fx(20,1);
-    FirstOpeningCap,  "Bred creatures", "An opening on the first hunt's animal closes (the frill snaps up) once it has cost the animal this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
     FirstRecoveryScale, "Bred creatures", "The first hunt's animal: every move's recovery (its opening) times this", Fixed, fx(50,100), fx(400,100);
-    FirstGuardCap,    "Bred creatures", "A blow on the first hunt's animal outside an opening costs it at most this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
-    FirstRecruitWorth, "Bred creatures", "What the first hunt's animal takes of a Recruit's blow, in percent of the ordinary worth (the hunt is fought as the Recruit)", Int, 25, 1000;
+    FirstOpeningBonus, "Bred creatures", "What the first hunt's animal takes of a blow in the recovery of its own move, in percent of its ordinary worth: the window where more damage is dealt", Int, 100, 400;
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);

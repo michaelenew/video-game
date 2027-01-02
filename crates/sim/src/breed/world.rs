@@ -2720,28 +2720,23 @@ impl Pool {
         // Resting plates, braced plates and the exposed recovery. The
         // strike latch and marks still register a positive blow even if
         // the braced share would round a small attack down to nothing.
-        let damage = if !internal && l.kind as usize == homes::FIRST_HUNT && !open(l) {
-            let share = if l.act == 3 {
-                tuning::first_brace_share()
+        let damage = if !internal && l.kind as usize == homes::FIRST_HUNT {
+            if open(l) {
+                // **The window where more damage is dealt** (the owner,
+                // 2027-01-02): a blow in the recovery of its own move is worth
+                // more, and none is ever turned away.
+                damage * tuning::first_opening_bonus() / 100
             } else {
-                tuning::first_guard_share()
-            };
-            let mut scaled = Fx::from_int(damage).mul(share).to_int();
-            let glance = tuning::first_guard_cap();
-            if glance > Fx::ZERO {
-                let top = i32::from(health_of(homes::FIRST_HUNT));
-                scaled = scaled.min(Fx::from_int(top).mul(glance).to_int().max(1));
+                let share = if l.act == 3 {
+                    tuning::first_brace_share()
+                } else {
+                    tuning::first_guard_share()
+                };
+                let scaled = Fx::from_int(damage).mul(share).to_int();
+                scaled.max(i32::from(l.act == 3 && damage > 0 && share > Fx::ZERO))
             }
-            scaled.max(i32::from(l.act == 3 && damage > 0 && share > Fx::ZERO))
         } else {
             damage
-        };
-        // **One opening costs it at most the cap**: the blow that would take it
-        // over is cut to what is left of the allowance, and the frill is up
-        // for the rest ([`spent_cue`]).
-        let damage = match opening_room(l) {
-            Some(room) if !internal => damage.min(room),
-            _ => damage,
         };
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
@@ -2955,8 +2950,6 @@ pub fn boxes(l: &Live, now: i32, map_origin: V3, out: &mut [PartBox; MAX_PARTS])
     let n = unspent_boxes(l, now, map_origin, out);
     if let Some(cue) = spent_cue(l) {
         contact::rest(l, cue, &mut out[..n]);
-    } else if capped(l) {
-        contact::cover(l, &mut out[..n]);
     }
     n
 }
@@ -3487,42 +3480,6 @@ pub fn open(l: &Live) -> bool {
     spent_cue(l).is_some()
 }
 
-/// Whether this opening has already cost the animal its allowance
-/// (`FirstOpeningCap`), read off the brain's baseline.
-fn cap_reached(l: &Live) -> bool {
-    let cap = tuning::first_opening_cap();
-    if cap == Fx::ZERO || l.brain.base & 0x1f == 0 {
-        return false;
-    }
-    let top = i32::from(health_of(homes::FIRST_HUNT));
-    let was = i32::from(l.brain.base & 0x1f) * top / 31;
-    was - i32::from(l.health) >= Fx::from_int(top).mul(cap).to_int()
-}
-
-/// **It has covered up**: in the recovery of a move, the opening closed by
-/// the cap. The head lifts and the frill flares for the rest of the recovery
-/// ([`contact::cover`]), so the closing is a thing to see.
-pub fn capped(l: &Live) -> bool {
-    l.kind as usize == homes::FIRST_HUNT
-        && l.alive()
-        && l.act == 3
-        && moves_of(homes::FIRST_HUNT).0[l.index as usize]
-            .is_some_and(|m| i32::from(l.act_a) >= m.startup + m.active)
-        && cap_reached(l)
-}
-
-/// What is left of this opening's allowance (`FirstOpeningCap`), in health,
-/// while the first quarry is open; `None` outside an opening or with no cap.
-fn opening_room(l: &Live) -> Option<i32> {
-    let cap = tuning::first_opening_cap();
-    if cap == Fx::ZERO || l.kind as usize != homes::FIRST_HUNT || !open(l) {
-        return None;
-    }
-    let top = i32::from(health_of(homes::FIRST_HUNT));
-    let was = i32::from(l.brain.base & 0x1f) * top / 31;
-    Some((Fx::from_int(top).mul(cap).to_int() - (was - i32::from(l.health))).max(0))
-}
-
 /// The first quarry's opening. The longer pause before it chooses another
 /// attack includes time back under guard, even when it is standing still.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3542,12 +3499,6 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
     let spec = moves_of(homes::FIRST_HUNT).0[l.index as usize]?;
     let since = i32::from(l.act_a) - spec.startup - spec.active;
     if since < 0 {
-        return None;
-    }
-    // **The opening closes when it has cost enough**: what it has lost since
-    // this recovery began (the brain's baseline, frozen while it is spent, less
-    // its health now) reaches the cap, and the frill snaps up.
-    if cap_reached(l) {
         return None;
     }
     Some(Spent {

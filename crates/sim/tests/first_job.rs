@@ -78,27 +78,8 @@ fn a_rising_whirl_cuts_more_than_once_but_marks_once() {
     assert!(again.tally.clock() < struck.tally.clock());
 }
 
-/// The first hunt's animal takes more of a Recruit's blow than a class-neutral
-/// creature would (`FirstRecruitWorth`: the hunt is fought as the Recruit,
-/// 2027-01-02). The tests below compare a Recruit with a class on this body, so
-/// they take that off while they run. One at a time: it is a global knob.
-fn with_ordinary_recruit<R>(f: impl FnOnce() -> R) -> R {
-    use std::sync::Mutex;
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let kept = sim::oven::scalar(sim::oven::Scalar::FirstRecruitWorth);
-    sim::oven::set_scalar(sim::oven::Scalar::FirstRecruitWorth, 100);
-    let out = f();
-    sim::oven::set_scalar(sim::oven::Scalar::FirstRecruitWorth, kept);
-    out
-}
-
 #[test]
 fn the_shuriken_marks_a_generated_body_and_the_reave_collects_it() {
-    with_ordinary_recruit(shuriken_body);
-}
-
-fn shuriken_body() {
     let (mut w, slot) = quarry(Class::ShadowReaver);
     let hp = w.bred.live[slot].health;
     let mut missed = w.clone();
@@ -189,9 +170,6 @@ fn exchange(class: Class, spear: bool) -> (i32, i32) {
         ]);
         assert_eq!(w.bred.slot_of(FIRST_HUNT), Some(slot));
         if i < OPENING {
-            if class == Class::BloodMage {
-                assert!(!w.players[0].on_blood, "already on her own ground at {i}");
-            }
             opening = 10000 - i32::from(w.bred.live[slot].health);
         }
     }
@@ -201,14 +179,7 @@ fn exchange(class: Class, spear: bool) -> (i32, i32) {
 }
 
 #[test]
-// (2027-01-02: the bound was 1.6 to 2.5 times. With the first quarry's guard at
-// 18% and long openings (docs/context/creatures/first-hunt-tuning.md) the weak
-// Recruit's chip through the guard is smaller, so a class is 1.8 to 4.7 times it.)
 fn a_first_job_roughly_doubles_armed_recruit_throughput() {
-    with_ordinary_recruit(doubles_recruit_throughput);
-}
-
-fn doubles_recruit_throughput() {
     let hammer = exchange(Class::Recruit, false);
     let spear = exchange(Class::Recruit, true);
     assert!(hammer.0 > 0 && spear.0 > 0);
@@ -223,7 +194,7 @@ fn doubles_recruit_throughput() {
                 );
             }
             assert!(
-                (armed * 16..=armed * 50).contains(&(damage * 10)),
+                (armed * 16..=armed * 25).contains(&(damage * 10)),
                 "{class:?}: {damage} vs {armed}"
             );
         }

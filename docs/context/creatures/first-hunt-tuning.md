@@ -1,5 +1,8 @@
 # First hunt: the fights lead's tuning log (2027-01-02)
 
+> **Read this first (owner ruling, 2027-01-02, `docs/context/intent/first-hour-length.md`): "I don't like this idea of a 'turned hit'... You're never disallowed from doing damage, but you don't because the consequences of getting hit back are much worse."** What this page describes as the guard (18%), the opening cap (20%), the turned-blow spark, the cover-up pose and the Recruit-only worth (300%) was built and measured, and then REMOVED on that ruling (commit after 1729698). The sections below keep what was tried and why it went. **What stands now:** recovery x3 on the heavy moves, the step back (breath 60), the floor discs for every heavy move, the head-on charge warning, the opening bonus (a blow in its recovery is worth 150%), a modest frill mitigation outside it (85%), health 0.3 of the teacher's, sized for the ARMED RECRUIT ALONE.
+
+
 Back to [the first hunt](first-hunt.md). Knobs added, both **off** (0) so no
 behaviour has moved yet: `FirstQuickAfter` holds the bite and back kick until
 the animal has lost that share of its health; `FirstBreath` adds frames after
@@ -128,3 +131,15 @@ Armed Recruit alone, 8 seeds, recruit worth 100 / 300 / 400 (win count; mean win
 
 Audit of which moves of this animal paint the floor before they land (`breed/stone.rs`, drawn by `game/src/spoor.rs`): only the Charge had a mark (the lane, violet then red). The Stomp, Rear slam, Tail sweep and Back kick had none; the Bite has none (it is a reach of the jaw) and the Shake and Spike spray are unmarked. Now `stone::blow_cue` gives the four heavy ones a disc where they land (at the front for the stamp and slam, behind for the tail and kick, radius the move's reach), violet filling through the windup and red while out: one language with the lane. The dry scrape asked for at the start of the tail's windup already exists: `Motion::Whip` gather in `sound/src/cue.rs` plays through every windup, so no sound was added.
 The Charge's warning head-on: the chest swells (`swell` 1/5) and the head is thrust out (`neck_reach` 1/4) on top of the crouch and the higher paw.
+
+
+## The ruling applied: the first no-guard tables (baked values, 8 seeds)
+
+Guard and brace 85% (was 18%), no cap, no cover-up, no glance, opening bonus 150%, recovery x3, breath 60, health 0.3 of the teacher's (`FirstHuntHealth` 19661), no Recruit worth. The design test "a class roughly doubles an armed Recruit" (`first_job.rs`) holds on this body again, with its original bounds and no knob taken off (Recruit 143, Champion 333, Reaver 310, Elementalist 282, Blood 351, Dual 300 in 600 frames).
+Armed Recruit alone (win count; mean win time; HP taken of 1000): beginner pilot 0/8 (dies at 71 s; never leaves reach), easy 1/8 (147 s), normal 8/8 (96 s, 598 HP), expert 8/8 (99 s, 156 HP); 16-18 openings used. Classes ("after advancement"): normal Champion 16 s, Reaver 9, Blood 14, Elementalist 6, Dual 11; expert 12 / 12 / 11 / 5 / 8 (8/8 each): a class now ends it in 5-16 s, the reward.
+Sweeps made on the way (Recruit normal win time; easy wins): bonus 150, health 0.4: 127 s, 0/8; bonus 150, health 0.3: 96 s, 1/8; bonus 200, health 0.3: 70 s, 4/8.
+**Caveat: the scripted Recruit pilots are timid** (expert: 304 swings for 81 blows landed in 170 s at the old health): a person uses a whole 3.5 s recovery, so a person is probably faster than these rows.
+
+## Markers veiling the player: cause and mend (applied)
+
+`fade_own_body` (main.rs ~4638) dims the player's fighter when it obstructs a warning (`inside.threat.dim()`), which switches its skin to `AlphaMode::Blend`; the blended pass writes no depth, so the charge's lane (blended, depth-tested against the floor only) sorted after the fighter was drawn over their legs. Mend: `Shaded::specialize` sets `depth_write_enabled` (`crates/game/src/still.rs`, 19 lines). Before/after: `fights-lead/veil/`. NOT fixed: the fighter is still dimmed by design where it stands between the camera and a warning (olive rather than purple), and the orange `OnTop` disc (`beast.rs`, depth test Always) still draws over an opaque body: a fix needs a stencil or a per-marker rule, a larger change.

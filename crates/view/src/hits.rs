@@ -549,11 +549,8 @@ impl Hits {
                         }
                         (t.low, t.low_frame) = (c.health, now);
                     }
-                    if forward && (bars::BRED_AT..FIGHTERS_AT).contains(&slot) {
-                        let l = &w.bred.live[slot - bars::BRED_AT];
-                        t.raised = l.kind as usize == sim::breed::homes::FIRST_HUNT
-                            && !sim::breed::world::open(l);
-                    }
+                    // No blow is "turned" (the owner, 2027-01-02): nothing is
+                    // marked raised, so none is drawn or sounded as a glance.
                     t.seen = now;
                     (t.at, t.beside) = start(c);
                     let long = (c.hi[0] - c.lo[0]).max(c.hi[2] - c.lo[2]);

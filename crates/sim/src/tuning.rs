@@ -8255,24 +8255,14 @@ pub fn first_breath_out() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstBreathOut))
 }
 
-/// What a Recruit's blow is worth against the first hunt's animal, in percent.
-pub fn first_recruit_worth() -> i32 {
-    oven::scalar(Scalar::FirstRecruitWorth)
-}
-
-/// The most one turned blow may cost the first hunt's animal, as a share.
-pub fn first_guard_cap() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstGuardCap))
+/// What the first hunt's animal takes of a blow in a recovery, in percent.
+pub fn first_opening_bonus() -> i32 {
+    oven::scalar(Scalar::FirstOpeningBonus)
 }
 
 /// What every recovery of the first hunt's animal is multiplied by.
 pub fn first_recovery_scale() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstRecoveryScale))
-}
-
-/// The share of its health one opening may cost the first hunt's animal.
-pub fn first_opening_cap() -> Fx {
-    Fx::from_raw(oven::scalar(Scalar::FirstOpeningCap))
 }
 
 /// Frames the first hunt's animal draws breath after a close move.
