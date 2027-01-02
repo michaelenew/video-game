@@ -43,6 +43,7 @@ in the 800 × 450 capture. Both counts were zero before changing handles.
 **In the pit** (2027-01-02) the wake reads the lower land's floor (`Furrow::lower`: pit earth, no roof mouth),
 and the pass breaker's plates plough it while a pass crests (`Tail::cresting`, see
 [the pit's clock](../places/underfall.md)); before this the wake only knew the bowl's height.
+**Water is not earth** (2027-01-02, coordinator): where a plate (or the swell ahead, the root's crawl, the slam) is over water deeper than `clock::deep` (the waist, 0.9 m: the same test as `dry`; ankle streams are ground), `wake.rs` throws no sod or clods: it queues `view::splash` marks (`Furrow::waves`: a Shot crown and a Dive wake along the plate's motion, one per plate per 24 frames), which `main.rs` hands to the Soundscape's marks so `game::splash` draws them. Pass route unchanged. Not seen in a picture.
 
 **Pit look** (2027-01-02): the pass breaker's body is the scute skin the bowl hunt uses (no fuller one exists: the false head is only the last scute, `quarry/tip.rs`). Its orange was the roofed-place body fill (`look::cave::BODY_FILL` 0.40, flat, no shade) on a pale hide, not emissive (exposure-scaled, negligible); the tail now takes `look::cave::TAIL_FILL` (0.10) via `cave::fill_bodies`. The bowl (fill 0) is unchanged. Not checked by picture; the pit has no shadow-casting light.
 

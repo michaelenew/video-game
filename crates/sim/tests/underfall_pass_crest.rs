@@ -328,3 +328,193 @@ fn a_pass_is_not_laid_over_the_lake() {
     println!("{laid} passes laid, none over the lake");
     assert!(laid > 0);
 }
+
+// ---------------------------------------------------------------------------
+// The blow, measured on the player: a Recruit (2027-01-02). `world()` recasts
+// seat 0 a Recruit (`World::recruited`), so every number above was a Recruit's
+// already; these say so and print what it costs it, out of its own maximum.
+// ---------------------------------------------------------------------------
+
+/// What a Recruit standing `off` m from pass 2's lane took, when it dodges
+/// `dodge` frames into the pass (aimed along the lane, sideways), if it does.
+#[derive(Debug, Default, Clone)]
+struct Recruit {
+    lost: i32,
+    full: i32,
+    floored: bool,
+    /// The first frame into the pass it lost health, and the last.
+    first: Option<u32>,
+    dead: bool,
+}
+
+fn recruit_in_the_lane(k: usize, off: i32, dodge: Option<u32>, spear: bool) -> Recruit {
+    let mut w = world();
+    assert_eq!(
+        w.players[0].class,
+        Class::Recruit,
+        "the player is a Recruit"
+    );
+    if spear {
+        use sim::salvage::{Carry, Piece, Weapon};
+        w.players[0].kit = Carry::NONE;
+        w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
+    }
+    let full = w.players[0].health;
+    let mut got = Recruit {
+        full: w.players[0].full_health(),
+        ..Recruit::default()
+    };
+    assert_eq!(full, got.full, "a Recruit starts whole");
+    let len = clock::frames(&PASSES[k]);
+    let mut put = false;
+    let mut yaw = 0u16;
+    for _ in 0..PASSES[k].at + len + 120 {
+        let into = w.heave.pit_age().map(|a| a.wrapping_sub(PASSES[k].at));
+        let input = match (dodge, into) {
+            (Some(d), Some(i)) if put && i == d => Input::aimed(Input::SHIFT | Input::D, yaw),
+            _ => Input::default(),
+        };
+        w.advance([input]);
+        let Some(age) = w.heave.pit_age() else {
+            continue;
+        };
+        if age < PASSES[k].at {
+            w.players[0].health = full;
+            continue;
+        }
+        let into = age - PASSES[k].at;
+        if into == 1 {
+            let l = w
+                .bred
+                .live
+                .iter()
+                .find(|l| quarry::is(l) && l.alive())
+                .expect("the pass is laid");
+            let dir = V3::from_turns(quarry::pass_heading(l));
+            yaw = atan2(dir.z, dir.x);
+            let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
+            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
+            let at = mid.add(side.scale(Fx::from_int(off)));
+            let t = w.terrain();
+            w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
+            w.players[0].health = full;
+            put = true;
+        }
+        if into > len {
+            break;
+        }
+        if put {
+            let lost = full - w.players[0].health;
+            if lost > 0 && got.first.is_none() {
+                got.first = Some(into);
+            }
+            got.lost = got.lost.max(lost);
+            got.dead |= w.players[0].health <= 0;
+            if w.players[0].impact_recovery() != ImpactRecovery::None
+                || matches!(w.players[0].action, Action::Stagger { .. })
+            {
+                got.floored = true;
+            }
+        }
+    }
+    got
+}
+
+#[test]
+fn a_recruit_in_the_lane_takes_the_blow_once_and_is_floored_and_one_off_it_takes_nothing() {
+    let k = 2;
+    let hit = recruit_in_the_lane(k, 0, None, false);
+    let off = recruit_in_the_lane(k, 8, None, false);
+    println!(
+        "Recruit in the lane: {hit:?} -- lost {} of {} hp ({:.1}%); 8 m off: {off:?}",
+        hit.lost,
+        hit.full,
+        100. * hit.lost as f32 / hit.full as f32
+    );
+    assert_eq!(hit.lost, sim::tuning::quarry_roll(), "{hit:?}");
+    assert!(
+        hit.lost < hit.full && !hit.dead,
+        "the blow kills outright: {hit:?}"
+    );
+    assert!(hit.floored, "the Recruit was not floored: {hit:?}");
+    assert_eq!(off.lost, 0, "{off:?}");
+    assert!(!off.floored, "{off:?}");
+}
+
+#[test]
+fn a_recruit_who_dodges_at_the_right_moment_takes_nothing() {
+    let k = 2;
+    let base = recruit_in_the_lane(k, 0, None, false);
+    let c0 = base.first.expect("the blow lands on a Recruit who stands");
+    let iframes = sim::tuning::dodge_iframes() as u32;
+    let mut safe = Vec::new();
+    for back in 0..=iframes + 8 {
+        let at = c0.saturating_sub(back);
+        if at > 1 && recruit_in_the_lane(k, 0, Some(at), false).lost == 0 {
+            safe.push(back);
+        }
+    }
+    println!(
+        "Recruit's blow lands at frame {c0} of the pass; a dodge started this many frames before it misses it: {safe:?} ({} invulnerable frames of {})",
+        iframes,
+        sim::tuning::dodge_frames()
+    );
+    assert!(!safe.is_empty(), "no dodge timing takes nothing");
+    assert!(
+        safe.len() as u32 >= iframes / 3,
+        "a window too thin to hit: {safe:?}"
+    );
+    // Started on the frame it lands (too late) is the blow.
+    assert!(!safe.contains(&0), "{safe:?}");
+}
+
+/// A Recruit's spear, thrust at a plate out of the floor, counts like a fist.
+#[test]
+fn a_recruits_spear_on_a_cresting_plate_counts() {
+    let mut w = world();
+    assert_eq!(w.players[0].class, Class::Recruit);
+    {
+        use sim::salvage::{Carry, Piece, Weapon};
+        w.players[0].kit = Carry::NONE;
+        w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
+    }
+    let k = 2;
+    let len = clock::frames(&PASSES[k]);
+    let full = quarry::health_for(1) as i16;
+    let mut aim = None;
+    let mut counted = false;
+    for _ in 0..PASSES[k].at + len {
+        w.advance([aim.unwrap_or_default()]);
+        let Some(age) = w.heave.pit_age() else {
+            continue;
+        };
+        if age < PASSES[k].at {
+            continue;
+        }
+        let into = age - PASSES[k].at;
+        let Some(s) = w.bred.live.iter().position(|l| quarry::is(l) && l.alive()) else {
+            continue;
+        };
+        if into == 150 {
+            let l = &w.bred.live[s];
+            let plate = quarry::pieces(l)[PLATES / 2].at;
+            let dir = V3::from_turns(quarry::pass_heading(l));
+            let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
+            let at = plate.add(side.scale(Fx::ratio(33, 10)));
+            let t = w.terrain();
+            w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
+            let look = atan2(side.z.neg(), side.x.neg());
+            aim = Some(Input::aimed(Input::LEFT, look));
+        }
+        if into > 150 && w.bred.live[s].health < full {
+            counted = true;
+        }
+        // Never let the pass's own blow end the test.
+        w.players[0].health = w.players[0].full_health();
+    }
+    println!("spear counted on a cresting plate: {counted}");
+    assert!(
+        counted,
+        "a Recruit's spear on a plate out of the floor counted for nothing"
+    );
+}

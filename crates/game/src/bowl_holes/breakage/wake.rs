@@ -213,13 +213,10 @@ impl Furrow {
         };
         // **Water is not earth**: a lake's depth under a point (deeper than
         // `clock::deep` says) throws spray and a wake, never sod or clods.
-        let wet = |at: V3| {
+        let wet = |at: Vec3| {
             lower && {
                 let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
-                sim::underfall::clock::deep(
-                    &terrain,
-                    V3::new(fx(at.x), ask, fx(at.z)).sub(origin),
-                )
+                sim::underfall::clock::deep(&terrain, V3::new(fx(at.x), ask, fx(at.z)).sub(origin))
             }
         };
         let tail = Tail::of(l);
@@ -296,10 +293,8 @@ impl Furrow {
                 // plate's own motion; no soil, no clods.
                 let to = self.last[i].replace(hit).unwrap_or(hit);
                 if (w.frame + 7 * i as u32) % 24 == 0
-                    && let Some(top) = terrain.water_surface_at(sim::atlas::lower_land(
-                        p.at.x,
-                        p.at.z,
-                    ))
+                    && let Some(top) =
+                        terrain.water_surface_at(sim::atlas::lower_land(p.at.x, p.at.z))
                 {
                     let top = top.add(origin.y).to_f32_for_render();
                     let step = (hit.xz() - to.xz()) * sim::TICK_HZ as f32;
