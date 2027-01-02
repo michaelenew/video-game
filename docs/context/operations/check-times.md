@@ -39,18 +39,47 @@ Each on the quick-form page, one browser, `?board=tabs` (straight into a fight),
 1. **The page test runs on a commit in a worktree of its own**, so the line never waits for it
    ([how](../code-health.md#running-the-page-test-without-freezing-the-line)).
 2. **Three lanes side by side**, `WEB_LANES` (default: one for each 5 GB of memory, at most three; 1 is the old order).
-   Quick form, measured: the steps took 397 s by the clock; one at a time they took 989 s.
+   - Quick form, measured: the steps took 397 s by the clock; one at a time they took 989 s.
+   - **Full form, drawn, published profile, measured (commit 1367d71, exit 0):** the steps took **1,383 s by the
+     clock (23 min)**; one lane after another they would have taken about 2,750 s. Build 864 s (cold libraries for
+     that profile in a fresh container; not a steady figure). Lane by lane: the front menu 704 s; the plain page 142,
+     replay 106, judge 128, painted look 115, room 176 (667 s); **the two tabs by the menu 1,306 s and the diagnosis
+     77 s (1,383 s): the longest lane, and the reason the run is 23 min and not 12.**
+   - **Memory while they ran:** 7.2 GB in the browser for the menu step's two drawn tabs, about 3 to 5.6 GB for the
+     front menu, so three lanes at once held up to about 10 GB of a 15.7 GB machine. A smaller machine runs fewer lanes
+     by itself (5 GB each) and `WEB_LANES=2` does it by hand.
+3. `WEB_UNDRAWN=menu,diag,...` runs the steps it names with their draw calls skipped, as the quick form does. Nothing
+   is undrawn unless asked; the last line `FORM` says which.
 
-## Proposed, not done (each needs the coordinator's word; none removes a check)
+4. **Measured with `WEB_UNDRAWN=menu,diag` (commit 2bf5332, full form, exit 0, `FORM` line says so):** the steps took
+   **674 s by the clock (11 min)**: the front menu 674 s (now the longest lane), the menu tabs 298 s plus the
+   diagnosis 26 s, and the plain page 121, replay 83, judge 1 (the kept worktree had the judge compiled), painted
+   look 114, room 158 (476 s). The page build after a change that touched only scripts: **538 s** (incremental,
+   published profile). **Whole run 538 + 674 = 20.2 min, against about 70 min before.**
 
-- **Judge built beside the page build**, so "replay judged" is a run and not a compile: about 80 s off the lane.
-- **Replay, room, menu and diagnosis undrawn in `--full`** as they already are in the quick form: what this stops
-  showing is the drawing during those four steps (a fault in a scene drawn only there; the plain page, the painted look
-  and the front menu's first frames stay drawn, so every scene the player reaches is still drawn once). Saves about
-  (138 - 30) + (250 - 37) + the menu step's drawn part.
-- **The front menu is the longest lane** at 864 s drawn. Its length is the four ways in one after another in one page,
-  which is the property it protects (memory across repeated ways in), so it is not split.
+## Proposed, not decided (each needs the coordinator's word; none removes a check)
+
+- **Run the two tabs by the menu and the diagnosis undrawn in `--full`** (`WEB_UNDRAWN=menu,diag`, to be made the
+  default): 1,383 s of the longest lane become 324 s (measured: 298 s and 26 s), and the run is then as long as the front
+  menu, 674 s, 11 min (measured above). What stops being shown: the picture of the room made and joined from
+  the menu and of the failure text (two screens whose logic is what the step tests). Still drawn in the full form: the
+  plain page, the painted look, and the front menu's first frame of every world, so every scene a player reaches is
+  drawn at least once. The same could be said of the replay and the room (drawn 106 and 176 s; undrawn 30 and 37 s),
+  which are not on the longest lane, so they save no wall time and stay drawn.
+- **After that the front menu is the longest lane** (704 s drawn, 289 s undrawn). Its length is four ways in, one after
+  another in one page, which is the property it protects (memory across repeated ways in, 2026-12-28): it is not split.
+- **Judge built beside the page build**, so "replay judged" (82 to 128 s) is a run, not a compile. Saves wall time only
+  if lane 3 becomes the longest; not worth doing first.
+- **The page build** (864 s cold here, the coordinator's 750 s, 538 s incremental after a scripts-only change) is now
+  the largest single piece: the published profile links the whole program, so any edit to the game costs most of it.
+  Not yet looked at for what in it can be skipped.
+
+## Not done because it was measured not to help
+
+A shared browser profile, a smaller window: see above.
 
 ## Not verified
 
-(see the end of this page, filled in when the drawn run ends)
+The lanes have been run twice end to end (quick form and full form) on one machine, both exit 0. Not run: a failing
+step in a lane (the lane's log is printed and the run exits 1 by reading, not by a test), and a machine with less
+than 15 GB (the lane count follows memory by reading `/proc/meminfo`, not run on a smaller one).

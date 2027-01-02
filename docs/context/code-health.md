@@ -75,20 +75,23 @@ them with the owner. "Last looked" is the last day the seat read the time and wh
 | --- | --- | --- | --- |
 | `./scripts/gate.sh` for an ordinary change | not measured this year | 10 min | never |
 | `GATE_PLAY=1 ./scripts/gate.sh` | 1,712 s and 2,141 s (2027-01-02, four cores, coordinator's machine); 870 to 1,410 s with `GATE_ALL=1` (2026-12-27) | 20 min | 2027-01-02 |
-| `./scripts/web-smoke.sh --full`, whole | about 70 min (2027-01-02, four cores, no graphics card; the last step not yet timed) | 20 min | 2027-01-02 |
+| `./scripts/web-smoke.sh --full`, whole, before the lanes | about 70 min (2027-01-02, four cores, no graphics card) | 20 min | 2027-01-02 |
+| `./scripts/web-smoke.sh --full` with three lanes | 864 s build + 1,383 s of steps = 37 min (2027-01-02, same kind of machine; the build was cold for that profile) | 20 min; reached only with `WEB_UNDRAWN=menu,diag` (the line below; proposed as the default) | 2027-01-02 |
+| `./scripts/web-smoke.sh --full` with three lanes and `WEB_UNDRAWN=menu,diag` | 538 s incremental build + 674 s of steps = 20.2 min (2027-01-02, exit 0) | 20 min | 2027-01-02 |
 | page build, published form | 750 s (2027-01-02) | 10 min (the build alert) | 2027-01-02 |
 | page step: plain page | 152 s | 60 s | 2027-01-02 |
 | page step: replay saved / judged | 138 s / 93 s | 60 s each | 2027-01-02 |
-| page step: front menu | 864 s | 120 s | 2027-01-02 |
+| page step: front menu | 864 s (one step alone), 704 s (beside two others) | 300 s | 2027-01-02 |
 | page step: painted look | 156 to 181 s | 60 s | 2027-01-02 |
 | page step: two tabs in a room | 238 to 269 s | 120 s | 2027-01-02 |
-| page step: two tabs by the menu | not timed (over 6 min) | 120 s | never |
-| page step: a room that cannot form | not timed | 60 s | never |
+| page step: two tabs by the menu | 1,306 s drawn, 274 to 303 s undrawn (2027-01-02); the longest lane | 120 s | 2027-01-02 |
+| page step: a room that cannot form | 77 s drawn, 24 to 30 s undrawn | 60 s | 2027-01-02 |
 | the page's cover lifting, no graphics card | 70 s (2026-12-27) | "a second or two" on a real card; no real-card time exists | 2026-12-27 |
 | a cold container's first build | 20 to 30 min (2026-12-27) | 20 min, once per container | 2026-12-27 |
 
 - The game draws about one frame a second in software on these machines, so every page step that waits for frames is
-  slow for that reason; the drawing is not what the page test protects in most steps ([the page test's steps](#running-the-page-test-without-freezing-the-line)).
+  slow for that reason, and a drawn page waits on the renderer and not on the processors, so steps run side by side
+  for free. Where the time goes, step by step, and what each step protects: [check-times.md](operations/check-times.md).
 - Known waste, 2027-01-02: the page test froze the line for its whole length (three offers queued behind it) and was run
   three times in a day, for a stale expectation in `crates/web/smoke.mjs`, a race in `front-smoke.mjs` and a 60 minute
   limit. Two leads lost a gate to a full disk on 2026-12-27.
@@ -101,10 +104,10 @@ uncommitted change) with `crates/web/build-game.sh --from` now. If HEAD moved or
 however well the steps went, and the build itself may have read files from two commits. Running it in the coordinator's
 own checkout therefore barred every commit there for its length.
 
-**How to run it now (BUILT on `claude/check-times`; only the worktree, the lock and the closing lines were run, in a cold container with no `wasm-bindgen`: a whole run is OWED):**
+**How to run it now (BUILT on `claude/check-times`; run end to end twice, quick and full form, exit 0):**
 
-- `./scripts/web-smoke.sh --full` in a clean checkout tests `HEAD` in a worktree of its own, `target/smoke/<hash>`
-  (`git worktree add`, kept and moved to the next commit so its compiled crates are warm). Nothing anyone commits,
+- `./scripts/web-smoke.sh --full` in a clean checkout tests `HEAD` in a worktree of its own
+  (`target/smoke/tree`, one worktree, kept and moved to each commit so its compiled crates are warm). Nothing anyone commits,
   merges or edits in their checkout can touch it, so **the line never waits for it**.
 - `./scripts/web-smoke.sh --at <rev> [--full]` tests any commit, whatever is checked out. The script is the asking
   checkout's; the page and the `crates/web/*.mjs` steps are the commit's.
@@ -114,8 +117,10 @@ own checkout therefore barred every commit there for its length.
   information, not a failure), `FORM` and the exit status. An offer quotes the `TESTED` hash.
 - One page test at a time on a machine (`target/.paging`; a browser holds 3 to 5.6 GB). A second waits, and says so.
   Each run picks a free port, so two checkouts never collide on 8080.
-- A worktree under `target/smoke/` is disk; `git worktree remove --force target/smoke/<hash>` gives it back
-  (`scripts/clean-targets.sh` lists targets).
+- The worktree under `target/smoke/` is disk (about its own target directory); `git worktree remove --force target/smoke/tree`
+  gives it back (`scripts/clean-targets.sh` lists targets).
+- **Steps run in three lanes side by side** (`WEB_LANES`, 1 for the old order; `WEB_UNDRAWN=menu,diag` skips the drawing
+  in the steps named): [check-times.md](operations/check-times.md) has the numbers and what each step protects.
 
 ## Hot spots (debts; measure before trusting, last measured in the line below)
 
