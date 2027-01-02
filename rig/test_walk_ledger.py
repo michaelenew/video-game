@@ -74,8 +74,9 @@ class CountsTest(unittest.TestCase):
             ev = wl.ledger(f.name)[0]
         finally:
             os.remove(f.name)
-        # the windup at 30 m is not a moment to act; the one at 12 m is; both land in the camp stretch
-        self.assertEqual(ev["__counts"]["camp"], [1, 1])
+        # the windup at 30 m is not a moment to act; the one at 12 m is. A wind-up line names the
+        # quarry, so the quarry is sighted by then and the counts land in the hunt stretch.
+        self.assertEqual(ev["__counts"]["hunt"], [1, 1])
         self.assertEqual(ev["__counts"]["walk"], [0, 0])
 
 
