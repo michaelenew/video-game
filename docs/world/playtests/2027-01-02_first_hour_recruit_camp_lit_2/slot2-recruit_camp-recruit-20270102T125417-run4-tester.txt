@@ -1,0 +1,63 @@
+REPORT
+
+1. What I did, in order
+   frame 0: started recruit_camp as the Recruit. I held a guard's spear, and the view showed a road of lit stakes and a banner far ahead.
+   frame 322-1155: walked west along the road. Creatures appeared (b65 about 5 m tall, plus b66, b67 and b68 about 2 m tall).
+   frame 1295-1394: b65 showed a violet lane, then turned it red. I dodged once. The second charge hit me, bar dropped to about seven tenths, and I was thrown into the air.
+   frame 1511-6304: fought b65 for about 80 seconds of game time. I learned its moves: violet lane then red lane for a charge, violet disc for a stomp, violet fan for a tail sweep. After each move its head hangs and I can strike for 15 damage (8 otherwise).
+   frame 6304: killed b65. A loose plate dropped.
+   frame 6355: picked up the plate with `take`.
+   frame 7979: walked to the hunters in camp at -53.5,1. `take` turned me into the Elementalist (frame 7980). The buttons are lmb stone pillar, mmb fire pillar, rmb air ball.
+   frame 8350-9017: did the training teacher's practice course. It has stages Stone, Fire, Wind, Wind through fire, The ride and The structure jump. Walking through my fire killed two targets (frame 8909). Fire plus wind made targets rock on their pins (frame 8837). Wind balls with a second rmb press hit targets. I never got the stone stage to break a target.
+   frame 9386-9391: stepped back out of practice with `take previous`.
+   frame 9872-12221: tried to climb the grey ruin walls with stone pillars and jumps. I got stuck against a wall for about 900 frames at -50.5,-26.0.
+   frame 12660-14760: walked east to a steep slope near 110,46.
+   frame 15068: `climb` stopped on the slope.
+   frame 15103-15133: tried stone pillars plus jump up the slope. It did not get me up.
+   frame 18457: went back to the small critters near -190,44. Fire and wind did nothing visible to them, and they did not react.
+   frame 20140-20664: reached a dark cliff at -310,14. Hop 1 put me back at -251,46.
+   frame 22164-22220: walked north to another cliff and tried stone steps.
+   frame 23894-25395: returned to camp, found no NPCs left, and retried the stone stage. The pillars always rose behind the target.
+   frame 26898-26938: jumped over the practice fence and saw water.
+   frame 28438-28771: crossed a shallow lake south of camp. Looking back I could see the camp and ruins across the water.
+   frame 30342-31830: went back west, swam through shallow water, and tried hops and stone-stairs on a steep slope.
+   frame 33630-34025: a hop at a rock ledge missed. `hop` reported "missed" and set me down again.
+   frame 34710-36040: stood on a hill at about -168,46 and looked at camp in the distance until the clock reached 36040 (session time 10:00).
+
+2. The moments
+   Arrival: I expected a camp. I started on an open road at frame 0 with a lit banner in the distance, and no camp in sight. The first reply gave no direction to the hunters. I only found the hunters at frame 7085, when a "The hunters in camp @-53.5,1.0" line appeared.
+   First sight: frame 0, a road of lit stakes and a banner on a rise. The first creature was b65 at frame 846, 66 m away and walking away. At frame 1155 I saw four of them.
+   First fight: frame 1295-1394, b65. I expected a simple melee. The creature telegraphs with coloured floor marks and I dodged the first one. At frame 1394 I was hit from in front, my bar dropped to about seven tenths, and I was thrown off my feet.
+   First death: did not die. I was hit once (frame 1394) and stayed at seven tenths for the rest of the Recruit fight. The bar was full again after the practice course reset it (frame 8351).
+
+3. Where I was lost, bored or stuck
+   - frame 0-322: `go 128` and `go banner` failed, and `go <x> <z>` failed because the spot "has not been on your screen". I switched to `raw w`.
+   - frame 1511-6304: the fight was repetitive and long. About 40 cycles of dodge, wait, run in, swing. The creature's bar went down slowly, and my swings often landed while it was already recovering, for only 8.
+   - frame 8350-9017 and 24924-25395: in the practice stone stage the pillar raised behind the target. I tried several pitches and hold lengths, and targets never fell.
+   - frame 9872-12221: stuck against walls, with no message saying I was blocked. `raw w 900` moved me nowhere at -50.5,-26.0 and the reply looked normal.
+   - frame 18457-18640: fire and wind aimed at the small critters did nothing visible, and they never reacted.
+   - frame 20140-20664, 22164, 33630-34025: cliffs around the valley. `climb` and `hop` either stopped or "missed" and put me back at -251,46. I could not find a way out of the valley.
+   - No NPCs were left in camp after I took the class (frame 9643).
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36040: standing on a hill at -167.7,45.8, looking at the camp in the distance. Nothing left that I could get working; the session was at least 10:00.
+   What I still wanted to do next: get a target to break with the stone stage; leave the valley over a cliff; find out if the small critters can be fought. Nothing stopped me except that the game gave no hint how, and I decided to stop at 10:00.
+
+4. I wish I could ...
+   - see a marker toward the hunters from frame 0 (I went the wrong way for 7000 frames and only found them by accident).
+   - tell whether my blow would land while the creature is recovering. Eight damage versus fifteen depends on timing I could not read.
+   - know how much health the big creature had. I only saw "nearly empty" and running totals of about 55.
+   - know when I am blocked by a wall. `raw w 900` just stood still.
+   - see where the stone pillar will end up, so I can aim it at a target in the practice stage.
+   - have `go <place name>` for the camp and the tower.
+
+5. It would be cool if ...
+   - the coloured floor marks (violet then red) were the whole fight language. They worked well for me: I dodged the tail sweeps at frames 4210, 4908 and 5610 by walking through the fan.
+   - fire and wind worked on the small critters so I could use the class outside practice.
+   - there were a few NPCs left to talk to after the plate was handed in.
+
+6. Would I go on? Why, or why not?
+   Yes, but only for the fight and the practice. The telegraphs and the dodge timing were interesting. The long repetition and getting stuck on walls for no reason are what would make me stop.
+
+7. Answers at pauses
+   The game did not ask a question at a pause.

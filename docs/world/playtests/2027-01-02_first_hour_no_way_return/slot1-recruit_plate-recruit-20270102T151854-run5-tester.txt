@@ -1,0 +1,55 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started recruit_plate recruit. I was a Recruit with a guard's spear on green hills at -185,62. Three four-legged red creatures (b66, b67, b68) stood 25-35 m off.
+   frame 190: Walked to b66 and hit it with the spear at 220 (10 damage). It fled and came back, and I landed 10 more at 428 and 768.
+   frame 1041-1164: Stopped chasing. A far camp showed up: veteran hunters, a captain "who teaches", buildings, and orange dots in the sky.
+   frame 2935: Reached the camp by `do goto`. An Elementalist offered "X Hand over", and I took it at 2936 ("You become the Elementalist"). The spear, armour and salves stay behind. Buttons became lmb stone pillar, mmb fire pillar, rmb air ball.
+   frames 3242-4664: Took a long time finding the captain. The bot stopped 2.5 m short each time and the reported distances didn't match. The captain finally offered a practice course at 4664.
+   frames 4665-5007: Stone lesson. Crosshair on a target, lmb. The pillar rose under targets, and I cleared all of them.
+   frames 5008-6354: Fire lesson. mmb threw a fire pillar about 18 m ahead, with a long cooldown. jump+mmb put a carpet of fire at my own feet. I killed c8 at 5093 ("1 in red over it"). The rest burned slowly, and some targets floated above reach.
+   frames 6354-7487: Wind lesson. The rmb ball rolled along the ground and knocked over several targets. jump+rmb lifted me about 6 m (the "updraft").
+   frame 7488: `take previous` returned me to camp.
+   frames 7580-8284: Tried to reach the other hunters to hand over again. `take` always said "nothing to take".
+   frame 9873: `do goto` back to the herd. I hit b66 with a stone pillar (1 damage) and b67 with fire (no damage). They wandered off.
+   frames 14504-16631: Tried to cross the cliff west at -300,-2. I got stuck. Stone pillars as steps plus `climb` got me up 6 m, then a jump+rmb leap took me to y 12.8. Then I was put back at -251,46.
+   frames 19565-24405: Walked east to 93,-18 and hit a steep slope. Repeated stone pillar, then `climb <x> <z>`, took me from y 9.9 to y 19.0. From there I saw the whole camp below.
+   frames 27920-30292: Went to the lake at -240,100 and stepped into shallow water. It is knee-deep; I walked across it. Got stuck on a slope at -260,155.
+   frames 35023-35333: Back at the herd. A stone hit b66 for 1 damage. A wind ball missed b67.
+   frame 35367: Jumped with rmb up to y 6, looked across the valley and saw the orange dots again above the snowy peak.
+   frame 36087: Stopped, at t=36087 (session time 10:01).
+
+2. The moments
+   Arrival: I expected a tutorial fight. I got quiet hills, three red animals standing far off, and a spear. The frame 0 screenshot showed me seen from behind on a green slope.
+   First sight: At 1041 and 1164 a far camp appeared: pale buildings, five veteran hunters each with a different symbol, a captain, and orange dots above a snowy mountain. I walked toward it because it looked like the place where things happen.
+   First fight: b66 at frame 220. I expected it to attack. It took 10 damage and fled, then wandered back. It never hit me, and my bar stayed full for the whole session.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   - frames 3242-4664: I could not find the captain. `go captain` and `go c3` both said unknown target. The marker listed was at -27.5,-8.5 but the captain was somewhere else. The walk bot stops 2.5 m off. Distances shown in obs disagreed with my coordinates. I wandered by `raw w` in different directions, turning round at 4247, until "The teacher offers a practice course" appeared at 4664.
+   - frames 7580-8284: I tried to take a second class from the other hunters and always got "nothing to take here -- `start underfall novice`". That message pointed me at a different scenario, which was confusing.
+   - frames 12000-16500, 22768-24405 and 30292: Cliffs and steep slopes blocked `do goto` with "stuck: no nearer the goal for 25s".
+   - frames 5053-6353: Fire and wind hit at fixed distances, missed floating targets, and had long cooldowns. I waited through many step commands.
+   - frame 35367 to the end: The last stretch was me standing still to run out the clock.
+
+3b. Where I was when I stopped, and why
+   frame 36087: Standing on the hills near the herd at -209,64, looking at the far camp and the orange dots. This was "something else": I had reached the 10:00 mark and a hundred-plus commands. I still wanted to reach the orange dots above the snowy peak, swap to a different class if it was possible, and see whether the herd creatures can be killed. What stopped me was only that I decided to stop. Those dots were behind cliffs I could not climb quickly.
+
+4. I wish I could ...
+   - `go captain` or `go <name>` for the teacher, and have the bot walk right up to it. (I was lost at frames 3242-4664.)
+   - See ids and coordinates for hunters and the captain in `obs`.
+   - Know why `take` fails near the other hunters, and whether the hand-over works more than once. (frames 7580-8284)
+   - Aim stone at creatures with a clear marker. Mine did 1 damage at 35113.
+   - Have `go` climb cliffs on its own. It got stuck at 14504, 22768 and 30292.
+   - Walk up to the orange dots in the sky and find out what they are.
+
+5. It would be cool if ...
+   - The creatures fought back, or had some reason to fight. I never lost health all session.
+   - The updraft (jump then rmb, frames 7419 and 22842) stacked into a real glide or climb.
+   - The camp had a map or arrows for the captain's board.
+
+6. Would I go on?
+   Yes, a bit. The fact that jump+rmb throws me 6 m up, and that stone steps let me climb a cliff, made me want to see what is on top. The lessons taught three buttons with small goals, and I could work out each one. The long walks were empty, and the camp was hard to navigate by text. I would go on mostly to find out what the orange dots were.
+
+7. Answers at pauses
+   The game did not ask any questions at a pause.

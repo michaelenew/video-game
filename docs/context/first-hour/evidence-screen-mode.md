@@ -12,8 +12,23 @@ Run: `play --sight screen`, or `PLAY_SIGHT=screen` in a slot. It sets the pictur
 - The quarry's floor marks (the charge's lane; since the offer a disc or a fan for four more moves, [below](#on-the-fights-leads-offer-merged-as-2db8a19-their-1aecd8e-2027-01-02)): **violet, filling brighter violet, red as it runs** (`game/src/spoor.rs` `Batch::lane`; `game/src/beast.rs` skips kind 65 in the ordinary amber markers). `crates/eye/src/marks.rs` drew it **amber**, so testers' pictures
   and reports up to this date say amber. In this mode the eye draws the game's violet (in every mode now: the option is gone, `eye/src/marks.rs` cites `spoor.rs`) and the words say violet.
 
+## The bars
+**Told to the nearest tenth, no finer** (2027-01-02; five of seven armed walks called the old eight words too coarse). A creature's bar in the default look is 46 px wide and 4 tall on a 760-tall screen, 30 by 2.5 while it is unhurt and calm (`view::bars::SLIM`; a hand-made monster's is 100). A tenth of 46 is 4.6 px, about the bar's own height: a length that can be seen and named. A twentieth is 2.3 px: it moves, but with no scale on the bar it cannot be told from its neighbours. This is reasoned from the pixels, not measured on people. Your own bar is 340 px less its heart (`game/src/vitals.rs`), so a tenth is over 30 px and a person could read it finer; it is kept to the same words.
+
+| Left | Said | Left | Said |
+| --- | --- | --- | --- |
+| all | full | 45 to 55 % | about half |
+| over 95 % | nearly full | 35 to 45 % | about four tenths |
+| 85 to 95 % | about nine tenths | 25 to 35 % | about three tenths |
+| 75 to 85 % | about eight tenths | 15 to 25 % | about a fifth |
+| 65 to 75 % | about seven tenths | 5 to 15 % | about a tenth |
+| 55 to 65 % | about six tenths | under 5 % | nearly empty |
+
+**The pale slice** (`view::bars::Fill::ghost`, kept by the game's own `Memory` for both bars): *a pale slice of about a fifth just lost*, when it is at least a twentieth of the bar. It lasts about 20 frames, so it is said with the blow and in an `obs` made at once. Any smaller blow still gets three pixels in the game (`GHOST_LEAST`); that says only that it landed, which the event says.
+
 ## In a fight
-For ten seconds after the last of: a creature on the screen within 40 m (`view::bars::RANGE`) wearing the game's fighting bar (`Creature::hunting` or `fighting`), or a blow landing either way. Over at once if that creature falls or you do.
+**The rule (2027-01-02, second version):** a fight is on while some creature is alive within 40 m (`view::bars::RANGE`) and, in the last ten seconds, either a blow passed between you and it, or it was on your screen wearing the game's fighting bar (`Creature::hunting` or `fighting`) and it wears it still. So it ends at once when the last of them falls, is left 40 m behind or gives you up, and when you fall; a harmless grazer you strike holds it for ten seconds, or until it falls.
+**What the first version did wrong:** a blow was kept with no name. If the creature struck was not after you (a grazer, or the quarry walking off), its death ended nothing and every walk was refused for ten more seconds. Eight of the nine refusals in the seven armed walks were that, all straight after a kill; the ninth was 30 frames after shooting a live grazer, and still is refused. A fire pillar or a stone was never the cause: it only happened to be in the same replies. One report's "`go` refused at 8998-9201" is not in its log: that `go` arrived.
 Then every bot is refused (`error screen_only: ...`): `do`, `fight`, `go`, `climb`, `hop`, `get away`, `watch`. A walk under way when one begins stops and says so.
 Refused at any time: `fight`, `do attack|auto|dodge|circle|retreat`, `get away`, `fork`, `knob`.
 
@@ -108,7 +123,7 @@ Reviewed by a second worker on `735b275`: accepted with fixes, no blockers. Veri
 1. **Evading on foot is logged only where the floor is marked**: the Charge, Stomp, RearSlam, BackKick and TailSweep (the last four since the offer). `step 60 wake; raw s 30` logs nothing against a Bite or a SpikeSpray, and `raw crouch 30` is never logged. Find such chains by searching the run log for `wake;`.
 2. **The reply hold still costs:** buttons stay blocked until 15 frames after the sag shows. Bite and BackKick: a first press at f50, recovery ends f64, so 14 of 34 frames are left; Stomp 44 of 64. Taps landed inside every opening tried for champion, reaver and dualmage, but on Bite and BackKick only 1 to 6 frames before recovery ends. **A missed punish on Bite or BackKick is not evidence that the opening reads badly.** Elementalist and bloodmage punish timing is unchecked.
 3. Possible over-flagging when a combo is already running as a sag appears (not reproduced); with two creatures winding up the later one is taken as the answered one.
-4. Other creatures still say "winding up" and "striking"; `look at b65` still gives exact aim; a creature that has given up the chase can still count as a fight because its bar stays up; `t=` is still a frame number; obs distances stay in metres; clean sentences are easier to tell apart than silhouettes, so this tests the warning's idea, not the picture.
+4. Other creatures still say "winding up" and "striking"; `look at b65` still gives exact aim; `t=` is still a frame number; obs distances stay in metres; clean sentences are easier to tell apart than silhouettes, so this tests the warning's idea, not the picture.
 5. How to run: `python3 rig/walks.py ready --screen <scenario> [class class class]` writes a marker file beside each slot pin (`<N>.screen` in the rig slot-start folder); `rig/play-mcp.py` then starts the game with `--sight screen` at the next `start`.
 
 ## Review of de0beab (2027-01-02): what it found and what is true now
@@ -141,3 +156,5 @@ Checked in code and with the sim's own joints, all eight moves. **Built, not yet
 - **The step back:** *it walks away from you, head up* is told only while the animal rests from a move, within `FirstBreathOut` (4 m) of you, and never after a Charge or a Shake. It comes when the gap really opens: 1 frame after the recovery for most TailSweeps, 1 to 65 after a Stomp, because it turns first. After a Charge it can still walk off for its own reasons: then only `obs` says *walking away from you*.
 - **No glance, spark or turned blow.** A blow outside a recovery takes 85%, one inside 150%; only the number over it and the bar tell.
 - **Still not read:** whether the discs, the crouch or the chest show on the baked skin from the fighter's camera; the grass over a disc; the hit recoil.
+
+**The mending bar (2027-01-02, the Fights lead, claude/first-hour-fights 4c9687e):** the game draws the part of the first hunt's animal's bar it has got back while it mended (3 health a second) in green, from where the mend began to where health stands; it stays until the animal is hit again or made whole, and breathes only while health is rising. Screen-only mode tells it, for that animal, in the bar's words: "a green part on its bar from about N tenths to about M tenths: what it has got back while it mended; it breathes while it is still mending and stays until it is hit again" (or "it is still, and stays ..."). No word is added in the game; these are the tester's (`screen_mend`, `play/src/screen.rs`; test in `screen_sight.rs`). The bar is shown within 40 m, as in the game. Not yet merged with the fights branch's own drawing: the words follow its rule as the Fights lead described it, not its code.

@@ -1141,6 +1141,8 @@ fn list_wake_and_do_speak_the_modes_own_words() {
 const COURSE_RUN: &[&str] = &[
     "help",
     "start harrowgate champion",
+    // The opening look is along the lit way now, as the game's is.
+    "look round",
     "go Training teacher",
     "kit",
     "go -27.5 -8.5 30s",
@@ -1568,4 +1570,194 @@ fn without_the_mode_a_crossing_fight_is_told_as_it_was() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// When a fight is over (the armed Recruit walks, 2027-01-02: `go` was refused for
+// ten seconds after killing anything that was not after the tester -- a grazer, a
+// quarry walking off -- because a blow on it was kept with nobody's name, so its
+// fall ended nothing)
+// ---------------------------------------------------------------------------
+
+/// The quarry two metres in front, with this much health left and not after you.
+fn dazed(class: &str, health: i16) -> Session {
+    let mut s = staged(true, class, MoveKind::Charge, (2, 0));
+    calm(&mut s);
+    let i = slot(&s);
+    s.world_mut().bred.live[i].health = health;
+    s
+}
+
+/// It has given you up, and only stands there.
+fn calm(s: &mut Session) {
+    let i = slot(s);
+    let q = &mut s.world_mut().bred.live[i];
+    (q.act, q.act_a, q.stun) = (0, 0, 200);
+    q.brain.pursuit = sim::pursuit::Pursuit::NONE;
+}
+
+/// Strike until the quarry is down: a blow it lives through, then the last one.
+fn fell_it(s: &mut Session, blows: &str) {
+    let mut lived = false;
+    for _ in 0..30 {
+        calm(s);
+        let r = s.run(&format!("look at b65; {blows}"));
+        lived |= r.contains("ev dealt you hit b65");
+        if r.contains("ev kill you killed b65") {
+            assert!(lived, "it fell to the first blow");
+            return;
+        }
+    }
+    panic!("the quarry would not fall");
+}
+
+fn may_walk(s: &mut Session) {
+    let r = s.run("do goto -62 24 1s");
+    assert!(!s.in_fight() && !r.contains("screen_only"), "{r}");
+}
+
+#[test]
+fn a_fight_is_over_when_what_you_fought_falls() {
+    let mut s = dazed("champion", 120);
+    fell_it(&mut s, "raw lmb 20");
+    may_walk(&mut s);
+}
+
+#[test]
+fn a_fire_pillar_left_burning_is_no_fight() {
+    let mut s = dazed("elementalist", 60);
+    s.run("look at b65; step 15; raw mmb 10");
+    fell_it(&mut s, "step 3");
+    let r = s.run("obs");
+    assert!(r.contains("fire pillar still out"), "{r}");
+    may_walk(&mut s);
+}
+
+#[test]
+fn a_fight_is_over_when_it_is_left_forty_metres_behind() {
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    s.run("step 20 wake");
+    assert!(s.in_fight());
+    // Turned away from it, it is still after you.
+    s.run("look 0 0; raw w 20");
+    assert!(s.in_fight(), "it is behind you, not gone");
+    let far = s.world().harrow_witness();
+    s.world_mut().players[0].pos = far;
+    s.run("step 1");
+    may_walk(&mut s);
+}
+
+#[test]
+fn a_fight_goes_on_while_blows_pass_and_ends_ten_seconds_after() {
+    let mut s = dazed("champion", 400);
+    for _ in 0..12 {
+        if s.run("look at b65; raw lmb 30").contains("ev dealt") {
+            break;
+        }
+    }
+    // The blow alone holds the fight.
+    for left in [true, false] {
+        for _ in 0..if left { 20 } else { 50 } {
+            calm(&mut s);
+            s.run("step 10");
+        }
+        calm(&mut s);
+        s.run("step 1");
+        assert_eq!(s.in_fight(), left);
+    }
+    may_walk(&mut s);
+}
+
+#[test]
+fn a_bar_is_told_to_the_tenth_and_a_big_blow_leaves_its_slice() {
+    let mut s = staged(true, "champion", MoveKind::Charge, (30, 0));
+    let i = slot(&s);
+    let full = world::health_of(FIRST_HUNT);
+    let mut said = Vec::new();
+    // Not one blow apart: a new creature's bar each time, as a strike leaves no slice.
+    for tenth in (0..=10).rev() {
+        s.world_mut().bred.live[i].health = (full * tenth / 10).max(1) as i16;
+        s.run("step 60");
+        let r = s.run("look at b65; step 12; obs");
+        let Some(line) = r.lines().rev().find(|l| l.contains("b65 ")) else {
+            continue;
+        };
+        let bar = line.split("its bar ").nth(1).expect(line);
+        said.push(bar.split(',').next().unwrap().to_string());
+    }
+    for word in [
+        "full",
+        "about nine tenths",
+        "about eight tenths",
+        "about seven tenths",
+        "about six tenths",
+        "about half",
+        "about four tenths",
+        "about three tenths",
+        "about a fifth",
+        "about a tenth",
+        "nearly empty",
+    ] {
+        assert!(said.iter().any(|b| b == word), "{word}: {said:?}");
+    }
+
+    // A charge taken: a third of the bar, with the slice it took.
+    let mut s = staged(true, "champion", MoveKind::Charge, (6, 0));
+    let r = s.run("step 130");
+    let hit = r.lines().find(|l| l.contains("you are struck")).expect(&r);
+    assert!(
+        hit.contains("your bar drops, about ") && hit.contains(", a pale slice of about "),
+        "{hit}"
+    );
+}
+
+#[test]
+fn a_refused_take_names_no_scenario_of_the_tool_to_a_screen_only_tester() {
+    // After the class, `take` again at a hunter: "nothing to take here", which used
+    // to end "-- `start underfall novice`", a scenario of this tool.
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start recruit_hunter champion");
+    s.run("take");
+    let said = s.run("take");
+    assert!(said.contains("error "), "{said}");
+    assert!(!said.contains("`start "), "{said}");
+    let mut t = Session::new();
+    t.run("start recruit_hunter champion");
+    t.run("take");
+    let said = t.run("take");
+    assert!(said.contains("`start "), "{said}");
+}
+
+#[test]
+fn a_mending_animals_green_part_is_told_from_where_it_began_and_goes_when_it_is_hit() {
+    use sim::breed::homes::FIRST_HUNT;
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start recruit_hunt recruit");
+    // At the saddle the herd is awake and the fighter is beyond its ranges.
+    s.world_mut().players[0].pos = s.world().harrow_saddle();
+    s.run("look 180 0");
+    s.run("step 30");
+    // The animal hurt, nobody near it: it mends three a second.
+    let slot = s.world().bred.slot_of(FIRST_HUNT).expect("the quarry");
+    s.world_mut().bred.live[slot].health = 200;
+    s.run("step 240");
+    let now = i32::from(s.world().bred.live[slot].health);
+    assert!(now > 200, "it mended: {now}");
+    // Back within forty metres, looking at it: the bar is shown, with the green part.
+    let at = sim::breed::world::stands(&s.world().bred.live[slot]);
+    let mut near = at;
+    near.x = near.x.add(Fx::from_int(32));
+    s.world_mut().players[0].pos = near;
+    s.run("look 180 0");
+    s.run("step 20");
+    let text = s.run("obs");
+    assert!(text.contains("a green part on its bar from"), "{text}");
+    assert!(text.contains("stays until it is hit again"), "{text}");
+    // Hit again: the green is gone.
+    s.world_mut().bred.live[slot].health -= 40;
+    s.run("step 2");
+    let text = s.run("obs");
+    assert!(!text.contains("a green part on its bar"), "{text}");
 }

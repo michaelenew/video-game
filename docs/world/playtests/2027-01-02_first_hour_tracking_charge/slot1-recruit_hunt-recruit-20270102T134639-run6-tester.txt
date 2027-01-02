@@ -1,0 +1,64 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Started `recruit_hunt recruit`. I was on a road with a guard's spear and a line of lantern stakes, with a banner on the crest ahead.
+   frame 1504-1788: Walked west up the road. Footfalls sounded "at you". A big four-legged creature (b65) appeared 62 m away.
+   frame 2067-2363: Walked toward the herd. Three small creatures (b66, b67, b68) appeared. The game then refused `go` with "a fight: from here it is your own presses".
+   frame 2454-2564: b65 showed a violet lane on the floor, then a red lane, and charged. Dodging sideways worked. After the charge its head hung and its frill went down.
+   frame 2659: First spear hit on b65 (15 damage, bar "nearly full").
+   frame 2684-3145: Learned its moves. Crouched with plates rattling: armoured, my hit did 8. Violet disc: forefoot stomp. Violet fan behind it: tail sweep. Landed several hits on the winded head-hanging moments.
+   frame 3209-3481: Ran away from the fight and got clear.
+   frame 3735-5316: Lost for a while. `go captain` failed with "no_target". I walked to coordinates instead.
+   frame 5346-6084: Reached the camp and the captain "who teaches". `talk`, `use` and `take` did nothing.
+   frame 7295-7661: Walked back. The pack appeared again.
+   frame 7924-8560: Chased b67 for many rounds. It is a skirmisher that keeps about 4-8 m away and only gets caught when it stops. Landed 10-damage hits, four to five of them, taking its bar to about a tenth.
+   frame 9142-9853: Dodged the big one's charge three more times.
+   frame 10607-12043: Ran clear, walked to the camp, and the obs started listing camp names and coordinates: Champion, Dual mage, Shadow Reaver, Elementalist, Blood mage.
+   frame 12175-12238: Walked up to the Champion. One swing at it did nothing. Nothing in the camp reacted to me.
+   frame 12268: Jumped and rose 4.0 m, which showed the whole camp from above.
+   frame 12775: Reached the big brown wall at the cliff foot. `climb` said it was 27 m up.
+   frame 16420-20464: Long walk west to a steep hill. Running and jumping up it barely gained height.
+   frame 23620-25120: Walked east to (97,40), found a wall, and turned back.
+   frame 26647-27433: Returned to the banner crest. The pack came. A "gold diamond floating over the big animal of the herd" appeared.
+   frame 28226-29327: Ran west and south-west, hit a sheer wall at (-284,-13), and tried a `hop` (rose 4.0 m, no progress).
+   frame 31281-32181: Waded and swam across a lake to (-232,144). I saw orange dots flying near a mountain.
+   frame 32924-33816: Swam back and fought the leader again. It charged and I dodged. I landed hits of 15, 8 and 15, but its bar stayed about "nine tenths".
+   frame 34696-37296: Three long walks along the walls and shore to finish the time. I stopped at frame 37296 (session 10:01).
+
+2. The moments
+   Arrival: (frame 1204) I expected a hunting camp and got an empty road with lanterns and a banner. I could see the banner but not the camp.
+   First sight: (frame 1788) I expected a monster. What appeared was "a four-legged creature, about 5 m d62", walking toward me.
+   First fight: (frame 2454-2659) I expected to run in and hit it. A violet lane appeared, I dodged the charge at frame 2564, and landed my first hit at frame 2659 (15 damage, barely dented). It took me about 200 frames to work out the windows.
+   First death: did not die. My bar stayed full the whole session; the game never showed me being hit.
+
+3. Where I was lost, bored or stuck
+   - frame 3735-5316: I could not walk to the captain because `go captain` said no_target. The veterans are only named with coordinates after I'm close (frame 12043). I guessed coordinates from bearings.
+   - frame 7924-8560 and 8773-9118: Chasing b67. It kept its distance. My spear needs a 0.5 s swing and reach 3.4 m, and it slid out of reach each time.
+   - frame 9000-9800 and 33300-33800: The big leader's bar never went below about eight tenths. I got one hit per cycle and it seemed to recover, so I could not tell whether it can be killed.
+   - frame 12775: The cliff was too high. frame 16540-16840: climbing a steep slope by holding jump gave about 2 m in 300 frames. frame 29327: `hop` gave nothing against a sheer wall.
+   - frame 12238: Swung at the Champion and nothing happened. The camp people seem to be scenery.
+   - `go` kept refusing with "screen_only" or "a fight" whenever a foe was within range or seen, so I used `raw w` a lot.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37296: walking on the ground near (70,63) by the east lake shore. I had passed 36000 frames and the 10:00 session clock, and I had tried new things (jump, swim, hop, climb, exploring). Category: nothing left I wanted to do that the game would let me do.
+   Still wanted: kill the leader b65, find out what the orange flying dots are, and find out what the captain teaches. Nothing in the game stopped me, except that I could not find how to talk to the captain.
+
+4. I wish I could ...
+   - Walk to a named NPC such as the captain with `go`. I was trying to reach him at frame 3735.
+   - See enemy health numbers or be told "armoured" when I hit the crouched leader (8 damage instead of 15, frame 3209). I was trying to work out why my damage kept changing.
+   - Aim in one step. I had to send `look at <id>` and then the swing, and the target moved in between. I was trying to hit b67 at frames 8100-9100.
+   - Swing while walking, or lunge.
+   - Talk to the camp veterans or use a training post. I was trying to learn something from them at frame 12238.
+   - Have a way to tell whether a creature can actually be killed. I was trying to finish b65 at frames 9000-10300.
+
+5. It would be cool if ...
+   - The captain gave a lesson, or the training post let you practise the charge and stomp dodges. I would have wanted that before the first charge at frame 2454.
+   - The gold diamond above the herd leader (frame 27048) were visible from the start.
+   - The orange flying dots near the mountain (frame 32405) were a creature I could follow to.
+   - The violet-then-red lane telegraph was the tutorial, and I only found it by being charged.
+
+6. Would I go on?
+   Yes, a little. The lane telegraph is clear and dodging it works, and I liked walking the big world and swimming the lake. But the fight does not pay off: the leader barely loses health and the small ones run from me. I would want the killing blow to be reachable before I spent another 10 minutes.
+
+7. Answers at pauses
+   The game never asked a question at a pause, so I have nothing to answer.

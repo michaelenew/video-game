@@ -1,0 +1,58 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`. `start underfall recruit` was refused, because this slot only allows `start recruit_arrival recruit`. I started that. I arrived at 86,-17 on an east rise holding a guard's spear. It showed no armour and 0 salves. The screen showed a huge grey cliff on the right, and 5 hunters plus "the captain, who teaches" far ahead (114 m).
+   frame 0: `go captain` failed with no_target. `go -28 -17` stopped because a 9 m face lay across the way.
+   frame 22: `look round` reported "no ground in view" in every direction. Then I walked with `raw w` (frames 142 to 742), where I found my way blocked by a low brown wall.
+   frame 1642 to 1682: I was stuck at the wall. `raw w+jump` carried me over it.
+   frame 2377: `do goto -37 -7` worked and I arrived at the camp. `obs` then named the camp's Champion, Elementalist, Blood mage and Dual mage, with a Shadow Reaver at frame 2542. The captain was 3 m away.
+   frame 2542 to 2747: I walked among the hunters and pressed lmb twice, and got "a whoosh". Nothing responded.
+   frame 3347: I walked north to shallow water. `look round` showed cliffs of 190 m and more.
+   frame 3685 to 6385: I went back, then east and up. I hit a blue-grey slope at 111,35.
+   frame 8209 and 8568: `climb 131 35` worked in steps. It stopped at y12.7 because the next step was too high.
+   frame 9468: I ended up facing a sheer wall at 106,-55. I turned round.
+   frame 9548 and 9608: I tried dodge (it made me roll) and crouch.
+   frame 11454: `do goto -37 -7` took me back to camp.
+   frame 11484 to 11587: I tried `take`, `gear`, and lmb toward the captain. Nothing happened and the captain did not react.
+   frame 13387 to 13486: I walked south to a grey wall. `climb -45 -36` reported "on top" at 0.0 m.
+   frame 15886 to 16510: I went west and ended up under a roof 13 m up, beside a brown wall. Then I came out by the camp ruins at -73,-26.
+   frame 18910: I went north to a steep slope.
+   frame 21910 to 24910: I was pinned against a tree trunk for about 50 s of game time. I had kept holding forward without checking.
+   frame 27310 and 30310: I went east along the ridge and swam across deep water twice.
+   frame 30601: `climb 62 125` stopped at y6.6 because it had reached the height I asked for.
+   frame 33601 to 35901: I was "hanging-by-the-hands" at 80,96 on an edge. Holding w+jump did not pull me up. `raw w 200` put me on the ground for a moment, but I then re-grabbed the edge at frame 35901.
+
+2. The moments
+   Arrival: I expected a scene or a prompt. I got stillness. The first thing I saw was a steep blue-green slope with a path, at frame 0. At frame 22 I saw my own blue figure from behind.
+   First sight: at frame 0, a 39 m grey cliff and, far off, "the captain, who teaches" and the hunters. At frame 2377 the camp was close enough to list by class.
+   First fight: none. I never met an enemy. My lmb only made a whoosh at frames 2572, 2747 and 11587.
+   First death: did not die. My bar stayed full throughout.
+
+3. Where I was lost, bored or stuck
+   frame 0: `go captain` failed with no_target. Creature ids never appeared in `obs`, so `go` and `approach` had nothing to target. I used `do goto` with coordinates instead.
+   frame 1642: I was blocked by a low wall. Jump cleared it.
+   frame 2572 to 11587: I got no reaction when I attacked or stood near the captain or the camp members. I could not find out how to talk to, learn from, or join them, and the help text never mentions talking.
+   frame 9468, 13387, 15886, 21910: I kept running into walls, trunks and roofs, and several of those runs used up 25 to 50 s of game time.
+   frame 33601 to 35901: I could not climb out of the hang. It cost about 2000 frames.
+   I saw no loot, salves, wreck or enemies anywhere I went, despite the help text saying such things can exist.
+
+3b. Where I was when I stopped, and why
+   frame 35901 (session 9:58): hanging by the hands on a ledge at 80,96. The reason was something else: I had reached about 10 minutes of game time, and there was nothing I could find to interact with. I did only about 60 commands, not the 100 asked for, because nearly every command spent 20 to 50 s of game time.
+   What I still wanted to do: find a creature to fight, find what the captain teaches, and reach the top of the big cliff. What stopped me was that I found no way to interact with the captain, and no way out of the hang.
+
+4. I wish I could ...
+   - talk to or interact with the captain. I was standing 3 m away and pressed things, and nothing happened.
+   - have `obs` show ids for the captain and hunters, so `go` and `look at` work.
+   - have `raw w` stop when I hit a wall or tree, without needing `wake`. I lost tens of seconds walking into obstacles.
+   - know how to pull up from a hang, and be told why jump did not work.
+
+5. It would be cool if ...
+   - the captain said something or gave a first task when I got close.
+   - there were a visible trail, marker or bearing to the destination from the arrival point.
+   - training posts could be hit and showed damage numbers.
+
+6. Would I go on?
+   Only a little. The walking and the descriptions of terrain are interesting, and the climb and swim tools worked. But in about 10 minutes I found nothing to do: no foes, no loot, no response from the captain. I would go on if I were shown what the arrival is meant to teach.
+
+7. Answers at pauses
+   The game asked no questions at any pause.

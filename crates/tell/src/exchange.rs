@@ -70,6 +70,13 @@ pub const INFERRED: [&str; 12] = [
 /// What a creature's record does not hold, said once a summary.
 const ITS_FALL: &str = "not exposed (its record holds a flinch and no fall)";
 
+/// How far the fighter walks from where it was warned before it has "moved", metres.
+const MOVED: f32 = 0.6;
+
+/// How fast the first quarry's Charge carries its body along the lane, metres
+/// a second (the Fights lead's replay of walk Q, 2027-01-02: about 14).
+const CHARGE_SPEED: f32 = 14.0;
+
 fn m(x: Fx) -> f32 {
     x.to_f32_for_render()
 }
@@ -123,6 +130,25 @@ pub struct Exchange {
     pub dodges: u32,
     /// The last of them, in frames after the warning was first seen.
     pub dodge_at: Option<i32>,
+    /// The fighter's place when it was warned (flat), and the frame after
+    /// that it first stood `MOVED` m from it. For a tracking Charge: did it
+    /// move while the lane was still following, or after it froze?
+    pub pos0: Option<V3>,
+    pub moved_at: Option<i32>,
+    /// Where the fighter and the creature's middle were on the frame the lane
+    /// froze, and how far across that line the fighter stood at the strike (m).
+    pub freeze: Option<(V3, V3)>,
+    pub across: Option<f32>,
+    /// A travelling Charge's body takes time to reach a fighter out along its
+    /// lane (`CHARGE_SPEED`), so where the fighter stands is asked again when
+    /// it arrives (the floor mark's own test stays the strike's first frame): the frame, whether it has been asked, where the
+    /// body set off from, and whether the fighter had run beyond its run.
+    pub arrive_at: Option<u32>,
+    pub arrived: bool,
+    pub set_off: Option<V3>,
+    pub outran: bool,
+    /// At the arrival frame the fighter was beyond the whole run of the lane.
+    pub beyond: bool,
     pub guarded: bool,
     /// The hit-stun or stagger the fighter was put in, frames.
     pub stun: Option<(&'static str, u16)>,
@@ -154,6 +180,13 @@ impl Exchange {
     }
 
     /// Was the recovery an opening the fighter's blow used?
+    /// The frames of this move's warning through which its lane follows the
+    /// fighter, for the first quarry's Charge (`FirstChargeTrack`), else none.
+    pub fn tracks(&self) -> Option<i32> {
+        (self.kind == sim::breed::homes::FIRST_HUNT && self.mv == "charge")
+            .then(|| (self.startup * sim::tuning::first_charge_track().raw()) >> 16)
+    }
+
     pub fn opening_used(&self) -> bool {
         self.blows[2].0 > 0
     }
@@ -172,7 +205,12 @@ impl Exchange {
     pub fn line(&self) -> String {
         let mut s = String::new();
         let t = self.warn_frame as f32 / 60.0;
-        write!(s, "{t:6.1}s  {} {}: ", self.name, self.mv).unwrap();
+        write!(
+            s,
+            "{t:6.1}s (frame {})  {} {}: ",
+            self.warn_frame, self.name, self.mv
+        )
+        .unwrap();
         // 1. the warning.
         let look = if self.bearing.abs() < 3.0 {
             "dead ahead".to_string()
@@ -225,6 +263,45 @@ impl Exchange {
             )
             .unwrap(),
             None => s.push_str("; MOVE it never struck (ended in its windup)"),
+        }
+        // 2b. a Charge whose lane follows the fighter for part of its warning.
+        if let Some(t) = self.tracks() {
+            write!(
+                s,
+                "; LANE follows you for the first {t} f of {} then freezes; ",
+                self.startup
+            )
+            .unwrap();
+            if let Some(x) = self.across {
+                write!(s, "when its body arrived you stood {x:.1} m across its line from where you were when it froze; ").unwrap();
+            }
+            match (self.moved_at, self.dodge_at) {
+                (None, None) => s.push_str("you did not move or dodge in the warning"),
+                (moved, dodge) => {
+                    let when = |f: i32| {
+                        format!(
+                            "f{f} ({})",
+                            if f < t {
+                                "BEFORE the freeze"
+                            } else {
+                                "AFTER the freeze"
+                            }
+                        )
+                    };
+                    if let Some(f) = moved {
+                        write!(s, "you first moved {MOVED} m at {}", when(f)).unwrap();
+                    }
+                    if let Some(f) = dodge {
+                        write!(
+                            s,
+                            "{}dodge pressed at {}",
+                            if moved.is_some() { ", " } else { "" },
+                            when(f)
+                        )
+                        .unwrap();
+                    }
+                }
+            }
         }
         // 3. the recovery.
         if self.died && self.open_seen == 0 {
@@ -292,6 +369,12 @@ impl Exchange {
             "blow avoided by your guard".to_string()
         } else {
             match (self.gap, self.on_mark) {
+                _ if self.beyond => {
+                    "blow avoided, you were beyond its run when its body arrived".to_string()
+                }
+                _ if self.outran => {
+                    "blow avoided, you outran it (beyond its run when its body arrived)".to_string()
+                }
                 (_, Some(false)) => "blow avoided, you were off its mark".to_string(),
                 _ => "blow avoided".to_string(),
             }
@@ -647,6 +730,18 @@ impl Reader {
                         }
                         if lost > 0 || back > 0 {
                             o.ex.landed = true;
+                            // Where the fighter stood as the blow landed (before it threw
+                            // them), across the frozen lane's line: not where they ended.
+                            if !o.ex.arrived
+                                && let Some((at, from)) = o.ex.freeze
+                            {
+                                o.ex.arrived = true;
+                                let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
+                                let (px, pz) =
+                                    (m(me_b.pos.x) - m(from.x), m(me_b.pos.z) - m(from.z));
+                                let long = (dx * dx + dz * dz).sqrt().max(0.01);
+                                o.ex.across = Some(((dx * pz - dz * px) / long).abs());
+                            }
                         }
                         if felled {
                             o.ex.felled = true;
@@ -674,12 +769,33 @@ impl Reader {
                     Action::Stagger { left } if lost > 0 => o.ex.stun = Some(("stagger", left)),
                     _ => {}
                 }
+                if o.ex.freeze.is_none() && moving && o.ex.tracks().is_some_and(|t| a >= t) {
+                    o.ex.freeze = Some((me_a.pos, world::stands(&l)));
+                }
+                if o.ex.moved_at.is_none()
+                    && before_end
+                    && o.ex.pos0.is_some_and(|p| flat(p, me_a.pos) >= MOVED)
+                {
+                    o.ex.moved_at = Some((after.frame - o.ex.warn_frame) as i32);
+                }
                 o.peak = o.peak.max(a);
                 if moving && a >= o.ex.startup && o.ex.gap.is_none() {
                     o.ex.gap = Some(flat(
                         world::stands(&l),
                         if felled { me_b.pos } else { me_a.pos },
                     ));
+                    if o.lane && o.ex.tracks().is_some() {
+                        let g = o.ex.gap.unwrap_or(0.0);
+                        o.ex.arrive_at = Some(after.frame + (g / CHARGE_SPEED * 60.0) as u32);
+                        o.ex.set_off = Some(world::stands(&l));
+                    }
+                    if let Some((at, from)) = o.ex.freeze {
+                        // The lane ran from the creature to where you stood when it froze.
+                        let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
+                        let (px, pz) = (m(me_a.pos.x) - m(from.x), m(me_a.pos.z) - m(from.z));
+                        let long = (dx * dx + dz * dz).sqrt().max(0.01);
+                        o.ex.across = Some(((dx * pz - dz * px) / long).abs());
+                    }
                     if o.lane {
                         let ground = after.terrain();
                         let cue =
@@ -687,6 +803,24 @@ impl Reader {
                         if let Some(c) = cue {
                             o.ex.on_mark = Some(floor(&c, me_a.pos).1);
                         }
+                    }
+                }
+                if let (Some(f), false) = (o.ex.arrive_at, o.ex.arrived)
+                    && after.frame >= f
+                {
+                    o.ex.arrived = true;
+                    if let Some(p) = o.ex.set_off {
+                        let far = flat(p, me_a.pos) > o.ex.reach;
+                        // Within its run when the strike began and past it when
+                        // the body came: a runner.
+                        o.ex.outran = far && o.ex.gap.is_some_and(|g| g <= o.ex.reach);
+                        o.ex.beyond = far && !o.ex.outran;
+                    }
+                    if let Some((at, from)) = o.ex.freeze {
+                        let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
+                        let (px, pz) = (m(me_a.pos.x) - m(from.x), m(me_a.pos.z) - m(from.z));
+                        let long = (dx * dx + dz * dz).sqrt().max(0.01);
+                        o.ex.across = Some(((dx * pz - dz * px) / long).abs());
                     }
                 }
                 if moving && a >= struck_end {
@@ -757,6 +891,7 @@ impl Reader {
                     on_screen: on_screen(after, inputs[0], point),
                     mark,
                     on_mark,
+                    pos0: Some(me_a.pos),
                     hp_before: me_b.health,
                     hp_after: me_a.health,
                     hp_full: me_a.full_health(),
@@ -1064,5 +1199,27 @@ mod tests {
             e.line().contains("off its mark")
                 && e.line().contains("avoided, you were off its mark")
         );
+    }
+
+    #[test]
+    fn a_tracking_charge_says_whether_the_fighter_moved_before_the_lane_froze() {
+        let mut e = charge();
+        e.startup = 66;
+        e.dodge_at = None;
+        e.moved_at = None;
+        assert!(e.line().contains("did not move or dodge"), "{}", e.line());
+        e.moved_at = Some(10);
+        e.dodge_at = Some(50);
+        let line = e.line();
+        let t = e.tracks().unwrap();
+        assert!(t > 0 && t < 66, "{t}");
+        assert!(line.contains("at f10 (BEFORE the freeze)"), "{line}");
+        assert!(
+            line.contains("dodge pressed at f50 (AFTER the freeze)"),
+            "{line}"
+        );
+        // Another move, or another animal's, is not told a lane.
+        e.mv = "stomp".into();
+        assert!(!e.line().contains("LANE"), "{}", e.line());
     }
 }

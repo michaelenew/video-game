@@ -558,10 +558,7 @@ fn titled(name: &str) -> String {
 
 /// The roadside hunter's and the captain's line, mirrored from `game/src/camp/guidance.rs:102`.
 #[derive(Default)]
-struct Road {
-    last: Option<FirstHunt>,
-    since: Option<u32>,
-}
+struct Road;
 
 impl Road {
     fn field(w: &World) -> bool {
@@ -585,30 +582,12 @@ impl Road {
                 <= sim::tuning::first_hunt_leash()
     }
 
-    fn hear(&mut self, w: &World) -> Option<(&'static str, &'static str)> {
-        let phase = w.bred.first_hunt;
-        let previous = self.last.replace(phase);
-        if !Self::field(w)
-            || Self::fighting(w)
-            || w.harrow_witness().sub(w.players[0].pos).flat_len() > sim::Fx::from_int(4)
-        {
-            self.since = None;
-            return None;
-        }
-        if previous != Some(phase) {
-            self.since = None;
-        }
-        let says = match phase {
-            FirstHunt::HarrowLaid => {
-                if self.since.is_none() && w.players[0].vel.flat_len() > sim::Fx::from_int(1) {
-                    return None;
-                }
-                self.since.get_or_insert(w.frame);
-                "Over the rise, grazing by the stream. Bring me a plate from the big one."
-            }
-            _ => return None,
-        };
-        (w.frame.checked_sub(self.since?)? < 5 * 60).then_some((w.players[0].class.name(), says))
+    /// The roadside hunter's line ("Over the rise, grazing by the stream...")
+    /// is gone: step A removed that hunter and the game says nothing on the
+    /// road (the lit way is the guide, `World::harrow_hunt_way`). Kept as a
+    /// seam for the speech code below; it tells nothing.
+    fn hear(&mut self, _w: &World) -> Option<(&'static str, &'static str)> {
+        None
     }
 }
 
@@ -617,7 +596,7 @@ fn yard_prompt(w: &World) -> Option<&'static str> {
     if !Road::field(w) {
         return None;
     }
-    if sim::targets::near_teacher(w, 0) {
+    if sim::targets::near_teacher(w, 0) && sim::targets::has_lesson(w, 0) {
         return Some("X  Train with the captain");
     }
     if !w.near_proof(0) {
@@ -861,7 +840,7 @@ impl Screen {
         };
         Screen {
             camp: start.map(wreck::Camp::wake),
-            road: Road::default(),
+            road: Road,
             hints: HintBar::default(),
             dodge: view::hud::DodgeLesson::default(),
             hits: Hits::default(),

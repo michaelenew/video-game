@@ -33,7 +33,7 @@ Read only as deep as the work in hand needs.
 something, find it here. If it is built, point at it. If it is not here and you find it exists,
 add the line.
 
-**[Components](intent/components.md) (the owner, 2027-01-02):** every meaningful piece is listed on its own with its state, what it depends on and what uses it, from the day it is made; a paused scene never hides a working system.
+**[Components](components/README.md) (the owner, [2027-01-02](intent/components.md)):** look it up first (`python3 scripts/components.py find <word>`). every meaningful piece is listed on its own with its state, what it depends on and what uses it, from the day it is made; a paused scene never hides a working system.
 
 [Scope every note](MAINTAINING.md#scope-every-note). Keep roles independent of current work,
 and project work independent of whoever or whatever happens to execute it.

@@ -1,0 +1,71 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`, then `start recruit_camp recruit`. I was a Recruit holding a guard's spear, standing at -62,24. Only the scenery was listed.
+   frame 22-1106: `look round`, then walked toward a wagon and wreck. `take` said nothing was in reach. Footfalls were heard "at you" almost all session, but nothing ever showed up. I wandered away from the camp by mistake.
+   frame 682: Turned round and saw six figures listed 36-57 m away, including "the captain, who teaches". I did not know how to walk to them. `go captain` failed with "not a creature, landmark or place".
+   frame 922-1383: Coordinates appeared (Champion at -54,11.5). `go` to coordinates worked. I visited the Champion, Elementalist and Shadow Reaver. They just stand there. My spear swings at them did nothing.
+   frame 2285-3306: Found the captain behind a brown wall, about 4 m away, but could not reach him. `talk` is not a command. `go 30 10` took me east.
+   frame 3879-4663: Tried to climb the green/grey slope to the east. Steep rock, barely any height gained. Got a good view back over the camp.
+   frame 6264-6820: Back at camp. Swung the spear at the Champion's training post and got no hit numbers.
+   frame 7419: Walked west and into a cliff corner, stuck.
+   frame 8766: Went over the hills west. New creatures were announced (b68, b65, b66).
+   frame 9162: A herd of small red four-legged creatures, with a gold diamond over the big one (b65).
+   frame 9382-15414: Long fight with b65. Its moves, as I read them:
+     - violet lane, then it charges along a red lane. I dodged sideways.
+     - violet disc beside it, forefoot lifted: a stomp.
+     - crouched with plates rattling, then a spring and head whip. I backed off.
+     - violet fan behind it, body twisted: a tail spin. I had to dodge forward out of the fan.
+     - tail raised with quills: quills flew but did not hit me.
+     - "head hanging, frill down" after a charge or spin: my hits did 15 instead of 8.
+     Small ones (b68) took 10 per hit, about 5 hits each.
+   frame 14432: First damage I took, a tail fan clip. My bar went to about eight tenths. It stayed there.
+   frame 15414: Killed b65 ("you killed b65 ... and it goes down"). It dropped a loose plate with a gold marker.
+   frame 15429: `take` picked up the quarry plate: "Take it to one of the hunters in camp."
+   frame 15964: Walked back over a glowing marker at -177,58.
+   frame 17184-17185: At the Champion, "X Hand over" appeared. `take` gave "You become the Champion." Kit: lmb Sword, mmb Hammer, rmb Spear.
+   frame 17631-18351: The captain's practice course. Sword course: broke 5 targets (jump + cut for the high ones). Course complete at 18351.
+   frame 18352-19137: Hammer course. Broke c0 (18507) and c2. c3 was very high and I could not reach it.
+   frame 19137-19712: Spear course. Broke c0, c1, c2. c3/c4 were high; a jump plus thrust did not reach them.
+   frame 19713-28493: Long walks. Went west to cliff walls at about -312,18 and around to -239,109. Looked for the herd and found nothing. Walked back to camp.
+   frame 29744-30105: Tried the spear course again, and crouch-walk, dodge, hammer slam.
+   frame 33566-36090: Walked east. Climbed a very steep slope, swam in a small water patch (@76,95 "swimming"), finished at 42.7,95.5.
+
+2. The moments
+   Arrival: (frame 0) I expected a camp with people. I got a bare hillside, a brown wall, a tall post and a few masses. I was already looking away from the camp.
+   First sight: (frame 682) Six figures in cloaks and coats, with a trainer tagged "the captain, who teaches". They were 36-57 m away. I had been walking away from them for about 600 frames.
+   First fight: (frame 9382) The herd leader b65 showed a violet lane on the floor. Then "the lane on the floor turns red / it runs straight ahead". I dodged and it missed me.
+   First death: did not die. I was hit once (frame 14432).
+
+3. Where I was lost, bored or stuck
+   - frame 22-682: Walked the wrong way. `take` said nothing near. No map or direction hint until 682.
+   - frame 1106-6820: The trainers are inert. Spear swings did nothing. The captain was behind a wall (2285-2405, 6330-6480). I tried `go captain`, `do approach`, `talk`, `take` and could not reach him. Later he was reachable by coordinates.
+   - frame 3879-4663 and 34166-34790: The east slope is too steep to climb. I kept sliding along it.
+   - frame 7419-7563: Stuck in a cliff corner.
+   - frame 9382-15414: The b65 fight took about 6000 frames (about 100 seconds) for a 300-ish hit point pool. Turning with `look at b65` lags, so the short window where its head hangs was often missed.
+   - frame 18700-19700: The high targets on the hammer and spear courses. I tried jump + mmb, jump + rmb and a held mmb and could not find the intended method.
+   - frame 22039-25593: Walls of rock at the map edge; I walked into them. Trees blocked me (25593).
+   - I never found the herd again after frame 15414 (frame 21475-22039).
+
+3b. Where I was when I stopped, and why
+   frame 36090: I was on a forested slope at about 42.7,95.5, swimming a small lake and slope, having passed the 10 minute line (36090 frames, 10:01). Reason: nothing left I wanted to do within the time asked. It was also partly "something else": after the courses I had no clear objective.
+   What I still wanted to do next: reach the high targets on the hammer and spear courses, and take another plate to the other hunters (Elementalist, Dual mage, Blood mage, Shadow Reaver) to see if they offer a class. Nothing in the game stopped me. I just stopped.
+
+4. I wish I could ...
+   - Walk to someone by name (`go captain`) when trying to find the camp at frame 682. I wanted a "go to what you can see" that worked on people.
+   - See which of the four hunters stand where, and which one takes the plate, as soon as I pick it up (frame 15429).
+   - Aim a swing at a creature without the turning lag. The window when b65's head hung was about 30 frames; I missed many.
+   - Know the reach of a jump. I could not tell whether the high course targets were reachable.
+   - Know what the three held "third blow" rules do (frame 17632 "hold the third cut to run on").
+
+5. It would be cool if ...
+   - There were a faint route marker or a map toward the camp and the road back at the start.
+   - The captain's course let me fail a target and try again without starting over from `take`.
+   - The quills and tail fan had a clearer "you're safe there" cue than the violet/red floor shape.
+
+6. Would I go on? Why, or why not?
+   Somewhat. The fight with b65 had real moves to read and beat: lane, disc, fan, crouch, hanging head, and I learned each by dodging. The Champion weapons felt different (sword 5 targets, hammer slam, spear thrust). The walking between things was the slow part; long empty trips at 7400, 22000 and 25000. I would go on if getting to the next goal (the other hunters, another plate) was clearer.
+
+7. Answers at pauses
+   The game did not ask any question at a pause. Every stop was a `woke:` line (time / arrived / seen / new / kill).
+   No Q1 was asked.

@@ -74,10 +74,17 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(read(OLD, wl.ledger)[0]["choice"], 12600)
 
     def test_the_recruits_camp_starts_have_no_earlier_stretches(self):
-        for start in ("recruit_camp", "recruit_hunt", "recruit_hunter champion"):
+        for start in ("recruit_camp", "recruit_hunt", "recruit_hunt_bare", "recruit_hunter champion"):
             r, _, _, _, camp = read(LOG.replace("underfall novice", start), wl.rows)
             self.assertTrue(camp, start)
             self.assertEqual(r[:4], [None] * 4)
+
+    def test_a_start_that_begins_late_is_counted_from_its_first_frame(self):
+        log = LOG.replace("underfall novice", "recruit_hunt").replace("t=0 ", "t=1204 ")
+        r, _, _, last, camp = read(log, wl.rows)
+        self.assertTrue(camp)
+        self.assertEqual(r[4], 13000 - 1204)
+        self.assertEqual(last, 15000 - 1204)
 
     def test_camp_start_has_no_earlier_stretches(self):
         log = LOG.replace("start underfall novice", "start harrowgate champion")

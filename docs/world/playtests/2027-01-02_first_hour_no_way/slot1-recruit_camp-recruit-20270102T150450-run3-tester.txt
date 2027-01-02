@@ -1,0 +1,52 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`, then `start recruit_camp recruit`. The first `start underfall recruit` was refused because the slot is pinned. I arrived at -62,24 holding a guard's spear with no armour and no salves. The `kit` command said the buttons were lmb, dodge, jump and crouch.
+   frame 22: `look round` gave heights and distances but nothing moved.
+   frame 82: Turned and waited. The camp's Champion, Elementalist and Dual mage showed up as "veteran hunters" standing still.
+   frame 201: Walked to the Champion at -54,11.5. A captain "who teaches" was listed 40 m away.
+   frame 231: Pressed lmb near the Champion and a training post. I heard a whoosh and nothing else, with no damage number.
+   frame 391-434: Walked toward the captain and pressed lmb twice more. Still no hits.
+   frame 704-1169: Reached the captain's area around -29,-16. He stayed behind a wall and a board, so I jumped the wall at frame 1039 and found him 5 m away at frame 1129. `obs` gave no id to `go` to him. I lost sight of him at frame 1169.
+   frame 1673-2759: `go` to -80,25, then -150,60, then a swim to -150,100. Nothing hostile appeared.
+   frame 2879-4709: Climbed a slope with jump held, then walked along a ridge.
+   frame 7109-11909: Long `raw w` walks. I got stuck against a grey cliff wall at frame 9509 and stayed there until 11909.
+   frame 13543: `go` back to the Champion. Pressed lmb at frame 13586 and nothing happened.
+   frame 15086-19586: Tried to climb a cliff with w+jump. I reached y6 and then fell or swam back.
+   frame 22586: Was hanging by my hands on a ledge. At frame 22766 I reached y10.9, then dropped back to y4.6 by frame 24590. `look round` at frame 22790 showed falling water and cliffs 180 m high.
+   frame 24610: Tried dodge, which gave a roll and a whoosh, and crouch.
+   frame 27670-36070: Walked into grey walls twice. At frame 33670 I found dressed stone underfoot, a stair, and climbed it. I ended up back at 25,-45 at frame 36070.
+
+2. The moments
+   Arrival: I expected a fight or a tutorial. I got a calm camp and a picture of me from behind at frame 0. The slope and cliffs were in view.
+   First sight: At frame 82 the camp's veterans appeared, each with a different weapon or magic effect.
+   First fight: There was none. I attacked the Champion and training post at frames 231, 434 and 13586, and nothing landed.
+   First death: did not die. My bar stayed full the whole session.
+
+3. Where I was lost, bored or stuck
+   Frame 1169: I could not find the captain again. `go captain` was refused and `obs` gave no ids.
+   Frame 9509-11909: I held w against a cliff for 2400 frames without noticing. The reply said nothing about being blocked.
+   Frames 15086-24590: Climbing cliffs with w+jump mostly failed.
+   Frame 27670: Stuck on a wall again.
+   Nothing in the world reacted to me at any point, so I got bored.
+
+3b. Where I was when I stopped
+   frame 36070: I was facing a grey wall at 25,-45 after 10:01 of game time. I stopped because the minimum time was reached, not because I had run out of things to try.
+   I still wanted to talk to the captain, work out what the training post does, and reach the top of the waterfall cliff. Nothing in the game stopped me. I could not find a way to talk to him, and I decided to stop.
+
+4. I wish I could ...
+   - Address the captain or Champion by name or id with `go` or `approach`. `obs` listed no ids for camp figures.
+   - Be told when I am walking into a wall, so `raw w` does not burn thousands of frames.
+   - Talk to the captain. No interact key was bound.
+   - See a compass or map of where things are.
+
+5. It would be cool if ...
+   - Hitting the training post showed a damage number.
+   - The captain gave a lesson or a task.
+   - Climbing the cliff or stair led somewhere visible.
+
+6. Would I go on?
+   Not yet. The camp's people did nothing and the spear hit nothing. The scenery, cliffs and waterfall were interesting. I would go on if the captain offered something to do.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

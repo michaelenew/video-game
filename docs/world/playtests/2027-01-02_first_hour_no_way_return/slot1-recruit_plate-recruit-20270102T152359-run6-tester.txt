@@ -1,0 +1,73 @@
+REPORT
+
+Note on scope: the slot only allowed `start recruit_plate recruit` (my first try, `start underfall recruit`, was refused). I sent roughly 150 commands. The game clock reached t=36094 (10:01 of session time), so both minimums are met.
+
+1. What I did, in order
+frame 0: Started as the Recruit, holding a guard's spear, on a green hillside at (-185,62). I could see three four-legged creatures (b66, b67, b68) 25-35 m away, a lake, and mountains.
+frame 190: Walked up to b66 with `go` and arrived 2.9 m from it.
+frame 220: Hit it with the spear (10 damage, its bar fell to about 8/10). It then ran away.
+frames 260-640: Chased it with w+lmb and turned with `look`. It kept out of reach; the three creatures stayed at a distance and fled when I got near.
+frame 642: Saw the camp on the horizon and walked toward it.
+frame 894: The view listed hunters in cloaks, each carrying a different sign, plus "the captain, who teaches".
+frame 2529: Arrived at the camp. The replies named the camp's Shadow Reaver, Elementalist and Blood mage, with coordinates.
+frame 2735: Reached the Blood mage. The prompt read "X Hand over (here: `take`)".
+frame 2736: `take` made me the Blood mage ("You become the Blood mage."). The spear, armour and salves were left behind. `kit` showed Rend (lmb), Black spike (mmb) and Sweep (rmb).
+frame 3076: Reached the teacher at the marker (-27.5,-8.5). `take` at frame 3077 started a practice course.
+frames 3127-4187: Rend lesson (lmb). Holding the button longer sends the claw further. My first 45-frame hold overshot a target 7 m away (the claw landed at 21 m).
+frame 3512: A 30-frame hold knocked the target ("rocks on its pin"). I could not hit the next target reliably with lmb.
+frame 4070: Middle button raised a spike. Several spikes hit targets.
+frame 4187: Right button (sweep) left a dark red patch on the floor ("plants 1").
+frame 4446: Spike plus jump threw me up to y 3.2.
+frames 4602-4753: Scythe lesson (walk up and sweep), then the bleed-then-spike lesson.
+frame 7744: `take previous` dropped me back into the course (frame 7745) and then to camp at frame 7747.
+frame 7947: Tried `take` beside the Elementalist: "nothing to take here -- `start underfall novice`".
+frames 8492-10399: Walked east to (66,-29), then (107,-51), and ran into steep cliffs. Spike plus jump did not get me up (frames 10069 and 10399).
+frames 10826-12901: Walked back and out through shallow water to (-107,64).
+frames 13801-14515: Reached (-230,143). Saw b66, b67 and b68 again 80-100 m away, and some orange dots in the sky near a mountain.
+frame 17664: Got back to the herd. An earlier `go` call covered the ground while the clock jumped from about 14500 to 17664.
+frame 17737: First Rend hit on b66 as a Blood mage (9 damage).
+frames 17843-19603: Throwing the blade (hold rmb) hit b66 for 6-13 each, but only when I looked straight at it, and many throws missed.
+frame 19603: Killed b66 with spike plus blade ("you killed b66 ... 22 in red over it, and it goes down").
+frames 19928-21116: Spike and blade combos killed b67 and b68. Each blow was 2-13 damage. The dead creatures gave nothing to `take`.
+frames 22370-22973: At the south cliff (-300,0) I tried stacking spikes, then `climb` and `hop`. The `climb` reply gave concrete numbers: a held jump clears 4.0 m, hands catch an edge up to 6.3 m, and the next slope above was 4.2 m up. I stayed stuck.
+frames 25918-26312: Went to (-230,143) and ran along the slope, jumping, with no way up.
+frames 27852-30292: Tried another cliff, then a `climb` that walked me back across the valley.
+frame 32645: Returned to the teacher. `take` repeated, and I reached the climb lesson.
+frame 32790: mmb+jump pressed together, standing on the pool, threw me up to y 5.6.
+frames 33021-36094: Zip lesson. Holding rmb toward the target threw the scythe and knocked c0 and c1 ("rocks on its pin"), but I never actually zipped. Stopped at frame 36094.
+
+2. The moments
+Arrival: I expected a tutorial or a fight. I got a quiet hillside with three creatures standing still and a lake (frame 0).
+First sight: The camp of hunters and the captain, visible as a grey-and-tan settlement and listed by obs (frame 894). Earlier, at frame 642, I saw it only as a shape on the horizon.
+First fight: Spear hit on b66 (frame 220). It fled instead of fighting back. It never attacked me at any point.
+First death: did not die. My bar never dropped below "nearly full" (about seven tenths at worst, from my own spells).
+
+3. Where I was lost, bored or stuck
+- frames 260-640: Chasing fleeing creatures with the spear did nothing. They kept away, and `go` is refused while a creature is "after you" (error screen_only at frame 642).
+- frames 3127-4040: Could not tell why rend hit c0 but not c1. I tried holds of 25, 26, 30, 33, 35, 36 and 38 frames, all with wake +dealt, and got no hit on c1. Spike finally worked on it.
+- frames 7744-7747: `take previous` moved me back into the practice course, not out of it. Further `take previous` calls returned me to camp.
+- frames 10016-10399, 22370-22973, 25918-26312, 27852: The whole valley is boxed in by steep cliffs. I could not climb out despite repeated spike, jump and `climb` attempts.
+- frames 17843-19448: Blade throws missed for a long time. I did not learn the aim rule except that a level or slightly downward look at the target works (frame 18128).
+- frames 33021-35894: Zip lesson. I threw the scythe and it hit c0 and c1, but I did not see a zip or pull happen.
+
+3b. Where I was when I stopped, and why
+frame 36094: standing on a stone block at (3.2,-9) in the practice course, in the zip lesson, repeating scythe throws at the target. Reason: something else, I reached the minimum game time (10:01) and stopped. I did not die and the game did not end.
+What I still wanted to do: get out of the valley over the cliffs using the spike jump (mmb+jump) and zip, and find where the orange dots in the sky come from. What stopped me was my own decision to stop at 10 minutes. The cliff climb had also eaten several thousand frames.
+
+4. I wish I could...
+- see where the edge of the playable area is, because I kept walking into cliffs (frames 9992, 22370, 27852).
+- aim the thrown blade with a marker, because I kept missing (frames 17843-19448).
+- take a class from the other hunters to try them (frame 7947, `take` failed).
+- have `go` work while a creature is nearby, so I did not have to steer by hand (frame 642).
+- see the zip actually happen when the scythe hits (frame 33570), or be told what success looks like.
+
+5. It would be cool if...
+- the herd creatures fought back. They only ran, and the first kill (frame 19603) was a chase.
+- the climb lesson (y 5.6, frame 32790) had a visible way up to the cliffs.
+- the dead creatures gave something (frame 19763, `take` said nothing to take).
+
+6. Would I go on?
+Yes, in a limited way. Changing into a Blood mage (frame 2736) and landing my first spike-and-blade kill (frame 19603) were the best moments. Being thrown up on my own spike (frames 4446 and 32790) was fun. The cliff-bound valley and creatures that never fight back would drain me, so I would go on mainly to try the zip and find what the orange dots are.
+
+7. Answers at pauses
+The game did not ask any questions at a pause.

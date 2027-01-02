@@ -1,0 +1,3 @@
+commit at ready: cc36583a1ff083171f4814a0eaf7a7478f598cab
+pinned play binary kept at: /tmp/blind-logs/keep/slot1-recruit_hunt-recruit-20270102T090100-run1-play.bin
+replay with: python3 rig/walk-tape.py <run log> --bin <that binary>, then `tell exchange --tape` from the same commit

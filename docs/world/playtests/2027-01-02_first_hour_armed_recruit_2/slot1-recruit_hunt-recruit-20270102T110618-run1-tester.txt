@@ -1,0 +1,69 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Sent `help`, then `start recruit_hunt recruit`. I was a Recruit holding a guard's spear at the roadside hunter, who said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1324-1812: Walked west along the dirt track over the rise. At 1812 a big four-legged creature (b65, "about 5 m") appeared 62 m off, with three smaller 2 m ones (b66, b67, b68).
+   frame 1848-2292: Used `go b65` to close in. At 2292 it said "cannot ... a fight: from here it is your own presses".
+   frame 2308: Saw a violet lane on the floor and the event "drops its head low and a forefoot rakes the ground". I rolled sideways (dodge) out of the lane at 2316.
+   frame 2382-2429: The lane turned red and it charged past me. After the charge its head sank and its frill went down, meaning exhausted.
+   frame 2643: Landed my first spear hits (15, 15, then 8 each). The big one's bar barely moved.
+   frame 2838: Was hit by its tail sweep (bar full to about three-quarters). The sweep shows a violet fan that turns red.
+   frame 3410: Saw a new telegraph, "sinks low over all four feet". I rolled sideways (3438) and it sprang past.
+   frame 3511: Saw a rear-up with a violet disc under me. I backed off and avoided it.
+   frame 4537: Took a forefoot stomp (lifted off my feet). Was stomped again at 4961 and at 8427.
+   frame 7130: The sweep hit me again, bar about a third.
+   frame 9036: The sweep hit me, bar nearly empty.
+   frame 9127: Killed b65 with a spear hit ("8 in red over it, and it goes down"). It left "a loose plate by a glowing marker".
+   frame 9175: Walked to the plate and used `take`: "You lift the quarry plate. Take it to one of the hunters in camp."
+   frame 10123-10579: Walked back along the road to the camp marker at (-55.5, 0).
+   frame 10580: `take` in front of the Elementalist: "You become the Elementalist." My kit became lmb stone pillar, mmb fire pillar, rmb air ball. Health refilled at 10965 when I entered the training course.
+   frame 10965-11350: Used the training teacher's course. Stone stage: killed c0, others stayed. Fire stage: killed c8. Tried jump+fire carpet.
+   frame 11353: `take previous` twice to return to camp.
+   frame 11976-13916: Walked along the tall grey cliff wall southeast (raw w, jumps). It was impassable; I could only walk alongside it.
+   frame 15741: `do goto 160 -60` came back "stuck" on a slope.
+   frame 16661: Walked to the camp walls and the tall narrow tower.
+   frame 17603: Back at the camp marker. The hunters were gone.
+   frame 21203: `go 0 120 swim`. Waded through shallow water and climbed a hill 13 m up, with a view back at the camp.
+   frame 22729: `do goto 40 300` came back "stuck". Steep faces blocked every attempt to climb.
+   frame 25489-27426: Walked the stream valley west and returned near the grazing ground.
+   frame 27847: With Elementalist powers a fire pillar hit small b66 for 43 (the spear did 8-15). Fought the three small ones at range, b66 died.
+   frame 29237-30437: Tried to climb a wall west (`climb -330 38`). Could not; the bot just wandered.
+   frame 32812: Returned to camp with a long `go`.
+   frame 33125-33851: Took the training wind stage. Rolled wind balls with rmb and cleared several targets. Tried tapping rmb a second time for a "gale"; I saw no visible effect.
+   frame 34771-37395: Walked out of the course and up a hill with jump-walking, ending against a steep slope at (112, 31). The session reached 10:03.
+
+2. The moments
+   Arrival: I expected a plain start. The game put me on a dirt road at frame 1204 with a quest line, spear in hand, and a track leading over a rise. I walked by `raw w` until the first creatures appeared (frame 1812).
+   First sight: At frame 1812 the obs listed "b65 a four-legged creature, about 5 m d62". At 2292 the picture showed a big red boxy horned beast with three small ones around it.
+   First fight: The first fight (2292-9127) was a long dance against b65. I expected a quick spear fight. It charged along a lane, swept its tail in a fan, stomped a disc, and sprang when it crouched. After each move it sank its head and went "exhausted" (roughly 40 frames) and that was my window to strike. Damage was tiny (8 or 15 a hit) and the bar fell slowly. I was hit about five times and ended with a nearly empty bar. It died at frame 9127.
+   First death: Did not die.
+
+3. Where I was lost, bored or stuck
+   frame 2700-8400: The fight took about 7000 frames of repetitive "chase, strike, back off" cycles with little visible bar change. It often walked or ran away from me at my own speed, so my spear swings missed.
+   frame 2572-3275: I was repeatedly "standing in" a fan while it was still violet. Rolling sideways did not clear it. Backing off about 30 frames did.
+   frame 4961: I batched too many presses in one line and was stomped because I could not react. The fix was smaller steps with `wake`.
+   frame 3630-3719: Attacks often did nothing because `look at` takes time to turn. I had to put a `step` between the look and the swing.
+   frame 13916 and 15741: The bot's `do goto` reported "stuck" on slopes. I tried jump-walking and `climb <x z>` and nothing climbed the steeper walls. I also could not `climb up`; `up` is not a valid target.
+   frame 10965-11350: The practice course got confusing. Some targets (c1, c2) would not die to stone, and I was not sure which button was meant.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37395: Walking up a steep hill at (112, 31). It was something else: I had reached the 10:00 minimum (session time 10:03) and 160+ commands, and I decided to stop.
+   What I still wanted to do next: find out what lies beyond the cliff walls, learn the gale move, find other classes to try (the Shadow Reaver, Blood mage and Dual mage in camp), and look at the orange dots high on a far mountain (seen at frame 21203). Nothing in the game stopped me; I just decided to stop.
+
+4. I wish I could ...
+   - See the big creature's health bar more precisely. "about three-quarters" stayed unchanged for many hits, so I could not tell whether I was doing anything (frames 2643-4800).
+   - Turn instantly. The look delay made me miss swings and be hit (frames 3630, 4961).
+   - Know the attack hit size in advance; it said "8 over it" or "15 over it" but not what that meant relative to its health.
+   - Climb the cliff walls (frames 13916, 29237, 30437).
+   - Trigger the wind "gale" and see its effect (frame 33851).
+
+5. It would be cool if ...
+   - The exhausted window were longer or the chase less punishing, so spear fights would feel rewarding instead of grinding.
+   - The hunter were still at the road to say well done when I returned the plate; I took the plate to the camp marker and it gave me a class, which was a nice surprise (frame 10580).
+   - The Elementalist stone and fire felt much stronger than the spear: 43 in one hit (frame 27847) versus 8. It would be cool if the fight against b65 had been offered with that strength.
+
+6. Would I go on?
+   Yes. The telegraphed attacks (violet lane, fan, disc turning red, crouch before a spring) were readable and dodging them worked, and turning into an Elementalist opened a new way of playing. But the spear grind and the look delay wore on me, and I would want more guidance about what my hits were doing.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

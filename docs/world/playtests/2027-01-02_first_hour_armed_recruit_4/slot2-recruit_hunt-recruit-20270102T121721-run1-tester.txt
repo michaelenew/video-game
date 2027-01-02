@@ -1,0 +1,65 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Sent `help`, then `start recruit_hunt recruit`. I got a guard's spear, no armour and no salves. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1324-1788: Walked west (yaw 180) up the road and the rise. A ruined fort and a flag came into view on the right. At frame 1788 a four-legged creature (b65, about 5 m tall) appeared 62 m away.
+   frame 1977-2305: `go b65` showed it with three small ones (b66, b67, b68). Frame 2305: `go` refused with "a fight: from here it is your own presses".
+   frame 2356-6577: Long fight with b65 using spear (lmb), dodge and movement.
+     - The creature has telegraphed attacks. A violet lane on the floor means a charge, and it turns red when the charge starts. A violet disc means a forefoot stomp. A violet fan behind it means a tail spin. The crouch with "plates rattling" is a whip-round.
+     - Each attack ends with "head hanging, frill down", which is the opening to hit it.
+     - Hits did 15 or 8 damage. The bar went from full to nearly empty over about 90 hits.
+     - Frame 4209: my first damage, a fifth of my bar lost to the tail swing.
+     - Frame 5430: the stomp hit me and threw me in the air. A second fifth lost. I recovered by frame 5477.
+   frame 6577: Killed b65 (ev kill). A loose plate dropped at -181.7,63.1.
+   frame 6586: Walked onto it and `take`. "You lift the quarry plate."
+   frame 7418-7874: `go -89 40`, then `go -55.5 0` to the camp hunters.
+   frame 7875: `take` in front of the Elementalist. "You become the Elementalist." The kit is lmb stone pillar, mmb fire pillar, rmb air ball, plus dodge, jump and crouch.
+   frame 8259-8576: Walked to the Training teacher and used `take`. Stone course: my pillars landed far from the targets until I pitched the look down to about -50. Targets "rock on their pin" and broke.
+   frame 8602-17429: Long walks to pass time and look around. I saw a tall stone pillar and a lake basin with deep water. Frames 11430 and 12354: climbed a steep cliff-side. Frame 15078: reached a grey wall. Frame 17429: back at camp. `take` on the Shadow Reaver gave "nothing to take here".
+   frame 18409-19309: Walked west past the fight site.
+   frame 22329: Young creatures (b66, b67, b68) beside me.
+   frame 22415: Fire pillar (mmb) on b68 did 43 damage plus burn and killed it. One fire pillar did more than many spear hits.
+   frame 23151-33444: More walking: the camp walls, the lake, a roofed corridor where I got stuck in a corner (frames 31920-32844), and the camp again.
+   frame 33884-36837: Teacher courses in order: stone, fire, wind, wind through fire, "the ride".
+     - Fire: jumping before mmb lays a fire carpet (frame 33936).
+     - Wind: held rmb grew the ball, and it knocked targets over (frame 34167). Jump then rmb gave a "gale not ready" message (frame 34327).
+     - Wind through fire: fire then wind broke three targets (frame 35144).
+     - The ride: killed two targets with fire (frame 35811). I tried jump and rmb for an updraft (frame 35841) and never got onto any top.
+   frame 37337: Session time 10:02. Stopped.
+
+2. The moments
+   Arrival: Frame 1204. I expected a quest giver and a fight. I got a road, a hunter pointing over a rise, and a picture of my own figure from behind.
+   First sight: Frame 1788. I expected something small and got a 5 m four-legged creature, 62 m away, "walking toward you", with a lane and disc telegraph system I had not been told about.
+   First fight: Frame 2305 onwards. I expected to stab it. In practice I had to read floor marks and dodge. I finished it at frame 6577 after about 90 hits.
+   First death: did not die. My lowest bar was about six tenths (frame 5430).
+
+3. Where I was lost, bored or stuck
+   - frame 2356-6577: The fight was very long. My spear did tiny damage per hit. My look lagged behind `look at`, so many swings hit nothing (for example frames 2905, 4254, 5011). I fixed this by doing `look at`, then a short `step`, then the swing.
+   - frame 2938-3160 and later: The fan (tail spin) is large. I tried dodge left, right and back, and one roll often did not clear it. Two back-rolls plus walking worked (frames 5108-5150). Twice I was hit anyway.
+   - frame 8287-8576: Stone pillars landed far from the target. I retried about eight times before pitching down to -50.
+   - frame 9576: Stone pillars lifted me but dropped me in under a second, so I could not climb walls with them.
+   - frame 35841: I could not find how "the ride" works. I never got up onto the top.
+   - frame 31920-32844: Got stuck in a roofed corridor and a corner for about 1500 frames. I had no way to tell which way out.
+   - frame 27949: Walked into a cliff wall for 900 frames without moving much.
+
+3b. Where I was when I stopped
+   frame 37337: standing at the teacher's practice area in the camp at the "ride" course, session time 10:02. Reason: something else. I had passed the 10-minute and hundred-command minimums and decided to stop. The game had not ended.
+   What I still wanted to do: get onto a tall stone pillar or cliff top with the ride/updraft, try the Blood mage and Dual mage classes, and fight the last two young creatures. Nothing in the game stopped me. Swapping class did not work for the Shadow Reaver (frame 17429), so I did not know how to reach the others.
+
+4. I wish I could ...
+   - Have the look catch up faster when fighting. I kept swinging at empty air after `look at`.
+   - See the size of a floor warning, or get a clear "you are out of the area" message. The fan and disc areas were hard to judge.
+   - Tell how much health the creature had in numbers, or which hits were weak spots (15 vs 8 damage).
+   - Find out how to use the ride and updraft. The course text was short.
+   - Switch to the other hunters' classes. I tried `take` on the Shadow Reaver at frame 17429 and got nothing.
+
+5. It would be cool if ...
+   - The spear matched the magic in power, or the first fight used the Elementalist. Frame 22415 was one fire pillar for 43 damage.
+   - The fight gave a clear cue for when the head hangs so I could time the rush.
+   - Pillars could be stacked to climb.
+
+6. Would I go on?
+   Yes, with reservations. The telegraphed attacks and the moment of hanging head made the fight feel learnable. Getting the plate and becoming the Elementalist felt good. The wall-walking I did to pass time was dull and I would not do that again. I would go on to try the other classes and find the lake and cliff tops.
+
+7. Answers at pauses
+   The game did not ask any pause questions.

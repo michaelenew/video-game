@@ -81,7 +81,7 @@ word; a pin that is only a scenario takes any one class. Set it before each test
 **Placed starts for water**: `underfall_lake <class>` floats the tester in the lake with the Brackenmaw 11 m
 off and after them, `underfall_range <class>` the same from 26 m off; `underfall_shore <class>` it comes at them on dry land from 26 m; `underfall_plain <class>` stands them by the homes of three bred land creatures; `underfall_deep <class>` floats them further out with three bred swimmers 20 m off;
 `underfall_stones novice` stands them on a stone by the fall, over the plunge pool; `underfall_root novice` stands them at the low end of the giant trunk's long root; `underfall_climb <class>` stands
-them on the dry land at the fall's foot, facing the way somebody arrives; `harrowgate_hunt <class>` is `harrowgate` with the fighter 2 m from the roadside hunter, facing west over the rise (quarry and hunt untouched); `recruit_hunt` is the same place as a bare-handed Recruit, `recruit_camp` the Recruit on the road into camp, `recruit_hunter <class>` the Recruit with the plate on that camp hunter's mark. The game's
+them on the dry land at the fall's foot, facing the way somebody arrives; `harrowgate_hunt <class>` is `harrowgate` with the fighter 2 m from the roadside hunter, facing west over the rise (quarry and hunt untouched); `recruit_hunt` is the same place as a Recruit with the wreck's spear (the take and the summit leave are played before the first reply, so it begins at frame 1204), `recruit_hunt_half`, `recruit_hunt_quarter` and `recruit_hunt_tenth` that one at half, a quarter and a tenth health, `recruit_hunt_bare` the same bare-handed, `recruit_camp` the Recruit on the road into camp, `recruit_hunter <class>` the Recruit with the plate on that camp hunter's mark. The game's
 `help` does not name them. For two scenarios in one round, `ready` one and rewrite the other slot's pin file.
 
 ## A round of walks: up to three at once
@@ -187,3 +187,7 @@ and the Reaver's pips, which is all the game shows there; the bar under a creatu
 **Still told, though no screen shows it:** a bred creature's exact health; `sign blood` and `sign drag` (the game
 does not draw the trail yet, so it is Look's to draw or the rig's to drop); who struck you from off the screen;
 that the Brackenmaw has limped home, when nobody saw it; the `wall:` line's measures; a windup's exact frames.
+
+**`--way none` (2027-01-02):** `python3 rig/walks.py ready --screen --way none recruit_camp recruit` runs the slot's game with `--way none` (the game's switch: no lit stakes, banner or way-back marks; the tester's picture draws none, `eye::set_way_marks`; the opening look still faces the road); the run log carries a `WAY none` record. `tell camp --tape FILE` says when a tape left the camp for the hunt and what it stopped at.
+
+**`recruit_arrival`** is the new beginning: the Recruit with the spear on the east rise as a first crossing leaves him (`start::recruit_arrival_start()`), opening looking west and down over the camp as the game's first view does (`guidance::opening_yaw`, `RISE_PITCH`: 0.22 rad down); `recruit_camp` is now the bend where a reload lands. Figures in the camp are told as figures beyond 40 m, and with what they hold within it.

@@ -2,6 +2,7 @@
 
 pub mod bands;
 pub mod body;
+pub mod camp;
 pub mod checklist;
 pub mod exchange;
 pub mod fair;
@@ -14,6 +15,7 @@ pub mod narrate;
 pub mod observed;
 pub mod opening;
 pub mod reader;
+pub mod resets;
 pub mod safety;
 pub mod screen;
 pub mod screentext;

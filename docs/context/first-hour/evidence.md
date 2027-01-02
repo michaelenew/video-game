@@ -27,6 +27,7 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed; sizing: [evidence-screen-only.md](evidence-screen-only.md). The heavy moves' floor discs and fan are told and drawn since the Fights lead's offer was merged (2027-01-02; built, review owed); the three walks came before it.
 
+- **Wording note:** 'roadside hunter', 'Show the plate' and 'two presses' in these pages are history (step A removed them); each page says so at its top. The `Your hunter` marker and 'Over the rise...' line the testers saw in placed starts were `play`/`tell screentext` text with no game source, now removed.
 - **Placed start (built, not yet walked):** `start harrowgate_hunt <class>` stands the fighter 2 m from the roadside hunter, facing the rise (the look too, since a fix on 2027-01-02); the world is otherwise `harrowgate`'s. It skips discovery, so any walk from it is labelled a placed start. Tests in `crates/play/tests/first_hunt_proof.rs`. Still open: the screen-mode fight rule counts practice targets as a fight (refuses `go c1`).
 
 - **Time ledger (done; the ruler for the owner's 45 to 55 minutes):** [where the minutes went](evidence-ledger.md) in all fifteen tester walks and the pilot, via `rig/walk-ledger.py`; `tell journey` prints the same block.
@@ -36,5 +37,12 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 - **Placed-hunt walks on the Fights offer, with observed fight rows (done):** [three screen-only walks](evidence-placed-hunt.md): 5 to 6 minutes to find the herd even from the hunter's feet; the fight itself 14 to 28 s.
 
 - **Recruit walks on the join, corrected start (done):** [three screen-only walks](evidence-recruit-hunt.md): the herd found in 10 s; the first advancement seen; the bare-handed hunt 153 s when won, 440 to 490 s and the reset when not.
+
+- **Seven armed Recruit walks read together (done):** [evidence-recruit-hunt.md](evidence-recruit-hunt.md) (last section): 26 % of landed blows inside the animal's recoveries; hits came from tail sweeps and stomps (position), not the charge; nobody died; the half-health start and the stand-up are built and unobserved.
+- **The `recruit_camp` walks were blind to the lit way (found 2027-01-02, fixed):** the tester's picture drew no stakes or banner and the start looked the wrong way; both now match the game; the new pair followed it at once (herd in view at 14 s in both; one took the class at 2:13; the other lost the animal to its reset). [evidence-recruit-hunt.md](evidence-recruit-hunt.md) (last section).
+- **Everything the game draws at camp is now in the tester's picture, with a tripwire on the game's source (2027-01-02):** [evidence-recruit-hunt.md](evidence-recruit-hunt.md) (last section); `crates/play/tests/camp_marks.rs`. Where each first charge hit landed (N, O) is in the section before it.
+- **Four blind walks of today's camp with no lit way (`--way none`, done):** [evidence-no-way.md](evidence-no-way.md): three of four found the hunt unmarked (22 s, 37 s, 2.5 min), one never did; 12 to 43 s in camp; nothing in camp held them; two return legs were led by text the game does not draw (fixed).
+- **Four blind walks from the east arrival, no lit way (done):** [evidence-east-arrival.md](evidence-east-arrival.md): 26 to 128 s in camp; two of four found the herd in under six minutes, none said how; the camp held nobody; ring followed once seen.
+- **Four more armed walks after tail sweep 200 / stomp 220, and how a model tester's reading of a tell differs from a person's (done):** last two sections of [evidence-recruit-hunt.md](evidence-recruit-hunt.md); 93 % of warned moves avoided is a ceiling. A `recruit_hunt_tenth` start (one tenth of the bar) was walked: no hit taken, no death; nine armed walks, none died, and a careful model tester cannot give the stand-up or second try.
 
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

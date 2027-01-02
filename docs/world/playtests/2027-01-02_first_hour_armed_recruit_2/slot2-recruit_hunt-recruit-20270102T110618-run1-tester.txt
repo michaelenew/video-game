@@ -1,0 +1,68 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Started recruit_hunt recruit. I was a Recruit with a guard's spear. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1384-1788: Walked west (-x) up the rise. I heard footfalls. The screen showed the camp wall and a flag. At 1788 a four-legged creature (b65, about 5 m) appeared 62 m away with three small ones (b66, b67, b68).
+   frame 2100-2310: Walked toward the herd. They grazed and wandered.
+   frame 2380: The big one dropped its head and raked a forefoot, and a violet lane appeared on the floor. I dodged sideways (a+dodge). The lane turned red at 2416 and it charged past me.
+   frame 2471-6446: Long fight with the big one (about 3-6 m away). I read its floor warnings:
+     - violet lane (charge)
+     - violet disc (stomp)
+     - violet fan behind it (tail sweep)
+     - crouch with no floor mark (a spin)
+     - hind kick
+     After each attack it hung its head, and that was my window to stab.
+   frame 3672, 4886 and 5878: Took hits from the tail-sweep fan each time. My bar dropped to about two-thirds and stayed there.
+   frame 6446: Killed b65 ("you killed b65 ... it goes down"). A loose plate lay at -207,45.
+   frame 6459: Took the plate and walked back. The hunter was at -89,40 and the camp was at -55,0 (7504-7960).
+   frame 7961: `take` at the camp's Elementalist turned me into the Elementalist (lmb stone pillar, mmb fire pillar, rmb air ball). The "Novice's weapon stays behind."
+   frame 8391-8701: Took the practice course at the training teacher. I killed target c0 with a stone pillar at 8456, then tried fire and the air ball.
+   frame 9616-10894: Walked east. Tried jump, crouch and `climb` on the cliff. The climb went 4.9 m and stopped. Jumping up the slope just slid me along it.
+   frame 16273: Returned to camp. The hunters were no longer visible and `take` said "nothing to take here".
+   frame 17379-18229: Went back to the meadow. Hit the small creature b66 with stone pillars (11 damage each, 3/4 then 2/3 bar). It ran off. The fire pillar landed at my own feet.
+   frame 19729-26958: Long runs west, through a valley, past water, and back to camp. I hit a rock wall at 19729 and a 17 m cliff at 20013.
+   frame 28385-30414: Did the teacher's Fire, Wind, Wind-through-fire and "The ride" lessons.
+     - Fire killed c7 and c8.
+     - The wind ball went out but I never saw it break targets.
+     - I could not make "light a pillar, then fly up onto the low top" work in 4 tries.
+   frame 31649-36189: Walked north of camp. A big brown wall blocked me at 31869 (scraping sound). I got stuck in a wall corner at 34659 and lost 1500 frames standing still.
+   frame 37389: Ended at about 10:03 session time, standing at the foot of a steep slope.
+
+2. The moments
+   Arrival: I expected a hunter and a quest. At 1204 I got a spear, a hunter's line about a plate from "the big one", and a picture of a road over a rise. It was clear what to do but not where to go beyond "over the rise".
+   First sight: At 1788 a four-legged creature, about 5 m, 62 m away, "walking toward you". At 2190 it was grazing among three small ones. I expected something slow and got something that reacted to me.
+   First fight: At 2380 it lowered its head and a violet lane appeared. I expected to take a hit. I dodged sideways and it ran straight past, so the lane really is the warning (2416). The fight ran from 2380 to 6446 and took about 40 attack cycles for little damage. Hits did 8 or 15 each and the bar fell by roughly a quarter every 1000 frames.
+   First death: did not die. My bar dropped only to about two-thirds, at 3672, 4886 and 5878, each time from the tail-sweep fan.
+
+3. Where I was lost, bored or stuck
+   frame 2471-6446: The big fight was a slow grind with very small hit numbers.
+   frame 3626, 4886, 5878: Rolling once on the violet fan didn't save me. The fan turns red later than I expected, and the dodge has to come near that moment. I only worked this out by frame 5680, where a later roll avoided the hit.
+   frame 3706-3760: My stabs sometimes did nothing, and I couldn't tell whether that was range (3.4 m) or aim. `look at` turns slowly, so I often swung at the wrong angle.
+   frame 10579-10894: I tried to climb a cliff. `climb` stopped after 5 m and `w+jump` only slid me along the slope. I gave up.
+   frame 10116-14514: One `go` ran 60 s and moved me almost nowhere. That wasted about 3600 frames.
+   frame 16273: I went back to camp to find the other hunters and they were gone. `take` said "nothing to take here -- start underfall novice".
+   frame 29578-30414: "The ride" lesson said to light a pillar and fly up onto a low top. I tried mmb then rmb aimed ahead and down, with and without jump, and never rose. I could not tell what I had done wrong.
+   frame 31869 and 34659: Stuck against a large wall at 31869, and in a corner of a walkway at 34659. Walking `w` for 1500 frames did nothing and I only noticed after the time had passed.
+
+3b. Where I was when I stopped, and why
+   frame 37389: Standing on a steep grey slope in the valley. I stopped because the 10-minute minimum was met (10:03). It was "something else": I decided to stop, not that I had run out of things to do. I had not tried killing the small creatures properly with fire or wind. I had not tried to find what the other hunters' classes do. I had not gone past the rock walls. Nothing in the game stopped me.
+
+4. I wish I could ...
+   - see my own damage number and the enemy's total health, so I know whether the fight is worth it (frames 2511-3012, where the bar barely moved).
+   - tell whether a stab landed or missed, or was out of reach. "woke: time" gave no reason when I swung at nothing.
+   - turn instantly toward a target instead of waiting for `look at` to finish.
+   - have `go` report "you are blocked by a wall" immediately instead of letting me walk into it for 1500 frames (31869, 34659).
+   - have `climb` work up a steep slope. It stopped after 5 m and said a held jump clears 5.0 m (frame 10579).
+   - talk to or swap to the other hunters in camp once I had the plate (16273).
+   - know what "fly up onto the low top" means in "The ride" lesson.
+
+5. It would be cool if ...
+   - each violet mark gave a short sound cue when it turns red, so the dodge is easier to time.
+   - the hunters in camp stayed visible, so I could try the other classes.
+   - a line under the floor warning said which attack it was: charge, stomp or sweep.
+
+6. Would I go on?
+   Yes for the fight itself. At 2380 I read the violet lane, dodged sideways, and the creature ran straight past me. That worked as the game describes, and the first plate kill at 6446 felt earned. I would go on to try the Elementalist in a real hunt. I would not go on with the long empty walks and wall-sticking (frames 10116-14514, 31649-36189).
+
+7. Answers at pauses
+   The game asked nothing at a pause.

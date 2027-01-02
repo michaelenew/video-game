@@ -176,10 +176,241 @@ fn spoor(b: &mut Brush, w: &World) {
     }
 }
 
+/// The lit way to the first hunt, as the game plants it
+/// (`game::camp::guidance::way`): a hunter's stake with an amber lantern on
+/// it at each point of `World::harrow_hunt_way`, taller the further the seat
+/// is (1 m near, 2.5 m at 120 m), then a banner on the saddle's crest, taller
+/// again from far off. Not in the fight (the quarry within the leash) and not
+/// past the crest, as in the game.
+const STAKE: Skin = (
+    "a lit stake: a hunter's post with an amber lantern on it, one of a line planted along the road",
+    [1.0, 0.66, 0.12],
+);
+const BANNER: Skin = (
+    "a tall banner on the crest of the rise, lit amber",
+    [1.0, 0.66, 0.12],
+);
+const BANNER_HUNTERS: Skin = (
+    "a tall banner over the camp's hunters, lit amber: the way back ends there",
+    [1.0, 0.66, 0.12],
+);
+const POST: Skin = ("", [0.34, 0.22, 0.12]);
+
+fn fx(x: f32) -> Fx {
+    Fx::from_raw((x * 65536.0) as i32)
+}
+
+fn lit_way(b: &mut Brush, w: &World) {
+    use sim::breed::world::FirstHunt;
+    let me = 0;
+    if !crate::way_marks() || !w.harrow_hunt_laid() || w.standing_course().is_some() {
+        return;
+    }
+    let fought = w
+        .bred
+        .slot_of(sim::breed::homes::FIRST_HUNT)
+        .is_some_and(|slot| {
+            let live = &w.bred.live[slot];
+            w.bred.first_hunt == FirstHunt::HarrowLaid
+                && sim::breed::world::stands(live)
+                    .sub(w.players[me].pos)
+                    .flat_len()
+                    <= sim::tuning::first_hunt_leash()
+        });
+    if fought {
+        return;
+    }
+    let here = w.players[me].pos;
+    for at in w.harrow_hunt_way(me).into_iter().flatten() {
+        let far = at.sub(here).flat_len().to_f32_for_render().min(120.0);
+        let tall = fx(1.0 + 1.5 * far / 120.0);
+        let foot = at;
+        b.column(foot, Fx::ratio(1, 30), Fx::ZERO, tall, POST);
+        b.ball(
+            foot.add(V3::new(Fx::ZERO, tall, Fx::ZERO)),
+            Fx::ratio(1, 6),
+            STAKE,
+        );
+    }
+    // The way ends in the banner: on the crest going out, at the camp's
+    // hunters coming back (`World::harrow_way_back`).
+    let end = match w.bred.first_hunt {
+        FirstHunt::HarrowLaid if here.x > w.harrow_saddle().x => Some(w.harrow_saddle()),
+        FirstHunt::HarrowPlate => w.harrow_way_back(me),
+        _ => None,
+    };
+    if let Some(crest) = end {
+        let away = crest.sub(here).flat_len().to_f32_for_render();
+        let tall = fx(4.0 + 4.0 * ((away - 40.0) / 120.0).clamp(0.0, 1.0));
+        let foot = crest;
+        b.column(foot, Fx::ratio(1, 20), Fx::ZERO, tall, POST);
+        b.column(
+            foot.add(V3::new(Fx::ZERO, tall.mul(Fx::ratio(4, 5)), Fx::ZERO)),
+            Fx::ratio(2, 5),
+            Fx::ZERO,
+            tall.mul(Fx::ratio(1, 5)),
+            if w.bred.first_hunt == FirstHunt::HarrowPlate {
+                BANNER_HUNTERS
+            } else {
+                BANNER
+            },
+        );
+    }
+}
+
+/// **What the game draws at Harrowgate's camp** (`game::camp`,
+/// `game::camp::guidance`), once the hunt is laid and no course is standing:
+/// the captain at his board (the teacher), the five veterans where
+/// `harrow::camp::HUNTERS` stands them, each with what tells the class apart
+/// in hand; the blue ring over the board to a class that has lessons; the gold
+/// diamond over the first quarry while the way is behind them; the gold mark
+/// that leads back (`World::harrow_return_light`). The lit way is `lit_way`.
+/// `tests/camp_marks.rs` in `play` keeps this list against the game's source.
+const CAPTAIN: Skin = (
+    "a veteran in a coat standing at a board, a roll of paper in hand: the captain, who teaches",
+    [0.55, 0.47, 0.36],
+);
+/// One line each, in `harrow::camp::HUNTERS`' order, of what the game puts in
+/// their hands. The class is not named: the game does not name it either.
+const VETERANS: [Skin; 5] = [
+    (
+        "a veteran hunter in a cloak and scarf standing still, a long bright sword in hand, a training post beside them",
+        [0.62, 0.55, 0.40],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a dark see-through shape like a second body at their back",
+        [0.40, 0.38, 0.46],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a stone, a flame and a ring of wind turning round them",
+        [0.62, 0.50, 0.32],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a red orb in hand, a dark red pool at their feet",
+        [0.60, 0.36, 0.34],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a book in hand and a pale and a dark orb beside them",
+        [0.56, 0.52, 0.56],
+    ),
+];
+/// Within this, metres, what a veteran holds is told.
+const NEAR_FIGURE: f32 = 40.0;
+const LESSON_RING: Skin = (
+    "a blue ring floating over the captain's board: a lesson to take there",
+    [0.43, 0.88, 1.0],
+);
+const HUNT_DIAMOND: Skin = (
+    "a gold diamond floating over the big animal of the herd",
+    [1.0, 0.72, 0.17],
+);
+const BACK_PLATE: Skin = (
+    "a gold mark floating over the loose plate",
+    [1.0, 0.72, 0.17],
+);
+
+fn camp(b: &mut Brush, w: &World) {
+    use sim::breed::world::FirstHunt;
+    let me = 0;
+    if !w.harrow_hunt_laid()
+        || w.standing_course().is_some()
+        || !w.is_present(me)
+        || w.players[me].health <= 0
+    {
+        return;
+    }
+    let terrain = w.terrain();
+    let on = |x: i32, z: i32| {
+        let mut p =
+            V3::new(sim::arena::cm(x), Fx::from_int(12), sim::arena::cm(z)).sub(w.map_origin());
+        p.y = terrain.ground_under(p);
+        p
+    };
+    let (r, tall) = (sim::tuning::body_radius(), sim::tuning::body_height());
+    // The captain, at his board beside the teacher's spot.
+    let t = sim::harrow::TEACHER;
+    let board = on(t.x - 120, t.z);
+    // What is held in a hand is told only near: at a hundred metres a figure is a
+    // figure (the game draws the props; a 0.3 m sword is not seen from there).
+    let here = w.players[me].pos;
+    let near = |at: V3| at.sub(here).flat_len().to_f32_for_render() <= NEAR_FIGURE;
+    let captain = if near(board) {
+        CAPTAIN
+    } else {
+        (
+            "a figure in a coat standing at a board: the captain, who teaches",
+            CAPTAIN.1,
+        )
+    };
+    b.column(board, r, Fx::ZERO, tall, captain);
+    for (h, skin) in sim::harrow::camp::HUNTERS.iter().zip(VETERANS) {
+        let at = on(h.body.0, h.body.1);
+        let skin = if near(at) {
+            skin
+        } else {
+            ("a hunter in a cloak and scarf standing still", skin.1)
+        };
+        b.column(at, r, Fx::ZERO, tall, skin);
+    }
+    let above = |at: V3, up: f32| at.add(V3::new(Fx::ZERO, fx(up), Fx::ZERO));
+    // The hunt's own markers are scaled by distance in the game; the size
+    // here is the same: 0.75 + 0.028 per metre beyond eight, lifted 0.1 a metre.
+    let mark = |b: &mut Brush, at: V3, height: f32, big: f32, skin: Skin| {
+        let far = (at.sub(here).flat_len().to_f32_for_render() - 8.0).clamp(0.0, 45.0);
+        let lift = height + 0.10 * far;
+        let scale = (0.75 + 0.028 * far) * big;
+        b.ball(above(at, lift), fx(0.22 * scale), skin);
+    };
+    let phase = w.bred.first_hunt;
+    let quarry = w
+        .bred
+        .slot_of(sim::breed::homes::FIRST_HUNT)
+        .map(|i| &w.bred.live[i]);
+    let live = quarry.filter(|l| l.alive() && phase == FirstHunt::HarrowLaid);
+    let leash = sim::tuning::first_hunt_leash();
+    let engaged = live.is_some_and(|l| sim::breed::world::stands(l).sub(here).flat_len() <= leash);
+    let lessons = sim::targets::has_lesson(w, me) && !sim::targets::near_teacher(w, me);
+    if !engaged && matches!(phase, FirstHunt::HarrowLaid | FirstHunt::HarrowNotched) && lessons {
+        let big = if phase == FirstHunt::HarrowNotched {
+            3.0
+        } else {
+            1.0
+        };
+        mark(b, board, 2.65, big, LESSON_RING);
+    }
+    match phase {
+        FirstHunt::HarrowLaid => {
+            let crest = w.harrow_saddle();
+            if let Some(l) = live
+                && (here.x <= crest.x || engaged)
+                && l.act != 3
+                && !l.brain.pursuit.chasing()
+            {
+                let at = sim::breed::world::stands(l);
+                let range = at.sub(here).flat_len().to_f32_for_render();
+                if range > 16.0 {
+                    let shrink = ((range - 16.0) / 4.0).min(1.0);
+                    mark(b, at, 4.5, 1.5 * shrink, HUNT_DIAMOND);
+                }
+            }
+        }
+        // The plate lies: its own light, low over it. Held, the way back is the
+        // lit stakes ending in the banner over the hunters (`lit_way`).
+        FirstHunt::HarrowWon => {
+            if let Some((_, at)) = w.harrow_return_light(me) {
+                mark(b, at, 1.35, 1.0, BACK_PLATE);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Everything marked, onto the veil.
 pub(crate) fn draw(b: &mut Brush, world: &World) {
     let terrain = world.terrain();
     carried(b, world);
+    lit_way(b, world);
+    camp(b, world);
 
     // The blows coming, in the order the game lists them: the creatures', the
     // body that is not there, the pack's, the stone creatures'.

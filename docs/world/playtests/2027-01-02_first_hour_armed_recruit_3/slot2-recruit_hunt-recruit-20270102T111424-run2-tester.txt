@@ -1,0 +1,68 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Sent help, then `start recruit_hunt recruit`. I got a guard's spear, and the hunter said "Bring me a plate from the big one." Ground was open green hills and I could see nothing else.
+   frame 1384-1798: Walked west over the rise with `raw w`. Bare earth changed to turf, and I saw a walled camp to the right and a black flag.
+   frame 1812: First sight of the quarry: b65, a four-legged creature about 5 m tall, 61 m off, with three small ones (b66, b67, b68) around it.
+   frame 2313: Used `go b65`. It stopped with "a fight: from here it is your own presses". b65 dropped its head and a violet lane appeared on the floor.
+   frame 2321: Rolled sideways (dodge). The charge missed me.
+   frame 2495: First hit landed (15 damage) after I turned the look onto it.
+   frames 2500-6450: Long fight with b65 using the spear. I never had a clean plan and only learned the pattern while doing it. The moves were a violet lane then a red charge, a violet disc then a rear-up stomp, and a violet fan then a tail spin. After each move its head hung and its frill dropped, which gave me a short window to hit it. A swing only landed if I had just re-aimed with `look at b65`.
+   frame ~4790: Chained several commands without reading the replies and took a stomp. My bar dropped to about three-quarters and I was knocked down. I never healed and had no salves.
+   frame 6450: Killed b65. It took about 4000 frames and roughly 8 damage per hit against a bar that moved very slowly.
+   frame 6500: Picked up "a loose plate" with `take`.
+   frame 6901-8128: Walked back over the rise to the camp hunter (Elementalist).
+   frame 8129: `take` handed over the plate and I became the Elementalist. The game said "The Novice's weapon, armour and salves stay behind." My kit became lmb stone pillar, mmb fire pillar, rmb air ball.
+   frame 8161-8260: Tried each button in camp. The air ball showed a white blob. Stone and fire showed nothing obvious.
+   frame 8585: Walked to the Training teacher and used `take`, which starts a practice course of target dummies. Stages ran in order: stone pillar, fire, wind, wind through fire, "the ride".
+   frame 8645-9296: Course work. Stone raised pillars. Fire killed targets (c8, c0, c1). Jump+mmb laid a fire carpet under me. Wind through fire broke targets.
+   frame 9630: `take previous` four times returned me to camp.
+   frame 10749-12173: Walked back to the hunting ground. Stone did 1 damage to small b66. Fire pillar did 43 plus 6 plus 6 and killed b66 (~11190), b68 (~11690) and b67 (~12170). Fire seems to need a few seconds of cooldown between uses.
+   frame 12317-15247: `go` was refused ("screen_only") for a long time after combat. It worked again after about 300 frames of waiting. Walked to -119,97.
+   frame 15470-16375: Tried walking and climbing the steep rock walls. I slid back down. Jump+mmb put me on a fire pillar and lifted me about 3 m.
+   frame 19526-20500: Back at camp. `take` on the camp members returned "nothing to take here". Tried to climb a grey tower with fire pillars and got nowhere.
+   frame 21120-28054: Long walks east, then along the valley floor and west. I hit invisible-looking walls or cliffs in every direction. `raw w` for 600 frames left me standing still against a wall (frames 21120, 28998). I swam briefly through deep water (~23500) and waded a stream (~25342-26186).
+   frame 28998: Saw a cluster of orange dots high in the sky (pic 198). I never found out what they were.
+   frame 31291: jump+rmb followed by rmb again (an air-ball gale) launched me from y8.8 to y11.9 up a cliff. I fell back and could not make a useful climb of it.
+   frame 32632-33669: Returned to camp. Walked to a big solid brown wall north of the camp at about -59,-44 and got stuck in a corner between walls.
+   frame 35285-37354: Returned to the hunting ground. The corpses were still lying there and nothing had respawned. I waited in place until t=37354.
+
+2. The moments
+   Arrival: I expected a hunt to begin at once. Instead there was a quiet road and a hunter's line, and the valley felt empty while I walked 600 frames west (frame 1204-1798). The game told me where to go ("over the rise"), and I did.
+   First sight: frame 1812, b65 appeared at 61 m. It was a big, slow four-legged creature with a frill, and small red ones were milling around it. I expected something scary. It turned out to be dangerous only if I ignored the floor markings.
+   First fight: frame 2313-6450 against b65. I expected a few hits to kill it. Each hit took a tiny slice off a bar that only shows "full / nearly full / three-quarters / half / a third / a quarter / nearly empty". About 200 frames before the kill the bar read "nearly empty" for a long time, and I could not tell how many hits remained. I took one hit at frame ~4790 (stomp; bar to about three-quarters, I was thrown and sprawled).
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   - frame 2500-6450: The fight felt long. A swing only landed if I had just re-aimed with `look at b65`. After each dodge I had to re-aim, wait for the look to turn, then swing. Many swings landed nothing.
+   - frame 3309-3349: After b65's charge it kept walking away. The dodge-roll did not close the gap, and plain `w` matched its speed, so I could not reach it during the head-hanging window.
+   - frame 4790: Chained blind commands and got hit. I did not know the stomp disc was coming.
+   - frame 12317-12752: `go` and `climb` kept erroring "screen_only" for 400+ frames after the fight was over, because my fire pillar structure was still out. I only learned it was a timer by waiting.
+   - frame 15470-16375: I tried climbing cliffs by walking and jumping. I slid back each time. Fire pillars and the gale helped a little but not enough.
+   - frame 21120, 28998, 31106: `raw w` for 500-900 frames left me in the same spot against a wall. I spent about 2000 frames this way without getting anything from it.
+   - frame 33029-33834: Stuck in a corner between a brown wall and a grey wall north of camp.
+   - frame 35285-37354: Nothing left in the hunting ground (no respawns). I stopped there.
+
+3b. Where I was when I stopped, and why
+   frame 37354: standing at -198,73 in the hunting ground, with the corpses of b65 and the small ones lying nearby, waiting. It was "nothing left I wanted to do" right then, plus the 10-minute, 36000-frame minimum was reached.
+   What I still wanted to do next: find out what the orange dots high in the sky at frame 28998 were; climb the steep cliffs to see what is on top; get the camp members (Shadow Reaver, Blood mage, Dual mage) to do something. `take` returned nothing for them. Nothing in the game stopped me; I had hit the minimum play time.
+
+4. I wish I could ...
+   - tell how many hits a creature still needs. The bar steps are too coarse ("nearly empty" lasted a long time) while I was trying to finish b65 (frames 5475-6450).
+   - have the aim follow the target while I swing. I had to `look at b65`, wait, swing, and repeat every time (frames 2500-6450).
+   - know about the dodge or see the damage a stomp does before getting hit (frame ~4790).
+   - have `go` work straight after a fight. It refused for 400+ frames (frames 12317-12752).
+   - walk up or over a steep slope. I kept sliding off (frames 15470, 28998, 31106).
+   - talk to the other camp members. `take` said "nothing to take here" (frame 19550).
+
+5. It would be cool if ...
+   - the floor telegraphs (violet lane, disc, fan) came with a distinct sound per move. I read them by eye every time; a sound cue would make reacting easier.
+   - each class gave an obvious reason to switch. After the plate hand-over I became the Elementalist (frame 8129), and the quarry died far faster to fire (about 3 s for a small one) than to the spear did on b65 (frames 2500-6450). Explaining that earlier would have helped.
+   - the cliffs did something when approached, such as a path up, so the rock walls were not just barriers.
+   - the orange dots in the sky (frame 28998) led somewhere.
+
+6. Would I go on? Why, or why not?
+   Yes, a bit. The b65 fight has a readable rhythm once I learned the floor markers and the head-hanging window, and the Elementalist fire pillar gave me a quick, satisfying kill (frame ~11190). The world is large, but I spent long stretches walking into walls (frames 21120-31106), and I ran out of things to do once the quarry was dead and the hunting ground stayed empty.
+
+7. Answers at pauses
+   The game did not ask me anything at a pause.

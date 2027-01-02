@@ -70,6 +70,16 @@ def screen():
     return bool(_slot) and os.path.isfile(os.path.join(ROOT, "rig", "slot-start", _slot + ".screen"))
 
 
+def way_none():
+    """Does this slot's marker say `way=none` (`walks.py ready --screen --way none`)? The game is then
+    run with `--way none`: no lit stakes, banners or way-back marks, in the game or the tester's picture."""
+    path = os.path.join(ROOT, "rig", "slot-start", (_slot or "") + ".screen")
+    try:
+        return bool(_slot) and "way=none" in open(path, encoding="utf-8").read()
+    except OSError:
+        return False
+
+
 def sight_now():
     return "screen" if screen() else SIGHT
 
@@ -557,8 +567,11 @@ def main():
                     # the run log's first SIGHT record is written when the log opens, which can be before
                     # `walks.py ready --screen` wrote its marker: name the mode the game is actually launched in.
                     log("SIGHT", launched_sight or "text")
+                    if way_none():
+                        log("WAY", "none")
                     play = Play([exe] + (["--sight", launched_sight] if launched_sight else [])
-                                + (["--hands"] if launched_hands else []) + argv)
+                                + (["--hands"] if launched_hands else [])
+                                + (["--way", "none"] if way_none() else []) + argv)
                     if restart:
                         log("CALL", line)
                         play.greeting, bad = play.reply()

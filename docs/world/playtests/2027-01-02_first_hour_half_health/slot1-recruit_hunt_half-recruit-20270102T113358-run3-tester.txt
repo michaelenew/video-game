@@ -1,0 +1,54 @@
+REPORT
+
+1. What I did, in order
+   frame 1375: Started recruit_hunt_half recruit. I was at -89,40 with a guard's spear, half health. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frames 1517-2968: I walked east (+x) in 25-30 m hops, because the screen showed a path that way. I saw nothing living. I went the wrong way: the hunter had pointed the way I started out facing, which was west.
+   frame 5428: I tried to walk south and ended up on a slope, partly swimming and falling along the way. I turned round.
+   frame 8144: Walked back west past camp. An event at about 0:35 said "a four-legged creature, about 5 m (b65), 120 m ahead to your right, standing".
+   frame 8562: Found the herd: b65 is the 5 m one, and b66, b67 and b68 are about 2 m. I approached.
+   frame 9001-9146: The game handed over to my own presses ("a fight: from here it is your own presses"). b65 showed a violet lane, then a red one, and charged. I rolled left (a+dodge) and it went past.
+   frames 9194-12015: Fought b65 for about 2,800 frames. I dodged its stomps and tail sweeps and struck when its head hung. I took two hits: at 10170 the stomp knocked me down and my bar went from about half to a third, and at 10865 the tail sweep dropped it to a quarter. I killed it at 12015 ("you killed b65 ... it goes down").
+   frame 12016: `take` picked up the quarry plate.
+   frame 13525-13974: Walked back to camp. At -55.5,0 the camp's Shadow Reaver, Elementalist, Blood mage and Dual mage were standing there.
+   frame 13975: `take` at the Shadow Reaver: "You become the Shadow Reaver." The hunt was done. `kit` showed lmb Reave (dash cut), mmb Shuriken, rmb Send shadow.
+   frame 14343-14813: Ran the Training teacher's practice course. It has three stations: the cut (lmb dash), the blades (mmb throw) and the shadow (rmb, then cut). I hit a few targets.
+   frame 15427: Climbed a 17 m face beside camp. I jumped off and glided down, seeing the whole camp from the air (15521-15641).
+   frame 16478-19405: Walked west to -165,-18 and climbed a steep mountain slope (y 24). I got a "stuck" wake at 19253.
+   frame 23005-26410: Walked back to the quarry and the wreck at about -175,28. I got another "stuck" wake at 26134.
+   frame 30010-37653: Walked east to about 105,37 and then 85,-12. I tried rmb, jump+lmb and crouch (35385-35465). Two more "stuck" wakes (35375, 37653).
+
+2. The moments
+   Arrival: I expected a quest to start. I got a calm screen with the hunter's line and a path that climbed over a rise (frame 1375).
+   First sight: Four red four-legged creatures grazing, the 5 m one in front, at frame 8775. I had walked past a wrecked wagon to reach them (8772).
+   First fight: I expected to walk up and stab it. It turned out to be a dance. A violet mark on the floor meant danger, and it turned red just before the blow landed. When its head hung and its frill went down, I could hit for 15 instead of 8 (frames 9073, 9194, 9314). It took about 20 hits to kill.
+   First death: did not die. My lowest bar was about a quarter, at frames 10865-12015.
+
+3. Where I was lost, bored or stuck
+   frames 1517-5428: I walked the wrong way for about 4,000 frames. I thought "over the rise" meant the way the path went. Nothing in view told me which way the hunter pointed. The landmarks line never appeared, so `go stream` failed (frame 5512).
+   frame 9041-9146: It was not clear whether I was allowed to stand still or roll when the violet lane showed. I guessed and dodged left.
+   frames 10865 and 11041: My rolls were too short. The 12-frame s+dodge left me in the tail-sweep fan and I got hit. A 30-frame roll (frame 11097) cleared it every time.
+   frames 14501-14813: The practice station rules were hard to read. My mmb throw at 14582 seemed to miss and I could not tell why. A "blades not ready" delay made the timing fiddly.
+   frames 19253, 26134, 35375, 37653: `go`/`goto` gave "stuck: no nearer the goal for 25s" on hillsides and at water. I could not tell what was in the way. The replies did not say what was blocking me.
+   Throughout: I often lost 2-5 seconds re-aiming, because `look at` takes time to turn and my hit landed late.
+
+3b. Where I was when I stopped, and why
+   frame 37653: standing on a hillside at about 85,-12 after a "stuck" wake. I stopped because the 10 minutes and 100 commands were reached and I had done the hunt, become the Shadow Reaver and walked most of the valley. It was "nothing left I wanted to do" from the quest's side.
+   What I still wanted: to throw blades properly at the practice targets, to see where the water at 95,75 led, and to find the camp's other teachers. Nothing in the game stopped me; I decided to stop.
+
+4. I wish I could ...
+   - Know which way the hunter pointed. I was trying to find "over the rise" (frames 1375-5428).
+   - Lock on to a creature so the camera stays on it. I was chasing b65 and lost many swings to turn lag (frames 10001-11900).
+   - Be told how long a dodge roll lasts. My short rolls at 10865 and 11041 cost me health.
+   - See what my hit was worth. Attacks during "head up" did 8 and during "head hanging" 15, but the game never said so.
+   - Read what blocked a path when `go` said "stuck" (frames 19253, 26134).
+
+5. It would be cool if ...
+   - The hunter's pointing showed as an arrow, or the landmarks line listed the camp.
+   - The telegraphs (violet lane, disc and fan, then red) also came with a sound cue. The audio did say "a whoosh", but I could not tell it apart from the rest.
+   - Other creatures in the herd had joined in. The four small ones kept standing and walking away while I fought their big one.
+
+6. Would I go on?
+   Yes. The fight with b65 worked as a puzzle: I worked out which lanes mean danger and when to hit, and I got better at it. Jumping off the cliff and seeing the camp from above (frame 15581) was the best moment. I would want to try the blades and shadow on a real creature, and I would like to know what the Elementalist and the other camp mages do.
+
+7. Answers at pauses
+   No pause questions were asked.

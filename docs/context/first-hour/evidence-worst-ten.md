@@ -1,5 +1,7 @@
 # The ten worst moments of the first hour, by the evidence (2027-01-02)
 
+> **Historical wording (noted 2027-01-02, the Camp lead):** where this page says 'the roadside hunter', 'Show the plate' or 'two presses', those were true of the game when the walks were made; step A removed that hunter and the choice (the way to the hunt is now the lit stakes and the plate is one `take` at a camp hunter; `Go with the column` is fixed in code). The placed starts still stand at that hunter's old spot (-91,40) as a position only.
+
 Findings only, no fixes. Evidence: three audited blind walks ([baseline](evidence-baseline.md)), three prompted taste probes ([tastes](evidence-tastes.md)), the
 rig's measures and text count ([measures](evidence-measures.md)). Six model walks; a probe of the build, not evidence about people; completion is not enjoyment; the testers saw words and an `eye` drawing, not the game's picture or sound.
 Order is my judgment of how much each costs a first-time player (most first). "Streams" are the focused week's:

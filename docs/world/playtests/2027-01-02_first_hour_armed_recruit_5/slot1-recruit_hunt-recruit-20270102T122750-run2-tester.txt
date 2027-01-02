@@ -1,0 +1,83 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Sent `help`, then `start recruit_hunt recruit`. I held a guard's spear on a dirt road. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 1384-1788: Walked west with `raw w`, went over the rise, and saw a herd. One creature about 5 m tall (b65) had three small ones (about 2 m) with it.
+   frame 1896: `go b65` kept stopping ("the way there is not all on ground you have seen"). I switched to `look at b65` followed by `raw w`.
+   frame 2288: First telegraph. A violet lane appeared on the floor ahead of the big one and it dropped its head and raked the ground.
+   frame 2296: Dodged sideways with `raw a+dodge 8`.
+   frame 2362: The lane turned red and it charged straight ahead, past me.
+   frame 2504: First hit on b65, 15 damage.
+   frame 2529: It crouched over all four feet with "plates rattling". I waited.
+   frame 2573: Tried to hit again during the crouch and nothing landed. It sprang up with its head hanging.
+   frame 2652: A violet disc appeared under me and it reared up. I rolled backward twice with `raw s+dodge 10` and was out of the disc by frame 2670.
+   frame 2734-3030: After the slam it hung its head, so I ran in and hit it (15 and 8).
+   frame 3207: A violet fan appeared behind it and its tail curled out. I rolled right.
+   frame 3263: The tail swept where I had been standing.
+   frame 3263-5564: Repeated the same loop until the bar was nearly empty. I read the telegraph, rolled right 3 times (`raw d+dodge 10`), then ran in on the head-hanging recovery window and hit it. Combining `look at b65; raw w+lmb 40 wake +dealt` on one line kept my aim on it.
+   frame 5668: Killed b65 ("you killed b65"). A loose plate dropped by a glowing marker.
+   frame 5722: `take` picked up the quarry plate.
+   frame 6000-7281: Followed the marker back to the camp at -55.5,0. Four hunters stood there.
+   frame 7282: `take` in front of the Elementalist handed over the plate. "You become the Elementalist." My spear and armour stayed behind.
+   frame 7282: `kit` showed lmb Raise (stone pillar), mmb Fire pillar (burning ground), rmb Air ball (rolling wind).
+   frame 7670: Walked to the Training teacher and used `take`. A practice course started with targets and stages for Stone, Fire and Wind.
+   frame 7821: Killed a stone target by holding lmb 90.
+   frame 8133-8518: Fire pillar (mmb) killed targets c7 and c8. Wind balls (rmb) rocked targets "on their pins".
+   frame 9020-9895: Wind stage. I fired many balls and could not tell whether any target died. I moved on with `take previous`.
+   frame 9956: Jump+mmb. A fire carpet went out while I was in the air.
+   frame 10580-12230: Walked east along the camp wall and up a steep slope to about (107,-47). I got stuck against rock.
+   frame 12944-13064: Tried raising stone pillars under and ahead of me to climb. I got a little height but not over the wall.
+   frame 13994-16748: Walked south. I swam through deep water (frame 15218) and reached a rock wall by a lake.
+   frame 17948: 1200 frames of `raw w` produced no movement (stuck at 84,79).
+   frame 19202: Went back toward camp.
+   frame 20591: Back at camp. The hunters were gone.
+   frame 22066: Returned to the herd area. Killed juvenile b67 with one fire pillar (65 damage).
+   frame 22148: Juvenile b68 died as well, likely from the burning ground.
+   frame 23678: Walked west 1500 frames to (-317,41) and hit a steep mountain face.
+   frame 25232: Walked north to (-270,-18) and hit another wall.
+   frame 25473-25553: Stacked stone pillars with lmb and jumped on them. Height went 6.8 to 11.9 to 15.8.
+   frame 25713-25903: Tried to keep stacking and fell back to about 11.
+   frame 27763-31447: Walked south then east. Reached (-126,98) and a shoreline with posts.
+   frame 33247: Walked along the shore. Swam briefly at 33877. Reached the camp edge again.
+   frame 34030: Fire carpet and a fire pillar in camp.
+   frame 35560: Walked east again to (112,28) and hit a steep wall.
+   frame 36350: Stacked stone pillars against the wall once more. Height 8.1, on top of two pillars.
+   frame 37250: Stopped. The session clock read 10:00.
+
+2. The moments
+   Arrival: I expected a road with a guard waiting. I got a lone figure on a dirt road, a spear, and the hunter's line at frame 1204.
+   First sight: At frame 1788 I saw something about 5 m tall walking at 62 m. Up close (frame 2196) it was red, blocky, with a frill and a tail, and a small herd of about 2 m creatures beside it.
+   First fight: At frame 2288 I expected the big one to just attack. It showed a violet lane, then turned it red and charged (frame 2362). I rolled sideways and took no damage. My first hit landed at frame 2504 for 15. The kill came at frame 5668 after about 55 hits of 8 or 15 each.
+   First death: did not die. My bar stayed full the whole time. I was never hit.
+
+3. Where I was lost, bored or stuck
+   - frame 1815-1896: `do approach b65` and `go b65` stopped repeatedly on "new" or "unseen" ground. I switched to `look at` plus `raw w`.
+   - frame 2416: I lost the big creature after its charge and used `look round` to find it.
+   - frame 3100-3500 and 4000-5500: The fight was slow. Every hit did 8 to 15 against a bar that only dropped a tenth every 2 or 3 hits. I did the same loop about 20 times. It worked but I got bored.
+   - frame 7685-9895: The practice course. I could not tell how the lmb stone, or the rmb wind, was meant to hit. A stone hold killed one target at frame 7821 and fire worked at frame 8518. Many wind tries at frames 9020-9895 showed no kill message.
+   - frame 10580-13064: The valley is walled in by steep cliffs. `climb up` is rejected because it needs a target.
+   - frame 17948 and 23678: I walked into walls for hundreds of frames without getting anywhere, because nothing told me I was stuck. The `woke: stuck` never fired.
+   - frame 20591: After becoming the Elementalist the hunters disappeared from camp. I wanted to talk to them again and could not.
+   - frame 25473-25903 and 36350: Stacking stone pillars to climb. It worked once (height went from 7 to 16) and then I fell. I never cleared a wall.
+
+3b. Where I was when I stopped, and why
+   frame 37250: Standing on two stone pillars against a steep rock wall at (113,28). It was something else: the session clock reached 10:00 and I had passed the 36000 frame mark, so I stopped.
+   What I still wanted to do next: get over a wall to see what was beyond the valley, and try the hold-and-grow wind ball and the "press in the air for a gale" move properly. Nothing in the game stopped me. I decided to stop because I had met the time requirement.
+
+4. I wish I could ...
+   - I wish I could see an aim marker for the stone and wind. I was trying to hit practice targets and had to guess where the crosshair would land the stone.
+   - I wish `climb` took a direction or a hand-hold rather than only a target. I was trying to get up a cliff.
+   - I wish I could see my own damage number against the creature's total health. The bar barely moved and I could not tell if I was doing well.
+   - I wish the game told me when `raw w` was not moving me (frame 17948, 1200 frames of nothing).
+   - I wish I could talk to the hunters or the camp again after turning in the plate (frame 20591).
+
+5. It would be cool if ...
+   - the violet-then-red telegraphs were also given a sound cue. They were the best part of the fight: a lane, a disc, a fan, each with its own dodge.
+   - the crouch and head-hanging windows were shown more clearly, because learning when to swing was what made the fight good.
+   - the Elementalist could build real stairs out of stone pillars. The rising stone at frame 25473 felt like a real climbing tool.
+
+6. Would I go on?
+   Yes, for the fight. Reading the three telegraphs, rolling out, then punishing the recovery made me feel I had learned something by frame 3263. I would be less keen on repeating it 20 times for one bar of health. I also wanted to see over the walls and to learn the Elementalist properly, since one fire pillar killed a juvenile for 65 (frame 22148) compared with 8 to 15 from the spear.
+
+7. Answers at pauses
+   The game did not ask me anything at a pause.

@@ -64,12 +64,13 @@ WAKE    wake                 show; wake +dealt -new
         dead, fell, won, loot; `dealt` (your blows landing) only if you ask
 REPLY   `ev <what> ...` lines in the order they came, then ONE observation, then
         `woke: <reason> t=<clock> your bar ... [foes= nearest=] [why=] [ev=]`
-OBS     `b3 a four-legged creature, about 5 m d6.1 R25 its bar about half, head up`: id, name, distance (m),
+OBS     `b3 a four-legged creature, about 5 m d6.1 R25 its bar about six tenths, head up`: id, name, distance (m),
         bearing from the look (R/L degrees, 180=behind), its health bar, and how it stands or moves.
         Only what is on your screen is listed. floor: a mark lying on the ground, and whether you stand in it.
         snd: what you heard, how near, and from where.
         A blow of yours that lands shows its number over the body, and a running total while they keep landing.
         A blow you take shows no number: your bar drops.
+        Bars are told to the nearest tenth, and the pale slice a big blow has just taken with them.
 STRIP   strip [run]: your replies, numbered. note <n> <text> | shot <n>: picture n again
 STDIN   each reply ends with a line `.` .";
 
@@ -103,6 +104,16 @@ struct Threat {
     stepped: bool,
 }
 
+/// One creature of a fight, by the slot its bar is kept in.
+#[derive(Clone, Copy, Debug)]
+struct Foe {
+    slot: usize,
+    key: u32,
+    /// The last frame it was seen after you, and the last a blow passed.
+    seen: Option<u32>,
+    blow: Option<u32>,
+}
+
 /// What the mode remembers.
 pub(crate) struct Screen {
     /// The pose last told of each live slot, and when the move it is in shows.
@@ -127,8 +138,19 @@ pub(crate) struct Screen {
     line: u32,
     /// The direction keys the command running holds down.
     pub(crate) ways: u16,
-    /// The last sign of a fight, and with whom.
-    fight: Option<(u32, Option<Ent>)>,
+    /// Who there has been a fight with, and whether one is on.
+    foes: Vec<Foe>,
+    fight: bool,
+    /// The bars' memory and what they show: every creature's, and your own.
+    bars: Box<view::bars::Memory>,
+    fills: [Option<view::bars::Fill>; view::bars::SLOTS],
+    own: Box<view::bars::Memory>,
+    own_fill: Option<view::bars::Fill>,
+    /// The first hunt's animal mending (its health rising in small steps): the health
+    /// it began from, its last health, and the frame its last rise was seen on. The
+    /// game draws the part it has got back green on its bar (claude/first-hour-fights):
+    /// it stays until the animal is hit again or made whole, and breathes while rising.
+    mend: Option<(i32, i32, u32)>,
     /// The buttons the world was last sent.
     bits: u16,
     /// A bot's walk is pressing the keys, not the tester.
@@ -157,7 +179,13 @@ impl Screen {
             warned: [false; sim::breed::world::LIVE],
             line: 0,
             ways: 0,
-            fight: None,
+            foes: Vec::new(),
+            fight: false,
+            bars: Box::default(),
+            fills: [None; view::bars::SLOTS],
+            own: Box::default(),
+            own_fill: None,
+            mend: None,
             bits: 0,
             walked: false,
             presses: 0,
@@ -205,19 +233,50 @@ impl Screen {
     }
 }
 
-/// A health bar, as the eye has it.
+/// **A health bar, as the eye has it: to the nearest tenth, and no finer.** Over
+/// a creature the game's bar is 46 pixels wide and 4 tall on a screen 760 tall
+/// (`view::bars::SLIM`): a tenth of it is 4.6 pixels, about the bar's own height,
+/// which can be seen and named; a twentieth is two, which moves but cannot be
+/// told from its neighbours without a scale to read it by, and there is none.
+/// (docs/context/first-hour/evidence-screen-mode.md, "The bars".)
 pub(crate) fn bar_word(health: i32, full: i32) -> &'static str {
     let share = health.max(0) as f32 / full.max(1) as f32;
-    match share {
-        s if s <= 0.0 => "empty",
-        s if s < 0.18 => "nearly empty",
-        s if s < 0.29 => "about a quarter",
-        s if s < 0.42 => "about a third",
-        s if s < 0.58 => "about half",
-        s if s < 0.71 => "about two-thirds",
-        s if s < 0.90 => "about three-quarters",
-        s if s < 1.0 => "nearly full",
-        _ => "full",
+    match (share, tenths(share)) {
+        (s, _) if s <= 0.0 => "empty",
+        (s, _) if s >= 1.0 => "full",
+        (_, 0) => "nearly empty",
+        (_, 10) => "nearly full",
+        (_, n) => TENTHS[n - 1],
+    }
+}
+
+const TENTHS: [&str; 9] = [
+    "about a tenth",
+    "about a fifth",
+    "about three tenths",
+    "about four tenths",
+    "about half",
+    "about six tenths",
+    "about seven tenths",
+    "about eight tenths",
+    "about nine tenths",
+];
+
+fn tenths(share: f32) -> usize {
+    (share.clamp(0.0, 1.0) * 10.0).round() as usize
+}
+
+/// The pale slice a blow just took, where it is long enough to be measured; the
+/// three pixels the game gives any blow (`view::bars::GHOST_LEAST`) say no more
+/// than that it landed, which the event does.
+fn slice_word(fill: Option<view::bars::Fill>) -> String {
+    let n = fill.map_or(0, |f| tenths(f.ghost - f.share));
+    match n {
+        0 => String::new(),
+        n => format!(
+            ", a pale slice of {} just lost",
+            TENTHS.get(n - 1).copied().unwrap_or("the whole bar")
+        ),
     }
 }
 
@@ -482,17 +541,14 @@ impl Session {
     // The hands
     // ------------------------------------------------------------------
 
-    /// **In a fight**: in the last ten seconds a creature on the screen, within
-    /// the forty metres of `view::bars::RANGE`, wore the game's fighting bar (it was
-    /// after you, or in a move: `view::bars::Creature::{hunting, fighting}`), or
-    /// a blow landed between you and one. Over at once if that creature falls, or you do.
+    /// **In a fight**: a creature is alive within the forty metres of
+    /// `view::bars::RANGE`, and in the last ten seconds either a blow passed between
+    /// you and it, or it was on your screen wearing the game's fighting bar
+    /// (`view::bars::Creature::{hunting, fighting}`) and it wears it still. Over the
+    /// moment the last of them falls, is left forty metres behind or gives you up,
+    /// and when you fall. What you killed, and what you built, hold nothing.
     pub fn in_fight(&self) -> bool {
-        self.screen.as_ref().is_some_and(|s| {
-            s.fight.is_some_and(|(at, who)| {
-                self.w.frame.saturating_sub(at) < FIGHT_FOR
-                    && !who.is_some_and(|e| self.has_fallen(e))
-            })
-        })
+        self.screen.as_ref().is_some_and(|s| s.fight)
     }
 
     /// What a bot is told in a fight; `None` when it may run.
@@ -667,6 +723,46 @@ impl Session {
 
     /// This frame's events in the mode's words, with the poses and marks newly
     /// seen, and the fight noted.
+    /// Whether the first hunt's animal is mending, for the game's green part on its bar.
+    fn screen_mend(&self, s: &mut Screen, before: &World) {
+        use sim::breed::homes::FIRST_HUNT;
+        let health = |w: &World| {
+            let live = &w.bred.live[w.bred.slot_of(FIRST_HUNT)?];
+            live.alive().then(|| i32::from(live.health))
+        };
+        let (Some(was), Some(now)) = (health(before), health(&self.w)) else {
+            s.mend = None;
+            return;
+        };
+        let full = sim::breed::world::health_of(FIRST_HUNT);
+        if now < was || now >= full || now - was > full / 20 || s.mend.is_some_and(|m| now < m.1) {
+            // Hit again, made whole, or a rise of over a twentieth of its whole (a reset): the green goes.
+            s.mend = None;
+        } else if now > was {
+            let from = s.mend.map_or(was, |m| m.0);
+            s.mend = Some((from, now, self.w.frame));
+        }
+    }
+
+    /// The green part of the animal's bar, as the game draws it, in words.
+    pub(crate) fn screen_mend_word(&self) -> String {
+        let Some((from, now, at)) = self.screen.as_ref().and_then(|s| s.mend) else {
+            return String::new();
+        };
+        let full = sim::breed::world::health_of(sim::breed::homes::FIRST_HUNT);
+        let breathing = self.w.frame.saturating_sub(at) <= 150;
+        format!(
+            "a green part on its bar from {} to {}: what it has got back while it mended; {}, ",
+            bar_word(from, full),
+            bar_word(now, full),
+            if breathing {
+                "it breathes while it is still mending and stays until it is hit again"
+            } else {
+                "it is still, and stays until it is hit again"
+            }
+        )
+    }
+
     pub(crate) fn screen_frame(&mut self, before: &World, evs: Vec<Ev>) -> Vec<Ev> {
         let Some(mut s) = self.screen.take() else {
             return evs;
@@ -676,7 +772,11 @@ impl Session {
         self.screen_windups(&mut s);
         let run = s.hits.run().map(|r| r.amount);
         let last = evs.iter().rposition(|e| e.kind == Kind::Dealt);
-        let (mut blow, mut down) = (false, false);
+        let bars = view::bars::collect(before, &self.w, 1.0);
+        s.fills = s.bars.update(self.w.frame, &bars);
+        s.own_fill = self.own_fill(&mut s);
+        self.screen_mend(&mut s, before);
+        let (mut dealt, mut taken, mut down) = (Vec::new(), false, false);
         for (i, mut e) in evs.into_iter().enumerate() {
             match e.kind {
                 // The quarry's pose tells its blow; the rest wind up, unnamed.
@@ -686,27 +786,38 @@ impl Session {
                 },
                 Kind::Heard => e.text = heard(&e.text),
                 Kind::Dealt => {
-                    blow = true;
+                    let slot = e
+                        .text
+                        .split_whitespace()
+                        .nth(2)
+                        .and_then(Ent::parse)
+                        .and_then(|ent| self.bar_slot(ent));
+                    dealt.extend(slot);
                     let total = run.filter(|_| Some(i) == last);
-                    e.text = self.screen_dealt(&e.text, total);
+                    let lost = slice_word(slot.and_then(|i| s.fills[i]));
+                    e.text = self.screen_dealt(&e.text, total, &lost);
                 }
                 Kind::Kill => e.text = killed(&e.text),
                 Kind::Cost => e.text = "your own magic takes a slice of your bar".into(),
-                Kind::Hit => blow |= !e.text.starts_with("you land"),
+                Kind::Hit => {
+                    taken |= !e.text.starts_with("you land");
+                    e.text.push_str(&slice_word(s.own_fill));
+                }
                 Kind::Dead => down = true,
                 _ => {}
             }
             out.push(e);
         }
-        // A blow on a practice-course target (`sim::targets`) is no fight.
-        // Only while a course stands: the whole Harrowgate map is one arena
-        // (`is_yard`), camp, pasture and the first quarry's ground included, and
-        // a blow given or taken there must still count. (`view::bars` already
-        // leaves a target's bar out, `bars.rs:263`.) Review of de0beab, 2027-01-02.
-        let blow = blow && self.w.standing_course().is_none();
-        self.screen_fight(&mut s, before, blow);
+        // A blow on a practice-course target (`sim::targets`) is no fight, and none
+        // is while a course stands; the rest of the Harrowgate map, camp and the
+        // first quarry's ground, is one arena with it and counts.
+        if self.w.standing_course().is_some() {
+            (taken, dealt) = (false, Vec::new());
+        }
+        self.screen_fight(&mut s, &bars, &dealt, taken);
         if down {
-            s.fight = None;
+            s.foes.clear();
+            s.fight = false;
         }
         self.screen = Some(s);
         out
@@ -962,45 +1073,83 @@ impl Session {
         s.winding = now;
     }
 
-    /// Is there a fight: `view::bars` says which creature is after you, as the
-    /// game's own bars do.
-    fn screen_fight(&self, s: &mut Screen, before: &World, blow: bool) {
+    /// Is there a fight ([`Session::in_fight`]): `view::bars` says which creature is
+    /// after you, as the game's own bars do. `dealt` are those struck this frame,
+    /// `taken` whether you were.
+    fn screen_fight(
+        &self,
+        s: &mut Screen,
+        bars: &view::bars::Creatures,
+        dealt: &[usize],
+        taken: bool,
+    ) {
         let w = &self.w;
         let me = w.players[0].pos;
-        if blow {
-            s.fight = Some((w.frame, None));
-        }
         let fx = |v: f32| Fx::from_raw((v * 65536.0) as i32);
-        let bars = view::bars::collect(before, w, 1.0);
+        let recent = |at: Option<u32>| at.is_some_and(|f| w.frame.saturating_sub(f) < FIGHT_FOR);
+        s.fight = false;
+        let was = std::mem::take(&mut s.foes);
         for (slot, c) in bars.iter().enumerate() {
-            let Some(c) = c.filter(|c| c.hunting || c.fighting) else {
-                continue;
-            };
+            let Some(c) = c else { continue };
+            // A course's target has no bar (`view::bars::collect`), and is no fight.
             let mid = |k: usize| fx((c.lo[k] + c.hi[k]) / 2.0);
             let at = V3::new(mid(0), mid(1), mid(2));
-            if flat_gap(at, me) > view::bars::RANGE || !self.visible(at) {
+            if flat_gap(at, me) > view::bars::RANGE {
                 continue;
             }
-            // A course's target is a critter with the TARGET flag, and never
-            // a fight, whatever its bar shows.
-            if (view::bars::CRITTERS_AT..view::bars::BRED_AT).contains(&slot)
-                && w.critters
-                    .get(slot - view::bars::CRITTERS_AT)
-                    .is_some_and(|k| k.has(sim::critter::flag::TARGET))
-            {
-                continue;
+            let after = c.hunting || c.fighting;
+            let old = was.iter().find(|f| f.slot == slot && f.key == c.key);
+            let mut foe = old.copied().unwrap_or(Foe {
+                slot,
+                key: c.key,
+                seen: None,
+                blow: None,
+            });
+            if dealt.contains(&slot) || taken && after {
+                foe.blow = Some(w.frame);
             }
-            let ent = if slot >= view::bars::BRED_AT {
-                Ent::Bred(w.bred.live[slot - view::bars::BRED_AT].kind as usize)
-            } else if slot >= view::bars::CRITTERS_AT {
-                let i = slot - view::bars::CRITTERS_AT;
-                Ent::Critter(eye::id_of_critter(w, self.meadow(), i))
-            } else {
-                Ent::Monster(slot)
-            };
-            s.fight = Some((w.frame, Some(ent)));
-            return;
+            if after && self.visible(at) {
+                foe.seen = Some(w.frame);
+            }
+            if recent(foe.blow) || after && recent(foe.seen) {
+                s.fight = true;
+            }
+            if recent(foe.blow) || recent(foe.seen) {
+                s.foes.push(foe);
+            }
         }
+    }
+
+    /// The slot of `view::bars` a body's bar is kept in.
+    fn bar_slot(&self, ent: Ent) -> Option<usize> {
+        let w = &self.w;
+        match ent {
+            Ent::Monster(i) => Some(i),
+            Ent::Critter(id) => (0..sim::critter::MAX_CRITTERS)
+                .find(|&i| w.critters[i].alive() && eye::id_of_critter(w, self.meadow(), i) == id)
+                .map(|i| view::bars::CRITTERS_AT + i),
+            Ent::Bred(kind) => w.bred.slot_of(kind).map(|i| view::bars::BRED_AT + i),
+            Ent::Fighter(_) => None,
+        }
+    }
+
+    /// Your own bar, as `game::vitals` keeps it: a creature's rules, its own memory.
+    fn own_fill(&self, s: &mut Screen) -> Option<view::bars::Fill> {
+        let me = &self.w.players[0];
+        let mut one: view::bars::Creatures = [None; view::bars::SLOTS];
+        one[0] = Some(view::bars::Creature {
+            key: 1 + me.class as u32,
+            crown: [0.0; 3],
+            lo: [0.0; 3],
+            hi: [0.0; 3],
+            health: me.health,
+            full: me.full_health(),
+            poise: None,
+            big: false,
+            hunting: false,
+            fighting: false,
+        });
+        s.own.update(self.w.frame, &one)[0]
     }
 
     // ------------------------------------------------------------------
@@ -1047,7 +1196,7 @@ impl Session {
     }
 
     /// The number over the struck body, its bar, and the run's total.
-    fn screen_dealt(&self, text: &str, total: Option<i32>) -> String {
+    fn screen_dealt(&self, text: &str, total: Option<i32>, slice: &str) -> String {
         let (who, rest) = text.rsplit_once(" for ").unwrap_or((text, ""));
         let lost = rest.split(',').next().unwrap_or("");
         let mut out = format!("{who}: {lost} over it");
@@ -1057,7 +1206,7 @@ impl Session {
             .and_then(|h| h.split(' ').next()?.split_once('/'))
             .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)));
         if let Some((left, full)) = hp {
-            out.push_str(&format!("; its bar {}", bar_word(left, full)));
+            out.push_str(&format!("; its bar {}{slice}", bar_word(left, full)));
         }
         if let Some(total) = total {
             out.push_str(&format!("; running total {total}"));
@@ -1146,7 +1295,16 @@ impl Session {
                 _ => return String::new(),
             },
         };
-        format!("its bar {word}, ")
+        let slice = self
+            .screen
+            .as_ref()
+            .and_then(|s| s.fills[self.bar_slot(v.ent)?]);
+        let green = if matches!(v.ent, Ent::Bred(k) if k == sim::breed::homes::FIRST_HUNT) {
+            self.screen_mend_word()
+        } else {
+            String::new()
+        };
+        format!("its bar {word}{}, {green}", slice_word(slice))
     }
 
     /// What you are doing, as your own body shows it.

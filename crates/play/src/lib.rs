@@ -309,6 +309,21 @@ struct Chain {
 }
 
 /// An error line, the one shape every refusal takes.
+/// An error line's trailing hint ("-- `start underfall novice`") names a scenario of
+/// this tool: taken off, for a screen-only tester, who has only the game's own words.
+fn without_scenarios(text: String) -> String {
+    if !text.contains(" -- `start ") {
+        return text;
+    }
+    text.lines()
+        .map(|l| match l.find(" -- `start ") {
+            Some(at) if l.starts_with("error ") => &l[..at],
+            _ => l,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub(crate) fn err(code: &str, msg: impl std::fmt::Display, hint: &str) -> String {
     format!("error {code}: {msg} -- {hint}")
 }
@@ -864,8 +879,19 @@ impl Session {
         let recruit_word = |word: &str| {
             matches!(word, "novice" | "novice-c")
                 || (args.first() == Some(&"underfall") && matches!(word, "recruit" | "recruit-c"))
-                || (matches!(args.first(), Some(&("recruit_camp" | "recruit_hunt")))
-                    && word == "recruit")
+                || (matches!(
+                    args.first(),
+                    Some(
+                        &("recruit_camp"
+                            | "recruit_arrival"
+                            | "recruit_plate"
+                            | "recruit_hunt"
+                            | "recruit_hunt_half"
+                            | "recruit_hunt_quarter"
+                            | "recruit_hunt_tenth"
+                            | "recruit_hunt_bare")
+                    )
+                ) && word == "recruit")
         };
         let recruit = args.iter().any(|word| recruit_word(word));
         let morph_on = args.contains(&"morph") || args.contains(&"morph-y");
@@ -990,11 +1016,35 @@ impl Session {
             };
             start = camp;
             "place harrowgate".to_string()
-        } else if matches!(scn, "recruit_camp" | "recruit_hunt" | "recruit_hunter") {
+        } else if matches!(
+            scn,
+            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter" | "recruit_hunt_tenth"
+        ) {
+            // The Recruit as the owner plays them: from the wreck, the spear
+            // taken there, up at the captain and away with the column
+            // (`road_to_camp`), then beside the roadside hunter.
+            if top || morph_on || args.len() > 1 {
+                return err("usage", "a Recruit's camp start takes no more", usage);
+            }
+            class = Class::Recruit;
+            start.arena = Some(sim::arena::ArenaId::UNDERFALL);
+            "the Recruit at the roadside hunter".to_string()
+        } else if matches!(
+            scn,
+            "recruit_camp"
+                | "recruit_arrival"
+                | "recruit_hunt_bare"
+                | "recruit_hunter"
+                | "recruit_plate"
+        ) {
             // The Recruit in Harrowgate as the summit leaves it, or on a camp
-            // hunter's mark with the plate (`sim::harrow::start`). The wreck
-            // loot is not in a start, so the hands are bare.
+            // hunter's mark with the plate (`sim::harrow::start`). Since the
+            // camp line carries the kit, `recruit_camp` holds the spear;
+            // `recruit_hunt_bare` keeps the empty hands it always had.
             let hunter = scn == "recruit_hunter";
+            // `recruit_plate`: the plate already in hand, standing on the herd's ground where
+            // the hunt was won, for the walk back (the way back is what it measures).
+            let plate = scn == "recruit_plate";
             if top || morph_on || args.len() > 1 + usize::from(hunter) {
                 return err("usage", "a Recruit's camp start takes no more", usage);
             }
@@ -1013,12 +1063,20 @@ impl Session {
                     }
                     Err(e) => return e,
                 }
+            } else if plate {
+                sim::harrow::start::recruit_with_plate_start(Class::Champion)
+            } else if scn == "recruit_arrival" {
+                sim::harrow::start::recruit_arrival_start()
+            } else if scn == "recruit_hunt_bare" {
+                sim::harrow::start::recruit_camp_start_bare()
             } else {
                 sim::harrow::start::recruit_camp_start()
             };
             match scn {
                 "recruit_hunter" => "the Recruit at the hunter with the plate",
-                "recruit_hunt" => "the Recruit at the roadside hunter",
+                "recruit_plate" => "the Recruit with the plate, on the herd's ground",
+                "recruit_arrival" => "the Recruit on the east rise, a first crossing's arrival",
+                "recruit_hunt_bare" => "the Recruit at the roadside hunter, bare-handed",
                 _ => "the Recruit in camp",
             }
             .to_string()
@@ -1117,7 +1175,11 @@ impl Session {
             return err("usage", "only the Underfall has a `top` start", usage);
         }
         let in_camp = start.scene.is_some();
-        let recruit = recruit || in_camp && class == Class::Recruit;
+        let armed = matches!(
+            scn,
+            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter" | "recruit_hunt_tenth"
+        );
+        let recruit = recruit || armed || in_camp && class == Class::Recruit;
         if !in_camp {
             start.classes = [class; MAX_PLAYERS];
         }
@@ -1144,7 +1206,34 @@ impl Session {
                 "`start underfall` is the place with the hunt under way",
             );
         }
-        if matches!(scn, "harrowgate_hunt" | "recruit_hunt") {
+        // From here the armed start is in camp too, by the road.
+        let travelled = if armed {
+            match self.road_to_camp() {
+                Ok(camp) => Some(camp),
+                Err(why) => return err("no_road", why, "`start recruit_hunt_bare`"),
+            }
+        } else {
+            None
+        };
+        let in_camp = in_camp || armed;
+        let mut label = if armed {
+            format!(
+                "{label}, {} in hand",
+                loot_c::weapon_word(self.w.players[0].kit)
+            )
+        } else {
+            label
+        };
+        let by_the_hunter = matches!(
+            scn,
+            "harrowgate_hunt"
+                | "recruit_hunt"
+                | "recruit_hunt_half"
+                | "recruit_hunt_quarter"
+                | "recruit_hunt_tenth"
+                | "recruit_hunt_bare"
+        );
+        if by_the_hunter {
             // A placed start: the camp's world untouched, the fighter beside
             // the roadside hunter (2 m east of the witness, so the marker
             // and the line are in range), facing west over the rise.
@@ -1154,6 +1243,19 @@ impl Session {
                 at.y.to_f32_for_render() + 3.0,
                 [-65536, 0],
             );
+            // What is left of the bar: one part in this many.
+            let left = match scn {
+                "recruit_hunt_half" => Some((2, "half")),
+                "recruit_hunt_quarter" => Some((4, "a quarter")),
+                "recruit_hunt_tenth" => Some((10, "a tenth")),
+                _ => None,
+            };
+            if let Some((part, word)) = left {
+                if let Err(why) = self.fall_to(part) {
+                    return err("no_road", why, "`start recruit_hunt`");
+                }
+                label.push_str(&format!(", at {word} health"));
+            }
         }
         if shelf {
             // Not on the tape (a placed start): the climb-out, feet at 190.0 (the roof; 0.2 over it the planner finds no landing on the first frame),
@@ -1202,13 +1304,16 @@ impl Session {
             self.stand_facing_in(ROOT_AT, 8.0, [-65536, 0]);
         }
         self.class = self.w.players[0].class;
-        self.camp = recruit.then(|| {
+        self.camp = travelled.or_else(|| {
+            if !recruit {
+                return None;
+            }
             let mut camp = loot_c::Camp::wake(&self.w);
             if in_camp {
                 // Awake already, and the wreck is two days behind.
                 camp.word();
             }
-            camp
+            Some(camp)
         });
         self.morph = (morph_on || in_camp && self.w.morphs[0].has).then(|| {
             if in_camp {
@@ -1251,7 +1356,15 @@ impl Session {
         // (`Look::default` in the game's main.rs turns to nothing -- not to the
         // creature, which may be behind a rock or off to a side).
         self.face_arrival();
-        if matches!(scn, "harrowgate_hunt" | "recruit_hunt") {
+        if scn == "recruit_plate" {
+            // Where the hunt was won (the plate lies at about -183,64), looking back at
+            // the fallen animal's ground, west.
+            let at = self.w.harrow_witness().add(self.w.map_origin());
+            self.stand_facing_in((-185.0, 62.0), at.y.to_f32_for_render() + 3.0, [-65536, 0]);
+            self.aim = 0x8000;
+            self.want = (self.aim, 0);
+        }
+        if by_the_hunter {
             // West over the rise, as it was stood: `face_arrival` turns an
             // arrival to the teacher, whose back this start is to.
             self.aim = 0x8000;
@@ -1290,7 +1403,7 @@ impl Session {
                 format!("\n{}: \"{}\"", said.who, said.says)
             });
         let opening = format!(
-            "started {label}{} (frame 0). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
+            "started {label}{} (frame {}). Time is stopped until step/raw/do/watch.{}{}{}{scene}",
             if in_camp && recruit {
                 // The label says who it is.
                 String::new()
@@ -1299,6 +1412,7 @@ impl Session {
             } else {
                 format!(" {}", class.name())
             },
+            if armed { self.w.frame } else { 0 },
             // Walkers took the blue figure in front of the camera for a pillar,
             // a creature, or whatever stood behind it (2026-12-23).
             if self.picture {
@@ -1446,6 +1560,115 @@ impl Session {
         stand.apply(&mut self.w);
     }
 
+    /// **The Recruit's road to Harrowgate, with the spear**: awake at the
+    /// wreck, the spear taken from what the wagon threw, the captain heard out
+    /// at the top and left with (`wreck::Camp`: the words a player's `X` sends),
+    /// so what arrives is what `Travel` makes of a real Recruit. Only the walks
+    /// between are skipped, each by a `Stand` on the tape; every frame is on
+    /// the tape too, from the ordinary `underfall` start, so it replays. The
+    /// world is left in Harrowgate on the road in.
+    fn road_to_camp(&mut self) -> Result<loot_c::Camp, String> {
+        use sim::salvage::{Piece, Weapon};
+        use sim::underfall::camp;
+        let mut talk = loot_c::Camp::wake(&self.w);
+        self.road_frame(&mut talk);
+        let spear = Piece::Weapon(Weapon::Spear);
+        let (_, at) = sim::wreck::ground(&self.w)
+            .into_iter()
+            .find(|(p, _)| *p == spear)
+            .ok_or("no spear lies at the wreck")?;
+        self.stand_on_road(at);
+        match talk.take_nearest(&self.w) {
+            Ok((p, None)) if p == spear => {}
+            other => return Err(format!("the spear was not there to take: {other:?}")),
+        }
+        self.road_frame(&mut talk);
+        let captain = camp::at(camp::CAPTAIN.at).sub(self.w.map_origin());
+        self.stand_on_road(captain);
+        for _ in 0..camp::BREATH + camp::DONE + 60 {
+            if talk.leave(&self.w) {
+                self.road_frame(&mut talk);
+                break;
+            }
+            self.road_frame(&mut talk);
+        }
+        let p = &self.w.players[0];
+        if !self.w.harrow_hunt_laid() {
+            return Err("the captain never let the Recruit go".into());
+        }
+        if p.health != p.full_health() || p.kit.weapon() != Some(Weapon::Spear) {
+            return Err("the Recruit did not arrive whole with the spear".into());
+        }
+        Ok(talk)
+    }
+
+    /// One idle frame of that road, carrying the word queued, recorded as any.
+    fn road_frame(&mut self, talk: &mut loot_c::Camp) {
+        self.record_frame(Input::default().travelling(talk.word()));
+        talk.hear(&self.w);
+    }
+
+    /// One frame before the first reply, on the tape like any other.
+    fn record_frame(&mut self, input: Input) {
+        let inputs = [input, Input::default()];
+        self.tape.record(self.w.frame, inputs);
+        let mut all = [Input::default(); MAX_PLAYERS];
+        all[0] = inputs[0];
+        self.books.record(&self.w, all);
+        self.books.advance(&mut self.w, inputs);
+        self.books.confirm_through(self.w.frame, &self.w);
+    }
+
+    /// **All but one part in `part` of the bar gone, as the game takes it**: dropped where the fighter
+    /// stands from the height whose fall is worth the rest, and waited out to
+    /// its feet. A number written into the world would not be on the tape, and
+    /// `tell exchange --tape` would read a fighter who lived through a blow that
+    /// felled the tester; a `Stand` is, and the fall is the game's own rule.
+    fn fall_to(&mut self, part: i32) -> Result<(), String> {
+        use sim::state::Action;
+        let (full, at) = {
+            let p = &self.w.players[0];
+            (p.full_health(), p.pos)
+        };
+        let lost = full - full / part;
+        let past = Fx::from_raw(Fx::from_int(lost).raw() / sim::tuning::fall_per_metre().max(1));
+        let high = sim::tuning::fall_free().add(past);
+        let stand = sim::replay::Event::Stand {
+            seat: 0,
+            at: [at.x.raw(), at.y.add(high).raw(), at.z.raw()],
+            facing: [-65536, 0],
+        };
+        self.tape.note(self.w.frame, stand);
+        stand.apply(&mut self.w);
+        for _ in 0..600 {
+            self.record_frame(Input::looking_at(0, 0x8000, 0));
+            let p = &self.w.players[0];
+            let down = p.health < full && p.grounded && matches!(p.action, Action::Free);
+            if down && p.impact_recovery() == sim::state::ImpactRecovery::None {
+                let left = p.health;
+                // A second on its feet: the camera and the legs are done with it.
+                for _ in 0..60 {
+                    self.record_frame(Input::looking_at(0, 0x8000, 0));
+                }
+                return match left {
+                    h if (h - full / part).abs() <= 1 => Ok(()),
+                    h => Err(format!("the fall left {h} of {full}")),
+                };
+            }
+        }
+        Err("the fall never landed".into())
+    }
+
+    /// Stand where the road goes next, on the tape.
+    fn stand_on_road(&mut self, at: V3) {
+        let p = at.add(self.w.map_origin());
+        self.stand_facing_in(
+            (p.x.to_f32_for_render(), p.z.to_f32_for_render()),
+            p.y.to_f32_for_render() + 1.0,
+            [-65536, 0],
+        );
+    }
+
     /// **Let the Brackenmaw's first take happen, with nobody near it**, and
     /// stop the frame it is back at its den, fed and calm: what
     /// `start underfall_walk` hands over. It is the real hunt (nothing is set
@@ -1541,8 +1764,54 @@ impl Session {
     // Time
     // ------------------------------------------------------------------
 
+    /// **The game's opening look, along the lit way** (`game::camp::guidance::
+    /// way_yaw`, a copy): the bearing to the third light of the way to the
+    /// hunt, turned up to 0.60 rad toward the middle of the camp's hunters.
+    /// `None` when nothing is lit (then the look is the teacher's board).
+    fn way_facing(&self) -> Option<V3> {
+        let w = &self.w;
+        let at = w.harrow_hunt_way(0).into_iter().flatten().take(3).last()?;
+        let me = w.players[0].pos;
+        let d = at.sub(me);
+        let way = d.z.to_f32_for_render().atan2(d.x.to_f32_for_render());
+        let hunters = sim::harrow::camp::HUNTERS;
+        let n = hunters.len() as i32;
+        let (cx, cz) = hunters
+            .iter()
+            .fold((0, 0), |(x, z), h| (x + h.mark.x, z + h.mark.z));
+        let centre =
+            V3::new(sim::arena::cm(cx / n), Fx::ZERO, sim::arena::cm(cz / n)).sub(w.map_origin());
+        let c = centre.sub(me);
+        let camp = c.z.to_f32_for_render().atan2(c.x.to_f32_for_render());
+        let tau = std::f32::consts::TAU;
+        let off = (camp - way + std::f32::consts::PI).rem_euclid(tau) - std::f32::consts::PI;
+        let yaw = way + off.clamp(-0.60, 0.60);
+        let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+        Some(V3::new(f(yaw.cos()), Fx::ZERO, f(yaw.sin())))
+    }
+
     fn face_arrival(&mut self) {
-        let facing = if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {
+        // On the east rise the game's first view looks down over the camp
+        // (`game::camp::guidance::opening_yaw` and `RISE_PITCH`, a copy): toward the
+        // camp's middle (map -10 m, -12 m), 0.22 rad down.
+        let at = self.w.players[0].pos.add(self.w.map_origin());
+        if sim::harrow::is(self.w.arena) && self.w.harrow_hunt_laid() && at.x > sim::arena::cm(5200)
+        {
+            let (dx, dz) = (
+                -10.0 - at.x.to_f32_for_render(),
+                -12.0 - at.z.to_f32_for_render(),
+            );
+            let f = |v: f32| Fx::from_raw((v * 65536.0).round() as i32);
+            let len = dx.hypot(dz).max(0.01);
+            let facing = V3::new(f(dx / len), Fx::ZERO, f(dz / len));
+            self.aim = (sim::math::atan2_turns(facing.z, facing.x).raw() & 0xFFFF) as u16;
+            self.pitch = (-0.22_f32 / std::f32::consts::TAU * 65536.0).round() as i16;
+            self.want = (self.aim, self.pitch);
+            return;
+        }
+        let facing = if let Some(way) = self.way_facing() {
+            way
+        } else if self.w.harrow_hunt_laid() && self.w.standing_course().is_none() {
             self.teacher().sub(self.w.players[0].pos)
         } else {
             self.w.players[0].facing
@@ -1611,6 +1880,24 @@ impl Session {
         sound::cue::cues(&before, &self.w, &mut cues);
         self.newcomers.clear();
         let mut evs = self.detect(&before, &cues);
+        // **Felled in the first hunt**: the game stands the fighter on the camp
+        // road, says one line for twelve seconds and turns the view to the road
+        // back (`game/src/main.rs`, `camp::guidance::road_yaw`).
+        if let Some(why) = sim::breed::world::downed_by(&before, &self.w, 0) {
+            evs.push(Ev {
+                kind: Kind::Dead,
+                at: self.ran,
+                text: format!(
+                    "you died -- you stand up on the camp road, whole. On the screen: \"{why}\""
+                ),
+            });
+            if self.w.harrow_hunt_laid() {
+                let back = self.w.harrow_witness().sub(self.w.players[0].pos);
+                self.aim = (sim::math::atan2_turns(back.z, back.x).raw() & 0xFFFF) as u16;
+                self.pitch = 0;
+                self.want = (self.aim, 0);
+            }
+        }
         evs.append(&mut pre);
         for text in self.morph_frame(&before, hp_before) {
             evs.push(Ev {
@@ -1977,6 +2264,13 @@ impl Session {
                 continue;
             }
             let r = self.command(part);
+            // `--sight screen`: a refusal says only what the game shows; a hint that
+            // names a scenario of this tool (`start underfall novice`) is not the game's.
+            let r = if self.screen_on() {
+                without_scenarios(r)
+            } else {
+                r
+            };
             if !r.is_empty() {
                 out.push(r);
             }
@@ -2068,6 +2362,10 @@ impl Session {
         }
         if self.started
             && (self.chain.need_obs || asked)
+            // Only the loose plate's own light is a thing the game draws under every
+            // way look: with the plate held the way back is the lit stakes and banner
+            // (or the lozenge, or nothing under `--way none`), which the picture draws.
+            && self.w.bred.first_hunt == sim::breed::world::FirstHunt::HarrowWon
             && let Some((light, at)) = self.w.harrow_return_light(0)
         {
             use sim::harrow::proof::ReturnLight;

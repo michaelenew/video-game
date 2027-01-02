@@ -1,0 +1,74 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Started recruit_hunt as the Recruit with a guard's spear. The hunter said to bring a plate from the big grazer over the rise.
+   frame 1324-1788: Walked west (yaw 180) up the rise. A four-legged creature (b65, about 5 m) came into view 62 m away, walking toward me.
+   frame 1977-2305: Walked toward it with `go`. Three small creatures (b66, b67, b68) stood around it. At frame 2305 the game said "a fight: from here it is your own presses".
+   frame 2356-2440: A violet lane appeared on the floor ahead of the big one. I dodged sideways with dodge+a. The lane turned red and it charged straight past me.
+   frame 2477-4604: Fought b65 with the spear for about 2100 frames. It cycled through four moves:
+     - Charge: violet lane, then red, then it runs straight.
+     - Stomp: violet disc, forefoot lifted.
+     - Tail sweep: violet fan behind it, body twisted.
+     - Whip: it crouches, plates rattle, head and tail whip round.
+     After each move its head hung ("head hanging, frill down"), and that was my opening to hit. Hits on the front did 15 and hits on the back plate did 8. Its bar went from full to about nine tenths at frame 2629, then to about half at 3722, then to a fifth at 4238.
+   frame 4477: First time I was hit. The tail-sweep fan turned red while I stood in it. My bar fell to about eight tenths.
+   frame 4604: Killed b65. "A loose plate lies at your feet."
+   frame 4635: `take` picked up the quarry plate.
+   frame 4699: A landmark "The rise on the road back by a glowing marker" appeared. I walked there, then to the camp hunters.
+   frame 6358-6359: At the camp's Elementalist the prompt read "X Hand over". `take` gave "You become the Elementalist". My kit became lmb stone pillar, mmb fire pillar, rmb air ball, and the spear was left behind.
+   frame 6764-6765: Reached the Training teacher and `take`n the practice course. It put me at -22.9,0.
+   frame 6779-6833: Stone lesson. Holding lmb only got "holding a blow back". A short tap raised a pillar and killed a dummy at 6829.
+   frame 6997-7121: Fire (mmb) and wind (rmb) lessons.
+   frame 7518-7805: Wind-through-fire lesson. Fire then a held rmb broke targets.
+   frame 7806-8035: "The ride" lesson. Several attempts did nothing, so I left it.
+   frame 8036-8040: `take previous` four times in one line returned me to camp. I could not find other classes to take, and `take` there said "nothing to take".
+   frame 8190-10374: Tried to walk east through camp and got stuck against low walls and gate frames for about 2000 frames. `raw w` just held me against them.
+   frame 10934: `go -89 40` got me out. frame 11705: `go -177 58`. frame 12104: reached the grazers, which walked away from me.
+   frame 12113-12173: A stone pillar raised under the small grazer missed it and stood on the grass. I did not attack any creature as the Elementalist.
+   frame 13073-14301: Reached a mountain wall at -308,72. Walking up it with w+jump stalled at y6.4. Stone pillars raised ahead of me gave short lifts (y10.6, y13.0), but I slid back down.
+   frame 16101: Saw a cluster of orange dots high in the sky to the right, at 291 deg.
+   frame 17061-18515: Climbed a slope to a hill (y11.3) and saw the camp below.
+   frame 19745-21145: Got stuck at a camp wall corner again for about 1200 frames.
+   frame 21668-21821: Repeated the course. Holding lmb while looking at a far target raced the stone into the targets.
+   frame 21968: Found how the ride works. With the look straight down: mmb, then jump, then a short rmb press. It launched me to y9.4, about 9 m up.
+   frame 23092-35282: Long walks across hills and water to (-15,95), (27,94), (70,100), (110,18) and (107,57), where a cliff or post stopped me. I swam through deep water at about frame 30000.
+   frame 36082-37382: Stood still to use up time. Final frame 37382, session time 10:02.
+
+2. The moments
+   Arrival: I expected a hunter and a quest. I got "Over the rise, grazing by the stream. Bring me a plate from the big one." with a spear in hand and a road ahead (frame 1204).
+   First sight: At frame 1788 the big grazer appeared 62 m away, walking toward me. I saw a grey structure with a flag in the same frame. The three small creatures appeared at frame 1977.
+   First fight: I expected a hard brawl. It was a pattern fight against b65 from frame 2305 to 4604 (kill at 4604). Each violet floor mark was a warning, and dodging out of the mark worked. I was hit only once, at frame 4477, from the tail fan.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   frame 8190-10374: Walked into the low walls and gate frames in camp with `raw w`. It said nothing and I only saw it from the unchanged position. I tried jumping at frame 9774 and it worked, but I lost about 2000 frames before that.
+   frame 13073-14301: Could not climb the steep mountain face with jump. I tried stone pillars as steps. They lifted me a few metres but I slid back.
+   frame 19745-20945: Stuck at a camp wall corner for about 1200 frames because I did not notice it.
+   frame 6779-6799: Holding lmb for the stone lesson gave "holding a blow back" and nothing happened until I released. It took a few tries to learn that a short tap is what works.
+   frame 7806-8035: The ride lesson took several tries before I found the look-down, fire, jump, wind sequence.
+   frame 12113: The stone pillar I raised at the small grazer missed it. I never learned how to aim it at a moving creature.
+   frame 35282-37382: Finished the minimum time standing still against a cliff at (107,57).
+   I never found the ride's intended "low top" and did not find what the orange dots in the sky at frame 16101 were.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37382: Standing at 107.4,57.4 (y6.6) under a steep blue-grey rock face, as the Elementalist. Reason: something else. I reached the 10 minute minimum (session time 10:02) and over 190 commands. It was not death, and the game did not end.
+   What I still wanted to do: find out what the orange dots in the sky were, get above a cliff, and use the Elementalist against a living creature.
+   What stopped me: nothing in the game. I decided to stop at the minimum.
+
+4. I wish I could ...
+   - Walk through camp without getting stuck on walls. `raw w` gave no message when I was blocked. A "blocked by X" note would have saved me about 3000 frames.
+   - Be told where the camp's other classes were (frame 8190). `take` said there was nothing there.
+   - See what the orange dots in the sky were (frame 16101). `obs` did not list them.
+   - Aim a stone pillar at a moving grazer and see whether it hits (frame 12113).
+   - Climb the mountain faces. Nothing I tried got me past y13.
+
+5. It would be cool if ...
+   - The hunter reacted when I handed over the plate, with a line or a reward. I went on to the Elementalist and never saw what the plate was for.
+   - The telegraph marks (violet, then red) were explained somewhere early. They were the best part of the fight and I only worked them out by being hit.
+   - The practice course told me whether I was hitting or missing the targets.
+
+6. Would I go on?
+   Yes, for the fighting. Reading the violet and red floor marks, dodging out, and hitting when the head hung was satisfying. I would go on to use the Elementalist kit on a real creature. I would not enjoy the camp walls again.
+
+7. Answers at pauses
+   The game asked no questions at pauses.
