@@ -6,7 +6,7 @@
     python3 scripts/components.py gen              # rewrite docs/context/components/README.md
     python3 scripts/components.py check            # the catalogue's hard rules (check-context.py runs this)
     python3 scripts/components.py uncovered [crate...]   # top-level modules no entry covers yet
-    python3 scripts/components.py links            # soft audit: needs / used-by links the code never shows
+    python3 scripts/components.py links            # optional report: needs notes that do not hold
 
 One entry per component, a markdown block in docs/context/components/<kind>.md:
 
@@ -16,7 +16,7 @@ One entry per component, a markdown block in docs/context/components/<kind>.md:
     - kind: system            (system creature place scene tool look sound rule data stream)
     - state: BUILT 2026-12-26 ...   (BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/x.md)
-    - needs: terrain, aim               (component ids; a stream writes `uses:`)
+    - needs: terrain, aim               (optional planning note; a stream writes `uses:`)
     - try: `cargo run -p game -- --heave`
 
 Read docs/context/components/README.md first. The rules are in MAINTAINING.md.
@@ -175,24 +175,8 @@ def check(quiet=False):
         for l in links:
             if not re.match(r"[a-z]+:", l) and not os.path.exists(os.path.normpath(os.path.join(DIR, l))) and not excused:
                 bad.append(f"{where}: lives link leads nowhere: {l}")
-        for field in ("needs", "uses", "used by"):
-            for i in ids(e.get(field, "")):
-                if i and i not in entries and i not in ("none", "nothing", "-"):
-                    bad.append(f"{where}: `{field}` names {i!r}, which has no entry")
         if "used by" in e:
-            bad.append(f"{where}: no hand-written `used by`: a link is written once, as `needs`/`uses` on the user; `why {e['id']}` shows who uses it")
-        for field in ("needs", "uses"):
-            for i, note in notes(e.get(field, "")):
-                if note.startswith("conceptual"):
-                    bad.append(f"{where}: `{field}` {i}: a link is a CODE link (A calls or reads B: no note) or a DESIGN link "
-                               "`id (design: why; source)`; what merely depicts or resembles is removed, not annotated")
-                elif note.startswith("design") and ";" not in note:
-                    bad.append(f"{where}: `{field}` {i}: a design link names its source: `(design: why; owner 2027-01-02 / doc / stream)`")
-        if re.search(r"last (changed|touched)", state):
-            bad.append(f"{where}: no `last changed` date in state: git log has it; keep a date only for a decision or a build, from a source")
-        if kind == "stream" and not e.get("uses") and not e.get("needs"):
-            bad.append(f"{where}: a stream needs a `uses:` line (the components it stands on)")
-    bad.extend(evidence_faults(entries))
+            bad.append(f"{where}: no hand-written `used by`: `needs`/`uses` are optional planning notes written on the user; `why {e['id']}` shows who names it")
     if entries:
         want = generated(entries)
         for name, text in want.items():
@@ -206,7 +190,7 @@ def check(quiet=False):
             f"components: {m} has no component entry. Add one in the same commit: copy the template in "
             "docs/context/components/README.md into docs/context/components/<kind>.md (system.md for rules and machinery, "
             "look.md for drawing, tool.md for tools, creature.md, place.md, data.md ...; a new part file <kind>-<part>.md "
-            f"is fine), with `- lives: `{m}``, its own `- state:`, `- needs:` and `- used by:`; then `python3 scripts/components.py gen`."
+            f"is fine), with `- lives: `{m}``, its own `- state:`, `- is:` (what it does, and what it could support) and `- state:`; then `python3 scripts/components.py gen`."
         )
     if len(gap) > 12:
         bad.append(f"components: ... and {len(gap) - 12} more modules with no entry (`python3 scripts/components.py uncovered`)")
@@ -220,36 +204,37 @@ def current(name):
         return ""
 
 
-HEAD = """# Components: every meaningful piece, with its own state, what it needs and what uses it
+HEAD = """# Components: what each piece of the game is, what it could support
 
-**Before you build anything, look it up:** `python3 scripts/components.py find <word>` (searches names, aka words,
-what it is, where it lives); `python3 scripts/components.py why <id>` shows what a piece needs and what uses it.
-**When you make a module or a meaningful piece, its entry is in the same commit.** A new stream says what it stands on
-(`uses:`). The owner (2027-01-02): a component is listed when it is made, whoever first needed it, with its **own**
-state; "the plates are as much a workstream and component as the intro cutscene". See [the owner's direction](../intent/components.md),
-[the proposal](../intent/components-proposal.md) and [MAINTAINING.md](../MAINTAINING.md#the-component-catalogue).
+**Before you build anything, read the list and search it:** `python3 scripts/components.py find <word>` (names, aka
+words, what it does, where it lives). The list is one page a kind, read top to bottom: [system](index-system.md),
+[creature](index-creature.md), [place](index-place.md), [scene](index-scene.md), [tool](index-tool.md),
+[look](index-look.md), [sound](index-sound.md), [rule](index-rule.md), [data](index-data.md),
+[stream](index-stream.md). **When you make a piece, add its entry in the same commit:** what it does and what it could
+support, in plain high-level words. The owner (2027-01-02): modules are added far more often than they are changed, an entry
+should seldom need touching, and the links are only an admin tool; "clear centralized descriptions of each module" are what
+solve the problem. See [the owner's direction](../intent/components.md), [the proposal](../intent/components-proposal.md) and
+[MAINTAINING.md](../MAINTAINING.md#the-component-catalogue).
 
-**One entry** (a block in `components/<kind>.md`, one line per field, ids lowercase-with-hyphens, one id space for
-components and streams):
+**One entry** (a block in `components/<kind>.md`, one line per field, ids lowercase-with-hyphens):
 
     ### heave-plates
-    - is: one line of what it is
+    - is: two plain sentences: what it does, and what it could support or why it is worth a look (no file names)
     - aka: the other words a reader would search (every naming trap: quarry = pass breaker = the tail)
     - kind: system
-    - state: BUILT 2026-12-26 (its own state, never inherited from what first used it)
+    - state: BUILT (the word, and one short clause only if it saves a search: a branch, what is owed)
     - lives: `crates/sim/src/heave.rs`; [design](../../design/exploration/0046_ground_that_breaks.md)
-    - needs: terrain, aim
-    - via: (only if code reaches it under a name its `lives` path does not give) `aim`, `crate::module`
+    - needs: terrain-queries   (optional planning note: what to know exists before building on it; never checked)
+    - via: (optional) a name code reaches it by, for the `links` report
     - try: the command or test that shows it
 
 **Kinds:** system (rules and machinery), creature, place, scene (a staged sequence or film), tool (something that makes or
 checks other things), look (how something is drawn), sound, rule (a standing constraint with a test), data (tables and
-baked sets), **stream** (a workstream: a player outcome; it writes `uses:` for the components it stands on).
-**States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP, STALE (as [MAINTAINING](../MAINTAINING.md#how-to-write-an-entry)); a component that
-is real but used by nothing yet is simply BUILT. **A link is written once, on the user**: `needs` (`uses` for a stream) names
-what it stands on, an OWED one included (`heave-plates (design: owed; owner 2027-01-02)`); there is no `used by` line: `why <id>`
-and the index pages work it out from everyone's `needs`, and `check` fails on a hand-written one. A link is a CODE link (code in A calls or reads code in B; no note; `check` verifies it) or a DESIGN link (A is meant to stand on B by a design or an owner direction, may be OWED) written `id (design: why; source)`; what merely depicts, is sized by or resembles is not a link; a drawn thing is listed as `needs` of the drawer. `python3 scripts/components.py links` audits links the code never shows (a soft report). `python3 scripts/components.py check` (run by `check-context.py`) fails on a missing kind, state, pointer or
-id, and on a stream with no `uses:`."""
+baked sets), stream (a workstream: a player outcome). **States:** BUILT, PARTLY, ON BRANCH, PAUSED, OWED, PROPOSED, SCRAP,
+STALE. **What fails the gate:** an entry with no id, kind, state or `is`; a `lives` pointer that leads nowhere; a top-level
+module (`crates/*/src/<name>`) with no entry; a hand-written `used by`. Links never fail it; `python3 scripts/components.py
+links` reports the ones that do not hold, and `why <id>` shows who names an entry.
+"""
 
 
 def short_state(e):
@@ -266,7 +251,7 @@ def generated(entries):
             continue
         lines = [f"# Components: {kind} ({len(mine)})", "",
                  f"One line per `{kind}` entry, generated by `python3 scripts/components.py gen`: id (state): what it is. "
-                 "The entry (aka, where it lives, what it needs, what uses it) is behind the id. [All kinds](README.md).", ""]
+                 "The entry (aka, where it lives, what to know first) is behind the id. [All kinds](README.md).", ""]
         for e in mine:
             lines.append(f"- [{e['id']}]({e['file']}#{e['id']}) ({short_state(e)}): {e.get('is', '')}")
         out[f"index-{kind}.md"] = "\n".join(lines) + "\n"
@@ -424,12 +409,20 @@ def evidence_faults(entries):
 
 
 def cmd_links():
-    """Every bare code link the code does not show (the hard check prints the same)."""
+    """The optional report on `needs`/`uses` notes: a bare id the code never names, an id with no entry, a design note
+    with no source. Links are planning notes for picking up a workstream; nothing here fails the gate."""
     entries, _ = parse()
     bad = evidence_faults(entries)
+    for e in entries.values():
+        for field in ("needs", "uses"):
+            for i, note in notes(e.get(field, "")):
+                if i and i not in entries and i not in ("none", "nothing", "-"):
+                    bad.append(f"{e['rel']}:{e['line']} {e['id']}: `{field}` names {i!r}, which has no entry")
+                elif note.startswith("design") and ";" not in note:
+                    bad.append(f"{e['rel']}:{e['line']} {e['id']}: `{field}` {i}: a design note names its source")
     for b in bad:
         print(b)
-    print(f"components: {len(bad)} code links without evidence")
+    print(f"components: {len(bad)} link notes that do not hold (optional planning notes: a report, never a failure)")
     return 0
 
 

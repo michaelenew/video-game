@@ -1,39 +1,39 @@
 # Components: data (tables and baked sets)
 
 ### baked-animation-tables
-- is: generated animation tables (`baked.rs`) the view reads by index, produced offline from recipes in `crates/anim/src/clips/`; never edited by hand.
+- is: Generated animation tables the view reads by index, produced offline from recipes and never edited by hand. Edit the recipes or the animation hub instead.
 - aka: baked.rs, animation bake, clips, poses, baked clips
 - kind: data
-- state: BUILT; GENERATED: edit the recipes or the hub (F9)
+- state: BUILT; generated
 - lives: `crates/view/src/baked.rs`; `crates/anim/src/clips/mod.rs`
 - needs: anim-bake-tool, anim-bake-intent
 - try: `cargo run -p anim --bin bake`
 
 ### challenge-course-tables
-- is: where each timed target stands, how big, what breaks it and in which wave, per class (32 courses), run in the yard.
+- is: Where each timed target stands, its size, what breaks it and in which wave, for every class's course in the yard. Could support new practice courses.
 - aka: targetcourses, course tables, the fifth courses, practice board, Course data
 - kind: data
-- state: BUILT; coverage gaps PROPOSED (course-coverage.md)
+- state: BUILT; coverage gaps PROPOSED
 - lives: `crates/sim/src/targetcourses.rs`; `crates/sim/src/targets.rs`; [courses](../first-hour/courses.md)
 - via: sim::targets
 - needs: none
 - try: `cargo run --release -p tell -- course champion 1`
 
 ### underfall-growth-table
-- is: trees, rocks, logs, bushes, reeds, bones and ferns placed by habit rules over the land's fields as one table pinned by a hash (`HABITS`, `density_at`, `relax`, `table`).
+- is: Trees, rocks, logs, bushes, reeds, bones and ferns placed by habit rules across the land, fixed by a hash. The rule-based part a place generator would start from.
 - aka: growth table, growth.rs, habits, clutter, scatter by rule, teeming by rule
 - kind: data
-- state: BUILT; the rule-based part a place generator would start from
+- state: BUILT
 - lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md); [teem round](../../world/teem/README.md); [teeming by rule](../../world/teeming-by-rule.md)
 - via: growth
 - needs: atlas-plan
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`
 
 ### versus-stage-table
-- is: `STAGES`: twenty stage records naming arena, pit, hill, vents, drifts and promised ways.
+- is: The list of twenty versus stages, each naming its arena, pit, hill, vents, drifts and promised ways. Could seed new arenas.
 - aka: STAGES, versus table, stage list
 - kind: data
-- state: BUILT; pins checked by `versus-check.sh`
+- state: BUILT
 - lives: `crates/sim/src/versus.rs`; `crates/sim/tests/versus.rs`
 - needs: drifts-rule
 - try: `./scripts/versus-check.sh`

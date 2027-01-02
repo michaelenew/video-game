@@ -3,25 +3,25 @@
 Format and rules: [README](README.md). The drawn side decides nothing; each piece draws the simulation's own numbers.
 
 ### blade-and-dash-trails
-- is: the arc a blade leaves and the streak behind a dash: a ribbon (engine-free `view::trail`) painted by its own shader
+- is: Draws the arc a blade leaves and the streak behind a dash as a painted ribbon. Could add trails to any fast move.
 - aka: swing.rs, trail.rs, swing.wgsl, emit_champions, emit_scythes, ribbons
 - kind: look
-- state: BUILT; not to be confused with `view::swim` or the wade poses
+- state: BUILT; not the same as the swim or wade poses
 - lives: `crates/game/src/swing.rs`; `crates/view/src/trail.rs`
 - needs: move-tables
 - try: any melee in game
 
 ### champion-weapon-drawn
-- is: the Champion's weapon as a thing you can see, drawn where the hit test is (liquid shapes, engine-free in `view::arms`)
+- is: Draws the Champion's weapon where the hit test really is. Could show any weapon's true reach.
 - aka: arms.rs, liquid weapon, sword hammer spear drawn
 - kind: look
-- state: BUILT; the weapon fade near a wall is OWED for the model classes (camera.md)
+- state: BUILT; weapon fade near a wall is OWED for model classes
 - lives: `crates/view/src/arms.rs`; `crates/view/tests/arms.rs`
 - needs: kit-champion, overlay-hitbox-rule, blade-and-dash-trails
 - try: `cargo test -p view --test arms`
 
 ### blood-mage-scythe-drawn
-- is: the Blood mage's scythe and the essence around it that is the reach
+- is: Draws the Blood mage's scythe and the essence around it that is its reach. Could show reach as a visible thing.
 - aka: scythe.rs, essence, reach drawn
 - kind: look
 - state: BUILT
@@ -30,7 +30,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Blood mage in game
 
 ### dual-mage-wings-drawn
-- is: the wings on the Dual mage's back: her two bars drawn as six wings
+- is: Draws six wings on the Dual mage's back for her two bars. Could turn any meter into a body feature.
 - aka: wings.rs, six wings, bars as wings
 - kind: look
 - state: BUILT
@@ -39,7 +39,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: `cargo test -p view --test wings`
 
 ### champion-bear-drawn
-- is: the Champion's Bear: a bear of pale light rearing over him while he winds up, swinging one great paw with him
+- is: Draws a bear of pale light rearing over the Champion during a wind-up and swinging a great paw. Could show any summoned spirit.
 - aka: bear.rs, bear.wgsl, the Bear, Rush bear
 - kind: look
 - state: BUILT
@@ -48,7 +48,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Champion's ability in game
 
 ### twin-lance-drawn
-- is: the Dual mage's Twin lance drawn
+- is: Draws the Dual mage's Twin lance. Could reuse its look for similar piercing shots.
 - aka: twinlance.rs, lance drawn
 - kind: look
 - state: BUILT
@@ -57,7 +57,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Dual mage ability in game
 
 ### vise-drawn
-- is: the Elementalist's Vise drawn
+- is: Draws the Elementalist's Vise. Could reuse its look for squeezing ground effects.
 - aka: vise.rs, Vise
 - kind: look
 - state: BUILT
@@ -66,7 +66,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Elementalist ability in game
 
 ### thorns-and-claimed-ground-drawn
-- is: the Blood mage's Thorns, and her claimed ground drawn as one surface
+- is: Draws the Blood mage's Thorns and her claimed ground as one surface. Could show any area a player has taken over.
 - aka: thorns.rs, claimed.rs, claimed ground, pools
 - kind: look
 - state: BUILT
@@ -75,7 +75,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Blood mage in game
 
 ### lever-drawn
-- is: the Shadow Reaver's Lever drawn
+- is: Draws the Shadow Reaver's Lever. Could reuse its look for grabbing moves.
 - aka: lever.rs, Lever
 - kind: look
 - state: BUILT
@@ -84,7 +84,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Reaver ability in game
 
 ### element-effects
-- is: the elements as things rather than primitives (flame, rubble, wind, thorns, droplets and their textures) in each class's own style (owner 2026-10-21: effects "in the correct style")
+- is: Makes flame, rubble, wind, thorns and droplets as real things, each in a class's own style. Worth a look for any elemental effect.
 - aka: fx.rs, effect pieces, elemental effects, exploration 0024 section 10
 - kind: look
 - state: BUILT
@@ -93,16 +93,16 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: Elementalist in game
 
 ### glide-pods-stopgap
-- is: the three glide seed pods drawn as lantern-seeds with a fringe of petals in the game's own paint
+- is: Draws the three glide seed pods as lantern-seeds with a fringe of petals. A placeholder to be thrown away whole.
 - aka: pod_stopgap.rs, seed pods, lantern-seed, sim::glide
 - kind: look
-- state: PARTLY: a STOPGAP by its own code map ("to be thrown away whole"); 
+- state: PARTLY; a stopgap by its own description
 - lives: `crates/game/src/pod_stopgap.rs`
 - needs: glide-pods, paint-material
 - try: not verified
 
 ### windup-glint
-- is: a short bar at the screen edge nearest a creature that is off screen while it winds up a move at you (and gone the frame the hit is out); read from `Monster::telegraph`
+- is: Shows a short bar at the screen edge nearest an off-screen creature winding up a move at you, gone when the hit is out. Could warn of any unseen threat.
 - aka: glint.rs, edge glint, windup bar, The Pair section 6
 - kind: look
 - state: BUILT
@@ -111,25 +111,25 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: a hunt with a creature circling out of view (not verified)
 
 ### recovery-cue-drawn
-- is: "you can act now", on the body: a ring that starts wide and closes onto the body until the window ends, and a lit rim on a body that is thrown or down; read from snapshot fields so no clock pops on a rollback
+- is: Shows when you can act again: a ring closing onto the body, and a lit rim on a body thrown or down. Could signal vulnerability windows without words.
 - aka: recovery_cue.rs, view::cue, recovery ring, act-again cue
 - kind: look
-- state: BUILT; owner's rule: no words (recovery.md)
+- state: BUILT; the owner's rule is no words
 - lives: `crates/game/src/recovery_cue.rs`; `crates/view/src/cue.rs`; [recovery intent](../intent/recovery.md)
 - needs: knockdown-recovery (design: draws the get-up window this stream builds, the owner's no-words rule; docs/context/intent/recovery.md), knockdown-fall, clip-playing
 - try: a knockdown in the first hunt (not verified)
 
 ### camp-rest-drawn
-- is: a rest at the camp fire seen: the fire flares, a ring of warm light runs along the ground and a warm glow wraps the fighter for about a second; read from `World::rested`, no text
+- is: Shows resting at the camp fire: the fire flares, a warm ring runs along the ground and a glow wraps the fighter for a second. Could mark any safe-place healing.
 - aka: rest.rs, bonfire deal, fire flare
 - kind: look
-- state: BUILT; the sound is owed from the same cue per its header
+- state: BUILT; the sound for it is owed
 - lives: `crates/game/src/rest.rs`
 - needs: camp-fire-rest, reaver-blades-and-marks
 - try: not verified
 
 ### morph-meal-seen
-- is: a morph's meal seen and heard, and made hard to miss: a magenta ring and column of light, with the local camera pulled in for a 72-tick close-up on a nearby companion; no text
+- is: Makes a morph's meal hard to miss: a magenta ring and column of light, with the camera pulled in for a close-up on a nearby companion. Could stage any key event.
 - aka: meal.rs, morph_pop.rs, meal_camera, pull_in_request, the owner 2026-12-19 and 2026-12-28
 - kind: look
 - state: BUILT
@@ -138,7 +138,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: feed a morph a trophy in game (not verified)
 
 ### dying-hunter-drawn
-- is: the dying hunter on the Underfall's wake ledge: Maren in the Dual mage coat with a stain, half lying on one hip propped on an elbow, head turned; the pose is engine-free in `view::hunter`
+- is: Draws the dying hunter on the wake ledge, half lying propped on an elbow with a stain on her coat. Could pose any figure with no engine.
 - aka: hunter.rs, Maren, wake ledge figure
 - kind: look
 - state: BUILT
@@ -147,19 +147,19 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### skeleton-and-ik
-- is: the game's twenty-one joints with bones, limits and forward kinematics, a pose as joint angles, two-bone inverse kinematics and the small vector and quaternion maths to pose a skeleton
+- is: Holds the game's twenty-one joints with limits, poses as joint angles and two-bone reaching. Worth a look before any animation work.
 - aka: skeleton.rs, Joint, build_for, pose.rs, ik.rs, math.rs, 21 joints
 - kind: look
-- state: BUILT; a change to the skeleton is a model rebuild (tests/model.rs)
+- state: BUILT; changing the skeleton means rebuilding every model
 - lives: `crates/view/src/skeleton.rs`; `crates/view/src/pose.rs`; `crates/view/src/ik.rs`; `crates/view/src/math.rs`; `crates/view/tests/kinematics.rs`
 - needs: move-tables, world-snapshot
 - try: `cargo test -p view --test kinematics`
 
 ### clip-playing
-- is: which animation plays and the blend between them (`pose_for`, crossfades, shadow poses), the list of clips and lengths that is a contract with `anim`, and render interpolation that blends two snapshots for the display
+- is: Chooses which animation plays, blends between clips and smooths motion between two simulation states for display. Could drive any new character's animation.
 - aka: play.rs, clips.rs, interp.rs, pose_for, Crossfade, PlayerView, interpolate
 - kind: look
-- state: BUILT (for play; interp and clips 2026-12-31)
+- state: BUILT
 - lives: `crates/view/src/play.rs`; `crates/view/src/clips.rs`; `crates/view/src/interp.rs`
 - needs: baked-animation-tables, skeleton-and-ik, world-snapshot
 - try: `cargo test -p view`

@@ -3,7 +3,7 @@
 Format and rules: [README](README.md). The drawn side decides nothing; each piece draws the simulation's own numbers.
 
 ### class-motion-poses
-- is: the body's own motion on top of a clip: the grounded dodge roll each class does, lean into starts stops and turns, hands on the edge when hanging, and the free swim and the wade with the change between them
+- is: Adds the body's own motion over a clip: dodge rolls, leans into starts and turns, hands on a hanging edge, swimming and wading. Could add motion variety to any class.
 - aka: dodge.rs, lean.rs, ledge.rs, swim.rs, wade.rs, hang_on, head-up crawl, treading water
 - kind: look
 - state: BUILT
@@ -12,7 +12,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: `cargo test -p view`
 
 ### wader-poses
-- is: how a Lakestilt stands, steps, drinks, notices and bolts, posed from nothing but the herd's snapshot; the Brackenmaw's simulation pose is in the same family
+- is: Poses a Lakestilt as it stands, steps, drinks, notices and bolts, using only the herd's state; the Brackenmaw's pose is similar. Could animate any herd animal.
 - aka: view::waders, view::brackenmaw, wader_poses, brackenmaw_poses
 - kind: look
 - state: BUILT
@@ -21,25 +21,25 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: `cargo run -p view --example wader_poses`, `--example brackenmaw_poses`
 
 ### camera-rig
-- is: the third-person follow camera (`CameraRig`: update, update_around, shift; zones, collision bubble, eye held under a cave vault) and the camera check that walks a route with the fight's own camera and says where it misbehaves
+- is: The third-person follow camera with zones, a collision bubble and the eye held under a cave roof, plus a check that walks a route and reports where it misbehaves. Worth a look before changing any view.
 - aka: view::camera, CameraRig, camcheck, unobstructed_fraction, inside_geometry, eye_under
 - kind: look
-- state: BUILT (for camera; camcheck 2026-12-31); squeezes in across the broken-ground slot is OWED (engine/camera.md)
+- state: BUILT; squeezes through the broken-ground slot are OWED
 - lives: `crates/view/src/camera.rs`; `crates/view/src/camcheck.rs`; [camera history](../engine/camera.md)
 - needs: aiming, terrain-queries, world-shift-rule, camera-eye
 - try: `cargo run -p view --example camcheck`
 
 ### fight-hud
-- is: what is on the screen in a fight: health, rounds, action frame readout, class meters (Champion momentum and tempo), online and hill text, seat rows, the tiles of buttons bottom centre, and the engine-free decisions of what the tiles and the hint line say (`view::hud`)
+- is: Shows what a fight needs on screen: health, rounds, class meters, online text, seat rows, button tiles and their hints. Could host any new class meter.
 - aka: hud.rs, tiles.rs, view::hud, button tiles, hint line, meters, vitals
 - kind: look
-- state: BUILT; see health-bars for creature bars and numbers
+- state: BUILT; creature bars are in health-bars
 - lives: `crates/game/src/hud.rs`; `crates/game/src/tiles.rs`; `crates/view/src/hud.rs`; [screen code map](../code/game/screen.md); [hud README](../../world/hud/README.md); [damage "!" numbers](../../world/numbers/special-hits.md); [offer 13](../../world/systems/offer-13.md); [offer 11](../../world/systems/offer-11.md)
 - needs: move-tables, world-snapshot, reading-face
 - try: any fight
 
 ### crosshair-drawn
-- is: the crosshair, fixed at the screen centre while the camera moves (the frame of reference the whole aiming model stands on)
+- is: Draws the crosshair fixed at screen centre while the camera moves, the frame all aiming is built on. Worth knowing before touching aiming.
 - aka: crosshair.rs, reticle
 - kind: look
 - state: BUILT
@@ -48,7 +48,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: any fight
 
 ### reading-face
-- is: the typeface for words a person reads (Alegreya): what is said, the kit's line, the rock's offer, the place's name, the round's banner, with the sizes and colours
+- is: Sets the typeface and sizes for words a person reads: speech, kit lines, offers, place names and banners. Could style any new text.
 - aka: typeface.rs, Alegreya, the reading face
 - kind: look
 - state: BUILT
@@ -57,7 +57,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: any screen with words
 
 ### voice-on-screen
-- is: a voice shown as words over a black fade: the dying hunter's orders and the camp's at the top of the climb; hides the `Hushed` HUD
+- is: Shows a voice as words over a black fade, such as the dying hunter's and camp's orders. Could deliver any spoken scene.
 - aka: voice.rs, the hunter's orders, Hushed, captions, hunter's voice on screen, voice fade
 - kind: look
 - state: BUILT
@@ -66,7 +66,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
 
 ### tutorial-panel
-- is: the class halls' screen: the room you are in, what it is for and a checklist of what to do in it
+- is: Shows the class halls' screen: the room you are in, its purpose and a checklist. Could teach any new area.
 - aka: tutorial.rs, tutorial halls, class halls checklist
 - kind: look
 - state: BUILT
@@ -75,7 +75,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: the class halls from the front door (not verified)
 
 ### course-hud-and-targets
-- is: the challenge courses on screen: the clock (high and large, top right), best time, the moves a part needs shown before they are needed, the bar over a timed target, the targets drawn from the course table, and the player's best times kept in a file
+- is: Shows challenge courses: the clock, best time, moves shown before needed, a bar over timed targets and best times kept in a file. Could frame any timed challenge.
 - aka: course_hud, course_hint, course_signs, targets.rs, records.rs, best times
 - kind: look
 - state: BUILT
@@ -84,16 +84,16 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - try: a class course from the front door
 
 ### front-door-screens
-- is: the landing screen and the screens under it (Courses, Hunts, Versus, More, Settings, Friends, Travel, Paused) as a stack with Back going up one, plus the Esc menu of everything that is not the fight and the arena picker (which creature, in which arena, at which temper)
+- is: Provides the landing screen and those under it (courses, hunts, versus, settings, friends, travel, paused) and the arena picker. Builds no world itself; a choice only becomes settings.
 - aka: front.rs, menu.rs, picker.rs, Screen, landing screen, Esc menu, arena picker, fast travel, front door
 - kind: look
-- state: BUILT (for front; menu and picker 2026-12-31). A choice is written as settings; nothing here builds a world
+- state: BUILT
 - lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md); [built](../../world/front-door/built/README.md)
 - needs: reading-face, player-settings, trophies-and-cairns, online-play, versus-stages
 - try: launch the game with no flag
 
 ### trophies-and-cairns
-- is: which creatures this player has beaten (at which temper) and which cairns they have touched for fast travel, kept outside the fight in a file
+- is: Remembers which creatures you have beaten and at what temper, and which cairns you touched for fast travel, kept in a file. Could drive any progress tracking.
 - aka: trophies.rs, cairns.rs, trophy list, fast travel cairns
 - kind: look
 - state: BUILT

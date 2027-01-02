@@ -73,30 +73,21 @@ page links to, or a page over its length. `./scripts/gate.sh` runs it too.
 
 ## The component catalogue
 
-Owner direction, 2027-01-02 ([components](intent/components.md)): every meaningful piece is listed on its own,
-with its own state, what it needs and what uses it, from the day it is made, whoever first needed it.
-The catalogue is [components/README.md](components/README.md); the entries are in `components/<kind>.md`.
+Owner direction, 2027-01-02 ([components](intent/components.md)): every meaningful piece is listed on its own, with its
+own state, from the day it is made, whoever first needed it. It is a list to **read top to bottom** and to search before
+building: [components/README.md](components/README.md) (one page a kind).
 
-- **Before you build or design anything**, `python3 scripts/components.py find <word>` (try the words a
-  thing might have gone by). If it is there, use it and name it in your own `needs` (a link is written once, on the user; there is no `used by`). `why <id>` shows what it
-  needs and what uses it.
-- **When you make a module or a meaningful piece** (a system, a creature, a place, a scene, a tool, a look, a
-  sound, a rule, a table), **its entry is in the same commit**, with its own state. Its state is never copied
-  from what first used it: a scene that is PAUSED says nothing about the systems inside it.
-- **A new stream says what it stands on:** its entry has a `uses:` line of component ids (a workstream is an entry
-  too, kind `stream`). Name every naming trap in `aka`.
-- **What `needs` means:** "what a reader must know exists before building on or changing this piece: not everything the
-  code touches" (the coordinator, 2027-01-02). It is selective, so a missing foundation module is not an error. Each
-  listed link is true in one of two ways: a **code link** (a bare id: the entry's `.rs` files name the provider's
-  module, which `check` verifies; if they reach it under a name its path does not give, put `- via: name` on the
-  provider's entry) or a **design link** (`id (design: why; source)`, for a docs-only or OWED entry or a planned
-  standing). An entry with code cannot list a bare id the code never names.
-- **State changes are edits to that entry**, not to a second line on a subject page; a subject page keeps its
-  narrative and points at the id.
-- Run `python3 scripts/components.py gen` after editing entries (it rewrites the README list); `check-context.py`
-  fails on a stale list, a missing kind, state or pointer, an id that does not resolve, and a stream with no `uses:`.
-  **A top-level module (`crates/*/src/<name>`) that no entry covers is a hard failure** (from 2027-01-02, when the
-  first sweep covered them all): the message says which file to put the entry in.
+- **When you make a piece** (a system, a creature, a place, a scene, a tool, a look, a sound, a rule, a table, a
+  workstream), **add its entry in the same commit**: what it does, and what it could support, in two plain high-level
+  sentences (no file names in that sentence: they go in `lives` and `aka`). **Before you build, search the list**
+  (`python3 scripts/components.py find <word>`, and try the words a thing might have gone by).
+- **An entry should seldom need touching.** Keep `state` to the state word and at most one short clause; do not copy page
+  prose into it. Its own state, never inherited from what first used it.
+- **`needs` is an optional planning note**, not a record: what to know exists before building on the piece. Nothing checks
+  it; `python3 scripts/components.py links` reports the ones that do not hold. There is no `used by`.
+- Run `python3 scripts/components.py gen` after editing (it rewrites the index pages). `check-context.py` fails on a
+  stale list, an entry without id, kind, state or `is`, a `lives` pointer that leads nowhere, a hand-written `used by`,
+  and **a top-level module (`crates/*/src/<name>`) that no entry covers** (the message says which file to put it in).
 
 ## How the index is shaped
 

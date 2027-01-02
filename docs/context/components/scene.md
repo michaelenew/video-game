@@ -3,38 +3,38 @@
 Format and rules: [README](README.md). Naming trap: **"scene" is three things**: `sim::scene` (the intro's crew playing itself), `replay::Scene` (a replay's starting world) and the game flag `--scene` (a live rehearsal of the intro on the High Plane). **"The intro film" has three forms**: the staged first-pass film (`--introfilm`), the recorded fight played back (the Story's film), and the live rehearsal (`--scene`).
 
 ### intro-crew-script
-- is: the intro's fight playing itself: a `Crew` of eight hunters, each with a list of cues that wait on what has really happened in the world (a plate cracked, the tail down, held, running), never on a frame count, handing back the eight `Input`s a player could press; `World::intro_scene` is what the fight starts with
+- is: The opening fight playing itself: eight hunters follow cues that wait on what has really happened in the world, handing back the inputs a player could press. Could script any staged scene.
 - aka: sim::scene, scene.rs, Crew, Cue, intro_scene, the crew, the eight hunters, the bowl fight script, the staged fight, the intro's fight playing itself, ambient crew
 - kind: scene
-- state: BUILT and held by `tests/scene.rs` and `bowl_intro.rs`. Not part of the `World` (nothing in the snapshot). The owner's ruling (2026-12-29): the film must use a recorded fight and the playable tail lure comes first, so new work on it is paused behind the live hunt
+- state: BUILT; new work is paused behind the live hunt
 - lives: `crates/sim/src/scene.rs`; `crates/sim/tests/scene.rs`; `crates/sim/tests/bowl_intro.rs`; `crates/sim/tests/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md); [systems plan](../../world/intro/systems-plan.md)
 - needs: pass-breaker-monster, harpoon-cart, harpoon-irons, heave-plates, heave-scenery, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage
 - try: `./scripts/cargo.sh run --release -p game -- --scene` (`--scene 7` another tail; `?scene` in the browser); `cargo test --release -p sim --test bowl_intro`
 
 ### opening-tapes
-- is: the opening as recorded fights: the approach column (895 ticks hauling) and the bowl fight and fall (4,088 ticks), both replays passing the local driver with matching checksums, with their subtitles and the shipped camera track
+- is: The opening as recorded fights: the approach column and the bowl fight and fall, with subtitles and the camera track. Must be re-recorded after a change to the tail or plates.
 - aka: bowl.replay, column.replay, bowl.track, bowl.srt, the recorded intro, recorded fight, the Story's film, the recorded march, the handoff recording, no_lash (the loose-Recruit control), bowl_film
 - kind: scene
-- state: BUILT as files (recordings under `docs/world/intro/scene/`); must be re-recorded after a change to the tail or plates (a checksum no longer matches otherwise). The film's surprise (the opening ground) and the trap are to be made again after the live hunt is convincing (owner, 2026-12-29): PAUSED for re-recording
+- state: PAUSED; re-recording waits until the live hunt is convincing
 - lives: `docs/world/intro/scene/bowl.replay`; `docs/world/intro/scene/bowl.track`; `docs/world/intro/scene/bowl.srt`; `docs/world/intro/scene/column.replay`; `crates/sim/examples/bowl_film.rs`; `crates/sim/examples/no_lash.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md)
 - via: Tape
 - needs: intro-crew-script, replay-tape, pass-breaker-monster, harpoon-cart
 - try: `cargo run --release -p sim --example bowl_film -- docs/world/intro/scene/bowl.replay /tmp/bowl`; `cargo run --release -p view --example opening_read -- opening.replay`
 
 ### intro-cutscene
-- is: the opening film as played in the game: the recorded fight with directed shots laid over it (each shot names the moment it starts at, how fast it runs, how long it is on screen and where the eye is), subtitles, and the first-pass staged film
+- is: The opening film as played: the recorded fight with directed shots, subtitles and a first staged pass. Could serve as a pattern for other cutscenes.
 - aka: intro, the opening, the opening film, introcut, introfilm, `--introfilm`, the cutscene, INTRO_CUT, INTRO_SHEET, the Story opening, Story (the first-hour story mode)
 - kind: scene
-- state: PARTLY. The intro's art review is not this week (focus week); its scene plays in Story; not paused as a system (coordinator, 2027-01-02; the code was not re-read for this line). The older `PAUSED 2026-12-26` wording is gone from the pages.
+- state: PARTLY; plays in Story, art review not this week
 - lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); `crates/game/src/story.rs`; `crates/game/src/bowl_holes/breakage.rs`
 - needs: opening-tapes, intro-camera-work, look-class-colours, dying-hunter-drawn, bowl-ground-colour (design: the opening's ground uses the meadow palette up to rupture; docs/context/first-hour/ground-break.md)
 - try: `INTRO_CUT=0` for the single take; `INTRO_SHEET=1` one still per shot; `--introfilm`
 
 ### intro-camera-work
-- is: the directed cameras and rehearsal shots for the opening: shots laid on the action, the sweep and Vise shots, the prose read of what the Recruit sees (`opening_read`), and the camera test that checks sight lines
+- is: Directed cameras and rehearsal shots for the opening, with a check that sight lines hold. Could guide cinematography for any staged scene.
 - aka: rehearsal, rehearsal.rs, opening.rs, shot list, camera track, directing, opening_read, the camera tests, `--recorded-look`
 - kind: scene
-- state: PARTLY (new sweep and Vise shots built, directing unfinished, as the proposal records; rendered occlusion and comprehension are open per intro-scene.md). State of the current shot list: not verified
+- state: PARTLY; directing unfinished, current shot list unverified
 - lives: `crates/view/src/rehearsal.rs`; `crates/view/src/opening.rs`; `crates/view/examples/opening_read.rs`; `crates/game/src/introcut.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); [staging](../../world/intro/staging.md)
 - needs: opening-tapes, intro-crew-script
 - try: `cargo run --release -p view --example opening_read -- opening.replay --recorded-look`
