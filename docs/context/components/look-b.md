@@ -44,7 +44,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; the owner 2026-10-23 asked for one switch
 - lives: `crates/game/src/pretty.rs`
-- needs: brush-splats (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md), watercolour-wash (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md), painted-cast (design: the switch turns on the brushed look and the painted cast; docs/design/painting.md)
+- needs: brush-splats (design: --pretty is the brushed look with the painted cast; docs/design/painting.md (Picking it back up)), watercolour-wash (design: --pretty is the brushed look, drawn by the wash's brush pass, with the painted cast; docs/design/painting.md (Picking it back up)), painted-cast (design: --pretty is the brushed look with the painted cast; docs/design/painting.md (Picking it back up))
 - try: `./scripts/cargo.sh run --release -p game -- --pretty`
 
 ### outline-pass

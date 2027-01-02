@@ -17,7 +17,7 @@ Entries of kind `creature` that the first-hour threat work asks for; format in [
 - kind: creature
 - state: OWED (owner 2027-01-02: "one or two more that are hard enough you wouldn't reasonably beat them ... big, slow, and give up the chase easy enough you can escape them"); no big slow kind exists; the truly unbeatable one is the pass breaker (pass-breaker-monster)
 - lives: [owner's words](../intent/first-hour-length.md); [design intent](../../design/intent.md)
-- needs: bred-creatures (design: the big slow kind is to be bred, moved and perceived by this, damage never denied, owner 2027-01-02; docs/context/intent/first-hour-length.md), creature-generator (design: the big slow kind is to be bred, moved and perceived by this, damage never denied, owner 2027-01-02; docs/context/intent/first-hour-length.md), bred-moves-and-brain (design: the big slow kind is to be bred, moved and perceived by this, damage never denied, owner 2027-01-02; docs/context/intent/first-hour-length.md), perception-filter (design: the big slow kind is to be bred, moved and perceived by this, damage never denied, owner 2027-01-02; docs/context/intent/first-hour-length.md), hit-resolution (design: the big slow kind is to be bred, moved and perceived by this, damage never denied, owner 2027-01-02; docs/context/intent/first-hour-length.md)
+- needs: hit-resolution (design: damage is never denied: a dagger does as much to the pass breaker as to a lizard, the danger is what comes back; docs/context/intent/first-hour-length.md (answers to the proposed beats, 2027-01-02))
 - try: none yet
 
 ### finned-water-beast-body

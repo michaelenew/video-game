@@ -45,7 +45,7 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - kind: system
 - state: BUILT (reworked 2026-10-12, 10-13, 10-20; Bear 2026-12-26, unplayed); the class you are when none is named. Key abilities are withheld from players by the first job
 - lives: `crates/sim/src/moves.rs` (`mod champion`); `crates/sim/tests/champion_rework.rs`; [kits: champion](../classes/kits.md); [kit design](../../design/kits/champion.md); [0015](../../design/exploration/0015_champion_momentum_and_the_charge.md); [champion spec](../../design/champion.md)
-- needs: move-tables, aiming, hit-resolution, stun-knockback (design: the finishers carry the knockback; docs/design/kits/champion.md), knockdown-fall (design: a body launched and floored is the Champion's payoff; docs/design/champion.md), ability-layer
+- needs: move-tables, aiming, hit-resolution, stun-knockback (design: a finisher adds stagger and a full meter knocks a fighter down; docs/design/kits/champion.md (the Heated meter)), knockdown-fall (design: a body launched and floored is the Champion's payoff; docs/design/champion.md), ability-layer
 - try: `cargo run -p sim --bin frametable`
 
 ### kit-reaver
