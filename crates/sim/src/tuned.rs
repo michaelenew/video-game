@@ -238,6 +238,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BreedGlowBright", 26214), // breeding.a_glow_this_bright_lights_what_is_round_it_as_a_lamp_does_(share) = 0.4
     ("UnloadLift", 262144), // bulwark.unload,_lift_empty_(m/s) = 4
     ("MarkFullHold", 240), // shadow_reaver.marks,_a_full_tally_holds_for = 240
+    ("BredLaneForward", 30), // bred_creatures.a_charge_or_rush_throws_a_fighter_mostly_aside_from_its_lane,_with_this_share_of_the_throw_along_its_run_(%) = 30
     ("BredChestWide", 74056), // bred_creatures.a_chest_is_this_many_times_the_width_of_the_trunk = 1.13
     ("CatchTurn", 98304), // light_catches.drawn_back,_she_steers_at_a_point_this_far_along_(m) = 1.5
     ("LitBonus", 100), // elementalist.lit_shot,_damage_bonus_(%) = 100

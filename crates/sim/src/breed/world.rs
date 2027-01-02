@@ -2001,6 +2001,9 @@ pub struct Blow {
     pub damage: i32,
     /// Outward velocity delivered by the moving body, in metres per second.
     pub shove: Fx,
+    /// Which way a charge or a rush is running, flat and unit: what knocks a
+    /// body it meets aside out of its lane. Zero for any other blow.
+    pub run: V3,
     pub hit: Hit,
 }
 
@@ -2028,6 +2031,25 @@ fn shove_of(k: &Kind, spec: &MoveSpec) -> Fx {
         _ => Fx::ZERO,
     };
     shove.max(tuning::bred_knock())
+}
+
+/// **The lane a runner is in**: which way a charge or a rush is going this
+/// frame, flat and unit, read off the body the record was loaded into (its
+/// root's step), so it is no state of its own. Zero for anything else, and for
+/// a runner standing still.
+fn run_of(k: &Kind, spec: &MoveSpec) -> V3 {
+    use build::MoveKind::*;
+    match spec.kind {
+        Charge | Rush => {
+            let v = V3::new(k.actor.velocity.x, Fx::ZERO, k.actor.velocity.z);
+            if v.flat_len() > Fx::ZERO {
+                v.normalized()
+            } else {
+                V3::ZERO
+            }
+        }
+        _ => V3::ZERO,
+    }
 }
 
 /// Its fighters and what it has to eat, as it senses them: at most eight
@@ -2204,6 +2226,7 @@ impl Pool {
                         index: 0,
                         damage,
                         shove: tuning::bred_knock(),
+                        run: V3::ZERO,
                         hit,
                     },
                 );
@@ -2391,6 +2414,16 @@ impl Pool {
                             index: l.index,
                             damage: stone::damage_of(&k.actor, &spec),
                             shove: shove_of(k, &spec),
+                            // **Only the first hunt's animal knocks a body aside, for
+                            // now** (2027-01-02): the same rule for every bred Charge or
+                            // Rush threw a walker into the Underfall's lake by the ambusher
+                            // (`underfall_water`, `underfall_land`); an aside throw does not
+                            // know where the ground is. A design call, for the coordinator.
+                            run: if usize::from(l.kind) == homes::FIRST_HUNT {
+                                run_of(k, &spec)
+                            } else {
+                                V3::ZERO
+                            },
                             hit,
                         })
                     }

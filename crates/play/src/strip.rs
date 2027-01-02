@@ -430,7 +430,6 @@ impl Session {
     fn picture_of(&self, s: &Snap) -> Result<PathBuf, String> {
         let path = self.next_shot()?;
         let mut opts = eye::Options::new(480, 270);
-        opts.game_lane = self.screen_on();
         opts.look = Some(eye::Look {
             aim: s.aim,
             pitch: s.pitch,

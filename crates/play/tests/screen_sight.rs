@@ -541,36 +541,72 @@ fn walking_off_is_told_by_the_way_the_gap_goes() {
 }
 
 #[test]
-fn the_picture_draws_the_lane_the_colour_the_words_give_it() {
+fn the_picture_draws_the_lane_violet_in_every_mode() {
+    // The game paints it violet (`game::spoor::Batch::lane`), in every mode.
     // Violet has more blue than green, amber the other way about.
     let s = staged(false, "champion", MoveKind::Charge, (11, 0));
     let mut w = s.world().clone();
     for _ in 0..30 {
         w.advance([sim::Input::looking_at(0, 32768, -1500); 2]);
     }
-    let count = |game_lane: bool| {
-        let mut opts = eye::Options::new(320, 180);
-        opts.look = Some(eye::Look {
-            aim: 32768,
-            pitch: -1500,
-        });
-        opts.game_lane = game_lane;
-        let img = eye::draw_with(&w, 0, &opts);
-        let n = |f: fn(&&[u8; 3]) -> bool| img.px.iter().filter(f).count();
-        (
-            n(|p| p[2] > p[1].saturating_add(40) && p[0] > p[1].saturating_add(20)),
-            n(|p| p[0] > p[2].saturating_add(80) && p[1] > p[2].saturating_add(40)),
-        )
-    };
-    let (amber_mode, violet_mode) = (count(false), count(true));
+    let mut opts = eye::Options::new(320, 180);
+    opts.look = Some(eye::Look {
+        aim: 32768,
+        pitch: -1500,
+    });
+    let img = eye::draw_with(&w, 0, &opts);
+    let n = |f: fn(&&[u8; 3]) -> bool| img.px.iter().filter(f).count();
+    let violet = n(|p| p[2] > p[1].saturating_add(40) && p[0] > p[1].saturating_add(20));
+    let amber = n(|p| p[0] > p[2].saturating_add(80) && p[1] > p[2].saturating_add(40));
     assert!(
-        violet_mode.0 > amber_mode.0 + 200,
-        "{amber_mode:?} {violet_mode:?}"
+        violet > 200 && violet > amber,
+        "violet {violet} amber {amber}"
     );
-    assert!(
-        amber_mode.1 > violet_mode.1 + 200,
-        "{amber_mode:?} {violet_mode:?}"
-    );
+}
+
+/// **A practice-course target is not a fight** (`sim::targets`): `go c1` in a
+/// course is walked, not refused as a fight, and stones and blows on a target
+/// start none. A real creature's fight still refuses
+/// (`a_bot_is_refused_in_a_fight_and_walks_out_of_one`).
+#[test]
+fn a_course_target_is_not_a_fight() {
+    let mut s = Session::new();
+    s.run("start underfall top novice");
+    s.run("go -49.7 574.5 30s");
+    s.run("step 800");
+    s.run("go -63 582 30s");
+    s.run("take");
+    s.run("take");
+    s.run("obs");
+    let walk = s.run("go -27.5 -8.5 30s");
+    let lesson = s.run("take");
+    assert!(s.world().standing_course().is_some(), "{walk}\n{lesson}");
+    s.run("step 120");
+    s.set_screen(true);
+    let me = s.world().players[0].pos;
+    let targets = (0..s.world().critters.len())
+        .filter(|i| {
+            s.world()
+                .critters
+                .get(*i)
+                .is_some_and(|c| c.alive() && c.has(sim::critter::flag::TARGET))
+        })
+        .count();
+    assert!(targets > 1, "a course has its targets ({me:?})");
+    for line in [
+        "look at c1",
+        "raw lmb 20",
+        "step 30",
+        "look at c0",
+        "raw lmb 10",
+        "step 30",
+    ] {
+        s.run(line);
+        assert!(!s.in_fight(), "after {line}");
+    }
+    let r = s.run("go c1 5s");
+    assert!(!r.contains("screen_only"), "{r}");
+    assert!(!s.in_fight(), "{r}");
 }
 
 /// A move of the default mode or of the simulation, in any line of a reply.
@@ -813,5 +849,441 @@ fn list_wake_and_do_speak_the_modes_own_words() {
     for (line, gone) in [("wake foo", "windup"), ("list", "do auto"), ("do", "auto")] {
         let r = s.run(line);
         assert!(!r.contains(gone), "{line}: {r}");
+    }
+}
+
+/// **A blow on a practice-course target is no fight**: slot1's blind run, a
+/// Champion through the courses, its presses replayed as they were. The last
+/// press lands a hit on `c0` without killing it (`ev dealt you hit c0
+/// target`), and the next `go c1` was refused with `screen_only`.
+const COURSE_RUN: &[&str] = &[
+    "help",
+    "start harrowgate champion",
+    "go Training teacher",
+    "kit",
+    "go -27.5 -8.5 30s",
+    "take",
+    "look at c0",
+    "go c0",
+    "look at c0",
+    "raw w+lmb 40",
+    "look at c1",
+    "raw w+lmb 40",
+    "go c2",
+    "look at c2",
+    "raw w+lmb 40",
+    "look at c3",
+    "raw w+lmb 90",
+    "look at c3",
+    "raw w+jump+lmb 40",
+    "step 60",
+    "obs",
+    "look at c4",
+    "raw w+lmb 60",
+    "raw w+jump+lmb 40",
+    "step 40",
+    "raw w+jump 20",
+    "raw lmb 10",
+    "take",
+    "go c0",
+    "look at c0",
+    "raw mmb 30",
+    "look 29 -10",
+    "raw w+mmb 40",
+    "look at c0",
+    "raw mmb 40",
+    "look 287 0",
+    "step 30",
+    "look -10",
+    "raw w+mmb 30",
+    "go c2",
+    "look at c2",
+    "raw w+mmb 30",
+    "go c3",
+    "look at c3",
+    "raw w+mmb 40",
+    "look 0 0",
+    "obs",
+    "look 9 60",
+    "raw jump+mmb 40",
+    "raw jump 12",
+    "raw mmb 20",
+    "take",
+    "look at c0",
+    "raw w+rmb 50",
+    "look 26 -8",
+    "raw w+rmb 40",
+    "raw w+rmb 40",
+    "raw s 20",
+    "raw rmb 30",
+    "go c2",
+    "look at c2",
+    "raw rmb 30",
+    "go c3",
+    "look at c3",
+    "raw jump+rmb 30",
+    "step 60",
+    "go c4",
+    "look at c4",
+    "raw w+rmb 40",
+    "take",
+    "look at c0",
+    "raw w+lmb 40",
+    "look 25 -30",
+    "raw lmb 30",
+    "raw lmb 30",
+    "raw mmb 40",
+    "go c1",
+];
+
+#[test]
+fn a_blow_on_a_course_target_leaves_no_fight() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    let mut dealt = false;
+    for c in COURSE_RUN {
+        dealt |= s.run(c).contains("dealt you hit c0 target");
+    }
+    assert!(dealt, "the replay no longer lands a hit on a target");
+    assert!(!s.in_fight());
+    let r = s.run("go c1");
+    assert!(!r.contains("screen_only"), "{r}");
+}
+
+// ---------------------------------------------------------------------------
+// The Underfall's crossing: kinds 4, 7, 17, 22 and 23 (`pose::CROSSING`)
+// ---------------------------------------------------------------------------
+
+use play::pose::CROSSING;
+use sim::breed::build::MoveSpec;
+
+fn kit_of(kind: usize) -> Vec<MoveSpec> {
+    let (moves, n) = world::moves_of(kind);
+    moves[..n].iter().flatten().copied().collect()
+}
+
+/// A crossing kind at the first frame of its move `index`, turning by `bearing`.
+fn in_a_move(kind: usize, index: usize, bearing: i16, dist: i32) -> world::Live {
+    world::Live {
+        kind: kind as u8,
+        health: world::health_of(kind) as i16,
+        act: 3,
+        index: index as u8,
+        act_b: bearing,
+        dist: Fx::from_int(dist).raw(),
+        ..world::Live::EMPTY
+    }
+}
+
+/// The poses a move is told by, in order, each with its first frame.
+fn told(seen: &Seen, end: i32) -> Vec<(i32, Pose)> {
+    let mut out: Vec<(i32, Pose)> = Vec::new();
+    for f in 0..end {
+        let p = seen.at(f);
+        if out.last().is_none_or(|t| t.1 != p) {
+            out.push((f, p));
+        }
+    }
+    out
+}
+
+/// What the crossing kinds cannot show: the gathering of the guard, and the
+/// letting go of the curl, which is the same pose as its gathering.
+fn untold(kind: usize, k: MoveKind, struck: bool) -> bool {
+    matches!(
+        (kind, k, struck),
+        (22, MoveKind::Guard, false) | (22, MoveKind::Curl, true)
+    )
+}
+
+#[test]
+fn every_move_of_the_crossing_kinds_is_seen_in_its_own_phase_once() {
+    for kind in CROSSING {
+        let mut drawn = Vec::new();
+        for (index, spec) in kit_of(kind).iter().enumerate() {
+            let k = spec.kind;
+            let (up, done) = (spec.startup, spec.startup + spec.active);
+            for (bearing, dist) in [(0, 12), (6000, 12), (-6000, 12), (0, 1), (0, 3)] {
+                let seen = Seen::of(&in_a_move(kind, index, bearing, dist)).unwrap();
+                let told = told(&seen, done + spec.recovery);
+                let what = format!("{kind} {k:?} turned {bearing} at {dist}: {told:?}");
+                let mut want = vec![Pose::Level];
+                if !untold(kind, k, false) {
+                    want.push(Pose::Drawn(k));
+                    // A warning is a warning: the body shows it in the first half.
+                    assert!(told[1].0 > 0 && told[1].0 <= up / 2, "{what}");
+                }
+                if !untold(kind, k, true) {
+                    let at = told[want.len()].0;
+                    want.push(Pose::Loosed(k));
+                    assert!((up..done).contains(&at), "{what}");
+                }
+                // Back as it stood, in the recovery and not before.
+                assert!(told.last().unwrap().0 >= done, "{what}");
+                want.push(Pose::Level);
+                let order: Vec<Pose> = told.iter().map(|t| t.1).collect();
+                assert_eq!(order, want, "{what}");
+            }
+            for (pose, struck) in [(Pose::Drawn(k), false), (Pose::Loosed(k), true)] {
+                let said = pose.said(kind, Pose::Level);
+                assert_eq!(said.is_none(), untold(kind, k, struck), "{kind} {pose:?}");
+                if let (Some(said), false) = (said, struck) {
+                    drawn.push((k, said));
+                }
+                // Said without a move's name, its own or another's.
+                let all = format!("{} {}", said.unwrap_or(""), pose.holds(kind));
+                assert_eq!(crossing_leaks(&all), Vec::<String>::new());
+            }
+        }
+        // No two moves are drawn alike, but for the far shore hunter's two that are.
+        for (i, (a, words)) in drawn.iter().enumerate() {
+            for (b, other) in &drawn[..i] {
+                let alike = kind == 23 && (*b, *a) == (MoveKind::Conjure, MoveKind::Shake);
+                assert_eq!(words == other, alike, "{kind} {a:?} {b:?}: {words}");
+            }
+        }
+    }
+}
+
+/// [`leaks`], and the name of any move a crossing kind has, or of its magic.
+fn crossing_leaks(reply: &str) -> Vec<String> {
+    let mut names: Vec<String> = CROSSING
+        .iter()
+        .flat_map(|k| kit_of(*k))
+        .map(|m| format!("{:?}", m.kind).to_lowercase())
+        .collect();
+    names.extend(["stamp", "crack", "hurl"].map(String::from));
+    let mut out = leaks(reply);
+    // `meters:` is the fighter's own (the Champion has a rush).
+    let own = |l: &str| l.starts_with("eye: ") || l.starts_with("meters: ");
+    for line in reply.lines().filter(|l| !own(l)) {
+        let said = line.to_lowercase();
+        let has = |n: &str| {
+            said.split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|w| w == n)
+        };
+        for n in &names {
+            if has(n) {
+                out.push(format!("{n}: {line}"));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_crossing_kind_that_is_hit_flinches_and_then_stands() {
+    for kind in CROSSING {
+        let mut l = in_a_move(kind, 0, 0, 3);
+        let seen = Seen::of(&l).unwrap();
+        l.stun = 5;
+        assert_eq!(play::pose::now(&l, Some(&seen)), Pose::Flinching);
+        assert_eq!(Pose::Flinching.said(kind, Pose::Level), Some("it flinches"));
+        // No legs are counted: one of them has six, one eight, one two.
+        assert_eq!(
+            Pose::Level.said(kind, Pose::Flinching),
+            Some("it stands as it did before")
+        );
+    }
+    // The first quarry keeps its own words.
+    for p in [Pose::Level, Pose::Sagging, Pose::Drawn(MoveKind::Bite)] {
+        assert_eq!(p.said(FIRST_HUNT, Pose::Sagging), p.sentence(Pose::Sagging));
+        assert_eq!(p.holds(FIRST_HUNT), p.held());
+    }
+}
+
+#[test]
+fn a_pose_that_leads_to_no_blow_is_nothing_to_answer() {
+    for kind in CROSSING {
+        for m in kit_of(kind) {
+            let of = Pose::Drawn(m.kind).answered(kind);
+            assert_eq!(of, (m.damage > 0).then_some("drawn"), "{kind} {:?}", m.kind);
+        }
+    }
+}
+
+/// A crossing kind on the Underfall's turf at the first frame of a move, facing
+/// east, nothing else of the pool about, and the fighter `off` metres from it.
+fn on_the_turf(screen: bool, class: &str, kind: usize, index: usize, off: (i32, i32)) -> Session {
+    let mut s = Session::new();
+    s.set_screen(screen);
+    s.run(&format!("start underfall_plain {class}"));
+    let yaw = (-off.1 as f32)
+        .atan2(-off.0 as f32)
+        .to_degrees()
+        .rem_euclid(360.0);
+    s.run(&format!("look {yaw:.0} -8"));
+    s.run("step 12");
+    let w = s.world_mut();
+    for m in w.monsters.iter_mut() {
+        *m = None;
+    }
+    let me = w.players[0].pos;
+    let mut at = me.sub(V3::new(Fx::from_int(off.0), Fx::ZERO, Fx::from_int(off.1)));
+    at.y = w
+        .terrain()
+        .ground_under(at.add(V3::new(Fx::ZERO, Fx::from_int(8), Fx::ZERO)));
+    for l in w.bred.live.iter_mut() {
+        *l = world::Live::EMPTY;
+    }
+    w.bred.live[0] = world::Live {
+        x: at.x.raw(),
+        y: at.y.raw(),
+        z: at.z.raw(),
+        ..in_a_move(kind, index, 0, 4)
+    };
+    s
+}
+
+#[test]
+fn a_crossing_fight_says_each_pose_once_and_in_order() {
+    for kind in CROSSING {
+        for (index, spec) in kit_of(kind).iter().enumerate() {
+            let k = spec.kind;
+            let end = spec.startup + spec.active + spec.recovery;
+            let mut s = on_the_turf(true, "champion", kind, index, (3, 9));
+            let r = s.run(&format!("step {}", end - 1));
+            let want: Vec<&str> = [(Pose::Drawn(k), false), (Pose::Loosed(k), true)]
+                .iter()
+                .filter(|(_, struck)| !untold(kind, k, *struck))
+                .filter_map(|(p, _)| p.said(kind, Pose::Level))
+                .chain(["it stands as it did before"])
+                .collect();
+            let said: Vec<&str> = r
+                .lines()
+                .filter_map(|l| l.strip_prefix("  ev "))
+                .filter(|l| want.contains(l))
+                .collect();
+            assert_eq!(
+                &said[..want.len().min(said.len())],
+                want,
+                "{kind} {k:?}: {r}"
+            );
+            for w in &want[..want.len() - 1] {
+                assert_eq!(r.matches(w).count(), 1, "{kind} {k:?} {w}: {r}");
+            }
+            assert!(!r.contains("winding up"), "{kind} {k:?}: {r}");
+            assert_eq!(
+                crossing_leaks(&r),
+                Vec::<String>::new(),
+                "{kind} {k:?}: {r}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_crossing_fight_by_hand_gives_no_data_away() {
+    for kind in CROSSING {
+        let mut s = on_the_turf(true, "champion", kind, 0, (4, 0));
+        let id = format!("look at b{kind}");
+        let mut shown = String::new();
+        for line in [
+            "step 60",
+            &id,
+            "raw w 20",
+            "raw lmb 30",
+            "obs",
+            &id,
+            "raw lmb 30",
+            "raw a+dodge 8",
+            "raw rmb 40",
+            "step 60 wake",
+            &id,
+            "raw w+lmb 60",
+            "step 200",
+            "obs",
+            "raw a 490",
+            "strip",
+            "score",
+        ] {
+            let r = s.run(line);
+            shown.push_str(&format!("{r}\n"));
+        }
+        assert_eq!(
+            crossing_leaks(&shown),
+            Vec::<String>::new(),
+            "{kind}: {shown}"
+        );
+        assert_eq!(raw_state(&shown), Vec::<&str>::new(), "{kind}: {shown}");
+    }
+}
+
+#[test]
+fn a_crossing_kinds_stone_is_told_on_the_floor_beside_its_pose() {
+    for kind in [22, 23] {
+        let index = kit_of(kind)
+            .iter()
+            .position(|m| m.kind == MoveKind::Conjure)
+            .unwrap();
+        let mut s = on_the_turf(true, "champion", kind, index, (3, 9));
+        let r = s.run("step 30");
+        let marks = r
+            .lines()
+            .filter(|l| {
+                l.starts_with("  ev ")
+                    && ["the floor shivers", "a line churns", "it holds a slab"]
+                        .iter()
+                        .any(|w| l.contains(w))
+            })
+            .count();
+        assert_eq!(marks, 1, "{kind}: {r}");
+    }
+}
+
+#[test]
+fn what_a_crossing_kind_throws_is_told_on_the_frame_it_is_first_drawn() {
+    for (kind, k) in [(17, MoveKind::Spit), (23, MoveKind::SpikeSpray)] {
+        let index = kit_of(kind).iter().position(|m| m.kind == k).unwrap();
+        let s = on_the_turf(false, "champion", kind, index, (3, 9));
+        let l = s.world().bred.live[0];
+        let mut w = s.world().clone();
+        let mut tracks = view::spoor::Tracks::default();
+        let mut drawn = None;
+        for _ in 0..60 {
+            w.advance([sim::Input::looking_at(0, 32768, 0); 2]);
+            tracks.record(&w);
+            if tracks
+                .shown(&w)
+                .any(|(t, _)| t.sign == view::spoor::Sign::Flight)
+            {
+                drawn = Some(i32::from(w.bred.live[0].act_a));
+                break;
+            }
+        }
+        let seen = Seen::of(&l).unwrap();
+        let told = (0..60).find(|f| seen.at(*f) == Pose::Loosed(k));
+        assert!(
+            drawn.is_some() && drawn == told,
+            "{kind}: {drawn:?} {told:?}"
+        );
+    }
+}
+
+#[test]
+fn without_the_mode_a_crossing_fight_is_told_as_it_was() {
+    for kind in CROSSING {
+        // The first move with a warning worth a line.
+        let (index, spec) = kit_of(kind)
+            .into_iter()
+            .enumerate()
+            .find(|(_, m)| m.damage > 0 && m.kind != MoveKind::Conjure)
+            .unwrap();
+        let mut s = on_the_turf(false, "champion", kind, index, (3, 5));
+        let r = s.run("step 3");
+        let name = format!("{:?}", spec.kind).to_lowercase();
+        let want = format!(
+            "windup b{kind} WINDUP {name} {}/{}f",
+            spec.startup - 1,
+            spec.startup
+        );
+        assert!(r.contains(&want), "{want}: {r}");
+        for m in kit_of(kind) {
+            for p in [Pose::Drawn(m.kind), Pose::Loosed(m.kind)] {
+                if let Some(w) = p.said(kind, Pose::Level) {
+                    assert!(!r.contains(w), "{w}: {r}");
+                }
+            }
+        }
     }
 }

@@ -301,6 +301,9 @@ pub fn light_coat(c: [f32; 3]) -> bool {
 
 trait Skinned: Material + Clone {
     fn base(&mut self) -> &mut StandardMaterial;
+    /// Take off anything that belongs to the moment the twin was made in, not
+    /// to the skin: a twin is kept and worn again, long after.
+    fn calm(&mut self) {}
 }
 
 impl Skinned for StandardMaterial {
@@ -312,6 +315,11 @@ impl Skinned for StandardMaterial {
 impl Skinned for SkinMaterial {
     fn base(&mut self) -> &mut StandardMaterial {
         &mut self.base
+    }
+    fn calm(&mut self) {
+        // The lit rim of a fighter who is down (`recovery_cue`) is drawn on
+        // the skin that is worn, never copied into a twin.
+        self.extension.detail.rim = Vec4::ZERO;
     }
 }
 
@@ -359,6 +367,7 @@ impl<M: Skinned> Twins<M> {
                 let Some(mut look) = materials.get(&worn.0).cloned() else {
                     return;
                 };
+                look.calm();
                 if jolt.fighter {
                     lifted_look(look.base(), hard);
                 } else {

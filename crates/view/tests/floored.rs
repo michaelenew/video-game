@@ -105,12 +105,89 @@ fn the_cue_is_on_exactly_when_the_window_is_open() {
         (Prone { can_recover: true }, false),
     ] {
         assert_eq!(cue::of(impact, None), None, "a window with no count");
-        let c = cue::of(impact, Some(0)).expect("open");
-        assert_eq!(c.in_air, in_air);
-        assert!(c.flash() > 0.99, "a flash on the first frame");
-        let late = cue::of(impact, Some(cue::FLASH_FRAMES + 30)).unwrap();
-        assert_eq!(late.flash(), 0.0, "the flash is over");
-        assert!(late.rim() > 0.3, "the rim is held while it is open");
-        assert!(c.flash_radius() < late.flash_radius());
+        let first = cue::of(impact, Some(0)).expect("open");
+        assert_eq!(first.in_air, in_air);
+        // On at full on the first frame and the same on every one after it:
+        // a ring that shrinks or dims is a countdown, and a reader waits.
+        for age in [1, 2, 7, 14, 30, 60, 200] {
+            let later = cue::of(impact, Some(age)).unwrap();
+            assert_eq!(later.ring(), first.ring(), "the ring changed at {age}");
+            assert_eq!(later.ring_radius(), first.ring_radius(), "size at {age}");
+        }
+        assert!(first.ring() > 0.99, "bright from the first frame");
+    }
+}
+
+#[test]
+fn the_body_is_lit_while_down_and_brighter_when_it_may_act_and_never_when_free() {
+    assert_eq!(cue::body(Up, None), 0.0, "a free fighter has no rim");
+    assert_eq!(cue::body(Up, Some(3)), 0.0, "nor with a stale count");
+    for impact in [
+        Airborne { can_recover: false },
+        Prone { can_recover: false },
+        Rising,
+    ] {
+        assert_eq!(cue::body(impact, None), cue::BODY_DOWN, "{impact:?}");
+    }
+    for impact in [Airborne { can_recover: true }, Prone { can_recover: true }] {
+        assert_eq!(cue::body(impact, Some(5)), cue::BODY_OPEN, "{impact:?}");
+    }
+    const { assert!(cue::BODY_OPEN > cue::BODY_DOWN && cue::BODY_DOWN > 0.0) };
+}
+
+/// Perpendicular distance from `p` to the line through `a` along unit `d`.
+fn off_the_line(p: [f32; 3], a: [f32; 3], d: [f32; 3]) -> f32 {
+    let v = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+    let w = [v[0] - t * d[0], v[1] - t * d[1], v[2] - t * d[2]];
+    (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt()
+}
+
+/// The widened arm opens along the line of sight, so the drawn eye is on the
+/// same crosshair ray as the one the aim starts from, at every tick of the
+/// fall and of the way out, and whatever the pitch: a shot fired at once
+/// after rising leaves from where the reticle points.
+#[test]
+fn the_opened_arm_keeps_the_eye_on_the_crosshair_ray() {
+    for pitch in [-0.5f32, -0.3, 0.0, 0.2] {
+        let cfg = RigConfig::default();
+        let (mut plain, mut held) = (CameraRig::new(cfg), CameraRig::new(cfg));
+        let free = Surroundings::default();
+        let down = Surroundings {
+            floored: true,
+            ..Default::default()
+        };
+        // The look is along +x (yaw 0), pitched.
+        let look = [pitch.cos(), pitch.sin(), 0.0];
+        let mut worst = 0.0f32;
+        let mut opened = 0.0f32;
+        for tick in 0..240 {
+            let around = if (30..120).contains(&tick) {
+                down
+            } else {
+                free
+            };
+            let p = plain.update_around(1.0 / 60.0, [0.0; 3], 0.0, pitch, free);
+            let h = held.update_around(1.0 / 60.0, [0.0; 3], 0.0, pitch, around);
+            worst = worst.max(off_the_line(h.eye, p.eye, look));
+            opened = opened.max(
+                ((h.eye[0] - p.eye[0]).powi(2)
+                    + (h.eye[1] - p.eye[1]).powi(2)
+                    + (h.eye[2] - p.eye[2]).powi(2))
+                .sqrt(),
+            );
+        }
+        // Looking up, the eye is already near the floor and has little room
+        // to go back along the ray: it stays on the ray and opens less.
+        if pitch <= 0.0 {
+            assert!(
+                opened > 1.0,
+                "pitch {pitch}: the arm opened only {opened} m"
+            );
+        }
+        assert!(
+            worst < 0.15,
+            "pitch {pitch}: the drawn eye was {worst} m off the crosshair ray"
+        );
     }
 }

@@ -859,5 +859,103 @@ pub fn travel(
         end.frame
     )
     .unwrap();
+    let block = ledger(&r.log);
+    r.log.push_str(&block);
     Ok((r.log, r.tape))
+}
+
+/// Minutes as m:ss, as `rig/walk-ledger.py` prints them.
+fn mmss(seconds: Option<f32>) -> String {
+    seconds.map_or_else(
+        || "-".to_string(),
+        |s| {
+            let s = s.round() as u32;
+            format!("{}:{:02}", s / 60, s % 60)
+        },
+    )
+}
+
+/// The time printed on the first line of the log that holds `phrase`.
+fn first_time(log: &str, phrase: &str) -> Option<f32> {
+    let line = log.lines().find(|l| l.contains(phrase))?;
+    line.split_once('s')?.0.trim().parse().ok()
+}
+
+/// Where the first hour's minutes went, in the stretches `rig/walk-ledger.py`
+/// prints for the blind walks, read off the journey's own event times. The pilot
+/// cannot separate the wreck from the walk, so that stretch is `-`.
+pub fn ledger(log: &str) -> String {
+    let wake = first_time(log, "I wake in the Underfall");
+    let marks = [
+        first_time(log, "I reach the first step by the waterfall"),
+        first_time(log, "The last lift carries me up"),
+        first_time(log, "I confirm the offer"),
+        first_time(log, "the quarry is"),
+        first_time(log, "I take the loose plate"),
+        first_time(log, "cuts the first notch"),
+    ];
+    let names = ["walk", "climb", "summit", "camp", "hunt", "plate"];
+    let mut out = String::from("\nLEDGER (game time, as rig/walk-ledger.py counts it)\n");
+    writeln!(
+        out,
+        "  wreck   -     (not separable in the pilot: it wakes and walks on)"
+    )
+    .unwrap();
+    let mut before = wake;
+    for (name, at) in names.iter().zip(marks) {
+        let span = before.zip(at).map(|(a, b)| b - a);
+        writeln!(out, "  {name:<7} {}", mmss(span)).unwrap();
+        if at.is_some() {
+            before = at;
+        }
+    }
+    let deaths = log.matches("I fall and the game advises").count();
+    let retries = log.matches("Back on my feet").count();
+    writeln!(out, "  deaths {deaths}, retries {retries}").unwrap();
+    let total = wake.zip(marks[5]).map(|(a, b)| b - a);
+    writeln!(out, "  total to the notch {}", mmss(total)).unwrap();
+    let advance = wake.zip(marks[2]).map(|(a, b)| b - a);
+    writeln!(
+        out,
+        "The owner's target for the time to the advancement, retries included, is 45 to 55 minutes; this pilot, which knows the way, takes {}.",
+        mmss(advance)
+    )
+    .unwrap();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ledger;
+
+    const LOG: &str = "Story.\n   0.0s  I wake in the Underfall as a Recruit. I am alone.\n 100.0s  I reach the first step by the waterfall at (1, 2, 3).\n 400.0s  The last lift carries me up. I step onto the roof.\n 500.0s  I confirm the offer and become the Champion.\n 620.0s  I pass the hunter on the west road. At the crest the quarry is 30.0 m away.\n 700.0s  I keep walking into attacks. I fall and the game advises me to try again.\n 705.0s  Back on my feet at (1, 2, 3).\n 800.0s  I take the loose plate by the kill.\n 830.0s  The Hunter cuts the first notch in my token.\n";
+
+    #[test]
+    fn stretches_sum_to_the_total_and_a_defeat_counts_once() {
+        let text = ledger(LOG);
+        assert!(text.contains("walk    1:40"), "{text}");
+        assert!(text.contains("climb   5:00"), "{text}");
+        assert!(text.contains("summit  1:40"), "{text}");
+        assert!(text.contains("camp    2:00"), "{text}");
+        assert!(text.contains("hunt    3:00"), "{text}");
+        assert!(text.contains("plate   0:30"), "{text}");
+        assert!(text.contains("deaths 1, retries 1"), "{text}");
+        assert!(text.contains("total to the notch 13:50"), "{text}");
+        assert!(text.contains("takes 8:20."), "{text}");
+        let secs = |t: &str| -> u32 {
+            let (m, s) = t.split_once(':').unwrap();
+            m.parse::<u32>().unwrap() * 60 + s.parse::<u32>().unwrap()
+        };
+        let sum: u32 = ["walk", "climb", "summit", "camp", "hunt", "plate"]
+            .iter()
+            .map(|n| {
+                let line = text
+                    .lines()
+                    .find(|l| l.trim_start().starts_with(n))
+                    .unwrap();
+                secs(line.split_whitespace().nth(1).unwrap())
+            })
+            .sum();
+        assert_eq!(sum, secs("13:50"), "{text}");
+    }
 }

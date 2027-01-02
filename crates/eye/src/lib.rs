@@ -119,10 +119,6 @@ pub struct Options {
     /// `play::seen` reads to know which ground was on the screen, at half the
     /// cost, and the same value for every pixel it reads.
     pub survey: bool,
-    /// The first hunt's lane in the game's own violet (`game::spoor`), not the
-    /// amber every other warning on the floor is drawn in. Off unless asked for
-    /// (`play --sight screen`), so that older pictures are what they were.
-    pub game_lane: bool,
 }
 
 impl Options {
@@ -137,7 +133,6 @@ impl Options {
             range: 300.0,
             distant: Vec::new(),
             survey: false,
-            game_lane: false,
         }
     }
 }
