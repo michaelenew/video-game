@@ -5,6 +5,18 @@ ground on the High Plane test field and in recordings above the Underfall.
 Follow the [owner decision](../intent/intro-review.md#play-the-predator-first--owner-decision-2026-12-29)
 before revisiting camera work.
 
+## Earth that breaks into plates already exists: use it, do not draw a swell
+
+**BUILT, and not used by the pass breaker in the Underfall as of 2027-01-02.** Anything that pushes the ground up from
+below uses `sim::heave` ([`crates/sim/src/heave.rs`](../../../crates/sim/src/heave.rs), design
+[0046](../../design/exploration/0046_ground_that_breaks.md)): the ground is plates in a pattern fixed to the map; a body
+going along a `Line` lifts, tilts and settles them; what stands on a plate rides it, a plate that brakes throws a fighter,
+a plate's edge is a ledge; thrown clods and felled trees are `heave::scenery`; drawn by `view::heave` and `game::heave`
+(`--heave`, `?heave`). The owner, 2027-01-02, on the pass breaker's crest drawn as a smooth pressed-up mound: "The pass
+breaker crest looks like a wave sim. There is work elsewhere to produce plates of shattered earth, I think related to the
+pass breaker gameplay specifically. Use that". Why it was missed: its only index line was under
+[places](../places.md) marked "PAUSED with the intro's scene", and this page named it in one clause with no pointer.
+
 ## Visual regression check
 
 An overhead replay exposed a frozen first mound even though the mesh builder
