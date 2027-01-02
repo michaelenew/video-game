@@ -2,9 +2,7 @@
 
 **2026-12-30, owner.** [Fights worth coming back to](intent/fight-feel.md) governs fair contact, attack animation, physical impact and encounter review.
 
-**Owner direction, 2027-01-02.** [The focused week](intent/focus-week.md): confirm the first hour is challenging, clear and compelling. It names the order of work and what waits.
-
-**Owner playthrough, 2026-12-30.** [First job and the freedom to hunt](intent/first-job.md) supersedes the early player ability grant. The owner decides when to restore abilities.
+**Owner playthrough, 2026-12-30.** [First job and the freedom to hunt](intent/first-job.md) supersedes the early player ability grant. The owner decides when to restore abilities. **Owner direction, 2027-01-02:** [the focused week](intent/focus-week.md) sets the order of work and what waits.
 
 **2026-12-30, owner.** [Living design intent](../design/intent.md) governs character and world decisions. [Player affinities](operations/affinities.md) govern how we vary perspectives over time.
 This page is the owner's direction, one or two lines each, newest ruling winning. Quotes are the
