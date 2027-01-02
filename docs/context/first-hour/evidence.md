@@ -31,4 +31,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Time ledger (done; the ruler for the owner's 45 to 55 minutes):** [where the minutes went](evidence-ledger.md) in all fifteen tester walks and the pilot, via `rig/walk-ledger.py`; `tell journey` prints the same block.
 
+- **What depends on the class order (for the Camp lead):** [the evidence tools' assumptions](evidence-order-dependencies.md).
+
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).
