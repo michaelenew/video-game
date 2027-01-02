@@ -166,7 +166,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - is: the lit way to the first hunt drawn as world objects: hunters' stakes with amber lanterns along the road and a banner on the crest (and back to the camp's hunters with the plate held), or the lozenge look, or none (`--way none`); chosen by `WAY_LOOK` and `--way`.
 - aka: the lit way, the way, lit stakes, stakes and banner, lozenges, way-back marks, the markers, "the way to the hunt"
 - kind: look
-- state: BUILT (last touched 2027-01-02); the owner is choosing between the stakes, the lozenges and no markers ("If blind playtesters find the hunt without them, then no markers").
+- state: BUILT (last touched 2027-01-02); `WayLook` has three looks (Stakes, the default; Lozenges; None), the way back with the plate ends at the camp's five hunters; the owner is choosing between them ("If blind playtesters find the hunt without them, then no markers").
 - lives: `crates/game/src/camp/guidance.rs`; `crates/sim/src/harrow/way.rs`; `crates/eye/src/marks.rs`
 - needs: harrowgate-camp
 - used by: lit-way-decision, first-hunt

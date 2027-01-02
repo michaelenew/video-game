@@ -186,8 +186,8 @@ Entries of kind `system`, continued from [system.md](system.md); format in [the 
 - is: at Harrowgate's camp a fighter may rest by the fire (on the ground, within reach, still, for a dwell): health filled, and the first hunt's animal is made whole at the same moment at any distance; not while fighting.
 - aka: the fire's rest, the bonfire deal, rest at the fire, rest by the camp fire, the fire
 - kind: system
-- state: BUILT 2027-01-02 (the only full reset of the first hunt's animal besides a defeat); not verified in play by this catalogue.
+- state: BUILT 2027-01-02 (the only full reset of the first hunt's animal besides a defeat); held by `crates/sim/tests/camp_fire.rs`; only while the hunt is laid, won or the plate is held, never in a course or mid-flash.
 - lives: `crates/sim/src/fire.rs`
 - needs: first-hunt-animal, bred-creatures
 - used by: class-advancement, first-hunt
-- try: the camp fire at Harrowgate; the module's tests (not found by this catalogue).
+- try: the camp fire at Harrowgate; `./scripts/test-all.py -p sim --only camp_fire`.
