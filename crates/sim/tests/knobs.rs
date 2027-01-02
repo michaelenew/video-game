@@ -239,6 +239,11 @@ const LEVEL_DATA: &[&str] = &[
     // The yard's fence (`harrow/fence.rs`): where it runs, its height and its
     // posts -- level data, as the yard is.
     "fence.rs",
+    // The Span (`harrow/span.rs`: where the viaduct stands, how high each
+    // block is, the 12.0 m gap, the lips' slab and piers -- level data in
+    // centimetres sized to the Recruit's jump and the movers' crossings;
+    // judged by `tests/harrow_span.rs` and `tests/span_gap.rs`).
+    "span.rs",
     // What grows and lies on the Underfall's ground (`growth.rs`: habitat
     // rules, hashes, sizes and clearances in centimetres, level data of a
     // place and not a feel number; judged by `tests/growth.rs`).

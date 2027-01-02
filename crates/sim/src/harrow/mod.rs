@@ -23,6 +23,7 @@ pub mod camp;
 pub mod fence;
 pub mod land;
 pub mod proof;
+pub mod span;
 pub mod start;
 pub mod trees;
 pub mod wall;
@@ -79,6 +80,10 @@ pub enum Kind {
     Tower,
     RoundTower,
     BrokenTower,
+    // The Span.
+    Span,
+    SpanSlab,
+    SpanPier,
 }
 
 /// A box of a table: what it is, its two corners in centimetres, and what it
@@ -184,6 +189,7 @@ pub fn plan() -> Plan {
     fence::put(&mut extras);
     wall::put(&mut extras);
     camp::put(&mut extras);
+    span::put(&mut extras);
     trees::put(&mut extras, &ground);
     let mut plan = Plan {
         extras,

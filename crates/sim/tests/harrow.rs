@@ -315,8 +315,8 @@ fn every_landing_is_walked_away_from() {
         (-33.0, 30.0),
         (40.0, 30.0),
         (40.0, 0.0),
-        (40.0, -23.0),
-        (-33.0, -23.0),
+        (40.0, -19.5),
+        (-33.0, -19.5),
         (-57.0, -8.0),
     ];
     let mut failed = Vec::new();
@@ -327,7 +327,17 @@ fn every_landing_is_walked_away_from() {
             put(&mut w, from, 0.0);
             let near = |a: &P| (far(*a, from) * 100.0) as i64;
             let to = *round.iter().min_by_key(|a| near(a)).unwrap();
-            if to == PACKERS {
+            if from.1 < -29.0 && (0.0..60.0).contains(&from.0) {
+                // Set down between the Span and the city's wall: out round the
+                // Span's east end, past the descent block (`harrow::span`),
+                // then to the lane.
+                for goal in [(60., -31.), (60., -20.), to] {
+                    if let Err(why) = walk(&mut w, &[goal]) {
+                        failed.push(format!("{class:?} from {from:?}: {why}"));
+                        break;
+                    }
+                }
+            } else if to == PACKERS {
                 // Walk between the two northern tents and down the camp road.
                 // The forecourt wall cuts off the lane north of the tents.
                 for goal in [(-86., -12.), PACKERS, (-62., 24.)] {
