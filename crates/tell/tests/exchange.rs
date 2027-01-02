@@ -5,7 +5,7 @@
 use hunt::bred::harrowgate;
 use sim::breed::build::MoveKind;
 use sim::breed::homes::FIRST_HUNT;
-use sim::breed::world::moves_of;
+use sim::breed::world::{moves_of, stands};
 use sim::state::{Action, ImpactRecovery, MAX_PLAYERS};
 use sim::{Class, Fx, Input, V3, World};
 use tell::exchange::Reader;
@@ -196,4 +196,102 @@ fn a_blow_that_does_not_throw_is_told_as_it_was() {
         "{text}"
     );
     assert!(text.contains("never thrown off your feet"), "{text}");
+}
+
+/// The animal throws its slowest-recovering blow at nobody, and on the first
+/// frame of the recovery the fighter is stood at its side, `metres` from its
+/// middle, to click `clicks` times. What was told, the clicks that came out as
+/// blows and the times its health fell, both counted off the world.
+fn recovery(class: Class, metres: i32, clicks: u32) -> (String, u32, u32) {
+    let spec = moves_of(FIRST_HUNT)
+        .0
+        .into_iter()
+        .flatten()
+        .filter(|m| m.damage > 0)
+        .max_by_key(|m| m.recovery)
+        .expect("the animal has a blow");
+    let (mut w, _) = facing(spec.kind, 25);
+    w.players[0].class = class;
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("the quarry is awake");
+    let mut reader = Reader::default();
+    let (mut pressed, mut out, mut fell, mut begun) = (0, 0, 0, false);
+    for _ in 0..400 {
+        let l = w.bred.live[slot];
+        let open = l.act == 3 && i32::from(l.act_a) >= spec.startup + spec.active;
+        if begun && !open {
+            break;
+        }
+        let side = l.facing().add(Fx::ratio(1, 4));
+        let way = V3::new(
+            sim::fixed::cos_turns(side),
+            Fx::ZERO,
+            sim::fixed::sin_turns(side),
+        );
+        if open && !begun {
+            let at = stands(&l).add(way.scale(Fx::from_int(metres)));
+            let floor = {
+                let ground = w.terrain();
+                ground.floor_below(ground.over_the_lower(at.x, at.z))
+            };
+            w.players[0].pos = V3::new(at.x, floor, at.z);
+            w.players[0].vel = V3::ZERO;
+            begun = true;
+        }
+        let free = matches!(w.players[0].action, Action::Free);
+        let keys = if begun && free && pressed < clicks {
+            pressed += 1;
+            Input::LEFT
+        } else {
+            0
+        };
+        let aim = side.raw().wrapping_add(0x8000) as u16;
+        let mut wire = [Input::default(); MAX_PLAYERS];
+        wire[0] = Input::looking_at(keys, aim, 0);
+        let before = w.clone();
+        w.advance(wire);
+        reader.observe(&before, wire, &w);
+        let active = |w: &World| matches!(w.players[0].action, Action::Active { .. });
+        out += u32::from(active(&w) && !active(&before));
+        fell += u32::from(w.bred.live[slot].health < before.bred.live[slot].health);
+    }
+    assert!(begun, "the recovery never came");
+    (reader.finish(&w), out, fell)
+}
+
+#[test]
+fn a_recovery_is_told_by_the_blows_thrown_and_landed_in_it() {
+    for class in [Class::Champion, Class::Recruit] {
+        let (text, out, fell) = recovery(class, 2, 1);
+        assert_eq!((out, fell), (1, 1), "{class:?} {text}");
+        assert!(text.contains("you threw 1 blow and 1 landed;"), "{text}");
+        assert!(
+            text.contains(
+                "landed per recovery: mean 1.0 over 1 recovery (blows thrown per recovery 1.0;"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("within reach for 0.0 s"), "{text}");
+        assert!(text.contains(" damage per landed blow = about "), "{text}");
+    }
+}
+
+#[test]
+fn a_blow_out_of_reach_is_thrown_and_does_not_land() {
+    let (text, out, fell) = recovery(Class::Recruit, 12, 1);
+    assert_eq!((out, fell), (1, 0), "{text}");
+    assert!(
+        text.contains("you threw 1 blow and 0 landed; you were within reach for 0.0 s"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_recovery_with_no_blow_says_none_was_thrown() {
+    let (text, out, fell) = recovery(Class::Recruit, 2, 0);
+    assert_eq!((out, fell), (0, 0), "{text}");
+    assert!(text.contains("you threw 0 blows and 0 landed;"), "{text}");
+    assert!(
+        text.contains("damage per landed blow not exposed"),
+        "{text}"
+    );
 }

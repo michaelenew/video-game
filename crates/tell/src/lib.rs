@@ -11,6 +11,7 @@ pub mod first_hour;
 pub mod hooks;
 pub mod journey;
 pub mod narrate;
+pub mod opening;
 pub mod reader;
 pub mod safety;
 pub mod screen;

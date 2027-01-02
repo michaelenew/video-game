@@ -12,7 +12,9 @@
 //! 2. **the move**: its reach against the gap to the fighter on the first frame of
 //!    its strike, and whether it landed;
 //! 3. **the recovery as an opening**: the frames it cannot act (`MoveSpec::recovery`,
-//!    counted as observed) and whether the fighter's blow landed inside them;
+//!    counted as observed), whether the fighter's blow landed inside them, and
+//!    how many they threw, how many landed and how long they were within reach
+//!    ([`crate::opening`]);
 //! 4. **the outcome**: taken in full, what armour took of it, dodged, guarded
 //!    or out of reach, with the fighter's hp before and after;
 //! 5. **the fall**, when the blow threw the fighter: thrown, floored, and how and
@@ -36,6 +38,7 @@ use sim::state::Action;
 use sim::{Fx, Input, V3, World, aim};
 
 use crate::fall::{self, Fall, Falls};
+use crate::opening::{self, Opening, Ruler};
 
 /// A creature further than this (metres, along the floor) on the first frame of
 /// its windup is not in the fight.
@@ -45,7 +48,7 @@ const IN_FIGHT: f32 = 40.0;
 const LATE: i32 = 6;
 
 /// What the report reads by inference, not off a field; printed under the summary.
-pub const INFERRED: [&str; 7] = [
+pub const INFERRED: [&str; 10] = [
     "reach vs gap: MoveSpec::reach is printed beside the flat gap to the creature's middle (world::stands); reach is measured from its body, not its middle, so a gap over the reach still lands (stomp 1.9 m reach landed at 3.2 m). The sim's own hit volume (blow_out) is not intersected, so 'why it missed' is told only by dodge, guard or its floor mark",
     "landed: the fighter lost hp, or armour took some, between the warning and LATE frames after the strike; the Live::struck bit is read only to say whose blow threw you",
     "on your screen: the look is the recorded input's aim and pitch, not the folded-in creature turning; the point asked is the creature's middle",
@@ -53,6 +56,9 @@ pub const INFERRED: [&str; 7] = [
     "opening: the move's recovery frames from its spec; for the first quarry this is world::spent_cue's window, for any other kind it is the same arithmetic, not a brain flag",
     "the fall: whose blow threw you is the creature whose struck bit was set on that frame, else the one in its strike; how you got up is read from the state it left and the state it entered, not from the key",
     "early and late: a jump or roll off the floor in the first or the second half of the window; the sim has no such words. A press too soon is a jump, or a roll with a direction, first pressed while neither was allowed",
+    "within reach: would the blow last thrown (before any, the class's first click), thrown from that spot and turned level to the animal's nearest part, touch it? A swing is asked of state::hitbox against the posed body, without any step the move itself takes; a blow the crosshair places goes by its declared reach plus the body radius, and the summary says so. It does not ask whether you were free to act",
+    "blows thrown and landed: thrown is a move with damage coming out (or still out, unspent, as the recovery began), at whatever it was aimed; landed is a frame the animal lost health, so a move that hits twice, or a mark or effect that bites later, counts each time and can pass the number thrown",
+    "recoveries: only of moves seen from their windup within 40 m; the health budget is the animal's full health over the mean of your blows landed in its recoveries, the killing one left out",
 ];
 
 /// What a creature's record does not hold, said once a summary.
@@ -116,6 +122,10 @@ pub struct Exchange {
     pub felled: bool,
     /// Frames of recovery observed before it could act again.
     pub open_seen: i32,
+    /// The fighter's blows that came out in its recovery, whatever they met.
+    pub thrown: u32,
+    /// Frames of its recovery the fighter was within reach of it.
+    pub in_reach: i32,
     /// The fighter's damaging blows on it: in its windup, its strike, its recovery.
     pub blows: [(u32, i32); 3],
     pub died: bool,
@@ -134,6 +144,16 @@ impl Exchange {
     /// Was the recovery an opening the fighter's blow used?
     pub fn opening_used(&self) -> bool {
         self.blows[2].0 > 0
+    }
+
+    /// What the fighter did with its recovery.
+    pub fn opening(&self) -> Opening {
+        Opening {
+            thrown: self.thrown,
+            landed: self.blows[2].0,
+            in_reach: self.in_reach,
+            seen: self.open_seen,
+        }
     }
 
     /// The exchange in one line.
@@ -200,7 +220,7 @@ impl Exchange {
         } else {
             write!(
                 s,
-                "; RECOVERY unable to act {}{}, {}",
+                "; RECOVERY unable to act {}{}, {}; {}",
                 secs(self.recovery),
                 if self.open_seen == self.recovery {
                     String::new()
@@ -216,7 +236,8 @@ impl Exchange {
                     )
                 } else {
                     "no blow of yours landed in it".to_string()
-                }
+                },
+                self.opening().text()
             )
             .unwrap();
         }
@@ -286,11 +307,16 @@ impl Exchange {
 /// One creature's fight: the exchanges of it, and the blows outside any.
 #[derive(Clone, Debug, Default)]
 struct Fight {
+    kind: usize,
     name: String,
     first_warn: u32,
     first_blow: Option<u32>,
     dealt: i32,
     outside: (u32, i32),
+    /// Blows landed in its recoveries that left it standing, and their damage.
+    full: (u32, i32),
+    /// Some of the time within reach went by a move's declared reach.
+    declared: bool,
     exchanges: Vec<Exchange>,
     /// The fall each exchange began, by its place in the reader's list.
     falls: Vec<Option<usize>>,
@@ -308,6 +334,8 @@ struct Open {
     index: u8,
     late: i32,
     lane: bool,
+    /// Its recovery has begun.
+    recovering: bool,
     /// Which of the reader's falls this blow began.
     fall: Option<usize>,
 }
@@ -321,6 +349,8 @@ pub struct Reader {
     done: Vec<Fight>,
     attempt: u32,
     falls: Falls,
+    /// The last blow the fighter threw, and the class they threw it as.
+    blow: Option<(sim::Class, u8)>,
     /// Falls no exchange began: another sort of blow.
     stray: Vec<usize>,
 }
@@ -329,6 +359,17 @@ impl Fight {
     fn close(&mut self, o: Open) {
         self.exchanges.push(o.ex);
         self.falls.push(o.fall);
+    }
+
+    /// Its recoveries, in order.
+    fn openings(&self) -> Vec<Opening> {
+        let seen = self.exchanges.iter().filter(|e| e.open_seen > 0);
+        seen.map(Exchange::opening).collect()
+    }
+
+    /// Its health at full, if it has one number for it.
+    fn health(&self) -> Option<i32> {
+        (self.kind != sim::breed::quarry::QUARRY).then(|| world::health_of(self.kind))
     }
 }
 
@@ -382,6 +423,24 @@ fn floor(cue: &sim::breed::stone::Cue, me: V3) -> (String, bool) {
     }
 }
 
+/// Where in its move a blow of this frame met the creature: 0 its windup, 1 its
+/// strike, 2 its recovery. The sim steps the creature before it lands the
+/// fighter's blows, so this is the frame after's, or the one before's if the
+/// move ended on it.
+fn phase(prev: &world::Live, now: &world::Live, ex: &Exchange, index: u8) -> Option<usize> {
+    let at = [now, prev]
+        .into_iter()
+        .find(|l| l.act == 3 && l.index == index)?;
+    let a = i32::from(at.act_a);
+    Some(if a < ex.startup {
+        0
+    } else if a < ex.startup + ex.active {
+        1
+    } else {
+        2
+    })
+}
+
 fn name_of(kind: usize) -> String {
     let body = play::bred_name(kind, false);
     if kind == sim::breed::homes::FIRST_HUNT {
@@ -416,6 +475,10 @@ impl Reader {
                 None => self.stray.push(i),
             }
         }
+        let threw = opening::threw(me_b, me_a);
+        if let Some(blow) = threw {
+            self.blow = Some((me_a.class, blow));
+        }
         let kinds: Vec<usize> = after.bred.drawn(after.arena).collect();
         for kind in kinds {
             let Some(s) = after.bred.slot_of(kind) else {
@@ -430,21 +493,19 @@ impl Reader {
             // The fighter's blow on it this frame, by the phase it was in.
             let dealt = prev.map_or(0, |p| (i32::from(p.health) - i32::from(l.health)).max(0));
             let (moves, n) = world::moves_of(kind);
+            let phase = match (&prev, self.open.get(&kind)) {
+                (Some(p), Some(o)) => Some(phase(p, &l, &o.ex, o.index).unwrap_or(2)),
+                _ => None,
+            };
+            if let (Some(2), Some(o)) = (phase, self.open.get_mut(&kind)) {
+                let began = !std::mem::replace(&mut o.recovering, true);
+                if threw.is_some() || (began && opening::still_out(me_b)) {
+                    o.ex.thrown += 1;
+                }
+            }
             if dealt > 0 {
                 let fight = self.fights.get_mut(&kind);
                 let first = fight.as_ref().is_none_or(|f| f.first_blow.is_none());
-                let phase = match (prev, self.open.get(&kind)) {
-                    (Some(p), Some(o)) if p.act == 3 && i32::from(p.act_a) < o.ex.startup => {
-                        Some(0)
-                    }
-                    (Some(p), Some(o))
-                        if p.act == 3 && i32::from(p.act_a) < o.ex.startup + o.ex.active =>
-                    {
-                        Some(1)
-                    }
-                    (Some(_), Some(_)) => Some(2),
-                    _ => None,
-                };
                 if let Some(f) = self.fights.get_mut(&kind) {
                     f.dealt += dealt;
                     if first {
@@ -459,6 +520,7 @@ impl Reader {
                     self.fights.insert(
                         kind,
                         Fight {
+                            kind,
                             name: name_of(kind),
                             first_warn: u32::MAX,
                             first_blow: Some(after.frame),
@@ -468,6 +530,11 @@ impl Reader {
                             ..Fight::default()
                         },
                     );
+                }
+                if phase == Some(2) && l.alive() {
+                    let f = self.fights.get_mut(&kind).unwrap();
+                    f.full.0 += 1;
+                    f.full.1 += dealt;
                 }
                 if let (Some(ph), Some(o)) = (phase, self.open.get_mut(&kind)) {
                     o.ex.blows[ph].0 += 1;
@@ -536,6 +603,11 @@ impl Reader {
                 }
                 if moving && a >= struck_end {
                     o.ex.open_seen += 1;
+                    if let Some(blow) = opening::measured_by(me_a, self.blow) {
+                        let (near, ruler) = opening::within(after, me_a, blow, &l);
+                        o.ex.in_reach += i32::from(near);
+                        self.fights.get_mut(&kind).unwrap().declared |= ruler == Ruler::Declared;
+                    }
                 }
                 o.last_a = l.act_a;
                 if !moving || !l.alive() {
@@ -602,6 +674,7 @@ impl Reader {
                     ..Exchange::default()
                 };
                 let fight = self.fights.entry(kind).or_insert_with(|| Fight {
+                    kind,
                     name: name_of(kind),
                     first_warn: u32::MAX,
                     attempt: self.attempt + 1,
@@ -617,6 +690,7 @@ impl Reader {
                         peak: a,
                         index: l.index,
                         late: 0,
+                        recovering: false,
                         fall: None,
                     },
                 );
@@ -660,7 +734,30 @@ impl Reader {
     }
 
     /// Everything the run held, told.
-    pub fn finish(mut self, end: &World) -> String {
+    pub fn finish(self, end: &World) -> String {
+        let (fights, stray) = self.fights(end);
+        report(fights, &stray)
+    }
+
+    /// The hunt's blows landed a recovery in one line, every try together and
+    /// then each, for `tell journey`'s ledger.
+    pub fn hunt(self, end: &World) -> String {
+        let (fights, _) = self.fights(end);
+        let tries: Vec<(u32, Vec<Opening>)> = fights
+            .iter()
+            .filter(|f| f.kind == sim::breed::homes::FIRST_HUNT)
+            .map(|f| (f.attempt, f.openings()))
+            .filter(|(_, all)| !all.is_empty())
+            .collect();
+        let all: Vec<Opening> = tries.iter().flat_map(|t| t.1.iter().copied()).collect();
+        let mut s = format!("in the hunt, {}", opening::tally(&all));
+        for (n, all) in &tries {
+            write!(s, "; try {n}: {:.1} over {}", opening::mean(all), all.len()).unwrap();
+        }
+        s
+    }
+
+    fn fights(mut self, end: &World) -> (Vec<Fight>, Vec<Fall>) {
         for (kind, o) in std::mem::take(&mut self.open) {
             let mut o = o;
             o.ex.end_frame = end.frame;
@@ -675,7 +772,7 @@ impl Reader {
             }
         }
         let stray: Vec<Fall> = self.stray.iter().map(|i| self.falls.all[*i]).collect();
-        report(all, &stray)
+        (all, stray)
     }
 }
 
@@ -721,6 +818,10 @@ fn report(mut fights: Vec<Fight>, stray: &[Fall]) -> String {
             openings.len(),
         )
         .unwrap();
+        write!(out, "; {}", opening::tally(&f.openings())).unwrap();
+        if f.declared {
+            out.push_str(" (reach by the move's declared reach)");
+        }
         let falls = f.exchanges.iter().filter_map(|e| e.fall.as_ref());
         write!(out, "; {}", fall::tally(falls)).unwrap();
         let flinches = f.exchanges.iter().filter(|e| e.flinch > 0).count();
@@ -755,6 +856,7 @@ fn report(mut fights: Vec<Fight>, stray: &[Fall]) -> String {
             None => writeln!(out, "; it was still standing at the end"),
         }
         .unwrap();
+        writeln!(out, "  {}", opening::budget(f.health(), f.full)).unwrap();
     }
     writeln!(out, "\nRead by inference, not off a field:").unwrap();
     for i in INFERRED {
@@ -763,13 +865,32 @@ fn report(mut fights: Vec<Fight>, stray: &[Fall]) -> String {
     out
 }
 
-/// Replay a tape and tell every exchange in it.
-pub fn tell_exchanges(tape: &Tape) -> Result<String, String> {
+/// A tape read through, and the world at its end.
+fn read(tape: &Tape) -> Result<(Reader, World), String> {
     let start = tape.world()?;
     let mut reader = Reader::default();
     let mut books = regions::Ledger::for_tape(tape, &start, false);
     let end = tape.play(&mut books, |b, i, a| reader.observe(b, i, a))?;
-    Ok(reader.finish(&end))
+    Ok((reader, end))
+}
+
+/// Replay a tape and tell every exchange in it.
+pub fn tell_exchanges(tape: &Tape) -> Result<String, String> {
+    let (reader, end) = read(tape)?;
+    let told = reader.finish(&end);
+    Ok(if tape.matched(&end) == Some(false) {
+        format!(
+            "WARNING: this tape did not play back to the end it was saved at (another build, or a start set up by hand): what follows is another fight.\n{told}"
+        )
+    } else {
+        told
+    })
+}
+
+/// Replay a tape and tell only the hunt's blows landed a recovery.
+pub fn tell_hunt(tape: &Tape) -> Result<String, String> {
+    let (reader, end) = read(tape)?;
+    Ok(reader.hunt(&end))
 }
 
 #[cfg(test)]
