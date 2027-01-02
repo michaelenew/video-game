@@ -163,6 +163,25 @@ reason stated, that republishes the library cache in the same change and reports
 quarter without the owner's word. A cache miss on the line's head is reported like a build alert, with the reason
 (`CACHE MISS: rustc 1.100.1 -> 1.101.0`): `scripts/libs-pack.sh unpack` prints it.
 
+## `camera::eye_under` made cheaper, same answers (2027-01-02, offered as its own commit)
+
+The cost is the simulation's too: every call (ten places in `aim.rs`, once per aiming ability) marches the arm let out of the head
+when looking up, about 13 `in_the_ground` tests a call. The patch (`crates/sim/src/camera.rs`, `arena/mod.rs`) decides the floor test
+without the box scan where the land alone settles it, bounds the solids query in height, tests a ceiling candidate before
+`hangs_from`, and skips re-testing a point already found clear. Equivalence was asserted against the old formula on 20M calls
+of `underfall_seam`; the whole gate ran with it (only the manual's listing failed, for new scripts, since fixed). `the_way_back_goes_round_every_stone` 44.7 to 35.5 s (about 20%). **Not done, the larger win:**
+`over_body` is the same for all eight looks in a frame and every aim call of that frame; sharing it needs a per-frame value passed
+in, which changes the signatures in `aim.rs`.
+
+## The play tests: where 929 s go (worker's profile, 2027-01-02)
+
+The cold start is about 1.8 s a program (about 100 s over 55 programs), not the waste. **The waste is the per-frame picture for
+the "on the way:" text** (`Session` has `passing` on): `meadow` makes about 800 `raw w 1` calls at about 35 ms of drawing each, and
+no test that does not assert on that text reads it. Turning it off in seven programs saves about 90 s of CPU with every result
+identical (meadow's world checksum `eba3d8fb61fef569` before and after). Merging all 54 play programs into one binary saved 12%
+of CPU but exposed a test that fails when run beside the others (`morph_egg::a_trophy_is_eaten_at_once_and_again_and_no_egg_is_in_the_pack`):
+shared process state worth understanding before anyone retries.
+
 ## Results under load are not results (2027-01-02)
 
 The page test passes on an idle machine. On the coordinator's, with `test-all.py -p play -p tell` using all four cores

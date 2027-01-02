@@ -924,20 +924,18 @@ pub fn eye_in_the_zones(pos: V3, look: Input, aloft: Fx) -> V3 {
 fn in_the_ground(p: V3, arena: &crate::arena::Terrain, every: bool, feet: Fx) -> bool {
     // The floor under the eye no higher than the fighter's feet, as the drawn
     // arm reads it (`view::camera`): the land or a top, not a wall beside.
-    let floor = arena.floor_below(V3::new(p.x, feet, p.z));
-    if p.y.raw() < floor.add(metres(V::EyeStanding)).raw() {
+    if arena.floor_holds(V3::new(p.x, feet, p.z), p.y, metres(V::EyeStanding)) {
         return true;
     }
-    let by = V3::new(Fx::ONE, Fx::ONE, Fx::ONE);
     let holds = |s: crate::arena::Solid| {
         p.y.raw() > s.min.y.sub(crate::arena::SKIN).raw()
             && p.y.raw() < s.max.y.add(crate::arena::SKIN).raw()
             && s.covers_at(p.x, p.z, p.y.clamp(s.min.y, s.max.y), crate::arena::SKIN)
     };
     if every {
-        arena.near(p.sub(by), p.add(by)).any(holds)
+        arena.near_point(p, Fx::ONE, false).any(holds)
     } else {
-        arena.seen_around(p, Fx::ONE).any(holds)
+        arena.near_point(p, Fx::ONE, true).any(holds)
     }
 }
 
@@ -972,7 +970,8 @@ fn kept_out(at: V3, from: V3, arena: &crate::arena::Terrain, feet: Fx) -> V3 {
             break;
         }
     }
-    if !in_the_ground(reach, arena, true, feet) {
+    // At the start of the arm, which was found clear a moment ago.
+    if reach == from || !in_the_ground(reach, arena, true, feet) {
         return reach;
     }
     let along = reach.sub(from);
