@@ -18,8 +18,11 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Baseline walks (done):** [three audited blind walks](evidence-baseline.md).
 - **Taste probes (done, prompted, not baseline):** [three tastes](evidence-tastes.md).
+- **Repeat baseline (done):** [six-walk spread](evidence-repeat.md).
 - **Camp-start fight walks (done, different scenario, labelled):** [three classes](evidence-camp-start.md); nobody lost, so no retry was seen.
 - **Rig measures and the text count (done):** [measures](evidence-measures.md); tool `tell screentext`.
 - **The one page (done):** [ten worst moments](evidence-worst-ten.md).
 
-Still to land: nothing in the owner's three asks; open: loss-and-retry with a tester, a repeat round for spread.
+- **A fight can be read (done):** `tell exchange <class>` narrates each exchange (warning, move, recovery, outcome); see [measures](evidence-measures.md#a-fight-can-be-narrated-now-tell-exchange).
+
+Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

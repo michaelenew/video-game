@@ -3,6 +3,7 @@
 pub mod bands;
 pub mod body;
 pub mod checklist;
+pub mod exchange;
 pub mod fair;
 pub mod feel;
 pub mod first_hour;

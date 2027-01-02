@@ -42,6 +42,7 @@ const USAGE: &str = "usage:
   tell why <class|slug> [n] [--skill good|beginner] [--limit FRAMES] [--shift FRAMES --press jump|left|right|middle|mechanic|dodge] | --tape FILE
   tell walk underfall [flags] | tell walk --tape FILE [flags]
   tell first-hour
+  tell exchange <class> [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE
   tell journey <class> [--solo] [--bank] [--skip-lesson] [--save FILE]
   tell screentext <class|all> [--solo] [--skip-lesson] [--all]   (`all` = the five classes, totals only; `--all` = every line)
   tell fair <class|slug> [--skill good|beginner] | tell fair --all-mechanic
@@ -189,6 +190,33 @@ fn go(args: &[String]) -> Result<String, String> {
                 std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
             }
             Ok(text)
+        }
+        "exchange" => {
+            let tape = match value(rest, "--tape") {
+                Some(file) => {
+                    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                    Tape::from_text(&text)?
+                }
+                None => {
+                    let name = plain(rest).first().copied().ok_or(USAGE)?;
+                    let class = sim::replay::class_named(name)
+                        .filter(|c| sim::class::MOVERS.contains(c))
+                        .ok_or_else(|| {
+                            format!("Choose one of the five summit classes, got {name}")
+                        })?;
+                    tell::journey::travel(
+                        class,
+                        !has(rest, "--skip-lesson"),
+                        false,
+                        !has(rest, "--solo"),
+                    )?
+                    .1
+                }
+            };
+            if let Some(file) = value(rest, "--save") {
+                std::fs::write(file, tape.to_text()).map_err(|e| format!("{file}: {e}"))?;
+            }
+            tell::exchange::tell_exchanges(&tape)
         }
         "screentext" => {
             let name = plain(rest).first().copied().ok_or(USAGE)?;

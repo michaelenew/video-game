@@ -34,6 +34,22 @@ the **only** direction to the quarry, and **no blind tester saw it**). TIMING li
 Cannot see: layout, font size, fade; menus; the morph prompts (none fire on this route); `camp_note` (the kit notes 'Taking the Spear.', 'Your weapon is cracked', 'The spear splinters.', set at main.rs:9242-9736): **confirmed dead by reading, 2027-01-02** (written and cleared, read by nothing; not removed) — a player is never told their weapon cracked; `morph_note` is drawn (tended.rs:297) in a panel this route never opens; nine summit lines a slow player hears that the fast route skips; twelve opening-film captions before the wake.
 Run: `RUSTUP_TOOLCHAIN=stable-x86_64-unknown-linux-gnu ./target/release/tell screentext <champion|reaver|elementalist|blood|dual|all> [--all]`.
 
-## Can a hunt be narrated yet? **No.**
+## Can a hunt be narrated yet? **It could not; now it can (`tell exchange`).**
+The text below, up to the next heading, is what was missing on 2027-01-02 morning. Built the same day: see the next section.
 `tell run` over the journey's hunt says 51 times "the Sword struck nothing" and 5 blows landed; the quarry is not in it. The narrator is player-centred (`narrate.rs`: a creature is only a box for the space reader). The only creature
 sentences are `journey.rs`'s own: first windup named once, "recovers ... there is an opening", openings hit/total, kill time. Needed for a creature as opponent: (1) its **warning**: which move, how many frames of notice, from where, was it on screen; (2) the **move**: reach and direction against the fighter, telegraphed floor mark or none; (3) its **recovery**: the opening window in seconds and whether the player's blow used it; (4) the **outcome of each exchange**: a blow turned (by mail, by dodge, by block), taken in full, or avoided, with hp before and after; (5) the knockdown and getting up, once that work lands. The `play` text tester already gets several (windup frames, `ev hit` bearing and amount, `armour turns N`), so the parts exist; the missing piece is a `tell` reader that joins them per exchange.
+
+## A fight can be narrated now: `tell exchange`
+`RUSTUP_TOOLCHAIN=stable-x86_64-unknown-linux-gnu ./target/release/tell exchange <class> [--solo] [--skip-lesson] [--save FILE] | tell exchange --tape FILE`. Module `crates/tell/src/exchange.rs`, 3 tests. One line per exchange:
+the creature's **warning** (move, frames of notice, distance, bearing off the look, on screen or not, floor mark), its **move** (reach, gap, on the mark, landed), its **recovery** as an opening (window in seconds and whether your blow landed in it) and the **outcome** (turned, taken in full, felled, hp before and after, hit-stun), then a summary per try.
+On the scripted first hunt (raw: [baseline folder](../../world/playtests/2027-01-02_first_hour_baseline/), `rig-exchange-*.txt`):
+
+| Class | Try 1 (scripted loss) | Try 2 |
+| --- | --- | --- |
+| Champion | 6 exchanges, hit 5, felled | 13 exchanges, hit 4, openings used 10 of 12, first blow 2.6 s after first warning |
+| Reaver | 6, hit 4, felled | 19, hit 0, openings 10 of 18, 3.0 s |
+| Elementalist | 8, hit 5, felled | 5, hit 0, openings 5 of 5, 2.6 s |
+
+Every class's try 1 opens with the charge at 19 m: 65 frames (1.1 s) of notice, a 12 m floor line, 350 (35 %) when it lands. Fast moves give little notice: bite 22 f, tailsweep 38 f, stomp 41 f, rearslam 68 f.
+**Gaps (the tool prints its own "inferred" list):** reach is measured from the body but compared with the gap to the middle, so no "out of reach" verdict is given; "landed" is inferred from hp or armour change, not the sim's `struck`; recovery is the move's spec, not a brain flag;
+floor mark's kind is named, not its colour; a turned blow is unit-tested only (no armour in the class runs); **the sim exposes no knockdown or get-up state** (it prints hit-stun, a constant 18 f) and the fall only as "felled, stood up at the gate"; per-creature splitting is by kind, incidental crawlers on the route add noise; not validated for crowds.
