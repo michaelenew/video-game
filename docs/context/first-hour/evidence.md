@@ -35,4 +35,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Placed-hunt walks on the Fights offer, with observed fight rows (done):** [three screen-only walks](evidence-placed-hunt.md): 5 to 6 minutes to find the herd even from the hunter's feet; the fight itself 14 to 28 s.
 
+- **Recruit walks on the join, corrected start (done):** [three screen-only walks](evidence-recruit-hunt.md): the herd found in 10 s; the first advancement seen; the bare-handed hunt 153 s when won, 440 to 490 s and the reset when not.
+
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).
