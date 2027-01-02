@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 PORT_A=47811
 PORT_B=47812
-cargo build -p game
+cargo build --locked -p game
 
 if [ "${1:-}" = "--headless" ]; then
   export WGPU_BACKEND=vulkan

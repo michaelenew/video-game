@@ -9,8 +9,9 @@
 # done"): third-party libraries are 61% of a cold native build's work. The units are the ones scripts/seed-target.sh already
 # moves between worktrees, `target/<profile>/build/<package>/<hash>/`, of the packages Cargo.lock takes from a registry.
 #
-# **A wrong archive is never linked.** The key is a hash of what warm.sh keys on (Cargo.lock, every Cargo.toml, the
-# compiler's exact version) and of the root profile settings, the set's name and RUSTFLAGS; an archive of another key is not
+# **A wrong archive is never linked.** The key is a hash of the fields `fields` prints (compiler, Cargo.lock, every Cargo.toml, the
+# root profiles and any cargo config, RUSTFLAGS, the installed ALSA headers, the set's name); a .manifest beside each archive
+# records them and its sha256, which unpack checks before use, and a miss says which field moved (`CACHE MISS: ...`); an archive of another key is not
 # unpacked at all, and the compile is the fallback (exit 3). Beyond that, cargo judges every unit by its own fingerprint and
 # the unit's directory is named by a hash of its inputs, so a unit that does not fit is compiled, not reused.
 # Every file is stored with one date (2026-01-01), the date scripts/seed-target.sh gives every library, so cargo sees them alike.
@@ -22,9 +23,27 @@ declare -A SETS=( [release]=release [wasm-quick]=wasm32-unknown-unknown/wasm-qui
 # the -host sets are what a cross build runs on the build machine: build scripts and procedural macros, under target/<profile>
 ORDER=(release wasm-quick wasm-release wasm-quick-host wasm-release-host)
 
-key_of() { # key_of <set>
-  { cat Cargo.lock Cargo.toml crates/*/Cargo.toml; rustc -vV; sed -n '/^\[profile/,$p' Cargo.toml; cat .cargo/config.toml 2>/dev/null
-    echo "set=$1 rustflags=${RUSTFLAGS:-}"; } 2>/dev/null | sha256sum | cut -c1-16
+# What a key is made of, one field a line, so that a miss can say which field moved.
+fields() { # fields <set>
+  echo "rustc=$(rustc -V 2>/dev/null)"
+  echo "lock=$(sha256sum Cargo.lock | cut -c1-12)"
+  echo "manifests=$(cat Cargo.toml crates/*/Cargo.toml | sha256sum | cut -c1-12)"
+  echo "profiles=$({ sed -n '/^\[profile/,$p' Cargo.toml; cat .cargo/config.toml 2>/dev/null; } | sha256sum | cut -c1-12)"
+  echo "rustflags=${RUSTFLAGS:-}"
+  echo "alsa=$(dpkg-query -W -f='${Version}' libasound2-dev 2>/dev/null || echo none)"
+  echo "set=$1"
+}
+key_of() { fields "$1" | sha256sum | cut -c1-16; } # key_of <set>
+# Why there is no archive for this key: the fields of the archives that are there, against ours.
+why_missed() { # why_missed <dir> <set>
+  local old
+  old=$(ls -t "$1"/libs-"$2"-????????????????.manifest 2>/dev/null | head -1)
+  if [ -z "$old" ]; then echo "CACHE MISS: $2: no archive of this set at all in $1"; return; fi
+  local diff
+  diff=$(diff <(grep -v '^sha256=\|^bytes=' "$old") <(fields "$2") | sed -n 's/^> //p' | tr '\n' ';')
+  local was
+  was=$(diff <(grep -v '^sha256=\|^bytes=' "$old") <(fields "$2") | sed -n 's/^< //p' | tr '\n' ';')
+  echo "CACHE MISS: $2: the newest archive is of [$was] and this checkout is [$diff]: compiling instead"
 }
 names() { # registry package names, one per line
   awk '/^\[\[package\]\]/ { if (n != "" && s) print n; n = ""; s = 0 } /^name = / { n = $3; gsub(/"/, "", n) } /^source = / { s = 1 } END { if (n != "" && s) print n }' Cargo.lock | sort -u
@@ -42,6 +61,7 @@ case "${1:-}" in
       file="$out/libs-$s-$(key_of "$s").tar.zst"
       start=$SECONDS
       tar -C "$base" --mtime='2026-01-01 00:00:00' --sort=name -cf - -T "$list" | zstd -q -T0 -${ZSTD_LEVEL:-3} -f -o "$file"
+      { fields "$s"; echo "sha256=$(sha256sum "$file" | cut -d' ' -f1)"; echo "bytes=$(stat -c %s "$file")"; } >"${file%.tar.zst}.manifest"
       echo "libs-pack: $s: $(wc -l <"$list") packages, $(du -sm "$file" | cut -f1) MB, $((SECONDS - start)) s: $file"
       rm -f "$list"
     done ;;
@@ -49,7 +69,10 @@ case "${1:-}" in
     dir=${2:?where from}; target=${3:-$caller/target}; status=0
     for s in "${ORDER[@]}"; do
       file="$dir/libs-$s-$(key_of "$s").tar.zst"
-      if [ ! -f "$file" ]; then echo "libs-pack: no archive for $s with this key ($(key_of "$s")): compile instead"; status=3; continue; fi
+      if [ ! -f "$file" ]; then why_missed "$dir" "$s"; status=3; continue; fi
+      want=$(sed -n 's/^sha256=//p' "${file%.tar.zst}.manifest" 2>/dev/null)
+      have=$(sha256sum "$file" | cut -d' ' -f1)
+      if [ -z "$want" ] || [ "$want" != "$have" ]; then echo "CACHE MISS: $s: the archive's checksum is not the one its manifest records (or there is no manifest): not used, compiling instead"; status=3; continue; fi
       mkdir -p "$target/${SETS[$s]}/build"
       start=$SECONDS
       zstd -dc -T0 "$file" | tar -C "$target/${SETS[$s]}/build" --skip-old-files -xf -

@@ -67,7 +67,7 @@ skips=()
 for t in "${timing[@]}"; do skips+=(--skip "$t"); done
 
 start=$SECONDS
-if cargo test "${flag[@]}" "${args[@]}" -- "${skips[@]}"; then
+if cargo test --locked "${flag[@]}" "${args[@]}" -- "${skips[@]}"; then
   pins="PASS"
 else
   pins="FAIL"
@@ -76,7 +76,7 @@ pins_line="versus-check: $pins (${#tests[@]} test names, $((SECONDS - start))s, 
 
 # Timing is reported apart from the pins and never changes their exit status.
 tstart=$SECONDS
-if cargo test "${flag[@]}" -p sim -p net -p view --test budget -- \
+if cargo test --locked "${flag[@]}" -p sim -p net -p view --test budget -- \
   a_frame_of_simulation_fits_its_budget the_worst_rollback_fits_inside_one_frame \
   a_rendered_frame_of_view_work_fits_its_budget; then
   echo "TIMING: OK ($((SECONDS - tstart))s, ${PROFILE})"

@@ -27,7 +27,7 @@ done
 if [ ! -f target/web/game_bg.wasm ] || [ "${WEB_REBUILD:-0}" = 1 ]; then
   ./crates/web/build-game.sh
 fi
-cargo build -p game
+cargo build --locked -p game
 mkdir -p "$(dirname "$PREFIX")"
 
 CONF="$(mktemp)"

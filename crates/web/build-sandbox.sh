@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
-cargo build -p web --target wasm32-unknown-unknown --profile wasm-release
+cargo build --locked -p web --target wasm32-unknown-unknown --profile wasm-release
 
 WASM=target/wasm32-unknown-unknown/wasm-release/web.wasm
 OUT=target/sandbox/frame-lab.html

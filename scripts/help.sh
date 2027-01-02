@@ -5,4 +5,4 @@
 # and the on-screen legend also read, so there is only one copy to go stale.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec cargo run -q -p manual
+exec cargo run --locked -q -p manual

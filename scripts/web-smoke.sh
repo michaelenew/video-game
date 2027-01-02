@@ -238,7 +238,7 @@ as() { # as <key> <step arguments...>
   if [[ ",${WEB_UNDRAWN:-}," == *",$key,"* ]]; then WEB_DRAW=0 step "$@"; else step "$@"; fi
 }
 
-judge() { cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
+judge() { cargo run --locked -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
 BASE="http://127.0.0.1:$PORT/"
 ASKED="$BASE${WEB_QUERY:+?$WEB_QUERY}"
 

@@ -134,6 +134,35 @@ one test each (a patch was made: hang 75 to 44 s, heights 40 to 23 s, shelf_run 
 run but not a gate, which already has all four cores busy, and renames tests that documents cite; **not applied.** `shelf` and
 `underfall_seam` were profiled by a second worker: see below when it lands.
 
+## Versions that decide a build (the owner, 2027-01-02: pin them and move them seldom, "I don't want this to turn into a recurring hidden cost")
+
+Every version that changes what is compiled, or how long a fresh machine takes, and where it is held. **NOT PINNED** is a fault
+in this table. A test (`scripts/check-pins.py`, in the gate) fails if the compiler channel is not an exact version or a script
+runs a building `cargo` without `--locked` (`scripts/cargo.sh` adds it itself; an out-of-sync manifest was measured rewriting
+`Cargo.lock` without it).
+
+| What | Value | Where it is held | In the library cache's key |
+| --- | --- | --- | --- |
+| The compiler | `1.100.1`, with rustfmt, clippy and the wasm32 target | `rust-toolchain.toml`, exact | yes (`rustc -vV`) |
+| Third-party libraries | every version in `Cargo.lock` | `Cargo.lock`; every cargo call is `--locked` | yes |
+| Our crates' features of them | `crates/*/Cargo.toml` | the files | yes |
+| Profiles | `[profile.*]` in the root `Cargo.toml` | the file | yes |
+| `RUSTFLAGS`, `.cargo/config.toml` | none set; the linker is the compiler's own lld | nothing to pin; the key reads them | yes |
+| `wasm-bindgen-cli` | the version of the `wasm-bindgen` crate in `Cargo.lock` | `setup-tools.sh` reads the lock | follows the lock |
+| System libraries the sys-crates compile against | ALSA headers (`libasound2-dev`) and what the build scripts find | NOT PINNED: apt installs the image's current one | yes, the installed ALSA version (so a drift is a miss) |
+| `zstd`, `xz`, `tar` | the image's; `zstd` is not in the image and is installed by apt | NOT PINNED, does not change the compiled libraries | no |
+| Playwright and its Chromium | `playwright` 1.63.0 from npm, Chromium 1243 | npm global, NOT PINNED in `setup-tools.sh` (`npm install -g playwright`) | no (tests, not builds) |
+| Node | 22.24.0 | the image; NOT PINNED | no |
+| Xvfb, Mesa lavapipe, ImageMagick | the image's (apt) | NOT PINNED | no |
+| Blender as `bpy` | `5.2.2` | `BPY_VERSION` in `setup-tools.sh` | no |
+| mosquitto | the image's | NOT PINNED | no |
+| The container image | not ours | Anthropic's environment; a new image can change any of the above | a new compiler or library shows in the key |
+
+**The rule** (owner's words above): the compiler, the lock's versions and these tools move only in a commit of their own, with a
+reason stated, that republishes the library cache in the same change and reports what it cost; not more than about once a
+quarter without the owner's word. A cache miss on the line's head is reported like a build alert, with the reason
+(`CACHE MISS: rustc 1.100.1 -> 1.101.0`): `scripts/libs-pack.sh unpack` prints it.
+
 ## Results under load are not results (2027-01-02)
 
 The page test passes on an idle machine. On the coordinator's, with `test-all.py -p play -p tell` using all four cores
