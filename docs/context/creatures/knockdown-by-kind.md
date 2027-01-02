@@ -146,6 +146,8 @@ Layout, no new `Live` byte (`world::THROWN`, `Live::tumble`): `act` 4; `index` b
 A thrown record is stepped by `tumble` alone (no brain, no body, no flinch); `load` reads it as a body standing where it is; `may_rest` says no; a flinch cannot touch it; at the
 end of the rise it is an ordinary creature with the flinch's grace. Test: `crates/sim/tests/thrown_animals.rs`. Table: `cargo run --release -p hunt --example thrown_by_kind`.
 
+**Drawn** (2027-01-02): `view::wild::fall` also poses a thrown record (`thrown`, a pure function of `Live::tumble`, `wall` and `act_b`): Air pitches the body by its vertical speed and turns it with the strength, eased to level over its own height off the floor; Floor is the death's `lay_down` in the death's mass-scaled time (afloat on its side in water); Rise runs that back to exactly standing over `ImpactRise`. No fade, no sink; a thrown record is `Act::Stand`, so no gait clock fights it. `lying_frames` repeats `thrown_lying`'s sum (the view cannot call `impact`); `crates/view/tests/thrown.rs` pins it and the continuity. Film: `--bred-hunt KIND` (game dev flag) with `SHOT_PRESS`. Finding: the Recruit's spear in the Underfall did not throw kinds 17 or 21 in a walked fight (only `Pool::throw` and the Champion hammer did).
+
 **A knockdown is the answer to a heavy blow** (coordinator's ruling, 2027-01-02: "thrust, it is on the floor, thrust again" is not the fight; the owner's model for
 the small fights is few hits, tight windows, each mistake punished). The knob `BredThrownToughness` (2.2, Oven "Hit recovery") multiplies the weight of every kind
 *above* the weight floor (`BredThrownWeightMin`, 0.25), so its threshold is 2.2 times what its height says; the vermin at the floor (1, 9, 10, 11, 12, 16, 27, under 0.45 m)

@@ -334,6 +334,16 @@ fn start_world(opts: &platform::Options, dummy: Dummy) -> World {
         let luck = opts.value("--scene").and_then(|n| n.parse().ok());
         return World::intro_scene(luck.unwrap_or(sim::scene::SHOWN));
     }
+    // `--bred-hunt KIND [--standoff METRES]`: a fight with one of the Underfall's
+    // bred animals alone (`World::bred_hunt`), for filming what a blow does to
+    // a small one (`docs/context/creatures/knockdown-by-kind.md`).
+    if let Some(kind) = opts.value("--bred-hunt").and_then(|n| n.parse().ok()) {
+        let standoff = opts
+            .value("--standoff")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(6);
+        return World::bred_hunt(chosen_classes(opts), kind, standoff);
+    }
     // Live hunt in the upper bowl, controlled by the player from the first step.
     if opts.flag("--ambush") {
         let metres = opts
