@@ -2800,6 +2800,16 @@ impl Pool {
             if !l.here() || quarry::is(&l) || fighters.iter().any(|f| gap(f.at, l.pos()) <= far) {
                 continue;
             }
+            // **A hurt first-hunt animal is never put to rest for being left**:
+            // a rest keeps wounds in quarters, rounded, so a loss under an
+            // eighth became nothing and it woke whole. It mends at
+            // `first_mend_hp` a second, awake, and rests when it is whole.
+            if l.kind as usize == homes::FIRST_HUNT
+                && l.alive()
+                && (l.health as i32) < health_of(homes::FIRST_HUNT)
+            {
+                continue;
+            }
             if self.may_rest(slot, hour, place, map_origin, seen) {
                 self.rest(slot, map_origin, fighters, seen);
             } else {
