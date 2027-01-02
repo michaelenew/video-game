@@ -2813,7 +2813,7 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         return MoveSpec {
             startup,
             active: frames,
-            recovery: Fx::from_int(Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24))
+            recovery: Fx::from_int(crate::tuning::first_charge_recovery())
                 .mul(crate::tuning::first_recovery_scale())
                 .to_int(),
             damage: crate::tuning::first_charge_damage(),

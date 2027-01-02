@@ -8309,6 +8309,11 @@ pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
 }
 
+/// The first hunt's charge's recovery, before the scale.
+pub fn first_charge_recovery() -> i32 {
+    oven::scalar(Scalar::FirstChargeRecovery)
+}
+
 /// What the first hunt's tail sweep deals.
 pub fn first_tail_damage() -> i32 {
     oven::scalar(Scalar::FirstTailDamage)
