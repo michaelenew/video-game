@@ -592,8 +592,9 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
 }
 
 /// **A hunter who only walks away does not launder the fight** (the owner's
-/// Dark Souls lean, 2027-01-02): away beyond its mark's reach but within
-/// `FirstResetFar`, it regains `FirstMendHp` a second; beyond that, whole.
+/// Dark Souls lean, 2027-01-02): away beyond its mark's reach,
+/// however far, it regains only `FirstMendHp` a second; nothing but the fire or
+/// a defeat makes it whole (`it_is_whole_and_home_again_after_a_knock_out`).
 #[test]
 fn a_hunter_who_walks_away_alive_gives_it_back_only_a_little() {
     let mut w = met(Class::Champion, 5.0);
@@ -618,13 +619,48 @@ fn a_hunter_who_walks_away_alive_gives_it_back_only_a_little() {
         (40..=80).contains(&mended),
         "20 s away at 3 a second: {mended} regained ({hurt} -> {after} of {full})"
     );
-    // Beyond the reset distance it is whole.
+    // Far beyond any camp it is still only mending (no distance resets it).
     for _ in 0..300 {
         w.players[0].health = 1000;
         stand(&mut w, mark().0, mark().1 + 150.0);
         idle(&mut w, 1);
     }
-    assert!(animal(&w).is_none_or(|l| l.health == full), "not whole");
+    let far = animal(&w).map_or(full, |l| l.health);
+    assert!(far < full, "a distance made it whole");
+    assert!(
+        i32::from(far) - i32::from(after) >= 10,
+        "it kept mending: {after} -> {far}"
+    );
+}
+
+/// **A small wound is not laundered by being left** (the fights lead,
+/// 2027-01-02): at 100 m (past the 70 m where a creature is put to rest, inside
+/// the 120 m where it is whole at once) a loss of 50 HP, under an eighth of its
+/// health, used to round to nothing in the rest and it woke whole. Now it stays
+/// awake and regains only `FirstMendHp` a second.
+#[test]
+fn a_small_wound_is_mended_a_little_at_a_time_and_not_rounded_away() {
+    let mut w = met(Class::Champion, 5.0);
+    for _ in 0..1200 {
+        w.players[0].health = 1000;
+        stand(&mut w, mark().0, mark().1 + 5.0);
+        idle(&mut w, 1);
+    }
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+    w.bred.hurt(slot, 50);
+    let hurt = animal(&w).expect("awake").health;
+    for _ in 0..300 {
+        w.players[0].health = 1000;
+        stand(&mut w, mark().0, mark().1 + 100.0);
+        idle(&mut w, 1);
+    }
+    let after = animal(&w).expect("it was put to rest with its wound rounded away");
+    let mended = i32::from(after.health) - i32::from(hurt);
+    assert!(
+        (10..=20).contains(&mended),
+        "5 s away at 3 a second: {mended} regained ({hurt} -> {})",
+        after.health
+    );
 }
 
 /// **Its death is said once and stays**, and the call that lays the hunt
