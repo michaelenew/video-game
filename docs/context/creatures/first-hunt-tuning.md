@@ -110,3 +110,11 @@ Files `10_spark_crops_1697-1700.png`, `11_full_crops_1791-1794.png`, `12_cover_c
 ## Two warnings that had to carry (from the cold review), built, not yet seen
 
 `strike.rs`, first quarry only: the Charge's warning now also crouches the whole body (lift -1/7 of the root) and lifts the forepaw higher (1/4, was 1/10), so the silhouette changes at 19 m; the TailSweep's warning cocks the tail out further (yaw 1/12, was 1/24, a bigger value failed `bred_contact`'s one-frame snap test) and a little up, so a hunter standing at its hind quarters sees it. Still owed: the paw pawing twice and a dust puff (no existing footfall effect found to reuse).
+
+## At 78c0706: warnings and the faded fighter (pictures in `fights-lead/steady/`)
+
+- Tail sweep warning from beside the hip: readable (the tail lifts and curls out and up toward the fighter before it sweeps low); no before/after at this commit, so how much is the new cock-out is not measured.
+- Charge warning at 12-19 m: NOT readable. The camera is head-on, the body hides behind the frill, and the crouch and the paw do not show from the front. The fight is fought head-on (it runs down the lane at you), so the warning has to read head-on: the lane mark does, the animal does not. Proposed, not built: a head-on change (the frill tips forward and the forelegs spread, the forepaw lifted where it shows under the frill) and a dust puff at the paw.
+- Spark: pale cream at full frame, not gold. Darkened to a saturated gold (`hitfx.rs`, not re-pictured).
+- **The faded fighter is the floor markers.** `OnTop` in `crates/game/src/beast.rs` (about line 788) draws every floor marker with no depth test, "faint and see-through, so passing over a body or a leg tints it rather than hiding it". A fighter standing in the charge's violet lane, or under the Elementalist's own orange pillar, is veiled in that colour. Not the animal's body (the owner's 2026-12-28 ruling is kept) and not the Great Wood's window. Left as it is; a veil over the player's own legs is the wrong way round if it matters.
+- The steadier film (`film_steady.mp4`, look turn capped at 150 units a tick, untracked `steady_exchange.rs` in the scratchpad) shows the tail warning, the fighter hit for 136 with the bar dropping, an opening with several blows, a step back, then a Shake and a Stomp warning; no Charge.
