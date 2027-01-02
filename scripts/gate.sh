@@ -36,6 +36,12 @@
 # `./scripts/test-all.py --timed` with nothing else running to judge it.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+if [ "${1:-}" = --state ]; then
+  n=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")/target/gate-running.txt
+  if [ ! -f "$n" ]; then echo "gate: none running, none left behind"; exit 0; fi
+  if kill -0 "$(cut -d' ' -f1 "$n")" 2>/dev/null; then echo "gate: running: $(cut -d' ' -f2- "$n")"; else echo "gate: KILLED before it ended (the machine restarted, or it was stopped): $(cut -d' ' -f2- "$n")"; fi
+  exit 0
+fi
 mkdir -p target
 main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
 mkdir -p "$main/target"
@@ -49,6 +55,12 @@ if command -v flock >/dev/null; then
   fi
 fi
 start=$SECONDS
+# A gate that is killed (a machine restarted under the gate's build twice on 2027-01-02, and nobody knew for
+# up to two hours) leaves this note behind, and `./scripts/gate.sh --state` says so. It names a due time.
+note="$main/target/gate-running.txt"
+last=$(awk '{ print $1 }' "$main/target/gate-last-seconds.txt" 2>/dev/null || echo 2400)
+printf '%s %s started %s, due by %s\n' "$$" "$(git rev-parse --short HEAD)" "$(date -u +%H:%M:%SZ)" "$(date -u -d "+$((last * 3 / 2)) seconds" +%H:%M:%SZ 2>/dev/null)" >"$note"
+echo "gate: $(cut -d' ' -f3- "$note") (the last gate took $last s)"
 fails=()
 workspace=(--workspace)
 play_depends=(crates/play crates/eye crates/tend crates/hunt crates/regions crates/sound) # what `play` is built from
@@ -111,6 +123,8 @@ else
   echo "TIMING: MISS (reported, not a failure)"
 fi
 
+rm -f "$note"
+echo "$((SECONDS - start)) $(date -u +%Y-%m-%dT%H:%M:%SZ) $(git rev-parse --short HEAD)" >"$main/target/gate-last-seconds.txt"
 grep -h "BUILD ALERT" target/gate-*.log
 if [ ${#fails[@]} -eq 0 ]; then
   echo "gate: PASS in $((SECONDS - start)) s at $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with uncommitted changes')"
