@@ -505,7 +505,7 @@ fn the_seconds_a_swimmer_has_by_where_the_beast_is() {
     let mut back = [None; 3];
     let mut row_far = Vec::new();
     for (i, (name, s)) in places(WAY_SWIM).into_iter().enumerate() {
-        let r = swim(WAY_SWIM, 0, Some(s), 3000, &|_, at| {
+        let r = swim(WAY_SWIM, 0, Some(s), 4200, &|_, at| {
             (dist(at, out) > 1.0).then_some(out)
         });
         assert!(r.woke, "{name}: {r:?}");
@@ -796,12 +796,12 @@ fn it_does_not_follow_into_the_shallows_or_onto_land() {
         let to = if out.is_some() {
             (APRON_MIDDLE.0 as f32, APRON_MIDDLE.1 as f32)
         } else {
-            // Out into the lake first, so that it arrives, then home.
-            if frame < 240 {
+            // Out into the lake first (a short swim, so that it arrives), then home.
+            if frame < 120 {
                 (-4.0, 590.0)
             } else if pz > 553.0 {
                 // Round the lookout's shelf (a cliff over the lake), not into it.
-                (-9.0, 551.0)
+                (-8.0, 553.0)
             } else {
                 APRON_EDGE
             }

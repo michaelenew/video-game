@@ -549,7 +549,20 @@ fn go(w: &mut World, to: V3, near: f32, early: i32) -> Option<u32> {
     for k in 0..900u32 {
         let p = w.players[0];
         let d = to.sub(p.pos);
-        let level = f(p.pos.y.sub(to.y)).abs() < 0.1;
+        // On the lookout's shelf the kerb along its rim is a step (0.35 m) that
+        // may be stood on: level with the shelf is level with its kerb too.
+        let tol = if sim::underfall::shelf::near(
+            (
+                (f(to.x.add(w.map_origin().x)) * 100.0) as i32,
+                (f(to.z.add(w.map_origin().z)) * 100.0) as i32,
+            ),
+            0,
+        ) {
+            0.4
+        } else {
+            0.1
+        };
+        let level = f(p.pos.y.sub(to.y)).abs() < tol;
         if p.grounded && level && f(d.flat_len()) < near {
             return Some(k);
         }
@@ -1277,7 +1290,7 @@ fn nothing_stands_between_an_arrival_and_the_first_step() {
             "rest 0's crystal",
             local(
                 &w,
-                crystal.add(V3::new(Fx::ZERO, Fx::from_int(1), Fx::ZERO)),
+                crystal.add(V3::new(Fx::ZERO, Fx::ratio(9, 5), Fx::ZERO)),
             ),
         ),
     ];

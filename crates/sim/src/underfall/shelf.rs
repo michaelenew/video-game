@@ -12,8 +12,9 @@
 //! the lip**: nothing stands on it, and under it is the deep water (3 m over
 //! the bed) the lake's beast goes round, 10 m off at the nearest. **Its east
 //! end is the back**: three rock buttresses ([`wall`]); **its south rim** is
-//! four boulders ([`ROCKS`]) with a gap, the south-west tongue, where a fighter
-//! jumps in from the step before. The home of the one animal that lives here
+//! a low kerb of rock ([`ROCKS`], 0.35 m: stepped over, but a charge is
+//! stopped by it), the south-west tongue, where a fighter jumps in from the
+//! step before, behind it. The home of the one animal that lives here
 //! ([`HOME`], kind 29) is a lane's length from the lip. The next stone of the
 //! climb, the first lift (`seam::SLABS[0]`), waits against the shelf's north
 //! side.
@@ -47,7 +48,7 @@ pub const TOP: i32 = RESTS[0].top;
 pub const LANE_Z: i32 = 55800;
 /// Where the animal sleeps: its middle, `x` then `z`. A body's length from
 /// the wall's face, a lane's length (7.5 m) from the lip.
-pub const HOME: (i32, i32) = (400, LANE_Z);
+pub const HOME: (i32, i32) = (300, LANE_Z);
 /// How far its Rush carries it from its home, metres (`rush_length` 12 m
 /// plus the body in front of its middle, measured by `tests/underfall_ledge.rs`).
 pub const CARRY_M: i32 = 13;
@@ -65,23 +66,37 @@ pub const PADS: [(i32, i32, i32, i32, i32); 6] = [
     (-120, 55660, 840, 56190, 545),
     (-440, 55700, -50, 55990, 545),
     (340, 55600, 850, 55860, 545),
-    (-300, 55980, 20, 56230, 545),
+    (-300, 55980, 35, 56230, 545),
     (250, 56100, 600, 56240, 545),
     // The south-west tongue, where a fighter jumps in from the step before.
     (-40, 55560, 160, 55720, 545),
 ];
 
-/// **The south parapet**: rock boulders along the shelf's south rim (`x`, `z`,
-/// how tall over the top, radius at the foot and at the head), all but the gap
-/// (x 1.4 to 3.2, the climb's straight line north from the step before) and the
-/// south-west tongue where a fighter jumps in, so that a charge at a fighter on
-/// the step before (south, straight down the rim) is stopped by rock and does
-/// not run off that face onto the apron's bank: the lip is the one way off. They
-/// are solids because a lunge's drive meets rock, and not a face of land.
-pub const ROCKS: [(i32, i32, i32, i32, i32); 3] = [
-    (400, 55690, 170, 80, 65),
-    (540, 55690, 160, 85, 65),
-    (690, 55680, 190, 85, 65),
+/// **The south kerb** (2027-01-02): low rock columns along the shelf's south
+/// rim (`x`, `z`, how tall over the top, radius at the foot and at the head),
+/// the tongue's neck included. A fighter steps over it (0.75 m step-up) and the
+/// climb's straight lines cross it, but a lunge's drive meets it and stops (a
+/// wide one of 0.35 m does, 0.30 m is stepped over; a gap between boulders of
+/// 1.1 to 1.5 m leaks; the seam's light over the rim needs it under 0.4 m), so
+/// a charge at a fighter on the step before does not run off that face onto
+/// the apron's bank: the lip is the one way off. They are solids because a
+/// lunge's drive meets rock, and not a face of land. (The narrower west run
+/// shuts the rim to the pad's west corner.)
+pub const ROCKS: [(i32, i32, i32, i32, i32); 14] = [
+    (-100, 55675, 35, 80, 80),
+    (10, 55675, 35, 80, 80),
+    (120, 55675, 35, 80, 80),
+    (230, 55675, 35, 80, 80),
+    (340, 55675, 35, 80, 80),
+    (450, 55675, 35, 80, 80),
+    (560, 55675, 35, 80, 80),
+    (670, 55675, 35, 80, 80),
+    (780, 55675, 35, 80, 80),
+    (890, 55675, 35, 80, 80),
+    (-400, 55735, 35, 50, 50),
+    (-310, 55735, 35, 50, 50),
+    (-220, 55735, 35, 50, 50),
+    (-130, 55735, 35, 50, 50),
 ];
 
 /// How steeply the shelf's faces fall (rise over run): a wall, against the

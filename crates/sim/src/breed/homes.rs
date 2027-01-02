@@ -544,7 +544,7 @@ pub const SETTLED: [(usize, (i32, i32)); 18] = [
     (23, (8, 470)),  // One last challenger before the rest at the apron.
     // The lookout's shelf, the climb's first rest (`underfall::shelf`): the
     // ledge fight's animal, a charge from the lip over the lake.
-    (29, (4, 558)),
+    (29, (3, 558)),
     // The builder, beside its ring on the hill.
     (24, BUILDER_HOME),
 ];

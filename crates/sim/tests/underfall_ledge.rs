@@ -84,7 +84,7 @@ fn go(w: &mut World, to: V3, near: f32, rides: bool) -> Option<u32> {
         let p = w.players[0];
         let d = to.sub(p.pos);
         // A lift rises under whoever stands on it: level or above is there.
-        let level = f(p.pos.y.sub(to.y)).abs() < 0.1 || (rides && f(p.pos.y.sub(to.y)) > 0.0);
+        let level = f(p.pos.y.sub(to.y)).abs() < 0.4 || (rides && f(p.pos.y.sub(to.y)) > 0.0);
         if p.grounded && level && f(d.flat_len()) < near {
             return Some(k);
         }
@@ -155,10 +155,32 @@ fn floor_at(w: &World, x: i32, z: i32) -> V3 {
 /// Get a fighter from the step before on to the shelf by the south-west
 /// tongue (the south rim is rock, `shelf::ROCKS`), and to the rest's middle.
 fn get_on(w: &mut World) -> Option<u32> {
-    let tongue = floor_at(w, 60, 55625);
-    let a = go(w, tongue, 0.8, false)?;
+    let tongue = floor_at(w, 120, 55690);
+    let a = go(w, tongue, 0.8, false);
+    eprintln!(
+        "TO {:.3} {:.3} {:.3} grounded {} pos y {:.3}",
+        f(tongue.x),
+        f(tongue.y),
+        f(tongue.z),
+        w.players[0].grounded,
+        f(w.players[0].pos.y)
+    );
+    eprintln!(
+        "GO1 {a:?} at {:.2} {:.2} {:.2}",
+        f(w.players[0].pos.x.add(w.map_origin().x)),
+        f(w.players[0].pos.y.add(w.map_origin().y)),
+        f(w.players[0].pos.z.add(w.map_origin().z))
+    );
+    let a = a?;
     let mid = floor_at(w, RESTS[0].at.0, RESTS[0].at.1);
-    Some(a + go(w, mid, 1.0, false)?)
+    let b = go(w, mid, 1.0, false);
+    eprintln!(
+        "GO2 {b:?} at {:.2} {:.2} {:.2}",
+        f(w.players[0].pos.x.add(w.map_origin().x)),
+        f(w.players[0].pos.y.add(w.map_origin().y)),
+        f(w.players[0].pos.z.add(w.map_origin().z))
+    );
+    Some(a + b?)
 }
 
 #[test]
@@ -325,7 +347,7 @@ fn the_home_is_on_dry_shelf_a_charge_from_the_lip() {
     let w = world(None);
     // The animal's home is the shelf's, through the table and through the
     // world's own rule (`world::home_in`), standing on the land.
-    assert_eq!(homes::home(homes::LANE_KIND), (4, 558));
+    assert_eq!(homes::home(homes::LANE_KIND), (3, 558));
     assert_eq!(homes::LANE_KIND, 29);
     let t = w.terrain();
     let at = world::home_in(homes::LANE_KIND, w.map_origin(), &t);
@@ -580,4 +602,88 @@ fn a_fighter_who_stays_in_the_lane_is_not_a_sidestep() {
     let r = fight(0.9, false, 3000);
     println!("stayed in the lane: {r:?}");
     assert!(r.rushed.is_some(), "{r:?}");
+}
+
+#[test]
+fn a_fighter_south_of_the_rim_is_never_charged_off_it() {
+    // **The lip is the one way off**: the animal charges at a fighter on the
+    // tongue, on the step before and on the stone about it (south of the
+    // kerb, `shelf::ROCKS`), and is stopped by the kerb: it is never thrown.
+    for (x, z) in [
+        (-100, 55600),
+        (-250, 55650),
+        (60, 55640),
+        (230, 55300),
+        (100, 55550),
+        (350, 55500),
+        (230, 55620),
+        (60, 55620),
+        (230, 55400),
+        (500, 55450),
+    ] {
+        let mut w = world(None);
+        let top = f(floor_at(&w, x, z).y.add(w.map_origin().y));
+        let from = local(&w, x, (top * 100.0) as i32, z);
+        put(&mut w, from);
+        idle(&mut w, 5);
+        let o = w.map_origin();
+        let mut low = f32::MAX;
+        let mut thrown = None;
+        let mut rushed = false;
+        for n in 0..1500 {
+            w.advance([Input::new(0), Input::new(0)]);
+            w.players[0].health = 1000;
+            if let Some(s) = w.bred.slot_of(homes::LANE_KIND) {
+                let l = w.bred.live[s];
+                rushed |= world::rushing(&l);
+                if l.act == THROWN && thrown.is_none() {
+                    thrown = Some((n, f(l.pos().x.add(o.x)), f(l.pos().z.add(o.z))));
+                }
+                low = low.min(f(l.pos().y.add(o.y)));
+            }
+        }
+        println!(
+            "fighter ({}, {}) top {top:.2}: rushed {rushed}, animal lowest {low:.2} thrown {thrown:?}",
+            x as f32 / 100.0,
+            z as f32 / 100.0
+        );
+        assert!(
+            thrown.is_none(),
+            "charged off the rim at ({x}, {z}): {thrown:?}"
+        );
+    }
+}
+
+#[test]
+fn a_fighter_who_goes_over_the_lip_lands_in_the_water_alive_and_swimming() {
+    // The fall is 5.45 m into 3 m of water: no animal, a fighter walked off
+    // the lip lives, and is a swimmer in the beast's water.
+    let mut w = world(None);
+    w.bred.on = false;
+    let before = &STONES[1];
+    let from = local(&w, before.at.0, before.top, before.at.1);
+    put(&mut w, from);
+    idle(&mut w, 5);
+    get_on(&mut w).expect("the Recruit gets on");
+    let spot = floor_at(&w, shelf::lip() + 90, shelf::LANE_Z);
+    go(&mut w, spot, 0.7, false).expect("to the lip");
+    let west = toward_of(
+        w.players[0].pos,
+        w.players[0].pos.sub(V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO)),
+    );
+    for _ in 0..240 {
+        w.advance([Input::aimed(Input::W, west), Input::new(0)]);
+    }
+    let p = w.players[0];
+    let t = w.terrain();
+    let at = p.pos.add(w.map_origin());
+    println!(
+        "after the lip: y {:.2}, health {}, wet {}",
+        f(at.y),
+        p.health,
+        sim::water::wet(&t, p.pos).is_some()
+    );
+    assert!(p.health > 0, "died in the fall: {}", p.health);
+    assert!(f(at.y) < 3.0, "still up: {}", f(at.y));
+    assert!(sim::water::wet(&t, p.pos).is_some(), "not in the water");
 }
