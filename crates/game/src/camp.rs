@@ -533,19 +533,17 @@ pub fn spawn(
                 ))
                 .id();
             commands.entity(root).add_child(e);
-            for (at, size) in [
-                (Vec3::new(0.0, -0.42, -0.02), Vec3::new(0.56, 0.98, 0.06)),
-                (Vec3::new(0.0, 0.02, 0.0), Vec3::new(0.62, 0.16, 0.28)),
-            ] {
-                let part = commands
-                    .spawn((
-                        Mesh3d(cube.clone()),
-                        MeshMaterial3d(cloth.clone()),
-                        Transform::from_translation(at).with_scale(size),
-                    ))
-                    .id();
-                commands.entity(e).add_child(part);
-            }
+            // A cape: a cone flattened against the back, narrow at the
+            // shoulders and flaring to the knee.
+            let part = commands
+                .spawn((
+                    Mesh3d(tongue.clone()),
+                    MeshMaterial3d(cloth.clone()),
+                    Transform::from_translation(Vec3::new(0.0, -0.46, 0.0))
+                        .with_scale(Vec3::new(0.95, 1.0, 0.12)),
+                ))
+                .id();
+            commands.entity(e).add_child(part);
             let e = commands
                 .spawn((
                     Prop {
@@ -561,8 +559,7 @@ pub fn spawn(
                 .spawn((
                     Mesh3d(ring.clone()),
                     MeshMaterial3d(wrap),
-                    Transform::from_scale(Vec3::new(0.62, 0.62, 0.62))
-                        .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+                    Transform::from_translation(Vec3::Y * -0.04).with_scale(Vec3::splat(0.36)),
                 ))
                 .id();
             commands.entity(e).add_child(part);
@@ -828,6 +825,61 @@ pub fn update(
     }
 }
 
+/// **The first pose of a new class**: the ready stance it takes as it
+/// becomes (`World::becoming`), in over the flash's first frames and out over
+/// its last thirty, so that the body that stands up out of the light has its
+/// weapon arm up and is plainly not the Recruit. Only the classes' own
+/// joints are bent, with the clip system's own calls: no clip is added.
+pub fn first_stance(sim: &crate::Sim, owner: usize, pose: Pose) -> Pose {
+    let Some((elapsed, length)) = sim.cur.becoming(owner) else {
+        return pose;
+    };
+    let smooth = |t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let (e, n) = (f32::from(elapsed), f32::from(length));
+    let weight = smooth(e / 12.0) * smooth((n - e) / 30.0);
+    let ready = match sim.cur.players[owner].class {
+        // The blade up and across in both hands.
+        Class::Champion => pose
+            .spine(-3.0, 0.0, -8.0)
+            .shoulder_r(62.0, 12.0, 0.0)
+            .elbow_r(78.0)
+            .shoulder_l(52.0, -6.0, 0.0)
+            .elbow_l(84.0)
+            .head(-4.0, 0.0, 0.0),
+        // Low and ready to spring.
+        Class::ShadowReaver => pose
+            .spine(16.0, 0.0, 10.0)
+            .knees(14.0)
+            .shoulder_r(40.0, 26.0, 0.0)
+            .elbow_r(60.0)
+            .shoulder_l(30.0, 22.0, 0.0)
+            .elbow_l(70.0),
+        // Palms up and open, the forces gathering over them.
+        Class::Elementalist => pose
+            .shoulders(44.0, 22.0, 0.0)
+            .forearm_r(66.0, -60.0)
+            .elbow_l(50.0),
+        // One arm thrown wide, the other drawn in.
+        Class::BloodMage => pose
+            .spine(6.0, 0.0, 8.0)
+            .shoulder_l(70.0, 40.0, 0.0)
+            .elbow_l(30.0)
+            .shoulder_r(34.0, 10.0, 0.0)
+            .elbow_r(88.0),
+        // Both arms out to either side, a force in each hand.
+        Class::DualMage => pose
+            .shoulders(28.0, 62.0, 0.0)
+            .elbow_l(24.0)
+            .elbow_r(24.0)
+            .head(-6.0, 0.0, 0.0),
+        _ => return pose,
+    };
+    pose.blend(&ready, weight)
+}
+
 /// Where a thing is, in its holder's own frame (`+z` ahead of them).
 fn held(what: Held, skin: &Skin, frame: f32, turn: f32) -> Transform {
     let joint = |j: Joint| Vec3::from_array(skin.origin[j.index()]);
@@ -866,18 +918,12 @@ fn held(what: Held, skin: &Skin, frame: f32, turn: f32) -> Transform {
             Transform::from_translation(fixed * Vec3::new(0.3, 0.03, 0.75))
                 .with_scale(Vec3::new(k, 1.0, k))
         }
+        // Hung in the person's own frame (+z ahead, -z the back): the
+        // joints' own turns are not the body's axes.
         Held::Cloak => {
-            let [x, y, z, w] = skin.rot[Joint::Chest.index()].0;
-            let spine = Quat::from_xyzw(x, y, z, w);
-            Transform::from_translation(joint(Joint::Chest) + spine * Vec3::new(0.0, 0.08, -0.17))
-                .with_rotation(spine)
+            Transform::from_translation(joint(Joint::Chest) + Vec3::new(0.0, 0.05, -0.16))
         }
-        Held::Scarf => {
-            let [x, y, z, w] = skin.rot[Joint::Neck.index()].0;
-            let neck = Quat::from_xyzw(x, y, z, w);
-            Transform::from_translation(joint(Joint::Neck) + neck * Vec3::new(0.0, 0.02, 0.0))
-                .with_rotation(neck)
-        }
+        Held::Scarf => Transform::from_translation(joint(Joint::Neck) + Vec3::new(0.0, 0.0, 0.0)),
         Held::Orbit(k) => {
             let a = frame * 0.035 + k as f32 * std::f32::consts::TAU / 3.0;
             let spin = if k == 2 {

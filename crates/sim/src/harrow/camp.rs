@@ -105,9 +105,9 @@ pub const HUNTERS: [Hunter; 5] = [
     ),
     hunter(
         crate::class::Class::Elementalist,
-        (-5500, 100),
+        (-5350, 100),
         -6,
-        (-5516, -49),
+        (-5366, -49),
     ),
     hunter(
         crate::class::Class::BloodMage,
@@ -117,9 +117,9 @@ pub const HUNTERS: [Hunter; 5] = [
     ),
     hunter(
         crate::class::Class::DualMage,
-        (-5900, 600),
+        (-5900, 350),
         180,
-        (-5900, 750),
+        (-5900, 500),
     ),
 ];
 

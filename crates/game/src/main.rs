@@ -10638,6 +10638,7 @@ fn apply_poses(
         }
         let pose = cart::crew::aboard(&sim, owner, skeleton, pose);
         let pose = keep::offer_hand(&sim, owner, pose);
+        let pose = camp::first_stance(&sim, owner, pose);
         let pose = view::pose::seed(&sim.cur, owner, pose);
         skins.push(view::skeleton::solve(skeleton, &pose));
     }
