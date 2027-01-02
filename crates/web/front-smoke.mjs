@@ -34,9 +34,11 @@ await shot('1-main');
 // Collect transitions before pressing. A fast browser can start the tape
 // before the hand has finished reporting the click.
 const story = [];
+let lifted = 0;
 page.on('console', m => {
   const line = m.text();
   if (line.startsWith('story: ')) story.push(line);
+  if (line.startsWith('opening: cover lifts')) lifted++;
   if (line.startsWith('Opening replay diverged') || line.includes('recording is incompatible')) errors.push(line);
 });
 const leave = async (n, name, opening = false) => {
@@ -44,6 +46,9 @@ const leave = async (n, name, opening = false) => {
   await hand.closed();
   if (opening) {
     if (story.shift() !== 'story: recording started') errors.push(`${name}: missing recording`);
+    // Space skips only once the cover is up no more (`main.rs`: `opening.held()`);
+    // a slow load would swallow it. Wait for the cover, bounded, then skip.
+    for (let t = 0; t < 120 && lifted === 0; t++) await page.waitForTimeout(500);
     await hand.frames(4);
     await look(`${n}-opening`);
     await page.keyboard.press('Space');

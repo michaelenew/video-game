@@ -70,9 +70,21 @@ pub fn next(sim: &mut Sim, look: &mut Look) {
 
 pub fn enter_pit(sim: &mut Sim, look: &mut Look) {
     crate::open(sim, look, &front::settings_for(front::Pick::Play));
-    if sim.camp.is_some() && sim.morph.is_some() && sim.cur.waiting_morph(0).is_some() {
+    if recruit_ready(sim) {
         platform::log("story: recruit ready");
     }
+}
+
+/// A solo Recruit who can play on is open: the wreck's camp memory is there,
+/// the class is the Recruit's, the world is the Underfall's and the opening is
+/// over. The morph is optional (owner: wake alone, offer a hand at the wreck),
+/// so its presence is not asked; the page test waits for this line.
+pub fn recruit_ready(sim: &Sim) -> bool {
+    sim.playing.is_none()
+        && sim.camp.is_some()
+        && sim.cur.arena == sim::arena::ArenaId::UNDERFALL
+        && sim.cur.is_present(0)
+        && sim.cur.players[0].class == sim::Class::Recruit
 }
 
 pub fn eye(sim: &Sim) -> Option<(Vec3, Vec3)> {
