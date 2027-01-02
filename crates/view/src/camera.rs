@@ -314,12 +314,13 @@ pub struct CameraRig {
 /// toward the reticle, and the animal stays in the frame behind it. The
 /// direction is untouched -- the crosshair stays at the middle -- and the
 /// share is eased in at [`FLOORED_IN`] and out at [`FLOORED_OUT`] per tick,
-/// so neither edge of a fall is a jump. The way back is slow enough to be
-/// gone before anyone has aimed anything.
+/// so neither edge of a fall is a jump. The way back is quick (about five ticks):
+/// the drawn eye is off the aimed-from one only for those few frames after
+/// the fighter is free, and then by a fraction of the lift.
 const FLOORED_BACK: f32 = 0.6;
 const FLOORED_UP: f32 = 1.0;
 const FLOORED_IN: f32 = 0.2;
-const FLOORED_OUT: f32 = 0.12;
+const FLOORED_OUT: f32 = 0.4;
 
 /// How fast the arm comes in for steep land behind, and goes out again, per tick:
 /// half the way in a tenth of a second.

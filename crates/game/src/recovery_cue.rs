@@ -86,7 +86,7 @@ fn draw(
     fighters: Query<(&crate::Fighter, &GlobalTransform)>,
     looks: Res<Looks>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut rings: Query<(&Ring, &mut Transform, &mut Visibility)>,
+    mut rings: Query<(&Ring, &mut Transform, &mut GlobalTransform, &mut Visibility)>,
 ) {
     let mut cues: [Option<(cue::Cue, Vec3)>; MAX_PLAYERS] = [None; MAX_PLAYERS];
     for (fighter, body) in fighters.iter() {
@@ -119,7 +119,7 @@ fn draw(
             }
         }
     }
-    for (ring, mut tf, mut seen) in rings.iter_mut() {
+    for (ring, mut tf, mut global, mut seen) in rings.iter_mut() {
         let seat = match *ring {
             Ring::Flash(s) | Ring::Rim(s) => s,
         };
@@ -146,5 +146,8 @@ fn draw(
         let r = radius / MAJOR;
         tf.translation = at + Vec3::Y * if c.in_air { IN_AIR } else { ON_FLOOR };
         tf.scale = Vec3::new(r, 0.5, r);
+        // Drawn after propagation: write the world transform too, or the ring
+        // trails a thrown body by a frame.
+        *global = GlobalTransform::from(*tf);
     }
 }

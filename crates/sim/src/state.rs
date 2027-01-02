@@ -15086,7 +15086,7 @@ fn hash_player(h: &mut Fnv, p: &Player) {
     h.write_u32(p.spent_clicks as u32);
     h.write_u32(p.crouched_for as u32);
     h.write_u32(p.stun_total as u32);
-    if p.impact.active() {
+    if p.impact.active() || p.impact.wary {
         h.write_u32(0x6661_6c6c);
         h.write_u32(p.impact.bits());
     }
