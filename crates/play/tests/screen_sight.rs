@@ -1735,11 +1735,22 @@ fn a_mending_animals_green_part_is_told_from_where_it_began_and_goes_when_it_is_
     let mut s = Session::new();
     s.set_screen(true);
     s.run("start recruit_hunt recruit");
-    // At the saddle the herd is awake and the fighter is beyond its ranges.
-    s.world_mut().players[0].pos = s.world().harrow_saddle();
+    // The herd is awake and the fighter is beyond its ranges: well past the
+    // mend's own reach from the mark (`FirstMendLeft`, 60 m), 75 m off.
+    let saddle = s.world().harrow_saddle();
+    s.world_mut().players[0].pos = saddle;
     s.run("look 180 0");
     s.run("step 30");
-    // The animal hurt, nobody near it: it mends three a second.
+    let (mx, mz) = sim::breed::homes::HARROW_HUNT_MARK;
+    let o = s.world().map_origin();
+    let (x, z) = (Fx::from_int(mx + 75).sub(o.x), Fx::from_int(mz).sub(o.z));
+    let y = {
+        let t = s.world().terrain();
+        t.floor_below(t.over_the_lower(x, z))
+    };
+    s.world_mut().players[0].pos = sim::V3::new(x, y, z);
+    s.run("step 30");
+    // The animal hurt, nobody near it: it mends two a second.
     let slot = s.world().bred.slot_of(FIRST_HUNT).expect("the quarry");
     s.world_mut().bred.live[slot].health = 200;
     s.run("step 240");

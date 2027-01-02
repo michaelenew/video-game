@@ -2796,7 +2796,13 @@ impl Pool {
                     // hunter downed here can walk back immediately.
                     self.live[slot].brain.pursuit = crate::pursuit::Pursuit::NONE;
                     let full = health_of(l.kind as usize) as i16;
-                    if now % super::locomotion::FPS == 0 {
+                    // Mends only when every hunter has really gone (further
+                    // than the mend's own reach from the mark, not just the
+                    // leash that sends the animal home).
+                    let gone = !fighters.iter().any(|f| {
+                        crate::math::wide_flat_dist(f.at, mark) <= tuning::first_mend_left()
+                    });
+                    if gone && now % super::locomotion::FPS == 0 {
                         self.live[slot].health =
                             (l.health as i32 + tuning::first_mend_hp()).min(full as i32) as i16;
                     }
@@ -4136,7 +4142,11 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
 pub fn downed_by(prev: &crate::World, cur: &crate::World, seat: usize) -> Option<&'static str> {
     let (was, me) = (&prev.players[seat], &cur.players[seat]);
     let stood = me.health > was.health && me.pos.sub(was.pos).flat_len() > Fx::ONE;
-    if !stood || prev.bred.first_hunt == FirstHunt::Off {
+    // **A defeat stays where it is**: the fighter is stood up in the same place.
+    // Going to another place whole (the teacher's practice course, `take` at
+    // the captain: walk 4 of the captain round, 2027-01-02, read it as a
+    // death) is not a fall.
+    if !stood || prev.arena != cur.arena || prev.bred.first_hunt == FirstHunt::Off {
         return None;
     }
     let l = prev.bred.live[prev.bred.slot_of(homes::FIRST_HUNT)?];
