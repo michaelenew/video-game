@@ -123,6 +123,17 @@ shorter; halving each saves 136 s.
 5. The ten-slowest list the gate prints carries no dates; the seat compares it with this table each day the line moves
    (rule 6, [code-health.md](../code-health.md#operational-efficiency)).
 
+## Inside four of the slowest programs (worker's per-test profile, 2027-01-02; release, each test alone)
+
+Almost no repeated work: the time is real single-threaded simulation. `underfall_hang` 79 s is one test walking 15,832 independent
+walks of 170 frames, serially over three ranges; `heights` 47 s is one test looping the five movers (a world each, about 9 s);
+`shelf_run` 41 s is one test of 5 lines x 20 starts, each a fresh world; `no_traps` 49 and 45 s are two tests each building a
+172k-node flood (13 s, computed once per program) and the Novice's jump pass (23 s; `novice_pockets` repeats a subset: under
+10 s). **Total CPU seconds cannot come down without changing what is walked or asserted.** Splitting the serial loops into
+one test each (a patch was made: hang 75 to 44 s, heights 40 to 23 s, shelf_run 49 to 31 s wall alone) shortens a lone
+run but not a gate, which already has all four cores busy, and renames tests that documents cite; **not applied.** `shelf` and
+`underfall_seam` were profiled by a second worker: see below when it lands.
+
 ## Results under load are not results (2027-01-02)
 
 The page test passes on an idle machine. On the coordinator's, with `test-all.py -p play -p tell` using all four cores
