@@ -104,6 +104,7 @@ fn main() {
             imp.to_f32_for_render() * b.stun as f32 / 30.0
         );
     }
+    matrix(&blows, fh, thr0, least);
     let mut any_recruit = false;
     for (k, row) in TABLE.iter().enumerate().take(KINDS) {
         let (len, h) = world::size_of(k);
@@ -114,7 +115,12 @@ fn main() {
         if h >= fh || RELICTS >> k & 1 != 0 || swarm || herd || cling {
             continue;
         }
-        let weight = h.div(fh).max(least);
+        let share = h.div(fh);
+        let weight = if share > least {
+            share.mul(t::bred_thrown_toughness())
+        } else {
+            least
+        };
         let thr = thr0.mul(weight).max(Fx::ONE);
         let mut clears = Vec::new();
         let mut recruit = Vec::new();
@@ -136,7 +142,7 @@ fn main() {
             len.to_f32_for_render(),
             h.to_f32_for_render(),
             weight.to_f32_for_render(),
-            if h.div(fh) < least { " (floored)" } else { "" },
+            if share <= least { " (floored)" } else { "" },
             thr.to_f32_for_render(),
             if recruit.is_empty() {
                 "none".into()
@@ -154,4 +160,60 @@ fn main() {
         "RECRUIT THROWS ANY SMALL KIND: {}",
         if any_recruit { "yes" } else { "NO" }
     );
+}
+
+/// Every blow of every kitted class against the kinds the fights and the
+/// vermin are made of: `T` thrown, `.` not. Rows are the full move tables
+/// (a blow that grabs or shoves nobody is left out, as `Pool::throw` does).
+fn matrix(_fighters: &[Blow], fh: Fx, thr0: Fx, least: Fx) {
+    const COLS: [usize; 15] = [1, 9, 10, 11, 12, 16, 27, 18, 21, 22, 13, 17, 6, 20, 30];
+    println!(
+        "MATRIX kinds: {COLS:?} (BredThrownToughness {:.2})",
+        t::bred_thrown_toughness().to_f32_for_render()
+    );
+    let thresholds: Vec<Fx> = COLS
+        .iter()
+        .map(|&k| {
+            let share = world::size_of(k).1.div(fh);
+            let weight = if share > least {
+                share.mul(t::bred_thrown_toughness())
+            } else {
+                least
+            };
+            thr0.mul(weight).max(Fx::ONE)
+        })
+        .collect();
+    println!(
+        "  thresholds: {}",
+        thresholds
+            .iter()
+            .map(|x| format!("{:.2}", x.to_f32_for_render()))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+    for class in sim::class::KITTED {
+        for i in 0..moves::slots(class) {
+            let m = moves::get(class, i as u8);
+            if m.damage <= 0 || m.grabs > 0 || m.knockback < Fx::ZERO || m.launch < Fx::ZERO {
+                continue;
+            }
+            let imp = m.knockback.max(m.launch);
+            let cells: String = thresholds
+                .iter()
+                .map(|thr| {
+                    let delivered = u64::from(imp.raw() as u32) * u64::from(m.hitstun);
+                    let required = u64::from(thr.raw() as u32) * u64::from(sim::TICK_HZ / 2);
+                    if delivered >= required { 'T' } else { '.' }
+                })
+                .collect();
+            println!(
+                "  ROW {:?}|{}|{}|{:.2}|{}",
+                class,
+                i,
+                m.name,
+                imp.to_f32_for_render() * m.hitstun as f32 / 30.0,
+                cells
+            );
+        }
+    }
 }

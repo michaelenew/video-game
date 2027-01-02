@@ -6289,6 +6289,13 @@ pub fn bred_thrown_weight_min() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::BredThrownWeightMin))
 }
 
+/// How many times harder a small animal above the weight floor is to throw
+/// than its weight alone says (`breed::world::Pool::throw`): a knockdown is the
+/// answer to a heavy blow, not to a thrust.
+pub fn bred_thrown_toughness() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThrownToughness)).max(Fx::ONE)
+}
+
 /// Frames after a flinch in which a bred creature cannot be flinched again.
 pub fn bred_flinch_grace() -> i32 {
     oven::scalar(Scalar::BredFlinchGrace).max(0)

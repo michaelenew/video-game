@@ -2149,6 +2149,10 @@ scalars! {
     // **A small animal thrown by a heavy blow** (`breed::world::Pool::throw`): its weight is its
     // height over a fighter's, and the fighter's own tumble knobs above do the rest.
     BredThrownWeightMin, "Hit recovery", "A thrown animal weighs at least this share of a fighter", Fixed, fx(1,20), fx(1,1);
+    // **A knockdown is the answer to a heavy blow, both ways**: the fighting small kinds (every one
+    // above the weight floor) take this many times their weight's threshold, so a light thrust
+    // never floors them and a maul, a hammer, a Fire pillar or a Black spike does.
+    BredThrownToughness, "Hit recovery", "A thrown animal above the weight floor is this many times as hard to throw", Fixed, fx(1,1), fx(8,1);
 }
 
 // ---------------------------------------------------------------------------

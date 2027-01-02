@@ -2811,9 +2811,15 @@ impl Pool {
         if height >= tuning::body_height() {
             return false;
         }
-        let weight = height
-            .div(tuning::body_height().max(Fx::ONE))
-            .max(tuning::bred_thrown_weight_min());
+        // The vermin at the weight floor are thrown by anything that clears
+        // it; every kind above the floor is as many times tougher as the
+        // Oven says, so a thrust does not floor a fighting animal.
+        let share = height.div(tuning::body_height().max(Fx::ONE));
+        let weight = if share > tuning::bred_thrown_weight_min() {
+            share.mul(tuning::bred_thrown_toughness())
+        } else {
+            tuning::bred_thrown_weight_min()
+        };
         let Some(strength) =
             crate::state::impact::thrown_strength(shove.max(lift), hitstun, weight)
         else {

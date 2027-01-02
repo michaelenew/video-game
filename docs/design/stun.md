@@ -253,6 +253,6 @@ A bred animal shorter than a fighter (`size_of` height under `body_height()`, 1.
 
 ## A small animal is thrown by a heavy blow
 
-A bred animal shorter than a fighter that takes a fighter's melee blow over its own threshold (the same rule, weight = its height over a fighter's, floored by `BredThrownWeightMin`; no armour, no swell) is thrown and floored in the fighter's phases:
+A bred animal shorter than a fighter that takes a fighter's melee blow over its own threshold (the same rule, weight = its height over a fighter's, floored by `BredThrownWeightMin`, and 2.2 times as tough above the floor, `BredThrownToughness`, so only a heavy blow throws a fighting kind; no armour, no swell) is thrown and floored in the fighter's phases:
 Air, Floor, Rise, and then an ordinary creature with a flinch's grace; the fall costs time, not health. A tall animal, the quarry, a swarm and a herd are never thrown. See
 [knockdown by kind](../context/creatures/knockdown-by-kind.md#small-animals-are-thrown).

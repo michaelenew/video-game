@@ -198,10 +198,101 @@ fn a_light_blow_does_not_throw_it_and_a_heavy_one_does() {
     assert!(!hit(&mut w, slot, hands()), "bare hands threw it");
     assert!(!w.bred.throw(slot, V3::ZERO, kb, lift, stun));
     assert_eq!(w.bred.live[slot], before);
-    // The same hand at three times the force, or three times as long, does.
-    assert!(hit(&mut w, slot, (kb.mul(Fx::from_int(3)), lift, stun)));
+    // The spear's thrust, which floors a mite, does not floor a fighting animal.
+    let spear = sim::moves::get(Class::Champion, sim::moves::champion::SPEAR_GROUND);
+    assert!(!hit(
+        &mut w,
+        slot,
+        (spear.knockback, spear.launch, spear.hitstun)
+    ));
+    // The same hand at five times the force does.
+    assert!(hit(&mut w, slot, (kb.mul(Fx::from_int(5)), lift, stun)));
     let (mut w, slot) = awake(SMALL);
-    assert!(hit(&mut w, slot, (kb, lift, stun * 3)));
+    assert!(hit(&mut w, slot, hammer()));
+}
+
+/// One blow of a class: its move table's knockback, launch and hitstun.
+fn blow(class: Class, kind: u8) -> (Fx, Fx, u16) {
+    let m = sim::moves::get(class, kind);
+    (m.knockback, m.launch, m.hitstun)
+}
+
+/// A record of `kind`, alone, for `Pool::throw` to be asked of.
+fn thrown_by(kind: usize, b: (Fx, Fx, u16)) -> bool {
+    let mut l = Live::EMPTY;
+    l.kind = kind as u8;
+    l.health = 50;
+    let mut p = Pool::NONE;
+    p.live[0] = l;
+    p.throw(
+        0,
+        V3::new(Fx::from_int(-2), Fx::ZERO, Fx::ZERO),
+        b.0,
+        b.1,
+        b.2,
+    )
+}
+
+/// **A knockdown is the answer to a heavy blow** (`BredThrownToughness`): the
+/// fighting small kinds are never thrown by any class's ordinary blow, its
+/// air variant or the Recruit's thrust; the heavy ones throw them; the vermin
+/// at the weight floor are thrown by anything that scores two.
+/// The full table is `docs/context/creatures/thrown-blows.md`.
+#[test]
+fn no_ordinary_blow_throws_a_fighting_small_kind_and_a_heavy_one_does() {
+    use sim::moves::{blood, champion as c, reaver};
+    const FIGHTING: [usize; 8] = [18, 21, 22, 13, 17, 6, 20, 30];
+    const VERMIN: [usize; 7] = [1, 9, 10, 11, 12, 16, 27];
+    let light = [
+        // The Recruit's hands, spear, and their air strokes; the Champion's.
+        blow(Class::Recruit, c::SWORD_GROUND),
+        blow(Class::Recruit, c::SPEAR_GROUND),
+        blow(Class::Recruit, c::AIR_SWORD),
+        blow(Class::Recruit, c::AIR_SPEAR),
+        blow(Class::Champion, c::SWORD_GROUND),
+        blow(Class::Champion, c::SPEAR_GROUND),
+        blow(Class::Champion, c::BACKCUT),
+        blow(Class::Champion, c::AIR_SWORD),
+        blow(Class::Champion, c::AIR_SPEAR),
+        blow(Class::Champion, c::RUSH_SLASH),
+        // The Reaver's and the Blood mage's first clicks, and the air ones.
+        blow(Class::ShadowReaver, reaver::REAVE),
+        blow(Class::BloodMage, blood::REND),
+        blow(Class::BloodMage, blood::SWEEP),
+        blow(Class::BloodMage, blood::RISING_REND),
+        blow(Class::BloodMage, blood::RISING_REAP),
+        blow(Class::DualMage, sim::moves::dual::DARK_AUTO),
+        blow(Class::DualMage, sim::moves::dual::LIGHT_AUTO),
+        blow(Class::Bulwark, sim::moves::bulwark::BASH),
+    ];
+    for (n, b) in light.into_iter().enumerate() {
+        for kind in FIGHTING {
+            assert!(!thrown_by(kind, b), "light blow {n} threw kind {kind}");
+        }
+    }
+    let heavy = [
+        blow(Class::Champion, c::HAMMER_GROUND),
+        blow(Class::Recruit, c::HAMMER_GROUND),
+        blow(Class::BloodMage, blood::BLACK_SPIKE),
+        blow(Class::Elementalist, 2),
+    ];
+    for (n, b) in heavy.into_iter().enumerate() {
+        for kind in [22, 17, 21, 13, 18] {
+            assert!(
+                thrown_by(kind, b),
+                "heavy blow {n} did not throw kind {kind}"
+            );
+        }
+    }
+    // The vermin, at the weight floor, go to anything that scores two.
+    let spear = blow(Class::Champion, c::SPEAR_GROUND);
+    for kind in VERMIN {
+        assert!(
+            thrown_by(kind, spear),
+            "the spear did not throw vermin {kind}"
+        );
+        assert!(!thrown_by(kind, blow(Class::Champion, c::SWORD_GROUND)));
+    }
 }
 
 #[test]

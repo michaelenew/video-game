@@ -296,6 +296,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("AutoHop", 196608), // dual_mage.auto,_hop_(m) = 3
     ("TetherLeash", 458752), // dual_mage.dark_lance,_leash_before_it_parts = 7
     ("PlagueTo", 393216), // blood_mage.hemoplague,_grows_to_radius = 6
+    ("BredThrownToughness", 144179), // hit_recovery.a_thrown_animal_above_the_weight_floor_is_this_many_times_as_hard_to_throw = 2.2
     ("SpikesMost", 7), // blood_mage.black_spike,_spikes_at_a_full_hold = 7
     ("HeadFlight", 90), // blood_mage.cast,_a_head_that_bites_nothing_flies_at_most = 90
     ("QuarryRollWithin", 393216), // the_quarry's_tail.close_is_this_far_off_its_side_(m) = 6

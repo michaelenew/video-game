@@ -146,22 +146,24 @@ Layout, no new `Live` byte (`world::THROWN`, `Live::tumble`): `act` 4; `index` b
 A thrown record is stepped by `tumble` alone (no brain, no body, no flinch); `load` reads it as a body standing where it is; `may_rest` says no; a flinch cannot touch it; at the
 end of the rise it is an ordinary creature with the flinch's grace. Test: `crates/sim/tests/thrown_animals.rs`. Table: `cargo run --release -p hunt --example thrown_by_kind`.
 
-**Does a Recruit blow throw any small kind? Yes, but not bare hands.** Blow score = `max(knockback, launch) x hitstun / 30` (m/s, against the kind's threshold):
-Recruit bare hands 1.40 (never: the least threshold is 2.00), air bare hands 2.00, spear 3.60, air spear 2.33, maul 8.67. Kinds shorter than 1.80 m that can be thrown
-(not swarm, herd, clinger): threshold (weight) and the Recruit's blows that clear it.
+**A knockdown is the answer to a heavy blow** (coordinator's ruling, 2027-01-02: "thrust, it is on the floor, thrust again" is not the fight; the owner's model for
+the small fights is few hits, tight windows, each mistake punished). The knob `BredThrownToughness` (2.2, Oven "Hit recovery") multiplies the weight of every kind
+*above* the weight floor (`BredThrownWeightMin`, 0.25), so its threshold is 2.2 times what its height says; the vermin at the floor (1, 9, 10, 11, 12, 16, 27, under 0.45 m)
+are unchanged: anything scoring 2.00 throws them. Blow score = `max(knockback, launch) x hitstun / 30` (m/s), the move table's numbers exactly as `Pool::throw` reads them.
 
-| Kind | Height m | Weight | Threshold m/s | Recruit blows that throw it |
-|---|---|---|---|---|
-| 1, 9, 10, 11, 12, 16, 27 | 0.13 to 0.42 | 0.25 (floored) | 2.00 | spear, maul, air bare hands (exactly), air spear |
-| 18 | 0.46 | 0.26 | 2.05 | spear, maul, air spear |
-| 21 | 0.57 | 0.31 | 2.52 | spear, maul |
-| 22 | 0.60 | 0.33 | 2.66 | spear, maul |
-| 13 | 0.75 | 0.42 | 3.35 | spear, maul |
-| 17 | 0.78 | 0.44 | 3.48 | spear, maul |
-| 6 | 0.92 | 0.51 | 4.09 | maul |
-| 20 | 1.01 | 0.56 | 4.47 | maul |
-| 30 | 1.38 | 0.76 | 6.11 | maul |
+| Kind | Height m | Threshold m/s (was) | Thrown by |
+|---|---|---|---|
+| 1, 9, 10, 11, 12, 16, 27 | 0.13 to 0.42 | 2.00 (2.00) | any blow scoring 2.00 or more: air hands, both spears, Reave, autos up to Descent |
+| 18 | 0.46 | 4.51 (2.05) | score 4.51 or more: maul and hammer, Skewer, Black spike, Fire pillar, Annihilation, Lever... |
+| 21 | 0.57 | 5.53 (2.52) | maul, hammer, Skewer, Black spike, Fire pillar, Landfall, Rush sweep |
+| 22 | 0.60 | 5.84 (2.66) | the same, a hair higher (Landfall, Rush sweep 5.60 and 6.07 straddle) |
+| 13 | 0.75 | 7.38 (3.35) | maul, hammer, Skewer (7.93), Black spike (7.80), Fire pillar |
+| 17 | 0.78 | 7.67 (3.48) | the same as 13 |
+| 6 | 0.92 | 8.99 (4.09) | Uproot (9.60), Earthbreaker, Fire pillar, Whirl; **not the maul (8.67)** |
+| 20 | 1.01 | 9.84 (4.47) | Earthbreaker, Fire pillar, Whirl |
+| 30 | 1.38 | 13.45 (6.11) | Bear (15), Meteor, Whirl (16.2), Fire pillar (18.1) and up |
 
-The movers' first clicks that clear kind 22 (2.66): Champion hammer (8.67) and spear (3.60), Reaver Reave (3.20),
-the Elementalist's Fire pillar and the Blood mage's Black spike; not the Champion's sword (1.40), the Dual mage (0.72) or Rend and Sweep (1.5, 1.2). The full list per kind is the example's output.
-Whether the Recruit should throw with the spear and maul already is the coordinator's call: `BredThrownWeightMin` (higher is harder to throw the smallest) and the salvage weapons' rows decide it.
+Light blows thrown: **none** of the fighting kinds (the heaviest ordinary ones are the spear 3.60, Rising reap 3.60, Rising rend 4.20, Upcut and Guillotine 4.40, all under 4.51).
+Heavy blows that throw kinds 17 and 22: the maul and hammer (8.67), Black spike (7.80, exactly the limit: 2.24 is the highest the knob can go), Fire pillar, Skewer.
+**The Reaver's Reave (3.20) is a heavy blow in the ruling but no scale separates it from the Recruit's spear thrust (3.60), a light one**; it throws the vermin only.
+Full rows per blow and kind, and the free-blow counts: [thrown blows](thrown-blows.md). Regenerate: `cargo run --release -p hunt --example thrown_by_kind` (`MATRIX`).
