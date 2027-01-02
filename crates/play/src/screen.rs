@@ -94,8 +94,9 @@ struct Threat {
     of: &'static str,
     /// A blow coming (dodged, jumped or stepped out of), or an opening (struck).
     coming: bool,
-    /// When its lane was first seen, if it has one.
-    lane: Option<u32>,
+    /// When its mark on the floor was first seen, if it has one: what the feet
+    /// answer.
+    floor: Option<u32>,
     /// The command line it was first seen in.
     line: u32,
     pressed: bool,
@@ -110,8 +111,8 @@ pub(crate) struct Screen {
     /// Which way each walks, and whether it has been told since its last move.
     going: [Option<&'static str>; sim::breed::world::LIVE],
     gone: [bool; sim::breed::world::LIVE],
-    /// The quarry's lane as last told: lying there, then red.
-    lane: [Option<bool>; sim::breed::world::LIVE],
+    /// The mark of each one's blow on the floor as last told: lying there, then red.
+    floor: [Option<bool>; sim::breed::world::LIVE],
     /// The other bodies last seen winding up.
     winding: Vec<Ent>,
     /// Frames on which something new was first seen, and what: the last few.
@@ -146,7 +147,7 @@ impl Screen {
             seen: [None; sim::breed::world::LIVE],
             going: [None; sim::breed::world::LIVE],
             gone: [true; sim::breed::world::LIVE],
-            lane: [None; sim::breed::world::LIVE],
+            floor: [None; sim::breed::world::LIVE],
             winding: Vec::new(),
             fresh: Vec::new(),
             threats: Vec::new(),
@@ -176,7 +177,7 @@ impl Screen {
             at,
             of,
             coming,
-            lane: (of == "mark").then_some(at),
+            floor: (of == "mark").then_some(at),
             line: self.line,
             pressed: false,
             stepped: false,
@@ -186,16 +187,18 @@ impl Screen {
         }
     }
 
-    /// A sign of this slot's blow: a threat the first time, and its lane whenever
-    /// that is first seen.
-    fn sign(&mut self, slot: usize, at: u32, of: &'static str) {
-        if !std::mem::replace(&mut self.warned[slot], true) {
+    /// A sign of this slot's blow: a threat the first time, and its mark on the
+    /// floor whenever that is first seen. Whether it was the first.
+    fn sign(&mut self, slot: usize, at: u32, of: &'static str) -> bool {
+        let first = !std::mem::replace(&mut self.warned[slot], true);
+        if first {
             self.threat(at, of, true);
         } else if of == "mark"
             && let Some(t) = self.threats.iter_mut().rev().find(|t| t.coming)
         {
-            t.lane.get_or_insert(at);
+            t.floor.get_or_insert(at);
         }
+        first
     }
 }
 
@@ -419,6 +422,32 @@ const PRESSES: [u16; 5] = [
     Input::MIDDLE,
 ];
 
+/// **What a blow of the first quarry paints on the floor**, as the game draws it
+/// (`game::spoor`).
+struct Mark {
+    /// `lane`, `disc` or `fan`.
+    shape: &'static str,
+    /// Where it lies, by the body.
+    place: &'static str,
+    /// Red: the blow is out.
+    live: bool,
+    /// Whether you stand in it, and whether any of it is on the screen.
+    on: bool,
+    shown: bool,
+}
+
+impl Mark {
+    fn said(&self) -> String {
+        format!(
+            "{} {} on the floor {}{}",
+            colour(self.live),
+            self.shape,
+            self.place,
+            stood(self.on)
+        )
+    }
+}
+
 impl Session {
     /// `--sight screen`: a fight told and fought as from the screen.
     pub fn set_screen(&mut self, on: bool) {
@@ -514,7 +543,8 @@ impl Session {
 
     /// **Note what this frame's presses answer**, before the world has them. A
     /// dodge or a jump answers the last blow coming that no button has answered;
-    /// an attack the last opening; a direction key the last lane no step has.
+    /// an attack the last opening; a direction key the last mark on the floor no
+    /// step has.
     /// Early: begun sooner than [`REACTION`] after that first showed. Chained:
     /// begun in the command line it first showed in, so it was never read.
     pub(crate) fn screen_press(&mut self, bits: u16) {
@@ -545,13 +575,13 @@ impl Session {
         if begun & EVADES == 0
             && let Some(bit) = WAYS.into_iter().find(|b| begun & b != 0)
             && let Some(t) = s.threats.iter_mut().rev().find(|t| t.coming)
-            && let Some(lane) = t.lane
+            && let Some(floor) = t.floor
             && !t.stepped
         {
             t.stepped = true;
-            if hunt::hand::too_soon(now, &[lane]).is_some() || t.line == s.line {
+            if hunt::hand::too_soon(now, &[floor]).is_some() || t.line == s.line {
                 s.presses += 1;
-                answered.push((bit, lane, "mark", t.line));
+                answered.push((bit, floor, "mark", t.line));
             }
         }
         for (bit, at, of, line) in answered {
@@ -679,7 +709,7 @@ impl Session {
         out
     }
 
-    /// The first quarry's pose and the lane on the floor, where they are new.
+    /// The first quarry's pose and its blow's mark on the floor, where they are new.
     fn screen_poses(&self, s: &mut Screen, before: &World) -> Vec<Ev> {
         let mut out = Vec::new();
         let w = &self.w;
@@ -699,8 +729,9 @@ impl Session {
         };
         for (i, l) in w.bred.live.iter().enumerate() {
             let kind = l.kind as usize;
+            let first = kind == sim::breed::homes::FIRST_HUNT;
             if !pose::posed(kind) || !l.alive() {
-                (s.told[i], s.seen[i], s.lane[i]) = (Pose::Level, None, None);
+                (s.told[i], s.seen[i], s.floor[i]) = (Pose::Level, None, None);
                 s.warned[i] = false;
                 continue;
             }
@@ -723,28 +754,30 @@ impl Session {
                 Fx::ZERO,
             ));
             // The floor first: it lies there from the move's first frame.
-            let lane = self.lane(l);
-            let told = s.lane[i];
-            match lane {
-                None if kind == sim::breed::homes::FIRST_HUNT => s.lane[i] = None,
-                Some((live, on, shown)) if shown && told != Some(live) => {
-                    s.lane[i] = Some(live);
-                    s.sign(i, w.frame, "mark");
-                    let text = if live && told.is_some() {
-                        "the lane on the floor turns red".to_string()
+            match self.mark(l) {
+                None if first => s.floor[i] = None,
+                Some(mark) if mark.shown && s.floor[i] != Some(mark.live) => {
+                    let text = if mark.live && s.floor[i].is_some() {
+                        format!(
+                            "the {} on the floor turns red{}",
+                            mark.shape,
+                            stood(mark.on)
+                        )
                     } else {
-                        format!("{} lane on the floor ahead of it", colour(live))
+                        mark.said()
                     };
-                    say(s, Some("mark"), format!("{text}{}", stood(on)));
+                    s.floor[i] = Some(mark.live);
+                    s.sign(i, w.frame, "mark");
+                    say(s, Some("mark"), text);
                 }
                 _ => {}
             }
             // A crossing kind's own mark, in the words the other creatures' have.
-            if kind != sim::breed::homes::FIRST_HUNT {
+            if !first {
                 match self.stone_floor(l) {
-                    None => s.lane[i] = None,
-                    Some(text) if s.lane[i].is_none() && self.visible(middle) => {
-                        s.lane[i] = Some(false);
+                    None => s.floor[i] = None,
+                    Some(text) if s.floor[i].is_none() && self.visible(middle) => {
+                        s.floor[i] = Some(false);
                         s.sign(i, w.frame, "mark");
                         say(s, Some("mark"), text);
                     }
@@ -752,17 +785,20 @@ impl Session {
                 }
             }
             s.going[i] = pose::going(was, l, w.players[0].pos);
-            s.gone[i] &= l.act != 3;
+            if l.act == 3 {
+                s.gone[i] = first && !pose::draws_breath(l);
+            }
             let pose = pose::now(l, s.seen[i].as_ref());
             // Walking off after a move is a thing to see, once.
             if pose == Pose::Level
                 && s.told[i] == Pose::Level
                 && !s.gone[i]
                 && s.going[i] == Some("away from you")
+                && (!first || pose::steps_back(l, w.players[0].pos, w.map_origin()))
                 && self.visible(middle)
             {
                 s.gone[i] = true;
-                let text = if kind == sim::breed::homes::FIRST_HUNT {
+                let text = if first {
                     "it walks away from you, head up"
                 } else {
                     "it walks away from you"
@@ -773,13 +809,16 @@ impl Session {
                 continue;
             }
             let from = std::mem::replace(&mut s.told[i], pose);
-            match pose.answered(kind) {
+            let mut new = pose.answered(kind);
+            match new {
                 Some("sagging") => s.threat(w.frame, "sagging", false),
-                Some(of) => s.sign(i, w.frame, of),
-                None => {}
+                // The body gathering over a mark already told is the same warning:
+                // the time to take it in runs from the mark.
+                Some(of) if !s.sign(i, w.frame, of) && of == "drawn" => new = None,
+                _ => {}
             }
             if let Some(text) = pose.said(kind, from) {
-                say(s, pose.answered(kind), text.to_string());
+                say(s, new, text.to_string());
             }
         }
         out
@@ -795,25 +834,77 @@ impl Session {
         Some(plain(&format!(" -- {floor}")))
     }
 
-    /// The lane of the first quarry's run: red yet, whether you stand in it,
-    /// and whether any of it is on the screen.
-    fn lane(&self, l: &sim::breed::world::Live) -> Option<(bool, bool, bool)> {
+    /// The mark of the first quarry's blow: the lane of its run, the fan its tail
+    /// sweeps, or the disc another heavy move lands in.
+    fn mark(&self, l: &sim::breed::world::Live) -> Option<Mark> {
         let w = &self.w;
         pose::move_of(l)?;
         let ground = w.terrain();
-        let cue = sim::breed::world::stone_cue(l, w.frame as i32, w.map_origin(), &ground)?;
-        let line = cue.line?;
+        let (now, origin) = (w.frame as i32, w.map_origin());
+        let cue = sim::breed::world::stone_cue(l, now, origin, &ground)?;
         let me = w.players[0].pos;
-        let to = me.sub(line.from);
-        let ahead = m(to.x) * m(line.dir.x) + m(to.z) * m(line.dir.z);
-        let aside = (m(to.x) * m(line.dir.z) - m(to.z) * m(line.dir.x)).abs();
-        let on = ahead >= 0.0 && ahead <= m(line.length) && aside <= m(line.half);
-        let shown = (0..=4).any(|k| {
-            let p = pose::along(&line, Fx::ratio(k, 4));
+        let seen = |p: V3| {
             let y = ground.floor_below(p.add(V3::Y)).add(Fx::ratio(1, 8));
             self.visible(V3::new(p.x, y, p.z))
-        });
-        Some((cue.live, on, shown))
+        };
+        let round = |at: V3, turns: Fx, r: Fx| at.add(V3::from_turns(turns).scale(r));
+        if let Some(line) = cue.line {
+            let to = me.sub(line.from);
+            let ahead = m(to.x) * m(line.dir.x) + m(to.z) * m(line.dir.z);
+            let aside = (m(to.x) * m(line.dir.z) - m(to.z) * m(line.dir.x)).abs();
+            return Some(Mark {
+                shape: "lane",
+                place: "ahead of it",
+                live: cue.live,
+                on: ahead >= 0.0 && ahead <= m(line.length) && aside <= m(line.half),
+                shown: (0..=4).any(|k| seen(pose::along(&line, Fx::ratio(k, 4)))),
+            });
+        }
+        // Off the way it faces, in its own frame: ahead, and to one side.
+        let own = |v: V3| {
+            let f = V3::from_turns(l.facing());
+            let (x, z, fx, fz) = (m(v.x), m(v.z), m(f.x), m(f.z));
+            (x * fx + z * fz, (z * fx - x * fz).abs())
+        };
+        if let Some((pivot, reach, start, span, inner)) =
+            sim::breed::world::blow_wedge(l, now, origin, &ground)
+        {
+            let to = me.sub(pivot);
+            let gap = flat_gap(me, pivot);
+            let turned = m(to.z).atan2(m(to.x)) / std::f32::consts::TAU - m(start);
+            let mid = V3::from_turns(start.add(Fx::from_raw(span.raw() / 2)));
+            return Some(Mark {
+                shape: "fan",
+                place: if own(mid).0 < 0.0 {
+                    "behind it"
+                } else {
+                    "ahead of it"
+                },
+                live: cue.live,
+                on: gap <= m(inner) || gap <= m(reach) && turned.rem_euclid(1.0) <= m(span),
+                shown: seen(pivot)
+                    || (0..=8).any(|k| {
+                        let turns = start.add(span.mul(Fx::ratio(k, 8)));
+                        [Fx::ratio(3, 5), Fx::ONE]
+                            .iter()
+                            .any(|r| seen(round(pivot, turns, reach.mul(*r))))
+                    }),
+            });
+        }
+        let (at, r) = cue.field?;
+        let (ahead, aside) = own(at.sub(l.pos()));
+        Some(Mark {
+            shape: "disc",
+            place: match m(r) / 2.0 {
+                half if ahead > half => "ahead of it",
+                half if aside > half => "beside it",
+                _ if ahead < 0.0 => "under its hind legs",
+                _ => "under it",
+            },
+            live: cue.live,
+            on: flat_gap(me, at) <= m(r),
+            shown: seen(at) || (0..8).any(|k| seen(round(at, Fx::ratio(k, 8), r))),
+        })
     }
 
     /// The other bodies newly seen winding up: each a thing to react to.
@@ -989,12 +1080,8 @@ impl Session {
             if marks > 0 {
                 out.push_str(&format!(", {marks} marks"));
             }
-            if let Some((live, on, true)) = self.lane(l) {
-                out.push_str(&format!(
-                    "\nfloor: {} lane on the floor ahead of it{}",
-                    colour(live),
-                    stood(on)
-                ));
+            if let Some(mark) = self.mark(l).filter(|m| m.shown) {
+                out.push_str(&format!("\nfloor: {}", mark.said()));
             } else if kind != sim::breed::homes::FIRST_HUNT
                 && let Some(floor) = self.stone_floor(l)
             {

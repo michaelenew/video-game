@@ -1,7 +1,7 @@
 # A tester who gets the screen and the speakers, and fights by hand (`play --sight screen`)
 
 Scope: the `play` text game's replies about a fight, one animal first: the first hunt's quarry (bred kind 65, `start harrowgate <class>`).
-Built 2027-01-02 from [the sizing](evidence-screen-only.md); **no blind walk has used it yet**. Rig words, never a HUD template.
+Built 2027-01-02 from [the sizing](evidence-screen-only.md); [three walks](evidence-screen-walks.md) have used it, all before the offer ([below](#on-the-fights-leads-offer-merged-as-2db8a19-their-1aecd8e-2027-01-02)). Rig words, never a HUD template.
 Run: `play --sight screen`, or `PLAY_SIGHT=screen` in a slot. It sets the picture and scene words as `both` does. Code `crates/play/src/screen.rs` (words, hands, log),
 `src/pose.rs` (the quarry's poses); tests `crates/play/tests/screen_sight.rs`. Every other mode's replies are unchanged.
 
@@ -9,7 +9,7 @@ Run: `play --sight screen`, or `PLAY_SIGHT=screen` in a slot. It sets the pictur
 - A blow you deal: its number over the body struck, and a running total from the second hit (`view::hits`, `Hits::run`; the mode prints that same total).
 - A blow you take: **no number over your own body** (`view/src/hits.rs`, "Your own body has no number"). Your health is a bar fill (`game/src/vitals.rs` `health`, no text in it).
 - A creature's health: a bar fill and a pale slice (`view::bars`, `game/src/bars.rs`), thin and dim while it is unhurt and not after you, full size when it is. For a creature that can be knocked down a thin second line; the mode leaves that out.
-- The quarry's charge lane: **violet, filling brighter violet, red as it runs** (`game/src/spoor.rs` `Batch::lane`; `game/src/beast.rs` skips kind 65 in the ordinary amber markers). `crates/eye/src/marks.rs` drew it **amber**, so testers' pictures
+- The quarry's floor marks (the charge's lane; since the offer a disc or a fan for four more moves, [below](#on-the-fights-leads-offer-merged-as-2db8a19-their-1aecd8e-2027-01-02)): **violet, filling brighter violet, red as it runs** (`game/src/spoor.rs` `Batch::lane`; `game/src/beast.rs` skips kind 65 in the ordinary amber markers). `crates/eye/src/marks.rs` drew it **amber**, so testers' pictures
   and reports up to this date say amber. In this mode the eye draws the game's violet (in every mode now: the option is gone, `eye/src/marks.rs` cites `spoor.rs`) and the words say violet.
 
 ## In a fight
@@ -18,13 +18,13 @@ Then every bot is refused (`error screen_only: ...`): `do`, `fight`, `go`, `clim
 Refused at any time: `fight`, `do attack|auto|dodge|circle|retreat`, `get away`, `fork`, `knob`.
 
 ## The reaction limit (`hunt::REACTION`, 15 frames)
-**The reply waits, not the body.** It comes back no sooner than 15 frames after the last new thing to answer was first on the screen (a floor mark, another creature's windup, the quarry's pose *drawn*, *loosed* or *sagging*). Direction keys the last `raw` held stay down until then;
+**The reply waits, not the body.** It comes back no sooner than 15 frames after the last new thing to answer was first on the screen (a floor mark, another creature's windup, the quarry's pose *drawn* where no mark was told before it, *loosed* or *sagging*). Direction keys the last `raw` held stay down until then;
 buttons do not. A new phase inside the wait starts it again, as a person who has only just seen it could not answer it either: a tester who wants to swing into the opening without having read it has to plan the swing blind, on the same line, and that is logged.
 
 **Which press answers what** (`Session::screen_press`), each threat once by a button and once by the feet:
-- A *blow coming* is one threat a move, dated by its **first** sign on the screen (the lane, else the windup's pose, else the strike if that was first seen). A dodge or a jump answers the latest that no button has answered. The phases after it are not new threats.
+- A *blow coming* is one threat a move, dated by its **first** sign on the screen (the mark on the floor, else the windup's pose, else the strike if that was first seen). A dodge or a jump answers the latest that no button has answered. The phases after it are not new threats.
 - An *opening* (*sagging*) is what an attack answers. A swing during a windup is judged against nothing.
-- A direction key answers the latest lane not yet stepped out of (a key that goes down with a dodge is the dodge's). One already held when the lane showed is no answer.
+- A direction key answers the latest floor mark (lane, disc or fan) not yet stepped out of (a key that goes down with a dodge is the dodge's). One already held when the mark showed is no answer.
 
 Nothing is stopped. The side channel, so the run log, gets `REACTION early press frame= key= after= of= limit=` for an answer begun sooner than 15 frames after its threat showed, and `REACTION chained answer frame= key= after= of=` for one begun in the same command line its threat first showed in
 (`step 60 wake; raw a+dodge 6`): the tester had not read it. One press can leave both. `score` counts them and `rig/walk-report.py` prints *Early presses* and *Chained answers*.
@@ -44,8 +44,8 @@ Read off `sim::breed::world::boxes`, the joints the game hangs the grown skin on
 | Shake | it sinks low over all four feet, head and tail drawn to one side | it springs up and its head and tail whip round to the other side | the drawn skin may jiggle more than the joints do |
 | SpikeSpray | its tail lifts high over its back and quills stand up along it | quills fly out from it | said on the first frame `view::spoor` draws them (`Sign::Flight`, tested); the tail comes down over the same frames |
 
-After any of them: *its head sinks and its frill goes down* (`world::spent_cue`, half down) and *its head comes up and its frill stands up again* (the head back near its height, or the cue over sooner). Also *it flinches* (`Live::stun`: **the eye's picture shows nothing for it**; the game's skin recoils, `view::hits::recoil`),
-*it stands level on its four feet, head up* (a windup cut short), and, once after a move, *it walks away from you, head up* (**only the way it goes is measured**, the ground it covers against where you stand; "head up" is its ordinary walk's carriage, not measured; it never steps backwards in this build, `Act::Go` only goes forward).
+After any of them: *its head sinks and its frill goes down* (`world::spent_cue`, half down) and *its head comes up and its frill stands up again* (the head back near its height, at the end of the recovery). Also *it flinches* (`Live::stun`: **the eye's picture shows nothing for it**; the game's skin recoils, `view::hits::recoil`),
+*it stands level on its four feet, head up* (a windup cut short), and, once after a move but the Charge and the Shake, within 4 m, *it walks away from you, head up* (**only the way it goes is measured**, the ground it covers against where you stand; "head up" is its ordinary walk's carriage, not measured; it never steps backwards in this build, `Act::Go` only goes forward).
 **Could not be read headless:** the baked grown skin's own deformation, the hit recoil (`view::hits::recoil`) and the effects. The joints are the sim's; whether the *picture* reads is still open.
 
 ## The crossing kinds' poses (4, 7, 17, 22, 23)
@@ -105,8 +105,8 @@ Read headless off `world::boxes` at every frame of every move, turned three ways
 ## Independent review (2027-01-02) and limits to state in every report
 Reviewed by a second worker on `735b275`: accepted with fixes, no blockers. Verified: the scrub has no leaks across full quarry fights (champion, reaver; brackenmaw and galewing topples read "down on its side"), bots are refused in a fight, default modes unchanged (0 differing lines, 144 pictures identical), the reaction constant is `hunt::REACTION`.
 **Limits a report must carry:**
-1. **Evading on foot is logged only for the Charge lane.** `step 60 wake; raw s 30` logs nothing against Stomp, Bite or TailSweep, and `raw crouch 30` is never logged. Find such chains by searching the run log for `wake;`.
-2. **The reply hold still costs:** buttons stay blocked until 15 frames after the sag shows. Bite and BackKick: a first press at f50, recovery ends f64, so 14 of 34 frames are left; Stomp 34 of 54. Taps landed inside every opening tried for champion, reaver and dualmage, but on Bite and BackKick only 1 to 6 frames before recovery ends. **A missed punish on Bite or BackKick is not evidence that the opening reads badly.** Elementalist and bloodmage punish timing is unchecked.
+1. **Evading on foot is logged only where the floor is marked**: the Charge, Stomp, RearSlam, BackKick and TailSweep (the last four since the offer). `step 60 wake; raw s 30` logs nothing against a Bite or a SpikeSpray, and `raw crouch 30` is never logged. Find such chains by searching the run log for `wake;`.
+2. **The reply hold still costs:** buttons stay blocked until 15 frames after the sag shows. Bite and BackKick: a first press at f50, recovery ends f64, so 14 of 34 frames are left; Stomp 44 of 64. Taps landed inside every opening tried for champion, reaver and dualmage, but on Bite and BackKick only 1 to 6 frames before recovery ends. **A missed punish on Bite or BackKick is not evidence that the opening reads badly.** Elementalist and bloodmage punish timing is unchecked.
 3. Possible over-flagging when a combo is already running as a sag appears (not reproduced); with two creatures winding up the later one is taken as the answered one.
 4. Other creatures still say "winding up" and "striking"; `look at b65` still gives exact aim; a creature that has given up the chase can still count as a fight because its bar stays up; `t=` is still a frame number; obs distances stay in metres; clean sentences are easier to tell apart than silhouettes, so this tests the warning's idea, not the picture.
 5. How to run: `python3 rig/walks.py ready --screen <scenario> [class class class]` writes a marker file beside each slot pin (`<N>.screen` in the rig slot-start folder); `rig/play-mcp.py` then starts the game with `--sight screen` at the next `start`.
@@ -117,12 +117,25 @@ Reviewed by a second worker on `735b275`: accepted with fixes, no blockers. Veri
 - **Lane colour:** `text`, `picture` and `round` sights name no colour in words ("a line churns along the floor"); `scene`, `both` and `screen` say violet/red. The game also paints a bright leading edge (0.91, 0.48, 1.0) that the eye leaves out. Twelve non-lane scenes are byte-identical to before.
 - Crossing evidence is staged on turf, not in water; a natural crossing fight was not run.
 
-## Re-check against the Fights lead's offer (f559718 on `claude/first-hour-fights`, not yet on the line; 2027-01-02)
-Done on a scratch merge, about 20 hand-fought exchanges (Champion, Reaver), all eight moves provoked; the 33 `screen_sight` tests pass there. **The sentences for windup and strike are still right; the numbers and the floor marks in this page are stale for the offer:**
-- **Recovery (frames, windup/strike/recovery):** Charge 66/51/297; Stomp 42/6/162 (was 54); RearSlam 69/9/264; TailSweep 39/13/174; SpikeSpray 44/14/198; Bite, BackKick 23/7/34 and Shake 26/8/39 unchanged. After the 15-frame hold: 277, 142, 244, 154, 178 left on the long ones, and still 14 (Bite, BackKick) and 19 (Shake). The "Stomp 34 of 54" figure above is **now 142 of 162**.
-- **"The charge lane as its only floor mark" is out of date:** Stomp, RearSlam, TailSweep and BackKick now have floor discs. **The mode does not say them** (`Screen::lane` reads only the lane's line; `screen_poses` and `screen_doing` skip the stone floor for kind 65): every non-Charge windup printed no `floor:` line, and the tester is not told it stands in one. **A text-only tester on the offer loses the floor warning for four heavy moves.**
-- **The eye's picture drops a disc when it turns live** (`view::wild::stone_marks` drops a Stamp's field when live; these discs have no core); the game (`spoor.rs`) draws it red. Picture and game differ (seen on a Stomp: second live frame, no disc).
-- **What the sentences cannot support:** (1) whether the floor warnings work; (2) how long the opening lasts or that it is nearly over: "its head comes up and its frill stands up again" is told 3 frames before the recovery ends on every move, a 34-frame Bite opening and a 297-frame Charge opening read the same, and "head hanging, frill down" reads the same at frame 60 and frame 400; (3) what the strike looked like on the close moves: the sag comes 8-14 frames after the strike sentence, inside the reply hold, so strike and sag arrive in one reply and that reply is where the punish begins.
-- **"It walks away from you, head up"** is now a real step back but told unevenly: 4-5 frames after "head up" after TailSweep, 28-84 after Stomp and SpikeSpray (the animal turns first, so `obs` says "walking toward you" or "running away" meanwhile); it also fired after several Charges, where the design has none.
-- **Stale in evidence-screen-walks.md:** "379 hp" is 285 on the offer; "23, 2, 6, 12 or 1" were the guard's numbers; a champion did 18 to 28 a blow inside openings and 10 to 11 outside; one Charge opening took 242 of 285. The Elementalist's "1 to 7" is unmeasured on the offer.
-- **To do when the offer is on the line:** say the discs (and that you stand in one) as the lane is said; draw a live disc in the eye as the game does; correct the figures above. Not done: no builder has touched it; the offer is not on my branch.
+## On the Fights lead's offer (merged as 2db8a19, their `1aecd8e`; 2027-01-02)
+Checked in code and with the sim's own joints, all eight moves. **Built, not yet reviewed by a second worker; no blind walk has used it as it is here.** An earlier re-check ran on `f559718`, whose recoveries were 2.5 times these: its figures are gone from this page.
+
+| Move | Windup/strike/recovery | Left after 15 frames | Left when the reply comes back (the sag is said 5 frames in, then 15) |
+| --- | --- | ---: | ---: |
+| Charge | 66/51/118 | 103 | 98 |
+| RearSlam | 69/9/105 | 90 | 85 |
+| SpikeSpray | 44/14/79 | 64 | 59 |
+| TailSweep | 39/13/69 | 54 | 49 |
+| Stomp | 42/6/64 | 49 | 44 |
+| Bite, BackKick | 23/7/34 | 19 | 14 |
+| Shake (no damage) | 26/8/39 | 24 | 19 |
+
+- **The floor.** The Charge's lane, and now a disc for the Stomp and RearSlam (*ahead of it*) and the BackKick (*under its hind legs*) and a fan for the TailSweep (*behind it*; 280 degrees wide round the root of its tail, a small disc there included). Said as the lane is: *a violet disc on the floor ahead of it, you are standing in it*, then *the disc on the floor turns red*; the `floor:` line has it while it lies there. "Standing in it" is the drawn area, which is the ground the blow can reach (`world::blow_area`, `blow_wedge`). Where it lies is worked out from the cue, so a stomp turned far aside says *beside it*. The Bite, Shake and SpikeSpray mark nothing.
+- **The clock starts at the mark.** It is there on the windup's first frame, 5 to 12 frames before the pose. The threat is dated from it, and the pose drawn over a mark already told no longer starts the reply's wait again (the lane and the crossing kinds' marks too): the reply is back 15 frames after the mark.
+- **Leaving a disc or the fan** by a direction key or a dodge is logged as leaving the lane is, and with the same looseness: any direction key that goes down after the mark counts, in it or not.
+- **The eye's picture** draws the disc and the fan violet and then red in every mode, as `game/src/spoor.rs` does (before, a disc vanished as it turned live and the fan was a disc). The game's violet also grows more solid as it gathers; the eye's does not.
+- **Poses: no sentence changed.** Charge: the head goes 1.0 m down (and now 0.27 m forward), the forefoot lifts 0.27 m and is dragged 1.1 m back, so *it drops its head low and a forefoot rakes the ground* is still what the joints do. The crouch (0.19 m at the haunches) and the chest (2.0 m wide for 1.7) are left out: the Fights lead could not see them head-on ([tuning log](../creatures/first-hunt-tuning.md)). TailSweep: the tail tip goes 2.2 m to one side and 0.7 m up by frame 18 (it sinks again by the strike): *its tail curls up and out to one side* holds.
+- **The opening:** *its head sinks and its frill goes down* holds through the whole recovery; *its head comes up and its frill stands up again* is told 3 frames before its end, on every move. Nothing says how long is left, or that it is nearly over: a 34-frame opening and a 118-frame one read the same.
+- **The step back:** *it walks away from you, head up* is told only while the animal rests from a move, within `FirstBreathOut` (4 m) of you, and never after a Charge or a Shake. It comes when the gap really opens: 1 frame after the recovery for most TailSweeps, 1 to 65 after a Stomp, because it turns first. After a Charge it can still walk off for its own reasons: then only `obs` says *walking away from you*.
+- **No glance, spark or turned blow.** A blow outside a recovery takes 85%, one inside 150%; only the number over it and the bar tell.
+- **Still not read:** whether the discs, the crouch or the chest show on the baked skin from the fighter's camera; the grass over a disc; the hit recoil.
