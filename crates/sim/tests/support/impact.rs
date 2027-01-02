@@ -182,3 +182,31 @@ fn losing_footing_releases_the_floor_pose_and_the_action_lock() {
         assert_eq!(p.hurt_height(), t::body_height());
     }
 }
+
+#[test]
+fn a_fighter_just_off_a_fall_cannot_be_floored_until_back_on_their_feet() {
+    let mut p = Player::new(Class::Champion);
+    let hit = blow(Fx::from_int(48));
+    assert!(
+        Fall::from_hit(&p, &hit, Fx::ONE).is_some(),
+        "the control falls"
+    );
+    p.impact = Fall::wary();
+    assert!(
+        Fall::from_hit(&p, &hit, Fx::ONE).is_none(),
+        "wary: a wound only"
+    );
+    // Free in the air does not end it; a grounded, free frame does.
+    p.grounded = false;
+    p.action = Action::Free;
+    p.settle_wariness();
+    assert!(p.impact.wary);
+    p.grounded = true;
+    p.action = Action::HitStun { left: 3 };
+    p.settle_wariness();
+    assert!(p.impact.wary, "stunned on the floor is not actionable");
+    p.action = Action::Free;
+    p.settle_wariness();
+    assert!(!p.impact.wary);
+    assert!(Fall::from_hit(&p, &hit, Fx::ONE).is_some());
+}

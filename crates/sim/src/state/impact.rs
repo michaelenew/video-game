@@ -32,6 +32,11 @@ pub struct Fall {
     phase: Phase,
     strength: u8,
     shift_held: bool,
+    /// Just off a fall and not yet back on their feet: a blow wounds and
+    /// flinches but cannot floor them again. Cleared by the first grounded,
+    /// actionable frame (`Player::settle_wariness`), so a chain of heavy
+    /// blows cannot deny every answer to the one before.
+    pub(super) wary: bool,
 }
 
 use crate::oven::{self, Scalar};
@@ -51,12 +56,23 @@ pub(super) fn compress(v: Fx, knee: Fx) -> Fx {
 }
 
 impl Fall {
+    /// Off a fall, not yet back on their feet.
+    pub(super) fn wary() -> Self {
+        Self {
+            wary: true,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn active(self) -> bool {
         self.phase != Phase::None
     }
 
     pub(super) fn bits(self) -> u32 {
-        self.phase as u32 | (u32::from(self.strength) << 8) | (u32::from(self.shift_held) << 16)
+        self.phase as u32
+            | (u32::from(self.strength) << 8)
+            | (u32::from(self.shift_held) << 16)
+            | (u32::from(self.wary) << 17)
     }
 
     pub(super) fn from_hit(p: &Player, hit: &Hit, armour: Fx) -> Option<Self> {
@@ -71,6 +87,7 @@ impl Fall {
             || p.aboard()
             || p.swimming()
             || matches!(p.action, Action::Stagger { .. })
+            || p.impact.wary
         {
             return None;
         }
@@ -96,6 +113,7 @@ impl Fall {
             phase: Phase::Air,
             strength: (octave * 8 + eighths) as u8,
             shift_held: true,
+            wary: false,
         })
     }
 
@@ -198,6 +216,13 @@ impl Player {
         }
     }
 
+    /// The first frame on their feet and free ends the wariness.
+    pub(super) fn settle_wariness(&mut self) {
+        if self.impact.wary && self.grounded && matches!(self.action, Action::Free) {
+            self.impact = Fall::default();
+        }
+    }
+
     pub(super) fn land_impact(&mut self) {
         self.impact.phase = Phase::Floor;
         let frames = Fall::prone_window().saturating_add(self.impact.air_lock() / 2);
@@ -208,7 +233,7 @@ impl Player {
     }
 
     pub(super) fn finish_impact(&mut self) {
-        self.impact = Fall::default();
+        self.impact = Fall::wary();
         self.taken = 0;
         self.action = Action::Free;
         self.space_ago = u8::MAX;

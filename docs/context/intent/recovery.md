@@ -62,3 +62,7 @@ on flat ground can leave different opportunities.
 
 The [Ridgeback comparison](../../design/feel-log.md#heavy-hits-and-the-first-fall)
 records the first changed frame in each pinned hunt.
+
+## State on `claude/combat-recovery` (2027-01-02)
+
+Repeat launch: a fighter off a fall is *wary* until grounded and free; a blow then wounds but cannot floor them again. Measured by `crates/sim/tests/recovery_decisions.rs`; numbers in the [feel log](../../design/feel-log.md). Open: film, hunter numbers, ledge/wall/water.

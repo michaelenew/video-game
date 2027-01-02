@@ -7056,7 +7056,15 @@ pub(crate) fn apply_hit(defender: &mut Player, hit: Hit) {
         let shove = hit.knockback.mul(carry).mul(armour);
         let lift = hit.launch.mul(lift_carry).mul(armour);
         let fall = impact::Fall::from_hit(defender, &hit, armour);
-        let (shove, lift) = fall.map_or((shove, lift), |f| f.launch(shove, lift));
+        let (shove, lift) = match fall {
+            Some(f) => f.launch(shove, lift),
+            // Not floored again, so the same bounds hold the throw.
+            None if defender.impact.wary => (
+                impact::compress(shove, t::dodge_speed()),
+                impact::compress(lift, t::jump_speed()),
+            ),
+            None => (shove, lift),
+        };
         defender.vel.x = hit.dir.x.mul(shove);
         defender.vel.z = hit.dir.z.mul(shove);
         if hit.grabs > 0 {
@@ -8860,9 +8868,12 @@ fn step_player(
     lashed: bool,
 ) {
     let field = scene.stones;
+    p.settle_wariness();
     if p.impact.active() {
         if p.impact_recovery() == ImpactRecovery::None {
-            p.impact = impact::Fall::default();
+            // The stun ran out (or a stagger took its place) before a
+            // recovery step ended it: same as finishing the fall.
+            p.impact = impact::Fall::wary();
         } else if water::afloat(p, scene.arena) || p.aboard() {
             p.finish_impact();
         }

@@ -12192,3 +12192,13 @@ Elementalist 279. Updated all six expected hashes for the changed reactions.
 after the first blow and misses a lateral recovery roll. Check whether a
 player can read that opportunity at speed and whether the attacker has
 time to choose a different pursuit.
+
+### 2027-01-02 — A fighter just off a fall cannot be floored again until back on their feet
+
+**Changed** `Fall::wary`: when a fall ends (recovery, or the stun simply running out in the air) the fighter is wary until the first frame they are grounded and free. A blow in that time wounds and flinches, launch bounded as for a fall, but cannot floor them again. The plainest rule for the repeat launch; nothing hidden: the fighter is visibly free and moving.
+
+**Why** `crates/sim/tests/recovery_decisions.rs` (Champion hammer on each mover, health full and half, defender answers wait, jump, roll, air-jump, follow-up thrown at every second frame): contact at frame 25, first blow freeze 14. Air recovery opens at +23 to +30. At half health (and full health for Reaver, Dual mage, Elementalist) the fall outlasts its stun and there is no prone: the defender is free in the air about +54 to +59 and lands about +76, and the second hammer lands at +70. Before the rule that hammer floored a free, airborne fighter again (wait: first knockdown at s=48 for the half-health Champion). After it the same blow wounds, and the first knockdown on a waiter comes once they have stood on their feet for a few frames. At full health the Champion and Blood mage reach prone: wait, jump and three of four rolls avoid a knockdown from the earliest hammer; only roll-toward walks into it.
+
+**Limits, stated** For the other classes and for half health, the only answer that avoids a second knockdown from the earliest hammer is the air recovery (press jump in the 40-frame window from +23 to about +70); landing later is what makes the blow miss. That is one answer, not a menu. Judge in the film whether it reads.
+
+**Verdict** Open until the film. No versus pin moved (`ridgeback_pin` holds); the wary bit enters the hash only while set.
