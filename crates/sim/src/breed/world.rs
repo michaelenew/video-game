@@ -363,10 +363,73 @@ impl Live {
     pub fn stopped(&self) -> i32 {
         self.dist
     }
+
+    /// **Whether it has been thrown** ([`THROWN`]), and what it is doing.
+    pub fn tumble(&self) -> Option<Tumble> {
+        if self.act != THROWN || !self.alive() {
+            return None;
+        }
+        let left = self.act_a.max(0) as u16;
+        Some(match self.index & 3 {
+            TOSS_AIR => Tumble::Air(left),
+            TOSS_FLOOR => Tumble::Floor(left),
+            _ => Tumble::Rise(left),
+        })
+    }
+
+    /// How hard it was thrown, as a fighter's fall is graded.
+    pub fn tumble_strength(&self) -> u8 {
+        self.index >> 2
+    }
 }
 
 /// Where the death clock stops, frames: long after the longest fall.
 pub const LAIN: u16 = 600;
+
+/// **Thrown** (`Live::act`): a small animal a heavy blow has thrown and floored
+/// ([`Pool::throw`]), with the fighter's fall's phases (`state::impact`). No
+/// new byte: it lives in fields a thrown body has no other use for.
+///
+/// | field | while `act == THROWN` |
+/// | --- | --- |
+/// | `index` | bits 0-1 the phase (1 Air, 2 Floor, 3 Rise), bits 2-7 the strength (0-63, as `Fall`'s) |
+/// | `act_a` | Air: frames aloft. Floor, Rise: frames left in the phase |
+/// | `act_b` | the bearing it was thrown along, raw turns |
+/// | `roll` | its flat velocity, east and south, in 1/512 m/s |
+/// | `wall` | its vertical velocity, in 1/512 m/s (a floor animal has no other use of it) |
+///
+/// Nothing steps its brain or its body while it is thrown ([`tumble`]), and a
+/// record's `load` reads it as a body standing where it is. It is never put
+/// back to rest ([`Pool::may_rest`]), and a flinch cannot touch it.
+pub const THROWN: u8 = 4;
+
+/// A thrown animal's phase, as [`Live::tumble`] tells it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tumble {
+    /// In the air, for this many frames so far.
+    Air(u16),
+    /// Lying, this many frames left.
+    Floor(u16),
+    /// Getting up, this many frames left.
+    Rise(u16),
+}
+
+/// The most frames a thrown animal is in the air before it is put on the
+/// floor wherever it is: a fall off the edge of the world ends.
+const AIR_MOST: i16 = 5 * crate::TICK_HZ as i16;
+
+const TOSS_AIR: u8 = 1;
+const TOSS_FLOOR: u8 = 2;
+const TOSS_RISE: u8 = 3;
+
+/// A velocity (m/s) in sixteen bits: 1/512 m/s, at most 64 m/s.
+fn pack_speed(v: Fx) -> i16 {
+    (v.raw() >> 7).clamp(i16::MIN as i32, i16::MAX as i32) as i16
+}
+
+fn unpack_speed(v: i16) -> Fx {
+    Fx::from_raw((v as i32) << 7)
+}
 
 /// How many carcasses outlast their records: what the pool's bytes leave.
 pub const CARCASSES: usize = 2;
@@ -853,6 +916,10 @@ impl Pool {
         let wide = girth_of(l);
         if !l.alive() {
             return !seen(l.pos(), wide);
+        }
+        // Not while it is in the air or on its back.
+        if l.act == THROWN {
+            return false;
         }
         let r = born(
             l.kind as usize,
@@ -1901,11 +1968,17 @@ fn load(k: &mut Kind, l: &Live, now: i32, origin: V3) {
         _ => Surface::Floor,
     };
     a.in_water = l.surface & 0x80 != 0;
-    a.roll = V3::new(
-        Fx::from_raw(l.roll[0] as i32),
-        Fx::ZERO,
-        Fx::from_raw(l.roll[1] as i32),
-    );
+    // A thrown body's `roll` is its velocity, not a ball's (`THROWN`), and it
+    // stands where it is.
+    a.roll = if l.act == THROWN {
+        V3::ZERO
+    } else {
+        V3::new(
+            Fx::from_raw(l.roll[0] as i32),
+            Fx::ZERO,
+            Fx::from_raw(l.roll[1] as i32),
+        )
+    };
     a.age = l.age;
     a.feeding = if l.alive() && l.act == 0 { l.act_a } else { 0 };
     a.velocity = V3::ZERO;
@@ -2240,6 +2313,11 @@ impl Pool {
                 Some(lid) => lid,
                 None => place,
             };
+            // Thrown: no brain and no moves, the floor and the air alone.
+            if l.act == THROWN {
+                tumble(l, place);
+                continue;
+            }
             let around = Surroundings { place, mates: &[] };
             // What this one has to sense: what goes to the dead, also the
             // nearest of the carcasses that have no record.
@@ -2705,6 +2783,65 @@ impl Pool {
         homeward
     }
 
+    /// **A small animal thrown by a heavy blow**: the fighter's fall
+    /// (`state::impact`) for a body shorter than a fighter. `from` is where the
+    /// blow came from, `shove` and `lift` its knockback and launch (m/s) and
+    /// `hitstun` its frames. The weight is the animal's height over a fighter's
+    /// (at least `BredThrownWeightMin`), the threshold the fighter's own; a tall
+    /// animal, the quarry, a swarm, a herd, the first hunt's, one asleep, dead,
+    /// under the floor, on a wall or in the water, or already thrown, is not.
+    /// The fall costs time, not health. Whether it was thrown.
+    pub fn throw(&mut self, slot: usize, from: V3, shove: Fx, lift: Fx, hitstun: u16) -> bool {
+        let l = &mut self.live[slot];
+        let kind = l.kind as usize;
+        if !l.alive()
+            || l.act == THROWN
+            || l.act == 2
+            || l.surface & 0x83 != 0
+            || shove < Fx::ZERO
+            || lift < Fx::ZERO
+            || quarry::is(l)
+            || homes::is_first_hunt_kind(kind)
+            || swarm_of(l).is_some()
+            || is_herd(l)
+        {
+            return false;
+        }
+        let height = size_of(kind).1;
+        if height >= tuning::body_height() {
+            return false;
+        }
+        let weight = height
+            .div(tuning::body_height().max(Fx::ONE))
+            .max(tuning::bred_thrown_weight_min());
+        let Some(strength) =
+            crate::state::impact::thrown_strength(shove.max(lift), hitstun, weight)
+        else {
+            return false;
+        };
+        let strength = strength.min(63);
+        let (push, rise) = crate::state::impact::thrown_launch(strength, shove, lift);
+        let away = l.pos().sub(from);
+        let flat = V3::new(away.x, Fx::ZERO, away.z);
+        let dir = if flat.flat_len() > Fx::ZERO {
+            crate::math::wide_normalized(flat)
+        } else {
+            V3::ZERO
+        };
+        l.act = THROWN;
+        l.index = strength << 2 | TOSS_AIR;
+        l.act_a = 0;
+        l.act_b = crate::math::atan2_turns(dir.z, dir.x)
+            .raw()
+            .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+        l.roll = [pack_speed(dir.x.mul(push)), pack_speed(dir.z.mul(push))];
+        l.wall = pack_speed(rise) as u16;
+        // Whatever it was doing is lost with its feet.
+        l.stun = 0;
+        l.struck = 0;
+        true
+    }
+
     /// Hurt a creature; the one that dies stays dead. What was taken.
     pub fn hurt(&mut self, slot: usize, damage: i32) -> i32 {
         let at = self.live[slot].pos();
@@ -2813,7 +2950,7 @@ impl Pool {
     /// takes a move away, it never shortens one (M1).
     fn flinch(&mut self, slot: usize, dealt: i32) {
         let l = &mut self.live[slot];
-        if l.stun > 0 || l.grace > 0 || dealt <= 0 || l.brain.steady() {
+        if l.act == THROWN || l.stun > 0 || l.grace > 0 || dealt <= 0 || l.brain.steady() {
             return;
         }
         let full = health_of(l.kind as usize).max(1);
@@ -2934,6 +3071,79 @@ fn born(
         l.brain = k.fresh;
         l
     })
+}
+
+/// **One frame of a thrown animal** ([`THROWN`]): carried by its velocity under
+/// gravity over the floor the place has under it, stopped sideways by anything
+/// solid; down, it lies for the fighter's prone window, and stands in the
+/// fighter's time. Back on its feet it is a creature again, and cannot be
+/// flinched for the flinch's own grace.
+fn tumble(l: &mut Live, place: &dyn Place) {
+    l.age = l.age.wrapping_add(1);
+    l.stun = 0;
+    let strength = l.index >> 2;
+    match l.index & 3 {
+        TOSS_AIR => {
+            let mut at = l.pos();
+            let fall = tuning::fall_cap().abs();
+            let pull = tuning::gravity().abs().mul(crate::DT);
+            let vy = unpack_speed(l.wall as i16).sub(pull).max(fall.neg());
+            l.wall = pack_speed(vy) as u16;
+            let step = V3::new(
+                unpack_speed(l.roll[0]).mul(crate::DT),
+                Fx::ZERO,
+                unpack_speed(l.roll[1]).mul(crate::DT),
+            );
+            let far = step.flat_len();
+            let mut step = step;
+            if far > Fx::ZERO {
+                let dir = V3::new(step.x.div(far), Fx::ZERO, step.z.div(far));
+                let mid = size_of(l.kind as usize).1.mul(fx(1, 2));
+                let from = V3::new(at.x, at.y.add(mid), at.z);
+                let room = place.room(from, dir, far).max(Fx::ZERO);
+                if room < far {
+                    // Against something: it drops where it struck.
+                    step = dir.scale(room);
+                    l.roll = [0, 0];
+                }
+            }
+            at.x = at.x.add(step.x);
+            at.z = at.z.add(step.z);
+            at.y = at.y.add(unpack_speed(l.wall as i16).mul(crate::DT));
+            l.act_a += 1;
+            let floor = place.floor(at);
+            let falling = unpack_speed(l.wall as i16) <= Fx::ZERO;
+            if at.y <= floor && falling || l.act_a >= AIR_MOST {
+                at.y = floor;
+                let (lying, _) = crate::state::impact::thrown_lying(strength);
+                l.index = strength << 2 | TOSS_FLOOR;
+                l.act_a = lying.min(i16::MAX as u16) as i16;
+                l.roll = [0, 0];
+                l.wall = 0;
+            } else if at.y < floor {
+                // Carried into a rise of the ground: up it.
+                at.y = floor;
+            }
+            (l.x, l.y, l.z) = (at.x.raw(), at.y.raw(), at.z.raw());
+        }
+        TOSS_FLOOR => {
+            l.act_a -= 1;
+            if l.act_a <= 0 {
+                let (_, rise) = crate::state::impact::thrown_lying(strength);
+                l.index = strength << 2 | TOSS_RISE;
+                l.act_a = rise.min(i16::MAX as u16) as i16;
+            }
+        }
+        _ => {
+            l.act_a -= 1;
+            if l.act_a <= 0 {
+                (l.act, l.index, l.act_a, l.act_b) = (0, 0, 0, 0);
+                l.roll = [0, 0];
+                l.wall = 0;
+                l.grace = tuning::bred_flinch_grace().clamp(0, u8::MAX as i32) as u8;
+            }
+        }
+    }
 }
 
 /// Metres between two points, as the crow flies: the Lip over a creature is

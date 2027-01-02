@@ -1387,6 +1387,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("BredFleshHang", 28180), // bred_creatures.the_share_of_a_trunk's_added_depth_that_hangs_under_it = 0.43
     ("MorphClimbStep", 16384), // morph.walks_up_a_step_under_(x_shoulder) = 0.25
     ("SalvageHandRest", 60), // salvage.bare_hands,_frames_from_one_swing_sent_to_the_next = 60
+    ("BredThrownWeightMin", 16384), // hit_recovery.a_thrown_animal_weighs_at_least_this_share_of_a_fighter = 0.25
     ("LiftOver", 393216), // light_catches.a_jumper_this_high_over_a_slab_is_riding_it_still_(m) = 6
     ("DodgeFrames", 26), // defence.dodge_length = 26
     ("PoolLeast", 22938), // blood_mage.pool,_smallest_share_of_a_body_(x) = 0.35

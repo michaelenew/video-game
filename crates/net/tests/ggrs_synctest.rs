@@ -250,6 +250,37 @@ fn ggrs_synctest_finds_no_desync_with_the_underfalls_dozen_awake() {
     );
 }
 
+/// **A small animal thrown, under rollback** (`Pool::throw`, `tests/thrown_animals.rs`):
+/// the record's act 4, its phase, strength and velocity are in the snapshot,
+/// so SyncTest's forced rollbacks across the whole of a fall -- air, lying and
+/// rise -- must agree each time, while two fighters swing at random.
+#[test]
+fn ggrs_synctest_finds_no_desync_across_a_thrown_animals_fall() {
+    use sim::breed::world::{THROWN, Tumble};
+    let mut w = World::bred_hunt([Class::Champion, Class::DualMage], 22, 6);
+    for _ in 0..90 {
+        w.advance([Input::default(); 2]);
+    }
+    let slot = w.bred.slot_of(22).expect("the small one woke");
+    // (A session begins at frame 0: so does this world, awake and mid-fight.)
+    w.frame = 0;
+    let m = sim::moves::get(Class::Champion, sim::moves::champion::HAMMER_GROUND);
+    let from = w.players[0].pos;
+    assert!(w.bred.throw(slot, from, m.knockback, m.launch, m.hitstun));
+    assert_eq!(w.bred.live[slot].act, THROWN);
+    assert!(matches!(w.bred.live[slot].tumble(), Some(Tumble::Air(_))));
+    let fighting = |frame: u32, roll: &mut dyn FnMut() -> u64| {
+        let random = roll() as u16 & (Input::LEFT | Input::MIDDLE | Input::SPACE | Input::SHIFT);
+        Input::looking_at(
+            if frame % 60 < 30 { Input::W } else { Input::S } | random,
+            (roll() % 400) as u16,
+            -300,
+        )
+    };
+    let w = synctest_with(w, "a thrown animal", 300, fighting);
+    assert!(w.bred.stirring());
+}
+
 /// **The first small hunt, on the valley's map**: two fighters beside its
 /// animal, walking round it and swinging at it, so that it wakes, flashes and
 /// is struck under rollback.

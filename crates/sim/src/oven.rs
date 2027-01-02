@@ -2146,6 +2146,9 @@ scalars! {
     ImpactOctave, "Hit recovery", "Extra helpless frames per doubling of force", Frames, 1, 30;
     ImpactProne, "Hit recovery", "Frames to jump or roll before standing", Frames, 1, 60;
     ImpactRise, "Hit recovery", "Frames to stand without a recovery input", Frames, 1, 45;
+    // **A small animal thrown by a heavy blow** (`breed::world::Pool::throw`): its weight is its
+    // height over a fighter's, and the fighter's own tumble knobs above do the rest.
+    BredThrownWeightMin, "Hit recovery", "A thrown animal weighs at least this share of a fighter", Fixed, fx(1,20), fx(1,1);
 }
 
 // ---------------------------------------------------------------------------

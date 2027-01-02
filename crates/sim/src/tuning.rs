@@ -6283,6 +6283,12 @@ pub fn bred_flinch_max() -> i32 {
     oven::scalar(Scalar::BredFlinchMax).max(0)
 }
 
+/// The least a thrown animal weighs, as a share of a fighter
+/// (`breed::world::Pool::throw`): so a mite is not thrown by a breath.
+pub fn bred_thrown_weight_min() -> Fx {
+    Fx::from_raw(oven::scalar(Scalar::BredThrownWeightMin))
+}
+
 /// Frames after a flinch in which a bred creature cannot be flinched again.
 pub fn bred_flinch_grace() -> i32 {
     oven::scalar(Scalar::BredFlinchGrace).max(0)

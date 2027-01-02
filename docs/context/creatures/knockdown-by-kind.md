@@ -129,3 +129,39 @@ CRITTER Gnats / Gnat | len=1.00 h=0.60 | len/fighter=0.56 h/fighter=0.33
 CRITTER Gnats / Queen | len=1.80 h=1.10 | len/fighter=1.00 h/fighter=0.61
   MOVE Bite dmg=40 kb=2.0 launch=0.0 stun=18 root=0 -> none | Champion=no ShadowReaver=no Elementalist=no BloodMage=no DualMage=no
 ```
+
+## Small animals are thrown
+
+Built 2027-01-02 (`claude/combat-recovery`, not committed when written). The other direction of the size rule: a bred animal **shorter
+than a fighter** (`size_of` height < `body_height()`) that takes a fighter's melee blow over *its own* threshold is thrown and floored,
+with the fighter's phases (Air, Floor, Rise) and none of its recovery inputs. The animal's weight is its height over a fighter's (at least the
+Oven's `BredThrownWeightMin`, 0.25); the test is the fighter's (`impact::strength_of`): `max(knockback, launch) x hitstun` at least `ImpactThreshold x weight x 30`,
+with no armour and no swell. The strength sets the launch (`Fall::launch`), the lying window (`ImpactProne` + half the air lock) and nothing else; `ImpactRise` is the rise.
+The fall costs time, not health. Never thrown: a tall animal, the first quarry, a swarm (`swarm_of`), a herd, the first hunt's kinds
+(`is_first_hunt_kind`, 65 to 68, for now), one asleep, dead, under the floor, on a wall or in the water, or one already thrown (not again until it is standing). Only
+a fighter's **melee blow** (`trade_with_the_bred`) throws; an effect, a shadow's copy, a thorn or a shot does not yet.
+
+Layout, no new `Live` byte (`world::THROWN`, `Live::tumble`): `act` 4; `index` bits 0-1 the phase (1 Air, 2 Floor, 3 Rise), bits 2-7 the strength;
+`act_a` frames aloft (Air) or left (Floor, Rise); `act_b` the bearing; `roll` the flat velocity and `wall` the vertical, both in 1/512 m/s.
+A thrown record is stepped by `tumble` alone (no brain, no body, no flinch); `load` reads it as a body standing where it is; `may_rest` says no; a flinch cannot touch it; at the
+end of the rise it is an ordinary creature with the flinch's grace. Test: `crates/sim/tests/thrown_animals.rs`. Table: `cargo run --release -p hunt --example thrown_by_kind`.
+
+**Does a Recruit blow throw any small kind? Yes, but not bare hands.** Blow score = `max(knockback, launch) x hitstun / 30` (m/s, against the kind's threshold):
+Recruit bare hands 1.40 (never: the least threshold is 2.00), air bare hands 2.00, spear 3.60, air spear 2.33, maul 8.67. Kinds shorter than 1.80 m that can be thrown
+(not swarm, herd, clinger): threshold (weight) and the Recruit's blows that clear it.
+
+| Kind | Height m | Weight | Threshold m/s | Recruit blows that throw it |
+|---|---|---|---|---|
+| 1, 9, 10, 11, 12, 16, 27 | 0.13 to 0.42 | 0.25 (floored) | 2.00 | spear, maul, air bare hands (exactly), air spear |
+| 18 | 0.46 | 0.26 | 2.05 | spear, maul, air spear |
+| 21 | 0.57 | 0.31 | 2.52 | spear, maul |
+| 22 | 0.60 | 0.33 | 2.66 | spear, maul |
+| 13 | 0.75 | 0.42 | 3.35 | spear, maul |
+| 17 | 0.78 | 0.44 | 3.48 | spear, maul |
+| 6 | 0.92 | 0.51 | 4.09 | maul |
+| 20 | 1.01 | 0.56 | 4.47 | maul |
+| 30 | 1.38 | 0.76 | 6.11 | maul |
+
+The movers' first clicks that clear kind 22 (2.66): Champion hammer (8.67) and spear (3.60), Reaver Reave (3.20),
+the Elementalist's Fire pillar and the Blood mage's Black spike; not the Champion's sword (1.40), the Dual mage (0.72) or Rend and Sweep (1.5, 1.2). The full list per kind is the example's output.
+Whether the Recruit should throw with the spear and maul already is the coordinator's call: `BredThrownWeightMin` (higher is harder to throw the smallest) and the salvage weapons' rows decide it.
