@@ -1,0 +1,79 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Started harrowgate as Shadow Reaver. Camp was a sand flat with low walls, a grey cliff and teal-green land beyond. A translucent grey "shadow" figure stood 9 m ahead.
+   frame 430: `do goto` to the Training teacher marker. `take` said nothing was in reach yet.
+   frames 454-534: `look round`, `kit`, then tried lmb, mmb (shuriken) and rmb (send shadow) in the open. The shadow stayed "out" afterwards.
+   frame 758: Walked to 0,0. The view was walls and a tall pillar.
+   frame 3620: `go 80 20` took 2838 frames. I ended on a green forested slope with tree trunks.
+   frames 3644-3664: `go 150 60` refused with "has not been on your screen". I learned a `look` needs time to turn before `go` accepts the place.
+   frame 4104: Walked into a cliff wall. `climb` refused ("a held jump clears 5.1 m"). `hop run 3m hold 1s` cleared 5.1 m.
+   frame 5915: Walked and swam through deep water (6 m drop, swim, out of water).
+   frame 7155: Saw a marker, "Your hunter by a glowing marker @-91,40". I walked there.
+   frame 7373: The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frames 7773-8975: Walked west over the rise. Four four-legged creatures appeared at about 75 m (b65 big, hp379; b66, b67, b68 small, hp86).
+   frame 9560: `do approach b65`. It wound up a charge, with an amber warning strip on the floor. I dodged left (frame 9570) and stepped out of the line (frame 9595).
+   frames 9595-10640: `fight b65`, dodging its stomp, backkick and tailsweep with `raw <dir>+dodge 12`. The fight ran in bursts.
+   frame 10118: It hit me with a tailsweep for -136 (750 to 614).
+   frame 10640: Killed b65. It left "A loose plate by a glowing marker".
+   frame 10660: `take` lifted the quarry plate.
+   frame 11886: Back at the hunter. `take` showed the plate. "That's a kill. The country's yours. Bring back what you find."
+   frames 12971-13949: Walked into the ruined camp walls and got hemmed in by a roof and narrow walls. Little progress.
+   frame 14555: Reached the teacher. "offers a practice course. `take` or `use` to train."
+   frame 14556: `take` healed me to 750/750 and began the lesson, "The cut (6 left)".
+   frames 14580-14999: Killed the cut targets with `do attack cN`. Each dropped a "gnats quill".
+   frame 15421: `feed 1` gave a quill to the little creature. "Blows cost you less for 45 s."
+   frame 15423: `take` moved on to "The blades (5 left)".
+   frames 15452-15998: Threw shuriken with mmb. Some targets "rocked on its pin".
+   frame 16032: `take` moved on to "The shadow (8 left)".
+   frames 16032-16172: Sent the shadow with rmb and cut with lmb. It was clunky.
+   frames 17436-19000: Tried to walk out by hand and stayed boxed in the course walls. It barely moved.
+   frame 21288: `go 80 20` worked. It took 2288 frames and the reply said "Still in practice."
+   frames 22876-23183: Reached a cliff wall at 59,101. `climb` moved me up to y7.3.
+   frame 24747: Walked back to the hunter area at -115,41.
+   frame 26744: `go -241 -22` arrived.
+   frame 28268: Walked north-west to -312,18 and met a steep wall. `climb` said "tops out at y 5 m".
+   frames 28268-28685: Three `hop`s up the slope. Hop 2 "missed"; "the fall was caught: you are set down again". I ended at -272,42 by the slope.
+   frame 30549: Walked south to -253,150 and hit another cliff.
+   frame 32413: Walked east to -126,98. Two practice targets showed at about 150 m.
+   frame 34046: `go -177 58`, then `go -225 40` (frame 34486) to the kill site. The carcass was gone and the calves were not in view.
+   frame 35900: Tried crouch+w, dodge forward, jump+lmb, jump+mmb, then `watch 20s`.
+   frame 36100: Stopped.
+
+2. The moments
+   Arrival: I expected a camp with a teacher. I got a sand flat at frame 0, with walls, a grey cliff and a translucent "shadow" following me.
+   First sight: frame 7155 (the hunter marker) and frame 9015 (the four-legged herd, seen 70-94 m away at the edge of a rise).
+   First fight: frame 9560, the big one b65. It showed a charge windup with an amber floor strip. I dodged, then killed it at frame 10640. It hit me once for -136 (frame 10118).
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   - Frames 3644-3664 and 4415: `go` refused because the place "has not been on your screen". I had to `look` and `step` first.
+   - Frames 12971-13949: in the ruin walls, a long walk moved me almost nowhere, with little visible to tell why. It happened again at frames 17436-19000 inside the practice course.
+   - Frame 15421: `do attack c3` woke as "stuck: target gone". Several practice targets were out of sight, and I needed `look round` to find them.
+   - Frames 15572-15698: My shuriken throws did nothing I could see.
+   - Frame 28268: `climb` said "tops out" and would not go further.
+   - Long stretches (frames 5915-8975, 28268-34000) were empty walking over green slopes and cliff faces. I saw no creature except at frame 9015.
+   - After the hunter's task ended, the only goal was "bring back what you find". I could not find anything to bring, and the kill site had no body left.
+
+3b. Where I was when I stopped
+   frame 36100: standing at -236,35 on the green rise near the kill site, after the untried-moves pass. This was "something else": I had reached the 10-minute target (10:01) and ran out of new things to try.
+   What I still wanted: find the three small creatures again, and find where "what you find" could be picked up. I did not know where to look.
+   What stopped me: I decided to stop at the time goal. Nothing in the game stopped me.
+
+4. I wish I could ...
+   - Have `take` or `use` at the teacher show its lesson list, so I did not have to guess where to stand (frames 430-454).
+   - See an overall map or a list of named places when `go` refused unseen ground (frames 3644-4415).
+   - See where the practice targets are when `do attack cN` loses them (frame 15421).
+   - Get a plain "you are blocked by a wall" message when walking makes no progress (frames 12971, 17436).
+   - Know whether the thrown blades hit anything (frames 15572-15698).
+
+5. It would be cool if ...
+   - The world gave more creatures to see beyond the first herd. Between frames 3620 and 34000 I saw only that herd and the practice targets.
+   - The hunter gave another job or a hint after "The country's yours".
+   - Creature windups were easier to read. The amber floor strip on the charge (frame 9560) was very clear, and I could dodge that. The stomp, backkick and tailsweep had no floor mark I noticed.
+
+6. Would I go on?
+   Yes, for the fight: reading the windups and dodging was engaging (frames 9560-10640). The long empty walks were dull, though, and I would go on only if there were more things to hunt.
+
+7. Answers at pauses
+   The game asked no questions at pauses.
