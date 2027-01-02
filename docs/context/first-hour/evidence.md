@@ -33,4 +33,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **What depends on the class order (for the Camp lead):** [the evidence tools' assumptions](evidence-order-dependencies.md).
 
+- **Placed-hunt walks on the Fights offer, with observed fight rows (done):** [three screen-only walks](evidence-placed-hunt.md): 5 to 6 minutes to find the herd even from the hunter's feet; the fight itself 14 to 28 s.
+
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

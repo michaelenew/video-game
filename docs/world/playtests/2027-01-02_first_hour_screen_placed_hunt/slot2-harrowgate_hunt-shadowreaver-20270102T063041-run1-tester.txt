@@ -1,0 +1,77 @@
+REPORT
+
+1. What I did, in order
+   frame 0: Sent `help`. `start harrowgate shadowreaver` was refused (the slot was pinned), so I ran `start harrowgate_hunt shadowreaver`. I arrived at -89,40 as the Shadow Reaver. The hunter said: "Over the rise, grazing by the stream. Bring me a plate from the big one."
+   frame 786: Walked to the Training teacher with `go -27 -8`.
+   frame 787: Used the teacher. It ran the practice cut course and healed me at each stage.
+   frame 820: Cut target c0 with w+lmb. It died and dropped a "gnats quill".
+   frame 864: My next cut missed because the look was pitched up 12 degrees.
+   frame 865: Used `take previous` and was sent back to camp. I did not yet know where the herd was.
+   frames 1929-4425: `do goto` toward the green rise. A wall blocked it at 40,-30. A 95 m ledge stopped me at 100,-50 and 12 m of ground blocked 40,-60. None of these got me over the rise.
+   frames 7634-10705: Two goto attempts (150,-20 and 120,40) ended "stuck" on slopes. This was about 2 minutes of wandering.
+   frame 11633: Swam in the stream near 60,90.
+   frames 13666-15106: Climbed a steep slope with raw w+jump held. That got me over the ridge into the stream valley at -43,70.
+   frame 18730: A four-legged creature, b65 (about 5 m, full bar), appeared 118 m away at the end of a swim toward -130,130.
+   frames 19210-20193: `do approach b65` kept stopping on every "new" event as smaller creatures came into view.
+   frame 21711: `go b65` got me close. I saw a herd: b65 plus three small ones, b66, b67 and b68.
+   frame 21852: Threw shuriken (mmb). It hangs in the air and I could not see it hit. The big one ran at me.
+   frame 21918: A violet lane appeared on the floor ahead of the creature.
+   frame 21992: The lane turned red, it charged, and the hit took me to about half health and knocked me into the air.
+   frames 22016-22766: Fought b65 with lmb and dash (w+lmb).
+      - It telegraphed attacks with floor marks. A violet lane meant a charge. A violet disc meant a forefoot stomp. A violet fan meant a tail sweep.
+      - I dodged the stomp at 22278, the second stomp at 22711 and the tail sweep at 22485.
+      - I hit it whenever its head hung and its frill went down.
+   frame 22766: Killed b65. A loose plate lay beside it.
+   frame 22795: Picked up the plate with `take`.
+   frame 22948: Walked to the marker called "the rise on the road back".
+   frame 23719: Reached the hunter.
+   frame 23720: `take` showed the plate. The hunter said: "That's a kill. The country's yours. Bring back what you find."
+   frame 23740: Pressed rmb. The status showed "send shadow still out".
+   frames 25172-25885: Went back and killed the three small creatures (b66, b67, b68) with dash cuts. Each took about 4 hits.
+   frame 25417: Used `feed 1` on the morph. The quill gave "blows cost you less for 45 s".
+   frames 26659-28427: Walked back to the road and to 0,0.
+   frames 28686-28926: Went back to the teacher and ran the cut and blade courses.
+      - The first blade killed c0.
+      - Later throws at c1 did nothing, probably because the fence blocked the line.
+   frame 29347: Tried to climb a wall of the practice course with w+jump and made no progress.
+   frame 31598: Swam to 62,88.
+   frame 31898: Hung by the hands from a ledge at 76,100.
+   frames 32042-36242: Tried to jump-climb uphill toward the far hills. I ended up pressed against a tree at 33,94.
+   frame 36242: Stopped. The clock read 10:04.
+
+2. The moments
+   Arrival: At frame 0 I expected a camp and a clear goal, and got both. A see-through "shadowy figure" followed me, and the hunter gave the task in a line.
+   First sight: At frame 18730 I expected a big creature and saw "b65 a four-legged creature, about 5 m d118.3". It was tiny in the distance on a green hillside.
+   First fight: At frame 21852 I expected shuriken to start a ranged fight. The shuriken hung in the air and the creature charged me.
+      - At frame 21992 the lane turned red and I was hit from the front. I fell to about half health and was lifted off my feet.
+   First death: did not die.
+
+3. Where I was lost, bored or stuck
+   - Frames 1929-13666 (about 3 minutes of game time): I could not find "over the rise". The hunter gave no direction, the hunter was not on the `go` target list, and the words "stream" and "Training teacher" were rejected as targets. I tried goto at 40,-60, 0,0, 40,-30, 100,-50, 10,-45, 150,-20 and 120,40. They ended in walls, ledges or "stuck" wakes. What finally worked was holding w+jump up a steep slope to the stream valley.
+   - Frames 19210-20193: `do approach b65` was interrupted by "new" events eight times. `go b65` worked better.
+   - Frame 28886: I threw blades at c1 in the course, but c1 stayed behind a fence and nothing landed.
+   - Frames 29347 and 32942-36242: I was stuck against a course wall and then a tree. The bot reports "stuck: no nearer the goal" but does not say what is in the way.
+   - Some `raw` wakes cut short mid-attack (frame 22054) and I had to resend.
+   - At frame 25915 `do goto` gave "screen_only" after the kills, though nothing was hostile.
+
+3b. Where I was when I stopped
+   frame 36242: I was pressed against a tree on a slope at 33,94, trying to climb, and I stopped after the 10-minute minimum was passed. It was "something else": I had met the minimum time and the hunt's task was complete.
+   What I still wanted to do next: follow the stream and falling water to see where it goes, and explore the grey structures on the far left. I also wanted to understand the shadow ("send shadow") ability and see a shuriken hit land. Nothing in the game stopped me. I decided to stop.
+
+4. I wish I could ...
+   - Point to "over the rise" on a map. I was trying to find the herd at frame 1929.
+   - Go to a named place like "the herd" or "the hunter". I was trying `go hunter` and it was rejected.
+   - See whether a shuriken hit or missed. At frame 21852 I only saw a grey blob hanging in the air.
+   - Know what the "send shadow" button did. At frame 23740 all I got was "send shadow still out".
+   - Have a way to face a creature automatically. I re-sent `look at b65` before nearly every swing.
+
+5. It would be cool if ...
+   - The hunter's hint included a bearing or distance.
+   - The charge lane turned red with a longer gap. At frame 21992 I dodged the violet lane but was still hit when it turned red.
+   - Killing the small ones dropped visible parts. At frame 25417 I could feed the morph from the first quill, but the small kills left nothing I could reach with `take`.
+
+6. Would I go on?
+   Yes. The big creature fight at frames 21918-22766 was the best part. Reading the floor marks, dodging, then counter-attacking when its head hung, felt fair and learnable. The first 3 minutes of walking were the weak part, because I did not know where to go.
+
+7. Answers at pauses
+   The game asked no questions at any pause.

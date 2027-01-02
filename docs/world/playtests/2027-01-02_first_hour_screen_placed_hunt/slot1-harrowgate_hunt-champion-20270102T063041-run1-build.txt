@@ -1,0 +1,3 @@
+commit at ready: c03be0eff15deeb3894354bb2941a97ecbf741a0
+pinned play binary kept at: /tmp/blind-logs/keep/slot1-harrowgate_hunt-champion-20270102T063041-run1-play.bin
+replay with: python3 rig/walk-tape.py <run log> --bin <that binary>, then `tell exchange --tape` from the same commit
