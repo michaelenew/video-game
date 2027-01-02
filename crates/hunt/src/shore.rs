@@ -108,6 +108,14 @@ pub fn hunt(
         if !others {
             w.bred = Default::default();
         }
+        // A Recruit's pit clock runs wherever she is put (`sim::underfall::clock`): its
+        // passes and pursuit are the pit's threat, not this hunt's, and come at her
+        // after some three and a half minutes. The script is of the Brackenmaw only.
+        for l in w.bred.live.iter_mut() {
+            if sim::breed::quarry::is(l) {
+                *l = sim::breed::world::Live::EMPTY;
+            }
+        }
         bot.watch(&w);
         let input = bot.act(&w);
         let was = w.players[0].health;

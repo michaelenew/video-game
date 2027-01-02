@@ -434,7 +434,10 @@ fn a_creature_watched_from_far_off_walks_home_and_lies_as_it_lay() {
     let mut t = Tally::default();
     for kind in 0..world::KINDS {
         let g = world::genome_of(kind);
-        if g.form.medium != Medium::Land || homes::perch(kind).is_some() {
+        // Kind 29 lives on the lookout's land shelf, ten metres across in the lake:
+        // eight metres off its home is water, and nothing to walk home across.
+        if g.form.medium != Medium::Land || homes::perch(kind).is_some() || kind == homes::LANE_KIND
+        {
             continue;
         }
         let mut w = arrive(ArenaId::UNDERFALL);

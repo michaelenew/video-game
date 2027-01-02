@@ -3331,6 +3331,12 @@ fn born(
         load(k, &l, 0, origin);
         k.actor.step_in(place);
         store(k, &mut l, 0, 0, origin);
+        // The one step that settles the body must not carry the beast off its loop's
+        // point: it swims toward the loop's nearest point, and a sleeper seen at
+        // that point would jitter by half a metre a frame as the loop moved.
+        if kind == homes::BEAST && !lid {
+            (l.x, l.z) = (home.x.raw(), home.z.raw());
+        }
         l.age = 0;
         l.brain = k.fresh;
         l

@@ -508,7 +508,8 @@ const DEEP_AT: (f32, f32) = (0.0, 420.0);
 const DEEP_THREE: [(usize, f32, f32); 3] = [(4, -9.0, 440.0), (5, 1.0, 443.0), (20, 11.0, 440.0)];
 /// The hung stone `start underfall_stones` stands them on (`x`, `z`), read from
 /// the course so that it follows the stone: of the floating stands over the
-/// plunge pool's deep water, the highest under the lookout.
+/// plunge pool's water (a metre or more: the first rest's shelf is land now, so
+/// no stone of the course is over its deep water), the highest under the lookout.
 fn stone_over_the_pool(w: &World) -> (f32, f32) {
     use sim::underfall::course::{Sort, course};
     let (o, ground) = (w.map_origin(), w.terrain());
@@ -516,11 +517,11 @@ fn stone_over_the_pool(w: &World) -> (f32, f32) {
         let (x, z) = (Fx::ratio(at.0, 100).sub(o.x), Fx::ratio(at.1, 100).sub(o.z));
         ground
             .water_depth_at(sim::atlas::lower_land(x, z))
-            .is_some_and(|d| d.raw() >= sim::tuning::water_swim_from().raw())
+            .is_some_and(|d| d.raw() >= Fx::ratio(1, 1).raw())
     };
     let c = course();
     // The one-minute climb's stones are low until its first slab.
-    let low = if sim::underfall::seam::LAID { 400 } else { 900 };
+    let low = if sim::underfall::seam::LAID { 300 } else { 900 };
     c.stands
         .iter()
         .filter(|s| matches!(s.sort, Sort::Float) && (low..2300).contains(&s.top) && deep(s.at))

@@ -1771,6 +1771,12 @@ mod tests {
         for k in BURSTS {
             assert!(!seam::burst(k).is_empty(), "{k}");
         }
-        assert!(seam::solids().iter().all(is_rest_crystal));
+        // (`seam::solids` is the crystals and the land shelf's wall: rock.)
+        assert!(
+            seam::solids()
+                .iter()
+                .filter(|s| s.material == sim::arena::Material::Crystal)
+                .all(is_rest_crystal)
+        );
     }
 }

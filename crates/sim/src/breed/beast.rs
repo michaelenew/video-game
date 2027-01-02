@@ -159,9 +159,9 @@ pub const fn loop_cm() -> i64 {
 /// **The point `s` centimetres along the loop** (wrapped), map centimetres.
 pub fn point_at(s: i64) -> (i64, i64) {
     let mut left = s.rem_euclid(loop_cm().max(1));
-    for i in 0..LOOP.len() {
+    for (i, leg) in LEGS.iter().enumerate().take(LOOP.len()) {
         let (a, b) = (corner(i), corner(i + 1));
-        let len = LEGS[i].max(1);
+        let len = (*leg).max(1);
         if left <= len {
             return (
                 a.0 + (b.0 - a.0) * left / len,
@@ -187,9 +187,9 @@ pub fn on_loop_at(now: i32) -> (i64, i64) {
 /// one root is taken, of the winner's.
 pub fn nearest(p: (i64, i64)) -> (i64, i64) {
     let (mut best, mut along, mut walked) = (i64::MAX, 0, 0);
-    for i in 0..LOOP.len() {
+    for (i, leg) in LEGS.iter().enumerate().take(LOOP.len()) {
         let (a, b) = (corner(i), corner(i + 1));
-        let len = LEGS[i].max(1);
+        let len = (*leg).max(1);
         let (vx, vz) = (b.0 - a.0, b.1 - a.1);
         // Where the foot of the perpendicular falls, along the segment.
         let t = (((p.0 - a.0) * vx + (p.1 - a.1) * vz) / len).clamp(0, len);
@@ -338,10 +338,10 @@ fn flat_cm(a: (i64, i64), b: (i64, i64)) -> i64 {
 /// The nearest point of any way to a map point: which way, how far along it.
 fn nearest_way(p: (i64, i64)) -> (usize, i64) {
     let (mut best, mut way, mut along) = (i64::MAX, 0, 0);
-    for e in 0..WAYS {
+    for (e, way_len) in WAY_LEN.iter().enumerate().take(WAYS) {
         let (a, b) = ends(e);
         let (a, b) = (corner(a), corner(b));
-        let len = WAY_LEN[e].max(1);
+        let len = (*way_len).max(1);
         let (vx, vz) = (b.0 - a.0, b.1 - a.1);
         let t = (((p.0 - a.0) * vx + (p.1 - a.1) * vz) / len).clamp(0, len);
         let q = (a.0 + vx * t / len, a.1 + vz * t / len);
@@ -394,7 +394,7 @@ pub fn route(from: (i64, i64), to: (i64, i64)) -> ([(i64, i64); ROUTE_MAX], usiz
             break;
         }
         done[u] = true;
-        for e in 0..WAYS {
+        for (e, way_len) in WAY_LEN.iter().enumerate().take(WAYS) {
             let (p, q) = ends(e);
             let v = if p == u {
                 q
@@ -403,7 +403,7 @@ pub fn route(from: (i64, i64), to: (i64, i64)) -> ([(i64, i64); ROUTE_MAX], usiz
             } else {
                 continue;
             };
-            let d = dist[u] + WAY_LEN[e];
+            let d = dist[u] + *way_len;
             if d < dist[v] {
                 dist[v] = d;
                 pred[v] = u as u8;

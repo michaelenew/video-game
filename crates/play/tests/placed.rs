@@ -110,7 +110,8 @@ fn the_stones_start_stands_over_the_pool() {
     assert!(said.contains("started place underfall_stones"), "{said}");
     s.run("step 2s");
     let (x, y, z) = feet(&s);
-    // The highest floating stand of the course under 23 m that is over deep water.
+    // The highest floating stand of the course under 23 m that is over a metre of water
+    // (the first rest's shelf is land now: no stone is over the pool's deep water).
     let w = s.world();
     let o = w.map_origin();
     let deep = |at: (i32, i32)| {
@@ -121,7 +122,7 @@ fn the_stones_start_stands_over_the_pool() {
     };
     // The one-minute climb's stones are low until its first slab.
     let (low, over) = if sim::underfall::seam::LAID {
-        (400, 4.0)
+        (300, 3.0)
     } else {
         (900, 17.0)
     };
@@ -129,7 +130,7 @@ fn the_stones_start_stands_over_the_pool() {
         .stands
         .iter()
         .filter(|s| matches!(s.sort, sim::underfall::course::Sort::Float))
-        .filter(|s| (low..2300).contains(&s.top) && deep(s.at) >= 1.6)
+        .filter(|s| (low..2300).contains(&s.top) && deep(s.at) >= 1.0)
         .max_by_key(|s| s.top)
         .expect("a stone over the pool");
     let (sx, sz) = (stone.at.0 as f32 / 100.0, stone.at.1 as f32 / 100.0);

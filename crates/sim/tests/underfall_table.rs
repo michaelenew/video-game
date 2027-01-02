@@ -61,17 +61,20 @@ fn the_growth_table_is_the_table_it_was() {
 // low hill thins the trees before the great trunk's foot and round its ring,
 // grows its plants in four thickets only, and lays big stones.
 const CRAG: bool = sim::underfall::layout::CRAG_LAID;
-const TABLE_LEN: usize = if CRAG { 32713 } else { 29856 };
+const TABLE_LEN: usize = if CRAG { 32713 } else { 29899 };
 const TABLE_HASH: u64 = if CRAG {
     0x521418b05d393f0d
 } else {
-    0x009becf9ef16faaa
+    0x08ac74c8504e9aab
 };
 const SOLIDS_HASH: u64 = if CRAG {
     0xa2f3aeb3e29ac733
 } else {
     0x6df40f85ca890dfa
 };
+// Re-pinned 2027-01-02, the lookout's shelf is land (`underfall::shelf`): 44 plants grow
+// on and about it (x -7 to 15 m, z 538 to 563 m) and one scree there (3.3, 543) is gone; by a
+// diff of the table against the line's, nothing else moved. The solids are the same.
 // Re-pinned 2026-12-24, the climb's first step (`docs/world/climb27`): two trees of the far
 // meadow and a reed by the first step moved off the line of sight from (0, 480) to it. The length and the solids are the same.
 // Re-pinned 2026-12-23, the plunge pool (`layout::PLUNGE`): nine plants of the

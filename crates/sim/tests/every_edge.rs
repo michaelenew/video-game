@@ -82,6 +82,11 @@ fn sweep(base: &World) -> Count {
         if s.sort == Sort::Pillar {
             continue;
         }
+        // The first rest's shelf is land now (`underfall::shelf`), with R0's own
+        // disc buried in its top: its rim is the shelf's steep face, not a stone's edge.
+        if sim::underfall::shelf::on(s.at) {
+            continue;
+        }
         let at = V3::new(cm(s.at.0), cm(s.top), cm(s.at.1)).sub(o);
         for b in 0..BEARINGS {
             let way = V3::from_turns(Fx::from_raw(b * 65536 / BEARINGS));

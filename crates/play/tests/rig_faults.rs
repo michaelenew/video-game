@@ -388,7 +388,7 @@ fn a_bot_on_a_shelf_over_its_waist_swims_out_too() {
     s.stand_at(ax, y, az);
     s.run("step 2");
     look_round(&mut s);
-    s.stand_at(-2.4, -1.1, 557.0);
+    s.stand_at(-12.0, -1.3, 546.0);
     s.run("step 2");
     let r = s.run("climb course 5s");
     assert!(
