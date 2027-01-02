@@ -1,12 +1,22 @@
 //! **The recovery window, on the body** (`view::cue`, the owner's rule for a
 //! fall: the defender can tell when they can act again, and no words).
 //!
-//! Two thin pale rings a seat, made at startup and shown or hidden, never
-//! spawned: a flash that flies out from the body on the frame the window
-//! opens, and a rim held round it while it is open. Everything is a function
-//! of `Player::recovery_open_for`, which is in the snapshot, so there is no
-//! clock here to pop on a rollback, and a fighter who cannot act has
-//! neither. Unlit additive `StandardMaterial` and a `Torus`, both of which
+//! What says "now" first is the body's own pose (`view::play`). This adds two
+//! things, both functions of `Player::recovery_open_for` and
+//! `impact_recovery`, which are in the snapshot, so there is no clock here to
+//! pop on a rollback:
+//!
+//! - one thin pale ring a seat, made at startup and shown or hidden, never
+//!   spawned, that snaps on at full strength when the window opens and is held
+//!   exactly as it is until it closes -- it neither shrinks nor dims, because
+//!   a ring that does reads as a countdown;
+//! - a **lit rim on the body** of a fighter who is thrown or down
+//!   (`still::Detail::rim`, `skin.wgsl`), so a body lying in an animal's shadow
+//!   is not lost. It is written to the skin the fighter is wearing and only
+//!   when it changes (a material marked changed is rebuilt on the GPU), and a
+//!   fighter who is free has none.
+//!
+//! Unlit additive `StandardMaterial` and a `Torus` for the ring, both of which
 //! `game::warm` already primes as it meets them.
 
 use bevy::pbr::NotShadowCaster;
@@ -25,13 +35,10 @@ const IN_AIR: f32 = 0.9;
 const MAJOR: f32 = 0.46;
 
 #[derive(Component, Clone, Copy)]
-enum Ring {
-    Flash(usize),
-    Rim(usize),
-}
+struct Ring(usize);
 
 #[derive(Resource, Default)]
-struct Looks(Vec<[Handle<StandardMaterial>; 2]>);
+struct Looks(Vec<Handle<StandardMaterial>>);
 
 pub struct RecoveryCuePlugin;
 
@@ -41,7 +48,10 @@ impl Plugin for RecoveryCuePlugin {
             .add_systems(Startup, spawn)
             .add_systems(
                 PostUpdate,
-                draw.after(bevy::transform::TransformSystem::TransformPropagate),
+                (
+                    draw.after(bevy::transform::TransformSystem::TransformPropagate),
+                    light_bodies,
+                ),
             );
     }
 }
@@ -65,19 +75,17 @@ fn spawn(
 ) {
     let ring = meshes.add(Torus::new(0.4, 0.52));
     for seat in 0..MAX_PLAYERS {
-        let pair = [materials.add(glow()), materials.add(glow())];
-        for (k, part) in [Ring::Flash(seat), Ring::Rim(seat)].into_iter().enumerate() {
-            commands.spawn((
-                Mesh3d(ring.clone()),
-                MeshMaterial3d(pair[k].clone()),
-                Transform::default(),
-                Visibility::Hidden,
-                NotShadowCaster,
-                NoFrustumCulling,
-                part,
-            ));
-        }
-        looks.0.push(pair);
+        let look = materials.add(glow());
+        commands.spawn((
+            Mesh3d(ring.clone()),
+            MeshMaterial3d(look.clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            NotShadowCaster,
+            NoFrustumCulling,
+            Ring(seat),
+        ));
+        looks.0.push(look);
     }
 }
 
@@ -94,41 +102,17 @@ fn draw(
         cues[fighter.0] =
             cue::of(p.impact_recovery(), p.recovery_open_for()).map(|c| (c, body.translation()));
     }
-    for (seat, pair) in looks.0.iter().enumerate() {
-        let (flash, rim) = cues[seat].map_or((0.0, 0.0), |(c, _)| {
-            (
-                if c.age < cue::FLASH_FRAMES {
-                    c.flash()
-                } else {
-                    0.0
-                },
-                c.rim(),
-            )
-        });
-        for (k, level) in [
-            (0, flash),
-            (1, if cues[seat].is_some() { rim } else { 0.0 }),
-        ] {
-            let want = Color::linear_rgb(PALE[0] * level, PALE[1] * level, PALE[2] * level);
-            if materials
-                .get(&pair[k])
-                .is_some_and(|m| m.base_color != want)
-                && let Some(m) = materials.get_mut(&pair[k])
-            {
-                m.base_color = want;
-            }
+    for (seat, look) in looks.0.iter().enumerate() {
+        let level = cues[seat].map_or(0.0, |(c, _)| c.ring());
+        let want = Color::linear_rgb(PALE[0] * level, PALE[1] * level, PALE[2] * level);
+        if materials.get(look).is_some_and(|m| m.base_color != want)
+            && let Some(m) = materials.get_mut(look)
+        {
+            m.base_color = want;
         }
     }
     for (ring, mut tf, mut global, mut seen) in rings.iter_mut() {
-        let seat = match *ring {
-            Ring::Flash(s) | Ring::Rim(s) => s,
-        };
-        let shown = match (*ring, cues[seat]) {
-            (_, None) => false,
-            (Ring::Flash(_), Some((c, _))) => c.age < cue::FLASH_FRAMES,
-            (Ring::Rim(_), Some(_)) => true,
-        };
-        let want = if shown {
+        let want = if cues[ring.0].is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -136,18 +120,50 @@ fn draw(
         if *seen != want {
             *seen = want;
         }
-        let Some((c, at)) = cues[seat].filter(|_| shown) else {
+        let Some((c, at)) = cues[ring.0] else {
             continue;
         };
-        let radius = match *ring {
-            Ring::Flash(_) => c.flash_radius(),
-            Ring::Rim(_) => c.rim_radius(),
-        };
-        let r = radius / MAJOR;
+        let r = c.ring_radius() / MAJOR;
         tf.translation = at + Vec3::Y * if c.in_air { IN_AIR } else { ON_FLOOR };
         tf.scale = Vec3::new(r, 0.5, r);
         // Drawn after propagation: write the world transform too, or the ring
         // trails a thrown body by a frame.
         *global = GlobalTransform::from(*tf);
+    }
+}
+
+/// **The lit rim**: every skin a seat's fighter wears, set to how lit the body
+/// is (`view::cue::body`), and only when that differs from what it holds.
+fn light_bodies(
+    sim: Res<crate::Sim>,
+    rigs: Res<crate::models::Rigs>,
+    parts: Query<(
+        &crate::BodyPart,
+        &MeshMaterial3d<crate::still::SkinMaterial>,
+    )>,
+    mut skins: ResMut<Assets<crate::still::SkinMaterial>>,
+) {
+    let mut set = |handle: &Handle<crate::still::SkinMaterial>, level: f32| {
+        let want = Vec4::new(PALE[0], PALE[1], PALE[2], level);
+        if skins
+            .get(handle)
+            .is_some_and(|s| s.extension.detail.rim != want)
+            && let Some(s) = skins.get_mut(handle)
+        {
+            s.extension.detail.rim = want;
+        }
+    };
+    let level_of = |seat: usize| {
+        let p = &sim.cur.players[seat];
+        cue::body(p.impact_recovery(), p.recovery_open_for())
+    };
+    for (seat, looks) in rigs.looks.iter().enumerate().take(MAX_PLAYERS) {
+        let level = level_of(seat);
+        for handle in looks {
+            set(handle, level);
+        }
+    }
+    for (part, material) in parts.iter() {
+        set(&material.0, level_of(part.owner));
     }
 }

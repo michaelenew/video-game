@@ -328,6 +328,10 @@ const LEVEL_DATA: &[&str] = &[
 /// entry without one is just a way to silence the test.
 const EXEMPT: &[(&str, &str)] = &[
     (
+        "const WHOLE: i32 = 0x1f",
+        "The scale of the first quarry's remembered health, in 31sts (the five bits of Lean::base). A storage format, not a feel value; FirstQuickAfter is the knob.",
+    ),
+    (
         "const DISCONTINUITY: Fx = Fx::from_int(4)",
         "The contact rig rejects a four-metre relocation in one tick before sweeping a limb. This continuity check prevents false collisions across a teleport. The posed parts determine reach.",
     ),

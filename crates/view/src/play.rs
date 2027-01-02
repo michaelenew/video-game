@@ -880,6 +880,24 @@ fn impact_pose(input: PoseInput) -> Option<Pose> {
             .plant_l([-0.16, 0.08, 0.16])
             .plant_r([0.17, 0.11, -0.42])
     });
+    // **The window is open: the body gathers to rise** (`docs/context/intent/recovery.md`,
+    // the blind reads of the first hunt's film). Not a held version of the
+    // landing: halfway from it to the kneel, so one knee is drawn under the
+    // hips and the chest and head come up off the floor, with one palm planted
+    // ahead -- the shape of somebody about to push up. It is shown from the
+    // frame the window opens (`Prone { can_recover: true }`) until the
+    // fighter acts or the window closes, and the flat `DOWN` is what came
+    // before it, so the change between the two is the cue, on the body.
+    static GATHER: LazyLock<Pose> = LazyLock::new(|| {
+        let a = *BRACED;
+        let b = *KNEEL;
+        same_reading(a, &b)
+            .blend(&b, 0.2)
+            .plant_l([-0.16, 0.08, 0.14])
+            .plant_r([0.17, 0.11, -0.62])
+            .reach_r([0.30, 0.02, 0.42])
+            .head(-14., 0., 0.)
+    });
 
     // Downed hips rest at floor height regardless of how long the standing
     // legs are. Apply in reference metres; the skin scales once per build.
@@ -924,11 +942,11 @@ fn impact_pose(input: PoseInput) -> Option<Pose> {
         ImpactRecovery::Prone { can_recover: false } => {
             on_floor(mix(*BRACED, *DOWN, f32::from(elapsed) / 5.0))
         }
-        ImpactRecovery::Prone { can_recover: true } => on_floor(*BRACED),
+        ImpactRecovery::Prone { can_recover: true } => on_floor(*GATHER),
         ImpactRecovery::Rising => {
             let t = f32::from(elapsed) / f32::from(input.stun_total.saturating_sub(1).max(1));
             if t < 0.45 {
-                on_floor(mix(*BRACED, *KNEEL, t / 0.45))
+                on_floor(mix(*GATHER, *KNEEL, t / 0.45))
             } else {
                 mix(on_floor(*KNEEL), grounded(input), (t - 0.45) / 0.55)
             }

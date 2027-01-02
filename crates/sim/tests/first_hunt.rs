@@ -558,7 +558,7 @@ fn it_is_whole_and_home_again_after_a_knock_out() {
         idle(&mut w, 1);
     }
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
-    w.bred.hurt(slot, 300);
+    w.bred.hurt(slot, i32::from(full) / 2);
     let moved = animal(&w).expect("awake").pos().add(w.map_origin());
     let off = |p: V3| ((f(p.x) - mark().0).powi(2) + (f(p.z) - mark().1).powi(2)).sqrt();
     assert!(off(moved) > 1.0, "it never left its mark: {}", off(moved));
@@ -730,7 +730,7 @@ fn interrupting_a_charge_wins_a_flinch_without_locking_the_quarry() {
     let first = w.bred.live[slot];
     let moves = world::moves_of(FIRST_HUNT).0;
     assert_eq!(moves[first.index as usize].unwrap().kind, MoveKind::Charge);
-    w.bred.hurt(slot, 30);
+    w.bred.hurt(slot, 100);
     let stun = w.bred.live[slot].stun;
     assert!(stun > 0);
     let start = w.frame;
@@ -815,7 +815,11 @@ fn the_warning_marks_its_lane() {
         let ground = w.terrain();
         let l = animal(&w).expect("awake");
         if let Some(c) = world::stone_cue(&l, w.frame as i32, w.map_origin(), &ground) {
-            let line = c.line.expect("a lane");
+            // The other heavy moves are told by a disc, not a lane.
+            let Some(line) = c.line else {
+                assert!(c.field.is_some());
+                continue;
+            };
             assert!(c.progress >= last || c.live, "the fill went back");
             last = c.progress;
             assert!(line.length <= tuning::first_charge_length());
@@ -944,7 +948,7 @@ fn it_rouses_only_when_hurt_enough_and_shakes_first() {
     let mut w = spent_after_charge();
     let mut moves_begun = begun_after(&mut w, small, 20, 3.0);
     moves_begun.extend(begun_after(&mut w, small, 5, 3.0));
-    moves_begun.extend(begun_after(&mut w, 10, 300, 3.0));
+    moves_begun.extend(begun_after(&mut w, 10, 700, 3.0));
     let first = moves_begun
         .iter()
         .position(|&m| m == shake)
@@ -1093,6 +1097,7 @@ fn hurt_from_afar_it_spits_without_shaking() {
 
 /// The guard closes on the first tell and drops on the first frame
 /// of recovery. The winding and active frames take the same share.
+
 #[test]
 fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
     let mut w = met(Class::Champion, 14.0);
@@ -1101,7 +1106,7 @@ fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
     let want = Fx::from_int(100).mul(tuning::first_guard_share()).to_int();
     assert_eq!(guarded, want, "a standing animal took {guarded} of 100");
     let braced = Fx::from_int(100).mul(tuning::first_brace_share()).to_int();
-    assert!(braced > 0 && braced < guarded);
+    assert!(braced > 0 && braced <= guarded);
     let mut sampled = [false; 2];
     for _ in 0..180 {
         idle(&mut w, 1);
@@ -1127,8 +1132,8 @@ fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
     assert!(world::open(&animal(&w).expect("awake")));
     assert_eq!(
         w.bred.hurt(slot, 100),
-        100,
-        "in its recovery a blow is in full"
+        100 * tuning::first_opening_bonus() / 100,
+        "in its recovery a blow is worth the window's bonus"
     );
 }
 

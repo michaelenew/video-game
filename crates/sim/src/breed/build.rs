@@ -2790,6 +2790,9 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         return MoveSpec {
             startup: startup + active - live,
             active: live,
+            recovery: Fx::from_int(spec.recovery)
+                .mul(crate::tuning::first_recovery_scale())
+                .to_int(),
             ..spec
         };
     }
@@ -2805,8 +2808,20 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
         return MoveSpec {
             startup,
             active: frames,
-            recovery: Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24),
+            recovery: Fx::from_int(Fx::from_int(startup).mul(fx(3, 2)).to_int().max(24))
+                .mul(crate::tuning::first_recovery_scale())
+                .to_int(),
             damage: crate::tuning::first_charge_damage(),
+            ..spec
+        };
+    }
+    if super::homes::is_first_quarry(g)
+        && !matches!(kind, MoveKind::Shake | MoveKind::Bite | MoveKind::BackKick)
+    {
+        return MoveSpec {
+            recovery: Fx::from_int(spec.recovery)
+                .mul(crate::tuning::first_recovery_scale())
+                .to_int(),
             ..spec
         };
     }

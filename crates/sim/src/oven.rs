@@ -1902,6 +1902,7 @@ scalars! {
     TeachWarning,     "Bred creatures", "The one that teaches the dodge: its flash gathers for this many frames", Frames, 15, 180;
     TeachDamage,      "Bred creatures", "The one that teaches the dodge: its flash deals this much", Int, 0, 1000;
     TeachFrom,        "Bred creatures", "The one that teaches the dodge: it opens with its flash at anybody this near (m)", Fixed, 0, fx(30,1);
+    FirstSmallHealth, "Bred creatures", "The first hunt's small grazers: their health, in times the teacher's (then by their length against the quarry's)", Fixed, fx(1,4), fx(6,1);
     FirstHuntHealth,  "Bred creatures", "The first small hunt's animal: its health, in times the teacher's", Fixed, fx(1,4), fx(6,1);
     BredStand,        "Bred creatures", "DEV: stand a body of the generator's in the quarry's place (1 to 33 the Underfall's rows, 34 to 51 the fresh bodies, six to a seed, 52 to 75 the surface table; SHOT_STAND=U12, 11:3 or S05), still, for pictures", Int, 0, 75;
     BredStand1,       "Bred creatures", "DEV: the first small one's body, as BredStand (SHOT_STAND1)", Int, 0, 75;
@@ -1916,6 +1917,11 @@ scalars! {
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
     FirstRouseRange,  "Bred creatures", "Roused by somebody further off than this (m), the first hunt's animal spits at once, with no Shake", Fixed, fx(1,1), fx(12,1);
+    FirstQuickAfter,  "Bred creatures", "The first hunt's animal keeps its quick moves (bite, back kick) back until it has lost this share of its health", Fixed, 0, fx(100,100);
+    FirstBreath,      "Bred creatures", "The first hunt's animal draws breath after each close move (not the charge): frames before it chooses another", Frames, 0, 300;
+    FirstBreathOut,   "Bred creatures", "The first hunt's animal, drawing breath, steps back until the fighter is this far off (m, from its body)", Fixed, 0, fx(20,1);
+    FirstRecoveryScale, "Bred creatures", "The first hunt's animal: every move's recovery (its opening) times this", Fixed, fx(50,100), fx(400,100);
+    FirstOpeningBonus, "Bred creatures", "What the first hunt's animal takes of a blow in the recovery of its own move, in percent of its ordinary worth: the window where more damage is dealt", Int, 100, 400;
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);
@@ -2134,6 +2140,7 @@ scalars! {
     GrazerLaneCentre, "Bred creatures", "Half width where grazers turn to the nearer side (m)", Fixed, 0, fx(2,1);
     FirstSag, "Bred creatures", "Frames to lower the frill after attacking", Frames, 1, 24;
     FirstGather, "Bred creatures", "Frames to rise at the end of recovery", Frames, 5, 18;
+    BredLaneForward, "Bred creatures", "A charge or rush throws a fighter mostly aside from its lane, with this share of the throw along its run (%)", Percent, 0, 100;
     CartTowTransfer, "Cart", "Distance over which the cable shifts from the bank to the prow (m)", Fixed, fx(1,2), fx(20,1);
     HeaveBowlLead, "Heave", "Distance left in the run when the bowl starts rising (m)", Fixed, 0, fx(300,1);
     HeaveFaultHalf, "Heave", "Width of the immediate break on each side of the fault (m)", Fixed, 0, fx(20,1);

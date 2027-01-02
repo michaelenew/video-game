@@ -1614,6 +1614,7 @@ pub fn pose_bodies(
                             0.0,
                             0.0,
                         ),
+                        rim: Vec4::ZERO,
                     };
                 }
             }
