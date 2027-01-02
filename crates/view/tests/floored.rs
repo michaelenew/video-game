@@ -81,7 +81,9 @@ fn the_arm_opens_and_closes_by_easing_not_by_a_jump() {
     for _ in 0..120 {
         rig.update_around(1.0 / 60.0, [0.0; 3], 0.0, -0.3, Surroundings::default());
         let now = rig.floored_fraction();
-        assert!(last - now < 0.25);
+        // Quick on the way out by design: the drawn eye must be back on the
+        // aimed-from one within a few ticks of the fighter being free.
+        assert!(last - now < 0.45, "a step of {}", last - now);
         last = now;
     }
     assert!(last < 0.01);

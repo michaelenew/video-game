@@ -83,7 +83,7 @@ fn spawn(
 
 fn draw(
     sim: Res<crate::Sim>,
-    fighters: Query<(&crate::Fighter, &GlobalTransform)>,
+    fighters: Query<(&crate::Fighter, &GlobalTransform), Without<Ring>>,
     looks: Res<Looks>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut rings: Query<(&Ring, &mut Transform, &mut GlobalTransform, &mut Visibility)>,
