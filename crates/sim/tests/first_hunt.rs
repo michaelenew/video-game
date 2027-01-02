@@ -1207,7 +1207,7 @@ fn a_fall_says_why_once() {
 fn starting_the_practice_course_is_not_a_fall() {
     let mut w = met(Class::Champion, 14.0);
     w.players[0].health = 500;
-    let before = w.clone();
+    let before = w;
     let mut after = before.clone();
     after.players[0].health = 1000;
     after.players[0].pos = after.players[0]
