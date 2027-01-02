@@ -7,7 +7,6 @@
 - state: BUILT; owner found the opening's effects poor across cuts (2026-12-29); what it sounds like needs ears, not a test
 - lives: `crates/sound/src/lib.rs`; `crates/sound/src/patch.rs`; `crates/sound/src/synth.rs`; `crates/sound/src/foley.rs`; [sound design](../../design/sound.md); [sound page](../sound.md); [0005 sound, derived](../../design/exploration/0005_sound.md)
 - needs: none
-- used by: sound-cues, sound-advancement-cue, sound-sheet-tool, opening-sound
 - try: `cargo run -p sound --example sheet`
 
 ### sound-cues
@@ -17,7 +16,6 @@
 - state: BUILT; the camp fire rest's sound cue is OWED (streams.md)
 - lives: `crates/sound/src/cue.rs`; `crates/game/src/sound.rs`
 - needs: sound-voice
-- used by: opening-sound, pass-breaker-gameplay
 - try: `cargo run -p sound --example sheet`; `./scripts/test-all.py -p sound`
 
 ### sound-advancement-cue
@@ -26,8 +24,7 @@
 - kind: sound
 - state: BUILT 2027-01-02 (streams.md step D); the owner judges it from the advancement films with sound
 - lives: `crates/sound/src/patch.rs`; `crates/sound/src/cue.rs`; `crates/sound/examples/advancement.rs`
-- needs: sound-cues
-- used by: class-advancement
+- needs: sound-cues, sound-voice
 - try: `cargo run -p sound --example advancement`
 
 ### sound-listening-check
@@ -37,5 +34,4 @@
 - state: PARTLY: the method and records are written (sound.md, look-and-sound/*listening.md); no agent can audition timbre
 - lives: [sound page](../sound.md); [opening listening](../look-and-sound/opening-listening.md); [hunt listening](../look-and-sound/hunt-listening.md)
 - needs: sound-voice, sound-cues
-- used by: opening-sound
 - try: `cargo run -p sound --example opening_fx`

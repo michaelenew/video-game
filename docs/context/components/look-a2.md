@@ -9,7 +9,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; the outline is `sim::underfall::rent::OUTLINE`; `tests/rent.rs`, `roof.rs`
 - lives: `crates/look/src/cave.rs`; `crates/look/src/lightwell.rs`; `crates/sim/tests/rent.rs`; [roof light plan](../../world/roof/light-plan.md)
 - needs: underfall-pit-roof
-- used by: sky-and-fog, bowl-ground-colour
 - try: `cargo run -p look --example roof` (if absent, `cargo run -p eye --example roof`)
 
 ### look-crystals
@@ -19,7 +18,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; drawn by the game's roof modules (worker B)
 - lives: `crates/look/src/crystal.rs`; `crates/look/src/strew.rs`; [roof light plan](../../world/roof/light-plan.md)
 - needs: underfall-pit-roof, look-cave-light
-- used by: none
 - try: `cargo run -p look --example cover`
 
 ### look-lights-and-pods
@@ -29,7 +27,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; drawn by `game::climblight` and its `light.wgsl`
 - lives: `crates/look/src/beacon.rs`; `crates/look/src/climb.rs`; `crates/look/src/pod.rs`; [loot beacons (one gold)](../../world/loot/README.md)
 - needs: glide-pods, underfall-climb
-- used by: lit-way-look, eye-draws-things
 - try: `cargo run -p look --example cover`
 
 ### look-water
@@ -39,5 +36,4 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; the water's rules are `water-beast` and the water bodies docs
 - lives: `crates/look/src/fall.rs`; `crates/look/src/river.rs`; `crates/eye/examples/fall.rs`
 - needs: (nothing: base)
-- used by: none
 - try: `cargo run --release -p eye --example fall`

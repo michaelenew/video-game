@@ -9,7 +9,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; cover budget: world/ground/cover-budget.md
 - lives: `crates/game/src/cover.rs`; `crates/game/src/growth.rs`; `crates/game/src/grove.rs`; `crates/game/src/camp_grass.rs`; [cover budget](../../world/ground/cover-budget.md)
 - needs: underfall-growth-table, valley, paint-material
-- used by: great-wood
 - try: any bowl or valley start
 
 ### forms-drawn
@@ -19,7 +18,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; one of the standing rules (CLAUDE.md "A box is drawn as what it is")
 - lives: `crates/game/src/forms.rs`; [forms design](../../design/forms.md)
 - needs: paint-material, terrain-queries
-- used by: arenas-drawn, town-drawn, underfall-pit-roof
 - try: `cargo test -p game forms`
 
 ### arenas-drawn
@@ -28,8 +26,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT
 - lives: `crates/game/src/arenas/`; [arenas design](../../design/arenas.md)
-- needs: forms-drawn, arenas-and-dev-rooms, drifts, sky-and-fog, versus-stages
-- used by: first-hunt
+- needs: forms-drawn, arenas-and-dev-rooms, drifts, sky-and-fog, versus-stages, paint-material
 - try: the arena picker (`arena-picker`)
 
 ### town-drawn
@@ -38,8 +35,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; Hearth as a place is SCRAP per valley (owner 2026-12-26 "not hearth")
 - lives: `crates/game/src/town.rs`
-- needs: valley, forms-drawn
-- used by: valley
+- needs: valley, forms-drawn, paint-material
 - try: not verified
 
 ### camp-drawn
@@ -49,7 +45,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/camp_wall.rs`; `crates/game/src/camp_things.rs`
 - needs: harrowgate-camp, harrowgate-training-yard, forms-drawn, look-camp-and-party (camp_wall.rs and camp_things.rs use look::camp), harrowgate
-- used by: camp-before-the-hunt
 - try: `./scripts/cargo.sh run --release -p game -- --novice` then walk to the camp (not verified)
 
 ### capture-discs-drawn
@@ -59,7 +54,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/hill.rs`; [versus design](../../design/versus.md)
 - needs: versus-stages
-- used by: none
 - try: a versus map from the front door
 
 ### floor-hazards-drawn
@@ -69,7 +63,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/ground.rs`; [bestiary](../../design/bestiary.md)
 - needs: floor-hazards
-- used by: first-hunt, underfall-crossing-fights
 - try: not verified
 
 ### creature-contact-traces
@@ -79,7 +72,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (spoor 2027-01-02); details in look-and-sound.md#generated-creatures-in-contact
 - lives: `crates/game/src/spoor.rs`; `crates/view/src/spoor.rs`; `crates/game/src/veil.rs`; `crates/game/src/scrape.rs`; [contact page](../look-and-sound.md)
 - needs: bred-creatures, bred-kinds
-- used by: none (first-hunt declares it as planned, not built)
 - try: `cargo test -p view --test spoor`
 
 ### den-marks-drawn
@@ -89,7 +81,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/dens.rs`; [marks](../../world/creatures/marks.md)
 - needs: bred-homes-ecology
-- used by: none
 - try: not verified
 
 ### hunter-thread-drawn
@@ -99,7 +90,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/thread.rs`; `crates/view/src/thread.rs`
 - needs: underfall-wake-ledge
-- used by: underfall-climb-out, intro-cutscene
 - try: `cargo test -p view thread`
 
 ### distant-creatures-drawn
@@ -109,7 +99,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/sighted.rs`; `crates/game/src/far_waders.rs`
 - needs: lakestilts, valley, critters-and-packs
-- used by: none
 - try: not verified
 
 ### critters-drawn
@@ -119,7 +108,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/critters.rs`
 - needs: critters-and-packs
-- used by: first-hunt, class-courses
 - try: not verified
 
 ### grown-body-parts
@@ -129,7 +117,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; the grow step itself is in creature-skins
 - lives: `crates/game/src/contour.rs`; `crates/game/src/horns.rs`; `crates/game/src/carapace.rs`; `crates/game/src/anatomy.rs`; [0030 target body](../../design/exploration/0030_a_target_body.md); [0027 contours](../../design/exploration/0027_contours.md); [0031 two more targets](../../design/exploration/0031_two_more_targets.md)
 - needs: creature-skins
-- used by: crossbreed-hand-edits
 - try: variable-driven ignored mesh dumps in `grown.rs`, `bred.rs` (code map: switches)
 
 ### crossbreed-hand-edits
@@ -139,7 +126,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT; mesh dump is ignored by default, variable-driven
 - lives: `crates/game/src/touch.rs`; [0033](../../design/exploration/0033_hand_edited_crossbreeds.md); [0032 growing crossbreeds](../../design/exploration/0032_growing_crossbreeds.md)
 - needs: grown-body-parts, bred-kinds
-- used by: 
 - try: the ignored test in `touch.rs` (see switches)
 
 ### species-looks
@@ -149,7 +135,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/species/`
 - needs: hand-built-monsters
-- used by: first-hunt
 - try: arenas of hand-built monsters via `arena-picker`
 
 ### class-models-drawn
@@ -158,8 +143,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; Bulwark has no model (PAUSED, kit-bulwark)
 - lives: `crates/game/src/models.rs`; `crates/game/src/inspect.rs`; [cast look](../../design/cast-look.md); [0024](../../design/exploration/0024_a_character_done_properly.md)
-- needs: skeleton-and-ik, clip-playing, kit-blood-mage
-- used by: painted-cast, class-advancement, recruit-first-job (design: the owner called out awkward running, movement and human proportions; docs/context/intent/first-job.md)
+- needs: skeleton-and-ik, clip-playing, kit-blood-mage, character-builder (design: models are built never edited; CLAUDE.md "A character is a script"; docs/design/cast-look.md)
 - try: `tests/model.rs`; F6 in a game
 
 ### reaver-coat-and-ink
@@ -169,7 +153,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/coat.rs`; `crates/game/src/ink.rs`
 - needs: none
-- used by: 
 - try: F6 or a Reaver in game
 
 ### reaver-blades-and-marks
@@ -179,5 +162,4 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/blades.rs`; `crates/game/src/slash.rs`; `crates/game/src/marks.rs`; [0040](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
 - needs: kit-reaver, blade-and-dash-trails
-- used by: camp-rest-drawn, advancement-flash
 - try: Reaver in game

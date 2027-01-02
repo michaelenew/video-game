@@ -78,7 +78,7 @@ with its own state, what it needs and what uses it, from the day it is made, who
 The catalogue is [components/README.md](components/README.md); the entries are in `components/<kind>.md`.
 
 - **Before you build or design anything**, `python3 scripts/components.py find <word>` (try the words a
-  thing might have gone by). If it is there, use it and add yourself to its `used by`. `why <id>` shows what it
+  thing might have gone by). If it is there, use it and name it in your own `needs` (a link is written once, on the user; there is no `used by`). `why <id>` shows what it
   needs and what uses it.
 - **When you make a module or a meaningful piece** (a system, a creature, a place, a scene, a tool, a look, a
   sound, a rule, a table), **its entry is in the same commit**, with its own state. Its state is never copied

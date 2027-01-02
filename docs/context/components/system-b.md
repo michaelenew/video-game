@@ -9,7 +9,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/settings.rs`
 - needs: one-platform-rule
-- used by: front-door-screens
 - try: `cargo test -p game settings`
 
 ### online-play
@@ -18,8 +17,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT; the rooms rework (0045) is NOT BUILT (engine.md)
 - lives: `crates/game/src/online.rs`; [web design](../../design/web.md)
-- needs: one-platform-rule, net-rollback-session
-- used by: front-door-screens
+- needs: one-platform-rule, net-rollback-session, net-meeting-lines, net-lobby-drop-in
 - try: `./scripts/room-desktop.sh`, `./scripts/web-smoke.sh`
 
 ### keep-bag-and-heel
@@ -29,7 +27,6 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/keep.rs`; `crates/game/src/bag.rs`; `crates/game/src/heel.rs`
 - needs: morph-creature, novice-recruit-kit
-- used by: morph-companion, novice-wreck-start
 - try: B in a game
 
 ### novice-wreck-start
@@ -38,6 +35,5 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: system
 - state: BUILT (for novice and story; tended 2026-12-31). `--morph` is on in Play; no cage and no ball since 2026-12-28
 - lives: `crates/game/src/novice.rs`; `crates/game/src/tended.rs`; `crates/game/src/story.rs`; [cut C](../../world/systems/cut-c.md); [morph N](../../world/systems/morph-n.md); [frozen after waking](../../world/systems/frozen-after-waking.md)
-- needs: novice-recruit-kit, morph-creature, opening-tapes, underfall-wreck-site
-- used by: first-hunt, morph-companion, intro-scene-opening
+- needs: novice-recruit-kit, morph-creature, opening-tapes, underfall-wreck-site, keep-bag-and-heel
 - try: `./scripts/cargo.sh run --release -p game -- --novice`; `--morph`

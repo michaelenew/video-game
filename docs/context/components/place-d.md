@@ -9,5 +9,4 @@ Entries of kind `place` for the camp's shelf course; format in [the catalogue](R
 - state: OWED (plan measured 2027-01-02; built so far only two tests, `crates/sim/tests/recruit_jump.rs` and `span_gap.rs`; tables planned in `harrow/span.rs` with a `Kind::Span` piece, not written)
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (sections 2 and 3: place and tables); [owner's words](../intent/first-hour-length.md)
 - needs: harrowgate, harrowgate-training-yard, movement-envelope, bulwark-not-a-mover-rule
-- used by: camp-span-and-trainees, recruit-course-up, camp-trainees
 - try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`

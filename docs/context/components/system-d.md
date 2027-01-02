@@ -9,7 +9,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - state: OWED (plan section 4 of the camp shelf plan; the owner 2027-01-02: "I like the idea of other hunters ... doing the shelf course")
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (section 4); [owner's words](../intent/first-hour-length.md)
 - needs: the-span, harrowgate-camp, drifts, camp-drawn
-- used by: camp-span-and-trainees
 - try: none yet; planned `./scripts/test-all.py -p sim --only harrow_span`
 
 ### recruit-course-first-cuts
@@ -19,7 +18,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - state: OWED (proposed in the camp shelf plan; the Recruit has no course today, so the teacher offers nothing)
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
 - needs: class-courses, challenge-course-tables, kit-recruit
-- used by: camp-span-and-trainees
 - try: none yet
 
 ### recruit-course-up
@@ -29,7 +27,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - state: OWED (proposed in the camp shelf plan)
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
 - needs: class-courses, challenge-course-tables, kit-recruit, the-span
-- used by: camp-span-and-trainees
 - try: none yet
 
 ### pit-clock
@@ -39,7 +36,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - state: ON BRANCH `claude/underfall-threat` (`crates/sim/src/underfall/clock.rs`; simulation built; huge midsection drawn as a dark ridge, not a living back; unmerged)
 - lives: branch `claude/underfall-threat`: `crates/sim/src/underfall/clock.rs`; [branches](../branches.md); [owner's words](../intent/first-hour-length.md)
 - needs: pass-breaker-monster, heave-plates, bred-creatures, underfall-pit-roof
-- used by: underfall-pass-clock
 - try: on the branch `cargo test --release -p sim --test underfall_pass_breaker` (not run here)
 
 ### lake-beast-loop
@@ -49,7 +45,6 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - state: ON BRANCH `claude/underfall-threat` (simulation only: no sound, no art, not yet seen in the game; unmerged)
 - lives: branch `claude/underfall-threat`: `docs/context/places/underfall-beast.md`; [branches](../branches.md); [owner's words](../intent/first-hour-length.md)
 - needs: bred-creatures, bred-record-and-body-rule, underfall-lake-crossing
-- used by: underfall-water-beast
 - try: on the branch `cargo test --release -p sim --test underfall_beast` (not run here)
 
 ### land-ships
@@ -59,5 +54,4 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - state: OWED (owner 2027-01-02: "probably an eventual thing"; not built; queued with the arrival's terrain)
 - lives: [roadmap section 3](../roadmap.md); [focus week](../intent/focus-week.md); [camp plan section 8](../../design/plans/camp-before-the-hunt.md)
 - needs: harpoon-cart, drifts (design: a moving deck is a drift; docs/design/architecture.md)
-- used by: land-ships-arrival
 - try: none

@@ -8,8 +8,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; 0046 step 4 drawn. The colours are the land's and `look::Palette::cut_earth`. A trap shared with `drawn-soil-mesh`: a new mesh handle must be published when moving ground is replaced, or the first frame freezes
 - lives: `crates/view/src/heave.rs`; `crates/game/src/heave.rs`; `crates/game/src/earth.rs`; `crates/game/src/stream.rs`; `crates/view/tests/rock.rs`; [design 0046](../../design/exploration/0046_ground_that_breaks.md); [ground-break page](../first-hour/ground-break.md)
-- needs: heave-plates, heave-scenery, terrain-queries
-- used by: heave-dust-drawn, pass-breaker-ground (OWED), intro-cutscene
+- needs: heave-plates, heave-scenery, terrain-queries, bowl-ground-colour
 - try: `./scripts/cargo.sh run --release -p game -- --heave` (`?heave`; `--ride` to ride a plate)
 
 ### heave-dust-drawn
@@ -19,7 +18,6 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - state: BUILT; the standard blended material is primed by `game::warm` as the mesh is made
 - lives: `crates/view/src/dust.rs`; `crates/game/src/heavedust.rs`; `crates/game/tests/warm.rs`
 - needs: heave-plates, heave-plates-drawn
-- used by: pass-breaker-ground (design: the live pass breaker is owed the plates and their dust; owner 2027-01-02, docs/context/components/stream-c.md pass-breaker-ground-plates), intro-cutscene
 - try: `--heave` in the game
 
 ### drawn-soil-mesh
@@ -28,8 +26,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT. Its own check: publish a new mesh handle when the moving soil is replaced (an overhead replay once showed a frozen first mound). The wake and crease marks carry no collision. The smooth pressed-up crest the wake sometimes reads as is the wrong thing for the pass breaker: plates are owed (owner 2027-01-02, see `pass-breaker-ground`)
 - lives: `crates/game/src/bowl_holes.rs`; `crates/game/src/bowl_holes/breakage.rs`; `crates/game/src/bowl_holes/breakage/wake.rs`; `crates/game/src/bowl_holes/breakage/shelves.rs`; `crates/game/src/bowl_grass.rs`; `crates/game/src/bowl_trees.rs`; [ground-break page](../first-hour/ground-break.md)
-- needs: heave-bowl-failure, heave-plates, heave-scenery, intro-cutscene (bowl_holes uses introland::segment and girth for the tail's body)
-- used by: none
+- needs: heave-bowl-failure, heave-plates, heave-scenery, intro-cutscene (bowl_holes uses introland::segment and girth for the tail's body), bowl-ground-colour
 - try: `cargo test -p game bowl_holes::breakage`; `--ambush 40` for a long trail
 
 ### pass-breaker-ground
@@ -38,8 +35,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: OWED. The owner (2027-01-02): "The pass breaker crest looks like a wave sim ... there is work elsewhere to produce plates of shattered earth ... Use that"; what is BUILT is the smooth swell, which is the wrong thing
 - lives: `crates/game/src/bowl_holes/breakage/wake.rs`; `crates/game/src/quarry/tip.rs`; [ground-break page](../first-hour/ground-break.md); [design 0046](../../design/exploration/0046_ground_that_breaks.md)
-- needs: heave-plates, heave-plates-drawn, heave-dust-drawn (design: the live pass breaker is owed the plates and their dust; owner 2027-01-02, docs/context/components/stream-c.md pass-breaker-ground-plates), pass-breaker-monster
-- used by: pass-breaker-gameplay
+- needs: heave-plates, heave-plates-drawn, heave-dust-drawn (design: the live pass breaker is owed the plates and their dust; owner 2027-01-02, docs/context/components/stream-c.md pass-breaker-ground-plates), pass-breaker-monster, heave-scenery
 - try: `--ambush 24` shows the current smooth swell; `--heave` shows the plates
 
 ### pass-breaker-drawn
@@ -48,8 +44,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the tip's aftermath is in map coordinates so a camera change cannot erase it. Reading the tip from the player's camera is a live review item (quarry.md, 34 m)
 - lives: `crates/game/src/quarry.rs`; `crates/game/src/quarry/tip.rs`; `crates/look/src/hide.rs`; `crates/look/src/swatch.rs`; [quarry design](../../world/creatures/quarry/design.md); [live hunt page](../first-hour/quarry.md)
-- needs: pass-breaker-monster, creature-boxes-drawn, see-through-window (quarry.rs uses view::through)
-- used by: intro-cutscene, pass-breaker-gameplay
+- needs: pass-breaker-monster, creature-boxes-drawn, see-through-window (quarry.rs uses view::through), paint-material
 - try: `--ambush 24`; `--quarry`
 
 ### creature-boxes-drawn
@@ -58,8 +53,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the fallback for any kind with no baked skin
 - lives: `crates/game/src/wild.rs`; `crates/view/src/wild.rs`; `crates/look/src/brood.rs`; [drawing page](../creatures/drawing.md)
-- needs: bred-creatures, creature-generator
-- used by: creature-skins (fallback), pass-breaker-drawn
+- needs: bred-creatures, creature-generator, bred-kinds, brood-coats
 - try: `./scripts/cargo.sh run --release -p game -- --underfall`
 
 ### creature-skins
@@ -68,8 +62,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: PARTLY: baked for ten kinds (rows 3, 4, 7, 17, 24, 25, 26, 29, 31 and 65); any other body draws as painted boxes; the nine committed files other than 65 are stale against the builder and left alone. The stand tool (any body in daylight with its grown skin) is ON BRANCH `claude/world-first-hunt`
 - lives: `crates/game/src/bredskin.rs`; `crates/game/src/bredskin/contact.rs`; `crates/game/src/bred.rs`; `crates/game/src/grown.rs`; `crates/view/src/bred.rs`; `crates/game/assets/bred/65.bred`; [drawing page](../creatures/drawing.md)
-- needs: creature-generator, bred-creatures, first-hunt-animal
-- used by: first-hunt-pose
+- needs: creature-generator, bred-creatures, first-hunt-animal, bred-kinds, look-creature-colours, creature-boxes-drawn, brood-coats
 - try: `./scripts/bake-bred.sh 65`
 
 ### brood-coats
@@ -78,8 +71,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the committed coat table is refreshed after home changes with `cargo run -p look --example bake_coats`. TRAP: its test compares floats exactly, and a bake from another machine can differ in the last digit and fail (main failed on this 2027-01-02, re-baked)
 - lives: `crates/look/src/brood.rs`; `crates/look/src/brood_coats.rs`; `crates/look/src/hide.rs`; [drawing page](../creatures/drawing.md)
-- needs: bred-table, bred-homes-ecology
-- used by: creature-boxes-drawn, creature-skins, first-hunt-animal
+- needs: bred-table, bred-homes-ecology, creature-generator
 - try: `cargo run -p look --example bake_coats`
 
 ### floor-signs-telegraphs
@@ -88,8 +80,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the first hunt's marks (Stomp disc, Charge lane, Rear slam) were checked head-on 2027-01-02 (first-hunt-tuning-2.md) with the rear slam only partly readable
 - lives: `crates/sim/src/sign.rs`; `crates/game/src/signs.rs`; `crates/game/src/beast.rs`; `crates/sim/src/breed/stone.rs`; `crates/sim/tests/charge_lane.rs`; [first-hunt tuning 2](../creatures/first-hunt-tuning-2.md)
-- needs: first-hunt-rules (for the charge lane), hand-built-monsters
-- used by: first-hunt-rules, hand-built-monsters
+- needs: first-hunt-rules (for the charge lane), hand-built-monsters, look-creature-colours
 - try: `./scripts/test-all.py -p sim --only charge_lane`; `./scripts/cargo.sh run --release -p game -- --harrowgate --p1 reaver`
 
 ### health-bars
@@ -98,8 +89,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the mend is drawn in the game only as the bar (2027-01-02, the coordinator's (b) in first-hunt-tuning-2.md)
 - lives: `crates/view/src/bars.rs`; `crates/game/src/bars.rs`; `crates/game/src/vitals.rs`; [first-hunt tuning 2](../creatures/first-hunt-tuning-2.md); [bars README](../../world/bars/README.md); [offer 09](../../world/systems/offer-09.md)
-- needs: bred-creatures, first-hunt-rules, hand-built-monsters
-- used by: none
+- needs: bred-creatures, first-hunt-rules, hand-built-monsters, bred-kinds
 - try: `./scripts/cargo.sh test -p view --test bars`
 
 ### first-hunt-pose
@@ -108,8 +98,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT (rock added 2027-01-02, view only); follow up in motion from sword reach: whether a fresh player starts reserving a swing for the drop is an open review item
 - lives: `crates/view/src/hits.rs`; `crates/view/src/wild.rs`; `crates/game/src/hitfx.rs`; `crates/game/src/flash.rs`; `crates/view/tests/rock.rs`; `crates/view/tests/first_hunt_spent.rs`; [first hunt page](../creatures/first-hunt.md)
-- needs: first-hunt-rules, first-hunt-animal, hit-body-fx
-- used by: none
+- needs: first-hunt-rules, first-hunt-animal, hit-body-fx, creature-skins
 - try: `./scripts/test-all.py -p view --only rock,first_hunt_spent`
 
 ### hit-body-fx
@@ -118,8 +107,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: PARTLY (on trial per the header, 2026-12-24 owner: "I can feel the impact of that image without motion"); whether it is now the default: state not verified
 - lives: `crates/game/src/hitfx.rs`; `crates/game/src/hits.rs`; `crates/view/src/hits.rs`; `crates/game/src/impact.rs`; [juice, failure and calibration research](../../design/juice-failure-calibration.md); [hits README](../../world/hits/README.md); [hit films](../../world/hits/films.md); ["!" numbers](../../world/numbers/special-hits.md); [offer 14](../../world/systems/offer-14.md)
-- needs: hit-resolution
-- used by: first-hunt-pose
+- needs: hit-resolution, look-creature-colours, lingering-effects
 - try: `--hits body`
 
 ### cart-drawn
@@ -129,7 +117,6 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - state: BUILT
 - lives: `crates/game/src/cart.rs`; `crates/game/src/cart/crew.rs`; [cart brief](../../world/intro/briefs/cart.md)
 - needs: harpoon-cart, harpoon-irons
-- used by: none
 - try: `--cart` in the game (`--scene` for the whole)
 
 ### sky-and-fog
@@ -138,8 +125,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT (sky.rs present; the look crate is the art direction, CLAUDE.md "The art direction is a crate with no engine")
 - lives: `crates/game/src/sky.rs`; `crates/look/src/sky.rs`; `crates/look/src/skies.rs`; `crates/look/src/palette.rs`
-- needs: (nothing here)
-- used by: 
+- needs: (nothing here), look-wash-strokes, look-cave-light
 - try: `cargo run -p look --example skies`
 
 ### bowl-ground-colour
@@ -148,8 +134,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the opening's ground must use "the surrounding meadow's palette and the normal ground material right up to rupture" (ground-break.md)
 - lives: `crates/look/src/bowl.rs`; `crates/game/src/bowl_ground.rs`; `crates/look/src/palette.rs`
-- needs: atlas-plan
-- used by: drawn-soil-mesh, intro-cutscene, heave-plates-drawn (colours shared / inferred)
+- needs: atlas-plan, look-cave-light
 - try: `cargo run -p look --example skies` (bowl sky); the bowl in `--ambush`
 
 ### advancement-flash
@@ -158,8 +143,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the owner asked for it on 2027-01-02; state of the look not verified in a picture by this catalogue.
 - lives: `crates/game/src/ascend.rs`
-- needs: class-advance-table, look-class-colours (ascend.rs uses look::class::colour)
-- used by: class-advancement
+- needs: class-advance-table, look-class-colours (ascend.rs uses look::class::colour), reaver-blades-and-marks, pipelines-warm-rule (design: new materials go on the warm list; CLAUDE.md "A pipeline compiled mid-fight is a hitch")
 - try: take the plate to a camp hunter in the game; `--sight screen` tells the tester the advancement in words, not the flash.
 
 ### lit-way-look
@@ -168,6 +152,5 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the owner is choosing between the stakes, the lozenges and no markers ("If blind playtesters find the hunt without them, then no markers").
 - lives: `crates/game/src/camp/guidance.rs`; `crates/sim/src/harrow/way.rs`; `crates/eye/src/marks.rs`
-- needs: harrowgate-camp
-- used by: lit-way-decision, first-hunt
+- needs: harrowgate-camp, look-underfall-ground, look-lights-and-pods
 - try: `cargo run -p game -- --way stakes|lozenges|none`; the tester's picture draws the stakes (`eye::marks::lit_way`), none with `play --way none`.

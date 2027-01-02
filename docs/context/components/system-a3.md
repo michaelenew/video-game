@@ -8,8 +8,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT; `tests/meet.rs`, `rooms_reading.rs`, `books_online.rs`; the browser and desktop halves are checked by `./scripts/web-smoke.sh` and `./scripts/room-desktop.sh` (not run here)
 - lives: `crates/net/src/meet.rs`; `crates/net/src/mqtt.rs`; `crates/net/src/seal.rs`; `crates/net/src/browser.rs`; `crates/net/src/native.rs`; `crates/net/src/direct.rs`; `crates/net/src/loopback.rs`; [web design](../../design/web.md)
-- needs: (none)
-- used by: net-rollback-session, net-lobby-drop-in, online-play, web-smoke-tool
+- needs: crowd-field, net-lobby-drop-in
 - try: `./scripts/test-all.py -p net --only meet,rooms_reading`; `./scripts/room-desktop.sh`
 
 ### net-rollback-session
@@ -19,7 +18,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - state: BUILT; `tests/rollback.rs`, `ggrs_synctest.rs`, `synctest_edits.rs`, `burst.rs`, `budget.rs`; `tests/bred_warm.rs` holds the bred pool's rollback
 - lives: `crates/net/src/lib.rs`; `crates/net/src/ggrs_glue.rs`; `crates/net/src/p2p.rs`; `crates/net/tests/rollback.rs`; `crates/net/tests/ggrs_synctest.rs`; `crates/net/tests/budget.rs`
 - needs: net-meeting-lines, world-snapshot, input-controls, float-free-deterministic-rule (design: rollback needs a deterministic sim; docs/design/architecture.md)
-- used by: net-lobby-drop-in, online-play
 - try: `./scripts/test-all.py -p net --only rollback,ggrs_synctest,budget`
 
 ### net-lobby-drop-in
@@ -28,8 +26,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: BUILT; `tests/drop_in.rs`, `trips_online.rs`; how far the game uses it online is not verified
 - lives: `crates/net/src/lobby.rs`; `crates/net/src/drop_in.rs`; `crates/net/tests/drop_in.rs`; [versus design](../../design/versus.md); [0045 rooms you come and go from](../../design/exploration/0045_rooms_you_come_and_go_from.md)
-- needs: net-rollback-session, net-meeting-lines, player-groups
-- used by: online-play
+- needs: net-rollback-session, net-meeting-lines, player-groups, net-raw-bytes
 - try: `./scripts/test-all.py -p net --only drop_in,trips_online`
 
 ### net-raw-bytes
@@ -39,7 +36,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - state: BUILT; `sim/tests/world_bytes.rs` holds the byte form
 - lives: `crates/net/src/raw.rs`; `crates/sim/tests/world_bytes.rs`
 - needs: world-snapshot
-- used by: net-region-session, player-groups, net-lobby-drop-in
 - try: `./scripts/test-all.py -p sim --only world_bytes`
 
 ### net-region-session
@@ -48,8 +44,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY: exact with no sockets and over the lines in tests; that the game plays a live open world on it is not verified (see `regions-ledger-tool`)
 - lives: `crates/net/src/region.rs`; `crates/net/tests/region.rs`; `crates/net/tests/meadow_room.rs`; [regions design](../../design/regions.md); [0005 open-world netcode](../../design/exploration/0005_open_world_netcode.md)
-- needs: regions-session-watch, world-regions, net-raw-bytes
-- used by: regions-ledger-tool
+- needs: regions-session-watch, world-regions, net-raw-bytes, net-cells-leaders
 - try: `./scripts/test-all.py -p net --only region,meadow_room`
 
 ### net-cells-leaders
@@ -59,7 +54,6 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - state: PARTLY: code and a header; live use not verified
 - lives: `crates/net/src/cells.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)
 - needs: crowd-field, player-groups (design: a crowd's cells are led per group; docs/design/exploration/0029_networking_at_scale.md section 12), world-regions
-- used by: net-region-session
 - try: `grep -rn "cells::" crates/net/src crates/net/tests | head`
 
 ### regions-session-watch
@@ -69,5 +63,4 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - state: PARTLY: proven exact by `tests/session.rs`, `stack.rs`, `watch.rs`, `restart.rs`; the open world on it is not played live (`regions-ledger-tool`)
 - lives: `crates/regions/src/session.rs`; `crates/regions/src/watch.rs`; `crates/regions/tests/session.rs`; `crates/regions/tests/watch.rs`; `crates/regions/examples/defence_trace.rs`
 - needs: world-regions
-- used by: net-region-session, regions-ledger-tool
 - try: `./scripts/test-all.py -p regions`
