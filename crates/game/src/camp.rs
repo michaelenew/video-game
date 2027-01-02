@@ -534,8 +534,8 @@ pub fn spawn(
         // materials the props above are in.
         let pieces: &[(&Handle<Mesh>, &Handle<StandardMaterial>)] = match i {
             1 => &[
-                (&ring, &light_orb),
-                (&ring, &light_orb),
+                (&ring, &flame),
+                (&ring, &flame),
                 (&cube, &stone),
                 (&cube, &stone),
                 (&cube, &stone),
@@ -565,6 +565,7 @@ pub fn spawn(
             ],
             _ => &[],
         };
+        debug_assert!(pieces.len() <= show::PIECES);
         for (k, &(mesh, material)) in pieces.iter().enumerate() {
             prop(
                 &mut commands,

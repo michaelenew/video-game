@@ -6,3 +6,19 @@ and thrown his right arm straight out west, toward the saddle where the hunt is;
 Player camera, full size. Honest reading: the man, the mouth and the arm are unmistakable; "go that way"
 is plausible from the arm and the road it follows west, but a stranger could read it as "over here" or "look at me";
 it says "not this yard" less well than it says "that direction". Owed: a blind walk.
+
+## Round two (2027-01-02): the gesture larger, and the veterans show the class
+
+[captain_8m.jpg](captain_8m.jpg) (7.6 m, arm coming out) and [captain_4m.jpg](captain_4m.jpg) (arm held): the body is now
+three-quarters to the road with the arm out along its length, a pace toward the road, held 3.5 s with a jab, made again every
+approach (re-armed past 14 m). Honest reading: at 4 m a stranger reads "that way, along the road, west" (the arm is out against
+the road and the hill); at 8 m he is a 40 px figure against dark tents and the arm is a few pixels in a still, so it is the turn
+and the jab in motion, not the still, that would catch an eye. Owed: a blind walk.
+
+The veterans (`camp/show.rs`), a Recruit within 7 m, drawn at the peak from the player's camera
+([Champion](veteran_champion.jpg), [Reaver](veteran_reaver.jpg), [Elementalist](veteran_elementalist.jpg),
+[Blood mage](veteran_blood.jpg), [Dual mage](veteran_dual.jpg)): an orange ring and thrown stone from a blade brought down;
+a run down a dark streak to the shadow and back; three stone pillars 3 to 5 m tall; three red spikes out of the pool; six
+light and dark orbs out along a wave. Each is plainly larger than anything a Recruit can do. Honest: the camera sits behind
+the Recruit, so the veteran's body is small and it is the effects that carry it; in some frames a tent or another veteran's
+effect stands in the way (the camp is crowded), and the Champion's overhead blade is not readable at this distance.

@@ -109,7 +109,7 @@ mod tests {
         assert_eq!(envelope(10_000.0), 0.0);
         // Three and a half seconds of it, held for three.
         assert!(envelope(110.0) > 0.99 && envelope(RISE + HOLD + FALL) == 0.0);
-        assert!((RISE + HOLD + FALL) / 60.0 >= 3.5);
+        const { assert!((RISE + HOLD + FALL) / 60.0 >= 3.5) };
     }
 
     #[test]
