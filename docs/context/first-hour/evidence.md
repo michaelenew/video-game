@@ -21,4 +21,4 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 - **Rig measures and the text count (done):** [measures](evidence-measures.md); tool `tell screentext`.
 - **The one page (done):** [ten worst moments](evidence-worst-ten.md).
 
-Still to land: nothing in the owner's three asks; open: loss-and-retry with a tester, a repeat round for spread. see below (baseline walks, measures, the text count, the ten worst moments).
+Still to land: nothing in the owner's three asks; open: loss-and-retry with a tester, a repeat round for spread.
