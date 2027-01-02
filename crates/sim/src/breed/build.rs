@@ -2793,6 +2793,11 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
             recovery: Fx::from_int(spec.recovery)
                 .mul(crate::tuning::first_recovery_scale())
                 .to_int(),
+            damage: if kind == MoveKind::Stomp {
+                crate::tuning::first_stomp_damage()
+            } else {
+                spec.damage
+            },
             ..spec
         };
     }
@@ -2822,6 +2827,11 @@ pub fn spec_for(g: &Genome, kind: MoveKind, reach: Fx) -> MoveSpec {
             recovery: Fx::from_int(spec.recovery)
                 .mul(crate::tuning::first_recovery_scale())
                 .to_int(),
+            damage: if kind == MoveKind::TailSweep {
+                crate::tuning::first_tail_damage()
+            } else {
+                spec.damage
+            },
             ..spec
         };
     }

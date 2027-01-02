@@ -1918,6 +1918,8 @@ scalars! {
     FirstRouseShare,  "Bred creatures", "The first hunt's animal, spent, rouses when it has lost this share of its health in one rest", Fixed, fx(5,100), fx(100,100);
     FirstMendHp,      "Bred creatures", "The first hunt's animal, left alive by every hunter (none near its mark), regains this much health a second", Int, 0, 100;
     FirstResetFar,    "Bred creatures", "The first hunt's animal is whole at once only when no hunter is within this many metres of its mark (the camp is beyond)", Fixed, fx(10,1), fx(400,1);
+    FirstTailDamage,  "Bred creatures", "The first hunt's quarry's tail sweep: what it deals to one it strikes", Int, 0, 2000;
+    FirstStompDamage, "Bred creatures", "The first hunt's quarry's stomp: what it deals to one it strikes", Int, 0, 2000;
     FirstTurn,        "Bred creatures", "The first hunt's animal turns at this many times the turn of a creature of its build: a fighter who gets behind it is not a dead stretch", Fixed, fx(1,1), fx(10,1);
     FirstFightNotice, "Bred creatures", "Once its fight has begun (it has been struck, or is after somebody), the first hunt's animal keeps a fighter who stops in mind within this many of its own lengths", Fixed, fx(1,1), fx(20,1);
     FirstNoticeLengths, "Bred creatures", "The first hunt's animal notices a fighter, still or not, within this many of its own lengths", Fixed, fx(1,1), fx(10,1);
