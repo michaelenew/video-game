@@ -16,11 +16,18 @@ Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 | `tell first-hour` | Staged at the captain, a live arrival and walk to the first warning as the Recruit, then a second staged start for the one X. |
 | `tell screentext` | Counts the leave line (observed, from the sim) and the hand-over line `X  Hand over` (mirrored from the game). The hunters' lines, "Show the plate", "First notch" and the release line are gone. |
 
+## Felled in the first hunt: what an observed retry looks like (read in the sim, 2027-01-02)
+- **Stood up the next frame, no pause:** `World::stand_back` puts the seat on the camp road (`harrow::ARRIVAL`, (-62, 24)), **whole** (1000), class, weapon, salves and morph kept (`Carry::kept_through_death`). The round does not end.
+- **One line:** `breed::world::downed_by`, on that one frame, by the move the animal was in: Charge "Step out of the purple lane, ...", Rear slam "Back off when it rears, ...", Stomp "Keep clear of its forefeet, ...", anything else "Dodge its charge, then strike while it is spent." The game shows it for 12 s and turns the view down the road back.
+- **The animal is whole at once:** the road is about 160 m from its mark and nobody is within `FirstResetFar` (120 m), so its health is full and its chase cleared. Left between 35 m (`FirstHuntLeft`) and 120 m it mends only `FirstMendHp` (3) a second. Either way it walks home.
+- **In a walk's log:** `ev dead you died -- you stand up on the camp road, whole. On the screen: "..."`. Until this was added `play` said only "put back at -62.0,24.0", with neither the line nor the turned view: an earlier log's death has to be looked for under those words.
+
 ## Starts
 | `start ...` | What it is |
 | --- | --- |
 | `recruit_camp` | "the Recruit in camp": on the road in, hunt laid, no plate (`sim::harrow::start::recruit_camp_start`) |
 | `recruit_hunt` | "the Recruit at the roadside hunter, a guard's spear in hand": 2 m from the roadside hunter, no plate, looking west over the rise. **Armed by the real road:** before the first reply it wakes at the wreck, takes the spear with the ordinary Take, hears the captain out and leaves by `wreck::Camp::leave`; the walks between are `Stand` events. All of it is on the tape from the `underfall` start, so it replays; it begins at frame 1204 (`rig/walk-ledger.py` counts from there). |
+| `recruit_hunt_half` | `recruit_hunt` with half the bar gone (500 of 1000; the reply says "at half health"), to see a death and the retry. The half is taken by the game's own fall at the hunter's feet, a `Stand` on the tape, so `tell exchange --tape` reads the same fight. It costs about three seconds and nothing else: health aside, the world is the armed start's. Begins at frame 1375. **Only the first try is at half:** standing up is whole |
 | `recruit_hunt_bare` | the same place bare-handed, from the saved camp start, frame 0. **This was called `recruit_hunt` until later on 2027-01-02**, so the three [Recruit walks](evidence-recruit-hunt.md) are its rows |
 | `recruit_hunter <class>` | "the Recruit at the hunter with the plate": on that hunter's mark, one `take` from the class |
 | `harrowgate <class>`, `harrowgate_hunt <class>` | unchanged: graduated starts, for a class's own fight |

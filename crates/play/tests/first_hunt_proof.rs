@@ -214,6 +214,87 @@ fn recruit_hunt_replays_and_the_screen_only_tester_is_told_the_spear() {
 }
 
 #[test]
+fn recruit_hunt_half_is_recruit_hunt_with_half_the_bar_gone() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    let text = s.run("start recruit_hunt_half recruit");
+    assert!(
+        text.contains("a guard's spear in hand, at half health (frame"),
+        "{text}"
+    );
+    assert!(text.contains("look 180/0"), "{text}");
+    assert!(!s.run("help").contains("recruit_hunt"));
+    assert!(!s.run("score").contains("half health"));
+    // The armed start, waited as many frames as the fall took.
+    let mut whole = Session::new();
+    whole.run("start recruit_hunt");
+    let wait = s.world().frame - whole.world().frame;
+    whole.run(&format!("step {wait}"));
+    let mut w = whole.world().clone();
+    let h = s.world();
+    assert_eq!((w.players[0].health, h.players[0].health), (1000, 500));
+    assert_ne!(w.state_checksum(), h.state_checksum());
+    w.players[0].health = h.players[0].health;
+    // ... and the clocks that remember the last flight, which was the fall.
+    let (p, q) = (&mut w.players[0], &h.players[0]);
+    p.rise.lifted = q.rise.lifted;
+    (p.air_frames, p.since_landed) = (q.air_frames, q.since_landed);
+    assert_eq!(w.state_checksum(), h.state_checksum(), "but for the fall");
+    // The fall is on the tape, so a reader of it sees the same half bar.
+    replays(&s);
+}
+
+/// **Felled**: stood up whole on the camp road with the spear, told why in the
+/// game's own line, looking down the road back, and the animal whole again.
+#[test]
+fn a_recruit_felled_in_the_hunt_is_told_why_and_looks_back_down_the_road() {
+    let mut s = Session::new();
+    s.run("start recruit_hunt_half");
+    let kind = sim::breed::homes::FIRST_HUNT;
+    let mut fell = String::new();
+    for _ in 0..1000 {
+        // Walk up to it and stand there, never answering.
+        let w = s.world();
+        let near = w.bred.slot_of(kind).is_some_and(|i| {
+            let gap = w.bred.live[i].pos().sub(w.players[0].pos).flat_len();
+            gap < Fx::from_int(4)
+        });
+        let keys = if near { "step 10" } else { "raw w 10" };
+        let look = s.run("look at b65");
+        let look = if look.starts_with("error") {
+            "look 180 0; "
+        } else {
+            ""
+        };
+        let said = s.run(&format!("{look}{keys}"));
+        if said.contains("you stand up on the camp road") {
+            fell = said;
+            break;
+        }
+    }
+    assert!(fell.contains("you died"), "{fell}");
+    assert!(fell.contains("then strike while it is spent"), "{fell}");
+    let w = s.world();
+    assert_eq!(w.players[0].health, 1000);
+    assert_eq!(w.players[0].class, Class::Recruit);
+    assert!(w.players[0].kit.weapon().is_some());
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
+    let me = w.players[0].pos.add(w.map_origin());
+    let road = sim::harrow::ARRIVAL;
+    let gap = V3::new(cm(road.x), me.y, cm(road.z)).sub(me).flat_len();
+    assert!(gap < Fx::from_int(8), "on the road: {gap:?}");
+    let obs = s.run("step 5; obs");
+    assert!(
+        obs.contains(" look 15") || obs.contains(" look 16"),
+        "{obs}"
+    );
+    if let Some(i) = s.world().bred.slot_of(kind) {
+        let full = sim::breed::world::health_of(kind);
+        assert_eq!(i32::from(s.world().bred.live[i].health), full);
+    }
+}
+
+#[test]
 fn recruit_hunt_bare_looks_over_the_rise_from_the_roadside_hunters_feet() {
     let mut s = Session::new();
     let text = s.run("start recruit_hunt_bare recruit");
