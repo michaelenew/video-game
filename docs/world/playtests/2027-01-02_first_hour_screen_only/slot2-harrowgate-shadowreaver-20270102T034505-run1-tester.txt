@@ -1,0 +1,74 @@
+REPORT
+
+I played 10:01 of session clock (t=36079), about 240 commands, and I did not die. I stopped because the 10-minute minimum was reached. Going west I found a real creature (b65), killed it, and got a reward from the hunter.
+
+1. What I did, in order
+   frame 0: `help`, then `start harrowgate shadowreaver`. I arrived at camp at -62,24 with a shadow figure and the little creature. I saw grey cliffs, a tall pillar and green water.
+   frame 435: `go` to the teacher, then `take` started the practice course.
+   frame 458: held lmb on c0. "you killed c0 target", and I picked up a gnats quill.
+   frames 493 to 984: lmb and mmb attempts from a standing position; no kills. c0 died the first time only, and kills started again at frame 6729.
+   frame 657: `feed 1` gave the morph the quill: "blows cost you less for 45 s". Feeding again at frame 7072 did the same.
+   frames 6729 to 7071: `w+lmb` killed c0. `w+jump+lmb` killed c4 and c5 and made a plunge.
+   frame 7377: `w+mmb` in the air sent out a ring of blades ("fan not ready").
+   frames 7457 and 7657: blades hit ("rocks on its pin") when thrown from about 7 to 8 m.
+   frames 7721 to 7755: shadow stage. rmb sent the shadow, then lmb cut; `w+jump+rmb` gave a whirl ("rising whirl not ready").
+   frames 7758 to 9258: walked west and reached x=-216.
+   frame 9282: `look round` showed four creatures (b65 to b68) at 68 to 88 m.
+   frame 9743: `go b68` stopped at 19 m with "a fight: from here it is your own presses".
+   frames 9774 to 10995: fought the 5 m creature b65.
+     - It showed a violet lane on the floor, then the lane went red and it charged straight along it.
+     - I dodged it twice with `a+dodge` and `d+dodge` (frames 9892 and 9902) and my bar stayed full.
+     - After a charge its head hangs and its frill goes down. Hits then do 23 in the first blow and 2 in the second; in other phases hits do 6, 12 or 1.
+     - Other moves I saw: a forefoot raised, a body twist with a tail sweep, a hind-feet kick, and a crouch.
+     - My total reached 215 by frame 10664, then the count restarted at 25 (frame 10817) and reached 112 more by frame 10995 (the game's running total).
+     - Kill at frame 10995: "you killed b65 ... LYING DEAD". My bar stayed full through the whole fight.
+   frame 11036: `take` gave "You lift the quarry plate. Take it to your hunter by the road."
+   frame 11040: the game showed a marker "The rise on the road back" at -177,58.
+   frame 11320: I arrived at that marker, but `take` there said nothing was in reach.
+   frame 12024: the game showed "Your hunter by a glowing marker @-91,40".
+   frame 12341: arrived at the hunter; `take` showed the plate. "Your hunter cuts a notch in your token. 'That's a kill. The country's yours. Bring back what you find.'" (frame 12342)
+   frames 12942 to 18646: walked, found walls, climbed a steep slope (y to 11.2 at frame 18422) and came down the far side.
+   frames 24694 to 26494: reached a grey wall. `w+jump` got me onto a ledge (frame 26494, "hanging-by-the-hands" y 5.1).
+   frames 28661 to 29401: `jump+lmb` (drive up) raised me: y to 12.9 (frame 28661), then y to 13.8 and y to 18.8 (frames 29121 and 29401). Each drive needs about 4 s to recharge.
+   frames 29641 to 30345: hung by the hands at y 15.1 and could not pull up with w, jump or looking up.
+   frame 30425: `d+jump` dropped me; "you land hard; your bar drops, nearly full" (frame 30431). This was the only damage I took.
+   frames 30551 to 30799: tried again from another spot and got only short lifts.
+   frame 34823: `go -177 58` took me back to the rise.
+   frames 34994 to 35155: fought the small creature b66 (about 2 m). Three hits took its bar to about a third; then it ran away, and my later swings at frames 35115 and 35155 hit nothing.
+   frame 36079: stood still until 10:01 of session clock.
+
+2. The moments
+   Arrival: I expected a camp with action. At frame 0 I got an empty dusty camp, my shadow, the morph and the teacher marker.
+   First sight: frame 0, a huge grey cliff wall, a tall pillar at about 78 m, and green water to my right.
+   First fight: frame 9774 to 10995, the 5 m creature b65. I expected it to attack me. It charged along a lane I could see on the ground. After each charge its head hung and I could hit it for more (23 on the first blow). I won without losing health.
+   First death: did not die. My bar stayed full except for one fall at frame 30431 ("nearly full").
+
+3. Where I was lost, bored or stuck
+   frames 493 to 984: cuts and blades did nothing from a standing position. I worked out later that cutting while moving works (frame 6729) and that blades only hit at about 7 to 8 m (frames 7457 and 7657).
+   frame 1012: `go` refuses places I have not looked at.
+   frames 1800 to 3300 and 12942 to 19546: long walks with nothing in view and nothing happening.
+   frames 5558 to 5651, 16542 and 26194: stuck against walls with `raw w`.
+   frames 29641 to 30345: hung on a ledge with nothing helping me up.
+   frame 11320: arrived at the marker "The rise on the road back" and nothing happened there; I found the hunter by walking on.
+
+3b. Where I was when I stopped
+   frame 36079: standing at -218.7,64.4 on the green hills in the west, after the fight with b66. The reason was something else: the 10-minute minimum was reached.
+   What I still wanted: to finish b66, b67 and b68, and to see what the hunter's "Bring back what you find" leads to. Nothing stopped me except reaching the minimum.
+
+4. I wish I could
+   - see the marker "The rise on the road back" explain itself when I arrived (frame 11320).
+   - know how far a blade flies (frames 587 to 984).
+   - see my own blow land; numbers show only "over it" (frames 9931 to 10995).
+   - pull up from a ledge once hanging (frames 29641 to 30345).
+   - tell which enemy moves I can stun, and which blows make my hit do 23 (frames 9931 to 10995).
+
+5. It would be cool if
+   - the shadow visibly cut when I cut. At frame 875 only "rocks on its pin" told me it worked.
+   - the teacher told me when a cut only lands while moving.
+   - the lane on the floor (violet, then red) were used by more enemies.
+
+6. Would I go on?
+   Yes. The fight at frames 9774 to 10995 was the best part. Reading its moves, dodging the charge and hitting it when its head hung gave me a reason to keep going. I would keep going to find the next kill and see what the hunter gives for more finds.
+
+7. Answers at pauses
+   The game never asked a question at a pause.

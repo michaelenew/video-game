@@ -967,7 +967,7 @@ impl Session {
             start.hunt = Some(species.id);
             start.arena = Some(arena.id);
             format!("hunt {} {}", species.slug(), arena.slug())
-        } else if scn == "harrowgate" {
+        } else if scn == "harrowgate" || scn == "harrowgate_hunt" {
             if recruit || top || morph_on || args.len() > 2 {
                 return err(
                     "usage",
@@ -1090,7 +1090,7 @@ impl Session {
         let start = start.tidied();
         self.w = start.world();
         self.tape = Tape::begin(&self.w, BUILD);
-        if scn == "harrowgate" {
+        if scn == "harrowgate" || scn == "harrowgate_hunt" {
             // A Yard alone reopens a lesson. Keep the actual camp arrival
             // (class, companion and hunt) for both replay and region books.
             self.tape.start = start;
@@ -1104,6 +1104,17 @@ impl Session {
                 "no_walk",
                 "the Brackenmaw never fed and came home",
                 "`start underfall` is the place with the hunt under way",
+            );
+        }
+        if scn == "harrowgate_hunt" {
+            // A placed start: the camp's world untouched, the fighter beside
+            // the roadside hunter (2 m east of the witness, so the marker
+            // and the line are in range), facing west over the rise.
+            let at = self.w.harrow_witness().add(self.w.map_origin());
+            self.stand_facing_in(
+                (at.x.to_f32_for_render() + 2.0, at.z.to_f32_for_render()),
+                at.y.to_f32_for_render() + 3.0,
+                [-65536, 0],
             );
         }
         if shelf {
@@ -1154,8 +1165,8 @@ impl Session {
         }
         self.class = self.w.players[0].class;
         self.camp = recruit.then(|| loot_c::Camp::wake(&self.w));
-        self.morph = (morph_on || scn == "harrowgate").then(|| {
-            if scn == "harrowgate" {
+        self.morph = (morph_on || scn == "harrowgate" || scn == "harrowgate_hunt").then(|| {
+            if scn == "harrowgate" || scn == "harrowgate_hunt" {
                 morph::Play::at_camp(&self.w)
             } else if recruit {
                 morph::Play::waiting(&self.w, true)
