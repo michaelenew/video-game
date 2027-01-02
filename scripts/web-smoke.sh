@@ -57,6 +57,9 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 cd "${WEB_SMOKE_TREE:-$here}"
 
 FULL="${WEB_FULL:-0}"
+# The two tabs by the menu and the diagnosis assert rooms, buttons and text, not pixels, and drawn they took 1,306 s and 77 s
+# against 298 s and 26 s (2027-01-02): undrawn unless WEB_UNDRAWN says otherwise (WEB_UNDRAWN= draws every step).
+WEB_UNDRAWN="${WEB_UNDRAWN-menu,diag}"
 AT="${WEB_AT:-}"
 HERE=0
 while [ $# -gt 0 ]; do
