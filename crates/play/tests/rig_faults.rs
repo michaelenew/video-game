@@ -1,4 +1,6 @@
-//! Round 12's rig faults (scratch).
+//! **What the tester's bot does at the water, the roof and the climb**, kept from the faults round 12 found in the rig: a bot in
+//! deep water swims out first, a climb goes on past its landmark's height, a verb aimed at a hole in the roof is refused before a
+//! step, a walk goes back up to where they woke. Each test names one such rule (docs/world/playtests/round12/skill.md).
 use play::Session;
 use sim::fixed::Fx;
 use sim::math::V3;
@@ -8,6 +10,7 @@ fn m(x: Fx) -> f32 {
 }
 fn underfall() -> Session {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall novice");
     s.world_mut().bred.on = false;
     s
@@ -420,6 +423,7 @@ fn a_climb_to_a_far_landmark_says_to_go_there_first() {
 fn a_walk_goes_back_up_to_where_they_woke() {
     for away in ["go -34 34 30s", "go -46 181 90s"] {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run("start underfall novice; wake new=off; look round");
         let begun = s.world().players[0].pos.y;
         for ask in ["go -34 34 30s", away, away] {

@@ -86,6 +86,20 @@ step() { # step <what it is for> <cargo arguments...>
   grep -E "^error" "$note/warm-step.log" | head -5
 }
 : >"$note/warm.log"
+# WARM_LIBS=<directory of archives> (scripts/libs-pack.sh pack): the compiled third-party libraries come from there when an
+# archive has this checkout's key, and are compiled when none does (2027-01-02, off unless asked; nothing is published yet).
+# Unasked, it is fetched from the repository's `build-cache` release (scripts/libs-publish.py fetch), and the compile is the
+# fallback whenever that fails or the key does not match: a miss says why, in capitals, and costs the compile it always did.
+# WARM_LIBS_FETCH=0 turns the fetch off.
+if [ -z "${WARM_LIBS:-}" ] && [ "${WARM_LIBS_FETCH:-1}" = 1 ] && command -v gh >/dev/null && command -v zstd >/dev/null; then
+  WARM_LIBS="$main/target/libs-cache"
+  echo "warm: fetching compiled libraries (the build-cache release), compiling any it lacks" | tee -a "$note/warm.log"
+  python3 scripts/libs-publish.py fetch "$WARM_LIBS" 2>&1 | tee -a "$note/warm.log" || true
+fi
+if [ -n "${WARM_LIBS:-}" ]; then
+  echo "warm: unpacking compiled libraries from $WARM_LIBS" | tee -a "$note/warm.log"
+  ./scripts/libs-pack.sh unpack "$WARM_LIBS" "$main/target" 2>&1 | tee -a "$note/warm.log" || true
+fi
 # The play tool first, every time: a blind tester's first call waits on it.
 step "the play tool" build --release -p play
 if ! warm; then

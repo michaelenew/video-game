@@ -15,6 +15,10 @@ mkdir -p target
 ./scripts/setup-tools.sh desktop > target/setup-tools-desktop.log 2>&1 \
   || echo "setup-tools.sh desktop failed; see target/setup-tools-desktop.log" >&2
 
+# zstd, to unpack the compiled libraries warm.sh fetches (scripts/libs-pack.sh).
+./scripts/setup-tools.sh libs > target/setup-tools-libs.log 2>&1 \
+  || echo "setup-tools.sh libs failed; see target/setup-tools-libs.log" >&2
+
 # Compile the outside libraries a new container has none of, and the blind
 # playtester's binary (rig/play-mcp.py) first of all: detached, low priority,
 # never waited for. `./scripts/warm.sh --state` says how far it is.

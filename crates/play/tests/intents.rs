@@ -21,6 +21,7 @@ fn m(x: Fx) -> f32 {
 /// would make the minutes of a walk differ).
 fn underfall() -> Session {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall novice");
     s.world_mut().bred.on = false;
     s
@@ -112,6 +113,7 @@ fn apron() -> (f32, f32) {
 #[test]
 fn the_verbs_parse_and_refuse_plainly() {
     let mut s = Session::new();
+    s.set_passing(false);
     // Before a start: the game's own refusal.
     assert!(s.run("go 1 2").contains("error no_scenario"), "no start");
     assert!(
@@ -205,6 +207,7 @@ fn go_to_a_seen_landmark_arrives_dry() {
 fn go_toward_ground_never_seen_kicks_out_with_the_plain_reason() {
     // From the ledge they wake on, whose foot cannot be seen from its top: it goes down and on.
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall novice; wake -new");
     s.run("look round");
     for ask in 0..4 {
@@ -516,6 +519,7 @@ fn get_away_runs_over_seen_ground_to_out_of_sight() {
 #[test]
 fn fight_is_do_attack() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start gnawers champion");
     let r = s.run("fight near 6s");
     println!("{r}");
@@ -566,6 +570,7 @@ fn the_hop_search_reaches_as_far_as_the_longest_jump() {
         "dualmage",
     ] {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run(&format!("start underfall {class}"));
         s.world_mut().bred.on = false;
         stand(&mut s, ax - 4.0, az);

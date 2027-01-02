@@ -66,7 +66,7 @@ processor-seconds on an otherwise idle machine, and the wall clock follows.
    also compute. Most are "every mover, every place" floods; one shared flood per class and place computed once per
    program, not per test, is the likely saving. ESTIMATE 30 to 40% of those programs = 330 to 430 s of 3,463 (10 to 12%).
 2. **`tell owner_sheet`** (builds the owner's rating sheet; 76 to 218 s) is out of the gate, approved by the coordinator
-   2027-01-02: `#[ignore]`, run by `scripts/on-demand.sh`. **`play rig_faults` is NOT moved**: its header says "scratch", but
+   2027-01-02: `#[ignore]`, run by `scripts/on-demand.sh`. **`play rig_faults` is NOT moved**: its header said "scratch" (rewritten 2027-01-02 to say what it guards), but
    its tests are cited as the guard of real rules (a climb goes on past its landmark's height, a bot in deep water swims
    out first: `docs/world/climb25`, `ease12`, `climb27`), so it is a regression test and moving it removes a check; returned
    to the coordinator.
@@ -131,3 +131,87 @@ cores is about 26 minutes (735 + 843) and can be brought to about 15 by the leve
 test's quick-profile and front-menu questions and this owner question to the owner; (3) apply what is measured to be
 worth it, each with its number in [code-health.md](../../context/code-health.md); (4) re-measure cold, end to end, on a fresh
 container, and write the true figure.
+
+## 8. The library cache: measured and proved (2027-01-02; nothing published)
+
+The owner's answer is in [code-health.md](../../context/code-health.md#operational-efficiency): precompiled libraries are
+fine "as long as it's reasonably done", in a way I (the lead) choose. `scripts/libs-pack.sh` packs the compiled
+registry-package units (`build/<package>/<hash>/`, what `seed-target.sh` moves between worktrees) into one archive per set, keyed by
+a hash of `Cargo.lock`, every `Cargo.toml`, the exact compiler, the root profiles, RUSTFLAGS and the set's name; `unpack` takes
+only an archive with this checkout's key (otherwise exit 3: compile instead); `warm.sh` does it first when `WARM_LIBS=<dir>`.
+Cargo itself refuses any unit whose inputs differ, so a wrong archive costs a compile and never links a stale library.
+
+| Set | Raw | zstd -3 (pack, unpack) | zstd -19 (pack) |
+| --- | --- | --- | --- |
+| native release (tests, pictures) | 1,676 MB, 388 packages | 399 MB (11 s, 2 to 3 s) | 268 MB (276 s) |
+| page, quick profile | 927 MB, 303 | 233 MB (6 s, 2 s) | 150 MB (136 s) |
+| page, published profile | 1,135 MB, 303 | 280 MB (8 s, 2 s) | not measured |
+| the build machine's half of each page set (build scripts, macros) | 236 MB each, 102 | 56 MB each | not measured |
+
+Everything at -3 is 1.07 GB; a release file holds 2 GB and GitHub takes no file over 2 GiB, so each set is one file. **A git
+submodule is recommended against** (every version of a multi-GB binary stays in history for ever; a file over 100 MB needs LFS):
+release files, or the cloud environment's own setup script, are the cheaper ways.
+
+**Proof (fresh worktree at a different path, empty `target/`, archives unpacked, plain cargo):**
+- native test build: **288 s** and 16 crates compiled (ours only), against 735 s and 691 cold. Under the 10 minute target by itself.
+- page, quick profile: **195 s** and 12 crates compiled, against 449 s cold. (A first try compiled 240 crates and took 409 s:
+  a cross build also runs build scripts and macros on the build machine, under `target/<profile>`, and those were not in the
+  set; they are now, as the two `-host` sets.)
+- So **every cold build of what the tests and the page test need is 288 + 195 = 483 s, 8 minutes**, with the archives in hand;
+  the published-profile page and the release game binary for pictures are not in that figure.
+
+**What it leaves over the 20 minutes:** builds 8, then the gate's tests (886 s, 3,463 processor-seconds) and the page test's
+steps (674 s). One after another that is 8 + 15 + 11 = 34 minutes. The page lanes wait on the software renderer and the tests
+use the processors, so running both at once is the next experiment, but a loaded machine fails the page test (see
+[check-times.md](../../context/operations/check-times.md)), so it is not assumed.
+
+**Inside `sim shelf` and `underfall_seam` (worker's per-test profile):** `shelf`'s one big test is 157 of its 207 s: five movers
+each flood jumps over about 107k nodes (29 to 49 s each); nothing is shared between classes, so it is real work. In
+`underfall_seam`, `the_way_back_goes_round_every_stone` is 41 s, of which **25.6 s is eight `camera::eye_under` calls per
+falling frame**: the only lever found that cuts CPU and not just wall time, and it is in `camera.rs` (engine code: the
+engine seat's call, not changed here).
+
+## 9. The ten slowest test programs, for the owner: what each walks, what it protects, what the options cost
+
+Times are the gate's on an idle four-core machine (2027-01-02, 3,463 processor-seconds in all); "per test" is from a worker's
+profile, each test alone. **None has repeated work to remove** (sections 4 and 8): their time is real simulation. So the only ways
+to spend less are to run less of the same, or less often.
+
+| Program (s) | What it walks | What it protects | Where the time is |
+| --- | --- | --- | --- |
+| `sim shelf` (242) | five movers, each a jump flood over about 107k nodes of the Shelf's lid (29 to 49 s each), after one 19 s walking flood | every mover reaches every lure from the exit and can get back: the lid traps nobody; no drift crushes a rider | one test, 157 s |
+| `sim underfall_seam` (134) | every mover off each lit rest and up each slab, 16 directions, falling frame by frame | the catch and the seam carry a real body; the way back costs seconds and no health | 41 s in one test, 26 s of it eight `camera::eye_under` calls a frame |
+| `play meadow` (101) | one scripted walk through the Meadow's herds | the tester sees the herds as the renderer will | one test |
+| `sim underfall_hang` (98) | 15,832 independent walks of 170 frames over three ranges of heaps | nobody is left hanging by the way back up | one test, 79 s |
+| `play rig_faults` (96) | 12 scripted tester sessions | the bot swims out of deep water, a climb goes past its landmark, a roof hole is refused | spread |
+| `sim heights` (96) | five movers, a fresh world each, over every plain hop and gully of the High Plane | each hop is inside every mover's jump and the tool hops need the tools | one test, 47 s |
+| `play intents` (89) | 14 scripted sessions of `go`, `climb`, `fight` | the tester's intents arrive dry, refuse plainly, and kick out with a reason | spread |
+| `sim shelf_run` (80) | 5 lines x 20 starts, each a fresh world stepped | the hunter and its quarry on the lid never pop, keep off what they must | one test, 41 s |
+| `play seen` (76) | 6 cases of a creature's take told to a walker | what the screen shows of a creature reaching another body | spread |
+| `tell owner_sheet` (76) | builds the owner's rating sheet | nothing (now out of the gate) | one test |
+
+Together about 1,087 s of 3,423. Options for the five exhaustive walks (`shelf`, `underfall_seam`, `underfall_hang`, `heights`,
+`no_traps`, about 710 s, 21%):
+
+- **(a) As now.** No protection lost. Gate 15 minutes of tests.
+- **(b) Run the exhaustive form only when what it reads changed**, else record the last result. Today's `--changed` is by program
+  file byte for byte (`scripts/test-all.py`), and every sim test program links `sim`, so *any* change to `sim` reruns all 286.
+  A finer key would be a per-program list of the sim modules it depends on. The walks depend on the land, the movement rules, the
+  state step and the camera: in practice most of `sim`, so a list short enough to help is a list that can be wrong, and a
+  wrong list skips a test silently. **Protection lost if the list is right: none; if wrong: a regression passes the gate.**
+  I would not do this without a way to keep the list true by machine (cargo's dependency information lists crates, not modules).
+- **(c) A fixed deterministic sample in the gate** (say a quarter of the starts, chosen by a fixed pattern), **the exhaustive form
+  before main and on demand.** Saves about 530 s of 3,463 processor-seconds (15%). **Protection lost in the gate:** a trap or a
+  hang in the unsampled starts is found at main, not at the change that made it; that is the cost, and it is bounded by how often
+  main is taken.
+- **(d) Make the camera cheaper** (`eye_under`, 26 s of `underfall_seam`'s 41 s test): protects everything, costs only engine
+  work, and also speeds the game; measured share is small (about 26 of 3,463).
+
+**My choice:** (a) for everything except these five, (c) for these five once the owner agrees that "exhaustive before main" is a
+check that actually runs (the page test is the model: `--full` before main), and (d) as ordinary engine work. Neither (b) nor (c)
+gets the gate to 2,400 processor-seconds alone: the five are 710 and (c) returns about 530. The rest has to be fewer cores
+wasted (no test beside the page test), and a cut in `play` (27%), not yet profiled.
+
+**Publishing, 2027-01-02:** a session was refused creating the release (HTTP 403, "not permitted for this session type"); nothing was
+created. The owner chooses; one option, drafted and not committed into `.github`, is [build-cache-workflow.md](build-cache-workflow.md).
+The archives' key now uses the ALSA headers' upstream version (1.2.11), so a distribution patch does not make a miss.

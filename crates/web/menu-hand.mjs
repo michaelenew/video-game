@@ -196,7 +196,7 @@ export const menuOf = (page, name, errors, step) => {
         const [x, y] = spots.get(words) ?? [];
         if (x === undefined || attempt > 3) throw new Error(`${name}: lost "${words}" before click`);
         await page.mouse.move(b.x + x, b.y + y);
-        await frames(4);
+        await frames(2); // 4 before 2027-01-02: a drawn frame is a second here, and the position is checked after them
         const now = spots.get(words);
         if (now && now[0] === x && now[1] === y) break;
       }

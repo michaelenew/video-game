@@ -112,8 +112,16 @@ if [ -z "${WEB_SMOKE_IN_WORKTREE:-}" ] && [ "$HERE" = 0 ]; then
 fi
 OUT="${1:-target/web-smoke.png}"
 if [ "$FULL" = 1 ]; then
-  FORM="FULL: the page as it is published, every step drawn${WEB_UNDRAWN:+ except $WEB_UNDRAWN (WEB_UNDRAWN)}"
-  quick=""
+  # The quick profile, always (the coordinator, 2027-01-02): the published profile is built and validated by
+  # build-game.sh in the publishing workflow. WEB_PUBLISHED=1 builds and tests the published one (843 s cold, 538 incremental).
+  if [ "${WEB_PUBLISHED:-0}" = 1 ]; then
+    quick=""
+    PROFILE_SAID="the published profile"
+  else
+    quick=" quick"
+    PROFILE_SAID="the QUICK profile (WEB_PUBLISHED=1 for the published one)"
+  fi
+  FORM="FULL: every step drawn${WEB_UNDRAWN:+ except $WEB_UNDRAWN (WEB_UNDRAWN)}; the page built in $PROFILE_SAID"
 else
   quick=" quick"
   FORM="QUICK: a quick build, and drawing skipped in the replay, front menu, room, menu and diagnosis steps; run --full before main"
@@ -230,7 +238,7 @@ as() { # as <key> <step arguments...>
   if [[ ",${WEB_UNDRAWN:-}," == *",$key,"* ]]; then WEB_DRAW=0 step "$@"; else step "$@"; fi
 }
 
-judge() { cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
+judge() { cargo run --locked -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
 BASE="http://127.0.0.1:$PORT/"
 ASKED="$BASE${WEB_QUERY:+?$WEB_QUERY}"
 

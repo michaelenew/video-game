@@ -612,6 +612,9 @@ efficiency." The whole rule, with the table of every check's time and target, is
   commit, or that asks the line to stand still, is run from its own worktree on the commit it names.
 - **Every check has a measured time, a date, a target and a last-looked date** in that table. **A check over its
   target is reported the same turn, like a build over ten minutes** ("CHECK OVER TARGET: name, time, target").
+- **Versions do not move by accident.** The compiler (`rust-toolchain.toml`, exact), the lock and the tool versions move only in a
+  commit of their own that says why, republishes the library cache and reports what it cost: about once a quarter at most
+  without the owner's word. Every cargo call is `--locked` (`scripts/cargo.sh` does it; `scripts/check-pins.py` is in the gate).
 - **The engine seat owns the table.** When nobody is in that seat the coordinator holds it, and says so in its first
   report of the day.
 - **The gate prints its ten slowest programs; someone must read them.** The seat reads them each day the line

@@ -123,6 +123,65 @@ shorter; halving each saves 136 s.
 5. The ten-slowest list the gate prints carries no dates; the seat compares it with this table each day the line moves
    (rule 6, [code-health.md](../code-health.md#operational-efficiency)).
 
+## Inside four of the slowest programs (worker's per-test profile, 2027-01-02; release, each test alone)
+
+Almost no repeated work: the time is real single-threaded simulation. `underfall_hang` 79 s is one test walking 15,832 independent
+walks of 170 frames, serially over three ranges; `heights` 47 s is one test looping the five movers (a world each, about 9 s);
+`shelf_run` 41 s is one test of 5 lines x 20 starts, each a fresh world; `no_traps` 49 and 45 s are two tests each building a
+172k-node flood (13 s, computed once per program) and the Novice's jump pass (23 s; `novice_pockets` repeats a subset: under
+10 s). **Total CPU seconds cannot come down without changing what is walked or asserted.** Splitting the serial loops into
+one test each (a patch was made: hang 75 to 44 s, heights 40 to 23 s, shelf_run 49 to 31 s wall alone) shortens a lone
+run but not a gate, which already has all four cores busy, and renames tests that documents cite; **not applied.** `shelf` and
+`underfall_seam` were profiled by a second worker: see below when it lands.
+
+## Versions that decide a build (the owner, 2027-01-02: pin them and move them seldom, "I don't want this to turn into a recurring hidden cost")
+
+Every version that changes what is compiled, or how long a fresh machine takes, and where it is held. **NOT PINNED** is a fault
+in this table. A test (`scripts/check-pins.py`, in the gate) fails if the compiler channel is not an exact version or a script
+runs a building `cargo` without `--locked` (`scripts/cargo.sh` adds it itself; an out-of-sync manifest was measured rewriting
+`Cargo.lock` without it).
+
+| What | Value | Where it is held | In the library cache's key |
+| --- | --- | --- | --- |
+| The compiler | `1.100.1`, with rustfmt, clippy and the wasm32 target | `rust-toolchain.toml`, exact | yes (`rustc -vV`) |
+| Third-party libraries | every version in `Cargo.lock` | `Cargo.lock`; every cargo call is `--locked` | yes |
+| Our crates' features of them | `crates/*/Cargo.toml` | the files | yes |
+| Profiles | `[profile.*]` in the root `Cargo.toml` | the file | yes |
+| `RUSTFLAGS`, `.cargo/config.toml` | none set; the linker is the compiler's own lld | nothing to pin; the key reads them | yes |
+| `wasm-bindgen-cli` | the version of the `wasm-bindgen` crate in `Cargo.lock` | `setup-tools.sh` reads the lock | follows the lock |
+| System libraries the sys-crates compile against | ALSA headers (`libasound2-dev`) and what the build scripts find | NOT PINNED: apt installs the image's current one | yes, the installed ALSA version (so a drift is a miss) |
+| `zstd`, `xz`, `tar` | the image's; `zstd` is not in the image and is installed by apt | NOT PINNED, does not change the compiled libraries | no |
+| Playwright and its Chromium | `playwright` 1.63.0 from npm, Chromium 1243 | `PLAYWRIGHT_VERSION` in `setup-tools.sh` (exact; a different installed one warns) | no (tests, not builds) |
+| Node | 22.24.0 | the image's; NOT PINNED, recorded here (a change shows as a failed page test) | no |
+| Xvfb, Mesa lavapipe, ImageMagick | the image's (apt) | NOT PINNED | no |
+| Blender as `bpy` | `5.2.2` | `BPY_VERSION` in `setup-tools.sh` | no |
+| mosquitto | the image's | NOT PINNED | no |
+| The container image | not ours | Anthropic's environment; a new image can change any of the above | a new compiler or library shows in the key |
+
+**The rule** (owner's words above): the compiler, the lock's versions and these tools move only in a commit of their own, with a
+reason stated, that republishes the library cache in the same change and reports what it cost; not more than about once a
+quarter without the owner's word. A cache miss on the line's head is reported like a build alert, with the reason
+(`CACHE MISS: rustc 1.100.1 -> 1.101.0`): `scripts/libs-pack.sh unpack` prints it.
+
+## `camera::eye_under` made cheaper, same answers (2027-01-02, offered as its own commit)
+
+The cost is the simulation's too: every call (ten places in `aim.rs`, once per aiming ability) marches the arm let out of the head
+when looking up, about 13 `in_the_ground` tests a call. The patch (`crates/sim/src/camera.rs`, `arena/mod.rs`) decides the floor test
+without the box scan where the land alone settles it, bounds the solids query in height, tests a ceiling candidate before
+`hangs_from`, and skips re-testing a point already found clear. Equivalence was asserted against the old formula on 20M calls
+of `underfall_seam`; the whole gate ran with it (only the manual's listing failed, for new scripts, since fixed). `the_way_back_goes_round_every_stone` 44.7 to 35.5 s (about 20%). **Not done, the larger win:**
+`over_body` is the same for all eight looks in a frame and every aim call of that frame; sharing it needs a per-frame value passed
+in, which changes the signatures in `aim.rs`.
+
+## The play tests: where 929 s go (worker's profile, 2027-01-02)
+
+The cold start is about 1.8 s a program (about 100 s over 55 programs), not the waste. **The waste is the per-frame picture for
+the "on the way:" text** (`Session` has `passing` on): `meadow` makes about 800 `raw w 1` calls at about 35 ms of drawing each, and
+no test that does not assert on that text reads it. Turning it off in seven programs saves about 90 s of CPU with every result
+identical (meadow's world checksum `eba3d8fb61fef569` before and after). Merging all 54 play programs into one binary saved 12%
+of CPU but exposed a test that fails when run beside the others (`morph_egg::a_trophy_is_eaten_at_once_and_again_and_no_egg_is_in_the_pack`):
+shared process state worth understanding before anyone retries.
+
 ## Results under load are not results (2027-01-02)
 
 The page test passes on an idle machine. On the coordinator's, with `test-all.py -p play -p tell` using all four cores

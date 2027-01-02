@@ -139,7 +139,7 @@ fi
 
 # The controls panel comes from the manual, so the page cannot describe keys the
 # game does not have. The build stamp is so a bug report can name a build.
-CONTROLS=$(cargo run -q -p manual -- --html)
+CONTROLS=$(cargo run --locked -q -p manual -- --html)
 STAMP="$ARENA_BUILD"
 git diff --quiet 2>/dev/null || STAMP="$STAMP+dirty"
 STAMP="$STAMP · $(date -u +%Y-%m-%d)"

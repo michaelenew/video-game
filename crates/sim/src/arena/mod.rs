@@ -3300,6 +3300,33 @@ impl Terrain {
         best
     }
 
+    /// **Is `y` under the floor [`Terrain::floor_below`] finds at `pos`, less
+    /// `over`?** The same answer as `y < floor_below(pos) + over`, asked
+    /// without the scan of boxes where the land alone settles it: the floor
+    /// is never under the land's relief, and a box or the deck counts only at
+    /// or under `pos.y + SKIN`, so it is never over the larger of the two.
+    pub fn floor_holds(&self, pos: V3, y: Fx, over: Fx) -> bool {
+        let relief = self.relief_at(pos);
+        if y.raw() < relief.add(over).raw() {
+            return true;
+        }
+        if y.raw() >= relief.max(pos.y.add(SKIN)).add(over).raw() {
+            return false;
+        }
+        y.raw() < self.floor_below(pos).add(over).raw()
+    }
+
+    /// [`Terrain::near`] (or [`Terrain::seen_around`], `seen`) for a box that
+    /// holds a point `reach` either way, **and only the solids that overlap
+    /// `reach` up and down from `y` too**: what a query about one point asks
+    /// (`camera::eye_under`). The same boxes as `near` gives that a point at
+    /// `y` can be inside.
+    pub fn near_point(&self, at: V3, reach: Fx, seen: bool) -> Solids<'_> {
+        let r = V3::new(reach, reach, reach);
+        let (lo, hi) = (at.sub(r), at.add(r));
+        self.near_in(lo, hi, (Some(lo.y), Some(hi.y)), seen)
+    }
+
     /// [`Arena::material_under`], with the raised solids' tops.
     pub fn material_under(&self, pos: V3) -> Material {
         material_among(self, pos)
@@ -3385,11 +3412,13 @@ impl Terrain {
         // under (2026-10-16, from play); the tree is cut away round the eye's
         // line instead (`game::grove`).
         for s in self.without_raised(self.seen_above(at, CEILING_REACH, above)) {
-            if s.min.y.raw() <= above.raw() || !self.hangs_from(&s, above) {
+            if s.min.y.raw() <= above.raw() {
                 continue;
             }
             let at = s.min.y.add(s.outside_at(x, z, s.min.y).mul(slope));
-            if best.is_none_or(|b| at.raw() < b.raw()) {
+            // Whether it hangs last: it is the dearer question, and a solid
+            // that is no lower than the best so far changes nothing.
+            if best.is_none_or(|b| at.raw() < b.raw()) && self.hangs_from(&s, above) {
                 best = Some(at);
             }
         }

@@ -5,4 +5,4 @@
 #   ./scripts/dev.sh --p1 champion --p2 reaver
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec cargo run -p game -- --dev "$@"
+exec cargo run --locked -p game -- --dev "$@"

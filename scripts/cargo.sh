@@ -69,6 +69,25 @@ done
 after=()
 while [ $i -lt ${#rest[@]} ]; do after+=("${rest[$i]}"); i=$((i + 1)); done
 
+# **Always `--locked`** (2027-01-02, the owner: versions "pinned and seldom updated"): a cargo that may rewrite Cargo.lock
+# changes what is compiled, and with it the library cache's key, without anybody having decided to. Measured: `cargo metadata`
+# with an out-of-sync manifest rewrote Cargo.lock. So the lock is refused, not mended, unless a command says `--locked` or
+# `--frozen` or `--offline`-style itself; `CARGO_UPDATE_LOCK=1` lets a commit that means to move a version do it.
+case "$sub" in
+  build | b | check | c | clippy | test | t | run | r | bench | rustc | doc | d | nextest | fix | metadata | tree | fetch)
+    case " $* " in
+      *" --locked "* | *" --frozen "*) ;;
+      *)
+        if [ "${CARGO_UPDATE_LOCK:-0}" != 1 ]; then
+          after=(--locked ${after[@]+"${after[@]}"})
+          set -- ${global[@]+"${global[@]}"} "$sub" "${after[@]}"
+          rest=("$@")
+        fi
+        ;;
+    esac
+    ;;
+esac
+
 # Where this command builds.
 target="${CARGO_TARGET_DIR:-$root/target}"
 before=() # the arguments of the subcommand, up to `--`
