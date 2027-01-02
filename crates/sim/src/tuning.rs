@@ -8309,6 +8309,16 @@ pub fn first_quick_after() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstQuickAfter))
 }
 
+/// What the first hunt's tail sweep deals.
+pub fn first_tail_damage() -> i32 {
+    oven::scalar(Scalar::FirstTailDamage)
+}
+
+/// What the first hunt's stomp deals.
+pub fn first_stomp_damage() -> i32 {
+    oven::scalar(Scalar::FirstStompDamage)
+}
+
 /// Health a left first-hunt animal regains in a second.
 pub fn first_mend_hp() -> i32 {
     oven::scalar(Scalar::FirstMendHp)
