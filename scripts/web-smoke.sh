@@ -25,8 +25,8 @@
 # **It tests the commit it says, and the line may move meanwhile** (2027-01-02).
 # A page built from a checkout that is committed to while it builds is of neither
 # commit, so the run is voided; that froze the shared line for an hour. So the run
-# goes to a worktree of its own, on a fixed commit (`target/smoke/<hash>`, beside
-# the main checkout's target, kept for the next run's warm build), and nothing
+# goes to a worktree of its own, on a fixed commit (`target/smoke/tree`, beside
+# the main checkout's target, moved to each commit so its compiled crates stay warm), and nothing
 # anyone does in their checkout touches it:
 #
 #   ./scripts/web-smoke.sh --full          # a clean checkout: --at HEAD, as below
@@ -68,6 +68,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# One page test at a time on a machine: a browser holds 3 to 5.6 GB, and the one
+# worktree below is moved to the commit asked for. Taken here, before anything is
+# moved, and held by the run that takes over (the descriptor survives `exec`).
+if [ -z "${WEB_SMOKE_IN_WORKTREE:-}" ] && command -v flock >/dev/null; then
+  lockdir=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")/target
+  mkdir -p "$lockdir"
+  exec 7>>"$lockdir/.paging"
+  if ! flock -n 7; then
+    echo "web-smoke: another page test is running on this machine; waiting for it"
+    flock 7
+  fi
+fi
+
 # Out of the checkout: a worktree of the commit, and this script run again there.
 # A clean checkout's full run does that unasked; only --here keeps to the checkout.
 if [ -z "${WEB_SMOKE_IN_WORKTREE:-}" ] && [ "$HERE" = 0 ]; then
@@ -77,7 +90,7 @@ if [ -z "${WEB_SMOKE_IN_WORKTREE:-}" ] && [ "$HERE" = 0 ]; then
   if [ -n "$AT" ]; then
     rev=$(git rev-parse --verify "$AT^{commit}") || { echo "web-smoke: no commit $AT" >&2; exit 2; }
     main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
-    tree="$main/target/smoke/$(git rev-parse --short=10 "$rev")"
+    tree="$main/target/smoke/tree"
     mkdir -p "$main/target/smoke"
     if [ -d "$tree" ]; then
       git -C "$tree" checkout -q --detach "$rev"
@@ -108,17 +121,6 @@ fi
 # A port nobody is using, unless one was asked for: two checkouts may have a
 # server each.
 PORT="${PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
-
-# One page test at a time on a machine (memory, and the browser check below).
-main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
-if command -v flock >/dev/null; then
-  mkdir -p "$main/target"
-  exec 7>>"$main/target/.paging"
-  if ! flock -n 7; then
-    echo "web-smoke: another page test is running on this machine; waiting for it"
-    flock 7
-  fi
-fi
 
 # **Steps side by side** (2027-01-02). Measured on four cores with no graphics card
 # (docs/context/code-health.md): a drawn page takes about 85 s to its first picture
