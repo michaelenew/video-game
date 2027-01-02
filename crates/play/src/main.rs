@@ -65,13 +65,14 @@ fn main() {
     }
     let mut session = play::Session::new();
     // `--way none`: the game's own switch (no stakes, banners or way-back marks); the
-    // picture draws none either. `--way stakes` is the default.
+    // picture draws none either, and that is the default (as the game's).
+    // `--way stakes` draws the stakes and banners.
     if let Some(i) = args.iter().position(|a| a == "--way") {
         match args.get(i + 1).map(String::as_str) {
-            Some("stakes") => {}
+            Some("stakes") => eye::set_way_marks(true),
             Some("none") => eye::set_way_marks(false),
             _ => {
-                eprintln!("--way wants `stakes` or `none`");
+                eprintln!("--way wants `stakes` or `none` (default)");
                 std::process::exit(2);
             }
         }

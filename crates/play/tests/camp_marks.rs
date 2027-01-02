@@ -133,11 +133,11 @@ fn the_games_camp_marks_are_the_ones_the_picture_knows() {
         guide.contains("fn signals(w: &World, me: usize) -> [Option<Transform>; 2]"),
         "{note}"
     );
-    // The way has two looks (lit stakes, or lozenges; the owner is choosing):
-    // the picture draws the stakes, so the game must be showing them.
+    // The way's default is none (2027-01-02, the owner): the picture draws none
+    // unless `play --way stakes`, so the two must agree.
     assert!(
-        guide.contains("pub(crate) const WAY_LOOK: WayLook = WayLook::Stakes;"),
-        "the game's lit way is not the stakes any more: draw the other look in eye::marks::lit_way"
+        guide.contains("pub(crate) const WAY_LOOK: WayLook = WayLook::None;"),
+        "the game's default lit way is no longer none: change eye's default (`eye::set_way_marks`) to match"
     );
     assert!(
         guide.contains("fn way(w: &World, me: usize) -> [Option<Transform>; SLOTS]"),

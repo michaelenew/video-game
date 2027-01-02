@@ -150,7 +150,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - is: the lit way to the first hunt drawn as world objects: hunters' stakes with amber lanterns along the road and a banner on the crest (and back to the camp's hunters with the plate held), or the lozenge look, or none (`--way none`); chosen by `WAY_LOOK` and `--way`.
 - aka: the lit way, the way, lit stakes, stakes and banner, lozenges, way-back marks, the markers, "the way to the hunt"
 - kind: look
-- state: BUILT; the owner is choosing between the stakes, the lozenges and no markers ("If blind playtesters find the hunt without them, then no markers").
+- state: BUILT; default NONE since 2027-01-02 (the owner: "If blind playtesters find the hunt without them, then no markers"; three of four did); the stakes and lozenges are kept behind `--way stakes|lozenges`.
 - lives: `crates/game/src/camp/guidance.rs`; `crates/sim/src/harrow/way.rs`; `crates/eye/src/marks.rs`
 - needs: harrowgate-camp, look-underfall-ground, look-lights-and-pods
-- try: `cargo run -p game -- --way stakes|lozenges|none`; the tester's picture draws the stakes (`eye::marks::lit_way`), none with `play --way none`.
+- try: `cargo run -p game -- --way stakes|lozenges|none`; the tester's picture draws none by default, as the game does (`eye::set_way_marks`), the stakes with `play --way stakes` (`eye::marks::lit_way`).

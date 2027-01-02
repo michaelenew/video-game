@@ -38,10 +38,11 @@ mod spells;
 mod waders;
 pub mod words;
 
-static WAY_MARKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static WAY_MARKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether the lit way (stakes, banners) is drawn: the game's `--way none` draws none,
-/// and the tester's picture must match it. On unless turned off by `play --way none`.
+/// and the tester's picture must match it. Off by default, as the game's default look is
+/// none (`game::camp::guidance::WAY_LOOK`); on with `play --way stakes`.
 pub fn set_way_marks(on: bool) {
     WAY_MARKS.store(on, std::sync::atomic::Ordering::Relaxed);
 }

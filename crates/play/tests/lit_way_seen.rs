@@ -1,12 +1,17 @@
-//! The screen-only tester is shown the lit way (the stakes and the crest's
+//! With `--way stakes` (the default is none, as the game's), the screen-only tester is shown the lit way (the stakes and the crest's
 //! banner) the game draws, and the camp start opens looking along it, as the
 //! game's opening look does (`game::camp::guidance::opening_yaw`). Without
 //! either, a blind walk of the new beginning cannot say whether the way leads
 //! anyone: the first two (2027-01-02) walked east and never saw it.
 use play::Session;
 
+fn lit() {
+    eye::set_way_marks(true);
+}
+
 #[test]
 fn the_camp_start_opens_looking_along_the_lit_way_and_tells_it() {
+    lit();
     let mut s = Session::new();
     s.set_screen(true);
     s.set_picture(true);
@@ -21,6 +26,7 @@ fn the_camp_start_opens_looking_along_the_lit_way_and_tells_it() {
 
 #[test]
 fn the_way_is_gone_once_the_crest_is_passed() {
+    lit();
     let mut s = Session::new();
     s.set_screen(true);
     s.set_picture(true);
@@ -40,6 +46,7 @@ fn the_way_is_gone_once_the_crest_is_passed() {
 
 #[test]
 fn with_the_plate_held_the_way_back_ends_in_a_banner_over_the_hunters() {
+    lit();
     let mut s = Session::new();
     s.set_screen(true);
     s.set_picture(true);
@@ -79,6 +86,7 @@ fn with_the_plate_held_the_way_back_ends_in_a_banner_over_the_hunters() {
 
 #[test]
 fn the_east_arrival_opens_looking_down_over_the_camp_as_the_game_does() {
+    lit();
     let mut s = Session::new();
     s.set_screen(true);
     s.set_picture(true);

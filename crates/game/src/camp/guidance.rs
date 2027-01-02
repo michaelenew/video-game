@@ -2,9 +2,10 @@
 //! interaction within reach earns a key prompt. Nothing follows the camera.
 //! The way to the first hunt is not said: it is a run of lights along the
 //! road's own line, out to the saddle's crest (`World::harrow_hunt_way`), in
-//! one of two looks chosen by `WAY_LOOK` (the owner is choosing): lit stakes
-//! with lanterns and a crest banner, or amber lozenges with a crest diamond;
-//! a third, `None`, draws no way at all.
+//! one of three looks chosen by `WAY_LOOK` (default `None`: no way is drawn, the
+//! owner, 2027-01-02, since blind players found the hunt without one): lit stakes
+//! with lanterns and a crest banner (`--way stakes`), or amber lozenges with a
+//! crest diamond (`--way lozenges`), both kept.
 //! With the plate held the same lights lead back the other way, to the camp's
 //! hunters, ending there in the same banner or diamond.
 use bevy::{
@@ -26,16 +27,17 @@ pub(crate) enum WayLook {
     Stakes,
     /// Amber lozenges along the way, and a hollow diamond on the crest.
     Lozenges,
-    /// No way at all: nothing is spawned and nothing is drawn, out or back
+    /// No way at all (the default): nothing is spawned and nothing is drawn, out or back
     /// (the owner: no markers if blind players find the hunt without them).
     /// The opening look still faces the road.
     None,
 }
 
-/// **The one switch between the looks** (default: stakes). Development
-/// can try another without a build: `--way lozenges`, `--way none`, or
-/// `?way=none`.
-pub(crate) const WAY_LOOK: WayLook = WayLook::Stakes;
+/// **The one switch between the looks** (default: none, 2027-01-02, the owner:
+/// "If blind playtesters find the hunt without them, then no markers": three of
+/// four did, `first-hour/evidence-no-way.md`). The stakes and the lozenges are
+/// kept: `--way stakes`, `--way lozenges`, or `?way=stakes`.
+pub(crate) const WAY_LOOK: WayLook = WayLook::None;
 
 /// The look in force: the constant, unless a run asked for the other.
 pub(crate) fn look() -> WayLook {
