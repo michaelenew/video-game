@@ -9,153 +9,19 @@
 //! across, and what is below it, and the pool is driven on its own with the
 //! fighter a plain `Subject`, so what the fight does is the animal's alone.
 
-use sim::V3;
-use sim::breed::homes;
-use sim::breed::place::Place;
-use sim::breed::senses::Subject;
+#[path = "support/ledge.rs"]
+mod ledge;
+
+use ledge::{CHARGER, Fight, Landing, LedgeCase, RUSH, falling, m, run_ledge};
 use sim::breed::world::{self, NONE, Pool, THROWN, Tumble, swept_bit};
 use sim::fixed::Fx;
-use sim::irons::CartPull;
 
-/// The tall kind that charges with a Rush (2.7 m of it is the point: the size
-/// gate is for being struck, not for falling).
-const CHARGER: usize = 23;
-/// The Rush, in its kit.
-const RUSH: u8 = 5;
-
-fn m(n: i32) -> Fx {
-    Fx::from_int(n)
-}
-
-/// A box, `x` from 0 to 10 and `z` within 5, its top `top` metres up; the
-/// ground below it is at nought, with `water` metres of lake over it if there
-/// is any.
-struct Ledge {
-    top: Fx,
-    water: Option<Fx>,
-}
-
-impl Ledge {
-    fn on(&self, at: V3) -> bool {
-        at.x >= m(0) && at.x <= m(10) && at.z.abs() <= m(5)
+fn case(drop_m: i32, water_m: f32) -> LedgeCase {
+    LedgeCase {
+        drop_m,
+        water_m,
+        ..LedgeCase::lake()
     }
-
-    /// A 15 m drop into 3 m of water.
-    fn lake() -> Ledge {
-        Ledge {
-            top: m(15),
-            water: Some(m(3)),
-        }
-    }
-}
-
-impl Place for Ledge {
-    fn floor(&self, at: V3) -> Fx {
-        if self.on(at) { self.top } else { Fx::ZERO }
-    }
-    fn water(&self, at: V3) -> Option<Fx> {
-        if self.on(at) { None } else { self.water }
-    }
-    fn roof(&self, _: V3) -> Option<Fx> {
-        None
-    }
-    fn wall(&self, _: V3, _: V3, _: Fx) -> Fx {
-        Fx::ZERO
-    }
-}
-
-/// One animal, one fighter, the box between them.
-struct Fight {
-    place: Ledge,
-    pool: Pool,
-    origin: V3,
-    kind: usize,
-    now: i32,
-    /// The fighter stands in the lane, and steps aside as the Rush begins.
-    aside: bool,
-    /// Where the fighter is left to stand when it is not in the lane.
-    gone: bool,
-}
-
-impl Fight {
-    fn new(place: Ledge, kind: usize) -> Fight {
-        let (hx, hz) = homes::home(kind);
-        let mut pool = Pool::NONE;
-        pool.on = true;
-        Fight {
-            // The animal's home is where the map puts it, less the origin:
-            // one metre in from the box's west edge.
-            origin: V3::new(m(hx - 1), Fx::ZERO, m(hz)),
-            place,
-            pool,
-            kind,
-            now: 0,
-            aside: false,
-            gone: false,
-        }
-    }
-
-    fn fighter(&self) -> Subject {
-        let top = self.place.top;
-        let at = if self.gone {
-            V3::new(m(500), top, m(500))
-        } else if self.aside {
-            V3::new(m(6), top, m(4))
-        } else {
-            V3::new(m(6), top, Fx::ZERO)
-        };
-        Subject::standing(at, V3::ZERO)
-    }
-
-    fn step(&mut self) {
-        let f = self.fighter();
-        let seen = |_: V3, _: Fx| false;
-        self.pool.step(
-            self.now,
-            &[f],
-            &self.place,
-            self.origin,
-            self.kind..self.kind + 1,
-            &seen,
-            &CartPull::default(),
-        );
-        self.now += 1;
-        // The fighter steps out of the lane the frame the Rush starts.
-        if let Some(s) = self.pool.slot_of(self.kind) {
-            let l = self.pool.live[s];
-            if l.act == 3 && l.index == RUSH {
-                self.aside = true;
-            }
-        }
-    }
-
-    fn live(&self) -> Option<world::Live> {
-        self.pool.slot_of(self.kind).map(|s| self.pool.live[s])
-    }
-
-    /// Step until `done`, at most `most` frames: whether it did.
-    fn until(&mut self, most: i32, mut done: impl FnMut(&Fight) -> bool) -> bool {
-        for _ in 0..most {
-            self.step();
-            if done(self) {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// A number of the whole pool as the snapshot hashes it.
-    fn hash(&self) -> u64 {
-        let mut h = 0xcbf2_9ce4_8422_2325_u64;
-        self.pool.fold(|w| {
-            h = (h ^ w).wrapping_mul(0x0100_0000_01b3).rotate_left(23);
-        });
-        h
-    }
-}
-
-fn falling(f: &Fight) -> bool {
-    f.live().is_some_and(|l| l.act == THROWN)
 }
 
 #[test]
@@ -188,7 +54,7 @@ fn the_sweep_costs_no_byte_and_every_kind_that_can_be_swept_has_its_own_bit() {
 
 #[test]
 fn a_charge_dodged_at_the_lip_goes_over_falls_and_is_swept_out_of_the_fight() {
-    let mut f = Fight::new(Ledge::lake(), CHARGER);
+    let mut f = Fight::new(&LedgeCase::lake());
     assert!(f.until(900, falling), "it never went over the edge");
     let start = f.live().unwrap();
     assert_eq!(start.tumble(), Some(Tumble::Air(0)));
@@ -244,13 +110,7 @@ fn a_charge_dodged_at_the_lip_goes_over_falls_and_is_swept_out_of_the_fight() {
 
 #[test]
 fn a_charge_over_a_drop_onto_dry_ground_lands_lies_and_stands() {
-    let mut f = Fight::new(
-        Ledge {
-            top: m(15),
-            water: None,
-        },
-        CHARGER,
-    );
+    let mut f = Fight::new(&case(15, 0.0));
     assert!(f.until(900, falling));
     let health = f.live().unwrap().health;
     let (mut air, mut floor, mut rise) = (0, 0, 0);
@@ -278,13 +138,7 @@ fn a_charge_over_a_drop_onto_dry_ground_lands_lies_and_stands() {
 
 #[test]
 fn shallow_water_is_landed_in_and_got_up_from() {
-    let mut f = Fight::new(
-        Ledge {
-            top: m(15),
-            water: Some(Fx::ratio(3, 10)),
-        },
-        CHARGER,
-    );
+    let mut f = Fight::new(&case(12, 0.3));
     assert!(f.until(900, falling));
     assert!(f.until(900, |f| f.live().is_some_and(|l| l.act != THROWN)));
     assert!(f.live().unwrap().alive());
@@ -295,7 +149,8 @@ fn shallow_water_is_landed_in_and_got_up_from() {
 fn the_same_charge_on_flat_ground_or_over_a_small_step_does_not_fall() {
     // Flat, and over a step of half a metre, and of a step's whole height.
     for top in [Fx::ZERO, Fx::ratio(1, 2), sim::tuning::step_up()] {
-        let mut f = Fight::new(Ledge { top, water: None }, CHARGER);
+        let mut f = Fight::new(&case(0, 0.0));
+        f.place.top = top;
         let mut rushed = false;
         for _ in 0..900 {
             f.step();
@@ -311,7 +166,7 @@ fn the_same_charge_on_flat_ground_or_over_a_small_step_does_not_fall() {
 
 #[test]
 fn a_fall_is_the_same_after_a_rollback_and_so_is_its_sweeping() {
-    let mut f = Fight::new(Ledge::lake(), CHARGER);
+    let mut f = Fight::new(&LedgeCase::lake());
     assert!(f.until(900, falling));
     for _ in 0..10 {
         f.step();
@@ -338,4 +193,62 @@ fn a_fall_is_the_same_after_a_rollback_and_so_is_its_sweeping() {
     // It was swept in them, and the sweeping moves the hash.
     assert_eq!(f.pool.swept, swept_bit(CHARGER));
     assert!(first.windows(2).any(|w| w[0] != w[1]));
+}
+
+#[test]
+fn run_ledge_gives_the_right_outcome_for_a_few_lookouts() {
+    let step = sim::tuning::step_up();
+    for kind in [23, 20] {
+        // A kind's draught: all of its height, up to the wading knee.
+        let draught = {
+            let a = sim::breed::actor::Actor::new(world::genome_of(kind), sim::V3::ZERO, Fx::ZERO);
+            sim::water::draught(a.height())
+        };
+        for box_m in [6, 14] {
+            for drop_m in [0, 2, 3, 15, 24] {
+                for water_m in [0.0f32, 1.5, 3.0] {
+                    let c = LedgeCase {
+                        box_m,
+                        drop_m,
+                        water_m,
+                        kind,
+                        ..LedgeCase::lake()
+                    };
+                    let o = run_ledge(&c);
+                    let why = format!("{c:?} -> {o:?}");
+                    if kind != CHARGER {
+                        // Kind 20 never rushes from where it is woken here (it
+                        // stays idle), so it never goes over: a kind falls
+                        // only by what it does.
+                        assert!(!o.charged && !o.fell, "{why}");
+                        continue;
+                    }
+                    assert!(o.charged, "never charged: {why}");
+                    assert!(!o.rose && o.max_step_m < 0.5, "{why}");
+                    if c.top() <= step {
+                        assert!(!o.fell && !o.record_freed && !o.swept_bit_set, "{why}");
+                        continue;
+                    }
+                    assert!(o.fell, "{why}");
+                    if c.top() >= m(6) {
+                        assert!(o.frames_in_air >= 5 && o.max_step_m > 0.05, "{why}");
+                    }
+                    let deep = water_m > 0.0 && Fx::ratio((water_m * 100.0) as i32, 100) >= draught;
+                    if deep {
+                        assert_eq!(o.landed, Landing::Swept, "{why}");
+                        assert!(o.record_freed && o.swept_bit_set, "{why}");
+                    } else {
+                        let want = if water_m > 0.0 {
+                            Landing::Shallow
+                        } else {
+                            Landing::Dry
+                        };
+                        assert_eq!(o.landed, want, "{why}");
+                        assert!(!o.record_freed && !o.swept_bit_set, "{why}");
+                    }
+                    assert!(o.woke_again_after_return, "{why}");
+                }
+            }
+        }
+    }
 }
