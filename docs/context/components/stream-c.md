@@ -43,6 +43,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: ON BRANCH claude/underfall-threat: built in simulation and tested; the lip rule for a connected lunge and fighter-camera pictures are open
 - lives: [owner's words](../intent/first-hour-length.md); [knockdown by kind](../creatures/knockdown-by-kind.md); on the branch only: `docs/context/places/underfall.md` (the lookout's shelf)
+- consists of: ledge-charger
 - try: `./scripts/test-all.py -p sim --only ledge_fall` (on this line); `underfall_ledge` only on the branch
 
 ### fight-numbers

@@ -36,3 +36,10 @@ The five bred kinds the Underfall crossing is fought with; format in [the catalo
 - kind: creature
 - state: BUILT; no pictures yet of its floor marks
 - lives: `crates/sim/src/breed/homes.rs`; [crossing fights](../places/underfall-exchange.md)
+
+### ledge-charger
+- is: A tall grazer-ambusher (about 4.5 m long, 2.8 m tall) that guards the lookout's shelf over the lake: it charges along a lane that runs off the lip, and a fighter who sidesteps sends it over the edge into the water. Could be the template for any fight won by using the terrain's edge rather than by damage.
+- aka: kind 29, the ledge animal, the shelf animal, ledge fight animal, lookout shelf animal
+- kind: creature
+- state: ON BRANCH claude/underfall-threat: built and tested; open rule: a charge that connects should stop at the lip, not yet true on the land shelf
+- lives: [the lookout's shelf](../places/underfall.md); `crates/sim/tests/underfall_ledge.rs` (on the branch)
