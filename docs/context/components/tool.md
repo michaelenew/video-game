@@ -15,7 +15,8 @@
 - kind: tool
 - state: BUILT; the game side of some new first-hour steps may lag (streams.md said play read the old summit choice on 2027-01-02, not re-verified)
 - lives: `crates/play/src/lib.rs`; `crates/play/src/observe.rs`; `crates/play/src/main.rs`; `scripts/play.sh`; [play playbook](../../world/playbook/tools/play.md); [code map play](../code/play.md)
-- needs: eye-quick-picture, tend-morph-reader, input-controls, tutorial-halls, play-bot-skill, play-reflexes, play-sight-modes, play-start-scenarios, eye-words
+- via: play
+- needs: eye-quick-picture, input-controls, tutorial-halls, play-bot-skill, play-reflexes, play-sight-modes, play-start-scenarios, eye-words
 - try: `cargo run --release -p play -- --log s.txt 'start underfall novice'`
 
 ### tell-prose-rig
@@ -33,7 +34,8 @@
 - kind: tool
 - state: BUILT; not the game's renderer: shows nothing of the game's look
 - lives: `crates/eye/src/lib.rs`; `crates/eye/src/pods.rs`; `crates/eye/examples/shot.rs`
-- needs: terrain-asks-rule, camera-eye, glide-pods, eye-raster-scene, eye-draws-things, eye-draws-ground
+- via: eye
+- needs: terrain-asks-rule, camera-eye, glide-pods, eye-raster-scene, eye-draws-things
 - try: `cargo run --release -p eye --example shot`
 
 ### hunt-scripted-hunter
@@ -42,7 +44,8 @@
 - kind: tool
 - state: BUILT; trap: `quarryfight` fights the opening's tail, not the first hunt's animal (first-hunt-knockdown.md)
 - lives: `crates/hunt/src/lib.rs`; `crates/hunt/src/bin/bredfight.rs`; `crates/hunt/src/bin/quarryfight.rs`; `crates/hunt/src/bin/opening.rs`; `crates/hunt/examples/underfall_exchange.rs`; [code map](../code/hunt.md)
-- needs: aiming, input-controls, hunt-class-plans, hunt-report, hunt-duel, hunt-bred-fights, defended-objectives
+- via: hunt
+- needs: aiming, input-controls, hunt-class-plans, hunt-report, hunt-duel, hunt-bred-fights
 - try: `cargo run -p hunt --bin fight -- --repeats 5`; `cargo run --release -p hunt --bin bredfight -- --kind 65 --by beginner --class champion --repeats 10`
 
 ### tend-morph-reader

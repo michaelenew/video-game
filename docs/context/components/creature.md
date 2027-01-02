@@ -44,7 +44,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - kind: creature
 - state: BUILT (ecology rates are guesses); the committed table is out of date with the search (see `bred-table`)
 - lives: `crates/sim/src/breed/bred.rs`; `crates/sim/src/breed/swarm.rs`; `crates/sim/src/breed/herd.rs`; `crates/sim/tests/swarm_flow.rs`; `crates/sim/tests/herd.rs`; [creatures page](../creatures.md); [motes page (no species; genome only)](../../world/creatures/motes.md); [the run](../../world/creatures/the-run.md); [harmless eight proposal](../../world/creatures/harmless-eight-proposal.md); [fuller bodies proposal](../../world/creatures/fuller-bodies-proposal.md); [opening density](../../world/creatures/opening.md); [species ids](../../world/creatures/ids.md); [web of the Underfall (never adopted)](../../world/creatures/web-underfall.md)
-- needs: bred-table, bred-homes-ecology, bred-creatures
+- needs: bred-table, bred-creatures
 - try: `cargo run -p sim --bin breedcheck`
 
 ### morph-creature
@@ -62,7 +62,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - kind: creature
 - state: BUILT; the owner's rule: valley content, proof of mechanics, not the new world's content (lead brief). Each is built to monster-design M1 to M6
 - lives: `crates/sim/src/species/mod.rs`; `crates/sim/src/monster.rs`; `crates/sim/src/beast.rs`; `crates/sim/src/pursuit.rs`; `crates/sim/src/temper.rs`; [hand-built page](../creatures/hand-built.md); [monster design](../../design/monster-design.md); [monsters](../../design/monsters.md); [species](../../design/species.md); [bestiary](../../design/bestiary.md); [review guide](../../design/review.md); [broodmother](../../design/creatures/broodmother.md); [galewing](../../design/creatures/galewing.md); [gnawers](../../design/creatures/gnawers.md); [hornback](../../design/creatures/hornback.md); [mantis](../../design/creatures/mantis.md); [mireback](../../design/creatures/mireback.md); [sandmaw](../../design/creatures/sandmaw.md); [siegeshell](../../design/creatures/siegeshell.md); [the pair](../../design/creatures/the-pair.md); [veilstalker](../../design/creatures/veilstalker.md); [plan broodmother](../../design/plans/broodmother.md); [plan galewing](../../design/plans/galewing.md); [plan gnawers](../../design/plans/gnawers.md); [plan hornback](../../design/plans/hornback.md); [plan mantis](../../design/plans/mantis.md); [plan mireback](../../design/plans/mireback.md); [plan sandmaw](../../design/plans/sandmaw.md); [plan siegeshell](../../design/plans/siegeshell.md); [plan the pair](../../design/plans/the-pair.md); [plan veilstalker](../../design/plans/veilstalker.md); [plan polish fights](../../design/plans/polish-fights.md); [opening blockout (old, the Warden)](../../design/opening.md); [species ids](../../world/creatures/ids.md)
-- needs: move-tables, hit-resolution, terrain-queries, critters-and-packs, floor-signs-telegraphs, creature-climb, floor-hazards, hunt-lore-room, noise-ring, perception-filter, defended-objectives
+- needs: hit-resolution, terrain-queries, critters-and-packs, floor-signs-telegraphs, creature-climb, floor-hazards, hunt-lore-room, noise-ring, perception-filter, defended-objectives
 - try: `cargo run -p sim --bin beastcheck`; `--hunt <name>` in the game
 
 ### brackenmaw

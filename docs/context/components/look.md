@@ -62,7 +62,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: PARTLY: baked for ten kinds (rows 3, 4, 7, 17, 24, 25, 26, 29, 31 and 65); any other body draws as painted boxes; the nine committed files other than 65 are stale against the builder and left alone. The stand tool (any body in daylight with its grown skin) is ON BRANCH `claude/world-first-hunt`
 - lives: `crates/game/src/bredskin.rs`; `crates/game/src/bredskin/contact.rs`; `crates/game/src/bred.rs`; `crates/game/src/grown.rs`; `crates/view/src/bred.rs`; `crates/game/assets/bred/65.bred`; [drawing page](../creatures/drawing.md)
-- needs: creature-generator, bred-creatures, first-hunt-animal, bred-kinds, look-creature-colours, creature-boxes-drawn, brood-coats
+- needs: creature-generator, bred-creatures, first-hunt-animal, look-creature-colours, creature-boxes-drawn, brood-coats
 - try: `./scripts/bake-bred.sh 65`
 
 ### brood-coats
@@ -71,7 +71,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the committed coat table is refreshed after home changes with `cargo run -p look --example bake_coats`. TRAP: its test compares floats exactly, and a bake from another machine can differ in the last digit and fail (main failed on this 2027-01-02, re-baked)
 - lives: `crates/look/src/brood.rs`; `crates/look/src/brood_coats.rs`; `crates/look/src/hide.rs`; [drawing page](../creatures/drawing.md)
-- needs: bred-table, bred-homes-ecology, creature-generator
+- needs: bred-homes-ecology, creature-generator
 - try: `cargo run -p look --example bake_coats`
 
 ### floor-signs-telegraphs
@@ -89,7 +89,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: BUILT; the mend is drawn in the game only as the bar (2027-01-02, the coordinator's (b) in first-hunt-tuning-2.md)
 - lives: `crates/view/src/bars.rs`; `crates/game/src/bars.rs`; `crates/game/src/vitals.rs`; [first-hunt tuning 2](../creatures/first-hunt-tuning-2.md); [bars README](../../world/bars/README.md); [offer 09](../../world/systems/offer-09.md)
-- needs: bred-creatures, first-hunt-rules, hand-built-monsters, bred-kinds
+- needs: bred-creatures, first-hunt-rules, hand-built-monsters
 - try: `./scripts/cargo.sh test -p view --test bars`
 
 ### first-hunt-pose

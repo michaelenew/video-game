@@ -116,7 +116,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT (about 1,008 B used of 1 KiB, 2026-12-28 per CLAUDE.md); enforced by `bred_world.rs` and net's `ggrs_synctest`
 - lives: `crates/sim/src/breed/world.rs`; `crates/sim/tests/bred_world.rs`; [into the world](../../world/creatures/generator/into-the-world.md)
-- needs: float-free-deterministic-rule, world-shift-rule
+- needs: float-free-deterministic-rule, world-shift-rule (design: a field that holds a position goes into World::shift; CLAUDE.md)
 - try: `./scripts/test-all.py -p sim --only bred_world`
 
 ### pipelines-warm-rule

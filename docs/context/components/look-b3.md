@@ -116,7 +116,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: look
 - state: BUILT; owner's rule: no words (recovery.md)
 - lives: `crates/game/src/recovery_cue.rs`; `crates/view/src/cue.rs`; [recovery intent](../intent/recovery.md)
-- needs: knockdown-recovery, knockdown-fall, clip-playing
+- needs: knockdown-recovery (design: draws the get-up window this stream builds, the owner's no-words rule; docs/context/intent/recovery.md), knockdown-fall, clip-playing
 - try: a knockdown in the first hunt (not verified)
 
 ### camp-rest-drawn

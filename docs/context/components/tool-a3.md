@@ -17,7 +17,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - kind: tool
 - state: BUILT; `tests/replay.rs`, `fight.rs`, `window.rs`, `windows.rs`; bins `fight`, `replay`
 - lives: `crates/hunt/src/report.rs`; `crates/hunt/src/replay`; `crates/hunt/src/bin/fight.rs`; `crates/hunt/src/bin/replay.rs`; `crates/hunt/tests/replay.rs`
-- needs: replay-tape, fight-sheet, hunt-class-plans
+- needs: replay-tape, hunt-class-plans
 - try: `./scripts/cargo.sh run --release -p hunt --bin fight`; `./scripts/test-all.py -p hunt --only replay,fight`
 
 ### hunt-duel

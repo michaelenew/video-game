@@ -17,7 +17,7 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED (proposed in the camp shelf plan; the Recruit has no course today, so the teacher offers nothing)
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
-- needs: class-courses, challenge-course-tables, kit-recruit
+- needs: class-courses (design: one of the class courses; docs/context/first-hour/courses.md), challenge-course-tables, kit-recruit (design: sized to the Recruit kit; docs/design/plans/camp-shelf.md)
 - try: none yet
 
 ### recruit-course-up
@@ -26,7 +26,7 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED (proposed in the camp shelf plan)
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
-- needs: class-courses, challenge-course-tables, kit-recruit, the-span
+- needs: class-courses (design: one of the class courses; docs/context/first-hour/courses.md), challenge-course-tables, kit-recruit (design: sized to the Recruit kit; docs/design/plans/camp-shelf.md), the-span (design: ends at the foot of the Span; docs/design/plans/camp-shelf.md)
 - try: none yet
 
 ### pit-clock
@@ -53,5 +53,5 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED (owner 2027-01-02: "probably an eventual thing"; not built; queued with the arrival's terrain)
 - lives: [roadmap section 3](../roadmap.md); [focus week](../intent/focus-week.md); [camp plan section 8](../../design/plans/camp-before-the-hunt.md)
-- needs: harpoon-cart, drifts (design: a moving deck is a drift; docs/design/architecture.md)
+- needs: harpoon-cart
 - try: none

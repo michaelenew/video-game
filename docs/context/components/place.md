@@ -8,7 +8,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT; stream idle since 2026-12-27 per places.md; blind walkers mostly do not get up the newest climb layout, and no person's timed climb of it is recorded (state not verified)
 - lives: `crates/sim/src/underfall/mod.rs`; `crates/sim/src/underfall/layout.rs`; [underfall page](../places/underfall.md); [underfall lessons](../places/underfall-lessons.md); [status log](../../world/status/underfall.md); [underfall sections](../../world/underfall-sections.md); [underfall story proposals (never chosen)](../../world/underfall-story.md); [world backlog](../../world/backlog.md)
-- needs: atlas-plan, terrain-asks-rule, underfall-growth-table, bred-kinds, brackenmaw, lakestilts, look-underfall-ground, bred-creatures, bred-homes-ecology
+- needs: atlas-plan, terrain-asks-rule, underfall-growth-table, brackenmaw, lakestilts (design: puts the Lakestilts on the rim; docs/world/creatures/notes/lakestilts-underfall.md), look-underfall-ground, bred-creatures, bred-homes-ecology
 - try: `cargo run --release -p game -- --underfall --novice`; tests `crates/sim/tests/underfall.rs`, `no_traps.rs`
 
 ### underfall-wake-ledge
@@ -17,7 +17,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT; a fighter who falls and is woken here stands up and can move (test underfall_wake)
 - lives: `crates/sim/src/underfall/lip.rs`; `crates/sim/src/underfall/ledge.rs`; `crates/sim/src/underfall/debris.rs`; `crates/sim/src/underfall/scramble.rs`; `crates/sim/tests/underfall_wake.rs`; [underfall page](../places/underfall.md); [lip round](../../world/lip/brief.md); [stem round](../../world/stem/collar.md); [col6 round](../../world/col6/README.md)
-- needs: terrain-asks-rule
+- needs: none
 - try: `./scripts/test-all.py -p sim --only lip,underfall_wake`
 
 ### underfall-wreck-site
@@ -53,6 +53,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT; the owner's judgement of the new roof is not recorded
 - lives: `crates/sim/src/underfall/roof.rs`; `crates/sim/src/underfall/rent.rs`; `crates/sim/src/underfall/geology.rs`; `crates/sim/src/underfall/crystals.rs`; `crates/sim/tests/roof.rs`; [underfall page](../places/underfall.md); [roof round](../../world/roof/README.md); [roof21 round](../../world/roof21/README.md); [wall round](../../world/wall/README.md); [light12 round](../../world/light12/README.md); [col6 round](../../world/col6/README.md)
+- via: crystals, rent, roof
 - needs: underfall, forms-drawn
 - try: `cargo run --release -p sim --example roof_table`; `./scripts/test-all.py -p sim --only roof,rent`
 
@@ -71,7 +72,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT; faults: root walls look climbable and are not; letting go of pod A over the trunk's side can kill (places/underfall.md)
 - lives: `crates/sim/src/underfall/root.rs`; `crates/sim/src/underfall/columns.rs`; `crates/sim/tests/underfall_root.rs`; `crates/sim/tests/underfall_trunks.rs`; [trunk25](../../world/trunk25/README.md); [trunk26 round](../../world/trunk26/README.md); [root24 round](../../world/root24/README.md); [steps15 round](../../world/steps15/README.md); [trees4 round](../../world/trees4/README.md); [trees5 round](../../world/trees5/README.md)
-- needs: underfall-lake-crossing
+- needs: 
 - try: `./scripts/test-all.py -p sim --only underfall_root,underfall_trunks`; `crates/sim/tests/glide.rs`
 
 ### underfall-summit
@@ -80,7 +81,8 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT
 - lives: `crates/sim/src/underfall/summit.rs`; `crates/sim/tests/underfall_summit.rs`; [what the top of the climb gives](../../world/systems/top-reward.md); [top13 round](../../world/top13/README.md); [top14 round](../../world/top14/README.md)
-- needs: underfall-climb, underfall-bowl
+- via: summit
+- needs: underfall-climb
 - try: `./scripts/test-all.py -p sim --only underfall_summit`
 
 ### underfall-summit-camp
@@ -89,6 +91,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT 2027-01-02 (sim and game); the old "class choice at the summit" is superseded by the first hunt earning the class (owner 2027-01-02); tell, play and rig read the old choice per streams.md on 2027-01-02 (state not verified since)
 - lives: `crates/sim/src/underfall/camp.rs`; `crates/sim/src/wreck.rs`; `crates/sim/tests/underfall_camp.rs`; [finding training](../first-hour.md#finding-training-and-returning-proof)
+- via: underfall::camp
 - needs: underfall-summit
 - try: `./scripts/test-all.py -p sim --only underfall_camp`; `cargo run --release -p tell -- first-hour`
 
@@ -125,6 +128,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT 2027-01-02 (hunters drawn, X Hand over, rest at the fire); the human walk of the camp is owed (streams.md)
 - lives: `crates/sim/src/harrow/camp.rs`; `crates/sim/src/harrow/proof.rs`; `crates/sim/src/harrow/start.rs`; `crates/sim/src/fire.rs`; `crates/sim/tests/harrow_proof.rs`; `crates/sim/tests/camp_fire.rs`
+- via: camp
 - needs: harrowgate
 - try: `./scripts/test-all.py -p sim --only harrow_proof,camp_fire`; `cargo run --release -p tell -- journey champion`
 
@@ -143,6 +147,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT; a steep green bank once blocked the walk home, fixed and tested (`every_mover_can_walk_straight`)
 - lives: `crates/sim/src/harrow/land.rs`; `crates/sim/src/harrow/way.rs`; `crates/sim/tests/harrow_way.rs`; [pasture](../first-hour/pasture.md)
+- via: land
 - needs: harrowgate, first-hunt-rules
 - try: `./scripts/test-all.py -p sim --only harrow,harrow_way`
 

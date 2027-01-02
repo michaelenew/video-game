@@ -53,7 +53,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - kind: system
 - state: PARTLY: code and a header; live use not verified
 - lives: `crates/net/src/cells.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)
-- needs: crowd-field, player-groups (design: a crowd's cells are led per group; docs/design/exploration/0029_networking_at_scale.md section 12), world-regions
+- needs: crowd-field, world-regions
 - try: `grep -rn "cells::" crates/net/src crates/net/tests | head`
 
 ### regions-session-watch

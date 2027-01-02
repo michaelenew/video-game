@@ -17,6 +17,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - kind: scene
 - state: BUILT as files (recordings under `docs/world/intro/scene/`); must be re-recorded after a change to the tail or plates (a checksum no longer matches otherwise). The film's surprise (the opening ground) and the trap are to be made again after the live hunt is convincing (owner, 2026-12-29): PAUSED for re-recording
 - lives: `docs/world/intro/scene/bowl.replay`; `docs/world/intro/scene/bowl.track`; `docs/world/intro/scene/bowl.srt`; `docs/world/intro/scene/column.replay`; `crates/sim/examples/bowl_film.rs`; `crates/sim/examples/no_lash.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md)
+- via: Tape
 - needs: intro-crew-script, replay-tape, pass-breaker-monster, harpoon-cart
 - try: `cargo run --release -p sim --example bowl_film -- docs/world/intro/scene/bowl.replay /tmp/bowl`; `cargo run --release -p view --example opening_read -- opening.replay`
 

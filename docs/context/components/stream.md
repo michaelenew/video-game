@@ -71,7 +71,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: three looks built 2027-01-02 (`WAY_LOOK` = stakes; lozenges; `--way none` draws no way, verified in `crates/game/src/camp/guidance.rs`); owner's choice open; blind probes with no way (first-hour/evidence-no-way.md): 3 of 4 model walkers found the hunt unmarked, later and by luck, 1 never did, so markers make it the same 14 s for everyone; owner: "if blind playtesters find the hunt without markers, then no markers"; human walk owed; intent/first-hour-length.md still says `--way none` is owed, which is stale
 - lives: `crates/game/src/camp/guidance.rs`; `crates/sim/src/harrow/way.rs`; [first hour](../first-hour.md#finding-training-and-returning-proof); [camp plan](../../design/plans/camp-before-the-hunt.md); [no-way walks](../first-hour/evidence-no-way.md); [owner](../intent/first-hour-length.md)
-- uses: harrowgate-west-road, harrowgate-camp, lit-way-look, first-hour-evidence, blind-playtest-rig, camp-east-arrival, one-platform-rule
+- uses: harrowgate-west-road, harrowgate-camp, lit-way-look, first-hour-evidence (design: the way is decided on blind-walk evidence; docs/context/first-hour/evidence-no-way.md), blind-playtest-rig (design: the no-way probes were blind walks; docs/context/first-hour/evidence-no-way.md), camp-east-arrival, one-platform-rule
 - try: `cargo run --release -p game -- --harrowgate --way lozenges` (flag from streams.md); `./scripts/test-all.py -p sim --only harrow_way`
 
 ### knockdown-recovery
@@ -80,7 +80,7 @@ A stream has its own state and a `uses:` line naming what it stands on, includin
 - kind: stream
 - state: PARTLY: the fighter fall is built and `codex/impact-recovery` is in this line; `claude/combat-recovery` (opened 2027-01-02) has 2 commits (films) not in this line and is not on main; the bred small-kind throw is built and awaiting review and the view's pose; ledge fall for bred bodies built (`tests/ledge_fall.rs`)
 - lives: [recovery](../intent/recovery.md); [knockdown by kind](../creatures/knockdown-by-kind.md); [thrown blows](../creatures/thrown-blows.md); [first-hunt-knockdown](../creatures/first-hunt-knockdown.md); `crates/sim/tests/ledge_fall.rs`
-- uses: knockdown-fall (design: the stream builds the fall rule; docs/context/intent/recovery.md), stun-knockback (design: the fall rule builds on the stun weights; docs/context/intent/recovery.md), recovery-cue-drawn (design: the stream owns the get-up cue; docs/context/intent/recovery.md), bred-creatures, hunt-scripted-hunter (design: the stream checks its fights with the hunter; docs/context/intent/recovery.md ("hunter numbers")), feel-properties-rule, frame-table-tool
+- uses: knockdown-fall (design: the stream builds the fall rule; docs/context/intent/recovery.md), stun-knockback (design: the fall rule builds on the stun weights; docs/context/intent/recovery.md), recovery-cue-drawn (design: the stream owns the get-up cue; docs/context/intent/recovery.md), bred-creatures, hunt-scripted-hunter (design: the stream checks its fights with the hunter; docs/context/intent/recovery.md ("hunter numbers")), frame-table-tool
 - try: `cargo run --release -p hunt --example knockdown_by_kind -- --all`
 
 ### underfall-crossing-fights

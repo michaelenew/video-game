@@ -17,7 +17,7 @@ Parts of [eye-quick-picture](tool.md#eye-quick-picture) and [tend-morph-reader](
 - kind: tool
 - state: BUILT; each mirrors a game file (`game::climblight`, `game::hunter`, `view::waders`); drift from the game's version is not automatically detected (state not verified)
 - lives: `crates/eye/src/spells.rs`; `crates/eye/src/hunter.rs`; `crates/eye/src/waders.rs`; `crates/eye/src/pods.rs`; `crates/eye/src/climb.rs`; `crates/eye/src/distant.rs`; `crates/eye/examples/herd.rs`; `crates/eye/examples/fall.rs`
-- needs: eye-raster-scene, lingering-effects, floor-hazards, lakestilts, underfall-wake-ledge, underfall-climb, critters-and-packs, look-class-colours, look-lights-and-pods
+- needs: eye-raster-scene, lingering-effects, lakestilts, underfall-wake-ledge, underfall-climb, critters-and-packs, look-class-colours, look-lights-and-pods
 - try: `cargo run --release -p eye --example herd`
 
 ### eye-draws-ground

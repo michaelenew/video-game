@@ -92,3 +92,14 @@ template entry and a glossary of the kinds, so slices do not drift. Owed to you 
 choices (names of kinds; whether `used by` may name a workstream's stream line or only its id; whether a soft warning is
 enough for staleness or you want a hard rule); and a decision on what to do with entries that are real but unused (keep;
 state BUILT, `used by` empty).
+
+## Tried and not adopted: code links derived by the tool (2027-01-02)
+
+The coordinator asked for code links to be derived from the code. A first version read each entry's `.rs` files for the
+other entries' module names (`crate::x`, `x::`, `use x`). Result over the 351 entries: 6,810 links (about 24 an entry,
+tests excluded), because the wide entries (a whole directory) touch most foundation modules and generic stems such as
+`math` match everywhere; 195 of the 711 hand-written code links were not found at all (shared files, crate-name quirks).
+A list of everything the code touches is true but is not what `needs` means. What stands instead: `needs` is hand-written
+and selective; `python3 scripts/components.py links` checks each bare id against the code (soft); design links carry a
+source. Not built: a hard check on hand-written code links, and a suggestion list of missing needs that leaves out the
+foundation modules used by more than 25 entries. Both need the matcher to know a module from a word first.

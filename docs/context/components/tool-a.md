@@ -44,6 +44,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - kind: tool
 - state: BUILT; the printing tool is `anim-bake-tool`; the committed result is `baked-animation-tables`
 - lives: `crates/anim/src/bake.rs`; `crates/anim/src/ease.rs`; `crates/anim/src/spring.rs`; `crates/anim/src/chain.rs`; `crates/anim/tests/clips.rs`; [animation design](../../design/animation.md)
+- via: anim::bake_all
 - needs: anim-attack-track
 - try: `./scripts/test-all.py -p anim`
 
