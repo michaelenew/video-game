@@ -214,17 +214,24 @@ fn recruit_hunt_replays_and_the_screen_only_tester_is_told_the_spear() {
 }
 
 #[test]
-fn recruit_hunt_half_is_recruit_hunt_with_half_the_bar_gone() {
+fn the_wounded_starts_are_recruit_hunt_with_part_of_the_bar_gone() {
+    for (name, word, left) in [("half", "half", 500), ("quarter", "a quarter", 250)] {
+        wounded(name, word, left);
+    }
+}
+
+fn wounded(name: &str, word: &str, left: i32) {
     let mut s = Session::new();
     s.set_screen(true);
-    let text = s.run("start recruit_hunt_half recruit");
+    let text = s.run(&format!("start recruit_hunt_{name} recruit"));
     assert!(
-        text.contains("a guard's spear in hand, at half health (frame"),
+        text.contains(&format!("a guard's spear in hand, at {word} health (frame")),
         "{text}"
     );
+    assert!(!s.run("list").contains("recruit_hunt"));
     assert!(text.contains("look 180/0"), "{text}");
     assert!(!s.run("help").contains("recruit_hunt"));
-    assert!(!s.run("score").contains("half health"));
+    assert!(!s.run("score").contains(&format!("{word} health")));
     // The armed start, waited as many frames as the fall took.
     let mut whole = Session::new();
     whole.run("start recruit_hunt");
@@ -232,7 +239,7 @@ fn recruit_hunt_half_is_recruit_hunt_with_half_the_bar_gone() {
     whole.run(&format!("step {wait}"));
     let mut w = whole.world().clone();
     let h = s.world();
-    assert_eq!((w.players[0].health, h.players[0].health), (1000, 500));
+    assert_eq!((w.players[0].health, h.players[0].health), (1000, left));
     assert_ne!(w.state_checksum(), h.state_checksum());
     w.players[0].health = h.players[0].health;
     // ... and the clocks that remember the last flight, which was the fall.
@@ -240,7 +247,7 @@ fn recruit_hunt_half_is_recruit_hunt_with_half_the_bar_gone() {
     p.rise.lifted = q.rise.lifted;
     (p.air_frames, p.since_landed) = (q.air_frames, q.since_landed);
     assert_eq!(w.state_checksum(), h.state_checksum(), "but for the fall");
-    // The fall is on the tape, so a reader of it sees the same half bar.
+    // The fall is on the tape, so a reader of it sees the same bar.
     replays(&s);
 }
 

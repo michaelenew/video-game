@@ -44,3 +44,6 @@ Scope: `crates/play`, `crates/tell`, `crates/tend` tests and `rig/`.
 **Weapons never break** (owner: "No breaking weapons, ever"): `gear` and `obs` say a weapon is whole; the blows-left count is gone.
 
 **Owed:** a re-baseline of the blind walks through the new beat; none has been walked in this order.
+
+## Owed when the Camp lead's b36e0533b reaches the line (2027-01-02)
+The game now offers "X Train with the captain" only to a class with courses (`sim::targets::has_lesson`). `crates/tell/src/screentext.rs` `yard_prompt` (about line 620) still offers it to a Recruit: use `has_lesson` there. Their test shows a newly advanced class does get its first course at the teacher; the armed-walk testers who stood at the teacher as a Recruit, before advancing, found nothing, and after advancing found a course.

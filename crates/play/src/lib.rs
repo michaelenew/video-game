@@ -870,6 +870,7 @@ impl Session {
                         &("recruit_camp"
                             | "recruit_hunt"
                             | "recruit_hunt_half"
+                            | "recruit_hunt_quarter"
                             | "recruit_hunt_bare")
                     )
                 ) && word == "recruit")
@@ -997,7 +998,10 @@ impl Session {
             };
             start = camp;
             "place harrowgate".to_string()
-        } else if matches!(scn, "recruit_hunt" | "recruit_hunt_half") {
+        } else if matches!(
+            scn,
+            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter"
+        ) {
             // The Recruit as the owner plays them: from the wreck, the spear
             // taken there, up at the captain and away with the column
             // (`road_to_camp`), then beside the roadside hunter.
@@ -1134,7 +1138,10 @@ impl Session {
             return err("usage", "only the Underfall has a `top` start", usage);
         }
         let in_camp = start.scene.is_some();
-        let armed = matches!(scn, "recruit_hunt" | "recruit_hunt_half");
+        let armed = matches!(
+            scn,
+            "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_quarter"
+        );
         let recruit = recruit || armed || in_camp && class == Class::Recruit;
         if !in_camp {
             start.classes = [class; MAX_PLAYERS];
@@ -1182,7 +1189,11 @@ impl Session {
         };
         let by_the_hunter = matches!(
             scn,
-            "harrowgate_hunt" | "recruit_hunt" | "recruit_hunt_half" | "recruit_hunt_bare"
+            "harrowgate_hunt"
+                | "recruit_hunt"
+                | "recruit_hunt_half"
+                | "recruit_hunt_quarter"
+                | "recruit_hunt_bare"
         );
         if by_the_hunter {
             // A placed start: the camp's world untouched, the fighter beside
@@ -1194,11 +1205,17 @@ impl Session {
                 at.y.to_f32_for_render() + 3.0,
                 [-65536, 0],
             );
-            if scn == "recruit_hunt_half" {
-                if let Err(why) = self.halve_health() {
+            // What is left of the bar: one part in this many.
+            let left = match scn {
+                "recruit_hunt_half" => Some((2, "half")),
+                "recruit_hunt_quarter" => Some((4, "a quarter")),
+                _ => None,
+            };
+            if let Some((part, word)) = left {
+                if let Err(why) = self.fall_to(part) {
                     return err("no_road", why, "`start recruit_hunt`");
                 }
-                label.push_str(", at half health");
+                label.push_str(&format!(", at {word} health"));
             }
         }
         if shelf {
@@ -1555,19 +1572,19 @@ impl Session {
         self.books.confirm_through(self.w.frame, &self.w);
     }
 
-    /// **Half the bar gone, as the game takes it**: dropped where the fighter
-    /// stands from the height whose fall is worth half of it, and waited out to
+    /// **All but one part in `part` of the bar gone, as the game takes it**: dropped where the fighter
+    /// stands from the height whose fall is worth the rest, and waited out to
     /// its feet. A number written into the world would not be on the tape, and
     /// `tell exchange --tape` would read a fighter who lived through a blow that
     /// felled the tester; a `Stand` is, and the fall is the game's own rule.
-    fn halve_health(&mut self) -> Result<(), String> {
+    fn fall_to(&mut self, part: i32) -> Result<(), String> {
         use sim::state::Action;
         let (full, at) = {
             let p = &self.w.players[0];
             (p.full_health(), p.pos)
         };
-        let half = full - full / 2;
-        let past = Fx::from_raw(Fx::from_int(half).raw() / sim::tuning::fall_per_metre().max(1));
+        let lost = full - full / part;
+        let past = Fx::from_raw(Fx::from_int(lost).raw() / sim::tuning::fall_per_metre().max(1));
         let high = sim::tuning::fall_free().add(past);
         let stand = sim::replay::Event::Stand {
             seat: 0,
@@ -1587,7 +1604,7 @@ impl Session {
                     self.record_frame(Input::looking_at(0, 0x8000, 0));
                 }
                 return match left {
-                    h if (h - full / 2).abs() <= 1 => Ok(()),
+                    h if (h - full / part).abs() <= 1 => Ok(()),
                     h => Err(format!("the fall left {h} of {full}")),
                 };
             }
