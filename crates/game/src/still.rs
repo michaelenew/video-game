@@ -125,6 +125,10 @@ mod shade {
     pub struct Detail {
         pub ember: Vec4,
         pub on: Vec4,
+        /// **A lit rim on a fighter who is down** (`crate::recovery_cue`): the
+        /// colour and, in `w`, how much is added round the edge the surface
+        /// turns away from the eye. Nought for everything else.
+        pub rim: Vec4,
     }
 
     /// **A re-dyed cloth** (the dying hunter, `hunter`): where `light.w` is

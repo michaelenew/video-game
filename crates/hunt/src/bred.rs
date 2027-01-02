@@ -47,6 +47,20 @@ pub fn harrowgate(class: Class) -> Option<sim::replay::Start> {
     sim::replay::Camp::arrival(&w, &[]).filter(|start| start.classes[0] == class)
 }
 
+/// **The world at the first hunt's camp for `class`**, the hunter's start
+/// included. A Recruit (the class that fights it in the story) is not a
+/// camp arrival's class, so it is the Champion's arrival recast in place, in
+/// bare hands as `World::recruited` leaves it.
+pub fn harrow_world(class: Class) -> Option<World> {
+    if class != Class::Recruit {
+        return harrowgate(class).map(|start| start.world());
+    }
+    let mut w = harrowgate(Class::Champion)?.world();
+    w.players[0].kit = sim::salvage::Carry::NONE;
+    w.recruited(0);
+    Some(w)
+}
+
 /// Walk at it.
 pub const APPROACH: Intent = Intent("Approach");
 /// In reach and not being struck at: swing.
