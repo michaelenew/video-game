@@ -472,6 +472,22 @@ impl Brain {
         }
         self.pursue(me, now);
         if !me.idle() || now < self.rest_until {
+            // **It draws breath**: the first quarry, between close moves,
+            // steps back out of reach with its head up, so the pause is
+            // something to see and not a stand on top of the fighter.
+            if me.idle()
+                && now < self.rest_until
+                && tuning::first_breath() > 0
+                && super::homes::is_first_quarry(&me.genome)
+                && self
+                    .last
+                    .and_then(|k| me.kit[k])
+                    .is_some_and(|(s, _)| !matches!(s.kind, MoveKind::Charge | MoveKind::Shake))
+                && let Some(target) = self.believes(now)
+                && self.outside(me.to_own(target)) < tuning::first_breath_out()
+            {
+                return self.run_from(me, target, &[], Fx::ZERO);
+            }
             return Choice::Hold;
         }
         // **It has given up** ([`crate::pursuit`]): it goes home, and what it
@@ -772,6 +788,18 @@ impl Brain {
         })
     }
 
+    /// **Hurt enough for the quick moves** (the first quarry only): its health
+    /// as it stood when its last move was over ([`Lean::base`]) is at most
+    /// what [`tuning::first_quick_after`] leaves of it. Until then the bite
+    /// and the back kick, whose warnings barely outlast a reaction, stay held
+    /// back, and what it reaches for is the slow, well-warned moves.
+    fn quick_out(&self) -> bool {
+        // `base` counts 31sts of its whole health.
+        const WHOLE: i32 = 0x1f;
+        let kept = Fx::ONE.sub(tuning::first_quick_after());
+        i32::from(self.base & 0x1f) <= kept.mul(Fx::from_int(WHOLE)).to_int()
+    }
+
     /// The first quarry defends the part of its body the hunter pressures.
     /// The target is the usual delayed glimpse. Moving once the animal
     /// plants its feet can make it commit to the wrong side.
@@ -815,6 +843,7 @@ impl Brain {
         // Worry at the face with the jaws. The next time the hunter
         // crowds the nose it has to rear for a much longer commitment.
         if last != Some(MoveKind::Bite)
+            && self.quick_out()
             && let Some(k) = reaches(MoveKind::Bite)
         {
             return Some(k);
@@ -941,6 +970,7 @@ impl Brain {
                 // end up beside the folded shins. Kick from there.
                 // A step to the face or outside the knees beats it.
                 if matches!(last, Some(MoveKind::TailSweep | MoveKind::Shake))
+                    && self.quick_out()
                     && bearing.abs() > MOST_TURN
                     && rel.flat_len() <= len.mul(fx(1, 4))
                     && let Some(k) = me.kind_at(MoveKind::BackKick)
@@ -951,7 +981,7 @@ impl Brain {
                 // flank is beside the hind feet. Kick out with them,
                 // or bring the club round if they stepped past the hip.
                 if last == Some(MoveKind::Stomp) && bearing.abs() >= fx(1, 5) {
-                    let kind = if rel.flat_len() <= len.mul(fx(1, 3)) {
+                    let kind = if rel.flat_len() <= len.mul(fx(1, 3)) && self.quick_out() {
                         MoveKind::BackKick
                     } else {
                         MoveKind::TailSweep
@@ -1583,7 +1613,14 @@ impl Brain {
         let pause = Fx::from_int(crate::tuning::breed_pause())
             .mul(Fx::ONE.sub(aggression))
             .to_int();
-        self.rest_until = now + super::strike::frames(&spec) + pause + self.spent;
+        let breath = if super::homes::is_first_quarry(&me.genome)
+            && !matches!(spec.kind, MoveKind::Charge | MoveKind::Shake)
+        {
+            tuning::first_breath()
+        } else {
+            0
+        };
+        self.rest_until = now + super::strike::frames(&spec) + pause + self.spent + breath;
         Choice::Strike {
             index: k,
             bearing: aim,

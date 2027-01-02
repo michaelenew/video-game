@@ -111,6 +111,25 @@ pub fn window(age: u32) -> Option<(usize, u32)> {
     })
 }
 
+/// How many frames a pass takes to come up through the floor, and to go down
+/// again (a second: at its pace, a running body's length).
+const CREST_IN: i32 = 60;
+/// **How much of itself each pass lets show** (nought under the floor, one its
+/// plates standing out): the first, far off, only the tops of its plates; the
+/// second most of its back; the third all of it.
+const CRESTS: [Fx; 3] = [Fx::ratio(13, 20), Fx::ratio(9, 10), Fx::ONE];
+
+/// **How high pass `k`'s back rides `into` frames in**, nought to one: up
+/// through the floor over the first [`CREST_IN`] frames, out along the rest,
+/// and down over the last. It is what the quarry is drawn, ploughs and is
+/// heard by (`quarry::Tail::cresting`), the clock's own and a function of
+/// nothing but the frame.
+pub fn crest(k: usize, into: u32) -> Fx {
+    let left = frames(&PASSES[k]).saturating_sub(into);
+    let edge = (into.min(left) as i32).clamp(0, CREST_IN);
+    crate::math::smoothstep(Fx::ratio(edge, CREST_IN)).mul(CRESTS[k])
+}
+
 /// The age after which it is the hunt, not a pass.
 pub fn hunt_from() -> u32 {
     let last = PASSES[PASSES.len() - 1];
@@ -326,7 +345,12 @@ impl World {
                     let to =
                         was.add(V3::from_turns(heading).scale(t::quarry_runs().mul(crate::DT)));
                     let y = here.still_at(V3::new(to.x, was.y, to.z));
-                    quarry::pass_to(&mut self.bred.live[s], V3::new(to.x, y, to.z));
+                    quarry::pass_to(
+                        &mut self.bred.live[s],
+                        V3::new(to.x, y, to.z),
+                        heading,
+                        crest(k, into),
+                    );
                 }
             } else if k + 1 == PASSES.len() && into == frames(&p) {
                 // The last pass could not be laid: the hunt is let go at its

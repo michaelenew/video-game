@@ -4650,7 +4650,10 @@ fn fade_own_body(
     let alpha = if sim::state::levering(&sim.cur.players[me]) {
         1.0
     } else {
-        (1.0 - inside.hidden.max(inside.threat.dim())).clamp(0.0, 1.0)
+        // Not dimmed for a warning behind them (the coordinator, 2027-01-02): a
+        // floor mark is read round the feet, and the fighter is what the
+        // player must not lose. Only the eye being close to the body hides it.
+        (1.0 - inside.hidden).clamp(0.0, 1.0)
     };
     let mine = parts
         .iter()
@@ -5581,10 +5584,6 @@ fn place_champion_arms(
             each(*bead);
         }
         alpha = view::arms::lens_alpha(nearest);
-        // An idle weapon follows its owner. Keep attacking steel legible.
-        if sim.cur.players[me].action.attack_kind().is_none() {
-            alpha = alpha.min(1.0 - inside.threat.dim());
-        }
     }
     for material in stuff.0[me.min(stuff.0.len() - 1)].iter() {
         // Looked at before it is taken mutably, as `fade_own_body` does: a

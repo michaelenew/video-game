@@ -149,6 +149,66 @@ impl Run {
         );
     }
 
+    /// **Can the crossing be walked past?** The whole road, end to end, armed and
+    /// never attacking or dodging. Says which creatures began a move against the
+    /// walker, what it cost, and whether the road's last point was reached.
+    fn pass(&mut self) {
+        let start = self.w.frame;
+        let hp = self.w.players[0].health;
+        let mut seen = [false; 64];
+        let mut last_hp = hp;
+        let mut reached = 0;
+        for (i, &(x, z)) in MAIN_WAY.iter().enumerate() {
+            let goal = V3::new(Fx::ratio(x, 100), Fx::ZERO, Fx::ratio(z, 100));
+            let at = self.w.frame;
+            loop {
+                if self.w.frame - at > 1500 || self.w.players[0].health <= 0 {
+                    break;
+                }
+                let p = self.w.players[0].pos;
+                let to = goal.sub(p.add(self.w.map_origin()));
+                if to.flat_len() < Fx::from_int(2) {
+                    reached = i + 1;
+                    break;
+                }
+                self.walk(to);
+                for k in [4usize, 7, 17, 22, 23] {
+                    if let Some(l) = self.live(k).filter(|l| l.alive() && l.act == 3)
+                        && !seen[k]
+                    {
+                        seen[k] = true;
+                        println!(
+                            "frame {} (+{}): kind {k} begins a move at waypoint {i}",
+                            self.w.frame,
+                            self.w.frame - start
+                        );
+                        let _ = l;
+                    }
+                }
+                let now = self.w.players[0].health;
+                if now < last_hp {
+                    println!(
+                        "frame {} (+{}): took {} at waypoint {i}",
+                        self.w.frame,
+                        self.w.frame - start,
+                        last_hp - now
+                    );
+                    last_hp = now;
+                }
+            }
+            if self.w.players[0].health <= 0 {
+                break;
+            }
+        }
+        println!(
+            "pass: reached waypoint {reached} of {}, {} frames, lost {} of {hp} HP, alive {}",
+            MAIN_WAY.len(),
+            self.w.frame - start,
+            hp - self.w.players[0].health,
+            self.w.players[0].health > 0
+        );
+    }
+
     fn fight(&mut self, k: usize, mode: &str) {
         let start = self.w.frame;
         let hp = self.w.players[0].health;
@@ -251,12 +311,18 @@ impl Run {
 fn main() {
     let mut args = std::env::args().skip(1);
     let k: usize = args.next().expect("kind").parse().expect("kind number");
-    let mode = args.next().expect("rush, step, once, roll, back or clear");
+    let mode = args
+        .next()
+        .expect("rush, step, once, roll, back, clear or pass");
     assert!(matches!(
         mode.as_str(),
-        "rush" | "step" | "once" | "roll" | "back" | "clear"
+        "rush" | "step" | "once" | "roll" | "back" | "clear" | "pass"
     ));
     let mut r = Run::armed();
+    if mode == "pass" {
+        r.pass();
+        return;
+    }
     if mode == "clear" {
         assert_eq!(k, 7, "clear the spitter before the den guard");
         r.road(17, false);

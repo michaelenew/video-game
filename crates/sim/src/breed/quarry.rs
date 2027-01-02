@@ -456,8 +456,22 @@ impl Tail {
             Doing::Loom if self.was.doing == Doing::Run && f < t::quarry_stops() => {
                 Some(self.speed().mul(left(t::quarry_stops())))
             }
+            // A pass breaker's back, cresting: at the run's own pace, by how
+            // much of it is out.
+            Doing::Under => self
+                .cresting()
+                .filter(|c| *c > Fx::ZERO)
+                .map(|c| t::quarry_runs().mul(c)),
             _ => None,
         }
+    }
+
+    /// **A pass breaker's back riding the floor**, how much of it is out,
+    /// nought to one: `Some` only while the pit's clock is running it along a
+    /// pass (`crate::underfall::clock`), under the ground otherwise. For what is
+    /// drawn, ploughed and heard of it.
+    pub fn cresting(&self) -> Option<Fx> {
+        crest_of(&self.now)
     }
 
     /// Ready to be ridden: standing, its end toward `aim`, turns. For
@@ -634,6 +648,30 @@ const fn at(x: i32, y: i32, z: i32) -> V3 {
     V3::new(fx(x, 10), fx(y, 10), fx(z, 10))
 }
 
+/// **A pass breaker's back, riding the floor** (`crate::underfall::clock`):
+/// trailing behind its root (which is its head, going the way it goes), the
+/// plates' middle line a hand over the ground by the head and a man's height
+/// under it at the end. The clock sinks it by [`CREST_DEPTH`] less what it
+/// lets show, so that a pass is a body that comes up through the floor along
+/// its length and goes down again.
+const CRESTS: Pose = [at(0, 6, 0), at(-120, 9, 0), at(-240, 5, 0), at(-330, -8, 0)];
+/// How far under that a back is when it shows none of itself, metres.
+const CREST_DEPTH: Fx = fx(6, 1);
+
+/// **How high a pass's back rides**, nought (under the floor) to one (its
+/// plates standing out of it), if the stage is a pass's: it is carried in a
+/// length the animal never has under the ground, `far` below minus one.
+fn crest_of(s: &Stage) -> Option<Fx> {
+    (s.doing == Doing::Under && s.far < Fx::ZERO)
+        .then(|| s.far.neg().sub(Fx::ONE).clamp(Fx::ZERO, Fx::ONE))
+}
+
+/// The pose of a pass at crest `c`.
+fn crested(c: Fx) -> Pose {
+    let sunk = Fx::ONE.sub(c).mul(CREST_DEPTH);
+    CRESTS.map(|p| V3::new(p.x, p.y.sub(sunk), p.z))
+}
+
 const BURIED: Pose = [
     at(0, -70, 0),
     at(-30, -90, 0),
@@ -725,7 +763,10 @@ fn pose(s: &Stage, wind: Fx) -> Pose {
     let to = |from: i32, over: i32| smoothstep(Fx::ratio((f - from).clamp(0, over), over.max(1)));
     let sway = |every: i32, by: Fx| sin_turns(Fx::ratio(f % every, every)).mul(by);
     match s.doing {
-        Doing::Under => BURIED,
+        Doing::Under => match crest_of(s) {
+            Some(c) => crested(c),
+            None => BURIED,
+        },
         Doing::Lure => {
             // A low, feeding shape. Two quick tugs followed by a long pause,
             // then a glance the other way. Only the last plates are exposed.
@@ -886,6 +927,10 @@ fn twisted(tail: &Tail, u: Fx) -> Fx {
 /// How far out of the pose it was in and into its move's it is, nought to
 /// one; `None` once it is there.
 fn blend(tail: &Tail) -> Option<Fx> {
+    // A pass holds its clock at nought and is always in the pose it is in.
+    if crest_of(&tail.now).is_some() {
+        return None;
+    }
     // A fall is slower than a change of mind, and the run's comings and goings
     // slower yet: a line is made fast to it through them.
     let over = match (tail.now.doing, tail.was.doing) {
@@ -1634,11 +1679,17 @@ pub(crate) fn pass_heading(l: &Live) -> Fx {
 
 /// **A frame of a pass**: its root put at `root`, and its choosing held off
 /// (the under-ground clock at nought), wherever the frame's own step had
-/// carried it.
-pub(crate) fn pass_to(l: &mut Live, root: V3) {
+/// carried it. Its body lies along the way it goes (`heading`, turns), and
+/// `crest`, nought to one, is how much of its back rides out of the floor
+/// ([`Tail::cresting`]); both are put in the stage's own aim and length,
+/// which the step under the ground has just written toward whoever it swims
+/// after, and which nothing else reads on a pass.
+pub(crate) fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx) {
     (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
     let mut tail = Tail::of(l);
     tail.now.frame = 0;
+    tail.now.aim = heading;
+    tail.now.far = Fx::ONE.add(crest.clamp(Fx::ZERO, Fx::ONE)).neg();
     tail.keep(l);
 }
 

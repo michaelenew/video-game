@@ -14,6 +14,8 @@ abandons a branch edits its row in that commit.
 | `claude/combat-recovery` | Knockdown and recovery carried on: starts from the line with `codex/impact-recovery` merged in. | Opened 2027-01-02 for the [focused week](intent/focus-week.md). | Review, films both ways, gate, offer. |
 | `claude/first-hour-fights` | Hand-tuning of the Underfall crossing fights and the first hunt. | Opened 2027-01-02. Baseline tables first. | Re-table when knockdown reaches the line. |
 | `claude/first-hour-evidence` | Blind-walk baseline of the first hour, the rig's measures, the ten worst moments. | Opened 2027-01-02. | Findings page for the coordinator. |
+| `claude/underfall-threat` | A more threatening Underfall: the pass breaker as a clock, a beast in the water, near-unbeatable guardians, a ledge fight on the climb ([owner's words](intent/first-hour-length.md)). | Opened 2027-01-02; first report (no building) awaited. | Offers to the coordinator. |
+| `claude/camp-advancement` | The class earned by the first hunt as the Recruit: the yard, the shelf course above camp, one shared advancement animation, the way to the hunt ([owner's words](intent/first-hour-length.md)). | Opened 2027-01-02; first report (no building) awaited. | Offers to the coordinator. |
 | `codex/strike-pose-probe` | One experiment on reusing strike poses within the crowded-home budget. | Kept out of the integrated pass on purpose ([handover](integration-handover.md)). | Decide: fold in or drop. |
 
 ## Dormant: read before building on, never merge whole

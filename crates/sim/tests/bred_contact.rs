@@ -810,3 +810,118 @@ fn the_rear_slam_lands_between_two_falling_feet() {
         }
     }
 }
+
+/// **The overlay draws what the hit test uses** (CLAUDE.md, the overlay rule):
+/// for each heavy move of the first quarry, told on the floor as a disc
+/// (`world::blow_area`, violet then red), a fighter standing outside the disc
+/// is struck by none of the move's live frames, and one standing inside it is
+/// struck by some. The ground is sampled round the animal on a grid.
+#[test]
+fn the_floor_disc_of_each_heavy_move_is_the_ground_its_blow_can_reach() {
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let floor = World::versus_in([Class::Champion], sim::arena::ArenaId::YARD).terrain();
+    for kind in [
+        MoveKind::Stomp,
+        MoveKind::RearSlam,
+        MoveKind::TailSweep,
+        MoveKind::BackKick,
+    ] {
+        let (index, m) = moves[..n]
+            .iter()
+            .enumerate()
+            .find_map(|(i, m)| m.filter(|s| s.kind == kind).map(|s| (i, s)))
+            .unwrap();
+        // The disc as it is told from the first frame of the windup.
+        let early = striking(FIRST_HUNT, index, 1, m.reach);
+        let (centre, radius) = world::blow_area(&early, 1, V3::ZERO, &floor)
+            .unwrap_or_else(|| panic!("{kind:?} tells no ground"));
+        let (mut struck_inside, mut struck_outside, mut inside_cells) = (0, 0, 0);
+        for gx in -40..=40 {
+            for gz in -40..=40 {
+                let feet = V3::new(Fx::ratio(gx, 4), Fx::ZERO, Fx::ratio(gz, 4));
+                let inside = V3::new(feet.x.sub(centre.x), Fx::ZERO, feet.z.sub(centre.z))
+                    .flat_len()
+                    <= radius;
+                inside_cells += inside as i32;
+                let t = target(feet);
+                let struck = (m.startup..m.startup + m.active).any(|f| {
+                    let l = striking(FIRST_HUNT, index, f, m.reach);
+                    let hit = world::blow_out(&l, f, V3::ZERO, &floor);
+                    hit.spheres[..hit.count]
+                        .iter()
+                        .any(|s| world::reaches(s, t.feet, t.height, t.radius))
+                });
+                match (inside, struck) {
+                    (true, true) => struck_inside += 1,
+                    (false, true) => struck_outside += 1,
+                    _ => {}
+                }
+            }
+        }
+        println!(
+            "{kind:?}: disc radius {:.2} m at {:.2},{:.2}; {struck_inside} of {inside_cells} cells inside are struck",
+            radius.raw() as f32 / 65536.0,
+            centre.x.raw() as f32 / 65536.0,
+            centre.z.raw() as f32 / 65536.0
+        );
+        assert_eq!(
+            struck_outside, 0,
+            "{kind:?}: {struck_outside} places outside its disc are struck"
+        );
+        assert!(
+            struck_inside > 0,
+            "{kind:?}: nobody inside its disc is struck"
+        );
+    }
+}
+
+/// The tail's sweep is told as the wedge it is: nobody outside the wedge is
+/// struck by any live frame, and somebody inside is (`world::blow_wedge`).
+#[test]
+fn the_tail_sweeps_a_wedge_and_the_wedge_is_the_ground_it_reaches() {
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    let floor = World::versus_in([Class::Champion], sim::arena::ArenaId::YARD).terrain();
+    let (index, m) = moves[..n]
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| m.filter(|s| s.kind == MoveKind::TailSweep).map(|s| (i, s)))
+        .unwrap();
+    let early = striking(FIRST_HUNT, index, 1, m.reach);
+    let (pivot, reach, start, span, inner) =
+        world::blow_wedge(&early, 1, V3::ZERO, &floor).expect("a wedge");
+    let rear = early.facing().add(Fx::from_raw(Fx::ONE.raw() >> 1));
+    let (mut inside_struck, mut outside_struck, mut cells) = (0, 0, 0);
+    for gx in -40..=40 {
+        for gz in -40..=40 {
+            let feet = V3::new(Fx::ratio(gx, 4), Fx::ZERO, Fx::ratio(gz, 4));
+            let d = V3::new(feet.x.sub(pivot.x), Fx::ZERO, feet.z.sub(pivot.z));
+            let turn = sim::math::wrap_turns(sim::math::atan2_turns(d.z, d.x).sub(start));
+            let inside = d.flat_len() <= inner || d.flat_len() <= reach && turn <= span;
+            let _ = rear;
+            cells += inside as i32;
+            let t = target(feet);
+            let struck = (m.startup..m.startup + m.active).any(|f| {
+                let l = striking(FIRST_HUNT, index, f, m.reach);
+                let hit = world::blow_out(&l, f, V3::ZERO, &floor);
+                hit.spheres[..hit.count]
+                    .iter()
+                    .any(|s| world::reaches(s, t.feet, t.height, t.radius))
+            });
+            match (inside, struck) {
+                (true, true) => inside_struck += 1,
+                (false, true) => outside_struck += 1,
+                _ => {}
+            }
+        }
+    }
+    println!(
+        "tail wedge: {:.2} m out, span {:.3} turns; {inside_struck} of {cells} cells inside are struck",
+        reach.raw() as f32 / 65536.0,
+        span.raw() as f32 / 65536.0
+    );
+    assert_eq!(
+        outside_struck, 0,
+        "{outside_struck} places outside the wedge are struck"
+    );
+    assert!(inside_struck > 0);
+}

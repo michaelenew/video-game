@@ -125,6 +125,10 @@ mod shade {
     pub struct Detail {
         pub ember: Vec4,
         pub on: Vec4,
+        /// **A lit rim on a fighter who is down** (`crate::recovery_cue`): the
+        /// colour and, in `w`, how much is added round the edge the surface
+        /// turns away from the eye. Nought for everything else.
+        pub rim: Vec4,
     }
 
     /// **A re-dyed cloth** (the dying hunter, `hunter`): where `light.w` is
@@ -190,6 +194,25 @@ impl Default for Shaded {
 impl MaterialExtension for Shaded {
     fn fragment_shader() -> ShaderRef {
         ShaderRef::Handle(SKIN_SHADER)
+    }
+
+    /// **A see-through fighter still fills the depth buffer.** Bevy's blended
+    /// pass writes no depth, so a floor marker (the charge's lane, the
+    /// Spoor's discs: depth-tested, drawn from the map's origin in the sort)
+    /// that was queued after a dimmed fighter (`fade_own_body`) was drawn over
+    /// their legs and chest, veiling the one body the player must not lose.
+    /// With the fighter's depth written, a marker is drawn on the floor and
+    /// not on them, whichever is queued first.
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialExtensionPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _layout: &bevy::render::mesh::MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialExtensionKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        if let Some(depth) = descriptor.depth_stencil.as_mut() {
+            depth.depth_write_enabled = true;
+        }
+        Ok(())
     }
 }
 

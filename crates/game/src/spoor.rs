@@ -104,11 +104,34 @@ fn draw(
                 continue;
             }
             let floor = w.terrain();
-            if let Some(cue) = world::stone_cue(l, w.frame as i32, w.map_origin(), &floor)
-                && let Some(line) = cue.line
-            {
+            let Some(cue) = world::stone_cue(l, w.frame as i32, w.map_origin(), &floor) else {
+                continue;
+            };
+            if let Some(line) = cue.line {
                 b.lane(
                     view::spoor::lane_rows(line, &floor),
+                    cue.progress.to_f32_for_render(),
+                    cue.live,
+                );
+            } else if let Some((pivot, reach, start, span, inner)) =
+                world::blow_wedge(l, w.frame as i32, w.map_origin(), &floor)
+            {
+                // The tail's sweep is the wedge it sweeps.
+                let at = crate::fx3(pivot.sub(w.map_origin())) + Vec3::Y * 0.085;
+                let (progress, live) = (cue.progress.to_f32_for_render(), cue.live);
+                b.wedge(
+                    at,
+                    reach.to_f32_for_render(),
+                    start.to_f32_for_render() * std::f32::consts::TAU,
+                    span.to_f32_for_render() * std::f32::consts::TAU,
+                    progress,
+                    live,
+                );
+                b.disc(at, inner.to_f32_for_render(), progress, live);
+            } else if let Some((at, radius)) = cue.field {
+                b.disc(
+                    crate::fx3(at.sub(w.map_origin())) + Vec3::Y * 0.085,
+                    radius.to_f32_for_render(),
                     cue.progress.to_f32_for_render(),
                     cue.live,
                 );
@@ -211,6 +234,41 @@ impl Batch {
                 self.facet([next[i], prev[i + 1], next[i + 1]], rgb, [opacity; 3]);
             }
             prev = next;
+        }
+    }
+
+    /// **The wedge a sweep covers**, a fan from its pivot, in the disc's colours.
+    fn wedge(&mut self, at: Vec3, radius: f32, start: f32, span: f32, progress: f32, live: bool) {
+        const STEPS: usize = 24;
+        let (rgb, fill) = if live {
+            (Vec3::new(1., 0.025, 0.01), 0.37)
+        } else {
+            (Vec3::new(0.52, 0.04, 1.), 0.14 + 0.24 * progress)
+        };
+        for i in 0..STEPS {
+            let (s0, c0) = (start + span * i as f32 / STEPS as f32).sin_cos();
+            let (s1, c1) = (start + span * (i + 1) as f32 / STEPS as f32).sin_cos();
+            let a = at + Vec3::new(c0, 0., s0) * radius;
+            let b = at + Vec3::new(c1, 0., s1) * radius;
+            self.facet([at, a, b], rgb, [fill, 0.76, 0.76]);
+        }
+    }
+
+    /// **Where a heavy blow will land**, in the same colours as the charge's
+    /// lane: violet through the windup, filling as it gathers, red while out.
+    fn disc(&mut self, at: Vec3, radius: f32, progress: f32, live: bool) {
+        const SIDES: usize = 28;
+        let (rgb, fill) = if live {
+            (Vec3::new(1., 0.025, 0.01), 0.37)
+        } else {
+            (Vec3::new(0.52, 0.04, 1.), 0.14 + 0.24 * progress)
+        };
+        for i in 0..SIDES {
+            let (s0, c0) = (i as f32 / SIDES as f32 * std::f32::consts::TAU).sin_cos();
+            let (s1, c1) = ((i + 1) as f32 / SIDES as f32 * std::f32::consts::TAU).sin_cos();
+            let a = at + Vec3::new(c0, 0., s0) * radius;
+            let b = at + Vec3::new(c1, 0., s1) * radius;
+            self.facet([at, a, b], rgb, [fill, 0.76, 0.76]);
         }
     }
 

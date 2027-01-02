@@ -338,6 +338,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "The lake beast's body: kind 15's generated genome with its size slider set so it is 5.5 m long (build::length_m), the owner's 'big and nasty in the water' (2027-01-02). A look, data like a baked row, judged by seeing it; what it does is the Oven's BeastSees, BeastPace and BeastBite.",
     ),
     (
+        "const WHOLE: i32 = 0x1f",
+        "The scale of the first quarry's remembered health, in 31sts (the five bits of Lean::base). A storage format, not a feel value; FirstQuickAfter is the knob.",
+    ),
+    (
         "const DISCONTINUITY: Fx = Fx::from_int(4)",
         "The contact rig rejects a four-metre relocation in one tick before sweeping a limb. This continuity check prevents false collisions across a teleport. The posed parts determine reach.",
     ),

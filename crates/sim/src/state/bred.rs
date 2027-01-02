@@ -165,6 +165,32 @@ impl World {
     }
 }
 
+/// **Where a runner's blow throws whoever it meets**: `forward` of the way it
+/// runs and the rest to the side of its centre line the body was struck on
+/// (`rel` is from the runner's middle; a body dead on the line goes to the
+/// side its seat says). `None` for a blow that is not a runner's.
+fn aside_of_lane(run: V3, rel: V3, seat: usize) -> Option<V3> {
+    if run == V3::ZERO {
+        return None;
+    }
+    let cross = run.x.mul(rel.z).sub(run.z.mul(rel.x));
+    let sign = match cross.raw() {
+        0 => {
+            if seat % 2 == 0 {
+                Fx::ONE
+            } else {
+                Fx::ONE.neg()
+            }
+        }
+        c if c > 0 => Fx::ONE,
+        _ => Fx::ONE.neg(),
+    };
+    let side = V3::new(run.z.neg(), Fx::ZERO, run.x).scale(sign);
+    let f = t::bred_lane_forward();
+    let s = Fx::ONE.sub(f.mul(f)).max(Fx::ZERO).sqrt();
+    Some(run.scale(f).add(side.scale(s)).normalized())
+}
+
 impl World {
     /// The same creature damage band for all generated bodies. Breaking
     /// the burrower's plate is structural damage, outside the HP band.
@@ -385,6 +411,9 @@ impl World {
                 let parried = matches!(victim.action, Action::Guard { held } if held < t::parry_window())
                     && facing_it;
                 let stun = t::bred_stun() as u16;
+                // A body met by something running its lane is thrown aside,
+                // to the side of the lane's centre line it was struck on.
+                let thrown = aside_of_lane(blow.run, victim.pos.sub(at), i).unwrap_or(away);
                 let damage = self.soak_bred(blow, water_shots::middle(&victim));
                 apply_hit(
                     &mut self.players[i],
@@ -396,7 +425,7 @@ impl World {
                         launch: Fx::ZERO,
                         grabs: 0,
                         by: QUARRY,
-                        dir: away,
+                        dir: thrown,
                         blocked: guarding,
                         parried,
                         interrupts: true,

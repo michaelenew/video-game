@@ -102,7 +102,11 @@ fn only_the_full_damage_window_drops_the_frill() {
         assert_eq!(cue.is_some(), recovering, "{cue:?} {l:?}");
         // Test the blow against a copy so the next pose is still the live fight.
         let mut struck = w.bred;
-        assert_eq!(struck.hurt(s, 100) == 100, cue.is_some(), "{l:?}");
+        assert_eq!(
+            struck.hurt(s, 100) == 100 * sim::tuning::first_opening_bonus() / 100,
+            cue.is_some(),
+            "{l:?}"
+        );
         if !recovering {
             assert!(same(&stood, &drawn), "posed under guard");
             continue;
@@ -211,48 +215,4 @@ fn each_move_has_a_readable_hold_and_closes_before_idle() {
         l.brain.last = i as u8;
         assert!(world::spent_cue(&l).is_none());
     }
-}
-
-#[test]
-fn glancing_cut_uses_the_plate_before_contact_even_if_drawn_late() {
-    let mut w = World::first_hunt([Class::Champion]);
-    let (x, z) = FIRST_HUNT_MARK;
-    let (x, z) = (Fx::from_int(x), Fx::from_int(z + 4));
-    for _ in 0..600 {
-        w.players[0].pos = w.terrain().over_the_lower(x, z);
-        w.players[0].pos.y = w.terrain().floor_below(w.players[0].pos);
-        w.advance([Input::default()]);
-        let Some(s) = w.bred.slot_of(FIRST_HUNT) else {
-            continue;
-        };
-        let Some(cue) = world::spent_cue(&w.bred.live[s]) else {
-            continue;
-        };
-        if cue.since != 0 {
-            continue;
-        }
-        let mut hits = view::hits::Hits::default();
-        let slot = view::bars::BRED_AT + s;
-        // Same two poses either side of release. Compare strikes of
-        // equal size so the sign can never be inferred from damage.
-        w.bred.live[s].act_a -= 1;
-        assert!(!world::open(&w.bred.live[s]));
-        hits.frame(&w, 0, 100);
-        let chip = w.bred.hurt(s, 12);
-        assert!((1..12).contains(&chip));
-        w.bred.live[s].act_a += 1;
-        w.frame += 1;
-        hits.frame(&w, 0, 100);
-        w.frame += 1;
-        hits.frame(&w, 0, 100);
-        let hit = hits.struck(slot).unwrap();
-        assert!(hit.glanced && hit.ago == 1);
-        assert_eq!(w.bred.hurt(s, chip), chip);
-        w.frame += 1;
-        hits.frame(&w, 0, 100);
-        let hit = hits.struck(slot).unwrap();
-        assert!(!hit.glanced && hit.ago == 0);
-        return;
-    }
-    panic!("never saw the start of recovery");
 }

@@ -837,8 +837,21 @@ fn a_thrown_fighter_braces_then_pushes_off_the_floor() {
             assert!((0.0..0.16).contains(&y), "{class:?} {joint:?} at {y}");
         }
         input.impact = Prone { can_recover: true };
+        // The open window is a body gathering to rise, not the landing held:
+        // the head is well up off the floor, a palm is planted ahead and one
+        // knee is drawn under the hips (`play::impact_pose`, `GATHER`).
         let braced = joint_at(input, Joint::Head)[1];
-        assert!(braced > down + 0.14 && braced < 0.55);
+        assert!(
+            braced > down + 0.4 && braced < 0.85,
+            "{class:?} gathers with its head at {braced}, down at {down}"
+        );
+        let palm = joint_at(input, Joint::HandR)[1];
+        assert!(palm < 0.2, "{class:?} has no palm planted: {palm}");
+        let (knee, trailing) = (joint_at(input, Joint::ShinL), joint_at(input, Joint::ShinR));
+        assert!(
+            knee[2] > trailing[2] + 0.4,
+            "{class:?} has no knee under it: {knee:?} against {trailing:?}"
+        );
         input.impact = Rising;
         input.action = Action::HitStun { left: 12 };
         let kneeling = joint_at(input, Joint::Head)[1];
