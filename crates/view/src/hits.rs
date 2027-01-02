@@ -75,12 +75,38 @@ pub const ROCKS: [f32; 2] = [0.09, 0.2];
 /// How far out the recoil is, 0 to 1, `ago` frames after the blow: fast out,
 /// slow back, and exactly zero from `ROCK` on.
 pub fn gone(ago: f32) -> f32 {
+    gone_over(ago, ROCK)
+}
+
+/// The same recoil over `long` frames instead of `ROCK`.
+pub fn gone_over(ago: f32, long: f32) -> f32 {
     if ago < OUT {
         (ago + 1.0) / (OUT + 1.0)
     } else {
-        let back = (1.0 - (ago - OUT) / (ROCK - OUT)).max(0.0);
+        let back = (1.0 - (ago - OUT) / (long - OUT)).max(0.0);
         back * back
     }
+}
+
+/// **The first hunt's animal in its opening rocks harder** (2027-01-02: the
+/// film at play size could not show the ordinary recoil, which is about the
+/// blow's own line and so turns the animal away from a camera behind the
+/// striker, a few degrees of foreshortening). Here the turn is `OPEN_SCALE`
+/// times the ordinary, capped at `OPEN_TURN` radians (15 degrees), it lasts
+/// `OPEN_ROCK` frames, there is a sideways lean about the blow's own line as
+/// much again, and the shove is `OPEN_SHOVE` times the ordinary.
+pub const OPEN_SCALE: f32 = 2.0;
+pub const OPEN_TURN: f32 = 0.26;
+pub const OPEN_ROCK: f32 = 22.0;
+pub const OPEN_SHOVE: f32 = 3.0;
+
+/// The turn, radians, away along the blow, and the lean sideways, of the
+/// opening's rock for a blow of this weight `ago` frames on.
+pub fn opening_turn(heavy: f32, ago: f32) -> f32 {
+    if ago >= OPEN_ROCK {
+        return 0.0;
+    }
+    ((ROCKS[0] + ROCKS[1] * heavy) * OPEN_SCALE).min(OPEN_TURN) * gone_over(ago, OPEN_ROCK)
 }
 
 /// The turn, radians, of a blow of this weight (0.1 to 1) `ago` frames on.

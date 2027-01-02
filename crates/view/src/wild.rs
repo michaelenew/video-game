@@ -491,6 +491,11 @@ fn fall_of(tall: f32) -> f32 {
     (16.0 + 18.0 * tall.max(0.1).sqrt()) * 2.0 / 3.0
 }
 
+/// How far on to its side a body lies at most, radians (50 degrees, not 90).
+const LIES_AT: f32 = 0.87;
+/// The steps it is tried in, from `LIES_AT` down.
+const LIE_STEPS: usize = 13;
+
 /// How much of the way the trunk is gone, the head with it, by the end of the
 /// blow itself: the knees give at once, and then the weight goes.
 const BUCKLE: f32 = 0.24;
@@ -546,9 +551,16 @@ fn lay_down(
         settle: 0.0,
     };
     // As far on to its side as it can go with no part of the trunk ending
-    // higher than it stood.
-    for step in (0..=18).rev() {
-        let angle = side * step as f32 * std::f32::consts::FRAC_PI_2 / 18.0;
+    // higher than it stood, and no further than `LIES_AT`: a body rolled the
+    // whole quarter turn shows the camera nothing but its edge (a thin
+    // sliver), so it lies tilted, flank and back both in view.
+    // A trunk too square to lie tilted without a corner rising goes the whole
+    // quarter turn, which is the same body on its side, and only then flat.
+    let tilts = (1..=LIE_STEPS)
+        .rev()
+        .map(|s| s as f32 * LIES_AT / LIE_STEPS as f32);
+    for angle in tilts.chain([std::f32::consts::FRAC_PI_2, 0.0]) {
+        let angle = side * angle;
         let mut bottom = f32::MAX;
         for b in boxes[..n].iter().filter(|b| trunk_box(b.name)) {
             let mut turned = *b;
