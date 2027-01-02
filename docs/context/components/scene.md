@@ -7,7 +7,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - aka: sim::scene, scene.rs, Crew, Cue, intro_scene, the crew, the eight hunters, the bowl fight script, the staged fight, the intro's fight playing itself, ambient crew
 - kind: scene
 - state: BUILT (last changed 2026-12-31) and held by `tests/scene.rs` and `bowl_intro.rs`. Not part of the `World` (nothing in the snapshot). The owner's ruling (2026-12-29): the film must use a recorded fight and the playable tail lure comes first, so new work on it is paused behind the live hunt
-- lives: `crates/sim/src/scene.rs`; `crates/sim/tests/scene.rs`; `crates/sim/tests/bowl_intro.rs`; `crates/sim/tests/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md)
+- lives: `crates/sim/src/scene.rs`; `crates/sim/tests/scene.rs`; `crates/sim/tests/bowl_intro.rs`; `crates/sim/tests/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [the recording README](../../world/intro/scene/README.md); [systems plan](../../world/intro/systems-plan.md)
 - needs: pass-breaker-monster, harpoon-cart, harpoon-irons, heave-plates, heave-scenery, kit-champion, kit-reaver, kit-elementalist, kit-blood-mage
 - used by: opening-tapes, intro-cutscene
 - try: `./scripts/cargo.sh run --release -p game -- --scene` (`--scene 7` another tail; `?scene` in the browser); `cargo test --release -p sim --test bowl_intro`
@@ -26,7 +26,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - is: the opening film as played in the game: the recorded fight with directed shots laid over it (each shot names the moment it starts at, how fast it runs, how long it is on screen and where the eye is), subtitles, and the first-pass staged film
 - aka: intro, the opening, the opening film, introcut, introfilm, `--introfilm`, the cutscene, INTRO_CUT, INTRO_SHEET, the Story opening, Story (the first-hour story mode)
 - kind: scene
-- state: PAUSED per places.md and the code map (2026-12-26) and the owner's 2026-12-29 ruling (playable tail lure first), but intro-scene.md line 3 describes the Story button playing the recorded film on the joined branch: the two disagree, state not verified. The parts under it (plates, cart, irons, creature) each have their own state: they are BUILT, not paused
+- state: PARTLY. The intro's art review is not this week (focus week); its scene plays in Story; not paused as a system (coordinator, 2027-01-02; the code was not re-read for this line). The older `PAUSED 2026-12-26` wording is gone from the pages.
 - lives: `crates/game/src/introcut.rs`; `crates/game/src/introfilm.rs`; `crates/game/src/introland.rs`; `crates/game/src/introcast.rs`; `crates/game/src/opening.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md)
 - needs: opening-tapes, intro-camera-work, pass-breaker-monster, heave-plates, heave-bowl-failure, harpoon-cart, harpoon-irons, cart-drawn, drawn-soil-mesh
 - used by: underfall-threat, intro-scene-opening
@@ -37,7 +37,7 @@ Format and rules: [README](README.md). Naming trap: **"scene" is three things**:
 - aka: rehearsal, rehearsal.rs, opening.rs, shot list, camera track, directing, opening_read, the camera tests, `--recorded-look`
 - kind: scene
 - state: PARTLY (new sweep and Vise shots built, directing unfinished, as the proposal records; rendered occlusion and comprehension are open per intro-scene.md). State of the current shot list: not verified
-- lives: `crates/view/src/rehearsal.rs`; `crates/view/src/opening.rs`; `crates/view/examples/opening_read.rs`; `crates/game/src/introcut.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md)
+- lives: `crates/view/src/rehearsal.rs`; `crates/view/src/opening.rs`; `crates/view/examples/opening_read.rs`; `crates/game/src/introcut.rs`; [intro scene page](../first-hour/intro-scene.md); [intro review](../intent/intro-review.md); [staging](../../world/intro/staging.md)
 - needs: opening-tapes, intro-crew-script
 - used by: intro-cutscene
 - try: `cargo run --release -p view --example opening_read -- opening.replay --recorded-look`

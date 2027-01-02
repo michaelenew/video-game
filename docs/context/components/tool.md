@@ -22,10 +22,10 @@
 
 ### tell-prose-rig
 - is: the game told in prose: narrates a replay, a walk, a course or the whole first-hour journey, counts on-screen text, writes the owner's rating sheet and prepares readers' prompts and spot checks.
-- aka: tell, narration, the narrated walk, tell journey, tell first-hour, tell sheet, the rating sheet, readers, spotcheck
+- aka: tell, narration, the narrated walk, tell journey, tell first-hour, tell sheet, the rating sheet, readers, spotcheck, the game told in prose, narrator
 - kind: tool
 - state: BUILT (last touched 2027-01-02); narration is prose and cannot judge a picture; some ten-stretch sheet items are stand-ins (streams.md)
-- lives: `crates/tell/src/main.rs`; `crates/tell/src/journey.rs`; `crates/tell/src/first_hour.rs`; [0047](../../design/exploration/0047_the_game_told_in_prose.md); [code map](../code/tools-and-tests.md)
+- lives: `crates/tell/src/main.rs`; `crates/tell/src/journey.rs`; `crates/tell/src/first_hour.rs`; [0047](../../design/exploration/0047_the_game_told_in_prose.md); [code map](../code/tools-and-tests.md); [telling play back (feel and engagement research)](../../design/feel-and-engagement.md)
 - needs: hunt-scripted-hunter, play-text-game
 - used by: first-hour-evidence, class-advancement, underfall-climb-out
 - try: `cargo run --release -p tell -- journey champion --save story.replay`; `cargo run --release -p tell -- first-hour`

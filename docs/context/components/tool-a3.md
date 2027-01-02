@@ -24,10 +24,10 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 
 ### hunt-duel
 - is: a sparring partner that fights a fighter rather than the creature
-- aka: hunt::duel, duel bot, sparring bot, versus bot
+- aka: hunt::duel, duel bot, sparring bot, versus bot, training dummy, --bot, Difficulty levels
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/duel.rs`, `sim/tests/duel.rs`; bin `duel`
-- lives: `crates/hunt/src/duel`; `crates/hunt/src/bin/duel.rs`; `crates/hunt/tests/duel.rs`
+- lives: `crates/hunt/src/duel`; `crates/hunt/src/bin/duel.rs`; `crates/hunt/tests/duel.rs`; [sparring bot design](../../design/sparring.md)
 - needs: aiming, versus-stage-table
 - used by: hunt-scripted-hunter, kit-dual-mage
 - try: `./scripts/cargo.sh run --release -p hunt --bin duel`
@@ -47,7 +47,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - aka: hunt::bred, bredfight, quarryfight, brood fight
 - kind: tool
 - state: BUILT (last touched 2027-01-02)
-- lives: `crates/hunt/src/bred.rs`; `crates/hunt/src/bin/bredfight.rs`; `crates/hunt/src/bin/brood.rs`; `crates/hunt/src/bin/quarryfight.rs`
+- lives: `crates/hunt/src/bred.rs`; `crates/hunt/src/bin/bredfight.rs`; `crates/hunt/src/bin/brood.rs`; `crates/hunt/src/bin/quarryfight.rs`; [hunts 2026-12-24](../../world/creatures/hunts-2026-12-24.md); [hunts for people](../../world/creatures/hunts-2026-12-24-people.md)
 - needs: bred-creatures, hunt-class-plans, hunt-report
 - used by: hunt-scripted-hunter, pass-breaker-monster
 - try: `./scripts/cargo.sh run --release -p hunt --bin bredfight`
@@ -77,7 +77,7 @@ Parts of [hunt-scripted-hunter](tool.md#hunt-scripted-hunter). Format: [README](
 - aka: hunt::shore, hunt::water_keep, hunt::water_range, waterfight, keeping it off, fighting in water
 - kind: tool
 - state: BUILT (last touched 2026-12-31); `tests/out_of_the_water.rs`; findings: docs/world/water-bodies
-- lives: `crates/hunt/src/shore.rs`; `crates/hunt/src/water_keep.rs`; `crates/hunt/src/water_range.rs`; `crates/hunt/src/bin/waterfight.rs`; `crates/hunt/tests/out_of_the_water.rs`; [keeping it off](../../world/water-bodies/keeping-it-off.md); [fighting in water](../../world/water-bodies/fighting-in-water.md)
+- lives: `crates/hunt/src/shore.rs`; `crates/hunt/src/water_keep.rs`; `crates/hunt/src/water_range.rs`; `crates/hunt/src/bin/waterfight.rs`; `crates/hunt/tests/out_of_the_water.rs`; [keeping it off](../../world/water-bodies/keeping-it-off.md); [fighting in water](../../world/water-bodies/fighting-in-water.md); [shore hunt](../../world/creatures/shore-hunt.md); [what carries further](../../world/creatures/carry.md)
 - needs: brackenmaw, water-beast, hunt-class-plans
 - used by: underfall-lake-crossing, underfall-crossing-fights
 - try: `./scripts/cargo.sh run --release -p hunt --bin waterfight -- --keep`

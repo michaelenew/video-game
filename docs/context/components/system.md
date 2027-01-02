@@ -54,10 +54,10 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 
 ### creature-generator
 - is: genome in, body, gaits, moves, brain and hit boxes out: a genome's bones and part boxes (`build`), posture, flesh, girth, locomotion, and a search that breeds the best of each kind for a place
-- aka: breed, breeding, genome, Genome, the builder, bred creatures, generated creatures, procedural creatures, "build the thing that builds the thing", Oven of bodies (no), sim::breed
+- aka: breed, breeding, genome, Genome, the builder, bred creatures, generated creatures, procedural creatures, "build the thing that builds the thing", Oven of bodies (no), sim::breed, crossbreeding, breeder
 - kind: system
 - state: BUILT (last changed 2026-12-31); committed table out of date with the search, see `bred-table` (the owner's call to re-bake). Unmerged extras (menace genes, stand tool, surface table) are ON BRANCH `claude/world-first-hunt` per creatures.md, state not verified here
-- lives: `crates/sim/src/breed/mod.rs`; `crates/sim/src/breed/build.rs`; `crates/sim/src/breed/posture.rs`; `crates/sim/src/breed/plan.rs`; `crates/sim/src/breed/cross.rs`; `crates/sim/src/breed/organ.rs`; [generator page](../creatures/generator.md); [code map: breed](../code/sim-world/breed.md)
+- lives: `crates/sim/src/breed/mod.rs`; `crates/sim/src/breed/build.rs`; `crates/sim/src/breed/posture.rs`; `crates/sim/src/breed/plan.rs`; `crates/sim/src/breed/cross.rs`; `crates/sim/src/breed/organ.rs`; [generator page](../creatures/generator.md); [code map: breed](../code/sim-world/breed.md); [0022 crossbreeding](../../design/exploration/0022_crossbreeding.md); [0034 bodies that can move](../../design/exploration/0034_bodies_that_can_move.md); [0035 bred as the game breeds](../../design/exploration/0035_bred_as_the_game_breeds.md)
 - needs: oven-baked-tuning, ray-math (inferred)
 - used by: bred-creatures, bred-table, bred-moves-and-brain, first-hunt-animal, pass-breaker-monster, creature-skins, morph-creature
 - try: `cargo run -p sim --bin breedcheck`; `cargo run -p sim --bin surface` (branch)
@@ -74,10 +74,10 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 
 ### bred-homes-ecology
 - is: where each bred kind sleeps, wakes and is led back to (home point and leash), plus who eats whom, head counts and die-offs; dens as marks
-- aka: homes, breed::homes, Haunt, den, dens, knots, KNOTS, ecology, food web, SETTLED, FORD_GUARD, marks, den marks
+- aka: homes, breed::homes, Haunt, den, dens, knots, KNOTS, ecology, food web, SETTLED, FORD_GUARD, marks, den marks, den rule, animals leave marks
 - kind: system
 - state: BUILT (homes last changed 2026-12-31). The "knots" (6 knots of one role in the Underfall) are ON BRANCH `wt/clusters` 2026-12-28 per creatures.md; re-choosing members by body plan is OWED
-- lives: `crates/sim/src/breed/homes.rs`; `crates/sim/src/breed/ecology.rs`; `crates/sim/src/breed/ecology_place.rs`; `crates/sim/src/breed/marks.rs`; [ecology](../../world/creatures/generator/ecology.md); `crates/sim/tests/ecology.rs`; `crates/sim/tests/marks.rs`
+- lives: `crates/sim/src/breed/homes.rs`; `crates/sim/src/breed/ecology.rs`; `crates/sim/src/breed/ecology_place.rs`; `crates/sim/src/breed/marks.rs`; [ecology](../../world/creatures/generator/ecology.md); `crates/sim/tests/ecology.rs`; `crates/sim/tests/marks.rs`; [den rule](../../world/creatures/den-rule.md); [marks](../../world/creatures/marks.md); [web of the Underfall (superseded)](../../world/creatures/web-underfall.md)
 - needs: bred-table, terrain-queries
 - used by: bred-creatures, first-hunt-animal, first-hunt-rules, underfall
 - try: `cargo run -p sim --bin ecology` (re-bakes: do not run casually); `./scripts/test-all.py -p sim --only ecology,marks`
@@ -117,7 +117,7 @@ One entry per piece, each with its own state. Format and rules: [README](README.
 - aka: the cart, cart.rs, war sledge, sledge, Cart, cart_shape, the deck, the convoy, the hauled cart, World::cart
 - kind: system
 - state: BUILT (cart last changed 2026-12-31; irons 2027-01-02). Used by the recorded intro; the live `--ambush` hunt seats no cart; the opening's film is PAUSED per places.md (2026-12-26)
-- lives: `crates/sim/src/cart.rs`; `crates/sim/src/cart_shape.rs`; `crates/sim/tests/cart.rs`; [cart brief](../../world/intro/briefs/cart.md)
+- lives: `crates/sim/src/cart.rs`; `crates/sim/src/cart_shape.rs`; `crates/sim/tests/cart.rs`; [cart brief](../../world/intro/briefs/cart.md); [trail7 round](../../world/trail7/README.md)
 - needs: terrain-queries, world-snapshot, harpoon-irons
 - used by: intro-crew-script, intro-cutscene, cart-drawn, heave-bowl-failure (the cable falls over the lip)
 - try: `cargo test --release -p sim --test cart` (via `./scripts/cargo.sh`)

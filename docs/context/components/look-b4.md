@@ -17,7 +17,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: view::waders, view::brackenmaw, wader_poses, brackenmaw_poses
 - kind: look
 - state: BUILT (last touched 2026-12-31)
-- lives: `crates/view/src/waders.rs`; `crates/view/src/brackenmaw.rs`
+- lives: `crates/view/src/waders.rs`; `crates/view/src/brackenmaw.rs`; [animal look and motion standard](../../world/playbook/animal-look-and-motion.md)
 - needs: lakestilts, brackenmaw, skeleton-and-ik
 - used by: lakestilts, brackenmaw
 - try: `cargo run -p view --example wader_poses`, `--example brackenmaw_poses`
@@ -37,7 +37,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: hud.rs, tiles.rs, view::hud, button tiles, hint line, meters, vitals
 - kind: look
 - state: BUILT (last touched 2026-12-31); see health-bars for creature bars and numbers
-- lives: `crates/game/src/hud.rs`; `crates/game/src/tiles.rs`; `crates/view/src/hud.rs`; [screen code map](../code/game/screen.md)
+- lives: `crates/game/src/hud.rs`; `crates/game/src/tiles.rs`; `crates/view/src/hud.rs`; [screen code map](../code/game/screen.md); [hud README](../../world/hud/README.md); [damage "!" numbers](../../world/numbers/special-hits.md); [offer 13](../../world/systems/offer-13.md); [offer 11](../../world/systems/offer-11.md)
 - needs: move-tables, world-snapshot, reading-face
 - used by: first-hunt, class-courses
 - try: any fight
@@ -64,10 +64,10 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 
 ### voice-on-screen
 - is: a voice shown as words over a black fade: the dying hunter's orders and the camp's at the top of the climb; hides the `Hushed` HUD
-- aka: voice.rs, the hunter's orders, Hushed, captions
+- aka: voice.rs, the hunter's orders, Hushed, captions, hunter's voice on screen, voice fade
 - kind: look
 - state: BUILT (last touched 2027-01-02)
-- lives: `crates/game/src/voice.rs`
+- lives: `crates/game/src/voice.rs`; [voice README](../../world/voice/README.md); [offer 10](../../world/systems/offer-10.md)
 - needs: underfall-wake-ledge, reading-face
 - used by: intro-cutscene
 - try: `./scripts/cargo.sh run --release -p game -- --novice`
@@ -94,10 +94,10 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 
 ### front-door-screens
 - is: the landing screen and the screens under it (Courses, Hunts, Versus, More, Settings, Friends, Travel, Paused) as a stack with Back going up one, plus the Esc menu of everything that is not the fight and the arena picker (which creature, in which arena, at which temper)
-- aka: front.rs, menu.rs, picker.rs, Screen, landing screen, Esc menu, arena picker, fast travel
+- aka: front.rs, menu.rs, picker.rs, Screen, landing screen, Esc menu, arena picker, fast travel, front door
 - kind: look
 - state: BUILT (last touched 2027-01-02 for front; menu and picker 2026-12-31). A choice is written as settings; nothing here builds a world
-- lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md)
+- lives: `crates/game/src/front.rs`; `crates/game/src/menu.rs`; `crates/game/src/picker.rs`; [front door](../../world/front-door/README.md); [built](../../world/front-door/built/README.md)
 - needs: reading-face, player-settings, trophies-and-cairns, online-play
 - used by: camp-before-the-hunt, class-courses, versus-stages
 - try: launch the game with no flag

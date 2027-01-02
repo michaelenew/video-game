@@ -34,10 +34,10 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 
 ### floor-hazards
 - is: floor hazards as one small fixed list in the hunt's `Lore`: tar, web, smoke, burning ground, a sinkhole's pull, vented steam, slag; the same list is drawn and hit-tested, and feet, creatures, the aiming ray, perception and the renderer all read it
-- aka: sim::hazard, Floor, bestiary P4, tar pools, smoke (blocks sight), slag, sinkhole pull
+- aka: sim::hazard, Floor, bestiary P4, tar pools, smoke (blocks sight), slag, sinkhole pull, hunt machinery, P4
 - kind: system
 - state: BUILT (last touched 2026-12-31); used by sim (25 files), hunt (5), game, eye; `tests/hazards.rs`
-- lives: `crates/sim/src/hazard.rs`; `crates/sim/tests/hazards.rs`
+- lives: `crates/sim/src/hazard.rs`; `crates/sim/tests/hazards.rs`; [hunt machinery (P4)](../../design/hazards.md)
 - needs: hunt-lore-room, terrain-queries
 - used by: aiming (`sight_clear` reads smoke), perception-filter, hand-built-monsters, eye-draws-things
 - try: `./scripts/test-all.py -p sim --only hazards`
@@ -64,10 +64,10 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 
 ### input-controls
 - is: one tick of player input (`Input`): click attacks, WASD move, space jump, shift dodge and nothing else (one key, one verb), mirroring `docs/design/controls.md`
-- aka: sim::input, Input, controls, buttons, the input word, shift is dodge
+- aka: sim::input, Input, controls, buttons, the input word, shift is dodge, control budget
 - kind: system
 - state: BUILT (last touched 2026-12-31); imported by every crate that plays (67 sim files, hunt 17, net 17, game 13, tell 13)
-- lives: `crates/sim/src/input.rs`; [controls](../../design/controls.md)
+- lives: `crates/sim/src/input.rs`; [controls](../../design/controls.md); [0001 control budget](../../design/exploration/0001_control_budget.md); [0007 core kits](../../design/exploration/0007_core_kits.md)
 - needs: (none)
 - used by: world-snapshot, replay-tape, net-rollback-session, play-text-game, hunt-scripted-hunter, tell-prose-rig
 - try: `grep -n "pub struct Input" crates/sim/src/input.rs`
@@ -87,7 +87,7 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - aka: sim::lore, Lore, per-fight scratch in the snapshot, the lore cell list
 - kind: system
 - state: BUILT (last touched 2026-12-31); used by sim (38 files); `tests/lore.rs`
-- lives: `crates/sim/src/lore.rs`; `crates/sim/tests/lore.rs`
+- lives: `crates/sim/src/lore.rs`; `crates/sim/tests/lore.rs`; [hunt machinery (lore)](../../design/hazards.md)
 - needs: world-snapshot
 - used by: floor-hazards, noise-ring, defended-objectives, hand-built-monsters
 - try: `./scripts/test-all.py -p sim --only lore,snapshot_fields`

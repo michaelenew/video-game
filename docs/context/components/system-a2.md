@@ -4,20 +4,20 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 
 ### perception-filter
 - is: what a creature's glance is allowed to sample: each species has a perception filter (`FightDecl::perceives`), so the Sandmaw hears and does not see bodies, cats do not see through walls, and the Veilstalker's fight is about what the hunter can see
-- aka: sim::perception, bestiary P5, glance, creature senses, what a creature perceives, perceives
+- aka: sim::perception, bestiary P5, glance, creature senses, what a creature perceives, perceives, senses, P5, A5
 - kind: system
 - state: BUILT (last touched 2026-12-31); used in sim (8 files); `tests/senses.rs`, `veilstalker.rs`
-- lives: `crates/sim/src/perception.rs`; `crates/sim/tests/senses.rs`; `crates/sim/tests/veilstalker.rs`
+- lives: `crates/sim/src/perception.rs`; `crates/sim/tests/senses.rs`; `crates/sim/tests/veilstalker.rs`; [hunt machinery (P5)](../../design/hazards.md)
 - needs: aiming (`sight_clear`), noise-ring, floor-hazards
 - used by: hand-built-monsters, bred-moves-and-brain
 - try: `./scripts/test-all.py -p sim --only senses,veilstalker`
 
 ### defended-objectives
 - is: something besides the hunters that can lose: a defended box with health and a place (the Siegeshell's town wall; the Hornback crossing's cart), that a creature's attacks can hit and whose fall loses the hunt
-- aka: sim::objective, bestiary P7, the wall, the escorted cart, defended thing
+- aka: sim::objective, bestiary P7, the wall, the escorted cart, defended thing, P7, objectives
 - kind: system
 - state: BUILT (last touched 2026-12-31); used in sim (23 files), hunt, game; `tests/objectives.rs`
-- lives: `crates/sim/src/objective.rs`; `crates/sim/tests/objectives.rs`; `crates/sim/tests/siegeshell.rs`; `crates/sim/tests/hornback.rs`
+- lives: `crates/sim/src/objective.rs`; `crates/sim/tests/objectives.rs`; `crates/sim/tests/siegeshell.rs`; `crates/sim/tests/hornback.rs`; [hunt machinery (P7)](../../design/hazards.md)
 - needs: hunt-lore-room, hit-resolution
 - used by: hand-built-monsters, hunt-scripted-hunter
 - try: `./scripts/test-all.py -p sim --only objectives,siegeshell,hornback`
@@ -37,14 +37,14 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - aka: sim::region, regions grid, hexagons, membership radius, checksum zone, Grid
 - kind: system
 - state: BUILT (last touched 2026-12-31); used by net (10 files), regions (5); `tests/regions.rs`; the open-world session on top of it is PARTLY (see `regions-ledger-tool`)
-- lives: `crates/sim/src/region.rs`; `crates/sim/tests/regions.rs`; [regions design](../../design/regions.md)
+- lives: `crates/sim/src/region.rs`; `crates/sim/tests/regions.rs`; [regions design](../../design/regions.md); [0005 open-world netcode](../../design/exploration/0005_open_world_netcode.md)
 - needs: world-snapshot
 - used by: regions-ledger-tool, regions-session-watch, net-region-session, crowd-field
 - try: `./scripts/test-all.py -p sim --only regions`
 
 ### crowd-field
 - is: what the world knows of players too far away to be bodies: once per epoch each region's confirmed state is summed into one fixed-size `Aggregate` (count, middle, drift, hurt, open doors), which travels to the next leader
-- aka: sim::crowd, Aggregate, epoch, layer two, crowds 0018, cell leaders' summary
+- aka: sim::crowd, Aggregate, epoch, layer two, crowds 0018, cell leaders' summary, crowds
 - kind: system
 - state: PARTLY (last touched 2026-12-31): the field and its wire half exist with tests (`regions/tests/crowd.rs`); that an open world uses it live is not verified
 - lives: `crates/sim/src/crowd.rs`; `crates/net/src/crowd.rs`; `crates/regions/tests/crowd.rs`; [0018 crowds](../../design/exploration/0018_crowds.md)

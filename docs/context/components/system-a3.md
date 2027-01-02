@@ -24,10 +24,10 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 
 ### net-lobby-drop-in
 - is: a room you come and go from: a `Lobby`'s sessions, one per lineup, and the frames they change at (the owner 2026-10-22); what the game's online driver steps
-- aka: net::lobby, net::drop_in, room you come and go from, drop in, lineups, join mid-match
+- aka: net::lobby, net::drop_in, room you come and go from, drop in, lineups, join mid-match, rooms you come and go from
 - kind: system
 - state: BUILT (last touched 2026-12-31); `tests/drop_in.rs`, `trips_online.rs`; how far the game uses it online is not verified
-- lives: `crates/net/src/lobby.rs`; `crates/net/src/drop_in.rs`; `crates/net/tests/drop_in.rs`; [versus design](../../design/versus.md)
+- lives: `crates/net/src/lobby.rs`; `crates/net/src/drop_in.rs`; `crates/net/tests/drop_in.rs`; [versus design](../../design/versus.md); [0045 rooms you come and go from](../../design/exploration/0045_rooms_you_come_and_go_from.md)
 - needs: net-rollback-session, net-meeting-lines, player-groups
 - used by: online-play
 - try: `./scripts/test-all.py -p net --only drop_in,trips_online`
@@ -47,7 +47,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file. The 
 - aka: net::region, region session, Peer, Outcome, open-world session on the wire
 - kind: system
 - state: PARTLY (last touched 2026-12-31): exact with no sockets and over the lines in tests; that the game plays a live open world on it is not verified (see `regions-ledger-tool`)
-- lives: `crates/net/src/region.rs`; `crates/net/tests/region.rs`; `crates/net/tests/meadow_room.rs`; [regions design](../../design/regions.md)
+- lives: `crates/net/src/region.rs`; `crates/net/tests/region.rs`; `crates/net/tests/meadow_room.rs`; [regions design](../../design/regions.md); [0005 open-world netcode](../../design/exploration/0005_open_world_netcode.md)
 - needs: regions-session-watch, world-regions, net-rollback-session, net-raw-bytes
 - used by: regions-ledger-tool
 - try: `./scripts/test-all.py -p net --only region,meadow_room`

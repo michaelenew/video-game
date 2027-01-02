@@ -157,7 +157,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - aka: hunter.rs, Maren, wake ledge figure
 - kind: look
 - state: BUILT (last touched 2026-12-31)
-- lives: `crates/game/src/hunter.rs`; `crates/view/src/hunter.rs`
+- lives: `crates/game/src/hunter.rs`; `crates/view/src/hunter.rs`; [open20 round](../../world/open20/README.md)
 - needs: underfall-wake-ledge, skeleton-and-ik
 - used by: intro-cutscene
 - try: `./scripts/cargo.sh run --release -p game -- --novice`

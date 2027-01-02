@@ -57,7 +57,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - aka: budgets, frame cost, no allocation, cold start, lazy table, 26 KiB World cap
 - kind: rule
 - state: BUILT (last touched 2026-12-31); timing tests run at 5 to 40 times the measured cost and catch only a change of kind
-- lives: `crates/sim/src/lazy.rs`; `crates/sim/tests/budget.rs`; `crates/view/tests/budget.rs`; `crates/net/tests/budget.rs`; `crates/sim/tests/cold_start.rs`; [architecture](../../design/architecture.md)
+- lives: `crates/sim/src/lazy.rs`; `crates/sim/tests/budget.rs`; `crates/view/tests/budget.rs`; `crates/net/tests/budget.rs`; `crates/sim/tests/cold_start.rs`; [architecture](../../design/architecture.md); [frame and cold-start budgets](../../world/budgets/frame.md); [page budgets](../../world/budgets/page.md)
 - needs: float-free-deterministic-rule
 - used by: bred-creatures, heave-plates
 - try: `./scripts/test-all.py -p sim --only budget,cold_start`
@@ -114,10 +114,10 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 
 ### fight-space-rule
 - is: a place to fight is sized in the classes' own units (reach 25 m, jump 3.9 m), not metres: how much is out of reach of the middle, how many levels a jump and a half apart, what moves you.
-- aka: fight spaces, fightspace, KOTH sizing, F1-F8, reach and jump
+- aka: fight spaces, fightspace, KOTH sizing, F1-F8, reach and jump, spreading people out, koth size
 - kind: rule
 - state: BUILT 2026-11-02 (module doc); enforced for every versus stage by `fight_space.rs`
-- lives: `crates/sim/src/fightspace.rs`; `crates/sim/tests/fight_space.rs`; [fight spaces](../../design/fight-spaces.md)
+- lives: `crates/sim/src/fightspace.rs`; `crates/sim/tests/fight_space.rs`; [fight spaces](../../design/fight-spaces.md); [0036 spreading people out](../../design/exploration/0036_spreading_people_out.md)
 - needs: bulwark-not-a-mover-rule, fight-space-measure
 - used by: versus-stages, place-generator
 - try: `cargo run --release -p sim --bin fightspace`

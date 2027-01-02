@@ -37,17 +37,17 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - aka: the teacher, row 30, TEACHER, the dodge-teaching animal, teacher course, cavern teacher
 - kind: creature
 - state: BUILT 2026-12-24 (creatures.md); its earlier "first hunt" branch (`claude/world-creatures`) is parked (2026-12-26)
-- lives: `crates/sim/src/breed/homes.rs`; `crates/sim/tests/teacher.rs`; `crates/sim/tests/teacher_course.rs`; [first hunt page](../creatures/first-hunt.md)
+- lives: `crates/sim/src/breed/homes.rs`; `crates/sim/tests/teacher.rs`; `crates/sim/tests/teacher_course.rs`; [first hunt page](../creatures/first-hunt.md); [dodge teacher proposal](../../world/creatures/dodge-teacher-proposal.md)
 - needs: bred-table, bred-creatures
 - used by: first-hunt-young
 - try: `./scripts/test-all.py -p sim --only teacher,teacher_course`
 
 ### bred-kinds
 - is: the stocked kinds of generated animals: the Underfall's 33, the Great Wood's 31, with flesh on 24 rows, grown skins for ten (rows 3, 4, 7, 17, 24, 25, 26, 29, 31 and 65), swarms, a scavenging swarm and the Shelf herds
-- aka: the 33 kinds, U07, the Underfall's animals, the Wood's animals, swarms, swarm_flow, herds on the Shelf, the run, bred animals, kinds
+- aka: the 33 kinds, U07, the Underfall's animals, the Wood's animals, swarms, swarm_flow, herds on the Shelf, the run, bred animals, kinds, Motes, the Motes, B7 swarm, harmless eight, Strider (not built)
 - kind: creature
 - state: BUILT (ecology rates are guesses); the committed table is out of date with the search (see `bred-table`)
-- lives: `crates/sim/src/breed/bred.rs`; `crates/sim/src/breed/swarm.rs`; `crates/sim/src/breed/herd.rs`; `crates/sim/tests/swarm_flow.rs`; `crates/sim/tests/herd.rs`; [creatures page](../creatures.md)
+- lives: `crates/sim/src/breed/bred.rs`; `crates/sim/src/breed/swarm.rs`; `crates/sim/src/breed/herd.rs`; `crates/sim/tests/swarm_flow.rs`; `crates/sim/tests/herd.rs`; [creatures page](../creatures.md); [motes page (no species; genome only)](../../world/creatures/motes.md); [the run](../../world/creatures/the-run.md); [harmless eight proposal](../../world/creatures/harmless-eight-proposal.md); [fuller bodies proposal](../../world/creatures/fuller-bodies-proposal.md); [opening density](../../world/creatures/opening.md); [species ids](../../world/creatures/ids.md); [web of the Underfall (never adopted)](../../world/creatures/web-underfall.md)
 - needs: bred-table, bred-homes-ecology, bred-creatures
 - used by: underfall, creature-skins, creature-boxes-drawn, health-bars
 - try: `cargo run -p sim --bin breedcheck`
@@ -57,17 +57,17 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - aka: morph, the unformed morph, Morph, the pet, the follower, the companion, morph_seat, appetite, the Recruit's creature, tend (the reader crate)
 - kind: creature
 - state: BUILT (morph.rs last changed 2026-12-31); the Story leaves an unformed creature at the wreck until the Recruit offers a hand (owner, 2026-12-29). Older "starting follower" descriptions are superseded
-- lives: `crates/sim/src/breed/morph.rs`; `crates/sim/src/morph_seat.rs`; `crates/sim/src/appetite.rs`; `crates/sim/tests/morph.rs`; `crates/sim/tests/morph_seat.rs`; `crates/sim/tests/morph_meal.rs`; [exploration 0022](../../design/exploration/0022_crossbreeding.md); [morph-z](../../world/systems/morph-z.md)
+- lives: `crates/sim/src/breed/morph.rs`; `crates/sim/src/morph_seat.rs`; `crates/sim/src/appetite.rs`; `crates/sim/tests/morph.rs`; `crates/sim/tests/morph_seat.rs`; `crates/sim/tests/morph_meal.rs`; [exploration 0022](../../design/exploration/0022_crossbreeding.md); [morph-z](../../world/systems/morph-z.md); [brief 02 morph evolution](../../world/systems/brief-02-morph-evolution.md); [cut X](../../world/systems/morph-x.md); [cut Y](../../world/systems/morph-y.md); [cut H](../../world/systems/morph-h.md); [cut M](../../world/systems/morph-m.md); [cut N (--morph)](../../world/systems/morph-n.md); [bytes plan](../../world/systems/bytes-plan-morph.md)
 - needs: creature-generator, world-snapshot, novice-recruit-kit
 - used by: intro-cutscene (the handoff), class-advancement
 - try: `./scripts/cargo.sh run --release -p game -- --morph`
 
 ### hand-built-monsters
 - is: the eleven hunted monsters written by hand as species tables (Ridgeback, Gnawers, Hornback, Mireback, Sandmaw, Pair, Broodmother, Veilstalker, Mantis, Galewing, Siegeshell), plus the dev pack, sentinel and the old opening's Warden, with the shared machinery (body, moves, mind, riding, climb)
-- aka: species, the eleven hunts, the valley's creatures, Ridgeback, the cast, monsters, monster.rs, sim::species, hand-made monsters, the old hunts
+- aka: species, the eleven hunts, the valley's creatures, Ridgeback, the cast, monsters, monster.rs, sim::species, hand-made monsters, the old hunts, bestiary, the ten creatures after the Ridgeback, broodmother, siegeshell, veilstalker, mireback, sandmaw, hornback, species ids, SpeciesId
 - kind: creature
 - state: BUILT; the owner's rule: valley content, proof of mechanics, not the new world's content (lead brief). Each is built to monster-design M1 to M6
-- lives: `crates/sim/src/species/mod.rs`; `crates/sim/src/monster.rs`; `crates/sim/src/beast.rs`; `crates/sim/src/pursuit.rs`; `crates/sim/src/temper.rs`; [hand-built page](../creatures/hand-built.md); [monster design](../../design/monster-design.md); [monsters](../../design/monsters.md); [species](../../design/species.md)
+- lives: `crates/sim/src/species/mod.rs`; `crates/sim/src/monster.rs`; `crates/sim/src/beast.rs`; `crates/sim/src/pursuit.rs`; `crates/sim/src/temper.rs`; [hand-built page](../creatures/hand-built.md); [monster design](../../design/monster-design.md); [monsters](../../design/monsters.md); [species](../../design/species.md); [bestiary](../../design/bestiary.md); [review guide](../../design/review.md); [broodmother](../../design/creatures/broodmother.md); [galewing](../../design/creatures/galewing.md); [gnawers](../../design/creatures/gnawers.md); [hornback](../../design/creatures/hornback.md); [mantis](../../design/creatures/mantis.md); [mireback](../../design/creatures/mireback.md); [sandmaw](../../design/creatures/sandmaw.md); [siegeshell](../../design/creatures/siegeshell.md); [the pair](../../design/creatures/the-pair.md); [veilstalker](../../design/creatures/veilstalker.md); [plan broodmother](../../design/plans/broodmother.md); [plan galewing](../../design/plans/galewing.md); [plan gnawers](../../design/plans/gnawers.md); [plan hornback](../../design/plans/hornback.md); [plan mantis](../../design/plans/mantis.md); [plan mireback](../../design/plans/mireback.md); [plan sandmaw](../../design/plans/sandmaw.md); [plan siegeshell](../../design/plans/siegeshell.md); [plan the pair](../../design/plans/the-pair.md); [plan veilstalker](../../design/plans/veilstalker.md); [plan polish fights](../../design/plans/polish-fights.md); [opening blockout (old, the Warden)](../../design/opening.md); [species ids](../../world/creatures/ids.md)
 - needs: move-tables, hit-resolution, terrain-queries
 - used by: brackenmaw (shares machinery), lakestilts, arenas-and-dev-rooms
 - try: `cargo run -p sim --bin beastcheck`; `--hunt <name>` in the game
@@ -77,7 +77,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - aka: Brackenmaw, hound family, take.rs, the hurt Brackenmaw's trail
 - kind: creature
 - state: BUILT (code map); its place in the new first hour: state not verified
-- lives: `crates/sim/src/species/brackenmaw/`; `crates/sim/src/family/`; `crates/sim/tests/brackenmaw.rs`; `crates/game/src/brackenmaw.rs`; [hand-built page](../creatures/hand-built.md)
+- lives: `crates/sim/src/species/brackenmaw/`; `crates/sim/src/family/`; `crates/sim/tests/brackenmaw.rs`; `crates/game/src/brackenmaw.rs`; [hand-built page](../creatures/hand-built.md); [page](../../world/creatures/brackenmaw.md); [after the hunt (proposal)](../../world/creatures/after-the-hunt.md)
 - needs: hand-built-monsters, lakestilts
 - used by: underfall
 - try: `./scripts/test-all.py -p sim --only brackenmaw`
@@ -87,7 +87,7 @@ Format and rules: [README](README.md). Naming traps first: **"quarry" means two 
 - aka: Lakestilts, waders, the wading herd, the lake herd
 - kind: creature
 - state: BUILT (code map); state in play not verified
-- lives: `crates/sim/src/species/lakestilts/`; `crates/sim/src/family/`; `crates/sim/tests/lakestilts.rs`; `crates/game/src/waders.rs`
+- lives: `crates/sim/src/species/lakestilts/`; `crates/sim/src/family/`; `crates/sim/tests/lakestilts.rs`; `crates/game/src/waders.rs`; [page](../../world/creatures/lakestilts.md); [the lake scene (history)](../../world/creatures/scene-lake.md); [animal look and motion standard](../../world/playbook/animal-look-and-motion.md)
 - needs: hand-built-monsters
 - used by: brackenmaw, underfall
 - try: `./scripts/test-all.py -p sim --only lakestilts`

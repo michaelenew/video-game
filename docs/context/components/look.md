@@ -94,10 +94,10 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 
 ### health-bars
 - is: every creature's health bar: which creatures have one, where it hangs, how much is left, the pale slice a hit just took, and a mend (a slow rise in small steps is drawn from where the mend began, with a pulse); one bar over the middle of a swarm; hidden by a wall or hill; painted in screen space with egui
-- aka: bars, creature bars, vitals, the mend, a left animal's mending, view::bars, game::bars, health bar
+- aka: bars, creature bars, vitals, the mend, a left animal's mending, view::bars, game::bars, health bar, creature health bars
 - kind: look
 - state: BUILT (both last changed 2027-01-02); the mend is drawn in the game only as the bar (2027-01-02, the coordinator's (b) in first-hunt-tuning-2.md)
-- lives: `crates/view/src/bars.rs`; `crates/game/src/bars.rs`; `crates/game/src/vitals.rs`; [first-hunt tuning 2](../creatures/first-hunt-tuning-2.md)
+- lives: `crates/view/src/bars.rs`; `crates/game/src/bars.rs`; `crates/game/src/vitals.rs`; [first-hunt tuning 2](../creatures/first-hunt-tuning-2.md); [bars README](../../world/bars/README.md); [offer 09](../../world/systems/offer-09.md)
 - needs: bred-creatures, first-hunt-rules
 - used by: first-hunt-rules, hand-built-monsters
 - try: `./scripts/cargo.sh test -p view --test bars`
@@ -114,10 +114,10 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 
 ### hit-body-fx
 - is: a blow that lands shown by the body it lands on (`--hits body`, on trial): the struck body goes pale and rocks away, for every blow that takes health off a creature or a fighter
-- aka: hitfx, hits body, stricken, impact look, hit flash, recoil
+- aka: hitfx, hits body, stricken, impact look, hit flash, recoil, damage numbers, the "!" number, special hits
 - kind: look
 - state: PARTLY (on trial per the header, 2026-12-24 owner: "I can feel the impact of that image without motion"); whether it is now the default: state not verified
-- lives: `crates/game/src/hitfx.rs`; `crates/game/src/hits.rs`; `crates/view/src/hits.rs`; `crates/game/src/impact.rs`
+- lives: `crates/game/src/hitfx.rs`; `crates/game/src/hits.rs`; `crates/view/src/hits.rs`; `crates/game/src/impact.rs`; [juice, failure and calibration research](../../design/juice-failure-calibration.md); [hits README](../../world/hits/README.md); [hit films](../../world/hits/films.md); ["!" numbers](../../world/numbers/special-hits.md); [offer 14](../../world/systems/offer-14.md)
 - needs: hit-resolution
 - used by: first-hunt-pose
 - try: `--hits body`
