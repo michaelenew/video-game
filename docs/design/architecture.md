@@ -95,7 +95,7 @@ What catches drift is the pair of checks that give the same answer on every mach
   allocator is shared mutable state with a lock and a tail, and it is the classic source of
   the one frame in a thousand that takes a millisecond. The path from snapshot to screen in
   `view` is held to the same rule.
-- **A `World` stays under 26 KiB.** Rollback copies one every frame and keeps a ring of nine,
+- **A `World` stays under 27 KiB** (it was 26 KiB until 2026-12-28; `SNAPSHOT_CAP` in `crates/sim/tests/budget.rs` is what holds it). Rollback copies one every frame and keeps a ring of nine,
   so the snapshot is the one structure whose *size* is a running cost rather than a one-off.
   The cap keeps the ring inside L2. Raising it means every frame and every rollback got
   heavier, so it wants a reason the way an Oven exemption does. It was 4 KiB until four

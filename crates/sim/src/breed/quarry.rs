@@ -5,7 +5,7 @@
 //! that lies along a curve instead of a straight chain, with its hide as
 //! fourteen **plates** that crack, are opened and come off.
 //!
-//! **It is one of the pool's four records** ([`super::world::Live`]), and no byte
+//! **It is one of the pool's eight records** ([`super::world::Live`]), and no byte
 //! of the snapshot beyond it: a tail has no eyes to remember a glance with, so
 //! what it is doing and how its plates are lie where an animal keeps those
 //! ([`Tail::of`], [`Tail::keep`]). Everything that meets a creature of the pool

@@ -5,6 +5,7 @@
     python3 scripts/components.py why <id>         # what it needs, what uses it, in both directions
     python3 scripts/components.py gen              # rewrite docs/context/components/README.md
     python3 scripts/components.py check            # the catalogue's hard rules (check-context.py runs this)
+    python3 scripts/components.py uncovered [crate...]   # top-level modules no entry covers yet
 
 One entry per component, a markdown block in docs/context/components/<kind>.md:
 
@@ -122,8 +123,8 @@ def check(hard_modules=False, quiet=False):
         if kind not in KINDS:
             bad.append(f"{where}: kind {kind!r} is not one of {', '.join(KINDS)}")
         stem = os.path.splitext(e["file"])[0]
-        if kind in KINDS and stem != kind and not re.fullmatch(re.escape(kind) + r"-\d+", stem):
-            bad.append(f"{where}: kind {kind} belongs in components/{kind}.md (or {kind}-2.md ...), not {e['file']}")
+        if kind in KINDS and stem != kind and not re.fullmatch(re.escape(kind) + r"-[a-z0-9]+", stem):
+            bad.append(f"{where}: kind {kind} belongs in components/{kind}.md (or {kind}-<part>.md), not {e['file']}")
         state = e.get("state", "")
         if not any(state.startswith(s) for s in STATES):
             bad.append(f"{where}: state must start with one of {', '.join(STATES)}: {state[:40]!r}")
@@ -260,6 +261,12 @@ def cmd_why(i):
 
 
 def main(argv):
+    if argv and argv[0] == "uncovered":
+        entries, _ = parse()
+        for m in uncovered(entries):
+            if not argv[1:] or any(m.startswith(f"crates/{c}/") for c in argv[1:]):
+                print(m)
+        return 0
     if not argv or argv[0] not in ("find", "why", "gen", "check"):
         sys.stdout.write(__doc__)
         return 2
@@ -281,4 +288,14 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        code = main(sys.argv[1:])
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # `find ... | head` closes the pipe early: not an error.
+        try:
+            sys.stdout = open(os.devnull, "w")
+        except OSError:
+            pass
+        code = 0
+    sys.exit(code)
