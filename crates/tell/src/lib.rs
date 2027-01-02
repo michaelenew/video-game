@@ -12,6 +12,7 @@ pub mod narrate;
 pub mod reader;
 pub mod safety;
 pub mod screen;
+pub mod screentext;
 pub mod sheet;
 pub mod space;
 pub mod spotcheck;
