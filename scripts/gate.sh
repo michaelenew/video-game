@@ -61,6 +61,7 @@ note="$main/target/gate-running.txt"
 last=$(awk '{ print $1 }' "$main/target/gate-last-seconds.txt" 2>/dev/null || echo 2400)
 printf '%s %s started %s, due by %s\n' "$$" "$(git rev-parse --short HEAD)" "$(date -u +%H:%M:%SZ)" "$(date -u -d "+$((last * 3 / 2)) seconds" +%H:%M:%SZ 2>/dev/null)" >"$note"
 echo "gate: $(cut -d' ' -f3- "$note") (the last gate took $last s)"
+echo "gate: this machine: $(python3 scripts/calibrate.py 2>/dev/null || echo unknown) (the times in docs/context/operations/check-times.md were measured at calibration 1.0 s)"
 fails=()
 workspace=(--workspace)
 play_depends=(crates/play crates/eye crates/tend crates/hunt crates/regions crates/sound) # what `play` is built from

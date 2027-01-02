@@ -209,6 +209,7 @@ trap finish EXIT
 # it failed in two steps on 2027-01-02 (the front menu's 18 minute limit, two tabs that never met). So the load is
 # read before the build (the build itself would raise it), the patience limits are stretched when it is high, and the last lines say so.
 cores=$(nproc)
+echo "web-smoke: this machine: $(python3 scripts/calibrate.py 2>/dev/null || echo unknown) (the times in docs/context/operations/check-times.md were measured at calibration 1.0 s)"
 load_at_start=$(awk '{ print int($1 + 0.5) }' /proc/loadavg 2>/dev/null || echo 0)
 if [ "$load_at_start" -ge $((cores / 2)) ]; then
   export WEB_PATIENCE=2

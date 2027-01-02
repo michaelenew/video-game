@@ -4,6 +4,13 @@ Measured 2027-01-02 on a four-core, 15 GB cloud container with no graphics card 
 coordinator's). Scope: `scripts/web-smoke.sh` and the steps in `crates/web/*.mjs`. The rules and the table of every
 check's time are in [code-health.md](../code-health.md#operational-efficiency); this page is the evidence under them.
 
+**Which machine the times are from (2027-01-02):** the same full gate took 1,185 s on one four-core container and 2,605 s on
+another, and the page test ran about twice as slow there too, so **every time in this page is of the fastest machine seen so far.**
+`python3 scripts/calibrate.py` prints one number (a fixed single-thread loop, 1.0 s on the reference machine, and the same loop on
+every core at once); the gate and the page test print it at their start. A session reads its own against 1.0 before judging a time
+against a target: a machine at 2.0 is expected to take twice as long, and the owner's 20 minutes is for the machine the targets are
+set on, so a slower host is reported with its calibration, not excused by it.
+
 ## The steps, what each protects, and what it costs
 
 | Step | What it protects (from the step's own comments) | Drawn, full form (coordinator, 2027-01-02) | Not drawn, quick form (here) |
