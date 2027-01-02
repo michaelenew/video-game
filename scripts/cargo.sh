@@ -87,6 +87,8 @@ full=$(cd "$full" 2>/dev/null && pwd -P || printf '%s' "$full")
 others=$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
 while IFS= read -r other; do
   [ -n "$other" ] && [ "$other" != "$root" ] || continue
+  # The page test's worktree lives in the main checkout's target/, and its own target is its own.
+  case "$root/" in "$other/target/"*) continue ;; esac
   case "$full/" in
     "$other/target/"*)
       echo "cargo.sh: WARNING: building into another checkout's target ($full)." >&2
