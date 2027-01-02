@@ -77,8 +77,6 @@ pub enum NoTake {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Note {
     Broke(Broke),
-    /// The weapon has about five blows left.
-    Cracked,
     /// The armour turned `back` of what would have been `of`.
     Turned {
         back: i32,
@@ -297,17 +295,10 @@ impl Camp {
         if kit.is_graduated() {
             return out;
         }
-        if let Some(w) = was.weapon() {
-            match (kit.weapon(), kit.left().0) {
-                (None, _) => out.push(Note::Broke(Broke::Weapon(w))),
-                (Some(_), Some(5)) if kit.landed() != was.landed() => out.push(Note::Cracked),
-                _ => {}
-            }
-        }
         if let Some(a) = was.armour() {
             let back = match kit.armour() {
                 Some(_) => kit.turned() - was.turned(),
-                None => was.left().1.unwrap_or(0),
+                None => was.armour_left().unwrap_or(0),
             };
             let hp = now.players[0].health;
             if back > 0 {

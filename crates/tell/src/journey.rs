@@ -443,9 +443,8 @@ impl Run {
             &mut self.log,
             &self.w,
             &format!(
-                "I show the plate. The {} cuts the first notch in my token. “{}”",
-                self.class.name(),
-                sim::harrow::proof::RELEASE
+                "I show the plate. The {} cuts the first notch in my token.",
+                self.class.name()
             ),
         );
         // The flash holds the hands for its first second.

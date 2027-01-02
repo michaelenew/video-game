@@ -593,11 +593,11 @@ fn recruit_shows_only_real_salvage_from_pickup_to_break() {
     let mut p = sim::state::Player::new(sim::Class::Recruit);
     for (weapon, index) in [(Weapon::Maul, c::HAMMER), (Weapon::Spear, c::SPEAR)] {
         p.kit.take(Piece::Weapon(weapon)).unwrap();
-        for _ in 0..sim::salvage::weapon_worth(weapon) {
+        // A weapon never breaks: it is in hand however many blows land.
+        for _ in 0..100 {
             let liquid = arms::liquid(&p).unwrap();
             assert_eq!(liquid.weights()[index as usize], 1.0);
             p.kit.landed_blow();
         }
-        assert!(arms::liquid(&p).is_none());
     }
 }

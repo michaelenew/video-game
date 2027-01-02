@@ -92,7 +92,6 @@ impl Piece {
 /// What wear took.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Broke {
-    Weapon(Weapon),
     Armour(Armour),
 }
 
@@ -312,17 +311,14 @@ impl Carry {
         bits
     }
 
-    /// A blow of the weapon's landed: its wear, and what it broke if it was
-    /// the last. The sim calls it for each blow it resolves as landed.
-    pub fn landed_blow(&mut self) -> Option<Broke> {
-        let w = self.weapon()?;
-        self.landed = self.landed.saturating_add(1);
-        if self.landed as i32 >= weapon_worth(w) {
-            self.set_weapon(None);
-            self.landed = 0;
-            return Some(Broke::Weapon(w));
+    /// A blow of the weapon's landed. **A weapon never breaks** (the owner,
+    /// 2027-01-02: "No breaking weapons, ever."): the count is only what has
+    /// been landed with it, for the tellers. The sim calls it for each blow it
+    /// resolves as landed.
+    pub fn landed_blow(&mut self) {
+        if self.weapon().is_some() {
+            self.landed = self.landed.saturating_add(1);
         }
-        None
     }
 
     /// The share per cent of every wound the armour on turns. Zero with none.
@@ -432,19 +428,10 @@ impl Carry {
         (self.rest as u32) << 8 | self.wait as u32
     }
 
-    /// Blows a weapon has left, and damage armour can still turn.
-    pub fn left(&self) -> (Option<i32>, Option<i32>) {
-        let w = self.weapon().map(|w| weapon_worth(w) - self.landed as i32);
-        let a = self.armour().map(|a| armour_worth(a) - self.turned as i32);
-        (w, a)
-    }
-}
-
-/// Blows a weapon lasts, by the Oven.
-pub fn weapon_worth(w: Weapon) -> i32 {
-    match w {
-        Weapon::Spear => t::salvage_spear_blows(),
-        Weapon::Maul => t::salvage_maul_blows(),
+    /// Damage the armour can still turn. A weapon has no such count: it never
+    /// breaks.
+    pub fn armour_left(&self) -> Option<i32> {
+        self.armour().map(|a| armour_worth(a) - self.turned as i32)
     }
 }
 

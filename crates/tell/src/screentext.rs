@@ -222,15 +222,17 @@ src!(
     "sim/src/wreck.rs Camp::prompt, sim/src/underfall/camp.rs LEAVE",
     How::Observed,
     Some(Kind::Timing),
-    Some(KEY_DOUBT)
+    Some(
+        "the sim composes it, but voice.rs draws a prompt only while somebody speaks, and the captain has stopped: likely never drawn"
+    )
 );
 src!(
     PROMPT_CLASS,
     "prompt at a camp hunter: hand over the plate",
-    "no words in sim yet; shown where World::at_camp_hunter holds",
-    How::Static,
+    "game/src/camp/guidance.rs:69 (course_hud.rs:175)",
+    How::Mirrored,
     Some(Kind::Timing),
-    Some("the line is a placeholder: the game half has not written the class verb")
+    Some(KEY_DOUBT)
 );
 src!(
     PROMPT_VOICE_KEY,
@@ -239,14 +241,6 @@ src!(
     How::Mirrored,
     Some(Kind::Timing),
     Some(KEY_DOUBT)
-);
-src!(
-    PROMPT_NOTCH,
-    "prompt in the speech block at the notch",
-    "game/src/voice.rs:271",
-    How::Mirrored,
-    None,
-    Some("two words, naming the milestone")
 );
 src!(
     TILE,
@@ -611,12 +605,6 @@ impl Road {
                 }
                 self.since.get_or_insert(w.frame);
                 "Over the rise, grazing by the stream. Bring me a plate from the big one."
-            }
-            FirstHunt::HarrowNotched => {
-                if previous == Some(FirstHunt::HarrowPlate) {
-                    self.since = Some(w.frame);
-                }
-                sim::harrow::proof::RELEASE
             }
             _ => return None,
         };
@@ -1005,9 +993,7 @@ impl Screen {
         }
         // The prompt in the speech block, while somebody speaks.
         if sim_says.is_some() || road.is_some() {
-            if road.is_some() && w.bred.first_hunt == FirstHunt::HarrowNotched {
-                self.put("voice prompt", t, &PROMPT_NOTCH, Some("First notch".into()));
-            } else if let Some(c) = self.camp.as_ref() {
+            if let Some(c) = self.camp.as_ref() {
                 let key = orders::due(w, 0).and_then(|_| pickup_key(c, w));
                 self.put("voice prompt", t, &PROMPT_VOICE_KEY, key);
             } else {
@@ -1020,9 +1006,7 @@ impl Screen {
         // line is not tied to somebody speaking.
         let leave = self.camp.as_ref().and_then(|c| c.prompt(w));
         self.put("leave prompt", t, &PROMPT_LEAVE, leave.map(str::to_string));
-        let verb = w
-            .at_camp_hunter(0)
-            .map(|c| format!("X  [the class verb, {}: no words yet]", c.name()));
+        let verb = w.at_camp_hunter(0).map(|_| "X  Hand over".to_string());
         self.put("class prompt", t, &PROMPT_CLASS, verb);
 
         // The tiles and the line over them, hushed while somebody speaks (tiles.rs:150).
@@ -1339,7 +1323,7 @@ pub fn cannot_see() -> [&'static str; 8] {
         "The loading marks ('. . .'), and dev-mode lines, which a player's game does not show.",
         "Egui menus, the bag (B), the pause menu, the landing screen and the settings: not on the route.",
         "Morph lines: the '[X] Pick up' / '[F] Offer food' prompts need the game's tended::Kept (parts lying about); they exist only on the Underfall with a morph that has dropped parts, and none drop on this route.",
-        "camp_note (game/src/main.rs:9242-9736: 'Taking the Spear.', 'Your weapon is cracked ...', 'The spear splinters.'): set and cleared by the game but read by nothing (grep, 2027-01-02): dead text, not counted. morph_note IS drawn (game/src/tended.rs:297, in the morph panel) and is not shown on this route.",
+        "camp_note (game/src/main.rs: 'Taking the Spear.'): set and cleared by the game but read by nothing (grep, 2027-01-02): dead text, not counted. morph_note IS drawn (game/src/tended.rs:297, in the morph panel) and is not shown on this route.",
         "Pictures (the purple lane, the diamond marks, the hunter's gesture, beams of light): not text, not counted, and the point of the owner's question.",
     ]
 }

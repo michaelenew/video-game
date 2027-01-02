@@ -64,7 +64,10 @@ fn recruit_hunter_is_one_take_from_the_class_and_says_so_once() {
         assert_eq!(s.world().players[0].class, Class::Recruit);
         assert_eq!(s.world().at_camp_hunter(0), Some(class));
         assert!(
-            text.contains(&format!("before the camp's {}", class.name())),
+            text.contains(&format!(
+                "before the camp's {}: \"X  Hand over\"",
+                class.name()
+            )),
             "{text}"
         );
         let other = sim::class::MOVERS

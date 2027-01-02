@@ -533,7 +533,7 @@ impl Reader {
         // at the gate took nothing.
         let back = match (me_b.kit.armour(), me_a.kit.armour()) {
             (Some(_), Some(_)) => (me_a.kit.turned() - me_b.kit.turned()).max(0),
-            (Some(_), None) if !felled => me_b.kit.left().1.unwrap_or(0),
+            (Some(_), None) if !felled => me_b.kit.armour_left().unwrap_or(0),
             _ => 0,
         };
         let thrown = self.falls.observe(before, inputs[0], after, felled);

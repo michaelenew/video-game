@@ -1,5 +1,7 @@
 # Skill-graded crossing tables
 
+> **CORRECTION 2027-01-02: every row on this page was fought BARE-HANDED** (`bredfight --novice` gave the Recruit no weapon: a poke of 5 damage and 1.9 m reach, not the spear's 10 and 3.4 m). `bredfight` now gives the Recruit the wreck's spear (`HUNT_BARE=1` for the old bare hands). Armed, 8 seeds, wins / mean win time: ford 4: beginner 3/8 (38 s), normal 8/8 (11 s, 112 HP), expert 8/8 (9 s); den 7: 8/8 (47 s), 8/8 (12 s), 8/8 (11 s); spitter 17: 8/8 (28 s), 8/8 (7 s), 8/8 (5 s); swimmer 22: 8/8 (23 s), 8/8 (9 s), 8/8 (8 s); far shore 23: 6/8 (37 s), 8/8 (13 s), 8/8 (10 s). So armed, the crossing is much easier than the rows below say: a normal or expert Recruit finishes each in 5 to 13 s.
+
 Back to [the crossing comparison](underfall-exchange.md).
 
 `bredfight --kind 4,7,17,22,23 --by beginner|normal|expert --novice --repeats 8`
