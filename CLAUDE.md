@@ -574,6 +574,8 @@ worth waiting on and never worth discovering late:
    it" is a report of a failed install, never a reason to skip the step
    silently.
 
+**`--full` runs in a worktree of its own, on a commit, so the line may move while it runs**
+(`--at <rev>`; `--here` for this checkout as it stands); its last lines say `TESTED <hash>`.
 A browser-build change is checked by `./scripts/web-smoke.sh`: it builds, serves
 and loads the page in headless Chromium, fails on any console error, failed
 request or missing controls entry, and leaves a screenshot. Look at the

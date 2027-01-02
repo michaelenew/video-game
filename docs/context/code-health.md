@@ -96,11 +96,26 @@ them with the owner. "Last looked" is the last day the seat read the time and wh
 ### Running the page test without freezing the line
 
 What "voided by a commit" meant (read from `scripts/web-smoke.sh`, 2027-01-02): the page is built from the checkout as
-it stands, and the script's last step compares the page's stamp (`target/web-from.txt`: the commit, and a digest of any
-uncommitted change) with `crates/web/build-game.sh --from` now. If HEAD moved or any file changed while it ran, it exits 1
-with "the page is not of the source as it stands", however well the steps went. Running it in the coordinator's own
-checkout therefore bars every commit to that checkout for its length. The fix is in the script and a way of running it:
-see the lines below once task B lands.
+it stands, and the script's last step compared the page's stamp (`target/web-from.txt`: the commit, and a digest of any
+uncommitted change) with `crates/web/build-game.sh --from` now. If HEAD moved or any file changed while it ran, it exited 1
+however well the steps went, and the build itself may have read files from two commits. Running it in the coordinator's
+own checkout therefore barred every commit there for its length.
+
+**How to run it now (BUILT on `claude/check-times`; only the worktree, the lock and the closing lines were run, in a cold container with no `wasm-bindgen`: a whole run is OWED):**
+
+- `./scripts/web-smoke.sh --full` in a clean checkout tests `HEAD` in a worktree of its own, `target/smoke/<hash>`
+  (`git worktree add`, kept and moved to the next commit so its compiled crates are warm). Nothing anyone commits,
+  merges or edits in their checkout can touch it, so **the line never waits for it**.
+- `./scripts/web-smoke.sh --at <rev> [--full]` tests any commit, whatever is checked out. The script is the asking
+  checkout's; the page and the `crates/web/*.mjs` steps are the commit's.
+- `./scripts/web-smoke.sh --here` keeps to this checkout as it stands (uncommitted changes included, the quick form by
+  default); it must not change meanwhile, and says so if it did.
+- Its last lines are `PAGE BUILT FROM`, **`TESTED <full hash>`** (with how many commits the asking checkout is past it:
+  information, not a failure), `FORM` and the exit status. An offer quotes the `TESTED` hash.
+- One page test at a time on a machine (`target/.paging`; a browser holds 3 to 5.6 GB). A second waits, and says so.
+  Each run picks a free port, so two checkouts never collide on 8080.
+- A worktree under `target/smoke/` is disk; `git worktree remove --force target/smoke/<hash>` gives it back
+  (`scripts/clean-targets.sh` lists targets).
 
 ## Hot spots (debts; measure before trusting, last measured in the line below)
 
