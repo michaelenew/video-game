@@ -1613,7 +1613,9 @@ impl Brain {
         let pause = Fx::from_int(crate::tuning::breed_pause())
             .mul(Fx::ONE.sub(aggression))
             .to_int();
-        let breath = if super::homes::is_first_quarry(&me.genome) && spec.kind != MoveKind::Charge {
+        let breath = if super::homes::is_first_quarry(&me.genome)
+            && !matches!(spec.kind, MoveKind::Charge | MoveKind::Shake)
+        {
             tuning::first_breath()
         } else {
             0

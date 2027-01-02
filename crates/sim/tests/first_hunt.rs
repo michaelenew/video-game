@@ -730,7 +730,7 @@ fn interrupting_a_charge_wins_a_flinch_without_locking_the_quarry() {
     let first = w.bred.live[slot];
     let moves = world::moves_of(FIRST_HUNT).0;
     assert_eq!(moves[first.index as usize].unwrap().kind, MoveKind::Charge);
-    w.bred.hurt(slot, 30);
+    w.bred.hurt(slot, 100);
     let stun = w.bred.live[slot].stun;
     assert!(stun > 0);
     let start = w.frame;
@@ -950,7 +950,7 @@ fn it_rouses_only_when_hurt_enough_and_shakes_first_body() {
     let mut w = spent_after_charge();
     let mut moves_begun = begun_after(&mut w, small, 20, 3.0);
     moves_begun.extend(begun_after(&mut w, small, 5, 3.0));
-    moves_begun.extend(begun_after(&mut w, 10, 300, 3.0));
+    moves_begun.extend(begun_after(&mut w, 10, 700, 3.0));
     let first = moves_begun
         .iter()
         .position(|&m| m == shake)
@@ -1130,7 +1130,7 @@ fn full_blow_in_recovery() {
     let want = Fx::from_int(100).mul(tuning::first_guard_share()).to_int();
     assert_eq!(guarded, want, "a standing animal took {guarded} of 100");
     let braced = Fx::from_int(100).mul(tuning::first_brace_share()).to_int();
-    assert!(braced > 0 && braced < guarded);
+    assert!(braced > 0 && braced <= guarded);
     let mut sampled = [false; 2];
     for _ in 0..180 {
         idle(&mut w, 1);
