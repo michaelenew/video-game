@@ -35,14 +35,14 @@ The animal: 433 health (0.46 of the teacher's); a blow outside its recovery take
 
 ## Set beside Dark Souls and Monster Hunter
 
-From `docs/design/references/fight-numbers.md`: **every figure marked (E) is an estimate and every sourced (S) figure comes from a search tool's summary of a page, not the page; nothing was opened.** Read them as a range, not a measurement.
+From `docs/design/references/fight-numbers.md`: **(O) was read on the page, (C) is computed from such figures, (S) comes from a search summary, (E) is an estimate.** Read them as a range, not a measurement.
 
 | Fight | 1. Dodges needed | 2. Dodge window (player) | 3. Hits to kill | 4. Safe hit window | 5. Hits to die | 6. Length, count |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Ours: first hunt, armed Recruit** | 10-15 | 12 f (0.2 s) invulnerable on a 26 f dodge; 4-7 f to whiff a quick move | 29 (in windows) | 1-2 s, 2-4 hits | 3-7 | 85-165 s, 1 |
-| DS1 Hollow Soldier, longsword | 1-2 (E) | 11 f at 30 = 0.37 s (S) | 2-3 (E; 85 HP is S) | 0.7-1.5 s, 1-2 hits (E) | 5-8 (E) | 3-10 s, 1-3 at once (E) |
-| DS1 Taurus Demon, longsword | 8-15 (E) | 0.37 s (S) | 12-18 (E; 1,215 HP is S) | 1-2 s, 1-3 hits (E) | 2-3 (E) | 1-3 min, 1 (E) |
-| DS3 Iudex Gundyr, longsword | 15-30 (E) | 0.43 s (S) | 9-14 (E; 1,037 HP is S) | 1-2 s, 1-3 hits (E) | 3-4 (E) | 1.5-5 min, 1 (E) |
+| DS1 Hollow Soldier, longsword | 1-2 (E) | 11 f at 30 = 0.37 s (O) | 3 (C; 85 HP is O) | 0.7-1.5 s, 1-2 hits (E) | 5-8 (E) | 3-10 s, 1-3 at once (E) |
+| DS1 Taurus Demon, longsword, no plunges | 8-15 (E) | 0.37 s (O) | 32-39 one-handed, 22-26 two-handed (C; 1,215 HP is O) | 1-2 s, 1-3 hits (E) | 2-3 (E) | 2-5 min, 1 (E) |
+| DS3 Iudex Gundyr, longsword | 15-30 (E) | 0.43 s (S) | 9-14 (E; 1,037 HP is O) | 1-2 s, 1-3 hits (E) | 3-4 (E) | 1.5-5 min, 1 (E) |
 | MHW Great Jagras, solo | 20-60 (E) | 0.23 s (S) | 100-160 (E) | 1-2 s, 2-4 hits (E) | 4-6 a cart, 3 carts (E) | 14-20 min new, 1 |
 
-Read against it: our hits to kill and hits to die are in the Gundyr/Taurus range, and the windows (1-2 s) now match; our own dodge window (0.2 s of invulnerable frames on a 0.43 s dodge) is tighter than the Souls roll's 0.37-0.43 s, and for the Charge and the Tail sweep the way out is position, not frames.
+Read against it: our hits to die are in the Gundyr/Taurus range, our hits to kill (29) sit between Gundyr's estimate and the Taurus Demon's, and the windows (1-2 s) now match; our own dodge window (0.2 s of invulnerable frames on a 0.43 s dodge) is tighter than the Souls roll's 0.37-0.43 s, and for the Charge and the Tail sweep the way out is position, not frames.

@@ -1799,6 +1799,7 @@ fn quills(w: &mut World, m: &mut Monster, slot: usize, den: &crate::arena::Den) 
                     blocked: guarding,
                     parried: false,
                     interrupts: true,
+                    floors: true,
                 },
             );
             m.hit_used = true;

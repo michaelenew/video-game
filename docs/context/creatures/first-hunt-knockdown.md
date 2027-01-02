@@ -86,6 +86,10 @@ Measured 2027-01-02, all tables in [knockdown by kind](knockdown-by-kind.md) (`f
 | 65 first quarry | 5.00 / 3.85 (2.78 / 2.14) | yes: Charge, Stomp, RearSlam | yes | yes |
 | 66 to 68 small grazers | 2.10 / 1.38 (1.17 / 0.76) | no attacks | n/a | n/a |
 
+**Built 2027-01-02 (the coordinator's ruling: height).** `Hit::floors` (`state.rs`), set in `trade_with_the_bred` (`state/bred.rs`) from `world::size_of(kind).1 >= t::body_height()`, read by `Fall::from_hit`
+(false returns None). Everything else of the blow is as it was: wound, flinch (`bred_stun`), freeze and the shove's ordinary knock; every other `Hit` (fighters, critters, monsters) has `floors: true`. No Oven number.
+Tests: `crates/sim/tests/size_rule.rs`; `knockdown_by_kind` prints "size rule" per move. Under it 4, 7, 23, 65 floor and 0, 1, 2, 5, 11, 22 (and every kind under 1.80 m) do not.
+
 **Proposed rule (a measured fact set, not a decision):** a bred animal shorter than a fighter wounds and flinches but cannot floor; one as tall or taller can. **Use height.**
 The two readings agree on every route kind (4, 7, 23, 65 floor; 5, 22 do not; 17 never did) and on 30 of the 35 kinds measured (0 to 32, 65, 66). They disagree on 3 (1.97 m long, 0.51 m tall ceiling
 ambusher), 18 (2.53 / 0.46), 20 (2.59 / 1.01 m, the lake island sail), 30 (the teacher, 2.10 / 1.38) and 66 (the grazers, same body): all long and low, which length calls bigger

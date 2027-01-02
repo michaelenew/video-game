@@ -16,6 +16,8 @@ arrival kit. Checked against the forced fights of kind 65 (`first_hunt_falls`): 
 Fighter height `t::body_height()` = 1.80 m. Health does not matter (`from_hit` reads it only for a dead fighter);
 water and a shield are ignored. The mass slider is a genome value 0.33 to 0.75 and does not enter the blow.
 
+**The size rule is built** (2027-01-02, height, `Hit::floors`; see [first-hunt-knockdown](first-hunt-knockdown.md)): the tables below say what a shove would do, and a body under 1.80 m no longer floors whatever its shove says. The example marks it per move.
+
 **Result in one line.** No move is floored by "some" classes: a move either floors all five (its shove is 15 to 185 against a need of 10 to 14) or none
 (shove 1.5, or 5.1 for kind 3's Drop). Only Charge, Rush, Plough, Stomp, RearSlam, BellyFlop (and SacSlam, Drop, BreachDive) can floor, and
 **nothing in the code looks at the body's size against the fighter's except through that shove**, where Rush's 6 to 80 m/s speed swamps it:
