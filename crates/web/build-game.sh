@@ -77,6 +77,7 @@ export ARENA_BUILD
 FROM=$(source_now)
 rm -f target/web-from.txt
 # The messages say where the game's build script put what it baked.
+mkdir -p target # a fresh worktree has none yet (2027-01-02)
 MESSAGES=target/web-build.json
 ./scripts/cargo.sh build -p game --target wasm32-unknown-unknown --profile "$PROFILE" \
   --message-format=json-render-diagnostics >"$MESSAGES"
