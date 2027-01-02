@@ -1202,6 +1202,10 @@ pub const SECTIONS: &[Section] = &[
                 "Film the game headlessly: a run of pictures a set interval apart, then a GIF and a contact sheet, in target/reel. How a character's look is judged -- a portrait, a turntable, a walk; docs/design/cast-look.md has the commands.",
             ),
             e(
+                "python3 scripts/camp-plan-picture.py",
+                "Draw the top-down sketch of the camp before the hunt (docs/design/plans/camp-before-the-hunt.png) from the simulation's own tables: the wall, the yard, the tents, the fire, the veterans' marks, the road, the Span site and the timed walk. Needs the JSON `cargo run -p sim --example camp_plan -- dump` prints.",
+            ),
+            e(
                 "./scripts/advancement-film.sh <class> <out.mp4>",
                 "Film one class's advancement with its chime: the Recruit holding the plate at that class's camp hunter presses X, recorded frame by frame from the fighter's own camera and joined with the sound crate's advancement cue into an mp4 (about three seconds, game speed). Needs `./scripts/setup-tools.sh shot` and ffmpeg.",
             ),
