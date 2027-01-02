@@ -1,17 +1,20 @@
-//! **The class choice at the camp on the top of the climb**
-//! (`sim::underfall::camp`, `Destination::Become`,
-//! `docs/world/first-hour/plan.md` step 3): a Novice before a hunter takes
-//! that class and no other, nobody else, nowhere else; and it is kept. Then
-//! the walk, from where the climb comes out to each of the five, timed.
+//! **The relief party's camp on the top of the climb**
+//! (`sim::underfall::camp`, `docs/world/first-hour/plan.md` step 3). Since
+//! 2027-01-02 nobody is chosen here (the owner: "the first hunt being how you
+//! earn the first class"): the five hunters are pictures, and X at the captain
+//! once he is done takes the Recruit to Harrowgate as a Recruit. The class is
+//! chosen there, with the plate (`tests/advance.rs`, `tests/harrow_proof.rs`).
+//! Then the walk, from where the climb comes out to the captain, timed.
 
 use sim::arena::ArenaId;
+use sim::breed::world::FirstHunt;
 use sim::class::{ALL_CLASSES, MOVERS};
 use sim::input::{Destination, Travel};
 use sim::replay::{Event, Start, Tape};
 use sim::salvage::{Carry, Piece, Weapon};
 use sim::state::{MAX_PLAYERS, World};
 use sim::underfall::{bowl, camp, course, summit};
-use sim::wreck::{Camp, Pressed};
+use sim::wreck::Camp;
 use sim::{Class, Fx, Input, V3};
 
 mod pilot;
@@ -38,7 +41,7 @@ fn start() -> Start {
     .tidied()
 }
 
-/// A step in front of a class's hunter, on the captain's side, map metres.
+/// A step in front of a class's picture, on the captain's side, map metres.
 fn before(class: Class) -> V3 {
     let h = camp::hunter(class).expect("a hunter");
     let at = camp::at(h.mark.at);
@@ -56,15 +59,35 @@ fn stand(w: &mut World, map: V3) {
     }
 }
 
-/// A Novice with a spear and a salve, stood before a class's hunter.
-fn at_hunter(class: Class) -> World {
+/// A Novice with a spear and a salve, stood before a class's picture.
+fn at_picture(class: Class) -> World {
     let mut w = start().world();
     w.advance(ask(Travel::NOVICE));
     let kit = &mut w.players[0].kit;
     kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
     kit.take(Piece::Salve).unwrap();
     stand(&mut w, before(class));
-    assert_eq!(w.at_hunter(0), Some(class), "stood before them");
+    w
+}
+
+/// A Recruit from the summit, holding the plate, handed to a class's hunter:
+/// the class is the seat's from then on.
+fn graduate(class: Class) -> World {
+    let mut w = at_picture(class);
+    w.advance(ask(Travel::arena(ArenaId::YARD)));
+    assert!(w.harrow_hunt_laid());
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    let h = sim::harrow::camp::hunter_of(class).unwrap();
+    stand(
+        &mut w,
+        V3::new(
+            sim::arena::cm(h.mark.x),
+            Fx::from_int(1),
+            sim::arena::cm(h.mark.z),
+        ),
+    );
+    w.advance(ask(Travel::TAKE));
+    assert_eq!(w.players[0].class, class);
     w
 }
 
@@ -78,57 +101,80 @@ fn the_word_round_trips_for_every_class() {
     }
 }
 
+/// **Nobody is chosen at the summit**: a Recruit before any of the five
+/// pictures, with X or with the wire's word for any class, is the Recruit it
+/// was, and the world is as if nothing was said.
 #[test]
-fn each_hunter_gives_their_class_and_no_other() {
+fn no_hunter_at_the_summit_gives_a_class() {
     for class in MOVERS {
-        let mut w = at_hunter(class);
-        for other in ALL_CLASSES.into_iter().filter(|c| *c != class) {
-            let mut same = w.clone();
+        let w = at_picture(class);
+        for word in ALL_CLASSES
+            .into_iter()
+            .map(Travel::step_up)
+            .chain([Travel::TAKE])
+        {
             let mut asked = w.clone();
-            asked.advance(ask(Travel::step_up(other)));
+            let mut same = w.clone();
+            asked.advance(ask(word));
             same.advance(idle());
-            assert_eq!(asked.state_checksum(), same.state_checksum(), "{other:?}");
+            assert_eq!(asked.players[0].class, Class::Recruit, "{class:?}");
+            assert_eq!(asked.players[0].kit, same.players[0].kit);
+            assert_eq!(asked.becoming(0), None);
+            assert!(!asked.can_advance(0));
         }
-        w.advance(ask(Travel::step_up(class)));
-        let p = w.players[0];
-        assert_eq!(p.class, class);
-        assert_eq!(p.kit, Carry::GRADUATED, "{}", class.name());
-        assert_ne!(p.class, Class::Recruit);
-        assert!(p.health > 0);
-        assert_eq!(w.at_hunter(0), None, "it is taken once");
     }
 }
 
-/// **The accepted summit choice is the road to Harrowgate**. The game's
-/// travel word is the ordinary arena word, so the yard arrival keeps the
-/// chosen class, the graduated kit and the seat's morph.
+/// **X at the captain once he is done is the road to Harrowgate**, and only
+/// then: the Recruit goes as it is (the class not chosen, the loot and the
+/// morph kept, nothing graduated), and the first quarry is laid there on the
+/// transition.
 #[test]
-fn the_summit_choice_travels_to_harrowgate_with_progress() {
-    for class in MOVERS {
-        let mut w = at_hunter(class);
-        w.advance(ask(Travel::MORPH));
-        let before = w.clone();
-        w.advance(ask(Travel::step_up(class)));
-        let trip = camp::after_choice(&before, &w).expect("accepted summit choice");
-        assert_eq!(trip.destination(), Some(Destination::Arena(ArenaId::YARD)));
-
-        w.advance(ask(trip));
-        w.advance(idle());
-        assert_eq!(w.arena, ArenaId::YARD);
-        assert!(w.harrow_hunt_laid(), "the first quarry was laid on arrival");
-        assert!(
-            w.standing_course().is_none(),
-            "the camp arrival is free roam"
-        );
-        assert_eq!(w.players[0].class, class);
-        assert_eq!(w.players[0].kit, Carry::GRADUATED);
-        assert!(w.morphs[0].has);
-
-        let mut failed = before.clone();
-        let other = MOVERS.into_iter().find(|&other| other != class).unwrap();
-        failed.advance(ask(Travel::step_up(other)));
-        assert_eq!(camp::after_choice(&before, &failed), None);
+fn x_at_the_captain_after_the_exchange_takes_the_recruit_to_harrowgate_as_a_recruit() {
+    let out = out_of_the_climb();
+    let mut walk = Walk::new(&out);
+    walk.w.advance(ask(Travel::MORPH));
+    walk.w.players[0]
+        .kit
+        .take(Piece::Weapon(Weapon::Spear))
+        .unwrap();
+    walk.w.players[0].kit.take(Piece::Salve).unwrap();
+    let (kit, morph) = (walk.w.players[0].kit, walk.w.morphs[0]);
+    walk.to(camp::at(camp::CAPTAIN.at), 2.0);
+    // Not before he is done, however near.
+    assert!(!walk.c.can_leave(&walk.w));
+    assert!(!walk.c.leave(&walk.w));
+    assert_eq!(walk.c.prompt(&walk.w), None);
+    while walk.heard.iter().all(|h| h.1 != camp::LINES[4].says) {
+        walk.step(0, 0);
+        assert!(walk.frames < 3000, "heard only {:?}", walk.heard);
     }
+    assert!(!walk.c.can_leave(&walk.w), "still talking");
+    walk.wait(camp::DONE);
+    assert!(walk.c.can_leave(&walk.w));
+    assert_eq!(walk.c.prompt(&walk.w), Some(camp::LEAVE));
+    // Out of his mark: no.
+    let mut far = Walk::new(&walk.w);
+    far.c = walk.c.clone();
+    let aside = camp::at(camp::CAPTAIN.at).add(V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
+    stand(&mut far.w, aside);
+    assert!(!far.c.can_leave(&far.w) && !far.c.leave(&far.w));
+    // At him: the word is queued, and the next frames carry it out.
+    assert!(walk.c.leave(&walk.w));
+    assert!(!walk.c.leave(&walk.w), "once");
+    let trip = walk.c.clone().word();
+    assert_eq!(trip.destination(), Some(Destination::Arena(ArenaId::YARD)));
+    walk.step(0, 0);
+    walk.wait(1);
+    let w = &walk.w;
+    assert_eq!(w.arena, ArenaId::YARD);
+    assert!(w.harrow_hunt_laid(), "the first quarry was laid on arrival");
+    assert!(w.standing_course().is_none(), "free roam");
+    assert_eq!(w.players[0].class, Class::Recruit, "not chosen");
+    assert_eq!(w.players[0].kit, kit, "the loot is kept, nothing graduated");
+    assert_ne!(w.players[0].kit, Carry::GRADUATED);
+    assert_eq!(w.morphs[0], morph);
+    assert_eq!(w.bred.first_hunt, FirstHunt::HarrowLaid);
 }
 
 /// The table: the Bulwark has no hunter, the five stand apart so that no two
@@ -160,30 +206,9 @@ fn the_marks_are_apart() {
 }
 
 #[test]
-fn walking_away_cancels_the_question() {
-    let mut w = at_hunter(Class::Champion);
-    let kit = w.players[0].kit;
-    let mut c = Camp::wake(&w);
-    assert_eq!(c.choose(&w), Some(Pressed::Asked(Class::Champion)));
-    assert!(c.prompt(&w).expect("a prompt").contains("X again"));
-    stand(&mut w, camp::at(camp::FIRE));
-    c.hear(&w);
-    assert_eq!(c.pick(), None);
-    assert_eq!(c.choose(&w), None);
-    assert_eq!(w.players[0].kit, kit);
-    stand(&mut w, before(Class::Champion));
-    c.hear(&w);
-    assert_eq!(
-        c.choose(&w),
-        Some(Pressed::Asked(Class::Champion)),
-        "asked afresh"
-    );
-}
-
-#[test]
-fn a_forged_word_elsewhere_or_in_the_pit_does_nothing() {
-    let under = before(Class::Elementalist);
+fn a_forged_word_anywhere_in_the_underfall_does_nothing() {
     let elsewhere = [
+        before(Class::Elementalist),
         // The wake spot, the fire, the captain, under the camp.
         V3::new(Fx::from_int(-21), Fx::from_int(46), Fx::from_int(24)),
         camp::at(camp::FIRE),
@@ -195,16 +220,14 @@ fn a_forged_word_elsewhere_or_in_the_pit_does_nothing() {
         ),
     ];
     for at in elsewhere {
-        let mut w = at_hunter(Class::Elementalist);
+        let mut w = at_picture(Class::Elementalist);
         stand(&mut w, at);
         let mut same = w.clone();
         w.advance(ask(Travel::step_up(Class::Elementalist)));
         same.advance(idle());
         assert_eq!(w.state_checksum(), same.state_checksum(), "{at:?}");
     }
-    let deep = V3::new(under.x, Fx::from_int(46), under.z);
-    assert_eq!(camp::hunter_at(deep), None);
-    // A seat that is nobody's Novice, before a hunter.
+    // A seat that is nobody's Novice, before a picture.
     let mut w = start().world();
     stand(&mut w, before(Class::DualMage));
     w.advance(ask(Travel::step_up(Class::DualMage)));
@@ -214,8 +237,7 @@ fn a_forged_word_elsewhere_or_in_the_pit_does_nothing() {
 
 #[test]
 fn the_class_is_kept_through_death_restart_and_the_valley_word() {
-    let mut w = at_hunter(Class::ShadowReaver);
-    w.advance(ask(Travel::step_up(Class::ShadowReaver)));
+    let mut w = graduate(Class::ShadowReaver);
     let held = |w: &World, when: &str| {
         assert_eq!(w.players[0].class, Class::ShadowReaver, "{when}");
         assert_eq!(w.players[0].kit, Carry::GRADUATED, "{when}");
@@ -238,9 +260,22 @@ fn the_class_is_kept_through_death_restart_and_the_valley_word() {
 
 #[test]
 fn a_tape_that_starts_at_the_camp_replays_to_the_same_world() {
-    let mut w = start().world();
+    // The Recruit saved at Harrowgate holding the plate: the tape starts
+    // from that camp, walks to a hunter and presses X.
+    let mut w = at_picture(Class::BloodMage);
+    w.advance(ask(Travel::arena(ArenaId::YARD)));
+    w.bred.first_hunt = FirstHunt::HarrowPlate;
+    let start = sim::replay::Camp::arrival(&w, &[]).expect("a Recruit's camp");
+    let mut w = start.world();
     let mut tape = Tape::begin(&w, "test");
-    let at = before(Class::BloodMage).sub(w.map_origin());
+    tape.start = start;
+    let h = sim::harrow::camp::hunter_of(Class::BloodMage).unwrap();
+    let at = V3::new(
+        sim::arena::cm(h.mark.x),
+        Fx::from_int(1),
+        sim::arena::cm(h.mark.z),
+    )
+    .sub(w.map_origin());
     let stood = Event::Stand {
         seat: 0,
         at: [at.x.raw(), at.y.raw(), at.z.raw()],
@@ -252,11 +287,10 @@ fn a_tape_that_starts_at_the_camp_replays_to_the_same_world() {
         tape.record(w.frame, inputs);
         w.advance(inputs);
     };
-    play(&mut w, ask(Travel::NOVICE));
     for _ in 0..30 {
         play(&mut w, idle());
     }
-    play(&mut w, ask(Travel::step_up(Class::BloodMage)));
+    play(&mut w, ask(Travel::TAKE));
     for _ in 0..30 {
         play(&mut w, idle());
     }
@@ -412,65 +446,30 @@ impl Walk {
     fn seconds(&self) -> f32 {
         self.frames as f32 / 60.0
     }
-
-    /// Ask, confirm, and the captain's answer.
-    fn choose(&mut self, class: Class) {
-        assert_eq!(self.w.at_hunter(0), Some(class));
-        assert_eq!(self.c.choose(&self.w), Some(Pressed::Asked(class)));
-        self.wait(20);
-        assert_eq!(self.c.choose(&self.w), Some(Pressed::Taking(class)));
-        self.wait(1);
-        assert_eq!(self.w.players[0].class, class);
-        assert_eq!(self.w.players[0].kit, Carry::GRADUATED);
-        assert_eq!(self.c.saying(&self.w).map(|s| s.says), Some(camp::AFTER));
-    }
 }
 
-/// How long a person takes over a hunter's two sentences, frames.
-const READ: u32 = 360;
-
 #[test]
-fn from_the_climb_out_to_each_of_the_five_timed() {
+fn from_the_climb_out_to_the_captain_and_away_timed() {
     let out = out_of_the_climb();
-    assert_eq!(out.at_hunter(0), None, "offered on the way out");
-    for class in MOVERS {
-        // Everything read: up to the captain and stand until he is done, then
-        // past each hunter, stopping to read, back to the one wanted.
-        let mut all = Walk::new(&out);
-        all.to(camp::at(camp::CAPTAIN.at), 2.0);
-        let at_captain = all.seconds();
-        while all.heard.iter().all(|h| h.1 != camp::LINES[6].says) {
-            all.step(0, 0);
-            assert!(all.frames < 3000, "heard only {:?}", all.heard);
-        }
-        all.wait(camp::DONE - camp::LINES[6].from);
-        let told = all.seconds();
-        for h in &camp::HUNTERS {
-            all.to(before(h.class), 0.7);
-            all.wait(READ);
-            assert!(all.heard.iter().any(|s| *s == (h.class.name(), h.says)));
-        }
-        all.to(camp::at(camp::FIRE), 1.0);
-        all.to(before(class), 0.7);
-        all.choose(class);
-        // Nothing read: straight to them.
-        let mut none = Walk::new(&out);
-        none.to(before(class), 1.0);
-        none.choose(class);
-        println!(
-            "{:<13} captain at {at_captain:4.1} s, told at {told:4.1} s, all five read and chosen at {:4.1} s; straight there {:4.1} s",
-            class.name(),
-            all.seconds(),
-            none.seconds()
-        );
-        assert!(all.seconds() < 90.0, "{}: {}", class.name(), all.seconds());
-        assert!(
-            none.seconds() < 20.0,
-            "{}: {}",
-            class.name(),
-            none.seconds()
-        );
+    // Everything heard: up to the captain and stand until he is done, then go.
+    let mut all = Walk::new(&out);
+    all.to(camp::at(camp::CAPTAIN.at), 2.0);
+    let at_captain = all.seconds();
+    let last = camp::LINES.len() - 1;
+    while all.heard.iter().all(|h| h.1 != camp::LINES[last].says) {
+        all.step(0, 0);
+        assert!(all.frames < 3000, "heard only {:?}", all.heard);
     }
+    all.wait(camp::DONE - camp::LINES[last].from);
+    let told = all.seconds();
+    assert!(all.c.leave(&all.w));
+    all.wait(2);
+    assert_eq!(all.w.arena, ArenaId::YARD);
+    println!(
+        "captain at {at_captain:4.1} s, told at {told:4.1} s, away at {:4.1} s",
+        all.seconds()
+    );
+    assert!(all.seconds() < 60.0, "{}", all.seconds());
 }
 
 /// The marks stand on the bowl's floor, on footing: nobody floats or sinks.
@@ -532,20 +531,16 @@ fn the_captain_waits_for_the_view() {
 }
 
 /// **The film's path** (`SHOT_PATH`): the whole moment from the climb's last
-/// step -- the view, the captain, the walk to a hunter, `X`, `X` -- one line a
-/// frame, written to `$FILM_OUT`. `cargo test -p sim --test underfall_camp --
-/// --ignored film_the_choice`, with `FILM_OUT=target/choice.path` and
-/// `FILM_CLASS=elementalist`; it prints the frames `X` is pressed on.
+/// step -- the view, the captain, his say, X -- one line a frame, written to
+/// `$FILM_OUT`. `cargo test -p sim --test underfall_camp -- --ignored
+/// film_the_leaving`, with `FILM_OUT=target/leaving.path`; it prints the frame
+/// `X` is pressed on.
 #[test]
 #[ignore = "writes a film's path, only when asked"]
-fn film_the_choice() {
+fn film_the_leaving() {
     let Ok(out) = std::env::var("FILM_OUT") else {
         return;
     };
-    let class = std::env::var("FILM_CLASS")
-        .ok()
-        .and_then(|n| sim::replay::class_named(&n))
-        .unwrap_or(Class::Elementalist);
     let captain = camp::at(camp::CAPTAIN.at);
     let mut w = Walk::new(&out_of_the_climb());
     // The view: a breath out on the lid, turning a little to take it in.
@@ -558,29 +553,17 @@ fn film_the_choice() {
         w.step(0, face.wrapping_add(sway as u16).max(1));
     }
     w.to(captain, 6.0);
-    w.wait(660);
-    // Where a person stops: as far out as the hunter's line is heard.
-    let stop: f32 = std::env::var("FILM_STOP")
-        .ok()
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0.7);
-    let mark = camp::at(camp::hunter(class).expect("a hunter").mark.at);
-    w.to(mark, stop);
-    w.wait(100);
-    let first = w.frames;
-    assert_eq!(w.c.choose(&w.w), Some(Pressed::Asked(class)));
-    w.wait(90);
-    let second = w.frames;
-    assert_eq!(w.c.choose(&w.w), Some(Pressed::Taking(class)));
-    w.wait(300);
-    assert_eq!(w.w.players[0].class, class);
+    w.wait(camp::DONE + 60);
+    let pressed = w.frames;
+    assert!(w.c.leave(&w.w));
+    w.wait(30);
     let text: String = w
         .trail
         .iter()
         .map(|[x, y, z, a, b]| format!("{x} {y} {z} {a} {b}\n"))
         .collect();
     std::fs::write(&out, text).unwrap();
-    println!("X@{first},X@{second} ({} frames)", w.frames);
+    println!("X@{pressed} ({} frames)", w.frames);
 }
 
 #[test]
@@ -603,4 +586,10 @@ fn the_summit_report_and_dispatch_reach_story_and_prose_in_order() {
     assert!(heard[2].1.contains("Maren") && heard[2].1.contains("ledge"));
     assert_eq!(heard[3].0, camp::CAPTAIN_NAME);
     assert!(heard[3].1.contains("litter"));
+    // Nothing of the cut lines: nobody is told to pick, nobody is promised a kit.
+    assert!(
+        heard
+            .iter()
+            .all(|h| !h.1.contains("Pick") && !h.1.contains("kit"))
+    );
 }

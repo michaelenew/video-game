@@ -44,13 +44,6 @@ pub struct Camp {
     /// ([`camp::BREATH`]).
     breath: Option<u32>,
     told: usize,
-    /// The hunter whose line was said last, so it is said once a visit.
-    met: Option<Class>,
-    /// The class asked about once, waiting for the second press.
-    pick: Option<Class>,
-    /// The word to take a class has been sent; the frame it was seen taken.
-    asked: bool,
-    chosen: Option<u32>,
 }
 
 /// Somebody's words: who, and what.
@@ -58,15 +51,6 @@ pub struct Camp {
 pub struct Said {
     pub who: &'static str,
     pub says: &'static str,
-}
-
-/// What a press of the choosing key did at a hunter.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Pressed {
-    /// Asked once: press again to confirm.
-    Asked(Class),
-    /// Confirmed: the word is on its way.
-    Taking(Class),
 }
 
 /// Why a salve will not be taken (the world would refuse it).
@@ -136,32 +120,12 @@ impl Camp {
             hailed: None,
             breath: None,
             told: 0,
-            met: None,
-            pick: None,
-            asked: false,
-            chosen: None,
         }
     }
 
     /// **What happened to be heard on this frame**, if anything: the dying
-    /// hunter's next order, the captain's next line, a hunter's line on
-    /// walking up to them, the captain's word after the choice. Once each.
-    /// Also where walking away drops a question half asked.
+    /// hunter's next order, the captain's next line. Once each.
     pub fn hear(&mut self, w: &World) -> Option<Said> {
-        let at = w.at_hunter(0);
-        if at != self.pick {
-            self.pick = None;
-        }
-        let met = std::mem::replace(&mut self.met, at);
-        if self.asked && self.chosen.is_none() && w.players[0].kit.is_graduated() {
-            return Some(self.after_the_choice(w));
-        }
-        if let Some(class) = at.filter(|_| met != at) {
-            return camp::hunter(class).map(|h| Said {
-                who: class.name(),
-                says: h.says,
-            });
-        }
         let p = &w.players[0];
         if p.class == Class::Recruit && underfall::is(w.arena) {
             if self.hailed.is_none() {
@@ -208,25 +172,9 @@ impl Camp {
         camp::LINES.iter().rposition(|l| since >= l.from)
     }
 
-    /// The words on the screen now: a hunter's while stood before them, the
-    /// captain's, or the dying hunter's last order while it is still due.
+    /// The words on the screen now: the captain's, or the dying hunter's last
+    /// order while it is still due.
     pub fn saying(&self, w: &World) -> Option<Said> {
-        if let Some(h) = w.at_hunter(0).and_then(camp::hunter) {
-            return Some(Said {
-                who: h.class.name(),
-                says: h.says,
-            });
-        }
-        if let Some(from) = self.chosen {
-            return w
-                .frame
-                .checked_sub(from)
-                .filter(|&s| s < camp::AFTER_FRAMES)
-                .map(|_| Said {
-                    who: camp::CAPTAIN_NAME,
-                    says: camp::AFTER,
-                });
-        }
         if w.players[0].class == Class::Recruit
             && let Some(i) = self.captain_line(w)
         {
@@ -243,42 +191,33 @@ impl Camp {
             })
     }
 
-    /// The class asked about and not yet confirmed.
-    pub fn pick(&self) -> Option<Class> {
-        self.pick
+    /// **May the recruit leave the summit now**: a Recruit in the Underfall,
+    /// on its feet, within the captain's mark after his exchange is done
+    /// ([`camp::DONE`] frames after the hail). Nobody is chosen there: the
+    /// class is earned at Harrowgate (`docs/context/first-hour.md`).
+    pub fn can_leave(&self, w: &World) -> bool {
+        let p = &w.players[0];
+        p.class == Class::Recruit
+            && underfall::is(w.arena)
+            && p.health > 0
+            && p.grounded
+            && self
+                .hailed
+                .is_some_and(|h| w.frame.saturating_sub(h) >= camp::DONE)
+            && self.captain_within(w, camp::CAPTAIN.radius / 100)
     }
 
-    /// **What the screen says the key does**, before a hunter: ask, then
-    /// confirm.
-    pub fn prompt(&self, w: &World) -> Option<String> {
-        let class = w.at_hunter(0)?;
-        Some(if self.pick == Some(class) {
-            format!("Become the {}? X again, or walk away", class.name())
-        } else {
-            format!("[X] Choose the {}", class.name())
-        })
+    /// **What the screen says the key does** at the captain once he is done.
+    pub fn prompt(&self, w: &World) -> Option<&'static str> {
+        self.can_leave(w).then_some(camp::LEAVE)
     }
 
-    /// **The choosing key**: before a hunter the first press asks and the
-    /// second takes the class. Nothing anywhere else.
-    pub fn choose(&mut self, w: &World) -> Option<Pressed> {
-        let class = w.at_hunter(0)?;
-        if self.pick != Some(class) {
-            self.pick = Some(class);
-            return Some(Pressed::Asked(class));
-        }
-        self.step_up(w, class).then_some(Pressed::Taking(class))
-    }
-
-    /// **The class has been taken.** The captain answers; what comes next (the
-    /// dark screen and the town, `plan.md` step 3) starts here.
-    fn after_the_choice(&mut self, w: &World) -> Said {
-        self.chosen = Some(w.frame);
-        self.pick = None;
-        Said {
-            who: camp::CAPTAIN_NAME,
-            says: camp::AFTER,
-        }
+    /// **The leaving key** (X, the ordinary Take word): queue the Recruit's
+    /// travel to Harrowgate, class, kit and morph kept -- not graduated. The
+    /// world lays the first hunt there on the transition
+    /// (`World::step`, `Destination::Arena`). False if it may not leave.
+    pub fn leave(&mut self, w: &World) -> bool {
+        self.can_leave(w) && self.queue(Travel::arena(crate::arena::ArenaId::YARD))
     }
 
     /// The word this frame carries, if one is queued.
@@ -296,14 +235,6 @@ impl Camp {
         }
         self.words.push(word);
         true
-    }
-
-    /// Ask the world to make this Novice a `class`, on the next frame.
-    /// False if the world would refuse it, or it is already asked.
-    pub fn step_up(&mut self, w: &World, class: Class) -> bool {
-        let sent = w.may_advance(0, class) && self.queue(Travel::step_up(class));
-        self.asked |= sent;
-        sent
     }
 
     /// What taking the nearest piece would do, as the world will do it.

@@ -5021,6 +5021,16 @@ pub fn grey_grace() -> u16 {
     oven::scalar(Scalar::GreyGrace).max(0) as u16
 }
 
+/// Advancement, the flash lasts (frames; the seat is untouchable throughout).
+pub fn becoming_length() -> u8 {
+    oven::scalar(Scalar::BecomingLength).clamp(1, 255) as u8
+}
+
+/// Advancement, no hands for the first (frames of the flash).
+pub fn becoming_lock() -> u8 {
+    oven::scalar(Scalar::BecomingLock).clamp(0, 255) as u8
+}
+
 /// Hemoplague, starts at radius: the cloud the moment the hold opens.
 pub fn plague_from() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::PlagueFrom).max(0))
