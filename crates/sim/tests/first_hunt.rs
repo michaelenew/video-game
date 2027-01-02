@@ -408,8 +408,8 @@ fn every_mover_can_walk_from_harrow_arrival_to_quarry() {
         w.begin_harrow_hunt();
         stand(
             &mut w,
-            sim::harrow::ARRIVAL.x as f32 / 100.,
-            sim::harrow::ARRIVAL.z as f32 / 100.,
+            sim::harrow::ROAD.x as f32 / 100.,
+            sim::harrow::ROAD.z as f32 / 100.,
         );
         let mut there = false;
         for _ in 0..2400 {
@@ -436,8 +436,8 @@ fn harrowgate_warns_on_approach_from_the_road() {
     w.begin_harrow_hunt();
     stand(
         &mut w,
-        sim::harrow::ARRIVAL.x as f32 / 100.,
-        sim::harrow::ARRIVAL.z as f32 / 100.,
+        sim::harrow::ROAD.x as f32 / 100.,
+        sim::harrow::ROAD.z as f32 / 100.,
     );
     let (mx, mz) = homes::HARROW_HUNT_MARK;
     let mark = V3::new(Fx::from_int(mx), Fx::ZERO, Fx::from_int(mz));
@@ -1323,7 +1323,7 @@ fn the_road_crests_before_the_herd_and_you_can_watch_it_feed() {
     w.begin_harrow_hunt();
     let (mx, mz) = homes::HARROW_HUNT_MARK;
     // Camp and the outbound watch are places to stop, not combat zones.
-    for spot in [sim::harrow::ARRIVAL, sim::harrow::proof::WATCH] {
+    for spot in [sim::harrow::ROAD, sim::harrow::proof::WATCH] {
         stand(&mut w, spot.x as f32 / 100., spot.z as f32 / 100.);
         idle(&mut w, 180);
         assert!(animal(&w).is_none());

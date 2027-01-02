@@ -121,6 +121,11 @@ pub fn run() -> Result<String, String> {
         ));
     }
 
+    // The first crossing stands on the east rise, a 28 s walk through the
+    // camp from the hunt road (`harrow::ROAD`); this staged route is the hunt
+    // road's own, so it starts where a restart stands the Recruit up.
+    ask(&mut w, Travel::RESTART);
+    idle(&mut w);
     let mark = V3::new(
         sim::Fx::from_int(homes::HARROW_HUNT_MARK.0),
         sim::Fx::ZERO,

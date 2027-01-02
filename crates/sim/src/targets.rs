@@ -991,25 +991,29 @@ impl World {
     /// **A free arrival at the hunters' camp**: Harrowgate is the first
     /// encounter's field, not a target course. Keep the yard's course word
     /// from `hunt_in`, but leave no targets or active clock on this trip.
-    pub(crate) fn stand_harrowgate(&mut self, classes: [Class; MAX_PLAYERS]) {
+    pub(crate) fn stand_harrowgate(
+        &mut self,
+        classes: [Class; MAX_PLAYERS],
+        at: crate::harrow::Spot,
+    ) {
         self.clear_the_yard();
         self.pack = None;
         self.critters = crate::critter::Critters::NONE;
         self.course = [crate::course::Run::default(); MAX_PLAYERS];
         self.phase = Phase::Fighting;
         for (i, class) in classes.into_iter().enumerate() {
-            self.stand_on_camp_road(i, class);
+            self.stand_on_camp_road(i, class, at);
         }
         self.park_absent();
     }
 
-    /// One seat on the road, both on arrival and after defeat.
-    pub(crate) fn stand_on_camp_road(&mut self, i: usize, class: Class) {
-        let spot = crate::harrow::ARRIVAL;
+    /// One seat on a marked spot of the road, facing west: the east rise on a
+    /// first arrival, the bend after a defeat, a restart or a reload.
+    pub(crate) fn stand_on_camp_road(&mut self, i: usize, class: Class, spot: crate::harrow::Spot) {
         let aside = cm(spot.radius).mul(Fx::from_int(i as i32));
         let at = V3::new(cm(spot.x), Fx::ZERO, cm(spot.z).add(aside)).sub(self.map_origin());
         let kit = self.players[i].kit.kept_through_death();
-        self.stand_fresh(i, class, at, V3::new(Fx::ONE, Fx::ZERO, Fx::ZERO));
+        self.stand_fresh(i, class, at, V3::new(Fx::ONE.neg(), Fx::ZERO, Fx::ZERO));
         self.players[i].kit = kit;
     }
 
@@ -1312,7 +1316,7 @@ impl World {
                     classes[i] = player.class;
                 }
                 self.bred.on = true;
-                self.stand_harrowgate(classes);
+                self.stand_harrowgate(classes, crate::harrow::ROAD);
             } else {
                 self.stand_course(number, runner);
             }

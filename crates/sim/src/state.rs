@@ -2438,7 +2438,7 @@ impl World {
             // presses Backspace in the field returns to the camp road instead.
             // Course restarts are consumed earlier by hear_the_yard.
             if self.harrow_hunt_laid() && self.standing_course().is_none() {
-                again.stand_harrowgate(classes);
+                again.stand_harrowgate(classes, crate::harrow::ROAD);
                 again.begin_harrow_hunt();
                 again.bred.first_hunt = self.bred.first_hunt;
             }
@@ -2866,7 +2866,7 @@ impl World {
                         || (self.players[0].kit.is_graduated()
                             && crate::class::MOVERS.contains(&classes[0])))
                 {
-                    world.stand_harrowgate(classes);
+                    world.stand_harrowgate(classes, crate::harrow::ARRIVAL);
                     world = world.with_kit_of(self);
                     world.begin_harrow_hunt();
                 }
@@ -3241,7 +3241,7 @@ impl World {
         // A failed hunt returns this hunter to the road they came in on.
         // Leave other seats and the living quarry to the ordinary world rules.
         if self.harrow_hunt_laid() && self.standing_course().is_none() {
-            self.stand_on_camp_road(i, self.players[i].class);
+            self.stand_on_camp_road(i, self.players[i].class, crate::harrow::ROAD);
             self.the_hunt_after_a_defeat(i);
             return;
         }

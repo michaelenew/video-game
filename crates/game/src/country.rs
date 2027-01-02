@@ -174,7 +174,9 @@ impl Country {
 
 /// Metres from the middle of the camp's road.
 fn road_off(x: f32, z: f32) -> f32 {
-    outside(Vec2::new(x, z), land::road().map(|(x, z)| (x, z, 0)))
+    let at = Vec2::new(x, z);
+    outside(at, land::road().map(|(x, z)| (x, z, 0)))
+        .min(outside(at, land::SPUR.into_iter().map(|(x, z)| (x, z, 0))))
 }
 
 /// How far a point is outside a rectangle on the map, negative inside it.
