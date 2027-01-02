@@ -11026,7 +11026,7 @@ fn drive_camera(
     // A swimmer is not dimmed for being at the reticle: with all but the head
     // and arms under water there is nothing to see past, and at four tenths of
     // its colour it could not be seen at all (the owner: the swimming).
-    inside.hidden = framing.hidden_of(frame.players[me].afloat);
+    inside.hidden = framing.crowding;
     if frame.players[me].afloat || sim::state::levering(&sim.cur.players[me]) {
         inside.threat = Default::default();
     } else {
