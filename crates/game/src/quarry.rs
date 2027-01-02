@@ -482,7 +482,7 @@ fn give_way(given: &mut Given, l: &Live, frame: u32, boom: &crate::beast::Boom) 
     let frames = frame.wrapping_sub(given.frame);
     given.frame = frame;
     let pieces = quarry::pieces(l);
-    let under = Tail::of(l).doing() == Doing::Under;
+    let under = Tail::of(l).doing() == Doing::Under && Tail::of(l).cresting().is_none();
     for (faint, p) in given.faint.iter_mut().zip(&pieces) {
         // As long as its box, and as far round as its plates stand.
         let half = v(p.along) * p.long.to_f32_for_render();
@@ -540,8 +540,9 @@ fn place(
     let mut boxes = [blank; MAX_PARTS];
     world::boxes(l, w.frame as i32, w.map_origin(), &mut boxes);
     let tail = Tail::of(l);
-    // Buried, it is the ground that is seen and not the boxes under it.
-    let under = tail.doing() == Doing::Under;
+    // Buried, it is the ground that is seen and not the boxes under it; a pass
+    // breaker cresting is the plates standing out of it.
+    let under = tail.doing() == Doing::Under && tail.cresting().is_none();
     let pieces = quarry::pieces(l);
     let flank = |n: usize, side: usize| {
         let s = if side == 0 { -1 } else { 1 };

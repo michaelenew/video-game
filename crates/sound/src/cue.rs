@@ -1346,30 +1346,36 @@ fn quarry_tail(
             out.push(tumble(10, 0.7), piece(11));
         }
     }
-    // The ground it ploughs, a piece at a time for as long as it does.
+    // The ground it ploughs, a piece at a time for as long as it does. A pass
+    // breaker cresting is held at frame nought by the pit's clock, so it
+    // keeps its time by the world's frame, and is heard where its body is
+    // (its middle, trailing behind the root) rather than at its head.
+    let crest = new.cresting().is_some();
+    let beat = if crest { frame as i32 } else { new.frame() };
     if !bowl
         && let Some(speed) = new.ploughing()
-        && (entered || new.frame() % PLOUGH_EVERY as i32 == 0)
+        && (entered || beat % PLOUGH_EVERY as i32 == 0)
     {
+        let at = if crest { piece(PLATES / 2) } else { now.pos() };
         out.push(
             Patch::Plough(Plough {
                 speed: speed.to_f32_for_render(),
                 frames: PLOUGH_EVERY + PLOUGH_OVER,
-                seed: (new.frame() / PLOUGH_EVERY as i32) as u8,
+                seed: (beat / PLOUGH_EVERY as i32) as u8,
             }),
-            now.pos(),
+            at,
         );
         // A clod of the floor itself now and then, so ploughing snow is not
         // ploughing rock.
-        if new.frame() % (3 * PLOUGH_EVERY as i32) == 0 {
+        if beat % (3 * PLOUGH_EVERY as i32) == 0 {
             out.push(
                 Patch::Step(Step {
                     weight: 0.6,
                     material: ground,
                     size: 6.0,
-                    seed: (new.frame() / PLOUGH_EVERY as i32) as u8,
+                    seed: (beat / PLOUGH_EVERY as i32) as u8,
                 }),
-                now.pos(),
+                at,
             );
         }
     }
@@ -2698,6 +2704,50 @@ mod tests {
             pieces <= ran / PLOUGH_EVERY as u32 * 2 + 4,
             "{pieces} in {ran}"
         );
+    }
+
+    #[test]
+    fn a_pass_breaker_cresting_is_heard_ploughing_along_its_body() {
+        use sim::underfall::clock::{self, PASSES};
+        let mut w = underfall();
+        w.recruited(0);
+        w.bred.on = true;
+        w.bred.slain = u64::MAX;
+        let o = w.map_origin();
+        let t = w.terrain();
+        let (x, z) = (Fx::from_int(53).sub(o.x), Fx::from_int(250).sub(o.z));
+        w.players[0].pos = V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
+        let (mut heard, mut out_frames, mut buried_heard) = (0, 0, 0);
+        for _ in 0..PASSES[1].at + clock::frames(&PASSES[1]) + 60 {
+            let before = w.clone();
+            w.advance([Input::default(); 2]);
+            let mut c = Cues::default();
+            cues(&before, &w, &mut c);
+            let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
+                continue;
+            };
+            let crest = Tail::of(l).cresting().is_some_and(|c| c > Fx::ZERO);
+            out_frames += crest as u32;
+            for cue in c.iter() {
+                if let Patch::Plough(_) = cue.patch {
+                    if crest {
+                        heard += 1;
+                    } else {
+                        buried_heard += 1;
+                    }
+                }
+            }
+        }
+        assert!(out_frames > 300, "no pass rode out: {out_frames}");
+        assert!(
+            heard as u32 >= out_frames / PLOUGH_EVERY as u32 - 2,
+            "{heard} pieces in {out_frames}"
+        );
+        assert!(
+            heard as u32 <= out_frames / PLOUGH_EVERY as u32 * 2 + 4,
+            "{heard} pieces in {out_frames}"
+        );
+        assert_eq!(buried_heard, 0);
     }
 
     #[test]

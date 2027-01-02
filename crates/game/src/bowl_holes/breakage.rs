@@ -117,16 +117,18 @@ pub(crate) fn spawn_wake(
 }
 
 // A torn wedge of turf. Its angular velocity is independent of its flight.
-fn clod(tris: &mut Tris, p: Vec3, size: f32, spin: f32, seed: u32) {
+fn clod(tris: &mut Tris, p: Vec3, size: f32, spin: f32, seed: u32, pit: bool) {
     let rot = Quat::from_rotation_y(seed as f32) * Quat::from_rotation_x(spin);
     let a = rot * Vec3::X * size;
     let b = rot * UP * size * 0.72;
     let c = rot * Vec3::Z * size * 0.8;
-    let top = if seed % 3 == 0 {
-        look::bowl::MEADOW
+    // Torn out of the pit's floor they are its earth and pale rock.
+    let (meadow, root) = if pit {
+        (look::bowl::BED, look::bowl::ROCK_TOP)
     } else {
-        ROOT
+        (look::bowl::MEADOW, ROOT)
     };
+    let top = if seed % 3 == 0 { meadow } else { root };
     tris.tri([p + a, p + c, p - a], [top; 3]);
     for (x, y, tone) in [(a, c, CUT[1]), (c, -a, CUT[3]), (-a, a, CUT[2])] {
         tris.tri([p + x, p + y, p - b - c], [tone; 3]);
@@ -186,7 +188,7 @@ impl Shard {
             let p = mid + v * t - UP * (0.5 * g * t * t);
             if p.y > TOP - 65. && (p.y > TOP || edge_off(p.x, p.z) < 0.) {
                 let size = 0.11 + (0.66 + 0.64 * near) * h(301 + i).powi(2);
-                clod(debris, p, size, t * 8., self.seed * 256 + i);
+                clod(debris, p, size, t * 8., self.seed * 256 + i, false);
             }
         }
         if age <= first {
@@ -279,7 +281,7 @@ pub(crate) fn show_roof(
         let t = seconds(at);
         let p = start + v * t - UP * (0.5 * gravity() * t * t);
         if at <= w.frame && (p.y > start.y || (mouth && edge_off(p.x, p.z) < 0.)) {
-            clod(&mut debris, p, size, t * 9., at);
+            clod(&mut debris, p, size, t * 9., at, wake.lower);
         }
     }
     for (mut part, mut mesh, mut tf, mut vis) in &mut moving {

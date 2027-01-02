@@ -40,6 +40,10 @@ in the 800 × 450 capture. Both counts were zero before changing handles.
   landing tip with the new cracks on the next slam. No directed camera,
   dialogue or cart is needed.
 
+**In the pit** (2027-01-02) the wake reads the lower land's floor (`Furrow::lower`: pit earth, no roof mouth),
+and the pass breaker's plates plough it while a pass crests (`Tail::cresting`, see
+[the pit's clock](../places/underfall.md)); before this the wake only knew the bowl's height.
+
 [Wake sampling](../../../crates/game/src/bowl_holes/breakage/wake.rs) runs
 once per local simulation step. Both the live and replay paths submit these
 meshes through [the quarry](../../../crates/game/src/quarry.rs). Map coordinates

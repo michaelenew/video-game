@@ -45,6 +45,9 @@ pub(crate) struct Furrow {
     changed: u32,
     settling: u32,
     arena: Option<ArenaId>,
+    /// Is what is marked the pit's floor, under the bowl, and not the bowl's
+    /// turf or the test field's? The same marks, in the pit's own earth.
+    pub(super) lower: bool,
 }
 
 impl Furrow {
@@ -176,19 +179,30 @@ impl Furrow {
         let origin = w.map_origin();
         let root = crate::fx3(l.pos().add(origin));
         let terrain = w.terrain();
+        // **Down in the pit the floor is the lower land's**: the same plough,
+        // over the pit's earth, with no roof's holes to cut it. Where the root
+        // is asks the land that answers at its own height.
+        let lower = bowl && !terrain.on_upper(l.pos());
+        self.lower = lower;
+        let turf = bowl && !lower;
+        let ask = if lower {
+            l.pos().y.add(origin.y)
+        } else {
+            Fx::ZERO
+        };
         // A bank can still take the weight of a moving plate for a
         // while after the first break elsewhere on the span.
         let open = |at: Vec3| {
             let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
-            bowl && terrain.in_hole(fx(at.x).sub(origin.x), fx(at.z).sub(origin.z))
+            turf && terrain.in_hole(fx(at.x).sub(origin.x), fx(at.z).sub(origin.z))
         };
         let ground = |at: Vec2| {
-            if bowl {
+            if turf {
                 crate::storey::upper_height(sim::atlas::underfall(), at.x, at.y)
             } else {
                 let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
                 terrain
-                    .still_at(V3::new(fx(at.x), Fx::ZERO, fx(at.y)).sub(origin))
+                    .still_at(V3::new(fx(at.x), ask, fx(at.y)).sub(origin))
                     .add(origin.y)
                     .to_f32_for_render()
             }
@@ -212,7 +226,10 @@ impl Furrow {
                 _ => {}
             }
         }
-        if tail.doing() == Doing::Under {
+        // A pass breaker cresting is the one thing under the ground that has
+        // plates out of it: they plough the floor they break, as any do.
+        let passing = tail.cresting().is_some();
+        if tail.doing() == Doing::Under && !passing {
             self.last = [None; quarry::PLATES];
             return;
         }
@@ -228,7 +245,7 @@ impl Furrow {
         }
         for (i, p) in pieces.iter().enumerate() {
             let at = p.at.add(origin);
-            let y = if bowl {
+            let y = if turf {
                 sim::atlas::underfall()
                     .relief_at(V3::new(at.x, Fx::from_int(500), at.z))
                     .max(Fx::ratio(bowl::DATUM, 100))
@@ -279,6 +296,11 @@ impl Furrow {
             });
             self.changed = w.frame;
             let side = Vec3::new(side.x, 0., side.y);
+            // A whole back is fourteen plates a frame: a pass throws from each
+            // in turn, a third of the frames, so the air is not all clods.
+            if passing && (w.frame + i as u32) % 3 != 0 {
+                continue;
+            }
             for sign in [-1., 1.] {
                 let h = |k| hash01(i as u32, w.frame, k);
                 let dir = side * sign;
@@ -298,6 +320,14 @@ impl Furrow {
 
     pub(super) fn ground(&self, now: u32, mouth: bool, poses: &Poses) -> Tris {
         let mut tris = Tris::default();
+        // In the pit the turf is its earth, and what is under it the pale rock.
+        let (meadow, root) = if self.lower {
+            (look::bowl::BED, look::bowl::ROCK_TOP)
+        } else {
+            (look::bowl::MEADOW, ROOT)
+        };
+        // The roof's mouth is the bowl's.
+        let mouth = mouth && !self.lower;
         let at = |key: Key| {
             let soil = &self.cut[&key];
             let p = point(key);
@@ -309,9 +339,9 @@ impl Furrow {
                 let tear = soil.grain + 0.35 * (h - 0.5);
                 let edge = (1. - (d - 0.64).abs() / 0.74).max(0.);
                 let tone = if d < 0.35 && tear < 0.56 {
-                    look::bowl::MEADOW
+                    meadow
                 } else if edge > 0.52 && tear > 0.74 {
-                    shaded(ROOT, 0.75)
+                    shaded(root, 0.75)
                 } else if d < 0.80 || tear < 0.42 {
                     CUT[1]
                 } else if tear > 0.63 {
@@ -324,20 +354,16 @@ impl Furrow {
                     tone,
                 )
             } else if soil.crease > 0. {
-                let grass = if h > 0.28 * soil.crease {
-                    look::bowl::MEADOW
-                } else {
-                    ROOT
-                };
+                let grass = if h > 0.28 * soil.crease { meadow } else { root };
                 (soil.crease * (0.09 + 0.08 * h) - 0.03, grass)
             } else {
-                (-0.15, look::bowl::MEADOW)
+                (-0.15, meadow)
             };
             let (height, tone) = if soil.split > 0. {
                 let ridge = 0.04 + (1. - soil.split) * h * 0.14;
                 (
                     height.max(ridge),
-                    if soil.split > 0.36 { CUT[2] } else { ROOT },
+                    if soil.split > 0.36 { CUT[2] } else { root },
                 )
             } else {
                 (height, tone)
@@ -393,9 +419,9 @@ impl Furrow {
                     let cap = if scraped {
                         CUT[2]
                     } else if h(21) > 0.28 {
-                        look::bowl::MEADOW
+                        meadow
                     } else {
-                        ROOT
+                        root
                     };
                     tris.tri(
                         [base - width, crest - width, crest + width],
@@ -408,7 +434,7 @@ impl Furrow {
                     if !scraped {
                         tris.tri(
                             [crest + width, crest - width, crest - up * 0.21],
-                            [CUT[1], ROOT, CUT[2]],
+                            [CUT[1], root, CUT[2]],
                         );
                     }
                 }
@@ -516,5 +542,54 @@ mod tests {
             }
         }
         panic!("no slam");
+    }
+
+    /// A pass breaker's back, out of the pit's floor, ploughs it: banks and
+    /// thrown earth along its length, in the pit's own earth, and nothing at
+    /// all of it while it is buried.
+    #[test]
+    fn a_pass_cresting_in_the_pit_ploughs_the_floor() {
+        let mut w = World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        w.recruited(0);
+        w.bred.on = true;
+        w.bred.slain = u64::MAX;
+        let (o, t) = (w.map_origin(), w.terrain());
+        let (x, z) = (Fx::from_int(53).sub(o.x), Fx::from_int(250).sub(o.z));
+        w.players[0].pos = V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
+        let mut wake = Furrow::default();
+        let (mut banks, mut thrown, mut early, mut up) = (0, 0, 0, false);
+        let second = sim::underfall::clock::PASSES[1];
+        for _ in 0..second.at + sim::underfall::clock::frames(&second) + 60 {
+            w.advance([Input::default(); 2]);
+            wake.record(&w);
+            let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
+                continue;
+            };
+            let crest = Tail::of(l)
+                .cresting()
+                .is_some_and(|c| c > sim::Fx::ratio(1, 2));
+            if crest {
+                banks = banks.max(wake.cut.values().filter(|s| s.cut > 0.5).count());
+                thrown = thrown.max(wake.cast.len());
+            }
+            up |= Tail::of(l)
+                .cresting()
+                .is_some_and(|c| c > sim::Fx::ratio(1, 5));
+            if !up && wake.cut.values().any(|s| s.cut > 0.) {
+                early += 1;
+            }
+        }
+        println!("{banks} ploughed cells, {thrown} clods in the air at most");
+        assert!(wake.lower, "the pit's floor, not the bowl's");
+        assert!(banks > 200, "{banks}");
+        assert!(thrown > 100, "{thrown}");
+        // Nothing is ploughed before the first back comes up.
+        assert_eq!(early, 0);
     }
 }
