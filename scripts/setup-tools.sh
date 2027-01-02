@@ -130,6 +130,12 @@ apt_packages() {
   fi
 }
 
+# --- the library cache ---------------------------------------------------------
+# `zstd` unpacks the compiled third-party libraries scripts/warm.sh fetches (scripts/libs-pack.sh); the image does not have it.
+libs() {
+  apt_packages libs "zstd, for the library cache" zstd
+}
+
 # --- headless screenshots ------------------------------------------------------
 shot() {
   apt_packages shot "Xvfb, lavapipe and ImageMagick" xvfb imagemagick mesa-vulkan-drivers libxkbcommon-x11-0
@@ -262,8 +268,9 @@ for target in "$@"; do
     browser) browser ;;
     broker) broker ;;
     desktop) desktop ;;
+    libs) libs ;;
     art) art ;;
-    all) desktop; web; shot; browser; broker; art ;;
+    all) desktop; libs; web; shot; browser; broker; art ;;
     *) echo "unknown target '$target': desktop, web, shot, browser, broker, art or all" >&2; exit 2 ;;
   esac
 done

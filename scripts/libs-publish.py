@@ -81,5 +81,11 @@ elif mode == "fetch":
             dest = os.path.join(folder, a["name"])
             r = subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{a['id']}"], stdout=open(dest, "wb"))
             print("fetched" if r.returncode == 0 else "FAILED", a["name"])
+    # A set with no archive of this key: its newest manifest only, so the miss can say which field moved.
+    for a in sorted(rel["assets"], key=lambda a: a["created_at"], reverse=True):
+        m = re.match(r"libs-(.+)-([0-9a-f]{16})\.manifest$", a["name"])
+        if m and not any(f"libs-{m.group(1)}-" in w and w.endswith(m.group(2)) for w in want) and not any(
+                f.startswith(f"libs-{m.group(1)}-") and f.endswith(".manifest") for f in os.listdir(folder)):
+            subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{a['id']}"], stdout=open(os.path.join(folder, a["name"]), "wb"))
 else:
     sys.exit(__doc__)
