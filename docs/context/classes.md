@@ -196,3 +196,4 @@ medals. Direction: [direction.md](../world/first-hour/direction.md); plan:
 - Nobody has played most kits since their last rewrite; treat every number as a first guess.
 - ON BRANCH `claude/dual-mage-celestial-visuals-97cmjk` (2026-11-02): a second look for the Dual
   mage's two beings as giant arms. State not verified; the kit has been rewritten since.
+- The camp fire's rest (2027-01-02): a Recruit or any class in the camp rests at the fire for full health and the first hunt's animal whole again; rule and knobs in [first hour](first-hour.md) (`sim/src/fire.rs`).

@@ -69,3 +69,16 @@ pub fn recruit_with_plate_start(class: Class) -> Start {
     ));
     start
 }
+
+/// **The Recruit hurt to a quarter, standing by the camp fire**, armed like
+/// [`recruit_camp_start`]: what a picture of the fire's rest starts from
+/// (`sim::fire`), and a tool's test of it. Stand still for
+/// `tuning::rest_dwell` frames and the rest is taken.
+pub fn recruit_hurt_by_fire_start() -> Start {
+    let mut start = recruit_camp_start();
+    let Some(Scene::Harrow(camp)) = start.scene else {
+        unreachable!("arrival is a camp scene")
+    };
+    start.scene = Some(Scene::Harrow(camp.hurt_by_fire()));
+    start
+}

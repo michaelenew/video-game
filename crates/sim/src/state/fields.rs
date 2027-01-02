@@ -46,7 +46,7 @@ fields!(Player {
         pos haul_to wall wall_jumped ledge mechanic aim_path rise ball_at fall_over;
     compared:
         vel facing health grey action grounded jump_hold air_stall haul glide lit drawn
-        drawn_of drawn_way becoming haul_speed air_stalls carpets air_dodged wall_since wall_jumps
+        drawn_of drawn_way becoming rest rested bruised haul_speed air_stalls carpets air_dodged wall_since wall_jumps
         wall_kick wall_press sliding slide_flip slide_run banked ledge_regrab hit_used class
         rounds_won crouching slowed slow_mul marks mark_clock mark_broke sentence
         sentence_by sentence_pool sentence_hp sentence_pop echo_share cashed cashed_for

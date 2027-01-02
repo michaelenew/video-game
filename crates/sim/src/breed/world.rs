@@ -646,6 +646,45 @@ impl Pool {
             || self.live.iter().any(Live::here)
     }
 
+    /// **Is the first hunt's quarry in a fight** with anybody: awake and
+    /// alive, and either on a chase or with a fighter (`near`: map
+    /// positions) within `leash` of it, flat. A dormant one, or a dead one,
+    /// is in none. What the camp fire asks before it lets a seat rest
+    /// (`World::tend_the_fire`).
+    pub fn first_quarry_engaged(&self, near: impl Iterator<Item = V3>, leash: Fx) -> bool {
+        let Some(slot) = self.slot_of(homes::FIRST_HUNT) else {
+            return false;
+        };
+        let l = &self.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        l.brain.pursuit.chasing() || {
+            let at = l.pos();
+            let mut near = near;
+            near.any(|f| crate::math::wide_flat_dist(f, at) <= leash)
+        }
+    }
+
+    /// **The first hunt's quarry made whole again, at any distance**: an
+    /// awake and living one drops its chase and is back to full health, as
+    /// `tend` does it once the hunters have truly gone; a dormant one keeps no
+    /// wound (a first-hunt kind has none: [`Pool::wound_of`]), so it is whole
+    /// already; a dead one stays dead. The camp fire's rest calls it, and
+    /// nothing else does. Returns whether there was anything to mend.
+    pub fn first_quarry_whole(&mut self) -> bool {
+        let Some(slot) = self.slot_of(homes::FIRST_HUNT) else {
+            return false;
+        };
+        let l = self.live[slot];
+        if !l.alive() {
+            return false;
+        }
+        self.live[slot].brain.pursuit = crate::pursuit::Pursuit::NONE;
+        self.live[slot].health = health_of(homes::FIRST_HUNT) as i16;
+        true
+    }
+
     /// Is this kind dead?
     pub fn is_slain(&self, kind: usize) -> bool {
         if kind == homes::FIRST_HUNT {
