@@ -22,6 +22,23 @@
 # (`crates/web/menu-smoke.mjs`). Then a room that cannot form must say why, in
 # the console and with F10 in the menu (`crates/web/diag-smoke.mjs`).
 #
+# **It tests the commit it says, and the line may move meanwhile** (2027-01-02).
+# A page built from a checkout that is committed to while it builds is of neither
+# commit, so the run is voided; that froze the shared line for an hour. So the run
+# goes to a worktree of its own, on a fixed commit (`target/smoke/<hash>`, beside
+# the main checkout's target, kept for the next run's warm build), and nothing
+# anyone does in their checkout touches it:
+#
+#   ./scripts/web-smoke.sh --full          # a clean checkout: --at HEAD, as below
+#   ./scripts/web-smoke.sh --at <rev> [--full]   # that commit, whatever is checked out
+#   ./scripts/web-smoke.sh --here          # this checkout as it stands, uncommitted
+#                                          # changes too; it must not change meanwhile
+#
+# The last lines say `TESTED <full hash>` (and how far the checkout has moved
+# since, which is information, not a failure), `FORM`, and the exit status.
+# One page test at a time on a machine (`target/.paging`): a browser holds 3 to
+# 5.6 GB and the steps refuse to start beside another browser.
+#
 # WEB_ROOM=0 skips the room, menu and diagnosis checks, which load the game
 # five times more.
 # The page is built again whenever it was not built from the source as it
@@ -34,12 +51,48 @@
 # idempotent and a session that knows it will end here starts them first, in
 # the background (see CLAUDE.md, "Tools that are not on every machine").
 set -euo pipefail
-cd "$(dirname "$0")/.."
+# The script is this checkout's, whatever commit it tests: it runs in the worktree
+# of that commit (WEB_SMOKE_TREE), whose own crates/web/*.mjs it uses.
+here=$(cd "$(dirname "$0")/.." && pwd)
+cd "${WEB_SMOKE_TREE:-$here}"
 
 FULL="${WEB_FULL:-0}"
-if [ "${1:-}" = --full ]; then
-  FULL=1
-  shift
+AT="${WEB_AT:-}"
+HERE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --full) FULL=1; shift ;;
+    --here) HERE=1; shift ;;
+    --at) AT="${2:?--at needs a commit}"; shift 2 ;;
+    *) break ;;
+  esac
+done
+
+# Out of the checkout: a worktree of the commit, and this script run again there.
+# A clean checkout's full run does that unasked; only --here keeps to the checkout.
+if [ -z "${WEB_SMOKE_IN_WORKTREE:-}" ] && [ "$HERE" = 0 ]; then
+  if [ -z "$AT" ] && [ "$FULL" = 1 ] && [ -z "$(git status --porcelain 2>/dev/null)" ]; then
+    AT=HEAD
+  fi
+  if [ -n "$AT" ]; then
+    rev=$(git rev-parse --verify "$AT^{commit}") || { echo "web-smoke: no commit $AT" >&2; exit 2; }
+    main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
+    tree="$main/target/smoke/$(git rev-parse --short=10 "$rev")"
+    mkdir -p "$main/target/smoke"
+    if [ -d "$tree" ]; then
+      git -C "$tree" checkout -q --detach "$rev"
+    else
+      git worktree add -q --detach "$tree" "$rev"
+    fi
+    echo "web-smoke: testing commit $rev in $tree (this checkout is free to move)"
+    # A picture path given relative is kept beside the checkout that asked.
+    args=()
+    [ "$FULL" = 1 ] && args+=(--full)
+    if [ $# -gt 0 ]; then
+      case "$1" in /*) args+=("$1") ;; *) args+=("$PWD/$1") ;; esac
+    fi
+    WEB_SMOKE_IN_WORKTREE=1 WEB_SMOKE_TREE="$tree" WEB_SMOKE_ASKED_FROM="$PWD" exec "$here/scripts/web-smoke.sh" ${args[@]+"${args[@]}"}
+  fi
 fi
 OUT="${1:-target/web-smoke.png}"
 if [ "$FULL" = 1 ]; then
@@ -52,7 +105,20 @@ else
   rm -f "${OUT%.png}"-front-*.png "${OUT%.png}"-room-*.png "${OUT%.png}"-menu-*.png "${OUT%.png}-diag.png"
   export WEB_DRAW=0
 fi
-PORT="${PORT:-8080}"
+# A port nobody is using, unless one was asked for: two checkouts may have a
+# server each.
+PORT="${PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
+
+# One page test at a time on a machine (memory, and the browser check below).
+main=$(dirname "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)")
+if command -v flock >/dev/null; then
+  mkdir -p "$main/target"
+  exec 7>>"$main/target/.paging"
+  if ! flock -n 7; then
+    echo "web-smoke: another page test is running on this machine; waiting for it"
+    flock 7
+  fi
+fi
 
 built_from() { cat target/web-from.txt 2>/dev/null || echo "an unknown commit"; }
 
@@ -90,9 +156,17 @@ finish() {
   now="$(./crates/web/build-game.sh --from)$quick"
   if [ "$(built_from)" != "$now" ]; then
     echo "web-smoke: FAIL: the page is not of the source as it stands, $now" >&2
+    [ "$(built_from)" = "an unknown commit" ] ||
+      echo "web-smoke: something changed this checkout while the test ran; ./scripts/web-smoke.sh --at HEAD tests a commit in a worktree of its own, which nothing can change" >&2
     [ "$status" != 0 ] || status=1
   fi
   echo "PAGE BUILT FROM $(built_from)"
+  tested=$(git rev-parse HEAD 2>/dev/null || echo unknown)
+  echo "TESTED $tested$(git diff --quiet HEAD 2>/dev/null || echo ' plus uncommitted changes (not a commit)')"
+  if [ -n "${WEB_SMOKE_ASKED_FROM:-}" ]; then
+    ahead=$(git -C "$WEB_SMOKE_ASKED_FROM" rev-list --count "$tested..HEAD" 2>/dev/null || echo '?')
+    echo "THE CHECKOUT THAT ASKED is $ahead commits past it (information: this result is of $tested only)"
+  fi
   echo "FORM $FORM"
   echo "web-smoke: exit $status"
   exit "$status"
