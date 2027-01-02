@@ -18,5 +18,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **Baseline walks (done):** [three audited blind walks](evidence-baseline.md).
 - **Taste probes (done, prompted, not baseline):** [three tastes](evidence-tastes.md).
+- **Rig measures and the text count (done):** [measures](evidence-measures.md); tool `tell screentext`.
 
 Still to land: see below (baseline walks, measures, the text count, the ten worst moments).

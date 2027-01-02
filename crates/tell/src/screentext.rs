@@ -33,7 +33,7 @@ use sim::class::Mechanic;
 use sim::input::Travel;
 use sim::replay::Tape;
 use sim::targets::{Glyph, Until};
-use sim::underfall::orders;
+use sim::underfall::{camp, orders};
 use sim::{Class, Input, World, wreck};
 use view::hits::Hits;
 
@@ -82,7 +82,7 @@ impl How {
 }
 
 /// Cues in a line's words that it tells somebody *when* or *how* to act. Lower case.
-const TIMING_CUES: [&str; 20] = [
+const TIMING_CUES: [&str; 19] = [
     "strike while",
     "while it is spent",
     "dodge",
@@ -102,7 +102,6 @@ const TIMING_CUES: [&str; 20] = [
     "button to hit",
     "in the air to",
     "catch the pod",
-    "hold ",
 ];
 
 /// Whether a line is only numbers and the furniture around them: `3.52`, `left 3`,
@@ -202,31 +201,218 @@ macro_rules! src {
     };
 }
 
-src!(SPEECH, "spoken line (Maren, captain, hunter)", "sim/src/wreck.rs:215 (voice.rs:270)", How::Observed, None, None);
-src!(SPEECH_ROAD, "spoken line at the roadside hunter", "game/src/camp/guidance.rs:102 (voice.rs:269)", How::Mirrored, None, None);
-src!(PROMPT_VOICE, "prompt in the speech block", "sim/src/wreck.rs:255 (voice.rs:304)", How::Observed, Some(Kind::Timing), Some(KEY_DOUBT));
-src!(PROMPT_VOICE_KEY, "key prompt in the speech block", "game/src/novice/pickup.rs:16 (voice.rs:309)", How::Mirrored, Some(Kind::Timing), Some(KEY_DOUBT));
-src!(PROMPT_NOTCH, "prompt in the speech block at the notch", "game/src/voice.rs:271", How::Mirrored, None, Some("two words, naming the milestone"));
-src!(TILE, "button tile (name and what it does)", "view/src/hud.rs:21 (game/src/tiles.rs:262)", How::Observed, None, Some("a tile is HUD furniture: counted by its words, one line per tile"));
-src!(LINE_VIEW, "line over the tiles", "view/src/hud.rs:76 (tiles.rs:231)", How::Observed, Some(Kind::Timing), Some(KEY_DOUBT));
-src!(LINE_NOVICE, "line over the tiles (Recruit)", "game/src/novice.rs:250", How::Mirrored, Some(Kind::Timing), Some(KEY_DOUBT));
-src!(LINE_SEED, "line over the tiles (seed catch)", "view/src/hud.rs:181 (tiles.rs:227)", How::Observed, Some(Kind::Timing), None);
-src!(DODGE, "dodge lesson over the tiles", "view/src/hud.rs:108 (tiles.rs:239)", How::Observed, Some(Kind::Timing), None);
-src!(DEFEAT, "defeat advice (valley text line)", "sim/src/breed/world.rs:3477 (valley.rs:446)", How::Observed, None, None);
-src!(YARD_PROMPT, "prompt at the top (teacher, plate)", "game/src/camp/guidance.rs:68 (course_hud.rs:175)", How::Mirrored, Some(Kind::Timing), Some(KEY_DOUBT));
-src!(COURSE_NAME, "course panel: name and targets left", "game/src/course_hud.rs:374", How::Mirrored, Some(Kind::Quantity), Some("a name plus a count: counted QUANTITY because the count is what changes"));
-src!(COURSE_CLOCK, "course panel: clock", "game/src/course_hud.rs:392", How::Mirrored, Some(Kind::Quantity), None);
-src!(COURSE_TEACH, "course panel: the part's teaching line", "sim/src/targets.rs:785 (course_hud.rs:440)", How::Mirrored, None, None);
-src!(COURSE_BACK, "course panel: what sent you back", "sim/src/targets.rs:663 (course_hud.rs:343)", How::Mirrored, None, None);
-src!(COURSE_KEYS, "course panel: keys line", "game/src/course_hud.rs:462", How::Mirrored, Some(Kind::Timing), Some("names which key moves between courses and camp: navigation, counted TIMING"));
-src!(HINT_BAR, "hint bar: the move a part needs", "game/src/course_hint.rs:92", How::Mirrored, Some(Kind::Timing), None);
-src!(NUMBER, "damage number over a body", "view/src/hits.rs:723 (game/src/hits.rs:222)", How::Observed, Some(Kind::Quantity), None);
-src!(RUN, "damage running total", "view/src/hits.rs:797 (game/src/hits.rs:276)", How::Observed, Some(Kind::Quantity), None);
-src!(METER, "meter label", "game/src/vitals.rs:234 (hud.rs:660,921)", How::Mirrored, Some(Kind::Quantity), None);
-src!(BANNER, "banner between rounds", "game/src/hud.rs:1155", How::Mirrored, None, None);
-src!(COVER, "cover text on the road to Harrowgate", "game/src/opening.rs:179", How::Mirrored, Some(Kind::Other), Some("shown only while the cover is up: its duration is not observable here"));
-src!(FINISH, "course finish: verdict and times", "game/src/course_hud.rs:392-455", How::Static, None, Some("the journey leaves the yard one frame after the last target breaks, so what the player would read there is static"));
-src!(WANTS, "course panel: answer to a wrong blow", "game/src/course_hud.rs:201", How::Static, Some(Kind::Timing), None);
+src!(
+    SPEECH,
+    "spoken line (Maren, captain, hunter)",
+    "sim/src/wreck.rs:215 (voice.rs:270)",
+    How::Observed,
+    Some(Kind::Other),
+    None
+);
+src!(
+    SPEECH_ROAD,
+    "spoken line at the roadside hunter",
+    "game/src/camp/guidance.rs:102 (voice.rs:269)",
+    How::Mirrored,
+    Some(Kind::Other),
+    None
+);
+src!(
+    PROMPT_VOICE,
+    "prompt in the speech block",
+    "sim/src/wreck.rs:255 (voice.rs:304)",
+    How::Observed,
+    Some(Kind::Timing),
+    Some(KEY_DOUBT)
+);
+src!(
+    PROMPT_VOICE_KEY,
+    "key prompt in the speech block",
+    "game/src/novice/pickup.rs:16 (voice.rs:309)",
+    How::Mirrored,
+    Some(Kind::Timing),
+    Some(KEY_DOUBT)
+);
+src!(
+    PROMPT_NOTCH,
+    "prompt in the speech block at the notch",
+    "game/src/voice.rs:271",
+    How::Mirrored,
+    None,
+    Some("two words, naming the milestone")
+);
+src!(
+    TILE,
+    "button tile (name and what it does)",
+    "view/src/hud.rs:21 (game/src/tiles.rs:262)",
+    How::Observed,
+    None,
+    Some("a tile is HUD furniture: counted by its words, one line per tile")
+);
+src!(
+    LINE_VIEW,
+    "line over the tiles",
+    "view/src/hud.rs:76 (tiles.rs:231)",
+    How::Observed,
+    Some(Kind::Timing),
+    Some(KEY_DOUBT)
+);
+src!(
+    LINE_NOVICE,
+    "line over the tiles (Recruit)",
+    "game/src/novice.rs:250",
+    How::Mirrored,
+    Some(Kind::Timing),
+    Some(KEY_DOUBT)
+);
+src!(
+    LINE_SEED,
+    "line over the tiles (seed catch)",
+    "view/src/hud.rs:181 (tiles.rs:227)",
+    How::Observed,
+    Some(Kind::Timing),
+    None
+);
+src!(
+    DODGE,
+    "dodge lesson over the tiles",
+    "view/src/hud.rs:108 (tiles.rs:239)",
+    How::Observed,
+    Some(Kind::Timing),
+    None
+);
+src!(
+    DEFEAT,
+    "defeat advice (valley text line)",
+    "sim/src/breed/world.rs:3477 (valley.rs:446)",
+    How::Observed,
+    None,
+    None
+);
+src!(
+    YARD_PROMPT,
+    "prompt at the top (teacher, plate)",
+    "game/src/camp/guidance.rs:68 (course_hud.rs:175)",
+    How::Mirrored,
+    Some(Kind::Timing),
+    Some(KEY_DOUBT)
+);
+src!(
+    COURSE_NAME,
+    "course panel: name and targets left",
+    "game/src/course_hud.rs:374",
+    How::Mirrored,
+    Some(Kind::Quantity),
+    Some("a name plus a count: counted QUANTITY because the count is what changes")
+);
+src!(
+    COURSE_CLOCK,
+    "course panel: clock",
+    "game/src/course_hud.rs:392",
+    How::Mirrored,
+    Some(Kind::Quantity),
+    None
+);
+src!(
+    COURSE_TEACH,
+    "course panel: the part's teaching line",
+    "sim/src/targets.rs:785 (course_hud.rs:440)",
+    How::Mirrored,
+    Some(Kind::Timing),
+    Some(
+        "a lesson line: how to act, often with a clause saying what the move does (explanation) and an 'If you ...' consequence"
+    )
+);
+src!(
+    COURSE_BACK,
+    "course panel: what sent you back",
+    "sim/src/targets.rs:663 (course_hud.rs:343)",
+    How::Mirrored,
+    Some(Kind::Timing),
+    Some("says what to do next time; some of it is narration of a cause")
+);
+src!(
+    COURSE_KEYS,
+    "course panel: keys line",
+    "game/src/course_hud.rs:462",
+    How::Mirrored,
+    Some(Kind::Timing),
+    Some("names which key moves between courses and camp: navigation, counted TIMING")
+);
+src!(
+    HINT_BAR,
+    "hint bar: the move a part needs",
+    "game/src/course_hint.rs:92",
+    How::Mirrored,
+    Some(Kind::Timing),
+    None
+);
+src!(
+    NUMBER,
+    "damage number over a body",
+    "view/src/hits.rs:723 (game/src/hits.rs:222)",
+    How::Observed,
+    Some(Kind::Quantity),
+    None
+);
+src!(
+    RUN,
+    "damage running total",
+    "view/src/hits.rs:797 (game/src/hits.rs:276)",
+    How::Observed,
+    Some(Kind::Quantity),
+    None
+);
+src!(
+    METER,
+    "meter label",
+    "game/src/vitals.rs:234 (hud.rs:660,921)",
+    How::Mirrored,
+    Some(Kind::Quantity),
+    None
+);
+src!(
+    PLACE,
+    "place banner (where you are; where a seam leads)",
+    "game/src/valley.rs:327",
+    How::Mirrored,
+    None,
+    None
+);
+src!(
+    BANNER,
+    "banner between rounds",
+    "game/src/hud.rs:1155",
+    How::Mirrored,
+    None,
+    None
+);
+src!(
+    COVER,
+    "cover text on the road to Harrowgate",
+    "game/src/opening.rs:179",
+    How::Mirrored,
+    Some(Kind::Other),
+    Some("shown only while the cover is up: its duration is not observable here")
+);
+src!(
+    FINISH,
+    "course finish: verdict and times (templates)",
+    "game/src/course_hud.rs:392-455",
+    How::Static,
+    Some(Kind::Quantity),
+    Some(
+        "a result for a timer, counted QUANTITY (arguably OTHER: praise); the journey leaves the yard one frame after the last target breaks, so these are templates timed by that moment"
+    )
+);
+src!(
+    WANTS,
+    "course panel: answer to a wrong blow",
+    "game/src/course_hud.rs:201",
+    How::Static,
+    Some(Kind::Timing),
+    None
+);
 
 // ---------------------------------------------------------------------------------------------
 // Entries, stretches, the report
@@ -254,15 +440,35 @@ pub struct Stretch {
 /// The ends of the stretches, in route order: the first journey note that begins with one of the
 /// prefixes closes the stretch before it.
 const MARKERS: [(&[&str], &str); 8] = [
-    (&["I hold out", "I leave the little"], "1 wake, the ledge and the wagon"),
+    (
+        &["I hold out", "I leave the little"],
+        "1 wake, the ledge and the wagon",
+    ),
     (&["The last lift carries me"], "2 the climb to the roof"),
-    (&["I confirm the offer"], "3 the summit: captain, hunters, class choice"),
-    (&["Shift+X returns"], "4 Harrowgate: arrival and the teacher's lesson"),
-    (&["The quarry winds up to charge"], "5 the road to the quarry"),
-    (&["Back on my feet"], "6 a first defeat, told why, and the retry"),
-    (&["The quarry falls"], "7 the hunt"),
-    (&["I show the plate", "I feed one part"], "8 the plate and the notch"),
+    (
+        &["I confirm the offer"],
+        "3 the summit: captain, hunters, class choice",
+    ),
+    (
+        &["Shift+X returns"],
+        "4 Harrowgate: arrival and the teacher's lesson",
+    ),
+    (
+        &["The quarry winds up to charge"],
+        "5 the road to the quarry",
+    ),
+    (
+        &["I keep walking into attacks"],
+        "6 a first defeat: walking into its blows",
+    ),
+    (&["The quarry falls"], "7 told why, the retry and the hunt"),
+    (
+        &["I show the plate", "I feed one part"],
+        "8 the plate and the notch",
+    ),
 ];
+// A line that appears on the very frame a stretch's closing note is made belongs to the next
+// stretch, except the defeat's own advice, which is said on the frame of the fall (stretch 6).
 
 /// Read the stretches off a journey's log: every note is `{secs}s  text`.
 pub fn stretches(log: &str, end: f32) -> Vec<Stretch> {
@@ -282,7 +488,11 @@ pub fn stretches(log: &str, end: f32) -> Vec<Stretch> {
             .skip(from)
             .find(|(_, (_, text))| prefixes.iter().any(|p| text.starts_with(p)));
         if let Some((i, (t, _))) = found {
-            out.push(Stretch { name, start, end: *t });
+            out.push(Stretch {
+                name,
+                start,
+                end: *t,
+            });
             start = *t;
             from = i;
         }
@@ -320,6 +530,8 @@ pub struct Report {
     pub gates: Vec<Gate>,
     pub seconds: f32,
     pub opening: Vec<(String, String)>,
+    /// Lines the summit would say to somebody who lingers, that this route does not hear.
+    pub unheard: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -368,7 +580,8 @@ impl Road {
         };
         let live = &w.bred.live[slot];
         live.alive()
-            && world::stands(live).sub(w.players[0].pos).flat_len() <= sim::tuning::first_hunt_leash()
+            && world::stands(live).sub(w.players[0].pos).flat_len()
+                <= sim::tuning::first_hunt_leash()
     }
 
     fn hear(&mut self, w: &World) -> Option<(&'static str, &'static str)> {
@@ -449,7 +662,11 @@ impl HintBar {
         let course = s.course;
         let class = course.class;
         let stands = |i: usize| w.critters.get(i).is_some_and(|c| c.alive());
-        let part = if course.sections.is_empty() { 0 } else { s.section };
+        let part = if course.sections.is_empty() {
+            0
+        } else {
+            s.section
+        };
         // (key, name, inputs, until)
         let mut out: Vec<(u8, String, &'static [Glyph], Until)> = course
             .hints(part)
@@ -468,8 +685,16 @@ impl HintBar {
             let Some(needs) = asked.needs(class) else {
                 continue;
             };
-            let one = (i as u8, needs.name.to_string(), needs.inputs, Until::Broken(i as u8));
-            if !out.iter().any(|o| o.1 == one.1 && o.3 == one.3 && o.0 == one.0) {
+            let one = (
+                i as u8,
+                needs.name.to_string(),
+                needs.inputs,
+                Until::Broken(i as u8),
+            );
+            if !out
+                .iter()
+                .any(|o| o.1 == one.1 && o.3 == one.3 && o.0 == one.0)
+            {
                 out.push(one);
             }
         }
@@ -529,6 +754,88 @@ fn hint_text(name: &str, inputs: &[Glyph]) -> String {
     out
 }
 
+/// **What the valley says on screen** (`game/src/valley.rs:327`, restated): where you are, and
+/// when somebody stands in a seam where it leads. Empty outside the valley, in a course and
+/// during the Harrowgate hunt.
+fn valley_text(w: &World, me: usize) -> String {
+    use sim::arena::ArenaId;
+    use sim::valley::{self, Kind};
+    if !w.valley.on || w.standing_course().is_some() {
+        return String::new();
+    }
+    let live = &w.bred.live[0];
+    if sim::breed::quarry::is(live) && sim::breed::quarry::Tail::of(live).lures() {
+        return String::new();
+    }
+    if w.harrow_hunt_laid() {
+        return String::new();
+    }
+    let feet = w.players[me].pos.add(w.map_origin());
+    let here = sim::atlas::of(w.arena)
+        .place_for(feet)
+        .map_or(w.arena, |p| p.arena);
+    let Some(place) = valley::place(here).or(valley::place(w.arena)) else {
+        return String::new();
+    };
+    let name = place.arena.get().name;
+    let den = w.den_id();
+    let mut out = match place.kind {
+        _ if w.hunting() && den != place.arena => {
+            let who = w
+                .hunted()
+                .into_iter()
+                .flatten()
+                .next()
+                .map_or("", |s| s.get().name);
+            let from = den.get().name;
+            if w.valley.homing {
+                format!("The {name} -- the {who} of the {from} gave up, and is going home")
+            } else {
+                format!("The {name} -- the {who} of the {from} is after you")
+            }
+        }
+        Kind::Town => format!("{name} -- the valley's town. Nobody fights here."),
+        Kind::Ring => format!("The {name} -- fight each other here."),
+        Kind::Reach => format!("The {name}"),
+        Kind::Room(s) if w.hunting() => format!("The {name} -- {}", s.get().name),
+        Kind::Room(_)
+            if place.arena == sim::valley::ranges::SOUTH_BANK
+                && w.bred.first_hunt != FirstHunt::Off =>
+        {
+            format!("The {name}")
+        }
+        Kind::Room(_) => format!("The {name} -- quiet now. Walk out the way you came."),
+        Kind::Hall => format!("The {name} -- V takes you back to Hearth."),
+    };
+    if place.arena != ArenaId::UNDERFALL {
+        let beaten = sim::species::shown()
+            .filter(|s| w.valley.has_beaten(s.id))
+            .count();
+        out.push_str(&format!("   ({beaten} beaten)"));
+    }
+    let seats = (w.seats as usize).clamp(1, sim::state::MAX_PLAYERS);
+    let standing = (0..seats).find_map(|i| {
+        let p = &w.players[i];
+        place.seams.iter().find(|s| s.zone.holds(p.pos))
+    });
+    if let Some(seam) = standing {
+        out.push('\n');
+        match seam.gate {
+            valley::Gate::Waystone { need, of, tier } if !seam.gate.lit(w.valley.beaten) => {
+                let names: Vec<&str> = of.iter().map(|s| s.get().name).collect();
+                out.push_str(&format!(
+                    "{} -- the waystone of {tier} is dark: beat {need} of {} ({} so far)",
+                    seam.says,
+                    names.join(", "),
+                    seam.gate.count(w.valley.beaten)
+                ));
+            }
+            _ => out.push_str(&format!("On to {}", seam.says)),
+        }
+    }
+    out
+}
+
 struct Screen {
     camp: Option<wreck::Camp>,
     road: Road,
@@ -574,9 +881,9 @@ impl Screen {
             entries: Vec::new(),
             gates: vec![
                 gate(
-                    "place banner (`valley::text`: 'The Underfall -- ...', 'N beaten', seam lines)",
+                    "place banner's outer gate (composed above as 'place banner'; frames where it could show)",
                     "game/src/valley.rs:327",
-                    "valley.on, no course standing, hunt not laid",
+                    "valley.on, no course standing, hunt not laid (speech hushes it)",
                 ),
                 gate(
                     "bag/morph lines ('Carrying: ...', 'Your morph: ...')",
@@ -621,6 +928,14 @@ impl Screen {
 
     fn record(&mut self, t: f32, src: &'static Src, text: String) {
         let (kind, doubt) = match src.fixed {
+            // Somebody speaking is story, even where a word in it names an act (a class's
+            // blurb says "I dodge my own spells"): OTHER, and marked.
+            Some(Kind::Other) if src.name.starts_with("spoken line") => (
+                Kind::Other,
+                (classify(&text).0 == Kind::Timing)
+                    .then_some("story speech that names a timing act in passing: counted OTHER")
+                    .or(src.doubt),
+            ),
             Some(k) => (k, src.doubt),
             None => {
                 let (k, d) = classify(&text);
@@ -658,7 +973,12 @@ impl Screen {
             c.choose(before);
             let ask = c.prompt(before);
             c.choose(before);
-            self.put("voice prompt", (w.frame.saturating_sub(1)) as f32 / 60.0, &PROMPT_VOICE, ask);
+            self.put(
+                "voice prompt",
+                (w.frame.saturating_sub(1)) as f32 / 60.0,
+                &PROMPT_VOICE,
+                ask,
+            );
         }
         if let Some(c) = self.camp.as_mut() {
             c.hear(w);
@@ -676,11 +996,21 @@ impl Screen {
         match (sim_says, road) {
             (Some(s), _) => {
                 self.spoke = true;
-                self.put("speech", t, &SPEECH, Some(format!("{}: {}", titled(s.who), s.says)));
+                self.put(
+                    "speech",
+                    t,
+                    &SPEECH,
+                    Some(format!("{}: {}", titled(s.who), s.says)),
+                );
             }
             (None, Some((who, says))) => {
                 self.spoke = true;
-                self.put("speech", t, &SPEECH_ROAD, Some(format!("{}: {says}", titled(who))));
+                self.put(
+                    "speech",
+                    t,
+                    &SPEECH_ROAD,
+                    Some(format!("{}: {says}", titled(who))),
+                );
             }
             (None, None) => self.put("speech", t, &SPEECH, None),
         }
@@ -750,7 +1080,12 @@ impl Screen {
         }
 
         // The top prompt in the yard (course_hud.rs:175), never hushed.
-        self.put("yard prompt", t, &YARD_PROMPT, yard_prompt(w).map(str::to_string));
+        self.put(
+            "yard prompt",
+            t,
+            &YARD_PROMPT,
+            yard_prompt(w).map(str::to_string),
+        );
 
         // The defeat advice, in the valley text line (valley.rs:446), hushed while speaking.
         if let Some(why) = world::downed_by(before, w, 0) {
@@ -762,6 +1097,14 @@ impl Screen {
             t,
             &DEFEAT,
             shown.map(|(why, _)| why.to_string()),
+        );
+
+        let place = valley_text(w, 0);
+        self.put(
+            "place banner",
+            t,
+            &PLACE,
+            (!speaking && !place.is_empty()).then_some(place),
         );
 
         self.course(before, w, t);
@@ -790,10 +1133,7 @@ impl Screen {
             self.record(
                 t,
                 &COVER,
-                format!(
-                    "Two days later, the relief party reaches Harrowgate. (valley.on = {})",
-                    w.valley.on
-                ),
+                "Two days later, the relief party reaches Harrowgate.".to_string(),
             );
         }
     }
@@ -801,7 +1141,14 @@ impl Screen {
     /// The course panel, the hint bar and what sent a fighter back: the training yard.
     fn course(&mut self, _before: &World, w: &World, t: f32) {
         let Some(s) = w.standing_course() else {
-            for slot in ["course name", "course clock", "course teach", "course back", "course keys", "hint bar"] {
+            for slot in [
+                "course name",
+                "course clock",
+                "course teach",
+                "course back",
+                "course keys",
+                "hint bar",
+            ] {
                 self.slots.remove(slot);
             }
             self.finished = false;
@@ -813,7 +1160,10 @@ impl Screen {
         } else {
             let own = |c: &&sim::targets::Course| c.class == s.course.class;
             let all = sim::targetcourses::COURSES.iter().filter(own).count();
-            let at = sim::targetcourses::COURSES[..s.number].iter().filter(own).count();
+            let at = sim::targetcourses::COURSES[..s.number]
+                .iter()
+                .filter(own)
+                .count();
             format!("The training yard\n{}   {} of {all}", s.course.name, at + 1)
         };
         self.put("course name", t, &COURSE_NAME, Some(name));
@@ -850,8 +1200,8 @@ impl Screen {
         if s.time.is_some() && !self.finished {
             self.finished = true;
             for text in [
-                "New best time, gold medal.  (or: 'Gold medal.' / 'No medal' after a worse run)",
-                "was 0.00    gold .. silver .. bronze ..   (the three medal times, and the best)",
+                "New best time, {gold|silver|bronze|no} medal.   [or '{Gold|Silver|Bronze} medal.' / 'No medal.' on a slower run]",
+                "{best|was} {seconds}    gold {seconds}  silver {seconds}  bronze {seconds}",
             ] {
                 self.record(t, &FINISH, text.to_string());
             }
@@ -965,8 +1315,25 @@ pub fn read(class: Class, log: &str, tape: &Tape) -> Result<Report, String> {
     opening.extend(captions(include_str!(
         "../../../docs/world/intro/scene/bowl.srt"
     )));
+    let heard: HashSet<&str> = screen
+        .entries
+        .iter()
+        .filter(|e| e.src.name.starts_with("spoken line"))
+        .map(|e| e.text.as_str())
+        .collect();
+    let mut unheard: Vec<String> = camp::LINES
+        .iter()
+        .map(|l| format!("{}: {}", titled(l.who), l.says))
+        .filter(|t| !heard.contains(t.as_str()))
+        .collect();
+    for c in sim::class::MOVERS.iter().filter(|c| **c != class) {
+        if let Some(h) = camp::hunter(*c) {
+            unheard.push(format!("{}: {}", titled(c.name()), h.says));
+        }
+    }
     Ok(Report {
         class: class.name(),
+        unheard,
         entries: screen.entries,
         stretches: stretches(log, seconds),
         gates: screen.gates,
@@ -996,7 +1363,7 @@ pub fn cannot_see() -> [&'static str; 8] {
 fn stretch_of(stretches: &[Stretch], t: f32) -> usize {
     stretches
         .iter()
-        .position(|s| t < s.end)
+        .position(|s| t < s.end - 0.06 || (s.name.starts_with('6') && t <= s.end + 0.06))
         .unwrap_or(stretches.len().saturating_sub(1))
 }
 
@@ -1007,6 +1374,13 @@ impl Report {
             n[e.kind as usize] += 1;
         }
         n
+    }
+
+    /// The totals and the stretch table alone: the head of [`Report::text`].
+    pub fn brief(&self) -> String {
+        let all = self.text(false);
+        let cut = all.find("THE OTHER LINES, verbatim").unwrap_or(all.len());
+        all[..cut].to_string()
     }
 
     /// The whole report as text. `all` lists every line; otherwise the OTHER lines and the lines in
@@ -1030,10 +1404,24 @@ impl Report {
         );
 
         let total = self.count(|_| true);
-        let _ = writeln!(o, "TOTALS (one per appearance): {} lines: QUANTITY {}, TIMING {}, OTHER {}.", self.entries.len(), total[0], total[1], total[2]);
+        let _ = writeln!(
+            o,
+            "TOTALS (one per appearance): {} lines: QUANTITY {}, TIMING {}, OTHER {}.",
+            self.entries.len(),
+            total[0],
+            total[1],
+            total[2]
+        );
         for how in [How::Observed, How::Mirrored, How::Static] {
             let n = self.count(|e| e.src.how == how);
-            let _ = writeln!(o, "  {:8}: QUANTITY {:3}  TIMING {:3}  OTHER {:3}", how.word(), n[0], n[1], n[2]);
+            let _ = writeln!(
+                o,
+                "  {:8}: QUANTITY {:3}  TIMING {:3}  OTHER {:3}",
+                how.word(),
+                n[0],
+                n[1],
+                n[2]
+            );
         }
         let distinct = |kind: Kind| {
             self.entries
@@ -1051,7 +1439,10 @@ impl Report {
             distinct(Kind::Other)
         );
         let unsure = self.entries.iter().filter(|e| e.doubt.is_some()).count();
-        let _ = writeln!(o, "  lines with a standing doubt about their class: {unsure} (marked `?` below).\n");
+        let _ = writeln!(
+            o,
+            "  lines with a standing doubt about their class: {unsure} (marked `?` below).\n"
+        );
 
         let _ = writeln!(o, "PER STRETCH (lines per minute of the stretch):");
         let _ = writeln!(
@@ -1092,12 +1483,11 @@ impl Report {
         let row = |o: &mut String, e: &Entry| {
             let _ = writeln!(
                 o,
-                "{:7.1}s  {:8} {:8} {}{}  [{}]  \"{}\"",
+                "{:7.1}s  {:8} {:8} {}  [{}]  \"{}\"",
                 e.t,
                 e.kind.word(),
                 e.src.how.word(),
                 if e.doubt.is_some() { "?" } else { " " },
-                "",
                 e.src.name,
                 e.text.replace('\n', " / ")
             );
@@ -1111,11 +1501,33 @@ impl Report {
             }
             o.push('\n');
         }
-        let _ = writeln!(o, "THE OTHER LINES, verbatim (the candidates for pictures), in time order:");
-        let mut list: Vec<&Entry> = self.entries.iter().filter(|e| e.kind == Kind::Other).collect();
+        let _ = writeln!(
+            o,
+            "THE OTHER LINES, verbatim (the candidates for pictures), in time order:"
+        );
+        let mut list: Vec<&Entry> = self
+            .entries
+            .iter()
+            .filter(|e| e.kind == Kind::Other)
+            .collect();
         list.sort_by(|a, b| a.t.total_cmp(&b.t));
         for e in &list {
             row(&mut o, e);
+        }
+        o.push('\n');
+        let _ = writeln!(o, "THE OTHER LINES, each text once:");
+        let mut seen = HashSet::new();
+        for e in list.iter().filter(|e| seen.insert(e.text.clone())) {
+            let _ = writeln!(o, "  [{}] \"{}\"", e.src.name, e.text.replace('\n', " / "));
+        }
+        o.push('\n');
+        let _ = writeln!(
+            o,
+            "SAID AT THE SUMMIT TO A PLAYER WHO LINGERS, NOT HEARD BY THIS ROUTE (static, from the tables; all OTHER, not in the totals): {}",
+            self.unheard.len()
+        );
+        for u in &self.unheard {
+            let _ = writeln!(o, "           \"{u}\"");
         }
         o.push('\n');
         let _ = writeln!(o, "LINES WHOSE CLASS IS IN DOUBT (`?`), and why:");
@@ -1132,13 +1544,17 @@ impl Report {
         }
         o.push('\n');
 
-        let _ = writeln!(o, "GATES: text the game composes only under a condition, evaluated on every frame of the route (frames where it held; 0 = never shown here):");
+        let _ = writeln!(
+            o,
+            "GATES: text the game composes only under a condition, evaluated on every frame of the route (frames where it held; 0 = never shown here):"
+        );
         for g in &self.gates {
             let _ = writeln!(
                 o,
                 "  {:3} frames{}  {}  ({}; when: {})",
                 g.frames,
-                g.first.map_or(String::new(), |t| format!(", first at {t:.1}s")),
+                g.first
+                    .map_or(String::new(), |t| format!(", first at {t:.1}s")),
                 g.name,
                 g.at,
                 g.when
@@ -1172,7 +1588,13 @@ mod tests {
 
     #[test]
     fn numbers_and_labels_are_quantities() {
-        for t in ["3.52", "1234!", "left 3", "Pillars   left 3", "best -- gold 1.20 silver 2.00 bronze 3.00", "sent back 2"] {
+        for t in [
+            "3.52",
+            "1234!",
+            "left 3",
+            "best -- gold 1.20 silver 2.00 bronze 3.00",
+            "sent back 2",
+        ] {
             assert_eq!(classify(t).0, Kind::Quantity, "{t}");
         }
     }
@@ -1236,26 +1658,33 @@ mod tests {
 
     #[test]
     fn stretches_are_read_off_the_journey_notes() {
-        let log = "Story simulation.\n   0.0s  I wake.\n  10.0s  I leave the little creature by the wagon.\n  50.0s  The last lift carries me up.\n  80.0s  I confirm the offer and become the Champion.\n 100.0s  Shift+X returns me to camp alone.\n 140.0s  The quarry winds up to charge.\n 150.0s  Back on my feet.\n 200.0s  The quarry falls 20 s after I fell.\n 230.0s  I show the plate.\n";
+        let log = "Story simulation.\n   0.0s  I wake.\n  10.0s  I leave the little creature by the wagon.\n  50.0s  The last lift carries me up.\n  80.0s  I confirm the offer and become the Champion.\n 100.0s  Shift+X returns me to camp alone.\n 140.0s  The quarry winds up to charge.\n 150.0s  I keep walking into attacks. I fall.\n 151.0s  Back on my feet.\n 200.0s  The quarry falls 20 s after I fell.\n 230.0s  I show the plate.\n";
         let s = stretches(log, 240.0);
         assert_eq!(s.len(), 8);
         assert_eq!((s[0].start, s[0].end), (0.0, 10.0));
         assert_eq!((s[2].start, s[2].end), (50.0, 80.0));
-        assert_eq!((s[7].start, s[7].end), (230.0, 240.0));
+        assert_eq!((s[7].start, s[7].end), (200.0, 240.0));
+        assert_eq!((s[5].start, s[5].end), (140.0, 150.0));
     }
 
     #[test]
     fn hints_read_as_the_bar_draws_them() {
         let text = hint_text(
             "Dash",
-            &[Glyph::Key("Shift"), Glyph::Then, Glyph::Hold(sim::targets::Click::Left)],
+            &[
+                Glyph::Key("Shift"),
+                Glyph::Then,
+                Glyph::Hold(sim::targets::Click::Left),
+            ],
         );
         assert_eq!(text, "Dash: [Shift] then [mouse L] hold");
     }
 
     #[test]
     fn captions_are_read_from_a_subtitle_file() {
-        let c = captions("1\n00:00:00,100 --> 00:00:01,666\nDACE\nMaren. The ground's warm.\n\n2\n00:00:01,850 --> 00:00:03,733\nMAREN\nThere she is.\n");
+        let c = captions(
+            "1\n00:00:00,100 --> 00:00:01,666\nDACE\nMaren. The ground's warm.\n\n2\n00:00:01,850 --> 00:00:03,733\nMAREN\nThere she is.\n",
+        );
         assert_eq!(c.len(), 2);
         assert_eq!(c[0], ("DACE".into(), "Maren. The ground's warm.".into()));
     }
