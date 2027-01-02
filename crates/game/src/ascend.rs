@@ -1,10 +1,14 @@
 //! **A class taken, seen** (`sim::advance`, the owner 2027-01-02: "a simple
 //! single animation we use for class advancement should be fine, some kind of
-//! flash thing a bit like MS level up"): one effect for every class, in the
-//! class's own colour, round the body of the seat that is becoming it. A
-//! light that climbs over the first half-second, a soft wash over the body
-//! that never hides it, a ring thrown out along the ground and motes rising;
-//! it has faded by the end of the 90 frames. **Used for nothing else.**
+//! flash thing a bit like MS level up"): one effect for every class, round
+//! the body of the seat that is becoming it, in the class's colour and a
+//! warm white. An **open column of light**, never a shell round the body
+//! (the first version, a capsule, read as a shield): a pale pillar that
+//! narrows to a point overhead, a ring of thin rays lifting off the ground,
+//! a **burst at the peak** (about frame 24: a ring thrown out along the
+//! ground and a brief flare) and many motes climbing past the head and
+//! lingering. The body is clear by about frame 50 and it is all gone by the
+//! end of the 90. **Used for nothing else.**
 //!
 //! **When** is read off the world alone: `World::becoming(seat)` says how far
 //! along it is (`elapsed`, `length`), set by the advance and nowhere else, so
@@ -21,23 +25,36 @@ use bevy::render::view::NoFrustumCulling;
 use bevy::transform::TransformSystem;
 use sim::state::MAX_PLAYERS;
 
-/// Frames the light takes to reach its height.
-const RISE: f32 = 30.0;
-const MOTES: usize = 18;
+const RAYS: usize = 12;
+const MOTES: usize = 40;
 
-/// How bright the flash is: up over the first [`RISE`] frames (smoothly),
-/// then away to nothing at the end. `0..=1`.
-fn envelope(elapsed: u16, length: u16) -> f32 {
-    let e = f32::from(elapsed);
-    let up = (e / RISE).min(1.0);
-    let up = up * up * (3.0 - 2.0 * up);
-    let down = ((f32::from(length) - e) / (f32::from(length) - RISE)).clamp(0.0, 1.0);
-    up * if e < RISE { 1.0 } else { down }
+/// A trapezoid `0..=1` over `e`: nought before `from`, one from `full` to
+/// `hold`, nought again at `gone`, smooth at both ends.
+fn bump(e: f32, from: f32, full: f32, hold: f32, gone: f32) -> f32 {
+    let smooth = |u: f32| {
+        let u = u.clamp(0.0, 1.0);
+        u * u * (3.0 - 2.0 * u)
+    };
+    smooth((e - from) / (full - from).max(1e-3))
+        * (1.0 - smooth((e - hold) / (gone - hold).max(1e-3)))
+}
+
+/// The four lights, each the brightness it is at `e` frames in: the pillar,
+/// the rays, the burst and the motes. The pillar and the burst are what could
+/// hide the body, and they are over by frame 50.
+fn lights(e: f32) -> [f32; 4] {
+    [
+        bump(e, 0.0, 16.0, 26.0, 48.0),
+        bump(e, 2.0, 14.0, 34.0, 74.0),
+        bump(e, 17.0, 23.0, 25.0, 34.0),
+        bump(e, 6.0, 20.0, 56.0, 90.0),
+    ]
 }
 
 #[derive(Component, Clone, Copy)]
 pub enum Part {
-    Cover(usize),
+    Column(usize),
+    Ray(usize, usize),
     Flare(usize),
     Ring(usize),
     Mote(usize, usize),
@@ -80,7 +97,7 @@ fn spawn(
     let shard = meshes.add(crate::blades::shard());
     for seat in 0..MAX_PLAYERS {
         let four = [
-            materials.add(flat(AlphaMode::Blend)),
+            materials.add(flat(AlphaMode::Add)),
             materials.add(flat(AlphaMode::Add)),
             materials.add(flat(AlphaMode::Add)),
             materials.add(flat(AlphaMode::Add)),
@@ -101,8 +118,11 @@ fn spawn(
                 part,
             ));
         };
-        put(&ball, 0, Part::Cover(seat));
-        put(&ball, 1, Part::Flare(seat));
+        put(&shard, 0, Part::Column(seat));
+        for k in 0..RAYS {
+            put(&shard, 1, Part::Ray(seat, k));
+        }
+        put(&ball, 2, Part::Flare(seat));
         put(&ring, 2, Part::Ring(seat));
         for k in 0..MOTES {
             put(&shard, 3, Part::Mote(seat, k));
@@ -139,15 +159,12 @@ fn draw(
         let t = f32::from(elapsed) / f32::from(length);
         playing[i] = Some((body.1.translation, t));
         let rgb = look::class::colour(sim.cur.players[i].class);
-        let lit = envelope(elapsed, length);
-        // A wash over the body, never more than half there: the class it has
-        // become is seen through it, and is all that is left when it goes.
-        let wash = 0.3 * lit * (1.0 - t);
+        let [pillar, rays, burst, motes] = lights(f32::from(elapsed));
         let wants = [
-            tone(rgb, 0.6, 1.3, wash),
-            tone(rgb, 0.45, 1.5 * lit, 1.0),
-            tone(rgb, 0.3, 1.8 * lit * lit * (1.0 - t), 1.0),
-            tone(rgb, 0.5, 1.8 * lit, 1.0),
+            tone(rgb, 0.7, 0.9 * pillar, 1.0),
+            tone(rgb, 0.4, 2.0 * rays, 1.0),
+            tone(rgb, 0.8, 2.6 * burst, 1.0),
+            tone(rgb, 0.3, 2.4 * motes, 1.0),
         ];
         for (handle, want) in looks.0[i].iter().zip(wants) {
             if materials.get(handle).is_some_and(|m| m.base_color != want)
@@ -165,28 +182,59 @@ fn draw(
     *shown = any;
     for (part, mut tf, mut seen) in parts.iter_mut() {
         let owner = match *part {
-            Part::Cover(o) | Part::Flare(o) | Part::Ring(o) | Part::Mote(o, _) => o,
+            Part::Column(o)
+            | Part::Ray(o, _)
+            | Part::Flare(o)
+            | Part::Ring(o)
+            | Part::Mote(o, _) => o,
         };
         let Some((foot, t)) = playing[owner] else {
             seen.set_if_neq(Visibility::Hidden);
             continue;
         };
+        let e = t * f32::from(sim::tuning::becoming_length() as u16);
         let out = 1.0 - (1.0 - t) * (1.0 - t);
+        let frac = |k: usize, m: f32| (k as f32 * m).fract();
         *tf = match *part {
-            Part::Cover(_) => Transform::from_translation(foot + Vec3::Y * 0.95)
-                .with_scale(Vec3::new(1.15, 2.15, 1.15) * (1.0 + 0.25 * t)),
-            Part::Flare(_) => Transform::from_translation(foot + Vec3::Y * 1.0)
-                .with_scale(Vec3::new(1.0, 3.6, 1.0) * (1.0 + 0.8 * out)),
-            Part::Ring(_) => Transform::from_translation(foot + Vec3::Y * 0.12)
-                .with_scale(Vec3::new(1.0, 0.6, 1.0) * (0.8 + 5.0 * out)),
+            // A pillar narrowing to a point high overhead; it shoots up over
+            // the first frames and is thin enough to see the body through.
+            Part::Column(_) => {
+                let reach = 9.0 * (e / 14.0).min(1.0);
+                Transform::from_translation(foot + Vec3::Y * -0.2)
+                    .with_scale(Vec3::new(1.9, reach, 1.9))
+            }
+            // Thin rays round the body, lifting off the ground as they go.
+            Part::Ray(_, k) => {
+                let a = k as f32 * 2.4;
+                let r = 0.3 + 0.35 * frac(k, 0.618);
+                let long = 2.4 + 2.4 * frac(k, 0.37);
+                let lift = -0.4 + 3.2 * out + 1.2 * frac(k, 0.83);
+                Transform::from_translation(foot + Vec3::new(a.cos() * r, lift, a.sin() * r))
+                    .with_rotation(Quat::from_rotation_y(a))
+                    .with_scale(Vec3::new(0.13, long * (1.0 - 0.5 * t), 0.13))
+            }
+            // The flash at the peak, round the middle and briefly.
+            Part::Flare(_) => Transform::from_translation(foot + Vec3::Y * 1.1)
+                .with_scale(Vec3::new(1.0, 1.5, 1.0) * (0.35 + 0.06 * (e - 16.0).clamp(0.0, 16.0))),
+            // A ring thrown out along the ground from the peak.
+            Part::Ring(_) => {
+                let spread = ((e - 18.0) / 34.0).clamp(0.0, 1.0);
+                Transform::from_translation(foot + Vec3::Y * 0.08).with_scale(
+                    Vec3::new(1.0, 0.5, 1.0) * (0.6 + 9.0 * (1.0 - (1.0 - spread).powi(2))),
+                )
+            }
+            // Motes climbing past the head, each starting a little after
+            // the last and lingering.
             Part::Mote(_, k) => {
-                let k = k as f32;
-                let a = k * 2.4 + t * 3.2;
-                let r = 0.45 + 0.75 * out + 0.2 * (k * 1.7).sin();
-                let y = 0.15 + (k * 0.618).fract() * 1.5 + 1.6 * out;
+                let start = 6.0 + 26.0 * frac(k, 0.618);
+                let age = (e - start).max(0.0);
+                let a = k as f32 * 2.4 + age * 0.05;
+                let r = 0.35 + 0.5 * frac(k, 0.37);
+                let y = 0.1 + age * (0.028 + 0.02 * frac(k, 0.73));
+                let size = (1.0 - t * 0.6) * if e < start { 0.0 } else { 1.0 };
                 Transform::from_translation(foot + Vec3::new(a.cos() * r, y, a.sin() * r))
-                    .looking_to(Vec3::Y, Vec3::new(a.cos(), 0.0, a.sin()))
-                    .with_scale(Vec3::new(0.16, 0.42, 0.16) * (1.0 - t * 0.7))
+                    .with_rotation(Quat::from_rotation_y(a))
+                    .with_scale(Vec3::new(0.16, 0.6, 0.16) * size)
             }
         };
         seen.set_if_neq(Visibility::Inherited);
@@ -198,22 +246,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_light_climbs_then_fades_and_is_gone_at_the_end() {
+    fn the_lights_come_up_peak_and_are_all_gone_by_the_end() {
         let length = sim::tuning::becoming_length() as u16;
-        assert!(envelope(0, length) < 0.01);
-        let mut last = 0.0;
-        for e in 0..RISE as u16 {
-            let v = envelope(e, length);
-            assert!(v >= last);
-            last = v;
+        for light in 0..4 {
+            assert!(lights(0.0)[light] < 0.01, "{light}");
+            assert!(lights(f32::from(length))[light] < 0.01, "{light}");
         }
-        assert!(envelope(RISE as u16, length) > 0.99);
-        let mut last = 1.0;
-        for e in RISE as u16..length {
-            let v = envelope(e, length);
-            assert!(v <= last && v >= 0.0);
-            last = v;
-        }
-        assert!(envelope(length, length) < 0.01);
+        // The burst is at its brightest about frame 24, and is over by 34.
+        assert!(lights(24.0)[2] > 0.99);
+        assert!(lights(34.0)[2] < 0.01);
+        // Nothing that could hide the body is left after frame 50.
+        assert!(lights(50.0)[0] < 0.01 && lights(50.0)[2] < 0.01);
+        // The motes linger.
+        assert!(lights(56.0)[3] > 0.99 && lights(75.0)[3] > 0.05);
     }
 }
