@@ -1,11 +1,23 @@
 //! The training yard and the camp's hunters are places to approach. Only the
 //! interaction within reach earns a key prompt. Nothing follows the camera.
-//! The way to the first hunt is not said: it is a run of gold lights along the
-//! road's own line, out to the saddle's crest (`World::harrow_hunt_way`).
-use bevy::{pbr::NotShadowCaster, prelude::*};
+//! The way to the first hunt is not said: it is a run of lit stakes planted
+//! along the road's own line, out to a banner on the saddle's crest
+//! (`World::harrow_hunt_way`). They are things in the world, occluded like any
+//! other; the hollow lozenges they replaced are at commit `b36e0533b`.
+use bevy::{
+    pbr::{NotShadowCaster, NotShadowReceiver},
+    prelude::*,
+    render::{
+        mesh::{Indices, PrimitiveTopology},
+        render_asset::RenderAssetUsages,
+    },
+};
 use sim::{World, breed::world::FirstHunt as Hunt, harrow::way::LIGHTS};
 
 const BOARD_OFFSET_CM: i32 = 120;
+
+/// The lit stakes, then the banner on the crest.
+pub(super) const SLOTS: usize = LIGHTS + 1;
 
 pub(super) fn teacher(w: &World) -> Vec3 {
     let t = sim::harrow::TEACHER;
@@ -131,7 +143,7 @@ pub(super) fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
-) -> ([Option<Entity>; 2], [Option<Entity>; LIGHTS]) {
+) -> ([Option<Entity>; 2], [Option<Entity>; SLOTS]) {
     // A target for practice. A hollow lozenge for the hunter or loose proof.
     let rim = meshes.add(Torus::new(0.21, 0.30));
     let dot = meshes.add(Sphere::new(0.10));
@@ -168,19 +180,57 @@ pub(super) fn spawn(
             }
         })
         .id();
-    // One pooled lozenge of light, stood on the ground: the lit way.
-    let light = meshes.add(Sphere::new(1.0).mesh().uv(8, 5));
-    let way = std::array::from_fn(|_| {
-        Some(
-            commands
+    // The lit way: twenty pooled stakes and the crest's banner, each a root
+    // on the ground that the way scales, leans and lifts as one. Built in
+    // metres at height one: a stake, a lantern, a cap and the pool of light.
+    let stake = meshes.add(Cylinder::new(0.028, 1.0));
+    let lamp = meshes.add(Cuboid::new(0.24, 0.36, 0.24));
+    let cap = meshes.add(Cone {
+        radius: 0.17,
+        height: 0.13,
+    });
+    let pool = meshes.add(pool_mesh(1.3));
+    let flag = meshes.add(Cuboid::new(0.80, 0.50, 0.012));
+    let wood = super::solid(materials, [0.34, 0.22, 0.12], 0.0);
+    let iron = super::solid(materials, [0.13, 0.11, 0.10], 0.3);
+    let spill = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        unlit: true,
+        alpha_mode: AlphaMode::Add,
+        ..default()
+    });
+    let way = std::array::from_fn(|i| {
+        let root = commands
+            .spawn((Transform::default(), Visibility::Hidden))
+            .id();
+        let mut part = |mesh: &Handle<Mesh>, material: &Handle<StandardMaterial>, at: Vec3| {
+            let e = commands
                 .spawn((
-                    Mesh3d(light.clone()),
-                    MeshMaterial3d(amber.clone()),
-                    Visibility::Hidden,
+                    Mesh3d(mesh.clone()),
+                    MeshMaterial3d(material.clone()),
+                    Transform::from_translation(at),
                     NotShadowCaster,
                 ))
-                .id(),
-        )
+                .id();
+            commands.entity(root).add_child(e);
+        };
+        part(&stake, &wood, Vec3::Y * 0.5);
+        part(&lamp, &amber, Vec3::Y * 1.10);
+        part(&cap, &iron, Vec3::Y * 1.31);
+        if i == LIGHTS {
+            part(&flag, &gold, Vec3::new(0.44, 0.78, 0.0));
+        }
+        let e = commands
+            .spawn((
+                Mesh3d(pool.clone()),
+                MeshMaterial3d(spill.clone()),
+                Transform::from_xyz(0.0, 0.07, 0.0),
+                NotShadowCaster,
+                NotShadowReceiver,
+            ))
+            .id();
+        commands.entity(root).add_child(e);
+        Some(root)
     });
     ([Some(yard), Some(hunt)], way)
 }
@@ -238,15 +288,9 @@ pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
                     mark.scale *= 1.5 * ((range - 16.) / 4.).min(1.);
                     mark
                 })
-            } else if player.x > crest.x {
-                // The lit way ends here: the same gold diamond, from both
-                // the arrival and the fire.
-                // Far off, it has to stand out of the land at the road's end.
-                let mut mark = marker(crate::fx3(crest), 2.65);
-                let away = (crate::fx3(crest) - crate::fx3(player)).xz().length();
-                mark.scale *= 1. + ((away - 45.) / 40.).clamp(0., 2.5);
-                Some(mark)
             } else {
+                // The lit way ends on the crest in a banner (`way`), not in
+                // a diamond.
                 None
             }
         }
@@ -259,34 +303,84 @@ pub(super) fn signals(w: &World, me: usize) -> [Option<Transform>; 2] {
     [yard, hunt]
 }
 
-/// **The lit way**: each light of `World::harrow_hunt_way` as a tall gold
-/// lozenge on the ground. Bigger the further the seat is from it, so it reads
-/// at forty metres and more, and brighter toward the crest. Quiet: a slow
-/// swell runs out along it, and nothing flashes. Not drawn in a fight.
-pub(super) fn way(w: &World, me: usize) -> [Option<Transform>; LIGHTS] {
-    let mut out = [None; LIGHTS];
+/// A round pool of warm light on the ground: a fan bright in the middle and
+/// nothing at the rim, added to what is under it.
+fn pool_mesh(radius: f32) -> Mesh {
+    const SIDES: u32 = 24;
+    let shade = |k: f32| [0.20 * k, 0.11 * k, 0.025 * k, 1.0];
+    let mut at = vec![[0.0, 0.0, 0.0]];
+    let mut colour = vec![shade(1.0)];
+    for (part, k) in [(0.4, 0.45), (1.0, 0.0)] {
+        for i in 0..SIDES {
+            let t = std::f32::consts::TAU * i as f32 / SIDES as f32;
+            at.push([t.cos() * radius * part, 0.0, t.sin() * radius * part]);
+            colour.push(shade(k));
+        }
+    }
+    let mut index = Vec::new();
+    for i in 0..SIDES {
+        let j = (i + 1) % SIDES;
+        let (a, b, c, d) = (1 + i, 1 + j, 1 + SIDES + i, 1 + SIDES + j);
+        index.extend([0, b, a, a, b, c, c, b, d]);
+    }
+    let normals = vec![[0.0, 1.0, 0.0]; at.len()];
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, at)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colour)
+    .with_inserted_indices(Indices::U32(index))
+}
+
+/// One stake, planted at `at` and `tall` times a metre high, leaning a hair
+/// one way or the other by where it stands, and breathing a very little with
+/// the simulation's frame.
+fn planted(at: Vec3, tall: f32, frame: u32, beat: f32) -> Transform {
+    let lean = Quat::from_euler(
+        EulerRot::XYZ,
+        0.05 * (at.x * 0.37 + at.z * 0.11).sin(),
+        0.0,
+        0.05 * (at.z * 0.29 - at.x * 0.13).sin(),
+    );
+    let warm = 1. + 0.018 * (frame as f32 / 19. + beat).sin();
+    Transform::from_translation(at)
+        .with_rotation(lean)
+        .with_scale(Vec3::splat(tall * warm))
+}
+
+/// **The lit way**: each point of `World::harrow_hunt_way` a hunter's stake
+/// planted in the ground with a lit lantern on it, taller the further the
+/// seat is (about a metre near, two and a half at 120 m), so the far ones read
+/// over the land; then a tall banner on the crest. They are solid things:
+/// trees and hills hide them. Quiet: a slow warm flicker and nothing flashes.
+/// Not there in a fight or past the crest.
+pub(super) fn way(w: &World, me: usize) -> [Option<Transform>; SLOTS] {
+    let mut out = [None; SLOTS];
     if !field(w, me) || fighting(w, me) {
         return out;
     }
-    let lit = w.harrow_hunt_way(me);
-    let count = lit.iter().flatten().count().max(2) as f32;
     let player = crate::fx3(w.players[me].pos);
-    for (i, (slot, at)) in out.iter_mut().zip(lit).enumerate() {
+    for (i, (slot, at)) in out.iter_mut().zip(w.harrow_hunt_way(me)).enumerate() {
         let Some(at) = at else {
             continue;
         };
         let at = crate::fx3(at);
-        let far = (at - player).xz().length().min(80.);
-        let toward = i as f32 / (count - 1.);
-        let swell = 0.5 + 0.5 * (w.frame as f32 / 40. - 0.45 * i as f32).sin();
-        let r = (0.13 + 0.011 * far) * (0.7 + 0.45 * toward) * (0.88 + 0.12 * swell);
-        *slot = Some(
-            Transform::from_translation(at + Vec3::Y * (0.35 + 2.2 * r)).with_scale(Vec3::new(
-                r,
-                2.2 * r,
-                r,
-            )),
-        );
+        let far = (at - player).xz().length().min(120.);
+        *slot = Some(planted(
+            at,
+            1. + 1.5 * far / 120.,
+            w.frame,
+            1.7 * i as f32,
+        ));
+    }
+    let crest = crate::fx3(w.harrow_saddle());
+    if w.bred.first_hunt == Hunt::HarrowLaid && w.players[me].pos.x > w.harrow_saddle().x {
+        // Tallest of all, and taller again from far off.
+        let away = (crest - player).xz().length();
+        let tall = 4.0 + 4.0 * ((away - 40.) / 120.).clamp(0., 1.);
+        out[LIGHTS] = Some(planted(crest, tall, w.frame, 0.));
     }
     out
 }
@@ -343,9 +437,10 @@ mod tests {
         let mut w = arrival(Hunt::HarrowLaid);
         assert!(signals(&w, 0)[0].is_some());
         assert!(
-            signals(&w, 0)[1].is_some(),
-            "the crest diamond ends the way"
+            way(&w, 0)[LIGHTS].is_some(),
+            "the crest banner ends the way"
         );
+        assert!(signals(&w, 0)[1].is_none(), "no diamond on the crest");
         assert_eq!(prompt(&w, 0), None);
         let t = sim::harrow::TEACHER;
         w.players[0].pos = sim::V3::new(sim::arena::cm(t.x), sim::Fx::ZERO, sim::arena::cm(t.z))
@@ -373,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn the_way_is_lit_from_the_arrival_and_the_fire_and_ends_at_the_crest_diamond() {
+    fn the_way_is_lit_from_the_arrival_and_the_fire_and_ends_at_the_crest_banner() {
         let mut w = arrival(Hunt::HarrowLaid);
         w.advance([Input::default()]);
         let crest = crate::fx3(w.harrow_saddle()).xz();
@@ -381,14 +476,15 @@ mod tests {
             stand(&mut w, spot);
             assert!(lit(&w) >= 12, "{spot:?}: {}", lit(&w));
             let lights = way(&w, 0);
-            // Brighter (bigger) toward the crest as the road goes on.
-            let first = lights.iter().flatten().next().unwrap();
-            let last = lights.iter().flatten().last().unwrap();
-            assert!(last.scale.y > 0.0 && first.scale.y > 0.0);
+            // The stakes are taller the further they are, and the banner on
+            // the crest is the tallest of all.
+            let stakes: Vec<_> = lights[..LIGHTS].iter().flatten().collect();
+            assert!(stakes.first().unwrap().scale.y < stakes.last().unwrap().scale.y);
             assert!(lights.iter().flatten().all(|t| t.scale.is_finite()));
-            // The one hunt marker stands at the crest and is not the yard's.
-            let mark = signals(&w, 0)[1].unwrap();
-            assert!((mark.translation.xz() - crest).length() < 0.01);
+            let banner = lights[LIGHTS].unwrap();
+            assert!((banner.translation.xz() - crest).length() < 0.01);
+            assert!(stakes.iter().all(|t| t.scale.y < banner.scale.y));
+            assert!(signals(&w, 0)[1].is_none());
             assert!(signals(&w, 0)[0].is_some(), "the yard's own marker stays");
         }
     }

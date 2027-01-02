@@ -114,7 +114,7 @@ pub struct Camp {
     fire: Option<Entity>,
     plate: Option<Entity>,
     guides: [Option<Entity>; 2],
-    way: [Option<Entity>; sim::harrow::way::LIGHTS],
+    way: [Option<Entity>; guidance::SLOTS],
     roots: [Option<Entity>; PEOPLE],
     joints: [Option<[Entity; JOINT_COUNT]>; PEOPLE],
     /// The ground under each and under the fire, map metres, once asked.
