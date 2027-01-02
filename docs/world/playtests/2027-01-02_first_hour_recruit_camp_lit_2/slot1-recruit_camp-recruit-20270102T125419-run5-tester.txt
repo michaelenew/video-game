@@ -1,0 +1,36 @@
+REPORT
+
+(This adds to the report I delivered earlier. The session clock now shows 10:04, at frame 36283. The original report stands as written.)
+
+1. What I did, in order
+   frame 35683: After the coordinator said the session was not over, I turned right (look 20) and ran with `raw w+dodge 30`. This freed me from the cliff wall I had been pressed against since frame 32029. It was the dodge-run that freed me, something I had not tried for getting unstuck.
+   frame 36283: I walked 600 more frames east and uphill (from about -221,-23 to -174,-6). I saw only tall narrow posts and no creatures. My bar was still about four tenths.
+   Everything before frame 35653 is as in my earlier report.
+
+2. The moments
+   Arrival: At frame 0 I expected a camp. I got an open hillside road with lantern stakes and a far banner. I found the camp only after about 4000 frames.
+   First sight: At frame 846, b65, a big creature about 5 m, 66 m off, walking away.
+   First fight: At frame 1279 the game said it was a fight. The big creature telegraphs with a violet lane, then red for a charge; a violet disc, then red for a stomp; a violet fan, then red for a tail spin. After a charge it sits winded.
+   First death: did not die. My lowest bar was about four tenths (frame 18381).
+
+3. Where I was lost, bored or stuck
+   Same as before. The worst was frames 32029-35653, when I pushed into a cliff for about 2700 frames with no message. Changing direction and doing a dodge-run (frame 35683) got me out.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 36283: I was on a hillside at about -174,-6, walking. This was "something else": I reached the 10 minute minimum. I had nothing left that I could reach. I still wanted to find the wreck loot and kill the big creature, but I was at about four tenths health with no salves, so I stopped.
+
+4. I wish I could ...
+   - Talk to or see the camp people. I walked onto them and nothing was drawn or said.
+   - Have `look at <creature>` keep my aim level (I was trying to keep facing a moving creature).
+   - Be told when I am pushing into a wall and not moving.
+   - Find the wreck loot, or get health back. I was trying to heal after the big hit at frame 18381.
+
+5. It would be cool if ...
+   - The telegraphs also told me how long I have before the strike. I dodged too early once (frame 2046) and too short once (frame 18315, which cost me half my health).
+   - Camp people gave a salve or a job.
+
+6. Would I go on?
+   Somewhat. The telegraphed moves and the winded window made the fight learnable. But my damage was very low, the camp people were invisible, and I lost a lot of time against walls. I would go on if I could heal and find what the camp is for.
+
+7. Answers at pauses
+   The game did not ask any questions at a pause.
