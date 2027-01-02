@@ -164,7 +164,9 @@ fn beside_the_lane(k: usize, off: i32) -> Took {
                 .expect("the pass is laid");
             let dir = V3::from_turns(quarry::pass_heading(l));
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
+            // On a crown of the lane (its humps crown 4 m into each 16): a fighter
+            // in a trough has the body pass under.
+            let mid = l.pos().add(dir.scale(Fx::from_int(68)));
             let at = mid.add(side.scale(Fx::from_int(off)));
             let t = w.terrain();
             let p = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
@@ -270,11 +272,11 @@ fn the_back_follows_a_slope() {
     for heading in [Fx::ZERO, Fx::ratio(1, 2)] {
         let flat = {
             let mut l = quarry::passing(V3::ZERO, heading, 1, 1);
-            quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, |_| Fx::ZERO);
+            quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, Fx::ZERO, |_| Fx::ZERO);
             l
         };
         let mut l = quarry::passing(V3::ZERO, heading, 1, 1);
-        quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, rise);
+        quarry::pass_to(&mut l, V3::ZERO, heading, Fx::ONE, Fx::ZERO, rise);
         let (on_level, on_slope) = (quarry::pieces(&flat), quarry::pieces(&l));
         let mut worst = 0f32;
         for (a, b) in on_level.iter().zip(&on_slope) {
@@ -393,7 +395,9 @@ fn recruit_in_the_lane(k: usize, off: i32, dodge: Option<u32>, spear: bool) -> R
             let dir = V3::from_turns(quarry::pass_heading(l));
             yaw = atan2(dir.z, dir.x);
             let side = V3::new(dir.z.neg(), Fx::ZERO, dir.x);
-            let mid = l.pos().add(dir.scale(Fx::from_int(60)));
+            // On a crown of the lane (its humps crown 4 m into each 16): a fighter
+            // in a trough has the body pass under.
+            let mid = l.pos().add(dir.scale(Fx::from_int(68)));
             let at = mid.add(side.scale(Fx::from_int(off)));
             let t = w.terrain();
             w.players[0].pos = V3::new(at.x, t.floor_below(t.over_the_lower(at.x, at.z)), at.z);
@@ -517,4 +521,43 @@ fn a_recruits_spear_on_a_cresting_plate_counts() {
         counted,
         "a Recruit's spear on a plate out of the floor counted for nothing"
     );
+}
+
+/// **The back is a coil, not a run**: at any frame of the third pass only a
+/// stretch of its plates is out of the floor (a hump or two), the rest are
+/// under it, and the top line is a curve (it rises and falls along the body).
+#[test]
+fn the_back_arcs_out_of_the_floor_and_back_in() {
+    let mut w = world();
+    let k = 2;
+    let len = clock::frames(&PASSES[k]);
+    let mut seen = 0;
+    for _ in 0..PASSES[k].at + len {
+        w.advance([Input::default()]);
+        let Some(age) = w.heave.pit_age() else {
+            continue;
+        };
+        let into = age.wrapping_sub(PASSES[k].at);
+        if age < PASSES[k].at || into < 90 || into > len - 90 || into % 20 != 0 {
+            continue;
+        }
+        let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
+            continue;
+        };
+        let floor = l.pos().y;
+        let tops: Vec<f32> = quarry::pieces(l)
+            .iter()
+            .map(|p| p.at.y.add(p.girth).sub(floor).to_f32_for_render())
+            .collect();
+        let out = tops.iter().filter(|h| **h > 0.0).count();
+        let (lo, hi) = tops
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), h| (a.min(*h), b.max(*h)));
+        println!("frame {into}: {out} of {PLATES} plates out, tops {lo:.1}..{hi:.1} m");
+        assert!(out <= PLATES * 3 / 5, "a wall: {out} out at {into}");
+        assert!(out >= 2, "nothing out at {into}");
+        assert!(hi - lo > 2.5, "a flat line at {into}: {lo}..{hi}");
+        seen += 1;
+    }
+    assert!(seen >= 4);
 }

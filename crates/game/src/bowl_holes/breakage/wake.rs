@@ -37,6 +37,12 @@ pub(super) struct Soil {
     drag: Vec2,
     grain: f32,
     split: f32,
+    /// How deep a pass's back has torn this ground (nought to one): its
+    /// track, which stays for the visit (drawn as a trench between banks).
+    scar: f32,
+    /// The turf of the land here, for the swell ahead of a pass to be made of
+    /// (all nought where it is not set: the bowl's own).
+    turf: [f32; 3],
 }
 
 impl Soil {
@@ -51,6 +57,9 @@ pub(crate) struct Furrow {
     pub(super) cut: BTreeMap<Key, Soil>,
     pub(super) cast: Vec<(u32, Vec3, Vec3, f32)>,
     last: [Option<Vec3>; quarry::PLATES],
+    /// Where each plate's middle was last tick, for which are rising.
+    high: [f32; quarry::PLATES],
+    palette: Option<(ArenaId, look::Palette)>,
     root: Option<Vec3>,
     pub(super) breach: Option<(u32, V3)>,
     /// Water a pass's plates threw this tick, in map coordinates, for the
@@ -133,6 +142,17 @@ impl Furrow {
         self.settling = now.saturating_add(SETTLE);
     }
 
+    /// **A pass's back has torn this ground**: a track that stays (`Soil::scar`,
+    /// deepest on the line, nought at `radius`). Not a timer and not a list: the
+    /// ground keeps it, as it keeps any plough mark.
+    fn scar(&mut self, now: u32, at: Vec3, radius: f32, depth: f32, y: &impl Fn(Vec2) -> f32) {
+        self.work(at, radius, y, |soil, d| {
+            let weight = 1. - d.length_squared() / (radius * radius);
+            soil.scar = soil.scar.max(depth * weight.sqrt());
+        });
+        self.changed = now;
+    }
+
     /// **A rise in the ground travelling one way**: the same lift as a press,
     /// and along its line a crack, `crack` metres each side of it, which
     /// darkens the cells it crosses (a split, as a slam's rays leave).
@@ -145,10 +165,12 @@ impl Furrow {
         radius: f32,
         height: f32,
         crack: f32,
+        turf: [f32; 3],
         y: &impl Fn(Vec2) -> f32,
     ) {
         let way = way.normalize_or(Vec2::X);
         self.work(at, radius, y, |soil, d| {
+            soil.turf = turf;
             let weight = 1. - d.length_squared() / (radius * radius);
             soil.crease = soil.crease.max(weight);
             let lift = height * weight * weight;
@@ -157,7 +179,7 @@ impl Furrow {
                 soil.pressed = now;
             }
             let split = 1. - d.perp_dot(way).abs() / crack;
-            if split > 0. && d.dot(way).abs() < 1.5 {
+            if split > 0. && d.dot(way).abs() < 1.45 {
                 soil.split = soil.split.max(split);
             }
         });
@@ -263,6 +285,31 @@ impl Furrow {
             }
         };
         let tail = Tail::of(l);
+        // The land's own turf where the swell is made (`land::ground_colour`,
+        // as the land under it is drawn), not the bowl's bed and rock.
+        let palette = match self.palette {
+            Some((id, p)) if id == w.arena => p,
+            _ => {
+                let p = look::palette::of(w.arena);
+                self.palette = Some((w.arena, p));
+                p
+            }
+        };
+        let turf_at = |at: Vec3| {
+            if !lower {
+                return [0.; 3];
+            }
+            let fx = |v: f32| Fx::from_raw((v * 65536.) as i32);
+            let m = terrain.floor_at(V3::new(fx(at.x), ask, fx(at.z)).sub(origin));
+            // An ankle stream is ground (`clock::deep`), and its turf is what
+            // banks it, not the water's blue.
+            let m = if m == sim::arena::Material::Water {
+                sim::arena::Material::Grass
+            } else {
+                m
+            };
+            crate::land::ground_colour(&palette, m, 0., 1., 0., 99., at.x, at.z)
+        };
         let moved = self
             .root
             .replace(root)
@@ -289,9 +336,11 @@ impl Furrow {
         // opens wider the nearer the head comes. (Before 2027-01-02 this was
         // four presses 0.5 m high at most, a hand's breadth once the mesh
         // took its jitter: a grey scar and no rise.)
-        if let Some(way) = tail.going() {
+        let lane = tail
+            .going()
+            .map(|way| Vec3::new(way.x.to_f32_for_render(), 0., way.z.to_f32_for_render()));
+        if let Some(way) = lane {
             let lead = quarry::LEAD.to_f32_for_render();
-            let way = Vec3::new(way.x.to_f32_for_render(), 0., way.z.to_f32_for_render());
             for k in 1..=SWELLS {
                 let d = lead * k as f32 / SWELLS as f32;
                 let mut at = root + way * d;
@@ -300,12 +349,27 @@ impl Furrow {
                 }
                 at.y = ground(at.xz());
                 let (height, crack) = swell(d, lead);
-                self.heave(w.frame, at, way.xz(), SWELL_RADIUS, height, crack, &ground);
+                let turf = turf_at(at);
+                self.heave(
+                    w.frame,
+                    at,
+                    way.xz(),
+                    SWELL_RADIUS,
+                    height,
+                    crack,
+                    turf,
+                    &ground,
+                );
             }
         }
         // A pass breaker cresting is the one thing under the ground that has
         // plates out of it: they plough the floor they break, as any do.
         let passing = tail.cresting().is_some();
+        // **The head's own track stays**: a shallow trench under the lane
+        // between the humps (the humps are deeper, below).
+        if passing && moved && !open(root) && !wet(root) {
+            self.scar(w.frame, root, 0.6 * radius, 0.38, &ground);
+        }
         if tail.doing() == Doing::Under && !passing {
             self.last = [None; quarry::PLATES];
             return;
@@ -331,6 +395,39 @@ impl Furrow {
             } else {
                 terrain.relief_at(p.at)
             };
+            // **The back is a hump: earth rides on it and slides off, and the
+            // ground it came out of stays torn.** A plate mostly out of the
+            // floor leaves a deep scar under it, and while it is rising (or
+            // crowning) sod lies on its top and falls down its flanks.
+            if passing {
+                let top = crate::fx3(p.at.add(origin));
+                let rose = top.y - std::mem::replace(&mut self.high[i], top.y);
+                let girth = p.girth.to_f32_for_render();
+                let out = ((top.y - ground(top.xz()) + 0.5 * girth) / girth).clamp(0., 1.);
+                if out > 0.25 && !wet(top) && !open(top) {
+                    self.scar(w.frame, top, 1.25 * girth + 0.8, 0.55 + 0.45 * out, &ground);
+                    if (w.frame + i as u32) % 2 == 0 {
+                        let up = crate::fx3(p.up);
+                        let way = lane.unwrap_or(Vec3::X);
+                        let side = Vec3::new(-way.z, 0., way.x);
+                        let lift = (rose * 4.).clamp(0., 1.);
+                        for sign in [-1., 1.] {
+                            let h = |k: u32| hash01(i as u32, w.frame, 40 + k);
+                            // It rides the body's own pace, and slips off its flank.
+                            let velocity = side * sign * (1. + 3. * h(1) + 2. * lift)
+                                + way * (7. + 5. * h(2))
+                                + UP * (0.5 + 2.5 * h(3) * (0.4 + lift));
+                            let at = top + up * (0.8 * girth) + side * sign * (0.3 * girth * h(4));
+                            self.cast.push((
+                                w.frame,
+                                at,
+                                velocity,
+                                (0.22 + 0.5 * h(5)) * (0.5 + 0.5 * out),
+                            ));
+                        }
+                    }
+                }
+            }
             let Some(hit) = quarry::ground_contact(p, y) else {
                 self.last[i] = None;
                 continue;
@@ -431,6 +528,11 @@ impl Furrow {
         let mouth = mouth && !self.lower;
         let at = |key: Key| {
             let soil = &self.cut[&key];
+            let (meadow, root) = if soil.turf == [0.; 3] {
+                (meadow, root)
+            } else {
+                (soil.turf, shaded(soil.turf, 0.6))
+            };
             let p = point(key);
             let h = hash01(key.0 as u32, key.1 as u32, 53);
             let d = soil.cut;
@@ -466,6 +568,26 @@ impl Furrow {
                     height.max(ridge),
                     if soil.split > 0.36 { CUT[2] } else { root },
                 )
+            } else {
+                (height, tone)
+            };
+            // **A pass's track**: banks thrown up either side of a trench.
+            let (height, tone) = if soil.scar > 0.04 {
+                let s = soil.scar;
+                let bank = (s / 0.35).min(1.);
+                let off = if s < 0.35 {
+                    0.5 * bank * bank * (3. - 2. * bank)
+                } else {
+                    0.5 - 0.8 * (s - 0.35) / 0.65
+                };
+                let earth = if s > 0.6 {
+                    CUT[2]
+                } else if s > 0.35 {
+                    CUT[3]
+                } else {
+                    CUT[1]
+                };
+                (height + off * (0.8 + 0.4 * h), earth)
             } else {
                 (height, tone)
             };
@@ -692,5 +814,90 @@ mod tests {
         assert!(thrown > 100, "{thrown}");
         // Nothing is ploughed before the first back comes up.
         assert_eq!(early, 0);
+    }
+
+    /// **The coil, the turf and the scar, in numbers** (`cargo test -p game
+    /// the_third_pass -- --nocapture`): per plate, the top of it over the floor
+    /// at six frames across the third pass (a line of 14: the top line of the
+    /// body seen from the side; a minus is buried), the swell's turf beside the
+    /// bowl's rock, and the scar's cells after the pass is gone and again at the
+    /// end (it stays).
+    #[test]
+    fn the_third_pass_arcs_leaves_turf_swell_and_a_scar_that_stays() {
+        use sim::underfall::clock::{PASSES, frames};
+        let mut w = World::arrive(
+            [Class::Champion, Class::Champion],
+            sim::valley::Journey::default(),
+            ArenaId::UNDERFALL,
+            None,
+            1,
+        );
+        w.recruited(0);
+        w.bred.on = true;
+        w.bred.slain = u64::MAX;
+        let (o, t) = (w.map_origin(), w.terrain());
+        let (x, z) = (Fx::from_int(53).sub(o.x), Fx::from_int(250).sub(o.z));
+        w.players[0].pos = V3::new(x, t.floor_below(t.over_the_lower(x, z)), z);
+        let mut wake = Furrow::default();
+        let last = PASSES[2];
+        let len = frames(&last);
+        let marks: [u32; 6] = std::array::from_fn(|n| 90 + (len - 180) * n as u32 / 5);
+        let (mut scars, mut turf) = (0, 0);
+        let mut after = None;
+        let mut crown = 0;
+        for _ in 0..last.at + len + 200 {
+            w.advance([Input::default(); 2]);
+            wake.record(&w);
+            let Some(age) = w.heave.pit_age() else {
+                continue;
+            };
+            let into = age.wrapping_sub(last.at);
+            let Some(l) = w.bred.live.iter().find(|l| quarry::is(l) && l.alive()) else {
+                continue;
+            };
+            if age >= last.at && marks.contains(&into) {
+                let floor = l.pos().y;
+                let row: Vec<String> = quarry::pieces(l)
+                    .iter()
+                    .map(|p| format!("{:5.1}", p.at.y.add(p.girth).sub(floor).to_f32_for_render()))
+                    .collect();
+                let out = row.iter().filter(|h| !h.trim().starts_with('-')).count();
+                crown = crown.max(out);
+                println!(
+                    "frame {into:3} tops over floor, head to tail: {}  ({out} out)",
+                    row.join(" ")
+                );
+            }
+            if age == last.at + len + 10 {
+                scars = wake.cut.values().filter(|s| s.scar > 0.5).count();
+                turf = wake.cut.values().filter(|s| s.turf != [0.; 3]).count();
+                after = Some(wake.cut.values().filter(|s| s.scar > 0.04).count());
+            }
+        }
+        let tones: Vec<[f32; 3]> = wake
+            .cut
+            .values()
+            .filter(|s| s.turf != [0.; 3])
+            .map(|s| s.turf)
+            .collect();
+        let mean = tones
+            .iter()
+            .fold([0f32; 3], |a, t| [a[0] + t[0], a[1] + t[1], a[2] + t[2]]);
+        let n = tones.len().max(1) as f32;
+        println!(
+            "scar cells deep {scars}, any {after:?}, at the end {}; swell turf cells {turf}, mean tone {:.2} {:.2} {:.2} (rock top {:?})",
+            wake.cut.values().filter(|s| s.scar > 0.04).count(),
+            mean[0] / n,
+            mean[1] / n,
+            mean[2] / n,
+            look::bowl::ROCK_TOP
+        );
+        assert!((2..=quarry::PLATES * 7 / 10).contains(&crown), "{crown}");
+        assert!(scars > 150, "the scar is deep where it was out: {scars}");
+        assert!(turf > 100, "the swell is the land's turf: {turf}");
+        assert_eq!(
+            after,
+            Some(wake.cut.values().filter(|s| s.scar > 0.04).count())
+        );
     }
 }

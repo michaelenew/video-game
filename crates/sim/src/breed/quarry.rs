@@ -25,7 +25,7 @@ use crate::cart::FarEnd;
 use crate::fixed::{cos_turns, sin_turns};
 use crate::heave;
 use crate::irons::CartPull;
-use crate::math::{TAU, V3, atan2_turns, smoothstep, wide_flat_dist, wide_len};
+use crate::math::{TAU, V3, atan2_turns, smoothstep, wide_flat_dist, wide_flat_len, wide_len};
 use crate::tuning as t;
 
 /// Its row: past every animal's of the table, which it is not one of.
@@ -671,6 +671,45 @@ const LEAD_HEARD: Fx = fx(1, 2);
 /// How far under that a back is when it shows none of itself, metres.
 const CREST_DEPTH: Fx = fx(6, 1);
 
+/// **A pass's back is a coil, not a run** (2027-01-02, the lead's reading of
+/// the first two sets: "a long tan wall with a flat top line"): the ground
+/// holds a hump every [`HUMP_EVERY`] metres of the lane, and the body goes
+/// through them, so that only a stretch of it (about two and a half of its
+/// fourteen plates) is out at once and the top line is a curve, up by
+/// [`HUMP_PEAK`] over its flat line and down by [`HUMP_DIP`] under it. Which
+/// plates are up is a function of how far the head has run (`run`, kept in the
+/// stage's frame by [`pass_to`]) and how far behind the head the plate is.
+pub const HUMP_EVERY: Fx = fx(16, 1);
+pub const HUMP_PEAK: Fx = fx(14, 10);
+pub const HUMP_DIP: Fx = fx(34, 10);
+/// How much of each hump's length is up: the sine must pass this (of one).
+const HUMP_EDGE: Fx = fx(3, 10);
+
+/// **How far up the lane's hump is at a lane point**, nought (buried) to one
+/// (the crown), for the plate `behind` metres back of a head that has run
+/// `run`.
+pub fn hump(run: Fx, behind: Fx) -> Fx {
+    let turns = run.sub(behind).div(HUMP_EVERY);
+    let wave = sin_turns(Fx::from_raw(turns.raw() & 0xFFFF));
+    smoothstep(
+        wave.sub(HUMP_EDGE)
+            .div(Fx::ONE.sub(HUMP_EDGE))
+            .clamp(Fx::ZERO, Fx::ONE),
+    )
+}
+
+/// How much higher (lower, if under) a back's joint is for its hump.
+pub fn hump_lift(run: Fx, behind: Fx) -> Fx {
+    hump(run, behind).mul(HUMP_PEAK.add(HUMP_DIP)).sub(HUMP_DIP)
+}
+
+/// How far a pass's head has run, metres: kept in the stage a pass does not
+/// use (`was`), as the turn it has no other use for, in sixteenths of a metre.
+/// (Not `now.frame`: the step reads that as the under-ground clock.)
+fn run_of(tail: &Tail) -> Fx {
+    Fx::from_raw(tail.was.aim.raw() << 12)
+}
+
 /// **How high a pass's back rides**, nought (under the floor) to one (its
 /// plates standing out of it), if the stage is a pass's: it is carried in a
 /// length the animal never has under the ground, `far` below minus one.
@@ -1098,9 +1137,22 @@ pub fn pieces(l: &Live) -> [Piece; PLATES] {
     let tail = Tail::of(l);
     let p = points(&tail);
     let root = l.pos();
-    let mut from = along(&p, Fx::ZERO);
+    // **A pass's joints ride its humps** ([`hump`]).
+    let run = crest_of(&tail.now).map(|_| run_of(&tail));
+    let joint = |u: Fx| {
+        let at = along(&p, u);
+        match run {
+            Some(run) => at.add(V3::new(
+                Fx::ZERO,
+                hump_lift(run, wide_flat_len(at)),
+                Fx::ZERO,
+            )),
+            None => at,
+        }
+    };
+    let mut from = joint(Fx::ZERO);
     std::array::from_fn(|i| {
-        let to = along(&p, Fx::ratio(i as i32 + 1, PLATES as i32));
+        let to = joint(Fx::ratio(i as i32 + 1, PLATES as i32));
         let way = to.sub(from);
         let long = wide_len(way);
         let ahead = way.scale(Fx::ONE.div(long.max(fx(1, 10))));
@@ -1748,13 +1800,15 @@ pub fn pass_heading(l: &Live) -> Fx {
 /// (the under-ground clock at nought), wherever the frame's own step had
 /// carried it. Its body lies along the way it goes (`heading`, turns), and
 /// `crest`, nought to one, is how much of its back rides out of the floor
-/// ([`Tail::cresting`]); both are put in the stage's own aim and length,
+/// ([`Tail::cresting`]) and `run` how far the head has run (its humps); all are put in the stage's own aim and length,
 /// which the step under the ground has just written toward whoever it swims
 /// after, and which nothing else reads on a pass.
-pub fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx, floor: impl Fn(V3) -> Fx) {
+pub fn pass_to(l: &mut Live, root: V3, heading: Fx, crest: Fx, run: Fx, floor: impl Fn(V3) -> Fx) {
     (l.x, l.y, l.z) = (root.x.raw(), root.y.raw(), root.z.raw());
     let mut tail = Tail::of(l);
     tail.now.frame = 0;
+    // How far the head has run, in sixteenths of a metre ([`hump`]).
+    tail.was.aim = Fx::from_raw((run.raw() >> 12).clamp(0, 30_000));
     tail.now.aim = heading;
     tail.now.far = Fx::ONE.add(crest.clamp(Fx::ZERO, Fx::ONE)).neg();
     // **The floor under its middle and its end**, so that the back lies on

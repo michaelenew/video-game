@@ -393,6 +393,9 @@ impl World {
                         V3::new(to.x, y, to.z),
                         heading,
                         crest(k, into),
+                        t::quarry_runs()
+                            .mul(Fx::from_int(into as i32))
+                            .mul(crate::DT),
                         |v| here.still_at(v),
                     );
                     return quarry::pass_blow(&self.bred.live[s], s);
