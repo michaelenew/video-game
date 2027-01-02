@@ -35,7 +35,7 @@ Format and rules: [README](README.md). Rule of the house: the drawn side decides
 - kind: look
 - state: OWED. The owner (2027-01-02): "The pass breaker crest looks like a wave sim ... there is work elsewhere to produce plates of shattered earth ... Use that"; what is BUILT is the smooth swell, which is the wrong thing
 - lives: `crates/game/src/bowl_holes/breakage/wake.rs`; `crates/game/src/quarry/tip.rs`; [ground-break page](../first-hour/ground-break.md); [design 0046](../../design/exploration/0046_ground_that_breaks.md)
-- needs: heave-plates, heave-plates-drawn, heave-dust-drawn (design: the live pass breaker is owed the plates and their dust; owner 2027-01-02, docs/context/components/stream-c.md pass-breaker-ground-plates), pass-breaker-monster, heave-scenery
+- needs: heave-plates, heave-plates-drawn, pass-breaker-monster, heave-scenery
 - try: `--ambush 24` shows the current smooth swell; `--heave` shows the plates
 
 ### pass-breaker-drawn
