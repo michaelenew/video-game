@@ -49,6 +49,7 @@ fn every_mover_goes_to_the_herds_shore_by_goto() {
     let mut failed = Vec::new();
     for class in MOVERS {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run(&format!("start underfall {}", slug(class)));
         let shore = herd_at(&s);
         let mut last = String::new();
@@ -167,6 +168,7 @@ const PLACES: [&str; 3] = ["underfall", "cliffs", "lab"];
 /// Walk to an edge by `do goto`, step off it facing out: what was said.
 fn walk_off(place: &str, class: sim::Class, at: V3, yaw: u16) -> Option<String> {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run(&format!("start {place} {}", slug(class)));
     let o = s.world().map_origin();
     let (gx, gz) = (m(at.x.add(o.x)), m(at.z.add(o.z)));
@@ -195,6 +197,7 @@ fn a_fall_the_game_undoes_is_said_and_a_landing_is_named() {
         let (mut hard, mut lethal) = (None, None);
         for place in PLACES {
             let mut s = Session::new();
+            s.set_passing(false);
             s.run(&format!("start {place} {}", slug(class)));
             let found: Vec<(V3, u16, f32, i32, bool)> = edges(s.world())
                 .into_iter()
@@ -252,6 +255,7 @@ fn a_fall_the_game_undoes_is_said_and_a_landing_is_named() {
 #[test]
 fn the_ground_ahead_is_told_in_words() {
     let mut s = Session::new();
+    s.set_passing(false);
     let r = s.run("start underfall champion");
     // The ground ahead is told as a ledge with its distance in; the number
     // is the level's to change (the Underfall's rubble stairs made it 2 m).
@@ -265,6 +269,7 @@ fn the_ground_ahead_is_told_in_words() {
 #[test]
 fn approach_from_far_leaves_the_look_level() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall dualmage");
     s.run("step 2");
     let r = s.run("do approach c0 10s");
@@ -276,6 +281,7 @@ fn approach_from_far_leaves_the_look_level() {
 fn attack_and_approach_do_not_walk_off_a_drop_goto_would_refuse() {
     for intent in ["attack c0", "approach c0", "auto"] {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run("start underfall champion");
         let y0 = m(s.world().players[0].pos.y);
         let mut all = String::new();

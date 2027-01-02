@@ -10,6 +10,7 @@ fn m(x: Fx) -> f32 {
 }
 fn underfall() -> Session {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall novice");
     s.world_mut().bred.on = false;
     s
@@ -422,6 +423,7 @@ fn a_climb_to_a_far_landmark_says_to_go_there_first() {
 fn a_walk_goes_back_up_to_where_they_woke() {
     for away in ["go -34 34 30s", "go -46 181 90s"] {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run("start underfall novice; wake new=off; look round");
         let begun = s.world().players[0].pos.y;
         for ask in ["go -34 34 30s", away, away] {

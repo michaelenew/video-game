@@ -28,6 +28,7 @@ const ROUND: [(f32, f32); 6] = [
 fn a_part_is_eaten_then_refused_until_the_hunt_and_it_says_so() {
     set_scalar(Scalar::MorphFight, 30);
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph; look 116; step 10");
     let obs = s.run("obs");
     assert!(obs.contains("part "), "parts in the wreck: {obs}");
@@ -53,6 +54,7 @@ fn a_part_is_eaten_then_refused_until_the_hunt_and_it_says_so() {
 fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
     set_scalar(Scalar::MorphFight, 30);
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph champion; look 116; step 10");
     walk(&mut s, &ROUND);
     s.run("feed tooth");
@@ -82,6 +84,7 @@ fn a_herd_fight_is_a_meal_or_so_not_one_every_ten_seconds() {
 fn obs_shows_the_hunger_word_and_step_of_a_free_morph() {
     set_scalar(Scalar::MorphFight, 30);
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph; look 116; step 10");
     walk(&mut s, &ROUND);
     assert!(s.run("feed 1").contains("The morph"));

@@ -36,6 +36,7 @@ fn in_world(s: &Session, id: usize) -> bool {
 #[test]
 fn a_herd_walked_up_to_is_reported_continuously_across_the_tier_line() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall");
     let start = s.animals();
     assert!(

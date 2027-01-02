@@ -34,6 +34,7 @@ fn go(s: &mut Session, to: &str) -> String {
 
 fn begin(from: (f32, f32, i32)) -> Session {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall novice");
     s.run("wake -new -seen -heard");
     s.world_mut().bred.on = false;
@@ -133,6 +134,7 @@ fn the_ledge_one_woke_on_is_climbed_back_to() {
         ((-26.8, 31.5), 37.1, "climb -21 24 60s"),
     ] {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run("start underfall novice; step 30");
         s.run("wake -new -seen -heard");
         s.world_mut().bred.on = false;

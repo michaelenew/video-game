@@ -30,6 +30,7 @@ const ROUND: [(f32, f32); 7] = [
 #[test]
 fn the_old_name_is_the_same_thing() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph-y; look 116; step 10");
     assert!(
         s.run("obs").contains("morph d"),
@@ -40,6 +41,7 @@ fn the_old_name_is_the_same_thing() {
 #[test]
 fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph champion; look 116; step 10");
     walk(&mut s, &ROUND[..6]);
     s.run("feed 1");
@@ -79,6 +81,7 @@ fn a_kill_leaves_a_part_that_goes_in_the_bag_and_is_fed() {
 #[test]
 fn a_part_is_taken_by_one_goto_or_by_take() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph champion; look 116; step 10");
     // A creature that comes into view stops a walk, and a bred one of the
     // Underfall's dozen does too (it is news, as any body is): the goto is asked
@@ -111,6 +114,7 @@ fn a_part_is_taken_by_one_goto_or_by_take() {
 #[test]
 fn feed_by_name_lists_the_bag_it_leaves() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph champion; look 116; step 10");
     // The horn lies off the round (the others are teeth, a feather, a mantis's chitin).
     walk(&mut s, &[(-35.0, 78.0)]);
@@ -153,6 +157,7 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
     let mut seen = Vec::new();
     for class in ["champion", "elementalist"] {
         let mut s = Session::new();
+        s.set_passing(false);
         s.run(&format!("start underfall morph {class}; look 116; step 10"));
         // This measures the morph's fighting time against the herd; a bred
         // creature coming into view would stop the walks it is timed by.
@@ -202,6 +207,7 @@ fn a_caster_fills_it_by_fighting_time_as_a_melee_class_does() {
 #[test]
 fn the_wrecks_parts_are_five_meals_and_a_sixth() {
     let mut s = Session::new();
+    s.set_passing(false);
     s.run("start underfall morph champion; look 116; step 10");
     walk(&mut s, &[(-35.0, 78.0)]);
     walk(&mut s, &ROUND[..6]);
