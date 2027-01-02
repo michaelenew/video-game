@@ -127,9 +127,11 @@ impl Run {
     }
 
     fn lesson(&mut self) -> Result<(), String> {
-        // Pass the tents on the outside, then enter through the opening
+        // From a hunter's mark back to the road in, clear of the tents. Pass
+        // them on the outside, then enter through the opening
         // in the west fence before turning toward the time board.
         for (x, z) in [
+            (sim::harrow::ARRIVAL.x, sim::harrow::ARRIVAL.z),
             (-3300, sim::harrow::ARRIVAL.z),
             (-3300, 0),
             (TEACHER.x, 0),

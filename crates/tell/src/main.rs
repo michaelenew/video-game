@@ -233,6 +233,14 @@ fn go(args: &[String]) -> Result<String, String> {
         }
         "screentext" => {
             let name = plain(rest).first().copied().ok_or(USAGE)?;
+            if name == "all" {
+                let (train, company) = (!has(rest, "--skip-lesson"), !has(rest, "--solo"));
+                let mut all = String::new();
+                for class in sim::class::MOVERS {
+                    all.push_str(&tell::screentext::report(class, train, company)?.brief());
+                }
+                return Ok(all);
+            }
             let class = sim::replay::class_named(name)
                 .filter(|c| sim::class::MOVERS.contains(c))
                 .ok_or_else(|| {

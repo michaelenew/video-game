@@ -89,6 +89,17 @@ fn recruit_hunter_is_one_take_from_the_class_and_says_so_once() {
 }
 
 #[test]
+fn the_screen_only_tester_hands_the_plate_over_too() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    let text = s.run("start recruit_hunter reaver");
+    assert!(text.contains("before the camp's Shadow Reaver"), "{text}");
+    let yes = s.run("take");
+    assert!(yes.contains("You become the Shadow Reaver."), "{yes}");
+    assert!(yes.contains("cuts a notch"), "{yes}");
+}
+
+#[test]
 fn recruit_camp_is_the_summits_arrival_with_bare_hands() {
     for line in ["start recruit_camp", "start recruit_camp recruit"] {
         let mut s = Session::new();
