@@ -1,0 +1,69 @@
+REPORT
+
+1. What I did, in order
+   frame 1204: Sent `help`, then `start recruit_hunt recruit`. The first try, `start underfall recruit`, was refused ("this slot plays only start recruit_hunt recruit"). I arrived on a grassy road with a guard's spear, no armour and no salves. A lantern-lit stake line ran along the road and a banner stood on a rise ahead.
+   frame 1324-1788: Walked west along the road with `raw w`. Uphill. A four-legged creature (b65) showed up 62 m off.
+   frame 2100-2250: Found a herd: a big beast (b65) with a gold diamond over it, and three small ones (b67, b68, b66).
+   frame 2330: The big beast scraped its foot and a violet lane appeared on the floor. I stood in it, and dodging sideways with `raw d+dodge` cleared it (frame 2393, lane turned red).
+   frame 2473: First hit landed, on b68 (10 damage, bar to eight tenths).
+   frame 2858: Hit b65 for 8. Its tail fan telegraphed and I dodged it (frame 2914).
+   frame 3162-4470: Left the fight and walked about 200 m to the camp (hunters plus a captain) at about (-58,-10).
+   frame 4651: At the camp the hunters were listed by name ("The camp's Shadow Reaver", "Blood mage" and others) with coordinates. Each was a translucent pillar I could walk through.
+   frame 5041-5468: Tried to walk up to the captain several times. He sat behind a brown board and walls. I circled and never reached him.
+   frame 5777: Jumped on the camp stairs.
+   frame 7489: Walked back to the herd (`do goto`, about 1700 frames).
+   frame 7959: First damage taken. The big beast's stomp (a violet disc I ignored) lifted me off my feet. Bar to eight tenths.
+   frame 8414: Learned to fight the small ones with chained presses (`raw lmb 6 ; step 20 ; raw lmb 6 ...`), each hit 10 damage.
+   frame 9767: Killed the first small creature (b67).
+   frame 11340: Killed the second (b66).
+   frame 12900: The big beast hit me from behind while I stood still through a `step 40`. Bar to four tenths.
+   frame 13066: Quill volley from the big beast. Bar stayed about four tenths.
+   frame 13920: Killed the third small creature (b68).
+   frame 14844: Hit the big beast three times, then ignored a violet fan telegraph. The tail swing took me to a fifth. I ran for camp and never got lower.
+   frame 16204: Back at camp. `take`, `gear` and lmb on the NPC markers did nothing.
+   frame 16848-17334: Walked east through the camp and out the far side.
+   frame 20908: `do goto` east ended "stuck" against a cliff face. `climb` said a held jump clears 3.9 m and the hands catch up to 6.2 m. My `raw w+jump` runs did not get me up (frames 21937, 22197).
+   frame 22727: Swam in shallow and deeper water south-east of camp.
+   frame 26108-26351: The big beast (bar full again) came for me. I dodged a lane at the last moment.
+   frame 27298-28002: Found the valley's west end, a steep wall. Jump-walking up it did not work.
+   frame 28648-29114: Dodged two more lane charges and a new head-drawn-back telegraph.
+   frame 30876-31116: Back at camp. Tried hitting the Blood mage marker. It registered no hit.
+   frame 32369-36395: Walked south of camp past the water. Stopped at frame 36395 (`do goto 0 200` ended "stuck" on a slope).
+
+2. The moments
+   Arrival: frame 1204. I expected a clear goal. The game said "arrive at the roadside hunter" and showed a road, lanterns and a banner. I worked out the goal myself: find the herd and the camp.
+   First sight: frame 1788, a four-legged creature 62 m ahead. The herd and the big beast with the gold diamond followed at frame 2100. At frame 2715 the camp showed up as a list of hunters and "the captain, who teaches" about 150 m away.
+   First fight: frame 2330-2473. I expected the small ones to be easy. The big beast's telegraphed charge lane came first. Dodging sideways worked. First hit landed at frame 2473 on b68 (10 damage).
+   First death: did not die. My lowest bar was about a fifth (frame 14844).
+
+3. Where I was lost, bored or stuck
+   - The captain (frames 5041-5468). I could see him but never reach him. He stood behind a brown board and walls, and `go captain` said "not a creature, a landmark". I tried `goto` with estimated coordinates and circling. I never learned what he teaches.
+   - `go <name>` does not work on camp NPCs. `do goto x z` works, and `do approach` gets interrupted by new creatures.
+   - Whole stretches of 3000 to 4000 frames passed inside single `do goto` calls. One ended "stuck" on a cliff (frame 20908) and one on a slope at the end (frame 36395).
+   - `look at <creature>` returned a yaw at once, but the view turned over the next moments. My swings right after it often missed. Pitch sometimes went to -30 or -43 and swings went over or under the target. Without `step 35` after `look at`, I often missed.
+   - `raw lmb 60` gave one swing with no repeats. Hitting needed short presses with gaps.
+   - The big beast's bar went from about nine tenths back to full while I was away. About 10 hits of 8 to 15 damage never got it below seven tenths, so I could not kill it.
+   - The cliffs and valley walls (east, west, south) stopped me. Held jumps along the slope did not climb them.
+
+3b. Where I was when I stopped, and why
+   frame 36395: standing on a grassy slope south of the camp after a "stuck" stop, heading for (0,200). I stopped because I had passed 36000 frames and about 250 commands, not because the game ended.
+   What I still wanted: to reach the captain, to kill the big beast, and to see what is past the mountains. Nothing in the game stopped me. I decided to stop. The walls and the captain's barrier did block me earlier.
+
+4. I wish I could ...
+   - Talk to or face the captain (frame 5468). I could see him and read "the captain, who teaches", but had no way to use that.
+   - See my own health as a number, and heal without salves. My bar stayed at a fifth from frame 14844 onward.
+   - Lock onto a target so my swings did not wander (frames 8414-9767).
+   - Get a "this swing can hit now" signal so I did not waste presses on misses.
+   - Tell "head hanging, safe to hit" from "fan or lane about to come" in the text. I read the beast's poses correctly only after I got hit (frames 7959, 12900, 14844).
+
+5. It would be cool if ...
+   - The violet lane, disc and fan each named their attack (charge, stomp, tail sweep) and their timing. The colour change (violet to red) was a good readable warning.
+   - The camp hunters each let me try a move: the swordsman's training post, the mage's orbs.
+   - The kills had some payoff. At frame 9767 the small creature just "goes down" and nothing drops.
+   - The gold diamond over the big beast meant something: a target, a reward, or a weak point.
+
+6. Would I go on?
+   Yes, for the dodging. Reading the violet lane, moving sideways just before it turned red, and seeing the beast thunder past felt good each time (frames 2393, 3668, 7665, 14045, 26351). I would not go on for the big beast as it stands. I could not kill it, it regenerated, and I got no help from the camp. I would go on only if the captain could be reached or the big beast were beatable.
+
+7. Answers at pauses
+   The game did not ask any questions at pauses.
