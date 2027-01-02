@@ -119,6 +119,11 @@ pub struct Actor {
     /// [`super::world`]): not a herd's, the quarry's, the first hunt's, a
     /// swarm's or the run's. Whether it does is [`Actor::lunging`]'s to say.
     pub may_fall: bool,
+    /// **This move has hit a fighter** (scratch, loaded each frame from
+    /// [`super::world::Live::struck`], the move's own hit record): a lunge
+    /// that connected does not go over an edge, it stops at the lip
+    /// ([`Actor::stop_at_the_lip`]).
+    pub connected: bool,
     /// What it is on (a clinger's): the floor, a wall, or the roof.
     pub surface: Surface,
     /// It is swimming this frame: a swimmer's gait. For a body that lives
@@ -230,6 +235,7 @@ impl Actor {
             settling: false,
             fell: None,
             may_fall: false,
+            connected: false,
             surface: Surface::Floor,
             in_water: false,
             about: About::default(),
@@ -679,6 +685,61 @@ impl Actor {
         })
     }
 
+    /// **A lunge that hit somebody stops at the lip** (2027-01-02, the
+    /// coordinator's ruling: the dodge decides the fall). If the next frame of
+    /// a connected lunge would put its posed root over ground more than
+    /// `StepUp` below where it stands, it goes into its recovery here: the
+    /// move's clock jumps to the end of its active beat and the surge it
+    /// has reached becomes the move's whole travel, kept in the record as a
+    /// **negative `distance`** (`strike::aimed`), so the body holds this
+    /// point through its recovery and ends the move on it. No new byte, and
+    /// a pure function of the record and the floor. On flat ground nothing
+    /// is cut.
+    fn stop_at_the_lip(&mut self, place: &dyn Place) {
+        if !self.lunging() || self.surface != Surface::Floor {
+            return;
+        }
+        let Act::Strike {
+            index,
+            frame,
+            bearing,
+            distance,
+        } = self.act
+        else {
+            return;
+        };
+        let Some((spec, m)) = self.kit[index] else {
+            return;
+        };
+        let m = strike::aimed_for(&self.genome, &m, bearing, distance);
+        let root_at = |f: i32| {
+            let d = strike::drive_at(&self.genome, &m, &spec, f);
+            self.at.add(dir_of(
+                self.surface,
+                self.facing,
+                V3::new(d.surge, Fx::ZERO, Fx::ZERO),
+                d.yaw,
+            ))
+        };
+        let next = root_at(frame + 1);
+        if self.at.y.sub(place.floor(next)) <= crate::tuning::step_up() {
+            return;
+        }
+        let surge = strike::drive_at(&self.genome, &m, &spec, frame).surge;
+        // Not yet off its start: nothing to hold (and nought would read as
+        // "no stop").
+        if surge <= Fx::ZERO {
+            return;
+        }
+        let over = spec.startup + spec.active;
+        self.act = Act::Strike {
+            index,
+            frame: frame.max(over - 1),
+            bearing,
+            distance: surge.neg(),
+        };
+    }
+
     /// This frame's drive.
     pub fn drive(&self) -> Drive {
         match self.act {
@@ -886,7 +947,12 @@ impl Actor {
         // **Carried**, asked before the step, which may end the move: only a
         // body in a committed lunge goes over an edge by itself. Walking
         // stops where it always did.
-        let carried = self.may_fall && self.lunging();
+        // **A lunge that has hit nobody**: one that connected is stopped at
+        // the lip instead, before its next frame takes it over.
+        if self.may_fall && self.connected {
+            self.stop_at_the_lip(place);
+        }
+        let carried = self.may_fall && self.lunging() && !self.connected;
         let (from, was) = self.posed();
         let blinking = matches!(self.striking(), Some((s, _, _)) if s.kind == MoveKind::Conjure)
             && self.genome.organ.magic == super::Magic::Shadow;

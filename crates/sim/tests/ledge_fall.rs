@@ -453,3 +453,120 @@ fn only_water_over_its_head_sweeps_a_land_body_and_shallower_it_lands_and_wades_
         "{o:?}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// A lunge that hit somebody stops at the lip (coordinator's ruling,
+// 2027-01-02): the dodge decides the fall.
+
+fn standing(case: LedgeCase) -> LedgeCase {
+    LedgeCase {
+        dodge: false,
+        ..case
+    }
+}
+
+/// Step a fight on, and record the animal's posed root each frame it is in its Rush.
+fn stand_and_take_it(f: &mut Fight, frames: i32) -> Vec<(Fx, Fx, u8, i16)> {
+    let mut seen = Vec::new();
+    for _ in 0..frames {
+        f.step();
+        if let Some(l) = f.live() {
+            let root = world::root_of(&l, f.now, f.origin);
+            seen.push((root.x, root.y, l.act, l.act_a));
+            assert_ne!(l.act, THROWN, "it went over after it hit");
+        }
+    }
+    seen
+}
+
+#[test]
+fn a_fighter_who_stands_and_takes_the_rush_stops_it_at_the_lip() {
+    let c = standing(LedgeCase::lake());
+    let mut f = Fight::new(&c);
+    let lip = f.place.length;
+    let top = f.place.top;
+    let seen = stand_and_take_it(&mut f, 700);
+    assert!(f.hurt, "the fighter was never hit");
+    // Its body is never past the lip, never lower than the top, and it does
+    // stop near it.
+    let mut most = Fx::ZERO;
+    for (x, y, ..) in &seen {
+        assert!(*x <= lip, "the body went past the lip: {x:?}");
+        assert_eq!(*y, top, "the body dropped");
+        most = most.max(*x);
+    }
+    assert!(
+        most > lip.sub(Fx::from_int(2)),
+        "it stopped well short: {most:?}"
+    );
+    // Not beaten, not swept, and there.
+    assert!(f.live().is_some_and(|l| l.alive()));
+    assert_eq!(f.pool.slain, 0);
+    assert_eq!(f.pool.swept, 0);
+    // It went into its recovery there: its root holds still for several
+    // frames while it is in its move.
+    let holds = seen
+        .windows(2)
+        .filter(|w| {
+            w[0].2 == 3 && w[1].2 == 3 && w[0].0 == w[1].0 && w[0].0 > lip.sub(Fx::from_int(2))
+        })
+        .count();
+    assert!(holds >= 5, "{holds} frames held at the lip");
+}
+
+#[test]
+fn a_fighter_who_dodges_still_sends_it_over_and_it_is_beaten() {
+    let mut f = Fight::new(&LedgeCase::lake());
+    assert!(f.until(900, falling));
+    assert!(!f.hurt);
+    assert!(f.until(300, |f| f.live().is_none()));
+    assert!(f.pool.is_slain(CHARGER));
+}
+
+#[test]
+fn a_connected_lunge_on_flat_ground_is_not_cut() {
+    // Nothing below the top: the same fight, flat. The Rush runs its length.
+    let c = standing(LedgeCase {
+        box_m: 40,
+        drop_m: 0,
+        water_m: 0.0,
+        ..LedgeCase::lake()
+    });
+    let mut f = Fight::new(&c);
+    let seen = stand_and_take_it(&mut f, 700);
+    assert!(f.hurt);
+    let far = seen.iter().map(|s| s.0).fold(Fx::ZERO, Fx::max);
+    assert!(far > m(10), "the Rush was cut on flat ground: {far:?}");
+    // It never left the floor (and nothing was written to stop it).
+    assert!(seen.iter().all(|s| s.1 == Fx::ZERO));
+}
+
+#[test]
+fn a_stop_at_the_lip_is_the_same_after_a_rollback() {
+    let mut f = Fight::new(&standing(LedgeCase::lake()));
+    let lip = f.place.length;
+    // Up to the lunge at the lip, held still in its recovery.
+    assert!(f.until(900, |f| {
+        f.hurt
+            && f.live().is_some_and(|l| {
+                l.act == 3 && l.dist < 0 && world::root_of(&l, f.now, f.origin).x > lip.sub(m(2))
+            })
+    }));
+    let (pool, now, aside, gone, hurt) = (f.pool, f.now, f.aside, f.gone, f.hurt);
+    let mut first = Vec::new();
+    for _ in 0..200 {
+        f.step();
+        first.push(f.hash());
+    }
+    f.pool = pool;
+    f.now = now;
+    f.aside = aside;
+    f.gone = gone;
+    f.hurt = hurt;
+    let mut second = Vec::new();
+    for _ in 0..200 {
+        f.step();
+        second.push(f.hash());
+    }
+    assert_eq!(first, second);
+}

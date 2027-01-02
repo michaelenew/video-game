@@ -2019,6 +2019,12 @@ pub fn aimed(m: &Motion, bearing: Fx, distance: Fx) -> Motion {
     if m.kind == MoveKind::Conjure && m.struck.surge > Fx::ZERO && distance > Fx::ZERO {
         out.struck.surge = distance.min(m.struck.surge);
     }
+    // A lunge that hit somebody at an edge is stopped where it is: a negative
+    // distance is the surge it has reached, and all the travel it has left
+    // (`Actor::stop_at_the_lip`).
+    if distance < Fx::ZERO {
+        out.struck.surge = out.struck.surge.min(distance.neg());
+    }
     out.cocked.yaw = out.cocked.yaw.add(b);
     out.struck.yaw = out.struck.yaw.add(b);
     out
