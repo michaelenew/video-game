@@ -8,7 +8,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - kind: rule
 - state: BUILT; enforced by `one_aim.rs`
 - lives: `crates/sim/src/aim.rs`; `crates/sim/src/math.rs`; `crates/sim/tests/one_aim.rs`; [aiming design](../../design/aiming.md)
-- needs: none, aiming
+- needs: none
 - used by: aiming, first-hunt
 - try: `./scripts/test-all.py -p sim --only one_aim`; `cargo run -p sim --bin frametable`
 
@@ -109,7 +109,7 @@ Each rule is enforced by a test named in its `lives`. Source of all of them: the
 - state: BUILT; the owner's ruling 2026-10-20; enforced by the traversal tests
 - lives: `crates/sim/src/class.rs`; `crates/sim/tests/valley.rs`; `crates/sim/tests/heights.rs`; `crates/sim/tests/underfall_way.rs`
 - needs: none
-- used by: fight-space-rule, underfall-climb
+- used by: fight-space-rule
 - try: `./scripts/test-all.py -p sim --only valley,heights,underfall_way`
 
 ### fight-space-rule

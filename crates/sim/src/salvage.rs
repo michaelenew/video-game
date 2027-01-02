@@ -9,9 +9,8 @@
 //! * **Bare hands are slow and weak.** The Recruit's Sword row is the
 //!   empty-handed swing. A spear or maul both hits harder and removes
 //!   the wait of [`t::salvage_hand_rest`] frames between presses.
-//! * **A weapon lasts a fight.** It wears by blows that *land*, not by
-//!   swings: a swing at nothing costs nothing, so what a weapon is worth is
-//!   a number of hits and not a number of clicks.
+//! * **A weapon never breaks.** Landed blows are counted (`Carry::landed_blow`)
+//!   but a weapon does not wear out from them: only armour breaks (`Broke`).
 //! * **A salve is carried.** Healing is loot: a clay pot a Novice carries
 //!   (up to [`t::salvage_salve_carry`]) and takes with `Travel::MEND`. No
 //!   clock runs on it.

@@ -28,7 +28,7 @@ Entries of kind `system` that a design document describes and no other entry had
 - kind: system
 - state: BUILT (`crates/sim/src/meadow.rs`, `tests/meadow.rs`); exploration 0039's header says how closely it follows the note is not verified; animals fighting each other and more than one hunt at once are out of its scope
 - lives: `crates/sim/src/meadow.rs`; `crates/sim/tests/meadow.rs`; `crates/net/tests/meadow.rs`; [0039 many lives](../../design/exploration/0039_many_lives.md); [decision 0007](../../world/decisions/0007_the_middle_tier_is_the_meadow.md)
-- needs: world-snapshot, bred-creatures
+- needs: world-snapshot, critters-and-packs
 - used by: refilling-animal-pool (OWED)
 - try: `./scripts/test-all.py -p sim --only meadow`
 

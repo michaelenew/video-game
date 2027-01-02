@@ -128,7 +128,7 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - kind: stream
 - state: OWED (owner 2027-01-02: "The yard is fine. I like the idea of other hunters ... doing the shelf course"); plan measured (gap 12.0 m), built so far only two tests (`crates/sim/tests/recruit_jump.rs`, `span_gap.rs`); order in the plan: the Span measurement, the east arrival (built), the Span, the two courses, the trainees
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md); [camp plan](../../design/plans/camp-before-the-hunt.md); [owner's words](../intent/first-hour-length.md)
-- uses: harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement)
+- uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement)
 - used by: camp-before-the-hunt, first-hour-length
 - try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`
 

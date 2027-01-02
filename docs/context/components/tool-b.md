@@ -18,7 +18,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - kind: tool
 - state: BUILT
 - lives: `crates/game/src/hub.rs`; [animation design](../../design/animation.md)
-- needs: baked-animation-tables, anim-bake-tool, skeleton-and-ik
+- needs: baked-animation-tables, anim-bake-tool, skeleton-and-ik, anim-beast-clips
 - used by: 
 - try: F9 in a game
 

@@ -29,7 +29,7 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - state: BUILT; `tests/reader_doc.rs`, `spotcheck.rs`, `owner_sheet.rs`, `sheet.rs`; some ten-stretch sheet items are stand-ins (streams.md)
 - lives: `crates/tell/src/reader.rs`; `crates/tell/src/feel.rs`; `crates/tell/src/checklist.rs`; `crates/tell/src/spotcheck.rs`; `crates/tell/src/sheet.rs`; `crates/tell/data/checklists.txt`; `crates/tell/data/feel.txt`; `crates/tell/tests/spotcheck.rs`
 - needs: tell-narration
-- used by: tell-prose-rig, first-hour-evidence
+- used by: first-hour-evidence
 - try: `./scripts/test-all.py -p tell --only reader_doc,spotcheck,owner_sheet,sheet`
 
 ### tell-fight-measures

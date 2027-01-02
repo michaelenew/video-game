@@ -59,7 +59,7 @@ Format: [README](README.md). Dates are `git log -1` dates of the main file.
 - state: BUILT; bins `bake_beast`, `export_beast`, `preview_beast`; which creatures have beast clips is not verified
 - lives: `crates/anim/src/beast`; `crates/anim/src/source.rs`; `crates/anim/src/bin/bake_beast.rs`; `crates/anim/src/bin/export_beast.rs`; `crates/anim/src/bin/preview_beast.rs`
 - needs: anim-bake-intent
-- used by: creature-skins
+- used by: animation-hub
 - try: `./scripts/cargo.sh run --release -p anim --bin preview_beast`
 
 ### anim-attack-track

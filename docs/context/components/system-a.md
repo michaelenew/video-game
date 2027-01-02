@@ -28,7 +28,7 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT; used by sim (15 files), game, eye, hunt; a fighter's own climbing (ledges, wall-jump) is NOT this, see `jump-courses`
 - lives: `crates/sim/src/climb.rs`; `crates/sim/tests/ledge.rs`; `crates/sim/tests/ledge_fall.rs`; `crates/sim/tests/ledges.rs`
-- needs: terrain-queries, world-snapshot
+- needs: none
 - used by: bred-moves-and-brain, hand-built-monsters
 - try: `./scripts/test-all.py -p sim --only ledge,ledge_fall,ledges`
 

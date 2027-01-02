@@ -79,7 +79,7 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT (spoor 2027-01-02); details in look-and-sound.md#generated-creatures-in-contact
 - lives: `crates/game/src/spoor.rs`; `crates/view/src/spoor.rs`; `crates/game/src/veil.rs`; `crates/game/src/scrape.rs`; [contact page](../look-and-sound.md)
 - needs: bred-creatures, bred-kinds
-- used by: first-hunt
+- used by: none (first-hunt declares it as planned, not built)
 - try: `cargo test -p view --test spoor`
 
 ### den-marks-drawn
@@ -179,5 +179,5 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - state: BUILT
 - lives: `crates/game/src/blades.rs`; `crates/game/src/slash.rs`; `crates/game/src/marks.rs`; [0040](../../design/exploration/0040_reaver_setups_and_cash_ins.md)
 - needs: kit-reaver, blade-and-dash-trails
-- used by: 
+- used by: camp-rest-drawn, advancement-flash
 - try: Reaver in game

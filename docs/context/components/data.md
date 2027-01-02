@@ -7,7 +7,7 @@
 - state: BUILT; GENERATED: edit the recipes or the hub (F9)
 - lives: `crates/view/src/baked.rs`; `crates/anim/src/clips/mod.rs`
 - needs: anim-bake-tool
-- used by: class-advancement
+- used by: animation-hub
 - try: `cargo run -p anim --bin bake`
 
 ### challenge-course-tables
