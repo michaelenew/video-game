@@ -1,0 +1,48 @@
+# The fight sheet: one row per fight (owner, 2027-01-02)
+
+Back to [the first hunt](first-hunt.md) and [its tuning log](first-hunt-tuning.md). Copy this page's definition for another fight; the numbers come from `target/release/examples/sheet` (`crates/hunt/examples/sheet.rs`), which reads the game's own tables, and from `bredfight` (`--novice`).
+
+> "Reasonable numbers to try to quantify fights would be number of dodges, dodge frame windows, and number of hits, and safe hit windows, and number of hits you can take from them. Those can reasonably be approximate and compared to other games, like Dark Souls. Most adversaries in Dark Souls only require a few dodges and hits, but the windows are fairly tight ... fairly short early on, but punishing on each mistake ... bigger ones requiring more hits at similar dodge windows and punish numbers to wear down."
+
+## The definition (frames at 60 per second)
+
+1. **Dodges needed**: warned moves a player must avoid to win.
+2. **Dodge window**, per warned move: (a) frames of warning left after a 15-frame human reaction (`startup - 15`); (b) the window for a dodge to whiff it on its invulnerable frames alone: a dodge lasts 26 frames of which the first 12 are invulnerable, so a move of `active` frames is covered by a dodge begun in `12 - active + 1` frames (none when `active > 12`: then the way out is position, off the marked ground).
+3. **Hits needed** to kill, for the attacker's own blow: thrusts in its recovery (worth x the opening bonus) and outside it (x the mitigation).
+4. **Safe hit window** after each heavy move: its recovery in frames, and how many of the attacker's thrusts fit (one thrust = startup + active + recovery).
+5. **Hits you can take**: each move's damage against 1000 health.
+6. **Length** if the windows are used: stated with the share of thrusts that land.
+
+## Row: the first hunt's animal against the armed Recruit (spear), at the values committed after the coordinator's 2027-01-02 shortening
+
+The animal: 433 health (0.46 of the teacher's); a blow outside its recovery takes 85%, inside it 150%. Recoveries are 1.2 times the moves' own (`FirstRecoveryScale`), so the window after each heavy move fits 2 to 4 thrusts and the Charge, the biggest commitment, the most. The Recruit's spear: 10 worth a thrust, 10 + 3 + 14 = 27 frames a thrust, 3.4 m reach.
+
+| Move | Warning, after reaction | Invulnerable-dodge window | Its recovery (safe window) | Thrusts that fit | Damage, of 1000 | Floors |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: |
+| Charge | 66 - 15 = 51 f | none (active 51): leave the lane | 118 f | 4 | 350 (3 hits) | yes |
+| Rear slam | 69 - 15 = 54 f | 4 f | 105 f | 3 | 231 (4) | yes |
+| Tail sweep | 39 - 15 = 24 f | none (active 13): leave the wedge | 69 f | 2 | 136 (7) | no |
+| Stomp | 42 - 15 = 27 f | 7 f | 64 f | 2 | 158 (6) | yes |
+| Spike spray | 44 - 15 = 29 f | none (active 14) | 79 f | 2 | 63 (16) | no |
+| Bite | 23 - 15 = 8 f | 6 f | 34 f | 1 | 94 (10) | no |
+| Back kick | 23 - 15 = 8 f | 6 f | 34 f | 1 | 147 (6) | no |
+
+1. **Dodges needed**: 433 / 15 = 29 thrusts in windows, at 2 to 4 a window: **10 to 15 warned moves avoided** and 10 to 15 windows used. (A Charge's 4 is a longer wait than the others: the biggest commitment keeps the biggest reward.)
+3. **Hits needed**: **29 thrusts** in its recoveries (433 / 15), or **51** outside them (433 / 8.5).
+4. The windows are 64 to 118 frames (about 1 to 2 s), 2 to 4 thrusts; the quick Bite and Back kick leave one.
+5. The Recruit takes 3 Charges, 4 Rear slams, 6 Stomps or 7 tail sweeps before it falls (and a fall costs its own frames).
+6. **Length if the windows are used**, a cycle of about 3.6 s (warning, move, recovery, the step back), 2.5 thrusts a window: every thrust lands: about **42 s** (12 windows); half of them: about **84 s**; a quarter: about **166 s**. **The scripted Recruits (measured, 8 seeds):** the normal pilot 0 of 8 (dies at 132 s), the expert 8 of 8 in 217 s, the plan 8 of 8 in 230 s (and takes no damage); they land under one thrust a window. The five classes kill it in 7-39 s: the reward. What fixes the length for a person is how many of the 29 thrusts they land: the Evidence lead's testers are asked for thrusts landed per recovery.
+
+## Set beside Dark Souls and Monster Hunter
+
+From `docs/design/references/fight-numbers.md`: **every figure marked (E) is an estimate and every sourced (S) figure comes from a search tool's summary of a page, not the page; nothing was opened.** Read them as a range, not a measurement.
+
+| Fight | 1. Dodges needed | 2. Dodge window (player) | 3. Hits to kill | 4. Safe hit window | 5. Hits to die | 6. Length, count |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Ours: first hunt, armed Recruit** | 10-15 | 12 f (0.2 s) invulnerable on a 26 f dodge; 4-7 f to whiff a quick move | 29 (in windows) | 1-2 s, 2-4 hits | 3-7 | 85-165 s, 1 |
+| DS1 Hollow Soldier, longsword | 1-2 (E) | 11 f at 30 = 0.37 s (S) | 2-3 (E; 85 HP is S) | 0.7-1.5 s, 1-2 hits (E) | 5-8 (E) | 3-10 s, 1-3 at once (E) |
+| DS1 Taurus Demon, longsword | 8-15 (E) | 0.37 s (S) | 12-18 (E; 1,215 HP is S) | 1-2 s, 1-3 hits (E) | 2-3 (E) | 1-3 min, 1 (E) |
+| DS3 Iudex Gundyr, longsword | 15-30 (E) | 0.43 s (S) | 9-14 (E; 1,037 HP is S) | 1-2 s, 1-3 hits (E) | 3-4 (E) | 1.5-5 min, 1 (E) |
+| MHW Great Jagras, solo | 20-60 (E) | 0.23 s (S) | 100-160 (E) | 1-2 s, 2-4 hits (E) | 4-6 a cart, 3 carts (E) | 14-20 min new, 1 |
+
+Read against it: our hits to kill and hits to die are in the Gundyr/Taurus range, and the windows (1-2 s) now match; our own dodge window (0.2 s of invulnerable frames on a 0.43 s dodge) is tighter than the Souls roll's 0.37-0.43 s, and for the Charge and the Tail sweep the way out is position, not frames.

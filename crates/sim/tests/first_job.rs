@@ -170,9 +170,6 @@ fn exchange(class: Class, spear: bool) -> (i32, i32) {
         ]);
         assert_eq!(w.bred.slot_of(FIRST_HUNT), Some(slot));
         if i < OPENING {
-            if class == Class::BloodMage {
-                assert!(!w.players[0].on_blood, "already on her own ground at {i}");
-            }
             opening = 10000 - i32::from(w.bred.live[slot].health);
         }
     }

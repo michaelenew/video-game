@@ -216,4 +216,4 @@ the meadow beyond the [saddle](../../../crates/sim/src/harrow/land.rs).
 Keep the watcher on the camp side, far enough from the herd that a hunter
 can turn back, speak and choose another approach. Test both the crest and
 the [high watch](../first-hour/pasture.md) from the player camera. Seeing a
-feeding animal from above should be a reward for taking the longer way.
+feeding animal from above should be a reward for taking the longer way. Tuning log: [first-hunt-tuning.md](first-hunt-tuning.md). One row per fight: [fight sheet](fight-sheet.md).

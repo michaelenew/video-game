@@ -256,7 +256,7 @@ fn the_harrowgate_charge_interrupts_black_spike_on_the_payment_frame() {
     let mut s = Session::new();
     s.run("start harrowgate bloodmage");
     s.run("look 169 0");
-    let line = s.run("raw w 1278");
+    let line = s.run("raw w 1277");
     assert!(line.contains("you are on the line"), "{line}");
     s.run("wake +hit +cost");
     let cast = s.run("raw mmb 10 wake");
@@ -264,9 +264,9 @@ fn the_harrowgate_charge_interrupts_black_spike_on_the_payment_frame() {
         "ev +1 cost -50 for Black spike",
         "ev +1 hit -350 from a four-legged creature",
         "hp 600/1000 (was 1000); spent 50 hp on magic; took 1 blow(s), -350",
-        "ev f1279 the blow lifts you off your feet",
-        "t=1279 blood mage hp600/1000 thrown off balance air",
-        "woke: cost t=1279",
+        "ev f1278 the blow lifts you off your feet",
+        "t=1278 blood mage hp600/1000 thrown off balance air",
+        "woke: cost t=1278",
     ] {
         assert!(cast.contains(part), "missing {part}: {cast}");
     }
@@ -280,12 +280,12 @@ fn the_harrowgate_charge_interrupts_black_spike_on_the_payment_frame() {
     s.run("fork r1:3");
     let dodge = s.run("raw a+dodge 1");
     assert!(
-        dodge.contains("t=1279 blood mage hp1000/1000 dodging"),
+        dodge.contains("t=1278 blood mage hp1000/1000 dodging"),
         "{dodge}"
     );
     let clear = s.run("step 39");
     assert!(
-        clear.contains("t=1318 blood mage hp1000/1000 free"),
+        clear.contains("t=1317 blood mage hp1000/1000 free"),
         "{clear}"
     );
     assert!(clear.contains("recovering charge (open)"), "{clear}");
