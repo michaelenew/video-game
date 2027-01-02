@@ -159,6 +159,11 @@ fn x_at_the_captain_after_the_exchange_takes_the_recruit_to_harrowgate_as_a_recr
     let aside = camp::at(camp::CAPTAIN.at).add(V3::new(Fx::from_int(30), Fx::ZERO, Fx::ZERO));
     stand(&mut far.w, aside);
     assert!(!far.c.can_leave(&far.w) && !far.c.leave(&far.w));
+    assert_eq!(
+        far.c.prompt(&far.w),
+        None,
+        "the prompt is gone out of reach"
+    );
     // At him: the word is queued, and the next frames carry it out.
     assert!(walk.c.leave(&walk.w));
     assert!(!walk.c.leave(&walk.w), "once");

@@ -9,6 +9,7 @@ use crate::{
     breed::world::FirstHunt,
     input::Travel,
     replay::{Camp, Scene, Start},
+    salvage::{Piece, Weapon},
     state::MAX_PLAYERS,
 };
 
@@ -28,22 +29,34 @@ fn summit() -> Start {
     .tidied()
 }
 
-/// **A Recruit in Harrowgate exactly as the summit's X leaves it**: the wreck
-/// loot kept, class Recruit, the first hunt laid, the plate not held, on the
-/// road in.
+/// **A Recruit in Harrowgate as the wreck leaves one**: holding the guard's
+/// spear (the wreck's standard loot), class Recruit, the first hunt laid, the
+/// plate not held, on the road in. The kit is saved with the camp
+/// (`Camp::kit`), so a reload holds the spear too.
 pub fn recruit_camp_start() -> Start {
+    recruit_camp_with(Some(Piece::Weapon(Weapon::Spear)))
+}
+
+/// The same start with empty hands, for a test of the unarmed Recruit.
+pub fn recruit_camp_start_bare() -> Start {
+    recruit_camp_with(None)
+}
+
+fn recruit_camp_with(loot: Option<Piece>) -> Start {
     let mut w = summit().world();
     w.advance([
         Input::default().travelling(Travel::arena(ArenaId::YARD)),
         Input::default(),
     ]);
+    if let Some(piece) = loot {
+        w.players[0].kit.take(piece).expect("a Recruit takes loot");
+    }
     Camp::arrival(&w, &[]).expect("the summit's travel leaves a camp start")
 }
 
 /// **The Recruit holding the plate, on the mark of `class`'s hunter**,
 /// grounded: one `Travel::TAKE` advances to that class. `class` must be one
-/// of `class::MOVERS`. (A reload of it is bare-handed: the wreck loot is not
-/// saved.)
+/// of `class::MOVERS`. Armed like [`recruit_camp_start`].
 pub fn recruit_with_plate_start(class: Class) -> Start {
     let mut w = recruit_camp_start().world();
     w.bred.first_hunt = FirstHunt::HarrowPlate;

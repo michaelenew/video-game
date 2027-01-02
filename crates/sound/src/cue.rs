@@ -19,8 +19,8 @@
 
 use crate::foley::{Foley, Kind, Motion};
 use crate::patch::{
-    Crackle, FIGHTER, Growl, Gust, Hauls, Material, PLOUGH_OVER, Patch, Plough, Ring, Rumble,
-    Scrape, Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
+    Ascend, Crackle, FIGHTER, Growl, Gust, Hauls, Material, PLOUGH_OVER, Patch, Plough, Ring,
+    Rumble, Scrape, Splash, SplashKind, Step, Strain, Strike, Tumble, Wet, Whoosh,
 };
 use sim::breed::quarry::{self, Doing as Tailing, PLATES, Plate, Tail};
 use sim::breed::{build::MoveKind, homes::FIRST_HUNT, strike::shockwave, world};
@@ -421,6 +421,13 @@ pub fn cues(before: &World, after: &World, out: &mut Cues) {
             quarry_tail(was, now, floor(now.pos()), after.frame, out);
         } else if now.alive() && now.act == 3 && !quarry::is(now) && now.stun == 0 {
             animal(was, now, after, out);
+        }
+    }
+
+    // A class taken: one chime on the frame it is, the same for all.
+    for seat in 0..sim::state::MAX_PLAYERS {
+        if after.became(seat).is_some() {
+            out.push(Patch::Ascend(Ascend), after.players[seat].pos);
         }
     }
 
@@ -2715,6 +2722,28 @@ mod tests {
             )),
             "{c:?}"
         );
+    }
+
+    /// A class taken is one chime on the frame it is taken, the same for
+    /// every class, and it is not heard again on the frames after.
+    #[test]
+    fn a_class_taken_chimes_once() {
+        for class in [Class::Champion, Class::ShadowReaver] {
+            let w = World::with_classes([class; 2]);
+            let mut next = w.clone();
+            next.players[0].becoming = sim::tuning::becoming_length();
+            let mut c = Cues::default();
+            cues(&w, &next, &mut c);
+            let chimes = c
+                .iter()
+                .filter(|c| matches!(c.patch, Patch::Ascend(_)))
+                .count();
+            assert_eq!(chimes, 1, "{class:?}");
+            let mut later = next.clone();
+            later.players[0].becoming -= 1;
+            cues(&next, &later, &mut c);
+            assert!(!c.iter().any(|c| matches!(c.patch, Patch::Ascend(_))));
+        }
     }
 
     /// Player one put in the air against a wall that faces `-z`, and the

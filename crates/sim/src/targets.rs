@@ -86,6 +86,14 @@ pub fn steps_to_camp(world: &World) -> Option<usize> {
     )
 }
 
+/// Whether the teacher has a lesson for fighter `who`'s class: every class
+/// with courses does; the Recruit has none yet (the class is earned at a
+/// camp hunter first), so nothing is offered to it.
+pub fn has_lesson(world: &World, who: usize) -> bool {
+    let class = world.players[who].class;
+    COURSES.iter().any(|course| course.class == class)
+}
+
 /// Whether fighter `who` is inside the Harrowgate teacher's marked spot.
 /// The game uses this same test to show and send the contextual prompt.
 pub fn near_teacher(world: &World, who: usize) -> bool {

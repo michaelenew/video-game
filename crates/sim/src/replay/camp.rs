@@ -29,6 +29,10 @@ pub struct Camp {
     /// Which of `harrow::camp::HUNTERS` the seat stands on the mark of, plus
     /// one; 0 is the road in (a tool's start, never a save's).
     mark: u8,
+    /// A Recruit's kit as `Carry::saved` keeps it: weapon, armour and salves,
+    /// and the wear on the armour. Zero is bare hands (and every old save).
+    kit: u8,
+    wear: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +85,12 @@ impl Camp {
             hunt: w.bred.first_hunt,
             origin: if m.has { Origin::Gnawer } else { Origin::Alone },
             mark: 0,
+            kit: 0,
+            wear: 0,
         };
+        if class == Class::Recruit {
+            (camp.kit, camp.wear) = w.players[0].kit.saved();
+        }
         for (slot, &item) in camp.eaten.iter_mut().zip(meals) {
             *slot = word(item)?;
         }
@@ -170,6 +179,8 @@ impl Camp {
         if next == camp.hunt
             && meals.len() == prior
             && camp.held.iter().copied().map(part).eq(m.bag)
+            // Armour wear alone does not rewrite a save; it rides the next one.
+            && camp.kit == w.players[0].kit.saved().0
         {
             return Some(false);
         }
@@ -221,10 +232,12 @@ impl Camp {
     pub(super) fn world(self, start: &Start) -> World {
         let mut w = World::versus_in(start.classes, ArenaId::YARD).seated(1);
         w.stand_harrowgate(start.classes);
-        // A Recruit's wreck loot is not saved: it comes back bare-handed.
-        if start.classes[0] != Class::Recruit {
-            w.players[0].kit = Carry::GRADUATED;
-        }
+        // A Recruit's kit comes back as saved; a graduate's is its mark.
+        w.players[0].kit = if start.classes[0] != Class::Recruit {
+            Carry::GRADUATED
+        } else {
+            Carry::restored(self.kit, self.wear).expect("validated camp")
+        };
         if let Some(h) = usize::from(self.mark)
             .checked_sub(1)
             .and_then(|i| crate::harrow::camp::HUNTERS.get(i))
@@ -271,6 +284,12 @@ impl Camp {
             FirstHunt::HarrowNotched => ".notched",
             _ => "",
         });
+        if self.kit != 0 {
+            text.push_str(&format!(".kit{}", self.kit));
+            if self.wear != 0 {
+                text.push_str(&format!(".wear{}", self.wear));
+            }
+        }
         if self.mark != 0 {
             text.push_str(&format!(".at{}", self.mark));
         }
@@ -284,6 +303,8 @@ impl Camp {
             hunt: FirstHunt::HarrowLaid,
             origin: Origin::Gnawer,
             mark: 0,
+            kit: 0,
+            wear: 0,
             eaten: [0; MEALS],
             held: [0; BAG],
         };
@@ -324,6 +345,15 @@ impl Camp {
         if matches!(next, Some("won" | "plate" | "notched")) {
             next = fields.next();
         }
+        if let Some(n) = next.and_then(|f| f.strip_prefix("kit")) {
+            camp.kit = n.parse().ok().filter(|&k| k != 0)?;
+            next = fields.next();
+            if let Some(n) = next.and_then(|f| f.strip_prefix("wear")) {
+                camp.wear = n.parse().ok().filter(|&k| k != 0)?;
+                next = fields.next();
+            }
+        }
+        Carry::restored(camp.kit, camp.wear)?;
         match next {
             None => {}
             Some(f) => {

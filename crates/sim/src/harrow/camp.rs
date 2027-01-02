@@ -80,40 +80,46 @@ const fn hunter(
     }
 }
 
-/// **The five, in `class::MOVERS` order**, in an arc on the camp's west side
-/// (where the road from the hunt comes in), 9 to 15 m from the fire, each on
-/// level bare ground, about 6 m from the next, facing the fire. The marks are
-/// found clear by `tests/harrow_proof.rs`.
+/// **The five, in `class::MOVERS` order**, staged on the camp's west side
+/// (where the road from the hunt comes in), not in a line: each at its own
+/// work, 6 m or more from the next, at different depths from the road and
+/// each turned toward what it does (`game::camp::pose`): the Champion's
+/// drill at a post to the north-east, the Reaver with her shadow by the tent
+/// in the south-west, the Elementalist's stones toward the fire (the middle
+/// one: the return light walks to her mark), the Blood mage over her own
+/// arm and pool, the Dual mage reading, her face to the road. Each on level
+/// bare ground (`tests/harrow_proof.rs`), the body 1.5 m to the left of the
+/// mark.
 pub const HUNTERS: [Hunter; 5] = [
     hunter(
         crate::class::Class::Champion,
-        (-5750, 1200),
-        -46,
-        (-5858, 1096),
+        (-5400, 1150),
+        50,
+        (-5285, 1054),
     ),
     hunter(
         crate::class::Class::ShadowReaver,
-        (-5700, 600),
-        -29,
-        (-5773, 469),
+        (-5850, -1050),
+        20,
+        (-5799, -1191),
     ),
     hunter(
         crate::class::Class::Elementalist,
-        (-5550, 0),
-        0,
-        (-5550, -150),
+        (-5350, 100),
+        -6,
+        (-5366, -49),
     ),
     hunter(
         crate::class::Class::BloodMage,
-        (-5700, -600),
-        29,
-        (-5627, -731),
+        (-5450, -560),
+        140,
+        (-5354, -445),
     ),
     hunter(
         crate::class::Class::DualMage,
-        (-5850, -1200),
-        44,
-        (-5746, -1308),
+        (-5900, 350),
+        180,
+        (-5900, 500),
     ),
 ];
 

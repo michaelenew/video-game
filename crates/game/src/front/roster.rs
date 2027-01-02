@@ -124,7 +124,8 @@ fn parse(s: &str) -> Option<Vec<Hunter>> {
         } else {
             let start = Start::parse(save).ok()?;
             if !matches!(start.scene, Some(Scene::Harrow(_)))
-                || !sim::class::MOVERS.contains(&start.classes[0])
+                || !(start.classes[0] == sim::Class::Recruit
+                    || sim::class::MOVERS.contains(&start.classes[0]))
                 || start.seats != 1
                 || start.dev
                 || start.to_line() != save
@@ -178,6 +179,25 @@ mod tests {
             class
         );
         assert!(roster.hunters[1].camp.is_none());
+    }
+
+    #[test]
+    fn a_recruit_at_harrowgate_is_kept_with_the_spear_it_holds() {
+        use sim::{Class, replay::Camp, salvage::Weapon};
+        let mut saved = sim::harrow::start::recruit_camp_start();
+        let hunters = vec![Hunter {
+            name: "Ash".into(),
+            camp: Some(saved),
+            ..Hunter::default()
+        }];
+        let roster = Roster::load(Some(encode(&hunters)));
+        assert!(roster.warning.is_none());
+        assert_eq!(roster.hunters, hunters);
+        let w = roster.hunters[0].camp.unwrap().world();
+        assert_eq!(w.players[0].class, Class::Recruit);
+        assert_eq!(w.players[0].kit.weapon(), Some(Weapon::Spear));
+        // The front's own call: the same save is not rewritten.
+        assert_eq!(Camp::record(&mut saved, &w, &[]), Some(false));
     }
 
     #[test]

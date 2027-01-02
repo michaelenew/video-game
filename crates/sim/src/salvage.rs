@@ -209,6 +209,38 @@ impl Carry {
         }
     }
 
+    /// **What a save keeps of a Recruit's kit**: the weapon, armour and salves
+    /// (seven bits) and the damage the armour has turned. The moments of a
+    /// fight (dodge edge, rests, waits) and the weapon's blow count are not
+    /// kept: a weapon never breaks, so the count is only for the tellers.
+    pub fn saved(&self) -> (u8, u16) {
+        if self.is_graduated() {
+            return (0, 0);
+        }
+        let k = self.kept_through_death();
+        (k.packed, if k.armour().is_some() { k.turned } else { 0 })
+    }
+
+    /// The kit [`Carry::saved`] wrote, or none if the numbers are not one
+    /// (a graduate's mark, an armour that is not, wear past what it is worth,
+    /// wear with no armour on).
+    pub fn restored(kit: u8, wear: u16) -> Option<Carry> {
+        let c = Carry {
+            packed: kit,
+            turned: wear,
+            ..Carry::NONE
+        };
+        let armour_code = kit >> ARMOUR_AT & 0b11;
+        let sound = kit & HELD == 0
+            && kit & WEAPON != WEAPON
+            && armour_code != 3
+            && match c.armour() {
+                Some(a) => i32::from(wear) < armour_worth(a),
+                None => wear == 0,
+            };
+        sound.then_some(c)
+    }
+
     /// The weapon in hand, if it is one (bare hands are none).
     pub const fn weapon(&self) -> Option<Weapon> {
         match self.packed & WEAPON {

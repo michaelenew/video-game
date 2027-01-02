@@ -103,7 +103,7 @@ fn the_screen_only_tester_hands_the_plate_over_too() {
 }
 
 #[test]
-fn recruit_camp_is_the_summits_arrival_with_bare_hands() {
+fn recruit_camp_is_the_summits_arrival_with_the_spear() {
     for line in ["start recruit_camp", "start recruit_camp recruit"] {
         let mut s = Session::new();
         let text = s.run(line);
@@ -116,7 +116,7 @@ fn recruit_camp_is_the_summits_arrival_with_bare_hands() {
         assert_eq!(s.world().bred.first_hunt, FirstHunt::HarrowLaid);
         assert!(!s.world().morphs[0].has);
         assert!(!text.contains("splintered boards"), "{text}");
-        assert!(text.contains("bare hands"), "{text}");
+        assert!(text.contains("held spear"), "{text}");
         assert!(text.contains("The camp's Champion stands"), "{text}");
         s.run("step 10");
         replays(&s);
