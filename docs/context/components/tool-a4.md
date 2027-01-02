@@ -53,5 +53,5 @@ Parts of [tell-prose-rig](tool.md#tell-prose-rig). Format: [README](README.md). 
 - kind: tool
 - state: BUILT; new on 2027-01-02, so not yet proven over a blind run
 - lives: `crates/tell/src/screen.rs`; `crates/tell/src/screentext.rs`; `crates/tell/src/camp.rs`
-- needs: camera-eye, camp-before-the-hunt (design: lists the text of the camp route; docs/design/plans/camp-before-the-hunt.md), first-hour-length (design: the route is the first hour the owner timed; docs/context/intent/first-hour-length.md)
+- needs: camera-rig, camp-before-the-hunt (design: lists the text of the camp route; docs/design/plans/camp-before-the-hunt.md), first-hour-length (design: the route is the first hour the owner timed; docs/context/intent/first-hour-length.md)
 - try: `./scripts/cargo.sh run --release -p tell -- first-hour`

@@ -26,7 +26,7 @@
 - state: BUILT; the rule-based part a place generator would start from
 - lives: `crates/sim/src/underfall/growth.rs`; `crates/sim/tests/growth.rs`; [underfall lessons](../places/underfall-lessons.md); [teem round](../../world/teem/README.md); [teeming by rule](../../world/teeming-by-rule.md)
 - via: growth
-- needs: terrain-asks-rule
+- needs: atlas-plan
 - try: `cargo run --release -p sim --example growthmap -- x0 x1 z0 z1 ppm out.ppm`
 
 ### versus-stage-table

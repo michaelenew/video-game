@@ -17,7 +17,7 @@ Each entry has its own state. A place is listed here whoever first needed it; a 
 - kind: place
 - state: BUILT; a fighter who falls and is woken here stands up and can move (test underfall_wake)
 - lives: `crates/sim/src/underfall/lip.rs`; `crates/sim/src/underfall/ledge.rs`; `crates/sim/src/underfall/debris.rs`; `crates/sim/src/underfall/scramble.rs`; `crates/sim/tests/underfall_wake.rs`; [underfall page](../places/underfall.md); [lip round](../../world/lip/brief.md); [stem round](../../world/stem/collar.md); [col6 round](../../world/col6/README.md)
-- needs: terrain-asks-rule
+- needs: none
 - try: `./scripts/test-all.py -p sim --only lip,underfall_wake`
 
 ### underfall-wreck-site

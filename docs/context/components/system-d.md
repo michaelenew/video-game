@@ -53,5 +53,5 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - kind: system
 - state: OWED (owner 2027-01-02: "probably an eventual thing"; not built; queued with the arrival's terrain)
 - lives: [roadmap section 3](../roadmap.md); [focus week](../intent/focus-week.md); [camp plan section 8](../../design/plans/camp-before-the-hunt.md)
-- needs: harpoon-cart, drifts (design: a moving deck is a drift; docs/design/architecture.md)
+- needs: harpoon-cart
 - try: none

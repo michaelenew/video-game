@@ -44,7 +44,7 @@ One entry per piece, each with its own state. Format: [README](README.md). Writt
 - kind: system
 - state: BUILT; the most imported module of the list (59 sim files, 9 game, 6 view, 4 hunt); `tests/effects.rs`
 - lives: `crates/sim/src/effects.rs`; `crates/sim/tests/effects.rs`; `crates/hunt/tests/effects_headroom.rs`
-- needs: world-snapshot, hit-resolution, bit-masks
+- needs: world-snapshot, bit-masks, move-tables, terrain-queries
 - try: `./scripts/test-all.py -p sim --only effects`; `./scripts/test-all.py -p hunt --only effects_headroom`
 
 ### cataclysm-debris
