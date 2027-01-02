@@ -4136,7 +4136,15 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
 pub fn downed_by(prev: &crate::World, cur: &crate::World, seat: usize) -> Option<&'static str> {
     let (was, me) = (&prev.players[seat], &cur.players[seat]);
     let stood = me.health > was.health && me.pos.sub(was.pos).flat_len() > Fx::ONE;
-    if !stood || prev.bred.first_hunt == FirstHunt::Off {
+    // A lesson's start (`take` at the captain's board) or its leaving (`take
+    // previous`) also parks the fighter elsewhere, whole (2027-01-02, walk 4:
+    // "you died" at the captain with the bar at eight tenths). A fall is never
+    // in a course (`stand_back`).
+    if !stood
+        || prev.bred.first_hunt == FirstHunt::Off
+        || prev.standing_course().is_some()
+        || cur.standing_course().is_some()
+    {
         return None;
     }
     let l = prev.bred.live[prev.bred.slot_of(homes::FIRST_HUNT)?];

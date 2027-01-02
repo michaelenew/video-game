@@ -105,8 +105,8 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - is: the captain at Harrowgate turns to a newcomer within 8 m and throws an arm out toward the saddle where the hunt is, held about three seconds with a jab, a pace toward the road; made again each approach while the hunt is unwon (re-armed past 14 m); no text, no mark
 - aka: the captain's answer, captain points, captain.rs, the gesture, captain answers a newcomer
 - kind: look
-- state: BUILT 2027-01-02 (drawn only: a function of the frame and two positions, kept in the renderer's own `Camp`, never in the simulation); made again the same day because the first was too small to read
-- lives: `crates/game/src/camp/captain.rs`; `crates/game/src/camp.rs`
+- state: BUILT 2027-01-02 (drawn only: a function of the frame and two positions, kept in the renderer's own `Camp`, never in the simulation); made again the same day because the first was too small to read; **the four blind walks could not have seen it** (they read the tester's picture, `eye`, which drew nothing of it: the conditions held from frame 0, `play/tests/captain_in_reach.rs`), so `eye::marks::camp` now tells it while a Recruit stands within 8 m with the hunt laid
+- lives: `crates/game/src/camp/captain.rs`; `crates/game/src/camp.rs`; `crates/eye/src/marks.rs`
 - needs: harrowgate-camp
 
 ### veteran-class-shows

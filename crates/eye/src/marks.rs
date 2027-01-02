@@ -306,6 +306,17 @@ const SHOW: Skin = (
 );
 /// Within this, metres, a Recruit is shown a veteran's move (`camp::show::REACH`).
 const SHOW_REACH: f32 = 7.0;
+/// The captain's answer to a newcomer (`game::camp::captain`, `REACH` 8 m): drawn
+/// only in the game, for three and a half seconds once per approach while the
+/// hunt is laid and the player is a Recruit. Not in the blind walks of
+/// 2027-01-02 (they read this picture, which had no such thing), so, like the
+/// veterans' show, it is told while the Recruit stands within reach.
+const CAPTAIN_POINTS: Skin = (
+    "a veteran in a coat turned to the road, his arm thrown out toward the saddle: the captain, who teaches, pointing you to the hunt",
+    [0.85, 0.78, 0.6],
+);
+/// Within this, metres, the captain answers a Recruit (`camp::captain::REACH`).
+const CAPTAIN_REACH: f32 = 8.0;
 const LESSON_RING: Skin = (
     "a blue ring floating over the captain's board: a lesson to take there",
     [0.43, 0.88, 1.0],
@@ -344,7 +355,12 @@ fn camp(b: &mut Brush, w: &World) {
     // figure (the game draws the props; a 0.3 m sword is not seen from there).
     let here = w.players[me].pos;
     let near = |at: V3| at.sub(here).flat_len().to_f32_for_render() <= NEAR_FIGURE;
-    let captain = if near(board) {
+    let captain = if w.players[me].class == sim::Class::Recruit
+        && w.bred.first_hunt == FirstHunt::HarrowLaid
+        && board.sub(here).flat_len().to_f32_for_render() < CAPTAIN_REACH
+    {
+        CAPTAIN_POINTS
+    } else if near(board) {
         CAPTAIN
     } else {
         (
