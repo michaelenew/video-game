@@ -14,3 +14,10 @@ Owner: "Recruit alone" (the first hunt is fought by the Recruit and earns the cl
 | Blind walk prompts | `start <scenario> <class>` | a scenario with no class word for the Recruit (e.g. `start underfall novice`) is already the sealed form |
 
 **Owed when the order lands:** a placed start `hunt_recruit` (the Recruit at the roadside hunter, bare kit, no class), the journey pilot's new script, the ledger's new stretch order, and a re-baseline of the blind walks (`start underfall novice`) through the new beat.
+
+## Agreed with the Camp and advancement lead (2027-01-02; design in progress, not shipped)
+- **New order:** summit, camp (yard, shelf), hunt, plate, **class choice** (walk to one of the five hunters in camp, then the flash), notch. The Recruit travels to Harrowgate as a Recruit, so the text "You travel with the hunters to Harrowgate" stops existing.
+- **The class-taken marker:** the first frame of the new `World::becoming(seat)` state (accessor name confirmed when step D lands); the journey log will print "I become the <Class>" at that frame, and the ledger is keyed on it. The notch stays the existing proof event.
+- **Loot:** the Recruit keeps the wreck loot into the hunt and drops it at the advance (`Carry::GRADUATED`).
+- **Placed starts:** "the Recruit at camp" and "the Recruit at the hunter" (with the plate, the choice open); the lead names the scenarios when step A lands; the current `harrowgate <class>` starts keep working (graduated).
+- **Who edits what:** the Evidence lead edits `tell/journey.rs`, the rig and the ledger; the Camp lead gives the events and starts in sim/game with a one-line note at each commit.
