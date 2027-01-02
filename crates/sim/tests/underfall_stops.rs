@@ -599,6 +599,18 @@ fn a_body_walks_the_whole_main_way() {
                 // Jump when held up by a lip: a body walking the shore steps up.
                 let jump = if f % 90 == 89 { Input::SPACE } else { 0 };
                 w.advance([Input::looking_at(Input::W | jump, aim, 0), Input::new(0)]);
+                // The way's creatures throw a walker (knockdown,
+                // docs/design/stun.md), and a thrown body is held on the
+                // floor for a second or two: that is a fight's business. This
+                // test asks only whether a *stop* holds the body up, so it is
+                // put back on its feet and its health, as the walkers in
+                // roam.rs are.
+                let p = &mut w.players[0];
+                if p.impact_recovery() != sim::state::ImpactRecovery::None {
+                    p.impact = sim::state::Fall::default();
+                    p.action = sim::state::Action::Free;
+                }
+                p.health = p.health.max(1000);
             }
             stuck = Some(format!("{}: never reached {:?}", class.name(), goal));
             break;

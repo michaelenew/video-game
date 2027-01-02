@@ -18,7 +18,7 @@ use sim::breed::strike::SHOCK_HEIGHT;
 use sim::breed::world::{Live, MAX_BALLS};
 use sim::fixed::Fx;
 use sim::math::{atan2_turns, wide_flat_dist, wide_len};
-use sim::state::Phase;
+use sim::state::{ImpactRecovery, Phase};
 use sim::{Class, Input, V3, World, tuning as t};
 
 use crate::bred::Lapse;
@@ -614,6 +614,10 @@ pub struct Fight {
     pub swings: u32,
     /// Frames on which the tail lost health.
     pub landed: u32,
+    /// Times the hunter was floored (`ImpactRecovery::None` to `Airborne`).
+    pub downed: u32,
+    /// Frames the hunter spent in any knockdown state.
+    pub down_frames: u32,
 }
 
 /// Is a loss of this much a clod's or a falling trunk's (`sim::heave`)? No blow
@@ -706,6 +710,10 @@ pub fn play(class: Class, how: How, seed: u32, standoff: i32, limit: u32) -> Fig
         let before = was.health;
         w.advance([input, Input::default()]);
         fight.frames = w.frame;
+        let (r0, r1) = (was.impact_recovery(), w.players[0].impact_recovery());
+        fight.downed +=
+            (r0 == ImpactRecovery::None && matches!(r1, ImpactRecovery::Airborne { .. })) as u32;
+        fight.down_frames += (r1 != ImpactRecovery::None) as u32;
         let Some(l) = of(&w) else { break };
         let now = w.players[0].health;
         let left = l.health.max(0) as i32;

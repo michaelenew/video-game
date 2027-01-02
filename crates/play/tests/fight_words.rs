@@ -264,12 +264,19 @@ fn the_harrowgate_charge_interrupts_black_spike_on_the_payment_frame() {
         "ev +1 cost -50 for Black spike",
         "ev +1 hit -350 from a four-legged creature",
         "hp 600/1000 (was 1000); spent 50 hp on magic; took 1 blow(s), -350",
-        "HITSTUN",
+        "ev f1279 the blow lifts you off your feet",
+        "t=1279 blood mage hp600/1000 thrown off balance air",
         "woke: cost t=1279",
     ] {
         assert!(cast.contains(part), "missing {part}: {cast}");
     }
 
+    let victim = &s.world().players[0];
+    assert!(matches!(victim.action, sim::state::Action::HitStun { .. }));
+    assert_eq!(
+        victim.impact_recovery(),
+        sim::state::ImpactRecovery::Airborne { can_recover: false }
+    );
     s.run("fork r1:3");
     let dodge = s.run("raw a+dodge 1");
     assert!(
@@ -339,4 +346,72 @@ fn only_actual_dual_mage_burn_ticks_count_as_magic() {
         r.contains("hit -1 ") && r.contains("woke: dead") && !r.contains(" cost -"),
         "{r}"
     );
+}
+
+#[test]
+fn a_hunter_can_choose_a_recovery_from_the_prose_and_raw_controls() {
+    use sim::state::Action;
+    use sim::{Class, Fx, Input, V3, World};
+
+    // A charged hammer four metres away. Seat one commits to the attack;
+    // seat zero uses only the public play commands from before contact.
+    let mut windup = World::with_classes([Class::Champion; 2]);
+    let y = windup.players[0].pos.y;
+    windup.players[1].pos = V3::new(Fx::from_int(-6), y, Fx::from_int(8));
+    windup.players[0].pos = V3::new(Fx::from_int(-2), y, Fx::from_int(8));
+    let advance = |w: &mut World, buttons| {
+        w.advance([Input::aimed(0, 1 << 15), Input::aimed(buttons, 0)]);
+    };
+    advance(&mut windup, 0);
+    advance(&mut windup, 0);
+    let hammer = sim::moves::champion::SHOCKWAVE;
+    for _ in 0..60 {
+        advance(&mut windup, Input::MIDDLE);
+        if windup.players[1].action.attack_kind() == Some(hammer) {
+            break;
+        }
+    }
+    assert_eq!(windup.players[1].action.attack_kind(), Some(hammer));
+    let start = format!("start {} champion", windup.arena.get().slug());
+    for (land, answer, outcome) in [
+        (
+            false,
+            "raw jump 2",
+            "your feet come back under you in the air",
+        ),
+        (true, "raw jump 2", "you spring up from the ground"),
+        (true, "raw d+dodge 2", "you roll out of the sprawl"),
+        (true, "raw - 80", "you are back on your feet"),
+    ] {
+        let mut session = Session::new();
+        assert!(session.run(&start).contains("started"));
+        *session.world_mut() = windup.clone();
+        session.run("wake +seen +hit -new -windup");
+        let wait_for = |s: &mut Session, cue: &str| {
+            let mut log = String::new();
+            for _ in 0..8 {
+                let text = s.run("raw - 45 wake");
+                if text.contains(cue) {
+                    return;
+                }
+                log.push_str(&text);
+                log.push('\n');
+            }
+            panic!("never saw {cue}: {log}");
+        };
+        wait_for(&mut session, "the blow lifts you off your feet");
+        wait_for(&mut session, "jump to right yourself");
+        if land {
+            wait_for(&mut session, "you hit the ground and sprawl");
+            wait_for(&mut session, "jump or dodge in a direction to get up");
+        }
+        let result = session.run(answer);
+        assert!(result.contains(outcome), "{answer}: {result}");
+        let p = &session.world().players[0];
+        match answer {
+            "raw d+dodge 2" => assert!(p.grounded && matches!(p.action, Action::Dodge { .. })),
+            "raw - 80" => assert!(p.grounded && p.action == Action::Free),
+            _ => assert!(!p.grounded && p.action == Action::Free),
+        }
+    }
 }

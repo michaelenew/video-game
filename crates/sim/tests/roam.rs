@@ -35,6 +35,22 @@ fn placed(id: ArenaId) -> Placed {
     *atlas::valley().placed(id).unwrap()
 }
 
+/// Put fighter one back as the walkers here mean them to be: full health and
+/// on their feet. A heavy blow now throws a fighter (knockdown,
+/// docs/design/stun.md), and a thrown walker stalls and, while down, is not
+/// wounded by a follow-up: what these tests measure is whether the creatures
+/// keep up and give up, not who is floored, so the fall is cleared where the
+/// health is. True if they were thrown this frame (it counts as a hit).
+fn stand_up(w: &mut World) -> bool {
+    let thrown = w.players[0].impact_recovery() != sim::state::ImpactRecovery::None;
+    if thrown {
+        w.players[0].impact = sim::state::Fall::default();
+        w.players[0].action = sim::state::Action::Free;
+    }
+    w.players[0].health = sim::tuning::health_of(Class::Champion);
+    thrown
+}
+
 /// One frame of fighter one walking toward a map point; true once there.
 fn step_to(w: &mut World, to: (Fx, Fx)) -> bool {
     let feet = on_map(w, 0);
@@ -105,13 +121,13 @@ fn flee_down_the_road(w: &mut World, frames: u32) -> Vec<ArenaId> {
             if step_to(w, to) {
                 break;
             }
-            if w.players[0].health < before {
+            let wounded = w.players[0].health < before;
+            if stand_up(w) || wounded {
                 let here = place_of(on_map(w, 0));
                 if hit_in.last() != Some(&here) {
                     hit_in.push(here);
                 }
             }
-            w.players[0].health = sim::tuning::health_of(Class::Champion);
         }
     }
     hit_in
@@ -174,7 +190,7 @@ fn without_its_egg_it_gives_up_and_walks_home() {
     for to in path.iter().take(4) {
         while !step_to(&mut w, *to) && f < 1200 {
             f += 1;
-            w.players[0].health = sim::tuning::health_of(Class::Champion);
+            stand_up(&mut w);
         }
     }
     let gone = |w: &World| sim::math::wide_flat_dist(on_map(w, 0), home.at);
@@ -198,7 +214,7 @@ fn without_its_egg_it_gives_up_and_walks_home() {
             home_again = Some(w.past_home(&w.den()));
         }
         w.advance([Input::new(0)]);
-        w.players[0].health = sim::tuning::health_of(Class::Champion);
+        stand_up(&mut w);
     }
     assert!(followed, "it never left its range after them");
     assert!(gave_up, "it never gave up");
@@ -224,7 +240,7 @@ fn under_an_egg_chase_it_never_gives_up() {
     // still after its egg.
     for _ in 0..(sim::tuning::roam_give_up_frames() + 600) {
         w.advance([Input::new(0)]);
-        w.players[0].health = sim::tuning::health_of(Class::Champion);
+        stand_up(&mut w);
     }
     assert!(w.hunting() && !w.valley.homing, "it gave up on its egg");
 }
@@ -306,7 +322,7 @@ fn a_chase_through_another_range_does_not_wake_it_until_it_is_over() {
     w.players[0].vel = V3::ZERO;
     for _ in 0..30 {
         w.advance([Input::new(0)]);
-        w.players[0].health = sim::tuning::health_of(Class::Champion);
+        stand_up(&mut w);
     }
     assert_eq!(w.valley.den, Some(range("Upper Meadow").arena));
     assert!(

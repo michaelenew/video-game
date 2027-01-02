@@ -1,8 +1,8 @@
 ---
-status: built, unplayed
+status: built
 decided: 2026-09-13
 built: 2026-10-21
-implements: the hit reaction between fighters -- knockback that grows through a round
+implements: knockback in duels and heavy physical hit recovery in hunts and duels
 ---
 
 # Stun: what happens to whoever got hit
@@ -100,7 +100,7 @@ victim is free to act again.
 Each class divides a fighter's knockback by its own weight. The Bulwark is the
 heaviest and the Dual mage the lightest.
 
-Weight divides knockback and **not** hitstun. Smash derives hitstun from
+For ordinary hits, weight divides knockback and leaves hitstun as authored. Smash derives hitstun from
 knockback, so weight moves both; here frame data is authored per move, and a
 class-dependent stun would mean the frame table's "on hit" column stopped
 being a property of the move. So a heavy takes the same stun and travels less
@@ -144,27 +144,16 @@ yet. It is here so the first throw built does not have to discover it. The
 Champion's uppercut is the move it was written for: its kit entry once read
 "launch, and hold on".
 
-## Between fighters only
+## Where the duel rules apply
 
-**None of this applies to a blow from a creature, a critter or the world**:
-only to a `Hit` whose `by` is a fighter. In a hunt, a blow does exactly what
-its table says.
+The health swell, string decay and steering depend on the attacker being
+another fighter. During a hunt the monster's raw shove and launch come from
+its attack. Class weight, equipment and the delivered impulse determine
+whether a physical hit starts the shared heavy-hit recovery.
 
-This is not a balance decision. The swell is a fighter's share of *their own
-bar*, and it is fair only because the other fighter has a bar of the same kind
-and runs along it at the same rate. Take turns being hurt and you take turns
-being launchable, which is why it reads as an arc rather than as a punishment
-for falling behind. A creature carries many times the health and is never held
-longer in return, so the swell in a hunt would be a one-way ratchet. When the
-branch first measured it on 2026-09-13, it took the scripted hunt from four
-wins in six to none. Weight and the steering follow the same line, so a hunt's
-numbers stay exactly what its species were tuned against.
-`tests/ridgeback_pin.rs` holds every class's hunt bit for bit with the two new
-fields left out of the hash.
+## Earlier measurements of duel knockback
 
-## What it measures
-
-`tests/knockback.rs`, the Champion's hammer, the victim on open floor:
+`tests/knockback.rs`, the Champion's hammer on open floor before physical recovery:
 
 | Victim | Carried |
 | --- | --- |
@@ -193,13 +182,65 @@ All in the Oven under **Knockback**. None of them can be reasoned out.
 - **The weights** are the branch's: Bulwark 1.35, Blood mage 1.05,
   Champion 1, Reaver 0.92, Elementalist 0.85, Dual mage 0.78.
 
+## Recovering from a heavy hit
+
+Applies to fighters hit by monsters, fighters and physical hazards. See the
+[owner's recovery direction](../context/intent/recovery.md) and the
+[simulation](../../crates/sim/src/state/impact.rs).
+
+The stronger of an attack's outward and upward speeds, its authored hitstun,
+the fighter's class weight and worn armour decide whether it takes the feet
+away. A half-second stun at the threshold speed tumbles an unarmoured
+Champion. Shorter impacts need more speed. A late-round damage swell can
+carry a light poke farther without promoting it to a knockdown. Grabs and
+downward spikes keep their own releases and landings. Guards keep their
+footing. A generated charge brings the speed and length of the animal,
+while a falling hoof or chest brings its drop height and body size.
+
+After the hit freeze, normal gravity carries the fighter. Once the body
+can right itself, a fresh jump in midair restores control on its existing
+trajectory. Each doubling above threshold adds helpless time. At four
+times threshold the body must come down on a normal arc. A long fall
+normally restores control within 90 unfrozen ticks. For a forced fall, the
+simulation reserves the level-ground flight time, using launch speed, class
+gravity and terminal speed, plus two ticks for discrete motion. The limit
+over a cliff is 180 unfrozen ticks.
+A recoverable falling body can catch a ledge. Deep water returns the
+fighter to swimming.
+
+On landing, the fighter lies low for half the initial air lock. A fresh
+jump then takes off, or a fresh dodge with a direction rolls along the
+ground. Ordinary footing and armour restrictions apply. Waiting spends
+the choice window on the floor and the rise getting up. The body can
+take damage throughout that recovery. Further ordinary strikes can hurt
+the fighter without refreshing the knockdown. A deliberate downward spike
+during flight uses its own landing damage. If a prone or rising fighter
+loses the ground underfoot, they regain control as they fall.
+
+The Oven's **Hit recovery** family controls the threshold (8 m/s at 30
+frames of hitstun), minimum lift at threshold (40% of jump speed),
+earliest midair recovery (8 frames), added helpless
+time per doubling (14 frames), prone choice window (20 frames) and
+unassisted rise (14 frames). A 20-frame window accepts exactly 20 inputs, including its last tick. The rise then occupies exactly 14 unfrozen ticks at 60 Hz. The
+[real-hit tests](../../crates/sim/tests/recovery.rs) compare ordinary
+controls from the same contact.
+
+**Wary, and a stagger is never replaced by a knockdown** (2027-01-02, from
+review and the gate). A fighter just off a fall is *wary* until their first
+grounded, actionable frame: a blow then wounds and flinches (its throw bounded
+as for a fall) but cannot floor them again, so a chain of heavy blows cannot
+deny every answer to the one before
+([decision table](../../crates/sim/tests/recovery_decisions.rs), the
+[feel log](feel-log.md)). The Reaver's Plunge is taken the same way: its prize
+is a stagger, and a knockdown's frames under it made the stagger 44 or 38
+instead of its own; `Fall::from_hit` already refuses a staggered fighter and
+the Plunge's hit must not floor before its stagger lands. The wary bit is in
+the state hash.
+
 ## Not in yet
 
 - **The swell on the view.** The HUD prints `launch xN.N` beside a fighter's
   class between fighters. A real reading, for example the body's outline
   warming as it grows, is the view's to design.
-- **Tumble, knockdown and teching.** At some knockback a victim should hit the
-  ground rather than land on their feet, with a timed input to recover. This
-  is the obvious next piece now that hits throw people.
 - **Stale moves**: weakening a move that was just used. The stun half of that
   is the string decay above; the damage half is not built.

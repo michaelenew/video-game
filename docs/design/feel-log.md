@@ -12167,3 +12167,72 @@ only. A one-shot cannot be cancelled, so a warning cut short (the tail torn
 loose out of a roll or a slam) still sounds to its end. In a mix of a roll over
 three fighters the file passes full scale, mostly from the three blows landing
 on one frame, which did so before.
+
+## Heavy hits and the first fall
+
+### 2026-12-31 — Give both fighters a decision after contact
+
+**Changed** Heavy hits can put a fighter into flight, then prone. An
+eligible defender can right themselves in flight, jump or roll from the
+ground, or wait through the stand. Armour reduces the response. See
+[the impact rules](stun.md) for the scaling and limits.
+
+**Why** A standing flinch made a charge and a light swipe look too similar.
+A fall should give the attacker a reason to close and the defender time
+to read the follow-up.
+
+**Checks** Replayed each of the six seeded 2,400-frame Ridgeback hunts on
+the old and revised simulation. The old build reproduced all six original
+pins. State checksums matched frame by frame until the first airborne
+knockdown in each hunt. The first differing world frames were Champion
+1408, Bulwark 968, Shadow Reaver 548, Blood Mage 418, Dual Mage 485 and
+Elementalist 279. Updated all six expected hashes for the changed reactions.
+
+**Verdict** Open. A Hammer follow-up reaches a waiting defender 51 frames
+after the first blow and misses a lateral recovery roll. Check whether a
+player can read that opportunity at speed and whether the attacker has
+time to choose a different pursuit.
+
+### 2027-01-02 — A fighter just off a fall cannot be floored again until back on their feet
+
+**Changed** `Fall::wary`: when a fall ends (recovery, or the stun simply running out in the air) the fighter is wary until the first frame they are grounded and free. A blow in that time wounds and flinches, launch bounded as for a fall, but cannot floor them again. The plainest rule for the repeat launch; nothing hidden: the fighter is visibly free and moving.
+
+**Why** `crates/sim/tests/recovery_decisions.rs` (Champion hammer on each mover, health full and half, defender answers wait, jump, roll, air-jump, follow-up thrown at every second frame): contact at frame 25, first blow freeze 14. Air recovery opens at +23 to +30. At half health (and full health for Reaver, Dual mage, Elementalist) the fall outlasts its stun and there is no prone: the defender is free in the air about +54 to +59 and lands about +76, and the second hammer lands at +70. Before the rule that hammer floored a free, airborne fighter again (wait: first knockdown at s=48 for the half-health Champion). After it the same blow wounds, and the first knockdown on a waiter comes once they have stood on their feet for a few frames. At full health the Champion and Blood mage reach prone: wait, jump and three of four rolls avoid a knockdown from the earliest hammer; only roll-toward walks into it.
+
+**Limits, stated** For the other classes and for half health, the only answer that avoids a second knockdown from the earliest hammer is the air recovery (press jump in the 40-frame window from +23 to about +70); landing later is what makes the blow miss. That is one answer, not a menu. Judge in the film whether it reads.
+
+**Verdict** Open until the film. No versus pin moved (`ridgeback_pin` holds); the wary bit enters the hash only while set.
+
+### 2027-01-02 — Blind review of the first film: the fall reads, the window does not
+
+**Film** `target/film/knockdown/` (not committed): the Harrowgate charge on a Champion waiting and rolling, and a Champion hammer on a second Champion in the proving ground. A reviewer with no design or code read the sheets and key frames.
+
+**Verdict** (a) Fails for the player in the hunt: in the wait clip the animal's head and shadow hide the fallen body from about frame 1328 for about 50 frames, and nothing shows whether the fallen fighter can act yet. The roll clip and the fighter-versus-fighter clip read as a fall and a recovery. (b) Fails: no picture tells the fallen player when they may roll, jump or wait. Mending: the camera must keep the floored fighter and the animal in frame, and the body must show when the window opens, without words. Re-film after.
+
+### 2027-01-02 — A fallen fighter stays in frame and shows when the window opens
+
+**Changed** While floored the camera opens its arm by 60% and lifts the eye 1.0 m, eased (`crates/view/src/camera.rs`, renderer-local like `clear`); a pale ring flashes round the body when the recovery window opens and breathes round it while open, in the air and prone, for any fighter (`crates/view/src/cue.rs` pure, `crates/game/src/recovery_cue.rs` draws; state from `Player::recovery_open_for`, nothing new in the snapshot). No words.
+
+**Film** `target/film/knockdown2/` (not committed): the same charge, wait answer. Landed and window-open frames show the fighter with the ring, the animal in frame. **Still hidden** for about 10 frames of flight (1312 to 1324) behind the animal's frill; a taller eye did not help. The airborne cue is covered by a unit test only (this hit's strength is 16 or more, so its air window never opens). The ring first shows about 6 frames after the window opens in the film; it may need to be brighter. The animal is not given this cue; its opening is its own recovery (`spent_cue`).
+
+**Verdict** Open until the gate and a second blind read.
+
+### 2027-01-02 — Review fixes: `wary` hashed, the camera's way back quick, the ring follows the body
+
+**Changed** From the independent review: (1) `wary` is now in the state hash (a fighter just off a fall who has not stood would have hashed like one who had, so two peers could disagree on whether the next blow floors them with no checksum mismatch). **All six Ridgeback pins moved for this and only this**: no behaviour changed; the hash of every frame after a fighter's first fall has one more term. (2) The camera's ease-out after a fall is about five ticks, not fifteen (`FLOORED_OUT` 0.12 to 0.4), so the drawn eye is off the aimed-from eye for a few frames at most. (3) The ring writes its world transform, so it does not trail a thrown body by a frame. **Not changed, recorded**: a launch that is compressed and applied for a blow that lands during a longer stagger cannot happen (`Fall::from_hit` refuses a staggered fighter); a grab clears wary (arguably right); the rings show for every seat, an opponent's open window too (the same body language both ways); the visibility flag of the rings can still lag one frame.
+
+### 2027-01-02 — Gate fixes: plunge, scripted walks, the hunter after a fall
+
+**Changed** (1) The Reaver's Plunge is taken as wary, so its stagger is never replaced by a knockdown (stagger 44 and 38 became the table's own; rule in [stun.md](stun.md)). (2) Five scripted walks that pass at the base line now answer a fall (roam x2, underfall_stops, underfall_water, galewing: the walker is kept on its feet, with a comment); nothing in the rules changed for them. (3) The Ridgeback plan no longer fires its counted-beat exit dodge in the reaction delay after standing up from a knockdown (`hunt hand`: 9 early presses against 8.7 became within the allowance; it was a latched decision, not a reaction). (4) **Pins moved, with reasons**: the seven scripted Ridgeback hunts in `crates/hunt/tests/pin.rs` (the wary bit is hashed and the plan changed, as in 3) and the six in `crates/sim/tests/ridgeback_pin.rs` (the wary bit only).
+
+**Known effect, not changed this week** The Galewing: a floored player gives the bird far fewer chances to use its moves (Talon 593 to 193 in the script; it perched on 1 of 29 seeds). **For the Fights lead**: the crossing's throwers 4, 7 and 23 are larger than a fighter and floor every class ([by kind](../context/creatures/knockdown-by-kind.md)); size recoveries against the fall.
+
+### 2027-01-02 — Frame cost of the branch, measured against the line on one machine
+
+Release, back to back: sim worst frame 138,964 ns on the branch against 138,706 ns at `74ab9e9` (budget 347,222 ns; +0.2%); sim allocates nothing; view frame work passes its 2,083,333 ns budget and allocates nothing (the test prints no figure); worst net rollback 1.08 to 1.68 ms on the branch against 0.84 to 1.35 ms at base over four runs each (budget 4,166,666 ns; noisy, medians both about 1.2 to 1.3 ms, every run under 40% of budget). Ring timing: one frame after the window opens.
+
+### 2027-01-02 — Second blind read: the ring is not mistaken for the lane mark, but it does not say "go"
+
+**Film** `target/film/knockdown3` frames 1304 to 1392 (stills in `docs/world/first-hour/first-hunt/knockdown/`). **Read** by a reviewer told nothing: the ring is a status indicator on the fighter (about 60% sure), clearly different from the orange lane strip, but it reads as "down, timer running": they would wait for it to fade, and could not tell when control returns. The body is small and dark in the animal's shadow, hidden at 1316 and 1324, partly overlapped by the horn at 1354 and 1362; the animal's next attack is not hinted after the hit; the fighter seems to "teleport" along the animal's side between 1380 and 1392 (the camera moves with the rise).
+
+**Verdict** (a) and (b) **not met for the hunt**. Candidate mends (not built): a cue that reads as ready, a lit outline so the body is not lost in shadow, the animal's own opening hint (the Fights lead's).

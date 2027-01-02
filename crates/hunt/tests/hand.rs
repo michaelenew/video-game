@@ -107,6 +107,11 @@ fn rules(found: &[Violation]) -> Vec<Rule> {
 /// The Ridgeback's two gained `Sustained` 2026-12-23, from no change to the
 /// hunters: wounded, it comes on rather than swinging at nobody from range,
 /// so they are pressed for longer at a stretch.
+///
+/// The Mantis / Elementalist hunt lost `YawAccel` with the knockdown work
+/// (the branch claude/combat-recovery): a heavy creature blow now throws the
+/// hunter, so its trajectory, and which turns it makes, differ from the base
+/// line's from the first fall on. No hand rule was changed.
 const KNOWN: &[(SpeciesId, Class, &[Rule])] = &[
     (
         SpeciesId::RIDGEBACK,
@@ -156,7 +161,6 @@ const KNOWN: &[(SpeciesId, Class, &[Rule])] = &[
             Rule::Gap,
             Rule::Burst,
             Rule::Sustained,
-            Rule::YawAccel,
             Rule::PitchSpeed,
             Rule::PitchAccel,
         ],

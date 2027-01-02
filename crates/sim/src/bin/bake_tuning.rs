@@ -77,7 +77,11 @@ fn main() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
     for (rel, text) in sim::oven::baked_files() {
         let path = format!("{root}{rel}");
-        std::fs::write(&path, text).unwrap_or_else(|e| panic!("could not write {rel}: {e}"));
+        // Keep a no-op bake from dirtying sim and relinking every fight
+        // test. Still list every checked file for callers that collect them.
+        if std::fs::read(&path).as_deref().ok() != Some(text.as_bytes()) {
+            std::fs::write(&path, text).unwrap_or_else(|e| panic!("could not write {rel}: {e}"));
+        }
         println!("{rel}");
     }
 }

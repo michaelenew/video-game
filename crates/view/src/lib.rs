@@ -15,6 +15,7 @@ pub mod bred;
 pub mod camcheck;
 pub mod camera;
 pub mod clips;
+pub mod cue;
 pub mod dodge;
 pub mod dust;
 pub mod heave;

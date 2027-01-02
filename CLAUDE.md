@@ -318,10 +318,10 @@ promises (`Stage::ways`) is walked by every mover in `tests/versus.rs`.
 
 The bred creatures, the Underfall's 33 kinds and the Great Wood's (`crates/sim/src/breed/world.rs`,
 [`docs/world/creatures/generator/into-the-world.md`](docs/world/creatures/generator/into-the-world.md))
-are in the `World` as **four `Live` records, a bit per kind that has died, their
-wounds and two carcasses -- `World::bred`, at most the engine lead's 512 B ceiling** -- and
+are in the `World` as **eight `Live` records, a bit per kind that has died, their
+wounds and two carcasses -- `World::bred`, at most the engine lead's 1 KiB ceiling (about 1,008 B used, 2026-12-28)** -- and
 a dormant one is nothing but its row in `breed::homes`, a fixed map point, so it
-has no position to shift. **The four awake are the four nearest a fighter**
+has no position to shift. **The eight awake are the eight nearest a fighter**
 (`Pool::tend`); a swarm is one record drawn as many (`world::swarm_of`). The derived half (the `Actor`, 31 KB, and the lean
 `Brain`) is a pure function of the genome and the Oven, kept per thread by kind
 and the Oven's edit count (`warm()` builds them when the Underfall is stocked),
@@ -330,7 +330,7 @@ first**, so the derived half is scratch: a field a step newly reads must be load
 in `advance` from fighter positions and the slain bits alone. Enforced by
 `tests/bred_world.rs` and net's `ggrs_synctest`. **Hash the pool only when it
 is stirring** (`Pool::stirring`), so no pin moves; a new field in a `Live` is
-bytes against the 512, and a new position in one goes into `Pool::shift`.
+bytes against the 1 KiB, and a new position in one goes into `Pool::shift`.
 
 ## Tuning: every magnitude is a knob in the Oven
 
