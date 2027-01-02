@@ -24,3 +24,10 @@ Taken from the Recruit's camera at `SHOT_AT=-70,200,1` (the dry west basin floor
 | land/p2_crest_30m, p2_before_* | a slab at the frame's edge behind a tree; the body is already cresting 1 s before its nearest point, so no 'before' frame shows a swell; the default camera is blocked by a tree canopy |
 
 Faults now: (a) it reads as masonry: a rounder, arched, overlapping scute profile and a taper are the next step; (b) the ground does not visibly swell ahead, only a furrow scar; (c) the default camera and the trees hide the body at several frames (choose the start, or a higher pitch, for the next set).
+
+## Third set and a film: the arched body and the swell (deb939d; 2027-01-02)
+
+Same start (`SHOT_AT=-70,200,1`, `SHOT_YAW=1.4`). Pictures and `pass3_film_12fps.mp4` (81 pictures, frames 11702 to 11942 at 12 fps, about 6.7 s, the Recruit still) in `set3/`. The film was made with the game's own `SHOT_REC` in one run.
+
+Reading (lead, at full size): the back is still a long tan wall with vertical panel seams and a purple underside, lit in the pit's tones with sod in the air; only the tail end is lower and slanted. The swell is visible 50 frames before the head as a grey mound of upturned ground about 330 px wide, but it is GREY and reads as a separate rock outcrop, not grass rising; no crack is distinct. The bright pink two-bodied, orange-headed herd animal stands beside it in every frame, far brighter than anything in the pit: the roofed-fill fault on a pale bred skin (not yet fixed).
+Next: colour the swell as turf, not rock; a body that is not a wall (the scute profile alone is not enough: a segmented tube with a head, or a fold of earth over it); the bred bodies' fill.
