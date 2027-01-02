@@ -88,6 +88,82 @@ fn mass(kind: usize) -> Fx {
     }
 }
 
+/// Critters: their blows reach `apply_hit` with the species table's own
+/// knockback, launch, hitstun and root (state.rs `trade_with_the_pack`).
+fn critters(classes: &[(sim::class::Class, Fx, Fx)], fh: Fx) {
+    use sim::species::{self, SpeciesId};
+    for id in [
+        SpeciesId::GNAWERS,
+        SpeciesId::HORNBACK,
+        SpeciesId::LAKESTILTS,
+        SpeciesId::GNATS,
+    ] {
+        let Some(sp) = species::lookup(id) else {
+            continue;
+        };
+        let Some(decl) = sp.pack else { continue };
+        for (ki, kind) in decl.kinds.iter().enumerate() {
+            let f = |x| sim::critter::stat_fx(sp, ki as u8, x).to_f32_for_render();
+            let (len, h) = (
+                f(sim::critter::CritterField::Length),
+                f(sim::critter::CritterField::Height),
+            );
+            println!(
+                "CRITTER {} / {} | len={len:.2} h={h:.2} | len/fighter={:.2} h/fighter={:.2}",
+                sp.name,
+                kind.name,
+                len / fh.to_f32_for_render(),
+                h / fh.to_f32_for_render()
+            );
+            for m in kind.moves {
+                let a = sp.attack(m.kind);
+                let mut cells = String::new();
+                let mut n = 0;
+                for (c, arm, w) in classes {
+                    let (fl, s) = if a.damage > 0
+                        && a.root == 0
+                        && a.knockback >= Fx::ZERO
+                        && a.launch >= Fx::ZERO
+                    {
+                        let thr = Fx::from_raw(oven::scalar(Scalar::ImpactThreshold))
+                            .mul(*w)
+                            .max(Fx::ONE);
+                        let imp = a.knockback.max(a.launch).mul(*arm);
+                        let d = u64::from(imp.raw() as u32) * u64::from(a.hitstun);
+                        let r = u64::from(thr.raw() as u32) * u64::from(sim::TICK_HZ / 2);
+                        if d < r {
+                            (false, 0)
+                        } else {
+                            (true, ((d << 16) / r).ilog2() - 16)
+                        }
+                    } else {
+                        (false, 0)
+                    };
+                    n += fl as usize;
+                    cells += &format!(
+                        " {c:?}={}",
+                        if fl { format!("floor{s}") } else { "no".into() }
+                    );
+                }
+                println!(
+                    "  MOVE {} dmg={} kb={:.1} launch={:.1} stun={} root={} -> {} |{cells}",
+                    a.name,
+                    a.damage,
+                    a.knockback.to_f32_for_render(),
+                    a.launch.to_f32_for_render(),
+                    a.hitstun,
+                    a.root,
+                    match n {
+                        0 => "none",
+                        5 => "all",
+                        _ => "some",
+                    }
+                );
+            }
+        }
+    }
+}
+
 fn main() {
     let all = std::env::args().any(|a| a == "--all");
     let fh = t::body_height();
@@ -110,13 +186,23 @@ fn main() {
             "CLASS {c:?} weight={:.2} armour_kept={:.2} floor_at_shove>={:.2} m/s",
             w.to_f32_for_render(),
             a.to_f32_for_render(),
-            (Fx::from_raw(oven::scalar(Scalar::ImpactThreshold)).mul(*w).to_f32_for_render()
+            (Fx::from_raw(oven::scalar(Scalar::ImpactThreshold))
+                .mul(*w)
+                .to_f32_for_render()
                 * 30.0
                 / t::bred_stun() as f32)
                 / a.to_f32_for_render()
         );
     }
-    let mut kinds: Vec<usize> = if all { (0..KINDS).collect() } else { vec![4, 7, 17, 22, 23, 5, 15] };
+    if std::env::args().any(|a| a == "--critters") {
+        critters(&classes, fh);
+        return;
+    }
+    let mut kinds: Vec<usize> = if all {
+        (0..KINDS).collect()
+    } else {
+        vec![1, 4, 5, 7, 11, 15, 17, 20, 21, 22, 23, 25]
+    };
     kinds.extend([homes::FIRST_HUNT, homes::FIRST_HUNT + 1]);
     for k in kinds {
         let (len, h) = world::size_of(k);
@@ -141,7 +227,11 @@ fn main() {
             for (c, a, w) in &classes {
                 let (f, s) = floors(shove, *a, *w);
                 n += f as usize;
-                cells += &format!(" {:?}={}", c, if f { format!("floor{s}") } else { "no".into() });
+                cells += &format!(
+                    " {:?}={}",
+                    c,
+                    if f { format!("floor{s}") } else { "no".into() }
+                );
             }
             let sum = match n {
                 0 => "none",
@@ -149,9 +239,11 @@ fn main() {
                 _ => "some",
             };
             println!(
-                "  MOVE {i} {:?} dmg={} shove={:.1} -> {sum} |{cells}",
+                "  MOVE {i} {:?} dmg={} reach={:.1} active={} shove={:.1} -> {sum} |{cells}",
                 m.kind,
                 m.damage,
+                m.reach.to_f32_for_render(),
+                m.active,
                 shove.to_f32_for_render()
             );
         }

@@ -109,8 +109,8 @@ const PINNED: [(Class, u32, u64); 7] = [
     // deliberately: their damage on a creature (`tuning::creature_worth`), and
     // the Dual mage's hand throwing her majors with both bars full
     // (feel-log.md, 2026-12-08). The Champion and the Bulwark did not.
-    (Class::Champion, 0x2545_F491, 0x9793fa937122ee00),
-    (Class::Champion, 7, 0xa05ac8d30c152084),
+    (Class::Champion, 0x2545_F491, 0xca9e4e1bb1a59840),
+    (Class::Champion, 7, 0x2cff77f369859fae),
     // Moved 2026-10-01, deliberately: the class layer throws his shield to
     // close on a window five to eleven metres off, leaps to it and Slams out
     // of the leap (`hunt::class`, `Hands::throw_in`), where it had handed
@@ -121,7 +121,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // Moved 2026-10-13, deliberately, with the Elementalist's: slopes, steps
     // and lips -- the steep-ground wall is the footing, and the arena's rim
     // is land, which the scripted hunt walks into. See feel-log.md.
-    (Class::Bulwark, 101, 0x399e1c1171cae7fc),
+    (Class::Bulwark, 101, 0x726f9c27ea301c98),
     // Moved 2026-10-01 by the class layer (`hunt::class`): the Dual mage's
     // hands are kept on the side that does not burn her, her finishers are
     // thrown into the windows the plan finds, and she goads her bars between
@@ -144,7 +144,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // And 2026-12-26, deliberately, for her hands alone (no other hunt moved):
     // with both bars full and no major in reach she strikes, where she stood
     // throwing nothing (`hunt::class`, `auto_for`).
-    (Class::DualMage, 2_222, 0x962255499ae7ab56),
+    (Class::DualMage, 2_222, 0x531c007b5491ac9a),
     // Added 2026-10-01 with the class layer, so that what it does with the
     // shadow, the fire and the pools is pinned as the plan's moves are.
     // Moved 2026-10-09, deliberately: her clicks in the air and off the
@@ -161,7 +161,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // exploration 0040).
     // Measured again 2026-12-23, hers alone: both of the changes above and the
     // world line's (creatures, water, land) in one build.
-    (Class::ShadowReaver, 31, 0x61128b05bf12f518),
+    (Class::ShadowReaver, 31, 0x2ffe17b935153a6c),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks,
     // and the class layer presses her Bolt through the button it learns
     // rather than through left click. No other pin moved. See feel-log.md.
@@ -174,7 +174,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // wind, a higher Updraft). Nobody else's moved.
     // And 2026-11-08: `Q` on a creature's back is her weak push, as on the
     // floor (`keyed_q`), not slot two.
-    (Class::Elementalist, 59, 0x46908c4cc90c4741),
+    (Class::Elementalist, 59, 0x9afcb19a97df65db),
     // Moved 2026-10-09, deliberately: her buttons moved on to three clicks
     // (the class layer presses her scythe and her Grasp through the buttons
     // it learns), and creatures bleed. See feel-log.md. Again the same day
@@ -213,7 +213,7 @@ const PINNED: [(Class, u32, u64); 7] = [
     // (feel-log.md, 2026-11-06).
     // Moved again 2026-11-08, deliberately: a held click is the held move,
     // never the tap first, and does not repeat (feel-log.md, 2026-11-07).
-    (Class::BloodMage, 83, 0x9a8b502ea2bba999),
+    (Class::BloodMage, 83, 0x2f8ba4779d86819f),
 ];
 
 // The Champion's two, the Reaver's and the Blood mage's moved 2026-12-23,
@@ -226,6 +226,10 @@ const PINNED: [(Class, u32, u64); 7] = [
 // it dies in, and a dead creature has a clock its fall is drawn by
 // (`Monster::died`), which is in `state_checksum`.
 
+// All seven moved 2027-01-02, deliberately: the state hash now includes a
+// fighter's `wary` bit (just off a fall), and the Ridgeback plan no longer
+// fires its counted-beat exit dodge in the reaction delay after standing up
+// from a knockdown (feel-log.md, 2027-01-02).
 #[test]
 fn the_scripted_ridgeback_hunt_is_bit_identical() {
     let mut wrong = Vec::new();
