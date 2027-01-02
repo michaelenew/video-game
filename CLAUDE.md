@@ -47,6 +47,10 @@ is written so that any agent can take any seat, the coordinator's included
 5. Run `python3 scripts/check-context.py` (the gate runs it): it fails on a
    pointer that leads nowhere.
 
+6. **Components** (the owner, 2027-01-02): before building or designing, `python3 scripts/components.py find <word>`; when you make
+   a module or a meaningful piece, its entry (its own state, what it needs, what uses it) is in the same commit; a new stream
+   names the components it stands on. [`docs/context/components/README.md`](docs/context/components/README.md).
+
 The whole procedure, with how to write an entry, is
 [`docs/context/MAINTAINING.md`](docs/context/MAINTAINING.md). A change that
 should have touched the index and did not is sent back. (The blind
