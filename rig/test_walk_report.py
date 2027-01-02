@@ -155,6 +155,26 @@ class WalkReport(unittest.TestCase):
                              capture_output=True, text=True, check=True).stdout
         self.assertIn("1 long walks (60 s), 6 lines; longest stretch with nothing: 25 s at @40,0", out)
 
+    def test_early_presses_are_counted_and_only_when_there_are_some(self):
+        d = tempfile.mkdtemp()
+        outs = []
+        for name, text in (("a", LOG), ("b", LOG.replace(
+                "    woke: dead t=5700\n",
+                "    woke: dead t=5700\n"
+                "    REACTION early press frame=5690 key=dodge after=4 of=mark limit=15\n"
+                "    REACTION chained answer frame=5695 key=lmb after=15 of=sagging\n"))):
+            lp = os.path.join(d, "slot1-%s.log" % name)
+            with open(lp, "w") as f:
+                f.write(text)
+            outs.append(subprocess.run([sys.executable, os.path.join(HERE, "walk-report.py"), lp],
+                                       capture_output=True, text=True, check=True).stdout)
+        self.assertNotIn("Early presses", outs[0])
+        self.assertNotIn("Chained answers", outs[0])
+        self.assertIn("**Chained answers**: 1, pressed before the reply that showed it was read: "
+                      "f5695 lmb 15 after sagging", outs[1])
+        self.assertIn("**Early presses**: 1, sooner than 15 frames after something showed: "
+                      "f5690 dodge 4 after mark", outs[1])
+
 
 if __name__ == "__main__":
     unittest.main()

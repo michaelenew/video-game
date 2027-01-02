@@ -153,6 +153,35 @@ def passed(steps):
         worst.group(3), worst.group(4), worst.group(5), frame)
 
 
+EARLY = re.compile(r"^REACTION early press frame=(\d+) key=(\w+) after=(\d+) of=(\w+) limit=(\d+)$")
+
+
+CHAINED = re.compile(r"^REACTION chained answer frame=(\d+) key=(\w+) after=(\d+) of=(\w+)$")
+
+
+def chained(steps):
+    """Answers begun in the command line their threat first showed in (`step 60 wake;
+    raw a+dodge 6`): the tester had not read it. None if there are none."""
+    got = [m for s in steps for l in s["reply"].splitlines() for m in [CHAINED.match(l.strip())] if m]
+    if not got:
+        return None
+    return "%d, pressed before the reply that showed it was read: %s%s" % (
+        len(got), "; ".join("f%s %s %s after %s" % m.group(1, 2, 3, 4) for m in got[:8]),
+        " ... +%d more" % (len(got) - 8) if len(got) > 8 else "")
+
+
+def early(steps):
+    """Presses sooner after something showed than a hand could answer it
+    (`play --sight screen` leaves a side line for each), or None if there are none."""
+    got = [m for s in steps for l in s["reply"].splitlines() for m in [EARLY.match(l.strip())] if m]
+    if not got:
+        return None
+    return "%d, sooner than %s frames after something showed: %s%s" % (
+        len(got), got[0].group(5),
+        "; ".join("f%s %s %s after %s" % m.group(1, 2, 3, 4) for m in got[:8]),
+        " ... +%d more" % (len(got) - 8) if len(got) > 8 else "")
+
+
 def section_report(text):
     """Pick the tester's wants and stopping words out of its report."""
     wants, stop, in3b, in4 = [], [], False, False
@@ -291,6 +320,10 @@ def main(argv):
         "f%d `%s`" % (f, n[:80]) for n, f in sorted(seen.items(), key=lambda kv: kv[1])) or "none"))
 
     P("- **What was passed**: " + passed(steps))
+    if early(steps):
+        P("- **Early presses**: " + early(steps))
+    if chained(steps):
+        P("- **Chained answers**: " + chained(steps))
 
     # stuck / stalls
     stuck = []

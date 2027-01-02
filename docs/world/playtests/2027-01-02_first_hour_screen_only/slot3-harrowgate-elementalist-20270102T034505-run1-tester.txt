@@ -1,0 +1,65 @@
+REPORT
+
+1. What I did, in order
+   frame 0: sent `help`, then `start harrowgate elementalist`. I arrived at camp @-62,24 with a little creature following. A training teacher stood by a glowing marker at @-27.5,-8.5.
+   frame 435-436: `go` to the teacher, then `take`. That started a practice course with targets: "Stone (7 left)".
+   frames 450-726: stone stage. I looked at a target and pressed lmb. The pillar landed beyond the target when I aimed at it, so I aimed steeper and killed c0 (frame 470) and c2 (frame 641). One pillar lifted me into the air (y2.5, frame 726). Targets c3, c4 and c5 died by frame 1097.
+   frame 967: fed the morph a gnats quill. It swelled and "blows cost you less for 45 s".
+   frames 1098-2396: fire stage (mmb). I killed c8 at frame 1183 and c7 at frame 1438. The far targets did nothing. Fire said "pillar still out" and would not re-cast. Walking to about 7 m worked: c5 and c6 "rock on their pins" at frame 1916, c2 and c3 at frame 2396.
+   frames 2397-4290: wind stage (rmb). One ball killed two targets at frame 2547. The rest floated high and the ball passed under them. I got nowhere until I jumped and then fired: c4 died at frame 3447, c2 at 3587, c5 at 3757, and c6 at 4290.
+   frames 4291-4481: wind-through-fire stage. Fire, then wind through it, hit c5 and c6 (frame 4481). c8 at 3.5 m never died (frame 4821).
+   frames 4822-5122: "the ride" stage. Fire plus wind through it killed c0 and c1 at frame 4962. I could not break c2 or c3 (frame 5122), so I left the course.
+   frame 5123-5127: `take previous` repeated returned me to camp.
+   frames 5127-6408: explored west along a path. `climb` worked on slopes. Hit a big cliff wall at @-295,125.
+   frame 6408: first creature sighted, b66, 34 m away. It turned out to be a herd: b65, b66, b67, b68.
+   frames 6606-7762: fought b65, the big four-legged creature. I put a fire pillar in front of it, blew wind through it, and dodged its charge. Its head "sinks and frill goes down" after a hit, and I hit it with stones. Bar went to about three-quarters. It then ran away.
+   frames 8229-11826: walked and climbed west to the cliffs; the climb and walking ate about 2400 frames and gained little.
+   frames 15426-17087: `go` back to camp.
+   frames 18268-24055: went east. The terrain was high (y13). `go 120 70` ended facing a cliff wall and wasted 3600 frames.
+   frames 24118-24213: tried crouch, and tried pillars to climb a cliff. The pillar formed 9 m ahead, not under me.
+   frames 26540-26928: re-ran the course. In "the ride" I lit a fire pillar at a 3 m slab, jumped at it, hung by my hands at frame 26858, and pulled up onto it (y3.0, frame 26928).
+   frames 26929-27175: last stage ("structure jump"). Two stones plus a jump lifted me to y8.6 in the air, but I never landed on the high top.
+   frames 28696-29821: back at camp I saw a brown gate and huts in the cliff. Walked into a walled corner.
+   frames 30171-32512: climbed a stepped cliff with `hop run 0.3s hold 0.6s` and `raw w 2s` to pull up. Reached y17 at frame 32222. The next hop missed and I fell 17 m at frame 32408, and my bar dropped to about three-quarters. It was the only damage I took all session.
+   frames 33112-36035: walked east along the cliff. Fed the morph a fifth quill (it "passes a stage", frame 35334). Stopped at frame 36035 (session 10:00).
+
+2. The moments
+   Arrival: I expected a camp with something to do. Frame 0 put me at the camp with a teacher, a glowing marker and a creature following. Nothing told me what the "job" was.
+   First sight: frame 0. A grey cliff wall, a tall narrow pillar on the right, and teal grass next to orange earth.
+   First fight: frame 6679. I expected a hunt. The fight started when b65 began running at me. The game said "a fight: from here it is your own presses". I put fire ahead (frame 6720) and blew wind through it (frame 6750). A violet lane appeared on the floor (frame 6831). It turned red (frame 6895) as the creature charged. I sidestepped (frame 7111), so the charge missed.
+   First death: did not die. My bar dropped once, to about three-quarters, from a 17 m fall at frame 32408.
+
+3. Where I was lost, bored or stuck
+   frames 1498-1673: fire on far targets did nothing, and it said "fire pillar still out". I only succeeded by walking close.
+   frames 2547-3447: wind balls flew under floating targets. It took me about 900 frames to try jumping first.
+   frames 4481-4821: c8 stayed alive through three attempts and I gave up on it.
+   frames 6408-7797: the creature fight dragged. Stone hits did 1 to 7 damage each against a big bar. After it ran away I could not use `go` (error "a fight...") until about 300 frames of raw walking.
+   frames 8953-11802: stuck against a cliff. `climb` topped out at 5 m and I lost about 2400 frames.
+   frames 18895-24055 and 29497-30171: `go` walked me into cliffs and walled corners, and I did not notice for thousands of frames.
+   frames 29497-31333: I was trapped beside a big brown gate and could not tell whether it was a door.
+   frame 27175: the structure jump stage. I reached y8.6 but could not land on the high top.
+   Throughout, I never found what "the job" was.
+
+3b. Where I was when I stopped
+   frame 36035: walking east along a cliff at @107,-30. Reason: something else. I reached the 10-minute minimum and decided to stop.
+   I still wanted to find out what the gate and huts were for, finish the last course stage, and kill b65.
+   What stopped me: I decided to stop. The game did not end.
+
+4. I wish I could ...
+   - see a target's height or how far it is from the crosshair, because my stone, fire and wind all missed by a fixed amount and I could not tell why.
+   - have a way to see the fire-pillar cooldown, because "fire pillar still out" silently blocked casts (frames 1233-1498).
+   - steer `go` around walls. I wanted it to path round them and not stall or stand in them.
+   - get told what the creatures' health bars mean when a hit shows "1 over it" or "6 over it".
+   - be told what the "first job" is.
+
+5. It would be cool if ...
+   - the teacher told me each stage's aim point (for example "aim at the floor under it", or "jump first for floaters").
+   - a crosshair marker showed where my pillar or fire would land.
+   - the dazed creature (head hanging, frill down) had an obvious finisher, since stones did tiny damage.
+   - a wall I cannot pass were described as a gate, a cliff, or the edge of the map.
+
+6. Would I go on?
+   Partly yes. I would go on because fire plus wind blowing through it felt like a real trick, the creature's charge lane had a clear warning I could react to, and the stepped-cliff hops worked once I learned `hop`. I would be put off by how much time went to walls and to aiming with no feedback.
+
+7. Answers at pauses
+   The game asked no questions at a pause.

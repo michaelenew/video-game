@@ -4556,6 +4556,7 @@ dependencies = [
  "sim",
  "sound",
  "tend",
+ "view",
 ]
 
 [[package]]

@@ -1,0 +1,817 @@
+//! `--sight screen`: a fight told with what the screen and the speakers carry,
+//! and fought by the tester's own presses (`src/screen.rs`, `src/pose.rs`).
+//! Without it every reply is what it was.
+
+use play::Session;
+use play::pose::{Pose, Seen};
+use sim::breed::{build::MoveKind, homes::FIRST_HUNT, world};
+use sim::{Fx, V3};
+
+fn slot(s: &Session) -> usize {
+    s.world().bred.slot_of(FIRST_HUNT).expect("the quarry")
+}
+
+/// The first quarry on its pasture at the first frame of this move, facing east,
+/// and the fighter `off` metres from it (east, south), looking at it.
+fn staged(screen: bool, class: &str, kind: MoveKind, off: (i32, i32)) -> Session {
+    let mut s = Session::new();
+    s.set_screen(screen);
+    s.run(&format!("start harrowgate {class}"));
+    s.world_mut().players[0].pos = s.world().harrow_saddle();
+    let yaw = (-off.1 as f32)
+        .atan2(-off.0 as f32)
+        .to_degrees()
+        .rem_euclid(360.0);
+    s.run(&format!("look {yaw:.0} -5"));
+    s.run("step 12");
+    let i = slot(&s);
+    let w = s.world_mut();
+    let mut at = w.bred.live[i].pos().add(V3::new(
+        Fx::from_int(off.0),
+        Fx::from_int(8),
+        Fx::from_int(off.1),
+    ));
+    at.y = w.terrain().ground_under(at);
+    w.players[0].pos = at;
+    w.players[0].vel = V3::ZERO;
+    let q = &mut w.bred.live[i];
+    q.act = 3;
+    q.index = world::moves_of(FIRST_HUNT)
+        .0
+        .iter()
+        .position(|m| m.is_some_and(|m| m.kind == kind))
+        .unwrap() as u8;
+    q.act_a = 0;
+    q.act_b = 0;
+    q.facing = 0;
+    q.stun = 0;
+    q.dist = Fx::from_int(12).raw();
+    s
+}
+
+fn kit() -> Vec<sim::breed::build::MoveSpec> {
+    let (moves, n) = world::moves_of(FIRST_HUNT);
+    moves[..n].iter().flatten().copied().collect()
+}
+
+/// A count of frames (`27f`), a health number, or a word only the data has.
+fn leaks(reply: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in reply.lines().filter(|l| !l.starts_with("eye: ")) {
+        for w in line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.')) {
+            let w = w.trim_matches('.');
+            let counted = w
+                .strip_suffix('f')
+                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+            let health = w
+                .strip_prefix("hp")
+                .is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()));
+            if counted || health {
+                out.push(format!("{w}: {line}"));
+            }
+        }
+        for word in [
+            "WINDUP",
+            "STRIKING",
+            "(open",
+            "open!",
+            "HITSTUN",
+            "invulnerable",
+            "TOPPLED",
+            "topple bar",
+            "blow(s)",
+            "windup",
+            "tailsweep",
+            "backkick",
+            "rearslam",
+            "spikespray",
+            "charge",
+            "stomp",
+            "hp=",
+            "ran=",
+        ] {
+            if line.contains(word) {
+                out.push(format!("{word}: {line}"));
+            }
+        }
+    }
+    out
+}
+
+/// The `ev` lines that tell a pose.
+fn poses(reply: &str) -> Vec<&str> {
+    reply
+        .lines()
+        .filter_map(|l| l.strip_prefix("  ev "))
+        .filter(|l| {
+            l.starts_with("it ")
+                || l.starts_with("its ")
+                || l.contains(" it, off the ")
+                || l.starts_with("the lifted")
+                || l.starts_with("both hind")
+                || l.starts_with("quills ")
+        })
+        .collect()
+}
+
+#[test]
+fn every_move_of_the_first_quarry_is_seen_in_its_own_phase_once() {
+    let kit = kit();
+    assert!(kit.len() >= 8, "{kit:?}");
+    let mut drawn = Vec::new();
+    for (index, spec) in kit.iter().enumerate() {
+        for bearing in [0i16, 6000, -6000] {
+            let l = world::Live {
+                kind: FIRST_HUNT as u8,
+                health: 100,
+                act: 3,
+                index: index as u8,
+                act_b: bearing,
+                ..world::Live::EMPTY
+            };
+            let seen = Seen::of(&l).unwrap();
+            let end = spec.startup + spec.active + spec.recovery;
+            let mut told: Vec<(i32, Pose)> = Vec::new();
+            for f in 0..end {
+                let p = seen.at(f);
+                if told.last().is_none_or(|t| t.1 != p) {
+                    told.push((f, p));
+                }
+            }
+            let k = spec.kind;
+            let order: Vec<Pose> = told.iter().map(|t| t.1).collect();
+            assert_eq!(
+                order,
+                [
+                    Pose::Level,
+                    Pose::Drawn(k),
+                    Pose::Loosed(k),
+                    Pose::Sagging,
+                    Pose::Level
+                ],
+                "{k:?} turned {bearing}: {told:?}"
+            );
+            // The warning is a warning: the body shows it in the first half.
+            assert!(
+                told[1].0 > 0 && told[1].0 <= spec.startup / 2,
+                "{k:?} {told:?}"
+            );
+            let strike = spec.startup..spec.startup + spec.active;
+            assert!(strike.contains(&told[2].0), "{k:?} {told:?}");
+            assert!(told[3].0 >= strike.end && told[4].0 < end, "{k:?} {told:?}");
+        }
+        let words = Pose::Drawn(spec.kind).sentence(Pose::Level).unwrap();
+        assert!(!drawn.contains(&words), "two moves drawn alike: {words}");
+        drawn.push(words);
+        // Said without the move's name.
+        let name = format!("{:?}", spec.kind).to_lowercase();
+        for p in [Pose::Drawn(spec.kind), Pose::Loosed(spec.kind)] {
+            let said = format!("{} {}", p.sentence(Pose::Level).unwrap(), p.held());
+            assert!(!said.to_lowercase().contains(&name), "{said}");
+        }
+    }
+}
+
+#[test]
+fn a_fight_says_each_pose_once_and_in_order() {
+    for spec in kit() {
+        // Beside it and out of the way, so that nothing interrupts.
+        let mut s = staged(true, "champion", spec.kind, (3, 11));
+        let end = spec.startup + spec.active + spec.recovery;
+        let r = s.run(&format!("step {}", end - 1));
+        let said = poses(&r);
+        let want = [
+            Pose::Drawn(spec.kind).sentence(Pose::Level).unwrap(),
+            Pose::Loosed(spec.kind).sentence(Pose::Level).unwrap(),
+            Pose::Sagging.sentence(Pose::Level).unwrap(),
+            Pose::Level.sentence(Pose::Sagging).unwrap(),
+        ];
+        assert_eq!(&said[..4.min(said.len())], want, "{:?}: {r}", spec.kind);
+        assert_eq!(leaks(&r), Vec::<String>::new(), "{r}");
+    }
+}
+
+#[test]
+fn the_lane_is_told_as_the_picture_has_it_and_whether_you_stand_in_it() {
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    let r = s.run("step 20 wake");
+    assert!(
+        r.contains("ev a violet lane on the floor ahead of it, you are standing in it"),
+        "{r}"
+    );
+    assert!(
+        r.contains("\nfloor: a violet lane on the floor ahead of it"),
+        "{r}"
+    );
+    assert!(r.contains("woke: seen "), "{r}");
+    let mut s = staged(true, "champion", MoveKind::Charge, (6, 11));
+    let r = s.run("step 20 wake");
+    assert!(
+        r.contains("ev a violet lane on the floor ahead of it\n"),
+        "{r}"
+    );
+}
+
+#[test]
+fn a_fight_by_hand_gives_no_data_away() {
+    for class in [
+        "champion",
+        "reaver",
+        "elementalist",
+        "bloodmage",
+        "dualmage",
+    ] {
+        let mut s = staged(true, class, MoveKind::Charge, (9, 0));
+        let mut all = String::new();
+        // Stand in its way, then swing at it for a while.
+        for line in [
+            "step 130",
+            "look at b65",
+            "raw w 20",
+            "raw lmb 30",
+            "obs",
+            "raw lmb 30",
+            "look at b65",
+            "raw a+dodge 8",
+            "raw rmb 40",
+            "step 60 wake",
+            "raw mmb 30",
+            "kit",
+            "look at b65",
+            "raw w+lmb 60",
+            "step 200",
+            "strip",
+            "wake +dealt",
+            "raw lmb 30 wake",
+            "gear",
+            "score",
+            "help",
+        ] {
+            all.push_str(&format!("> {line}\n{}\n", s.run(line)));
+        }
+        let shown: String = all
+            .lines()
+            .filter(|l| !l.starts_with("> "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(leaks(&shown), Vec::<String>::new(), "{all}");
+        assert!(shown.contains("your bar drops, "), "{all}");
+        // The state the rig's own reports read is on the side, and only there.
+        let side = s.take_side();
+        assert!(
+            side.iter()
+                .any(|l| l.starts_with("t=") && l.contains(" hp")),
+            "{side:?}"
+        );
+    }
+}
+
+#[test]
+fn a_blow_dealt_keeps_its_number_and_the_running_total() {
+    let mut s = staged(true, "champion", MoveKind::RearSlam, (3, 0));
+    s.run("wake +dealt");
+    let i = slot(&s);
+    let mut totals = Vec::new();
+    for _ in 0..12 {
+        s.run("look at b65");
+        let before = s.world().bred.live[i].health;
+        let r = s.run("raw w+lmb 40");
+        let lost = before - s.world().bred.live[i].health;
+        if let Some(l) = r.lines().find(|l| l.contains(" dealt ")) {
+            assert!(lost > 0 && l.contains(" over it; its bar "), "{l}");
+            if let Some((_, t)) = l.split_once("running total ") {
+                totals.push(t.parse::<i32>().unwrap());
+            }
+        }
+    }
+    assert!(!totals.is_empty(), "no run of blows");
+}
+
+#[test]
+fn the_other_creatures_lose_their_names_for_moves_and_their_numbers() {
+    for scn in ["start gnawers champion", "start mantis champion"] {
+        let mut s = Session::new();
+        s.set_screen(true);
+        let mut all = s.run(scn);
+        for line in [
+            "obs",
+            "step 200",
+            "raw w 60",
+            "raw lmb 30",
+            "step 300 wake",
+            "step 300",
+            "obs",
+        ] {
+            all.push('\n');
+            all.push_str(&s.run(line));
+        }
+        assert_eq!(leaks(&all), Vec::<String>::new(), "{all}");
+        assert!(all.contains("its bar "), "{all}");
+        assert!(
+            all.contains("winding up") || all.contains("struck from"),
+            "{all}"
+        );
+    }
+}
+
+#[test]
+fn a_bot_is_refused_in_a_fight_and_walks_out_of_one() {
+    const NO: &str =
+        "error screen_only: in this mode a fight is fought with your own presses (raw, step)";
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    assert!(!s.run("step 20 wake").contains("error"));
+    assert!(s.in_fight());
+    let at = s.world().frame;
+    for line in [
+        "fight b65",
+        "fight near 8s",
+        "do attack",
+        "do attack b65",
+        "do dodge l",
+        "do auto 10s",
+        "do approach b65",
+        "do circle-left",
+        "do retreat",
+        "do goto 0 0",
+        "get away",
+        "flee",
+        "go 0 0",
+        "climb 0 0",
+        "hop",
+        "go on",
+        "watch 2s",
+    ] {
+        assert_eq!(s.run(line), NO, "{line}");
+    }
+    assert!(s.run("fork 1").starts_with("error screen_only: "));
+    assert_eq!(s.world().frame, at, "a refusal costs no time");
+    assert!(!s.run("raw w 5").contains("error"));
+
+    // Out of a fight a walk is a walk; a fight's bot is still refused.
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start harrowgate champion");
+    assert!(!s.in_fight());
+    assert!(!s.run("do goto -66 26 5s").contains("error"));
+    assert!(!s.run("hop").contains("error"));
+    assert_eq!(s.run("fight near"), NO);
+}
+
+#[test]
+fn a_walk_stops_when_a_fight_begins() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start harrowgate champion");
+    s.run("wake -new -seen");
+    s.run("look 169 0");
+    s.run("raw w 1000");
+    assert!(!s.in_fight(), "too near already");
+    let r = s.run("do approach b65 30s");
+    assert!(
+        r.contains("a fight: from here it is your own presses"),
+        "{r}"
+    );
+    assert!(s.in_fight());
+}
+
+#[test]
+fn an_early_press_is_recorded_and_still_happens() {
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    s.take_side();
+    // Pressed blind, as it begins: the plan was made before it showed.
+    let r = s.run("raw - 8; raw a+dodge 6");
+    let early = s.early_presses().to_vec();
+    assert_eq!(early.len(), 1, "{early:?} {r}");
+    assert_eq!(early[0].key, "dodge");
+    assert!((early[0].after as usize) < hunt::REACTION, "{early:?}");
+    let side = s.take_side();
+    let line = format!(
+        "REACTION early press frame={} key=dodge after={} of={} limit={}",
+        early[0].frame,
+        early[0].after,
+        early[0].of,
+        hunt::REACTION
+    );
+    assert!(side.contains(&line), "{side:?}");
+    assert!(!r.contains("REACTION") && !r.contains("early"), "{r}");
+    assert!(r.contains(" rolling "), "the press was dropped: {r}");
+    // One a person could have made is not.
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    s.run("step 5");
+    s.run("raw a+dodge 6");
+    assert!(s.early_presses().is_empty(), "{:?}", s.early_presses());
+}
+
+#[test]
+fn a_score_counts_the_early_presses_and_keeps_its_page_to_the_log() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start gnawers champion");
+    s.run("raw w 200");
+    s.run("raw lmb 20");
+    s.take_side();
+    let r = s.run("score");
+    let early = s.early_presses().len();
+    assert!(
+        r.contains(&format!("REACTION early presses: {early} of 1")),
+        "{r}"
+    );
+    assert_eq!(leaks(&r), Vec::<String>::new(), "{r}");
+    assert!(s.take_side().iter().any(|l| l.starts_with("SCORE ")));
+}
+
+#[test]
+fn a_reply_waits_until_what_showed_could_be_taken_in() {
+    for line in ["step 1", "step 60 wake", "raw w 3"] {
+        let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+        let from = s.world().frame;
+        let r = s.run(line);
+        // The lane is there on its first frames.
+        assert!(r.contains("a violet lane"), "{line}: {r}");
+        assert!(
+            s.world().frame >= from + hunt::REACTION as u32,
+            "{line}: back after {} frames",
+            s.world().frame - from
+        );
+        assert!(
+            r.contains(&format!(
+                "woke: {} t={} ",
+                if line.contains("wake") {
+                    "seen"
+                } else {
+                    "time"
+                },
+                s.world().frame
+            )),
+            "{r}"
+        );
+    }
+}
+
+#[test]
+fn help_offers_only_what_the_mode_gives() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    for start in ["", "start harrowgate champion", "start underfall recruit"] {
+        if !start.is_empty() {
+            s.run(start);
+        }
+        let h = s.run("help");
+        for gone in [
+            "windup",
+            "ev hit -",
+            "do <intent>",
+            "auto",
+            "fight <id",
+            "fork",
+            "hp30",
+            "min_hold",
+        ] {
+            assert!(!h.contains(gone), "{gone}: {h}");
+        }
+        assert!(h.contains("raw <keys>") && h.contains("your bar"), "{h}");
+    }
+}
+
+#[test]
+fn without_the_mode_a_fight_is_told_as_it_was() {
+    let mut s = staged(false, "champion", MoveKind::Charge, (9, 0));
+    let spec = kit()
+        .into_iter()
+        .find(|m| m.kind == MoveKind::Charge)
+        .unwrap();
+    let r = s.run("step 30 wake");
+    let left = spec.startup - 1;
+    assert!(r.starts_with("+1f\n"), "{r}");
+    assert!(
+        r.contains(&format!(
+            "\n  ev +1 windup b65 WINDUP charge {left}/{}f -- a line churns along the floor from it, ",
+            spec.startup
+        )),
+        "{r}"
+    );
+    let w = s.world();
+    assert!(
+        r.contains(&format!(
+            "\nwoke: windup t={} ran=1f hp={}/{} foes=",
+            w.frame,
+            w.players[0].health,
+            w.players[0].full_health()
+        )),
+        "{r}"
+    );
+    let full = world::health_of(FIRST_HUNT);
+    assert!(
+        r.contains(&format!(" hp{full}/{full} WINDUP charge ")),
+        "{r}"
+    );
+    // Struck where they stand: the amount, its source, the total.
+    let r = s.run("step 130");
+    let lost = 1000 - s.world().players[0].health;
+    assert!(lost > 0, "{r}");
+    assert!(
+        r.contains(&format!(
+            "hit -{lost} from a four-legged creature, about 5 m, "
+        )),
+        "{r}"
+    );
+    assert!(r.contains(&format!("took 1 blow(s), -{lost}")), "{r}");
+    assert!(!r.contains("your bar") && !r.contains("its bar"), "{r}");
+    assert!(s.early_presses().is_empty() && s.take_side().iter().all(|l| !l.starts_with("t=")));
+    assert!(s.run("do dodge l").starts_with('+'));
+    assert!(s.run("help").contains("INTENTS auto"));
+}
+
+#[test]
+fn walking_off_is_told_by_the_way_the_gap_goes() {
+    let at = |x: i32| world::Live {
+        kind: FIRST_HUNT as u8,
+        health: 100,
+        act: 1,
+        x: Fx::ratio(x, 20).raw(),
+        ..world::Live::EMPTY
+    };
+    let me = V3::new(Fx::from_int(-5), Fx::ZERO, Fx::ZERO);
+    use play::pose::going;
+    assert_eq!(going(&at(0), &at(1), me), Some("away from you"));
+    assert_eq!(going(&at(1), &at(0), me), Some("toward you"));
+    assert_eq!(going(&at(0), &at(0), me), None);
+    let stood = world::Live { act: 0, ..at(1) };
+    assert_eq!(going(&at(0), &stood, me), None);
+}
+
+#[test]
+fn the_picture_draws_the_lane_the_colour_the_words_give_it() {
+    // Violet has more blue than green, amber the other way about.
+    let s = staged(false, "champion", MoveKind::Charge, (11, 0));
+    let mut w = s.world().clone();
+    for _ in 0..30 {
+        w.advance([sim::Input::looking_at(0, 32768, -1500); 2]);
+    }
+    let count = |game_lane: bool| {
+        let mut opts = eye::Options::new(320, 180);
+        opts.look = Some(eye::Look {
+            aim: 32768,
+            pitch: -1500,
+        });
+        opts.game_lane = game_lane;
+        let img = eye::draw_with(&w, 0, &opts);
+        let n = |f: fn(&&[u8; 3]) -> bool| img.px.iter().filter(f).count();
+        (
+            n(|p| p[2] > p[1].saturating_add(40) && p[0] > p[1].saturating_add(20)),
+            n(|p| p[0] > p[2].saturating_add(80) && p[1] > p[2].saturating_add(40)),
+        )
+    };
+    let (amber_mode, violet_mode) = (count(false), count(true));
+    assert!(
+        violet_mode.0 > amber_mode.0 + 200,
+        "{amber_mode:?} {violet_mode:?}"
+    );
+    assert!(
+        amber_mode.1 > violet_mode.1 + 200,
+        "{amber_mode:?} {violet_mode:?}"
+    );
+}
+
+/// A move of the default mode or of the simulation, in any line of a reply.
+fn raw_state(reply: &str) -> Vec<&str> {
+    reply
+        .lines()
+        .filter(|l| {
+            [
+                "open)",
+                "open!",
+                "TOPPLED",
+                "STUMBLED",
+                "flinch (",
+                "winding up, then striking",
+                "held ",
+                "toppled",
+                "stumble",
+                "{",
+            ]
+            .iter()
+            .any(|w| l.contains(w))
+        })
+        .collect()
+}
+
+#[test]
+fn a_long_walk_in_a_fight_passes_the_quarry_by_its_pose() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    for line in [
+        "start harrowgate champion",
+        "look 169 0",
+        "raw w 1000",
+        "do approach b65 30s",
+        "look at b65",
+    ] {
+        s.run(line);
+    }
+    let r = s.run("raw w 500");
+    let line = r
+        .lines()
+        .skip_while(|l| !l.contains("on the way:"))
+        .find(|l| l.contains("(b65)"))
+        .unwrap_or_else(|| panic!("no passage: {r}"));
+    assert!(line.contains("head low, legs braced"), "{line}");
+    for sim in ["winding up", "striking", "recovering"] {
+        assert!(!line.contains(sim), "{line}");
+    }
+    assert_eq!(leaks(&r), Vec::<String>::new(), "{r}");
+    assert_eq!(raw_state(&r), Vec::<&str>::new(), "{r}");
+}
+
+#[test]
+fn a_long_walk_by_another_creature_says_no_raw_state() {
+    use sim::monster::Doing;
+    for doing in [
+        Doing::Toppled { left: 600 },
+        Doing::Stumble {
+            left: 600,
+            front: true,
+        },
+        Doing::Flinch { left: 600 },
+        Doing::Climb {
+            left: 600,
+            total: 600,
+            rise: 0,
+        },
+    ] {
+        let mut s = Session::new();
+        s.set_screen(true);
+        s.run("start mantis champion");
+        s.run("look at near");
+        s.run("step 5");
+        s.world_mut().monsters[0].as_mut().unwrap().doing = doing;
+        let r = s.run("raw a 490") + &s.run("obs");
+        assert!(r.contains("on the way:"), "{r}");
+        assert_eq!(leaks(&r), Vec::<String>::new(), "{doing:?}: {r}");
+        assert_eq!(raw_state(&r), Vec::<&str>::new(), "{doing:?}: {r}");
+    }
+}
+
+#[test]
+fn a_held_key_moves_the_body_through_a_hold() {
+    for (kind, asked) in [
+        (MoveKind::Charge, 3),
+        (MoveKind::Charge, 68),
+        (MoveKind::Bite, 28),
+        (MoveKind::Stomp, 46),
+        (MoveKind::BackKick, 26),
+    ] {
+        let mut held = staged(true, "champion", kind, (3, 11));
+        let (from, began) = (held.world().players[0].pos, held.world().frame);
+        held.run(&format!("raw s {asked}"));
+        let ran = held.world().frame - began;
+        assert!(ran > asked, "{kind:?}: nothing held the reply back");
+        // The same key held for all that time by a hand nobody held back.
+        let mut free = staged(false, "champion", kind, (3, 11));
+        free.run(&format!("raw s {ran}"));
+        assert_eq!(free.world().frame, held.world().frame);
+        let (a, b) = (held.world().players[0].pos, free.world().players[0].pos);
+        assert_eq!(a, b, "{kind:?}: {asked} asked, {ran} ran");
+        let went = a.sub(from).flat_len().to_f32_for_render();
+        println!(
+            "{kind:?}: raw s {asked} ran {ran} frames and went {went:.2} m, as an unheld hand does"
+        );
+        assert!(went > ran as f32 * 0.05, "{kind:?}: {went} m in {ran}");
+    }
+    // With no key held it stands, and an attack is not held down for it.
+    let mut s = staged(true, "champion", MoveKind::Charge, (3, 11));
+    let from = s.world().players[0].pos;
+    s.run("step 3");
+    assert_eq!(s.world().players[0].pos, from);
+}
+
+/// The reaction lines a command line leaves.
+fn reactions(s: &mut Session, line: &str) -> Vec<String> {
+    s.take_side();
+    s.run(line);
+    s.take_side()
+        .into_iter()
+        .filter(|l| l.starts_with("REACTION"))
+        .collect()
+}
+
+#[test]
+fn an_answer_chained_before_it_was_read_is_logged_apart() {
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    let r = reactions(&mut s, "step 60 wake; raw a+dodge 6");
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert!(
+        r[0].starts_with("REACTION chained answer frame=") && r[0].contains(" key=dodge after="),
+        "{r:?}"
+    );
+    // Read first, then answered: nothing to log.
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    s.run("step 60 wake");
+    let r = reactions(&mut s, "raw a+dodge 6");
+    assert!(r.is_empty(), "{r:?}");
+}
+
+#[test]
+fn a_press_is_measured_against_what_it_answers() {
+    // Eighteen frames after the lane, eight after the head came down: in time.
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    let r = reactions(&mut s, "raw - 18; raw a+dodge 6");
+    assert!(r.iter().all(|l| l.contains("chained")), "{r:?}");
+    assert!(s.early_presses().is_empty(), "{:?}", s.early_presses());
+    // As the lifted forefoot comes down: an answer to the lifting, long seen.
+    let stomp = kit()
+        .into_iter()
+        .find(|m| m.kind == MoveKind::Stomp)
+        .unwrap();
+    for at in stomp.startup - 2..stomp.startup + stomp.active {
+        let mut s = staged(true, "champion", MoveKind::Stomp, (3, 11));
+        s.run("step 9");
+        let gone = s.world().bred.live[slot(&s)].act_a as i32;
+        let r = reactions(&mut s, &format!("raw - {}; raw a+dodge 6", at - gone));
+        assert!(r.is_empty(), "pressed at {at}: {r:?}");
+    }
+    // A swing at a windup is not an answer to it; one at an opening is.
+    let bite = kit()
+        .into_iter()
+        .find(|m| m.kind == MoveKind::Bite)
+        .unwrap();
+    let mut s = staged(true, "champion", MoveKind::Bite, (3, 11));
+    assert!(reactions(&mut s, "raw - 10; raw lmb 4").is_empty());
+    let mut s = staged(true, "champion", MoveKind::Bite, (3, 11));
+    let sag = (1..)
+        .find(|f| {
+            let l = world::Live {
+                act_a: *f as i16,
+                ..s.world().bred.live[slot(&s)]
+            };
+            Seen::of(&l).unwrap().at(*f) == Pose::Sagging
+        })
+        .unwrap();
+    assert!(sag > bite.startup + bite.active);
+    let r = reactions(&mut s, &format!("raw - {}; raw lmb 4", sag + 4));
+    assert!(
+        r.iter().any(|l| l.contains("early press")
+            && l.contains("key=lmb")
+            && l.contains("of=sagging")),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn stepping_out_of_the_lane_too_soon_is_logged() {
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    let r = reactions(&mut s, "raw - 5; raw d 20");
+    assert!(
+        r.iter()
+            .any(|l| l.contains("early press") && l.contains("key=d ") && l.contains("of=mark")),
+        "{r:?}"
+    );
+    assert_eq!(s.early_presses().len(), 1);
+    // In time, or already on the way when it showed: nothing.
+    let mut s = staged(true, "champion", MoveKind::Charge, (9, 0));
+    s.run("step 5");
+    assert!(reactions(&mut s, "raw d 20").is_empty());
+    let mut s = staged(true, "champion", MoveKind::Stomp, (3, 11));
+    assert!(
+        reactions(&mut s, "raw - 10; raw d 5").is_empty(),
+        "no lane to leave"
+    );
+}
+
+#[test]
+fn the_quills_are_told_on_the_frame_they_are_first_drawn() {
+    let mut s = staged(true, "champion", MoveKind::SpikeSpray, (9, 0));
+    // What the eye and the game draw (`view::spoor`), frame by frame.
+    let mut w = s.world().clone();
+    let mut tracks = view::spoor::Tracks::default();
+    let mut drawn = None;
+    for _ in 0..120 {
+        let keep = [sim::Input::looking_at(0, 32768, 0); 2];
+        w.advance(keep);
+        tracks.record(&w);
+        if tracks
+            .shown(&w)
+            .any(|(t, _)| t.sign == view::spoor::Sign::Flight)
+        {
+            drawn = Some(w.bred.live[w.bred.slot_of(FIRST_HUNT).unwrap()].act_a as i32);
+            break;
+        }
+    }
+    let l = s.world().bred.live[slot(&s)];
+    let told = (0..)
+        .find(|f| Seen::of(&l).unwrap().at(*f) == Pose::Loosed(MoveKind::SpikeSpray))
+        .unwrap();
+    assert_eq!(drawn, Some(told));
+    assert!(s.run("step 70").contains("  ev quills fly out from it"));
+}
+
+#[test]
+fn list_wake_and_do_speak_the_modes_own_words() {
+    let mut s = Session::new();
+    s.set_screen(true);
+    s.run("start mantis champion");
+    for (line, gone) in [("wake foo", "windup"), ("list", "do auto"), ("do", "auto")] {
+        let r = s.run(line);
+        assert!(!r.contains(gone), "{line}: {r}");
+    }
+}

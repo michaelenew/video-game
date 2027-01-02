@@ -78,8 +78,15 @@ fn main() {
                 session.set_picture(true);
                 session.set_scene_words(true);
             }
+            // What the screen and the speakers carry (`screen.rs`): the same
+            // picture and scene words as `both`, and none of the game's data.
+            Some("screen") => {
+                session.set_picture(true);
+                session.set_scene_words(true);
+                session.set_screen(true);
+            }
             _ => {
-                eprintln!("--sight wants `scene`, `picture`, `both`, `round` or `text`");
+                eprintln!("--sight wants `scene`, `picture`, `both`, `round`, `screen` or `text`");
                 std::process::exit(2);
             }
         }

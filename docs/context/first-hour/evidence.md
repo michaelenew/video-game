@@ -25,4 +25,6 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 
 - **A fight can be read (done):** `tell exchange <class>` narrates each exchange (warning, move, recovery, outcome); see [measures](evidence-measures.md#a-fight-can-be-narrated-now-tell-exchange).
 
+- **Screen-only walks (done):** [three walks from camp](evidence-screen-walks.md); [the mode](evidence-screen-mode.md) (`play --sight screen`, run with `walks.py ready --screen`), built and independently reviewed sizing: [evidence-screen-only.md](evidence-screen-only.md).
+
 Open: a tester who is actually beaten and retries (the sealed protocol cannot force one).

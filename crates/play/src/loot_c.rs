@@ -43,6 +43,22 @@ fn ev(at: u32, text: String) -> Ev {
     }
 }
 
+fn weapon_word(kit: Carry) -> &'static str {
+    match kit.weapon() {
+        Some(Weapon::Spear) => "a guard's spear",
+        Some(Weapon::Maul) => "a wheelwright's maul",
+        _ => "bare hands",
+    }
+}
+
+fn armour_word(kit: Carry) -> &'static str {
+    match kit.armour() {
+        Some(Armour::Jerkin) => "a boiled jerkin",
+        Some(Armour::Mail) => "a mail coat",
+        _ => "no armour",
+    }
+}
+
 /// What a piece does, in the Oven's numbers, before it is taken.
 fn does(p: Piece) -> String {
     match p {
@@ -115,6 +131,7 @@ impl Session {
     /// What this frame did to the kit, read off the world before and after.
     pub(crate) fn camp_after(&mut self, before: &World, hp_before: i32, evs: &mut Vec<Ev>) {
         let at = self.ran;
+        let screen = self.screen_on();
         let Some(c) = self.camp.as_mut() else {
             return;
         };
@@ -132,6 +149,8 @@ impl Session {
                 at,
                 match n {
                     Note::Broke(b) => say(b),
+                    Note::Cracked if screen => "your weapon has cracked".into(),
+                    Note::Turned { .. } if screen => "your armour takes part of the blow".into(),
                     Note::Cracked => {
                         "your weapon is cracked: about 5 more blows and it is gone".into()
                     }
@@ -459,6 +478,7 @@ impl Session {
     pub(crate) fn camp_use(&mut self) -> String {
         let (hp, full) = (self.w.players[0].health, self.w.players[0].full_health());
         let salves = self.novice_kit().salves();
+        let screen = self.screen_on();
         let Some(c) = self.camp.as_mut() else {
             return err("no_loot", "nothing to use", "`start underfall novice`");
         };
@@ -470,6 +490,15 @@ impl Session {
                 "`gear` shows what you carry",
             ),
             Err(NoSalve::Down) => err("down", "you are down", ""),
+            Err(NoSalve::Unhurt) if screen => err(
+                "unhurt",
+                "you are not hurt enough; it keeps",
+                "use it when your bar is lower",
+            ),
+            Ok(_) if screen => format!(
+                "you rub the salve into the wounds ({} pots left)",
+                salves - 1
+            ),
             Err(NoSalve::Unhurt) => err(
                 "unhurt",
                 format!(
@@ -491,6 +520,14 @@ impl Session {
             return err("no_loot", "no gear", "`start underfall novice`");
         }
         let kit = self.novice_kit();
+        if self.screen_on() {
+            return format!(
+                "gear: {}; {}; salve pots {}. Buttons: lmb, dodge, jump, crouch.",
+                weapon_word(kit),
+                armour_word(kit),
+                kit.salves()
+            );
+        }
         let (w, a) = kit.left();
         let weapon = match (kit.weapon(), w) {
             (Some(Weapon::Spear), Some(l)) => {
@@ -561,6 +598,14 @@ impl Session {
             } else {
                 "\nheld nothing: you have a class now, and the wreck's pieces are not for it".into()
             };
+        }
+        if self.screen_on() {
+            return format!(
+                "\nheld {}; {}; salves {}",
+                weapon_word(kit),
+                armour_word(kit),
+                kit.salves()
+            );
         }
         let (w, a) = kit.left();
         let weapon = match (kit.weapon(), w) {
@@ -638,7 +683,7 @@ impl Session {
                     None => " (take)".to_string(),
                 }
             };
-            let what = if gap <= 12.0 {
+            let what = if gap <= 12.0 && !self.screen_on() {
                 format!(": {}", does(*p))
             } else {
                 String::new()

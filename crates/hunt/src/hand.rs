@@ -717,16 +717,23 @@ pub fn reaction(
     }
 }
 
+/// The warning a press on frame `press` is too soon to answer: the first of
+/// `starts` in `(press - REACTION, press]`. The rule itself, for one press; what
+/// excuses one is [`early_presses`]'s (`play --sight screen` records them all).
+pub fn too_soon(press: u32, starts: &[u32]) -> Option<u32> {
+    starts
+        .iter()
+        .copied()
+        .find(|e| press >= *e && press - *e < REACTION as u32)
+}
+
 /// Every defensive press (by world frame) that lands in `[e, e + REACTION)`
 /// of a wind-up at `e` and that no *earlier* wind-up's answer explains, with
 /// the wind-up. `starts` is sorted.
 fn early_presses(presses: &[u32], starts: &[u32]) -> Vec<(u32, u32)> {
     let mut early = Vec::new();
     for &frame in presses {
-        let Some(&e) = starts
-            .iter()
-            .find(|e| frame >= **e && frame - **e < REACTION as u32)
-        else {
+        let Some(e) = too_soon(frame, starts) else {
             continue;
         };
         let explained = starts.iter().any(|e0| {
