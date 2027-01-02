@@ -94,7 +94,11 @@ fn the_span_stands_where_the_plan_says() {
     assert_eq!(span::pier_z(span::PIERS - 1).1, span::Z_SOUTH);
     // The stair: every step from the floor is inside one held jump (3.9 m)
     // with at least 1.5 m to spare, even over a metre of mound.
-    let steps = [span::S1_TOP, span::S2_TOP - span::S1_TOP, span::D1_TOP - span::S2_TOP];
+    let steps = [
+        span::S1_TOP,
+        span::S2_TOP - span::S1_TOP,
+        span::D1_TOP - span::S2_TOP,
+    ];
     for s in steps {
         assert!(s <= 250, "a step of {s}");
     }
@@ -233,9 +237,21 @@ struct R {
 
 impl R {
     /// The best the lab found (`span_gap.rs`), bare hands and with the spear.
-    const BARE: R = R { spear: false, jab: 39, dodge: 66 };
-    const SPEAR: R = R { spear: true, jab: 36, dodge: 67 };
-    const PLAIN: R = R { spear: false, jab: 0, dodge: 0 };
+    const BARE: R = R {
+        spear: false,
+        jab: 39,
+        dodge: 66,
+    };
+    const SPEAR: R = R {
+        spear: true,
+        jab: 36,
+        dodge: 67,
+    };
+    const PLAIN: R = R {
+        spear: false,
+        jab: 0,
+        dodge: 0,
+    };
 
     fn bits(self, a: u32) -> u16 {
         let mut bits = Input::SPACE | Input::W;
@@ -261,7 +277,12 @@ struct Ran {
 
 /// The stair, then a jump off the lip `d` cm early with the script `bits`
 /// (frames since the takeoff -> buttons) for `frames` frames.
-fn recruit_from_the_stair(spear: bool, d: i32, bits: &mut dyn FnMut(u32) -> u16, frames: u32) -> Ran {
+fn recruit_from_the_stair(
+    spear: bool,
+    d: i32,
+    bits: &mut dyn FnMut(u32) -> u16,
+    frames: u32,
+) -> Ran {
     let mut w = camp(Class::Recruit);
     if spear {
         w.players[0].kit.take(Piece::Weapon(Weapon::Spear)).unwrap();
@@ -285,7 +306,11 @@ fn recruit_from_the_stair(spear: bool, d: i32, bits: &mut dyn FnMut(u32) -> u16,
         };
         e::tick(&mut w, Input::looking_at(b, 0, 0));
         if across(&w) {
-            return Ran { across: true, farthest: feet(&w).0, at_the_face: y_face.max(span::D2_TOP) };
+            return Ran {
+                across: true,
+                farthest: feet(&w).0,
+                at_the_face: y_face.max(span::D2_TOP),
+            };
         }
         let (x, y, _) = feet(&w);
         if jumped.is_some() && y > 0 {
@@ -303,7 +328,11 @@ fn recruit_from_the_stair(spear: bool, d: i32, bits: &mut dyn FnMut(u32) -> u16,
             break;
         }
     }
-    Ran { across: false, farthest, at_the_face: y_face }
+    Ran {
+        across: false,
+        farthest,
+        at_the_face: y_face,
+    }
 }
 
 #[test]
@@ -339,12 +368,13 @@ fn the_directed_recruit_never_crosses_and_reaches_the_far_face_too_low_to_be_cau
     assert!(catch - highest >= 90, "{} cm to spare", catch - highest);
     for r in [R::BARE, R::SPEAR, R::PLAIN] {
         let out = recruit_from_the_stair(r.spear, 0, &mut |a| r.bits(a), 260);
-        println!("{r:?}: farthest x {}, feet at the face {}", out.farthest, out.at_the_face);
+        println!(
+            "{r:?}: farthest x {}, feet at the face {}",
+            out.farthest, out.at_the_face
+        );
         assert!(!out.across, "{r:?}");
     }
 }
-
-
 
 // ------------------------------------------------------------------ the comb
 
@@ -427,7 +457,11 @@ fn a_flail_from_the_trench_the_stair_and_the_descent_never_tops_the_far_deck() {
             put(&mut w, x, z, y);
             // Toward the far lip from the west, and the other ways round.
             let yaw = (seed.wrapping_mul(7919) as u16).wrapping_mul(13);
-            assert!(!flail(&mut w, &mut rng, yaw, 900), "{name}, seed {seed}: across at {:?}", feet(&w));
+            assert!(
+                !flail(&mut w, &mut rng, yaw, 900),
+                "{name}, seed {seed}: across at {:?}",
+                feet(&w)
+            );
             tried += 1;
         }
     }
@@ -443,7 +477,14 @@ fn a_directed_recruit_cannot_climb_the_descent_or_the_far_decks_faces() {
     let mut climbed: Vec<String> = Vec::new();
     for (name, x, z, y, yaw, face) in [
         ("descent to the pad", 5100, -2600, 200, 32768u16, 4600),
-        ("south side of the far deck", 3400, -2000, 0, 49152u16, -2400),
+        (
+            "south side of the far deck",
+            3400,
+            -2000,
+            0,
+            49152u16,
+            -2400,
+        ),
     ] {
         for back in (100..=500).step_by(100) {
             for jump_at in [0u32, 6, 12, 20] {
@@ -483,8 +524,17 @@ fn a_directed_recruit_cannot_climb_the_descent_or_the_far_decks_faces() {
             }
         }
     }
-    println!("{tried} directed tries at the faces; {} climbed, first {:?}", climbed.len(), climbed.first());
-    assert!(climbed.is_empty(), "{} climbs: {:#?}", climbed.len(), &climbed[..climbed.len().min(8)]);
+    println!(
+        "{tried} directed tries at the faces; {} climbed, first {:?}",
+        climbed.len(),
+        climbed.first()
+    );
+    assert!(
+        climbed.is_empty(),
+        "{} climbs: {:#?}",
+        climbed.len(),
+        &climbed[..climbed.len().min(8)]
+    );
 }
 
 // -------------------------------------------------------- the stair, and the fall
@@ -496,7 +546,13 @@ fn every_face_of_the_stair_is_climbed_from_the_floor_by_a_running_jump() {
     // each run at from 1 to 8 m and a bearing either side.
     for (name, from_y, face, top, run_from) in [
         ("first block", 0, span::S1_WEST, span::S1_TOP, -1200),
-        ("second block", span::S1_TOP, span::S1_EAST, span::S2_TOP, -200),
+        (
+            "second block",
+            span::S1_TOP,
+            span::S1_EAST,
+            span::S2_TOP,
+            -200,
+        ),
         ("first deck", span::S2_TOP, span::S2_EAST, span::D1_TOP, 200),
     ] {
         for bearing in [-25i32, 0, 25] {
@@ -518,7 +574,11 @@ fn every_face_of_the_stair_is_climbed_from_the_floor_by_a_running_jump() {
                     }
                     let _ = f;
                 }
-                assert!(up, "{name}: {back} cm back at {bearing} degrees, ended at {:?}", feet(&w));
+                assert!(
+                    up,
+                    "{name}: {back} cm back at {bearing} degrees, ended at {:?}",
+                    feet(&w)
+                );
             }
         }
     }
@@ -555,7 +615,10 @@ fn the_fall_from_the_gap_costs_nothing_and_the_way_back_is_short() {
             frames += 1;
         }
     }
-    println!("fell at frame {fell}; walked back in {:.1} s", f64::from(frames) / 60.0);
+    println!(
+        "fell at frame {fell}; walked back in {:.1} s",
+        f64::from(frames) / 60.0
+    );
     assert!(frames < 15 * 60, "{frames} frames to walk back");
 }
 
@@ -565,13 +628,15 @@ fn explore_reach() {
     for (class, script) in MOVES {
         let mut out = String::new();
         for d in (0..=420).step_by(30) {
-            out += if cross(class, script, -1500, d, 900).is_ok() { "#" } else { "." };
+            out += if cross(class, script, -1500, d, 900).is_ok() {
+                "#"
+            } else {
+                "."
+            };
         }
         println!("REACH {class:?}: {out}  (off the lip 0..420 cm back, step 30)");
     }
 }
-
-
 
 /// The Blood mage's zip from a standing start on the first deck, `back` cm
 /// before the lip: the scythe cast (right button held) at the far top, the
@@ -637,7 +702,10 @@ fn explore_zip() {
     for back in [0, 100, 300, 600] {
         for cast in (10..=60).step_by(10) {
             for gap in [0u32, 6, 12, 24] {
-                println!("ZIPR back {back} cast {cast} gap {gap}: {:?}", zip(back, cast, gap));
+                println!(
+                    "ZIPR back {back} cast {cast} gap {gap}: {:?}",
+                    zip(back, cast, gap)
+                );
             }
         }
     }
@@ -660,7 +728,12 @@ fn explore_descent() {
         let (x, y, z) = feet(&w);
         let p = &w.players[0];
         if f % 4 == 0 {
-            println!("TR f{f} ({x},{y},{z}) ledge {} act {:?} grounded {}", p.ledge.is_some(), p.action, p.grounded);
+            println!(
+                "TR f{f} ({x},{y},{z}) ledge {} act {:?} grounded {}",
+                p.ledge.is_some(),
+                p.action,
+                p.grounded
+            );
         }
     }
 }

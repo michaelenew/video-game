@@ -130,8 +130,8 @@ pub struct Runner {
     cuts: Cuts,
 }
 
-/// **The Recruit's run of `first_cuts`**, played off the course's own script
-/// (`sim::targetcourses::FIRST_CUTS_BARE`: the yard's Recruit is bare-handed),
+/// **The Recruit's run of `first_cuts` or `up`**, played off the course's own
+/// script (`sim::targetcourses::recruit_cuts`: the yard's Recruit is bare-handed),
 /// which reacts to where the runner is and so is a small driver rather than a
 /// list of legs: the target it is on, the frame it jumped and the frame it
 /// struck.
@@ -221,7 +221,8 @@ impl Runner {
             self.cuts = cuts;
             return Input::default();
         };
-        let cut = sim::targetcourses::FIRST_CUTS_BARE[cuts.target];
+        let cut =
+            sim::targetcourses::recruit_cuts(course.slug).expect("a course of cuts")[cuts.target];
         let p = &w.players[who];
         let cm = |v: i32| Fx::ratio(v, 100);
         let [tx, ty, tz] = target.at;
@@ -536,7 +537,8 @@ impl Runner {
             return input;
         }
         // The Recruit's first course is played off the course's own script.
-        if self.skill == Skill::Good && now.course.slug == "first_cuts" {
+        if self.skill == Skill::Good && sim::targetcourses::recruit_cuts(now.course.slug).is_some()
+        {
             return self.first_cuts(w);
         }
         // The good runner of a course with a script plays the script.

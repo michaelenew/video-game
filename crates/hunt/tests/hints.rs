@@ -16,7 +16,7 @@ fn presses(slug: &str, class: sim::Class, section: u8) -> Vec<u16> {
         let mut aim = 0;
         return (0..900).map(|f| script.input(f, &mut aim).bits).collect();
     }
-    if slug == "first_cuts" {
+    if sim::targetcourses::recruit_cuts(slug).is_some() {
         // The Recruit's run reacts to where it is (no list of legs): its
         // presses are the recording of the run itself.
         let n = COURSES.iter().position(|c| c.slug == slug).unwrap();

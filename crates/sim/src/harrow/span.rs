@@ -123,12 +123,7 @@ const fn slab(x0: i32, x1: i32, top: i32) -> Row {
 
 /// A lip's pier `k`, from the foot to the slab's underside.
 const fn lip_pier(x0: i32, x1: i32, top: i32, k: i32) -> Row {
-    block(
-        Kind::SpanPier,
-        (x0, x1),
-        (FOOT, top - SLAB),
-        pier_z(k),
-    )
+    block(Kind::SpanPier, (x0, x1), (FOOT, top - SLAB), pier_z(k))
 }
 
 const fn pad_pier(k: i32) -> Row {

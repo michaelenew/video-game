@@ -229,9 +229,9 @@ pub const FIRST_CUTS_SPEAR: [Cut; 7] = [
     hung(450, 10, 18),
     floor(250),
     floor(250),
-    hung(630, 15, 14),
+    hung(630, 35, 8),
     floor(250),
-    hung(650, 35, 14),
+    hung(630, 35, 8),
 ];
 /// The same run with bare hands: the air swing lunges, so it jumps later.
 pub const FIRST_CUTS_BARE: [Cut; 7] = [
@@ -239,9 +239,9 @@ pub const FIRST_CUTS_BARE: [Cut; 7] = [
     hung(470, 10, 6),
     floor(250),
     floor(250),
-    hung(550, 35, 14),
+    hung(350, 35, 8),
     floor(250),
-    hung(570, 35, 14),
+    hung(490, 35, 8),
 ];
 /// And with the maul (the shortest reach, 2.75 m on the floor).
 pub const FIRST_CUTS_MAUL: [Cut; 7] = [
@@ -254,7 +254,46 @@ pub const FIRST_CUTS_MAUL: [Cut; 7] = [
     hung(300, 15, 13),
 ];
 
-pub static COURSES: [Course; 33] = [
+/// **The Recruit's `up`, struck** (`tests/recruit_up.rs`): the fence jumped and
+/// struck in the air, the first block and the second each jumped onto and
+/// struck in the air. With the wreck's spear in hand (the camp's arrival):
+/// the fastest, 548 frames.
+pub const UP_SPEAR: [Cut; 5] = [
+    floor(250),
+    floor(250),
+    hung(1090, 35, 20),
+    hung(530, 35, 9),
+    hung(570, 35, 1),
+];
+/// The same run with the maul.
+pub const UP_MAUL: [Cut; 5] = [
+    floor(250),
+    floor(250),
+    hung(1050, 35, 24),
+    hung(610, 35, 6),
+    hung(550, 35, 4),
+];
+/// The same run with bare hands (the hunter's): its time, 637 frames in the
+/// hunter's own run, is the course's `measured`.
+pub const UP_BARE: [Cut; 5] = [
+    floor(200),
+    floor(250),
+    hung(810, 35, 30),
+    hung(450, 35, 2),
+    hung(510, 35, 8),
+];
+
+/// The Recruit's good run of the course named, if it has a script of cuts
+/// (the hunter's runner and `hunt`'s hint test read it): its cuts, bare.
+pub fn recruit_cuts(slug: &str) -> Option<&'static [Cut]> {
+    match slug {
+        "first_cuts" => Some(&FIRST_CUTS_BARE),
+        "up" => Some(&UP_BARE),
+        _ => None,
+    }
+}
+
+pub static COURSES: [Course; 34] = [
     Course {
         slug: "sword",
         name: "The sword",

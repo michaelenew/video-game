@@ -24,10 +24,10 @@ Entries of kind `system` for work owed or on a branch; format in [the catalogue]
 - is: the Recruit's course that ends at the foot of the Span: a line north across the yard over the 1.2 m fence (one jump) to the stair, its last target on the second stair's top, so the fence and the trainees' path are the only invitation
 - aka: `up`, the Recruit courses, the course that ends at the Span's start
 - kind: system
-- state: OWED (proposed in the camp shelf plan)
-- lives: [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section); rows to go in `crates/sim/src/targetcourses.rs`
+- state: BUILT 2027-01-02 (five targets, 10.6 s the hunter's bare run; `first_cuts` is the first, the same Next and Previous words pick between them, no menu)
+- lives: `crates/sim/src/targetcourses.rs` (`up`, `UP_SPEAR`, `UP_BARE`, `UP_MAUL`, `recruit_cuts`); `crates/sim/tests/recruit_up.rs`; `crates/hunt/src/course.rs` (`Runner::first_cuts` plays both); [camp shelf plan](../../design/plans/camp-shelf.md) (the courses section)
 - needs: class-courses (design: one of the class courses; docs/context/first-hour/courses.md), challenge-course-tables, kit-recruit (design: sized to the Recruit kit; docs/design/plans/camp-shelf.md), the-span (design: ends at the foot of the Span; docs/design/plans/camp-shelf.md)
-- try: none yet
+- try: `./scripts/test-all.py -p sim --only recruit_up,teacher_course`; `./scripts/test-all.py -p hunt --only courses,hints`
 
 ### pit-clock
 - is: the pass breaker's schedule as the Underfall's clock: three passes under the pit floor (at 75, 135 and 194 s of the Recruit's time), each nearer, then the hunt; a function of frames since the Recruit woke, so nothing in the snapshot; if left behind it rests and returns every `RETURN` frames

@@ -50,6 +50,15 @@ Format and rules: [README](README.md). The drawn side decides nothing; each piec
 - needs: harrowgate-camp, harrowgate-training-yard, forms-drawn, look-camp-and-party (camp_wall.rs and camp_things.rs use look::camp), harrowgate
 - try: `./scripts/cargo.sh run --release -p game -- --novice` then walk to the camp (not verified)
 
+### camp-span-drawn
+- is: the Span drawn as ruined masonry: its fallen blocks, decks, lips' slabs, piers under them and the pad, in courses of the camp wall's own stone, built inside the boxes a body meets (no light, no lantern, no banner of the lit way's colours: movement is the lure)
+- aka: the Span drawn, camp_span, the viaduct drawn
+- kind: look
+- state: BUILT 2027-01-02 (the wall's mason cuts the courses; ruin is in the shape of the boxes, not yet in chipped edges)
+- lives: `crates/game/src/camp_span.rs`; hooked in `crates/game/src/arenas/mod.rs` (`solid_mesh`, before `camp_things::mesh`)
+- needs: the-span, camp-drawn (camp_span.rs uses camp_wall's mason)
+- try: `./scripts/places.sh target/span '15,-26@0,0.05' --camp-save '<recruit_arrival_start line>'`
+
 ### capture-discs-drawn
 - is: the capture points of a King of the Hill map (or each of a five-point map's five) as a disc on the floor
 - aka: hill.rs, KOTH discs, capture points drawn

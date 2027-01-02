@@ -1011,6 +1011,12 @@ pub fn solid_mesh(
             ));
         }
     }
+    // The Span's ruined masonry.
+    if let Some(mesh) = crate::camp_span::mesh(look.id, solid, &look.palette) {
+        let at = |v: sim::V3| Vec3::new(fx(v.x), fx(v.y), fx(v.z));
+        let mid = (at(solid.min) + at(solid.max)) * 0.5 - offset;
+        return Some((mesh, None, mid));
+    }
     // The camp's things are drawn as what they are, from its own tables.
     if let Some(mesh) = crate::camp_things::mesh(look.id, solid, &look.palette) {
         let at = |v: sim::V3| Vec3::new(fx(v.x), fx(v.y), fx(v.z));

@@ -1,9 +1,10 @@
 # The camp's shelf (the Span) and the Recruit's courses: measured plan
 
-Status: PLAN, measured 2027-01-02 on branch `claude/camp-advancement` (43b4301bb), **the gap re-measured
-the same day: 12.0 m, not 9.0** (section 1b). Nothing is built but two tests: one that pins the Recruit's
-plain numbers ([`recruit_jump.rs`](../../../crates/sim/tests/recruit_jump.rs)) and one that pins the
-directed Recruit, the movers' crossings and the comb ([`span_gap.rs`](../../../crates/sim/tests/span_gap.rs)).
+Status: **the Span and the Recruit's `up` BUILT 2027-01-02** on branch `claude/camp-advancement` (section 10 says
+what was built and where it differs from the tables below; the trainees, section 4, are OWED). Measured the same
+day: **the gap 12.0 m, not 9.0** (section 1b). Two tests pin the numbers
+([`recruit_jump.rs`](../../../crates/sim/tests/recruit_jump.rs), [`span_gap.rs`](../../../crates/sim/tests/span_gap.rs)), and one plays the real boxes
+([`harrow_span.rs`](../../../crates/sim/tests/harrow_span.rs)).
 Scope: Harrowgate's camp and yard (`sim::harrow`, `arena/yard.rs`), first hour, before and after the
 class advancement. Not the Shelf tier (`docs/design/plans/world-engagement.md` §2e): in code and in the
 world this is **the Span**, so the two are never confused.
@@ -264,7 +265,7 @@ neighbour of the far end (drop reach 8.4-11 m): the Recruit can reach it from ab
 
 ## 8. The Recruit's course set (step B)
 
-**`first_cuts` BUILT 2027-01-02** (seven targets, not five: see [courses](../../context/first-hour/courses.md); `hops` and `up` not built). The text below is the plan as proposed.
+**`first_cuts` and `up` BUILT 2027-01-02** (seven targets, not five, and five for `up`: see [courses](../../context/first-hour/courses.md); `hops` not built, by the lean to two courses). The text below is the plan as proposed.
 
 Today `targets::has_lesson` is false for a Recruit (`COURSES.iter().any(|c| c.class == class)`,
 `crates/sim/src/targets.rs:92`), so the teacher offers nothing and `guidance.rs` (lines 154, 312) shows
@@ -312,3 +313,34 @@ scripts 8; trainees and response in `sim::harrow::span` and `game::camp` 8; rico
 tuning 6; pictures, camcheck, standards report, index 4; **about 40 h**. The Recruit courses: three
 tables and scripts 9, the hunt and teacher tests 6, pictures 3; **about 18 h**. Decide section 0
 before either starts.
+
+## 10. What was built (stage 1, 2027-01-02), and where it differs from sections 3 and 8
+
+The Span is `crates/sim/src/harrow/span.rs` (23 boxes, `Kind::Span`, `SpanSlab`, `SpanPier`, put into the camp's plan
+after the camp and before the trees), drawn by `crates/game/src/camp_span.rs` (old dressed stone in small courses, a
+block fallen out here and there as a recess behind the face, moss low and along the tops; hooked in
+`arenas::solid_mesh` ahead of `camp_things::mesh`). `tests/harrow_span.rs` plays it. Differences from section 3:
+
+- **The way down is a drop, not E1/E2.** A stair of 2.8, 2.9 and 3.3 m is climbed *up* by a Recruit as easily as
+  down, and it reached the pad. The pad is left by one low block (`DESCENT`, top 2.0 m, 7.0 m under the pad: inside the
+  9 m free fall, past what a standing catch holds).
+- **The pad's east end is a third comb.** Measured: a plain 7 m face (the pad over the descent block) was climbed from
+  below by a jump, a wall jump and a catch (`a_directed_recruit_cannot_climb...`: 180 of 800 tries before the comb, 0
+  after). The comb (six piers, 80 cm between) is not a wall face, and a 7 m grab is out of reach.
+- The four piers of a lip fill its width (67 cm slots, not 70; the plan's pitch of 120 left the fourth 10 cm outside).
+- **Pad** 7 m wide (z -30 to -23 m), not the deck's 4 m.
+- **The Blood mage's taught crossing is the zip**, not a scripted arc: cast the scythe (right button held) at the far top
+  from the lip, tap the left button. A script of the air off the lip (the yard's) crosses only at the edge (12.0 m) and
+  at fixed frames; the zip crosses from 13 m and from 15 m (`zip` in the test). The Reaver and the Dual mage cross from
+  15.9 m (3.9 m of margin), the Champion and the Elementalist from 16.2 m or more.
+- The measured margin of the Recruit on the real boxes: 1,400 scripts (bare hands and spear, a swing at every second
+  frame from 26 to 50, an air-dodge every third from 50 to 75 or none, five takeoff offsets) and 540 random flails of
+  15 s: none across, none caught. The farthest reach meets the far face with the feet **4.2 m (423 cm) over the floor,
+  2.5 m under the catch** (the hands hold a lip from 6.7 m), so the gap is not close, though 12.0 m in the air is not
+  far from what the body covers (its centre reaches the far face at 11.5 m: it arrives too low).
+- A body can **hang from a pier's top** under the far slab (the slab over it, nowhere to climb): not a catch of the
+  deck. The test counts a hold only with the hands at the deck's top.
+
+`up` (section 8, the last course): five targets, 637 frames (10.6 s) the hunter's bare run, 548 with the spear, ending
+on the second block. Which course a Recruit takes is the class's own two words, Next and Previous (`hear_the_yard`), read
+in the order of `COURSES`: `first_cuts` first, then `up`. Nothing new to pick from.

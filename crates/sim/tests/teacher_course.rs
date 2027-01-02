@@ -172,6 +172,25 @@ fn the_teacher_starts_a_recruit_on_first_cuts_and_previous_returns_it_still_a_re
     assert!(!w.bred.on, "the first hunt pauses during a lesson");
     assert_eq!(sim::targets::steps_to_camp(&w), Some(1));
 
+    // The next course word, as every class with several courses has it, is
+    // the Recruit's second, `up`; the one before is `first_cuts` again, and
+    // one more goes home. (No menu: the same two words.)
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+    let second = w.standing_course().expect("the next course");
+    assert_eq!(second.course.slug, "up");
+    assert_eq!(second.course.class, Class::Recruit);
+    assert_eq!(sim::targets::steps_to_camp(&w), Some(2));
+    assert_eq!(w.players[0].kit, kit, "the spear is kept");
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Previous))]);
+    assert_eq!(w.standing_course().unwrap().course.slug, "first_cuts");
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+    w.advance([Input::default().travelling(Travel::course(CourseWord::Next))]);
+    assert_eq!(
+        w.standing_course().unwrap().course.slug,
+        "first_cuts",
+        "the Recruit's courses wrap round"
+    );
+
     // Shift+X, from the first course, goes home.
     w.advance([Input::default().travelling(Travel::course(CourseWord::Previous))]);
     assert!(w.standing_course().is_none());

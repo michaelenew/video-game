@@ -114,10 +114,10 @@ Workstreams split out of the big ones so each has its own state and its own `use
 - is: a course above the camp (the Span) that hunters train on and the Recruit can see but not cross until advanced, two Recruit courses (`first_cuts`, `up`), and trainees who respond when a Recruit nears the part he cannot cross: the motif "up", shown not told.
 - aka: the Span, the shelf course above camp (NOT the Shelf tier), the camp shelf, trainees, veterans at their crafts, things you cannot yet do
 - kind: stream
-- state: OWED (owner 2027-01-02: "The yard is fine. I like the idea of other hunters ... doing the shelf course"); plan measured (gap 12.0 m), built so far only two tests (`crates/sim/tests/recruit_jump.rs`, `span_gap.rs`); order in the plan: the Span measurement, the east arrival (built), the Span, the two courses, the trainees
+- state: PARTLY (owner 2027-01-02: "The yard is fine. I like the idea of other hunters ... doing the shelf course"): the Span and the Recruit's `up` are BUILT 2027-01-02 (stage 1); the trainees who cycle the Span and answer a Recruit at the lip are OWED (stage 2)
 - lives: [camp shelf plan](../../design/plans/camp-shelf.md); [camp plan](../../design/plans/camp-before-the-hunt.md); [owner's words](../intent/first-hour-length.md)
 - uses: the-span, harrowgate, harrowgate-training-yard, camp-east-arrival, class-courses, challenge-course-tables, kit-recruit, movement-envelope, play-jump-measure, bulwark-not-a-mover-rule, class-advancement (OWED: the crossing after advancement), recruit-course-first-cuts (design: the Recruit can do and finish the first_cuts and up courses at the camp; docs/context/intent/first-hour-length.md (On the camp before the hunt)), camp-trainees (design: the trainees are part of this stream; docs/design/plans/camp-shelf.md), recruit-course-up (design: its Recruit course; docs/design/plans/camp-shelf.md)
-- try: `./scripts/test-all.py -p sim --only span_gap,recruit_jump`
+- try: `./scripts/test-all.py -p sim --only harrow_span,span_gap,recruit_jump,recruit_up`
 
 ### opening-look-and-reveal
 - is: the opening looks and reveals as it should: trees in scale with the underground trunks, the monster shows itself and then visibly smashes through the ground, a believable opening and rubble, and the tail leaves a scar as if an enormous plough came through.
