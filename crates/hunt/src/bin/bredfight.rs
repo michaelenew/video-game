@@ -230,9 +230,15 @@ fn reach(kinds: &[usize]) {
 }
 
 fn main() {
-    let class = arg("--class")
-        .map(|n| hunt::class::named_or_exit(&n))
-        .unwrap_or(sim::Class::Champion);
+    // `--novice` fights as the Recruit (spear from the wreck, no class): the
+    // crossing's fighter, whatever `--class` says.
+    let class = if std::env::args().any(|a| a == "--novice") {
+        sim::Class::Recruit
+    } else {
+        arg("--class")
+            .map(|n| hunt::class::named_or_exit(&n))
+            .unwrap_or(sim::Class::Champion)
+    };
     let kinds: Vec<usize> = match arg("--kind") {
         Some(k) => k.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
         None => vec![3, 4, 20],
