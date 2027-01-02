@@ -599,6 +599,9 @@ pub struct Fight {
     pub guarded_frames: u32,
     /// Health it lost while its frill was down (in an opening).
     pub open_damage: i32,
+    /// Frames its frill was down, and the swings thrown in them.
+    pub open_frames: u32,
+    pub open_swings: u32,
     /// The longest run of frames with neither a warning to answer nor an opening.
     pub longest_dead: u32,
     pub frames: u32,
@@ -714,7 +717,16 @@ pub fn play_from(
     let mut was_open = false;
     while w.frame < limit && matches!(w.phase, Phase::Fighting) {
         plan.watch(&w);
+        let swings_then = plan.swings;
         let input = plan.act(&w);
+        if kind == sim::breed::homes::FIRST_HUNT
+            && w.bred
+                .slot_of(kind)
+                .is_some_and(|sl| world::open(&w.bred.live[sl]))
+        {
+            fight.open_frames += 1;
+            fight.open_swings += plan.swings - swings_then;
+        }
         let before = w.clone();
         w.advance([input, Input::default()]);
         fight.frames = w.frame;

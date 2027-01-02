@@ -50,7 +50,12 @@ fn show(f: &Fight) {
             f.guarded_frames as f32 / 60.0,
             f.frames as f32 / 60.0
         );
-        println!("  damage taken while open {}", f.open_damage);
+        println!(
+            "  damage taken while open {}; frill down {:.1} s, {} swings thrown in it",
+            f.open_damage,
+            f.open_frames as f32 / 60.0,
+            f.open_swings
+        );
     }
     println!(
         "  floored {} times, {:.1} s down",

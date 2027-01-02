@@ -365,18 +365,21 @@ fn blow_cue(a: &Actor) -> Option<Cue> {
     if !super::homes::is_first_quarry(&a.genome) || !matches!(a.surface, Surface::Floor) {
         return None;
     }
-    let (spec, frame, _) = a.striking()?;
+    let (spec, frame, m) = a.striking()?;
     if frame >= spec.startup + spec.active {
         return None;
     }
     let p = proportions(&a.genome);
-    // Where along its body, in its own lengths from the middle, and how wide.
+    // Where along its body, in its own lengths from the middle, and how wide:
+    // the slam and the stamp land ahead, turned as the move is aimed; the tail
+    // sweeps round from its root, and the kick lands behind.
     let (along, wide) = match spec.kind {
         MoveKind::RearSlam | MoveKind::Stomp => (p.front, spec.reach),
-        MoveKind::TailSweep | MoveKind::BackKick => (p.front.neg(), spec.reach),
+        MoveKind::TailSweep => (p.front.neg(), spec.reach.add(spec.reach)),
+        MoveKind::BackKick => (p.front.neg(), spec.reach),
         _ => return None,
     };
-    let centre = a.to_world(V3::new(along, Fx::ZERO, Fx::ZERO));
+    let centre = at_front(a, &m, along, Fx::ZERO);
     let live = frame >= spec.startup;
     let progress = if live {
         Fx::ONE
