@@ -109,7 +109,7 @@ if [ -z "${WEB_SMOKE_IN_WORKTREE:-}" ] && [ "$HERE" = 0 ]; then
 fi
 OUT="${1:-target/web-smoke.png}"
 if [ "$FULL" = 1 ]; then
-  FORM="FULL: the page as it is published, every step drawn"
+  FORM="FULL: the page as it is published, every step drawn${WEB_UNDRAWN:+ except $WEB_UNDRAWN (WEB_UNDRAWN)}"
   quick=""
 else
   quick=" quick"
@@ -207,6 +207,16 @@ python3 -m http.server --directory target/web "$PORT" >/dev/null 2>&1 &
 SERVER=$!
 sleep 1
 
+# WEB_UNDRAWN=menu,diag,room,replay,front,plain,painted runs the steps named with
+# their draw calls skipped (crates/web/drawing.mjs), as the quick form does for
+# most. Nothing is undrawn unless asked. Measured 2027-01-02: the two tabs by the
+# menu take 1,306 s drawn and 274 to 303 s not, and are the longest lane.
+as() { # as <key> <step arguments...>
+  local key=$1
+  shift
+  if [[ ",${WEB_UNDRAWN:-}," == *",$key,"* ]]; then WEB_DRAW=0 step "$@"; else step "$@"; fi
+}
+
 judge() { cargo run -q -p hunt --bin replay -- "${OUT%.png}.replay" | head -4; }
 BASE="http://127.0.0.1:$PORT/"
 ASKED="$BASE${WEB_QUERY:+?$WEB_QUERY}"
@@ -214,38 +224,38 @@ ASKED="$BASE${WEB_QUERY:+?$WEB_QUERY}"
 # The steps, in three groups that a lane takes whole. Each stops at its first
 # failure.
 group_rest() {
-  step "the plain page" node crates/web/smoke.mjs "$ASKED" "$OUT" || return
+  as plain "the plain page" node crates/web/smoke.mjs "$ASKED" "$OUT" || return
   # The page saves a replay with Y, and this build reproduces it bit for bit:
   # the file leaves the browser and goes through the harness that judges fights
   # (`docs/design/replays.md`). The judge exits non-zero if the replay does not
   # reproduce, which fails the smoke.
-  step "a replay saved" node crates/web/replay-smoke.mjs "$ASKED" "${OUT%.png}" || return
+  as replay "a replay saved" node crates/web/replay-smoke.mjs "$ASKED" "${OUT%.png}" || return
   step "the replay judged" judge || return
   # A painted look compiles shaders of its own, and one that the browser refuses
   # takes the page down (2026-12-24, `wash.wgsl`): one of them is loaded too.
-  step "a painted look" node crates/web/smoke.mjs "${BASE}?look=brushed" "${OUT%.png}-painted.png" || return
-  [ "${WEB_ROOM:-1}" = 0 ] || step "two tabs in a room" node crates/web/room-smoke.mjs "$ASKED" "${OUT%.png}-room"
+  as painted "a painted look" node crates/web/smoke.mjs "${BASE}?look=brushed" "${OUT%.png}-painted.png" || return
+  [ "${WEB_ROOM:-1}" = 0 ] || as room "two tabs in a room" node crates/web/room-smoke.mjs "$ASKED" "${OUT%.png}-room"
 }
 group_front() {
-  step "the front menu" node crates/web/front-smoke.mjs "$BASE" "${OUT%.png}-front"
+  as front "the front menu" node crates/web/front-smoke.mjs "$BASE" "${OUT%.png}-front"
 }
 group_menu() {
   [ "${WEB_ROOM:-1}" != 0 ] || return 0
-  step "two tabs by the menu" node crates/web/menu-smoke.mjs "$ASKED" "${OUT%.png}-menu" || return
-  step "a room that cannot form" node crates/web/diag-smoke.mjs "$ASKED" "${OUT%.png}-diag"
+  as menu "two tabs by the menu" node crates/web/menu-smoke.mjs "$ASKED" "${OUT%.png}-menu" || return
+  as diag "a room that cannot form" node crates/web/diag-smoke.mjs "$ASKED" "${OUT%.png}-diag"
 }
 
 started=$SECONDS
 case "$LANES" in
   1)
     # The old order, one browser at a time, its output as it happens.
-    step "the plain page" node crates/web/smoke.mjs "$ASKED" "$OUT"
-    step "a replay saved" node crates/web/replay-smoke.mjs "$ASKED" "${OUT%.png}"
+    as plain "the plain page" node crates/web/smoke.mjs "$ASKED" "$OUT"
+    as replay "a replay saved" node crates/web/replay-smoke.mjs "$ASKED" "${OUT%.png}"
     step "the replay judged" judge
     group_front
-    step "a painted look" node crates/web/smoke.mjs "${BASE}?look=brushed" "${OUT%.png}-painted.png"
+    as painted "a painted look" node crates/web/smoke.mjs "${BASE}?look=brushed" "${OUT%.png}-painted.png"
     if [ "${WEB_ROOM:-1}" != 0 ]; then
-      step "two tabs in a room" node crates/web/room-smoke.mjs "$ASKED" "${OUT%.png}-room"
+      as room "two tabs in a room" node crates/web/room-smoke.mjs "$ASKED" "${OUT%.png}-room"
       group_menu
     fi
     ;;
