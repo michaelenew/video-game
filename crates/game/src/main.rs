@@ -114,6 +114,7 @@ mod pretty;
 mod profile;
 mod quarry;
 mod records;
+mod recovery_cue;
 mod river;
 mod scale;
 mod scrape;
@@ -683,6 +684,7 @@ fn assemble(app: &mut App) {
         .add_plugins(brushwork::BrushworkPlugin)
         .add_plugins(models::ModelsPlugin)
         .add_plugins(impact::ImpactPlugin)
+        .add_plugins(recovery_cue::RecoveryCuePlugin)
         .add_plugins(ascend::AscendPlugin)
         .add_plugins(splash::SplashPlugin)
         .add_plugins(marks::MarksPlugin)
@@ -11015,6 +11017,8 @@ fn drive_camera(
             // facing and to the ray the crosshair draws, so the camera has to
             // have it too or it points somewhere the fighter is not.
             carried: frame.players[me].carried,
+            // Thrown or prone: the arm opens out to keep the body in view.
+            floored: sim.cur.players[me].impact_recovery() != sim::state::ImpactRecovery::None,
             // Where the fight is, for the walls, towers and vaults the arm is
             // pulled in from.
             arena: sim.cur.terrain(),

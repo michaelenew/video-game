@@ -12208,3 +12208,11 @@ time to choose a different pursuit.
 **Film** `target/film/knockdown/` (not committed): the Harrowgate charge on a Champion waiting and rolling, and a Champion hammer on a second Champion in the proving ground. A reviewer with no design or code read the sheets and key frames.
 
 **Verdict** (a) Fails for the player in the hunt: in the wait clip the animal's head and shadow hide the fallen body from about frame 1328 for about 50 frames, and nothing shows whether the fallen fighter can act yet. The roll clip and the fighter-versus-fighter clip read as a fall and a recovery. (b) Fails: no picture tells the fallen player when they may roll, jump or wait. Mending: the camera must keep the floored fighter and the animal in frame, and the body must show when the window opens, without words. Re-film after.
+
+### 2027-01-02 — A fallen fighter stays in frame and shows when the window opens
+
+**Changed** While floored the camera opens its arm by 60% and lifts the eye 1.0 m, eased (`crates/view/src/camera.rs`, renderer-local like `clear`); a pale ring flashes round the body when the recovery window opens and breathes round it while open, in the air and prone, for any fighter (`crates/view/src/cue.rs` pure, `crates/game/src/recovery_cue.rs` draws; state from `Player::recovery_open_for`, nothing new in the snapshot). No words.
+
+**Film** `target/film/knockdown2/` (not committed): the same charge, wait answer. Landed and window-open frames show the fighter with the ring, the animal in frame. **Still hidden** for about 10 frames of flight (1312 to 1324) behind the animal's frill; a taller eye did not help. The airborne cue is covered by a unit test only (this hit's strength is 16 or more, so its air window never opens). The ring first shows about 6 frames after the window opens in the film; it may need to be brighter. The animal is not given this cue; its opening is its own recovery (`spent_cue`).
+
+**Verdict** Open until the gate and a second blind read.

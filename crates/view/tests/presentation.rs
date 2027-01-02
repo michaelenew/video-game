@@ -364,6 +364,7 @@ fn ground_that_turns_under_the_fighter_turns_the_camera_with_them() {
         pitch,
         view::Surroundings {
             carried: quarter,
+            floored: false,
             ..Default::default()
         },
     );
@@ -1159,6 +1160,7 @@ fn the_camera_never_ends_up_inside_the_creature() {
                 clear: 0.0,
                 over: Default::default(),
                 carried: 0.0,
+                floored: false,
                 arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
             },
         );
@@ -1177,6 +1179,7 @@ fn the_camera_never_ends_up_inside_the_creature() {
                 clear: 0.0,
                 over: Default::default(),
                 carried: 0.0,
+                floored: false,
                 arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
             },
         );
@@ -1218,6 +1221,7 @@ fn riding_does_not_jam_the_camera_against_your_own_back() {
             clear: 0.0,
             over: Default::default(),
             carried: 0.0,
+            floored: false,
             arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
         },
     );
@@ -1234,6 +1238,7 @@ fn riding_does_not_jam_the_camera_against_your_own_back() {
                 clear: 0.0,
                 over: Default::default(),
                 carried: 0.0,
+                floored: false,
                 arena: sim::arena::Terrain::bare(&sim::arena::proving_ground::ARENA),
             },
         );

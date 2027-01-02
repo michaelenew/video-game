@@ -102,6 +102,7 @@ pub fn draw(world: &World, seat: usize, opts: &Options) -> Image {
             clear: f(player.clear),
             over: player.over,
             carried: f(player.carry_yaw),
+            floored: player.impact_recovery() != sim::state::ImpactRecovery::None,
             arena: ground,
         },
     );

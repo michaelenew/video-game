@@ -216,6 +216,28 @@ impl Player {
         }
     }
 
+    /// How many frames the recovery window has been open -- 0 on the frame
+    /// it opens -- or `None` while `can_recover` is false (or there is no
+    /// fall). Derived from the same countdowns as
+    /// [`Player::impact_recovery`], so it is in the snapshot already: what
+    /// the picture's "you can act now" cue reads, and the only thing it reads.
+    pub fn recovery_open_for(&self) -> Option<u16> {
+        let Action::HitStun { left } = self.action else {
+            return None;
+        };
+        match self.impact_recovery() {
+            ImpactRecovery::Airborne { can_recover: true } => Some(
+                self.stun_total
+                    .saturating_sub(left)
+                    .saturating_sub(self.impact.air_lock()),
+            ),
+            ImpactRecovery::Prone { can_recover: true } => {
+                Some(Fall::prone_window().saturating_sub(left))
+            }
+            _ => None,
+        }
+    }
+
     /// The first frame on their feet and free ends the wariness.
     pub(super) fn settle_wariness(&mut self) {
         if self.impact.wary && self.grounded && matches!(self.action, Action::Free) {

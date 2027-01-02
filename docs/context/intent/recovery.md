@@ -66,3 +66,4 @@ records the first changed frame in each pinned hunt.
 ## State on `claude/combat-recovery` (2027-01-02)
 
 Repeat launch: a fighter off a fall is *wary* until grounded and free; a blow then wounds but cannot floor them again. Measured by `crates/sim/tests/recovery_decisions.rs`; numbers in the [feel log](../../design/feel-log.md). Open: film, hunter numbers, ledge/wall/water.
+Camera and window cue: `view/src/cue.rs`, `view/src/camera.rs` (floored), `game/src/recovery_cue.rs`; terrain and light-poke tests: `sim/tests/recovery_terrain.rs`. Blind review and what is mended: the [feel log](../../design/feel-log.md).

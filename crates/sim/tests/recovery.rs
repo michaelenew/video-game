@@ -628,3 +628,36 @@ fn maximum_hammer_forces_a_fall_on_a_wounded_dual_mage() {
     let _oven = OVEN.lock().unwrap_or_else(|e| e.into_inner());
     a_maximum_hammer_forces_a_fall(Class::DualMage, 3);
 }
+
+#[test]
+fn the_open_window_is_counted_from_the_frame_it_opens() {
+    let _oven = OVEN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut world = shockwave();
+    let (mut air, mut prone) = (None, None);
+    for _ in 0..SETTLE_LIMIT {
+        let p = &world.players[0];
+        let open = p.recovery_open_for();
+        match p.impact_recovery() {
+            ImpactRecovery::Airborne { can_recover } => {
+                assert_eq!(open.is_some(), can_recover);
+                if can_recover && air.is_none() {
+                    assert_eq!(open, Some(0), "the first open frame in the air");
+                    air = Some(world.frame);
+                }
+            }
+            ImpactRecovery::Prone { can_recover } => {
+                assert_eq!(open.is_some(), can_recover);
+                if can_recover && prone.is_none() {
+                    assert_eq!(open, Some(0), "the first open frame prone");
+                    prone = Some(world.frame);
+                }
+            }
+            _ => assert_eq!(open, None),
+        }
+        if is_free(&world) {
+            break;
+        }
+        step(&mut world, 0, 0);
+    }
+    assert!(air.is_some() || prone.is_some(), "no window ever opened");
+}
