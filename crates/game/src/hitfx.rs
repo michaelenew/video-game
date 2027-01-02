@@ -40,12 +40,8 @@ const BLUNT: usize = 1;
 const BURSTS: usize = 4;
 /// How long the longest part of a burst lasts, frames: a third of a second.
 const LIFE: f32 = 18.0;
-/// **The recoil**: out in this many frames and back over the rest, about its
-/// feet; the least turn, radians, and what a blow of a third of its health or
-/// more adds.
-const OUT: f32 = 2.0;
-const ROCK: f32 = 14.0;
-const ROCKS: [f32; 2] = [0.09, 0.2];
+/// **The recoil** is `view::hits::{OUT, ROCK, ROCKS}`.
+use view::hits::{ROCK, ROCKS};
 /// The shove along the blow, metres: the least, and what the heaviest adds.
 const SHOVE: [f32; 2] = [0.15, 0.2];
 
@@ -191,10 +187,14 @@ impl Stricken {
         };
         let jolt = self.slot(BRED_AT + slot);
         let live = &w.bred.live[slot];
-        if live.alive() && live.act == 3 {
+        if live.alive() && live.act == 3 && !view::hits::opens_to_rock(live) {
             // Never tilt a moving horn off its path or shove a vulnerable
             // head away from the blade that can still hit it. Its glow and
             // hit sparks stay live. A flinch cancels startup and rocks again.
+            // The first hunt's animal in its own opening is the exception:
+            // nothing can hit from it, and the rock is all the blow shows
+            // (`view::hits::opening_rock`; `recoil` keeps out a blow that
+            // landed before it).
             Jolt {
                 pale: jolt.pale,
                 light: jolt.light,
@@ -838,12 +838,7 @@ fn watch(
             continue;
         };
         // It starts on the frame of the hit: fast out, slow back.
-        let gone = if ago < OUT {
-            (ago + 1.0) / (OUT + 1.0)
-        } else {
-            let back = (1.0 - (ago - OUT) / (ROCK - OUT)).max(0.0);
-            back * back
-        };
+        let gone = view::hits::gone(ago);
         // Twice as far for a kill, running straight out and held.
         let pushed = if falling {
             2.0 * ((ago + 1.0) / 5.0).min(1.0)
