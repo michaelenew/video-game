@@ -30,3 +30,11 @@ The coat is now vermilion (`look::party::COAT_*`) with a cream sash: the fawn on
 Honest reading: at 8 m he is the one warm-coloured figure in the yard's mouth and a stranger notices him; at 15 m he is a 15 by 40 px red
 speck in front of a dark stall and a pale-green tent: findable if you look at the yard's mouth, not yet caught by a glance. The east face is in
 shade (`camp_things::lift_shade` only lifts scenery), which dims him; the dark stall behind his left is the next thing to lighten. Owed: a blind walk.
+
+## Round four (2027-01-02): the dark stall behind him lightened
+
+The dark stall at his left was the camp's hide frame (`sim::harrow::camp` Rack, Sand, x -36.5 z -3): outside the yard's bounds, so
+`camp_things::lift_shade` never lifted its shaded face and a tan hide read as black. It is now named (`hide_frame`) and lifted 6 (`HIDE_LIFT`); only drawing
+changed, no box moved. [captain_15m_v3.jpg](captain_15m_v3.jpg), player camera from the arrival side, full size (the recipe is a80032dfa's, shot from x -13.7, a little nearer than v1).
+Honest reading: the black patch beside him is gone, the frame is a soft brown, and he stands against a pale path and the green tent. He reads a little
+better, but at 15 m he is still a 15 px red figure: the yard's dark board at his right (a yard row, not touched) and the dark tent behind are the remaining heavy shapes. Owed: a blind walk.

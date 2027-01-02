@@ -68,6 +68,25 @@ pub fn mast(arena: ArenaId, s: &Solid) -> bool {
             .any(|r| r.kind == Kind::Post && same(&r.solid(), s))
 }
 
+/// Is a box the hide frame standing just west of the yard's mouth, behind the
+/// captain as a Recruit comes up the through road (2027-01-02: its shaded east
+/// face was the dark stall he was seen against at 15 m)? Outside the yard's
+/// bounds, so it is named rather than found by them.
+/// How far its shaded face is lifted: more than the yard's wood, because a hide
+/// is the palest thing in the shade behind him and read as black.
+const HIDE_LIFT: f32 = 6.0;
+
+fn hide_frame(s: &Solid) -> bool {
+    let (lo, hi) = (at(s.min), at(s.max));
+    let mid = (lo + hi) * 0.5;
+    camp::THINGS.iter().any(|t| {
+        t.kind == Kind::Rack
+            && t.material == sim::arena::Material::Sand
+            && (mid.x - t.x as f32 / 100.0).abs() < 0.05
+            && (mid.z - t.z as f32 / 100.0).abs() < 0.05
+    })
+}
+
 /// **Lift the side of the yard's wood and stone that the sun does not reach**:
 /// the vertex colour's alpha, which `paint.wgsl` reads as a lift of the shade's
 /// light alone, as on the bowl's rock. Its sunlit faces are left as they are.
@@ -75,7 +94,8 @@ pub fn lift_shade(arena: ArenaId, s: &Solid, mesh: &mut Mesh) {
     use bevy::render::mesh::VertexAttributeValues;
     let b = sim::arena::yard::ARENA.bounds;
     let inside = s.min.x >= b.lo_x && s.max.x <= b.hi_x && s.min.z >= b.lo_z && s.max.z <= b.hi_z;
-    if arena != ArenaId::YARD || !inside {
+    let frame = hide_frame(s);
+    if arena != ArenaId::YARD || !(inside || frame) {
         return;
     }
     let sun = Vec3::from(look::skies::CAMP_SUN).normalize();
@@ -92,7 +112,7 @@ pub fn lift_shade(arena: ArenaId, s: &Solid, mesh: &mut Mesh) {
     };
     for (c, n) in colours.iter_mut().zip(normals) {
         if Vec3::from(n).dot(sun) < 0.15 {
-            c[3] = 2.0;
+            c[3] = if frame { HIDE_LIFT } else { 2.0 };
         }
     }
 }
