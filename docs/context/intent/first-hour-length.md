@@ -1,0 +1,17 @@
+# The owner after playing the first hour (2027-01-02)
+
+Scope: every stream building the first hour (the Underfall, the climb, the camp, the first hunt, the advancement). It replaces the earlier ruling that the first hunt is balanced for a class. The owner's words, unchanged:
+
+- "Having played it, I think 5 minutes for all the content we have is probably accurate but faster than we'd like."
+- "The first fight feels like a thing to overcome and an accomplishment. It's a good moment in the underfall. The rest of it feels unsubstantial. There's little threat or challenge, though some interest on the walk. The climb is trivial, I never missed a jump or felt any imperative to perform."
+- "I am not actually sure the first fight forces you to fight, but I think it should, or at least require some skill to evade (perhaps timed dodges, lest you get knocked down)."
+- "I think the rest of the underfall needs to be more threatening. Perhaps creatures in the water and on the waterfall. A particularly tough monster guarding the tree root with the pods. Some more challenge on the way to the waterfall if you skip the tree root. I think that first fight captures the 'tough but fair' element, but we don't keep it going. That should extend the walk, and the idea of a fair fight on the waterfall seems very much in the spirit of the game."
+- "I do like the idea of the first hunt being how you earn the first class. For the record, long term, the opening cinematic is meant to dangle some of what you will become, but I would rather have the gameplay solid."
+- "The 'impossible challenge yields immediately' is an interesting objective, I am not sure what that would be. I think it has to be something we haven't built yet. Part of it can be the obvious reality that the waterfall fight would have been easier. I wonder if there's some contrived training mechanism at the camp, or something else. A repeatable challenge points to something at the camp, not the underfall, since going back down conflicts with the story."
+- "Another thought: I wonder if there are supposed to be insurmountable fights in the underfall. You are supposed to run and come back later. Interested in analysis on this given our design intent."
+- "I think for now the direction is a repeatable challenge and reward, and a distinct animation after a longer and more difficult build up. The first hunt can be the challenge."
+- "I feel a decent benchmark would be to aim for 45 to 55 minutes before the class advancement, which should include any expected retries for a new player. That should give us a target to make the underfall harder and concoct something more substantial not tied to a specific class at camp, ideally including some challenge they couldn't get over without it. I feel the motif of 'up' would be decent to play on, perhaps some jump courses or terrain we can entice the player to but not allow them to reach without their class advancement."
+- "For the advancement itself I think a simple single animation we use for class advancement should be fine, some kind of flash thing a bit like MS level up. No need to go crazy right now."
+- "Propose some of the missing challenges and beats we need to add, then we can continue work."
+
+State: the coordinator's proposal of beats was sent to the owner the same day; nothing in it is agreed until the owner says so. Decided by the words above: the first hunt is fought as the Recruit and earns the class; the target is 45 to 55 minutes to the advancement, retries included; the advancement is one shared animation.
