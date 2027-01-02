@@ -65,6 +65,7 @@ mod tests {
         }
         assert!(client.playing.is_none());
         assert!(crate::story::eye(&client).is_none());
+        assert!(crate::story::recruit_ready(&client));
         assert!(client.camp.is_some() && client.morph.is_some());
         assert_eq!(client.cur.players[0].class, sim::Class::Recruit);
         assert!(client.cur.waiting_morph(0).is_some() && !client.cur.morphs[0].has);
@@ -85,9 +86,11 @@ mod tests {
             assert_eq!(crate::stream::lower_line(&client.cur), line);
         }
         assert_ne!(client.cur.players[0].pos, start);
+        // The Space skip: mid-march, straight to the pit.
         crate::story::begin(&mut client, &mut look);
+        assert!(crate::story::active(&client) && !crate::story::recruit_ready(&client));
         crate::story::enter_pit(&mut client, &mut look);
-        assert!(client.playing.is_none());
+        assert!(client.playing.is_none() && crate::story::recruit_ready(&client));
         assert_eq!(client.cur.checksum(), wake);
         assert_eq!(crate::stream::lower_line(&client.cur), line);
     }
