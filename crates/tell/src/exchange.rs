@@ -730,6 +730,18 @@ impl Reader {
                         }
                         if lost > 0 || back > 0 {
                             o.ex.landed = true;
+                            // Where the fighter stood as the blow landed (before it threw
+                            // them), across the frozen lane's line: not where they ended.
+                            if !o.ex.arrived
+                                && let Some((at, from)) = o.ex.freeze
+                            {
+                                o.ex.arrived = true;
+                                let (dx, dz) = (m(at.x) - m(from.x), m(at.z) - m(from.z));
+                                let (px, pz) =
+                                    (m(me_b.pos.x) - m(from.x), m(me_b.pos.z) - m(from.z));
+                                let long = (dx * dx + dz * dz).sqrt().max(0.01);
+                                o.ex.across = Some(((dx * pz - dz * px) / long).abs());
+                            }
                         }
                         if felled {
                             o.ex.felled = true;
