@@ -735,8 +735,8 @@ impl Session {
             return;
         };
         let full = sim::breed::world::health_of(FIRST_HUNT);
-        if now < was || now >= full || s.mend.is_some_and(|m| now < m.1) {
-            // Hit again, or made whole: the green goes.
+        if now < was || now >= full || now - was > full / 20 || s.mend.is_some_and(|m| now < m.1) {
+            // Hit again, made whole, or a rise of over a twentieth of its whole (a reset): the green goes.
             s.mend = None;
         } else if now > was {
             let from = s.mend.map_or(was, |m| m.0);
