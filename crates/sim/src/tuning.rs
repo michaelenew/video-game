@@ -8255,6 +8255,11 @@ pub fn first_breath_out() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstBreathOut))
 }
 
+/// What a Recruit's blow is worth against the first hunt's animal, in percent.
+pub fn first_recruit_worth() -> i32 {
+    oven::scalar(Scalar::FirstRecruitWorth)
+}
+
 /// The most one turned blow may cost the first hunt's animal, as a share.
 pub fn first_guard_cap() -> Fx {
     Fx::from_raw(oven::scalar(Scalar::FirstGuardCap))

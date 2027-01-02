@@ -84,6 +84,7 @@ pub const SCALARS: &[(&str, i32)] = &[
     ("LeverFreeze", 12), // shadow_reaver.lever,_the_wrench's_impact_freeze_(frames) = 12
     ("GraspHauls", 1), // blood_mage.grasp_hauls_her_to_an_anchor = on
     ("BredHipsLong", 14418), // bred_creatures.hips_are_this_share_of_the_trunk's_length = 0.22
+    ("FirstRecruitWorth", 300), // bred_creatures.what_the_first_hunt's_animal_takes_of_a_recruit's_blow,_in_percent_of_the_ordinary_worth_(the_hunt_is_fought_as_the_recruit) = 300
     ("BreedGlance", 6), // breeding.glances_every = 6
     ("UnderfallHealthShare", 8192), // bred_creatures.health_share_of_the_underfall_kinds = 0.125
     ("BredMuzzleThick", 38011), // bred_creatures.a_muzzle_is_this_share_of_the_skull's_thickness = 0.58

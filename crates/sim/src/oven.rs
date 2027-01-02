@@ -1922,6 +1922,7 @@ scalars! {
     FirstOpeningCap,  "Bred creatures", "An opening on the first hunt's animal closes (the frill snaps up) once it has cost the animal this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
     FirstRecoveryScale, "Bred creatures", "The first hunt's animal: every move's recovery (its opening) times this", Fixed, fx(50,100), fx(400,100);
     FirstGuardCap,    "Bred creatures", "A blow on the first hunt's animal outside an opening costs it at most this share of its health; 0 is no limit", Fixed, 0, fx(100,100);
+    FirstRecruitWorth, "Bred creatures", "What the first hunt's animal takes of a Recruit's blow, in percent of the ordinary worth (the hunt is fought as the Recruit)", Int, 25, 1000;
     FirstGuardShare,  "Bred creatures", "First quarry damage share between attacks", Fixed, 0, fx(100,100);
     FirstBraceShare,  "Bred creatures", "First quarry damage share in windup and active frames", Fixed, 0, fx(100,100);
     UnderfallHealthShare, "Bred creatures", "Health share of the Underfall kinds", Fixed, fx(1,100), fx(100,100);

@@ -171,6 +171,11 @@ impl World {
     pub(super) fn strike_bred(&mut self, slot: usize, class: Class, damage: i32, at: V3) -> i32 {
         let value = if crate::breed::quarry::is(&self.bred.live[slot]) {
             damage
+        } else if class == Class::Recruit
+            && self.bred.live[slot].kind as usize == crate::breed::homes::FIRST_HUNT
+        {
+            // The first hunt is fought as the Recruit.
+            t::creature_worth(class, damage) * t::first_recruit_worth() / 100
         } else {
             t::creature_worth(class, damage)
         };
