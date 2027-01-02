@@ -1,5 +1,15 @@
 # Build budget
 
+## 2027-01-02: a pinned toolchain that is an empty folder (fresh container)
+
+Seen: in a fresh cloud container `~/.rustup/toolchains/1.100.1-x86_64-unknown-linux-gnu` existed but held nothing (the
+install the pin asks for had not happened), so every `cargo` call, `scripts/warm.sh` included, failed with
+`the 'cargo' binary ... is not applicable to the '1.100.1-x86_64-unknown-linux-gnu' toolchain`, and the warm log said FAILED for each step.
+The installed `stable` toolchain was the same 1.100.1. What works, with the pin left alone:
+`export RUSTUP_TOOLCHAIN=stable-x86_64-unknown-linux-gnu` before `./scripts/cargo.sh ...` (`play` and `tell` built in 49 s). Check first with
+`rustup toolchain list` and `ls ~/.rustup/toolchains/*/bin`. `scripts/cargo.sh` could detect it (run `cargo --version` once and, on that
+error, print this paragraph's command instead of failing deep in a build); it does not today. Found by the evidence lead.
+
 ## 2026-12-24: the land's height, a quarter fewer instructions
 
 `Land::work_out_with`, the same answers. The nearest point of a way's piece was

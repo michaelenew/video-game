@@ -12,9 +12,7 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
   (`crates/play/src/lib.rs`, `loot_c.rs`, `observe.rs`). The scripted pilot `tell journey <class>` does the same route in about 20 s
   of compute and matched its replay (frame 17225 on this build).
 - Not carried (no sense to carry it with): pictures as the game draws them, sound, the opening cutscene, human pacing.
-- **Trap (2027-01-02):** in this container the pinned toolchain entry (`rust-toolchain.toml`, 1.100.1) was empty, so every `cargo` call failed
-  with "cargo binary ... not applicable". The installed `stable` is the same 1.100.1: build with
-  `RUSTUP_TOOLCHAIN=stable-x86_64-unknown-linux-gnu ./scripts/cargo.sh build --release -p play -p tell` (49 s, no Bevy).
+- **Trap (2027-01-02):** an empty pinned toolchain in a fresh container; the command that works is in [the build notes](../../world/budgets/build.md).
 
 ## Results
 
