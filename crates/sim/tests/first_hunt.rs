@@ -913,6 +913,12 @@ fn begun_after(w: &mut World, hurt: i32, frames: i32, off: f32) -> Vec<usize> {
 /// past it, it shakes, and answers.
 #[test]
 fn it_rouses_only_when_hurt_enough_and_shakes_first() {
+    with_cap(0, || {
+        it_rouses_only_when_hurt_enough_and_shakes_first_body()
+    });
+}
+
+fn it_rouses_only_when_hurt_enough_and_shakes_first_body() {
     let full = world::health_of(FIRST_HUNT);
     let share = tuning::first_rouse_share();
     let small = Fx::from_int(full).mul(share).to_int() / 2;
@@ -986,6 +992,10 @@ fn it_notices_a_fighter_standing_still_close_by() {
 /// it is merely spent, the same blows flinch it as before.
 #[test]
 fn a_roused_animal_is_not_interrupted() {
+    with_cap(0, || a_roused_animal_is_not_interrupted_body());
+}
+
+fn a_roused_animal_is_not_interrupted_body() {
     let full = world::health_of(FIRST_HUNT);
     let share = Fx::from_int(full).mul(tuning::first_rouse_share()).to_int();
     let (moves, n) = world::moves_of(FIRST_HUNT);
@@ -1093,8 +1103,27 @@ fn hurt_from_afar_it_spits_without_shaking() {
 
 /// The guard closes on the first tell and drops on the first frame
 /// of recovery. The winding and active frames take the same share.
+
+/// The opening's allowance is one global knob: the tests that read a blow in
+/// full in the recovery, or rouse on one, take it off while they run, and the
+/// test of the cap puts it on. One at a time.
+fn with_cap<R>(raw: i32, f: impl FnOnce() -> R) -> R {
+    use std::sync::Mutex;
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let kept = sim::oven::scalar(sim::oven::Scalar::FirstOpeningCap);
+    sim::oven::set_scalar(sim::oven::Scalar::FirstOpeningCap, raw);
+    let out = f();
+    sim::oven::set_scalar(sim::oven::Scalar::FirstOpeningCap, kept);
+    out
+}
+
 #[test]
 fn it_takes_a_blow_in_full_only_in_the_recovery_of_its_own_move() {
+    with_cap(0, || full_blow_in_recovery());
+}
+
+fn full_blow_in_recovery() {
     let mut w = met(Class::Champion, 14.0);
     let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
     let guarded = w.clone().bred.hurt(slot, 100);
@@ -1611,4 +1640,35 @@ fn a_hit_after_harrowgate_victory_scatters_small_grazers_and_they_can_still_be_h
     w.bred.hurt(victim, 100_000);
     assert!(w.bred.is_slain(FIRST_SMALL[1]));
     assert_eq!(w.bred.first_hunt, FirstHunt::HarrowWon);
+}
+
+/// **One opening costs the animal at most the cap** (`FirstOpeningCap`): a big
+/// blow in its recovery is cut to what the allowance has left, and the frill
+/// is up for the rest; a blow after that takes the braced share.
+#[test]
+fn an_opening_costs_it_at_most_the_cap() {
+    with_cap(6554, || {
+        let mut w = spent_after_charge();
+        let slot = w.bred.slot_of(FIRST_HUNT).expect("awake");
+        assert!(world::open(&animal(&w).expect("awake")));
+        let top = i32::from(world::health_of(FIRST_HUNT));
+        let allowance = Fx::from_int(top).mul(tuning::first_opening_cap()).to_int();
+        let first = w.bred.hurt(slot, 1000);
+        assert!(
+            (allowance - 13..=allowance).contains(&first),
+            "a huge blow in the opening took {first} of an allowance of {allowance}"
+        );
+        assert!(
+            !world::open(&animal(&w).expect("awake")),
+            "the frill stays up once the opening has cost its share (took {first}, allowance {allowance}, base {}, health {})",
+            w.bred.live[slot].brain.base,
+            w.bred.live[slot].health
+        );
+        let after = w.bred.hurt(slot, 100);
+        assert_eq!(
+            after,
+            Fx::from_int(100).mul(tuning::first_brace_share()).to_int(),
+            "still in its move, the braced share"
+        );
+    });
 }

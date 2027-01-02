@@ -2701,6 +2701,13 @@ impl Pool {
         } else {
             damage
         };
+        // **One opening costs it at most the cap**: the blow that would take it
+        // over is cut to what is left of the allowance, and the frill is up
+        // for the rest ([`spent_cue`]).
+        let damage = match opening_room(l) {
+            Some(room) if !internal => damage.min(room),
+            _ => damage,
+        };
         let dealt = damage.clamp(0, l.health as i32);
         l.health -= dealt as i16;
         if l.health <= 0 {
@@ -3443,6 +3450,18 @@ pub fn open(l: &Live) -> bool {
     spent_cue(l).is_some()
 }
 
+/// What is left of this opening's allowance (`FirstOpeningCap`), in health,
+/// while the first quarry is open; `None` outside an opening or with no cap.
+fn opening_room(l: &Live) -> Option<i32> {
+    let cap = tuning::first_opening_cap();
+    if cap == Fx::ZERO || l.kind as usize != homes::FIRST_HUNT || !open(l) {
+        return None;
+    }
+    let top = i32::from(health_of(homes::FIRST_HUNT));
+    let was = i32::from(l.brain.base & 0x1f) * top / 31;
+    Some((Fx::from_int(top).mul(cap).to_int() - (was - i32::from(l.health))).max(0))
+}
+
 /// The first quarry's opening. The longer pause before it chooses another
 /// attack includes time back under guard, even when it is standing still.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3463,6 +3482,17 @@ pub fn spent_cue(l: &Live) -> Option<Spent> {
     let since = i32::from(l.act_a) - spec.startup - spec.active;
     if since < 0 {
         return None;
+    }
+    // **The opening closes when it has cost enough**: what it has lost since
+    // this recovery began (the brain's baseline, frozen while it is spent, less
+    // its health now) reaches the cap, and the frill snaps up.
+    let cap = tuning::first_opening_cap();
+    if cap > Fx::ZERO && l.brain.base & 0x1f != 0 {
+        let top = i32::from(health_of(homes::FIRST_HUNT));
+        let was = i32::from(l.brain.base & 0x1f) * top / 31;
+        if was - i32::from(l.health) >= Fx::from_int(top).mul(cap).to_int() {
+            return None;
+        }
     }
     Some(Spent {
         since: since as u16,

@@ -27,3 +27,21 @@ Still short: the Elementalist wins in 9-12 s (rule 3, the opening cap); the
 longest stretch with nothing to answer is 9-17 s for a fighter who is slow to
 follow the step back (target 6 s): watch this when the cap is built.
 
+**Correction (same day):** commit da87fcf said the breath was live, but the bake
+re-ordered `tuned.rs` and FirstBreath stayed 0 there; those tables were made
+with `--set`. FirstBreath 60 is committed from the next commit on.
+
+## Rule 3 built: an opening costs at most 10% of its health
+
+`FirstOpeningCap` = 0.10. One opening (the recovery of its own move) cannot take
+more than that from it: a blow that would is cut to what is left, and the frill
+snaps up for the rest (`world::spent_cue` / `opening_room`, the allowance read
+off the baseline the brain already keeps; no new saved bytes). Blows after that
+take the braced share (30%). Tables, 8 seeds, breath 60 + cap 10%:
+Elementalist normal 12 s to 40 s, expert 9 s to 29 s (6 openings); Dual expert
+15 s to 31 s; Champion normal 6/8 to 7/8 in 62 s; Blood normal 8/8 in 38 s.
+Tried and rejected: cap 20% (Elementalist 13-15 s, too loose); also cutting the
+guard and brace shares (melee classes then lose, Champion normal 0/8).
+The tests that read a blow in full in a recovery or rouse on one now take the cap
+off while they run (`with_cap` in `crates/sim/tests/first_hunt.rs`).
+
