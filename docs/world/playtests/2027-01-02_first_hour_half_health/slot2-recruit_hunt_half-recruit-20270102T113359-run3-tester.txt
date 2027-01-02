@@ -1,0 +1,65 @@
+REPORT
+
+1. What I did, in order
+   frame 1375: Started recruit_hunt_half as a Recruit with a guard's spear at half health. The hunter said "Over the rise, grazing by the stream. Bring me a plate from the big one." I only saw the road, a lake and hills.
+   frame 1397-1983: Walked up the path over the rise with `raw w`. I heard footfalls "at you" the whole way. At 1983 the game first listed a 5 m four-legged creature (b65) 61 m away, then three 2 m ones (b66, b67, b68).
+   frame 2112-2312: Closed on the big one (b65). It walked across in front of me and the smaller ones stood about.
+   frame 2377: Saw a violet lane on the floor, which later turned red. I dodged sideways (d+dodge) and then stepped further right. The big one charged past me.
+   frame 2498: After its charge it hung its head with its frill down. I took that as a window and ran in.
+   frame 2618: First landed hit, "15 over it". The number shown did not move its bar much.
+   frame 2618-6380: Fought b65 for about 4,000 frames. It repeated a pattern. A violet lane or disc, or a fan behind it, appeared. Then it charged, stomped, kicked or spun its tail. Then its head hung for a while, and that was my window to strike.
+   frame 4349: Stood in a tail-fan while dodging sideways and was struck. My bar went from about half to a third.
+   frame 5695: Hit by the tail fan again, down to about a quarter.
+   frame 5530-6380: Its bar went from a quarter to "nearly empty" and then it died.
+   frame 6380: "kill you killed b65 ... it goes down". A loose plate lay by a glowing marker.
+   frame 6420: Walked onto the plate and used `take`: "You lift the quarry plate."
+   frame 6621-7698: Walked back to camp, which has a marker at -55.5,0. Used `go -57 6`, which worked once I was out of the fight state.
+   frame 7699: `take` before the Shadow Reaver: "You become the Shadow Reaver." My bar was about a quarter, and the Novice's spear was left behind.
+   frame 8205-8998: Walked to the Training teacher at -27.5,-8.5 and used `take`. It put me back at -25,-0.1 with a full bar, and the game called it "The cut". Practised dash-cut (lmb) on targets. Tried the "blades" course (mmb shuriken): one target down by frame 8886, then it was blocked by a wall. Went back to camp with `take previous` at 8998.
+   frame 9201-10015: Tried jump, shadow-dodge and crouch in camp. Walked into a roofed stone building, got stuck at a brown wall, and backed out.
+   frame 11379: Went back to the grazing field. Killed two of the small creatures (b67 at 11735, b68 at 11840) with reave plus shadow hits. b66 stayed out of reach.
+   frame 12140-14908: Walked west to about -313,40 and found a steep rock bowl. `climb -345 40` ran 30 s and changed almost nothing. Tried w+jump and slid along the wall.
+   frame 18194-22447: `go 40 20`, `go 90 20`, `go 140 20`: a long walk east into a tree-trunk forest on a hill.
+   frame 22947-26747: Waded a little shallow water and looped round hillsides.
+   frame 27082-29033: Walked back to the camp area and tried to find the grazing-ground wreck. I did not find it.
+   frame 29890-30175: Reached the tall pillar at 27,11. Tried `rmb` (send shadow) twice and it recalled.
+   frame 31675-33585: Jumped the wall at the gorge and climbed onto dressed stone. Hung by my hands at frame 33175. Crouching dropped me onto a ledge at y4.1.
+   frame 35185-37425: Jumped off the ledge back to camp. Went back to the teacher and ran the third course (the shadow, with `rmb` then `lmb`). Ended at frame 37425 (session time 10:00).
+
+2. The moments
+   Arrival: At frame 1375 I expected a fight to start quickly. The screen showed a road, a lake and a flag on the rise, and the hunter's line told me what to do.
+   First sight: At frame 1983 the first named creature, b65, appeared at 61 m: "a four-legged creature, about 5 m". At frame 2112 I first saw the herd as red shapes in the picture. They looked like small red crabs.
+   First fight: At frame 2377 the big one lowered its head and raked the ground, and a violet lane appeared on the floor. I expected to be run down, so I dodged sideways. It charged along the lane and missed me (frame 2451-2466). I hit it for the first time at 2618.
+   First death: did not die. My lowest point was "about a quarter" (frames 5695-7699).
+
+3. Where I was lost, bored or stuck
+   frame 2618-6380: Each hit took very little off the big one's bar. I could not tell whether I was doing anything. It took about 40 hits before it died. I did not know the plates were supposed to wear down first.
+   frame 4302 and frame 5430: I kept ending up behind the big one and standing in its tail fan. A sideways dodge alone did not get me out. Dodging forward and right (w+d+dodge at 4786, 5474) did.
+   frame 6380-6400: `take plate` said "nothing within reach". `obs` showed the plate 3.8 m away. `do goto`, `go hunter` and `go` all said "screen_only ... a fight is fought with your own presses". I walked there manually with `look` and `raw w`.
+   frame 8240-8600: The cut practice target sat behind a slab with a barrel in front. My dash kept stopping short. I could not tell how to hit it, so I used spam instead of aiming.
+   frame 9571-9895: Walked into a roofed stone building and got stuck. Walking straight made no progress and `look round` showed a roof 13 m up, so I backed out.
+   frame 12664-14908: Could not climb the bowl wall. `climb up` is not a valid target. `climb -345 40` burned 30 s and moved me only a little. w+jump only slid me sideways.
+   frame 30105: After I sent the shadow, it came back on its own, and I did not see what it did.
+   The whole time: I used `go` for long walks mostly to make time pass.
+
+3b. Where I was when I stopped, and why I stopped
+   frame 37425: I was in the third (shadow) practice course at 5.1,33.9, with a full bar, doing nothing in particular. Reason: the session reached 10:00 and I had done about 200 commands. It was "something else": I stopped because the minimum time was reached, not because I was dead or the game ended.
+   What I still wanted to do next: find the grazing-ground wreck (the 5 m grey structure with the flag), finish the blades course, and reach the top of the tall pillar. Nothing in the game stopped me. I just decided to stop.
+
+4. I wish I could ...
+   - Read how much armour was left on the big creature. I could not tell whether my hits were wearing anything down (frame 2618).
+   - Know how far my dash reaches. I never learned that (frames 8290-8500).
+   - Use `go` while creatures were only nearby. It refused at frames 6380 and 8998-9201 ("screen_only").
+   - Climb with a real command. `climb up` is refused and `climb <x> <z>` gave no clear answer (frame 14464).
+   - See a landmarks line. I never saw one, so I had to guess coordinates.
+
+5. It would be cool if ...
+   - The violet lane, disc and fan telegraphs were easier to read. They were my best clue in the fight.
+   - The game told me when I was in the wrong spot behind a big creature (frame 4349).
+   - The shadow could be watched while it was out (frame 30105).
+
+6. Would I go on?
+   Yes for more fights. The pattern fight at 2377-6380 was the clearest and most satisfying part. Walking across the world (frames 18194-27082) was long and nothing happened. I would go on if there were more creatures to read.
+
+7. Answers at pauses
+   The game did not ask me anything at a pause.
