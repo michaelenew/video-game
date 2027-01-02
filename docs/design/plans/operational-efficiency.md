@@ -66,7 +66,7 @@ processor-seconds on an otherwise idle machine, and the wall clock follows.
    also compute. Most are "every mover, every place" floods; one shared flood per class and place computed once per
    program, not per test, is the likely saving. ESTIMATE 30 to 40% of those programs = 330 to 430 s of 3,463 (10 to 12%).
 2. **`tell owner_sheet`** (builds the owner's rating sheet; 76 to 218 s) is out of the gate, approved by the coordinator
-   2027-01-02: `#[ignore]`, run by `scripts/on-demand.sh`. **`play rig_faults` is NOT moved**: its header says "scratch", but
+   2027-01-02: `#[ignore]`, run by `scripts/on-demand.sh`. **`play rig_faults` is NOT moved**: its header said "scratch" (rewritten 2027-01-02 to say what it guards), but
    its tests are cited as the guard of real rules (a climb goes on past its landmark's height, a bot in deep water swims
    out first: `docs/world/climb25`, `ease12`, `climb27`), so it is a regression test and moving it removes a check; returned
    to the coordinator.

@@ -1,4 +1,6 @@
-//! Round 12's rig faults (scratch).
+//! **What the tester's bot does at the water, the roof and the climb**, kept from the faults round 12 found in the rig: a bot in
+//! deep water swims out first, a climb goes on past its landmark's height, a verb aimed at a hole in the roof is refused before a
+//! step, a walk goes back up to where they woke. Each test names one such rule (docs/world/playtests/round12/skill.md).
 use play::Session;
 use sim::fixed::Fx;
 use sim::math::V3;
