@@ -10,7 +10,7 @@ people; completion is not enjoyment; prose cannot judge a picture; the testers' 
 - One game, `start underfall novice`, carries a tester the whole way: the wreck and its loot, the climb (`go`, `climb`), the captain at the summit (`take`
   once he is done leaves, still a Recruit), Harrowgate, the west-road hunt, the plate, a camp hunter (`take` is the class and the notch), then the teacher
   (`crates/play/src/lib.rs`, `loot_c.rs`, `observe.rs`). The scripted pilot `tell journey <class>` does the same route in about 20 s
-  of compute and matched its replay (frame 21012, 2027-01-02, new order).
+  of compute and matched its replay (frame 20219, 2027-01-02, new order).
 - Not carried (no sense to carry it with): pictures as the game draws them, sound, the opening cutscene, human pacing.
 - **Trap (2027-01-02):** an empty pinned toolchain in a fresh container; the command that works is in [the build notes](../../world/budgets/build.md).
 

@@ -5,7 +5,8 @@ show what the game puts in front of someone and how the timing falls, not how lo
 Raw outputs: [baseline folder](../../world/playtests/2027-01-02_first_hour_baseline/) (`rig-*.txt`).
 
 ## Route clock (`tell journey champion`, full and `--solo`)
-Wake 0.4 s, first step of the fall 101 s, roof 157 s, class 162 s, teacher lesson 171-176 s, quarry seen 194 s, windup 197 s, **defeat 217 s** (deliberate: walks into its blows),
+**New order (2027-01-02, the Recruit hunts with the wreck's spear):** first step of the fall 103 s, roof 159 s, leaves the summit 180 s, windup 203 s, scripted defeat 241 s, first blow 265 s, kill 296 s (hit in 11 of 13 openings, no damage taken), plate 298 s, class and notch 320 s, lesson 332-337 s. Replays from zero (frame 20219).
+**Old order, the class's hunt:** wake 0.4 s, first step of the fall 101 s, roof 157 s, class 162 s, teacher lesson 171-176 s, quarry seen 194 s, windup 197 s, **defeat 217 s** (deliberate: walks into its blows),
 retry seen 235 s, first blow 241 s (24 s after the fall), kill 269 s (hit 12 of 14 openings), plate 271 s, notch 287 s. Reloads and a from-zero replay match (frame 17225).
 The whole route is 4.8 minutes when nobody is lost; the blind testers' game times were 10+ minutes without finishing.
 
@@ -19,6 +20,8 @@ A good run: 0 failures. Good run jumping 8 frames early: 4 failures, 4 of 4 with
 
 ## The new count: every line of text the screen showed (`tell screentext`)
 New tool, `crates/tell/src/screentext.rs`, 9 unit tests. Each line is tagged observed (a sim/view function called), mirrored (game-only composer restated with file and line) or STATIC.
+
+**New order (2027-01-02), lesson included:** Champion 96 lines (62 / 11 / 23) in 337 s, Reaver 100 (62 / 15 / 23), Elementalist 99 (63 / 13 / 23), Blood 104 (66 / 15 / 23), Dual 97 (63 / 11 / 23): the OTHER lines fell from 30-32 to 23 with the hunters' lines, "Pick a hunter", "First notch" and the release line gone; two prompts came, `[X] Go with the column` and `X  Hand over`. **Composed is not drawn:** the first of the two is likely never on the screen ([why](evidence-order-dependencies.md)). The table and the two paragraphs under it are the old order.
 
 | class | route s | lines | QUANTITY | TIMING | OTHER |
 | --- | --- | --- | --- | --- | --- |
@@ -53,7 +56,7 @@ On the scripted first hunt (rerun 2027-01-02 with the knockdown in; the [baselin
 The Reaver's and Elementalist's try 1 opens with the charge at 19 m (the Champion's at 11 m, a miss): 65 frames (1.1 s) of notice, a 12 m floor line, 350 (35 %) when it lands. Fast moves give little notice: bite 22 f, tailsweep 38 f, stomp 41 f, rearslam 68 f.
 **Thrusts landed per recovery (2027-01-02, `crates/tell/src/opening.rs`).** Each RECOVERY says the blows thrown, the blows landed and the seconds within reach; each SUMMARY means them, and a line under it gives the animal's health over the damage of a landed blow; `tell journey`'s LEDGER ends with the hunt's mean.
 Scripted Champion: 0.0 over 8 recoveries in the scripted loss, 0.8 over 18 in the win (in reach 0.4 s of 0.8 s); 379 health / 12.2 a blow = about 32 landed blows. *Within reach* asks whether the blow last thrown would touch the animal from there, turned to it: `state::hitbox` for a swing, the declared reach plus body radius for a blow the crosshair places.
-**No Recruit hunts in the journey**: `tell exchange recruit` runs the Champion and says so first. For a Recruit's own numbers read a tape: `tell exchange --tape FILE` on what `play`'s `save <path>` writes. The blind rig refuses a tester's `save`, so rebuild it: `python3 rig/walk-tape.py /tmp/blind-logs/slotN-*.log --bin <that walk's play> --out FILE` sends the log's commands to `play` and sets frame and place beside the log's, saying at which command they part (exit 1).
+**The Recruit hunts in the journey (2027-01-02):** `tell exchange recruit` is a real Recruit with the spear. Its win: 1.3 thrusts landed a recovery over 7 (3.0 after the Charge, 1.0 after a Stomp or Tail sweep, where 4 and 2 fit), 41 blows landed for 433 (9 in recoveries, 32 outside), 34.6 s, no hit taken; over both tries 0.6 over 16. Below the sheet's 2 to 4 a window: the pilot wins by striking outside them. Any other fight, a tape: `tell exchange --tape FILE` on what `play`'s `save <path>` writes. The blind rig refuses a tester's `save`, so rebuild it: `python3 rig/walk-tape.py /tmp/blind-logs/slotN-*.log --bin <that walk's play> --out FILE` sends the log's commands to `play` and sets frame and place beside the log's, saying at which command they part (exit 1).
 **Keep each walk's `play` and its commit:** `slotN-play.bin` is overwritten by the slot's next walk. Checked 2027-01-02: the 03:45 slot 2 walk replays exactly (226 commands) on its own pinned binary and parts at command 143 on that morning's 06:35 build; a tape needs a `tell` of the same commit too.
 **The observed row (2027-01-02, `crates/tell/src/observed.rs`).** After each SUMMARY, `tell exchange` prints `OBSERVED ROW`: the six columns of the [fight sheet](../creatures/fight-sheet.md) counted from that try, one line each, what was worked out marked `[inferred]`. Only the allowed window, a recovery's full length and the blow's length come from the move tables.
 **Build `tell` and `play` from the same commit**: a tape from a stale `play` plays back as another fight, and the tool opens with a WARNING when it does.
