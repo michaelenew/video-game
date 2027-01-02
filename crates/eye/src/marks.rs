@@ -244,11 +244,152 @@ fn lit_way(b: &mut Brush, w: &World) {
     }
 }
 
+/// **What the game draws at Harrowgate's camp** (`game::camp`,
+/// `game::camp::guidance`), once the hunt is laid and no course is standing:
+/// the captain at his board (the teacher), the five veterans where
+/// `harrow::camp::HUNTERS` stands them, each with what tells the class apart
+/// in hand; the blue ring over the board to a class that has lessons; the gold
+/// diamond over the first quarry while the way is behind them; the gold mark
+/// that leads back (`World::harrow_return_light`). The lit way is `lit_way`.
+/// `tests/camp_marks.rs` in `play` keeps this list against the game's source.
+const CAPTAIN: Skin = (
+    "a veteran in a coat standing at a board, a roll of paper in hand: the captain, who teaches",
+    [0.55, 0.47, 0.36],
+);
+/// One line each, in `harrow::camp::HUNTERS`' order, of what the game puts in
+/// their hands. The class is not named: the game does not name it either.
+const VETERANS: [Skin; 5] = [
+    (
+        "a veteran hunter in a cloak and scarf standing still, a long bright sword in hand, a training post beside them",
+        [0.62, 0.55, 0.40],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a dark see-through shape like a second body at their back",
+        [0.40, 0.38, 0.46],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a stone, a flame and a ring of wind turning round them",
+        [0.62, 0.50, 0.32],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a red orb in hand, a dark red pool at their feet",
+        [0.60, 0.36, 0.34],
+    ),
+    (
+        "a veteran hunter in a cloak and scarf standing still, a book in hand and a pale and a dark orb beside them",
+        [0.56, 0.52, 0.56],
+    ),
+];
+const LESSON_RING: Skin = (
+    "a blue ring floating over the captain's board: a lesson to take there",
+    [0.43, 0.88, 1.0],
+);
+const HUNT_DIAMOND: Skin = (
+    "a gold diamond floating over the big animal of the herd",
+    [1.0, 0.72, 0.17],
+);
+const BACK_PLATE: Skin = (
+    "a gold mark floating over the loose plate",
+    [1.0, 0.72, 0.17],
+);
+const BACK_CREST: Skin = (
+    "a gold mark floating over the crest of the rise, the way back",
+    [1.0, 0.72, 0.17],
+);
+const BACK_HUNTERS: Skin = (
+    "a gold mark floating over the camp's hunters, the way back",
+    [1.0, 0.72, 0.17],
+);
+
+fn camp(b: &mut Brush, w: &World) {
+    use sim::breed::world::FirstHunt;
+    let me = 0;
+    if !w.harrow_hunt_laid()
+        || w.standing_course().is_some()
+        || !w.is_present(me)
+        || w.players[me].health <= 0
+    {
+        return;
+    }
+    let terrain = w.terrain();
+    let on = |x: i32, z: i32| {
+        let mut p =
+            V3::new(sim::arena::cm(x), Fx::from_int(12), sim::arena::cm(z)).sub(w.map_origin());
+        p.y = terrain.ground_under(p);
+        p
+    };
+    let (r, tall) = (sim::tuning::body_radius(), sim::tuning::body_height());
+    // The captain, at his board beside the teacher's spot.
+    let t = sim::harrow::TEACHER;
+    let board = on(t.x - 120, t.z);
+    b.column(board, r, Fx::ZERO, tall, CAPTAIN);
+    for (h, skin) in sim::harrow::camp::HUNTERS.iter().zip(VETERANS) {
+        b.column(on(h.body.0, h.body.1), r, Fx::ZERO, tall, skin);
+    }
+    let above = |at: V3, up: f32| at.add(V3::new(Fx::ZERO, fx(up), Fx::ZERO));
+    let here = w.players[me].pos;
+    // The hunt's own markers are scaled by distance in the game; the size
+    // here is the same: 0.75 + 0.028 per metre beyond eight, lifted 0.1 a metre.
+    let mark = |b: &mut Brush, at: V3, height: f32, big: f32, skin: Skin| {
+        let far = (at.sub(here).flat_len().to_f32_for_render() - 8.0).clamp(0.0, 45.0);
+        let lift = height + 0.10 * far;
+        let scale = (0.75 + 0.028 * far) * big;
+        b.ball(above(at, lift), fx(0.22 * scale), skin);
+    };
+    let phase = w.bred.first_hunt;
+    let quarry = w
+        .bred
+        .slot_of(sim::breed::homes::FIRST_HUNT)
+        .map(|i| &w.bred.live[i]);
+    let live = quarry.filter(|l| l.alive() && phase == FirstHunt::HarrowLaid);
+    let leash = sim::tuning::first_hunt_leash();
+    let engaged = live.is_some_and(|l| sim::breed::world::stands(l).sub(here).flat_len() <= leash);
+    let lessons = sim::targets::has_lesson(w, me) && !sim::targets::near_teacher(w, me);
+    if !engaged && matches!(phase, FirstHunt::HarrowLaid | FirstHunt::HarrowNotched) && lessons {
+        let big = if phase == FirstHunt::HarrowNotched {
+            3.0
+        } else {
+            1.0
+        };
+        mark(b, board, 2.65, big, LESSON_RING);
+    }
+    match phase {
+        FirstHunt::HarrowLaid => {
+            let crest = w.harrow_saddle();
+            if let Some(l) = live
+                && (here.x <= crest.x || engaged)
+                && l.act != 3
+                && !l.brain.pursuit.chasing()
+            {
+                let at = sim::breed::world::stands(l);
+                let range = at.sub(here).flat_len().to_f32_for_render();
+                if range > 16.0 {
+                    let shrink = ((range - 16.0) / 4.0).min(1.0);
+                    mark(b, at, 4.5, 1.5 * shrink, HUNT_DIAMOND);
+                }
+            }
+        }
+        FirstHunt::HarrowWon | FirstHunt::HarrowPlate => {
+            if let Some((light, at)) = w.harrow_return_light(me) {
+                use sim::harrow::proof::ReturnLight;
+                let (skin, height) = match light {
+                    ReturnLight::Plate => (BACK_PLATE, 1.35),
+                    ReturnLight::Rise => (BACK_CREST, 2.65),
+                    ReturnLight::Hunter => (BACK_HUNTERS, 2.65),
+                };
+                mark(b, at, height, 1.0, skin);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Everything marked, onto the veil.
 pub(crate) fn draw(b: &mut Brush, world: &World) {
     let terrain = world.terrain();
     carried(b, world);
     lit_way(b, world);
+    camp(b, world);
 
     // The blows coming, in the order the game lists them: the creatures', the
     // body that is not there, the pack's, the stone creatures'.

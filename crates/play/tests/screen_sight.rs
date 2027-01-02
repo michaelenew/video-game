@@ -1141,6 +1141,8 @@ fn list_wake_and_do_speak_the_modes_own_words() {
 const COURSE_RUN: &[&str] = &[
     "help",
     "start harrowgate champion",
+    // The opening look is along the lit way now, as the game's is.
+    "look round",
     "go Training teacher",
     "kit",
     "go -27.5 -8.5 30s",

@@ -41,6 +41,8 @@ fn the_top_start_hears_the_captain_out_and_leaves_as_a_recruit() {
     assert_eq!(s.world().players[0].class, sim::Class::Recruit);
     assert!(s.world().harrow_hunt_laid());
     assert!(s.world().standing_course().is_none());
+    s.run("look 316 0");
+    s.run("step 20");
     let sight = s.run("obs");
     assert!(sight.contains("The camp's Champion stands"), "{sight}");
     assert!(
@@ -91,10 +93,13 @@ fn the_class_taken_at_a_camp_hunter_is_given_its_lessons() {
 fn the_reaver_can_see_the_offer_and_walk_back_through_lessons_to_camp() {
     let mut s = Session::new();
     let opening = s.run("start harrowgate reaver");
+    // The opening look is along the lit way (the game's), so look round to see the teacher.
+    s.run("look round");
     assert!(!opening.contains("offers a practice course"), "{opening}");
+    let then = s.world().frame;
     let far = s.run("use");
     assert!(far.contains("nothing to use within reach"), "{far}");
-    assert_eq!(s.world().frame, 0);
+    assert_eq!(s.world().frame, then);
 
     let offer = s.run("go -27.5 -8.5");
     assert!(offer.contains("offers a practice course"), "{offer}");
@@ -136,7 +141,12 @@ fn the_reaver_can_see_the_offer_and_walk_back_through_lessons_to_camp() {
     );
     assert!(s.run("obs").contains("return to camp"));
     let left = s.run("take leave");
-    assert!(left.contains("Training teacher"), "{left}");
+    // Back at the camp the look is along the lit way again (the game's), so
+    // the board is told when the look comes round to it.
+    s.run("look 317 0");
+    s.run("step 40");
+    let seen = format!("{left}\n{}", s.run("obs"));
+    assert!(seen.contains("Training teacher"), "{seen}");
     assert!(!left.contains("take previous"), "{left}");
     assert!(s.world().standing_course().is_none());
     assert!(s.world().bred.on);
@@ -151,6 +161,7 @@ fn the_reaver_can_see_the_offer_and_walk_back_through_lessons_to_camp() {
 fn the_practice_board_distinguishes_a_miss_a_knock_and_a_counted_blow() {
     let mut s = Session::new();
     s.run("start harrowgate champion");
+    s.run("look round");
     s.run("go -27.5 -8.5");
     let trial = s.run("use; take; take; take; take; look 0 0; step 30");
     assert!(
