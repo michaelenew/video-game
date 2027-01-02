@@ -20,6 +20,9 @@
 //! 5. **the fall**, when the blow threw the fighter: thrown, floored, and how and
 //!    when they got up ([`crate::fall`]).
 //!
+//! After each fight comes the same fight as the fight sheet's row
+//! ([`crate::observed`]), one line a column.
+//!
 //! Every fact is read from the snapshots a frame apart; the few that are not are
 //! named in [`INFERRED`]. A blow that stuns without throwing is told as its
 //! hit-stun or stagger; one that leaves no health has no fall in the sim (the
@@ -35,9 +38,10 @@ use sim::breed::world;
 use sim::math::{atan2_turns, wrap_turns};
 use sim::replay::Tape;
 use sim::state::Action;
-use sim::{Fx, Input, V3, World, aim};
+use sim::{Class, Fx, Input, V3, World, aim, moves};
 
 use crate::fall::{self, Fall, Falls};
+use crate::observed::{Blow, Hit, Row};
 use crate::opening::{self, Opening, Ruler};
 
 /// A creature further than this (metres, along the floor) on the first frame of
@@ -48,7 +52,7 @@ const IN_FIGHT: f32 = 40.0;
 const LATE: i32 = 6;
 
 /// What the report reads by inference, not off a field; printed under the summary.
-pub const INFERRED: [&str; 10] = [
+pub const INFERRED: [&str; 12] = [
     "reach vs gap: MoveSpec::reach is printed beside the flat gap to the creature's middle (world::stands); reach is measured from its body, not its middle, so a gap over the reach still lands (stomp 1.9 m reach landed at 3.2 m). The sim's own hit volume (blow_out) is not intersected, so 'why it missed' is told only by dodge, guard or its floor mark",
     "landed: the fighter lost hp, or armour took some, between the warning and LATE frames after the strike; the Live::struck bit is read only to say whose blow threw you",
     "on your screen: the look is the recorded input's aim and pitch, not the folded-in creature turning; the point asked is the creature's middle",
@@ -59,6 +63,8 @@ pub const INFERRED: [&str; 10] = [
     "within reach: would the blow last thrown (before any, the class's first click), thrown from that spot and turned level to the animal's nearest part, touch it? A swing is asked of state::hitbox against the posed body, without any step the move itself takes; a blow the crosshair places goes by its declared reach plus the body radius, and the summary says so. It does not ask whether you were free to act",
     "blows thrown and landed: thrown is a move with damage coming out (or still out, unspent, as the recovery began), at whatever it was aimed; landed is a frame the animal lost health, so a move that hits twice, or a mark or effect that bites later, counts each time and can pass the number thrown",
     "recoveries: only of moves seen from their windup within 40 m; the health budget is the animal's full health over the mean of your blows landed in its recoveries, the killing one left out",
+    "the observed row, dodges: a press is the frame a dodge began, after the warning's first frame and before the strike ended; of several in one move the last is timed. 'By your dodge' is a dodge out at any time up to the strike's end and no health lost: whether its invulnerable frames or the step it took did it is not read. One move may be told against two animals winding up at once",
+    "the observed row, hits: a blow is a frame the animal lost health, whoever struck it; health lost is the whole between a warning and its strike's end, so two animals striking at once share it; the blow that felled you shows what you had left, not what it was worth",
 ];
 
 /// What a creature's record does not hold, said once a summary.
@@ -108,9 +114,15 @@ pub struct Exchange {
     pub landed: bool,
     pub hp_before: i32,
     pub hp_after: i32,
+    /// The fighter's health at full.
+    pub hp_full: i32,
     pub turned: i32,
     pub armour: Option<String>,
     pub dodged: bool,
+    /// Dodges begun between its warning and the end of its strike.
+    pub dodges: u32,
+    /// The last of them, in frames after the warning was first seen.
+    pub dodge_at: Option<i32>,
     pub guarded: bool,
     /// The hit-stun or stagger the fighter was put in, frames.
     pub stun: Option<(&'static str, u16)>,
@@ -323,7 +335,16 @@ struct Fight {
     died: Option<u32>,
     /// Which try at it this was (a felled fighter starts over), from 1.
     attempt: u32,
-    felled: bool,
+    /// The frame the fighter was felled, which ended this try.
+    felled: Option<u32>,
+    /// Every blow that took health off it.
+    hits: Vec<Hit>,
+    /// Its health when last seen.
+    left: Option<i32>,
+    /// The least it was seen with.
+    lowest: Option<i32>,
+    /// The fighter's blows thrown during its moves, by which.
+    thrown: Vec<((Class, u8), u32)>,
 }
 
 struct Open {
@@ -350,7 +371,7 @@ pub struct Reader {
     attempt: u32,
     falls: Falls,
     /// The last blow the fighter threw, and the class they threw it as.
-    blow: Option<(sim::Class, u8)>,
+    blow: Option<(Class, u8)>,
     /// Falls no exchange began: another sort of blow.
     stray: Vec<usize>,
 }
@@ -365,6 +386,41 @@ impl Fight {
     fn openings(&self) -> Vec<Opening> {
         let seen = self.exchanges.iter().filter(|e| e.open_seen > 0);
         seen.map(Exchange::opening).collect()
+    }
+
+    fn threw(&mut self, blow: (Class, u8)) {
+        match self.thrown.iter_mut().find(|(b, _)| *b == blow) {
+            Some((_, n)) => *n += 1,
+            None => self.thrown.push((blow, 1)),
+        }
+    }
+
+    /// The fight sheet's columns as this try filled them.
+    fn row(&self, tries: usize) -> String {
+        let blow = self.thrown.iter().rev().max_by_key(|(_, n)| *n);
+        let blow = blow.map(|((class, kind), _)| {
+            let m = moves::get(*class, *kind);
+            Blow {
+                name: m.name,
+                startup: i32::from(m.startup),
+                active: i32::from(m.active),
+                recovery: i32::from(m.recovery),
+            }
+        });
+        Row {
+            name: &self.name,
+            attempt: self.attempt,
+            tries,
+            exchanges: &self.exchanges,
+            hits: &self.hits,
+            health: self.health(),
+            left: self.left,
+            lowest: self.lowest,
+            died: self.died,
+            felled: self.felled,
+            blow,
+        }
+        .text()
     }
 
     /// Its health at full, if it has one number for it.
@@ -450,6 +506,15 @@ fn name_of(kind: usize) -> String {
     }
 }
 
+/// Did a dodge begin between these two frames?
+fn began_dodge(before: Action, after: Action) -> bool {
+    match (before, after) {
+        (Action::Dodge { left: was }, Action::Dodge { left }) => left > was,
+        (_, Action::Dodge { .. }) => true,
+        _ => false,
+    }
+}
+
 impl Reader {
     /// One frame: the world before, the inputs, the world after.
     pub fn observe(
@@ -503,6 +568,10 @@ impl Reader {
                     o.ex.thrown += 1;
                 }
             }
+            if let (Some(blow), true) = (threw, self.open.contains_key(&kind)) {
+                let fight = self.fights.get_mut(&kind).unwrap();
+                fight.threw((me_a.class, blow));
+            }
             if dealt > 0 {
                 let fight = self.fights.get_mut(&kind);
                 let first = fight.as_ref().is_none_or(|f| f.first_blow.is_none());
@@ -531,8 +600,12 @@ impl Reader {
                         },
                     );
                 }
+                let f = self.fights.get_mut(&kind).unwrap();
+                f.hits.push(Hit {
+                    in_recovery: phase == Some(2),
+                    damage: dealt,
+                });
                 if phase == Some(2) && l.alive() {
-                    let f = self.fights.get_mut(&kind).unwrap();
                     f.full.0 += 1;
                     f.full.1 += dealt;
                 }
@@ -543,6 +616,12 @@ impl Reader {
                         o.ex.flinch = o.ex.flinch.max(l.stun);
                     }
                 }
+            }
+            // Felled, the place is set right again: its health then is the next try's.
+            if let (Some(f), false) = (self.fights.get_mut(&kind), felled) {
+                let health = i32::from(l.health);
+                f.left = Some(health);
+                f.lowest = Some(f.lowest.map_or(health, |low| low.min(health)));
             }
             // An open exchange: what this frame did to the fighter.
             if let Some(o) = self.open.get_mut(&kind) {
@@ -577,9 +656,15 @@ impl Reader {
                 if a >= struck_end && moving {
                     o.late += 1;
                 }
+                // Once it has moved on, its clock is another act's.
+                let before_end = moving && a <= struck_end;
+                if before_end && began_dodge(me_b.action, me_a.action) {
+                    o.ex.dodges += 1;
+                    o.ex.dodge_at = Some((after.frame - o.ex.warn_frame) as i32);
+                }
                 match me_a.action {
-                    Action::Dodge { .. } if a <= struck_end => o.ex.dodged = true,
-                    Action::Guard { .. } | Action::BlockStun { .. } if a <= struck_end => {
+                    Action::Dodge { .. } if before_end => o.ex.dodged = true,
+                    Action::Guard { .. } | Action::BlockStun { .. } if before_end => {
                         o.ex.guarded = true
                     }
                     Action::HitStun { left } if lost > 0 => o.ex.stun = Some(("hit-stun", left)),
@@ -671,6 +756,7 @@ impl Reader {
                     on_mark,
                     hp_before: me_b.health,
                     hp_after: me_a.health,
+                    hp_full: me_a.full_health(),
                     ..Exchange::default()
                 };
                 let fight = self.fights.entry(kind).or_insert_with(|| Fight {
@@ -706,7 +792,7 @@ impl Reader {
                 }
             }
             for mut f in std::mem::take(&mut self.fights).into_values() {
-                f.felled = true;
+                f.felled = Some(after.frame);
                 self.done.push(f);
             }
             self.attempt += 1;
@@ -812,7 +898,7 @@ fn report(mut fights: Vec<Fight>, stray: &[Fall]) -> String {
             "\nSUMMARY {} (try {}{}): {n} exchange{}, you were hit {hit} time{} ({lost} hp lost, armour took {turned}); openings used {used} of {}",
             f.name,
             f.attempt,
-            if f.felled { ", ended when you were felled" } else { "" },
+            if f.felled.is_some() { ", ended when you were felled" } else { "" },
             if n == 1 { "" } else { "s" },
             if hit == 1 { "" } else { "s" },
             openings.len(),
@@ -857,6 +943,8 @@ fn report(mut fights: Vec<Fight>, stray: &[Fall]) -> String {
         }
         .unwrap();
         writeln!(out, "  {}", opening::budget(f.health(), f.full)).unwrap();
+        let tries = fights.iter().filter(|g| g.kind == f.kind).count();
+        out.push_str(&f.row(tries));
     }
     writeln!(out, "\nRead by inference, not off a field:").unwrap();
     for i in INFERRED {

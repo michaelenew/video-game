@@ -295,3 +295,89 @@ fn a_recovery_with_no_blow_says_none_was_thrown() {
         "{text}"
     );
 }
+
+/// Two warned stomps, one world after the other through one reader: the first is
+/// dodged just before it strikes and answered with one thrust in its recovery,
+/// the second is stood through. The row against what the worlds showed.
+#[test]
+fn the_observed_row_is_what_the_worlds_showed() {
+    let spec = (moves_of(FIRST_HUNT).0.into_iter().flatten())
+        .find(|m| m.kind == MoveKind::Stomp)
+        .expect("the animal stomps");
+    let press = spec.startup - 3;
+    let (mut w, mut aim) = facing(MoveKind::Stomp, 2);
+    let mut reader = Reader::default();
+    let (mut dealt, mut lost) = (Vec::new(), Vec::new());
+    let slot = w.bred.slot_of(FIRST_HUNT).expect("the quarry is awake");
+    for part in 0..2 {
+        if part == 1 {
+            (w, aim) = facing(MoveKind::Stomp, 2);
+        }
+        let (mut clicked, mut warned) = (false, None);
+        for _ in 0..spec.startup + spec.active + spec.recovery {
+            let l = w.bred.live[slot];
+            let a = i32::from(l.act_a);
+            let open = a >= spec.startup + spec.active;
+            let mut keys = 0;
+            if let (0, Some(from)) = (part, warned) {
+                let since: u32 = w.frame - from;
+                if since + 1 == press as u32 {
+                    keys = Input::SHIFT | Input::S;
+                }
+                if open && !clicked && matches!(w.players[0].action, Action::Free) {
+                    let side = l.facing().add(Fx::ratio(1, 4));
+                    let way = V3::new(
+                        sim::fixed::cos_turns(side),
+                        Fx::ZERO,
+                        sim::fixed::sin_turns(side),
+                    );
+                    let at = stands(&l).add(way.scale(Fx::from_int(2)));
+                    let floor = {
+                        let ground = w.terrain();
+                        ground.floor_below(ground.over_the_lower(at.x, at.z))
+                    };
+                    w.players[0].pos = V3::new(at.x, floor, at.z);
+                    w.players[0].vel = V3::ZERO;
+                    aim = side.raw().wrapping_add(0x8000) as u16;
+                    (keys, clicked) = (Input::LEFT, true);
+                }
+            }
+            let mut wire = [Input::default(); MAX_PLAYERS];
+            wire[0] = Input::looking_at(keys, aim, 0);
+            let before = w.clone();
+            w.advance(wire);
+            reader.observe(&before, wire, &w);
+            warned.get_or_insert(w.frame);
+            let was = i32::from(before.bred.live[slot].health);
+            let now = i32::from(w.bred.live[slot].health);
+            if now < was {
+                dealt.push(was - now);
+            }
+            let hurt = before.players[0].health - w.players[0].health;
+            if hurt > 0 {
+                lost.push((part, hurt));
+            }
+        }
+    }
+    let text = reader.finish(&w);
+    assert_eq!(dealt.len(), 1, "{text}");
+    assert!(lost.len() == 1 && lost[0].0 == 1, "{lost:?} {text}");
+    let row = &text[text.find(tell::observed::HEAD).expect("no row")..];
+    let has = |want: &str| assert!(row.contains(want), "{want:?} missing from {row}");
+    has("faced 2 warned moves; avoided 1 of 2 [inferred]: 1 by your dodge,");
+    has("taken 1: 1 in full, 0 with armour taking some; dodges made in its warned moves: 1\n");
+    has(&format!("stomp: pressed {press} / {press} / {press} f"));
+    has(&format!("the move table allows {} f", spec.startup - 15));
+    let d = dealt[0];
+    has(&format!(
+        "landed 1 blow, {d} damage [inferred]: in its recoveries 1 (1 x {d}), outside them 0;"
+    ));
+    has(&format!("stomp: recovery {} f", spec.recovery));
+    has("mean of 2), threw 0.5 and landed 0.5 a recovery, thrusts that fit ");
+    let full = w.players[0].full_health();
+    has(&format!(
+        "1 hit [inferred], each in thousandths of your health: stomp {}",
+        lost[0].1 * 1000 / full
+    ));
+    has("(neither fell); tries at it in this run: 1");
+}
